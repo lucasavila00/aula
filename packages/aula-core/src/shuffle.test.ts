@@ -34,7 +34,7 @@ test("shuffle gives the same order in each run of a chapter", () => {
           metaphor: "a deck",
           camera: "off",
           timeline: () => [
-            paragraph(),
+            paragraph({}, {}),
             say`Eight squares change their order.`,
             show`the squares shuffle``1s`((s) => {
               const squares: m.Mobject[] = Array.from({ length: 8 }, (_, i) =>
@@ -53,9 +53,9 @@ test("shuffle gives the same order in each run of a chapter", () => {
       ],
     }),
   );
-  expect(checkChapter(project, 1).diagnostics).toEqual([]);
-  expect(checkChapter(project, 1).diagnostics).toEqual([]);
-  const read = readChapter(project, 1);
+  expect(checkChapter(project, 1, {}).diagnostics).toEqual([]);
+  expect(checkChapter(project, 1, {}).diagnostics).toEqual([]);
+  const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
   const narration = estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en");
   expect(renderChapter(project, 1, { narration }).diagnostics).toEqual([]);

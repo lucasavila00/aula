@@ -67,7 +67,7 @@ function rotated(v: Point, angle: number): Point {
   const [c, s] = [Math.cos(angle), Math.sin(angle)];
   return [v[0] * c - v[1] * s, v[0] * s + v[1] * c];
 }
-function same(a: Point, b: Point, tolerance = 1e-9): boolean {
+function same(a: Point, b: Point, tolerance: number): boolean {
   return norm(sub(a, b)) <= tolerance;
 }
 /** A straight curve from `a` to `b`, with its handles at the thirds (Manim's corners). */
@@ -877,7 +877,7 @@ export function ArcPolygonFromArcs(...args: (Mobject | StyleOptions)[]): ArcPoly
     for (let k = 0; k < n; k++) ps.push(...straight(lerp(from, to, k / n), lerp(from, to, (k + 1) / n)));
   });
   const m = new ArcPolygonMobject(pathNode(ps));
-  styled(m, style == null ? undefined : style);
+  styled(m, style ?? {});
   return m.add(arcs);
 }
 
@@ -1624,7 +1624,7 @@ export function Cutout(mainShape: Mobject, ...args: (Mobject | StyleOptions)[]):
     const own = h.getPoints();
     ps.push(...(signedArea(own) > 0 === ccw ? reversedPath(own) : own));
   }
-  return styled(wrap(pathNode(ps)), style == null ? undefined : style);
+  return styled(wrap(pathNode(ps)), style ?? {});
 }
 
 /** The convex hull of the points, counter-clockwise (Manim `ConvexHull`). */

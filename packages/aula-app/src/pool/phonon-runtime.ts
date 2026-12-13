@@ -12,7 +12,7 @@ import type { PhononRuntime } from "@beff/aula-narration/narrator";
 
 /** The threads of the thread build in all, with the one that owns the model: Phonon's own
  * default. Past a few threads, the hand-out of the small operators costs more than it saves. */
-const THREADS = 3;
+export const THREADS = 3;
 
 /** The parts of the thread build (`phonon-tts/raw-threads`) that the runtime uses. */
 export interface ThreadBuild extends PhononRuntime {
@@ -41,8 +41,8 @@ export async function oneThreadRuntime(module: CompiledBuild): Promise<PhononRun
 export async function threadRuntime(
   module: CompiledBuild,
   cores: number,
-  threads = THREADS,
-  build: () => Promise<ThreadBuild> = () => import("phonon-tts/raw-threads"),
+  threads: number,
+  build: () => Promise<ThreadBuild>,
 ): Promise<PhononRuntime> {
   const raw = await inStep("wasm load", async () => {
     const [loaded, compiled] = await Promise.all([build(), module()]);

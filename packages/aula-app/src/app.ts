@@ -127,7 +127,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   // The weight file has been downloading since the first byte of the HTML, in parallel with this
   // script and the engine. The workers of the cues, which start with the first cue of the
   // build (after its first project load), take it.
-  splash.voice("download");
+  splash.voice("download", 0, null);
   const weights = services
     .weights((received, total) => splash.voice("download", received, total))
     .then((bytes) => {
@@ -180,7 +180,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   const narrator = services.narrator(
     weights,
     (report) => {
-      splash.voice(report.kind === "ready" ? "done" : "start");
+      splash.voice(report.kind === "ready" ? "done" : "start", 0, null);
     },
     (load) => {
       player.voice(load);

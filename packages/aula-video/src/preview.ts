@@ -61,7 +61,7 @@ export function pictureStills(
   job: Job,
   frames: number,
   starts: readonly number[],
-  embeds: readonly PlayedEmbed[] = [],
+  embeds: readonly PlayedEmbed[],
 ): { window: [number, number]; stills: Still[] } {
   const { text, cue } = job;
   const window: [number, number] =

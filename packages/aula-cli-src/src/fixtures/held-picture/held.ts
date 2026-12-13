@@ -6,7 +6,7 @@ export default AulaChapter({
   metaphor: "a square",
   camera: "off",
   timeline: () => [
-    paragraph(),
+    paragraph({}, {}),
     // 10 written words: 4 s at 2.5 words a second. The narrator says "Node.js" as three words
     // and "1,024" as four, and its clock gives the seconds.
     say`Node.js reads 1,024 GPU rows.`,

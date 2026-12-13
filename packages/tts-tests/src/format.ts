@@ -38,7 +38,7 @@ function stack(prefix: string, layers: number): string[] {
 }
 
 /** The names of the tensors of a weight file, in order (as aula_voice.engine_weights.order). */
-export function tensorNames(headBlocks = 8): string[] {
+export function tensorNames(headBlocks: number): string[] {
   const d = "model.duration";
   const predictor = [
     `${d}.conv1.weight`,

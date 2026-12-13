@@ -284,11 +284,7 @@ interface Counterparty {
  * assetKey, liabilityKey), recolor(key, name, color), detach(key), attach(key,
  * block), problem(). A side is "a" (assets) or "l" (liabilities).
  */
-export function BalanceSheet(
-  assets: readonly Row[],
-  liabilities: readonly Row[],
-  given: Partial<BalanceSheetOptions> = {},
-) {
+export function BalanceSheet(assets: readonly Row[], liabilities: readonly Row[], given: Partial<BalanceSheetOptions>) {
   const o = { ...BALANCE_SHEET, ...given };
   const [cx, cy] = o.center;
   const left = cx - (o.width + o.gap) / 2.0;

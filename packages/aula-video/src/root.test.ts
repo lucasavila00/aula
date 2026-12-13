@@ -25,7 +25,7 @@ const capabilities = Capabilities.create<FsCapability>({
 
 /** A temporary base folder with `dirs` (relative) made and `files` (relative path, text)
  * written. The caller disposes it (`await using`). */
-async function base(files: ReadonlyMap<string, string>, dirs: readonly string[] = []) {
+async function base(files: ReadonlyMap<string, string>, dirs: readonly string[]) {
   const temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-root-"));
   for (const dir of dirs) await fs.mkdir(path.join(temp.path, dir), { recursive: true });
   for (const [file, text] of files) {
@@ -40,7 +40,7 @@ async function base(files: ReadonlyMap<string, string>, dirs: readonly string[] 
 const AULA_JSON = `{"entry": "./main.ts", "theme": "./theme.ts", "language": "en"}`;
 
 test("found at the folder given, and at a parent: the folder is the root, entry and theme resolve from it", async () => {
-  await using temp = await base(new Map([["aula.json", AULA_JSON]]));
+  await using temp = await base(new Map([["aula.json", AULA_JSON]]), []);
   const repo = temp.path;
   expect(await declaredRoot(capabilities, repo, repo)).toEqual({
     folder: repo,
@@ -61,6 +61,7 @@ test("the nearest aula.json wins", async () => {
       ["aula.json", AULA_JSON],
       ["grp/aula.json", AULA_JSON],
     ]),
+    [],
   );
   const repo = temp.path;
   expect((await declaredRoot(capabilities, repo, path.join(repo, "grp/v")))?.folder).toBe(path.join(repo, "grp"));
@@ -87,6 +88,7 @@ test("entry and theme resolve from the folder of the file, in subfolders and abo
       ["aula.json", `{"entry": "src/main.ts", "theme": "./theme.ts", "language": "en"}`],
       ["grp/aula.json", `{"entry": "./index.ts", "theme": "../theme.ts", "language": "en"}`],
     ]),
+    [],
   );
   const repo = temp.path;
   const atRoot = await declaredRoot(capabilities, repo, path.join(repo, "other"));
@@ -98,7 +100,7 @@ test("entry and theme resolve from the folder of the file, in subfolders and abo
 });
 
 test("a trailing slash or a . segment of the folder given resolves the same", async () => {
-  await using temp = await base(new Map([["aula.json", AULA_JSON]]));
+  await using temp = await base(new Map([["aula.json", AULA_JSON]]), []);
   const repo = temp.path;
   expect((await declaredRoot(capabilities, repo, `${repo}/./videos/`))?.folder).toBe(repo);
   expect((await declaredRoot(capabilities, repo, path.join(repo, "videos/../intro")))?.folder).toBe(repo);
@@ -107,6 +109,7 @@ test("a trailing slash or a . segment of the folder given resolves the same", as
 test("a theme specifier resolves through the injected resolver, from the folder of aula.json (#1444)", async () => {
   await using temp = await base(
     new Map([["aula.json", `{"entry": "./main.ts", "theme": "my-kit/theme", "language": "en"}`]]),
+    [],
   );
   const repo = temp.path;
   const calls: [string, string][] = [];
@@ -133,6 +136,7 @@ test("relative theme values are never treated as specifiers (#1444)", async () =
       ["aula.json", AULA_JSON],
       ["grp/aula.json", `{"entry": "./index.ts", "theme": "../theme.ts", "language": "en"}`],
     ]),
+    [],
   );
   const repo = temp.path;
   const calls: string[] = [];
@@ -150,6 +154,7 @@ test("relative theme values are never treated as specifiers (#1444)", async () =
 test("an unresolvable theme specifier is bad-entry, naming the specifier (#1444)", async () => {
   await using temp = await base(
     new Map([["aula.json", `{"entry": "./main.ts", "theme": "my-kit/theme", "language": "en"}`]]),
+    [],
   );
   const repo = temp.path;
   const expected = [
@@ -182,6 +187,7 @@ test("the host resolver resolves a specifier by its exports, an import-only expo
       ["node_modules/kit-plain/package.json", `{"name": "kit-plain", "exports": {"./theme": "./theme.ts"}}`],
       ["node_modules/kit-plain/theme.ts", ""],
     ]),
+    [],
   );
   const plainDeclared = await declaredRoot(capabilities, plain.path, plain.path);
   expect(plainDeclared?.theme).toBe(path.join(plain.path, "node_modules/kit-plain/theme.ts"));
@@ -198,6 +204,7 @@ test("the host resolver resolves a specifier by its exports, an import-only expo
       ],
       ["node_modules/kit-import/theme.mjs", ""],
     ]),
+    [],
   );
   expect((await declaredRoot(capabilities, imported.path, imported.path))?.theme).toBe(
     path.join(imported.path, "node_modules/kit-import/theme.mjs"),
@@ -213,6 +220,7 @@ test("the host resolver resolves a specifier by its exports, an import-only expo
       ],
       ["node_modules/kit-list/theme.mjs", ""],
     ]),
+    [],
   );
   expect((await declaredRoot(capabilities, listed.path, listed.path))?.theme).toBe(
     path.join(listed.path, "node_modules/kit-list/theme.mjs"),
@@ -226,6 +234,7 @@ test("a theme package that gives no target is bad-entry, naming the specifier", 
       ["node_modules/kit-empty/package.json", `{"name": "kit-empty", "exports": {"./other": "./other.ts"}}`],
       ["node_modules/kit-empty/other.ts", ""],
     ]),
+    [],
   );
   const repo = temp.path;
   const result = await attempt(declaredRoot(capabilities, repo, repo));
@@ -241,7 +250,7 @@ test("a theme package that gives no target is bad-entry, naming the specifier", 
 
 /** The `bad-aula-json` diagnostics of the `aula.json` of `text` in a temporary base. */
 async function badOf(text: string) {
-  await using temp = await base(new Map([["aula.json", text]]));
+  await using temp = await base(new Map([["aula.json", text]]), []);
   const result = await attempt(declaredRoot(capabilities, temp.path, path.join(temp.path, "v")));
   if (result._tag === "Right") throw new Error("declaredRoot did not throw");
   if (!(result.left instanceof Problems)) throw result.left;
@@ -292,7 +301,7 @@ const loaderOf =
   };
 
 /** A minimal video module export. */
-const aVideo = (id = "v") => AulaVideo({ id, title: say`V`, music: false, chapters: [] });
+const aVideo = (id: string) => AulaVideo({ id, title: say`V`, music: false, chapters: [] });
 
 /** The fake resolver of the specifier tests (#1444): `my-kit/theme` from its folder. */
 const kitThemeFile = (folder: string): string => path.join(folder, "node_modules/my-kit/theme.ts");
@@ -304,13 +313,14 @@ test("loadIndex loads the entry by its declared name (not index.ts) and applies 
       ["main.ts", ""],
       ["theme.ts", ""],
     ]),
+    [],
   );
   const repo = temp.path;
   const series = AulaSeries({
     id: "s",
     title: "S",
     theme: { picture: { background: "#202020", accent: "#FF0000" } },
-    videos: [aVideo()],
+    videos: [aVideo("v")],
   });
   const loaded = await loadIndex(
     capabilities,
@@ -322,6 +332,9 @@ test("loadIndex loads the entry by its declared name (not index.ts) and applies 
     ),
     repo,
     repo,
+    [],
+    [],
+    undefined,
   );
   const [first] = resolveVideos(loaded.entry, inputsOf(loaded, recommendedVoice, undefined)).videos;
   // The root theme gives ink; the series part wins background per field; accent is the series'.
@@ -329,13 +342,16 @@ test("loadIndex loads the entry by its declared name (not index.ts) and applies 
 });
 
 test("loadIndex with no aula.json keeps the index.ts convention and no root theme", async () => {
-  await using temp = await base(new Map([["index.ts", ""]]));
+  await using temp = await base(new Map([["index.ts", ""]]), []);
   const repo = temp.path;
   const loaded = await loadIndex(
     capabilities,
-    loaderOf(new Map<string, unknown>([["index.ts", aVideo()]])),
+    loaderOf(new Map<string, unknown>([["index.ts", aVideo("v")]])),
     repo,
     repo,
+    [],
+    [],
+    undefined,
   );
   expect(loaded.rootTheme).toEqual({});
   expect(loaded.language).toBe("en");
@@ -344,9 +360,12 @@ test("loadIndex with no aula.json keeps the index.ts convention and no root them
 test("a missing entry file is bad-entry, naming aula.json", async () => {
   await using temp = await base(
     new Map([["aula.json", `{"entry": "./gone.ts", "theme": "./theme.ts", "language": "en"}`]]),
+    [],
   );
   const repo = temp.path;
-  const result = await attempt(loadIndex(capabilities, loaderOf(new Map<string, unknown>()), repo, repo));
+  const result = await attempt(
+    loadIndex(capabilities, loaderOf(new Map<string, unknown>()), repo, repo, [], [], undefined),
+  );
   if (result._tag === "Right") throw new Error("loadIndex did not throw");
   if (!(result.left instanceof Problems)) throw result.left;
   expect(result.left.diagnostics).toEqual([
@@ -364,10 +383,19 @@ test("a missing theme file is bad-entry, naming aula.json", async () => {
       ["aula.json", AULA_JSON],
       ["main.ts", ""],
     ]),
+    [],
   );
   const repo = temp.path;
   const result = await attempt(
-    loadIndex(capabilities, loaderOf(new Map<string, unknown>([["main.ts", aVideo()]])), repo, repo),
+    loadIndex(
+      capabilities,
+      loaderOf(new Map<string, unknown>([["main.ts", aVideo("v")]])),
+      repo,
+      repo,
+      [],
+      [],
+      undefined,
+    ),
   );
   if (result._tag === "Right") throw new Error("loadIndex did not throw");
   if (!(result.left instanceof Problems)) throw result.left;
@@ -386,12 +414,13 @@ test("loadIndex loads a theme specifier through the injected resolver and applie
       ["main.ts", ""],
       ["node_modules/my-kit/theme.ts", ""],
     ]),
+    [],
   );
   const repo = temp.path;
   const series = AulaSeries({
     id: "s",
     title: "S",
-    videos: [aVideo()],
+    videos: [aVideo("v")],
   });
   const loaded = await loadIndex(
     capabilities,
@@ -418,6 +447,7 @@ test("a theme specifier module that is not a theme part is bad-entry, naming the
       ["main.ts", ""],
       ["node_modules/my-kit/theme.ts", ""],
     ]),
+    [],
   );
   const repo = temp.path;
   const attemptLoad = (theme: unknown) =>
@@ -426,7 +456,7 @@ test("a theme specifier module that is not a theme part is bad-entry, naming the
         capabilities,
         loaderOf(
           new Map<string, unknown>([
-            ["main.ts", aVideo()],
+            ["main.ts", aVideo("v")],
             ["theme.ts", theme],
           ]),
         ),
@@ -464,10 +494,11 @@ test("an entry whose default export is not a video or series is not-entry, namin
       ["main.ts", ""],
       ["theme.ts", ""],
     ]),
+    [],
   );
   const repo = temp.path;
   const result = await attempt(
-    loadIndex(capabilities, loaderOf(new Map<string, unknown>([["main.ts", 42]])), repo, repo),
+    loadIndex(capabilities, loaderOf(new Map<string, unknown>([["main.ts", 42]])), repo, repo, [], [], undefined),
   );
   if (result._tag === "Right") throw new Error("loadIndex did not throw");
   if (!(result.left instanceof Problems)) throw result.left;
@@ -486,6 +517,7 @@ test("a theme module that is not a theme part is bad-entry, naming aula.json", a
       ["main.ts", ""],
       ["theme.ts", ""],
     ]),
+    [],
   );
   const repo = temp.path;
   const notAPart = await attempt(
@@ -493,12 +525,15 @@ test("a theme module that is not a theme part is bad-entry, naming aula.json", a
       capabilities,
       loaderOf(
         new Map<string, unknown>([
-          ["main.ts", aVideo()],
+          ["main.ts", aVideo("v")],
           ["theme.ts", 42],
         ]),
       ),
       repo,
       repo,
+      [],
+      [],
+      undefined,
     ),
   );
   if (notAPart._tag === "Right") throw new Error("loadIndex did not throw");
@@ -515,12 +550,15 @@ test("a theme module that is not a theme part is bad-entry, naming aula.json", a
       capabilities,
       loaderOf(
         new Map<string, unknown>([
-          ["main.ts", aVideo()],
+          ["main.ts", aVideo("v")],
           ["theme.ts", { picture: { ink: 0 } }],
         ]),
       ),
       repo,
       repo,
+      [],
+      [],
+      undefined,
     ),
   );
   if (badField._tag === "Right") throw new Error("loadIndex did not throw");
@@ -540,10 +578,19 @@ test("an entry module that fails to load names aula.json on its first diagnostic
       ["main.ts", ""],
       ["theme.ts", ""],
     ]),
+    [],
   );
   const repo = temp.path;
   const result = await attempt(
-    loadIndex(capabilities, loaderOf(new Map<string, unknown>([["main.ts", new Error("kaboom")]])), repo, repo),
+    loadIndex(
+      capabilities,
+      loaderOf(new Map<string, unknown>([["main.ts", new Error("kaboom")]])),
+      repo,
+      repo,
+      [],
+      [],
+      undefined,
+    ),
   );
   if (result._tag === "Right") throw new Error("loadIndex did not throw");
   if (!(result.left instanceof Problems)) throw result.left;

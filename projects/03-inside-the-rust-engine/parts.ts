@@ -6,22 +6,21 @@ import { m } from "@beff/aula";
 import { kit } from "example-kit";
 
 /** A label in the house font. */
-export const label = (text: string, color: m.Color = kit.INK, size = 22): m.Mobject =>
-  m.Text(text, { fontSize: size, color });
+export const label = (text: string, color: m.Color, size: number): m.Mobject => m.Text(text, { fontSize: size, color });
 
 /** An arrow in a colour. */
-export const arrow = (from: m.Point, to: m.Point, color: m.Color = kit.DIM): m.Mobject =>
+export const arrow = (from: m.Point, to: m.Point, color: m.Color): m.Mobject =>
   m.Arrow(from, to, { buff: 0.06 }).setColor(color);
 
 /** A rounded box with a faint fill of its colour. */
-export const frameBox = (width: number, height: number, color: m.Color, fill = 0.14): m.Mobject =>
+export const frameBox = (width: number, height: number, color: m.Color, fill: number): m.Mobject =>
   m
     .RoundedRectangle({ width, height, cornerRadius: 0.1 })
     .setStroke(color, { width: 3 })
     .setFill(color, { opacity: fill });
 
 /** The teal picture: a box with a short white label, at `center`, at `scale`. */
-export function picture(center: m.Point, scale = 1): { group: m.Mobject; box: m.Mobject; text: m.Mobject } {
+export function picture(center: m.Point, scale: number): { group: m.Mobject; box: m.Mobject; text: m.Mobject } {
   const box = m
     .RoundedRectangle({ width: 2.2 * scale, height: 1.3 * scale, cornerRadius: 0.12 * scale })
     .setStroke(kit.ASSET, { width: 4 * scale })
@@ -32,7 +31,7 @@ export function picture(center: m.Point, scale = 1): { group: m.Mobject; box: m.
 }
 
 /** A node of the scene tree with no name: a small rounded box. */
-export const blankNode = (center: m.Point, width = 1.3): m.Mobject =>
+export const blankNode = (center: m.Point, width: number): m.Mobject =>
   m
     .RoundedRectangle({ width, height: 0.5, cornerRadius: 0.08 })
     .setStroke(kit.DIM, { width: 2.5 })
@@ -40,7 +39,7 @@ export const blankNode = (center: m.Point, width = 1.3): m.Mobject =>
     .moveTo(center);
 
 /** A node of the scene tree: a small rounded box with its kind inside. */
-export function treeNode(kind: string, center: m.Point, width = 1.3): m.Mobject {
+export function treeNode(kind: string, center: m.Point, width: number): m.Mobject {
   return m.VGroup(blankNode(center, width), label(kind, kit.INK, 18).moveTo(center));
 }
 
@@ -53,7 +52,7 @@ export const edge = (parent: m.Mobject, child: m.Mobject): m.Mobject =>
 /** A code panel with a short excerpt of a real file. With no language, the code is plain text. */
 export function code(
   codeString: string,
-  opts: { language?: string | null | undefined; size?: number | null | undefined } = {},
+  opts: { language?: string | null | undefined; size?: number | null | undefined },
 ): m.CodeMobject {
   return m.Code({
     codeString,
@@ -80,12 +79,12 @@ export function frameGrid(
 }
 
 /** A white word tick at `x`, from height `y`. */
-export const wordTick = (x: number, y: number, height = 0.3): m.Mobject =>
+export const wordTick = (x: number, y: number, height: number): m.Mobject =>
   m.Line([x, y], [x, y + height]).setStroke(kit.INK, { width: 3.5 });
 
 /** One small frame of a film strip: an outline with a small teal box inside, `shift` right of
  * its center. */
-export function stripFrame(center: m.Point, shift = 0): m.Mobject {
+export function stripFrame(center: m.Point, shift: number): m.Mobject {
   const outline = m.Rectangle({ width: 1.2, height: 0.72 }).setStroke(kit.DIM, { width: 2 }).moveTo(center);
   const box = picture([center[0] + shift, center[1]], 0.26).box;
   return m.VGroup(outline, box);

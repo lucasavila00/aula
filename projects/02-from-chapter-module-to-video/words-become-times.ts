@@ -109,7 +109,7 @@ const WAVE_GAP = 0.1;
 
 /** The waveform of the spoken cue: one green bar for each phoneme, as wide as the time it is
  * spoken, in groups for the words. Also the start of each word. */
-function waveform(loudness: readonly number[] = LOUDNESS): { words: m.Mobject[]; starts: number[] } {
+function waveform(loudness: readonly number[]): { words: m.Mobject[]; starts: number[] } {
   const x0 = SPREAD[SPOKEN] ?? 0;
   const width = CUES[SPOKEN] ?? 0;
   const total = DURATIONS.reduce((a, b) => a + b, 0);
@@ -191,7 +191,7 @@ export default AulaChapter({
     );
     const panel = code(SPEAK_CALL, 16);
     const inferLines = m.VGroup(...panel.codeLines.submobjects.slice(0, 3));
-    const wave = waveform();
+    const wave = waveform(LOUDNESS);
     const parts = [m.VGroup(...wave.words.slice(0, CUT)), m.VGroup(...wave.words.slice(CUT))];
     const ticks = wave.starts.map((x) => tick(x - WAVE_GAP / 2, LINE_Y, 0.4));
     const frontEnd = box("front end", GREY, { width: 1.6, height: 0.7, fill: 0.16, size: 20 });
@@ -336,7 +336,7 @@ export default AulaChapter({
           s.play(m.Transform(voice.frame, top.frame), m.Transform(lower, bottom.frame), m.FadeOut(voice.name));
           s.play(m.FadeIn(top.name), m.FadeIn(top.host));
           s.play(m.FadeIn(bottom.name), m.FadeIn(bottom.host));
-          arrows = [top.frame, bottom.frame].map((f) => arrow([f.right(), f.getCenter()[1]], lanesEnd));
+          arrows = [top.frame, bottom.frame].map((f) => arrow([f.right(), f.getCenter()[1]], lanesEnd, GREY));
           s.play(...arrows.map((a) => m.GrowArrow(a)));
         },
       ),

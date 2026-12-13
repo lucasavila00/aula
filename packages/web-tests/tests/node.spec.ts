@@ -70,7 +70,7 @@ test.beforeAll(async ({ browser }) => {
   page.on("request", (request) => {
     requestedPaths.push(new URL(request.url()).pathname);
   });
-  await fakeNarrator(page, recordSpeech);
+  await fakeNarrator(page, recordSpeech, 0);
   await page.route(`**${SERVER_WEIGHTS_PATH}`, async (route: Route) => {
     weightRequests.push(new URL(route.request().url()).pathname);
     await weightsHeld.promise;
@@ -156,7 +156,7 @@ test("an error thrown in a build step stops the app with the error screen and it
   // A page of its own, where the build worker cannot ask the narrator for a cue: it posts each
   // request on a port. Its narrator worker is a fake that does nothing.
   await using other = await browser.newPage();
-  await fakeNarrator(other, idleNarrators);
+  await fakeNarrator(other, idleNarrators, 0);
   // The first two workers of the pool lose `postMessage` on their ports: the build's worker is one
   // of them (the render task uses no port).
   const changed: Promise<unknown>[] = [];

@@ -12,7 +12,7 @@ export default AulaChapter({
     const arrow = m.Arrow([-2, -1.8], [2, -1.8]);
     const accent = m.Square({ sideLength: 1.2, color: "#B4432C" }).shift([3, -1.8]);
     return [
-      paragraph(),
+      paragraph({}, {}),
       say`A light theme gives a light background and a dark ink.`,
       show`the word Ink writes, and the formula under it``25%`((s) => {
         s.play(m.Write(word), m.Write(formula));

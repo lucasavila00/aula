@@ -110,7 +110,7 @@ interface Step {
 /** The state at the start: the list loads, and the video `name` of the page's URL is chosen,
  * paused (null: no video is chosen), in the view `view`. When the list comes without it, the first
  * video is chosen. */
-export const start = (name: string | null | undefined = null, view: ViewName = "video"): Open => ({
+export const start = (name: string | null | undefined, view: ViewName): Open => ({
   kind: "open",
   list: { kind: "loading" },
   chosen: name == null ? { kind: "none" } : { kind: "chosen", name, play: false },

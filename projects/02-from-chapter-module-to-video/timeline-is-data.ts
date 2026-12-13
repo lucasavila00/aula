@@ -18,7 +18,7 @@ const EXCERPT = [
   "  heading: say`Double the side`,",
   '  metaphor: "a square tiled…",',
   "  timeline: () => [",
-  "    paragraph(),",
+  "    paragraph({}, {}),",
   "    say`Now double the length…`,",
   "    show`three more unit squares…``25%`,",
   "    say`The new square holds…`,",
@@ -91,13 +91,13 @@ export default AulaChapter({
       addLineNumbers: false,
       paragraphConfig: { fontSize: 16 },
     });
-    const panelName = label("chapter module").nextTo(panel, m.UP, { buff: 0.15 });
+    const panelName = label("chapter module", INK, 22).nextTo(panel, m.UP, { buff: 0.15 });
     const video = videoFrame([4.3, -0.4]);
-    const videoName = label("video").nextTo(video, m.UP, { buff: 0.15 });
+    const videoName = label("video", INK, 22).nextTo(video, m.UP, { buff: 0.15 });
     // The engine under the Node.js side: the subject of the sibling video.
     const rust = engineBox(2.4, 0.8);
     rust.group.shift(m.sub([4.3, -2.3], rust.frame.getCenter()));
-    const toVideo = arrow([panel.right() + 0.05, -0.4], [video.left() - 0.05, -0.4]);
+    const toVideo = arrow([panel.right() + 0.05, -0.4], [video.left() - 0.05, -0.4], GREY);
 
     // Paragraph 2: the project box, its index.ts, and the Node box that imports it.
     const project = box("project", GREY, { width: 3.4, height: 2.9, fill: 0 });
@@ -111,7 +111,7 @@ export default AulaChapter({
       .setFill(GREY, { opacity: 0.25 })
       .moveTo([5.2, 2.0]);
     const pkg = m.VGroup(pkgFrame, label("index.ts", INK, 20).moveTo([5.2, 2.0]));
-    const pkgArrow = arrow([5.2, 1.66], [project.frame.right() + 0.05, 0.2]);
+    const pkgArrow = arrow([5.2, 1.66], [project.frame.right() + 0.05, 0.2], GREY);
     const node = box("Node", HOST, { width: 1.8, height: 1.3, fill: 0.35 });
     node.frame.moveTo([-3.6, -0.75]);
     node.name.nextTo(node.frame, m.UP, { buff: 0.12 });

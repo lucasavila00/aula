@@ -168,7 +168,7 @@ function aulaOnly(): Set<string> {
 const byName = new Map(list.names.map((e) => [e.name, e]));
 
 /** The CE member and attribute names of class `name` and of its CE base classes. */
-function ceMembers(name: string, seen = new Set<string>()): Set<string> {
+function ceMembers(name: string, seen: Set<string>): Set<string> {
   const out = new Set<string>();
   const e = byName.get(name);
   if (e == null || seen.has(name)) return out;
@@ -227,7 +227,7 @@ function notManim(): string[][] {
     const t = instanceOf(n);
     return byName.get(n)?.kind === "class" && t != null && checker.isTypeAssignableTo(t, mobject);
   });
-  const ce = new Set(classes.flatMap((n) => [...ceMembers(n)]));
+  const ce = new Set(classes.flatMap((n) => [...ceMembers(n, new Set<string>())]));
   const base = new Set(publicProperties(mobject));
   for (const p of base) if (!ce.has(p)) out.push([`Mobject.${p}`]);
   const holders = new Map<string, string[]>();
@@ -240,7 +240,7 @@ function notManim(): string[][] {
   }
   out.push(...holders.values());
   const scene = instanceOf("Scene");
-  const ceScene = ceMembers("Scene");
+  const ceScene = ceMembers("Scene", new Set<string>());
   for (const p of scene == null ? [] : publicProperties(scene)) if (!ceScene.has(p)) out.push([`Scene.${p}`]);
   return out;
 }

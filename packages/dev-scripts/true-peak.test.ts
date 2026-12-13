@@ -24,6 +24,7 @@ import { texts } from "../aula-video/src/chapters.ts";
 import { exportAudio } from "../aula-video/src/export.ts";
 import { host, loadVideo } from "../aula-video/src/node.ts";
 import { loudness, truePeak } from "./loudness.ts";
+import { MUSIC_MIX } from "../aula-narration/src/music.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const PROJECT = path.join(ROOT, "projects/01-from-request-to-video");
@@ -39,9 +40,9 @@ const options = {
 
 test("the whole mixed audio of project 01 has a true peak of -1 dBTP or lower", { timeout: 1_800_000 }, async () => {
   await loadEngine();
-  const project = await loadVideo(capabilities, (url) => import(url), ROOT, PROJECT);
+  const project = await loadVideo(capabilities, (url) => import(url), ROOT, PROJECT, [], [], undefined);
   if (project.music === false) throw new Error("project 01 has no music");
-  const hosted = host(capabilities, ROOT);
+  const hosted = host(capabilities, ROOT, []);
   const script = narrationScript(project, texts(project, hosted));
   const narrator = aulaVoice(capabilities, options, "en");
   const chapters = [];
@@ -53,7 +54,7 @@ test("the whole mixed audio of project 01 has a true peak of -1 dBTP or lower", 
     if (!drawn.ok || !drawn.value) throw new Error(`chapter ${String(index)} did not draw`);
     chapters.push({ narrated, waits: drawn.value.waits, embeds: drawn.value.embeds });
   }
-  const bed = loadMusicBed(await musicStems(capabilities, options, pickBed(project.music.seed)));
+  const bed = loadMusicBed(await musicStems(capabilities, options, pickBed(project.music.seed)), MUSIC_MIX);
   const { samples, sampleRate } = exportAudio(bed, chapters);
   const peak = truePeak(samples);
   console.log(

@@ -35,6 +35,7 @@ import { ASSETS, noDownload } from "./assets.ts";
 import { texts } from "../aula-video/src/chapters.ts";
 import { host, loadVideo } from "../aula-video/src/node.ts";
 import { bandLevels, loudness, truePeak } from "./loudness.ts";
+import { MUSIC_MIX } from "../aula-narration/src/music.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const PROJECT = path.join(ROOT, "projects/01-from-request-to-video");
@@ -71,9 +72,9 @@ test(
   { timeout: 1_200_000 },
   async () => {
     await loadEngine();
-    const project = await loadVideo(capabilities, (url) => import(url), ROOT, PROJECT);
+    const project = await loadVideo(capabilities, (url) => import(url), ROOT, PROJECT, [], [], undefined);
     if (project.music === false) throw new Error("project 01 has no music");
-    const script = narrationScript(project, texts(project, host(capabilities, ROOT)));
+    const script = narrationScript(project, texts(project, host(capabilities, ROOT, [])));
     // Chapter 1: the first chapter after the title, with its heading card and its paragraphs.
     const cues = script[1] ?? [];
     expect(cues.length).toBeGreaterThan(2);
@@ -83,7 +84,7 @@ test(
     const { narration, samples } = joinChapter(cues, speeches);
     const rate = narration.sampleRate;
 
-    const bed = loadMusicBed(await musicStems(capabilities, options, pickBed(project.music.seed)));
+    const bed = loadMusicBed(await musicStems(capabilities, options, pickBed(project.music.seed)), MUSIC_MIX);
     const timeline = { narration, waits: [], clips: [] };
 
     const spans = musicSpans(timeline).toSorted((a, b) => a.start - b.start);

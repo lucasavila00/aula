@@ -44,6 +44,7 @@ import {
   AULA_VOICE_RELEASE_PT,
   AULA_VOICE_WEIGHTS,
   AULA_VOICE_WEIGHTS_PT,
+  AULA_VOICE_RELEASE,
   aulaVoiceUrl,
   batchesOf,
   britishPhonemizer,
@@ -122,7 +123,7 @@ const raw = async (file: ModelFile): Promise<Uint8Array> =>
 /** The release's ONNX export, kept in the asset cache. */
 async function onnx(file: ModelFile, release?: string | null | undefined): Promise<Uint8Array> {
   const at = cachedAsset(ASSETS, file);
-  if (!existsSync(at)) await noDownload(aulaVoiceUrl(file, release == null ? undefined : release));
+  if (!existsSync(at)) await noDownload(aulaVoiceUrl(file, release ?? AULA_VOICE_RELEASE));
   const bytes = await raw(file);
   expect(hex(bytes)).toBe(file.sha256);
   return bytes;
@@ -139,7 +140,7 @@ test(
         weights: AULA_VOICE_WEIGHTS,
         language: "en" as const,
         cues: CUES,
-        phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys())),
+        phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys()), {}),
         onnxFile: AULA_VOICE_ONNX,
         release: undefined,
       },
@@ -149,7 +150,7 @@ test(
         weights: AULA_VOICE_WEIGHTS_PT,
         language: "pt-BR" as const,
         cues: CUES_PT,
-        phonemize: portuguesePhonemizer(new Set(KOKORO_VOCAB.keys())),
+        phonemize: portuguesePhonemizer(new Set(KOKORO_VOCAB.keys()), {}),
         onnxFile: AULA_VOICE_ONNX_PT,
         release: AULA_VOICE_RELEASE_PT,
       },
@@ -213,7 +214,7 @@ test(
           graphOptimizationLevel: parity ? "disabled" : "all",
         });
         for (const ids of calls) {
-          const ours = model.speak(Uint32Array.from(ids), options());
+          const ours = model.speak(Uint32Array.from(ids), options({}));
           const out = await session.run({
             input_ids: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
             voice: new ort.Tensor("int64", BigInt64Array.of(0n), [1]),

@@ -28,7 +28,7 @@ function findings(...moves: OpenMove[]): string[] {
       chapters: [chapter],
     }),
   );
-  return checkChapter(project, 1).diagnostics.map((d) => d.message);
+  return checkChapter(project, 1, {}).diagnostics.map((d) => d.message);
 }
 
 test("cash that leaves needs an equal liability or equity change", () => {

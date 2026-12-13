@@ -32,7 +32,7 @@ const failure = (error: Error): NarratorAnswer => ({ kind: "error", message: err
  * request and `ready` with its answer (the splash shows them). */
 export function serveNarrator(port: MessagePort, voice: PageVoice, progress: (report: NarratorProgress) => void): void {
   let first = true;
-  const post = (answer: NarratorAnswer, transfer: Transferable[] = []): void => {
+  const post = (answer: NarratorAnswer, transfer: Transferable[]): void => {
     port.postMessage(answer, transfer);
   };
   /** The requests in progress, with their voice. */
@@ -50,8 +50,8 @@ export function serveNarrator(port: MessagePort, voice: PageVoice, progress: (re
     });
     void attempt(answered).then((result) => {
       pending.delete(id);
-      if (stop.signal.aborted) post({ kind: "dropped", id });
-      else if (result._tag === "Left") post(failure(result.left));
+      if (stop.signal.aborted) post({ kind: "dropped", id }, []);
+      else if (result._tag === "Left") post(failure(result.left), []);
       else if (opening) progress({ kind: "ready" });
     });
   });

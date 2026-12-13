@@ -22,7 +22,7 @@ import type {
   ThreadCapability,
   TimerCapability,
 } from "../../aula-cli-src/src/capabilities.ts";
-import { nodePool } from "../../aula-cli-src/src/pool-node.ts";
+import { nodePool, POOL_WORKER } from "../../aula-cli-src/src/pool-node.ts";
 import { serveHarness } from "../pool-harness/serve.ts";
 
 // The browser transport of the worker pool (#939), in each browser, on the origin of `aula web`
@@ -36,7 +36,7 @@ declare global {
       nested(url: string): Promise<string>;
       dies(
         url: string,
-        task?: "die" | "dieWithCause" | null | undefined,
+        task: "die" | "dieWithCause",
       ): Promise<{ died: string; next: number; workers: number; crashes: string[] }>;
       phonon(
         url: string,
@@ -79,21 +79,25 @@ const LOCAL_ASSETS = `/${SITE_ASSETS}`;
 const WORDS = ["The", "same", "cue,", "in", "Node", "and", "in", "the", "browser."];
 
 /** The same cue in a worker thread of the CLI's pool (Node's transport), with `voice`. */
-async function nodeSpeech(voice: "aula/aula" | "phonon/maeve" = "aula/aula"): Promise<Hashed> {
+async function nodeSpeech(voice: "aula/aula" | "phonon/maeve"): Promise<Hashed> {
   const capabilities = Capabilities.create<FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability>({
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
     thread: (entry, options) => new Worker(entry, options),
     freeMemory: () => Number.POSITIVE_INFINITY,
     timer: () => ({ [Symbol.dispose]: () => undefined }),
   });
-  await using pool = nodePool(capabilities, 1);
+  await using pool = nodePool(capabilities, 1, POOL_WORKER, undefined);
   const text = { plain: WORDS, sentences: [0], sentencePause: 1 };
-  const speech = await pool.run(taskRef<typeof cue.speak>(CUE_TASK, "speak"), {
-    words: WORDS,
-    voice,
-    language: "en",
-    text,
-  });
+  const speech = await pool.run(
+    taskRef<typeof cue.speak>(CUE_TASK, "speak"),
+    {
+      words: WORDS,
+      voice,
+      language: "en",
+      text,
+    },
+    {},
+  );
   const bytes = new Uint8Array(speech.samples.buffer, speech.samples.byteOffset, speech.samples.byteLength);
   return {
     sha256: createHash("sha256").update(bytes).digest("hex"),
@@ -156,7 +160,7 @@ test("a worker that dies is replaced once, and its task fails with the reason", 
   await serveHarness(page);
   await page.goto("/pool-harness/index.html");
   await page.waitForFunction(() => "poolHarness" in window);
-  const result = await page.evaluate(async () => window.poolHarness.dies("/pool-harness/worker.js"));
+  const result = await page.evaluate(async () => window.poolHarness.dies("/pool-harness/worker.js", "die"));
   expect(result.died).toBe("the worker stopped (the worker broke)");
   expect(result.next).toBe(4);
   expect(result.workers).toBe(2);

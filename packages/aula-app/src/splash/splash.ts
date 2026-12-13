@@ -51,7 +51,7 @@ export class Splash {
 
   /** The voice row reaches `phase`; `received` of `total` bytes (null: unknown) of its weight file
    * arrived. */
-  voice(phase: VoicePhase, received = 0, total: number | null | undefined = null): void {
+  voice(phase: VoicePhase, received: number, total: number | null | undefined): void {
     this.state = withVoice(this.state, phase, received, total);
     this.draw();
   }

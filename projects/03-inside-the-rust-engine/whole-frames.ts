@@ -87,7 +87,7 @@ export default AulaChapter({
     /** A bar sits inside the outline of its play, `INSET` from each side, so that two plays never read as one bar. */
     const INSET = 0.1;
     /** An amber bar in the outline from `from` to `to`, `fill` of its width full. */
-    const bar = (y: number, from: number, to: number, fill = 1): m.Mobject => {
+    const bar = (y: number, from: number, to: number, fill: number): m.Mobject => {
       const width = (x(to) - x(from) - 2 * INSET) * fill;
       return m
         .Rectangle({ width, height: 0.3 })
@@ -97,9 +97,9 @@ export default AulaChapter({
     };
     /** The short animation keeps its length in proportion: two fifths of its share. */
     const shortBar = bar(0.2, START, MID, 2 / 5);
-    const longBar = bar(0.75, START, MID);
+    const longBar = bar(0.75, START, MID, 1);
     /** The bar of the second play, in the middle row of its own outline: not a continuation of the long bar. */
-    const secondBar = bar(0.475, MID, END);
+    const secondBar = bar(0.475, MID, END, 1);
     /** The share of one play: an amber outline over its frames, around both bars. */
     const share = (from: number, to: number): m.Mobject =>
       m

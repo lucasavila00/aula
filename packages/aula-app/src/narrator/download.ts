@@ -16,7 +16,7 @@ export async function readWithProgress(
   total: number,
   progress: (received: number, total: number) => void,
   now: () => number,
-  every = 100,
+  every: number,
 ): Promise<Uint8Array<ArrayBuffer>> {
   progress(0, total);
   if (!response.body) {
@@ -82,6 +82,7 @@ export function phononFiles(download: PhononDownload): (file: PinnedFile) => Pro
         download.progress(file, received);
       },
       () => download.now(),
+      100,
     );
     const checked = await keepAsset(store, url, bytes, file.sha256);
     if (checked._tag === "Left") throw new Error(`${file.path}: ${checked.left}`);

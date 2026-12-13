@@ -12,7 +12,7 @@ import type { Card } from "./index.ts";
 import { diagnosticOf, v8Frames } from "./run.ts";
 import { runUserCode } from "./user-code.ts";
 
-const video = (id: string, more: Partial<Parameters<typeof AulaVideo>[0]> = {}): AulaVideo =>
+const video = (id: string, more: Partial<Parameters<typeof AulaVideo>[0]>): AulaVideo =>
   AulaVideo({ id, title: say`Video`, music: false, chapters: [], ...more });
 
 const card: Card = () => undefined;
@@ -21,10 +21,10 @@ const rule = (id: string) => ({ id, options: {}, create: () => ({}) });
 const timeline = (): [] => [];
 /** A series `id` with one video, whose id is its title in lowercase. */
 const series = (id: string, title: string): AulaSeries =>
-  AulaSeries({ id, title, videos: [video(title.toLowerCase())] });
+  AulaSeries({ id, title, videos: [video(title.toLowerCase(), {})] });
 
 /** The project of the video `id` of `root`. */
-const of = (root: AulaVideo | AulaSeries, id: string, inputs: VideoInputs = EN): ResolvedVideo => {
+const of = (root: AulaVideo | AulaSeries, id: string, inputs: VideoInputs): ResolvedVideo => {
   const found = resolveVideos(root, inputs).videos.find((each) => each.id === id);
   if (found == null) throw new Error(`no video ${id}`);
   return found;
@@ -35,13 +35,13 @@ test("the videos come in the order of videos, with the nested series that hold t
     id: "root",
     title: "Root",
     videos: [
-      video("b"),
+      video("b", {}),
       AulaSeries({
         id: "inner",
         title: "Inner",
-        videos: [AulaSeries({ id: "deep", title: "Deep", videos: [video("c")] })],
+        videos: [AulaSeries({ id: "deep", title: "Deep", videos: [video("c", {})] })],
       }),
-      video("a"),
+      video("a", {}),
     ],
   });
   const { title, videos } = resolveVideos(root, EN);
@@ -62,17 +62,17 @@ test("each field comes from the video, else the nearest series, else m.theme", (
       narration: { narrator: "phonon/maeve", paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 },
     },
     videos: [
-      video("plain"),
+      video("plain", {}),
       video("own", { theme: { narration: { narrator: "phonon/hugh", paragraphPauseSeconds: 0 } } }),
       AulaSeries({
         id: "inner",
         title: "Inner",
         theme: { picture: { card: own }, narration: { narrator: "aula/aula", sentencePauseSeconds: 0.75 } },
-        videos: [video("nested")],
+        videos: [video("nested", {})],
       }),
     ],
   });
-  const plain = of(root, "plain").theme;
+  const plain = of(root, "plain", EN).theme;
   expect(plain.picture).toEqual({ ...m.theme.picture, background: "#101010", card });
   expect(plain.narration).toEqual({
     ...m.theme.narration,
@@ -82,14 +82,14 @@ test("each field comes from the video, else the nearest series, else m.theme", (
   });
   expect(plain.captions).toEqual(m.theme.captions);
   expect(plain.page).toEqual(m.theme.page);
-  const ownTheme = of(root, "own").theme;
+  const ownTheme = of(root, "own", EN).theme;
   expect(ownTheme.narration).toMatchObject({
     narrator: "phonon/hugh",
     paragraphPauseSeconds: 0,
     sentencePauseSeconds: 0.5,
   });
   expect(ownTheme.picture.card).toBe(card);
-  const nested = of(root, "nested").theme;
+  const nested = of(root, "nested", EN).theme;
   expect(nested.picture).toMatchObject({ background: "#101010", card: own });
   expect(nested.narration).toMatchObject({
     narrator: "aula/aula",
@@ -120,7 +120,7 @@ test("the font files and the words of the lexicon add up from the root down; the
       }),
     ],
   });
-  const { picture, narration } = of(root, "v").theme;
+  const { picture, narration } = of(root, "v", EN).theme;
   expect(picture.fonts.map((font) => font.file.file)).toEqual(["fonts/a.ttf", "fonts/b-video.ttf"]);
   expect(narration.lexicon).toEqual({ Phonon: { say: "foe non" }, Aula: { say: "ow la" } });
 });
@@ -132,13 +132,13 @@ test("the theme of aula.json applies under the theme parts: series parts and the
     title: "Root",
     theme: { picture: { accent: "#FF0000" } },
     videos: [
-      video("plain"),
+      video("plain", {}),
       video("own", { theme: { picture: { ink: "#333333" } } }),
       AulaSeries({
         id: "inner",
         title: "Inner",
         theme: { picture: { background: "#202020" } },
-        videos: [video("nested")],
+        videos: [video("nested", {})],
       }),
     ],
   });
@@ -160,7 +160,7 @@ test("the theme of aula.json applies under the theme parts: series parts and the
   const alone = resolveVideo(video("alone", { theme: { picture: { ink: "#333333" } } }), applied);
   expect(alone.theme.picture).toMatchObject({ background: "#101010", ink: "#333333" });
   // With no root theme, a video has only m.theme and its own part.
-  expect(resolvedVideo(video("plain-alone")).theme.picture.background).not.toBe("#101010");
+  expect(resolvedVideo(video("plain-alone", {})).theme.picture.background).not.toBe("#101010");
 });
 
 test("the rules add up from the root theme, the series and the video; the nearest part wins for one id", () => {
@@ -181,9 +181,9 @@ test("base is no longer a field: AulaVideo and AulaSeries reject it (#1433)", ()
   expect(() =>
     Reflect.apply(AulaVideo, undefined, [{ id: "v", title: say`V`, music: false, chapters: [], base: {} }]),
   ).toThrow("AulaVideo: a video has no field base");
-  expect(() => Reflect.apply(AulaSeries, undefined, [{ id: "s", title: "S", base: {}, videos: [video("v")] }])).toThrow(
-    "AulaSeries: a series has no field base",
-  );
+  expect(() =>
+    Reflect.apply(AulaSeries, undefined, [{ id: "s", title: "S", base: {}, videos: [video("v", {})] }]),
+  ).toThrow("AulaSeries: a series has no field base");
 });
 
 test("the nearest warningsAreErrors applies: the video's, else the nearest series above it, else false (#1409)", () => {
@@ -192,29 +192,29 @@ test("the nearest warningsAreErrors applies: the video's, else the nearest serie
     title: "Root",
     warningsAreErrors: true,
     videos: [
-      video("inherits"),
+      video("inherits", {}),
       video("own-off", { warningsAreErrors: false }),
       video("own-on", { warningsAreErrors: true }),
       AulaSeries({
         id: "inner",
         title: "Inner",
         warningsAreErrors: false,
-        videos: [video("nested-off"), video("nested-on", { warningsAreErrors: true })],
+        videos: [video("nested-off", {}), video("nested-on", { warningsAreErrors: true })],
       }),
-      AulaSeries({ id: "plain", title: "Plain", videos: [video("nested-inherits")] }),
+      AulaSeries({ id: "plain", title: "Plain", videos: [video("nested-inherits", {})] }),
     ],
   });
   // The video's own value wins over the series above it, false included.
-  expect(of(root, "inherits").warningsAreErrors).toBe(true);
-  expect(of(root, "own-off").warningsAreErrors).toBe(false);
-  expect(of(root, "own-on").warningsAreErrors).toBe(true);
+  expect(of(root, "inherits", EN).warningsAreErrors).toBe(true);
+  expect(of(root, "own-off", EN).warningsAreErrors).toBe(false);
+  expect(of(root, "own-on", EN).warningsAreErrors).toBe(true);
   // The nearest series above the video wins over the root series.
-  expect(of(root, "nested-off").warningsAreErrors).toBe(false);
-  expect(of(root, "nested-on").warningsAreErrors).toBe(true);
-  expect(of(root, "nested-inherits").warningsAreErrors).toBe(true);
+  expect(of(root, "nested-off", EN).warningsAreErrors).toBe(false);
+  expect(of(root, "nested-on", EN).warningsAreErrors).toBe(true);
+  expect(of(root, "nested-inherits", EN).warningsAreErrors).toBe(true);
   // No value anywhere: false, resolved by resolveVideos for a series and for a video alone.
-  expect(of(AulaSeries({ id: "s", title: "S", videos: [video("v")] }), "v").warningsAreErrors).toBe(false);
-  const alone = video("alone-warnings");
+  expect(of(AulaSeries({ id: "s", title: "S", videos: [video("v", {})] }), "v", EN).warningsAreErrors).toBe(false);
+  const alone = video("alone-warnings", {});
   expect(alone.warningsAreErrors).toBeUndefined();
   expect(resolveVideos(alone, EN).videos[0]?.warningsAreErrors).toBe(false);
   expect(resolveVideos(video("alone-on", { warningsAreErrors: true }), EN).videos[0]?.warningsAreErrors).toBe(true);
@@ -227,7 +227,7 @@ test("warningsAreErrors must be a boolean, and a video has no other field than i
     ]),
   ).toThrow("AulaVideo: warningsAreErrors must be true or false");
   expect(() =>
-    Reflect.apply(AulaSeries, undefined, [{ id: "s", title: "S", warningsAreErrors: 1, videos: [video("v")] }]),
+    Reflect.apply(AulaSeries, undefined, [{ id: "s", title: "S", warningsAreErrors: 1, videos: [video("v", {})] }]),
   ).toThrow("AulaSeries: warningsAreErrors must be true or false");
   expect(() =>
     Reflect.apply(AulaVideo, undefined, [{ id: "v", title: say`V`, music: false, chapters: [], bogus: true }]),
@@ -245,13 +245,13 @@ test("a video alone has its own part over m.theme, and no part of a series", () 
   expect(alone.warningsAreErrors).toBeUndefined();
   expect(alone.theme).toEqual({ picture: { background: "#202020" } });
   expect(only?.theme).toEqual({ ...m.theme, picture: { ...m.theme.picture, background: "#202020" } });
-  expect(resolvedVideo(video("plain")).theme).toEqual(m.theme);
+  expect(resolvedVideo(video("plain", {})).theme).toEqual(m.theme);
 });
 
 test("a font file that is not an imported file is an error of the call, with the fix", () => {
   const given = { picture: { fonts: [{ family: "C", file: "fonts/c.ttf" }] } };
   expect(() =>
-    Reflect.apply(AulaSeries, undefined, [{ id: "root", title: "Root", theme: given, videos: [video("v")] }]),
+    Reflect.apply(AulaSeries, undefined, [{ id: "root", title: "Root", theme: given, videos: [video("v", {})] }]),
   ).toThrow('AulaSeries: theme.picture.fonts[0].file: give an imported file, not the string "fonts/c.ttf"');
 });
 
@@ -280,7 +280,7 @@ test("a pause that is below 0 or not a finite number is pause-invalid at the def
           title: "S",
           // @ts-expect-error a pause is a number.
           theme: { narration: { paragraphPauseSeconds: value } },
-          videos: [video("v")],
+          videos: [video("v", {})],
         }),
     ];
     for (const make of makes) {
@@ -296,10 +296,10 @@ test("a pause that is below 0 or not a finite number is pause-invalid at the def
 test("an id is required, lowercase letters and digits in words joined by one -, for a video, a series and a chapter; a chapter is not title", () => {
   // @ts-expect-error The id is required.
   expect(() => AulaVideo({ title: say`T`, music: false, chapters: [] })).toThrow("AulaVideo: the id is required");
-  expect(() => video("Bad Id")).toThrow(
+  expect(() => video("Bad Id", {})).toThrow(
     'AulaVideo: the id "Bad Id" is not lowercase letters and digits, in words joined by one "-"',
   );
-  expect(() => AulaSeries({ id: "a--b", title: "S", videos: [video("v")] })).toThrow("in words joined by one");
+  expect(() => AulaSeries({ id: "a--b", title: "S", videos: [video("v", {})] })).toThrow("in words joined by one");
   expect(() => AulaChapter({ id: "-x", heading: say`H`, metaphor: "m", camera: "off", timeline: () => [] })).toThrow(
     "AulaChapter: the id",
   );
@@ -339,19 +339,19 @@ test("two chapters or two sibling series with one id, two videos with one id in 
   expect(() => AulaSeries({ id: "s", title: "S", videos: [series("same", "One"), series("same", "Two")] })).toThrow(
     'AulaSeries: two series have the id "same": "One" and "Two"',
   );
-  expect(() => resolveVideos(AulaSeries({ id: "s", title: "S", videos: [video("same"), video("same")] }), EN)).toThrow(
-    'AulaSeries: two videos have the id "same": "Video" and "Video"',
-  );
+  expect(() =>
+    resolveVideos(AulaSeries({ id: "s", title: "S", videos: [video("same", {}), video("same", {})] }), EN),
+  ).toThrow('AulaSeries: two videos have the id "same": "Video" and "Video"');
   // A video and a series of one list can share an id: a video id is unique among the videos.
-  const shared = AulaSeries({ id: "s", title: "S", videos: [video("same"), series("same", "Other")] });
+  const shared = AulaSeries({ id: "s", title: "S", videos: [video("same", {}), series("same", "Other")] });
   expect(resolveVideos(shared, EN).videos.map((each) => each.id)).toEqual(["same", "other"]);
   const deep = AulaSeries({
     id: "s",
     title: "S",
-    videos: [video("same"), AulaSeries({ id: "inner", title: "Inner", videos: [video("same")] })],
+    videos: [video("same", {}), AulaSeries({ id: "inner", title: "Inner", videos: [video("same", {})] })],
   });
   expect(() => resolveVideos(deep, EN)).toThrow('two videos have the id "same"');
-  const once = video("once");
+  const once = video("once", {});
   const twice = AulaSeries({
     id: "s",
     title: "S",

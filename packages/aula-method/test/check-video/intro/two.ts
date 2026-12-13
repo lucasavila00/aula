@@ -6,5 +6,5 @@ export default AulaChapter({
   heading: say`Two`,
   metaphor: "a square.",
   camera: "push-in",
-  timeline: () => [paragraph(), say`Another line that is said and shows nothing at all.`],
+  timeline: () => [paragraph({}, {}), say`Another line that is said and shows nothing at all.`],
 });

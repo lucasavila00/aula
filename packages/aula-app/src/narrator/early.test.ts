@@ -78,7 +78,7 @@ test("a language with no row of its own takes the default file and host", async 
 });
 
 test("with no rows at all, every page downloads the default file", async () => {
-  const script = voiceScript("ensha/aula-voice.avw");
+  const script = voiceScript("ensha/aula-voice.avw", {});
   expect(script).not.toContain("language===");
   const url = await fetchedUrl(script, { ...BASE, voicePt: "https://pt.example/voice/", language: "pt-BR" });
   expect(url).toBe("https://en.example/voice/ensha/aula-voice.avw");

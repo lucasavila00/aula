@@ -29,7 +29,7 @@ import type { FsCapability } from "@beff/aula-video/node";
 import { stillClock } from "../clock.ts";
 import { collectingLog, testFs } from "../capabilities.ts";
 import { preview } from "../../commands.ts";
-import { nodePool } from "../../pool-node.ts";
+import { nodePool, POOL_WORKER } from "../../pool-node.ts";
 import { createRender } from "../../render.ts";
 import project from "./index.ts";
 import { oneNarrator } from "@beff/aula-narration";
@@ -60,12 +60,12 @@ const base = Capabilities.create<
   clock: stillClock,
   env: { variables: process.env, temp: work, parallelism: 1 },
   fs: testFs,
-  log: collectingLog(out),
+  log: collectingLog(out, out),
   thread: (entry, options) => new Worker(entry, options),
   freeMemory: () => Number.POSITIVE_INFINITY,
   timer: () => ({ [Symbol.dispose]: () => undefined }),
 });
-await using pool = nodePool(base, 1);
+await using pool = nodePool(base, 1, POOL_WORKER, undefined);
 const capabilities = Capabilities.extend(
   base,
   Capabilities.create<NarratorCapability | RenderCapability>({
@@ -78,7 +78,7 @@ const capabilities = Capabilities.extend(
     render: createRender(Capabilities.create<PoolCapability>({ pool })),
   }),
 );
-const ok = await preview(capabilities, ROOT, resolvedVideo(project), `${work}/out`, ["lines-into-a-wave"]);
+const ok = await preview(capabilities, ROOT, resolvedVideo(project), `${work}/out`, ["lines-into-a-wave"], false);
 /** The peak memory of this program, in bytes. */
 function peak(): number {
   if (process.platform !== "linux") return process.resourceUsage().maxRSS * 1024;

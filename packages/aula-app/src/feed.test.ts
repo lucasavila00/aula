@@ -30,7 +30,7 @@ function audioAt(rate: number): { audio: AudioLike; sent: ToProcessor[] } {
 
 /** A chapter of 2 seconds at 10 samples a second (the narration), with its sound at `soundRate`
  * (`sound`, or silence) and the cues `cues`. */
-const chapter = (soundRate: number, cues: Cue[], sound = new Float32Array(2 * soundRate)): BuiltChapter => ({
+const chapter = (soundRate: number, cues: Cue[], sound: Float32Array<ArrayBuffer>): BuiltChapter => ({
   scene: new Uint8Array(1),
   rate: 10,
   soundRate,
@@ -119,7 +119,13 @@ describe("feed", () => {
   test("a sound at another rate than the context is an error: the page does not resample", () => {
     const { audio } = audioAt(48_000);
     expect(() => {
-      feed(audio).sync([{ title: "one", start: 0 }], [chapter(24_000, [cue(0, true)])], 1, 0, 1);
+      feed(audio).sync(
+        [{ title: "one", start: 0 }],
+        [chapter(24_000, [cue(0, true)], new Float32Array(2 * 24_000))],
+        1,
+        0,
+        1,
+      );
     }).toThrow("The sound of chapter 1 has 24000 samples a second, and the player plays 48000.");
   });
 });

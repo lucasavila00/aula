@@ -36,7 +36,7 @@ test("the views of a video: the player, and the article and the slides unless it
 test("the Markdown file of a video, resolved from the root and from each of its routes, and the MD segment is not a view (#1263)", () => {
   const target = "https://host.example/site/start-here/index.md";
   // From the site root, and from the player and the article of the same video.
-  expect(new URL(markdownHref("start-here"), "https://host.example/site/").href).toBe(target);
+  expect(new URL(markdownHref("start-here", null), "https://host.example/site/").href).toBe(target);
   expect(
     new URL(markdownHref("start-here", { video: "start-here", view: "video" }), "https://host.example/site/start-here/")
       .href,

@@ -40,7 +40,7 @@ const halves = (first: boolean, second: boolean): ReadyChapter => drawn([0, 2, f
 describe("the ready parts (#1025)", () => {
   test("a drawn chapter with audio is ready; a chapter with no drawing is not; ready chapters next to each other make one part", () => {
     const loaded = [halves(true, true), halves(true, true), undefined, halves(true, true)];
-    expect(readyParts(CHAPTERS, loaded, 16)).toEqual([
+    expect(readyParts(CHAPTERS, loaded, 16, false)).toEqual([
       { start: 0, end: 8 },
       { start: 12, end: 16 },
     ]);
@@ -48,7 +48,7 @@ describe("the ready parts (#1025)", () => {
 
   test("a cue with no sound is not ready; the silence around the cues is", () => {
     const loaded = [drawn([0.5, 1, true], [2, 1, false]), halves(false, true)];
-    expect(readyParts(CHAPTERS.slice(0, 2), loaded, 8)).toEqual([
+    expect(readyParts(CHAPTERS.slice(0, 2), loaded, 8, false)).toEqual([
       { start: 0, end: 2 },
       { start: 3, end: 4 },
       { start: 6, end: 8 },
@@ -57,14 +57,14 @@ describe("the ready parts (#1025)", () => {
 
   test("a chapter with no audio (the stems of the music load) is not ready", () => {
     const loaded = [halves(true, true), { ...halves(true, true), sound: undefined }];
-    expect(readyParts(CHAPTERS.slice(0, 2), loaded, 8)).toEqual([{ start: 0, end: 4 }]);
+    expect(readyParts(CHAPTERS.slice(0, 2), loaded, 8, false)).toEqual([{ start: 0, end: 4 }]);
   });
 
   test("a chapter that the build dropped is not ready any more", () => {
     const before = [halves(true, true), halves(true, true), halves(true, true), halves(true, true)];
-    expect(readyParts(CHAPTERS, before, 16)).toEqual([{ start: 0, end: 16 }]);
+    expect(readyParts(CHAPTERS, before, 16, false)).toEqual([{ start: 0, end: 16 }]);
     const dropped = [undefined, halves(true, true), halves(true, true), halves(true, true)];
-    expect(readyParts(CHAPTERS, dropped, 16)).toEqual([{ start: 4, end: 16 }]);
+    expect(readyParts(CHAPTERS, dropped, 16, false)).toEqual([{ start: 4, end: 16 }]);
   });
 
   test("after a pick of a voice that the build does not have yet, no part is ready", () => {
@@ -72,7 +72,7 @@ describe("the ready parts (#1025)", () => {
   });
 
   test("a cue with no sound and no length ends a part: a start before it waits for it", () => {
-    const parts = readyParts(CHAPTERS.slice(0, 1), [drawn([0, 2, true], [2, 0, false], [2, 2, true])], 4);
+    const parts = readyParts(CHAPTERS.slice(0, 1), [drawn([0, 2, true], [2, 0, false], [2, 2, true])], 4, false);
     expect(readyEnd(parts, 1)).toBe(2);
     expect(readyEnd(parts, 2)).toBe(4);
   });
@@ -81,7 +81,7 @@ describe("the ready parts (#1025)", () => {
     // Chapter 0 is ready; chapter 1 has its second cue with no sound; chapter 2 has no drawing;
     // chapter 3 is ready (a seek back to it after the build made it).
     const loaded = [halves(true, true), halves(true, false), undefined, halves(true, true)];
-    const parts = readyParts(CHAPTERS, loaded, 16);
+    const parts = readyParts(CHAPTERS, loaded, 16, false);
     expect(parts).toEqual([
       { start: 0, end: 6 },
       { start: 12, end: 16 },
@@ -97,7 +97,7 @@ describe("the ready parts (#1025)", () => {
 
   test("the part that the build makes for a position: from the end of its ready part to the next ready part, in one chapter", () => {
     const loaded = [halves(true, true), halves(true, false), undefined, halves(true, true)];
-    const parts = readyParts(CHAPTERS, loaded, 16);
+    const parts = readyParts(CHAPTERS, loaded, 16, false);
     // From a ready position: the cue with no sound after it.
     expect(makingAt(CHAPTERS, parts, 16, 1)).toEqual({ start: 6, end: 8 });
     // From a position in that cue: the whole cue.

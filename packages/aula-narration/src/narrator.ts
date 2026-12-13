@@ -37,7 +37,7 @@ export type { PhononRuntime } from "./phonon.ts";
 
 /** The phonemizer of the narrator and of the token path: misaki, in the engine, with Kokoro's
  * token table. */
-export const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
+export const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()), {});
 
 /** The text of a cue beside its words: `plain`, `sentences` and `sentencePause` of the script
  * cue. A voice that reads text (#934) speaks `plain`; aula-voice reads the phonemes of `words`.
@@ -80,7 +80,7 @@ export interface Narrator {
  * `predictAulaVoice` as it is (#1362). */
 export function narratorOf(
   weights: () => Promise<Uint8Array>,
-  phonemizeOf: Phonemize = phonemize,
+  phonemizeOf: Phonemize,
   language: NarrationLanguage,
 ): Narrator {
   let loading: Promise<AulaVoiceParts> | null | undefined = null;

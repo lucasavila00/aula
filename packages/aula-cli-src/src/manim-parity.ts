@@ -107,7 +107,7 @@ export interface ParityReport {
 
 const white = { color: m.WHITE };
 
-function sq(dx = 0): m.Mobject {
+function sq(dx: number): m.Mobject {
   const mob = m.Square({ sideLength: 2, ...white });
   return dx === 0 ? mob : mob.shift([dx, 0]);
 }
@@ -116,7 +116,7 @@ function stillOf(mob: m.Mobject): Leaf[] {
   const run = renderScene((s) => {
     s.add(mob);
     s.wait(1 / FPS);
-  });
+  }, {});
   return run.trace[0] ?? [];
 }
 
@@ -133,7 +133,7 @@ const edges: [number, number][] = [
 
 function stills(): Record<string, () => m.Mobject> {
   return {
-    Square: () => sq(),
+    Square: () => sq(0),
     Rectangle: () => m.Rectangle({ width: 4, height: 2, ...white }),
     Line: () => m.Line([-1, 0], [1, 0], white),
     Arc: () => m.Arc({ radius: 1, startAngle: 0, angle: Math.PI / 2, ...white }),
@@ -176,8 +176,8 @@ function stills(): Record<string, () => m.Mobject> {
     Cross: () => m.Cross(undefined, white),
     RightAngle: () => m.RightAngle(m.Line(m.ORIGIN, m.RIGHT), m.Line(m.ORIGIN, m.UP), white),
     DashedVMobject: () => m.DashedVMobject(m.Line([-1, 0], [1, 0], white)),
-    SurroundingRectangle: () => m.SurroundingRectangle(sq()),
-    BackgroundRectangle: () => m.BackgroundRectangle(sq()),
+    SurroundingRectangle: () => m.SurroundingRectangle(sq(0)),
+    BackgroundRectangle: () => m.BackgroundRectangle(sq(0)),
     Union: () => m.Union(sq(-0.3), sq(0.3), white),
     ArrowTriangleTip: () => m.ArrowTriangleTip(white),
     ArrowTriangleFilledTip: () => m.ArrowTriangleFilledTip(white),
@@ -196,10 +196,10 @@ function stills(): Record<string, () => m.Mobject> {
     TangentialArc: () => m.TangentialArc(m.Line(m.ORIGIN, m.RIGHT), m.Line(m.ORIGIN, m.UP), 1, white),
     TangentLine: () => m.TangentLine(m.Arc({ radius: 1, ...white }), 0.25, white),
     Angle: () => m.Angle(m.Line(m.ORIGIN, m.RIGHT), m.Line(m.ORIGIN, m.UP), white),
-    Brace: () => m.Brace(sq(), m.DOWN),
+    Brace: () => m.Brace(sq(0), m.DOWN),
     BraceBetweenPoints: () => m.BraceBetweenPoints([-1, 0], [1, 0], m.UP),
     ArcBrace: () => m.ArcBrace(),
-    Cutout: () => m.Cutout(sq(), m.Square({ sideLength: 1, ...white }).shift([0.2, 0]), white),
+    Cutout: () => m.Cutout(sq(0), m.Square({ sideLength: 1, ...white }).shift([0.2, 0]), white),
     Difference: () => m.Difference(sq(-0.3), sq(0.3), white),
     Intersection: () => m.Intersection(sq(-0.3), sq(0.3), white),
     Exclusion: () => m.Exclusion(sq(-0.3), sq(0.3), white),
@@ -207,7 +207,7 @@ function stills(): Record<string, () => m.Mobject> {
     ParametricFunction: () => m.ParametricFunction((t) => [t, t * t], { tRange: [0, 1], ...white }),
     NumberLine: () => m.NumberLine({ xRange: [-2, 2, 1], ...white }),
     Axes: () => m.Axes({ xRange: [-2, 2, 1], yRange: [-2, 2, 1], ...white }),
-    Underline: () => m.Underline(sq(), white),
+    Underline: () => m.Underline(sq(0), white),
     SampleSpace: () => m.SampleSpace(),
     Point: () => m.Point([1, 0], white),
     Graph: () => m.Graph([0, 1, 2], edges, { layout }),
@@ -215,20 +215,20 @@ function stills(): Record<string, () => m.Mobject> {
     ArrowVectorField: () => m.ArrowVectorField((p) => p, { xRange: [-1, 1, 1], yRange: [-1, 1, 1] }),
     UnitInterval: () => m.UnitInterval(white),
     NumberPlane: () => m.NumberPlane({ xRange: [-2, 2, 1], yRange: [-2, 2, 1] }),
-    shift: () => sq().shift(m.RIGHT),
-    scale: () => sq().scale(0.5),
-    rotate: () => sq().rotate(Math.PI / 2),
-    nextTo: () => sq().nextTo(m.Square({ sideLength: 1, ...white }), m.UP),
-    flip: () => sq().flip(m.UP),
+    shift: () => sq(0).shift(m.RIGHT),
+    scale: () => sq(0).scale(0.5),
+    rotate: () => sq(0).rotate(Math.PI / 2),
+    nextTo: () => sq(0).nextTo(m.Square({ sideLength: 1, ...white }), m.UP),
+    flip: () => sq(0).flip(m.UP),
   };
 }
 
 function target(): m.Mobject {
-  return sq().shift(m.RIGHT);
+  return sq(0).shift(m.RIGHT);
 }
 
 function playOf(draw: (s: m.Scene) => void): AnimFrame[] {
-  return renderScene(draw).trace.map((frame) => {
+  return renderScene(draw, {}).trace.map((frame) => {
     const leaf = frame[0];
     const p0 = leaf?.points[0];
     return leaf != null && p0 != null
@@ -239,33 +239,34 @@ function playOf(draw: (s: m.Scene) => void): AnimFrame[] {
 
 function anims(): Record<string, () => AnimFrame[]> {
   return {
-    Create: () => playOf((s) => s.play(m.Create(sq()), { runTime: 1 })),
-    FadeOut: () => playOf((s) => s.play(m.FadeOut(sq()), { runTime: 1 })),
-    Uncreate: () => playOf((s) => s.play(m.Uncreate(sq()), { runTime: 1 })),
-    GrowFromCenter: () => playOf((s) => s.play(m.GrowFromCenter(sq()), { runTime: 1 })),
-    Rotate: () => playOf((s) => s.play(m.Rotate(sq(), Math.PI / 2), { runTime: 1 })),
-    FadeIn: () => playOf((s) => s.play(m.FadeIn(sq()), { runTime: 1 })),
+    Create: () => playOf((s) => s.play(m.Create(sq(0)), { runTime: 1 })),
+    FadeOut: () => playOf((s) => s.play(m.FadeOut(sq(0)), { runTime: 1 })),
+    Uncreate: () => playOf((s) => s.play(m.Uncreate(sq(0)), { runTime: 1 })),
+    GrowFromCenter: () => playOf((s) => s.play(m.GrowFromCenter(sq(0)), { runTime: 1 })),
+    Rotate: () => playOf((s) => s.play(m.Rotate(sq(0), Math.PI / 2), { runTime: 1 })),
+    FadeIn: () => playOf((s) => s.play(m.FadeIn(sq(0)), { runTime: 1 })),
     ShrinkToCenter: () =>
       playOf((s) => {
-        const mob = sq();
+        const mob = sq(0);
         s.add(mob);
         s.play(m.ShrinkToCenter(mob), { runTime: 1 });
       }),
     ScaleInPlace: () =>
       playOf((s) => {
-        const mob = sq();
+        const mob = sq(0);
         s.add(mob);
         s.play(m.ScaleInPlace(mob, 0.5), { runTime: 1 });
       }),
-    Transform: () => playOf((s) => s.play(m.Transform(sq(), target()), { runTime: 1 })),
+    Transform: () => playOf((s) => s.play(m.Transform(sq(0), target()), { runTime: 1 })),
     // A Transform moves point by point: the boolean shape must have Manim's points in order (#471).
     TransformFromDifference: () =>
       playOf((s) => s.play(m.Transform(m.Difference(sq(-0.3), sq(0.3), white), target()), { runTime: 1 })),
-    ReplacementTransform: () => playOf((s) => s.play(m.ReplacementTransform(sq(), target()), { runTime: 1 })),
-    SpinInFromNothing: () => playOf((s) => s.play(m.SpinInFromNothing(sq()), { runTime: 1 })),
-    ClockwiseTransform: () => playOf((s) => s.play(m.ClockwiseTransform(sq(), target()), { runTime: 1 })),
-    CounterclockwiseTransform: () => playOf((s) => s.play(m.CounterclockwiseTransform(sq(), target()), { runTime: 1 })),
-    GrowFromPoint: () => playOf((s) => s.play(m.GrowFromPoint(sq(), [1, 0]), { runTime: 1 })),
+    ReplacementTransform: () => playOf((s) => s.play(m.ReplacementTransform(sq(0), target()), { runTime: 1 })),
+    SpinInFromNothing: () => playOf((s) => s.play(m.SpinInFromNothing(sq(0)), { runTime: 1 })),
+    ClockwiseTransform: () => playOf((s) => s.play(m.ClockwiseTransform(sq(0), target()), { runTime: 1 })),
+    CounterclockwiseTransform: () =>
+      playOf((s) => s.play(m.CounterclockwiseTransform(sq(0), target()), { runTime: 1 })),
+    GrowFromPoint: () => playOf((s) => s.play(m.GrowFromPoint(sq(0), [1, 0]), { runTime: 1 })),
     ApplyMatrix: () =>
       playOf((s) =>
         s.play(
@@ -274,21 +275,21 @@ function anims(): Record<string, () => AnimFrame[]> {
               [1, 0.5],
               [0, 1],
             ],
-            sq(),
+            sq(0),
           ),
           { runTime: 1 },
         ),
       ),
     MoveToTarget: () =>
       playOf((s) => {
-        const mob = sq();
+        const mob = sq(0);
         mob.generateTarget();
         mob.target?.shift(m.RIGHT);
         s.play(m.MoveToTarget(mob), { runTime: 1 });
       }),
     Restore: () =>
       playOf((s) => {
-        const mob = sq();
+        const mob = sq(0);
         mob.saveState();
         mob.shift(m.RIGHT);
         s.play(m.Restore(mob), { runTime: 1 });
@@ -794,7 +795,7 @@ export function aulaPixels(): Record<string, Uint8Array> {
     const run = renderScene((s) => {
       s.add(make());
       s.wait(1 / FPS);
-    });
+    }, {});
     out[name] = framePng(run.scene, 0);
   }
   return out;

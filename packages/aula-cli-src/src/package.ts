@@ -19,7 +19,7 @@ export const SHARED = "web/shared.json";
  * does not parse throws naming it. */
 export async function sharedFiles(
   capabilities: Capabilities<FsCapability>,
-  root: URL = PACKAGE,
+  root: URL,
 ): Promise<Readonly<Record<string, string>>> {
   const list = new URL(SHARED, root);
   if (!capabilities.fs.existsSync(list)) return {};
@@ -30,7 +30,7 @@ export async function sharedFiles(
 
 /** The URL to read the package file `file` (a path from `root`) from: the file, or the file with
  * the same bytes when the package ships it one time. */
-export function packageFile(shared: Readonly<Record<string, string>>, file: string, root: URL = PACKAGE): URL {
+export function packageFile(shared: Readonly<Record<string, string>>, file: string, root: URL): URL {
   const kept = shared[file];
   return new URL(kept == null ? file : kept, root);
 }
@@ -38,7 +38,7 @@ export function packageFile(shared: Readonly<Record<string, string>>, file: stri
 /** The version of `@beff/aula-cli`: in the npm package, its package.json is next to `dist/`; in a
  * checkout, it is the package.json of packages/aula-cli (this package is aula-cli-src). A
  * package.json that gives no string version throws naming it. */
-export async function cliVersion(capabilities: Capabilities<FsCapability>, root: URL = PACKAGE): Promise<string> {
+export async function cliVersion(capabilities: Capabilities<FsCapability>, root: URL): Promise<string> {
   const published = new URL("../package.json", root);
   const file = capabilities.fs.existsSync(published) ? published : new URL("../aula-cli/package.json", root);
   const parsed = Parsers.CliPackageJson.safeParse(JSON.parse(await capabilities.fs.readFile(file, "utf8")));

@@ -36,7 +36,7 @@ export interface VoiceScriptWeights {
  * reads at its start) and throws `ISOLATION_ERROR`: a page that stays not isolated reaches the
  * app's error handler the same way, and shows the error screen (#1315). */
 
-export function voiceScript(path: string, byLanguage: Readonly<Record<string, VoiceScriptWeights>> = {}): string {
+export function voiceScript(path: string, byLanguage: Readonly<Record<string, VoiceScriptWeights>>): string {
   // The language of the root (in the hosts element, #1429) picks the host and the path, by lookup
   // in the embedded rows. This pre-paint read cannot import the app's Beff parsers and decides
   // only where the early download starts: the app re-validates the same element with

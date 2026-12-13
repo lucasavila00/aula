@@ -134,7 +134,7 @@ export function timeChapter(cues: readonly ScriptCue[], timings: readonly Timing
 export async function inScriptOrder<T, R>(
   items: readonly T[],
   make: (item: T) => Promise<R>,
-  reading: (index: number) => void = () => undefined,
+  reading: (index: number) => void,
 ): Promise<R[]> {
   const started = items.map(make);
   // `all` handles each rejection now: a later item may fail while an earlier one is read.

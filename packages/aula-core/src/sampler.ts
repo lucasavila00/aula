@@ -324,7 +324,7 @@ export class SceneSampler implements Disposable {
 }
 
 /** The bytes of the sampler module: a file in Node, else a download. */
-async function samplerBytes(url: URL = SAMPLER_URL): Promise<Uint8Array> {
+async function samplerBytes(url: URL): Promise<Uint8Array> {
   if (url.protocol === "file:") {
     const { readFile } = await import("node:fs/promises");
     return readFile(url);
@@ -336,7 +336,7 @@ async function samplerBytes(url: URL = SAMPLER_URL): Promise<Uint8Array> {
 
 /** The sampler module, loaded from `SAMPLER_URL`. */
 export async function loadSampler(): Promise<SamplerModule> {
-  return SamplerModule.instantiate(await samplerBytes());
+  return SamplerModule.instantiate(await samplerBytes(SAMPLER_URL));
 }
 
 /** The tracks of a `RAW` segment, by their place in its data. */

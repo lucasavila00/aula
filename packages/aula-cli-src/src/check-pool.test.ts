@@ -60,7 +60,7 @@ const files = Capabilities.create<FsCapability>({ fs: testFs });
 async function checkOn(
   pool: Pool,
   folder: string,
-  includeDrafts = false,
+  includeDrafts: boolean,
 ): Promise<{ ok: boolean; out: string[]; err: string[] }> {
   const out: string[] = [];
   const err: string[] = [];
@@ -167,7 +167,7 @@ const cueKey = (request: TaskRequest): string => JSON.stringify([request.module,
 /** The cue tasks of the one-video check of `folder` on a fake pool, and its stdout. */
 async function oneVideo(folder: string): Promise<{ cues: string[]; out: string[] }> {
   const fake = fakePool(cueReply);
-  const { ok, out } = await checkOn(fake.pool, folder);
+  const { ok, out } = await checkOn(fake.pool, folder, false);
   expect(ok).toBe(true);
   return { cues: fake.sent.map(cueKey), out };
 }
@@ -187,7 +187,7 @@ test("a series: every cue of every video is in the pool before any task ends", {
   expect(second.cues.length).toBeGreaterThan(0);
 
   const fake = fakePool(() => undefined);
-  const checking = checkOn(fake.pool, SERIES);
+  const checking = checkOn(fake.pool, SERIES, false);
   await heldReaches(fake.held, all.length);
   // No task ended: the pool holds each one. Each task is one cue of the cue task module.
   expect(fake.held()).toBe(all.length);
@@ -214,7 +214,7 @@ test("a series: a cue that fails fails only its video", { timeout: 60_000 }, asy
   const fake = fakePool((request) =>
     cueKey(request) === failing ? { kind: "fail", message: "the cue failed" } : cueReply(request),
   );
-  const { ok, out, err } = await checkOn(fake.pool, SERIES);
+  const { ok, out, err } = await checkOn(fake.pool, SERIES, false);
   expect(ok).toBe(false);
   // The draft's line prints at once; the failed video prints the error of its cue and the second
   // its normal result, in completion order, each block intact.
@@ -230,7 +230,7 @@ test(
   "a series on a real pool of 1 and of 4 workers: the same lines each time, and the same as each video",
   { timeout: 300_000 },
   async () => {
-    const pool = testPool(4);
+    const pool = testPool(4, () => undefined);
     const each: string[] = [];
     for (const video of VIDEOS) {
       const { ok, out } = await checkOn(pool, video, true);
@@ -240,7 +240,11 @@ test(
     // Completion order varies with the pool, so compare the lines, not their order.
     const expected = each.toSorted().join("\n");
     for (const size of [1, 4, 1, 4]) {
-      const { ok, out } = await checkOn(testPool(size), SERIES, true);
+      const { ok, out } = await checkOn(
+        testPool(size, () => undefined),
+        SERIES,
+        true,
+      );
       expect(ok).toBe(true);
       expect(out.toSorted().join("\n")).toBe(expected);
     }

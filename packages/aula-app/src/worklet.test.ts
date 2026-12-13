@@ -15,7 +15,7 @@ const C = Math.round(CROSS * RATE);
 const BLOCK = 128;
 
 /** A processor on fake globals: `send` gives it a message, `run` renders `count` samples. */
-function processor(rate = RATE) {
+function processor(rate: number) {
   const scope = { sampleRate: rate, currentFrame: 0 };
   const received: FromProcessor[] = [];
   const listeners: ((event: MessageEvent<ToProcessor>) => void)[] = [];
@@ -79,9 +79,9 @@ const audio = (
   generation: number,
   chapters: Patch[],
   limit: number,
-  shift = 0,
-  drop: number[] = [],
-  speed = 1,
+  shift: number,
+  drop: number[],
+  speed: number,
 ): ToProcessor => ({
   kind: "audio",
   generation,
@@ -125,14 +125,14 @@ describe("the processor of the player's sound", () => {
       length,
     }));
     const expected = join(parts);
-    const { send, run, out } = processor();
+    const { send, run, out } = processor(RATE);
     let start = 0;
     const chapters = parts.map((part, index) => {
       const patch = { index, start, from: 0, samples: part.samples.slice() };
       start += part.length;
       return patch;
     });
-    send(audio(1, chapters, start / RATE));
+    send(audio(1, chapters, start / RATE, 0, [], 1));
     send({ kind: "play", id: 1, at: 0, limit: start / RATE });
     run(start + 200);
     // The gain rises in the first `F` samples and falls in the last `F` before the end: each
@@ -148,8 +148,8 @@ describe("the processor of the player's sound", () => {
     const length = 5000;
     const tone = toneOf(20, 0.5);
     const samples = chapterOf(length, 0, tone);
-    const { send, run, out } = processor();
-    send(audio(1, [{ index: 0, start: 0, from: 0, samples }], length / RATE));
+    const { send, run, out } = processor(RATE);
+    send(audio(1, [{ index: 0, start: 0, from: 0, samples }], length / RATE, 0, [], 1));
     send({ kind: "play", id: 1, at: 0, limit: length / RATE });
     run(300);
     // A pause, and a play during its fall.
@@ -172,8 +172,8 @@ describe("the processor of the player's sound", () => {
   });
 
   test("each fall and each rise is exactly `FADE` long", () => {
-    const { send, run, out } = processor();
-    send(audio(1, [level(10_000)], 10));
+    const { send, run, out } = processor(RATE);
+    send(audio(1, [level(10_000)], 10, 0, [], 1));
     send({ kind: "play", id: 1, at: 0, limit: 10 });
     run(100);
     expect(out.slice(0, F + 1)).toEqual(f32(Array.from({ length: F + 1 }, (_, i) => Math.min(i + 1, F) / F)));
@@ -195,9 +195,9 @@ describe("the processor of the player's sound", () => {
   });
 
   test("the limit: the sound is 0 exactly at the limit, it says that it stalled, and it rises again when the limit moves", () => {
-    const { send, run, out, received } = processor();
+    const { send, run, out, received } = processor(RATE);
     const limit = 500;
-    send(audio(1, [level(2000)], limit / RATE));
+    send(audio(1, [level(2000)], limit / RATE, 0, [], 1));
     send({ kind: "play", id: 1, at: 0, limit: limit / RATE });
     run(700);
     // The gain falls to reach 0 at the limit: the sample `k` before the limit has gain k / F.
@@ -208,7 +208,7 @@ describe("the processor of the player's sound", () => {
     ]);
     expect(segments(received).at(-1)).toMatchObject({ time: limit / RATE, at: limit / RATE, moving: false });
     // The narrator speaks the next cue: the limit moves, and the sound rises from the limit.
-    send(audio(1, [], 1));
+    send(audio(1, [], 1, 0, [], 1));
     run(100);
     expect(out.slice(700, 700 + F)).toEqual(f32(Array.from({ length: F }, (_, i) => (i + 1) / F)));
     expect(segments(received).at(-1)).toMatchObject({ time: 0.7, at: limit / RATE, moving: true });
@@ -217,14 +217,16 @@ describe("the processor of the player's sound", () => {
   test("new samples after the limit do not change the output before the limit", () => {
     const tone = toneOf(13, 0.4);
     const run = (patch: boolean): number[] => {
-      const it = processor();
+      const it = processor(RATE);
       const samples = chapterOf(1000, 0, (i) => (i < 600 ? tone(i) : 0));
-      it.send(audio(1, [{ index: 0, start: 0, from: 0, samples }], 0.6));
+      it.send(audio(1, [{ index: 0, start: 0, from: 0, samples }], 0.6, 0, [], 1));
       it.send({ kind: "play", id: 1, at: 0, limit: 0.6 });
       it.run(300);
       // A cue spoken after the limit: its samples from its start, and a new limit.
       if (patch)
-        it.send(audio(1, [{ index: 0, start: 0, from: 600, samples: chapterOf(400, 0, (i) => tone(i)) }], 0.6));
+        it.send(
+          audio(1, [{ index: 0, start: 0, from: 600, samples: chapterOf(400, 0, (i) => tone(i)) }], 0.6, 0, [], 1),
+        );
       it.run(300);
       return it.out;
     };
@@ -232,12 +234,12 @@ describe("the processor of the player's sound", () => {
   });
 
   test("a new generation: a cross-fade of `CROSS` at the position", () => {
-    const { send, run, out, received } = processor();
-    send(audio(1, [level(5000)], 5));
+    const { send, run, out, received } = processor(RATE);
+    send(audio(1, [level(5000)], 5, 0, [], 1));
     send({ kind: "play", id: 1, at: 0, limit: 5 });
     run(200);
     // An edit: the chapter's samples are 0.5 now, from the same position.
-    send(audio(2, [{ index: 0, start: 0, from: 0, samples: new Float32Array(5000).fill(0.5) }], 5));
+    send(audio(2, [{ index: 0, start: 0, from: 0, samples: new Float32Array(5000).fill(0.5) }], 5, 0, [], 1));
     run(200);
     const cross = out.slice(200, 200 + C + 1);
     expect(cross).toEqual(
@@ -252,12 +254,12 @@ describe("the processor of the player's sound", () => {
   });
 
   test("a new generation that moves the timeline: the position moves with it", () => {
-    const { send, run, out, received } = processor();
-    send(audio(1, [{ index: 0, start: 0, from: 0, samples: chapterOf(3000, 0, ramp) }], 3));
+    const { send, run, out, received } = processor(RATE);
+    send(audio(1, [{ index: 0, start: 0, from: 0, samples: chapterOf(3000, 0, ramp) }], 3, 0, [], 1));
     send({ kind: "play", id: 1, at: 0, limit: 3 });
     run(300);
     // A chapter of 1 s before the position is drawn: the same chapter is at 1 s now.
-    send(audio(2, [{ index: 1, start: 1000, from: 0, samples: chapterOf(3000, 0, ramp) }], 4, 1));
+    send(audio(2, [{ index: 1, start: 1000, from: 0, samples: chapterOf(3000, 0, ramp) }], 4, 1, [], 1));
     run(300);
     // The same samples: the cross-fade of the two generations makes no change.
     for (let i = 300; i < 600; i++) expect(out[i]).toBeCloseTo(ramp(i), 6);
@@ -266,9 +268,18 @@ describe("the processor of the player's sound", () => {
 
   test("the clock: each segment gives the exact sample that the processor played at each frame", () => {
     // The value of each sample is its index: the output says the position.
-    const { send, run, out, received } = processor();
+    const { send, run, out, received } = processor(RATE);
     const total = 4000;
-    send(audio(1, [{ index: 0, start: 0, from: 0, samples: chapterOf(total, 0, (i) => i / 4096) }], total / RATE));
+    send(
+      audio(
+        1,
+        [{ index: 0, start: 0, from: 0, samples: chapterOf(total, 0, (i) => i / 4096) }],
+        total / RATE,
+        0,
+        [],
+        1,
+      ),
+    );
     send({ kind: "play", id: 1, at: 0, limit: total / RATE });
     run(500);
     send({ kind: "pause", id: 2 });
@@ -298,7 +309,7 @@ describe("the processor of the player's sound", () => {
   test("at speed 2 a chapter plays in half its real time: the clock moves 2 video seconds a second, at the sample of the position", () => {
     // A chapter of 4 video seconds at speed 2: its stretched sound has 2000 samples, whose value
     // says their index. Its next chapter starts at video second 4: sample 2000.
-    const { send, run, out, received } = processor();
+    const { send, run, out, received } = processor(RATE);
     const stretched = 2000;
     send(
       audio(
@@ -332,9 +343,9 @@ describe("the processor of the player's sound", () => {
   });
 
   test("a new speed is a new generation: a cross-fade at the same video second", () => {
-    const { send, run, out, received } = processor();
+    const { send, run, out, received } = processor(RATE);
     // The same sound at speed 1 (4000 samples of value 0.5) and at speed 2 (2000 samples of 0.5).
-    send(audio(1, [{ index: 0, start: 0, from: 0, samples: chapterOf(4000, 0, () => 0.5) }], 4));
+    send(audio(1, [{ index: 0, start: 0, from: 0, samples: chapterOf(4000, 0, () => 0.5) }], 4, 0, [], 1));
     send({ kind: "play", id: 1, at: 0, limit: 4 });
     run(1000);
     send(audio(2, [{ index: 0, start: 0, from: 0, samples: chapterOf(2000, 0, () => 0.5) }], 4, 0, [], 2));
@@ -360,9 +371,9 @@ describe("the processor of the player's sound", () => {
   });
 
   test("a play at another place: each segment of the play is at its place, also the stop of the fall before it", () => {
-    const { send, run, received } = processor();
+    const { send, run, received } = processor(RATE);
     const total = 4000;
-    send(audio(1, [level(total)], total / RATE));
+    send(audio(1, [level(total)], total / RATE, 0, [], 1));
     send({ kind: "play", id: 1, at: 0, limit: total / RATE });
     run(500);
     send({ kind: "play", id: 2, at: 2, limit: total / RATE });
@@ -380,14 +391,14 @@ describe("the processor of the player's sound", () => {
   });
 
   test("a dropped chapter plays its tail under the position to its end", () => {
-    const { send, run, out } = processor();
+    const { send, run, out } = processor(RATE);
     const first = { index: 0, start: 0, from: 0, samples: chapterOf(100, 100, () => 0.25) };
     const second = { index: 1, start: 100, from: 0, samples: chapterOf(300, 0, () => 0.5) };
-    send(audio(1, [first, second], 0.4));
+    send(audio(1, [first, second], 0.4, 0, [], 1));
     send({ kind: "play", id: 1, at: 0.15, limit: 0.4 });
     run(20);
     // The build drops chapter 0: its tail plays on under chapter 1.
-    send(audio(1, [], 0.4, 0, [0]));
+    send(audio(1, [], 0.4, 0, [0], 1));
     run(100);
     expect(out.slice(20, 50)).toEqual(Array.from({ length: 30 }, () => 0.75));
     expect(out.slice(60, 100)).toEqual(Array.from({ length: 40 }, () => 0.5));
@@ -396,7 +407,7 @@ describe("the processor of the player's sound", () => {
   test("audio at another rate than the output is an error: the processor does not resample", () => {
     const { send } = processor(3 * RATE);
     expect(() => {
-      send(audio(1, [level(100)], 0.1));
+      send(audio(1, [level(100)], 0.1, 0, [], 1));
     }).toThrow("The sound has 1000 samples a second, and the audio context plays 3000.");
   });
 });

@@ -146,7 +146,7 @@ test.beforeAll(async ({ browser }) => {
       port: MessagePort | null | undefined = null;
       /** The messages before the port. */
       early: unknown[] = [];
-      post(data: unknown, transfer: Transferable[] = []): void {
+      post(data: unknown, transfer: Transferable[]): void {
         if (this.port) this.port.postMessage(data, transfer);
         else this.early.push(data);
       }
@@ -165,7 +165,7 @@ test.beforeAll(async ({ browser }) => {
         void window.fakeNarrator(words).then((answer) => {
           window.speakTimes.answered.push(window.performance.now());
           if ("error" in answer) {
-            this.post({ kind: "error", message: answer.error, stack: "" });
+            this.post({ kind: "error", message: answer.error, stack: "" }, []);
             return;
           }
           const samples = new Float32Array(answer.samples);
@@ -942,7 +942,7 @@ const oldPage = (): string => builtPage().replace(`./assets/${buildId()}/index.j
  * inline script's fetch of the page (`checks`). */
 async function countingPage(browser: Browser): Promise<{ other: Page; documents: Request[]; checks: string[] }> {
   const other = await newHostedPage(browser);
-  await fakeNarrator(other, idleNarrators);
+  await fakeNarrator(other, idleNarrators, 0);
   const documents: Request[] = [];
   const checks: string[] = [];
   other.on("request", (request) => {

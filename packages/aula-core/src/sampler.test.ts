@@ -65,7 +65,7 @@ function fills(frame: FrameCommands): Fill[] {
 test("an error in the scope of a sampler frees the sampler", async () => {
   const run = renderScene((s) => {
     s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
-  });
+  }, {});
   const module = await loadSampler();
   let kept: SceneSampler | undefined | null;
   const sample = (): void => {
@@ -82,12 +82,12 @@ test("an error in the scope of a sampler frees the sampler", async () => {
 test("a slide frame splits in two: its picture scaled into the top, its text in a solid band (#1262, #1311)", async () => {
   const picture = renderScene((s) => {
     s.play(m.FadeIn(m.Circle({ radius: 1, color: "#FF0000" })), { runTime: 1 });
-  });
+  }, {});
   // The text scene centres its text (as `slideTextScene` does); the sampler moves it into the band.
   const text = renderScene((s) => {
     s.add(m.Text("Hello", { color: m.WHITE }));
     s.wait(0.1);
-  });
+  }, {});
   const module = await loadSampler();
   using pic = module.load(picture.scene);
   using words = module.load(text.scene);

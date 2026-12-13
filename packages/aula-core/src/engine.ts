@@ -1228,7 +1228,7 @@ class MobjectClass {
   }
   /** Moves the critical point in `direction` to the frame edge, `buff` inside (Manim
    * `align_on_border`). */
-  alignOnBorder(direction: Point, buff = MED_LARGE_BUFF): this {
+  alignOnBorder(direction: Point, buff: number): this {
     const here = this.getCriticalPoint(direction);
     const v = [0, 1].map((k) => {
       const d = direction[k] ?? 0;
@@ -2812,8 +2812,8 @@ export function engineAnimation<T extends Animation>(
     shift?: Point | null | undefined;
     scale?: number | null | undefined;
     pathFunc?: PathFunc | null | undefined;
-  } = {},
-  defaults: EngineDefaults = {},
+  },
+  defaults: EngineDefaults,
 ): T {
   made = {
     handle,
@@ -2872,7 +2872,7 @@ function configure(a: Animation, o: AnimationOptions & { pathArc?: number | null
 
 function builder(m: Mobject): AnimationBuilder {
   const target = m.copy();
-  const animation = engineAnimation(Animation, engine.animateTo(raw(m), raw(target)), m);
+  const animation = engineAnimation(Animation, engine.animateTo(raw(m), raw(target)), m, {}, {});
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a Proxy has the type of its target; the traps make it a builder
   const self = new Proxy(() => undefined, {
     apply(_t, _this, args: unknown[]) {
@@ -2994,8 +2994,8 @@ class Tracker {
     const t = this.#raw;
     let options: AnimationOptions = {};
     const methods: TrackerMethods = {
-      setValue: (value) => engineAnimation(Animation, t.animateTo(value), undefined, options),
-      incrementValue: (delta) => engineAnimation(Animation, t.animateBy(delta), undefined, options),
+      setValue: (value) => engineAnimation(Animation, t.animateTo(value), undefined, options, {}),
+      incrementValue: (delta) => engineAnimation(Animation, t.animateBy(delta), undefined, options, {}),
     };
     const call = (opts: AnimationOptions): TrackerMethods => {
       options = opts;
@@ -3026,7 +3026,7 @@ export interface StyleOptions {
 }
 
 /** `m` with the style options applied, in Manim's order. */
-export function styled<T extends Mobject>(m: T, style: StyleOptions = {}): T {
+export function styled<T extends Mobject>(m: T, style: StyleOptions): T {
   if (style.color != null) raw(m).setColor(style.color, true);
   raw(m).setFill(
     style.fillColor == null ? undefined : style.fillColor,
@@ -3043,7 +3043,7 @@ export function styled<T extends Mobject>(m: T, style: StyleOptions = {}): T {
 }
 
 /** A new shape with the style options applied, in Manim's order. */
-function shape(make: () => RawMobject, style: StyleOptions = {}): Mobject {
+function shape(make: () => RawMobject, style: StyleOptions): Mobject {
   return styled(wrap(make()), style);
 }
 
@@ -3702,7 +3702,7 @@ export function flatPoints(items: readonly Points[]): Point[] {
  * `m.VMobject().setPointsAsCorners(points)` (Manim). */
 export function polyline(...args: (Points | StyleOptions)[]): Mobject {
   const [items, style] = split<Points, StyleOptions>(args);
-  return shape(() => engine.polyline(flatPoints(items)), style == null ? undefined : style);
+  return shape(() => engine.polyline(flatPoints(items)), style ?? {});
 }
 export function CubicBezier(
   startAnchor: Point,
@@ -3839,7 +3839,7 @@ export function alwaysRedraw(func: () => Mobject): Mobject {
   const id = register(() => {
     redraw(func);
   });
-  return shape(() => engine.alwaysRedraw(id));
+  return shape(() => engine.alwaysRedraw(id), {});
 }
 
 // --- chapters --------------------------------------------------------------------------
@@ -4116,7 +4116,7 @@ export interface ParagraphOptions {
  * under the paragraph, and that the rules of the theme read (`theme.ruleSet`, the `paragraph`
  * hook). `options.lead` starts each move of the paragraph a little before its words; a framework
  * sets it (`@beff/aula-method` gives 0.1 s). */
-export function paragraph(notes: Notes = {}, options: ParagraphOptions = {}): TimelineItem {
+export function paragraph(notes: Notes, options: ParagraphOptions): TimelineItem {
   const lead = options.lead ?? 0;
   return item("paragraph", (call) => ({ kind: "paragraph", call, notes, lead }));
 }
@@ -4899,7 +4899,7 @@ const reportOf = (handle: RawChapter, slides: boolean): Diagnostic[] =>
 function finished(
   handle: RawChapter,
   theme: Pick<Theme, "page" | "ruleSet">,
-  files: readonly Diagnostic[] = [],
+  files: readonly Diagnostic[],
   chapter?: ChapterFacts | null | undefined,
 ): ChapterRun {
   handle.finish();
@@ -4972,7 +4972,7 @@ export function drawTitle(title: string, theme: Theme, slot: ChapterSlot, at: Lo
     ),
   );
   playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme });
-  return finished(handle, theme);
+  return finished(handle, theme, [], undefined);
 }
 
 /** One leaf of one frame of a scene, in frame units, y up. */

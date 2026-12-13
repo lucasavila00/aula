@@ -90,7 +90,7 @@ test("the slides of a video: the title, each chapter card, then each paragraph",
 
 test("a paragraph's text wraps at spaces", () => {
   expect(wrapSlideText("A dot appears. It then moves right.", 20)).toBe("A dot appears. It\nthen moves right.");
-  expect(wrapSlideText("One.")).toBe("One.");
+  expect(wrapSlideText("One.", slideWrapChars(SLIDE_TEXT_MAX_FONT_SIZE))).toBe("One.");
 });
 
 test("the wrap follows the width and the size (#1349)", () => {

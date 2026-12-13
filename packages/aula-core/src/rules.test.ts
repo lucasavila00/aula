@@ -31,7 +31,7 @@ function video(ruleSet: readonly Rule[]): ResolvedVideo {
     metaphor: "a sheet",
     camera: "off",
     timeline: () => [
-      paragraph({ topic: "a label" }),
+      paragraph({ topic: "a label" }, {}),
       say`A label fades in.`,
       show`a label fades in``25%`((s) => {
         s.play(m.FadeIn(m.Text("label", { fontSize: 24 })));
@@ -71,7 +71,7 @@ const lines = (
 
 test("aula check calls play after each animation, paragraph after its last move and chapter at its end", () => {
   // The card's plays come first: the heading and its number, then the move of the chapter.
-  const found = lines(checkChapter(video([every]), 1).diagnostics);
+  const found = lines(checkChapter(video([every]), 1, {}).diagnostics);
   expect(found.filter((f) => !f.includes("play"))).toEqual([
     "warning every-hook 11: paragraph 0 of chapter 1: a label",
     "warning every-hook 7: chapter Rules",
@@ -81,7 +81,7 @@ test("aula check calls play after each animation, paragraph after its last move 
 
 test("the clock calls timedMove for each move and timedChapter for the chapter", () => {
   const project = video([every]);
-  const text = readChapter(project, 1).value;
+  const text = readChapter(project, 1, {}).value;
   if (text == null) throw new Error("the chapter did not read");
   const narration = estimateNarration(narrationScript(project, [text])[1] ?? [], "en");
   expect(lines(renderChapter(project, 1, { narration, lint: true }).diagnostics)).toEqual([
@@ -102,7 +102,7 @@ test("a rule gives its severity; a finding at one place with one message is one 
       },
     }),
   };
-  const found = checkChapter(video([twice]), 1).diagnostics;
+  const found = checkChapter(video([twice]), 1, {}).diagnostics;
   expect(found.map((d) => [d.severity, d.code, d.message, d.hint])).toEqual([["error", "twice", "one", "fix it"]]);
 });
 
@@ -116,7 +116,7 @@ test("a hook that throws is an error at the line of the hook, and the other rule
       },
     }),
   };
-  const found = lines(checkChapter(video([throws, every]), 1).diagnostics);
+  const found = lines(checkChapter(video([throws, every]), 1, {}).diagnostics);
   expect(found).toContain("error rule-threw 11: the rule throws threw in its paragraph hook: no notes");
   expect(found).toContain("warning every-hook 7: chapter Rules");
 });
@@ -132,8 +132,8 @@ test("the options of a rule go to create", () => {
       },
     }),
   };
-  expect(checkChapter(video([sized]), 1).diagnostics.map((d) => d.message)).toEqual(["label < 100"]);
-  expect(checkChapter(video([{ ...sized, options: { least: 10 } }]), 1).diagnostics).toEqual([]);
+  expect(checkChapter(video([sized]), 1, {}).diagnostics.map((d) => d.message)).toEqual(["label < 100"]);
+  expect(checkChapter(video([{ ...sized, options: { least: 10 } }]), 1, {}).diagnostics).toEqual([]);
 });
 
 test("the series hook gets the videos of the folder", () => {

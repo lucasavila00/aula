@@ -47,7 +47,7 @@ const chapterRows = (page: Page): Locator => page.getByRole("list", { name: "Cha
 
 /** Opens the page, with the first video chosen and its first picture drawn. */
 async function open(page: Page): Promise<void> {
-  await fakeNarrator(page, clickBrowser);
+  await fakeNarrator(page, clickBrowser, 0);
   await page.goto("/");
   await expect(page.locator("main")).toHaveAttribute("data-playback", /^(paused|idle)$/);
   await expect(picture(page)).toBeVisible({ timeout: 60_000 });
@@ -95,7 +95,7 @@ async function viewSwitch(page: Page, height: number): Promise<void> {
 
 /** Opens the article of the chosen video with the switch (#1261), checks that it has no sideways
  * scroll, and goes back to the player. */
-async function article(page: Page, check: () => Promise<void> = () => Promise.resolve()): Promise<void> {
+async function article(page: Page, check: () => Promise<void>): Promise<void> {
   await page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: "Article" }).click();
   await expect(page).toHaveURL(/\/article\/(#.*)?$/);
   await expect(page.getByRole("main").getByRole("heading", { level: 2 }).first()).toBeVisible();
@@ -154,7 +154,7 @@ async function tabsAndPanel(page: Page, control: number): Promise<void> {
  * directly under it, the title block, the tab bar and the panel, from the top, with no horizontal
  * scroll. No header: the player is at the top of the page. The picture has the shape of the scene,
  * but in the short layout (`shaped` false). */
-async function oneColumn(page: Page, shaped = true): Promise<Awaited<ReturnType<typeof parts>>> {
+async function oneColumn(page: Page, shaped: boolean): Promise<Awaited<ReturnType<typeof parts>>> {
   const found = await parts(page);
   await expect(page.locator(".site-header")).toHaveCount(0);
   expect(found.player.y + found.player.height).toBeLessThanOrEqual(found.playlist.y);
@@ -346,7 +346,7 @@ test.describe("on a phone, 390 × 844, with touch", () => {
     await open(page);
 
     await test.step("one column, edge to edge: the player, the title block, the tab bar and the panel; the page does not scroll, and the panel goes to the bottom", async () => {
-      const found = await oneColumn(page);
+      const found = await oneColumn(page, true);
       expect(found.player).toMatchObject({ x: 0, y: 0, width: 390 });
       await fillsViewport(page);
     });
@@ -366,7 +366,7 @@ test.describe("on a phone, 390 × 844, with touch", () => {
       await viewSwitch(page, 44);
       await page.setViewportSize({ width: 360, height: 844 });
       await viewSwitch(page, 44);
-      await article(page);
+      await article(page, () => Promise.resolve());
       await page.setViewportSize({ width: 390, height: 844 });
     });
 
@@ -421,7 +421,7 @@ test.describe("on a phone, 390 × 844, with touch", () => {
       await noScroll(page, "turned");
       await page.setViewportSize({ width: 390, height: 844 });
       await expect.poll(async () => (await box(player(page))).width).toBe(390);
-      await oneColumn(page);
+      await oneColumn(page, true);
       await fillsViewport(page);
     });
 
@@ -438,7 +438,7 @@ test.describe("on a tablet, 768 × 1024, with touch", () => {
     await open(page);
 
     await test.step("one column, centered, as wide as the player; the player as high as the viewport allows", async () => {
-      const found = await oneColumn(page);
+      const found = await oneColumn(page, true);
       const { x, width } = found.player;
       // 768 px wide less 48 px: the width, not the height of the viewport, limits the player.
       expect(width).toBe(720);

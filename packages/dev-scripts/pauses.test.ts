@@ -70,9 +70,9 @@ async function paragraphs() {
     metaphor: "a vault",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`The bank keeps a part of the money. It lends the rest to other people.`,
-      paragraph(),
+      paragraph({}, {}),
       say`A loan becomes a new deposit. So the money supply grows.`,
     ],
   });

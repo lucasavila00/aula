@@ -91,7 +91,7 @@ export function fit(
     search = 0,
     from = 0,
     to = reference.length,
-  }: { search?: number | null | undefined; from?: number | null | undefined; to?: number | null | undefined } = {},
+  }: { search?: number | null | undefined; from?: number | null | undefined; to?: number | null | undefined },
 ): Fit {
   const span = search ?? 0;
   const start = from ?? 0;

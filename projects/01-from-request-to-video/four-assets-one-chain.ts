@@ -48,7 +48,7 @@ function sayTile(center: m.Point): m.Mobject {
 }
 
 /** An amber note tile at `center`: its body and the empty socket at its right. */
-function noteTile(center: m.Point, height = 0.5): { group: m.Mobject; socket: m.Point } {
+function noteTile(center: m.Point, height: number): { group: m.Mobject; socket: m.Point } {
   const [x, y] = center;
   const body = m
     .RoundedRectangle({ width: 1.7, height, cornerRadius: 0.06 })
@@ -123,7 +123,7 @@ export default AulaChapter({
     tags.shift([0, 1.15]);
 
     const nt1 = noteTile([TX[2] ?? 0, TY + 0.45], 0.75);
-    const nt2 = noteTile([TX[2] ?? 0, TY - 0.45]);
+    const nt2 = noteTile([TX[2] ?? 0, TY - 0.45], 0.5);
     const picture = framedPicture(nt1.group.getCenter());
     const ring = m
       .Ellipse({ width: 3.1, height: 2.75 })
@@ -139,7 +139,7 @@ export default AulaChapter({
       .moveTo(pieC);
 
     const at1 = noteTile([TX[3] ?? 0, TY + 0.45], 0.75);
-    const at2 = noteTile([TX[3] ?? 0, TY - 0.45]);
+    const at2 = noteTile([TX[3] ?? 0, TY - 0.45], 0.5);
     const plugs = [at1.socket, at2.socket].map((c) => plug([c[0] + 0.85, c[1]]));
 
     const lookFrame = m

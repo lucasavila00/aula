@@ -61,13 +61,13 @@ export default AulaChapter({
     barChart.scale(0.55).moveTo([-0.4, -1.7]);
 
     return [
-      paragraph(),
+      paragraph({}, {}),
       say`Every text of the page uses the family of the project.`,
       show`a title, text lines and numbers fade in on the left``25%`((s) => {
         s.play(m.FadeIn(title), m.FadeIn(top));
       }),
 
-      paragraph(),
+      paragraph({}, {}),
       say`The code, the table, the formulas and the charts use it too.`,
       show`code, a table, formulas, a list and charts fade in``50%`((s) => {
         s.play(m.FadeIn(code), m.FadeIn(table), m.FadeIn(numberLine), m.FadeIn(right), m.FadeIn(barChart));

@@ -398,7 +398,7 @@ class Build {
   /** Keeps the drawing of each chapter of `chapters` (all by default) for its picture only
    * (`BuiltChapter.stale`): its mixer goes, and it has no sound and no spoken cue. The next drawing
    * of the chapter takes its place. */
-  hold(chapters: readonly number[] = this.drawings.map((_, index) => index)): void {
+  hold(chapters: readonly number[]): void {
     this.drawings.forEach((drawing, index) => {
       if (!drawing || drawing.stale || !chapters.includes(index)) return;
       drawing.mixer?.[Symbol.dispose]();
@@ -432,7 +432,7 @@ class Build {
   }
 
   /** The chapter of the position, and the position in seconds of the build's timeline. */
-  position(starts: readonly number[] = this.seconds()): { chapter: number; at: number } {
+  position(starts: readonly number[]): { chapter: number; at: number } {
     const chapter = Math.min(Math.max(this.place.chapter, 0), Math.max(0, this.script.length - 1));
     const start = starts[chapter] ?? 0;
     const length = Math.max(0, (starts[chapter + 1] ?? start) - start);
@@ -440,7 +440,7 @@ class Build {
   }
 
   /** Each chapter as the window sees it (`WindowSpan`). */
-  spans(starts: readonly number[] = this.seconds()): WindowSpan[] {
+  spans(starts: readonly number[]): WindowSpan[] {
     return this.script.map((_, index) => {
       const start = starts[index] ?? 0;
       const end = starts[index + 1] ?? start;
@@ -1018,7 +1018,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     // Another voice, or other pauses or another mix: the old sound stops at once, and the player
     // waits for the new one. The old drawings keep their picture until the chapters are drawn
     // again.
-    if (voice !== build.voice || tuned !== build.tuned) build.hold();
+    if (voice !== build.voice || tuned !== build.tuned) build.hold(build.drawings.map((_, index) => index));
     if (voice !== build.voice) build.totals = { spent: 0, spoken: 0 };
     build.voice = voice;
     build.tuned = tuned;

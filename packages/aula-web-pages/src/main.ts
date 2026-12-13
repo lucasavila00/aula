@@ -4,7 +4,16 @@
 // its router (aula-app's src/pages/router.ts) gives each view of each video its URL, and a move
 // between them does not load the page again, so the engine and the narrator start one time.
 
-import { appRouter, mountPages, siteFiles, siteRoot, siteRouter, startApp, type Platform } from "aula-app";
+import {
+  appRouter,
+  createBrowserHistory,
+  mountPages,
+  siteFiles,
+  siteRoot,
+  siteRouter,
+  startApp,
+  type Platform,
+} from "aula-app";
 
 // The site root, before the URL changes: a page of a video (`<video>/index.html`) has a
 // `<base href>` at the root. The downloads resolve against it, because the URL can change to a
@@ -35,7 +44,7 @@ const files = siteFiles(
 
 // The router reads the URL of the page; each view reads the loaded video (#1283). It keeps a
 // restored scroll in full on this window (`keepRestoredScroll` of aula-app's router.ts).
-const router = siteRouter(root, undefined, window);
+const router = siteRouter(root, createBrowserHistory(), window);
 
 const shell = startApp(
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the window is the platform; its audio constructors take no null, the platform's callers pass null for absent options, which the constructors read as absent

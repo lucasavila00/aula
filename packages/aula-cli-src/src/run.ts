@@ -144,10 +144,7 @@ export function fileArgument(cwd: string, value: string, options: FileArgumentOp
 export function exportFormat(values: ReadonlyMap<string, number | string>): VideoFormat {
   const resolution = values.get("--resolution");
   const fps = values.get("--fps");
-  return videoFormat(
-    typeof resolution === "number" ? resolution : undefined,
-    typeof fps === "number" ? fps : undefined,
-  );
+  return videoFormat(typeof resolution === "number" ? resolution : 720, typeof fps === "number" ? fps : 60);
 }
 
 /** The text of `--notice`, or undefined without it: one line that is not empty. */
@@ -182,8 +179,8 @@ export async function run(
   command: string,
   project: ResolvedVideo,
   rest: readonly string[],
-  flags: ReadonlySet<string> = new Set(),
-  values: ReadonlyMap<string, number | string> = new Map(),
+  flags: ReadonlySet<string>,
+  values: ReadonlyMap<string, number | string>,
 ): Promise<boolean> {
   const [first = "", ...more] = rest;
   switch (command) {

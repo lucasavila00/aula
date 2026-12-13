@@ -37,5 +37,5 @@ test("the engine's misaki gives Python misaki's phonemes, byte for byte", { time
 
 test("phonemize reads empty and whitespace-only text as nothing", async () => {
   await loadEngine();
-  expect(["", " ", "\n\t "].map((text) => phonemize(text))).toEqual(["", "", ""]);
+  expect(["", " ", "\n\t "].map((text) => phonemize(text, {}))).toEqual(["", "", ""]);
 });

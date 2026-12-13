@@ -6,7 +6,7 @@ export default AulaChapter({
   metaphor: "a formula",
   camera: "off",
   timeline: () => [
-    paragraph(),
+    paragraph({}, {}),
     say`Words.`,
     show`a formula``25%`((s) => {
       s.add(m.MathTex("a^2", "+", "\\frac{b}"));

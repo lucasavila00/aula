@@ -48,7 +48,7 @@ export default AulaChapter({
   timeline: () => {
     const BOX: m.Point = [-0.8, 0.2];
     const box = frameBox(2.6, 1.8, kit.LIAB, 0.16).moveTo(BOX);
-    const boxName = label("renderer", kit.LIAB).nextTo(box, m.UP, { buff: 0.12 });
+    const boxName = label("renderer", kit.LIAB, 22).nextTo(box, m.UP, { buff: 0.12 });
     const sampler = label("sampler", kit.INK, 20).moveTo([BOX[0], BOX[1] + 0.35]);
     const vello = label("vello_cpu", kit.INK, 20).moveTo([BOX[0], BOX[1] - 0.35]);
 
@@ -61,7 +61,7 @@ export default AulaChapter({
         .moveTo([-5.0, 0.15 - i * 0.36]),
     );
     const layers = m.VGroup(...bars);
-    const layersName = label("scene", kit.DIM).nextTo(layers, m.UP, { buff: 0.15 });
+    const layersName = label("scene", kit.DIM, 22).nextTo(layers, m.UP, { buff: 0.15 });
 
     // The frame tag under the box, and the pixel grids at the right.
     let tag = frameTag(12).moveTo([-5.0, -1.45]);

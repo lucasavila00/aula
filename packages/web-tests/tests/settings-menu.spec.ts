@@ -102,7 +102,7 @@ test.beforeAll(async ({ browser }) => {
   const [narrowest] = WIDTHS;
   if (!narrowest) throw new Error("no width");
   await page.setViewportSize(narrowest.viewport);
-  await fakeNarrator(page, clickBrowser);
+  await fakeNarrator(page, clickBrowser, 0);
   await page.goto("/");
 });
 

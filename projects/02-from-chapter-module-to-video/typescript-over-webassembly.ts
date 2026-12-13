@@ -62,7 +62,7 @@ export default AulaChapter({
       .setStroke(GREY, { width: 0 })
       .setFill(GREY, { opacity: 0.45 })
       .moveTo([WALL_X - 0.22, MID_Y]);
-    const jcoName = label("jco", GREY).nextTo(jco, m.UP, { buff: 0.12 });
+    const jcoName = label("jco", GREY, 22).nextTo(jco, m.UP, { buff: 0.12 });
     const ts = box("TypeScript", HOST, { width: 7, height: SIDE_H });
     ts.group.shift(m.sub([-3, MID_Y], ts.frame.getCenter()));
     const engine = box("Rust engine", ENGINE, { width: 5, height: SIDE_H, fill: 0.16 });
@@ -165,8 +165,8 @@ export default AulaChapter({
           showBody = showTile.body;
           // The move function stays on the TypeScript side, in its socket: only the tiles and their tags cross.
           kept = m.VGroup(...(showTile.socket ? [showTile.socket] : []), ...(showTile.plug ? [showTile.plug] : []));
-          const sayTag = tag("chapter.ts:12").nextTo(sayTile.body, m.RIGHT, { buff: 0.9 });
-          showTag = tag("chapter.ts:13").nextTo(showTile.body, m.RIGHT, { buff: 0.9 });
+          const sayTag = tag("chapter.ts:12", 16).nextTo(sayTile.body, m.RIGHT, { buff: 0.9 });
+          showTag = tag("chapter.ts:13", 16).nextTo(showTile.body, m.RIGHT, { buff: 0.9 });
           const crossing = m.VGroup(sayGroup, sayTag, showBody, showTag);
           tiles = crossing;
           s.play(m.FadeIn(crossing), m.FadeIn(kept));
@@ -252,7 +252,7 @@ export default AulaChapter({
             run.animate.setFill(ERROR, { opacity: 1 }),
           );
           const x = block.getCenter()[0];
-          const line = tag("chapter.ts:31").moveTo([x, 1.7]);
+          const line = tag("chapter.ts:31", 16).moveTo([x, 1.7]);
           const blame = arrow([x, block.top() + 0.05], [x, line.bottom()], ERROR);
           s.play(m.FadeIn(line), m.GrowArrow(blame));
           const stub = arrow([slotRight - 0.05, slotY - 0.14], [jco.left() - 0.3, slotY - 0.14], CODE);

@@ -53,7 +53,7 @@ const dot = (lane: number, i: number): m.Mobject =>
   m.Dot([col(i), LANES[lane] ?? 0], { radius: 0.09 }).setColor(kit.EQUITY);
 
 /** An amber path icon in the box lane at frame `i`: a small outline, bowed by `bend`. */
-function pathIcon(i: number, bend = 0): m.Mobject {
+function pathIcon(i: number, bend: number): m.Mobject {
   const look: Look = { dx: 0, bright: false, bend };
   return miniBox([col(i), LANES[0]], look)
     .scale(0.55)
@@ -93,7 +93,7 @@ export default AulaChapter({
     // The dots again, as new leaves drawn above the bars.
     const keptBoxDots = boxDots.map((d) => d.copy());
     const keptLetterDots = letterDots.map((d) => d.copy());
-    const icon = pathIcon(1);
+    const icon = pathIcon(1, 0);
     const slideDots = [0, 1, 2, 3, 4].flatMap((k) => [dot(k, 4), dot(k, 5)]);
     const bendIcons = [pathIcon(6, 0.08), pathIcon(7, 0.18)];
 

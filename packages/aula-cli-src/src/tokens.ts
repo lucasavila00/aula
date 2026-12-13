@@ -11,8 +11,8 @@ import type { TokenBatch } from "@beff/aula-narration";
 import { wrongArgument } from "@beff/aula-video";
 
 /** The token ids of each model run of a text in `language`, with the video lexicon `lexicon`
- * (none for the training data): the phonemizer of the language, then Kokoro's token table. */
-export function tokensFor(language: NarrationLanguage, lexicon: Lexicon = {}): (text: string) => Promise<TokenBatch[]> {
+ * (an empty one for the training data): the phonemizer of the language, then Kokoro's token table. */
+export function tokensFor(language: NarrationLanguage, lexicon: Lexicon): (text: string) => Promise<TokenBatch[]> {
   return textTokens(lexicon, language);
 }
 

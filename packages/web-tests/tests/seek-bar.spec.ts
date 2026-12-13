@@ -76,7 +76,7 @@ test.beforeAll(async ({ browser }) => {
     held.push(resolve);
     await promise;
   });
-  await fakeNarrator(page, gatedNarrator);
+  await fakeNarrator(page, gatedNarrator, 0);
   await page.goto("/");
 });
 

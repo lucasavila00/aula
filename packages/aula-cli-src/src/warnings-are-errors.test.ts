@@ -36,14 +36,14 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
  * and its output lines. The clock has no word times: enough for the findings under test. */
 async function runCheck(
   project: ResolvedVideo,
-  only: readonly string[] = [],
-  json = false,
+  only: readonly string[],
+  json: boolean,
 ): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
   const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
     clock: stillClock,
     fs: testFs,
-    log: collectingLog(out),
+    log: collectingLog(out, out),
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check does not speak")),
       time: () => Promise.reject(new Error("check does not time the sound")),
@@ -64,7 +64,7 @@ async function runTimeline(project: ResolvedVideo): Promise<{ ok: boolean; text:
   const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
     clock: stillClock,
     fs: testFs,
-    log: collectingLog(out),
+    log: collectingLog(out, out),
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("timeline does not speak")),
       time: () => Promise.reject(new Error("timeline does not time the sound")),
@@ -75,7 +75,7 @@ async function runTimeline(project: ResolvedVideo): Promise<{ ok: boolean; text:
       }),
     }),
   });
-  const ok = await timeline(capabilities, ROOT, project, []);
+  const ok = await timeline(capabilities, ROOT, project, [], false);
   return { ok, text: out.join("") };
 }
 
@@ -120,7 +120,7 @@ test("one warning with warningsAreErrors is an error in the JSON, the count line
   expect(parsed.warnings).toBe(0);
   expect(parsed.findings).toEqual([expect.objectContaining({ severity: "error", code: "one-warning-rule" })]);
 
-  const text = await runCheck(ruleProject(true));
+  const text = await runCheck(ruleProject(true), [], false);
   expect(text.ok).toBe(false);
   expect(text.out.join("\n")).toContain("error[one-warning-rule]: one warning from a rule");
   expect(text.out).toContain("rule-warning: 1 errors, 0 warnings, 0 open moves");
@@ -134,7 +134,7 @@ test("the same warning without the field stays a warning and passes (#1409)", as
   expect(parsed.warnings).toBe(1);
   expect(parsed.findings).toEqual([expect.objectContaining({ severity: "warning", code: "one-warning-rule" })]);
 
-  const text = await runCheck(ruleProject());
+  const text = await runCheck(ruleProject(), [], false);
   expect(text.ok).toBe(true);
   expect(text.out.join("\n")).toContain("warning[one-warning-rule]: one warning from a rule");
   expect(text.out).toContain("rule-warning: 0 errors, 1 warnings, 0 open moves");
@@ -183,7 +183,7 @@ const warnChapter = AulaChapter({
   metaphor: "a square",
   camera: "off",
   timeline: () => [
-    paragraph(),
+    paragraph({}, {}),
     say`A square appears.`,
     show`a square fades in``25%`((s) => {
       s.play(m.FadeIn(m.Square({ sideLength: 1 })));

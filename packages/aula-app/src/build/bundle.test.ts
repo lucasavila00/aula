@@ -5,6 +5,7 @@ import {
   type Bundle,
   bundle,
   bundleWorkspace,
+  INDEX,
   linkBundle,
   noIndexMessage,
   PROVIDED_IMPORTS,
@@ -14,7 +15,7 @@ import {
 import { fileAsset, isAsset } from "@beff/aula-core/asset";
 
 /** A checkout in memory. */
-const tree = (files: Record<string, string>, folders: Record<string, string[]> = {}): Tree => ({
+const tree = (files: Record<string, string>, folders: Record<string, string[]>): Tree => ({
   read: (path) => Promise.resolve(files[path]),
   list: (folder) => Promise.resolve(folders[folder] ?? []),
 });
@@ -47,7 +48,7 @@ const imports = { "@beff/aula": "https://pages.test/assets/aula.js", "example-ki
 
 describe("bundle", () => {
   test("follows relative imports, strips types and keeps the import map external", async () => {
-    const out = await bundled(tree(files), "videos/index.ts");
+    const out = await bundled(tree(files, {}), "videos/index.ts");
     expect(out.code).toContain(`from "https://pages.test/assets/aula.js"`);
     expect(out.code).toContain(`from "blob:https://pages.test/kit"`);
     expect(out.code).not.toContain("Unused");
@@ -60,7 +61,7 @@ describe("bundle", () => {
 
   test("a syntax error names the original place", async () => {
     const broken = { ...files, "videos/first.ts": "export default (;\n" };
-    expect(await bundle(esbuild, tree(broken), "videos/index.ts", imports)).toMatchInlineSnapshot(`
+    expect(await bundle(esbuild, tree(broken, {}), "videos/index.ts", imports)).toMatchInlineSnapshot(`
       {
         "_tag": "Left",
         "left": [
@@ -90,10 +91,10 @@ describe("bundle", () => {
       }),
       "node_modules/@scope/lib/esm/runtime.js": "export const x = 42;\n",
     };
-    const out = await bundled(tree(other), "videos/index.ts");
+    const out = await bundled(tree(other, {}), "videos/index.ts");
     expect(out.code).toContain("42");
     const missing = { ...files, "videos/first.ts": `import x from "lodash";\nexport default x;\n` };
-    expect(await bundle(esbuild, tree(missing), "videos/index.ts", imports)).toMatchInlineSnapshot(`
+    expect(await bundle(esbuild, tree(missing, {}), "videos/index.ts", imports)).toMatchInlineSnapshot(`
       {
         "_tag": "Left",
         "left": [
@@ -130,23 +131,29 @@ describe("resolvePackage", () => {
   });
 
   test("an exports target that is a list, and a main with no exports or module", async () => {
-    const t = tree({
-      "node_modules/listed/package.json": JSON.stringify({
-        name: "listed",
-        exports: { ".": ["./first.js", "./second.js"], "./theme": { import: ["./theme.mjs"] } },
-      }),
-      "node_modules/plain/package.json": JSON.stringify({ name: "plain", main: "./main.cjs" }),
-    });
+    const t = tree(
+      {
+        "node_modules/listed/package.json": JSON.stringify({
+          name: "listed",
+          exports: { ".": ["./first.js", "./second.js"], "./theme": { import: ["./theme.mjs"] } },
+        }),
+        "node_modules/plain/package.json": JSON.stringify({ name: "plain", main: "./main.cjs" }),
+      },
+      {},
+    );
     expect(await resolvePackage(t, "listed", "index.ts")).toBe("node_modules/listed/first.js");
     expect(await resolvePackage(t, "listed/theme", "index.ts")).toBe("node_modules/listed/theme.mjs");
     expect(await resolvePackage(t, "plain", "index.ts")).toBe("node_modules/plain/main.cjs");
   });
 
   test("a package that gives no target is an error naming its package.json, as is a bad exports", async () => {
-    const t = tree({
-      "node_modules/empty/package.json": JSON.stringify({ name: "empty" }),
-      "node_modules/broken/package.json": JSON.stringify({ name: "broken", exports: { ".": 3 } }),
-    });
+    const t = tree(
+      {
+        "node_modules/empty/package.json": JSON.stringify({ name: "empty" }),
+        "node_modules/broken/package.json": JSON.stringify({ name: "broken", exports: { ".": 3 } }),
+      },
+      {},
+    );
     await expect(resolvePackage(t, "empty", "index.ts")).rejects.toThrow(
       `node_modules/empty/package.json gives no target for "."`,
     );
@@ -183,19 +190,19 @@ describe("a package that is a link (#1072)", () => {
 
   test("a link to a folder in the root has the real path of the folder, and the bundle names its package", async () => {
     const t: Tree = {
-      ...tree(linked),
+      ...tree(linked, {}),
       real: (folder) => Promise.resolve(folder === "node_modules/kit" ? "kit" : null),
     };
     expect(await resolvePackage(t, "kit", "index.ts")).toBe("kit/index.ts");
-    const out = await bundleWorkspace(esbuild, t, "root");
+    const out = await bundleWorkspace(esbuild, t, "root", INDEX);
     if (out._tag !== "Right") throw new Error("the bundle failed");
     expect(out.right.inputs.toSorted()).toEqual(["index.ts", "kit/index.ts"]);
   });
 
   test("a package with no real folder in the root keeps node_modules/<name>/<path>", async () => {
-    const t: Tree = { ...tree(linked), real: () => Promise.resolve(null) };
+    const t: Tree = { ...tree(linked, {}), real: () => Promise.resolve(null) };
     expect(await resolvePackage(t, "kit", "index.ts")).toBe("node_modules/kit/index.ts");
-    const out = await bundleWorkspace(esbuild, t, "root");
+    const out = await bundleWorkspace(esbuild, t, "root", INDEX);
     if (out._tag !== "Right") throw new Error("the bundle failed");
     expect(out.right.inputs.toSorted()).toEqual(["index.ts", "node_modules/kit/index.ts"]);
   });
@@ -203,10 +210,13 @@ describe("a package that is a link (#1072)", () => {
 
 describe("the import of a file (#1127)", () => {
   test("is its asset: the file by its path from the root of the tree, and an input of the bundle", async () => {
-    const t = tree({
-      "video/index.ts": `import logo from "./pictures/logo.svg";\nexport default logo;\n`,
-      "video/pictures/logo.svg": "<svg/>",
-    });
+    const t = tree(
+      {
+        "video/index.ts": `import logo from "./pictures/logo.svg";\nexport default logo;\n`,
+        "video/pictures/logo.svg": "<svg/>",
+      },
+      {},
+    );
     const out = await bundled(t, "video/index.ts");
     expect(out.inputs.toSorted()).toEqual(["video/index.ts", "video/pictures/logo.svg"]);
     const module: unknown = await import(`data:text/javascript,${encodeURIComponent(out.code)}`);
@@ -216,9 +226,12 @@ describe("the import of a file (#1127)", () => {
   });
 
   test("a file that is not there is an error at the line of its import, with the fix", async () => {
-    const t = tree({
-      "video/index.ts": `export const a = 1;\nimport gone from "./pictures/gone.png";\nexport default gone;\n`,
-    });
+    const t = tree(
+      {
+        "video/index.ts": `export const a = 1;\nimport gone from "./pictures/gone.png";\nexport default gone;\n`,
+      },
+      {},
+    );
     const out = await bundle(esbuild, t, "video/index.ts", imports);
     expect(out).toMatchObject({
       _tag: "Left",
@@ -234,10 +247,13 @@ describe("the import of a file (#1127)", () => {
   });
 
   test("a file that is neither a module nor a file of a scene is an error at its import", async () => {
-    const t = tree({
-      "video/index.ts": `import notes from "./notes.txt";\nexport default notes;\n`,
-      "video/notes.txt": "notes",
-    });
+    const t = tree(
+      {
+        "video/index.ts": `import notes from "./notes.txt";\nexport default notes;\n`,
+        "video/notes.txt": "notes",
+      },
+      {},
+    );
     const out = await bundle(esbuild, t, "video/index.ts", imports);
     expect(out).toMatchObject({
       _tag: "Left",
@@ -255,21 +271,24 @@ describe("the import of a file (#1127)", () => {
 
 describe("bundleWorkspace & linkBundle", () => {
   test("a folder with no index.ts is an error that names it, also when a subfolder has one", async () => {
-    await expect(bundleWorkspace(esbuild, tree({ "a/index.ts": "" }, { "": ["a"] }), "repo")).rejects.toThrow(
+    await expect(bundleWorkspace(esbuild, tree({ "a/index.ts": "" }, { "": ["a"] }), "repo", INDEX)).rejects.toThrow(
       noIndexMessage("repo"),
     );
   });
 
   test("produces a canonical WorkspaceBundle with placeholder externals and links to concrete URLs without touching user strings", async () => {
-    const t = tree({
-      "index.ts": `import demo from "./01-demo/index.ts";\nexport default demo;\n`,
-      "01-demo/index.ts": [
-        `import { AulaVideo } from "@beff/aula";`,
-        `const note = 'example: import { AulaVideo } from "@beff/aula"';`,
-        `export default AulaVideo({ id: "demo", music: false, title: note, chapters: [] });`,
-      ].join("\n"),
-    });
-    const out = await bundleWorkspace(esbuild, t, "course");
+    const t = tree(
+      {
+        "index.ts": `import demo from "./01-demo/index.ts";\nexport default demo;\n`,
+        "01-demo/index.ts": [
+          `import { AulaVideo } from "@beff/aula";`,
+          `const note = 'example: import { AulaVideo } from "@beff/aula"';`,
+          `export default AulaVideo({ id: "demo", music: false, title: note, chapters: [] });`,
+        ].join("\n"),
+      },
+      {},
+    );
+    const out = await bundleWorkspace(esbuild, t, "course", INDEX);
     expect(out._tag).toBe("Right");
     if (out._tag !== "Right") return;
     expect(out.right.bundle.name).toBe("course");

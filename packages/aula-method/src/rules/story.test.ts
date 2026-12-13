@@ -32,7 +32,7 @@ const theme: ThemePart = {
 const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
 
 /** The codes of `aula check` on a chapter with this timeline. */
-const codesOf = (timeline: () => TimelineItem[], metaphor = "a sheet"): string[] => {
+const codesOf = (timeline: () => TimelineItem[], metaphor: string): string[] => {
   const chapter = AulaChapter({ id: "sparse", heading: say`Sparse`, metaphor, camera: "off", timeline });
   const project = resolvedVideo(
     AulaVideo({ id: "sparse", music: false, title: say`Sparse`, theme, chapters: [chapter] }),
@@ -42,46 +42,61 @@ const codesOf = (timeline: () => TimelineItem[], metaphor = "a sheet"): string[]
 
 test("a chapter with one say per show has no sparse-picture warning", () => {
   expect(
-    codesOf(() => [
-      paragraph(),
-      say`A square appears.`,
-      show`a square``25%`(() => {}),
-      say`Then a circle joins it.`,
-      show`a circle``25%`(() => {}),
-    ]),
+    codesOf(
+      () => [
+        paragraph({}, {}),
+        say`A square appears.`,
+        show`a square``25%`(() => {}),
+        say`Then a circle joins it.`,
+        show`a circle``25%`(() => {}),
+      ],
+      "a sheet",
+    ),
   ).toEqual([]);
 });
 
 test("more than two spoken lines per picture is sparse-pictures", () => {
   expect(
-    codesOf(() => [
-      paragraph(),
-      say`One line names the square.`,
-      show`a square``25%`(() => {}),
-      say`Two keeps the same picture.`,
-      say`Three still has no change.`,
-      say`Four is still the first picture.`,
-    ]),
+    codesOf(
+      () => [
+        paragraph({}, {}),
+        say`One line names the square.`,
+        show`a square``25%`(() => {}),
+        say`Two keeps the same picture.`,
+        say`Three still has no change.`,
+        say`Four is still the first picture.`,
+      ],
+      "a sheet",
+    ),
   ).toEqual(expect.arrayContaining(["sparse-pictures", "held-picture-says"]));
 });
 
 test("one bare say between shows is allowed", () => {
   expect(
-    codesOf(() => [
-      paragraph(),
-      say`A square appears on the left of the screen.`,
-      show`a square``25%`(() => {}),
-      say`It stays while we name it.`,
-      say`Then a circle joins the square on the right.`,
-      show`a circle``25%`(() => {}),
-    ]),
+    codesOf(
+      () => [
+        paragraph({}, {}),
+        say`A square appears on the left of the screen.`,
+        show`a square``25%`(() => {}),
+        say`It stays while we name it.`,
+        say`Then a circle joins the square on the right.`,
+        show`a circle``25%`(() => {}),
+      ],
+      "a sheet",
+    ),
   ).toEqual([]);
 });
 
 test("a paragraph with no move, and a chapter with no metaphor", () => {
   expect(
     codesOf(
-      () => [paragraph(), say`A square appears.`, show`a square``25%`(() => {}), paragraph(), say`It stays.`],
+      () => [
+        paragraph({}, {}),
+        say`A square appears.`,
+        show`a square``25%`(() => {}),
+        paragraph({}, {}),
+        say`It stays.`,
+      ],
       " ",
     ),
   ).toEqual(["paragraph-no-move", "no-metaphor"]);

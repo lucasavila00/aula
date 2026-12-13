@@ -25,7 +25,7 @@ import type { NarratorCapability } from "./pool-browser.ts";
 import type { TaskModules } from "./tasks.ts";
 import { voiceFileName } from "./voice-files.ts";
 import { serveWorker } from "./serve.ts";
-import { oneThreadRuntime, threadRuntime } from "./phonon-runtime.ts";
+import { oneThreadRuntime, THREADS, threadRuntime } from "./phonon-runtime.ts";
 import { PHONON_WASM, sharedModule } from "./phonon-wasm.ts";
 
 /** The task modules, by name: each loads on its first task. */
@@ -100,7 +100,12 @@ export function start(early: readonly MessageEvent[]): void {
           file: async (file: PinnedFile) => bytesOf(await shared(voiceFileName(file))),
           phonon: () =>
             threads
-              ? threadRuntime(compiled(PHONON_WASM.threads), navigator.hardwareConcurrency)
+              ? threadRuntime(
+                  compiled(PHONON_WASM.threads),
+                  navigator.hardwareConcurrency,
+                  THREADS,
+                  () => import("phonon-tts/raw-threads"),
+                )
               : oneThreadRuntime(compiled(PHONON_WASM.one)),
         };
         return Capabilities.create<NarratorCapability>({ narrator: narratorsOf(parts) });

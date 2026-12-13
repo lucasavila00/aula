@@ -70,7 +70,7 @@ interface ShownClip {
 }
 
 /** `done/total`, after a space; nothing when the total is not known. */
-const count = ({ done, total }: { done: number; total: number }, unit = ""): string =>
+const count = ({ done, total }: { done: number; total: number }, unit: string): string =>
   total > 0 ? ` ${String(done)}/${String(total)}${unit}` : "";
 
 /** The text of the loading indicator for `wait`: the step that the player waits for, with its
@@ -84,7 +84,7 @@ export function waitText(wait: Wait, strings: UiStrings): string {
     return fill(waits.voice, { name: NARRATORS[wait.voice].name, percent: share });
   }
   if (wait.kind === "start") return fill(waits.voiceStart, { name: NARRATORS[wait.voice].name });
-  if (wait.kind === "music") return fill(waits.music, { count: count(wait) });
+  if (wait.kind === "music") return fill(waits.music, { count: count(wait, "") });
   if (wait.kind === "speak") {
     const part = count(wait, plural(waits.cue, wait.total, strings.language));
     return wait.chapter === 0
@@ -616,7 +616,7 @@ export class Page implements View {
     if (clip.failed) return;
     clip.failed = true;
     this.shownClipError = true;
-    this.fail(fill(this.strings.clip.failed, { path: clip.path, reason }));
+    this.fail(fill(this.strings.clip.failed, { path: clip.path, reason }), []);
   }
 
   embed(clip: Clip | null | undefined): void {
@@ -842,7 +842,7 @@ export class Page implements View {
   }
 
   /** Shows `message`, and the text of each diagnostic under it. */
-  fail(message: string, diagnostics: readonly ShownDiagnostic[] = []): void {
+  fail(message: string, diagnostics: readonly ShownDiagnostic[]): void {
     this.publish({ error: { message, diagnostics } });
     this.onSettled();
   }

@@ -150,7 +150,7 @@ export function AulaVideo<S extends string>(fields: AulaVideoFieldsOf<S>): AulaV
   checkWarningsAreErrors("AulaVideo", fields.warningsAreErrors);
   const title = spokenField("AulaVideo", "title", fields.title, call);
   checkMusic(fields.music);
-  checkThemePart("AulaVideo", fields.theme, call);
+  checkThemePart("AulaVideo", fields.theme, call, "theme");
   const given: unknown = fields.chapters;
   if (!Array.isArray(given))
     fault("AulaVideo: chapters must be a list of chapters", "chapters: [firstChapter, secondChapter]");
@@ -269,7 +269,7 @@ export function AulaSeries(fields: AulaSeriesFields): AulaSeries {
     );
   });
   checkUnique("AulaSeries", "series", series, call);
-  checkThemePart("AulaSeries", fields.theme, call);
+  checkThemePart("AulaSeries", fields.theme, call, "theme");
   checkWarningsAreErrors("AulaSeries", fields.warningsAreErrors);
   return { ...fields, _tag: "AulaSeries", call };
 }

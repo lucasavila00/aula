@@ -2,12 +2,7 @@
 // finding: it does not change the result of the check. The author gives each word its reading
 // with `pronounce` or in the video lexicon, and then the word has no note.
 
-import {
-  DEFAULT_NARRATION_LANGUAGE,
-  NARRATION_LANGUAGES,
-  type NarrationLanguage,
-  type NarrationLanguageInfo,
-} from "@beff/aula-core";
+import { NARRATION_LANGUAGES, type NarrationLanguage, type NarrationLanguageInfo } from "@beff/aula-core";
 import { unclearWords, type ScriptCue, type UnclearKind, type UnclearWord } from "@beff/aula-core/text";
 
 /** One word of the narration whose reading is not clear. */
@@ -61,8 +56,8 @@ export function scriptUnclear(
 export function wordNotes(
   script: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
-  unclear: ScriptUnclear | null | undefined = null,
-  language: NarrationLanguage = DEFAULT_NARRATION_LANGUAGE,
+  unclear: ScriptUnclear | null | undefined,
+  language: NarrationLanguage,
 ): WordNote[] {
   const lists = unclear ?? scriptUnclear(script, only);
   const notes = new Map<string, WordNote>();

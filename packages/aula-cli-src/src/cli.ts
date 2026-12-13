@@ -37,6 +37,7 @@ import type {
 } from "./capabilities.ts";
 import type { FsCapability } from "@beff/aula-video/node";
 import type { Args } from "./args.ts";
+import { PACKAGE } from "./package.ts";
 
 // Node's compile cache (its code cache, and the code of the TypeScript files without their
 // types), kept between runs in NODE_COMPILE_CACHE, or in node-compile-cache in the temp folder.
@@ -49,7 +50,7 @@ module.enableCompileCache(process.env.NODE_COMPILE_CACHE);
 const { Capabilities } = await import("@beff/diy");
 const { assetCache, keptCueTimes, timeEachCue } = await import("@beff/aula-narration/node");
 const { poolSize } = await import("@beff/aula-video/pool");
-const { LOW_PRIORITY, nodePool, physicalCores, WORKER_MEMORY } = await import("./pool-node.ts");
+const { LOW_PRIORITY, nodePool, POOL_WORKER, physicalCores, WORKER_MEMORY } = await import("./pool-node.ts");
 
 // aula runs at a low priority (nice 10, #1221), so the desktop and the other programs stay
 // responsive. On Linux nice is per thread: each worker thread sets it too (pool-worker.ts). A
@@ -124,7 +125,7 @@ await using workerPool = nodePool(
     }),
   ),
   base.env.parallelism,
-  undefined,
+  POOL_WORKER,
   sizedWorkers.cores,
 );
 const pool = Capabilities.create<PoolCapability>({ pool: workerPool });
@@ -147,7 +148,7 @@ const cueTimes = Capabilities.create<CueTimesCapability>({
       : keptCueTimes(
           base,
           join(here.slice(0, install), "node_modules", ".cache", "aula", "cues"),
-          await cliVersion(base),
+          await cliVersion(base, PACKAGE),
         ),
 });
 const narrator = pooledNarrators(Capabilities.extend(Capabilities.extend(base, pool), cueTimes), fetch, cache);
@@ -179,7 +180,7 @@ async function main(argv: readonly string[]): Promise<number> {
     return line.error ? 1 : 0;
   }
   if (line.kind === "version") {
-    capabilities.log.out(await cliVersion(capabilities));
+    capabilities.log.out(await cliVersion(capabilities, PACKAGE));
     return 0;
   }
   const { command, args } = line;
@@ -245,7 +246,7 @@ async function main(argv: readonly string[]): Promise<number> {
     refuseLanguageFolder(folder, given);
     if (given != null) {
       const language = isNarrationLanguage(given) ? given : DEFAULT_NARRATION_LANGUAGE;
-      return (await tokens(capabilities, tokensFor(language), readLines())) ? 0 : 1;
+      return (await tokens(capabilities, tokensFor(language, {}), readLines())) ? 0 : 1;
     }
     if (folder != null) await refuseNotRoot(capabilities, cwd, command, resolve(cwd, folder), args);
     const video = folder == null ? undefined : await pickVideo(args, command, resolve(cwd, folder), []);

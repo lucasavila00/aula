@@ -10,7 +10,7 @@ export default AulaChapter({
     const square = m.Square({ sideLength: 1.5 }).setFill(m.YELLOW, { opacity: 0.5 });
 
     return [
-      paragraph(),
+      paragraph({}, {}),
       say`Here is a yellow square.`,
       show`a yellow square fades in at the centre``25%`((s) => {
         s.play(m.FadeIn(square));

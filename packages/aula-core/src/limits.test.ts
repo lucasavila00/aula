@@ -29,7 +29,7 @@ function here(): number {
 /** The first error of a one-chapter project with `timeline`, read and drawn as `aula preview` does,
  * on a narration where each cue lasts `seconds`: its message, its fix and its line in this
  * file. Undefined when the chapter draws. */
-function firstError(timeline: () => TimelineItem[], seconds = 1) {
+function firstError(timeline: () => TimelineItem[], seconds: number) {
   const project = resolvedVideo(
     AulaVideo({
       id: "limits",
@@ -39,7 +39,7 @@ function firstError(timeline: () => TimelineItem[], seconds = 1) {
       chapters: [AulaChapter({ id: "limits", heading: say`Limits`, metaphor: "a wall", camera: "off", timeline })],
     }),
   );
-  const read = readChapter(project, 1);
+  const read = readChapter(project, 1, {});
   const errors = read.diagnostics.filter((d) => d.severity === "error");
   if (read.value == null || errors.length > 0) return described(errors[0]);
   const cues = narrationScript(project, [read.value])[1] ?? [];
@@ -67,7 +67,7 @@ const described = (
 
 /** One paragraph whose move runs `move`. */
 const moving = (move: (s: m.Scene) => void): TimelineItem[] => [
-  paragraph(),
+  paragraph({}, {}),
   say`It moves.`,
   show`it moves``100%`(move),
 ];
@@ -83,21 +83,21 @@ const GROUP_FIX =
   "add the objects to one group as a flat list; do not put the group in a new group at each step of a loop";
 
 test("a group nested 500 levels deep draws, and one more level is an error at the call", () => {
-  expect(firstError(() => moving((s) => s.play(m.FadeIn(chain(500)))))).toBeUndefined();
+  expect(firstError(() => moving((s) => s.play(m.FadeIn(chain(500)))), 1)).toBeUndefined();
   let line = 0;
   const made = firstError(() => {
     const deep = chain(500);
     line = here() + 1;
     const deeper = m.VGroup(deep, m.Dot());
     return moving((s) => s.play(m.FadeIn(deeper)));
-  });
+  }, 1);
   expect(made).toEqual({ message: "this VGroup is nested 501 levels deep; the limit is 500", hint: GROUP_FIX, line });
   const added = firstError(() => {
     const outer = m.VGroup();
     line = here() + 1;
     outer.add(chain(500));
     return moving((s) => s.play(m.FadeIn(outer)));
-  });
+  }, 1);
   expect(added).toEqual({ message: "this VGroup is nested 501 levels deep; the limit is 500", hint: GROUP_FIX, line });
 });
 
@@ -113,14 +113,16 @@ function nested(levels: number): m.Animation {
 }
 
 test("animations nested 100 levels deep play, and one more level is an error at the call", () => {
-  expect(firstError(() => moving((s) => s.play(nested(100))))).toBeUndefined();
+  expect(firstError(() => moving((s) => s.play(nested(100))), 1)).toBeUndefined();
   let line = 0;
-  const found = firstError(() =>
-    moving((s) => {
-      const deep = nested(100);
-      line = here() + 1;
-      s.play(m.Succession(deep, m.FadeIn(m.Dot())));
-    }),
+  const found = firstError(
+    () =>
+      moving((s) => {
+        const deep = nested(100);
+        line = here() + 1;
+        s.play(m.Succession(deep, m.FadeIn(m.Dot())));
+      }),
+    1,
   );
   expect(found).toEqual({
     message: "these animations are nested 101 levels deep; the limit is 100",
@@ -133,13 +135,13 @@ test("animations nested 100 levels deep play, and one more level is an error at 
 const points = (count: number): m.Point[] => Array.from({ length: count }, (_, i) => [-6 + (12 * i) / count, 0]);
 
 test("a path of 100 000 curves draws, and one more curve is an error at the call", { timeout: 120_000 }, () => {
-  expect(firstError(() => moving((s) => s.add(m.VMobject().setPointsAsCorners(points(100_001)))))).toBeUndefined();
+  expect(firstError(() => moving((s) => s.add(m.VMobject().setPointsAsCorners(points(100_001)))), 1)).toBeUndefined();
   let line = 0;
   const found = firstError(() => {
     line = here() + 1;
     const wave = m.VMobject().setPointsAsCorners(points(100_002));
     return moving((s) => s.add(wave));
-  });
+  }, 1);
   expect(found).toEqual({
     message: "this VMobject has 100 001 curves; the limit is 100 000",
     hint: "draw fewer points: the frame is 854 pixels wide, and more points than pixels do not show",
@@ -154,14 +156,16 @@ const grid = (count: number): m.Mobject[] =>
   );
 
 test("a move that shows 20 000 shapes draws, and one more shape is an error at the play", { timeout: 120_000 }, () => {
-  expect(firstError(() => moving((s) => s.play(m.FadeIn(m.VGroup(...grid(20_000))))))).toBeUndefined();
+  expect(firstError(() => moving((s) => s.play(m.FadeIn(m.VGroup(...grid(20_000))))), 1)).toBeUndefined();
   let line = 0;
-  const found = firstError(() =>
-    moving((s) => {
-      const dots = m.VGroup(...grid(20_001));
-      line = here() + 1;
-      s.play(m.FadeIn(dots));
-    }),
+  const found = firstError(
+    () =>
+      moving((s) => {
+        const dots = m.VGroup(...grid(20_001));
+        line = here() + 1;
+        s.play(m.FadeIn(dots));
+      }),
+    1,
   );
   expect(found).toEqual({
     message: "this move shows 20 001 shapes at one time; the limit is 20 000",

@@ -29,7 +29,7 @@ test("an imported picture is an Asset that m.Image draws in a chapter", () => {
     metaphor: "a photo",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`A photo appears.`,
       show`the photo fades in``25%`((s) => {
         const picture = m.Image(photo, { height: 2 });

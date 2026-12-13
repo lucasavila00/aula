@@ -118,7 +118,7 @@ export const AULA_VOICE_WEIGHTS: ModelFile = {
 export const AULA_VOICE_HOST = "https://lucasavila00.github.io/aula-voice/models/aula-voice/";
 
 /** The URL of a raw file of the release. */
-export const aulaVoiceUrl = (file: ModelFile, release: string = AULA_VOICE_RELEASE): string =>
+export const aulaVoiceUrl = (file: ModelFile, release: string): string =>
   `https://github.com/lucasavila00/aula-voice/releases/download/${release}/${file.path}`;
 
 /** The release of aula-voice for Brazilian Portuguese (#1429): the v0.2.13 student with no change,
@@ -174,26 +174,26 @@ export const LANGUAGE_PIPES: Readonly<Record<NarrationLanguage, LanguagePipe>> =
     aulaVoice: { file: AULA_VOICE_WEIGHTS, host: AULA_VOICE_HOST },
     phonemizer: britishPhonemizer,
     cue: (words) => {
-      const { phonemes, unknowns } = phonemizeWithUnknowns(words.join(" "));
-      return { phonemes, unknowns, alonePhonemes: phonemizeMany(words) };
+      const { phonemes, unknowns } = phonemizeWithUnknowns(words.join(" "), {});
+      return { phonemes, unknowns, alonePhonemes: phonemizeMany(words, {}) };
     },
   },
   "pt-BR": {
     aulaVoice: { file: AULA_VOICE_WEIGHTS_PT, host: AULA_VOICE_HOST_PT },
     phonemizer: portuguesePhonemizer,
     cue: (words) => ({
-      phonemes: phonemizePtBr(words.join(" ")),
+      phonemes: phonemizePtBr(words.join(" "), {}),
       unknowns: [],
-      alonePhonemes: words.map((word) => phonemizePtBr(word)),
+      alonePhonemes: words.map((word) => phonemizePtBr(word, {})),
     }),
   },
   "es-419": {
     aulaVoice: null,
     phonemizer: spanishPhonemizer,
     cue: (words) => ({
-      phonemes: phonemizeEs(words.join(" ")),
+      phonemes: phonemizeEs(words.join(" "), {}),
       unknowns: [],
-      alonePhonemes: words.map((word) => phonemizeEs(word)),
+      alonePhonemes: words.map((word) => phonemizeEs(word, {})),
     }),
   },
 };
