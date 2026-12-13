@@ -36,7 +36,7 @@ declare global {
       nested(url: string): Promise<string>;
       dies(
         url: string,
-        task?: "die" | "dieWithCause" | null | undefined,
+        task: "die" | "dieWithCause",
       ): Promise<{ died: string; next: number; workers: number; crashes: string[] }>;
       phonon(
         url: string,
@@ -160,7 +160,7 @@ test("a worker that dies is replaced once, and its task fails with the reason", 
   await serveHarness(page);
   await page.goto("/pool-harness/index.html");
   await page.waitForFunction(() => "poolHarness" in window);
-  const result = await page.evaluate(async () => window.poolHarness.dies("/pool-harness/worker.js"));
+  const result = await page.evaluate(async () => window.poolHarness.dies("/pool-harness/worker.js", "die"));
   expect(result.died).toBe("the worker stopped (the worker broke)");
   expect(result.next).toBe(4);
   expect(result.workers).toBe(2);
