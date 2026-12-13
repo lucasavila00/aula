@@ -208,7 +208,7 @@ function setup(
         await held.get(text);
         work.now--;
         spoken.push(text);
-        const clock = clockOf(words, options.rate ?? undefined, options.video?.clocks);
+        const clock = clockOf(words, options.rate == null ? undefined : options.rate, options.video?.clocks);
         return {
           samples: new Float32Array(clock.samples).fill(0.1),
           sampleRate: clock.sampleRate,

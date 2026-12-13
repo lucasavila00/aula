@@ -1,7 +1,8 @@
-// The two nullish rules of `./lint-plugin.ts` (#1466): strict comparisons to `null` or
-// `undefined` are reported (the loose `== null` / `!= null` match both), and a nullish type
-// must carry both spellings: a union with exactly one of them, and an optional declaration
-// whose type carries neither, are reported; an optional method signature always is. The
+// The nullish rules of `./lint-plugin.ts` (#1466, #1471): strict comparisons to `null` or
+// `undefined` are reported (the loose `== null` / `!= null` match both), a nullish type
+// must carry both spellings (a union with exactly one of them, and an optional declaration
+// whose type carries neither, are reported; an optional method signature always is), and
+// coalescing to `null` or `undefined` is reported, because it changes nothing. The
 // visitors get plain fake nodes in the shapes oxlint hands them.
 //
 // The `aula/no-inline-iife` rule: a call whose callee is an inline arrow or function expression
@@ -201,6 +202,46 @@ test("every optional declaration form is checked: identifier, class field, tuple
   visitors.Identifier({ type: "Identifier", value: undefined, name: "x", optional: true });
   visitors.Identifier({ type: "Identifier", value: undefined, name: "x" });
   expect(messages).toEqual([]);
+});
+
+const logical = (operator: string, left: FakeNode, right: FakeNode): FakeNode => ({
+  type: "LogicalExpression",
+  value: undefined,
+  operator,
+  left,
+  right,
+});
+
+/** The messages `no-nullish-coalesce-noop` reports for `node`. */
+function coalesceMessages(node: FakeNode): string[] {
+  const messages: string[] = [];
+  const visitors = plugin.rules["no-nullish-coalesce-noop"].create({
+    cwd: "",
+    filename: "x.ts",
+    options: [],
+    report: (problem) => {
+      messages.push(problem.message);
+    },
+  });
+  visitors.LogicalExpression(node);
+  return messages;
+}
+
+test("coalescing to null or undefined is reported", () => {
+  expect(coalesceMessages(logical("??", id("x"), literal(null)))).toHaveLength(1);
+  expect(coalesceMessages(logical("??", id("x"), literal(null)))[0]).toContain("nullish coalescing");
+  expect(coalesceMessages(logical("??", id("x"), id("undefined")))).toHaveLength(1);
+  // The outer coalesce of a chain: `x ?? y ?? null` reports the `?? null`.
+  expect(coalesceMessages(logical("??", logical("??", id("x"), id("y")), literal(null)))).toHaveLength(1);
+});
+
+test("coalescing to a real value, and the other logical operators, are not reported", () => {
+  expect(coalesceMessages(logical("??", id("x"), literal(0)))).toEqual([]);
+  expect(coalesceMessages(logical("??", id("x"), literal("")))).toEqual([]);
+  expect(coalesceMessages(logical("??", id("x"), literal(false)))).toEqual([]);
+  expect(coalesceMessages(logical("??", id("x"), id("fallback")))).toEqual([]);
+  expect(coalesceMessages(logical("||", id("x"), literal(null)))).toEqual([]);
+  expect(coalesceMessages(logical("&&", id("x"), id("undefined")))).toEqual([]);
 });
 
 test("an optional method signature is always reported; a required one is not", () => {

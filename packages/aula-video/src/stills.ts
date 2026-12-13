@@ -66,7 +66,7 @@ export function stillsOf(
     const note = `embed: ${embed.note}`;
     const length = clipLength(played.frames);
     const clip = { path: played.path, image: played.image, kind: played.kind, length };
-    return [{ name, cue, place: embed.place ?? null, note, frame, embed: clip }];
+    return [{ name, cue, place: embed.place, note, frame, embed: clip }];
   });
   return [...ofMoves, ...ofEmbeds].toSorted((a, b) => a.frame - b.frame);
 }

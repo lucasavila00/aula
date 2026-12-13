@@ -351,9 +351,7 @@ test("the transcript is text: for each drawn chapter its title as a heading, the
   expect(marked(text, "p")).toEqual(["1:04Later."]);
   // The same chapters again keep their text and the current block.
   shown(() => {
-    page.transcript(
-      TRANSCRIPT.map((c) => ({ ...c, blocks: c.blocks?.map((b) => ({ ...b, words: [...b.words] })) ?? null })),
-    );
+    page.transcript(TRANSCRIPT.map((c) => ({ ...c, blocks: c.blocks?.map((b) => ({ ...b, words: [...b.words] })) })));
   });
   expect(marked(text, "p")).toEqual(["1:04Later."]);
   shown(() => {
@@ -516,7 +514,7 @@ test("a chapter with no times shows its text in grey rows with no time, no marks
   const [title, six] = TRANSCRIPT;
   if (!title || !six) throw new Error("view.dom.test: the transcript has two chapters");
   shown(() => {
-    page.transcript([{ ...title, blocks: title.blocks?.map(later) ?? null }, six]);
+    page.transcript([{ ...title, blocks: title.blocks?.map(later) }, six]);
   });
   expect(document.activeElement).toBe(button);
   expect(rows().every((row, i) => row === before[i])).toBe(true);
@@ -534,7 +532,7 @@ test("a chapter with no times shows its text in grey rows with no time, no marks
 const pick = (id: string): void => document.querySelector<HTMLElement>(`[data-item="${id}"]`)?.click();
 
 /** A moment at `now` of a video of 70 s whose caption is the second block. */
-const secondBlockAt = (now: number): Moment => moment({ now, duration: 70, caption: BLOCKS[1]?.text ?? null });
+const secondBlockAt = (now: number): Moment => moment({ now, duration: 70, caption: BLOCKS[1]?.text });
 
 test("the captions on the video: plain text by default; with the Highlight spoken word setting on, a span for each word, and the word at the position marked", () => {
   shown(() => {
@@ -680,7 +678,7 @@ const stubMedia = (media: HTMLMediaElement): { paused: boolean; currentTime: num
 };
 
 /** The error the side column shows, or null. */
-const shownError = (): string | null | undefined => page.side.state.error?.message ?? null;
+const shownError = (): string | null | undefined => page.side.state.error?.message;
 
 test("a clip whose file is missing shows an error naming its path, never a silent poster; when the files change and the file arrives, the error goes and the clip reads again", async () => {
   let present = false;
@@ -701,12 +699,12 @@ test("a clip whose file is missing shows an error naming its path, never a silen
   shown(() => {
     page.forgetClips();
   });
-  expect(shownError()).toBeNull();
+  expect(shownError()).toBeUndefined();
   shown(() => {
     page.embed(aClip({ path: "clips/missing.mp4" }));
   });
   await flushClip();
-  expect(shownError()).toBeNull();
+  expect(shownError()).toBeUndefined();
   expect(clipMedia().src).toContain("blob:");
 });
 
@@ -780,7 +778,7 @@ test("a play() aborted by our own pause or seek shows no error, and the next pla
   expect(held.pauses).toBe(1);
   pending.at(-1)?.reject(namedError("AbortError", "The play() request was interrupted by a call to pause()"));
   await flushClip();
-  expect(shownError()).toBeNull();
+  expect(shownError()).toBeUndefined();
   // Playing again asks again; our seek to a later offset interrupts that pending play instead.
   shown(() => {
     page.embed(aClip({ playing: true }));
@@ -792,7 +790,7 @@ test("a play() aborted by our own pause or seek shows no error, and the next pla
   expect(held.currentTime).toBe(2);
   pending.at(-1)?.reject(namedError("AbortError", "The play() request was interrupted"));
   await flushClip();
-  expect(shownError()).toBeNull();
+  expect(shownError()).toBeUndefined();
   expect(query(".error").hidden).toBe(true);
   // An abort with no pause or seek of ours since that play either: this page is the element's sole
   // author, so an aborted play is its own interruption however it arrived, and nothing shows.
@@ -804,7 +802,7 @@ test("a play() aborted by our own pause or seek shows no error, and the next pla
   expect(plays).toBe(3);
   pending.at(-1)?.reject(namedError("AbortError", "The play() request was interrupted"));
   await flushClip();
-  expect(shownError()).toBeNull();
+  expect(shownError()).toBeUndefined();
   // And the next playing frame asks again (the media is paused again after the rejection).
   held.paused = true;
   shown(() => {
@@ -828,7 +826,7 @@ test("a media error event surfaces once, naming the clip, and embed asks play() 
     },
   });
   await flushClip();
-  expect(shownError()).toBeNull();
+  expect(shownError()).toBeUndefined();
   shown(() => {
     media.dispatchEvent(new Event("error"));
   });

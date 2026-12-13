@@ -56,8 +56,8 @@ export function llmsTxt(
   title: string,
   videos: readonly { id: string; title: string; notice?: string | null | undefined }[],
 ): string {
-  const notices = videos.map((video) => video.notice ?? null);
-  const first = notices[0] ?? null;
+  const notices = videos.map((video) => video.notice);
+  const first = notices[0];
   const shared = first != null && notices.every((notice) => notice === first) ? first : null;
   const rows = videos.map(
     (video) =>

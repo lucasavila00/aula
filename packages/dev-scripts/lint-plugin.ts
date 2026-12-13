@@ -27,6 +27,10 @@
 // carry `null | undefined`, so write it as an optional function-valued property
 // (`foo?: ((args) => Ret) | null | undefined`).
 //
+// `aula/no-nullish-coalesce-noop` (#1471, ported from q's `no-nullish-coalesce-noop`):
+// `x ?? null` and `x ?? undefined` change nothing, because `null` and `undefined` are the
+// same absent value (#1466): keep `x`. A fallback that carries a real value is not this rule.
+//
 // `aula/no-inline-iife`: an inline IIFE (`(() => ...)()`, `(function () {...})()`) hides the
 // helper it calls at its use site: declare a named helper function and call it there instead.
 // An IIFE inside a JSX expression container is not reported.
@@ -110,6 +114,8 @@ const OPTIONAL_WITHOUT_NULLISH =
   "An optional declaration must include `null | undefined` in its type: absent is `null` and `undefined` alike.";
 const OPTIONAL_METHOD =
   "An optional method signature cannot include `null | undefined`: use an optional function-valued property type instead.";
+const COALESCE_NOOP =
+  "Remove the nullish coalescing to `null` or `undefined`: it changes nothing, because they are the same absent value; keep the left value.";
 
 /** True when `node` spells absent on one side of a comparison: the `null` literal or `undefined`. */
 function nullishOperand(node: Node | null | undefined): boolean {
@@ -240,6 +246,14 @@ export default {
           },
         };
       },
+    },
+    "no-nullish-coalesce-noop": {
+      create: (context: Context) => ({
+        LogicalExpression: (node: Node) => {
+          if (node.operator !== "??" || !nullishOperand(node.right)) return;
+          context.report({ node, message: COALESCE_NOOP });
+        },
+      }),
     },
   },
 };
