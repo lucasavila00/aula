@@ -16,6 +16,7 @@ import {
   norm,
   raw,
   wrong,
+  YELLOW,
 } from "./engine.ts";
 import type { Color, Point } from "./generated/interfaces/aula-engine-types.js";
 import { AnimationGroup, Create, Succession, UpdateFromAlphaFunc } from "./animations.ts";
@@ -25,7 +26,6 @@ import { partialPoints } from "./curves.ts";
 import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";
 import { engine } from "./load.ts";
 import { type ArrowSettings, Vector } from "./geometry.ts";
-import { YELLOW } from "./engine.ts";
 import { sigmoid } from "./utils.ts";
 
 /** A vector field: the vector at each point. */

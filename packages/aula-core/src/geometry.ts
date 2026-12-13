@@ -37,8 +37,9 @@ import {
   sub,
   wrap,
   wrong,
+  type Points,
+  type StyleOptions,
 } from "./engine.ts";
-import type { Points, StyleOptions } from "./engine.ts";
 import type { Color, Point } from "./generated/interfaces/aula-engine-types.js";
 import { Matrix, type MatrixMobject } from "./tables.ts";
 

@@ -147,6 +147,20 @@ function newGlyphs(): m.Mobject[] {
   ];
 }
 
+/** The tiny gate over the changed tile, with its lamp. */
+function makeMiniGate(): { group: m.Mobject; lamp: m.Mobject } {
+  const cx = -4.2;
+  const postL = m.Line([cx - 1.15, TY - 0.45], [cx - 1.15, TY + 0.95]).setStroke(GREY, { width: 2.5 });
+  const postR = m.Line([cx + 1.15, TY - 0.45], [cx + 1.15, TY + 0.95]).setStroke(GREY, { width: 2.5 });
+  const barTop = m.Line([cx - 1.15, TY + 0.95], [cx + 1.15, TY + 0.95]).setStroke(GREY, { width: 2.5 });
+  const lamp = m
+    .Circle({ radius: 0.09 })
+    .setStroke(GREY, { width: 0 })
+    .setFill(GREY, { opacity: 1 })
+    .moveTo([cx, TY + 0.95]);
+  return { group: m.VGroup(postL, postR, barTop, lamp), lamp };
+}
+
 export default AulaChapter({
   id: "feedback-keeps-earlier-assets",
   heading: say`Feedback keeps earlier assets`,
@@ -174,18 +188,7 @@ export default AulaChapter({
     const tileTray = tray(-4.2);
     const tiles = [TY + 0.62, TY + 0.12, TY - 0.38].map((y) => sayTile([-4.2, y]));
     const freshTile = sayTile([-4.2, TY + 1.9]);
-    const miniGate = ((): { group: m.Mobject; lamp: m.Mobject } => {
-      const cx = -4.2;
-      const postL = m.Line([cx - 1.15, TY - 0.45], [cx - 1.15, TY + 0.95]).setStroke(GREY, { width: 2.5 });
-      const postR = m.Line([cx + 1.15, TY - 0.45], [cx + 1.15, TY + 0.95]).setStroke(GREY, { width: 2.5 });
-      const barTop = m.Line([cx - 1.15, TY + 0.95], [cx + 1.15, TY + 0.95]).setStroke(GREY, { width: 2.5 });
-      const lamp = m
-        .Circle({ radius: 0.09 })
-        .setStroke(GREY, { width: 0 })
-        .setFill(GREY, { opacity: 1 })
-        .moveTo([cx, TY + 0.95]);
-      return { group: m.VGroup(postL, postR, barTop, lamp), lamp };
-    })();
+    const miniGate = makeMiniGate();
 
     const c4 = chain();
     const lookFrame4 = m

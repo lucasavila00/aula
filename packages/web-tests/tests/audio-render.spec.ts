@@ -112,12 +112,13 @@ test("the player's processor plays the mix as it is, at the browser's default ra
       const button = document.createElement("button");
       button.textContent = "render";
       button.id = "render";
+      async function renderAll() {
+        const renders = [];
+        for (const rate of [undefined, 48_000, 44_100]) renders.push(await run(rate));
+        return renders;
+      }
       button.addEventListener("click", () => {
-        window.rendered = (async () => {
-          const renders = [];
-          for (const rate of [undefined, 48_000, 44_100]) renders.push(await run(rate));
-          return renders;
-        })();
+        window.rendered = renderAll();
       });
       document.body.append(button);
     },

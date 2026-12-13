@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { initG2p, loadEngine } from "@beff/aula-core/run";
 import { Capabilities } from "@beff/diy";
-import { predictAulaVoice, speakAulaVoice, speechNarrator } from "@beff/aula-narration";
+import { predictAulaVoice, speakAulaVoice, speechNarrator, oneNarrator } from "@beff/aula-narration";
 import { beforeAll, expect, test } from "vitest";
 
 import type { ClockCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
@@ -13,7 +13,6 @@ import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, fakeParts, fakeStorage, testFs } from "./fixtures/capabilities.ts";
 import { check, timeline } from "./commands.ts";
 import project from "./fixtures/word-count/index.ts";
-import { oneNarrator } from "@beff/aula-narration";
 import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));

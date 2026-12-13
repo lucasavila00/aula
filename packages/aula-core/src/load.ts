@@ -124,15 +124,18 @@ export function useEngineModules(given: Readonly<Record<string, unknown>>): void
 
 let compiling: Promise<Readonly<Record<string, unknown>>> | undefined | null;
 
+/** Compiles every core module. */
+async function compileCoreModules(): Promise<Readonly<Record<string, unknown>>> {
+  const names = Object.keys(CORE);
+  const compiled = await Promise.all(names.map(async (name) => coreModule(name)));
+  return Object.fromEntries(names.map((name, i) => [name, compiled[i]]));
+}
+
 /** Compiles the core modules of the engine with no load (one time), and gives them as
  * `engineModules()` does: the page of the player compiles them for its pool workers, and does not
  * load the engine itself (#939). */
 export function compileEngineModules(): Promise<Readonly<Record<string, unknown>>> {
-  compiling ??= (async () => {
-    const names = Object.keys(CORE);
-    const compiled = await Promise.all(names.map(async (name) => coreModule(name)));
-    return Object.fromEntries(names.map((name, i) => [name, compiled[i]]));
-  })();
+  compiling ??= compileCoreModules();
   return compiling;
 }
 
@@ -158,6 +161,30 @@ function jspiShim(): Disposable | undefined | null {
   };
 }
 
+/** Instantiates the engine and keeps its root and parts. */
+async function instantiateEngine(): Promise<void> {
+  using shim = jspiShim();
+  // jco's `instantiate` gives the root, or a promise of it when the core modules come from
+  // a promise, as here.
+  const loaded = await Promise.resolve(
+    instantiate(
+      (path) => coreModule(path),
+      { "aula:engine/host": host, "aula:engine/types": {} },
+      async (module: CoreModule, imports?: Record<string, unknown> | null | undefined) => {
+        const instance = await WebAssembly.instantiate(module, imports);
+        for (const value of Object.values<unknown>(instance.exports)) {
+          if (value instanceof WebAssembly.Memory) memories.add(value);
+        }
+        return instance;
+      },
+    ),
+  );
+  root = loaded;
+  engine = loaded.engine;
+  tts = loaded.tts;
+  music = loaded.music;
+}
+
 /** Loads the engine: on the first call only; every call gives the same promise.
  *
  * jco's glue tests each export of the engine with `WebAssembly.promising` and drops the result
@@ -166,28 +193,7 @@ function jspiShim(): Disposable | undefined | null {
  * costs about 25 ms: 5 s for the load. So while the glue runs, a missing `promising` is a
  * function that gives its argument back: the glue does the same, and the load takes about 0.1 s. */
 export function loadEngine(): Promise<void> {
-  loading ??= (async () => {
-    using shim = jspiShim();
-    // jco's `instantiate` gives the root, or a promise of it when the core modules come from
-    // a promise, as here.
-    const loaded = await Promise.resolve(
-      instantiate(
-        (path) => coreModule(path),
-        { "aula:engine/host": host, "aula:engine/types": {} },
-        async (module: CoreModule, imports?: Record<string, unknown> | null | undefined) => {
-          const instance = await WebAssembly.instantiate(module, imports);
-          for (const value of Object.values<unknown>(instance.exports)) {
-            if (value instanceof WebAssembly.Memory) memories.add(value);
-          }
-          return instance;
-        },
-      ),
-    );
-    root = loaded;
-    engine = loaded.engine;
-    tts = loaded.tts;
-    music = loaded.music;
-  })();
+  loading ??= instantiateEngine();
   return loading;
 }
 
@@ -218,22 +224,26 @@ const G2P_ORDER = ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin", "tagger.bin",
 const givenG2p = new Map<string, Uint8Array>();
 let reading: Promise<Readonly<Record<string, Uint8Array>>> | undefined | null;
 
+/** Reads the G2P data files, by file name. With `shared`, each file is in a
+ * `SharedArrayBuffer`; else a worker gets a copy. */
+async function readG2pData(shared: boolean): Promise<Readonly<Record<string, Uint8Array>>> {
+  const files = await Promise.all(
+    G2P_ORDER.map(async (name): Promise<[string, Uint8Array]> => {
+      const read = await bytes(G2PDATA[name] ?? fault(`the G2P data has no file ${name}`));
+      if (!shared) return [name, read];
+      const copy = new Uint8Array(new SharedArrayBuffer(read.byteLength));
+      copy.set(read);
+      return [name, copy];
+    }),
+  );
+  return Object.fromEntries(files);
+}
+
 /** Reads the G2P data files (one time), by file name. With `shared`, each file is in a
  * `SharedArrayBuffer`, which every worker of a pool reads with no copy (a page that is
  * cross-origin isolated); else a worker gets a copy. */
 export function g2pData(shared: boolean): Promise<Readonly<Record<string, Uint8Array>>> {
-  reading ??= (async () => {
-    const files = await Promise.all(
-      G2P_ORDER.map(async (name): Promise<[string, Uint8Array]> => {
-        const read = await bytes(G2PDATA[name] ?? fault(`the G2P data has no file ${name}`));
-        if (!shared) return [name, read];
-        const copy = new Uint8Array(new SharedArrayBuffer(read.byteLength));
-        copy.set(read);
-        return [name, copy];
-      }),
-    );
-    return Object.fromEntries(files);
-  })();
+  reading ??= readG2pData(shared);
   return reading;
 }
 
@@ -249,22 +259,25 @@ export function useG2pData(given: Readonly<Record<string, unknown>>): void {
 const g2pFile = (name: string): Promise<Uint8Array> =>
   Promise.resolve(givenG2p.get(name) ?? bytes(G2PDATA[name] ?? fault(`the G2P data has no file ${name}`)));
 
+/** Gives the G2P data files to the engine. */
+async function loadG2pIntoEngine(): Promise<void> {
+  const [gold, silver, spacy, tagger, symbols] = await Promise.all(G2P_ORDER.map(g2pFile));
+  await loadEngine();
+  engine.loadG2pData(
+    gold ?? fault("no G2P file gb_gold.bin"),
+    silver ?? fault("no G2P file gb_silver.bin"),
+    spacy ?? fault("no G2P file spacy_en.bin"),
+    tagger ?? fault("no G2P file tagger.bin"),
+    symbols ?? fault("no G2P file symbols.bin"),
+  );
+}
+
 /** Downloads the G2P's data and gives it to the engine, on the first call only: every call
  * gives the same promise. Call it after `loadEngine()` where words are read (the narrator,
  * the checks): the data is not compiled into the engine any more (#600), so the engine's G2P
  * functions fail without it. */
 export function initG2p(): Promise<void> {
-  data ??= (async () => {
-    const [gold, silver, spacy, tagger, symbols] = await Promise.all(G2P_ORDER.map(g2pFile));
-    await loadEngine();
-    engine.loadG2pData(
-      gold ?? fault("no G2P file gb_gold.bin"),
-      silver ?? fault("no G2P file gb_silver.bin"),
-      spacy ?? fault("no G2P file spacy_en.bin"),
-      tagger ?? fault("no G2P file tagger.bin"),
-      symbols ?? fault("no G2P file symbols.bin"),
-    );
-  })();
+  data ??= loadG2pIntoEngine();
   return data;
 }
 

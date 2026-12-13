@@ -36,6 +36,10 @@
 // Everywhere else a re-export is reported: `export … from`, `export * from`, re-exporting an
 // imported binding, `export const x = <imported (member)>`, and a file that only forwards
 // imports (a barrel). Import the name from the module that defines it instead.
+//
+// `aula/no-inline-iife`: an inline IIFE (`(() => ...)()`, `(function () {...})()`) hides the
+// helper it calls at its use site: declare a named helper function and call it there instead.
+// An IIFE inside a JSX expression container is not reported.
 
 import { existsSync, readFileSync } from "node:fs";
 
@@ -64,6 +68,7 @@ interface Node {
   object?: Node | null | undefined;
   property?: Node | null | undefined;
   computed?: boolean | null | undefined;
+  parent?: Node | null | undefined;
 }
 
 interface Context {
@@ -92,6 +97,18 @@ function nothing(node: Node | null | undefined): boolean {
   if (node.type === "Identifier") return node.name === "undefined";
   if (node.type === "Literal") return true;
   return node.type === "UnaryExpression" && node.operator === "void";
+}
+
+const IIFE = "do not inline an IIFE: declare a named helper function and call it";
+
+/** True when an ancestor of `node` is a JSX expression container. */
+function inJsx(node: Node): boolean {
+  let current = node.parent;
+  while (current != null) {
+    if (current.type === "JSXExpressionContainer") return true;
+    current = current.parent;
+  }
+  return false;
 }
 
 /** True when `node` is a function that drops the error that it gets: its body is empty, or it
@@ -247,6 +264,16 @@ export default {
           const args = node.arguments ?? [];
           const handler = property?.name === "catch" ? args[0] : property?.name === "then" ? args[1] : undefined;
           if (property != null && swallows(handler)) context.report({ node: property, message: SWALLOW });
+        },
+      }),
+    },
+    "no-inline-iife": {
+      create: (context: Context) => ({
+        CallExpression: (node: Node) => {
+          const callee = node.callee;
+          if (callee?.type !== "ArrowFunctionExpression" && callee?.type !== "FunctionExpression") return;
+          if (inJsx(node)) return;
+          context.report({ node, message: IIFE });
         },
       }),
     },

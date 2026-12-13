@@ -85,6 +85,20 @@ function gate(x: number): { group: m.Mobject; lamp: m.Mobject } {
   return { group: m.VGroup(postL, postR, bar, lamp), lamp };
 }
 
+/** The tall gate of the look paragraph, with its lamp. */
+function makeLookGate(): { group: m.Mobject; lamp: m.Mobject } {
+  const x = 6.2;
+  const postL = m.Line([x - 0.28, TY - 0.1], [x - 0.28, TY + 2.1]).setStroke(GREY, { width: 3 });
+  const postR = m.Line([x + 0.28, TY - 0.1], [x + 0.28, TY + 2.1]).setStroke(GREY, { width: 3 });
+  const bar = m.Line([x - 0.28, TY + 2.1], [x + 0.28, TY + 2.1]).setStroke(GREY, { width: 3 });
+  const lamp = m
+    .Circle({ radius: 0.1 })
+    .setStroke(GREY, { width: 0 })
+    .setFill(GREY, { opacity: 1 })
+    .moveTo([x, TY + 2.1]);
+  return { group: m.VGroup(postL, postR, bar, lamp), lamp };
+}
+
 /** The green a passed lamp turns. */
 const green = (lamp: m.Mobject): m.Animation => lamp.animate.setFill(AUDIO, { opacity: 1 });
 
@@ -232,18 +246,7 @@ export default AulaChapter({
           .moveTo([x - 0.2, TY + 1.0]),
       ),
     );
-    const lookGate = ((): { group: m.Mobject; lamp: m.Mobject } => {
-      const x = 6.2;
-      const postL = m.Line([x - 0.28, TY - 0.1], [x - 0.28, TY + 2.1]).setStroke(GREY, { width: 3 });
-      const postR = m.Line([x + 0.28, TY - 0.1], [x + 0.28, TY + 2.1]).setStroke(GREY, { width: 3 });
-      const bar = m.Line([x - 0.28, TY + 2.1], [x + 0.28, TY + 2.1]).setStroke(GREY, { width: 3 });
-      const lamp = m
-        .Circle({ radius: 0.1 })
-        .setStroke(GREY, { width: 0 })
-        .setFill(GREY, { opacity: 1 })
-        .moveTo([x, TY + 2.1]);
-      return { group: m.VGroup(postL, postR, bar, lamp), lamp };
-    })();
+    const lookGate = makeLookGate();
     const browser = browserWindow([0.8, TY - 1.35]);
 
     return [

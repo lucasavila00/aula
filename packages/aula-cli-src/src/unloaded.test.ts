@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 import { importUserModule } from "@beff/aula-core/run";
-import { predictAulaVoice, speakAulaVoice, speechNarrator } from "@beff/aula-narration";
+import { predictAulaVoice, speakAulaVoice, speechNarrator, oneNarrator } from "@beff/aula-narration";
 import type { Narrator } from "@beff/aula-narration/node";
 import { diagnosticsOf } from "@beff/aula-video";
 import { Capabilities } from "@beff/diy";
@@ -26,7 +26,6 @@ import { collectingLog, testFs, testPhonemize } from "./fixtures/capabilities.ts
 import { check, preview, timeline } from "./commands.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
 import { host, loadVideo } from "./video.ts";
-import { oneNarrator } from "@beff/aula-narration";
 import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
