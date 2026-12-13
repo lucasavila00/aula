@@ -30,7 +30,7 @@ export type MethodSeverity = "off" | "warn" | "error";
  * default). */
 export type MethodRuleSetting<Options> =
   | MethodSeverity
-  | readonly [severity: MethodSeverity, options?: Partial<Options>];
+  | readonly [severity: MethodSeverity, options?: Partial<Options> | null | undefined];
 
 /** The options of the rule `R`, as its definition declares them. */
 type OptionsOf<R> = R extends Rule<infer Options> ? Options : never;
@@ -41,34 +41,37 @@ type NoOptions = { readonly [option: string]: never };
 /** The configuration of `method(config)`: each rule id of the method with its setting. The
  * editor completes each id, and checks the options of the rule. */
 export interface MethodConfig {
-  readonly rules?: {
-    readonly "shared-object-play"?: MethodRuleSetting<NoOptions>;
-    readonly "layout-brief"?: MethodRuleSetting<NoOptions>;
-    readonly "layout-tiny"?: MethodRuleSetting<OptionsOf<typeof layoutTiny>>;
-    readonly "layout-glyph"?: MethodRuleSetting<NoOptions>;
-    readonly "layout-frame"?: MethodRuleSetting<NoOptions>;
-    readonly "notice-overlap"?: MethodRuleSetting<NoOptions>;
-    readonly "caption-overlap"?: MethodRuleSetting<NoOptions>;
-    readonly "picture-too-large"?: MethodRuleSetting<OptionsOf<typeof pictureTooLarge>>;
-    readonly "layout-arrow"?: MethodRuleSetting<NoOptions>;
-    readonly "layout-overlap"?: MethodRuleSetting<OptionsOf<typeof layoutOverlap>>;
-    readonly "layout-shape"?: MethodRuleSetting<NoOptions>;
-    readonly "layout-contrast"?: MethodRuleSetting<OptionsOf<typeof layoutContrast>>;
-    readonly "embed-no-sentence"?: MethodRuleSetting<NoOptions>;
-    readonly "paragraph-no-move"?: MethodRuleSetting<NoOptions>;
-    readonly "held-picture-says"?: MethodRuleSetting<OptionsOf<typeof heldPictureSays>>;
-    readonly "method-no-mechanism"?: MethodRuleSetting<NoOptions>;
-    readonly "method-missing-source"?: MethodRuleSetting<NoOptions>;
-    readonly "no-metaphor"?: MethodRuleSetting<NoOptions>;
-    readonly "sparse-pictures"?: MethodRuleSetting<OptionsOf<typeof sparsePictures>>;
-    readonly "slow-move"?: MethodRuleSetting<OptionsOf<typeof slowMove>>;
-    readonly "narration-waits"?: MethodRuleSetting<OptionsOf<typeof narrationWaits>>;
-    readonly "long-paragraph"?: MethodRuleSetting<OptionsOf<typeof longParagraph>>;
-    readonly "held-picture-speech"?: MethodRuleSetting<OptionsOf<typeof heldPictureSpeech>>;
-    readonly "fast-chapter"?: MethodRuleSetting<OptionsOf<typeof fastChapter>>;
-    readonly "music-same-seed"?: MethodRuleSetting<NoOptions>;
-    readonly "music-same-bed"?: MethodRuleSetting<NoOptions>;
-  };
+  readonly rules?:
+    | {
+        readonly "shared-object-play"?: MethodRuleSetting<NoOptions> | null | undefined;
+        readonly "layout-brief"?: MethodRuleSetting<NoOptions> | null | undefined;
+        readonly "layout-tiny"?: MethodRuleSetting<OptionsOf<typeof layoutTiny>> | null | undefined;
+        readonly "layout-glyph"?: MethodRuleSetting<NoOptions> | null | undefined;
+        readonly "layout-frame"?: MethodRuleSetting<NoOptions> | null | undefined;
+        readonly "notice-overlap"?: MethodRuleSetting<NoOptions> | null | undefined;
+        readonly "caption-overlap"?: MethodRuleSetting<NoOptions> | null | undefined;
+        readonly "picture-too-large"?: MethodRuleSetting<OptionsOf<typeof pictureTooLarge>> | null | undefined;
+        readonly "layout-arrow"?: MethodRuleSetting<NoOptions> | null | undefined;
+        readonly "layout-overlap"?: MethodRuleSetting<OptionsOf<typeof layoutOverlap>> | null | undefined;
+        readonly "layout-shape"?: MethodRuleSetting<NoOptions> | null | undefined;
+        readonly "layout-contrast"?: MethodRuleSetting<OptionsOf<typeof layoutContrast>> | null | undefined;
+        readonly "embed-no-sentence"?: MethodRuleSetting<NoOptions> | null | undefined;
+        readonly "paragraph-no-move"?: MethodRuleSetting<NoOptions> | null | undefined;
+        readonly "held-picture-says"?: MethodRuleSetting<OptionsOf<typeof heldPictureSays>> | null | undefined;
+        readonly "method-no-mechanism"?: MethodRuleSetting<NoOptions> | null | undefined;
+        readonly "method-missing-source"?: MethodRuleSetting<NoOptions> | null | undefined;
+        readonly "no-metaphor"?: MethodRuleSetting<NoOptions> | null | undefined;
+        readonly "sparse-pictures"?: MethodRuleSetting<OptionsOf<typeof sparsePictures>> | null | undefined;
+        readonly "slow-move"?: MethodRuleSetting<OptionsOf<typeof slowMove>> | null | undefined;
+        readonly "narration-waits"?: MethodRuleSetting<OptionsOf<typeof narrationWaits>> | null | undefined;
+        readonly "long-paragraph"?: MethodRuleSetting<OptionsOf<typeof longParagraph>> | null | undefined;
+        readonly "held-picture-speech"?: MethodRuleSetting<OptionsOf<typeof heldPictureSpeech>> | null | undefined;
+        readonly "fast-chapter"?: MethodRuleSetting<OptionsOf<typeof fastChapter>> | null | undefined;
+        readonly "music-same-seed"?: MethodRuleSetting<NoOptions> | null | undefined;
+        readonly "music-same-bed"?: MethodRuleSetting<NoOptions> | null | undefined;
+      }
+    | null
+    | undefined;
 }
 
 /** The ids of the rules of the method. */
@@ -83,7 +86,7 @@ function fail(message: string): never {
 }
 
 const isObject = (v: unknown): v is Readonly<Record<string, unknown>> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
+  typeof v === "object" && v != null && !Array.isArray(v);
 
 /** The edit distance of `a` and `b`. */
 function distance(a: string, b: string): number {
@@ -124,7 +127,12 @@ const SEVERITIES: readonly string[] = ["off", "warn", "error"];
 function setting(
   rule: Rule,
   value: unknown,
-): "off" | { readonly severity?: "warning" | "error"; readonly options?: Readonly<Record<string, unknown>> } {
+):
+  | "off"
+  | {
+      readonly severity?: "warning" | "error" | null | undefined;
+      readonly options?: Readonly<Record<string, unknown>> | null | undefined;
+    } {
   const usage = `give "off", "warn", "error" or [severity, options] for the rule ${JSON.stringify(rule.id)}`;
   let severity: unknown;
   let options: unknown;
@@ -142,12 +150,12 @@ function setting(
     );
   }
   if (severity === "off") {
-    if (options !== undefined) checkOptions(rule, options);
+    if (options != null) checkOptions(rule, options);
     return "off";
   }
   return {
     severity: severity === "warn" ? "warning" : "error",
-    ...(options === undefined ? {} : { options: checkOptions(rule, options) }),
+    ...(options == null ? {} : { options: checkOptions(rule, options) }),
   };
 }
 
@@ -179,20 +187,20 @@ function checkOptions(rule: Rule, given: unknown): Readonly<Record<string, unkno
  * by `config.rules` (ESLint-shaped). It throws at the call for an unknown rule id (the message
  * gives the nearest id), a severity that is not `"off"`, `"warn"` or `"error"`, or an option
  * that a rule does not have or that is of the wrong type. */
-export function method(config?: MethodConfig): ThemePart {
+export function method(config?: MethodConfig | null | undefined): ThemePart {
   const given: unknown = config;
   const configured = new Map<string, ReturnType<typeof setting>>();
-  if (given !== undefined) {
+  if (given != null) {
     if (!isObject(given)) fail("the config must be an object: method({ rules: { ... } })");
     for (const key of Object.keys(given)) {
       if (key !== "rules") fail(`a config has no field ${JSON.stringify(key)}; give only rules`);
     }
     const byRule: unknown = given["rules"];
-    if (byRule !== undefined) {
+    if (byRule != null) {
       if (!isObject(byRule)) fail("the config `rules` must be an object of rule ids");
       for (const [id, value] of Object.entries(byRule)) {
         const rule = BY_ID.get(id);
-        if (rule === undefined) {
+        if (rule == null) {
           fail(`unknown rule id ${JSON.stringify(id)}; did you mean ${JSON.stringify(nearest(id))}?`);
         }
         configured.set(id, setting(rule, value));
@@ -202,12 +210,12 @@ export function method(config?: MethodConfig): ThemePart {
   const finalRules = rules.flatMap((rule): Rule[] => {
     const settingOf = configured.get(rule.id);
     if (settingOf === "off") return [];
-    if (settingOf === undefined || typeof settingOf === "string") return [rule];
+    if (settingOf == null || typeof settingOf === "string") return [rule];
     return [
       {
         ...rule,
-        ...(settingOf.severity === undefined ? {} : { severity: settingOf.severity }),
-        ...(settingOf.options === undefined ? {} : { options: { ...rule.options, ...settingOf.options } }),
+        ...(settingOf.severity == null ? {} : { severity: settingOf.severity }),
+        ...(settingOf.options == null ? {} : { options: { ...rule.options, ...settingOf.options } }),
       },
     ];
   });

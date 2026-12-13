@@ -28,7 +28,7 @@ const VIDEO = "Bank Funding and Solvency";
 let page: Page;
 
 /** While set, the narrator holds each speech until the test releases it. */
-let gate: { released: Promise<void>; release: () => void } | null = null;
+let gate: { released: Promise<void>; release: () => void } | null | undefined = null;
 const hold = (): void => {
   const { promise, resolve } = Promise.withResolvers<void>();
   gate = { released: promise, release: resolve };
@@ -42,7 +42,7 @@ const release = (): void => {
 let asked = 0;
 
 /** While set, the narrator fails each speech with this error. */
-let failure: string | null = null;
+let failure: string | null | undefined = null;
 
 /** Sets up `target`: the fake narrator answers from the state of this module. */
 const open = async (target: Page): Promise<void> => {
@@ -51,7 +51,7 @@ const open = async (target: Page): Promise<void> => {
     // and the clock of a cue is its speech. It is the title of `VIDEO`, the first video of the list.
     const held = asked++ === 0 ? null : gate;
     if (held) await held.released;
-    if (failure !== null) return { error: failure };
+    if (failure != null) return { error: failure };
     const times = words.map((word, i) => ({ text: word, start: i * 0.3, end: i * 0.3 + 0.25 }));
     return { words: times, samples: Math.round(24_000 * 0.3 * Math.max(1, words.length)) };
   });

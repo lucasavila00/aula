@@ -110,7 +110,7 @@ for (const [name, from] of Object.entries(LICENSES)) {
 }
 
 const pkgRaw: unknown = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8"));
-if (typeof pkgRaw !== "object" || pkgRaw === null) throw new Error("package.json is not an object");
+if (typeof pkgRaw !== "object" || pkgRaw == null) throw new Error("package.json is not an object");
 const pkg = {
   name: stringProp(pkgRaw, "name"),
   version: stringProp(pkgRaw, "version"),
@@ -137,9 +137,9 @@ const published = {
   dependencies: {
     "mathjax-full": (() => {
       const corePkg: unknown = require(join(CORE, "package.json"));
-      if (typeof corePkg !== "object" || corePkg === null) throw new Error("aula-core package.json missing");
+      if (typeof corePkg !== "object" || corePkg == null) throw new Error("aula-core package.json missing");
       const deps = Reflect.get(corePkg, "dependencies");
-      if (typeof deps !== "object" || deps === null) throw new Error("aula-core has no dependencies");
+      if (typeof deps !== "object" || deps == null) throw new Error("aula-core has no dependencies");
       return stringProp(deps, "mathjax-full");
     })(),
   },

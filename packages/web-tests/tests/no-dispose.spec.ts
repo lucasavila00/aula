@@ -21,8 +21,8 @@ function withoutDisposeSymbols(): void {
   const real = Symbol;
   // A distinct callable that delegates to the real Symbol: copying the real one's properties
   // onto it leaves out `dispose`/`asyncDispose` (and `prototype`, set below), as in Safari.
-  const copy = function Symbol(...args: [description?: string | number]): symbol {
-    return real(args[0]);
+  const copy = function Symbol(...args: [description?: string | number | null | undefined]): symbol {
+    return real(args[0] ?? undefined);
   };
   for (const key of Reflect.ownKeys(real)) {
     if (key === "dispose" || key === "asyncDispose" || key === "prototype") continue;

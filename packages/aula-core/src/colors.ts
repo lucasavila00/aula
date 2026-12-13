@@ -37,16 +37,16 @@ function fromHex(hex: string, alpha: number): Rgba {
   return [((v >>> 24) & 255) / 255, ((v >>> 16) & 255) / 255, ((v >>> 8) & 255) / 255, a];
 }
 
-function parse(value: ParsableManimColor | undefined, alpha: number): Rgba {
-  if (value === undefined) return [0, 0, 0, alpha];
+function parse(value: ParsableManimColor | undefined | null, alpha: number): Rgba {
+  if (value == null) return [0, 0, 0, alpha];
   if (value instanceof ManimColorObject) return value.toRgba();
   if (typeof value === "number")
     return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, alpha];
   if (typeof value === "string") {
     const hex = HEX.exec(value)?.[0];
-    if (hex !== undefined) return fromHex(hex, alpha);
+    if (hex != null) return fromHex(hex, alpha);
     const named = names.get(value.toUpperCase());
-    if (named === undefined) return fault(`ManimColor: no colour is named ${JSON.stringify(value)}`);
+    if (named == null) return fault(`ManimColor: no colour is named ${JSON.stringify(value)}`);
     return fromHex(named.slice(1), alpha);
   }
   if (value.length !== 3 && value.length !== 4) {
@@ -195,7 +195,11 @@ export class ManimColorObject {
     return this.interpolate(ManimColor(WHITE), blend).opacity(this.toRgba()[3]);
   }
   /** `light` (white) when the luminance (YIQ) is below `threshold`, else `dark` (black). */
-  contrasting(threshold = 0.5, light?: ManimColorObject, dark?: ManimColorObject): ManimColorObject {
+  contrasting(
+    threshold = 0.5,
+    light?: ManimColorObject | null | undefined,
+    dark?: ManimColorObject | null | undefined,
+  ): ManimColorObject {
     const [r, g, b] = this.toRgb();
     const luminance = 0.3 * r + 0.59 * g + 0.11 * b;
     if (luminance < threshold) return light ?? ManimColor(WHITE);
@@ -240,7 +244,7 @@ export class ManimColorObject {
 }
 
 /** A colour with an alpha (Manim `ManimColor(value, alpha)`). */
-export function ManimColor(value?: ParsableManimColor, alpha = 1): ManimColorObject {
+export function ManimColor(value?: ParsableManimColor | null | undefined, alpha = 1): ManimColorObject {
   return new ManimColorObject(parse(value, alpha));
 }
 ManimColor.fromRgb = (rgb: readonly number[], alpha = 1): ManimColorObject => ManimColor(rgb.slice(0, 3), alpha);
@@ -256,7 +260,7 @@ ManimColor.parse = (color: ParsableManimColor, alpha = 1): ManimColorObject => M
 export type ManimColor = ManimColorObject;
 /** Manim's `RGBA`: another name of `ManimColor`. */
 export const RGBA: typeof ManimColor = Object.assign(
-  (value?: ParsableManimColor, alpha = 1): ManimColorObject => ManimColor(value, alpha),
+  (value?: ParsableManimColor | null | undefined, alpha = 1): ManimColorObject => ManimColor(value, alpha),
   ManimColor,
 );
 export type RGBA = ManimColorObject;
@@ -358,7 +362,7 @@ export function colorGradient(referenceColors: readonly ParsableManimColor[], le
   if (lengthOfOutput === 0) return [];
   const colors = referenceColors.map((c) => ManimColor(c));
   const first = colors[0];
-  if (first === undefined) return fault("colorGradient: give 1 or more reference colours; got 0");
+  if (first == null) return fault("colorGradient: give 1 or more reference colours; got 0");
   if (colors.length === 1) return Array.from({ length: lengthOfOutput }, () => first.toHex());
   const rgbs = colors.map((c) => c.toRgb());
   const n = colors.length;

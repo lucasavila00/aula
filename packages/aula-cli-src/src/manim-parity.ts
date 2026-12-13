@@ -83,10 +83,10 @@ interface ManimLeaf {
 }
 
 interface AnimFrame {
-  n?: number;
-  p0?: [number, number];
-  strokeOpacity?: number;
-  leaves?: number;
+  n?: number | null | undefined;
+  p0?: [number, number] | null | undefined;
+  strokeOpacity?: number | null | undefined;
+  leaves?: number | null | undefined;
 }
 
 interface Box {
@@ -233,7 +233,7 @@ function playOf(draw: (s: m.Scene) => void): AnimFrame[] {
   return renderScene(draw).trace.map((frame) => {
     const leaf = frame[0];
     const p0 = leaf?.points[0];
-    return leaf !== undefined && p0 !== undefined
+    return leaf != null && p0 != null
       ? { n: leaf.points.length, p0, strokeOpacity: leaf.strokeOpacity }
       : { leaves: frame.length };
   });
@@ -408,7 +408,7 @@ function centres(mob: m.Mobject): number[][] {
     for (let i = 0; i + 15 < points.length; i += 16) {
       const a = points[i];
       const c = points[i + 8];
-      if (a !== undefined && c !== undefined) out.push([(a[0] + c[0]) / 2, (a[1] + c[1]) / 2]);
+      if (a != null && c != null) out.push([(a[0] + c[0]) / 2, (a[1] + c[1]) / 2]);
     }
     for (const child of node.submobjects) take(child);
   };
@@ -416,14 +416,12 @@ function centres(mob: m.Mobject): number[][] {
   return out;
 }
 
-function squish(fn: m.RateFunc, a?: number, b?: number): number[] {
-  return samples.map((t) =>
-    a === undefined || b === undefined ? m.squishRateFunc(fn)(t) : m.squishRateFunc(fn, a, b)(t),
-  );
+function squish(fn: m.RateFunc, a?: number | null | undefined, b?: number | null | undefined): number[] {
+  return samples.map((t) => (a == null || b == null ? m.squishRateFunc(fn)(t) : m.squishRateFunc(fn, a, b)(t)));
 }
 
-function isTip(t: m.Mobject | undefined): t is m.ArrowTipMobject {
-  return t !== undefined && "tipPoint" in t && "base" in t;
+function isTip(t: m.Mobject | undefined | null): t is m.ArrowTipMobject {
+  return t != null && "tipPoint" in t && "base" in t;
 }
 
 type Tipable = m.LineMobject | m.ArcMobject;
@@ -544,7 +542,7 @@ function helperNumbers(): Record<string, number | number[]> {
     mul: m.mul([3, 4], 2),
     sigmoid: [-2, -1, 0, 1, 2].map((x) => m.sigmoid(x)),
     binaryHit: m.binarySearch((x) => x * x, 0.25, 0, 1) ?? Number.NaN,
-    binaryMiss: m.binarySearch((x) => x * x, 4, 0, 1) === undefined ? 0 : 1,
+    binaryMiss: m.binarySearch((x) => x * x, 4, 0, 1) == null ? 0 : 1,
     splitHalf: nums(m.splitBezier(cubic, 0.5)),
     splitThird: nums(m.splitBezier(cubic, 0.3)),
     subdivide2: nums(m.subdivideBezier(cubic, 2)),
@@ -794,7 +792,7 @@ export function aulaPixels(): Record<string, Uint8Array> {
   const out: Record<string, Uint8Array> = {};
   for (const name of PIXEL_NAMES) {
     const make = makers[name];
-    if (make === undefined) continue;
+    if (make == null) continue;
     const run = renderScene((s) => {
       s.add(make());
       s.wait(1 / FPS);
@@ -845,10 +843,10 @@ function leafDelta(aula: Leaf, manim: ManimLeaf, orderFree: boolean): number {
     const theirFill = manim.fill[channel];
     const stroke = aula.stroke[channel];
     const theirStroke = manim.stroke[channel];
-    if (!fillGone && fill !== undefined && theirFill !== undefined) {
+    if (!fillGone && fill != null && theirFill != null) {
       worst = Math.max(worst, channelDelta(fill, theirFill));
     }
-    if (stroke !== undefined && theirStroke !== undefined) worst = Math.max(worst, channelDelta(stroke, theirStroke));
+    if (stroke != null && theirStroke != null) worst = Math.max(worst, channelDelta(stroke, theirStroke));
   }
   worst = Math.max(worst, delta(aula.fillOpacity, manim.fillOpacity));
   worst = Math.max(worst, delta(aula.strokeOpacity, manim.strokeOpacity));
@@ -862,7 +860,7 @@ function leafDelta(aula: Leaf, manim: ManimLeaf, orderFree: boolean): number {
 function pointMiss(aula: Leaf[], manim: ManimLeaf[]): number {
   const leaf = aula[0];
   const point = manim[0];
-  if (aula.length !== 1 || manim.length !== 1 || leaf === undefined || point === undefined) return 1;
+  if (aula.length !== 1 || manim.length !== 1 || leaf == null || point == null) return 1;
   const xs = leaf.points.map((p) => p[0]);
   const ys = leaf.points.map((p) => p[1]);
   const centre = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
@@ -877,7 +875,7 @@ function stillMisses(aula: ParityReport, manim: ParityReport): string[] {
   const out: string[] = [];
   for (const [name, theirs] of Object.entries(manim.stills)) {
     const ours = aula.stills[name];
-    if (ours === undefined) {
+    if (ours == null) {
       out.push(`${name}: aula has no still`);
       continue;
     }
@@ -901,7 +899,7 @@ function stillMisses(aula: ParityReport, manim: ParityReport): string[] {
     let worst = 0;
     ours.forEach((leaf, i) => {
       const other = theirs[i];
-      if (other !== undefined) worst = Math.max(worst, leafDelta(leaf, other, false));
+      if (other != null) worst = Math.max(worst, leafDelta(leaf, other, false));
     });
     if (worst > TRACE) out.push(`${name}: ${worst.toExponential(2)}`);
   }
@@ -912,7 +910,7 @@ function animMisses(aula: ParityReport, manim: ParityReport): string[] {
   const out: string[] = [];
   for (const [name, theirs] of Object.entries(manim.anims)) {
     const ours = aula.anims[name];
-    if (ours === undefined || "error" in ours || "error" in theirs) {
+    if (ours == null || "error" in ours || "error" in theirs) {
       out.push(`${name}: missing animation`);
       continue;
     }
@@ -923,15 +921,15 @@ function animMisses(aula: ParityReport, manim: ParityReport): string[] {
     let worst = 0;
     ours.forEach((frame, i) => {
       const other = theirs[i];
-      if (other === undefined) return;
+      if (other == null) return;
       // Removed on both sides, or gone in Manim (no opacity) and removed in aula.
-      if (frame.p0 === undefined && other.p0 === undefined) {
+      if (frame.p0 == null && other.p0 == null) {
         if (frame.leaves !== other.leaves) worst = 1;
         return;
       }
-      const removed = frame.p0 === undefined && (other.strokeOpacity ?? 1) <= TRACE;
+      const removed = frame.p0 == null && (other.strokeOpacity ?? 1) <= TRACE;
       if (removed) return;
-      if (frame.p0 === undefined || other.p0 === undefined) {
+      if (frame.p0 == null || other.p0 == null) {
         worst = 1;
         return;
       }
@@ -948,7 +946,7 @@ function boxMisses(aula: ParityReport, manim: ParityReport): string[] {
   const out: string[] = [];
   for (const [name, theirs] of Object.entries(manim.boxes)) {
     const ours = aula.boxes[name];
-    if (ours === undefined || "error" in ours || "error" in theirs) {
+    if (ours == null || "error" in ours || "error" in theirs) {
       out.push(`${name}: missing box`);
       continue;
     }
@@ -971,7 +969,7 @@ function numberMisses(aula: ParityReport, manim: ParityReport): string[] {
   const out: string[] = [];
   for (const [name, theirs] of Object.entries(manim.rates)) {
     const ours = aula.rates[name];
-    if (ours === undefined) {
+    if (ours == null) {
       out.push(`${name}: no rate`);
       continue;
     }

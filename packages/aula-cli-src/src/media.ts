@@ -41,9 +41,9 @@ const AUDIO = ["-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-ac", "1"];
 async function ffmpegRun(
   capabilities: Capabilities<SpawnCapability>,
   args: readonly string[],
-  input?: (stdin: Writable) => Promise<void>,
+  input?: ((stdin: Writable) => Promise<void>) | null | undefined,
 ): Promise<void> {
-  const options = input === undefined ? {} : { feed: input };
+  const options = input == null ? {} : { feed: input };
   const ran = await run(
     capabilities,
     "ffmpeg",
@@ -72,9 +72,9 @@ export const ffmpegFed: (
 async function duration(capabilities: Capabilities<SpawnCapability>, file: string): Promise<number> {
   const { stderr } = await run(capabilities, "ffmpeg", ["-i", file]);
   const stamp = stderr.split("Duration: ")[1]?.split(",")[0];
-  if (stamp === undefined) throw new Error(`${file}: ffmpeg reports no duration`);
+  if (stamp == null) throw new Error(`${file}: ffmpeg reports no duration`);
   const [h, m, s, ...rest] = stamp.split(":").map((p) => Number(p.trim()));
-  if (h === undefined || m === undefined || s === undefined || rest.length || [h, m, s].some(Number.isNaN)) {
+  if (h == null || m == null || s == null || rest.length || [h, m, s].some(Number.isNaN)) {
     throw new Error(`${file}: unreadable duration ${stamp}`);
   }
   return h * 3600 + m * 60 + s;
@@ -92,7 +92,7 @@ export interface Placed {
   /** The video or the sound. */
   file: string;
   /** The picture of a sound, when it has its own. */
-  picture: string | undefined;
+  picture: string | undefined | null;
   /** True when the clip has a picture: a video, or a sound with its own picture. */
   seen: boolean;
   /** True when the clip has sound to mix in. */
@@ -136,7 +136,7 @@ function overlayArgs(
     const main = count++;
     inputs.push("-t", length, "-i", clip.file);
     let picture = main;
-    if (clip.picture !== undefined) {
+    if (clip.picture != null) {
       picture = count++;
       inputs.push("-loop", "1", "-framerate", String(fps), "-t", length, "-i", clip.picture);
     }
@@ -186,11 +186,11 @@ export async function assemble(
     out: string;
     captions: string;
     language: string;
-    placed?: readonly Placed[];
-    background?: string;
-    notice?: string | undefined;
-    noticeShare?: number;
-    format?: VideoFormat;
+    placed?: readonly Placed[] | null | undefined;
+    background?: string | null | undefined;
+    notice?: string | undefined | null;
+    noticeShare?: number | null | undefined;
+    format?: VideoFormat | null | undefined;
   },
 ): Promise<void> {
   const format = options.format ?? VIDEO;
@@ -220,7 +220,7 @@ export async function assemble(
   ];
   const codecs = [...video, ...AUDIO, "-movflags", "+faststart"];
   const tags =
-    options.notice === undefined
+    options.notice == null
       ? []
       : ["-metadata", `comment=${options.notice}`, "-metadata", `copyright=${options.notice}`];
   await ffmpeg(capabilities, [...join, ...mapped, ...subtitles, ...codecs, ...tags, options.out]);

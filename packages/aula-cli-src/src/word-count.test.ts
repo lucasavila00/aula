@@ -32,7 +32,7 @@ beforeAll(async () => {
 /** The narrator's count of the spoken words of `words` (`Timing.spoken`). */
 async function spoken(words: readonly string[]): Promise<number> {
   const timed = await fakeNarrator.tryTime(storage, words, { plain: words, sentences: [0], sentencePause: 0 });
-  if (timed._tag === "Left" || timed.right.spoken === undefined) throw new Error("no count");
+  if (timed._tag === "Left" || timed.right.spoken == null) throw new Error("no count");
   return timed.right.spoken;
 }
 

@@ -54,7 +54,7 @@ const numbers = (floats: Float32Array, at: number, count: number): number[] =>
 
 /** The points, in pixels, of the outline of the key `placed` of an `OUTLINE` track: an outline of
  * the scene, relative to its first point, and the place of that point. */
-function outlinePoints({ words, floats, outlines }: SceneInfo, placed: SceneKey | undefined): number[] {
+function outlinePoints({ words, floats, outlines }: SceneInfo, placed: SceneKey | undefined | null): number[] {
   const out: number[] = [];
   const v = placed?.value ?? 0;
   const at = outlines[words[v] ?? 0] ?? 0;
@@ -76,9 +76,9 @@ function valueAt(keys: SceneKey[], t: number, value: (key: SceneKey) => number[]
   while (at + 1 < keys.length && (keys[at + 1]?.time ?? Infinity) <= t) at++;
   const key = keys[at];
   const next = keys[at + 1];
-  if (key === undefined) throw new Error("a track with no key");
+  if (key == null) throw new Error("a track with no key");
   const from = value(key);
-  if (next === undefined || key.hold || t <= key.time) return from;
+  if (next == null || key.hold || t <= key.time) return from;
   const to = value(next);
   if (to.length !== from.length) return from;
   const w = (t - key.time) / (next.time - key.time);
@@ -122,7 +122,7 @@ function compare(full: Uint8Array, pruned: Uint8Array, place: string, stats: Sta
   }
   for (const [i, layer] of layersA.entries()) {
     const other = layersB[i];
-    if (other === undefined) continue;
+    if (other == null) continue;
     if (
       other.start !== layer.start ||
       other.stop !== layer.stop ||
@@ -135,7 +135,7 @@ function compare(full: Uint8Array, pruned: Uint8Array, place: string, stats: Sta
     for (const [j, segment] of layer.segments.entries()) {
       const twin = other.segments[j];
       const at = `${place}/layer ${String(i)}/segment ${String(j)}`;
-      if (twin === undefined || twin.kind !== segment.kind || twin.from !== segment.from) {
+      if (twin == null || twin.kind !== segment.kind || twin.from !== segment.from) {
         stats.problems.push(`${at}: another segment`);
         continue;
       }
@@ -208,7 +208,7 @@ test("the real videos play the same from the pruned scene as from the full one",
       const pruned = renderChapter(project, index, { host: h, narration });
       expect(full.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
       const [a, b] = [full.value?.scene, pruned.value?.scene];
-      if (a === undefined || b === undefined) throw new Error(`${folder} chapter ${String(index)} did not draw`);
+      if (a == null || b == null) throw new Error(`${folder} chapter ${String(index)} did not draw`);
       expect(pruned.value?.frames).toBe(full.value?.frames);
       const stats: Stats = { keys: 0, worst: 0, problems: [] };
       const place = `${path.basename(folder)} chapter ${String(index)}`;

@@ -30,7 +30,7 @@ const all: { id: string; name: string; command: string; args: string[]; cwd: str
 
 const [only, ...extra] = process.argv.slice(2);
 const suites =
-  only === undefined
+  only == null
     ? all
     : all.filter((suite) => suite.id === only).map((suite) => ({ ...suite, args: [...suite.args, ...extra] }));
 if (suites.length === 0) {
@@ -57,7 +57,7 @@ for (const suite of steps) {
   const seconds = ((performance.now() - start) / 1000).toFixed(1);
   const ok = run.status === 0;
   failed ||= !ok;
-  const why = run.error === undefined ? `exit ${String(run.status ?? run.signal)}` : run.error.message;
+  const why = run.error == null ? `exit ${String(run.status ?? run.signal)}` : run.error.message;
   results.push(`${ok ? "pass" : "FAIL"}  ${suite.name} (${seconds}s)${ok ? "" : `: ${why}`}`);
 }
 console.log(`\n== Summary\n${results.join("\n")}`);

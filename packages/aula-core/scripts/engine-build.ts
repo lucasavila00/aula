@@ -30,9 +30,9 @@ interface Component {
   out: string;
   name: string;
   /** True for a component that loads only when it is called, with no top-level await. */
-  lazy?: boolean;
+  lazy?: boolean | null | undefined;
   /** Components that satisfy some of its imports. */
-  plugs?: string[];
+  plugs?: string[] | null | undefined;
 }
 
 const COMPONENTS: Component[] = [

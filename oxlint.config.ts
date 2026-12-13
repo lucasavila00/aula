@@ -55,6 +55,9 @@ export default defineConfig({
   },
   rules: {
     "typescript/no-explicit-any": "error",
+    // Off (#1466): the nullish rules require `x?: T | null | undefined`, whose explicit
+    // `undefined` on an optional parameter this rule calls a duplicate constituent.
+    "typescript/no-duplicate-type-constituents": "off",
     "typescript/ban-ts-comment": [
       "error",
       {
@@ -178,6 +181,8 @@ export default defineConfig({
     "import/first": "error",
     "aula/no-swallow": "error",
     "aula/no-useless-function-forwarder": "error",
+    "aula/no-strict-nullish-comparison": "error",
+    "aula/no-incomplete-nullish-types": "error",
     "aula/no-catch": [
       "error",
       {
@@ -201,14 +206,17 @@ export default defineConfig({
       },
     ],
   },
-  ignorePatterns: [
-    "**/generated/**",
-    "crates/**",
-    "**/.claude/**",
-    "packages/aula-cli-src/web/app/**",
-  ],
+  ignorePatterns: ["**/generated/**", "crates/**", "**/.claude/**", "packages/aula-cli-src/web/app/**"],
   overrides: [
     REACT,
+    {
+      // The one Beff parser type whose field is `unknown`: #1466 requires the explicit
+      // `unknown | null | undefined`, which this rule calls redundant (parsers.ts only).
+      files: ["packages/aula-bundle/src/parsers.ts"],
+      rules: {
+        "typescript/no-redundant-type-constituents": "off",
+      },
+    },
     {
       files: ["packages/aula-app/src/**/*.ts", "packages/aula-app/src/**/*.tsx"],
       rules: {

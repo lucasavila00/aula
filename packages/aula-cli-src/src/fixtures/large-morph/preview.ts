@@ -83,7 +83,7 @@ const ok = await preview(capabilities, ROOT, resolvedVideo(project), `${work}/ou
 function peak(): number {
   if (process.platform !== "linux") return process.resourceUsage().maxRSS * 1024;
   const kb = /^VmHWM:\s+(\d+) kB$/m.exec(readFileSync("/proc/self/status", "utf8"))?.[1];
-  if (kb === undefined) throw new Error("/proc/self/status has no VmHWM line");
+  if (kb == null) throw new Error("/proc/self/status has no VmHWM line");
   return Number(kb) * 1024;
 }
 console.log(JSON.stringify({ ok, out, maxRss: peak() }));

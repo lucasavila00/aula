@@ -161,22 +161,22 @@ function blend(m: Mobject, a: Mobject, b: Mobject, t: number): void {
 /** The options of Transform (Manim's keyword arguments). */
 export type TransformOptions = AnimationOptions & {
   /** Points move along arcs of this angle, counter-clockwise for a positive angle. */
-  pathArc?: number;
+  pathArc?: number | null | undefined;
   /** Places the points: `(startPoints, endPoints, alpha) => points` (Manim `path_func`). */
-  pathFunc?: PathFunc;
+  pathFunc?: PathFunc | null | undefined;
   /** The center of the arcs of `pathArc` (Manim `path_arc_centers`), instead of the arc
    * between each start point and end point. */
-  pathArcCenters?: Point;
+  pathArcCenters?: Point | null | undefined;
   /** At the end, `targetMobject` takes the place of `mobject` (as `ReplacementTransform`). */
-  replaceMobjectWithTargetInScene?: boolean;
+  replaceMobjectWithTargetInScene?: boolean | null | undefined;
 };
 
 /** The hooks of a Transform: how `createTarget` and `createStartingMobject` make their mobjects,
  * and what `checkValidityOfInput` checks. */
 interface TransformHooks {
-  target?: () => Mobject | undefined;
-  start?: () => Mobject | undefined;
-  check?: (input: unknown) => void;
+  target?: (() => Mobject | null | undefined) | null | undefined;
+  start?: (() => Mobject | null | undefined) | null | undefined;
+  check?: ((input: unknown) => void) | null | undefined;
 }
 
 const transformHooks = new WeakMap<TransformAnimation, TransformHooks>();
@@ -208,16 +208,16 @@ function pathAlongCircles(arc: number, center: Point): PathFunc {
  *   s.play(new Grow(box)); */
 export class TransformAnimation extends Animation {
   /** The mobject to morph into (Manim `target_mobject`). */
-  targetMobject: Mobject | undefined;
+  targetMobject: Mobject | undefined | null;
   /** The copy of the target that the morph uses (Manim `target_copy`). */
-  targetCopy: Mobject | undefined;
+  targetCopy: Mobject | undefined | null;
   /** The angle of the arcs that points move along (Manim `path_arc`). */
   pathArc = 0;
   /** The function that places the points (Manim `path_func`), when one was given. */
-  pathFunc: PathFunc | undefined;
+  pathFunc: PathFunc | undefined | null;
   /** True when the target takes the place of the mobject at the end. */
   replaceMobjectWithTargetInScene = false;
-  #morph: RawAnimation | undefined;
+  #morph: RawAnimation | undefined | null;
 
   override begin(): void {
     if (!isDriven(this)) {
@@ -226,7 +226,7 @@ export class TransformAnimation extends Animation {
     }
     const mobject = this.mobject;
     const target = this.createTarget();
-    if (mobject === undefined || target === undefined) return;
+    if (mobject == null || target == null) return;
     this.targetMobject = target;
     this.targetCopy = target.copy();
     this.startingMobject = mobject.copy();
@@ -236,37 +236,37 @@ export class TransformAnimation extends Animation {
     h.setLagRatio(this.lagRatio);
     if (this.pathArc !== 0) h.setPathArc(this.pathArc);
     const path = this.pathFunc;
-    if (path !== undefined) h.setPathFunc(register((s: Point[], e: Point[], t: number) => path(s, e, t)));
+    if (path != null) h.setPathFunc(register((s: Point[], e: Point[], t: number) => path(s, e, t)));
     h.setSuspendUpdating(this.suspendMobjectUpdating);
     h.begin();
     this.#morph = h;
   }
   override interpolate(alpha: number): void {
-    if (this.#morph === undefined) super.interpolate(alpha);
+    if (this.#morph == null) super.interpolate(alpha);
     else this.#morph.interpolate(alpha);
   }
   override finish(): void {
-    if (this.#morph === undefined) super.finish();
+    if (this.#morph == null) super.finish();
     else this.#morph.finish();
   }
 
   /** The target (Manim `create_target`). */
-  createTarget(): Mobject | undefined {
+  createTarget(): Mobject | undefined | null {
     const make = transformHooks.get(this)?.target;
-    return make === undefined ? this.targetMobject : make();
+    return make == null ? this.targetMobject : make();
   }
-  override createStartingMobject(): Mobject | undefined {
+  override createStartingMobject(): Mobject | undefined | null {
     const make = transformHooks.get(this)?.start;
-    return make === undefined ? super.createStartingMobject() : make();
+    return make == null ? super.createStartingMobject() : make();
   }
   override getAllMobjects(): Mobject[] {
     return [this.mobject, this.startingMobject, this.targetMobject, this.targetCopy].filter(
-      (x): x is Mobject => x !== undefined,
+      (x): x is Mobject => x != null,
     );
   }
   override cleanUpFromScene(scene: Scene): void {
     super.cleanUpFromScene(scene);
-    if (this.replaceMobjectWithTargetInScene && this.mobject !== undefined && this.targetMobject !== undefined) {
+    if (this.replaceMobjectWithTargetInScene && this.mobject != null && this.targetMobject != null) {
       scene.remove(this.mobject);
       scene.add(this.targetMobject);
     }
@@ -295,14 +295,19 @@ export class TransformAnimation extends Animation {
 function transformOf(
   handle: RawAnimation,
   mobject: Mobject,
-  target: Mobject | undefined,
+  target: Mobject | undefined | null,
   opts: TransformOptions,
   defaults: EngineDefaults = {},
   hooks: TransformHooks = {},
 ): TransformAnimation {
-  const { pathArcCenters, replaceMobjectWithTargetInScene = false, ...rest } = opts;
+  const {
+    pathArcCenters,
+    replaceMobjectWithTargetInScene: replaceMobjectWithTargetInSceneValue = false,
+    ...rest
+  } = opts;
+  const replaceMobjectWithTargetInScene = replaceMobjectWithTargetInSceneValue ?? false;
   const o = { ...rest };
-  if (pathArcCenters !== undefined) o.pathFunc = pathAlongCircles(o.pathArc ?? 0, pathArcCenters);
+  if (pathArcCenters != null) o.pathFunc = pathAlongCircles(o.pathArc ?? 0, pathArcCenters);
   const a = engineAnimation(TransformAnimation, handle, mobject, o, defaults);
   a.targetMobject = target;
   a.pathArc = opts.pathArc ?? 0;
@@ -314,8 +319,12 @@ function transformOf(
 
 /** `mobject` morphs into `targetMobject` (Manim `Transform`). With
  * `replaceMobjectWithTargetInScene`, the target takes its place at the end. */
-export function Transform(mobject: Mobject, targetMobject?: Mobject, opts: TransformOptions = {}): TransformAnimation {
-  if (targetMobject === undefined) {
+export function Transform(
+  mobject: Mobject,
+  targetMobject?: Mobject | null | undefined,
+  opts: TransformOptions = {},
+): TransformAnimation {
+  if (targetMobject == null) {
     return wrong("Transform", "targetMobject is missing", "give the mobject to morph into: Transform(a, b)");
   }
   const make = opts.replaceMobjectWithTargetInScene === true ? engine.replacementTransform : engine.transform;
@@ -383,21 +392,33 @@ export function Restore(mobject: Mobject, opts: TransformOptions = {}): Transfor
 
 /** A Transform of `mobject` that runs in JavaScript, whose target `target()` makes when it
  * begins (Manim's `ApplyMethod` family). */
-function lazy<T extends TransformAnimation = TransformAnimation>(
+function lazy<T extends TransformAnimation>(
   mobject: Mobject,
   target: () => Mobject,
   opts: TransformOptions,
-  hooks: TransformHooks = {},
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- T is TransformAnimation unless Cls is given
-  Cls: new (mobject?: Mobject, opts?: AnimationOptions) => T = TransformAnimation as new (
-    mobject?: Mobject,
-    opts?: AnimationOptions,
-  ) => T,
-): T {
+  hooks: TransformHooks,
+  Cls: new (mobject?: Mobject | null | undefined, opts?: AnimationOptions | null | undefined) => T,
+): T;
+function lazy(
+  mobject: Mobject,
+  target: () => Mobject,
+  opts: TransformOptions,
+  hooks?: TransformHooks | null | undefined,
+): TransformAnimation;
+function lazy(
+  mobject: Mobject,
+  target: () => Mobject,
+  opts: TransformOptions,
+  hooks: TransformHooks | null | undefined = {},
+  Cls: new (
+    mobject?: Mobject | null | undefined,
+    opts?: AnimationOptions | null | undefined,
+  ) => TransformAnimation = TransformAnimation,
+): TransformAnimation {
   const { pathArcCenters, replaceMobjectWithTargetInScene: _replace, pathArc, pathFunc, ...rest } = opts;
   const a = new Cls(mobject, rest);
   a.pathArc = pathArc ?? 0;
-  a.pathFunc = pathArcCenters === undefined ? pathFunc : pathAlongCircles(pathArc ?? 0, pathArcCenters);
+  a.pathFunc = pathArcCenters == null ? pathFunc : pathAlongCircles(pathArc ?? 0, pathArcCenters);
   transformHooks.set(a, { ...hooks, target });
   return a;
 }
@@ -505,9 +526,10 @@ export class ApplyMatrixAnimation extends TransformAnimation {
 export function ApplyMatrix(
   matrix: readonly (readonly number[])[],
   mobject: Mobject,
-  opts: TransformOptions & { aboutPoint?: Point } = {},
+  opts: TransformOptions & { aboutPoint?: Point | null | undefined } = {},
 ): ApplyMatrixAnimation {
-  const { aboutPoint = ORIGIN, ...rest } = opts;
+  const { aboutPoint: aboutPointValue = ORIGIN, ...rest } = opts;
+  const aboutPoint = aboutPointValue ?? ORIGIN;
   const [[a, b], [c, d]] = matrix2(matrix);
   const f = (p: Point): Point => {
     const [x, y] = sub(p, aboutPoint);
@@ -530,7 +552,7 @@ export function ApplyComplexFunction(
 export function CyclicReplace(...args: (Mobject | TransformOptions)[]): TransformAnimation {
   const [items, opts = {}] = split<Mobject, TransformOptions>(args);
   const first = items[0];
-  const group = items.length === 1 && first !== undefined ? first : VGroup(items);
+  const group = items.length === 1 && first != null ? first : VGroup(items);
   return lazy(
     group,
     () => {
@@ -539,7 +561,7 @@ export function CyclicReplace(...args: (Mobject | TransformOptions)[]): Transfor
       const cycled = [parts.at(-1), ...parts.slice(0, -1)];
       cycled.forEach((m1, i) => {
         const m2 = group.submobjects[i];
-        if (m1 !== undefined && m2 !== undefined) m1.moveTo(m2);
+        if (m1 != null && m2 != null) m1.moveTo(m2);
       });
       return target;
     },
@@ -563,7 +585,7 @@ export function TransformAnimations(
   endAnim.setRunTime(runTime);
   const from = startAnim.mobject;
   const to = endAnim.mobject;
-  if (from === undefined || to === undefined) {
+  if (from == null || to == null) {
     return wrong("TransformAnimations", "both animations need a mobject");
   }
   const a = new TransformBetween(from, { rateFunc: squishRateFunc(smooth), ...opts, runTime });
@@ -582,7 +604,7 @@ class TransformBetween extends TransformAnimation {
   override interpolate(alpha: number): void {
     for (const p of this.parts) p.interpolate(alpha);
     const [from, to] = [this.mobject, this.targetMobject];
-    if (from === undefined || to === undefined) return;
+    if (from == null || to == null) return;
     const h = engine.transform(raw(from), raw(to.copy()));
     h.setRateFunc(rawRate(this.rateFunc));
     h.begin();
@@ -590,14 +612,18 @@ class TransformBetween extends TransformAnimation {
   }
   override finish(): void {
     for (const p of this.parts) p.finish();
-    if (this.mobject !== undefined && this.targetMobject !== undefined) this.mobject.become(this.targetMobject);
+    if (this.mobject != null && this.targetMobject != null) this.mobject.become(this.targetMobject);
   }
 }
 
 // --- fades ----------------------------------------------------------------------------
 
 /** The options of FadeIn (Manim's keyword arguments). */
-export type FadeInOptions = AnimationOptions & { shift?: Point; scale?: number; targetPosition?: Point | Mobject };
+export type FadeInOptions = AnimationOptions & {
+  shift?: Point | null | undefined;
+  scale?: number | null | undefined;
+  targetPosition?: Point | Mobject | null | undefined;
+};
 /** The options of FadeOut (Manim's keyword arguments). */
 export type FadeOutOptions = FadeInOptions;
 
@@ -642,11 +668,12 @@ function revealedCopy(mob: Mobject): Mobject {
 export function FadeIn(...args: (Mobject | FadeInOptions)[]): TransformAnimation {
   const [items, o = {}] = split<Mobject, FadeInOptions>(args);
   const [first, ...others] = items;
-  if (first === undefined) return wrong("FadeIn", "no mobject to fade in", "write FadeIn(mob)");
+  if (first == null) return wrong("FadeIn", "no mobject to fade in", "write FadeIn(mob)");
   const mob = faded(first, others);
-  const { targetPosition, shift: given, scale = 1, ...rest } = o;
-  const shift = targetPosition === undefined ? (given ?? ORIGIN) : sub(centerOf(targetPosition), mob.getCenter());
-  const pointTarget = targetPosition !== undefined;
+  const { targetPosition, shift: given, scale: scaleValue = 1, ...rest } = o ?? {};
+  const scale = scaleValue ?? 1;
+  const shift = targetPosition == null ? (given ?? ORIGIN) : sub(centerOf(targetPosition), mob.getCenter());
+  const pointTarget = targetPosition != null;
   const fadeShift = pointTarget ? mul(shift, -1) : shift;
   const a = transformOf(
     engine.fadeIn(raw(mob)),
@@ -668,12 +695,14 @@ export function FadeIn(...args: (Mobject | FadeInOptions)[]): TransformAnimation
 export function FadeOut(...args: (Mobject | FadeOutOptions)[]): TransformAnimation {
   const [items, o = {}] = split<Mobject, FadeOutOptions>(args);
   const [first, ...others] = items;
-  if (first === undefined) return wrong("FadeOut", "no mobject to fade out", "write FadeOut(mob)");
+  if (first == null) return wrong("FadeOut", "no mobject to fade out", "write FadeOut(mob)");
   const mob = faded(first, others);
-  const { targetPosition, shift: given = ORIGIN, scale = 1, ...rest } = o;
-  const shift = targetPosition === undefined ? given : sub(centerOf(targetPosition), mob.getCenter());
-  const hooks = { target: () => fadedCopy(mob, false, shift, scale, targetPosition !== undefined) };
-  if (targetPosition !== undefined) {
+  const { targetPosition, shift: givenValue = ORIGIN, scale: scaleValue = 1, ...rest } = o ?? {};
+  const given = givenValue ?? ORIGIN;
+  const scale = scaleValue ?? 1;
+  const shift = targetPosition == null ? given : sub(centerOf(targetPosition), mob.getCenter());
+  const hooks = { target: () => fadedCopy(mob, false, shift, scale, targetPosition != null) };
+  if (targetPosition != null) {
     const handle = engine.fadeOutTo(raw(mob), centerOf(targetPosition));
     return transformOf(handle, mob, undefined, { ...rest, scale } as TransformOptions, { remover: true }, hooks);
   }
@@ -696,9 +725,9 @@ function mul(v: Point, k: number): Point {
 /** The options of FadeTransform (Manim's keyword arguments). */
 export type FadeTransformOptions = AnimationOptions & {
   /** True: each stretches onto the other's box. False: each scales to fit `dimToMatch`. */
-  stretch?: boolean;
+  stretch?: boolean | null | undefined;
   /** 0 (x) or 1 (y, the default): the size that matches when `stretch` is false. */
-  dimToMatch?: number;
+  dimToMatch?: number | null | undefined;
 };
 
 /** Manim `FadeTransform`: the members of `ghostTo`. */
@@ -721,7 +750,9 @@ export function FadeTransform(
   targetMobject: Mobject,
   opts: FadeTransformOptions = {},
 ): FadeTransformAnimation {
-  const { stretch = true, dimToMatch = 1, ...rest } = opts;
+  const { stretch: stretchValue = true, dimToMatch: dimToMatchValue = 1, ...rest } = opts;
+  const stretch = stretchValue ?? true;
+  const dimToMatch = dimToMatchValue ?? 1;
   const a = engineAnimation(
     FadeTransformAnimation,
     engine.fadeTransform(raw(mobject), raw(targetMobject), stretch, dimToMatch),
@@ -740,7 +771,7 @@ class FadeTransformPiecesAnimation extends FadeTransformAnimation {
     const targets = target.getFamily();
     source.getFamily().forEach((m, i) => {
       const t = targets[i];
-      if (t !== undefined) super.ghostTo(m, t);
+      if (t != null) super.ghostTo(m, t);
     });
   }
 }
@@ -753,7 +784,9 @@ export function FadeTransformPieces(
   targetMobject: Mobject,
   opts: FadeTransformOptions = {},
 ): FadeTransformAnimation {
-  const { stretch = true, dimToMatch = 1, ...rest } = opts;
+  const { stretch: stretchValue = true, dimToMatch: dimToMatchValue = 1, ...rest } = opts;
+  const stretch = stretchValue ?? true;
+  const dimToMatch = dimToMatchValue ?? 1;
   const a = engineAnimation(
     FadeTransformPiecesAnimation,
     engine.fadeTransformPieces(raw(mobject), raw(targetMobject), stretch, dimToMatch),
@@ -777,7 +810,8 @@ export function Create(mobject: Mobject, opts: AnimationOptions = {}): Animation
 /** Undraws the strokes, then removes the mobject (Manim `Uncreate`: `Create` with
  * `reverseRateFunction` and `remover`). */
 export function Uncreate(mobject: Mobject, opts: AnimationOptions = {}): Animation {
-  const { reverseRateFunction = true, ...rest } = opts;
+  const { reverseRateFunction: reverseRateFunctionValue = true, ...rest } = opts;
+  const reverseRateFunction = reverseRateFunctionValue ?? true;
   if (!reverseRateFunction) {
     return engineAnimation(
       Animation,
@@ -797,33 +831,33 @@ export function Uncreate(mobject: Mobject, opts: AnimationOptions = {}): Animati
 /** The options of DrawBorderThenFill (Manim's keyword arguments). */
 export type DrawBorderThenFillOptions = AnimationOptions & {
   /** The width of every outline: 2 by default, as in Manim. */
-  strokeWidth?: number;
+  strokeWidth?: number | null | undefined;
   /** The colour of every outline. Without it, the stroke colour of the part (or its colour). */
-  strokeColor?: Color;
+  strokeColor?: Color | null | undefined;
 };
 
 /** Manim `DrawBorderThenFill`, `Write` and `Unwrite`. */
 export class DrawBorderThenFillAnimation extends Animation {
   strokeWidth = 2;
-  strokeColor: Color | undefined;
+  strokeColor: Color | undefined | null;
   /** The last part goes first (Manim `Write(reverse=True)`). */
   reverse = false;
   /** The outlines: a copy with no fill (Manim `get_outline`). */
-  getOutline(): Mobject | undefined {
+  getOutline(): Mobject | undefined | null {
     const outline = this.mobject?.copy();
-    if (outline === undefined) return undefined;
+    if (outline == null) return undefined;
     outline.setFill({ opacity: 0 });
     for (const m of withPoints(outline)) m.setStroke(this.getStrokeColor(m), { width: this.strokeWidth });
     return outline;
   }
   /** The colour of the outline of `vmobject` (Manim `get_stroke_color`). */
   getStrokeColor(vmobject: Mobject): Color {
-    if (this.strokeColor !== undefined) return this.strokeColor;
+    if (this.strokeColor != null) return this.strokeColor;
     return vmobject.getStrokeWidth() > 0 ? vmobject.getStrokeColor() : vmobject.getFillColor();
   }
   override getAllMobjects(): Mobject[] {
     const outline = this.getOutline();
-    return [...super.getAllMobjects(), ...(outline === undefined ? [] : [outline])];
+    return [...super.getAllMobjects(), ...(outline == null ? [] : [outline])];
   }
   /** Sets one part at `alpha` (Manim `interpolate_submobject`): the first half draws the
    * outline, the second half blends from the outline to the part. */
@@ -843,7 +877,7 @@ export class DrawBorderThenFillAnimation extends Animation {
   }
   /** Reverses the order of the parts (Manim `reverse_submobjects`). */
   reverseSubmobjects(): void {
-    if (this.mobject !== undefined) invert(this.mobject);
+    if (this.mobject != null) invert(this.mobject);
   }
 }
 
@@ -856,7 +890,7 @@ export function DrawBorderThenFill(
   const { strokeWidth, strokeColor, ...rest } = opts;
   const a = engineAnimation(
     DrawBorderThenFillAnimation,
-    engine.drawBorderThenFill(raw(vmobject), strokeWidth, strokeColor),
+    engine.drawBorderThenFill(raw(vmobject), strokeWidth ?? undefined, strokeColor ?? undefined),
     vmobject,
     rest,
     { rate: doubleSmooth, introducer: true },
@@ -870,9 +904,10 @@ export function DrawBorderThenFill(
  * mobject is removed at the end, as in Manim. */
 export function Write(
   vmobject: Mobject,
-  opts: AnimationOptions & { reverse?: boolean } = {},
+  opts: AnimationOptions & { reverse?: boolean | null | undefined } = {},
 ): DrawBorderThenFillAnimation {
-  const { reverse = false, ...rest } = opts;
+  const { reverse: reverseValue = false, ...rest } = opts;
+  const reverse = reverseValue ?? false;
   const parts = withPoints(vmobject).length;
   const a = engineAnimation(DrawBorderThenFillAnimation, engine.write(raw(vmobject), reverse), vmobject, rest, {
     rate: linear,
@@ -889,9 +924,10 @@ export function Write(
  * scene with no points, as in Manim. */
 export function Unwrite(
   vmobject: Mobject,
-  opts: AnimationOptions & { reverse?: boolean } = {},
+  opts: AnimationOptions & { reverse?: boolean | null | undefined } = {},
 ): DrawBorderThenFillAnimation {
-  const { reverse = true, ...rest } = opts;
+  const { reverse: reverseValue = true, ...rest } = opts;
+  const reverse = reverseValue ?? true;
   const parts = withPoints(vmobject).length;
   const a = engineAnimation(DrawBorderThenFillAnimation, engine.unwrite(raw(vmobject), reverse), vmobject, rest, {
     rate: linear,
@@ -941,11 +977,11 @@ export class ShowIncreasingSubsetsAnimation extends Animation {
 /** The options of ShowIncreasingSubsets (Manim's keyword arguments). */
 export type ShowIncreasingSubsetsOptions = AnimationOptions & {
   /** Rounds the number of shown submobjects (Manim `int_func`, `np.floor`). */
-  intFunc?: (x: number) => number;
+  intFunc?: ((x: number) => number) | null | undefined;
 };
 
 function subsets<T extends ShowIncreasingSubsetsAnimation>(
-  Cls: new (mobject?: Mobject, opts?: AnimationOptions) => T,
+  Cls: new (mobject?: Mobject | null | undefined, opts?: AnimationOptions | null | undefined) => T,
   group: Mobject,
   opts: ShowIncreasingSubsetsOptions,
   intFunc: (x: number) => number,
@@ -985,7 +1021,7 @@ export function ShowSubmobjectsOneByOne(
 /** The options of AddTextLetterByLetter (Manim's keyword arguments). */
 export type LetterByLetterOptions = ShowIncreasingSubsetsOptions & {
   /** Seconds for each letter (0.1). Without `runTime`, the run time is the letters times this. */
-  timePerChar?: number;
+  timePerChar?: number | null | undefined;
 };
 
 /** Manim's run time of a letter-by-letter animation: `max(1 / frame_rate, time_per_char)` for
@@ -1000,7 +1036,8 @@ function letterTime(text: Mobject, timePerChar: number): number {
 /** Shows the letters of a text one at a time (Manim `AddTextLetterByLetter`; rate `linear`,
  * `timePerChar` 0.1). */
 export function AddTextLetterByLetter(text: Mobject, opts: LetterByLetterOptions = {}): ShowIncreasingSubsetsAnimation {
-  const { timePerChar = 0.1, runTime, ...rest } = opts;
+  const { timePerChar: timePerCharValue = 0.1, runTime, ...rest } = opts;
+  const timePerChar = timePerCharValue ?? 0.1;
   const time = runTime ?? letterTime(text, timePerChar);
   return subsets(
     ShowIncreasingSubsetsAnimation,
@@ -1026,30 +1063,31 @@ export function RemoveTextLetterByLetter(
  * The parts are the submobjects of the text. */
 export function AddTextWordByWord(
   textMobject: Mobject,
-  opts: AnimationOptions & { timePerChar?: number } = {},
+  opts: AnimationOptions & { timePerChar?: number | null | undefined } = {},
 ): Animation {
-  const { timePerChar = 0.06, runTime, ...rest } = opts;
+  const { timePerChar: timePerCharValue = 0.06, runTime, ...rest } = opts;
+  const timePerChar = timePerCharValue ?? 0.06;
   const steps = textMobject.submobjects.flatMap((word) => {
     const letters = Math.max(1, word.submobjects.length);
     const group = word.submobjects.length > 0 ? word : VGroup(word);
     return [ShowIncreasingSubsets(group, { runTime: timePerChar * letters }), Wait(0.005 * letters ** 1.5)];
   });
-  return Succession(...steps, { ...rest, ...(runTime === undefined ? {} : { runTime }) });
+  return Succession(...steps, { ...rest, ...(runTime == null ? {} : { runTime }) });
 }
 
 /** The options of TypeWithCursor (Manim's keyword arguments). */
 export type TypeWithCursorOptions = LetterByLetterOptions & {
   /** The space between the last letter and the cursor (0.1). */
-  buff?: number;
+  buff?: number | null | undefined;
   /** The cursor keeps its y (true), or takes the y of the text. */
-  keepCursorY?: boolean;
+  keepCursorY?: boolean | null | undefined;
   /** The cursor stays at the end (true), or is removed. */
-  leaveCursorOn?: boolean;
+  leaveCursorOn?: boolean | null | undefined;
 };
 
 /** Manim `TypeWithCursor` and `UntypeWithCursor`. */
 export class TypeWithCursorAnimation extends ShowIncreasingSubsetsAnimation {
-  cursor: Mobject | undefined;
+  cursor: Mobject | undefined | null;
   buff = 0.1;
   keepCursorY = true;
   leaveCursorOn = true;
@@ -1057,7 +1095,7 @@ export class TypeWithCursorAnimation extends ShowIncreasingSubsetsAnimation {
   #textY = 0;
   override begin(): void {
     const cursor = this.cursor;
-    if (cursor !== undefined && this.mobject !== undefined) {
+    if (cursor != null && this.mobject != null) {
       this.#cursorY = cursor.getY();
       this.#textY = this.mobject.getY();
       if (this.keepCursorY) cursor.setY(this.#cursorY);
@@ -1068,7 +1106,7 @@ export class TypeWithCursorAnimation extends ShowIncreasingSubsetsAnimation {
   }
   override finish(): void {
     const cursor = this.cursor;
-    if (cursor !== undefined) {
+    if (cursor != null) {
       if (this.leaveCursorOn) cursor.setOpacity(1);
       else {
         cursor.setOpacity(0);
@@ -1078,24 +1116,39 @@ export class TypeWithCursorAnimation extends ShowIncreasingSubsetsAnimation {
     super.finish();
   }
   override cleanUpFromScene(scene: Scene): void {
-    if (!this.leaveCursorOn && this.cursor !== undefined) scene.remove(this.cursor);
+    if (!this.leaveCursorOn && this.cursor != null) scene.remove(this.cursor);
     super.cleanUpFromScene(scene);
   }
   override updateSubmobjectList(index: number): void {
     super.updateSubmobjectList(index);
     const cursor = this.cursor;
-    if (cursor === undefined) return;
+    if (cursor == null) return;
     const last = this.allSubmobs[index - 1];
     const first = this.allSubmobs[0];
-    if (index !== 0 && last !== undefined) cursor.nextTo(last, RIGHT, { buff: this.buff }).setY(this.#textY);
-    else if (first !== undefined) cursor.moveTo(first).setY(this.#textY);
+    if (index !== 0 && last != null) cursor.nextTo(last, RIGHT, { buff: this.buff }).setY(this.#textY);
+    else if (first != null) cursor.moveTo(first).setY(this.#textY);
     if (this.keepCursorY) cursor.setY(this.#cursorY);
     cursor.setOpacity(1);
   }
 }
 
-function typing(text: Mobject, cursor: Mobject | undefined, opts: TypeWithCursorOptions): TypeWithCursorAnimation {
-  const { buff = 0.1, keepCursorY = true, leaveCursorOn = true, timePerChar = 0.1, runTime, ...rest } = opts;
+function typing(
+  text: Mobject,
+  cursor: Mobject | undefined | null,
+  opts: TypeWithCursorOptions,
+): TypeWithCursorAnimation {
+  const {
+    buff: buffValue = 0.1,
+    keepCursorY: keepCursorYValue = true,
+    leaveCursorOn: leaveCursorOnValue = true,
+    timePerChar: timePerCharValue = 0.1,
+    runTime,
+    ...rest
+  } = opts;
+  const buff = buffValue ?? 0.1;
+  const keepCursorY = keepCursorYValue ?? true;
+  const leaveCursorOn = leaveCursorOnValue ?? true;
+  const timePerChar = timePerCharValue ?? 0.1;
   const time = runTime ?? letterTime(text, timePerChar);
   const a = subsets(TypeWithCursorAnimation, text, { rateFunc: linear, ...rest, runTime: time }, Math.ceil);
   a.cursor = cursor;
@@ -1117,7 +1170,7 @@ export function TypeWithCursor(
  * removes it (Manim `UntypeWithCursor`). */
 export function UntypeWithCursor(
   text: Mobject,
-  cursor?: Mobject,
+  cursor?: Mobject | null | undefined,
   opts: TypeWithCursorOptions = {},
 ): TypeWithCursorAnimation {
   return typing(text, cursor, { reverseRateFunction: true, introducer: false, remover: true, ...opts });
@@ -1136,7 +1189,7 @@ class SpiralInAnimation extends Animation {
     parts.forEach((shape, i) => {
       const original = this.shapes[i];
       const move = this.moves[i];
-      if (original === undefined || move === undefined) return;
+      if (original == null || move == null) return;
       shape.restore();
       const fill = original.getFillOpacity();
       const stroke = original.getStrokeOpacity();
@@ -1153,9 +1206,11 @@ class SpiralInAnimation extends Animation {
  * along a spiral, and fade in (Manim `SpiralIn`). */
 export function SpiralIn(
   shapes: Mobject,
-  opts: AnimationOptions & { scaleFactor?: number; fadeInFraction?: number } = {},
+  opts: AnimationOptions & { scaleFactor?: number | null | undefined; fadeInFraction?: number | null | undefined } = {},
 ): Animation {
-  const { scaleFactor = 8, fadeInFraction = 0.3, ...rest } = opts;
+  const { scaleFactor: scaleFactorValue = 8, fadeInFraction: fadeInFractionValue = 0.3, ...rest } = opts;
+  const scaleFactor = scaleFactorValue ?? 8;
+  const fadeInFraction = fadeInFractionValue ?? 0.3;
   const originals = shapes.copy().submobjects;
   const center = shapes.getCenter();
   const moves = shapes.submobjects.map((shape) => {
@@ -1182,7 +1237,7 @@ export function SpiralIn(
 /** The options of the Grow animations (Manim's keyword arguments). */
 export type GrowOptions = TransformOptions & {
   /** The colour at the start of the growth. */
-  pointColor?: Color;
+  pointColor?: Color | null | undefined;
 };
 
 function grow(
@@ -1190,12 +1245,12 @@ function grow(
   mobject: Mobject,
   point: Point,
   opts: GrowOptions,
-  start?: () => Mobject,
+  start?: (() => Mobject) | null | undefined,
 ): TransformAnimation {
   const { pointColor, ...rest } = opts;
   const startCopy = (): Mobject => {
     const s = mobject.copy().scale(0).moveTo(point);
-    return pointColor === undefined ? s : s.setColor(pointColor);
+    return pointColor == null ? s : s.setColor(pointColor);
   };
   return transformOf(
     handle,
@@ -1212,23 +1267,23 @@ function grow(
 
 /** Grows the mobject from `point` (Manim `GrowFromPoint`). */
 export function GrowFromPoint(mobject: Mobject, point: Point, opts: GrowOptions = {}): TransformAnimation {
-  return grow(engine.growFromPoint(raw(mobject), point, opts.pointColor), mobject, point, opts);
+  return grow(engine.growFromPoint(raw(mobject), point, opts.pointColor ?? undefined), mobject, point, opts);
 }
 /** Grows the mobject from its center (Manim `GrowFromCenter`). */
 export function GrowFromCenter(mobject: Mobject, opts: GrowOptions = {}): TransformAnimation {
-  return grow(engine.growFromCenter(raw(mobject), opts.pointColor), mobject, mobject.getCenter(), opts);
+  return grow(engine.growFromCenter(raw(mobject), opts.pointColor ?? undefined), mobject, mobject.getCenter(), opts);
 }
 /** Grows the mobject from the critical point in direction `edge` (Manim `GrowFromEdge`). */
 export function GrowFromEdge(mobject: Mobject, edge: Point, opts: GrowOptions = {}): TransformAnimation {
   const point = mobject.getCriticalPoint(edge);
-  return grow(engine.growFromEdge(raw(mobject), edge, opts.pointColor), mobject, point, opts);
+  return grow(engine.growFromEdge(raw(mobject), edge, opts.pointColor ?? undefined), mobject, point, opts);
 }
 /** Grows an arrow from its start (Manim `GrowArrow`). */
 export function GrowArrow(arrow: Mobject, opts: GrowOptions = {}): TransformAnimation {
   const point = arrow.getStart();
-  return grow(engine.growArrow(raw(arrow), opts.pointColor), arrow, point, opts, () => {
+  return grow(engine.growArrow(raw(arrow), opts.pointColor ?? undefined), arrow, point, opts, () => {
     const s = arrow.copy().scale(0, { aboutPoint: point });
-    return opts.pointColor === undefined ? s : s.setColor(opts.pointColor);
+    return opts.pointColor == null ? s : s.setColor(opts.pointColor);
   });
 }
 /** Manim's `spiral_path(angle)`: each point turns by `(alpha - 1) * angle` about its start. */
@@ -1243,8 +1298,12 @@ function spiralPath(angle: number): PathFunc {
 }
 /** Grows the mobject from its center while it turns by `angle` (Manim `SpinInFromNothing`;
  * π/2). */
-export function SpinInFromNothing(mobject: Mobject, opts: GrowOptions & { angle?: number } = {}): TransformAnimation {
-  const { angle = PI / 2, ...rest } = opts;
+export function SpinInFromNothing(
+  mobject: Mobject,
+  opts: GrowOptions & { angle?: number | null | undefined } = {},
+): TransformAnimation {
+  const { angle: angleValue = PI / 2, ...rest } = opts;
+  const angle = angleValue ?? PI / 2;
   return GrowFromCenter(mobject, { ...rest, pathFunc: spiralPath(angle) });
 }
 
@@ -1254,9 +1313,11 @@ export function SpinInFromNothing(mobject: Mobject, opts: GrowOptions & { angle?
  * rate `thereAndBack`). The default colour is Manim's `PURE_YELLOW`. */
 export function Indicate(
   mobject: Mobject,
-  opts: TransformOptions & { scaleFactor?: number; color?: Color } = {},
+  opts: TransformOptions & { scaleFactor?: number | null | undefined; color?: Color | null | undefined } = {},
 ): TransformAnimation {
-  const { scaleFactor = 1.2, color = PURE_YELLOW, ...rest } = opts;
+  const { scaleFactor: scaleFactorValue = 1.2, color: colorValue = PURE_YELLOW, ...rest } = opts;
+  const scaleFactor = scaleFactorValue ?? 1.2;
+  const color = colorValue ?? PURE_YELLOW;
   return transformOf(
     engine.indicate(raw(mobject), scaleFactor, color),
     mobject,
@@ -1275,9 +1336,11 @@ export function Indicate(
  * (Manim `FocusOn`; 2 seconds). */
 export function FocusOn(
   focusPoint: Point | Mobject,
-  opts: TransformOptions & { opacity?: number; color?: Color } = {},
+  opts: TransformOptions & { opacity?: number | null | undefined; color?: Color | null | undefined } = {},
 ): TransformAnimation {
-  const { opacity = 0.2, color = GREY, ...rest } = opts;
+  const { opacity: opacityValue = 0.2, color: colorValue = GREY, ...rest } = opts;
+  const opacity = opacityValue ?? 0.2;
+  const color = colorValue ?? GREY;
   const radius = FRAME_WIDTH / 2 + FRAME_HEIGHT / 2;
   const start = Dot(centerOf(focusPoint), { radius, strokeWidth: 0, fillColor: color, fillOpacity: 0 });
   const little = Dot(centerOf(focusPoint), { radius: 0 }).setFill(color, { opacity });
@@ -1298,12 +1361,12 @@ export function FocusOn(
 
 /** The options of Flash (Manim's keyword arguments). */
 export type FlashOptions = AnimationOptions & {
-  lineLength?: number;
-  numLines?: number;
-  flashRadius?: number;
-  lineStrokeWidth?: number;
-  color?: Color;
-  timeWidth?: number;
+  lineLength?: number | null | undefined;
+  numLines?: number | null | undefined;
+  flashRadius?: number | null | undefined;
+  lineStrokeWidth?: number | null | undefined;
+  color?: Color | null | undefined;
+  timeWidth?: number | null | undefined;
 };
 
 /** Manim `Flash`: its lines and their animations. */
@@ -1336,14 +1399,20 @@ export class FlashAnimation extends Animation {
  * Each line runs from `flashRadius` to `flashRadius + lineLength` from the center. */
 export function Flash(point: Point | Mobject, opts: FlashOptions = {}): FlashAnimation {
   const {
-    lineLength = 0.2,
-    numLines = 12,
-    flashRadius = 0.1,
-    lineStrokeWidth = 3,
-    color = PURE_YELLOW,
-    timeWidth = 1,
+    lineLength: lineLengthValue = 0.2,
+    numLines: numLinesValue = 12,
+    flashRadius: flashRadiusValue = 0.1,
+    lineStrokeWidth: lineStrokeWidthValue = 3,
+    color: colorValue = PURE_YELLOW,
+    timeWidth: timeWidthValue = 1,
     ...rest
   } = opts;
+  const lineLength = lineLengthValue ?? 0.2;
+  const numLines = numLinesValue ?? 12;
+  const flashRadius = flashRadiusValue ?? 0.1;
+  const lineStrokeWidth = lineStrokeWidthValue ?? 3;
+  const color = colorValue ?? PURE_YELLOW;
+  const timeWidth = timeWidthValue ?? 1;
   const center = centerOf(point);
   const options = { lineLength, numLines, flashRadius, lineStrokeWidth, color, timeWidth };
   const a = engineAnimation(FlashAnimation, engine.flash(center, options), undefined, rest);
@@ -1355,9 +1424,10 @@ export function Flash(point: Point | Mobject, opts: FlashOptions = {}): FlashAni
  * mobject is removed at the end. */
 export function ShowPassingFlash(
   mobject: Mobject,
-  opts: AnimationOptions & { timeWidth?: number } = {},
+  opts: AnimationOptions & { timeWidth?: number | null | undefined } = {},
 ): ShowPartialAnimation {
-  const { timeWidth = 0.1, ...rest } = opts;
+  const { timeWidth: timeWidthValue = 0.1, ...rest } = opts;
+  const timeWidth = timeWidthValue ?? 0.1;
   const a = new PassingFlash(mobject, { remover: true, introducer: true, ...rest });
   a.timeWidth = timeWidth;
   return a;
@@ -1372,7 +1442,7 @@ class PassingFlash extends ShowPartialAnimation {
   override finish(): void {
     super.finish();
     for (const [submob, start] of this.getAllFamiliesZipped()) {
-      if (submob !== undefined && start !== undefined) becomePartial(submob, start, 0, 1);
+      if (submob != null && start != null) becomePartial(submob, start, 0, 1);
     }
   }
 }
@@ -1381,9 +1451,17 @@ class PassingFlash extends ShowPartialAnimation {
  * `ShowPassingFlashWithThinningStrokeWidth`). */
 export function ShowPassingFlashWithThinningStrokeWidth(
   vmobject: Mobject,
-  opts: AnimationOptions & { nSegments?: number; timeWidth?: number } = {},
+  opts: AnimationOptions & { nSegments?: number | null | undefined; timeWidth?: number | null | undefined } = {},
 ): Animation {
-  const { nSegments = 10, timeWidth = 0.1, remover = true, ...rest } = opts;
+  const {
+    nSegments: nSegmentsValue = 10,
+    timeWidth: timeWidthValue = 0.1,
+    remover: removerValue = true,
+    ...rest
+  } = opts;
+  const nSegments = nSegmentsValue ?? 10;
+  const timeWidth = timeWidthValue ?? 0.1;
+  const remover = removerValue ?? true;
   const width = vmobject.getStrokeWidth();
   const steps = Array.from({ length: nSegments }, (_, i) => (nSegments === 1 ? 0 : i / (nSegments - 1)));
   return AnimationGroup(
@@ -1402,8 +1480,8 @@ export class WiggleAnimation extends Animation {
   scaleValue = 1.1;
   rotationAngle = 0.01 * TAU;
   nWiggles = 6;
-  scaleAboutPoint: Point | undefined;
-  rotateAboutPoint: Point | undefined;
+  scaleAboutPoint: Point | undefined | null;
+  rotateAboutPoint: Point | undefined | null;
   /** The point of the scaling: `scaleAboutPoint`, or the center (Manim `get_scale_about_point`). */
   getScaleAboutPoint(): Point {
     return this.scaleAboutPoint ?? this.mobject?.getCenter() ?? ORIGIN;
@@ -1424,24 +1502,27 @@ export class WiggleAnimation extends Animation {
 
 /** The options of Wiggle (Manim's keyword arguments). */
 export type WiggleOptions = AnimationOptions & {
-  scaleValue?: number;
-  rotationAngle?: number;
-  nWiggles?: number;
-  scaleAboutPoint?: Point;
-  rotateAboutPoint?: Point;
+  scaleValue?: number | null | undefined;
+  rotationAngle?: number | null | undefined;
+  nWiggles?: number | null | undefined;
+  scaleAboutPoint?: Point | null | undefined;
+  rotateAboutPoint?: Point | null | undefined;
 };
 
 /** Grows the mobject by `scaleValue` and rocks it `nWiggles` times by `rotationAngle`, then
  * settles back (Manim `Wiggle`; 2 seconds). */
 export function Wiggle(mobject: Mobject, opts: WiggleOptions = {}): WiggleAnimation {
   const {
-    scaleValue = 1.1,
-    rotationAngle = 0.01 * TAU,
-    nWiggles = 6,
+    scaleValue: scaleValueValue = 1.1,
+    rotationAngle: rotationAngleValue = 0.01 * TAU,
+    nWiggles: nWigglesValue = 6,
     scaleAboutPoint,
     rotateAboutPoint,
     ...rest
   } = opts;
+  const scaleValue = scaleValueValue ?? 1.1;
+  const rotationAngle = rotationAngleValue ?? 0.01 * TAU;
+  const nWiggles = nWigglesValue ?? 6;
   const a = new WiggleAnimation(mobject, { runTime: 2, ...rest });
   Object.assign(a, { scaleValue, rotationAngle, nWiggles, scaleAboutPoint, rotateAboutPoint });
   return a;
@@ -1451,13 +1532,13 @@ export function Wiggle(mobject: Mobject, opts: WiggleOptions = {}): WiggleAnimat
 export type CircumscribeShape = typeof Rectangle | typeof Circle;
 /** The options of Circumscribe (Manim's keyword arguments). */
 export type CircumscribeOptions = AnimationOptions & {
-  shape?: CircumscribeShape;
-  fadeIn?: boolean;
-  fadeOut?: boolean;
-  timeWidth?: number;
-  buff?: number;
-  color?: Color;
-  strokeWidth?: number;
+  shape?: CircumscribeShape | null | undefined;
+  fadeIn?: boolean | null | undefined;
+  fadeOut?: boolean | null | undefined;
+  timeWidth?: number | null | undefined;
+  buff?: number | null | undefined;
+  color?: Color | null | undefined;
+  strokeWidth?: number | null | undefined;
 };
 /** A temporary line around the mobject: `Circumscribe(mob, m.Circle, opts)` or
  * `Circumscribe(mob, opts)`. With no fades, a flash of `timeWidth` passes around the shape.
@@ -1471,16 +1552,22 @@ export function Circumscribe(
   const o = typeof shape === "function" ? { ...opts, shape } : shape;
   const {
     shape: frame,
-    fadeIn = false,
-    fadeOut = false,
-    timeWidth = 0.3,
-    buff = SMALL_BUFF,
-    color = PURE_YELLOW,
-    strokeWidth = 4,
+    fadeIn: fadeInValue = false,
+    fadeOut: fadeOutValue = false,
+    timeWidth: timeWidthValue = 0.3,
+    buff: buffValue = SMALL_BUFF,
+    color: colorValue = PURE_YELLOW,
+    strokeWidth: strokeWidthValue = 4,
     ...rest
   } = o;
+  const fadeIn = fadeInValue ?? false;
+  const fadeOut = fadeOutValue ?? false;
+  const timeWidth = timeWidthValue ?? 0.3;
+  const buff = buffValue ?? SMALL_BUFF;
+  const color = colorValue ?? PURE_YELLOW;
+  const strokeWidth = strokeWidthValue ?? 4;
   const options = {
-    shape: frame !== undefined && circleFrames.has(frame) ? ("circle" as const) : ("rectangle" as const),
+    shape: frame != null && circleFrames.has(frame) ? ("circle" as const) : ("rectangle" as const),
     fadeIn,
     fadeOut,
     timeWidth,
@@ -1495,9 +1582,24 @@ export function Circumscribe(
  * `timeOff` (0.5) hidden. With `hideAtEnd` it ends hidden. */
 export function Blink(
   mobject: Mobject,
-  opts: AnimationOptions & { timeOn?: number; timeOff?: number; blinks?: number; hideAtEnd?: boolean } = {},
+  opts: AnimationOptions & {
+    timeOn?: number | null | undefined;
+    timeOff?: number | null | undefined;
+    blinks?: number | null | undefined;
+    hideAtEnd?: boolean | null | undefined;
+  } = {},
 ): Animation {
-  const { timeOn = 0.5, timeOff = 0.5, blinks = 1, hideAtEnd = false, ...rest } = opts;
+  const {
+    timeOn: timeOnValue = 0.5,
+    timeOff: timeOffValue = 0.5,
+    blinks: blinksValue = 1,
+    hideAtEnd: hideAtEndValue = false,
+    ...rest
+  } = opts;
+  const timeOn = timeOnValue ?? 0.5;
+  const timeOff = timeOffValue ?? 0.5;
+  const blinks = blinksValue ?? 1;
+  const hideAtEnd = hideAtEndValue ?? false;
   const on = (): Animation => UpdateFromFunc(mobject, (m) => m.setOpacity(1), { runTime: timeOn });
   const off = (): Animation => UpdateFromFunc(mobject, (m) => m.setOpacity(0), { runTime: timeOff });
   const steps = Array.from({ length: blinks }, () => [on(), off()]).flat();
@@ -1514,12 +1616,12 @@ export type HomotopyFunc = (x: number, y: number, z: number, t: number) => reado
 export class HomotopyAnimation extends Animation {
   homotopy: HomotopyFunc = (x, y) => [x, y];
   /** Manim's `apply_function_kwargs`: the point that the homotopy is relative to. */
-  applyFunctionKwargs: { aboutPoint?: Point; aboutEdge?: Point } = {};
+  applyFunctionKwargs: { aboutPoint?: Point | null | undefined; aboutEdge?: Point | null | undefined } = {};
   /** The function of the points at time `t` (Manim `function_at_time_t`), relative to
    * `aboutPoint` (the origin) or to the critical point `aboutEdge`. */
   functionAtTimeT(t: number): (p: Point) => Point {
     const { aboutPoint, aboutEdge } = this.applyFunctionKwargs;
-    const o = aboutPoint ?? (aboutEdge === undefined ? ORIGIN : (this.mobject?.getCriticalPoint(aboutEdge) ?? ORIGIN));
+    const o = aboutPoint ?? (aboutEdge == null ? ORIGIN : (this.mobject?.getCriticalPoint(aboutEdge) ?? ORIGIN));
     return (p) => {
       const r = this.homotopy(p[0] - o[0], p[1] - o[1], 0, t);
       return [(r[0] ?? p[0] - o[0]) + o[0], (r[1] ?? p[1] - o[1]) + o[1]];
@@ -1547,9 +1649,15 @@ class SmoothedHomotopy extends HomotopyAnimation {
 export function Homotopy(
   homotopy: HomotopyFunc,
   mobject: Mobject,
-  opts: AnimationOptions & { applyFunctionKwargs?: { aboutPoint?: Point; aboutEdge?: Point } } = {},
+  opts: AnimationOptions & {
+    applyFunctionKwargs?:
+      | { aboutPoint?: Point | null | undefined; aboutEdge?: Point | null | undefined }
+      | null
+      | undefined;
+  } = {},
 ): HomotopyAnimation {
-  const { applyFunctionKwargs = {}, ...rest } = opts;
+  const { applyFunctionKwargs: applyFunctionKwargsValue = {}, ...rest } = opts;
+  const applyFunctionKwargs = applyFunctionKwargsValue ?? {};
   const a = new HomotopyAnimation(mobject, { runTime: 3, ...rest });
   a.homotopy = homotopy;
   a.applyFunctionKwargs = applyFunctionKwargs;
@@ -1571,14 +1679,26 @@ export function SmoothedVectorizedHomotopy(
 export function ApplyWave(
   mobject: Mobject,
   opts: AnimationOptions & {
-    direction?: Point;
-    amplitude?: number;
-    waveFunc?: RateFunc;
-    timeWidth?: number;
-    ripples?: number;
+    direction?: Point | null | undefined;
+    amplitude?: number | null | undefined;
+    waveFunc?: RateFunc | null | undefined;
+    timeWidth?: number | null | undefined;
+    ripples?: number | null | undefined;
   } = {},
 ): HomotopyAnimation {
-  const { direction = UP, amplitude = 0.2, waveFunc = smooth, timeWidth = 1, ripples = 1, ...rest } = opts;
+  const {
+    direction: directionValue = UP,
+    amplitude: amplitudeValue = 0.2,
+    waveFunc: waveFuncValue = smooth,
+    timeWidth: timeWidthValue = 1,
+    ripples: ripplesValue = 1,
+    ...rest
+  } = opts;
+  const direction = directionValue ?? UP;
+  const amplitude = amplitudeValue ?? 0.2;
+  const waveFunc = waveFuncValue ?? smooth;
+  const timeWidth = timeWidthValue ?? 1;
+  const ripples = ripplesValue ?? 1;
   const xMin = mobject.getLeft()[0];
   const xMax = mobject.getRight()[0];
   const n = norm(direction);
@@ -1622,12 +1742,12 @@ export function ComplexHomotopy(
 class PhaseFlowAnimation extends Animation {
   func: (p: Point) => Point = () => ORIGIN;
   virtualTime = 1;
-  #last: number | undefined;
+  #last: number | undefined | null;
   override interpolateMobject(alpha: number): void {
     const t = this.rateFunc(alpha);
     const last = this.#last;
     this.#last = t;
-    if (last === undefined) return;
+    if (last == null) return;
     const dt = this.virtualTime * (t - last);
     this.mobject?.applyFunction((p) => {
       const v = this.func(p);
@@ -1641,9 +1761,10 @@ class PhaseFlowAnimation extends Animation {
 export function PhaseFlow(
   func: (p: Point) => Point,
   mobject: Mobject,
-  opts: AnimationOptions & { virtualTime?: number } = {},
+  opts: AnimationOptions & { virtualTime?: number | null | undefined } = {},
 ): Animation {
-  const { virtualTime = 1, ...rest } = opts;
+  const { virtualTime: virtualTimeValue = 1, ...rest } = opts;
+  const virtualTime = virtualTimeValue ?? 1;
   const a = new PhaseFlowAnimation(mobject, { suspendMobjectUpdating: false, rateFunc: linear, ...rest });
   a.func = func;
   a.virtualTime = virtualTime;
@@ -1652,10 +1773,10 @@ export function PhaseFlow(
 
 /** Manim `MoveAlongPath`: the center goes along the path. */
 class AlongPath extends Animation {
-  path: Mobject | undefined;
+  path: Mobject | undefined | null;
   override interpolateMobject(alpha: number): void {
     const p = this.path?.pointFromProportion(this.rateFunc(alpha));
-    if (p !== undefined) this.mobject?.moveTo(p);
+    if (p != null) this.mobject?.moveTo(p);
   }
 }
 
@@ -1713,11 +1834,17 @@ export function ChangeDecimalToValue(
 // --- rotation -------------------------------------------------------------------------
 
 /** The options of Rotate and Rotating (Manim's keyword arguments). */
-export type RotateOptions = TransformOptions & { aboutPoint?: Point; aboutEdge?: Point };
+export type RotateOptions = TransformOptions & {
+  aboutPoint?: Point | null | undefined;
+  aboutEdge?: Point | null | undefined;
+};
 
-function aboutOf(mobject: Mobject, o: { aboutPoint?: Point; aboutEdge?: Point }): Point {
-  if (o.aboutPoint !== undefined) return o.aboutPoint;
-  return o.aboutEdge === undefined ? mobject.getCenter() : mobject.getCriticalPoint(o.aboutEdge);
+function aboutOf(
+  mobject: Mobject,
+  o: { aboutPoint?: Point | null | undefined; aboutEdge?: Point | null | undefined },
+): Point {
+  if (o.aboutPoint != null) return o.aboutPoint;
+  return o.aboutEdge == null ? mobject.getCenter() : mobject.getCriticalPoint(o.aboutEdge);
 }
 
 /** Turns the mobject by `angle` about `aboutPoint`, or about the critical point `aboutEdge`, or
@@ -1725,8 +1852,8 @@ function aboutOf(mobject: Mobject, o: { aboutPoint?: Point; aboutEdge?: Point })
 export function Rotate(mobject: Mobject, angle: number = PI, opts: RotateOptions = {}): TransformAnimation {
   const { aboutPoint, aboutEdge, ...rest } = opts;
   const about = aboutOf(mobject, {
-    ...(aboutPoint === undefined ? {} : { aboutPoint }),
-    ...(aboutEdge === undefined ? {} : { aboutEdge }),
+    ...(aboutPoint == null ? {} : { aboutPoint }),
+    ...(aboutEdge == null ? {} : { aboutEdge }),
   });
   return transformOf(
     engine.rotate(raw(mobject), angle, about),
@@ -1743,11 +1870,11 @@ export function Rotate(mobject: Mobject, angle: number = PI, opts: RotateOptions
 /** Manim `Rotating`: turns by `angle` over the run time. */
 class RotatingAnimation extends Animation {
   angle = TAU;
-  about: { aboutPoint?: Point; aboutEdge?: Point } = {};
+  about: { aboutPoint?: Point | null | undefined; aboutEdge?: Point | null | undefined } = {};
   override interpolateMobject(alpha: number): void {
     const m = this.mobject;
     const start = this.startingMobject;
-    if (m === undefined || start === undefined) return;
+    if (m == null || start == null) return;
     m.become(start);
     m.rotate(this.rateFunc(alpha) * this.angle, { aboutPoint: aboutOf(m, this.about) });
   }
@@ -1757,12 +1884,17 @@ class RotatingAnimation extends Animation {
  * `linear`). */
 export function Rotating(
   mobject: Mobject,
-  opts: AnimationOptions & { angle?: number; aboutPoint?: Point; aboutEdge?: Point } = {},
+  opts: AnimationOptions & {
+    angle?: number | null | undefined;
+    aboutPoint?: Point | null | undefined;
+    aboutEdge?: Point | null | undefined;
+  } = {},
 ): Animation {
-  const { angle = TAU, aboutPoint, aboutEdge, ...rest } = opts;
+  const { angle: angleValue = TAU, aboutPoint, aboutEdge, ...rest } = opts;
+  const angle = angleValue ?? TAU;
   const a = new RotatingAnimation(mobject, { runTime: 5, rateFunc: linear, ...rest });
   a.angle = angle;
-  a.about = { ...(aboutPoint === undefined ? {} : { aboutPoint }), ...(aboutEdge === undefined ? {} : { aboutEdge }) };
+  a.about = { ...(aboutPoint == null ? {} : { aboutPoint }), ...(aboutEdge == null ? {} : { aboutEdge }) };
   return a;
 }
 
@@ -1774,24 +1906,32 @@ export function Rotating(
 export function Broadcast(
   mobject: Mobject,
   opts: AnimationOptions & {
-    focalPoint?: Point;
-    nMobs?: number;
-    initialOpacity?: number;
-    finalOpacity?: number;
-    initialWidth?: number;
+    focalPoint?: Point | null | undefined;
+    nMobs?: number | null | undefined;
+    initialOpacity?: number | null | undefined;
+    finalOpacity?: number | null | undefined;
+    initialWidth?: number | null | undefined;
   } = {},
 ): Animation {
   const {
-    focalPoint = ORIGIN,
-    nMobs = 5,
-    initialOpacity = 1,
-    finalOpacity = 0,
-    initialWidth = 0,
-    remover = true,
-    lagRatio = 0.2,
-    runTime = 3,
+    focalPoint: focalPointValue = ORIGIN,
+    nMobs: nMobsValue = 5,
+    initialOpacity: initialOpacityValue = 1,
+    finalOpacity: finalOpacityValue = 0,
+    initialWidth: initialWidthValue = 0,
+    remover: removerValue = true,
+    lagRatio: lagRatioValue = 0.2,
+    runTime: runTimeValue = 3,
     ...rest
   } = opts;
+  const focalPoint = focalPointValue ?? ORIGIN;
+  const nMobs = nMobsValue ?? 5;
+  const initialOpacity = initialOpacityValue ?? 1;
+  const finalOpacity = finalOpacityValue ?? 0;
+  const initialWidth = initialWidthValue ?? 0;
+  const remover = removerValue ?? true;
+  const lagRatio = lagRatioValue ?? 0.2;
+  const runTime = runTimeValue ?? 3;
   const filled = mobject.getFillOpacity() > 0;
   const setOpacity = (m: Mobject, o: number): void => {
     if (filled) m.setOpacity(o);
@@ -1812,11 +1952,11 @@ export function Broadcast(
 // --- speed ----------------------------------------------------------------------------
 
 /** The `dt` of the updaters of `ChangeSpeed.addUpdater` while a ChangeSpeed plays. */
-let speedDt: number | undefined;
+let speedDt: number | undefined | null;
 
 /** Manim `ChangeSpeed`: plays `anim` at the speeds of `speedinfo`. */
 export class ChangeSpeedAnimation extends Animation {
-  anim: Animation | undefined;
+  anim: Animation | undefined | null;
   speedinfo: [number, number][] = [];
   /** The updaters of `addUpdater` get the changed `dt` while it plays. */
   affectsSpeedUpdaters = true;
@@ -1890,9 +2030,10 @@ export class ChangeSpeedAnimation extends Animation {
 export function ChangeSpeed(
   anim: Animation,
   speedinfo: Readonly<Record<number, number>>,
-  opts: AnimationOptions & { affectsSpeedUpdaters?: boolean } = {},
+  opts: AnimationOptions & { affectsSpeedUpdaters?: boolean | null | undefined } = {},
 ): ChangeSpeedAnimation {
-  const { affectsSpeedUpdaters = true, ...rest } = opts;
+  const { affectsSpeedUpdaters: affectsSpeedUpdatersValue = true, ...rest } = opts;
+  const affectsSpeedUpdaters = affectsSpeedUpdatersValue ?? true;
   const info = new Map(Object.entries(speedinfo).map(([k, v]) => [Number(k), v]));
   if (!info.has(0)) info.set(0, 1);
   if (!info.has(1)) info.set(1, [...info.entries()].toSorted((a, b) => a[0] - b[0]).at(-1)?.[1] ?? 1);
@@ -1920,18 +2061,18 @@ export class AnimationGroupAnimation extends Animation {
   /** The animations of the group, in order. */
   animations: Animation[] = [];
   /** The mobject of the group (Manim `group`). */
-  group: Mobject | undefined;
+  group: Mobject | undefined | null;
   /** Each animation's run time when the group was made. */
   runTimes: number[] = [];
   override getAllMobjects(): Mobject[] {
-    return this.group === undefined ? [] : [this.group];
+    return this.group == null ? [] : [this.group];
   }
   /** The run time of the group: `runTime`, or the end of its last animation (Manim
    * `init_run_time`). */
-  initRunTime(runTime?: number): number {
+  initRunTime(runTime?: number | null | undefined): number {
     const timings = this.buildAnimationsWithTimings();
     const end = Math.max(0, ...timings.map(([, , e]) => e));
-    if (runTime !== undefined) this.setRunTime(runTime);
+    if (runTime != null) this.setRunTime(runTime);
     return runTime ?? end;
   }
   /** Each animation with its start and end in seconds (Manim `build_animations_with_timings`):
@@ -1950,14 +2091,14 @@ export class AnimationGroupAnimation extends Animation {
 function groupOf(
   label: string,
   items: readonly Animations[],
-  o: AnimationOptions & { group?: Mobject },
+  o: (AnimationOptions & { group?: Mobject | null | undefined }) | null | undefined,
   make: (raws: RawAnimation[]) => RawAnimation,
   lagRatio: number,
 ): AnimationGroupAnimation {
   const list = animationList(items);
   const runTimes = list.map((a) => a.getRunTime());
-  const { group, ...rest } = o;
-  const members = list.map((a) => a.mobject).filter((x): x is Mobject => x !== undefined);
+  const { group, ...rest } = o ?? {};
+  const members = list.map((a) => a.mobject).filter((x): x is Mobject => x != null);
   const a = engineAnimation(AnimationGroupAnimation, make(animations(label, items)), undefined, rest, {
     rate: linear,
     lagRatio,
@@ -1969,7 +2110,7 @@ function groupOf(
 }
 
 /** The options of AnimationGroup (Manim's keyword arguments). */
-export type AnimationGroupOptions = AnimationOptions & { group?: Mobject };
+export type AnimationGroupOptions = AnimationOptions & { group?: Mobject | null | undefined };
 
 /** Plays animations together (Manim `AnimationGroup`; `lagRatio` 0, rate `linear` over the
  * group). */
@@ -1980,7 +2121,8 @@ export function AnimationGroup(...args: (Animations | AnimationGroupOptions)[]):
 /** Starts each animation when the one before it is `lagRatio` (0.05) done (Manim `LaggedStart`). */
 export function LaggedStart(...args: (Animations | AnimationGroupOptions)[]): AnimationGroupAnimation {
   const [items, o = {}] = split<Animations, AnimationGroupOptions>(args);
-  const { lagRatio = 0.05, ...rest } = o;
+  const { lagRatio: lagRatioValue = 0.05, ...rest } = o ?? {};
+  const lagRatio = lagRatioValue ?? 0.05;
   const a = groupOf("LaggedStart", items, rest, (raws) => engine.laggedStart(raws, lagRatio), lagRatio);
   a.lagRatio = lagRatio;
   return a;
@@ -1988,7 +2130,7 @@ export function LaggedStart(...args: (Animations | AnimationGroupOptions)[]): An
 /** Plays the animations one after another (Manim `Succession`; `lagRatio` 1). */
 export function Succession(...args: (Animations | AnimationGroupOptions)[]): AnimationGroupAnimation {
   const [items, o = {}] = split<Animations, AnimationGroupOptions>(args);
-  const { lagRatio: _lag, ...rest } = o;
+  const { lagRatio: _lag, ...rest } = o ?? {};
   return groupOf("Succession", items, rest, (raws) => engine.succession(raws), 1);
 }
 /** `LaggedStart` of `animationClass(...argCreator(sub))` for each submobject of `mobject`
@@ -1996,9 +2138,11 @@ export function Succession(...args: (Animations | AnimationGroupOptions)[]): Ani
 export function LaggedStartMap(
   animationClass: (...args: never[]) => Animation,
   mobject: Mobject,
-  opts: AnimationGroupOptions & { argCreator?: (m: Mobject) => unknown[] } = {},
+  opts: AnimationGroupOptions & { argCreator?: ((m: Mobject) => unknown[]) | null | undefined } = {},
 ): AnimationGroupAnimation {
-  const { argCreator = (m: Mobject) => [m], runTime = 2, ...rest } = opts;
+  const { argCreator: argCreatorValue = (m: Mobject) => [m], runTime: runTimeValue = 2, ...rest } = opts;
+  const argCreator = argCreatorValue ?? ((m: Mobject) => [m]);
+  const runTime = runTimeValue ?? 2;
   const anims = mobject.submobjects.map((part) => {
     const made: unknown = Reflect.apply(animationClass, undefined, argCreator(part));
     if (!(made instanceof Animation)) {
@@ -2011,7 +2155,10 @@ export function LaggedStartMap(
 
 /** Holds the picture for `runTime` seconds, as an animation (Manim `Wait`): a pause in a
  * `Succession`. */
-export function Wait(runTime = 1, opts: AnimationOptions & { frozenFrame?: boolean } = {}): Animation {
+export function Wait(
+  runTime = 1,
+  opts: AnimationOptions & { frozenFrame?: boolean | null | undefined } = {},
+): Animation {
   const { frozenFrame: _frozen, ...rest } = opts;
   return engineAnimation(Animation, engine.wait(), undefined, { ...rest, runTime }, { rate: linear });
 }
@@ -2020,7 +2167,7 @@ export function Wait(runTime = 1, opts: AnimationOptions & { frozenFrame?: boole
 export function Add(...args: (Mobject | AnimationOptions)[]): Animation {
   const [items, o = {}] = split<Mobject, AnimationOptions>(args);
   const first = items[0];
-  const mob = items.length === 1 && first !== undefined ? first : VGroup(items);
+  const mob = items.length === 1 && first != null ? first : VGroup(items);
   return new Animation(mob, { runTime: 0, introducer: true, ...o });
 }
 
@@ -2029,11 +2176,11 @@ export function Add(...args: (Mobject | AnimationOptions)[]): Animation {
 /** The options of TransformMatchingTex and TransformMatchingShapes (Manim's keyword arguments). */
 export type TransformMatchingOptions = TransformOptions & {
   /** The parts with no match morph into each other, as one group, instead of fading. */
-  transformMismatches?: boolean;
+  transformMismatches?: boolean | null | undefined;
   /** The parts with no match `FadeTransformPieces` into each other. */
-  fadeTransformMismatches?: boolean;
+  fadeTransformMismatches?: boolean | null | undefined;
   /** A source key and a target key whose parts `FadeTransformPieces` into each other. */
-  keyMap?: Readonly<Record<string, string>>;
+  keyMap?: Readonly<Record<string, string>> | null | undefined;
 };
 
 /** Manim's `TransformMatchingShapes` and `TransformMatchingTex`: the parts and their keys. */
@@ -2048,7 +2195,7 @@ export class TransformMatchingAnimation extends TransformAnimation {
   getMobjectKey(mobject: Mobject): string {
     if (!this.#tex) return shapeKey(mobject);
     for (const f of [this.mobject, this.targetMobject]) {
-      if (f === undefined || !("texStrings" in f)) continue;
+      if (f == null || !("texStrings" in f)) continue;
       const i = f.submobjects.indexOf(mobject);
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- checked: the formula has texStrings
       if (i >= 0) return (f as MathTexMobject).texStrings[i] ?? "";
@@ -2089,7 +2236,8 @@ export function TransformMatchingTex(
   targetMobject: MathTexMobject,
   opts: TransformMatchingOptions = {},
 ): TransformMatchingAnimation {
-  const { transformMismatches: _t, fadeTransformMismatches: _f, keyMap = {}, ...rest } = opts;
+  const { transformMismatches: _t, fadeTransformMismatches: _f, keyMap: keyMapValue = {}, ...rest } = opts;
+  const keyMap = keyMapValue ?? {};
   const handle = engine.transformMatching(
     raw(mobject),
     raw(targetMobject),
@@ -2113,7 +2261,8 @@ export function TransformMatchingShapes(
   targetMobject: Mobject,
   opts: TransformMatchingOptions = {},
 ): TransformMatchingAnimation {
-  const { transformMismatches: _t, fadeTransformMismatches: _f, keyMap = {}, ...rest } = opts;
+  const { transformMismatches: _t, fadeTransformMismatches: _f, keyMap: keyMapValue = {}, ...rest } = opts;
+  const keyMap = keyMapValue ?? {};
   const handle = engine.transformMatchingShapes(
     raw(mobject),
     raw(targetMobject),
@@ -2164,23 +2313,29 @@ export function alwaysShift(mobject: Mobject, direction: Point = RIGHT, rate = 0
   return mobject.addUpdater((m, dt) => m.shift(mul(unit, dt * rate)));
 }
 /** Turns the mobject by `rate` radians a second (Manim `always_rotate`; 20°). */
-export function alwaysRotate(mobject: Mobject, rate = 20 * DEGREES, opts: { aboutPoint?: Point } = {}): Mobject {
+export function alwaysRotate(
+  mobject: Mobject,
+  rate = 20 * DEGREES,
+  opts: { aboutPoint?: Point | null | undefined } = {},
+): Mobject {
   return mobject.addUpdater((m, dt) => m.rotate(dt * rate, opts));
 }
 /** Plays `animation` in an updater of its mobject, from now, after `delay` seconds (Manim
  * `turn_animation_into_updater`). With `cycle`, it starts again at its end. Returns the mobject. */
 export function turnAnimationIntoUpdater(
   animation: Animation,
-  opts: { cycle?: boolean; delay?: number } = {},
+  opts: { cycle?: boolean | null | undefined; delay?: number | null | undefined } = {},
 ): Mobject {
-  const { cycle = false, delay = 0 } = opts;
+  const { cycle: cycleValue = false, delay: delayValue = 0 } = opts;
+  const cycle = cycleValue ?? false;
+  const delay = delayValue ?? 0;
   const mobject = animation.mobject;
-  if (mobject === undefined) {
+  if (mobject == null) {
     return wrong("turnAnimationIntoUpdater", "the animation has no mobject", "give an animation of one mobject");
   }
   animation.suspendMobjectUpdating = false;
   animation.begin();
-  let total = -delay;
+  let total = -(delay ?? 0);
   const update = (m: Mobject, dt: number): void => {
     if (total >= 0) {
       const runTime = animation.getRunTime();
@@ -2206,7 +2361,7 @@ export function turnAnimationIntoUpdater(
   return mobject.addUpdater(update);
 }
 /** `turnAnimationIntoUpdater` with `cycle` (Manim `cycle_animation`). */
-export function cycleAnimation(animation: Animation, opts: { delay?: number } = {}): Mobject {
+export function cycleAnimation(animation: Animation, opts: { delay?: number | null | undefined } = {}): Mobject {
   return turnAnimationIntoUpdater(animation, { ...opts, cycle: true });
 }
 
@@ -2216,7 +2371,7 @@ export class UpdateFromFuncAnimation extends Animation {
   withAlpha = false;
   override interpolateMobject(alpha: number): void {
     const m = this.mobject;
-    if (m === undefined) return;
+    if (m == null) return;
     if (this.withAlpha) this.updateFunction(m, this.rateFunc(alpha));
     else this.updateFunction(m, alpha);
   }
@@ -2270,7 +2425,7 @@ export function MaintainPositionRelativeTo(
 /** Manim `AnimatedBoundary`: two copies of the outline of a mobject that draw and fade in
  * turn, in `colors`. */
 export class AnimatedBoundaryMobject extends Mobject {
-  vmobject: Mobject | undefined;
+  vmobject: Mobject | undefined | null;
   colors: Color[] = [];
   maxStrokeWidth = 3;
   cycleRate = 0.5;
@@ -2284,7 +2439,7 @@ export class AnimatedBoundaryMobject extends Mobject {
     const time = this.totalTime * this.cycleRate;
     const [growing, fading] = this.submobjects;
     const vmobject = this.vmobject;
-    if (growing === undefined || fading === undefined || vmobject === undefined || this.colors.length === 0) return;
+    if (growing == null || fading == null || vmobject == null || this.colors.length === 0) return;
     const n = this.colors.length;
     const index = Math.floor(time % n);
     const alpha = time % 1;
@@ -2306,7 +2461,7 @@ export class AnimatedBoundaryMobject extends Mobject {
     const f2 = withPoints(mob2);
     f1.forEach((m, i) => {
       const other = f2[i];
-      if (other !== undefined) becomePartial(m, other, a, b);
+      if (other != null) becomePartial(m, other, a, b);
     });
     return this;
   }
@@ -2317,12 +2472,12 @@ export class AnimatedBoundaryMobject extends Mobject {
 export function AnimatedBoundary(
   vmobject: Mobject,
   opts: {
-    colors?: readonly Color[];
-    maxStrokeWidth?: number;
-    cycleRate?: number;
-    backAndForth?: boolean;
-    drawRateFunc?: RateFunc;
-    fadeRateFunc?: RateFunc;
+    colors?: readonly Color[] | null | undefined;
+    maxStrokeWidth?: number | null | undefined;
+    cycleRate?: number | null | undefined;
+    backAndForth?: boolean | null | undefined;
+    drawRateFunc?: RateFunc | null | undefined;
+    fadeRateFunc?: RateFunc | null | undefined;
   } = {},
 ): AnimatedBoundaryMobject {
   const copies = [0, 1].map(() => vmobject.copy().setStroke({ width: 0 }).setFill({ opacity: 0 }));
@@ -2346,8 +2501,8 @@ export function AnimatedBoundary(
 /** Manim `TracedPath`: a path that follows a point. */
 export class TracedPathMobject extends Mobject {
   tracedPointFunc: () => Point = () => ORIGIN;
-  dissipatingTime: number | undefined;
-  time: number | undefined;
+  dissipatingTime: number | undefined | null;
+  time: number | undefined | null;
   /** Adds the point of `tracedPointFunc` to the path (Manim `update_path`). */
   // oxlint-disable-next-line no-unused-vars -- Manim's signature: the updater passes the path itself
   updatePath(mob: Mobject, dt: number): void {
@@ -2361,7 +2516,7 @@ export class TracedPathMobject extends Mobject {
       p,
     ];
     let next = [...points, ...curve];
-    if (this.dissipatingTime !== undefined && this.time !== undefined) {
+    if (this.dissipatingTime != null && this.time != null) {
       this.time += dt;
       if (this.time - 1 > this.dissipatingTime) next = next.slice(4);
     }
@@ -2373,15 +2528,21 @@ export class TracedPathMobject extends Mobject {
  * `TracedPath`). With `dissipatingTime`, the oldest part goes after that many seconds. */
 export function TracedPath(
   tracedPointFunc: () => Point,
-  opts: { strokeWidth?: number; strokeColor?: Color; dissipatingTime?: number } = {},
+  opts: {
+    strokeWidth?: number | null | undefined;
+    strokeColor?: Color | null | undefined;
+    dissipatingTime?: number | null | undefined;
+  } = {},
 ): TracedPathMobject {
-  const { strokeWidth = 2, strokeColor = ink(), dissipatingTime } = opts;
+  const { strokeWidth: strokeWidthValue = 2, strokeColor: strokeColorValue = ink(), dissipatingTime } = opts;
+  const strokeWidth = strokeWidthValue ?? 2;
+  const strokeColor = strokeColorValue ?? ink();
   const start = Line(tracedPointFunc(), tracedPointFunc()).setStroke(strokeColor, { width: strokeWidth });
   const path = new TracedPathMobject(raw(start).copy());
   path.setPoints([]);
   path.tracedPointFunc = tracedPointFunc;
   path.dissipatingTime = dissipatingTime;
-  path.time = dissipatingTime === undefined ? undefined : 1;
+  path.time = dissipatingTime == null ? undefined : 1;
   // It follows a point that the move changes: the move clock.
   return path.addUpdater(
     (m, dt) => {

@@ -15,8 +15,8 @@ export interface ProviderPhonemes {
  * provider that reads phonemes. A provider says its phonemes, else the `say`, else the word as
  * written. Give a `say`, `phonemes` or both: `{ say: "M object", phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } }`. */
 export type Reading =
-  | { readonly say: string; readonly phonemes?: ProviderPhonemes }
-  | { readonly say?: string; readonly phonemes: ProviderPhonemes };
+  | { readonly say: string; readonly phonemes?: ProviderPhonemes | null | undefined }
+  | { readonly say?: string | null | undefined; readonly phonemes: ProviderPhonemes };
 
 /** The project lexicon: each key is a written word, and each value is its reading. A kit
  * exports one, and a project spreads it into its own:
@@ -33,13 +33,13 @@ const TEXT_READERS: readonly string[] = ["phonon"];
 export const READING_FORM = '{ say: "words" }, { phonemes: { aula: "fˈQnimz" } } or both';
 
 /** True for an object that is not an array. */
-const isObject = (v: unknown): v is object => typeof v === "object" && v !== null && !Array.isArray(v);
+const isObject = (v: unknown): v is object => typeof v === "object" && v != null && !Array.isArray(v);
 
 /** The problem of the shape of `reading` (a value from JavaScript with no types), or undefined
  * when it is a reading: a key that is not `say` or `phonemes`, a `say` that is not a string, a
  * provider in `phonemes` that does not read phonemes, and a reading with no `say` and no
  * phonemes. */
-export function readingProblem(reading: unknown): string | undefined {
+export function readingProblem(reading: unknown): string | undefined | null {
   if (!isObject(reading)) return "it is not an object";
   for (const key of Object.keys(reading)) {
     if (key !== "say" && key !== "phonemes") {
@@ -61,7 +61,7 @@ export function readingProblem(reading: unknown): string | undefined {
       if (typeof value !== "string") return `its phonemes for ${provider} are not a string`;
     }
   }
-  if (say === undefined && !(isObject(phonemes) && Object.keys(phonemes).length > 0)) {
+  if (say == null && !(isObject(phonemes) && Object.keys(phonemes).length > 0)) {
     return "it has no say and no phonemes";
   }
   return undefined;
@@ -69,12 +69,12 @@ export function readingProblem(reading: unknown): string | undefined {
 
 /** `reading` in the engine's form, or undefined when its shape has a problem
  * (`readingProblem`). */
-export function rawReading(reading: unknown): WordReading | undefined {
-  if (!isObject(reading) || readingProblem(reading) !== undefined) return undefined;
+export function rawReading(reading: unknown): WordReading | undefined | null {
+  if (!isObject(reading) || readingProblem(reading) != null) return undefined;
   const say = "say" in reading && typeof reading.say === "string" ? reading.say : undefined;
   const phonemes = "phonemes" in reading && isObject(reading.phonemes) ? reading.phonemes : {};
   const aula = "aula" in phonemes && typeof phonemes.aula === "string" ? phonemes.aula : undefined;
-  return { ...(say !== undefined && { say }), ...(aula !== undefined && { phonemes: aula }) };
+  return { ...(say != null && { say }), ...(aula != null && { phonemes: aula }) };
 }
 
 /** The entries of `lexicon` in the engine's form, in its order. A reading with the wrong shape
@@ -84,7 +84,7 @@ export function lexiconEntries(lexicon: Lexicon): LexiconEntry[] {
   if (!isObject(all)) return [];
   return Object.entries(all).flatMap(([word, value]) => {
     const reading = rawReading(value);
-    return reading === undefined ? [] : [{ word, reading }];
+    return reading == null ? [] : [{ word, reading }];
   });
 }
 
@@ -99,7 +99,7 @@ export function badReadings(lexicon: unknown): { message: string; hint: string }
   }
   return Object.entries(lexicon).flatMap(([word, reading]) => {
     const problem = readingProblem(reading);
-    if (problem === undefined) return [];
+    if (problem == null) return [];
     return [
       {
         message: `lexicon: the reading of ${JSON.stringify(word)}: ${problem}`,

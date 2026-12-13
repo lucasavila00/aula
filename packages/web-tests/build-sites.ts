@@ -19,12 +19,12 @@ const BUILDS: readonly (readonly string[])[] = [
 ];
 
 /** Runs `aula site <args>`; resolves to null when it succeeds, else to the reason. */
-const build = (args: readonly string[]): Promise<string | null> =>
+const build = (args: readonly string[]): Promise<string | null | undefined> =>
   new Promise((resolve) => {
     const child = spawn(process.execPath, [CLI, "site", ...args], { cwd: ROOT, stdio: "inherit" });
     child.on("error", (error) => resolve(error.message));
     child.on("exit", (code, signal) =>
-      resolve(code === 0 ? null : `exit code ${String(code)}${signal === null ? "" : `, signal ${signal}`}`),
+      resolve(code === 0 ? null : `exit code ${String(code)}${signal == null ? "" : `, signal ${signal}`}`),
     );
   });
 
@@ -32,7 +32,7 @@ const started = performance.now();
 const results = await Promise.all(BUILDS.map(build));
 const failed = BUILDS.flatMap((args, i) => {
   const reason = results[i];
-  return reason === null || reason === undefined ? [] : [`aula site ${args.join(" ")}: ${reason}`];
+  return reason == null ? [] : [`aula site ${args.join(" ")}: ${reason}`];
 });
 if (failed.length > 0) {
   for (const line of failed) console.error(line);

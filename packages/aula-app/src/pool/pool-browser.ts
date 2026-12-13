@@ -41,10 +41,10 @@ export function markWorker(): void {
 /** The size of the pool for `cpus` (`navigator.hardwareConcurrency`) and `deviceMemory`
  * (`navigator.deviceMemory`, in GiB, where the browser gives it): one worker for each CPU less the
  * page's thread, not more than half the memory holds, at least 1. */
-export const browserSize = (cpus: number | undefined, deviceMemory?: number): number =>
+export const browserSize = (cpus: number | undefined | null, deviceMemory?: number | null | undefined): number =>
   poolSize(
     Math.max(1, (cpus ?? 2) - 1),
-    deviceMemory === undefined ? Number.POSITIVE_INFINITY : (deviceMemory * 2 ** 30) / 2,
+    deviceMemory == null ? Number.POSITIVE_INFINITY : (deviceMemory * 2 ** 30) / 2,
     WORKER_MEMORY,
   );
 
@@ -78,9 +78,9 @@ export function browserPool(options: BrowserPoolOptions): Pool {
   const made = new Map<string, Promise<unknown>>();
   const value = (name: string): Promise<unknown> => {
     let found = made.get(name);
-    if (found === undefined) {
+    if (found == null) {
       const make = options.shared[name];
-      found = make === undefined ? Promise.reject(new Error(`the pool shares no value ${name}`)) : make();
+      found = make == null ? Promise.reject(new Error(`the pool shares no value ${name}`)) : make();
       made.set(name, found);
     }
     return found;

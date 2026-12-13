@@ -9,7 +9,7 @@ import { assetModule, isAssetFile } from "@beff/aula-core/asset";
 export interface AulaFilesPlugin {
   readonly name: "aula-files";
   readonly enforce: "pre";
-  load(id: string): string | null;
+  load(id: string): string | null | undefined;
 }
 
 /** The Vite plugin that makes the import of each file that aula loads (`png`, `svg`, `mp4`, `ttf`,

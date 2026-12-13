@@ -52,7 +52,7 @@ export function serveWorker(scope: WorkerScope, options: ServeOptions): void {
   const asked = new Map<string, PromiseWithResolvers<unknown>>();
   const shared = (name: string): Promise<unknown> => {
     let found = asked.get(name);
-    if (found === undefined) {
+    if (found == null) {
       found = Promise.withResolvers<unknown>();
       asked.set(name, found);
       post({ kind: "want", name });

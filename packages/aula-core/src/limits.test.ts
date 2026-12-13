@@ -41,7 +41,7 @@ function firstError(timeline: () => TimelineItem[], seconds = 1) {
   );
   const read = readChapter(project, 1);
   const errors = read.diagnostics.filter((d) => d.severity === "error");
-  if (read.value === undefined || errors.length > 0) return described(errors[0]);
+  if (read.value == null || errors.length > 0) return described(errors[0]);
   const cues = narrationScript(project, [read.value])[1] ?? [];
   const spoken = cues.map((cue) => ({
     samples: seconds * 1000,
@@ -51,8 +51,17 @@ function firstError(timeline: () => TimelineItem[], seconds = 1) {
   return described(run.diagnostics.find((d) => d.severity === "error"));
 }
 
-const described = (d: { message: string; hint?: string; location?: { file: string; line: number } } | undefined) =>
-  d === undefined
+const described = (
+  d:
+    | {
+        message: string;
+        hint?: string | null | undefined;
+        location?: { file: string; line: number } | null | undefined;
+      }
+    | undefined
+    | null,
+) =>
+  d == null
     ? undefined
     : { message: d.message, hint: d.hint, line: d.location?.file.endsWith("limits.test.ts") ? d.location.line : -1 };
 

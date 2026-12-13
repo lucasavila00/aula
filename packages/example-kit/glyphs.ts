@@ -7,7 +7,7 @@ export interface FigureOptions {
   color: m.Color;
   scale: number;
   /** The name underneath. `null`: no name. */
-  label: string | null;
+  label: string | null | undefined;
   /** The font size of the label. */
   size: number;
   /** The fill opacity. */
@@ -36,7 +36,7 @@ export function figure(given: Partial<FigureOptions> = {}): m.Mobject {
     .nextTo(head, m.DOWN, { buff: 0.04 });
   const body = m.VGroup(head, shoulders).scale(o.scale);
   const group = m.VGroup(body);
-  if (o.label !== null) {
+  if (o.label != null) {
     group.add(m.Text(o.label, { fontSize: o.size, color: o.color }).nextTo(body, m.DOWN, { buff: 0.08 }));
   }
   return group;
@@ -44,11 +44,11 @@ export function figure(given: Partial<FigureOptions> = {}): m.Mobject {
 
 /** An institution that acts on the picture (regulator, central bank, court): a solid box
  * with its name, marked as a node. `width` fixes the box width (null: fit the name). */
-export function actor(name: string, color: m.Color, width: number | null, size: number): m.Mobject {
+export function actor(name: string, color: m.Color, width: number | null | undefined, size: number): m.Mobject {
   const label = m.Text(name, { fontSize: size, color: INK, weight: m.BOLD });
   const frame = m
     .RoundedRectangle({
-      width: width === null ? label.width + 0.4 : width,
+      width: width == null ? label.width + 0.4 : width,
       height: label.height + 0.32,
       cornerRadius: 0.1,
     })

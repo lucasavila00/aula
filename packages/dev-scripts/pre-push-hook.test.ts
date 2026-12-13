@@ -25,7 +25,11 @@ const ENV = {
   GIT_COMMITTER_EMAIL: "test@example.invalid",
 };
 
-function run(cwd: string, command: string, args: readonly string[]): { status: number | null; output: string } {
+function run(
+  cwd: string,
+  command: string,
+  args: readonly string[],
+): { status: number | null | undefined; output: string } {
   const result = spawnSync(command, args, { cwd, env: ENV, encoding: "utf8" });
   return { status: result.status, output: `${result.stdout}${result.stderr}` };
 }
@@ -89,7 +93,7 @@ async function push(
   worktree: string,
   subfolder: string,
   source: string,
-): Promise<{ status: number | null; output: string }> {
+): Promise<{ status: number | null | undefined; output: string }> {
   await fs.writeFile(path.join(worktree, "src/index.ts"), source);
   git(worktree, "commit", "--quiet", "--allow-empty", "-am", "change");
   return run(subfolder, "git", ["push", "--quiet", "origin", "HEAD:refs/heads/work"]);
