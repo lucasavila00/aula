@@ -860,7 +860,8 @@ function stageClick(state: UiState, at: number): Step {
  * screen, M is mute and C is captions. Each key shows the controls for `AWAKE_MS`. */
 function shortcut(state: UiState, key: Shortcut, at: number): Step {
   if (!state.chosen) return same(state);
-  const acted = ((): Step => {
+  /** The step the key acts, before the controls wake. */
+  function actedStep(): Step {
     switch (key) {
       case " ":
       case "k":
@@ -878,7 +879,8 @@ function shortcut(state: UiState, key: Shortcut, at: number): Step {
       default:
         return key satisfies never;
     }
-  })();
+  }
+  const acted = actedStep();
   const woken = wake(acted.state, at);
   return { state: woken.state, effects: [...acted.effects, ...woken.effects] };
 }
@@ -888,7 +890,8 @@ function shortcut(state: UiState, key: Shortcut, at: number): Step {
 function tabKey(state: UiState, key: TabKey, at: ListPanel): Step {
   const shown = TABS;
   const index = shown.indexOf(at);
-  const to = ((): number => {
+  /** The index of the tab `key` selects. */
+  function selectedIndex(): number {
     switch (key) {
       case "ArrowLeft":
         return (index - 1 + shown.length) % shown.length;
@@ -901,7 +904,8 @@ function tabKey(state: UiState, key: TabKey, at: ListPanel): Step {
       default:
         return key satisfies never;
     }
-  })();
+  }
+  const to = selectedIndex();
   const tab = shown[to] ?? "chapters";
   return { state: { ...state, tab }, effects: [{ kind: "focus", target: `tab:${tab}` }] };
 }
