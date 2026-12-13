@@ -214,7 +214,15 @@ export default defineConfig({
       },
     ],
   },
-  ignorePatterns: ["**/generated/**", "crates/**", "**/.claude/**", "packages/aula-cli-src/web/app/**"],
+  // `projects/` is finished video content, not framework code (#1510): no lint there. The
+  // formatter and `tsc` still cover it.
+  ignorePatterns: [
+    "**/generated/**",
+    "crates/**",
+    "**/.claude/**",
+    "packages/aula-cli-src/web/app/**",
+    "projects/**",
+  ],
   overrides: [
     REACT,
     {
