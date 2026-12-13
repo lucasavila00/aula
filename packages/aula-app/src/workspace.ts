@@ -26,15 +26,16 @@
 
 import type { Either } from "@beff/aula-core/errors";
 import { type Video, type ViewName, viewTitle } from "@beff/aula-video";
-import type { Diagnostic } from "@beff/aula-core/text";
 
+import type { ShownDiagnostic } from "./build/protocol.ts";
 import type { Crash } from "./crash.ts";
 
-/** The list of the videos of the module's files. */
+/** The list of the videos of the module's files. A failed list's errors are the build worker's
+ * `shown` diagnostics, with their texts. */
 export type List =
   | { kind: "loading" }
   | { kind: "listed"; videos: readonly Video[] }
-  | { kind: "failed"; errors: Diagnostic[] };
+  | { kind: "failed"; errors: ShownDiagnostic[] };
 
 /** The chosen video, and whether it plays when it is chosen. */
 type Chosen = { kind: "none" } | { kind: "chosen"; name: string; play: boolean };
@@ -65,7 +66,7 @@ export type WorkspaceEvent =
   | { type: "module changed" }
   /** The list of the videos: its videos, or the diagnostics of its code; and the site's title
    * (null: not known). */
-  | { type: "listed"; result: Either<Diagnostic[], readonly Video[]>; site: string | null }
+  | { type: "listed"; result: Either<ShownDiagnostic[], readonly Video[]>; site: string | null }
   /** The viewer clicked the video `name`: in the list, or "Next". */
   | { type: "chose"; name: string }
   /** The URL changed: back or forward, or a link of a view. It has the video `name` (null: the list)

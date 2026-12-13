@@ -39,9 +39,56 @@ test("the hosts are absolute URLs: a later move of the page to the URL of a vide
   expect(pageHosts(page("https://example.org/site/", JSON.stringify(hosts)))).toEqual(hosts);
 });
 
-test("a page with no hosts element, or with no host of a family, is an error", () => {
+test("a page with no hosts element is an error", () => {
   expect(() => pageHosts(page("https://example.org/", null))).toThrow(`the page has no element #${HOSTS_ID}`);
-  expect(() => pageHosts(page("https://example.org/", JSON.stringify({ voice: "a/", music: "b/" })))).toThrow(
-    "the page has no host of phonon",
+});
+
+test("the hosts are parsed with `Parsers.Hosts`: a missing, wrong-typed or wrong-typed optional family is one error of its failures", () => {
+  const at = "https://example.org/";
+  // A required family missing (the message was "the page has no host of phonon").
+  expect(() => pageHosts(page(at, JSON.stringify({ voice: "a/", music: "b/" })))).toThrow(
+    `the page's hosts (#${HOSTS_ID}): (phonon) expected string, received: undefined`,
   );
+  // A required family of the wrong type.
+  expect(() => pageHosts(page(at, JSON.stringify({ voice: 3, music: "b/", phonon: "c/" })))).toThrow(
+    `the page's hosts (#${HOSTS_ID}): (voice) expected string, received: 3`,
+  );
+  // The optional families, wrong-typed: an error, not a silent omission (= English / no pt-BR host).
+  expect(() => pageHosts(page(at, JSON.stringify({ voice: "a/", voicePt: 5, music: "b/", phonon: "c/" })))).toThrow(
+    `the page's hosts (#${HOSTS_ID}): (voicePt) expected string, received: 5`,
+  );
+  expect(() => pageHosts(page(at, JSON.stringify({ voice: "a/", music: "b/", phonon: "c/", language: 7 })))).toThrow(
+    `the page's hosts (#${HOSTS_ID}): (language) expected string, received: 7`,
+  );
+  // The hosts are not an object at all.
+  expect(() => pageHosts(page(at, "[]"))).toThrow(`the page's hosts (#${HOSTS_ID}): expected object, received: Array`);
+});
+
+test("absent optional families stay absent: no `voicePt` and no `language` (English, downstream)", () => {
+  const hosts = pageHosts(
+    page("https://example.org/site/", JSON.stringify({ voice: "a/", music: "b/", phonon: "c/" })),
+  );
+  expect(hosts).toEqual({
+    voice: "https://example.org/site/a/",
+    music: "https://example.org/site/b/",
+    phonon: "https://example.org/site/c/",
+  });
+  expect("voicePt" in hosts).toBe(false);
+  expect("language" in hosts).toBe(false);
+});
+
+test("present optional families resolve as hosts, and the language passes through", () => {
+  const hosts = pageHosts(
+    page(
+      "https://example.org/site/",
+      JSON.stringify({ voice: "a/", voicePt: "p/", music: "b/", phonon: "c/", language: "pt-BR" }),
+    ),
+  );
+  expect(hosts).toEqual({
+    voice: "https://example.org/site/a/",
+    voicePt: "https://example.org/site/p/",
+    music: "https://example.org/site/b/",
+    phonon: "https://example.org/site/c/",
+    language: "pt-BR",
+  });
 });
