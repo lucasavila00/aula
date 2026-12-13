@@ -177,7 +177,7 @@ function siteHosts(html: string): string {
     ...(hosts.voicePt == null ? {} : { voicePt: SITE_ASSETS }),
     music: SITE_ASSETS,
     phonon: SITE_ASSETS,
-    ...(hosts.language == null ? {} : { language: hosts.language }),
+    language: hosts.language,
   });
   return html.replace(HOSTS, (_, open: string, _json: string, close: string) => `${open}${local}${close}`);
 }
@@ -236,9 +236,9 @@ export function videoHtml(
   video: { title: string; description: string | null | undefined; markdown?: string | null | undefined },
   base: string | null | undefined,
   view: ViewName = "video",
-  labelFor?: ((view: ViewName) => string) | null | undefined,
+  labelFor: (view: ViewName) => string,
 ): string {
-  const title = viewTitle(siteTitle, video, view, labelFor?.(view));
+  const title = viewTitle(siteTitle, video, view, labelFor(view));
   const alternate =
     video.markdown == null
       ? ""
@@ -322,10 +322,11 @@ export async function siteFiles(
   for (const { file, from } of page) if (file !== "index.html") files.set(file, read(from));
   const index = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
   // The language of the root (#1429, #1459): every video of the root has it, so the first
-  // project gives it. A root in another language than the built page's English gets its page
-  // in that language (lang, hosts and splash); an English root keeps the built page as it is.
+  // project gives it, and every page is written in it (lang, hosts and splash; for an English
+  // root that rewrite is the identity, the template's declared language). A site with errors
+  // has no project to read it from: the built page stands as the template declares it.
   const language = resolved._tag === "Right" ? resolved.right.projects[0]?.language : undefined;
-  const withLang = language == null || language === "en" ? index : pageInLanguage(index, language);
+  const withLang = language == null ? index : pageInLanguage(index, language);
   const built = options.hosts === "site" ? siteHosts(withLang) : withLang;
   // A site with errors has no title: the page shows the errors.
   const title = resolved._tag === "Right" ? resolved.right.title : "aula";

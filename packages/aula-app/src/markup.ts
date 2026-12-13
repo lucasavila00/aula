@@ -12,13 +12,10 @@
 // link(#1253) and full screen), the player's own context menu (whose item opens the Info
 // dialog), and the "Next" button at the end of a video.
 
-import { uiStrings, type UiStrings } from "@beff/aula-video";
+import type { UiStrings } from "@beff/aula-video";
 
 /** Where the aula link of the bar and of the Info dialog goes: the repository, for now. */
 export const AULA_URL = "https://github.com/lucasavila00/aula";
-/** The name and the tooltip of the aula link of the bar, in English. */
-export const AULA_LINK_NAME = uiStrings("en").controls.aulaLink;
-
 /** The markup of the player, with the strings of its root (#1459). */
 export function markup(strings: UiStrings): string {
   const controls = strings.controls;
@@ -106,6 +103,3 @@ export function markup(strings: UiStrings): string {
     </main>
 `;
 }
-
-/** The markup of the player in English: what every page had (#1459). */
-export const MARKUP = markup(uiStrings("en"));

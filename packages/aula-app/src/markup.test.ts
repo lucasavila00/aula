@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
 
-import { MARKUP } from "./markup.ts";
+import { uiStrings } from "@beff/aula-video";
+
+import { markup } from "./markup.ts";
+
+const MARKUP = markup(uiStrings("en"));
 
 describe("page markup", () => {
   test("has no timing-warnings box: those go to aula check and aula preview", () => {

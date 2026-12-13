@@ -16,27 +16,28 @@ import {
 } from "./model.ts";
 
 const PORTUGUESE = uiStrings("pt-BR");
+const ENGLISH = uiStrings("en");
 
 const started: SplashState = { ...START, app: true };
 
 test("before the script runs, only the app loads", () => {
-  expect(rows(START).map(({ name, mode, detail }) => [name, mode, detail])).toEqual([
+  expect(rows(START, ENGLISH).map(({ name, mode, detail }) => [name, mode, detail])).toEqual([
     ["app", "loading", "Loading…"],
     ["engine", "waiting", "Waiting"],
     ["videos", "waiting", "Waiting"],
     ["voice", "waiting", "Waiting"],
   ]);
-  expect(status(START)).toBe("Loading aula…");
+  expect(status(START, ENGLISH)).toBe("Loading aula…");
   expect(progress(START)).toBe(0);
 });
 
-const detail = (state: SplashState): string | undefined | null => rows(state)[1]?.detail;
+const detail = (state: SplashState): string | undefined | null => rows(state, ENGLISH)[1]?.detail;
 
 test("the engine row goes through the engine and the project", () => {
   expect(detail(started)).toBe("Loading the engine…");
   expect(detail(withEngine(started, "project"))).toBe("Loading the project…");
   const done = withEngine(started, "done");
-  expect(rows(done)[1]).toMatchObject({ mode: "done", detail: "Ready" });
+  expect(rows(done, ENGLISH)[1]).toMatchObject({ mode: "done", detail: "Ready" });
 });
 
 test("a stage never goes back", () => {
@@ -48,21 +49,23 @@ test("a stage never goes back", () => {
 });
 
 test("the videos row counts the videos", () => {
-  expect(rows(withVideos(started, 3))[2]).toMatchObject({ mode: "done", detail: "3 videos" });
-  expect(rows(withVideos(started, 1))[2]?.detail).toBe("1 video");
-  expect(rows(started)[2]).toMatchObject({ mode: "loading", detail: "Loading the list…" });
+  expect(rows(withVideos(started, 3), ENGLISH)[2]).toMatchObject({ mode: "done", detail: "3 videos" });
+  expect(rows(withVideos(started, 1), ENGLISH)[2]?.detail).toBe("1 video");
+  expect(rows(started, ENGLISH)[2]).toMatchObject({ mode: "loading", detail: "Loading the list…" });
 });
 
 test("the voice row shows the download in megabytes", () => {
-  expect(rows(withVoice(started, "download"))[3]).toMatchObject({ mode: "loading", detail: "Downloading…" });
-  expect(rows(withVoice(started, "download", 5_300_000, 33_228_000))[3]?.detail).toBe("Downloading… 5.1 of 31.7 MB");
-  expect(rows(withVoice(started, "download", 12_000_000))[3]?.detail).toBe("Downloading… 11.4 MB");
-  expect(rows(withVoice(started, "downloaded", 33_228_000, 33_228_000))[3]).toMatchObject({
+  expect(rows(withVoice(started, "download"), ENGLISH)[3]).toMatchObject({ mode: "loading", detail: "Downloading…" });
+  expect(rows(withVoice(started, "download", 5_300_000, 33_228_000), ENGLISH)[3]?.detail).toBe(
+    "Downloading… 5.1 of 31.7 MB",
+  );
+  expect(rows(withVoice(started, "download", 12_000_000), ENGLISH)[3]?.detail).toBe("Downloading… 11.4 MB");
+  expect(rows(withVoice(started, "downloaded", 33_228_000, 33_228_000), ENGLISH)[3]).toMatchObject({
     mode: "loading",
     detail: "Downloaded",
   });
-  expect(rows(withVoice(started, "start"))[3]?.detail).toBe("Starting…");
-  expect(rows(withVoice(started, "done"))[3]).toMatchObject({ mode: "done", detail: "Ready" });
+  expect(rows(withVoice(started, "start"), ENGLISH)[3]?.detail).toBe("Starting…");
+  expect(rows(withVoice(started, "done"), ENGLISH)[3]).toMatchObject({ mode: "done", detail: "Ready" });
   // 1024² bytes is 1 MB (#1270): 1_049_000 bytes is 1.0 MB, as the CLI counts it.
   expect(megabytes(1024 * 1024)).toBe("1.0");
   expect(megabytes(1_049_000)).toBe("1.0");
@@ -79,7 +82,9 @@ test("the splash and the CLI show the same MB for a file of one size (#1270)", (
 });
 
 test("a download that is longer than its length does not show more than the length", () => {
-  expect(rows(withVoice(started, "download", 40_000_000, 33_000_000))[3]?.detail).toBe("Downloading… 31.5 of 31.5 MB");
+  expect(rows(withVoice(started, "download", 40_000_000, 33_000_000), ENGLISH)[3]?.detail).toBe(
+    "Downloading… 31.5 of 31.5 MB",
+  );
   expect(progress(withVoice(started, "download", 40_000_000, 33_000_000))).toBeLessThanOrEqual(1);
 });
 
@@ -92,7 +97,7 @@ test("the status line follows the load, and the bar fills as it goes", () => {
     withVoice(withVideos(withEngine(started, "done"), 3), "download", 10, 20),
     withVoice(withVideos(withEngine(started, "done"), 3), "done"),
   ];
-  expect(states.map((state) => status(state))).toEqual([
+  expect(states.map((state) => status(state, ENGLISH))).toEqual([
     "Loading aula…",
     "Loading the engine…",
     "Loading the videos…",
