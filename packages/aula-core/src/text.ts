@@ -113,10 +113,10 @@ export function chapterNarration(
   return engine.chapterNarration([...cues], [...spoken], sampleRate);
 }
 
-/** The engine's rules on the text of a chapter. */
-export function check(text: ChapterText): Diagnostic[] {
-  return engine.check(text);
-}
+/** The engine's rules on the text of a chapter. A rest forwarder, not an alias: `engine` cannot
+ * be captured at module load, when it is still the unloaded proxy that throws on access. */
+export const check = (...args: Parameters<typeof engine.check>): ReturnType<typeof engine.check> =>
+  engine.check(...args);
 
 /** The items of a chapter timeline: each paragraph, say, move and embed, in order, with its line
  * and, with a `narration`, its second. `narration` is the narration on the clock of the picture
@@ -154,14 +154,12 @@ export function estimateNarration(cues: readonly ScriptCue[], language: Narratio
 /** The words of a narration text, as the engine splits them: its runs with no space, with
  * misaki's inline form as a part of one word. The engine's one word splitter: a cue of the
  * script has its words already (`ScriptCue.words`). */
-export function words(text: string): string[] {
-  return engine.words(text);
-}
+export const words = (...args: Parameters<typeof engine.words>): ReturnType<typeof engine.words> =>
+  engine.words(...args);
 
 /** The index of the paragraph that holds chapter line `line`. */
-export function paragraphAt(text: ChapterText, line: number): number | undefined | null {
-  return engine.paragraphAt(text, line);
-}
+export const paragraphAt = (...args: Parameters<typeof engine.paragraphAt>): ReturnType<typeof engine.paragraphAt> =>
+  engine.paragraphAt(...args);
 
 /** The phonemes of English text as Kokoro's British voices read it: the video lexicon
  * `lexicon` (`theme.narration.lexicon`), aula's pronunciation lexicon, then misaki 0.9.4's
@@ -222,6 +220,6 @@ export function unclearWordsFrom(
 }
 
 /** The one plain-text form of a diagnostic. */
-export function renderDiagnostic(d: Diagnostic): string {
-  return engine.renderDiagnostic(d);
-}
+export const renderDiagnostic = (
+  ...args: Parameters<typeof engine.renderDiagnostic>
+): ReturnType<typeof engine.renderDiagnostic> => engine.renderDiagnostic(...args);

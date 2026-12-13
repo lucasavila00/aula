@@ -21,7 +21,7 @@
 
 import { Capabilities } from "@beff/diy";
 
-import type { Voice } from "@beff/aula-core";
+import type { NarrationLanguage, Voice } from "@beff/aula-core";
 import { type BuildPort, buildClient } from "./build/client.ts";
 import type { AudioCapability, FilesModule } from "./capabilities.ts";
 import { type Crash, showCrash, showStale } from "./crash.ts";
@@ -47,9 +47,10 @@ import { type Effect, type List, next, start, type Workspace, type WorkspaceEven
 /** The browser's services (src/services.ts). */
 export interface Services {
   document: Document;
-  /** The language tag of the root of the page (#1459), from its hosts element, as plain data:
-   * the text of the whole app is resolved from it (uiStrings, with fallback to English). */
-  language: string;
+  /** The language of the root of the page (#1459), required declared data from its hosts
+   * element (`Parsers.Hosts` rejects a page without it): the text of the whole app is resolved
+   * from it (uiStrings, with fallback to English for a tag with no catalog). */
+  language: NarrationLanguage;
   /** The page will not be cross-origin isolated and will not load again to become so (#1315,
    * src/isolation/register.ts): the app shows the error screen and plays no video. */
   isolationFailed: boolean;
@@ -166,6 +167,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     },
     () => services.renderer(),
     strings,
+    services.language,
   );
   page.showView(place.view);
   /** The voice of the video that plays, for the bug report: null before its first build. */

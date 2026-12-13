@@ -5,7 +5,7 @@
 
 import { megabytes } from "@beff/aula-core/run";
 
-import { fill, plural, uiStrings, type UiStrings } from "@beff/aula-video";
+import { fill, plural, type UiStrings } from "@beff/aula-video";
 
 /** `bytes` in MB: the one function of `@beff/aula-core/run` (1024², one decimal), re-exported
  * for this file's tests; the same number the CLI's messages show (#1270). */
@@ -71,7 +71,7 @@ const voiceDetail = (state: SplashState, strings: UiStrings): string => {
 };
 
 /** The four rows of the splash, in order, in the language of `text` (#1459). */
-export function rows(state: SplashState, strings: UiStrings = uiStrings("en")): Row[] {
+export function rows(state: SplashState, strings: UiStrings): Row[] {
   const splash = strings.splash;
   const engineDetail: Record<EnginePhase, string> = {
     engine: splash.loadingEngine,
@@ -113,7 +113,7 @@ export function rows(state: SplashState, strings: UiStrings = uiStrings("en")): 
 }
 
 /** The line above the rows: what the page waits for now, in the language of `text` (#1459). */
-export function status(state: SplashState, strings: UiStrings = uiStrings("en")): string {
+export function status(state: SplashState, strings: UiStrings): string {
   const splash = strings.splash;
   if (!state.app) return splash.loadingAula;
   if (state.engine !== "done") return splash.loadingEngine;

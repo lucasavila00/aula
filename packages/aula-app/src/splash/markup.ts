@@ -20,7 +20,7 @@ import { uiStrings } from "@beff/aula-video";
 /** The inside of `#splash`, in the language `language` of its root (#1459): the build writes the
  * English one into the page it makes, and `aula site`/`aula web` rewrite it for a `"pt-BR"` root
  * (the same rewrite that sets `<html lang>` and the hosts language, site.ts of the CLI). */
-export function splashMarkup(language: string | undefined | null = "en"): string {
+export function splashMarkup(language: string): string {
   const splash = uiStrings(language).splash;
   const stages: [name: string, label: string, detail: string, mode: string][] = [
     ["app", splash.appRow, splash.loadingRow, "loading"],
@@ -82,7 +82,7 @@ export const SPLASH_STYLE = `
  * page that aula loads again (`RELOAD_MARK`) says nothing: the reload stops its files. It is
  * inline and classic, because the page's own script is the file that can be missing. */
 /** The inline script above, in the language `language` of its root (#1459). */
-export function splashScript(language: string | undefined | null = "en"): string {
+export function splashScript(language: string): string {
   return `(function(){var m;try{m=JSON.parse(localStorage.getItem("aula.mode")).mode}catch(e){}if(m!=="light"&&m!=="dark")m=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-mode",m)})();addEventListener("error",function(){var s=document.getElementById("splash");if(!s||s.hasAttribute("data-live")||document.documentElement.hasAttribute("${RELOAD_MARK}"))return;s.setAttribute("data-failed","");var t=s.querySelector(".splash-status");if(t)t.textContent=${JSON.stringify(uiStrings(language).splash.appDidNotLoad)}},true);`;
 }
 

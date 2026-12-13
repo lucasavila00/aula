@@ -259,7 +259,7 @@ function keepRestoredScroll(router: SiteRouter, platform: ScrollPlatform): void 
       () => platform.removeEventListener("pointerdown", manual, { capture: true }),
     );
     const pressed = (down: KeyboardEvent): void => {
-      if (SCROLL_KEYS.has(down.key)) manual();
+      if (SCROLL_KEYS.has(down.key)) stopFor(self);
     };
     listen(
       () => platform.addEventListener("keydown", pressed, { capture: true }),
@@ -285,7 +285,7 @@ function keepRestoredScroll(router: SiteRouter, platform: ScrollPlatform): void 
         return;
       }
       // The size is the same: the reader dragged the scrollbar, and their place wins.
-      manual();
+      stopFor(self);
     };
     listen(
       () => platform.addEventListener("scroll", scrolled, { capture: true }),
