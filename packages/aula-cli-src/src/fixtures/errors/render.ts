@@ -16,6 +16,7 @@ import { importUserModule, initG2p, loadEngine, loadTex } from "@beff/aula-core/
 import badTitle from "./bad-title.ts";
 import errors from "./index.ts";
 import { theme } from "./theme.ts";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 await loadEngine();
 await initG2p();
@@ -35,7 +36,9 @@ async function text(diagnostics: readonly Diagnostic[]): Promise<string> {
 }
 const out: string[] = [];
 for (const chapter of errors.chapters) {
-  const alone = AulaVideo({ id: "errors", music: false, title: say`Errors`, theme, chapters: [chapter] });
+  const alone = resolvedVideo(
+    AulaVideo({ id: "errors", music: false, title: say`Errors`, theme, chapters: [chapter] }),
+  );
   const read = readChapter(alone, 1, { host: h });
   const result =
     read.value === undefined
@@ -58,5 +61,5 @@ const broken = fileURLToPath(new URL("../broken", import.meta.url));
 const loaded = await importUserModule(() => loadVideo(capabilities, ROOT, broken));
 out.push(loaded._tag === "Right" ? "loaded" : diagnosticsOf(loaded.left, h).map(renderDiagnostic).join("\n"));
 // The title's pronounce problems, as `aula check` gives them for the project.
-out.push(await text(checkTitle(badTitle, { host: h })));
+out.push(await text(checkTitle(resolvedVideo(badTitle), { host: h })));
 console.log(JSON.stringify(out));

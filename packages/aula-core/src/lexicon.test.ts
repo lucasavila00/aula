@@ -9,6 +9,7 @@ import type { Lexicon, TimelineItem } from "./index.ts";
 import { v8Frames } from "./run.ts";
 import { theme as defaultTheme } from "./theme.ts";
 import { chapterNarration, narrationScript, phonemize, type ThemePart } from "./text.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 
 const theme: ThemePart = {
   picture: {
@@ -35,13 +36,15 @@ const LEXICON: Lexicon = {
 /** The cue of the first paragraph of a one-chapter project with these timeline and this lexicon. */
 const cue = (timeline: () => TimelineItem[], lexicon: Lexicon = LEXICON) => {
   const chapter = AulaChapter({ id: "words", heading: say`Words`, metaphor: "a sheet", camera: "off", timeline });
-  const project = AulaVideo({
-    id: "words",
-    music: false,
-    title: say`Words`,
-    theme: m.mergeTheme(theme, { narration: { lexicon } }),
-    chapters: [chapter],
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "words",
+      music: false,
+      title: say`Words`,
+      theme: m.mergeTheme(theme, { narration: { lexicon } }),
+      chapters: [chapter],
+    }),
+  );
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics).toEqual([]);
   const text = read.value;
@@ -114,25 +117,27 @@ const at = (d: { location?: { file: string; line: number } | undefined }) => [d.
 
 test("aula check: a key that is not one word, an empty say and a phoneme not in the token table are errors at AulaVideo", () => {
   // The AulaVideo call is on the next line.
-  const project = AulaVideo({
-    id: "words",
-    music: false,
-    title: say`Words`,
-    chapters: [],
-    theme: {
-      narration: {
-        lexicon: {
-          "two words": { say: "two" },
-          "(aula)": { phonemes: { aula: "ˈWlə" } },
-          GB: { say: " " },
-          Mobject: { say: "M object", phonemes: { aula: "ɛm/" } },
-          aula: { phonemes: { aula: "ˈWlə" } },
-          Felix: { say: "", phonemes: { aula: "fˈilɪks" } },
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "words",
+      music: false,
+      title: say`Words`,
+      chapters: [],
+      theme: {
+        narration: {
+          lexicon: {
+            "two words": { say: "two" },
+            "(aula)": { phonemes: { aula: "ˈWlə" } },
+            GB: { say: " " },
+            Mobject: { say: "M object", phonemes: { aula: "ɛm/" } },
+            aula: { phonemes: { aula: "ˈWlə" } },
+            Felix: { say: "", phonemes: { aula: "fˈilɪks" } },
+          },
         },
       },
-    },
-  });
-  const line = 117;
+    }),
+  );
+  const line = 121;
   // Readings from JavaScript with no types.
   for (const [word, reading] of [
     ["bad", { words: "x" }],
@@ -168,13 +173,15 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
   expect(phonemize("aula Mobject GB Felix", lexicon)).toBe(phonemize("owla Mobject GB [Felix](/fˈilɪks/)"));
   expect(
     checkLexicon(
-      AulaVideo({
-        id: "words",
-        music: false,
-        title: say`Words`,
-        chapters: [],
-        theme: { narration: { lexicon: LEXICON } },
-      }),
+      resolvedVideo(
+        AulaVideo({
+          id: "words",
+          music: false,
+          title: say`Words`,
+          chapters: [],
+          theme: { narration: { lexicon: LEXICON } },
+        }),
+      ),
     ),
   ).toEqual([]);
 });
@@ -188,13 +195,15 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
     camera: "off",
     timeline,
   });
-  const project = AulaVideo({
-    id: "aula-and-gb",
-    music: false,
-    title: say`Aula and GB`,
-    theme: m.mergeTheme(theme, { narration: { lexicon: LEXICON } }),
-    chapters: [chapter],
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "aula-and-gb",
+      music: false,
+      title: say`Aula and GB`,
+      theme: m.mergeTheme(theme, { narration: { lexicon: LEXICON } }),
+      chapters: [chapter],
+    }),
+  );
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics).toEqual([]);
   const text = read.value;
@@ -231,14 +240,16 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
 test("the provider tables of before #1132 are an error at AulaVideo", () => {
   // A lexicon from JavaScript with no types, in the shape of #1071.
   const tables = { aula: { Felix: { say: "fee-lix" } } };
-  const project = AulaVideo({
-    id: "words",
-    music: false,
-    title: say`Words`,
-    chapters: [],
-    // @ts-expect-error A reading of #1071 is a table of providers.
-    theme: { narration: { lexicon: tables } },
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "words",
+      music: false,
+      title: say`Words`,
+      chapters: [],
+      // @ts-expect-error A reading of #1071 is a table of providers.
+      theme: { narration: { lexicon: tables } },
+    }),
+  );
   expect(checkLexicon(project, { host }).map((d) => d.message)).toEqual([
     'lexicon: the reading of "aula": "Felix" is not a key of a reading (say or phonemes)',
   ]);

@@ -5,7 +5,7 @@ import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import type { AulaVideo, Voice } from "@beff/aula";
+import type { ResolvedVideo, Voice } from "@beff/aula-core";
 import { isAulaVideo } from "@beff/aula-core";
 import { attempt } from "@beff/aula-video/pool";
 import { declaredRoot } from "@beff/aula-video/node";
@@ -39,7 +39,7 @@ async function videoIdOf(
   folder: string,
 ): Promise<string | undefined> {
   const entry = await attempt(loadIndex(capabilities, cwd, folder, []));
-  return entry._tag === "Right" && isAulaVideo(entry.right) ? entry.right.id : undefined;
+  return entry._tag === "Right" && isAulaVideo(entry.right.entry) ? entry.right.entry.id : undefined;
 }
 
 /** Refuses a folder that an `aula.json` does not declare as its root (#1427): throws
@@ -151,7 +151,7 @@ export function exportFormat(values: ReadonlyMap<string, number | string>): Vide
 }
 
 /** The text of `--notice`, or undefined without it: one line that is not empty. */
-function noticeOption(values: ReadonlyMap<string, number | string>): string | undefined {
+export function noticeOption(values: ReadonlyMap<string, number | string>): string | undefined {
   const given = values.get("--notice");
   if (given === undefined) return undefined;
   const text = String(given);
@@ -180,7 +180,7 @@ export async function run(
   >,
   cwd: string,
   command: string,
-  project: AulaVideo,
+  project: ResolvedVideo,
   rest: readonly string[],
   flags: ReadonlySet<string> = new Set(),
   values: ReadonlyMap<string, number | string> = new Map(),
@@ -195,16 +195,7 @@ export async function run(
       const srt = values.get("--srt");
       const captions =
         srt === undefined ? undefined : fileArgument(cwd, String(srt), { extensions: [".srt"], what: "SRT" });
-      return commands.exportVideo(
-        capabilities,
-        cwd,
-        project,
-        file,
-        captions,
-        voiceOption(values),
-        noticeOption(values),
-        exportFormat(values),
-      );
+      return commands.exportVideo(capabilities, cwd, project, file, captions, exportFormat(values));
     }
     case "timeline":
       // `timeline` has no voice (#1384): it times the cues with aula-voice's durations only.

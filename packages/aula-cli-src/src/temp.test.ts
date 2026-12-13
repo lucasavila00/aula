@@ -24,6 +24,7 @@ import { theme } from "./fixtures/errors/theme.ts";
 import { tempFolder } from "./temp.ts";
 import { resolveRootProjects } from "./workspace-load.ts";
 import { oneNarrator } from "@beff/aula-narration";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -52,7 +53,7 @@ test("a preview that a render error stops removes its work folder", async () => 
     camera: "off",
     timeline: () => [paragraph(), say`A square appears.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))],
   });
-  const project = AulaVideo({ id: "temp", music: false, title: say`Temp`, theme, chapters: [chapter] });
+  const project = resolvedVideo(AulaVideo({ id: "temp", music: false, title: say`Temp`, theme, chapters: [chapter] }));
   const capabilities = Capabilities.create<
     ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability
   >({

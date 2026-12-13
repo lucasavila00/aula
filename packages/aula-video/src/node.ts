@@ -13,10 +13,14 @@ import type { Capabilities } from "@beff/diy";
 import {
   isAulaVideo,
   isAulaSeries,
-  withRootLanguage,
-  withRootTheme,
+  recommendedVoice,
+  resolveVideo,
   type AulaVideo,
   type AulaSeries,
+  type NarrationLanguage,
+  type ResolvedVideo,
+  type ThemePart,
+  type VideoInputs,
 } from "@beff/aula-core";
 import { type Host, importUserModule, initG2p, loadEngine, loadTex, propertyOf, v8Frames } from "@beff/aula-core/run";
 import type { Diagnostic } from "@beff/aula-core/text";
@@ -276,12 +280,26 @@ function declaresError(
   return new Problems([{ ...first, message: `${shown} declares ${kind} "${written}": ${first.message}` }, ...rest]);
 }
 
+/** The entry module's video or series, as its author wrote it, and the inputs of its root
+ * (#1461): the theme part of the root's `aula.json` and its language. A folder with no
+ * `aula.json` has no root theme and is English. `resolveVideos` derives the videos from them. */
+export interface LoadedEntry<T extends AulaVideo | AulaSeries = AulaVideo | AulaSeries> {
+  readonly entry: T;
+  readonly rootTheme: ThemePart;
+  readonly language: NarrationLanguage;
+}
+
+/** The inputs of a run of `loaded`: its root's, the run's voice `voice` and the run's `notice`. */
+export function inputsOf(loaded: LoadedEntry, voice: VideoInputs["voice"], notice: string | undefined): VideoInputs {
+  return { rootTheme: loaded.rootTheme, language: loaded.language, voice, notice };
+}
+
 /** Imports the module of `folder` (an absolute path) with `load`, and with it every module
  * that it imports. Its default export is a video or a series. The module is the `entry` of
- * the folder's `aula.json` when the folder is the root it declares (#1435), with the theme of
- * that file (a relative path, or a package specifier resolved from its folder, #1444) laid
- * under its theme parts (#1433); otherwise it is the folder's `index.ts`, as
- * before. A missing module or a wrong export throws Problems (naming the `aula.json` in the
+ * the folder's `aula.json` when the folder is the root it declares (#1435), and the theme
+ * part of that file (a relative path, or a package specifier resolved from its folder, #1444)
+ * and its language come with it (`LoadedEntry`, #1433, #1429); otherwise it is the folder's
+ * `index.ts`, English with no root theme. A missing module or a wrong export throws Problems (naming the `aula.json` in the
  * first case); when `only` names chapters and another chapter module fails during import,
  * throws Problems naming that chapter; any other import error goes up as it is, and the
  * caller reports it at its line. It loads the engine first: the code calls it. */
@@ -293,7 +311,7 @@ export async function loadIndex(
   only: readonly string[] = [],
   glue: readonly string[] = [],
   resolveSpecifier?: ResolveSpecifier,
-): Promise<AulaVideo | AulaSeries> {
+): Promise<LoadedEntry> {
   const declared = await declaredRoot(capabilities, root, folder, resolveSpecifier);
   const atRoot = declared !== null && declared.folder === path.resolve(folder);
   const shown = (at: string): string => path.relative(root, at) || at;
@@ -331,7 +349,7 @@ export async function loadIndex(
       }),
     ]);
   }
-  if (!atRoot) return exported;
+  if (!atRoot) return { entry: exported, rootTheme: {}, language: "en" };
   if (!capabilities.fs.existsSync(declared.theme)) throw missingModuleError(root, declared, "theme");
   const themeLoaded = await importUserModule(() => load(pathToFileURL(declared.theme).href));
   if (themeLoaded._tag === "Left") {
@@ -345,11 +363,11 @@ export async function loadIndex(
     },
     propertyOf(themeLoaded.right, "default"),
   );
-  const themed = withRootTheme(exported, part);
-  return withRootLanguage(themed, declared.language);
+  return { entry: exported, rootTheme: part, language: declared.language };
 }
 
-/** Imports the `index.ts` of `folder` (`loadIndex`), whose default export must be one video. */
+/** Imports the `index.ts` of `folder` (`loadIndex`), whose default export must be one video, and
+ * resolves it for the voice that it recommends, with no `--notice`. */
 export async function loadVideo(
   capabilities: Capabilities<FsCapability>,
   load: LoadModule,
@@ -358,9 +376,10 @@ export async function loadVideo(
   only: readonly string[] = [],
   glue: readonly string[] = [],
   resolveSpecifier?: ResolveSpecifier,
-): Promise<AulaVideo> {
-  const exported = await loadIndex(capabilities, load, root, folder, only, glue, resolveSpecifier);
-  if (isAulaVideo(exported)) return exported;
+): Promise<ResolvedVideo> {
+  const loaded = await loadIndex(capabilities, load, root, folder, only, glue, resolveSpecifier);
+  const { entry } = loaded;
+  if (isAulaVideo(entry)) return resolveVideo(entry, inputsOf(loaded, recommendedVoice, undefined));
   const declared = await declaredRoot(capabilities, root, folder, resolveSpecifier);
   const file =
     declared !== null && declared.folder === path.resolve(folder) ? declared.entry : path.join(folder, INDEX);

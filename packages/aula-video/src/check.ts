@@ -5,7 +5,7 @@
 // `check`, `timeline` and `preview` time the cues only on the predicted clock (#1362, #1384,
 // `clockPredicted`): the duration predictor of aula-voice alone, whatever the voice of the run.
 
-import { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, type AulaVideo } from "@beff/aula-core";
+import { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, type ResolvedVideo } from "@beff/aula-core";
 import { type Either, settled } from "@beff/aula-core/errors";
 import { chapterNames, type Host } from "@beff/aula-core/run";
 import {
@@ -241,7 +241,7 @@ export interface CheckedAndTimed<T> {
  * chapters give only their counts, so the check of one chapter does not report the half-written
  * code of another. */
 export async function checkTimed<T>(
-  project: AulaVideo,
+  project: ResolvedVideo,
   host: Host,
   only: readonly number[] | null,
   pause: Pause,
@@ -314,7 +314,7 @@ export async function checkTimed<T>(
 
 /** `checkTimed` with no clock: the order pass alone. */
 export async function checkProject(
-  project: AulaVideo,
+  project: ResolvedVideo,
   host: Host,
   only: readonly number[] | null,
   pause: Pause,
@@ -323,7 +323,7 @@ export async function checkProject(
 }
 
 /** The chapter indexes of the chapter names `only`: null (every chapter) when none is given. */
-export function chapterIndexes(project: AulaVideo, only: readonly string[]): number[] | null {
+export function chapterIndexes(project: ResolvedVideo, only: readonly string[]): number[] | null {
   const names = chapterNames(project);
   return only.length === 0 ? null : only.map((name) => chapterIndex(names, name));
 }

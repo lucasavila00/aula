@@ -18,6 +18,7 @@ import { collectingLog, testFs } from "../fixtures/capabilities.ts";
 import { clock } from "../fixtures/rules.ts";
 import { check } from "../commands.ts";
 import { oneNarrator } from "@beff/aula-narration";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const theme = {
   ruleSet: [clock],
@@ -94,7 +95,7 @@ describe("aula check timing warnings", () => {
       log: collectingLog(checkOut),
       narrator: oneNarrator(fakeClock()),
     });
-    expect(await check(capabilities, work, project, [])).toBe(true);
+    expect(await check(capabilities, work, resolvedVideo(project), [])).toBe(true);
     const checkText = checkOut.join("\n");
     // The move runs 1.5 s, a quarter of its say, for 0.3 s in Manim.
     expect(checkText).toMatch(/warning\[test-clock\]: the move runs 1\.5 s, 0\.3 s in Manim/);

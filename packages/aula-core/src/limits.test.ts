@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 import { AulaChapter, AulaVideo, m, paragraph, readChapter, renderChapter, say, show } from "./index.ts";
 import type { TimelineItem } from "./index.ts";
 import { chapterNarration, narrationScript } from "./text.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 
 const theme: m.ThemePart = {
   picture: {
@@ -29,13 +30,15 @@ function here(): number {
  * on a narration where each cue lasts `seconds`: its message, its fix and its line in this
  * file. Undefined when the chapter draws. */
 function firstError(timeline: () => TimelineItem[], seconds = 1) {
-  const project = AulaVideo({
-    id: "limits",
-    music: false,
-    title: say`Limits`,
-    theme,
-    chapters: [AulaChapter({ id: "limits", heading: say`Limits`, metaphor: "a wall", camera: "off", timeline })],
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "limits",
+      music: false,
+      title: say`Limits`,
+      theme,
+      chapters: [AulaChapter({ id: "limits", heading: say`Limits`, metaphor: "a wall", camera: "off", timeline })],
+    }),
+  );
   const read = readChapter(project, 1);
   const errors = read.diagnostics.filter((d) => d.severity === "error");
   if (read.value === undefined || errors.length > 0) return described(errors[0]);

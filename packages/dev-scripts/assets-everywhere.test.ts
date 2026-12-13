@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { m, renderChapter, seriesVideos } from "../aula-core/src/index.ts";
+import { m, recommendedVoice, renderChapter, resolveVideos } from "../aula-core/src/index.ts";
 import { sceneInfo } from "../aula-core/src/sampler.ts";
 import { estimateNarration, narrationScript } from "../aula-core/src/text.ts";
 import { bundleWorkspace } from "../aula-bundle/src/index.ts";
@@ -26,6 +26,7 @@ import { createNodeBundler, nodeTree } from "../aula-cli-src/src/bundler.ts";
 import type { FsCapability } from "../aula-cli-src/src/capabilities.ts";
 import { render } from "../aula-cli-src/src/generated/aula-render.js";
 import { host, loadIndex } from "../aula-cli-src/src/video.ts";
+import { inputsOf } from "../aula-video/src/node.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
 const EXAMPLES = "examples/kit-logo";
@@ -41,7 +42,9 @@ test(
   async () => {
     // The host of Node.
     const series = await loadIndex(capabilities, ROOT, path.join(ROOT, EXAMPLES));
-    const project = seriesVideos(series).videos.find((video) => video.video.id === VIDEO)?.video;
+    const project = resolveVideos(series.entry, inputsOf(series, recommendedVoice, undefined)).videos.find(
+      (video) => video.id === VIDEO,
+    );
     if (project === undefined) throw new Error(`${EXAMPLES}/index.ts has no video ${VIDEO}`);
     const disk = host(capabilities, ROOT);
     const narrations = narrationScript(project, texts(project, disk)).map((cues) =>
@@ -100,7 +103,13 @@ test(
       const found = new Uint8Array(readFileSync(at));
       return { size: found.length, read: () => found };
     };
-    const loaded = await loadBuiltVideos(bundled.right.bundle, workspaceHost(plainFrames, media), loader, player);
+    const loaded = await loadBuiltVideos(
+      bundled.right.bundle,
+      workspaceHost(plainFrames, media),
+      loader,
+      player,
+      recommendedVoice,
+    );
     if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
     const opened = loaded.right.projects.find((video) => video.id === VIDEO);
     if (opened === undefined) throw new Error("the bundle has no project");

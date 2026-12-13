@@ -3,7 +3,7 @@
 // render (render.ts) shows a state, and the loop (ui.ts) runs the effects through the edge
 // (edge.ts). No field of the state is read back from the DOM.
 
-import { DEFAULT_LANGUAGE, type Mode, type NarrationLanguage, NARRATORS, type Voice } from "@beff/aula-core";
+import { type Mode, type NarrationLanguage, NARRATORS, type Voice } from "@beff/aula-core";
 import { type InstrumentName, type MusicMix, VOICES } from "@beff/aula-narration";
 import { effectiveVoice, type Pauses, type Tuning, type VoiceChoice } from "@beff/aula-video";
 
@@ -479,7 +479,7 @@ export function start(): UiState {
       mode: VIDEO,
     },
     videoValues: videoValues(null, SETTINGS.mode.default),
-    language: DEFAULT_LANGUAGE,
+    language: "en",
     muted: false,
     volume: 1,
     dialog: false,

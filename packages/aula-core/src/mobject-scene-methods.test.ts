@@ -6,6 +6,7 @@ import { expect, test } from "vitest";
 import { AulaVideo, m, renderChapter, say } from "./index.ts";
 import { KIND, LAYER, SLOT, sceneInfo, sceneLayers } from "./sampler.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 
 const theme: m.ThemePart = {
   picture: {
@@ -23,13 +24,15 @@ const theme: m.ThemePart = {
 /** Draws a chapter with `move` as its one move, and gives its scene. */
 function runMove(move: (s: m.Scene) => void): Uint8Array {
   // The card is a scene outside a chapter: Manim's run times hold there.
-  const project = AulaVideo({
-    id: "methods",
-    music: false,
-    title: say`Methods`,
-    theme: m.mergeTheme(theme, { picture: { card: move } }),
-    chapters: [],
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "methods",
+      music: false,
+      title: say`Methods`,
+      theme: m.mergeTheme(theme, { picture: { card: move } }),
+      chapters: [],
+    }),
+  );
   const narration = estimateNarration(narrationScript(project, [])[0] ?? [], "en");
   const render = renderChapter(project, 0, { narration });
   if (!render.ok || render.value === undefined) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));
