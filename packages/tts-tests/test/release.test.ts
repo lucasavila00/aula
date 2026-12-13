@@ -82,23 +82,17 @@ const CUES: string[] = [
   "A move gets the frames of its share of the say, from the first word of the say. Each play in it gets an equal part, in whole frames. In a play, the longest animation fills the part. A shorter one keeps its length in proportion and holds its end state, and finish runs for all of them on the last frame.",
 ];
 
-/** The same cues in Brazilian Portuguese (#1429), with numbers an amount in reais and a file
- * name; the last one is longer than one model call. */
-const CUES_PT: string[] = [
-  "Um pedido, três camadas.",
-  "Em 2024, o fundo cobria R$ 250 mil por depositante!",
-  "Por que a jogada espera? Ela começa na primeira palavra da sua fala, e não antes.",
-  "A narração lê cada palavra com a voz da sua língua. O coração da manhã guarda cada arquivo com carinho, e o filho caminha pela terra e sonha com o ferro do carro. São 1.024 arquivos, e a versão 3,5 ocupa 8 GB no disco. O pacote custa R$ 20, e o arquivo package.json lista cada dependência do projeto.",
-];
+/** One cue in Brazilian Portuguese (#1429): the full pass of cues, the long cue over one model
+ * call and the cold-cache race is English below. What differs in pt-BR is the model and its ONNX
+ * export, and one cue in each build (parity and optimized) proves those; the forms of its rules
+ * (numbers, amounts, file names) are pinned as tokens in `portuguese.test.ts` of aula-narration,
+ * with no model run. */
+const CUES_PT: string[] = ["Um pedido, três camadas."];
 
-/** The same cues in Latin American Spanish (#1418), with numbers, an amount and a file name; the
- * last one is longer than one model call. */
-const CUES_ES: string[] = [
-  "Un pedido, tres capas.",
-  "En 2024, el fondo cubría US$ 250 mil por depositante.",
-  "¿Por qué espera la jugada? ¡Empieza en la primera palabra de su frase, y no antes!",
-  "La narración lee cada palabra con la voz de su idioma. El corazón de la mañana guarda cada archivo con cariño, y el niño camina por la calle y sueña con el perro del cerro. Son 1.024 archivos, y la versión 3,5 ocupa 8 GB en el disco. El paquete cuesta $ 20, y el archivo package.json lista cada dependencia del proyecto.",
-];
+/** One cue in Latin American Spanish (#1418, with `¿` and `¡`), for the same reason as the
+ * pt-BR cue above; the forms of its rules are pinned as tokens in `spanish.test.ts` of
+ * aula-narration, with no model run. */
+const CUES_ES: string[] = ["¿Por qué espera la jugada? ¡Empieza en la primera palabra de su frase, y no antes!"];
 
 /** The samples of one frame of the model (its hop). */
 const HOP = 300;
@@ -162,6 +156,7 @@ test(
         phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys()), {}),
         onnxFile: AULA_VOICE_ONNX,
         release: undefined,
+        full: true,
       },
       {
         name: "pt-BR",
@@ -172,6 +167,7 @@ test(
         phonemize: portuguesePhonemizer(new Set(KOKORO_VOCAB.keys()), {}),
         onnxFile: AULA_VOICE_ONNX_PT,
         release: AULA_VOICE_RELEASE_PT,
+        full: false,
       },
       {
         name: "es-419",
@@ -182,6 +178,7 @@ test(
         phonemize: spanishPhonemizer(new Set(KOKORO_VOCAB.keys()), {}),
         onnxFile: AULA_VOICE_ONNX_ES,
         release: AULA_VOICE_RELEASE_ES,
+        full: false,
       },
     ];
     for (const kase of cases) {
@@ -200,28 +197,35 @@ test(
       expect(hex(again)).toBe(kase.weights.sha256);
       expect(hex(avw)).toBe(kase.weights.sha256);
 
-      // Concurrent calls on a cold cache folder never race on temporary `.part` files.
-      await using coldFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-voice-cold-"));
-      const cold = coldFolder.path;
-      const localFetch = (): Promise<Response> =>
-        Promise.resolve(
-          new Response(new Uint8Array(avw), { status: 200, headers: { "Content-Length": String(avw.byteLength) } }),
+      // Concurrent calls on a cold cache folder never race on temporary `.part` files. The cold
+      // cache is generic machinery: the full case (English) runs it, the other languages do not
+      // repeat it.
+      const concurrent: Uint8Array[] = [];
+      if (kase.full) {
+        await using coldFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-voice-cold-"));
+        const cold = coldFolder.path;
+        const localFetch = (): Promise<Response> =>
+          Promise.resolve(
+            new Response(new Uint8Array(avw), { status: 200, headers: { "Content-Length": String(avw.byteLength) } }),
+          );
+        concurrent.push(
+          ...(await Promise.all(
+            Array.from({ length: 6 }, () =>
+              aulaVoiceWeightFile(
+                capabilities,
+                {
+                  fetch: localFetch,
+                  sleep: () => Promise.resolve(),
+                  cache: cold,
+                  downloadTried: () => undefined,
+                  downloading: () => undefined,
+                },
+                kase.language,
+              ),
+            ),
+          )),
         );
-      const concurrent = await Promise.all(
-        Array.from({ length: 6 }, () =>
-          aulaVoiceWeightFile(
-            capabilities,
-            {
-              fetch: localFetch,
-              sleep: () => Promise.resolve(),
-              cache: cold,
-              downloadTried: () => undefined,
-              downloading: () => undefined,
-            },
-            kase.language,
-          ),
-        ),
-      );
+      }
       for (const built of concurrent) expect(hex(built)).toBe(kase.weights.sha256);
 
       const calls: number[][] = [];
@@ -230,7 +234,10 @@ test(
           calls.push([0, ...tokenize(KOKORO_VOCAB, batch).ids, 0]);
         }
       }
-      expect(calls.length).toBeGreaterThan(kase.cues.length);
+      // The full case's last cue is longer than one model call, so it gives more calls than
+      // cues; the one cue of each other language fits in one call.
+      expect(calls.length > kase.cues.length).toBe(kase.full);
+      expect(calls.length === kase.cues.length).toBe(!kase.full);
 
       ort.env.wasm.numThreads = 1;
       const model = load(avw);

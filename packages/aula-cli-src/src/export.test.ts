@@ -460,6 +460,26 @@ test.skipIf(!media && process.env["CI"] == null)(
   },
 );
 
+/** A project of one word of narration, for the resolution cases below: they assert only the size
+ * and rate ffprobe reports (and the length line), so encoding the long `project` at 3840x2160
+ * would only multiply the frames. */
+const shortChapter = AulaChapter({
+  id: "one-word",
+  heading: say`One`,
+  metaphor: "a tile",
+  camera: "off",
+  timeline: () => [
+    paragraph({}, {}),
+    say`Go.`,
+    show`the square comes in``25%`((s) => {
+      s.play(m.FadeIn(m.Square({ sideLength: 2 })));
+    }),
+  ],
+});
+const shortProject = resolvedVideo(
+  AulaVideo({ id: "export-short", music: false, title: say`Export`, theme, chapters: [shortChapter] }),
+);
+
 test.skipIf(!media && process.env["CI"] == null)(
   "export --resolution and --fps: the file has the size and the rate asked for, as ffprobe reports them",
   { timeout: 240_000 },
@@ -516,7 +536,7 @@ test.skipIf(!media && process.env["CI"] == null)(
         capabilities,
         temp,
         "export",
-        project,
+        shortProject,
         [path.join("out", name)],
         new Set(),
         each.values,
