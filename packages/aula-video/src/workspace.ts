@@ -77,8 +77,10 @@ export interface LocalVideo {
   draft: boolean;
   /** The music of `AulaVideo({ music })`: false, or the seed of its bed. */
   music: Engine.Music;
-  /** The narrator of the theme of the video: the voice of a run that gives none. */
+  /** The voice that the theme of the video recommends: the voice of "Use recommended". */
   narrator: Engine.Voice;
+  /** The voice that speaks the video (#1461): the run's voice that the video was resolved for. */
+  voice: Engine.Voice;
   /** The language of the narration of the video: the `language` of its root's `aula.json`. */
   language: Engine.NarrationLanguage;
   /** The captions of the theme of the video: the video's value of the player's captions setting. */
@@ -230,12 +232,14 @@ export async function themePartOf(
 
 /** Loads the projects of an already-built `WorkspaceBundle` without touching any bundler. Links
  * the canonical external specifiers to `player`, imports the module through `modules`, and runs
- * the projects on the engine. `engineLoaded` is called once the engine WebAssembly is ready. */
+ * the projects on the engine, each resolved for the voice of the run `voice` (the viewer's pick,
+ * #1461). `engineLoaded` is called once the engine WebAssembly is ready. */
 export async function loadBuiltVideos(
   bundled: WorkspaceBundle,
   host: Host,
   modules: ModulesLike,
   player: ImportMap,
+  voice: Engine.VideoInputs["voice"],
   engineLoaded?: () => void,
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
   await loadEngine();
@@ -267,9 +271,10 @@ export async function loadBuiltVideos(
       ],
     };
   }
-  // The theme of the root's aula.json, when the bundle was built with one (#1433): laid under
-  // the entry's own theme part, as `loadIndex` does for a folder load.
-  let entry: typeof exported = exported;
+  // The theme part and the language of the root's aula.json, when the bundle was built with one
+  // (#1433, #1429), as `loadIndex` gives them for a folder load; English with no root theme
+  // otherwise.
+  let rootTheme: Engine.ThemePart = {};
   const themeExport: unknown = propertyOf(loaded.right.exports, "__aulaTheme");
   if (declared !== undefined && themeExport !== undefined) {
     const part = await attempt(
@@ -281,13 +286,14 @@ export async function loadBuiltVideos(
         left: part.left instanceof Problems ? part.left.diagnostics : [diagnosticOf(part.left, INDEX, host)],
       };
     }
-    entry = Engine.withRootTheme(exported, part.right);
-    entry = Engine.withRootLanguage(entry, declared.language);
+    rootTheme = part.right;
   }
-  const listed = runUserCode(() => Engine.seriesVideos(entry));
+  const language = declared === undefined ? "en" : declared.language;
+  const inputs = { rootTheme, language, voice, notice: undefined };
+  const listed = runUserCode(() => Engine.resolveVideos(exported, inputs));
   if (listed._tag === "Left") return { _tag: "Left", left: [diagnosticOf(listed.left, INDEX, host)] };
   const tree = listed.right;
-  const projects = tree.videos.map((video) => localProject(video.sections, video.video, host));
+  const projects = tree.videos.map((video) => localProject(video, host));
   return { _tag: "Right", right: { title: tree.title, projects } };
 }
 
@@ -300,6 +306,7 @@ export async function loadVideos(
   modules: ModulesLike,
   bundler: Bundler,
   player: ImportMap,
+  voice: Engine.VideoInputs["voice"],
   engineLoaded?: () => void,
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
   const root = await files.name();
@@ -311,7 +318,7 @@ export async function loadVideos(
     }),
   ]);
   if (bundled._tag === "Left") return bundled;
-  return loadBuiltVideos(bundled.right.bundle, host, modules, player);
+  return loadBuiltVideos(bundled.right.bundle, host, modules, player, voice);
 }
 
 /** The entry of `project` in the list of videos: its id, its title, its sections and its views. */
@@ -354,12 +361,8 @@ export function draftSkipMessage(name: string): string {
   return `skipping ${name} because it is a draft (pass --include-drafts to check it)`;
 }
 
-/** One video, run on the engine, on `host`, under the headings `sections`. */
-export function localProject(
-  sections: readonly Engine.SeriesSection[],
-  definition: Engine.AulaVideo,
-  host: Host,
-): LocalVideo {
+/** One resolved video, run on the engine, on `host`. */
+export function localProject(definition: Engine.ResolvedVideo, host: Host): LocalVideo {
   const count = definition.chapters.length + 1;
   /** The run of each chapter that the engine reads, or the diagnostics of the first that it
    * cannot read. */
@@ -378,11 +381,12 @@ export function localProject(
   return {
     id: definition.id,
     file: definedAt(definition, host).file,
-    sections,
+    sections: definition.sections,
     title: definition.title,
     draft: definition.draft,
     music: definition.music,
-    narrator: definition.theme.narration.narrator,
+    narrator: definition.recommended,
+    voice: definition.theme.narration.narrator,
     language: definition.language,
     captions: definition.theme.captions,
     pauses: {

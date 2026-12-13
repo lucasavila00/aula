@@ -27,6 +27,7 @@ import { check, preview, timeline } from "./commands.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
 import { host, loadVideo } from "./video.ts";
 import { oneNarrator } from "@beff/aula-narration";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -48,7 +49,7 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
       }),
     }),
   });
-  const ok = await check(capabilities, ROOT, unloaded, only);
+  const ok = await check(capabilities, ROOT, resolvedVideo(unloaded), only);
   return { ok, out };
 }
 
@@ -127,7 +128,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   });
 
   const outDir = path.join(work, "out");
-  expect(await preview(capabilities, ROOT, unloaded, outDir, ["good"])).toBe(true);
+  expect(await preview(capabilities, ROOT, resolvedVideo(unloaded), outDir, ["good"])).toBe(true);
   expect(timed).toEqual(["Good.", "A square appears."]);
   // It writes only pictures, and ends with the count line of `check`.
   expect(out.slice(-3)).toEqual([
@@ -144,7 +145,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
     narrator: oneNarrator(realPipelineNarrator(timelineTimed)),
     log: collectingLog(timelineOut),
   });
-  expect(await timeline(timelineCaps, ROOT, unloaded, ["good"])).toBe(true);
+  expect(await timeline(timelineCaps, ROOT, resolvedVideo(unloaded), ["good"])).toBe(true);
   expect(timelineTimed).toEqual(["Good.", "A square appears."]);
   expect(timelineOut.join("")).toContain("## good");
   expect(timelineOut.join("")).toMatch(
@@ -160,7 +161,7 @@ test("timeline of the whole video prints the chapter that does not load with its
     narrator: oneNarrator(realPipelineNarrator([])),
     log: collectingLog(out, null),
   });
-  expect(await timeline(capabilities, ROOT, unloaded, [])).toBe(false);
+  expect(await timeline(capabilities, ROOT, resolvedVideo(unloaded), [])).toBe(false);
   const text = out.join("");
   const broken = text.slice(text.indexOf("## broken"));
   expect(broken.split("\n").slice(0, 3)).toEqual([
@@ -200,13 +201,15 @@ test("parallel previews of separate chapters on one project succeed while a thir
       throw new ReferenceError("halfEditedSymbol is not defined");
     },
   });
-  const project = AulaVideo({
-    id: "parallel",
-    music: false,
-    title: say`Parallel`,
-    theme,
-    chapters: [alpha, beta, broken],
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "parallel",
+      music: false,
+      title: say`Parallel`,
+      theme,
+      chapters: [alpha, beta, broken],
+    }),
+  );
   const outDir = path.join(work, "out");
 
   const runPreview = async (chapter: string) => {
@@ -287,7 +290,9 @@ test("timeline on a chapter with an unpronounceable paragraph prints the error u
     camera: "off",
     timeline: () => [paragraph(), say`...`, show`box``25%`],
   });
-  const project = AulaVideo({ id: "silent", music: false, title: say`Silent`, theme, chapters: [silent] });
+  const project = resolvedVideo(
+    AulaVideo({ id: "silent", music: false, title: say`Silent`, theme, chapters: [silent] }),
+  );
   const out: string[] = [];
   const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
     clock: stillClock,

@@ -13,6 +13,7 @@ import {
   workspaceHost,
   type WorkspaceFiles,
 } from "./workspace.ts";
+import { recommendedVoice } from "@beff/aula-core";
 
 /** A workspace in memory: the files `files`, by their paths. */
 const workspace = (files: Record<string, string>): WorkspaceFiles => ({
@@ -38,6 +39,7 @@ describe("loadVideos", () => {
         { load: unreached },
         { build: unreached },
         {},
+        recommendedVoice,
       ),
     ).rejects.toThrow("no index.ts in course: export default AulaVideo(...) or AulaSeries(...)");
   });
@@ -51,6 +53,7 @@ describe("loadVideos", () => {
       { load: unreached },
       { build: unanswered },
       {},
+      recommendedVoice,
       () => {
         loaded.resolve();
       },
@@ -93,6 +96,7 @@ describe("loadBuiltVideos", () => {
         },
       },
       { "@beff/aula": "https://site.test/assets/abc/aula.js" },
+      recommendedVoice,
       () => {
         engineCalled = true;
       },
@@ -126,6 +130,7 @@ describe("loadBuiltVideos", () => {
           }),
       },
       PROVIDED_IMPORTS,
+      recommendedVoice,
     );
     expect(loaded._tag).toBe("Right");
     if (loaded._tag !== "Right") return;
@@ -143,6 +148,7 @@ describe("loadBuiltVideos", () => {
       workspaceHost(() => []),
       { load: () => Promise.resolve({ url: "blob:test", exports: { default: [] } }) },
       PROVIDED_IMPORTS,
+      recommendedVoice,
     );
     expect(loaded).toMatchObject({
       _tag: "Left",
@@ -163,6 +169,7 @@ const listed = (name: string, draft: boolean): LocalVideo => ({
   sections: [],
   music: false,
   narrator: "aula/aula",
+  voice: "aula/aula",
   language: "en",
   captions: { on: true, size: "medium", colors: "white-on-dark" },
   pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },

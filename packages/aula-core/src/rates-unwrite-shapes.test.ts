@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 
 import { AulaVideo, m, renderChapter, say } from "./index.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 
 const theme: m.ThemePart = {
   picture: {
@@ -34,13 +35,15 @@ function frames(move: (s: m.Scene) => void, look: () => string) {
     s.remove(camera);
     after = look();
   };
-  const project = AulaVideo({
-    id: "frames",
-    music: false,
-    title: say`Frames`,
-    theme: m.mergeTheme(theme, { picture: { card } }),
-    chapters: [],
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "frames",
+      music: false,
+      title: say`Frames`,
+      theme: m.mergeTheme(theme, { picture: { card } }),
+      chapters: [],
+    }),
+  );
   const narration = estimateNarration(narrationScript(project, [])[0] ?? [], "en");
   const drawn = renderChapter(project, 0, { narration });
   const errors = drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message);

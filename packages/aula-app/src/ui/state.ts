@@ -3,7 +3,7 @@
 // render (render.ts) shows a state, and the loop (ui.ts) runs the effects through the edge
 // (edge.ts). No field of the state is read back from the DOM.
 
-import { DEFAULT_LANGUAGE, type Mode, type NarrationLanguage, NARRATORS, type Voice } from "@beff/aula-core";
+import { type Mode, type NarrationLanguage, NARRATORS, type Voice } from "@beff/aula-core";
 import { type InstrumentName, type MusicMix, VOICES } from "@beff/aula-narration";
 import { effectiveVoice, type Pauses, type Tuning, type VoiceChoice } from "@beff/aula-video";
 
@@ -103,8 +103,8 @@ export interface UiState {
   videoValues: SettingValues;
   /** The language of the narration of the current video (#1429), from its theme: the voices
    * dialog shows the voices of this language, and a picked voice of another language does not
-   * speak it. */
-  language: NarrationLanguage;
+   * speak it. Null before the first video loads (#1461). */
+  language: NarrationLanguage | null;
   /** The sound is muted. */
   muted: boolean;
   /** The value of the volume slider, from 0 to 1. */
@@ -479,7 +479,7 @@ export function start(): UiState {
       mode: VIDEO,
     },
     videoValues: videoValues(null, SETTINGS.mode.default),
-    language: DEFAULT_LANGUAGE,
+    language: null,
     muted: false,
     volume: 1,
     dialog: false,
@@ -994,6 +994,8 @@ const choose = (state: UiState, picked: Choice<Voice>): Step => {
  * downloads its files (`prepare`), and the setting changes when they are here. A newer pick stops
  * the download of the one before. */
 function pick(state: UiState, picked: Choice<Voice>): Step {
+  // No video has loaded: no voice speaks yet, so there is nothing to pick.
+  if (state.language === null) return { state, effects: [] };
   const before: Effect[] = state.picking ? [{ kind: "cancel load" }] : [];
   const voice = effectiveVoice(state.videoValues.narrator, choiceOf(picked), state.language);
   before.push({ kind: "expect", voice });

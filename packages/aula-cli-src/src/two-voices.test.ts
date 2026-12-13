@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { m } from "@beff/aula";
-import type { AulaVideo, Voice } from "@beff/aula-core";
+import type { ResolvedVideo, Voice } from "@beff/aula-core";
 import { DEFAULT_VOICE } from "@beff/aula-core";
 import type { Narrator, Narrators, Timing } from "@beff/aula-narration";
 import { Capabilities } from "@beff/diy";
@@ -32,7 +32,7 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 /** The project of `examples/voice-phonon/` (its theme narrator is `phonon/maeve`), loaded as the
  * CLI loads a folder: this shell package may not import the userspace example (boundary.test.ts),
  * so the folder goes through `loadVideo` and no import names it. */
-async function voicePhonon(): Promise<AulaVideo> {
+async function voicePhonon(): Promise<ResolvedVideo> {
   const caps = Capabilities.create<FsCapability>({ fs: testFs });
   const project = await loadVideo(caps, ROOT, path.join(ROOT, "examples", "voice-phonon"));
   expect(project.theme.narration.narrator).toBe("phonon/maeve");
@@ -131,20 +131,20 @@ test("check and timeline give the same result with a Phonon narrator in the them
   const phonon = await voicePhonon();
   // The example recommends `phonon/maeve` in its theme. With no narrator in the theme, the voice
   // is aula-voice, the default of `m.theme`: the same theme with `aula/aula` in that place.
-  const noPhonon: AulaVideo = {
+  const noPhonon: ResolvedVideo = {
     ...phonon,
     theme: m.mergeTheme(phonon.theme, { narration: { narrator: "aula/aula" } }),
   };
   await using work = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-predictor-same-"));
 
-  const checkWith = async (project: AulaVideo): Promise<string> => {
+  const checkWith = async (project: ResolvedVideo): Promise<string> => {
     const out: string[] = [];
     await check(capabilities(counting(), out, work.path), ROOT, project, [], true);
     return out.join("");
   };
   expect(await checkWith(noPhonon)).toBe(await checkWith(phonon));
 
-  const timelineWith = async (project: AulaVideo): Promise<string> => {
+  const timelineWith = async (project: ResolvedVideo): Promise<string> => {
     const out: string[] = [];
     await timeline(capabilities(counting(), out, work.path), ROOT, project, [], true);
     return out.join("");

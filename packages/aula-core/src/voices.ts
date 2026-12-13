@@ -47,9 +47,6 @@ export const DEFAULT_VOICE: Voice = "aula/aula";
  * (`AulaVideo.language`); it is not a theme field and no video gives it. */
 export type NarrationLanguage = "en" | "pt-BR";
 
-/** The language of a root whose `aula.json` gives none. */
-export const DEFAULT_LANGUAGE: NarrationLanguage = "en";
-
 /** True when `voice` speaks `language` (#1429, #1438): `aula/aula` is a voice of every language
  * (the language gives its model); each Phonon voice speaks the language of its catalogue locale. */
 export function speaks(voice: Voice, language: NarrationLanguage): boolean {

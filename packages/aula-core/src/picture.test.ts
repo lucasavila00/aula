@@ -19,6 +19,7 @@ import {
 } from "./index.ts";
 import { MAX_PICTURE_BYTES, MAX_PICTURE_PIXELS, probePicture, type Picture } from "./picture.ts";
 import { type Host, v8Frames } from "./run.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 
 const EXAMPLE = new URL("../../../examples/image-scene/pictures/", import.meta.url);
 const example = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, EXAMPLE)));
@@ -238,7 +239,9 @@ function check(given: string): string[] {
     }),
   ];
   const chapter = AulaChapter({ id: "pictures", heading: say`Pictures`, metaphor: "a frame", camera: "off", timeline });
-  const project = AulaVideo({ id: "pictures", music: false, title: say`Pictures`, theme, chapters: [chapter] });
+  const project = resolvedVideo(
+    AulaVideo({ id: "pictures", music: false, title: say`Pictures`, theme, chapters: [chapter] }),
+  );
   return checkChapter(project, 1, { host }).diagnostics.map(
     (d) => `${d.severity} ${String(d.location?.line)}: ${d.message}`,
   );
@@ -274,13 +277,15 @@ function sized(scale: number): string[] {
     camera: "push-in",
     timeline,
   });
-  const project = AulaVideo({
-    id: "pictures",
-    music: false,
-    title: say`Pictures`,
-    theme: { ...theme, ruleSet: [pixels] },
-    chapters: [chapter],
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "pictures",
+      music: false,
+      title: say`Pictures`,
+      theme: { ...theme, ruleSet: [pixels] },
+      chapters: [chapter],
+    }),
+  );
   checkChapter(project, 1, { host });
   return seen;
 }

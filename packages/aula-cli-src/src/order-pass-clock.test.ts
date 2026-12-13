@@ -14,6 +14,7 @@ import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check, timeline } from "./commands.ts";
 import errors from "./fixtures/errors/index.ts";
 import notes from "./fixtures/notes/index.ts";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -73,7 +74,7 @@ test("check: the first cue reaches the narrator before the order pass ends", asy
     await check(
       capabilities(events, out, (words) => Promise.resolve(timing(words))),
       ROOT,
-      notes,
+      resolvedVideo(notes),
       [],
     ),
   ).toBe(true);
@@ -99,7 +100,7 @@ for (const [command, run] of [
     for (const [name, answer] of Object.entries(answers)) {
       const events: string[] = [];
       const out: string[] = [];
-      expect(await run(capabilities(events, out, answer), ROOT, errors, ["updater-throws"])).toBe(false);
+      expect(await run(capabilities(events, out, answer), ROOT, resolvedVideo(errors), ["updater-throws"])).toBe(false);
       // The narrator got cues before the order pass found the error.
       expect(events).toContain("cue");
       outputs.set(name, out.join("\n"));

@@ -31,11 +31,14 @@ import { exportVideo } from "./commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { missingGlyph } from "./fixtures/rules.ts";
 import { ffmpeg, ffmpegFed, VIDEO, videoFormat } from "./media.ts";
-import { loadVideo } from "./video.ts";
+import { loadIndex, loadVideo } from "./video.ts";
+import { isAulaVideo, recommendedVoice, resolveVideo } from "@beff/aula-core";
+import { inputsOf } from "@beff/aula-video/node";
 import { run } from "./process.ts";
 import { testRender } from "./fixtures/test-pool.ts";
 import { exportFormat, run as runCommand } from "./run.ts";
 import { oneNarrator } from "@beff/aula-narration";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -87,7 +90,9 @@ const chapter = AulaChapter({
     }),
   ],
 });
-const project = AulaVideo({ id: "export", music: false, title: say`Export`, theme, chapters: [chapter] });
+const project = resolvedVideo(
+  AulaVideo({ id: "export", music: false, title: say`Export`, theme, chapters: [chapter] }),
+);
 
 /** `spawn` with an empty PATH: no program is on it. */
 const noPath = (command: string, args: readonly string[], options: SpawnOptions): ChildProcess =>
@@ -644,11 +649,14 @@ test.skipIf(!media && process.env["CI"] === undefined)(
         render: testRender(),
       }),
     );
-    // The video has no notice in its theme: the option gives the notice of this file.
-    const example = await loadVideo(capabilities, ROOT, EMBED_ITEMS);
+    // The video has no notice in its theme: the run's notice (`--notice`) is an input of the
+    // resolve (#1461), the notice of this file.
+    const loaded = await loadIndex(capabilities, ROOT, EMBED_ITEMS);
     const notice = "Internal — do not distribute";
+    if (!isAulaVideo(loaded.entry)) throw new Error("not one video");
+    const example = resolveVideo(loaded.entry, inputsOf(loaded, recommendedVoice, notice));
     const file = path.join(temp, "notice.mp4");
-    expect(await exportVideo(capabilities, ROOT, example, file, undefined, undefined, notice)).toBe(true);
+    expect(await exportVideo(capabilities, ROOT, example, file)).toBe(true);
     const probe = await run(capabilities, "ffprobe", [
       "-v",
       "error",
@@ -740,7 +748,7 @@ test("export stops at check on an open move", async () => {
   const ok = await exportVideo(
     capabilities,
     ROOT,
-    AulaVideo({ id: "open", music: false, title: say`Open`, theme, chapters: [open] }),
+    resolvedVideo(AulaVideo({ id: "open", music: false, title: say`Open`, theme, chapters: [open] })),
     "x.mp4",
   );
   expect(ok).toBe(false);
@@ -784,13 +792,15 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
   const ok = await exportVideo(
     capabilities,
     ROOT,
-    AulaVideo({
-      id: "missing-glyph",
-      music: false,
-      title: say`Missing glyph`,
-      theme: { ...theme, ruleSet: [missingGlyph] },
-      chapters: [glyph],
-    }),
+    resolvedVideo(
+      AulaVideo({
+        id: "missing-glyph",
+        music: false,
+        title: say`Missing glyph`,
+        theme: { ...theme, ruleSet: [missingGlyph] },
+        chapters: [glyph],
+      }),
+    ),
     "x.mp4",
   );
   expect(ok).toBe(false);

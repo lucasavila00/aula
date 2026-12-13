@@ -7,6 +7,7 @@ import type { TimelineItem, Rule, TimedMove } from "./index.ts";
 import { FPS } from "./run.ts";
 import { KIND, LAYER, SLOT, type SceneLayer, sceneLayers } from "./sampler.ts";
 import { chapterNarration, narrationScript, type ScriptCue } from "./text.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 
 const theme: m.ThemePart = {
   picture: {
@@ -37,13 +38,15 @@ function narrate(cues: readonly ScriptCue[]) {
 function draw(timeline: () => TimelineItem[]) {
   const moves: TimedMove[] = [];
   const clock: Rule = { id: "clock", options: {}, create: () => ({ timedMove: (move) => moves.push(move) }) };
-  const project = AulaVideo({
-    id: "sync",
-    music: false,
-    title: say`Sync`,
-    theme: { ...theme, ruleSet: [clock] },
-    chapters: [AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", camera: "off", timeline })],
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "sync",
+      music: false,
+      title: say`Sync`,
+      theme: { ...theme, ruleSet: [clock] },
+      chapters: [AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", camera: "off", timeline })],
+    }),
+  );
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
   const narration = narrate(narrationScript(project, [read.value])[1] ?? []);
@@ -117,13 +120,15 @@ test("the parts of a move split it by their Manim lengths (#398)", () => {
 
 /** The diagnostics of reading a chapter with `timeline`. */
 function readTimeline(timeline: () => TimelineItem[]) {
-  const project = AulaVideo({
-    id: "sync",
-    music: false,
-    title: say`Sync`,
-    theme,
-    chapters: [AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", camera: "off", timeline })],
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "sync",
+      music: false,
+      title: say`Sync`,
+      theme,
+      chapters: [AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", camera: "off", timeline })],
+    }),
+  );
   return readChapter(project, 1).diagnostics;
 }
 
@@ -193,21 +198,23 @@ test("the clock of a move gives its seconds and its Manim length (slow-move of @
 
 /** The first finding of `check` on a chapter with `move` as its one move. */
 function first(move: (s: m.Scene) => void): string | undefined {
-  const project = AulaVideo({
-    id: "sync",
-    music: false,
-    title: say`Sync`,
-    theme,
-    chapters: [
-      AulaChapter({
-        id: "sync",
-        heading: say`Sync`,
-        metaphor: "a clock",
-        camera: "off",
-        timeline: () => [paragraph(), say`A square.`, show`a square``25%`(move)],
-      }),
-    ],
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "sync",
+      music: false,
+      title: say`Sync`,
+      theme,
+      chapters: [
+        AulaChapter({
+          id: "sync",
+          heading: say`Sync`,
+          metaphor: "a clock",
+          camera: "off",
+          timeline: () => [paragraph(), say`A square.`, show`a square``25%`(move)],
+        }),
+      ],
+    }),
+  );
   return checkChapter(project, 1).diagnostics[0]?.message;
 }
 
@@ -224,32 +231,34 @@ test("a move does not read an object on the real clock after its first part", ()
       s.play(m.FadeIn(m.Square()));
     }),
   ).toBeUndefined();
-  const project = AulaVideo({
-    id: "sync",
-    music: false,
-    title: say`Sync`,
-    theme,
-    chapters: [
-      AulaChapter({
-        id: "sync",
-        heading: say`Sync`,
-        metaphor: "a clock",
-        camera: "off",
-        timeline: () => {
-          const dot = runner();
-          return [
-            paragraph(),
-            say`A square.`,
-            show`a square, and the dot runs``25%`((s) => {
-              s.add(dot);
-              s.play(m.FadeIn(m.Square()));
-              dot.getCenter();
-            }),
-          ];
-        },
-      }),
-    ],
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "sync",
+      music: false,
+      title: say`Sync`,
+      theme,
+      chapters: [
+        AulaChapter({
+          id: "sync",
+          heading: say`Sync`,
+          metaphor: "a clock",
+          camera: "off",
+          timeline: () => {
+            const dot = runner();
+            return [
+              paragraph(),
+              say`A square.`,
+              show`a square, and the dot runs``25%`((s) => {
+                s.add(dot);
+                s.play(m.FadeIn(m.Square()));
+                dot.getCenter();
+              }),
+            ];
+          },
+        }),
+      ],
+    }),
+  );
   const line = Number(new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1]) - 7;
   const closedFix =
     "Animate a ValueTracker that its updater reads (for example a rate or an opacity), then `s.remove` the object. If the object does not move by itself in a hold, give it an updater without `dt`.";
@@ -269,31 +278,33 @@ test("a move does not read an object on the real clock after its first part", ()
     }),
   ).toBeUndefined();
   // An animation of it in a move is an error of the engine, with the same fix.
-  const fadeProject = AulaVideo({
-    id: "sync",
-    music: false,
-    title: say`Sync`,
-    theme,
-    chapters: [
-      AulaChapter({
-        id: "sync",
-        heading: say`Sync`,
-        metaphor: "a clock",
-        camera: "off",
-        timeline: () => {
-          const dot = runner();
-          return [
-            paragraph(),
-            say`A square.`,
-            show`the dot fades``25%`((s) => {
-              s.add(dot);
-              s.play(m.FadeOut(dot));
-            }),
-          ];
-        },
-      }),
-    ],
-  });
+  const fadeProject = resolvedVideo(
+    AulaVideo({
+      id: "sync",
+      music: false,
+      title: say`Sync`,
+      theme,
+      chapters: [
+        AulaChapter({
+          id: "sync",
+          heading: say`Sync`,
+          metaphor: "a clock",
+          camera: "off",
+          timeline: () => {
+            const dot = runner();
+            return [
+              paragraph(),
+              say`A square.`,
+              show`the dot fades``25%`((s) => {
+                s.add(dot);
+                s.play(m.FadeOut(dot));
+              }),
+            ];
+          },
+        }),
+      ],
+    }),
+  );
   const faded = checkChapter(fadeProject, 1).diagnostics[0];
   expect([faded?.message, faded?.hint]).toEqual([
     "s.play: this changes an object on the real clock in a move",
@@ -310,27 +321,29 @@ test("a runTime of a play and the seconds of a wait in a move are numbers above 
   );
   expect(first((s) => s.wait(0))).toBe("s.wait: duration must be a number above 0");
   // The error is at the line of the call.
-  const project = AulaVideo({
-    id: "sync",
-    music: false,
-    title: say`Sync`,
-    theme,
-    chapters: [
-      AulaChapter({
-        id: "sync",
-        heading: say`Sync`,
-        metaphor: "a clock",
-        camera: "off",
-        timeline: () => [
-          paragraph(),
-          say`A square.`,
-          show`a square``25%`((s) => {
-            s.play(m.FadeIn(m.Square()), { runTime: -1 });
-          }),
-        ],
-      }),
-    ],
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "sync",
+      music: false,
+      title: say`Sync`,
+      theme,
+      chapters: [
+        AulaChapter({
+          id: "sync",
+          heading: say`Sync`,
+          metaphor: "a clock",
+          camera: "off",
+          timeline: () => [
+            paragraph(),
+            say`A square.`,
+            show`a square``25%`((s) => {
+              s.play(m.FadeIn(m.Square()), { runTime: -1 });
+            }),
+          ],
+        }),
+      ],
+    }),
+  );
   const line = Number(new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1]) - 6;
   const found = checkChapter(project, 1).diagnostics[0];
   expect([found?.message, found?.location?.line]).toEqual(["s.play: runTime must be a number above 0", line]);

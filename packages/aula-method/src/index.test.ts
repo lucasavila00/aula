@@ -17,6 +17,7 @@ import { v8Frames } from "@beff/aula-core/run";
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 
 import { paragraph, rules } from "./index.ts";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const theme: m.ThemePart = {
   ruleSet: rules,
@@ -39,7 +40,9 @@ function diagnostics(
   chapter: ReturnType<typeof AulaChapter>,
   exists: (path: string) => boolean = () => true,
 ): string[] {
-  const project = AulaVideo({ id: "a-project", music: false, title: say`A project`, theme, chapters: [chapter] });
+  const project = resolvedVideo(
+    AulaVideo({ id: "a-project", music: false, title: say`A project`, theme, chapters: [chapter] }),
+  );
   const host = { frames: v8Frames, name: (file: string) => file, exists };
   const checked = checkChapter(project, 1, { host });
   return checked.diagnostics.map((d) => `${d.severity} line ${String(d.location?.line)}: ${d.message}`);
@@ -96,15 +99,17 @@ test("a kit adds its own rule beside the rules of the method", () => {
     }),
   };
   const kitTheme: m.ThemePart = { ...theme, ruleSet: [...rules, nameTheUnit] };
-  const project = AulaVideo({
-    id: "a-project",
-    music: false,
-    title: say`A project`,
-    theme: kitTheme,
-    chapters: [
-      chapter(paragraph`the area grows.`({ sources: [] }), say`The square grows.`, show`the square grows``25%`),
-    ],
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "a-project",
+      music: false,
+      title: say`A project`,
+      theme: kitTheme,
+      chapters: [
+        chapter(paragraph`the area grows.`({ sources: [] }), say`The square grows.`, show`the square grows``25%`),
+      ],
+    }),
+  );
   const host = { frames: v8Frames, name: (file: string) => file, exists: () => true };
   const checked = checkChapter(project, 1, { host }).diagnostics;
   expect(checked.map((d) => `${d.severity} ${String(d.code)} line ${String(d.location?.line)}: ${d.message}`))
@@ -160,31 +165,33 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
 /** The frame where each move of a one-paragraph chapter starts, drawn on a fixed clock:
  * `first` starts the paragraph, then two says, each with a move. */
 function moveStarts(first: TimelineItem): number[] {
-  const project = AulaVideo({
-    id: "a-project",
-    music: false,
-    title: say`A project`,
-    theme,
-    chapters: [
-      AulaChapter({
-        id: "two-squares",
-        heading: say`Two squares`,
-        metaphor: "a square tiled with unit squares",
-        camera: "off",
-        timeline: () => [
-          first,
-          say`A square with sides of one unit has an area of one.`,
-          show`a square fades in``25%`((s) => {
-            s.play(m.FadeIn(m.Square({ sideLength: 2 })));
-          }),
-          say`Double the side, and the area is four.`,
-          show`three more squares fade in``25%`((s) => {
-            s.play(m.FadeIn(m.Square({ sideLength: 1 })));
-          }),
-        ],
-      }),
-    ],
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "a-project",
+      music: false,
+      title: say`A project`,
+      theme,
+      chapters: [
+        AulaChapter({
+          id: "two-squares",
+          heading: say`Two squares`,
+          metaphor: "a square tiled with unit squares",
+          camera: "off",
+          timeline: () => [
+            first,
+            say`A square with sides of one unit has an area of one.`,
+            show`a square fades in``25%`((s) => {
+              s.play(m.FadeIn(m.Square({ sideLength: 2 })));
+            }),
+            say`Double the side, and the area is four.`,
+            show`three more squares fade in``25%`((s) => {
+              s.play(m.FadeIn(m.Square({ sideLength: 1 })));
+            }),
+          ],
+        }),
+      ],
+    }),
+  );
   const host = { frames: v8Frames, name: (file: string) => file, exists: () => true };
   const text = readChapter(project, 1, { host }).value;
   if (text === undefined) throw new Error("the chapter did not read");
@@ -211,7 +218,9 @@ const firstDiagnostic = (timeline: () => TimelineItem[]) => {
     camera: "off",
     timeline,
   });
-  const project = AulaVideo({ id: "a-project", music: false, title: say`A project`, theme, chapters: [bad] });
+  const project = resolvedVideo(
+    AulaVideo({ id: "a-project", music: false, title: say`A project`, theme, chapters: [bad] }),
+  );
   const host = { frames: v8Frames, name: (file: string) => file, exists: () => true };
   return readChapter(project, 1, { host }).diagnostics[0];
 };

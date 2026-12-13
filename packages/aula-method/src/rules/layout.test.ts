@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 import { AulaChapter, AulaVideo, checkChapter, m, paragraph, say, show, type Rule } from "@beff/aula-core";
 
 import { rules } from "./index.ts";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const theme: m.ThemePart = {
   ruleSet: rules,
@@ -28,13 +29,15 @@ function findings(
     camera: options.camera ?? "off",
     timeline: () => [paragraph(), say`A line ends there.`, show`the objects fade in``25%`(move)],
   });
-  const project = AulaVideo({
-    id: "layout",
-    music: false,
-    title: say`Layout`,
-    theme: { ...theme, ruleSet: options.ruleSet ?? rules, picture: { ...theme.picture, ...options.picture } },
-    chapters: [chapter],
-  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "layout",
+      music: false,
+      title: say`Layout`,
+      theme: { ...theme, ruleSet: options.ruleSet ?? rules, picture: { ...theme.picture, ...options.picture } },
+      chapters: [chapter],
+    }),
+  );
   return checkChapter(project, 1)
     .diagnostics.filter((d) => d.code !== "slide-empty")
     .map((d) => `${d.severity} ${String(d.code)}: ${d.message}`);

@@ -9,6 +9,7 @@ import { fileAsset } from "./asset.ts";
 import { AulaChapter, AulaVideo, embed, paragraph, readChapter, say, show, type TimelineItem } from "./index.ts";
 import { type Host, v8Frames } from "./run.ts";
 import { type ThemePart } from "./text.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 
 const theme: ThemePart = {
   picture: {
@@ -58,7 +59,9 @@ const clipRows = (given: string, image?: string) => () => [
 /** Reads a one-chapter project with these timeline: its diagnostics as `severity line: message`. */
 function diagnostics(timeline: () => TimelineItem[]): string[] {
   const chapter = AulaChapter({ id: "timeline", heading: say`Timeline`, metaphor: "a sheet", camera: "off", timeline });
-  const project = AulaVideo({ id: "timeline", music: false, title: say`Timeline`, theme, chapters: [chapter] });
+  const project = resolvedVideo(
+    AulaVideo({ id: "timeline", music: false, title: say`Timeline`, theme, chapters: [chapter] }),
+  );
   const result = readChapter(project, 1, { host });
   return result.diagnostics.map((d) => `${d.severity} ${String(d.location?.line)}: ${d.message}`);
 }

@@ -1,21 +1,24 @@
-// The notice of a non-commercial voice (#1438): a video whose voice is a Phonon 40M voice
-// (CC BY-NC 4.0) shows `VOICE_NOTICE`, after its own notice; no theme part removes it. English
-// voices add nothing.
+// The notice of a non-commercial voice (#1438, #1460): a video spoken by a Phonon 40M voice
+// (CC BY-NC 4.0) shows `VOICE_NOTICE` first, then its own notice; no theme part removes it. The
+// voice is the one that speaks: the video's narrator, or the run's voice (a pick, `--voice`).
+// English voices add nothing.
 import { expect, test } from "vitest";
 
-import { AulaSeries, AulaVideo, m, say, seriesVideos, VOICE_NOTICE, withVoiceNotice } from "./index.ts";
+import { AulaSeries, AulaVideo, m, resolveVideo, resolveVideos, say, VOICE_NOTICE } from "./index.ts";
+import { EN, resolvedVideo } from "./test-inputs.ts";
 
 const video = (theme: m.ThemePart, id = "v") => AulaVideo({ id, title: say`V`, music: false, chapters: [], theme });
+const notice = (theme: m.ThemePart) => resolvedVideo(video(theme)).theme.picture.notice;
 
 test("a video with a Phonon 40M voice shows the voice notice", () => {
-  expect(video({ narration: { narrator: "phonon/debora" } }).theme.picture.notice).toBe(VOICE_NOTICE);
+  expect(notice({ narration: { narrator: "phonon/debora" } })).toBe(VOICE_NOTICE);
 });
 
-test("the voice notice comes after the notice of the video, and false does not remove it", () => {
-  const own = video({ picture: { notice: "Draft" }, narration: { narrator: "phonon/debora" } });
-  expect(own.theme.picture.notice).toBe(`Draft · ${VOICE_NOTICE}`);
-  const off = video({ picture: { notice: false }, narration: { narrator: "phonon/debora" } });
-  expect(off.theme.picture.notice).toBe(VOICE_NOTICE);
+test("the voice notice comes first, before the notice of the video, and false does not remove it", () => {
+  expect(notice({ picture: { notice: "Draft" }, narration: { narrator: "phonon/debora" } })).toBe(
+    `${VOICE_NOTICE} · Draft`,
+  );
+  expect(notice({ picture: { notice: false }, narration: { narrator: "phonon/debora" } })).toBe(VOICE_NOTICE);
 });
 
 test("a series gives the notice to each video whose voice is non-commercial", () => {
@@ -25,16 +28,18 @@ test("a series gives the notice to each video whose voice is non-commercial", ()
     theme: { narration: { narrator: "phonon/davi" } },
     videos: [video({}, "a"), video({ narration: { narrator: "aula/aula" } }, "b")],
   });
-  const [a, b] = seriesVideos(series).videos.map((entry) => entry.video.theme.picture.notice);
+  const [a, b] = resolveVideos(series, EN).videos.map((each) => each.theme.picture.notice);
   expect(a).toBe(VOICE_NOTICE);
   expect(b).toBe(false);
 });
 
-test("an English voice adds no notice, and the notice is added one time", () => {
-  expect(video({ narration: { narrator: "phonon/zoey" } }).theme.picture.notice).toBe(false);
-  expect(video({}).theme.picture.notice).toBe(false);
-  const once = video({ narration: { narrator: "phonon/debora" } }).theme;
-  expect(withVoiceNotice(once, "phonon/debora").picture.notice).toBe(VOICE_NOTICE);
-  // The voice of a run: an export with --voice of a Phonon 40M voice.
-  expect(withVoiceNotice(video({}).theme, "phonon/davi").picture.notice).toBe(VOICE_NOTICE);
+test("the run's voice gives the notice: a pick of a Phonon 40M voice adds it, and --notice keeps it", () => {
+  expect(notice({ narration: { narrator: "phonon/zoey" } })).toBe(false);
+  expect(notice({})).toBe(false);
+  const picked = resolveVideo(video({}), { ...EN, language: "pt-BR", voice: () => "phonon/debora" });
+  expect(picked.theme.narration.narrator).toBe("phonon/debora");
+  expect(picked.recommended).toBe("aula/aula");
+  expect(picked.theme.picture.notice).toBe(VOICE_NOTICE);
+  const noticed = resolveVideo(video({}), { ...EN, voice: () => "phonon/davi", notice: "Lesson 1" });
+  expect(noticed.theme.picture.notice).toBe(`${VOICE_NOTICE} · Lesson 1`);
 });

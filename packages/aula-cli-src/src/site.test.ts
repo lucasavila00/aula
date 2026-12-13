@@ -22,9 +22,9 @@ import {
   VOICES,
 } from "@beff/aula-narration";
 import { draftSkipMessage, type SiteBundle, type SiteBundleJson, texts } from "@beff/aula-video";
-import { loadIndex } from "@beff/aula-video/node";
+import { inputsOf, loadIndex } from "@beff/aula-video/node";
 import { ASSET_EXTENSIONS } from "@beff/aula-core/asset";
-import { renderChapter, seriesVideos } from "@beff/aula-core";
+import { recommendedVoice, renderChapter, resolveVideos } from "@beff/aula-core";
 import { type Host, loadEngine, loadTex } from "@beff/aula-core/run";
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
@@ -757,7 +757,7 @@ test(
       },
     };
     const kitLogo = await loadIndex(capabilities([]), (url) => import(url), folder, folder);
-    for (const { video } of seriesVideos(kitLogo).videos) {
+    for (const video of resolveVideos(kitLogo.entry, inputsOf(kitLogo, recommendedVoice, undefined)).videos) {
       narrationScript(video, texts(video, reading)).forEach((cues, index) => {
         const drawn = renderChapter(video, index, { host: reading, narration: estimateNarration(cues, "en") });
         expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);

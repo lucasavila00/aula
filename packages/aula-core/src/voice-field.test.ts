@@ -7,22 +7,26 @@ import { expect, test } from "vitest";
 import { AulaError } from "./errors.ts";
 import { AulaVideo, isVoice, NARRATORS, type Narrator, voices, say } from "./index.ts";
 import { diagnosticOf, v8Frames } from "./run.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 import { runUserCode } from "./user-code.ts";
 
 test("the default voice is aula/aula", () => {
-  expect(AulaVideo({ id: "no-voice", title: say`No voice`, music: false, chapters: [] }).theme.narration.narrator).toBe(
-    "aula/aula",
-  );
+  expect(
+    resolvedVideo(AulaVideo({ id: "no-voice", title: say`No voice`, music: false, chapters: [] })).theme.narration
+      .narrator,
+  ).toBe("aula/aula");
   expect(voices).toContain("aula/aula");
   for (const voice of voices) {
     expect(
-      AulaVideo({
-        id: "voice",
-        title: say`Voice`,
-        music: false,
-        chapters: [],
-        theme: { narration: { narrator: voice } },
-      }).theme.narration.narrator,
+      resolvedVideo(
+        AulaVideo({
+          id: "voice",
+          title: say`Voice`,
+          music: false,
+          chapters: [],
+          theme: { narration: { narrator: voice } },
+        }),
+      ).theme.narration.narrator,
     ).toBe(voice);
   }
 });

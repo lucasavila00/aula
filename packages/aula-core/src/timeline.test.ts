@@ -19,6 +19,7 @@ import {
 import { v8Frames } from "./run.ts";
 import { theme as defaultTheme } from "./theme.ts";
 import { estimateNarration, narrationScript, phonemize, timeline as engineTimeline, type ThemePart } from "./text.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 
 const theme: ThemePart = {
   picture: {
@@ -40,7 +41,9 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
  * this file. */
 const read = (timeline: () => TimelineItem[]) => {
   const chapter = AulaChapter({ id: "timeline", heading: say`Timeline`, metaphor: "a sheet", camera: "off", timeline });
-  const project = AulaVideo({ id: "timeline", music: false, title: say`Timeline`, theme, chapters: [chapter] });
+  const project = resolvedVideo(
+    AulaVideo({ id: "timeline", music: false, title: say`Timeline`, theme, chapters: [chapter] }),
+  );
   const options = { host };
   // The chapter reads here.
   const result = readChapter(project, 1, options);
@@ -271,7 +274,9 @@ const cameraCodes = (fields: Record<string, unknown>) => {
     timeline: oneMove,
     ...fields,
   });
-  const project = AulaVideo({ id: "timeline", music: false, title: say`Timeline`, theme, chapters: [chapter] });
+  const project = resolvedVideo(
+    AulaVideo({ id: "timeline", music: false, title: say`Timeline`, theme, chapters: [chapter] }),
+  );
   return readChapter(project, 1, { host }).diagnostics.map((d) => [d.code, d.hint ?? ""]);
 };
 

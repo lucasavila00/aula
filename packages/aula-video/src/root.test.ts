@@ -13,10 +13,10 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { AulaSeries, AulaVideo, seriesVideos, say } from "@beff/aula-core";
+import { AulaSeries, AulaVideo, recommendedVoice, resolveVideos, say } from "@beff/aula-core";
 
 import { Problems } from "./diagnostics.ts";
-import { declaredRoot, loadIndex, type FsCapability, type LoadModule } from "./node.ts";
+import { declaredRoot, inputsOf, loadIndex, type FsCapability, type LoadModule } from "./node.ts";
 import { attempt } from "./pool.ts";
 
 const capabilities = Capabilities.create<FsCapability>({
@@ -278,9 +278,9 @@ test("loadIndex loads the entry by its declared name (not index.ts) and applies 
     repo,
     repo,
   );
-  const [first] = seriesVideos(loaded).videos;
+  const [first] = resolveVideos(loaded.entry, inputsOf(loaded, recommendedVoice, undefined)).videos;
   // The root theme gives ink; the series part wins background per field; accent is the series'.
-  expect(first?.video.theme.picture).toMatchObject({ background: "#202020", ink: "#111111", accent: "#FF0000" });
+  expect(first?.theme.picture).toMatchObject({ background: "#202020", ink: "#111111", accent: "#FF0000" });
 });
 
 test("loadIndex with no aula.json keeps the index.ts convention and no root theme", async () => {
@@ -292,8 +292,8 @@ test("loadIndex with no aula.json keeps the index.ts convention and no root them
     repo,
     repo,
   );
-  if (!("ownTheme" in loaded)) throw new Error("not a video");
-  expect(loaded.theme.picture.background).not.toBe("#101010");
+  expect(loaded.rootTheme).toEqual({});
+  expect(loaded.language).toBe("en");
 });
 
 test("a missing entry file is bad-entry, naming aula.json", async () => {
@@ -362,8 +362,8 @@ test("loadIndex loads a theme specifier through the injected resolver and applie
     [],
     (folder) => path.join(folder, "node_modules/my-kit/theme.ts"),
   );
-  const [first] = seriesVideos(loaded).videos;
-  expect(first?.video.theme.picture).toMatchObject({ background: "#101010", ink: "#111111" });
+  const [first] = resolveVideos(loaded.entry, inputsOf(loaded, recommendedVoice, undefined)).videos;
+  expect(first?.theme.picture).toMatchObject({ background: "#101010", ink: "#111111" });
 });
 
 test("a theme specifier module that is not a theme part is bad-entry, naming the specifier (#1444)", async () => {
