@@ -184,6 +184,7 @@ export default defineConfig({
     "aula/no-useless-function-forwarder": "error",
     "aula/no-strict-nullish-comparison": "error",
     "aula/no-incomplete-nullish-types": "error",
+    "aula/no-nullish-coalesce-noop": "error",
     "aula/no-inline-iife": "error",
     "aula/no-catch": [
       "error",

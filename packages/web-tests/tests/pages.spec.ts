@@ -189,7 +189,7 @@ test.beforeAll(async ({ browser }) => {
     // the position where the sound holds.
     class Watched extends AudioWorkletNode {
       constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions | null | undefined) {
-        super(context, name, options ?? undefined);
+        super(context, name, options == null ? undefined : options);
         if (name !== "aula-player") return;
         this.port.addEventListener(
           "message",
@@ -232,7 +232,7 @@ test.beforeAll(async ({ browser }) => {
       /** True after a silent end of the interruption, until the page calls `resume()`. */
       stopped = false;
       constructor(options?: AudioContextOptions | null | undefined) {
-        super(options ?? undefined);
+        super(options == null ? undefined : options);
         contexts.push(this);
       }
       override createBufferSource(): AudioBufferSourceNode {
