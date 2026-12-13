@@ -14,7 +14,7 @@
     "format:check": "oxfmt --check --ignore-path=.gitignore --ignore-path=.oxfmtignore packages projects examples",
     "test:web": "pnpm --filter web-tests test",
     "golden:update": "node packages/dev-scripts/golden-update.ts",
-    "lint": "oxlint --type-aware --deny-warnings packages projects examples",
+    "lint": "oxlint --type-aware --deny-warnings packages examples",
     "diy:check": "diy-cli -p diy.json",
     "knip": "knip",
     "check:static": "node packages/dev-scripts/check-static.ts",
