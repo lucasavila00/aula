@@ -211,9 +211,9 @@ describe("aula-voice", () => {
     // and of each word alone are the pt-BR ones, as English has its own.
     expect(predicted.right.cue).toEqual({
       spoken: "A casa amarela.",
-      phonemes: phonemizePtBr("A casa amarela."),
+      phonemes: phonemizePtBr("A casa amarela.", {}),
       unknowns: [],
-      alonePhonemes: ["A", "casa", "amarela."].map((word) => phonemizePtBr(word)),
+      alonePhonemes: ["A", "casa", "amarela."].map((word) => phonemizePtBr(word, {})),
     });
   });
 

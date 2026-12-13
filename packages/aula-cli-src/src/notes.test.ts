@@ -53,7 +53,7 @@ async function checkNotes(
 }
 
 test("check prints one note for each unclear word, after the findings, and it still passes", async () => {
-  expect(await checkNotes([], false, notes)).toEqual({
+  expect(await checkNotes([], false, notes, EN)).toEqual({
     ok: true,
     out: [
       // "Vello" in the title and "vello" are one word. The project lexicon decides "Lottie",
@@ -71,7 +71,7 @@ test("check prints one note for each unclear word, after the findings, and it st
 });
 
 test("check of a chapter by name prints only the notes of that chapter", async () => {
-  expect(await checkNotes(["decided"], false, notes)).toEqual({
+  expect(await checkNotes(["decided"], false, notes, EN)).toEqual({
     ok: true,
     out: [
       `note: "vello": no dictionary has it, and eSpeak NG says /vˈɛlQ/ (1 use, at ${FIXTURE}/decided.ts:9)`,
@@ -82,7 +82,7 @@ test("check of a chapter by name prints only the notes of that chapter", async (
 });
 
 test("check --json prints one JSON object with the counts, the findings and the same notes", async () => {
-  const { ok, out } = await checkNotes([], true, notes);
+  const { ok, out } = await checkNotes([], true, notes, EN);
   expect(ok).toBe(true);
   expect(out).toHaveLength(1);
   expect(JSON.parse(out[0] ?? "")).toEqual({
@@ -109,7 +109,7 @@ test("check of a pt-BR video gives the missing-data note and the provider notes 
     metaphor: "a casa",
     camera: "off",
     timeline: () => [
-      paragraph(),
+      paragraph({}, {}),
       say`O Docker chega em casa.`,
       show`a casa aparece``25%`((s) => {
         s.play(m.FadeIn(m.Square({ sideLength: 1 })));
@@ -145,8 +145,8 @@ test("check gives the same notes whatever narrator the theme recommends (#1385, 
     ...notes,
     theme: m.mergeTheme(notes.theme, { narration: { narrator: "phonon/maeve" } }),
   };
-  const aula = await checkNotes([], false, notes);
-  const phonon = await checkNotes([], false, phononTheme);
+  const aula = await checkNotes([], false, notes, EN);
+  const phonon = await checkNotes([], false, phononTheme, EN);
   expect(phonon).toEqual(aula);
   expect(aula.out).toContain(
     `note: "Lottie": it has no reading for phonon, so the voices of phonon say it as written. Give its reading a say: { say: "…", phonemes: … } (2 uses, the first at ${FIXTURE}/words.ts:6)`,

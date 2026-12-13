@@ -76,7 +76,7 @@ test("a language with no ambiguous list gets one missing-data note, in the shape
 
 test("English gets no missing-data note", () => {
   expect(wordNotes(script, null, [[[]], [[], []]], "en")).toEqual([]);
-  expect(wordNotes(script, null, [[[{ word: "vello", kind: "unknown", reading: "vˈɛlQ" }]], [[], []]])).toEqual([
+  expect(wordNotes(script, null, [[[{ word: "vello", kind: "unknown", reading: "vˈɛlQ" }]], [[], []]], "en")).toEqual([
     { word: "vello", kind: "unknown", reading: "vˈɛlQ", uses: 1, place: null },
   ]);
 });
@@ -87,7 +87,7 @@ const chapter = AulaChapter({
   metaphor: "a casa",
   camera: "off",
   timeline: () => [
-    paragraph(),
+    paragraph({}, {}),
     say`O Docker chega em casa.`,
     show`a casa``25%`((s) => {
       s.play(m.FadeIn(m.Square({ sideLength: 1 })));

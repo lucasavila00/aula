@@ -162,8 +162,8 @@ test("a localized cue takes the same path, with its own data (#1462)", () => {
       // unknown notes of that language, as English does.
       const alone = language === "pt-BR" ? phonemizePtBr : phonemizeEs;
       expect(
-        unclearWordsFrom(words("O Docker aqui"), ["Docker"], [alone("O"), alone("Docker"), alone("aqui")]),
-      ).toEqual([{ word: "Docker", kind: "unknown", reading: alone("Docker") }]);
+        unclearWordsFrom(words("O Docker aqui"), ["Docker"], [alone("O", {}), alone("Docker", {}), alone("aqui", {})]),
+      ).toEqual([{ word: "Docker", kind: "unknown", reading: alone("Docker", {}) }]);
     } finally {
       setNarrationLanguage("en");
     }

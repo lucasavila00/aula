@@ -93,7 +93,7 @@ const spoken = (script: ScriptCue[][]): string[][] => script.map((cues) => cues.
 
 /** The notes of `aula check` on a script, with no place: each one names the files in its way. */
 const notes = (script: ScriptCue[][]): string[] =>
-  wordNotes(script, null, null).map((n) => `${n.kind} ${n.word} ${String(n.uses)}: ${n.reading}`);
+  wordNotes(script, null, null, "en").map((n) => `${n.kind} ${n.word} ${String(n.uses)}: ${n.reading}`);
 
 /** The script with no reading from `pronounce` or the video lexicon. */
 const written = (script: ScriptCue[][]): ScriptCue[][] =>
