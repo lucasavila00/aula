@@ -201,6 +201,7 @@ test(
       voicePt: AULA_VOICE_HOST_PT,
       music: MUSIC_HOST,
       phonon: PHONON_HOST,
+      language: "en",
     });
     expect(existsSync(path.join(out, SITE_ASSETS))).toBe(false);
     expect(existsSync(path.join(out, "assets"))).toBe(true);
@@ -643,6 +644,7 @@ test(
         voicePt: SITE_ASSETS,
         music: SITE_ASSETS,
         phonon: SITE_ASSETS,
+        language: "en",
       });
     }
     expect(lines.at(-1)).toMatch(new RegExp(`: 3 videos, ${String(new Set(files).size)} files, `));
@@ -655,6 +657,7 @@ test(
       voicePt: AULA_VOICE_HOST_PT,
       music: MUSIC_HOST,
       phonon: PHONON_HOST,
+      language: "en",
     });
   },
 );
@@ -702,7 +705,16 @@ test("the title and the base path go into the page, escaped", () => {
     '<html><head>\n    <base href="/a/" />\n<title>A &amp; &quot;B&quot; &lt;c&gt;</title></head></html>',
   );
   expect(pageHtml(html, "T", null)).toBe("<html><head>\n<title>T</title></head></html>");
-  expect(videoHtml(html, "Site", { title: "A & B", description: 'Say "hi" <now>.' }, null)).toBe(
+  expect(
+    videoHtml(
+      html,
+      "Site",
+      { title: "A & B", description: 'Say "hi" <now>.' },
+      null,
+      "video",
+      (view) => uiStrings("en").views[view],
+    ),
+  ).toBe(
     '<html><head>\n    <base href="../" />\n<title>A &amp; B</title>\n    <meta property="og:title" content="A &amp; B" />\n    <meta property="og:description" content="Say &quot;hi&quot; &lt;now&gt;." /></head></html>',
   );
 });
@@ -909,6 +921,7 @@ test("a pt-BR page (#1459): the lang, the hosts language and the splash in Portu
     voice: "https://voice.example/",
     music: "https://music.example/",
     phonon: "https://phonon.example/",
+    language: "en",
   });
   const html = [
     '<html lang="en">',
@@ -967,6 +980,13 @@ test("a pt-BR page (#1459): the lang, the hosts language and the splash in Portu
     (view) => uiStrings("pt-BR").views[view],
   );
   expect(titled).toContain("<title>Start Here · Artigo</title>");
-  const english = videoHtml(html, "Site", { title: "Start Here", description: null }, null, "article");
+  const english = videoHtml(
+    html,
+    "Site",
+    { title: "Start Here", description: null },
+    null,
+    "article",
+    (view) => uiStrings("en").views[view],
+  );
   expect(english).toContain("<title>Start Here · Article</title>");
 });

@@ -1,3 +1,4 @@
+import { uiStrings } from "@beff/aula-video";
 import { expect, test } from "vitest";
 
 import { showStale } from "./crash.ts";
@@ -30,15 +31,19 @@ test("an old bundle with no views: the loader is stale, and the screen is the re
   await expect(files.listing()).rejects.toBeInstanceOf(StaleBundleError);
 
   // The app's path for it (app.ts): the stale event, its effect, and the screen it shows.
-  const step = next(start(), { type: "stale" });
+  const step = next(start(), { type: "stale" }, (view) => uiStrings("en").views[view]);
   expect(step).toEqual({ state: { kind: "stale" }, effects: [{ kind: "stale" }] });
 
   let reloads = 0;
-  showStale(document, {
-    reload: () => {
-      reloads += 1;
+  showStale(
+    document,
+    {
+      reload: () => {
+        reloads += 1;
+      },
     },
-  });
+    uiStrings("en"),
+  );
   expect(document.body.textContent).toContain("This page changed.");
   expect(document.body.textContent).not.toContain("The app stopped because of an error.");
   expect(document.body.textContent).not.toContain("TypeError");

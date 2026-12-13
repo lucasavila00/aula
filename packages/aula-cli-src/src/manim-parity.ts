@@ -223,10 +223,6 @@ function stills(): Record<string, () => m.Mobject> {
   };
 }
 
-function side2(): m.Mobject {
-  return sq();
-}
-
 function target(): m.Mobject {
   return sq().shift(m.RIGHT);
 }
@@ -243,34 +239,33 @@ function playOf(draw: (s: m.Scene) => void): AnimFrame[] {
 
 function anims(): Record<string, () => AnimFrame[]> {
   return {
-    Create: () => playOf((s) => s.play(m.Create(side2()), { runTime: 1 })),
-    FadeOut: () => playOf((s) => s.play(m.FadeOut(side2()), { runTime: 1 })),
-    Uncreate: () => playOf((s) => s.play(m.Uncreate(side2()), { runTime: 1 })),
-    GrowFromCenter: () => playOf((s) => s.play(m.GrowFromCenter(side2()), { runTime: 1 })),
-    Rotate: () => playOf((s) => s.play(m.Rotate(side2(), Math.PI / 2), { runTime: 1 })),
-    FadeIn: () => playOf((s) => s.play(m.FadeIn(side2()), { runTime: 1 })),
+    Create: () => playOf((s) => s.play(m.Create(sq()), { runTime: 1 })),
+    FadeOut: () => playOf((s) => s.play(m.FadeOut(sq()), { runTime: 1 })),
+    Uncreate: () => playOf((s) => s.play(m.Uncreate(sq()), { runTime: 1 })),
+    GrowFromCenter: () => playOf((s) => s.play(m.GrowFromCenter(sq()), { runTime: 1 })),
+    Rotate: () => playOf((s) => s.play(m.Rotate(sq(), Math.PI / 2), { runTime: 1 })),
+    FadeIn: () => playOf((s) => s.play(m.FadeIn(sq()), { runTime: 1 })),
     ShrinkToCenter: () =>
       playOf((s) => {
-        const mob = side2();
+        const mob = sq();
         s.add(mob);
         s.play(m.ShrinkToCenter(mob), { runTime: 1 });
       }),
     ScaleInPlace: () =>
       playOf((s) => {
-        const mob = side2();
+        const mob = sq();
         s.add(mob);
         s.play(m.ScaleInPlace(mob, 0.5), { runTime: 1 });
       }),
-    Transform: () => playOf((s) => s.play(m.Transform(side2(), target()), { runTime: 1 })),
+    Transform: () => playOf((s) => s.play(m.Transform(sq(), target()), { runTime: 1 })),
     // A Transform moves point by point: the boolean shape must have Manim's points in order (#471).
     TransformFromDifference: () =>
       playOf((s) => s.play(m.Transform(m.Difference(sq(-0.3), sq(0.3), white), target()), { runTime: 1 })),
-    ReplacementTransform: () => playOf((s) => s.play(m.ReplacementTransform(side2(), target()), { runTime: 1 })),
-    SpinInFromNothing: () => playOf((s) => s.play(m.SpinInFromNothing(side2()), { runTime: 1 })),
-    ClockwiseTransform: () => playOf((s) => s.play(m.ClockwiseTransform(side2(), target()), { runTime: 1 })),
-    CounterclockwiseTransform: () =>
-      playOf((s) => s.play(m.CounterclockwiseTransform(side2(), target()), { runTime: 1 })),
-    GrowFromPoint: () => playOf((s) => s.play(m.GrowFromPoint(side2(), [1, 0]), { runTime: 1 })),
+    ReplacementTransform: () => playOf((s) => s.play(m.ReplacementTransform(sq(), target()), { runTime: 1 })),
+    SpinInFromNothing: () => playOf((s) => s.play(m.SpinInFromNothing(sq()), { runTime: 1 })),
+    ClockwiseTransform: () => playOf((s) => s.play(m.ClockwiseTransform(sq(), target()), { runTime: 1 })),
+    CounterclockwiseTransform: () => playOf((s) => s.play(m.CounterclockwiseTransform(sq(), target()), { runTime: 1 })),
+    GrowFromPoint: () => playOf((s) => s.play(m.GrowFromPoint(sq(), [1, 0]), { runTime: 1 })),
     ApplyMatrix: () =>
       playOf((s) =>
         s.play(
@@ -279,21 +274,21 @@ function anims(): Record<string, () => AnimFrame[]> {
               [1, 0.5],
               [0, 1],
             ],
-            side2(),
+            sq(),
           ),
           { runTime: 1 },
         ),
       ),
     MoveToTarget: () =>
       playOf((s) => {
-        const mob = side2();
+        const mob = sq();
         mob.generateTarget();
         mob.target?.shift(m.RIGHT);
         s.play(m.MoveToTarget(mob), { runTime: 1 });
       }),
     Restore: () =>
       playOf((s) => {
-        const mob = side2();
+        const mob = sq();
         mob.saveState();
         mob.shift(m.RIGHT);
         s.play(m.Restore(mob), { runTime: 1 });

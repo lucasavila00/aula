@@ -25,7 +25,7 @@
 //   the stopped work (a closed pool, a question of the build that gets no answer) show nothing.
 
 import type { Either } from "@beff/aula-core/errors";
-import { type Video, type ViewName, viewOf, viewTitle } from "@beff/aula-video";
+import { type Video, type ViewName, viewTitle } from "@beff/aula-video";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 import type { Crash } from "./crash.ts";
@@ -123,10 +123,10 @@ export const start = (name: string | null | undefined = null, view: ViewName = "
  * of the view of the video of the URL, or the site's title. Null while the site's title or the
  * list is not known: the page keeps its title. */
 /** The label of a view in the language of the page (#1459), resolved by the app from its
- * strings; the English label of the view by default. */
+ * strings. */
 export type ViewLabel = (view: ViewName) => string;
 
-export function title(state: Workspace, labelOf: ViewLabel = (view) => viewOf(view).label): string | null | undefined {
+export function title(state: Workspace, labelOf: ViewLabel): string | null | undefined {
   if (state.kind !== "open" || state.site == null || state.list.kind !== "listed") return null;
   const { url } = state;
   const video = state.list.videos.find((one) => one.id === url);
@@ -155,7 +155,7 @@ const watch = (chosen: Chosen): Effect[] =>
 
 /** The state after `event`, and its effects. An event that does not apply to the state gives the
  * same state and no effect. */
-export function next(state: Workspace, event: WorkspaceEvent, labelOf: ViewLabel = (view) => viewOf(view).label): Step {
+export function next(state: Workspace, event: WorkspaceEvent, labelOf: ViewLabel): Step {
   if (state.kind === "crashed") {
     return { state, effects: event.type === "crashed" ? [{ kind: "later", crash: event.crash }] : [] };
   }

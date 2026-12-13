@@ -410,10 +410,9 @@ export class RandomColorGeneratorObject {
     this.#random = generator(seed);
     this.#colors = colors;
   }
-  /** The next colour, as `"#RRGGBB"`. */
-  next(): Color {
-    return this.#colors[Math.floor(this.#random() * this.#colors.length)] ?? WHITE;
-  }
+  /** The next colour, as `"#RRGGBB"`. An arrow property, so it stays bound to this generator
+   * when it is handed out bare (`randomColor` below): a method would lose its private fields. */
+  readonly next = (): Color => this.#colors[Math.floor(this.#random() * this.#colors.length)] ?? WHITE;
 }
 
 /** `RandomColorGenerator(seed, sampleColors)`: `sampleColors` is the CE palette by default. */
@@ -431,9 +430,7 @@ export type RandomColorGenerator = RandomColorGeneratorObject;
 const randoms = RandomColorGenerator();
 
 /** A colour of the CE palette, as `"#RRGGBB"`, from one generator with seed 0. */
-export function randomColor(): Color {
-  return randoms.next();
-}
+export const randomColor = randoms.next;
 /** `randomColor()` mixed half with white. */
 export function randomBrightColor(): Color {
   const rgb = colorToRgb(randomColor());

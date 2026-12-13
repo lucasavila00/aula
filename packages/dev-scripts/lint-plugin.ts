@@ -12,6 +12,13 @@
 // `.catch(() => null)`, and the same handler as the second argument of `.then`. Handle the error,
 // or let it go up to the top-level handler. oxlint's `no-empty` rejects an empty `catch {}`.
 //
+// `aula/no-useless-function-forwarder`: a named function whose only statement returns a call that
+// forwards every parameter, in order, to another function (identifier or member root that is not
+// itself a parameter), an `await` of such a call, a single-props JSX spread (`(props) => <C
+// {...props} />`), or a top-level `const f = g.bind(...)`. Use the called function directly
+// instead. A wrapper that reshapes its parameters (defaults, destructuring, rest, reordering,
+// explicit type arguments) or declares a type predicate is not this pattern.
+//
 // `aula/no-useless-type-alias`: a type alias with no type parameters whose type is one plain
 // type name (`type X = Y`), and an empty interface that extends one plain type name
 // (`interface X extends Y {}`), add no meaning to `Y`: use `Y` directly. Aliases and interfaces
@@ -71,15 +78,28 @@ interface Node {
   argument?: Node | null | undefined;
   body?: Node | readonly Node[] | null | undefined;
   arguments?: readonly Node[] | null | undefined;
-  callee?: { type: string; object?: Node | null | undefined; property?: Node | null | undefined } | null | undefined;
+  callee?:
+    | {
+        type: string;
+        computed?: boolean | null | undefined;
+        object?: Node | null | undefined;
+        property?: Node | null | undefined;
+      }
+    | null
+    | undefined;
+  computed?: boolean | null | undefined;
+  object?: Node | null | undefined;
+  property?: Node | null | undefined;
+  params?: readonly Node[] | null | undefined;
+  returnType?: Node | null | undefined;
+  init?: Node | null | undefined;
+  children?: readonly Node[] | null | undefined;
+  openingElement?: Node | null | undefined;
+  attributes?: readonly Node[] | null | undefined;
   declaration?: Node | null | undefined;
   declarations?: readonly Node[] | null | undefined;
   id?: Node | null | undefined;
-  init?: Node | null | undefined;
   local?: Node | null | undefined;
-  object?: Node | null | undefined;
-  property?: Node | null | undefined;
-  computed?: boolean | null | undefined;
   expression?: Node | null | undefined;
   extends?: readonly Node[] | null | undefined;
   parent?: Node | null | undefined;
@@ -265,6 +285,132 @@ function isEntryFile(relative: string, context: Context, fake: object | null | u
   return false;
 }
 
+const FORWARDER =
+  "avoid useless function forwarders: use the called function directly instead (packages/dev-scripts/lint-plugin.ts)";
+
+/** The parameter names of `node`, or null when a parameter is not a plain identifier (a default,
+ * a destructuring, a rest parameter): such a wrapper reshapes its arguments and is kept. */
+function simpleParamNames(node: Node): readonly string[] | null | undefined {
+  const names: string[] = [];
+  for (const param of node.params ?? []) {
+    if (param.type !== "Identifier" || typeof param.name !== "string") return null;
+    names.push(param.name);
+  }
+  return names;
+}
+
+/** The one expression `node` returns: an arrow's expression body, or a block whose only statement
+ * is a return with an argument. Null otherwise. */
+function onlyReturned(node: Node): Node | null | undefined {
+  const body = node.body;
+  if (body == null || !("type" in body)) return null;
+  if (node.type === "ArrowFunctionExpression" && body.type !== "BlockStatement") return body;
+  if (body.type !== "BlockStatement") return null;
+  const nested = body.body;
+  const statements: readonly Node[] = Array.isArray(nested) ? nested : [];
+  if (statements.length !== 1) return null;
+  const [statement] = statements;
+  if (statement?.type !== "ReturnStatement" || statement.argument == null) return null;
+  return statement.argument;
+}
+
+/** `await x` forwards like `x`: the awaited expression is the forwarded call. */
+function unwrapAwait(node: Node | null | undefined): Node | null | undefined {
+  if (node == null) return null;
+  return node.type === "AwaitExpression" ? node.argument : node;
+}
+
+/** The name a function is bound to: a declaration's own name, or the variable an arrow or
+ * function expression is assigned to. Null for an anonymous function and for a method. */
+function aliasOf(node: Node): string | null | undefined {
+  if (node.type === "FunctionDeclaration") return node.id?.name;
+  const parent = node.parent;
+  if (parent?.type === "VariableDeclarator" && parent.id?.type === "Identifier") {
+    return parent.id.name;
+  }
+  return null;
+}
+
+/** True when a JSX child carries something: non-blank text, or an expression that is not empty. */
+function meaningfulJsxChild(child: Node): boolean {
+  if (child.type === "JSXText") return typeof child.value === "string" && child.value.trim() !== "";
+  if (child.type === "JSXExpressionContainer") return child.expression?.type !== "JSXEmptyExpression";
+  return true;
+}
+
+/** `(props) => <C {...props} />`: one uppercase component, no children, one spread attribute. */
+function isSinglePropsJsxForwarder(node: Node, param: string, alias: string): boolean {
+  if (node.type !== "JSXElement") return false;
+  const opening = node.openingElement;
+  if (opening == null) return false;
+  const elementName: unknown = Reflect.get(opening, "name");
+  if (typeof elementName !== "object" || elementName == null) return false;
+  const component: unknown = Reflect.get(elementName, "name");
+  if (Reflect.get(elementName, "type") !== "JSXIdentifier" || typeof component !== "string") return false;
+  if (component === alias || !/^[A-Z]/.test(component)) return false;
+  if ((node.children ?? []).some(meaningfulJsxChild)) return false;
+  const attributes = opening.attributes ?? [];
+  if (attributes.length !== 1) return false;
+  const [attribute] = attributes;
+  return (
+    attribute?.type === "JSXSpreadAttribute" &&
+    attribute.argument?.type === "Identifier" &&
+    attribute.argument.name === param
+  );
+}
+
+/** The root identifier of a static member chain (`ctx.ui.open`), or null when the chain is
+ * computed, dynamic, or rooted at something that is not an identifier. */
+type Callee = NonNullable<Node["callee"]>;
+
+function staticRoot(callee: Callee | Node): string | null | undefined {
+  let current: Callee | Node = callee;
+  while (current.type === "MemberExpression") {
+    if (current.computed || current.property?.type !== "Identifier" || current.object == null) return null;
+    current = current.object;
+  }
+  const root: unknown = Reflect.get(current, "name");
+  return current.type === "Identifier" && typeof root === "string" ? root : null;
+}
+
+/** True when `callee` is some other function: an identifier that is not the wrapper itself, or a
+ * member chain whose root is not one of the wrapper's parameters (a method forwarder through a
+ * parameter, such as `(obj, a) => obj.g(obj, a)`, forwards its receiver too and is kept). */
+function isForwarderCallee(
+  callee: Callee | Node | null | undefined,
+  alias: string,
+  params: readonly string[],
+): boolean {
+  if (callee == null) return false;
+  if (callee.type === "Identifier") {
+    const name: unknown = Reflect.get(callee, "name");
+    return typeof name === "string" && name !== alias;
+  }
+  if (callee.type !== "MemberExpression") return false;
+  const root = staticRoot(callee);
+  return root != null && !params.includes(root);
+}
+
+/** True when `declarator` sits at the top of the module: directly in the program, or in an
+ * exported declaration there. */
+function isTopLevel(declarator: Node): boolean {
+  const declaration = declarator.parent;
+  const parent = declaration?.parent;
+  if (declaration?.type !== "VariableDeclaration") return false;
+  return parent?.type === "Program" || (parent?.type === "ExportNamedDeclaration" && parent.parent?.type === "Program");
+}
+
+/** True for a `.bind(...)` call: `const f = g.bind(thisArg)`. */
+function isBindCall(node: Node | null | undefined): boolean {
+  return (
+    node?.type === "CallExpression" &&
+    node.callee?.type === "MemberExpression" &&
+    node.callee.computed !== true &&
+    node.callee.property?.type === "Identifier" &&
+    node.callee.property.name === "bind"
+  );
+}
+
 const plugin = {
   meta: { name: "aula" },
   rules: {
@@ -310,6 +456,55 @@ const plugin = {
           if (property != null && swallows(handler)) context.report({ node: property, message: SWALLOW });
         },
       }),
+    },
+    "no-useless-function-forwarder": {
+      meta: {
+        type: "problem",
+        docs: { description: "Disallow functions that only forward their parameters to another function." },
+        messages: { noUselessFunctionForwarder: FORWARDER },
+        schema: [],
+      },
+      create: (context: Context) => {
+        const check = (node: Node) => {
+          const alias = aliasOf(node);
+          if (alias == null) return;
+          if (node.returnType?.typeAnnotation?.type === "TSTypePredicate") return;
+          const params = simpleParamNames(node);
+          if (params == null) return;
+          const expression = unwrapAwait(onlyReturned(node));
+          const [onlyParam] = params;
+          if (onlyParam != null && expression != null && isSinglePropsJsxForwarder(expression, onlyParam, alias)) {
+            context.report({ node, message: FORWARDER });
+            return;
+          }
+          if (
+            expression?.type !== "CallExpression" ||
+            expression.typeArguments != null ||
+            expression.typeParameters != null ||
+            !isForwarderCallee(expression.callee, alias, params)
+          ) {
+            return;
+          }
+          const args = expression.arguments ?? [];
+          if (args.length !== params.length) return;
+          for (let index = 0; index < args.length; index += 1) {
+            const argument = args[index];
+            if (argument?.type !== "Identifier" || argument.name !== params[index]) return;
+          }
+          context.report({ node, message: FORWARDER });
+        };
+        return {
+          ArrowFunctionExpression: check,
+          FunctionDeclaration: check,
+          FunctionExpression: check,
+          VariableDeclarator: (node: Node) => {
+            if (node.id?.type !== "Identifier") return;
+            if (!isTopLevel(node)) return;
+            if (!isBindCall(node.init)) return;
+            context.report({ node, message: FORWARDER });
+          },
+        };
+      },
     },
     "no-useless-type-alias": {
       meta: {

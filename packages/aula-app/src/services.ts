@@ -216,7 +216,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     document: platform.document,
     // The language of the root, from the page's hosts element (#1459), as plain data: it picks
     // the text of the whole app (uiStrings of @beff/aula-video resolves it, with fallback).
-    language: hosts.language ?? "en",
+    language: hosts.language,
     // The early isolation script marked the root element when the page will not be isolated and
     // will not load again (#1315): the app shows the error screen before it lists or plays a
     // video. A page whose isolation load again is still to come has no mark yet: it loads again,

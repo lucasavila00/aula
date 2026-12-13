@@ -7,6 +7,7 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { flushSync } from "react-dom";
 import type { Root } from "react-dom/client";
 
+import type { NarrationLanguage } from "@beff/aula-core";
 import { uiStrings } from "@beff/aula-video";
 
 import { markup } from "../markup.ts";
@@ -91,14 +92,14 @@ const ROOT = new URL("https://host.example/site/");
  * still of a paragraph is a URL `still:<n>`, with the alt text "notes of <chapter>.<paragraph>". */
 export async function openPage(
   path: string,
-  loaded: Record<string, LoadedText> = {},
-  given?: Outside | null | undefined,
-  heldChapters: number[] = [],
-  language: string = "en",
+  loaded: Record<string, LoadedText>,
+  given: Outside | undefined | null,
+  heldChapters: number[],
+  language: NarrationLanguage,
   platform?: ScrollPlatform | null | undefined,
 ): Promise<TestPage> {
   document.body.innerHTML = markup(uiStrings(language));
-  const page = new Page(document, given ?? outside, undefined, uiStrings(language));
+  const page = new Page(document, given ?? outside, undefined, uiStrings(language), language);
   page.wire(fakePlayer, () => undefined);
   const router = siteRouter(ROOT, createMemoryHistory({ initialEntries: [`${ROOT.pathname}${path}`] }), platform);
   await router.load();

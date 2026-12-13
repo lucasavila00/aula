@@ -17,7 +17,7 @@ import {
   withVoice,
   type VoicePhase,
 } from "./model.ts";
-import { uiStrings, type UiStrings } from "@beff/aula-video";
+import type { UiStrings } from "@beff/aula-video";
 
 export class Splash {
   private state: SplashState = START;
@@ -25,7 +25,7 @@ export class Splash {
   private readonly strings: UiStrings;
   private ended = false;
 
-  constructor(document: Document, strings: UiStrings = uiStrings("en")) {
+  constructor(document: Document, strings: UiStrings) {
     this.root = document.getElementById("splash");
     this.strings = strings;
   }

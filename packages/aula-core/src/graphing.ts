@@ -215,7 +215,7 @@ interface LineSettings {
   labelConstructor: LabelConstructor;
 }
 
-const defaultLabel: LabelConstructor = (t) => MathTex(t);
+const defaultLabel: LabelConstructor = MathTex;
 
 /** A number line: Manim's `NumberLine`, a `Line`. Its own path is the line; its submobjects
  * are the tip (with `includeTip`), the ticks, the numbers and the labels of `addLabels`. As in
