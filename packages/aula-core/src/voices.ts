@@ -76,17 +76,25 @@ export const DEFAULT_NARRATION_LANGUAGE: NarrationLanguage = "en";
 export const isNarrationLanguage = (value: unknown): value is NarrationLanguage =>
   typeof value === "string" && Object.hasOwn(NARRATION_LANGUAGES, value);
 
+/** The registry row of `language`: its own row, or the default language's row for a tag the
+ * registry does not declare — and for an absent language at runtime, which the cue protocol
+ * defines as the default language (`Cue.language` of `@beff/aula-narration`: "absent is
+ * English"; `Narrators.of`: "`"en"` by default"). Exact tag, then the terminal default, the
+ * `uiStrings` pattern of `@beff/aula-video`; one resolver, so no caller branches on a tag. */
+export function narrationLanguageInfo(language: NarrationLanguage): NarrationLanguageInfo {
+  const row: NarrationLanguageInfo | null | undefined = NARRATION_LANGUAGES[language];
+  return row ?? NARRATION_LANGUAGES[DEFAULT_NARRATION_LANGUAGE];
+}
+
 /** True when `voice` speaks `language` (#1429, #1438, #1418): `aula/aula` is a voice of every
  * language (the language gives its model); each Phonon voice speaks the language of its catalogue
- * locale (`NARRATION_LANGUAGES[language].voiceLanguages`). No Phonon voice speaks `"es-419"` yet,
- * so none satisfies it. */
+ * locale (`narrationLanguageInfo(language).voiceLanguages`). No Phonon voice speaks `"es-419"` yet,
+ * so none satisfies it. An absent or undeclared language resolves to the default language's row
+ * (`narrationLanguageInfo`), as it did when this was a fallthrough branch. */
 export function speaks(voice: Voice, language: NarrationLanguage): boolean {
   const info: NarratorInfo = NARRATORS[voice];
   if (info.provider === "aula") return true;
-  // A tag with no registry row (only reachable past the type, which Beff enforces at the root)
-  // has no Phonon voices: no voice speaks it, rather than the default language's voices.
-  const row: NarrationLanguageInfo | null | undefined = NARRATION_LANGUAGES[language];
-  return row?.voiceLanguages.includes(info.language) ?? false;
+  return narrationLanguageInfo(language).voiceLanguages.includes(info.language);
 }
 
 /** True when `voice` is non-commercial: the license of its model forbids commercial use. */

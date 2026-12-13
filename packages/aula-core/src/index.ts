@@ -48,6 +48,7 @@ export {
   isNarrationLanguage,
   isVoice,
   NARRATION_LANGUAGES,
+  narrationLanguageInfo,
   nonCommercial,
   speaks,
   VOICE_NOTICE,

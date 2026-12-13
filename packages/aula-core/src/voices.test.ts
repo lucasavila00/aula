@@ -6,6 +6,7 @@ import {
   DEFAULT_NARRATION_LANGUAGE,
   isNarrationLanguage,
   NARRATION_LANGUAGES,
+  narrationLanguageInfo,
   NARRATORS,
   speaks,
   voices,
@@ -64,12 +65,19 @@ test("the guard accepts the declared tags and nothing else", () => {
   expect(isNarrationLanguage(undefined)).toBe(false);
 });
 
-// Past the type, an undeclared tag flows through the same lookups: aula-voice (the voice of every
-// language) still speaks it, and no Phonon voice claims it — its row is empty, not the default's.
-test("an undeclared language has no Phonon voice and still has aula/aula", () => {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a tag with no registry row, past the type on purpose: the lookup's fallback is what is pinned
+// Past the type, an absent or undeclared language flows through the same resolver to the default
+// language's row (the cue protocol's "absent is English", #939): aula-voice speaks it as it speaks
+// every language, the default language's Phonon voices speak it, and no other Phonon voice does.
+test("an absent or undeclared language resolves to the default language's row", () => {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a tag with no registry row, past the type on purpose: the resolver's terminal fallback is what is pinned
   const fake = "fr" as unknown as NarrationLanguage;
-  expect(speaks("aula/aula", fake)).toBe(true);
-  expect(speaks("phonon/hugh", fake)).toBe(false);
-  expect(speaks("phonon/manuela-lu", fake)).toBe(false);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an absent language at runtime, past the type on purpose: the cue protocol's default is what is pinned
+  const absent = undefined as unknown as NarrationLanguage;
+  for (const language of [fake, absent]) {
+    expect(narrationLanguageInfo(language)).toBe(NARRATION_LANGUAGES[DEFAULT_NARRATION_LANGUAGE]);
+    expect(speaks("aula/aula", language)).toBe(true);
+    expect(speaks("phonon/hugh", language)).toBe(true);
+    expect(speaks("phonon/maeve", language)).toBe(true);
+    expect(speaks("phonon/manuela-lu", language)).toBe(false);
+  }
 });
