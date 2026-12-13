@@ -1,8 +1,10 @@
 // The `aula.json` of a root (#1427, #1435, #1433): the lookup (nearest file wins, the `.git`
 // stop), its two fields (`entry` and `theme`, paths relative to the file), and the load of a
-// root folder through them (`loadIndex`: the entry module by any name, the theme module laid
-// under the entry's theme parts). Each test builds its folders in a temporary folder, with the
-// file capability of Node; the load of a module is a plain fake `LoadModule` by URL.
+// root folder through them (`loadIndex`: the entry module by its declared name, the theme
+// module laid under the entry's theme parts). The `theme` field also takes a package
+// specifier (#1444), resolved through the resolver the test injects. Each test builds its
+// folders in a temporary folder, with the file capability of Node; the load of a module is a
+// plain fake `LoadModule` by URL.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -47,6 +49,7 @@ test("found at the folder given, and at a parent: the folder is the root, entry 
     entryWritten: "./main.ts",
     theme: path.join(repo, "theme.ts"),
     themeWritten: "./theme.ts",
+    themeSpecifier: undefined,
   });
   expect((await declaredRoot(capabilities, repo, path.join(repo, "videos/intro")))?.folder).toBe(repo);
 });
@@ -100,6 +103,101 @@ test("a trailing slash or a . segment of the folder given resolves the same", as
   expect((await declaredRoot(capabilities, repo, path.join(repo, "videos/../intro")))?.folder).toBe(repo);
 });
 
+test("a theme specifier resolves through the injected resolver, from the folder of aula.json (#1444)", async () => {
+  await using temp = await base(new Map([["aula.json", `{"entry": "./main.ts", "theme": "my-kit/theme"}`]]));
+  const repo = temp.path;
+  const calls: [string, string][] = [];
+  const declared = await declaredRoot(capabilities, repo, repo, (folder, specifier) => {
+    calls.push([folder, specifier]);
+    return path.join(folder, "node_modules/my-kit/theme.ts");
+  });
+  expect(calls).toEqual([[repo, "my-kit/theme"]]);
+  expect(declared).toEqual({
+    folder: repo,
+    file: path.join(repo, "aula.json"),
+    entry: path.join(repo, "main.ts"),
+    entryWritten: "./main.ts",
+    theme: path.join(repo, "node_modules/my-kit/theme.ts"),
+    themeWritten: "my-kit/theme",
+    themeSpecifier: "my-kit/theme",
+  });
+});
+
+test("relative theme values are never treated as specifiers (#1444)", async () => {
+  await using temp = await base(
+    new Map([
+      ["aula.json", AULA_JSON],
+      ["grp/aula.json", `{"entry": "./index.ts", "theme": "../theme.ts"}`],
+    ]),
+  );
+  const repo = temp.path;
+  const calls: string[] = [];
+  const resolver = (_folder: string, specifier: string): string => {
+    calls.push(specifier);
+    throw new Error("a relative theme must not be resolved as a specifier");
+  };
+  expect((await declaredRoot(capabilities, repo, repo, resolver))?.theme).toBe(path.join(repo, "theme.ts"));
+  expect((await declaredRoot(capabilities, repo, path.join(repo, "grp/v"), resolver))?.theme).toBe(
+    path.join(repo, "theme.ts"),
+  );
+  expect(calls).toEqual([]);
+});
+
+test("an unresolvable theme specifier is bad-entry, naming the specifier (#1444)", async () => {
+  await using temp = await base(new Map([["aula.json", `{"entry": "./main.ts", "theme": "my-kit/theme"}`]]));
+  const repo = temp.path;
+  const expected = [
+    expect.objectContaining({
+      severity: "error",
+      code: "bad-entry",
+      message: `aula.json declares theme "my-kit/theme", but it cannot be resolved from .`,
+    }),
+  ];
+  const unresolved = await attempt(declaredRoot(capabilities, repo, repo, () => undefined));
+  if (unresolved._tag === "Right") throw new Error("declaredRoot did not throw");
+  if (!(unresolved.left instanceof Problems)) throw unresolved.left;
+  expect(unresolved.left.diagnostics).toEqual(expected);
+  // A resolver that throws resolves nothing, with the same error.
+  const throwing = await attempt(
+    declaredRoot(capabilities, repo, repo, () => {
+      throw new Error("no such package");
+    }),
+  );
+  if (throwing._tag === "Right") throw new Error("declaredRoot did not throw");
+  if (!(throwing.left instanceof Problems)) throw throwing.left;
+  expect(throwing.left.diagnostics).toEqual(expected);
+});
+
+test("the host resolver resolves a specifier by its exports, an import-only exports included (#1444)", async () => {
+  // A plain exports target, by Node resolution anchored at the folder of aula.json.
+  await using plain = await base(
+    new Map<string, string>([
+      ["aula.json", `{"entry": "./main.ts", "theme": "kit-plain/theme"}`],
+      ["node_modules/kit-plain/package.json", `{"name": "kit-plain", "exports": {"./theme": "./theme.ts"}}`],
+      ["node_modules/kit-plain/theme.ts", ""],
+    ]),
+  );
+  const plainDeclared = await declaredRoot(capabilities, plain.path, plain.path);
+  expect(plainDeclared?.theme).toBe(path.join(plain.path, "node_modules/kit-plain/theme.ts"));
+  expect(plainDeclared?.themeSpecifier).toBe("kit-plain/theme");
+
+  // An exports with only an `import` condition, which `require.resolve` refuses: the host
+  // resolver falls back to the bundler's reading, so both paths load the same module.
+  await using imported = await base(
+    new Map<string, string>([
+      ["aula.json", `{"entry": "./main.ts", "theme": "kit-import/theme"}`],
+      [
+        "node_modules/kit-import/package.json",
+        `{"name": "kit-import", "exports": {"./theme": {"import": "./theme.mjs"}}}`,
+      ],
+      ["node_modules/kit-import/theme.mjs", ""],
+    ]),
+  );
+  expect((await declaredRoot(capabilities, imported.path, imported.path))?.theme).toBe(
+    path.join(imported.path, "node_modules/kit-import/theme.mjs"),
+  );
+});
+
 /** The `bad-aula-json` diagnostics of the `aula.json` of `text` in a temporary base. */
 async function badOf(text: string) {
   await using temp = await base(new Map([["aula.json", text]]));
@@ -149,6 +247,9 @@ const loaderOf =
 
 /** A minimal video module export. */
 const aVideo = (id = "v") => AulaVideo({ id, title: say`V`, music: false, chapters: [] });
+
+/** The fake resolver of the specifier tests (#1444): `my-kit/theme` from its folder. */
+const kitThemeFile = (folder: string): string => path.join(folder, "node_modules/my-kit/theme.ts");
 
 test("loadIndex loads the entry by its declared name (not index.ts) and applies the root theme under the series part", async () => {
   await using temp = await base(
@@ -226,6 +327,84 @@ test("a missing theme file is bad-entry, naming aula.json", async () => {
     expect.objectContaining({
       code: "bad-entry",
       message: `aula.json declares theme "./theme.ts", but theme.ts does not exist`,
+    }),
+  ]);
+});
+
+test("loadIndex loads a theme specifier through the injected resolver and applies it (#1444)", async () => {
+  await using temp = await base(
+    new Map<string, string>([
+      ["aula.json", `{"entry": "./main.ts", "theme": "my-kit/theme"}`],
+      ["main.ts", ""],
+      ["node_modules/my-kit/theme.ts", ""],
+    ]),
+  );
+  const repo = temp.path;
+  const series = AulaSeries({
+    id: "s",
+    title: "S",
+    videos: [aVideo()],
+  });
+  const loaded = await loadIndex(
+    capabilities,
+    loaderOf(
+      new Map<string, unknown>([
+        ["main.ts", series],
+        ["theme.ts", { picture: { background: "#101010", ink: "#111111" } }],
+      ]),
+    ),
+    repo,
+    repo,
+    [],
+    [],
+    (folder) => path.join(folder, "node_modules/my-kit/theme.ts"),
+  );
+  const [first] = seriesVideos(loaded).videos;
+  expect(first?.video.theme.picture).toMatchObject({ background: "#101010", ink: "#111111" });
+});
+
+test("a theme specifier module that is not a theme part is bad-entry, naming the specifier (#1444)", async () => {
+  await using temp = await base(
+    new Map<string, string>([
+      ["aula.json", `{"entry": "./main.ts", "theme": "my-kit/theme"}`],
+      ["main.ts", ""],
+      ["node_modules/my-kit/theme.ts", ""],
+    ]),
+  );
+  const repo = temp.path;
+  const attemptLoad = (theme: unknown) =>
+    attempt(
+      loadIndex(
+        capabilities,
+        loaderOf(
+          new Map<string, unknown>([
+            ["main.ts", aVideo()],
+            ["theme.ts", theme],
+          ]),
+        ),
+        repo,
+        repo,
+        [],
+        [],
+        kitThemeFile,
+      ),
+    );
+  const notAPart = await attemptLoad(42);
+  if (notAPart._tag === "Right") throw new Error("loadIndex did not throw");
+  if (!(notAPart.left instanceof Problems)) throw notAPart.left;
+  expect(notAPart.left.diagnostics).toEqual([
+    expect.objectContaining({
+      code: "bad-entry",
+      message: `aula.json declares theme "my-kit/theme": the theme must be an object of groups`,
+    }),
+  ]);
+  const badField = await attemptLoad({ picture: { ink: 0 } });
+  if (badField._tag === "Right") throw new Error("loadIndex did not throw");
+  if (!(badField.left instanceof Problems)) throw badField.left;
+  expect(badField.left.diagnostics).toEqual([
+    expect.objectContaining({
+      code: "bad-entry",
+      message: expect.stringContaining(`aula.json declares theme "my-kit/theme": theme.picture.ink must be a colour`),
     }),
   ]);
 });
