@@ -90,7 +90,7 @@ const isMenuKey = (key: string): key is MenuKey => MENU_KEYS.some((known) => kno
 
 /** The id of the item `element` is in, or null. */
 const itemOf = (element: Element | null | undefined): ItemId | null | undefined => {
-  const id = element?.closest("[data-item]")?.getAttribute("data-item") ?? null;
+  const id = element?.closest("[data-item]")?.getAttribute("data-item");
   if (id == null) return null;
   if (!isItem(id)) throw new Error(`the menu has an item that the UI does not know: ${id}`);
   return id;
@@ -297,7 +297,7 @@ function NumberField({
         tabIndex={-1}
         data-item={id}
         defaultValue={value}
-        min={min ?? undefined}
+        min={min == null ? undefined : min}
         step="0.1"
         onBlur={(event) => {
           event.currentTarget.value = value;

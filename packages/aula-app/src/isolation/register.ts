@@ -110,7 +110,7 @@ export function registerIsolation(page: IsolationPage, download: () => void, fai
   container.addEventListener("controllerchange", reload);
   container.register(new URL("isolation.js", page.document.baseURI).href).then(
     (registration) => {
-      const worker = registration?.installing ?? registration?.waiting ?? null;
+      const worker = registration?.installing ?? registration?.waiting;
       if (worker == null) {
         failed();
         return;

@@ -61,7 +61,7 @@ export function wordNotes(
         const lower = word.slice(0, 1).toLowerCase() + word.slice(1);
         const key = `${kind} ${lower}`;
         const note = notes.get(key);
-        if (note == null) notes.set(key, { word, kind, reading, uses: 1, place: cue.place ?? null });
+        if (note == null) notes.set(key, { word, kind, reading, uses: 1, place: cue.place });
         else {
           note.uses += 1;
           if (word === lower) note.word = word;
@@ -96,8 +96,7 @@ export function providerNotes(script: readonly ScriptCue[][], only: readonly num
           if (readers[provider]) continue;
           const key = `${provider} ${word}`;
           const note = notes.get(key);
-          if (note == null)
-            notes.set(key, { word, kind: "provider", reading: provider, uses: 1, place: cue.place ?? null });
+          if (note == null) notes.set(key, { word, kind: "provider", reading: provider, uses: 1, place: cue.place });
           else note.uses += 1;
         }
       });

@@ -65,7 +65,7 @@ function toneAndRecorder(hertz: number): void {
   class Recorded extends AudioContext {
     tap: GainNode;
     constructor(options?: AudioContextOptions | null | undefined) {
-      super(options ?? undefined);
+      super(options == null ? undefined : options);
       window.playedRate = this.sampleRate;
       window.audioClock = () => this.currentTime;
       this.tap = this.createGain();

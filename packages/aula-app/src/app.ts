@@ -197,7 +197,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   page.onSettled = () => {
     splash.end();
   };
-  page.reads(async (path) => (await current()?.bytes(path)) ?? null);
+  page.reads(async (path) => await current()?.bytes(path));
   const all = Capabilities.create<AudioCapability | BuildCapability | WakeCapability>({
     audio: services.audio,
     // The build tag names the voice that speaks the video.
@@ -209,7 +209,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
             voiceInUse = now.voice;
             page.playingVoice(now.voice);
             page.send({ type: "video", name, theme: now.theme });
-            page.notice(now.theme?.notice ?? null);
+            page.notice(now.theme?.notice);
             watching.changed(now);
           },
         });

@@ -182,6 +182,7 @@ export default defineConfig({
     "aula/no-swallow": "error",
     "aula/no-strict-nullish-comparison": "error",
     "aula/no-incomplete-nullish-types": "error",
+    "aula/no-nullish-coalesce-noop": "error",
     "aula/no-catch": [
       "error",
       {
