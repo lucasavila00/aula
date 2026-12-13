@@ -56,7 +56,7 @@ const cue = (timeline: () => TimelineItem[], lexicon: Lexicon) => {
 
 /** The spoken text of one say: its words, as the narrator joins them. */
 const spoken = (timeline: () => TimelineItem[], lexicon?: Lexicon | null | undefined) =>
-  cue(timeline, lexicon ?? {}).words.join(" ");
+  cue(timeline, lexicon ?? LEXICON).words.join(" ");
 
 const one = (text: TemplateStringsArray) => () => [paragraph({}, {}), say(text), show`a hold``25%`];
 

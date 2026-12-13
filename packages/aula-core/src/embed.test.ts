@@ -117,7 +117,7 @@ test("an embed with no say before it, or a second embed after one say, is an err
     ]),
   ).toMatchInlineSnapshot(`
     [
-      "error 115: embed: the say above already has an embed",
+      "error 116: embed: the say above already has an embed",
     ]
   `);
   expect(
@@ -129,7 +129,7 @@ test("an embed with no say before it, or a second embed after one say, is an err
     ]),
   ).toMatchInlineSnapshot(`
     [
-      "error 127: show: the say above has an embed",
+      "error 128: show: the say above has an embed",
     ]
   `);
 });
