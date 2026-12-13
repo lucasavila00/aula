@@ -43,6 +43,7 @@ test("a voice file that answers 404 is voice-download at the AulaVideo call", as
       },
       sleep: () => Promise.resolve(),
       cache,
+      downloadTried: () => undefined,
       downloading: () => undefined,
     }),
   });

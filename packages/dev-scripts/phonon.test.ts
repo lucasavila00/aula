@@ -31,7 +31,13 @@ import { ASSETS, noDownload, PHONON_SECOND_VOICE, PHONON_TEST_VOICE } from "./as
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 /** The download and the files of the models, as the CLI gives them. */
-const options = { fetch: noDownload, sleep: () => Promise.resolve(), cache: ASSETS, downloading: () => undefined };
+const options = {
+  fetch: noDownload,
+  sleep: () => Promise.resolve(),
+  cache: ASSETS,
+  downloading: () => undefined,
+  downloadTried: () => undefined,
+};
 
 /** The SHA-256 of the samples of `x`. */
 const hash = (x: Float32Array): string => createHash("sha256").update(new Uint8Array(x.buffer)).digest("hex");

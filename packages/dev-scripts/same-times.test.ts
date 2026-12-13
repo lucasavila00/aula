@@ -44,7 +44,13 @@ const capabilities = Capabilities.create<FsCapability>({
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 /** The download and the files of the model, as the CLI gives them. */
-const options = { fetch: noDownload, sleep: () => Promise.resolve(), cache: ASSETS, downloading: () => undefined };
+const options = {
+  fetch: noDownload,
+  sleep: () => Promise.resolve(),
+  cache: ASSETS,
+  downloading: () => undefined,
+  downloadTried: () => undefined,
+};
 const weights = path.join(ASSETS, AULA_VOICE_WEIGHTS.sha256, AULA_VOICE_WEIGHTS.path);
 
 test("aula-voice gives the same word times in the CLI and in the browser", { timeout: 600_000 }, async () => {

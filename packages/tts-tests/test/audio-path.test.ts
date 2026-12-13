@@ -48,6 +48,7 @@ test(
       fetch: noDownload,
       sleep: () => Promise.resolve(),
       cache: ASSETS,
+      downloadTried: () => undefined,
       downloading: () => undefined,
     });
     const model = load(avw);

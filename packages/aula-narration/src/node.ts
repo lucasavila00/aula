@@ -55,6 +55,13 @@ export type Fetch = (url: string, init: { headers: Record<string, string> }) => 
  * real one; a test gives a fake that records the waits and settles at once. */
 export type Sleep = (ms: number) => Promise<void>;
 
+/** One try of a download, after it ends: a try that failed, with whether another follows, or a
+ * try that succeeded after a failure. A first try that succeeds is not reported: `downloading`
+ * already said the download starts, and the happy path adds no line. */
+export type DownloadTried =
+  | { kind: "failed"; file: string; attempt: number; tries: number; reason: string; retrying: boolean }
+  | { kind: "downloaded"; file: string; attempt: number; tries: number };
+
 /** The number of tries of one download. */
 export const DOWNLOAD_TRIES = 4;
 /** The wait before the second try, in milliseconds. Each later wait is two times longer. */
@@ -107,7 +114,8 @@ async function writeAtomic(
  * or with another SHA-256 is tried again after a wait that doubles each time (#1428): a reset
  * connection, or a body cut short, is not the pinned file's fault, and the SHA-256 makes each
  * try safe. An HTTP status below 500 is not tried again. After the last try, the Left of that
- * try is the result, with its reason unchanged. */
+ * try is the result, with its reason unchanged. `downloadTried` gets each failed try as it
+ * fails, and a try that succeeds after a failure; a first try that succeeds gets nothing. */
 async function download(
   capabilities: Capabilities<FsCapability>,
   options: AulaVoiceOptions,
@@ -121,16 +129,18 @@ async function download(
     const kept = new Uint8Array(capabilities.fs.readFileSync(destination));
     if (sha256(kept) === hash) return { _tag: "Right", right: kept };
   }
-  options.downloading(path.basename(destination));
+  const file = path.basename(destination);
+  options.downloading(file);
   let failure: VoiceDownload = { url, status: null, reason: "the download failed" };
   for (let attempt = 1; attempt <= DOWNLOAD_TRIES; attempt++) {
     if (attempt > 1) await options.sleep(DOWNLOAD_FIRST_WAIT * 2 ** (attempt - 2));
     let bytes: Uint8Array | null = null;
+    let retrying = true;
     try {
       const response = await options.fetch(url, { headers: { "User-Agent": "aula" } });
       if (!response.ok) {
         failure = { url, status: response.status, reason: `HTTP ${String(response.status)}` };
-        if (response.status < 500) return { _tag: "Left", left: failure };
+        retrying = response.status >= 500;
       } else {
         const body = new Uint8Array(await response.arrayBuffer());
         // A compressed body (GitHub Pages sends the weight file with gzip) has the length of the
@@ -150,8 +160,19 @@ async function download(
     }
     if (bytes !== null) {
       await writeAtomic(capabilities, destination, bytes);
+      if (attempt > 1) options.downloadTried({ kind: "downloaded", file, attempt, tries: DOWNLOAD_TRIES });
       return { _tag: "Right", right: bytes };
     }
+    const again = retrying && attempt < DOWNLOAD_TRIES;
+    options.downloadTried({
+      kind: "failed",
+      file,
+      attempt,
+      tries: DOWNLOAD_TRIES,
+      reason: failure.reason,
+      retrying: again,
+    });
+    if (!again) return { _tag: "Left", left: failure };
   }
   return { _tag: "Left", left: failure };
 }
@@ -173,6 +194,8 @@ export interface AulaVoiceOptions {
   cache: string;
   /** Called with the name of a file before its download. */
   downloading: (file: string) => void;
+  /** Called after a try of a download fails, and after a try that succeeds after a failure. */
+  downloadTried: (tried: DownloadTried) => void;
 }
 
 /** The asset cache of aula, from the environment `env` and the home folder `home`: `AULA_CACHE`,

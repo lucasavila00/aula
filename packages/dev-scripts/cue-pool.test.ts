@@ -141,6 +141,7 @@ test(
       sleep: () => Promise.resolve(),
       cache: ASSETS,
       downloading: () => undefined,
+      downloadTried: () => undefined,
     });
     const one = await narrated(chapters, 1);
     const four = await narrated(chapters, 4);

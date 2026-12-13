@@ -123,6 +123,7 @@ test(
       fetch: noDownload,
       sleep: () => Promise.resolve(),
       cache: ASSETS,
+      downloadTried: () => undefined,
       downloading: () => undefined,
     });
     // The conversion is deterministic: the raw files of the release give the hosted file's bytes.
@@ -145,6 +146,7 @@ test(
           fetch: localFetch,
           sleep: () => Promise.resolve(),
           cache: cold,
+          downloadTried: () => undefined,
           downloading: () => undefined,
         }),
       ),
