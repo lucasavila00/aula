@@ -294,6 +294,8 @@ There are two contracts:
 
 With no `base` on a video or above it, `aula check` warns `theme-no-base` one time for the video (refer to [Finding codes](./cli.md#finding-codes)).
 
+Run the commands on the root that gives the `base`: when an `aula.json` declares that root, a command on the video folder refuses (`error[not-root]`) instead of running without the series settings, and `--video <id>` on the root selects the video (refer to [CLI](./cli.md#arguments)).
+
 ### `method(config)`
 
 `method(config?)` returns the base theme of the method. `config.rules` has the shape of ESLint: each rule id maps to `"off"`, `"warn"`, `"error"` or `[severity, options]`:

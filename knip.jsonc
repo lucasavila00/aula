@@ -53,6 +53,10 @@
       // The generated Beff validators (generated/, ignored by Git) import it.
       "ignoreDependencies": ["@beff/client"]
     },
+    "packages/aula-video": {
+      // The generated Beff validators (generated/, ignored by Git) import it.
+      "ignoreDependencies": ["@beff/client"]
+    },
     "packages/aula-cli": {
       // The published @beff/aula-cli: the bundle in dist/ (built, ignored by Git) imports it.
       "ignoreDependencies": ["esbuild-wasm", "phonon-tts"]

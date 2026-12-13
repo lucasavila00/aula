@@ -280,8 +280,8 @@ pnpm check:static          # the static checks of CI's lint job (also the pre-pu
 pnpm check                 # pnpm check:static, then pnpm test
 pnpm knip                  # unused files, exports, types and dependencies of the TypeScript packages
 cargo shear                # unused dependencies of the Rust crates
-pnpm aula check projects/<folder> # one video folder, with its sources
-pnpm aula check projects        # each video that is not a draft (CI also runs aula check examples)
+pnpm aula check projects --video <id> # one video of projects, with its sources
+pnpm aula check projects              # each video that is not a draft (CI also runs aula check examples)
 pnpm test:web              # Playwright, against the videos and examples
 pnpm golden:update         # the golden frames, after a change of a frame on purpose (see below)
 ```

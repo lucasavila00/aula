@@ -20,6 +20,8 @@ import { diagnosticsOf, error, Problems, wrongArgument } from "./diagnostics.ts"
  * the CLI take the same capability). */
 export type { FsCapability };
 
+export { declaredRoot, type DeclaredRoot } from "./root.ts";
+
 /** Imports a module by its URL (`import()` of the caller). */
 export type LoadModule = (url: string) => Promise<unknown>;
 

@@ -252,9 +252,9 @@ describe("aula CLI", () => {
     "a closed output pipe does not stop a command: it runs to the end, with no error",
     { timeout: 60_000 },
     async () => {
-      // As `aula timeline examples/first-video | head -0`: the reader closes stdout before the first line.
+      // As `aula timeline examples --video first-video | head -0`: the reader closes stdout before the first line.
       const cli = fileURLToPath(new URL("cli.ts", import.meta.url));
-      const child = spawn("node", [cli, "timeline", "examples/first-video"], {
+      const child = spawn("node", [cli, "timeline", "examples", "--video", "first-video"], {
         cwd: fileURLToPath(new URL("../../..", import.meta.url)),
         stdio: ["ignore", "pipe", "pipe"],
       });

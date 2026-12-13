@@ -48,7 +48,7 @@ first-video-draft/
   double-the-side.ts
 ```
 
-Run each command as `pnpm aula <command> <folder>`, such as `pnpm aula check first-video` or `pnpm aula check .` from inside the video folder. In this repository, the folder [`examples`](../../examples) has this layout: run the commands of this page from the repository root, with `examples/` before the folder name (`pnpm aula check examples/first-video`, `pnpm aula web examples`). A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
+Run each command as `pnpm aula <command> <folder>`, such as `pnpm aula check first-video` or `pnpm aula check .` from inside the video folder — unless an `aula.json` above declares a root: then the command runs on that root, with `--video <id>` for one video. In this repository, the folder [`examples`](../../examples) has this layout and declares itself the root: run the commands of this page from the repository root on `examples` (`pnpm aula check examples`, `pnpm aula check examples --video first-video`, `pnpm aula web examples`). A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
 
 ## Make a first video
 
