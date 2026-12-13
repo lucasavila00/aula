@@ -57,19 +57,16 @@ async function ffmpegRun(
 }
 
 /** Runs ffmpeg quietly with `args`; the error has ffmpeg's message. */
-export function ffmpeg(capabilities: Capabilities<SpawnCapability>, args: readonly string[]): Promise<void> {
-  return ffmpegRun(capabilities, args);
-}
+export const ffmpeg: (capabilities: Capabilities<SpawnCapability>, args: readonly string[]) => Promise<void> =
+  ffmpegRun;
 
 /** Runs ffmpeg quietly with `args`, writing `input` to its stdin; the error has ffmpeg's message.
  * When `input` throws, ffmpeg stops and the error of `input` comes out. */
-export function ffmpegFed(
+export const ffmpegFed: (
   capabilities: Capabilities<SpawnCapability>,
   args: readonly string[],
   input: (stdin: Writable) => Promise<void>,
-): Promise<void> {
-  return ffmpegRun(capabilities, args, input);
-}
+) => Promise<void> = ffmpegRun;
 
 /** The length of a media file in seconds, as ffmpeg reports it. */
 async function duration(capabilities: Capabilities<SpawnCapability>, file: string): Promise<number> {

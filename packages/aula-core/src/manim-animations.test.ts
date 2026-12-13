@@ -448,8 +448,7 @@ test("an animation that you write: extend m.Animation or m.TransformAnimation", 
 
 test("errors name the animation", () => {
   const box = m.Square();
-  const shift = (v: m.Point): m.Mobject => box.shift(v);
-  expect(() => m.ApplyMethod(shift, m.UP)).toThrowErrorMatchingInlineSnapshot(
+  expect(() => m.ApplyMethod((v: m.Point): m.Mobject => box.shift(v), m.UP)).toThrowErrorMatchingInlineSnapshot(
     `[AulaError: ApplyMethod: method must be a method of a Mobject, such as mob.shift]`,
   );
   expect(() => m.Transform(box)).toThrowErrorMatchingInlineSnapshot(`[AulaError: Transform: targetMobject is missing]`);

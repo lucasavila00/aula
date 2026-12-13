@@ -7,7 +7,7 @@ import { createStore, type Store } from "@tanstack/store";
 import { attempt } from "@beff/aula-video/pool";
 
 import { keepChoice } from "../settings.ts";
-import { uiStrings, type UiStrings } from "@beff/aula-video";
+import type { UiStrings } from "@beff/aula-video";
 import { Writes } from "../writes.ts";
 import type { UiEdge } from "./edge.ts";
 import { render, type UiDom } from "./render.ts";

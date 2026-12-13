@@ -256,9 +256,12 @@ test("a paragraph slide of a video with a notice paints the notice with its pict
   // before the solid band, as the picture does — and no docked heading paints with it (the
   // slide above, of a video with no notice, has no fill in that colour at all).
   expect(text).toContain(`fill ${cssRgb(m.theme.picture.docked)}`);
-  const at = (needle: string) => text.indexOf(needle);
-  expect(at(`fill ${cssRgb(m.theme.picture.docked)}`)).toBeLessThan(at(`fill ${cssRgb(m.theme.picture.background)}`));
-  expect(at(`fill ${cssRgb(m.theme.picture.background)}`)).toBeLessThan(at("fill rgb(255 255 255)"));
+  expect(text.indexOf(`fill ${cssRgb(m.theme.picture.docked)}`)).toBeLessThan(
+    text.indexOf(`fill ${cssRgb(m.theme.picture.background)}`),
+  );
+  expect(text.indexOf(`fill ${cssRgb(m.theme.picture.background)}`)).toBeLessThan(
+    text.indexOf("fill rgb(255 255 255)"),
+  );
 });
 
 test("a slide paints its paragraph's text in a solid band in the same frame as its picture, with no chrome and no shadow (#1262, #1311)", async () => {
@@ -312,9 +315,10 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
   expect(text).toContain("fill rgb(255 255 255)");
   expect(text).toContain(`fill ${cssRgb(m.theme.picture.background)}`);
   expect(text).not.toContain("fill rgb(0 0 0)");
-  const at = (needle: string) => text.indexOf(needle);
-  expect(at("fill rgb(255 0 0)")).toBeLessThan(at(`fill ${cssRgb(m.theme.picture.background)}`));
-  expect(at(`fill ${cssRgb(m.theme.picture.background)}`)).toBeLessThan(at("fill rgb(255 255 255)"));
+  expect(text.indexOf("fill rgb(255 0 0)")).toBeLessThan(text.indexOf(`fill ${cssRgb(m.theme.picture.background)}`));
+  expect(text.indexOf(`fill ${cssRgb(m.theme.picture.background)}`)).toBeLessThan(
+    text.indexOf("fill rgb(255 255 255)"),
+  );
   // No chrome: no docked heading (its colour) in the frame.
   expect(text).not.toContain(`fill ${cssRgb(m.theme.picture.docked)}`);
 });

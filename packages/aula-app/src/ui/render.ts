@@ -9,7 +9,7 @@
 import { NARRATORS } from "@beff/aula-core";
 
 import type { Writes } from "../writes.ts";
-import { fill, uiStrings, type UiStrings } from "@beff/aula-video";
+import { fill, type UiStrings } from "@beff/aula-video";
 import {
   banner,
   controlsShown,

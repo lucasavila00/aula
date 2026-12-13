@@ -13,7 +13,7 @@ import type { Page } from "./view.ts";
 let open: TestPage;
 let page: Page;
 beforeEach(async () => {
-  open = await openPage("intro/", {}, undefined, [], "en", undefined);
+  open = await openPage("intro/", {}, undefined, [], "en");
   page = open.page;
 });
 afterEach(() => {

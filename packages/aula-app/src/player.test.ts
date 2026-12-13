@@ -2,17 +2,17 @@ import { Capabilities } from "@beff/diy";
 import type { Diagnostic } from "@beff/aula-core/text";
 import { describe, expect, test } from "vitest";
 
-import type {
-  BuildCapability,
-  BuildState,
-  BuildWatcher,
-  BuiltChapter,
-  CaptionText,
-  Place,
-  Subtitle,
-  uiStrings
+import {
+  type BuildCapability,
+  type BuildState,
+  type BuildWatcher,
+  type BuiltChapter,
+  type CaptionText,
+  NOT_LISTED_CODE,
+  type Place,
+  type Subtitle,
+  uiStrings,
 } from "@beff/aula-video";
-import { NOT_LISTED_CODE } from "@beff/aula-video";
 import type { AudioCapability } from "./capabilities.ts";
 import { type Clip, createPlayer, type Moment, type View } from "./player.ts";
 import type { WakeCapability } from "./wake.ts";

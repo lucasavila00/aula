@@ -5,7 +5,7 @@
 
 import { megabytes } from "@beff/aula-core/run";
 
-import { fill, plural, uiStrings, type UiStrings } from "@beff/aula-video";
+import { fill, plural, type UiStrings } from "@beff/aula-video";
 
 /** `bytes` in MB: the one function of `@beff/aula-core/run` (1024², one decimal), re-exported
  * for this file's tests; the same number the CLI's messages show (#1270). */

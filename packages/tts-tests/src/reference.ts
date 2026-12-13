@@ -340,10 +340,9 @@ export function encoderAndLogits(
   trace: (stage: string, value: Float32Array) => void,
 ) {
   const t = ids.length;
-  const g = (n: string) => wt.get(n);
   let x = new Float32Array(t * C);
-  const tokens = g("model.tokens.weight"),
-    voices = g("model.voices.weight");
+  const tokens = wt.get("model.tokens.weight"),
+    voices = wt.get("model.voices.weight");
   for (let i = 0; i < t; i++)
     for (let c = 0; c < C; c++) {
       x[i * C + c] = f(tokens[ids[i] * C + c] + voices[voice * C + c]);
@@ -358,9 +357,9 @@ export function encoderAndLogits(
   const root = f(Math.sqrt(scale));
   for (let l = 0; l < 4; l++) {
     const p = `model.encoder.blocks.${l}`;
-    const h = layerNorm(x, t, C, g(`${p}.norm1.weight`), g(`${p}.norm1.bias`));
+    const h = layerNorm(x, t, C, wt.get(`${p}.norm1.weight`), wt.get(`${p}.norm1.bias`));
     trace(`${l} norm1`, h);
-    const qkv = linear(h, t, C, g(`${p}.attention.qkv.weight`), g(`${p}.attention.qkv.bias`), 3 * C);
+    const qkv = linear(h, t, C, wt.get(`${p}.attention.qkv.weight`), wt.get(`${p}.attention.qkv.bias`), 3 * C);
     trace(`${l} qkv`, qkv);
     const attended = new Float32Array(t * C);
     for (let head = 0; head < HEADS; head++) {
@@ -410,31 +409,31 @@ export function encoderAndLogits(
       for (let r = 0; r < t; r++)
         for (let d = 0; d < WIDTH; d++) attended[r * C + head * WIDTH + d] = out[r * WIDTH + d];
     }
-    const projected = linear(attended, t, C, g(`${p}.attention.out.weight`), g(`${p}.attention.out.bias`), C);
+    const projected = linear(attended, t, C, wt.get(`${p}.attention.out.weight`), wt.get(`${p}.attention.out.bias`), C);
     trace(`${l} attention out`, projected);
     x = x.map((v, i) => f(v + projected[i]));
-    const n2 = layerNorm(x, t, C, g(`${p}.norm2.weight`), g(`${p}.norm2.bias`));
-    const dw = depthwise7(n2, t, C, g(`${p}.depthwise.weight`), g(`${p}.depthwise.bias`));
+    const n2 = layerNorm(x, t, C, wt.get(`${p}.norm2.weight`), wt.get(`${p}.norm2.bias`));
+    const dw = depthwise7(n2, t, C, wt.get(`${p}.depthwise.weight`), wt.get(`${p}.depthwise.bias`));
     trace(`${l} norm2`, n2);
     trace(`${l} depthwise`, dw);
-    const inner = linear(dw, t, C, g(`${p}.expand.weight`), g(`${p}.expand.bias`), 640);
+    const inner = linear(dw, t, C, wt.get(`${p}.expand.weight`), wt.get(`${p}.expand.bias`), 640);
     trace(`${l} expand`, inner);
     gelu(inner);
     trace(`${l} gelu`, inner);
-    const back = linear(inner, t, 640, g(`${p}.project.weight`), g(`${p}.project.bias`), C);
+    const back = linear(inner, t, 640, wt.get(`${p}.project.weight`), wt.get(`${p}.project.bias`), C);
     trace(`${l} project`, back);
     x = x.map((v, i) => f(v + back[i]));
     trace(`${l} out`, x);
   }
-  const encoder = layerNorm(x, t, C, g("model.encoder.norm.weight"), g("model.encoder.norm.bias"));
+  const encoder = layerNorm(x, t, C, wt.get("model.encoder.norm.weight"), wt.get("model.encoder.norm.bias"));
   const d = "model.duration";
-  const a = conv3(encoder, t, C, g(`${d}.conv1.weight`), g(`${d}.conv1.bias`), 128);
+  const a = conv3(encoder, t, C, wt.get(`${d}.conv1.weight`), wt.get(`${d}.conv1.bias`), 128);
   gelu(a);
-  const an = layerNorm(a, t, 128, g(`${d}.norm1.weight`), g(`${d}.norm1.bias`));
-  const b = conv3(an, t, 128, g(`${d}.conv2.weight`), g(`${d}.conv2.bias`), 128);
+  const an = layerNorm(a, t, 128, wt.get(`${d}.norm1.weight`), wt.get(`${d}.norm1.bias`));
+  const b = conv3(an, t, 128, wt.get(`${d}.conv2.weight`), wt.get(`${d}.conv2.bias`), 128);
   gelu(b);
-  const bn = layerNorm(b, t, 128, g(`${d}.norm2.weight`), g(`${d}.norm2.bias`));
-  const logits = linear(bn, t, 128, g(`${d}.out.weight`), g(`${d}.out.bias`), 1);
+  const bn = layerNorm(b, t, 128, wt.get(`${d}.norm2.weight`), wt.get(`${d}.norm2.bias`));
+  const logits = linear(bn, t, 128, wt.get(`${d}.out.weight`), wt.get(`${d}.out.bias`), 1);
   return { encoder, logits };
 }
 

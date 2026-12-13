@@ -78,7 +78,7 @@ async function settingsPage(
   store: SettingStore & { entries: Map<string, string> },
 ): Promise<{ page: TestPage["page"]; fake: Fake; store: SettingStore & { entries: Map<string, string> } }> {
   const fake = fakeOutside(store);
-  current = await openPage("intro/", {}, fake.outside, [], "en", undefined);
+  current = await openPage("intro/", {}, fake.outside, [], "en");
   const page = current.page;
   shown(() => {
     page.send({ type: "kept", settings: readSettings(store) });

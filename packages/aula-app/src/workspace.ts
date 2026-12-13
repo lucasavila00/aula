@@ -25,7 +25,7 @@
 //   the stopped work (a closed pool, a question of the build that gets no answer) show nothing.
 
 import type { Either } from "@beff/aula-core/errors";
-import { type Video, type ViewName, viewOf, viewTitle } from "@beff/aula-video";
+import { type Video, type ViewName, viewTitle } from "@beff/aula-video";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 import type { Crash } from "./crash.ts";
@@ -123,7 +123,7 @@ export const start = (name: string | null | undefined, view: ViewName): Open => 
  * of the view of the video of the URL, or the site's title. Null while the site's title or the
  * list is not known: the page keeps its title. */
 /** The label of a view in the language of the page (#1459), resolved by the app from its
- * strings; the English label of the view by default. */
+ * strings. */
 export type ViewLabel = (view: ViewName) => string;
 
 export function title(state: Workspace, labelOf: ViewLabel): string | null | undefined {

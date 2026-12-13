@@ -54,7 +54,7 @@ const record = (value: unknown): Readonly<Record<string, unknown>> =>
   typeof value === "object" && value != null ? Object.fromEntries(Object.entries(value)) : {};
 
 /** Gets the engine's files from the page, one time: set by `services`. */
-let engineFiles: () => Promise<void> = () => Promise.resolve();
+let engineFiles: () => Promise<void> = async () => undefined;
 
 /** True in the worker of the module `cue-threads`: it runs no other task module of the cues. */
 let threads = false;

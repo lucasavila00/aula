@@ -38,8 +38,8 @@ export const VIEWS = [
 export type ViewName = (typeof VIEWS)[number]["name"];
 
 /** The label of the view `view` for display, as the caller resolved it in the language of its
- * root (#1459: the English label of `VIEWS` by default). Display only: no bundle, page or route
- * names a view by its label, and the name and path of a view stay the English machine ids. */
+ * root (#1459). Display only: no bundle, page or route names a view by its label, and the name
+ * and path of a view stay the English machine ids. */
 export function viewLabel(view: ViewName, label: string): string {
   return label;
 }
@@ -112,7 +112,7 @@ export const markdownHref = (
 /** The title of the page of the view `view` of a video on the site with the title `site`: the
  * player has the title of its video (`pageTitle`; the site's title for the list, `video` null),
  * and another view the title of the video and its label `label` (resolved by the caller in the
- * language of its root, #1459; the English label of the view by default). */
+ * language of its root, #1459). */
 export function viewTitle(
   site: string,
   video: Pick<Video, "title"> | null | undefined,
@@ -132,20 +132,16 @@ export const chapterLabel = (index: number, title: string, at: string | null | u
   [chapterNumber(index), at ?? "", title].filter((part) => part !== "").join(" ");
 
 /** Formats the place of a video in a list ("Video 3 of 5"), as the caller resolved it in the
- * language of its root (#1459); the English form by default. */
+ * language of its root (#1459). */
 export type PlaceLabel = (place: string, total: string) => string;
 
 /** Formats the label of the next video's link ("Next: 4. Its title"), as the caller resolved it
- * in the language of its root (#1459); the English form by default. */
+ * in the language of its root (#1459). */
 export type NextLabel = (position: string, title: string) => string;
 
 /** The title block of the video at `index` of `videos`: its title ("3. Its title"; a list of one
  * video has no number), and its sections and its place (`place`, #1459). */
-export function titleOf(
-  videos: readonly Video[],
-  index: number,
-  place: PlaceLabel,
-): { title: string; meta: string } {
+export function titleOf(videos: readonly Video[], index: number, place: PlaceLabel): { title: string; meta: string } {
   const video = videos[index];
   if (video == null) return { title: "", meta: "" };
   const many = videos.length > 1;

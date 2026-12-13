@@ -81,7 +81,7 @@ export const PIXEL_WIDTH = 854;
 export const WHITE: Color = "#FFFFFF";
 /** The colour of a text and a shape that gives none: the theme's `picture.ink` of the video
  * that runs, white outside a run. */
-export const ink = (): Color => engine.ink();
+export const ink = (..._args: Parameters<typeof engine.ink>): ReturnType<typeof engine.ink> => engine.ink();
 export const BLACK: Color = "#000000";
 /** Manim's `YELLOW` (`YELLOW_C`). */
 export const YELLOW: Color = "#F7D96F";
@@ -2532,14 +2532,20 @@ interface EngineMade {
   remover: boolean;
 }
 
-/** The animations that run in JavaScript (`begin`, `interpolate` and `finish` of the class). */
-const drivenAnimations = new WeakSet<Animation>();
+/** The animations that run in JavaScript (`begin`, `interpolate` and `finish` of the class). The
+ * set's operations are arrow properties over the WeakSet, so `isDriven` can be the `has`
+ * operation itself: a WeakSet's own `has` needs its receiver and cannot be handed out bare. */
+const drivenSet = new WeakSet<Animation>();
+const drivenAnimations = {
+  has: (a: Animation): boolean => drivenSet.has(a),
+  add: (a: Animation): void => {
+    drivenSet.add(a);
+  },
+};
 
 /** True when `a` runs in JavaScript: a subclass of `m.Animation` that its class drives, not an
  * engine animation. */
-export function isDriven(a: Animation): boolean {
-  return drivenAnimations.has(a);
-}
+export const isDriven = drivenAnimations.has;
 
 /** The engine animation of the next Animation that is made (see `engineAnimation`). */
 let made: EngineMade | undefined | null;

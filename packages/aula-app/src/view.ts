@@ -16,7 +16,7 @@ import { sceneInfo } from "@beff/aula-core/sampler";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
-import { NARRATORS, NOTICE_BAND_SHARE, type Voice } from "@beff/aula-core";
+import { NARRATORS, NOTICE_BAND_SHARE, type NarrationLanguage, type Voice } from "@beff/aula-core";
 import {
   contentType,
   nextOf,
@@ -28,7 +28,6 @@ import {
   type ViewName,
   fill,
   plural,
-  uiStrings,
   type UiStrings,
 } from "@beff/aula-video";
 import type { RenderLike } from "./render/client.ts";
@@ -37,6 +36,7 @@ import type { Wait } from "./playback.ts";
 import type { Clip, Moment, Player, Transcribed, View } from "./player.ts";
 import { barStep, chapterAt, clock } from "./timeline.ts";
 import { type Shell, SIDE_START, type SideFocus, type SideState, transcriptBlocks } from "./shell.ts";
+
 import { Writes } from "./writes.ts";
 import { browserEdge, type Outside } from "./ui/edge.ts";
 import { find, listen, uiDom } from "./ui/render.ts";
@@ -98,11 +98,7 @@ export function waitText(wait: Wait, strings: UiStrings): string {
 
 /** The state of video second `at` in words, for the tooltip of the seek bar: "Ready" in a ready
  * part, what the build makes in the part that it makes now, else "Not made yet". */
-export function placeState(
-  moment: Pick<Moment, "ready" | "making">,
-  at: number,
-  strings: UiStrings,
-): string {
+export function placeState(moment: Pick<Moment, "ready" | "making">, at: number, strings: UiStrings): string {
   if (readyEnd(moment.ready, at) > at) return strings.place.ready;
   const { making } = moment;
   if (making && making.start <= at && at < making.end) return waitText(making.wait, strings);
@@ -364,8 +360,9 @@ export class Page implements View {
   constructor(
     document: Document,
     outside: Outside,
-    renderer: (() => RenderLike) | null | undefined,
+    renderer: (() => RenderLike) | undefined | null,
     strings: UiStrings,
+    language: NarrationLanguage,
   ) {
     this.strings = strings;
     this.document = document;
@@ -419,7 +416,7 @@ export class Page implements View {
         this.playerFocus.setState(() => ({ target, id }));
       },
     });
-    this.ui = createUi(dom, edge, startState(), this.strings);
+    this.ui = createUi(dom, edge, startState(language), this.strings);
     // A page with no hover is touch until the first pointer says otherwise. A browser that does
     // not allow full screen (an iPhone) has no full screen button.
     this.send({

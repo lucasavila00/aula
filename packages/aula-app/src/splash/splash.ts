@@ -17,7 +17,7 @@ import {
   withVoice,
   type VoicePhase,
 } from "./model.ts";
-import { uiStrings, type UiStrings } from "@beff/aula-video";
+import type { UiStrings } from "@beff/aula-video";
 
 export class Splash {
   private state: SplashState = START;

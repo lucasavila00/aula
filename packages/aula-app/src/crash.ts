@@ -9,7 +9,7 @@
 // on in a broken state.
 
 import type { StackFrame } from "@beff/aula-core/run";
-import { bundleFrames, fill, uiStrings, type UiStrings } from "@beff/aula-video";
+import { bundleFrames, fill, type UiStrings } from "@beff/aula-video";
 
 /** The frames of an error in the browser, each at its place in its script, as the browser gives
  * it. The app maps no frame through a source map. */
@@ -114,12 +114,7 @@ export interface CrashActions {
 
 /** Puts the error screen of `crash` in place of the whole page. Gives the function that writes
  * the report of the block again (after an error that came later). */
-export function showCrash(
-  document: Document,
-  crash: Crash,
-  actions: CrashActions,
-  strings: UiStrings,
-): () => void {
+export function showCrash(document: Document, crash: Crash, actions: CrashActions, strings: UiStrings): () => void {
   const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text: string) => {
     const made = document.createElement(tag);
     made.className = className;

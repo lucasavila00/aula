@@ -66,6 +66,9 @@ const HOSTS: Hosts = {
   voicePt: AULA_VOICE_HOST_PT,
   music: MUSIC_HOST,
   phonon: PHONON_HOST,
+  // The language this built page declares (#1459): the template is an English page, and
+  // `aula site`/`aula web` rewrite it with the language of each root.
+  language: "en",
 };
 
 /** The loading splash (src/splash/): its style, its error script and its markup go into the

@@ -209,8 +209,7 @@ const sq = (q: Point): number => q[0] * q[0] + q[1] * q[1];
 
 /** The centre, radius, start angle and signed angle of an arc, from its points. */
 function arcGeometry(arc: Mobject): { center: Point; radius: number; startAngle: number; angle: number } {
-  const p = (t: number): Point => arc.pointFromProportion(t);
-  const [a, b, c] = [p(0), p(1 / 3), p(2 / 3)];
+  const [a, b, c] = [arc.pointFromProportion(0), arc.pointFromProportion(1 / 3), arc.pointFromProportion(2 / 3)];
   const d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]));
   const center: Point = [
     (sq(a) * (b[1] - c[1]) + sq(b) * (c[1] - a[1]) + sq(c) * (a[1] - b[1])) / d,
@@ -220,7 +219,7 @@ function arcGeometry(arc: Mobject): { center: Point; radius: number; startAngle:
   let angle = 0;
   let prev = at(a);
   for (let i = 1; i <= 64; i++) {
-    const next = at(p(i / 64));
+    const next = at(arc.pointFromProportion(i / 64));
     let step = next - prev;
     while (step > PI) step -= 2 * PI;
     while (step < -PI) step += 2 * PI;
