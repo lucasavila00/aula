@@ -55,7 +55,7 @@ export interface Stage {
   readonly margin: readonly [number, number];
   readonly safeArea: Rect;
   /** The band of the notice of the video at the bottom of the frame; undefined with no notice. */
-  readonly noticeBand: Rect | undefined;
+  readonly noticeBand: Rect | undefined | null;
   /** The bottom quarter of the frame, where the captions and the controls of a player show. */
   readonly captionBand: Rect;
   /** Every text, the chrome too, in the order of the stage. A text narrower than 0.05 units is
@@ -67,7 +67,7 @@ export interface Stage {
   readonly pictures: readonly PictureFact[];
   /** The first two animations (counted from 1) of the play whose objects share a member; undefined
    * when none do, and after a `fadeAll`. */
-  readonly shared: readonly [number, number] | undefined;
+  readonly shared: readonly [number, number] | undefined | null;
   /** The texts and the regions whose box is nearer than `gap` to `box`, in the order of `texts`,
    * then of `regions`. The engine answers on a grid of the boxes. */
   near(box: Rect, gap: number): readonly (TextFact | RegionFact)[];
@@ -95,7 +95,7 @@ export interface ParagraphFacts extends Omit<RawParagraphText, "notes"> {
 /** A chapter on the narrator's clock: its pace (undefined when the narrator did not count its
  * words: an estimate) and each paragraph's clock. */
 export interface TimedChapter extends ChapterFacts {
-  pace: Pace | undefined;
+  pace: Pace | undefined | null;
   /** For each paragraph: the words that the narrator spoke (undefined in an estimate), the seconds
    * of its speech, whether the narrator gave the time of each word, and the second at which each
    * say starts from the start of its cue, and last the end of the speech. */
@@ -107,33 +107,33 @@ export interface TimedChapter extends ChapterFacts {
 export interface VideoFacts {
   id: string;
   place: Location;
-  music: { seed: string; bed: string } | undefined;
+  music: { seed: string; bed: string } | undefined | null;
 }
 
 /** A finding of a rule. The code is the id of the rule, and the severity is the rule's. `at`: the
  * default is the line of the hook (the play, the move, the paragraph or the chapter). */
 export type Report = (finding: {
   message: string;
-  at?: Location | undefined;
-  hint?: string | undefined;
-  related?: readonly (readonly [label: string, at: Location])[] | undefined;
+  at?: Location | undefined | null;
+  hint?: string | undefined | null;
+  related?: readonly (readonly [label: string, at: Location])[] | undefined | null;
 }) => void;
 
 /** The hooks of a rule. Each is optional: a rule gives only the hooks that it needs. */
 export interface Hooks {
   /** The order pass (`aula check`), no clock: after each animation, with the stage at its end. */
-  play?(stage: Stage, report: Report): void;
+  play?: ((stage: Stage, report: Report) => void) | null | undefined;
   /** The order pass: after the last move of each paragraph. */
-  paragraph?(paragraph: ParagraphFacts, chapter: ChapterFacts, report: Report): void;
+  paragraph?: ((paragraph: ParagraphFacts, chapter: ChapterFacts, report: Report) => void) | null | undefined;
   /** The order pass: after the last paragraph of the chapter. */
-  chapter?(chapter: ChapterFacts, report: Report): void;
+  chapter?: ((chapter: ChapterFacts, report: Report) => void) | null | undefined;
   /** The narrator's clock (`aula check`, `timeline`, `preview`, `export`): one call for each move,
    * with its seconds. */
-  timedMove?(move: TimedMove, report: Report): void;
+  timedMove?: ((move: TimedMove, report: Report) => void) | null | undefined;
   /** The narrator's clock: one call for each chapter (not the title card). */
-  timedChapter?(chapter: TimedChapter, report: Report): void;
+  timedChapter?: ((chapter: TimedChapter, report: Report) => void) | null | undefined;
   /** One call for the videos of a checked folder (`aula check <folder>`). */
-  series?(videos: readonly VideoFacts[], report: Report): void;
+  series?: ((videos: readonly VideoFacts[], report: Report) => void) | null | undefined;
 }
 
 /** One style rule. `id` is its code in the findings (`warning[layout-tiny]: …`). `options` are
@@ -141,7 +141,7 @@ export interface Hooks {
 export interface Rule<Options extends object = object> {
   readonly id: string;
   /** The severity of its findings: `"warning"` (the default) or `"error"` (`aula check` fails). */
-  readonly severity?: "error" | "warning";
+  readonly severity?: "error" | "warning" | null | undefined;
   readonly options: Options;
   /** aula calls it one time for each pass of a chapter (the order pass, the clock) and one time for
    * the series hook. A rule that remembers something between two hooks keeps it in the closure. */
@@ -157,7 +157,7 @@ class Findings {
   readonly list: Diagnostic[] = [];
   readonly #seen = new Set<string>();
 
-  add(rule: Rule, finding: Parameters<Report>[0], fallback: Location | undefined): void {
+  add(rule: Rule, finding: Parameters<Report>[0], fallback: Location | undefined | null): void {
     const location = finding.at ?? fallback;
     const key = JSON.stringify([rule.id, finding.message, location]);
     if (this.#seen.has(key)) return;
@@ -166,22 +166,22 @@ class Findings {
       severity: rule.severity ?? "warning",
       code: rule.id,
       message: finding.message,
-      ...(location === undefined ? {} : { location }),
-      ...(finding.hint === undefined ? {} : { hint: finding.hint }),
+      ...(location == null ? {} : { location }),
+      ...(finding.hint == null ? {} : { hint: finding.hint }),
       stack: [],
       related: (finding.related ?? []).map(([label, at]) => ({ label, location: at })),
     });
   }
 
   /** The error of a hook that threw, at `place`. */
-  threw(rule: Rule, hook: string, thrown: unknown, place: Location | undefined): void {
+  threw(rule: Rule, hook: string, thrown: unknown, place: Location | undefined | null): void {
     const why = thrown instanceof Error ? thrown.message : String(thrown);
     const location = place;
     this.list.push({
       severity: "error",
       code: "rule-threw",
       message: `the rule ${rule.id} threw in its ${hook} hook: ${why}`,
-      ...(location === undefined ? {} : { location }),
+      ...(location == null ? {} : { location }),
       hint: "a rule reports its findings and never throws: fix the rule of the kit",
       stack: [],
       related: [],
@@ -194,7 +194,7 @@ class Run {
   readonly findings = new Findings();
   readonly #rules: { rule: Rule; hooks: Hooks }[] = [];
 
-  constructor(ruleSet: RuleSet, place: Location | undefined) {
+  constructor(ruleSet: RuleSet, place: Location | undefined | null) {
     for (const rule of ruleSet) {
       const made = runUserCode(() => rule.create(rule.options));
       if (made._tag === "Left") this.findings.threw(rule, "create", made.left, place);
@@ -204,14 +204,14 @@ class Run {
 
   /** True when a rule has the hook `name`. */
   has(name: keyof Hooks): boolean {
-    return this.#rules.some(({ hooks }) => hooks[name] !== undefined);
+    return this.#rules.some(({ hooks }) => hooks[name] != null);
   }
 
   /** Calls the hook `name` of each rule with `call`, in the order of the rules; `place` is the
    * default place of a finding and the place of a hook that throws. */
-  call(name: keyof Hooks, place: Location | undefined, call: (hooks: Hooks, report: Report) => void): void {
+  call(name: keyof Hooks, place: Location | undefined | null, call: (hooks: Hooks, report: Report) => void): void {
     for (const { rule, hooks } of this.#rules) {
-      if (hooks[name] === undefined) continue;
+      if (hooks[name] == null) continue;
       const report: Report = (finding) => {
         this.findings.add(rule, finding, place);
       };
@@ -225,12 +225,12 @@ class Run {
 
 /** The stage of the last play of `handle`: the engine measures it on the first read. */
 function stageOf(handle: RawChapter): Stage {
-  let facts: StageFacts | undefined;
+  let facts: StageFacts | undefined | null;
   const read = (): StageFacts => (facts ??= handle.stage());
   const at = (k: number): TextFact | RegionFact => {
     const f = read();
     const found = k < f.texts.length ? f.texts[k] : f.regions[k - f.texts.length];
-    if (found === undefined) throw new Error(`the engine gave the fact ${String(k)}, which the stage does not have`);
+    if (found == null) throw new Error(`the engine gave the fact ${String(k)}, which the stage does not have`);
     return found;
   };
   return {
@@ -279,8 +279,7 @@ function stageOf(handle: RawChapter): Stage {
       return handle.textPairs(gap).map(([i, j]): readonly [TextFact, TextFact] => {
         const a = f.texts[i];
         const b = f.texts[j];
-        if (a === undefined || b === undefined)
-          throw new Error("the engine gave a pair of texts that the stage does not have");
+        if (a == null || b == null) throw new Error("the engine gave a pair of texts that the stage does not have");
         return [a, b];
       });
     },
@@ -294,7 +293,7 @@ export class OrderRules {
   readonly #handle: RawChapter;
   readonly #plays: boolean;
 
-  constructor(ruleSet: RuleSet, handle: RawChapter, place: Location | undefined) {
+  constructor(ruleSet: RuleSet, handle: RawChapter, place: Location | undefined | null) {
     this.#run = new Run(ruleSet, place);
     this.#handle = handle;
     this.#plays = this.#run.has("play");
@@ -328,13 +327,13 @@ export class OrderRules {
 export function timedFindings(
   ruleSet: RuleSet,
   moves: readonly TimedMove[],
-  chapter: TimedChapter | undefined,
+  chapter: TimedChapter | undefined | null,
 ): Diagnostic[] {
   const run = new Run(ruleSet, chapter?.place);
   for (const move of moves) {
     run.call("timedMove", move.place, (hooks, report) => hooks.timedMove?.(move, report));
   }
-  if (chapter !== undefined) {
+  if (chapter != null) {
     run.call("timedChapter", chapter.place, (hooks, report) => hooks.timedChapter?.(chapter, report));
   }
   return run.findings.list;

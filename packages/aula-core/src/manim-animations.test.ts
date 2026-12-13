@@ -419,12 +419,12 @@ test("an animation that you write: extend m.Animation or m.TransformAnimation", 
   class Spin extends m.Animation {
     override interpolateMobject(alpha: number): void {
       const start = this.startingMobject;
-      if (start === undefined) return;
+      if (start == null) return;
       this.mobject?.become(start).rotate(this.rateFunc(alpha) * m.PI);
     }
   }
   class Double extends m.TransformAnimation {
-    override createTarget(): m.Mobject | undefined {
+    override createTarget(): m.Mobject | undefined | null {
       return this.mobject?.copy().scale(2);
     }
   }
@@ -462,10 +462,10 @@ test("errors name the animation", () => {
 });
 
 /** The centres of the two squares of #430 on the 15 frames, then at progress 0.5. */
-function pieceCentres(rateFunc?: m.RateFunc): number[][] {
+function pieceCentres(rateFunc?: m.RateFunc | null | undefined): number[][] {
   const src = m.VGroup(m.Square(), m.Square().shift([2, 0]));
   const dst = m.VGroup(m.Circle().shift([3, 0]), m.Circle().shift([5, 0]));
-  const anim = m.FadeTransformPieces(src, dst, rateFunc === undefined ? {} : { rateFunc });
+  const anim = m.FadeTransformPieces(src, dst, rateFunc == null ? {} : { rateFunc });
   anim.begin();
   const out: number[][] = [];
   for (const alpha of [...Array.from({ length: 15 }, (_, k) => (k + 1) / 15), 0.5]) {

@@ -12,7 +12,7 @@ import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 test("the engine memory after 20 chapters is that after 2", { timeout: 120_000 }, () => {
   const c = caseNamed("many-chapters");
-  if (c === undefined) throw new Error("no case many-chapters");
+  if (c == null) throw new Error("no case many-chapters");
   const memory: number[] = [];
   const drawn = draw(
     c.build(20, 0),
@@ -27,7 +27,7 @@ test("the engine memory after 20 chapters is that after 2", { timeout: 120_000 }
 });
 
 test("an object of a run that ended is an error", () => {
-  let kept: m.Mobject | undefined;
+  let kept: m.Mobject | undefined | null;
   const chapter = (id: string, heading: SayTimelineItem) =>
     AulaChapter({
       id,
@@ -62,7 +62,7 @@ test("an object of a run that ended is an error", () => {
 });
 
 test("a run that an error stops also frees its objects", () => {
-  let kept: m.Mobject | undefined;
+  let kept: m.Mobject | undefined | null;
   const chapter = (id: string, heading: SayTimelineItem, fail: boolean) =>
     AulaChapter({
       id,

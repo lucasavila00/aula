@@ -42,7 +42,11 @@ function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] 
 }
 
 /** The seconds that `s.play(make())` takes. */
-function seconds(s: m.Scene, make: () => m.Animation | m.Animation[], opts: { runTime?: number } = {}): string {
+function seconds(
+  s: m.Scene,
+  make: () => m.Animation | m.Animation[],
+  opts: { runTime?: number | null | undefined } = {},
+): string {
   const start = s.time;
   s.play(make(), opts);
   return (s.time - start).toFixed(2);
@@ -53,7 +57,7 @@ test("each animation has Manim CE's default run time", () => {
     const short = m.Text("short");
     const long = m.Text("a sentence of many letters");
     const box = m.Square();
-    const row = (name: string, make: () => m.Animation, opts: { runTime?: number } = {}) => {
+    const row = (name: string, make: () => m.Animation, opts: { runTime?: number | null | undefined } = {}) => {
       log(`${name}: ${seconds(s, make, opts)}`);
     };
     row("Write, 5 glyphs", () => m.Write(short));

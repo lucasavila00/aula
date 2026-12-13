@@ -121,34 +121,33 @@ describe("every state with every event", () => {
               event.type !== "send" || state.kind !== "idle" || after.kind === "running",
             ],
             ["only its own answer ends a job", event.type !== "answer" || event.job === 1 || after === state],
-            ["only an open pool fails", pool.kind === "open" || effect.fail === undefined],
+            ["only an open pool fails", pool.kind === "open" || effect.fail == null],
             [
               "only a worker that did not start fails the pool",
-              effect.fail === undefined || (state.kind === "warming" && after.kind === "dead"),
+              effect.fail == null || (state.kind === "warming" && after.kind === "dead"),
             ],
             [
               "a worker that did not start fails the open pool",
-              pool.kind !== "open" || state.kind !== "warming" || after.kind !== "dead" || effect.fail !== undefined,
+              pool.kind !== "open" || state.kind !== "warming" || after.kind !== "dead" || effect.fail != null,
             ],
             [
               "a failure says the worker did not start",
-              effect.fail === undefined || effect.fail.startsWith("the worker did not start"),
+              effect.fail == null || effect.fail.startsWith("the worker did not start"),
             ],
             ["free only when it becomes idle", effect.free === (after.kind === "idle" && state.kind !== "idle")],
             [
               "stop when it starts to retire",
-              (effect.stop !== undefined) === (after.kind === "retiring" && state.kind !== "retiring"),
+              (effect.stop != null) === (after.kind === "retiring" && state.kind !== "retiring"),
             ],
             [
               "a job ends once: its answer or a loss",
-              (effect.lose !== undefined) ===
+              (effect.lose != null) ===
                 (state.kind === "running" &&
                   (after.kind === "dead" || (after.kind === "retiring" && after.why === "close"))),
             ],
             [
               "no change, no effect",
-              after !== state ||
-                (!effect.free && effect.stop === undefined && effect.lose === undefined && effect.fail === undefined),
+              after !== state || (!effect.free && effect.stop == null && effect.lose == null && effect.fail == null),
             ],
           ];
           for (const [rule, kept] of rules) if (!kept) broken.push(`${name}: ${rule}`);
@@ -212,7 +211,7 @@ function fakeTransport(): {
     ended: () => ends,
     workerOf: (request) => {
       const task = tasks.find((t) => t.request === request);
-      return task === undefined ? -1 : listeners.indexOf(task.listener);
+      return task == null ? -1 : listeners.indexOf(task.listener);
     },
     finish(request, value) {
       const at = tasks.findIndex((t) => t.request === request);
@@ -249,7 +248,7 @@ describe("the pool with fake workers", () => {
     const result = pool.run(TASK, 3);
     await settle();
     const [request] = fake.waiting();
-    if (request === undefined) throw new Error("no task on the worker");
+    if (request == null) throw new Error("no task on the worker");
     fake.finish(request, 6);
     expect(await result).toBe(6);
     expect(fake.started()).toBe(1);
@@ -312,7 +311,7 @@ describe("the pool with fake workers", () => {
     const second = pool.run(TASK, 2);
     await settle();
     const [other, task] = fake.waiting();
-    if (other === undefined || task === undefined) throw new Error("the tasks did not run");
+    if (other == null || task == null) throw new Error("the tasks did not run");
     const otherWorker = fake.workerOf(other);
     const taskWorker = fake.workerOf(task);
     fake.finish(other, 1);
@@ -322,7 +321,7 @@ describe("the pool with fake workers", () => {
     const again = pool.run(TASK, 3);
     await settle();
     const [third] = fake.waiting();
-    if (third === undefined) throw new Error("the task did not run");
+    if (third == null) throw new Error("the task did not run");
     expect(fake.workerOf(third)).toBe(taskWorker);
     expect(taskWorker).not.toBe(otherWorker);
     fake.finish(third, 3);
@@ -338,7 +337,7 @@ describe("the pool with fake workers", () => {
     for (let i = 0; i < 3; i++) {
       await settle();
       const [request] = fake.waiting();
-      if (request === undefined) throw new Error("no task on the worker");
+      if (request == null) throw new Error("no task on the worker");
       order.push(request.arg);
       fake.finish(request, 0);
     }
@@ -361,7 +360,7 @@ describe("the pool with fake workers", () => {
     await expect(second).rejects.toThrow("the cue 7 failed");
     await settle();
     const [request] = fake.waiting().filter((r) => r.arg === 3);
-    if (request === undefined) throw new Error("the third task did not run");
+    if (request == null) throw new Error("the third task did not run");
     fake.finish(request, 6);
     expect(await third).toBe(6);
     expect(fake.started()).toBe(2);
@@ -384,7 +383,7 @@ describe("the pool with fake workers", () => {
     // One worker for the affinity, and one for the other tasks (the size): one task each.
     expect(fake.started()).toBe(2);
     let [one, three] = fake.waiting();
-    if (one === undefined || three === undefined) throw new Error("two tasks must run");
+    if (one == null || three == null) throw new Error("two tasks must run");
     expect([one.arg, three.arg]).toEqual([1, 3]);
     const render = fake.workerOf(one);
     expect(fake.workerOf(three)).not.toBe(render);
@@ -392,14 +391,14 @@ describe("the pool with fake workers", () => {
     fake.finish(one, 2);
     await settle();
     const [two] = fake.waiting().filter((r) => r.arg === 2);
-    if (two === undefined) throw new Error("task 2 must run");
+    if (two == null) throw new Error("task 2 must run");
     expect(fake.workerOf(two)).toBe(render);
     expect(fake.waiting().some((r) => r.arg === 4)).toBe(false);
     fake.finish(two, 4);
     fake.finish(three, 6);
     await settle();
     [three] = fake.waiting();
-    if (three === undefined) throw new Error("task 4 must run");
+    if (three == null) throw new Error("task 4 must run");
     expect(fake.workerOf(three)).not.toBe(render);
     fake.finish(three, 8);
     expect(await Promise.all([...pinned, ...free])).toEqual([2, 4, 6, 8]);
@@ -413,14 +412,14 @@ describe("the pool with fake workers", () => {
     const first = pool.run(TASK, 1, { affinity: "build" });
     await settle();
     const [request] = fake.waiting();
-    if (request === undefined) throw new Error("the task must run");
+    if (request == null) throw new Error("the task must run");
     fake.crash(request, "Uncaught Error: boom");
     await expect(first).rejects.toThrow("the worker stopped (Uncaught Error: boom)");
     expect(fake.started()).toBe(1);
     const second = pool.run(TASK, 2, { affinity: "build" });
     await settle();
     const [again] = fake.waiting();
-    if (again === undefined) throw new Error("the next task must run");
+    if (again == null) throw new Error("the next task must run");
     fake.finish(again, 4);
     expect(await second).toBe(4);
     expect(fake.started()).toBe(2);
@@ -578,7 +577,7 @@ describe("the pool with a free memory", () => {
     expect(fake.started()).toBe(1);
     // A task ends: its worker takes the next task, and 2 workers start for the other 2.
     const [request] = fake.waiting();
-    if (request === undefined) throw new Error("no task runs");
+    if (request == null) throw new Error("no task runs");
     fake.finish(request, Number(request.arg) * 2);
     await settle();
     expect(fake.started()).toBe(3);
@@ -677,14 +676,14 @@ describe("a group of tasks", () => {
     const tasks = [1, 2, 3, 4].map((n) => run(TASK, n));
     await settle();
     const [first] = fake.waiting();
-    if (first === undefined) throw new Error("no task runs");
+    if (first == null) throw new Error("no task runs");
     fake.fail(first, "cue 1 has no sound");
     for (const task of tasks) await expect(task).rejects.toThrow("cue 1 has no sound");
     // The next task starts a new group.
     const later = run(TASK, 5);
     await settle();
     const [request] = fake.waiting().filter((r) => r.arg === 5);
-    if (request === undefined) throw new Error("the next task did not run");
+    if (request == null) throw new Error("the next task did not run");
     fake.finish(request, 10);
     expect(await later).toBe(10);
     await pool.close();
@@ -693,7 +692,7 @@ describe("a group of tasks", () => {
 
 test("an error in the scope of a pool closes it: its workers stop, and it runs no more tasks", async () => {
   const fake = fakeTransport();
-  let kept: Pool | undefined;
+  let kept: Pool | undefined | null;
   const work = async (): Promise<void> => {
     await using pool = createPool(fake.transport, options);
     kept = pool;

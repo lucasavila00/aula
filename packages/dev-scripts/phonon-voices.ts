@@ -26,7 +26,7 @@ interface Row {
 }
 
 const tsv = process.argv[2];
-if (tsv === undefined) throw new Error("give the path of phonon/files.tsv of aula-models");
+if (tsv == null) throw new Error("give the path of phonon/files.tsv of aula-models");
 const rows: Row[] = readFileSync(tsv, "utf8")
   .split("\n")
   .filter((line) => line.trim() !== "" && !line.startsWith("#"))
@@ -35,15 +35,15 @@ const rows: Row[] = readFileSync(tsv, "utf8")
     return { sha256, bytes: Number(bytes), file, source, license };
   });
 /** The row of `file`: of the Hugging Face repository `repo` when one is given. */
-const row = (file: string, repo?: string): Row => {
-  const found = rows.find((r) => r.file === file && (repo === undefined || r.source.includes(`/gradium/${repo}/`)));
-  if (found === undefined) throw new Error(`files.tsv has no ${file}${repo === undefined ? "" : ` of ${repo}`}`);
+const row = (file: string, repo?: string | null | undefined): Row => {
+  const found = rows.find((r) => r.file === file && (repo == null || r.source.includes(`/gradium/${repo}/`)));
+  if (found == null) throw new Error(`files.tsv has no ${file}${repo == null ? "" : ` of ${repo}`}`);
   return found;
 };
 /** The LICENSE row of the license group `license`. */
 const licenseRow = (license: string): Row => {
   const found = rows.find((r) => r.file === "LICENSE" && r.license === license);
-  if (found === undefined) throw new Error(`files.tsv has no LICENSE of ${license}`);
+  if (found == null) throw new Error(`files.tsv has no LICENSE of ${license}`);
   return found;
 };
 
@@ -63,7 +63,7 @@ interface Entry {
 }
 /** True when `value` has the fields of a line of the catalogue. */
 function isEntry(value: unknown): value is Entry {
-  if (typeof value !== "object" || value === null) return false;
+  if (typeof value !== "object" || value == null) return false;
   const fields: Record<string, unknown> = { ...value };
   return ["filename", "name", "voice_id", "locale", "gender", "description"].every(
     (key) => typeof fields[key] === "string",

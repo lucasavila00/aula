@@ -44,7 +44,7 @@ export const LOW_PRIORITY = 10;
 /** The cores of the machine in `/proc/cpuinfo` (Linux): the distinct pairs of `physical id` and
  * `core id`. Undefined when the text has no core ids (another system, or a CPU that does not list
  * them). */
-export function physicalCores(cpuinfo: string): number | undefined {
+export function physicalCores(cpuinfo: string): number | undefined | null {
   const cores = new Set<string>();
   let chip = "0";
   for (const line of cpuinfo.split("\n")) {
@@ -72,7 +72,7 @@ export function nodeTask<F extends (capabilities: TaskCapabilities, arg: never) 
 /** The `workerData` that `nodePool` starts a worker with, written in this process in the
  * same run: the pool reads it as this type, with no check. */
 interface PoolWorkerData {
-  readonly [POOL_WORKER_MARK]?: boolean;
+  readonly [POOL_WORKER_MARK]?: boolean | null | undefined;
 }
 
 /** The pool of this process: at most `size` worker threads (`poolSize` in the CLI), each one only
@@ -83,9 +83,9 @@ export function nodePool(
   capabilities: Capabilities<FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability>,
   size: number,
   entry: URL = POOL_WORKER,
-  cores?: number,
+  cores?: number | null | undefined,
 ): Pool {
-  const data: PoolWorkerData | undefined = workerData;
+  const data: PoolWorkerData | undefined | null = workerData;
   return createPool(
     {
       start(listener) {

@@ -5,7 +5,7 @@ const LOADS: unique symbol = Symbol.for("aula pool test loads");
 // This fixture's own counter on the worker's globalThis: the same symbol across module loads in
 // the process, so the count survives a reload of this module.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the typed view of this fixture's own counter slot
-const store = globalThis as unknown as { [LOADS]: number | undefined };
+const store = globalThis as unknown as { [LOADS]: number | undefined | null };
 const loads = (store[LOADS] ?? 0) + 1;
 store[LOADS] = loads;
 

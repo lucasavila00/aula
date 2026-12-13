@@ -29,7 +29,7 @@ if (process.argv.includes("--check")) {
   const key = componentsCacheKey(files);
   const out = process.env["GITHUB_OUTPUT"];
   const text = `key=${key}\npaths<<END_OF_PATHS\n${outputs.join("\n")}\nEND_OF_PATHS\n`;
-  if (out === undefined) process.stdout.write(text);
+  if (out == null) process.stdout.write(text);
   else appendFileSync(out, text);
   console.log(`${key} from ${String(files.length)} files`);
 }

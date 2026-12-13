@@ -31,9 +31,13 @@ const yamlDoubleQuoted = (text: string): string => `"${text.replaceAll("\\", "\\
  * first): when the video has a notice (`notice`, null for none), a YAML front matter block with
  * its `title` and `notice` before its `#` title (#1346; no notice, no front matter), then per
  * chapter its `##` heading with its number and a paragraph for each paragraph of the chapter. */
-export function videoMarkdown(title: string, chapters: readonly ChapterText[], notice: string | null = null): string {
+export function videoMarkdown(
+  title: string,
+  chapters: readonly ChapterText[],
+  notice: string | null | undefined = null,
+): string {
   const frontMatter =
-    notice === null ? [] : [`---\ntitle: ${yamlDoubleQuoted(title)}\nnotice: ${yamlDoubleQuoted(notice)}\n---`];
+    notice == null ? [] : [`---\ntitle: ${yamlDoubleQuoted(title)}\nnotice: ${yamlDoubleQuoted(notice)}\n---`];
   const parts = [...frontMatter, `# ${escapeMarkdown(title)}`];
   for (const [at, chapter] of chapters.entries()) {
     const paragraphs = chapter.paragraphs.map((paragraph) => escapeMarkdown(paragraphText(paragraph)));
@@ -50,22 +54,20 @@ export function videoMarkdown(title: string, chapters: readonly ChapterText[], n
  * its link. The caller lists only the videos that have the file. */
 export function llmsTxt(
   title: string,
-  videos: readonly { id: string; title: string; notice?: string | null }[],
+  videos: readonly { id: string; title: string; notice?: string | null | undefined }[],
 ): string {
   const notices = videos.map((video) => video.notice ?? null);
   const first = notices[0] ?? null;
-  const shared = first !== null && notices.every((notice) => notice === first) ? first : null;
+  const shared = first != null && notices.every((notice) => notice === first) ? first : null;
   const rows = videos.map(
     (video) =>
       `- [${escapeMarkdown(video.title)}](${encodeURIComponent(video.id)}/index.md)${
-        shared !== null || video.notice === undefined || video.notice === null
+        shared != null || video.notice == null || video.notice == null
           ? ""
           : `: Notice: ${escapeMarkdown(video.notice)}`
       }`,
   );
   const heading =
-    shared === null
-      ? `# ${escapeMarkdown(title)}`
-      : `# ${escapeMarkdown(title)}\n\n> Notice: ${escapeMarkdown(shared)}`;
+    shared == null ? `# ${escapeMarkdown(title)}` : `# ${escapeMarkdown(title)}\n\n> Notice: ${escapeMarkdown(shared)}`;
   return `${heading}\n\n${rows.join("\n")}\n`;
 }

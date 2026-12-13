@@ -285,7 +285,7 @@ export default AulaChapter({
           m.LaggedStart(...tiles.map((t) => m.FadeIn(t)), { lagRatio: 0.25 }),
         );
         const middle = tiles[1];
-        if (middle !== undefined) {
+        if (middle != null) {
           const slot = middle.getCenter();
           s.play(m.FadeOut(middle, { shift: m.mul(m.DOWN, 0.7) }));
           s.play(m.FadeIn(freshTile, { runTime: 0.3 }));
@@ -424,7 +424,7 @@ export default AulaChapter({
         s.play(m.GrowFromCenter(patch));
         loopMarks.forEach((mk, i) => {
           const target = loopPlugs[i + 1];
-          if (target !== undefined) {
+          if (target != null) {
             mk.moveTo([target.getCenter()[0] + 0.3, target.getCenter()[1] + 0.3]);
             s.play(m.FadeIn(mk));
           }

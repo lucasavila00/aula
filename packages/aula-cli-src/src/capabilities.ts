@@ -119,7 +119,7 @@ export type LogCapability = Capability<"log", LogLike>;
 /** The process environment that child processes inherit, the system's temporary folder (the
  * work files of one command), and how many jobs run at once (the available parallelism). */
 interface EnvLike {
-  variables: Readonly<Record<string, string | undefined>>;
+  variables: Readonly<Record<string, string | undefined | null>>;
   temp: string;
   parallelism: number;
 }

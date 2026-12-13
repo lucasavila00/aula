@@ -76,7 +76,7 @@ const FOLDERS = workspaceFolders();
 const BY_NAME = new Map<string, string>(
   FOLDERS.map((folder) => {
     const manifest: unknown = JSON.parse(readFileSync(path.join(ROOT, folder, "package.json"), "utf8"));
-    const name: unknown = typeof manifest === "object" && manifest !== null ? Reflect.get(manifest, "name") : undefined;
+    const name: unknown = typeof manifest === "object" && manifest != null ? Reflect.get(manifest, "name") : undefined;
     return [String(name), folder];
   }),
 );
@@ -85,8 +85,8 @@ const BY_NAME = new Map<string, string>(
 function manifestDependencies(folder: string): string[] {
   const manifest: unknown = JSON.parse(readFileSync(path.join(ROOT, folder, "package.json"), "utf8"));
   const names = ["dependencies", "devDependencies", "peerDependencies"].flatMap((key) => {
-    const table: unknown = typeof manifest === "object" && manifest !== null ? Reflect.get(manifest, key) : undefined;
-    return typeof table === "object" && table !== null ? Object.keys(table) : [];
+    const table: unknown = typeof manifest === "object" && manifest != null ? Reflect.get(manifest, key) : undefined;
+    return typeof table === "object" && table != null ? Object.keys(table) : [];
   });
   return names.flatMap((name) => BY_NAME.get(name) ?? []);
 }
@@ -118,19 +118,19 @@ const OUTSIDE = "(no package)";
 
 /** The workspace package folder that a specifier of `file` names, or null for an npm package,
  * a Node module or a file of the same package. */
-function target(file: string, spec: string, own: string): string | null {
+function target(file: string, spec: string, own: string): string | null | undefined {
   if (spec.startsWith(".")) {
     const resolved = path.relative(ROOT, path.resolve(ROOT, path.dirname(file), spec));
     const found = FOLDERS.filter((f) => resolved === f || resolved.startsWith(`${f}${path.sep}`)).toSorted(
       (a, b) => b.length - a.length,
     )[0];
-    if (found === undefined) return OUTSIDE;
+    if (found == null) return OUTSIDE;
     return found === own ? null : found;
   }
   const parts = spec.split("/");
   const name = spec.startsWith("@") ? parts.slice(0, 2).join("/") : (parts[0] ?? "");
   const found = BY_NAME.get(name);
-  return found === undefined || found === own ? null : found;
+  return found == null || found === own ? null : found;
 }
 
 /** Each import of one workspace package by another: `from -> to (where)`. */
@@ -143,7 +143,7 @@ function edges(): { from: string; to: string; where: string }[] {
     for (const file of sources(from)) {
       for (const spec of specifiers(readFileSync(path.join(ROOT, file), "utf8"))) {
         const to = target(file, spec, from);
-        if (to !== null) out.push({ from, to, where: `${file}: ${spec}` });
+        if (to != null) out.push({ from, to, where: `${file}: ${spec}` });
       }
     }
   }
@@ -151,16 +151,16 @@ function edges(): { from: string; to: string; where: string }[] {
 }
 
 test("each workspace package has a layer", () => {
-  expect(FOLDERS.filter((folder) => LAYERS[folder] === undefined)).toEqual([]);
+  expect(FOLDERS.filter((folder) => LAYERS[folder] == null)).toEqual([]);
 });
 
 test("imports go down only: shells import core, core imports only core, nothing imports tooling", () => {
   const bad = edges().flatMap(({ from, to, where }) => {
     const a = LAYERS[from];
     const b = LAYERS[to];
-    if (a === undefined) return [];
+    if (a == null) return [];
     if (to === OUTSIDE) return a === "tooling" ? [] : [`${where} (a ${a} package imports a file in no package)`];
-    if (b === undefined) return [];
+    if (b == null) return [];
     const allowed =
       MAY_IMPORT[a].includes(b) || (a === "shell" && b === "shell" && (SHELL_BUILDS[from] ?? []).includes(to));
     return allowed ? [] : [`${where} (${a} imports ${b} ${to})`];
@@ -209,8 +209,8 @@ test("no hand-written type mirrors a WIT type", () => {
 /** The module entries of a package: the `.ts` files of the `exports` of its package.json. */
 function entries(folder: string): string[] {
   const manifest: unknown = JSON.parse(readFileSync(path.join(ROOT, folder, "package.json"), "utf8"));
-  const exported: unknown = typeof manifest === "object" && manifest !== null ? Reflect.get(manifest, "exports") : {};
-  return Object.values(typeof exported === "object" && exported !== null ? exported : {})
+  const exported: unknown = typeof manifest === "object" && manifest != null ? Reflect.get(manifest, "exports") : {};
+  return Object.values(typeof exported === "object" && exported != null ? exported : {})
     .filter((file): file is string => typeof file === "string" && file.endsWith(".ts"))
     .map((file) => path.join(folder, file));
 }

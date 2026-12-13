@@ -22,8 +22,8 @@ declare global {
 
 export function controlledNarrator(): void {
   class FakeNarrator extends EventTarget {
-    port: MessagePort | null = null;
-    postMessage({ port }: { port?: MessagePort }): void {
+    port: MessagePort | null | undefined = null;
+    postMessage({ port }: { port?: MessagePort | null | undefined }): void {
       // The page's second message is the weight file: the fake needs no model.
       if (!port) return;
       this.port = port;
@@ -54,13 +54,16 @@ export function controlledNarrator(): void {
   // Each start of the sound: a segment of the clock of the player's worklet where the position
   // moves, from audio time `time`.
   class Watched extends AudioWorkletNode {
-    constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
-      super(context, name, options);
+    constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions | null | undefined) {
+      super(context, name, options ?? undefined);
       if (name !== "aula-player") return;
-      this.port.addEventListener("message", (event: MessageEvent<{ kind: string; moving?: boolean; time: number }>) => {
-        if (event.data.kind !== "segment" || !event.data.moving) return;
-        window.sounds.push(window.performance.now() + Math.max(0, event.data.time - context.currentTime) * 1000);
-      });
+      this.port.addEventListener(
+        "message",
+        (event: MessageEvent<{ kind: string; moving?: boolean | null | undefined; time: number }>) => {
+          if (event.data.kind !== "segment" || !event.data.moving) return;
+          window.sounds.push(window.performance.now() + Math.max(0, event.data.time - context.currentTime) * 1000);
+        },
+      );
     }
   }
   Object.defineProperty(window, "AudioWorkletNode", { value: Watched });

@@ -25,12 +25,12 @@ using tempFolder = mkdtempDisposableSync(join(tmpdir(), "aula-types-"));
 const temp = tempFolder.path;
 
 const tgz = process.env.AULA_TGZ ?? join(temp, "aula.tgz");
-if (process.env.AULA_TGZ === undefined) {
+if (process.env.AULA_TGZ == null) {
   execFileSync("pnpm", ["--filter", "@beff/aula", "build"], { cwd: ROOT, stdio: "inherit" });
   execFileSync("pnpm", ["pack", "--out", tgz], { cwd: AULA, stdio: ["ignore", "ignore", "inherit"] });
 }
 const methodTgz = process.env.METHOD_TGZ ?? join(temp, "aula-method.tgz");
-if (process.env.METHOD_TGZ === undefined) {
+if (process.env.METHOD_TGZ == null) {
   execFileSync("pnpm", ["--filter", "@beff/aula-method", "build"], { cwd: ROOT, stdio: "inherit" });
   execFileSync("pnpm", ["pack", "--out", methodTgz], { cwd: METHOD, stdio: ["ignore", "ignore", "inherit"] });
 }
@@ -63,8 +63,8 @@ function exportsOf(file: string, options: ts.CompilerOptions): Map<string, boole
   const program = ts.createProgram([file], { ...options, noEmit: true });
   const checker = program.getTypeChecker();
   const source = program.getSourceFile(file);
-  const symbol = source === undefined ? undefined : checker.getSymbolAtLocation(source);
-  if (symbol === undefined) throw new Error(`${file} is not a module`);
+  const symbol = source == null ? undefined : checker.getSymbolAtLocation(source);
+  if (symbol == null) throw new Error(`${file} is not a module`);
   const names = new Map<string, boolean>();
   for (const name of checker.getExportsOfModule(symbol)) {
     const target = name.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(name) : name;
@@ -83,7 +83,7 @@ const config = ts.getParsedCommandLineOfConfigFile(
     },
   },
 );
-if (config === undefined) throw new Error("packages/aula/tsconfig.json does not parse");
+if (config == null) throw new Error("packages/aula/tsconfig.json does not parse");
 const source = exportsOf(join(AULA, "src/index.ts"), config.options);
 const dts = exportsOf(join(modules, "@beff/aula/dist/index.d.ts"), {
   module: ts.ModuleKind.NodeNext,
@@ -98,7 +98,7 @@ for (const name of dts.keys()) {
   if (!source.has(name)) problems.push(`dist/index.d.ts exports ${name}, src/index.ts does not`);
 }
 const js: unknown = await import(pathToFileURL(join(modules, "@beff/aula/dist/index.js")).href);
-if (typeof js !== "object" || js === null) throw new Error("dist/index.js is not a module");
+if (typeof js !== "object" || js == null) throw new Error("dist/index.js is not a module");
 const jsNames = new Set(Object.keys(js));
 for (const name of jsNames) {
   if (dts.get(name) !== true) problems.push(`dist/index.js exports ${name}, dist/index.d.ts has no value ${name}`);

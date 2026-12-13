@@ -26,13 +26,13 @@ export const SITE_ASSETS = "aula-assets/";
 export interface Hosts {
   voice: string;
   /** The host of the pt-BR aula-voice weights (#1429), beside the English one. */
-  voicePt?: string;
+  voicePt?: string | null | undefined;
   music: string;
   /** The files of the Phonon voices (#934). */
   phonon: string;
   /** The language of the root of the page (`"pt-BR"`), written by `aula site`/`aula web` from
    * its `aula.json`; absent is English. The page loads the weights of this language. */
-  language?: string;
+  language?: string | null | undefined;
 }
 
 /** The id of the element of the page's HTML that holds its `Hosts` as JSON: `<script

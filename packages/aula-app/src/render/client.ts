@@ -14,7 +14,7 @@ export interface RenderLike {
   post(message: ToRender): void;
   /** Calls `listener` after each task of the render task: with the texture that it made (none
    * for a task that makes none), and whether textures wait to be made. */
-  listen(listener: (made: TextureMade | null, more: boolean) => void): void;
+  listen(listener: (made: TextureMade | null | undefined, more: boolean) => void): void;
 }
 
 /** The render task on `run` (a task on the pool, with its affinity). A task that fails goes up to
@@ -23,10 +23,10 @@ export function renderClient(run: (message: ToRender) => Promise<Rendered>): Ren
   /** A frame paints now. */
   let painting = false;
   /** The last frame that the page asked for while a frame painted. */
-  let next: ToRender | null = null;
+  let next: ToRender | null | undefined = null;
   /** A "texture" task runs now. */
   let making = false;
-  let listener: ((made: TextureMade | null, more: boolean) => void) | null = null;
+  let listener: ((made: TextureMade | null | undefined, more: boolean) => void) | null | undefined = null;
   /** Asks for "texture" tasks while textures wait. */
   const make = async (): Promise<void> => {
     making = true;
@@ -44,8 +44,8 @@ export function renderClient(run: (message: ToRender) => Promise<Rendered>): Ren
   };
   const show = async (message: ToRender): Promise<void> => {
     painting = true;
-    let current: ToRender | null = message;
-    while (current !== null) {
+    let current: ToRender | null | undefined = message;
+    while (current != null) {
       answered(await run(current));
       current = next;
       next = null;

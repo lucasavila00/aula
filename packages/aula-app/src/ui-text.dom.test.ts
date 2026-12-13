@@ -16,7 +16,7 @@ import type { VideoTheme } from "./settings.ts";
 const PORTUGUESE = uiStrings("pt-BR");
 const ENGLISH = uiStrings("en");
 
-let open: TestPage | null = null;
+let open: TestPage | null | undefined = null;
 afterEach(() => {
   open?.root.unmount();
   open = null;

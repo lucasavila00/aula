@@ -212,8 +212,8 @@ test("the mix of a chapter is its music with each sound at its place", () => {
   expect(gain).toBeCloseTo(10 ** (-2 / 20), 6);
   expect([...silent.subarray(0, 4)]).toEqual([0, Math.fround(0.5 * gain), gain, 0]);
   // The music and the sounds at the gain of the mix.
-  const atGain = (xs: Float32Array, add?: number): number[] =>
-    [...xs].map((x) => Math.fround((add === undefined ? x : Math.fround(x + add)) * gain));
+  const atGain = (xs: Float32Array, add?: number | null | undefined): number[] =>
+    [...xs].map((x) => Math.fround((add == null ? x : Math.fround(x + add)) * gain));
   expect(out.length).toBe(music.length);
   expect([...out.subarray(0, RATE)]).toEqual(atGain(music.subarray(0, RATE)));
   expect([...out.subarray(RATE, 2 * RATE)]).toEqual(atGain(music.subarray(RATE, 2 * RATE), 0.25));
@@ -233,7 +233,7 @@ test("an error in the scope of a mixer frees its music in the engine", () => {
   const timeline = { narration, waits: [], clips: [] };
   const sound = [{ at: 0, samples: new Float32Array([0.5]) }];
   for (const bed of [loadMusicBed(stems), null]) {
-    let kept: ChapterMixer | undefined;
+    let kept: ChapterMixer | undefined | null;
     expect(() => {
       using mixer = chapterMixer(bed, timeline, 1, 3, 24_000);
       kept = mixer;

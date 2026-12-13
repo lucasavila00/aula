@@ -12,9 +12,9 @@ export interface SlotOptions {
   wall: number;
   color: m.Color;
   /** The wall height. `null`: 1.9 times the cap height. */
-  depth: number | null;
+  depth: number | null | undefined;
   /** A lower, thinner cap line for "cash" segments. `null`: none. */
-  subCap: number | null;
+  subCap: number | null | undefined;
 }
 
 const SLOT: SlotOptions = {
@@ -37,7 +37,7 @@ const SLOT: SlotOptions = {
  */
 export function Slot(x: number, floor: number, cap: number, unit: number, given: Partial<SlotOptions> = {}) {
   const o = { ...SLOT, ...given };
-  const depth = o.depth === null ? cap * unit * 1.9 : o.depth;
+  const depth = o.depth == null ? cap * unit * 1.9 : o.depth;
   const left = x - o.width / 2.0;
   const right = x + o.width / 2.0;
   const walls = m
@@ -52,7 +52,7 @@ export function Slot(x: number, floor: number, cap: number, unit: number, given:
   const y = floor + cap * unit;
   const capLine = m.Line([left - 0.12, y], [right + 0.12, y]).setStroke(EQUITY, { width: 3.0, opacity: 1.0 });
   const group = m.VGroup(walls, capLine);
-  if (o.subCap !== null) {
+  if (o.subCap != null) {
     const sy = floor + o.subCap * unit;
     group.add(m.Line([left, sy], [right, sy]).setStroke(EQUITY, { width: 1.5, opacity: 1.0 }));
   }
@@ -99,7 +99,7 @@ export function Slot(x: number, floor: number, cap: number, unit: number, given:
         const pieces: [number, number, m.Color][] = [];
         if (kind === "existing") {
           pieces.push([level, level + value, DIM]);
-        } else if (kind === "cash" && s.subCap !== null) {
+        } else if (kind === "cash" && s.subCap != null) {
           const covered = Math.max(Math.min(Math.min(value, s.subCap - cash), s.cap - level), 0.0);
           if (covered > 0.0) {
             pieces.push([level, level + covered, ASSET]);

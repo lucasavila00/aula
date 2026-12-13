@@ -5,7 +5,7 @@
 import type { ParagraphFacts, Rule } from "@beff/aula";
 
 /** The notes of a paragraph of the method, or undefined for another paragraph. */
-function methodNotes(p: ParagraphFacts): { mechanism: string; sources: readonly string[] } | undefined {
+function methodNotes(p: ParagraphFacts): { mechanism: string; sources: readonly string[] } | undefined | null {
   const { mechanism, sources } = p.notes;
   if (typeof mechanism !== "string") return undefined;
   return { mechanism, sources: typeof sources === "string" ? [sources] : (sources ?? []) };

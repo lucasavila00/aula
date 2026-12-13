@@ -6,11 +6,11 @@ import { createContext, use } from "react";
 
 import type { Shell } from "../shell.ts";
 
-export const ShellContext = createContext<Shell | null>(null);
+export const ShellContext = createContext<Shell | null | undefined>(null);
 
 /** The app. A component out of `ShellContext` is an error. */
 export function useShell(): Shell {
   const shell = use(ShellContext);
-  if (shell === null) throw new Error("a component of the page is out of ShellContext");
+  if (shell == null) throw new Error("a component of the page is out of ShellContext");
   return shell;
 }

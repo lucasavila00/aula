@@ -44,15 +44,15 @@ export interface Place {
 export interface Point extends Place {
   readonly outcome: Outcome;
   /** Engine memory above `baseline`, in bytes. */
-  readonly memory?: number;
+  readonly memory?: number | null | undefined;
   /** The most scene bytes of one chapter. */
-  readonly scene?: number;
+  readonly scene?: number | null | undefined;
   /** Seconds of `renderChapter`, all chapters. */
-  readonly seconds?: number;
+  readonly seconds?: number | null | undefined;
   /** Seconds of the three stills of each chapter. */
-  readonly stills?: number;
+  readonly stills?: number | null | undefined;
   /** The peak resident memory of the process, in bytes (no budget). */
-  readonly rss?: number;
+  readonly rss?: number | null | undefined;
 }
 
 /** What a case expects. */
@@ -60,12 +60,12 @@ export interface Expected {
   /** The sizes ×1, ×2, ×4. */
   readonly sizes: readonly [number, number, number];
   /** The lengths ×1, ×2, ×4, for a case with a length. */
-  readonly lengths?: readonly [number, number, number] | undefined;
+  readonly lengths?: readonly [number, number, number] | undefined | null;
   /** The order of the memory and the scene bytes along n and along t. */
-  readonly order: { readonly n: number; readonly t?: number | undefined };
+  readonly order: { readonly n: number; readonly t?: number | undefined | null };
   readonly sceneBudget: number;
   /** The start of the error of the limit, for a (b) case. */
-  readonly limit?: string | undefined;
+  readonly limit?: string | undefined | null;
 }
 
 /** The order of a growth over the last doubling: `log2(at ×4 / at ×2)`, and whether it is judged.
@@ -78,24 +78,24 @@ export interface Order {
 
 /** The orders of a case along one axis. */
 export interface Orders {
-  readonly memory?: Order | undefined;
-  readonly scene?: Order | undefined;
-  readonly seconds?: Order | undefined;
+  readonly memory?: Order | undefined | null;
+  readonly scene?: Order | undefined | null;
+  readonly seconds?: Order | undefined | null;
 }
 
 export interface Verdict {
   readonly n: Orders;
-  readonly t?: Orders | undefined;
+  readonly t?: Orders | undefined | null;
   /** Empty when the case passes. */
   readonly causes: readonly string[];
 }
 
 /** The cause of the failure of `point`, or undefined when it passes. */
-export function pointFailure(point: Point, expected: Expected): string | undefined {
+export function pointFailure(point: Point, expected: Expected): string | undefined | null {
   const at = `(${String(point.n)}, ${String(point.t)})`;
   const { outcome } = point;
   if (point.above) {
-    if (outcome.kind === "diagnostic" && expected.limit !== undefined && outcome.message.includes(expected.limit)) {
+    if (outcome.kind === "diagnostic" && expected.limit != null && outcome.message.includes(expected.limit)) {
       return undefined;
     }
     return `${at} above the limit: ${describe(outcome)}, not the error of the limit`;
@@ -128,16 +128,21 @@ export function describe(outcome: Outcome): string {
 export const mib = (bytes: number): string => `${(bytes / MIB).toFixed(1)} MiB`;
 
 /** The order from `two` (at ×2) to `four` (at ×4) of a measure with the small value `small`. */
-function order(two: number | undefined, four: number | undefined, small: number): Order | undefined {
-  if (two === undefined || four === undefined) return undefined;
+function order(
+  two: number | undefined | null,
+  four: number | undefined | null,
+  small: number,
+): Order | undefined | null {
+  if (two == null || four == null) return undefined;
   // A value of 0 at ×2 (memory equal to the baseline) gives an infinite order when it grows.
   const value = four <= 0 ? 0 : Math.log2(four / Math.max(two, 1e-9));
   return { value, judged: four >= small };
 }
 
 /** The orders from the point `two` to the point `four`. */
-function orders(two: Point | undefined, four: Point | undefined): Orders {
-  const measured = (p: Point | undefined): Point | undefined => (p?.outcome.kind === "ok" ? p : undefined);
+function orders(two: Point | undefined | null, four: Point | undefined | null): Orders {
+  const measured = (p: Point | undefined | null): Point | undefined | null =>
+    p?.outcome.kind === "ok" ? p : undefined;
   const a = measured(two);
   const b = measured(four);
   return {
@@ -148,7 +153,7 @@ function orders(two: Point | undefined, four: Point | undefined): Orders {
 }
 
 /** The causes of a too fast growth along `axis`. */
-function growth(axis: "n" | "t", found: Orders, expected: number | undefined): string[] {
+function growth(axis: "n" | "t", found: Orders, expected: number | undefined | null): string[] {
   const causes: string[] = [];
   const most = (expected ?? 0) + SLACK;
   for (const measure of ["memory", "scene"] as const) {
@@ -167,14 +172,15 @@ function growth(axis: "n" | "t", found: Orders, expected: number | undefined): s
 /** The verdict of a case from its points. */
 export function verdict(points: readonly Point[], expected: Expected): Verdict {
   const t1 = expected.lengths?.[0] ?? 0;
-  const find = (n: number, t: number): Point | undefined => points.find((p) => !p.above && p.n === n && p.t === t);
+  const find = (n: number, t: number): Point | undefined | null =>
+    points.find((p) => !p.above && p.n === n && p.t === t);
   const [n1, n2, n4] = expected.sizes;
   const alongN = orders(find(n2, t1), find(n4, t1));
   const alongT =
-    expected.lengths === undefined ? undefined : orders(find(n1, expected.lengths[1]), find(n1, expected.lengths[2]));
+    expected.lengths == null ? undefined : orders(find(n1, expected.lengths[1]), find(n1, expected.lengths[2]));
   const causes = points.flatMap((p) => pointFailure(p, expected) ?? []);
   causes.push(...growth("n", alongN, expected.order.n));
-  if (alongT !== undefined) causes.push(...growth("t", alongT, expected.order.t));
+  if (alongT != null) causes.push(...growth("t", alongT, expected.order.t));
   return { n: alongN, t: alongT, causes };
 }
 
@@ -183,10 +189,12 @@ const plain = (n: number, t: number): Place => ({ n, t, above: false });
 
 /** The points of a case: `(n, t)`, `(2n, t)`, `(4n, t)`, `(n, 2t)`, `(n, 4t)` and `(4n, 4t)`,
  * or the three sizes for a case with no length; then the point above the limit. */
-export function pointsOf(expected: Expected & { readonly above?: { n: number; t: number } | undefined }): Place[] {
+export function pointsOf(
+  expected: Expected & { readonly above?: { n: number; t: number } | undefined | null },
+): Place[] {
   const [n1, n2, n4] = expected.sizes;
   const all =
-    expected.lengths === undefined
+    expected.lengths == null
       ? [plain(n1, 0), plain(n2, 0), plain(n4, 0)]
       : [
           plain(n1, expected.lengths[0]),
@@ -196,6 +204,6 @@ export function pointsOf(expected: Expected & { readonly above?: { n: number; t:
           plain(n1, expected.lengths[2]),
           plain(n4, expected.lengths[2]),
         ];
-  if (expected.above !== undefined) all.push({ ...plain(expected.above.n, expected.above.t), above: true });
+  if (expected.above != null) all.push({ ...plain(expected.above.n, expected.above.t), above: true });
   return all;
 }
