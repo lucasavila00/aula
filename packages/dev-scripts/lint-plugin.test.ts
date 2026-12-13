@@ -18,13 +18,16 @@
 // reported, wherever it appears; a bare import type (`import("./y")`, no qualifier) is not this
 // pattern.
 //
-// `aula/no-default-parameters` (#1469): a direct default parameter is reported, except the
-// Manim CE API that `m` exports (the surface rooted in a fixture `manim.ts`): its exported
-// functions, the constructor and public methods of its exported classes, and the same shapes
-// written as an exported const, a static assignment or an `Object.assign` callable are clean,
-// while a private helper in the same file and an exported function outside the surface are
-// reported. A default nested in a destructured parameter is reported only for a React
-// component's props in a `.tsx` file, as in q's rule.
+// `aula/no-default-parameters` (#1469): a direct default parameter is reported, except on the
+// public surfaces -- the Manim CE API that `m` exports (the surface rooted in a fixture
+// `manim.ts`) and each published package's entry surface (derived from fixture manifests and
+// re-exports): their exported functions, the constructor and public methods of their exported
+// classes, and the same shapes written as an exported const, a static assignment or an
+// `Object.assign` callable are clean, while a private helper in the same file and an exported
+// function outside the surfaces are reported. An optional (`?`) parameter with no initializer
+// is never reported; with an initializer it follows the same exemption. A default nested in a
+// destructured parameter is reported only for a React component's props in a `.tsx` file, as
+// in q's rule.
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -973,6 +976,38 @@ test("the `bin` entry of a published CLI package is derived from its source pack
   const other = exportedDefaulted("other");
   const otherFile = path.join(cwd, "packages/broken/src/other.ts");
   expect(defaults(cwd, otherFile).run([other.declaration], [other.fn])).toHaveLength(1);
+});
+
+test("an optional (?) parameter with no initializer is not reported, on or off the public surface", async () => {
+  await using folder = await manimTree("Circle");
+  const cwd = folder.path;
+  const circle = fake("FunctionDeclaration", {
+    id: id("Circle"),
+    params: [fake("Identifier", { name: "opts", optional: true })],
+  });
+  const circleExport = fake("ExportNamedDeclaration", { declaration: circle });
+  circle.parent = circleExport;
+  const helper = fake("FunctionDeclaration", {
+    id: id("helper"),
+    params: [fake("Identifier", { name: "opts", optional: true })],
+  });
+  expect(defaults(cwd, engineFile(cwd)).run([circleExport, helper], [circle])).toEqual([]);
+  expect(defaults(cwd, engineFile(cwd)).run([circleExport, helper], [helper])).toEqual([]);
+  const internalFile = path.join(cwd, "packages/aula-video/src/node.ts");
+  expect(defaults(cwd, internalFile).run([circleExport, helper], [circle])).toEqual([]);
+});
+
+test("an optional (?) parameter with an initializer keeps its default on the public surface and is reported off it", async () => {
+  await using folder = await manimTree("Circle");
+  const cwd = folder.path;
+  const optionalDefault = (name: string): FakeNode =>
+    fake("AssignmentPattern", { left: fake("Identifier", { name, optional: true }), right: literal(1) });
+  const circle = fake("FunctionDeclaration", { id: id("Circle"), params: [optionalDefault("radius")] });
+  const circleExport = fake("ExportNamedDeclaration", { declaration: circle });
+  circle.parent = circleExport;
+  const helper = fake("FunctionDeclaration", { id: id("helper"), params: [optionalDefault("x")] });
+  expect(defaults(cwd, engineFile(cwd)).run([circleExport, helper], [circle])).toEqual([]);
+  expect(defaults(cwd, engineFile(cwd)).run([circleExport, helper], [helper])).toHaveLength(1);
 });
 
 test("a default nested in a destructured parameter is reported only for a React component's props, as in q's rule", async () => {
