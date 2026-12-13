@@ -63,7 +63,7 @@ function swallows(node: Node | undefined): boolean {
   return statements.length === 1 && only.type === "ReturnStatement" && nothing(only.argument);
 }
 
-export default {
+const plugin = {
   meta: { name: "aula" },
   rules: {
     "no-catch": {
@@ -114,3 +114,4 @@ export default {
     },
   },
 };
+export default plugin;

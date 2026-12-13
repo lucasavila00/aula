@@ -3,7 +3,7 @@
 // no service worker (#1315: a page that is not isolated shows the error screen and plays nothing).
 // isolation.spec.ts and voices-site.spec.ts use their own server with no headers, to check that
 // error and the service worker of a static host.
-export default {
+const config = {
   appType: "mpa",
   preview: {
     headers: {
@@ -13,3 +13,4 @@ export default {
     },
   },
 };
+export default config;

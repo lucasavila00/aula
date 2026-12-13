@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 
 import { uiStrings } from "@beff/aula-video";
+import { placeLabel, placeState, seekText, waitText } from "./view.ts";
 
 const PORTUGUESE = uiStrings("pt-BR");
-import { placeLabel, placeState, seekText, waitText } from "./view.ts";
 
 describe("the seek bar in words (#1025)", () => {
   const moment = {
