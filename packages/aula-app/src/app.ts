@@ -21,13 +21,11 @@
 
 import { Capabilities } from "@beff/diy";
 
-import type { Voice } from "@beff/aula-core";
-import type { BuildCapability, VoiceChoice } from "@beff/aula-video";
+import type { NarrationLanguage, Voice } from "@beff/aula-core";
 import { type BuildPort, buildClient } from "./build/client.ts";
 import type { AudioCapability, FilesModule } from "./capabilities.ts";
 import { type Crash, showCrash, showStale } from "./crash.ts";
-import type { NarrationLanguage } from "@beff/aula-core";
-import { uiStrings, type UiStrings } from "@beff/aula-video";
+import { type BuildCapability, type VoiceChoice, uiStrings, type UiStrings } from "@beff/aula-video";
 import { markup } from "./markup.ts";
 import type { Shell } from "./shell.ts";
 import { bugReport } from "./report.ts";

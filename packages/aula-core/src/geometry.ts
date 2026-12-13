@@ -37,8 +37,11 @@ import {
   sub,
   wrap,
   wrong,
+  type Color,
+  type Point,
+  type Points,
+  type StyleOptions,
 } from "./engine.ts";
-import type { Color, Point, Points, StyleOptions } from "./engine.ts";
 import { Matrix, type MatrixMobject } from "./tables.ts";
 
 // --- point helpers ---------------------------------------------------------------------
