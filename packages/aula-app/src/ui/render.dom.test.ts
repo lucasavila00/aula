@@ -1,7 +1,9 @@
 import type { Voice } from "@beff/aula-core";
 import { beforeEach, expect, test } from "vitest";
 
-import { AULA_LINK_NAME, AULA_URL, MARKUP } from "../markup.ts";
+import { uiStrings } from "@beff/aula-video";
+
+import { AULA_URL, markup } from "../markup.ts";
 import type { KeptCaptions } from "../parsers.ts";
 import { type Choices, VIDEO, viewer } from "../settings.ts";
 import { Writes } from "../writes.ts";
@@ -13,18 +15,21 @@ import { start, type UiEvent, type UiState } from "./state.ts";
 // of the voices and the Info dialog are React (src/pages/settings.tsx), and their tests are in
 // src/pages/settings.dom.test.ts.
 
+const ENGLISH = uiStrings("en");
+const AULA_LINK_NAME = ENGLISH.controls.aulaLink;
+
 let dom: UiDom;
 beforeEach(() => {
-  document.body.innerHTML = MARKUP;
+  document.body.innerHTML = markup(ENGLISH);
   dom = uiDom(document.body);
 });
 
 /** The start state with `change`. */
-const state = (change: Partial<UiState>): UiState => ({ ...start(), ...change });
+const state = (change: Partial<UiState>): UiState => ({ ...start("en"), ...change });
 
 /** The start state with the choices `choices`. */
 const choosing = (choices: Partial<Choices>, change: Partial<UiState> = {}): UiState =>
-  state({ settings: { ...start().settings, ...choices }, ...change });
+  state({ settings: { ...start("en").settings, ...choices }, ...change });
 
 /** The start state with the viewer's captions `captions`. */
 const captioned = (captions: KeptCaptions): UiState => choosing({ captions: viewer(captions) });
@@ -43,7 +48,7 @@ const onMaeve = (picked: Voice | null, change: Partial<UiState> = {}): UiState =
   return choosing(
     { narrator: picked === null ? VIDEO : viewer(picked) },
     {
-      videoValues: { ...start().videoValues, narrator: "phonon/maeve" },
+      videoValues: { ...start("en").videoValues, narrator: "phonon/maeve" },
       video: { name: "voice-phonon", theme },
       ...change,
     },
@@ -52,20 +57,20 @@ const onMaeve = (picked: Voice | null, change: Partial<UiState> = {}): UiState =
 
 test("the captions off, small: the button is not pressed, and the line is small; on, large: pressed, and the line is large", () => {
   const writes = new Writes();
-  render(dom, captioned({ on: false, size: "small" }), writes);
+  render(dom, captioned({ on: false, size: "small" }), writes, ENGLISH);
   expect(dom.captions.getAttribute("aria-pressed")).toBe("false");
   expect(dom.captionLine.getAttribute("data-size")).toBe("small");
-  render(dom, captioned({ on: true, size: "large" }), writes);
+  render(dom, captioned({ on: true, size: "large" }), writes, ENGLISH);
   expect(dom.captions.getAttribute("aria-pressed")).toBe("true");
   expect(dom.captionLine.getAttribute("data-size")).toBe("large");
 });
 
 test("the mute button is pressed while muted, and the slider shows the volume", () => {
   const writes = new Writes();
-  render(dom, start(), writes);
+  render(dom, start("en"), writes, ENGLISH);
   expect(dom.mute.getAttribute("aria-pressed")).toBe("false");
   expect(dom.volume.value).toBe("1");
-  render(dom, state({ muted: true, volume: 0.35 }), writes);
+  render(dom, state({ muted: true, volume: 0.35 }), writes, ENGLISH);
   expect(dom.mute.getAttribute("aria-pressed")).toBe("true");
   expect(dom.volume.value).toBe("0.35");
 });
@@ -129,7 +134,7 @@ test("Down and Up on the settings button are events, with no scroll of the page;
 
 test("the banner names the recommended voice and the picked voice, with its two buttons", () => {
   const writes = new Writes();
-  render(dom, onMaeve("aula/aula"), writes);
+  render(dom, onMaeve("aula/aula"), writes, ENGLISH);
   expect(dom.banner.box.hidden).toBe(false);
   expect(dom.banner.box.getAttribute("role")).toBe("status");
   expect(dom.banner.text.textContent).toBe("This video recommends Maeve. You hear aula-voice.");
@@ -141,21 +146,21 @@ test("the banner names the recommended voice and the picked voice, with its two 
   expect(dom.banner.keep.textContent).toBe("Keep aula-voice");
   // The banner does not take the focus.
   expect(dom.banner.box.contains(document.activeElement)).toBe(false);
-  render(dom, onMaeve("aula/aula", { answered: ["voice-phonon"] }), writes);
+  render(dom, onMaeve("aula/aula", { answered: ["voice-phonon"] }), writes, ENGLISH);
   expect(dom.banner.box.hidden).toBe(true);
 });
 
 test("the toast shows its text, and is empty with none", () => {
   const writes = new Writes();
-  render(dom, state({ toast: { id: 1, text: "The voice Hugh did not load: x: HTTP 404" } }), writes);
+  render(dom, state({ toast: { id: 1, text: "The voice Hugh did not load: x: HTTP 404" } }), writes, ENGLISH);
   expect(dom.toast.textContent).toBe("The voice Hugh did not load: x: HTTP 404");
   expect(dom.toast.getAttribute("role")).toBe("alert");
-  render(dom, state({}), writes);
+  render(dom, state({}), writes, ENGLISH);
   expect(dom.toast.textContent).toBe("");
 });
 
 test("a click on the banner or on 'Cancel' is an event", () => {
-  render(dom, onMaeve("aula/aula"), new Writes());
+  render(dom, onMaeve("aula/aula"), new Writes(), ENGLISH);
   const events: UiEvent[] = [];
   listen(
     dom,
@@ -174,39 +179,39 @@ test("a click on the banner or on 'Cancel' is an event", () => {
 
 /** The state of a video that plays, with `changes` to its controls. */
 const playingWith = (changes: Partial<UiState["controls"]> = {}): UiState => {
-  const base = start();
+  const base = start("en");
   return { ...base, chosen: true, controls: { ...base.controls, playing: true, ...changes } };
 };
 
 test("the player shows or hides its controls from the state, and names the kind of its input", () => {
   const writes = new Writes();
-  render(dom, start(), writes);
+  render(dom, start("en"), writes, ENGLISH);
   expect(dom.player.getAttribute("data-controls")).toBe("shown");
   expect(dom.player.getAttribute("data-input")).toBe("mouse");
-  render(dom, playingWith({ input: "touch" }), writes);
+  render(dom, playingWith({ input: "touch" }), writes, ENGLISH);
   expect(dom.player.getAttribute("data-controls")).toBe("hidden");
   expect(dom.player.getAttribute("data-input")).toBe("touch");
-  render(dom, playingWith({ input: "touch", awake: true, until: 3000, timer: true }), writes);
+  render(dom, playingWith({ input: "touch", awake: true, until: 3000, timer: true }), writes, ENGLISH);
   expect(dom.player.getAttribute("data-controls")).toBe("shown");
 });
 
 test("a move of the mouse while the controls show writes nothing to the DOM", () => {
   const writes = new Writes();
-  render(dom, playingWith({ awake: true, until: 3000, timer: true }), writes);
+  render(dom, playingWith({ awake: true, until: 3000, timer: true }), writes, ENGLISH);
   const observer = new MutationObserver(() => undefined);
   observer.observe(document.body, { subtree: true, attributes: true, childList: true, characterData: true });
   for (let at = 100; at < 2000; at += 100)
-    render(dom, playingWith({ awake: true, until: at + 3000, timer: true }), writes);
+    render(dom, playingWith({ awake: true, until: at + 3000, timer: true }), writes, ENGLISH);
   expect(observer.takeRecords()).toEqual([]);
   observer.disconnect();
 });
 
 test("the center buttons work once a video is chosen; the full screen button shows only where the browser has the API", () => {
   const writes = new Writes();
-  render(dom, start(), writes);
+  render(dom, start("en"), writes, ENGLISH);
   expect([dom.centerPlay.disabled, dom.back.disabled, dom.forward.disabled]).toEqual([true, true, true]);
   expect(dom.fullscreen.hidden).toBe(true);
-  render(dom, state({ chosen: true, canFullscreen: true }), writes);
+  render(dom, state({ chosen: true, canFullscreen: true }), writes, ENGLISH);
   expect([dom.centerPlay.disabled, dom.back.disabled, dom.forward.disabled]).toEqual([false, false, false]);
   expect(dom.fullscreen.hidden).toBe(false);
 });
@@ -272,7 +277,7 @@ test("the aula link of the bar opens the aula repository in a new tab, between t
 });
 
 test("a click, a key and a right-click on the aula link are the link's own", () => {
-  render(dom, state({ chosen: true }), new Writes());
+  render(dom, state({ chosen: true }), new Writes(), ENGLISH);
   const events: UiEvent[] = [];
   listen(
     dom,
@@ -301,7 +306,7 @@ test("a click, a key and a right-click on the aula link are the link's own", () 
 });
 
 test("a click on the picture or on a center button is an event", () => {
-  render(dom, state({ chosen: true }), new Writes());
+  render(dom, state({ chosen: true }), new Writes(), ENGLISH);
   const events: UiEvent[] = [];
   listen(
     dom,
@@ -384,10 +389,10 @@ test("a missing element of the UI is an error", () => {
 test("the mode of the page is the `data-mode` of the root (#1214)", () => {
   const writes = new Writes();
   const root = document.documentElement;
-  const dark = { videoValues: { ...start().videoValues, mode: "dark" as const } };
-  render(dom, choosing({}, dark), writes);
+  const dark = { videoValues: { ...start("en").videoValues, mode: "dark" as const } };
+  render(dom, choosing({}, dark), writes, ENGLISH);
   expect(root.getAttribute("data-mode")).toBe("dark");
-  render(dom, choosing({ mode: viewer("light") }, dark), writes);
+  render(dom, choosing({ mode: viewer("light") }, dark), writes, ENGLISH);
   expect(root.getAttribute("data-mode")).toBe("light");
   const theme = {
     narrator: "aula/aula",
@@ -397,7 +402,12 @@ test("the mode of the page is the `data-mode` of the root (#1214)", () => {
     page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
     background: "#F6F1E7",
   } as const;
-  render(dom, choosing({ mode: viewer("light") }, { ...dark, video: { name: "night", theme }, look: theme }), writes);
+  render(
+    dom,
+    choosing({ mode: viewer("light") }, { ...dark, video: { name: "night", theme }, look: theme }),
+    writes,
+    ENGLISH,
+  );
   expect(root.getAttribute("data-mode")).toBe("dark");
 });
 
@@ -407,7 +417,7 @@ test("the page takes the accent of the theme of the video in its mode, and the p
   const accent = () => root.style.getPropertyValue("--aula-accent");
   const stage = () => dom.player.style.getPropertyValue("--aula-stage");
   // Before the build loads a video, app.css has the colours.
-  render(dom, choosing({}), writes);
+  render(dom, choosing({}), writes, ENGLISH);
   expect([accent(), stage()]).toEqual(["", ""]);
   const look = {
     narrator: "aula/aula",
@@ -418,11 +428,11 @@ test("the page takes the accent of the theme of the video in its mode, and the p
     background: "#F6F1E7",
   } as const;
   const loaded = { video: { name: "paper", theme: look }, look };
-  render(dom, choosing({ mode: viewer("light") }, loaded), writes);
+  render(dom, choosing({ mode: viewer("light") }, loaded), writes, ENGLISH);
   expect([root.getAttribute("data-mode"), accent(), stage()]).toEqual(["light", "#B4432C", "#F6F1E7"]);
   // The picture keeps its colour in the dark mode; the accent follows the mode.
-  render(dom, choosing({ mode: viewer("dark") }, loaded), writes);
+  render(dom, choosing({ mode: viewer("dark") }, loaded), writes, ENGLISH);
   expect([root.getAttribute("data-mode"), accent(), stage()]).toEqual(["dark", "#F0A080", "#F6F1E7"]);
-  render(dom, choosing({}), writes);
+  render(dom, choosing({}), writes, ENGLISH);
   expect([accent(), stage()]).toEqual(["", ""]);
 });

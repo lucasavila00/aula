@@ -125,7 +125,7 @@ import type {
   TimelineChapter,
 } from "@beff/aula-video";
 import { NOT_LISTED_CODE, readyEnd, readyParts, type Span } from "@beff/aula-video";
-import { uiStrings, type UiStrings } from "@beff/aula-video";
+import type { UiStrings } from "@beff/aula-video";
 import type { AudioCapability } from "./capabilities.ts";
 import { feed } from "./feed.ts";
 import type { VoiceLoad } from "./narrator/voice-load.ts";
@@ -429,11 +429,7 @@ interface Segment {
   speed: number;
 }
 
-export function createPlayer(
-  capabilities: PlayerCapabilities,
-  view: View,
-  strings: UiStrings = uiStrings("en"),
-): Player {
+export function createPlayer(capabilities: PlayerCapabilities, view: View, strings: UiStrings): Player {
   let video: Video | null = null;
   /** The state of the player: only `dispatch` changes it. */
   let state: State = IDLE;

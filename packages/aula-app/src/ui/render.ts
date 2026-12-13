@@ -9,7 +9,7 @@
 import { NARRATORS } from "@beff/aula-core";
 
 import type { Writes } from "../writes.ts";
-import { fill, uiStrings, type UiStrings } from "@beff/aula-video";
+import { fill, type UiStrings } from "@beff/aula-video";
 import {
   banner,
   controlsShown,
@@ -132,7 +132,7 @@ function paintBanner(writes: Writes, dom: UiDom["banner"], shown: ReturnType<typ
  * which React shows), the mode and colours of the page, the captions button, the size and
  * the colours of the caption line, the mute button and the volume slider, the context
  * menu at its point, the banner and the toast, and the controls over the picture. */
-export function render(dom: UiDom, state: UiState, writes: Writes, strings: UiStrings = uiStrings("en")): void {
+export function render(dom: UiDom, state: UiState, writes: Writes, strings: UiStrings): void {
   writes.attribute(dom.settings, "aria-expanded", String(state.menu.open));
   const root = dom.player.ownerDocument.documentElement;
   writes.attribute(root, "data-mode", pageMode(state));

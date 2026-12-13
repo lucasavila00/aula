@@ -11,7 +11,7 @@
 import type { StackFrame } from "@beff/aula-core/run";
 import { bundleFrames } from "@beff/aula-video";
 
-import { fill, uiStrings, type UiStrings } from "@beff/aula-video";
+import { fill, type UiStrings } from "@beff/aula-video";
 
 /** The frames of an error in the browser, each at its place in its script, as the browser gives
  * it. The app maps no frame through a source map. */
@@ -85,7 +85,7 @@ export function workerCrash(
  * decode as the shape this build reads (a copy of another build, from the browser's cache), so
  * the page's files do not match. Reloading fetches a fresh `index.html`, which names this build's
  * files. It is not the error screen: there is no error to report. */
-export function showStale(document: Document, actions: { reload(): void }, strings: UiStrings = uiStrings("en")): void {
+export function showStale(document: Document, actions: { reload(): void }, strings: UiStrings): void {
   const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text: string) => {
     const made = document.createElement(tag);
     made.className = className;
@@ -116,12 +116,7 @@ export interface CrashActions {
 
 /** Puts the error screen of `crash` in place of the whole page. Gives the function that writes
  * the report of the block again (after an error that came later). */
-export function showCrash(
-  document: Document,
-  crash: Crash,
-  actions: CrashActions,
-  strings: UiStrings = uiStrings("en"),
-): () => void {
+export function showCrash(document: Document, crash: Crash, actions: CrashActions, strings: UiStrings): () => void {
   const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text: string) => {
     const made = document.createElement(tag);
     made.className = className;

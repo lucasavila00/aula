@@ -4,6 +4,8 @@
 // copy that is kept by its URL cannot be old. The CLI keeps the files in its cache with the same
 // layout (`<cache>/<sha256>/<file>`, node.ts), and `aula web` serves them at `SITE_ASSETS`.
 
+import type { NarrationLanguage } from "@beff/aula-core";
+
 /** A pinned file: its name on the host, its size and its SHA-256. */
 export interface AssetFile {
   path: string;
@@ -30,9 +32,10 @@ export interface Hosts {
   music: string;
   /** The files of the Phonon voices (#934). */
   phonon: string;
-  /** The language of the root of the page (`"pt-BR"`), written by `aula site`/`aula web` from
-   * its `aula.json`; absent is English. The page loads the weights of this language. */
-  language?: string;
+  /** The language of the root of the page, written by `aula site`/`aula web` from its
+   * `aula.json` (required there since #1449): declared data, never assumed. The page loads the
+   * weights and the text of this language. */
+  language: NarrationLanguage;
 }
 
 /** The id of the element of the page's HTML that holds its `Hosts` as JSON: `<script

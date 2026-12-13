@@ -52,7 +52,6 @@ test("the resolver: exact tag, then base subtag, then English; unknown languages
   expect(uiStrings("es-419").language).toBe("en");
   expect(uiStrings("es-419").splash.loadingAula).toBe("Loading aula…");
   expect(uiStrings("de").controls.settings).toBe("Settings");
-  expect(uiStrings(undefined).language).toBe("en");
 });
 
 test("a missing key or plural form falls back to the English text", () => {

@@ -12,6 +12,7 @@ import type {
   Subtitle,
 } from "@beff/aula-video";
 import { NOT_LISTED_CODE } from "@beff/aula-video";
+import { uiStrings } from "@beff/aula-video";
 import type { AudioCapability } from "./capabilities.ts";
 import { type Clip, createPlayer, type Moment, type View } from "./player.ts";
 import type { WakeCapability } from "./wake.ts";
@@ -356,7 +357,7 @@ function setup() {
       );
     },
   };
-  const player = createPlayer(capabilities, view);
+  const player = createPlayer(capabilities, view, uiStrings("en"));
   /** The build's next state. */
   const publish = (state: BuildState): void => {
     watcher?.changed(state);

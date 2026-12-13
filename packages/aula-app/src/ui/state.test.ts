@@ -2,6 +2,7 @@ import { MUSIC_MIX } from "@beff/aula-narration";
 import { expect, test } from "vitest";
 
 import type { Voice } from "@beff/aula-core";
+import { uiStrings } from "@beff/aula-video";
 
 import { type Choice, type Speed, VIDEO, type VideoTheme, viewer } from "../settings.ts";
 import {
@@ -22,12 +23,13 @@ import {
   type Step,
   type TabKey,
   TURN_MS,
-  TURN_TEXT,
   tuning,
   type UiEvent,
   type UiState,
   voiceChoice,
 } from "./state.ts";
+
+const TURN_TEXT = uiStrings("en").toast.turnDevice;
 
 const KEEP: Effect[] = [{ kind: "keep", setting: "captions" }];
 const KEEP_NARRATOR: Effect = { kind: "keep", setting: "narrator" };
@@ -56,7 +58,7 @@ const key = (name: Extract<UiEvent, { type: "menu key" }>["key"], at: ItemId | n
 
 /** The start state after the kept settings: the menu has a Narrator row. */
 const twoVoices = (): UiState =>
-  reduce(start(), {
+  reduce(start("en"), {
     type: "kept",
     settings: {
       narrator: VIDEO,
@@ -103,7 +105,7 @@ const themeOf = (narrator: Voice | null): VideoTheme | null =>
 /** The state of an isolated page on examples/voice-phonon (it recommends Maeve), with the kept
  * narrator `narrator`. */
 const onMaeve = (narrator?: Choice<Voice>): UiState =>
-  after(start(), kept(narrator), { type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") }).state;
+  after(start("en"), kept(narrator), { type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") }).state;
 
 /** The id of the pick that downloads in `state`. */
 const pickId = (state: UiState): number => {
@@ -112,7 +114,7 @@ const pickId = (state: UiState): number => {
 };
 
 test("the start state: the menu closed, each setting at the video's value (the captions on at medium size, the speed 1, aula-voice), the sound on at full volume, no dialog and no context menu, the controls shown, the Chapters tab selected", () => {
-  expect(start()).toEqual({
+  expect(start("en")).toEqual({
     menu: { open: false },
     settings: {
       narrator: VIDEO,
@@ -165,7 +167,7 @@ test("the start state: the menu closed, each setting at the video's value (the c
 });
 
 test("the captions button turns the captions off and on; each click keeps the setting as the viewer's value", () => {
-  const off = after(start(), { type: "captions click" });
+  const off = after(start("en"), { type: "captions click" });
   expect(setting(off.state, "captions")).toEqual({ on: false, size: "medium" });
   expect(off.state.settings.captions).toEqual(viewer({ on: false, size: "medium" }));
   expect(off.effects).toEqual([KEEP]);
@@ -176,23 +178,23 @@ test("the captions button turns the captions off and on; each click keeps the se
 });
 
 test("the button and 'Show' of the menu are one setting: each changes what the other shows", () => {
-  const { state, effects } = after(start(), { type: "menu click", item: "show:off" });
+  const { state, effects } = after(start("en"), { type: "menu click", item: "show:off" });
   expect(setting(state, "captions").on).toBe(false);
   expect(effects).toEqual([KEEP]);
   // The button after "Off" of the menu turns them on.
   expect(setting(reduce(state, { type: "captions click" }).state, "captions").on).toBe(true);
   // "On" of the menu after the button.
-  const on = after(start(), { type: "captions click" }, { type: "menu click", item: "show:on" });
+  const on = after(start("en"), { type: "captions click" }, { type: "menu click", item: "show:on" });
   expect(on.state).toEqual({
-    ...start(),
-    settings: { ...start().settings, captions: viewer({ on: true, size: "medium" }) },
+    ...start("en"),
+    settings: { ...start("en").settings, captions: viewer({ on: true, size: "medium" }) },
   });
   expect(on.effects).toEqual([KEEP, KEEP]);
 });
 
 test("the Highlight spoken word submenu: On and Off are the viewer's value, and 'Auto: the video's value' the video's; each is kept", () => {
   const keep = [{ kind: "keep", setting: "captionWords" }];
-  const on = after(start(), { type: "menu click", item: "words" }, { type: "menu click", item: "words:on" });
+  const on = after(start("en"), { type: "menu click", item: "words" }, { type: "menu click", item: "words:on" });
   expect(on.state.settings.captionWords).toEqual(viewer(true));
   expect(setting(on.state, "captionWords")).toBe(true);
   expect(on.effects.at(-1)).toEqual(keep);
@@ -206,7 +208,7 @@ test("the Highlight spoken word submenu: On and Off are the viewer's value, and 
 
 test("the Caption colours submenu (#1159): a pick is the viewer's value, the reset the video's; it is kept; it opens on its checked item", () => {
   const yellow = after(
-    start(),
+    start("en"),
     { type: "menu click", item: "colors" },
     { type: "menu click", item: "colors:yellow-on-dark" },
   );
@@ -219,7 +221,7 @@ test("the Caption colours submenu (#1159): a pick is the viewer's value, the res
 });
 
 test("a pick of a size sets the size, and shows the captions", () => {
-  const { state, effects } = after(start(), { type: "captions click" }, { type: "menu click", item: "size:large" });
+  const { state, effects } = after(start("en"), { type: "captions click" }, { type: "menu click", item: "size:large" });
   expect(setting(state, "captions")).toEqual({ on: true, size: "large" });
   expect(effects).toEqual([KEEP, KEEP]);
   // "Off" keeps the size.
@@ -254,8 +256,8 @@ test("the keyboard alone opens the menu, turns the captions off there and closes
 });
 
 test("items: none while the menu is closed; the rows of the main panel, with the Narrator row; the Advanced submenu; the submenus", () => {
-  expect(items(start())).toEqual([]);
-  expect(items(reduce(start(), { type: "settings click" }).state)).toEqual([
+  expect(items(start("en"))).toEqual([]);
+  expect(items(reduce(start("en"), { type: "settings click" }).state)).toEqual([
     "captions",
     "narrator",
     "speed",
@@ -438,7 +440,7 @@ test("each setting with no kept key is the video's value: the captions of the th
     page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
     background: "#0F1318",
   };
-  const { state, effects } = after(start(), kept(), { type: "video", name: "quiet", theme });
+  const { state, effects } = after(start("en"), kept(), { type: "video", name: "quiet", theme });
   expect(effects).toEqual([[], []]);
   expect(setting(state, "captions")).toEqual({ on: false, size: "large" });
   expect(setting(state, "speed")).toBe(1);
@@ -465,7 +467,7 @@ test("'Auto: the video's value' of the Captions and the Speed submenus sets the 
     background: "#0F1318",
   };
   const state = after(
-    start(),
+    start("en"),
     kept(VIDEO, viewer(2)),
     { type: "video", name: "quiet", theme },
     { type: "captions click" },
@@ -486,19 +488,19 @@ test("'Auto: the video's value' of the Captions and the Speed submenus sets the 
 });
 
 test("the kept speed is the speed of the state, with no effect", () => {
-  const read = reduce(start(), kept(undefined, viewer(1.75)));
+  const read = reduce(start("en"), kept(undefined, viewer(1.75)));
   expect(setting(read.state, "speed")).toBe(1.75);
   expect(read.effects).toEqual([]);
 });
 
 test("Tab and a click out of the menu close it, with no move of the focus; Escape gives the focus to the settings button", () => {
-  const sub = after(start(), { type: "settings click" }, { type: "menu click", item: "captions" }).state;
-  expect(reduce(sub, key("Tab", "show:on"))).toEqual({ state: start(), effects: [] });
-  expect(reduce(sub, { type: "outside click" })).toEqual({ state: start(), effects: [] });
-  expect(reduce(sub, key("Escape", "show:on"))).toEqual({ state: start(), effects: focus("settings") });
+  const sub = after(start("en"), { type: "settings click" }, { type: "menu click", item: "captions" }).state;
+  expect(reduce(sub, key("Tab", "show:on"))).toEqual({ state: start("en"), effects: [] });
+  expect(reduce(sub, { type: "outside click" })).toEqual({ state: start("en"), effects: [] });
+  expect(reduce(sub, key("Escape", "show:on"))).toEqual({ state: start("en"), effects: focus("settings") });
   // A click out of a closed menu, and a key while it is closed, change nothing.
-  expect(reduce(start(), { type: "outside click" })).toEqual({ state: start(), effects: [] });
-  expect(reduce(start(), key("Escape", null))).toEqual({ state: start(), effects: [] });
+  expect(reduce(start("en"), { type: "outside click" })).toEqual({ state: start("en"), effects: [] });
+  expect(reduce(start("en"), key("Escape", null))).toEqual({ state: start("en"), effects: [] });
 });
 
 test("the Narrator row closes the menu and opens the dialog of the voices, on the voice of the setting", () => {
@@ -510,7 +512,7 @@ test("the Narrator row closes the menu and opens the dialog of the voices, on th
 });
 
 test("mute: the level goes to 0 and back to the volume; a change of the volume turns the sound on", () => {
-  const quiet = after(start(), { type: "volume", value: 0.4 }, { type: "mute click" });
+  const quiet = after(start("en"), { type: "volume", value: 0.4 }, { type: "mute click" });
   expect(quiet.state).toMatchObject({ muted: true, volume: 0.4 });
   expect(quiet.effects).toEqual([[{ kind: "volume", level: 0.4 }], [{ kind: "volume", level: 0 }]]);
   expect(reduce(quiet.state, { type: "mute click" }).effects).toEqual([{ kind: "volume", level: 0.4 }]);
@@ -522,11 +524,14 @@ test("mute: the level goes to 0 and back to the volume; a change of the volume t
 });
 
 test("the full screen button is an effect, with no change of the state", () => {
-  expect(reduce(start(), { type: "fullscreen click" })).toEqual({ state: start(), effects: [{ kind: "fullscreen" }] });
+  expect(reduce(start("en"), { type: "fullscreen click" })).toEqual({
+    state: start("en"),
+    effects: [{ kind: "fullscreen" }],
+  });
 });
 
 test("the kept settings are the state, with no effect: the app read them from the store", () => {
-  const { state, effects } = after(start(), {
+  const { state, effects } = after(start("en"), {
     type: "kept",
     settings: {
       narrator: viewer("phonon/hugh"),
@@ -545,11 +550,11 @@ test("the kept settings are the state, with no effect: the app read them from th
   // The first build of the page uses this setting: it asks for no other voice.
   expect(voiceChoice(state)).toEqual({ picked: "phonon/hugh" });
   expect(state.settings.narrator).toEqual(viewer("phonon/hugh"));
-  expect(voiceChoice(after(start(), kept()).state)).toEqual({ picked: null });
+  expect(voiceChoice(after(start("en"), kept()).state)).toEqual({ picked: null });
 });
 
 test("a kept voice stays: the setting is the kept voice, with no effect and no toast", () => {
-  const { state, effects } = after(start(), {
+  const { state, effects } = after(start("en"), {
     type: "kept",
     settings: {
       narrator: viewer("phonon/hugh"),
@@ -569,7 +574,7 @@ test("a kept voice stays: the setting is the kept voice, with no effect and no t
 });
 
 test("the Narrator row always shows: at the start, and after the kept settings", () => {
-  expect(rowShown(start(), "narrator")).toBe(true);
+  expect(rowShown(start("en"), "narrator")).toBe(true);
   expect(rowShown(twoVoices(), "narrator")).toBe(true);
   expect(items(reduce(twoVoices(), { type: "settings click" }).state)).toContain("narrator");
 });
@@ -703,7 +708,7 @@ test("the banner shows a picked voice that is not the recommended voice, until t
 });
 
 test("'Use <recommended>' of the banner sets 'Use recommended', and the video plays the recommended voice", () => {
-  const state = after(start(), kept(viewer("phonon/hugh")), {
+  const state = after(start("en"), kept(viewer("phonon/hugh")), {
     type: "video",
     name: "start-here",
     theme: themeOf("aula/aula"),
@@ -726,7 +731,7 @@ test("'Use <recommended>' of the banner sets 'Use recommended', and the video pl
 test("no banner for the recommended voice, or for a project with none", () => {
   expect(banner(onMaeve(viewer("phonon/maeve")))).toBeNull();
   expect(banner(onMaeve())).toBeNull();
-  const none = after(start(), kept(viewer("aula/aula")), {
+  const none = after(start("en"), kept(viewer("aula/aula")), {
     type: "video",
     name: "x",
     theme: themeOf(null),
@@ -734,7 +739,7 @@ test("no banner for the recommended voice, or for a project with none", () => {
   expect(banner(none.state)).toBeNull();
   // A picked voice that is not the recommended one always has a banner, and its setting stays.
   const site = after(
-    start(),
+    start("en"),
     {
       type: "kept",
       settings: {
@@ -833,13 +838,13 @@ class Clock {
 
 /** A page with a mouse and full screen, where a video is chosen and plays. */
 const playing = (touch = false): Clock =>
-  new Clock(start())
+  new Clock(start("en"))
     .send({ type: "browser", touch, fullscreen: true })
     .send({ type: "chosen" })
     .send({ type: "playing", playing: true });
 
 test("the controls show while the video does not play; during play they show for 3 s after the last move of the mouse", () => {
-  const clock = new Clock(start());
+  const clock = new Clock(start("en"));
   expect(clock.shown).toBe(true);
   clock.send({ type: "playing", playing: true });
   expect(clock.shown).toBe(false);
@@ -961,10 +966,10 @@ test("the shortcut keys: Space and K play or pause, Left and Right jump 10 s, F 
 });
 
 test("the shortcut keys do nothing before a video is chosen; F does nothing where the browser has no full screen", () => {
-  const none = new Clock(start()).send({ type: "shortcut", key: " ", at: 0 });
+  const none = new Clock(start("en")).send({ type: "shortcut", key: " ", at: 0 });
   expect(none.effects).toEqual([]);
   expect(none.state.controls.timer).toBe(false);
-  const noScreen = new Clock(start())
+  const noScreen = new Clock(start("en"))
     .send({ type: "browser", touch: true, fullscreen: false })
     .send({ type: "chosen" })
     .send({ type: "shortcut", key: "f", at: 0 });
@@ -973,15 +978,15 @@ test("the shortcut keys do nothing before a video is chosen; F does nothing wher
 });
 
 test("the tabs: Chapters is selected at the start; a click selects a tab; the tab stays when the video changes", () => {
-  expect(start().tab).toBe("chapters");
-  const { state } = after(start(), { type: "tab click", tab: "transcript" });
+  expect(start("en").tab).toBe("chapters");
+  const { state } = after(start("en"), { type: "tab click", tab: "transcript" });
   expect(state.tab).toBe("transcript");
   expect(reduce(state, { type: "video", name: "other", theme: null }).state.tab).toBe("transcript");
   expect(reduce(state, { type: "chosen" }).state.tab).toBe("transcript");
 });
 
 /** The step of the key `pressed` on the tab `at`. */
-const tabKey = (at: ListPanel, pressed: TabKey, state = start()): Step =>
+const tabKey = (at: ListPanel, pressed: TabKey, state = start("en")): Step =>
   reduce(state, { type: "tab key", key: pressed, at });
 
 /** The tab that the key `pressed` on the tab `at` selects, and the effects. */
@@ -999,7 +1004,7 @@ test("the keys of the tab list select at once and move the focus between the two
 });
 
 test("the header of the playlist box opens its list with the focus on the current video, and a second click closes it with the focus on the header; the tab stays (#1260)", () => {
-  const onTranscript = reduce(start(), { type: "tab click", tab: "transcript" }).state;
+  const onTranscript = reduce(start("en"), { type: "tab click", tab: "transcript" }).state;
   const open = reduce(onTranscript, { type: "playlist click" });
   expect(open.state.playlist).toBe(true);
   expect(open.state.tab).toBe("transcript");
@@ -1010,7 +1015,7 @@ test("the header of the playlist box opens its list with the focus on the curren
 });
 
 test("a list of one video has no playlist box: an open box closes", () => {
-  const open = reduce(start(), { type: "playlist click" }).state;
+  const open = reduce(start("en"), { type: "playlist click" }).state;
   const one = reduce(open, { type: "videos", many: false }).state;
   expect(one.manyVideos).toBe(false);
   expect(one.playlist).toBe(false);
@@ -1018,7 +1023,7 @@ test("a list of one video has no playlist box: an open box closes", () => {
 });
 
 test("the context menu opens at its point with the focus on Info, and closes with a click out of it or Escape; Info opens the Info dialog", () => {
-  const opened = reduce(reduce(start(), { type: "settings click" }).state, { type: "context menu", x: 40, y: 30 });
+  const opened = reduce(reduce(start("en"), { type: "settings click" }).state, { type: "context menu", x: 40, y: 30 });
   // The settings menu closes: one menu at a time.
   expect(opened.state.menu).toEqual({ open: false });
   expect(opened.state.context).toEqual({ x: 40, y: 30 });
@@ -1035,7 +1040,7 @@ test("the context menu opens at its point with the focus on Info, and closes wit
 });
 
 test("the Info row of the settings menu closes the menu and opens the Info dialog; Escape closes it, and the focus goes back", () => {
-  const { state } = after(start(), { type: "settings click" }, { type: "menu click", item: "info" });
+  const { state } = after(start("en"), { type: "settings click" }, { type: "menu click", item: "info" });
   expect(state.menu).toEqual({ open: false });
   expect(state.info).toBe(true);
   // During play the controls stay while the dialog shows.
@@ -1047,7 +1052,7 @@ test("the Info row of the settings menu closes the menu and opens the Info dialo
 });
 
 test("full screen with no turn of the screen: a toast says to turn the device, for 4 s", () => {
-  const { state, effects } = after(start(), { type: "fullscreen click" }, { type: "lock failed" });
+  const { state, effects } = after(start("en"), { type: "fullscreen click" }, { type: "lock failed" });
   expect(effects).toEqual([[{ kind: "fullscreen" }], [{ kind: "toast timer", id: state.toast?.id, ms: TURN_MS }]]);
   expect(state.toast?.text).toBe(TURN_TEXT);
   const id = state.toast?.id ?? 0;
@@ -1063,7 +1068,7 @@ test("the Pauses and the Music rows open their submenus on their first field; a 
     page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
     background: "#0F1318",
   };
-  const main = after(start(), kept(), { type: "video", name: "slow", theme }, { type: "settings click" }).state;
+  const main = after(start("en"), kept(), { type: "video", name: "slow", theme }, { type: "settings click" }).state;
   // The video's pauses go to the build as null: the build uses the pauses of each video's theme.
   expect(tuning(main)).toEqual({ pauses: null, mix: MUSIC_MIX });
   expect(reduce(main, key("ArrowRight", "pauses")).effects).toEqual(focus("pause:paragraph"));
@@ -1102,7 +1107,7 @@ test("the Pauses and the Music rows open their submenus on their first field; a 
 });
 
 test("the Appearance row (#1214): Auto follows the browser's mode; a pick keeps the viewer's mode; the reset is Auto again, and its key goes", () => {
-  const { state } = after(start(), kept(), { type: "scheme", mode: "dark" });
+  const { state } = after(start("en"), kept(), { type: "scheme", mode: "dark" });
   expect(pageMode(state)).toBe("dark");
   expect(pageMode(reduce(state, { type: "scheme", mode: "light" }).state)).toBe("light");
   // A video keeps the browser's mode as the Auto of the mode.
@@ -1123,7 +1128,7 @@ test("the Appearance row (#1214): Auto follows the browser's mode; a pick keeps 
 });
 
 test("a video that forces a mode wins over the viewer's mode, and the menu has no Appearance row", () => {
-  const dark = after(start(), kept(), { type: "menu click", item: "mode:dark" }).state;
+  const dark = after(start("en"), kept(), { type: "menu click", item: "mode:dark" }).state;
   const theme = themeOf("aula/aula");
   const forced = reduce(dark, { type: "video", name: "paper", theme: theme && { ...theme, mode: "light" } }).state;
   expect(pageMode(forced)).toBe("light");
@@ -1139,7 +1144,7 @@ test("a video that forces a mode wins over the viewer's mode, and the menu has n
 });
 
 test("the colours of the page follow the theme of the video: the accent of its mode, and the background of its picture (#1157)", () => {
-  const loaded = after(start(), kept());
+  const loaded = after(start("en"), kept());
   expect(pageColors(loaded.state)).toBeNull();
   const base = themeOf("aula/aula");
   if (base === null) throw new Error("no theme");

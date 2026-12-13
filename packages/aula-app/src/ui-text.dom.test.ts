@@ -28,12 +28,13 @@ const documentOf = (hosts: string) => ({
   getElementById: () => ({ textContent: hosts }),
 });
 
-test("the language of the hosts element picks the text: pt-BR gets Portuguese, absent gets English", () => {
+test("the language of the hosts element picks the text: pt-BR gets Portuguese, en gets English, absent is an error", () => {
   const base = { voice: "https://voice.example/", music: "https://music.example/", phonon: "https://phonon.example/" };
   expect(pageHosts(documentOf(JSON.stringify({ ...base, language: "pt-BR" })))).toMatchObject({ language: "pt-BR" });
   expect(uiStrings(pageHosts(documentOf(JSON.stringify({ ...base, language: "pt-BR" }))).language)).toEqual(PORTUGUESE);
-  expect(uiStrings(pageHosts(documentOf(JSON.stringify(base))).language)).toEqual(ENGLISH);
   expect(uiStrings(pageHosts(documentOf(JSON.stringify({ ...base, language: "en" }))).language)).toEqual(ENGLISH);
+  // No declared language, no page: the hosts parse error, not a silent English assumption.
+  expect(() => pageHosts(documentOf(JSON.stringify(base)))).toThrow(/\(language\) expected one of/);
 });
 
 const VIDEOS: Video[] = [
