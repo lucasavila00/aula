@@ -30,11 +30,13 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { dirname, join } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
+import { isNarrationLanguage } from "@beff/aula-core";
 import { AulaError } from "@beff/aula-core/errors";
 import {
+  aulaVoiceOf,
   AULA_VOICE_WEIGHTS,
-  AULA_VOICE_WEIGHTS_PT,
   assetUrl,
+  LANGUAGE_PIPES,
   MUSIC_LIBRARY,
   type PinnedFile,
   SITE_ASSETS,
@@ -72,6 +74,15 @@ type WebCapabilities = Capabilities<
 
 /** The path of the hosted files on the server: the site's `aula-assets/` at its root. */
 const ASSETS = `/${SITE_ASSETS}`;
+
+/** The pinned weight files of the languages whose aula-voice pin differs from the default
+ * language's (`LANGUAGE_PIPES` of `@beff/aula-narration`): the server serves each at its assets
+ * path, with no branch on a language. A new pinned language joins by its pipe row. */
+const OTHER_WEIGHT_FILES: readonly PinnedFile[] = Object.keys(LANGUAGE_PIPES)
+  .filter(isNarrationLanguage)
+  .flatMap((language) =>
+    aulaVoiceOf(language).file.sha256 === AULA_VOICE_WEIGHTS.sha256 ? [] : [voiceFiles("aula/aula", language)[0]!],
+  );
 
 /** The stem file of the pinned library at `path` from the server's root, if there is one. */
 const stemAt = (path: string): StemFile | undefined | null =>
@@ -388,8 +399,9 @@ async function answer(
     send(request, response, await weights(), "application/octet-stream", 200);
     return;
   }
-  if (path === assetUrl(ASSETS, AULA_VOICE_WEIGHTS_PT)) {
-    const [bytes] = await capabilities.hostedFiles([voiceFiles("aula/aula", "pt-BR")[0]!]);
+  for (const file of OTHER_WEIGHT_FILES) {
+    if (path !== assetUrl(ASSETS, file)) continue;
+    const [bytes] = await capabilities.hostedFiles([file]);
     send(request, response, bytes ?? new Uint8Array(), "application/octet-stream", 200);
     return;
   }

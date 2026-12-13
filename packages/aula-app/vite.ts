@@ -8,17 +8,20 @@ import { dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
+import { isNarrationLanguage } from "@beff/aula-core";
 import {
+  aulaVoiceOf,
   AULA_VOICE_HOST,
   AULA_VOICE_HOST_PT,
   AULA_VOICE_RELEASE,
   AULA_VOICE_WEIGHTS,
-  AULA_VOICE_WEIGHTS_PT,
   assetPath,
   type Hosts,
   HOSTS_ID,
+  LANGUAGE_PIPES,
   MUSIC_HOST,
   PHONON_HOST,
+  VOICE_HOST_FIELDS,
 } from "@beff/aula-narration";
 import { BROWSER_TARGETS, BROWSERS } from "@beff/aula-bundle/browsers";
 import babel from "@rolldown/plugin-babel";
@@ -72,6 +75,20 @@ const HOSTS: Hosts = {
   language: "en",
 };
 
+/** The early download's weight file of each narration language whose pin differs from the default
+ * language's, by tag (`LANGUAGE_PIPES` of `@beff/aula-narration`, with its hosts field from
+ * `VOICE_HOST_FIELDS`): the rows `voiceScript` embeds as data. Today: the pt-BR row only. */
+const VOICE_BY_LANGUAGE = Object.fromEntries(
+  Object.keys(LANGUAGE_PIPES)
+    .filter(isNarrationLanguage)
+    .flatMap((language) => {
+      const { file } = aulaVoiceOf(language);
+      return file.sha256 === AULA_VOICE_WEIGHTS.sha256
+        ? []
+        : [[language, { path: assetPath(file), hostKey: VOICE_HOST_FIELDS[language] ?? "voice" }]];
+    }),
+);
+
 /** The loading splash (src/splash/): its style, its error script and its markup go into the
  * page's HTML, so it paints on the first response, before the script bundle. With them go the
  * page's hosts (src/hosts.ts) and the request for the weight file (src/narrator/early.ts), which
@@ -88,7 +105,7 @@ function splash(): Plugin {
       },
       {
         tag: "script",
-        children: voiceScript(assetPath(AULA_VOICE_WEIGHTS), assetPath(AULA_VOICE_WEIGHTS_PT)),
+        children: voiceScript(assetPath(AULA_VOICE_WEIGHTS), VOICE_BY_LANGUAGE),
         injectTo: "head-prepend",
       },
       { tag: "script", children: SPLASH_SCRIPT, injectTo: "head-prepend" },

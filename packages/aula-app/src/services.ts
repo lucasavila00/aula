@@ -14,7 +14,7 @@
 
 import { compileEngineModules, g2pData } from "@beff/aula-core/run";
 import type { Voice } from "@beff/aula-core";
-import { AULA_VOICE_WEIGHTS, AULA_VOICE_WEIGHTS_PT, assetUrl, VOICES } from "@beff/aula-narration";
+import { aulaVoiceOf, assetUrl, voiceHostOf, VOICES } from "@beff/aula-narration";
 import type { RunOptions } from "@beff/aula-video/pool";
 
 import { runApp, type Services } from "./app.ts";
@@ -280,14 +280,11 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     weights: async (progress) => {
       const request = platform.aulaVoice;
       if (!request) throw new Error("the page has no request for aula-voice's weight file");
-      // The weights of the language of the root (#1429): the page's hosts element names it. A
-      // language with no other weights file loads the English one.
-      const byLanguage: Readonly<Record<string, { file: typeof AULA_VOICE_WEIGHTS; host: string }>> = {
-        "pt-BR": { file: AULA_VOICE_WEIGHTS_PT, host: hosts.voicePt ?? hosts.voice },
-      };
-      const chosen = byLanguage[hosts.language ?? ""] ?? { file: AULA_VOICE_WEIGHTS, host: hosts.voice };
-      const weights = chosen.file;
-      const url = assetUrl(chosen.host, weights);
+      // The weights of the language of the root (#1429): the page's hosts element names it, and
+      // the narration tables give its file (`aulaVoiceOf`, with the default language's file as
+      // the fallback for a language with no pin of its own) and its host (`voiceHostOf`).
+      const weights = aulaVoiceOf(hosts.language).file;
+      const url = assetUrl(voiceHostOf(hosts, hosts.language), weights);
       const response = await request;
       if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
       const bytes = await readWithProgress(response, weights.bytes, progress, () => platform.performance.now(), 100);

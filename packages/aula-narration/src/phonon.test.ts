@@ -3,7 +3,7 @@
 // and its `Timing.reference` is the reference's `tryTime`.
 import { expect, test } from "vitest";
 
-import { phononNarrator, type PhononModel } from "./phonon.ts";
+import { phononLanguage, phononNarrator, type PhononModel } from "./phonon.ts";
 import { speechNarrator, timingOf } from "./speech-narrator.ts";
 import { InMemoryRunStorage, runStorageCapabilities } from "./run-storage.ts";
 import type { Speech } from "./tokens.ts";
@@ -65,6 +65,20 @@ test("one tryTime makes the reference speech once, and Timing.reference is its t
   expect(spoken.words.map((word) => word.text)).toEqual(words);
   expect(makeCalls).toBe(1);
   expect(sounds.count).toBe(1);
+});
+
+test("the runtime language is the voice tag's primary subtag, with `en` as the terminal (#1438)", () => {
+  expect(phononLanguage("en-GB")).toBe("en");
+  expect(phononLanguage("en-US")).toBe("en");
+  expect(phononLanguage("pt-BR")).toBe("pt");
+  // Past the type, a regional tag of a registered subtag needs no new branch, and a subtag with
+  // no row takes the terminal.
+  type VoiceLanguage = Parameters<typeof phononLanguage>[0];
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- tags past the type on purpose: the subtag lookup's fallback is what is pinned
+  const tag = (value: string): VoiceLanguage => value as unknown as VoiceLanguage;
+  expect(phononLanguage(tag("en-CA"))).toBe("en");
+  expect(phononLanguage(tag("pt-PT"))).toBe("pt");
+  expect(phononLanguage(tag("fr-FR"))).toBe("en");
 });
 
 test("a reference Left is the Phonon tryTime, with no Phonon sound", async () => {

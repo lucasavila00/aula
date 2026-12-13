@@ -42,3 +42,16 @@ export interface Hosts {
  * id="aula-hosts" type="application/json">`. The build of the page writes it, and `aula site
  * --copy-assets` changes it, so one built page loads the files from the hosts or from the site. */
 export const HOSTS_ID = "aula-hosts";
+
+/** The `Hosts` field that holds the aula-voice host of a narration language whose host differs
+ * from the default `voice` host, by tag: the one data table a language's host is looked up in
+ * (the app's weight download, and the early script the build writes, which embeds this table as
+ * data instead of branching on a tag). A language with no row uses `voice`. */
+export const VOICE_HOST_FIELDS: Readonly<Record<string, "voice" | "voicePt">> = { "pt-BR": "voicePt" };
+
+/** The host of the aula-voice weights of `language` in `hosts`: its field's host
+ * (`VOICE_HOST_FIELDS`, when the page gives one), else the default `voice` host. */
+export function voiceHostOf(hosts: Hosts, language: string): string {
+  const field = VOICE_HOST_FIELDS[language];
+  return (field != null ? hosts[field] : null) ?? hosts.voice;
+}

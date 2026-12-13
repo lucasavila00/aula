@@ -14,7 +14,15 @@ import { useSelector } from "@tanstack/react-store";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
-import { NARRATORS, nonCommercial, type Voice, voices as allVoices } from "@beff/aula-core";
+import {
+  DEFAULT_NARRATION_LANGUAGE,
+  NARRATION_LANGUAGES,
+  NARRATORS,
+  type NarrationLanguage,
+  nonCommercial,
+  type Voice,
+  voices as allVoices,
+} from "@beff/aula-core";
 import type { MusicMix } from "@beff/aula-narration";
 
 import { commitUrl, shortCommit } from "../build-tag.ts";
@@ -489,39 +497,48 @@ function SettingsMenu({
   );
 }
 
-/** The groups of the voices in the dialog of the voices, in order: a language and its heading
- * in the language of the page (#1459): the headings, in English and in Portuguese. */
-const GROUPS = (strings: UiStrings) =>
-  [
-    {
-      language: "en-gb",
-      heading: strings.menu.british,
-      include: (voice: Voice) => NARRATORS[voice].language === "en-gb",
-    },
-    {
-      language: "en-us",
-      heading: strings.menu.american,
-      include: (voice: Voice) => NARRATORS[voice].language === "en-us",
-    },
-  ] as const;
-
-/** The groups of the voices of a narration language other than English (#1459): the dialog lists
- * the voices that speak the language of the video, by data, not by a branch on its tag. */
-const GROUPS_BY_LANGUAGE: Readonly<
-  Record<
-    string,
-    (strings: UiStrings) => readonly { language: string; heading: string; include: (voice: Voice) => boolean }[]
-  >
-> = {
-  "pt-BR": (strings) => [
-    {
-      language: "pt-BR",
-      heading: strings.menu.brazilian,
-      // The pt-BR group also holds aula-voice, which speaks every language (#1429).
-      include: (voice: Voice) => voice === "aula/aula" || NARRATORS[voice].language === "pt-br",
-    },
-  ],
+/** The heading of a group of voices, by the catalogue locale of its voices (`NarratorInfo.language`):
+ * the one data table a heading is looked up in, in the language of the page (#1459). A locale with
+ * no row has no heading and its group is skipped (the fallback below covers it). */
+const GROUP_HEADINGS: Readonly<Record<string, (strings: UiStrings) => string>> = {
+  "en-gb": (strings) => strings.menu.british,
+  "en-us": (strings) => strings.menu.american,
+  "pt-br": (strings) => strings.menu.brazilian,
 };
+
+/** The groups of the voices in the dialog of the voices, in order, for a video in `language`:
+ * one group for each catalogue locale that speaks it (`NARRATION_LANGUAGES[language]`
+ * of `@beff/aula-core`), with its heading above. aula-voice speaks every language (#1429) and is
+ * listed once, in the first group (its own declared locale is the first of English; for a language
+ * whose voices are another locale it joins that first group). A language whose locales have no
+ * heading row (today `"es-419"`) falls back to the default language's groups, as `uiStrings` falls
+ * back to the English catalog. No branch on a language tag: a new group is a registry row and a
+ * heading row. */
+interface VoiceGroup {
+  language: string;
+  heading: string;
+  include: (voice: Voice) => boolean;
+}
+
+function voiceGroups(language: NarrationLanguage, strings: UiStrings): VoiceGroup[] {
+  // A tag with no registry row (only reachable past the hosts parser, which requires a declared
+  // language) shows the default language's groups, as `uiStrings` shows its catalog.
+  const row = NARRATION_LANGUAGES[language] ?? NARRATION_LANGUAGES[DEFAULT_NARRATION_LANGUAGE];
+  const { voiceLanguages } = row;
+  const groups = voiceLanguages.flatMap((tag, index) => {
+    const headingOf = GROUP_HEADINGS[tag];
+    if (headingOf == null) return [];
+    return [
+      {
+        language: tag,
+        heading: headingOf(strings),
+        include: (voice: Voice) =>
+          NARRATORS[voice].language === tag || (index === 0 && NARRATORS[voice].provider === "aula"),
+      },
+    ];
+  });
+  return groups.length ? groups : voiceGroups(DEFAULT_NARRATION_LANGUAGE, strings);
+}
 
 /** One row of the dialog of the voices: "" is "Use recommended". */
 function VoiceRow({
@@ -610,9 +627,9 @@ function VoicesDialog({
   const recommended = state.videoValues.narrator;
   const current = state.settings.narrator._tag === "video" ? "" : state.settings.narrator.value;
   const sections: ReactNode[] = [];
-  // A pt-BR video shows the voices of pt-BR (#1429, #1438): `aula/aula`, the aula-voice of the
-  // language, and the Phonon 40M pt voices.
-  const groups = GROUPS_BY_LANGUAGE[state.language]?.(strings) ?? GROUPS(strings);
+  // A video shows the voices of its language (#1429, #1438): `aula/aula`, the aula-voice of the
+  // language, and the Phonon voices of that language.
+  const groups = voiceGroups(state.language, strings);
   for (const [index, group] of groups.entries()) {
     const shown = allVoices.filter(group.include);
     if (shown.length === 0) continue;

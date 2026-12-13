@@ -70,13 +70,34 @@ function isEntry(value: unknown): value is Entry {
   );
 }
 
+/** The catalogue locales aula keeps, by locale: the model of their voices (its written name in
+ * the tables below), the BCP 47 tag of their speech, and the license of their model. A locale
+ * with no row is a catalogue voice aula does not ship; a new one joins by its row here. */
+interface LocaleRow {
+  model: string;
+  language: string;
+  license: string;
+}
+const LOCALES: Readonly<Record<string, LocaleRow>> = {
+  "en-us": { model: "PHONON_31M_EN", language: "en-US", license: "Apache-2.0" },
+  "en-gb": { model: "PHONON_31M_EN", language: "en-GB", license: "Apache-2.0" },
+  "pt-br": { model: "PHONON_40M_PT", language: "pt-BR", license: "CC-BY-NC-4.0" },
+};
+
+/** The row of the locale of `v` (kept above, so it has one). */
+const localeOf = (v: Entry): LocaleRow => {
+  const found = LOCALES[v.locale];
+  if (found == null) throw new Error(`${v.name} has the locale ${v.locale}, which aula does not keep`);
+  return found;
+};
+
 const catalogueVoices = new TextDecoder()
   .decode(bytes)
   .split("\n")
   .filter((line) => line.trim() !== "")
   .map((line): unknown => JSON.parse(line))
   .filter(isEntry)
-  .filter((v) => v.locale === "en-us" || v.locale === "en-gb" || v.locale === "pt-br");
+  .filter((v) => Object.hasOwn(LOCALES, v.locale));
 for (const v of catalogueVoices) {
   if (v.gender !== "female" && v.gender !== "male") throw new Error(`${v.name} has the gender ${v.gender}`);
 }
@@ -87,9 +108,8 @@ const pinned = (r: Row): string => `pinned({ path: "${r.file}", bytes: ${r.bytes
 const id = (v: Entry): string =>
   `phonon/${v.name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, "-")}`;
 const ids = catalogueVoices.map(id);
-/** The model of a voice: Phonon 40M pt for the pt-br voices, Phonon 31M for English. */
-const modelOf = (v: Entry): "PHONON_31M_EN" | "PHONON_40M_PT" =>
-  v.locale === "pt-br" ? "PHONON_40M_PT" : "PHONON_31M_EN";
+/** The model of a voice, by its locale's row (`LOCALES`). */
+const modelOf = (v: Entry): string => localeOf(v).model;
 if (new Set(ids).size !== ids.length) throw new Error("two voices have the same id");
 
 const header = "// Written by packages/dev-scripts/phonon-voices.ts from the pinned catalogue. Do not edit.\n";
@@ -125,7 +145,7 @@ ${[
       name: v.name,
       gender: v.gender,
       description: v.description,
-      license: modelOf(v) === "PHONON_40M_PT" ? "CC-BY-NC-4.0" : "Apache-2.0",
+      license: localeOf(v).license,
     }),
   ),
 ].join("\n")}
@@ -210,7 +230,7 @@ export const PHONON_VOICES = {
 ${catalogueVoices
   .map((v) => {
     const file = row(v.filename.replace(/^voices\//, ""), "phonon-voices");
-    const language = v.locale === "pt-br" ? "pt-BR" : v.locale === "en-gb" ? "en-GB" : "en-US";
+    const language = localeOf(v).language;
     return `  "${id(v)}": phononVoice("${id(v)}", "${v.name}", "${language}", ${modelOf(v)}, ${pinned(file)}),`;
   })
   .join("\n")}

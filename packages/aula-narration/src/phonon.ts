@@ -63,9 +63,15 @@ export interface PhononModel {
 /** The language of the runtime for the voices of a language: `pt` for pt-BR, `en` for English. */
 export type PhononLanguage = "en" | "pt";
 
+/** The runtime language of each primary subtag of a voice's language: the one lookup a voice's
+ * tag goes through, by its primary subtag (`en-GB` and `en-US` are both `en`, `pt-BR` is `pt`), so
+ * a new regional tag of a registered subtag needs no new branch. A subtag with no row falls back
+ * to the terminal `"en"` (the `uiStrings` pattern): no voice declares one today. */
+const PHONON_LANGUAGES: Readonly<Record<string, PhononLanguage>> = { en: "en", pt: "pt" };
+
 /** The language of the runtime for a voice whose speech is `language`. */
 export const phononLanguage = (language: "en-GB" | "en-US" | "pt-BR"): PhononLanguage =>
-  language === "pt-BR" ? "pt" : "en";
+  PHONON_LANGUAGES[language.split("-")[0]?.toLowerCase() ?? ""] ?? "en";
 
 /** The model whose files are `files`: the weights, the tokenizer and the config (`VOICES`), read
  * in `language`. Nothing loads before the first voice. The steps: `runtime load`, `file <name>

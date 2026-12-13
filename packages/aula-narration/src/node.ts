@@ -25,16 +25,8 @@ import { type Lexicon, type NarrationLanguage, type Voice } from "@beff/aula-cor
 import { type Either, fault, inStep } from "@beff/aula-core/errors";
 
 import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
-import {
-  AULA_VOICE_HOST,
-  AULA_VOICE_HOST_PT,
-  AULA_VOICE_WEIGHTS,
-  AULA_VOICE_WEIGHTS_PT,
-  type NoSpokenKind,
-  type Timing,
-} from "./aula-voice.ts";
+import { aulaVoiceOf, languagePipe, type NoSpokenKind, type Timing } from "./aula-voice.ts";
 import { MUSIC_HOST, type StemFile, stemSamples } from "./music.ts";
-import { britishPhonemizer, portuguesePhonemizer, spanishPhonemizer } from "./phonemize.ts";
 import { type Narrator, narratorsOf, type NarratorParts, type Narrators, type VoiceDownload } from "./narrator.ts";
 import { describeDecodeErrors, Parsers } from "./parsers.ts";
 import { type PinnedFile, voiceFiles as pinnedVoiceFiles } from "./voices.ts";
@@ -236,26 +228,19 @@ function hostedFile(
  * (`theme.narration.lexicon`), the phonemes are the ones that the narrator reads in that video:
  * `aula tokens <folder>` tests a reading with it (#1131). */
 export function textTokens(lexicon: Lexicon, language: NarrationLanguage): (text: string) => Promise<TokenBatch[]> {
-  const phonemize =
-    language === "pt-BR"
-      ? portuguesePhonemizer(new Set(KOKORO_VOCAB.keys()), lexicon)
-      : language === "es-419"
-        ? spanishPhonemizer(new Set(KOKORO_VOCAB.keys()), lexicon)
-        : britishPhonemizer(new Set(KOKORO_VOCAB.keys()), lexicon);
+  const phonemize = languagePipe(language).phonemizer(new Set(KOKORO_VOCAB.keys()), lexicon);
   return (text) => tokenBatches(KOKORO_VOCAB, phonemize, text);
 }
 
-/** The engine's weight file of aula-voice for `language` (`AULA_VOICE_WEIGHTS`, or
- * `AULA_VOICE_WEIGHTS_PT` for pt-BR), from its host through the asset cache. A Left is a file
- * that could not be had. */
+/** The engine's weight file of aula-voice for `language` (`aulaVoiceOf`: its pin, or the default
+ * language's), from its host through the asset cache. A Left is a file that could not be had. */
 function aulaVoiceWeights(
   capabilities: Capabilities<FsCapability>,
   options: AulaVoiceOptions,
   language: NarrationLanguage,
 ): Promise<Either<VoiceDownload, Uint8Array>> {
-  return language === "pt-BR"
-    ? hostedFile(capabilities, options, AULA_VOICE_HOST_PT, AULA_VOICE_WEIGHTS_PT)
-    : hostedFile(capabilities, options, AULA_VOICE_HOST, AULA_VOICE_WEIGHTS);
+  const { file, host } = aulaVoiceOf(language);
+  return hostedFile(capabilities, options, host, file);
 }
 
 /** The engine's weight file of aula-voice for `language` (`aulaVoiceWeights`): the CLI gets it
@@ -328,7 +313,7 @@ export function voiceFileChecks(
     return kept;
   };
   return async (voice, language) => {
-    const weights = language === "pt-BR" ? AULA_VOICE_WEIGHTS_PT : AULA_VOICE_WEIGHTS;
+    const weights = aulaVoiceOf(language).file;
     const checks = [
       check(cachedAsset(options.cache, weights), () => aulaVoiceWeights(capabilities, options, language)),
       ...pinnedVoiceFiles(voice, language).map((file) =>
