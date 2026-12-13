@@ -272,7 +272,7 @@ export function placeOf(router: SiteRouter): Place {
   const view = leaf?.staticData.view;
   if (leaf == null || view == null) throw new Error(`the page has no view at ${router.state.location.href}`);
   const params: Partial<Record<string, string>> = leaf.params;
-  return { video: params["video"], view };
+  return { video: params["video"] == null ? null : params["video"], view };
 }
 
 /** The router of the app (route.ts) on `router`. */
