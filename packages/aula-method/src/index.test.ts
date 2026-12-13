@@ -16,7 +16,7 @@ import {
 import { v8Frames } from "@beff/aula-core/run";
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 
-import { paragraph, rules } from "./index.ts";
+import { method, paragraph, rules } from "./index.ts";
 import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const theme: m.ThemePart = {
@@ -200,10 +200,10 @@ function moveStarts(first: TimelineItem): number[] {
 
 test("the method starts each move 0.1 s before its words", () => {
   const core = moveStarts(coreParagraph({}, {}));
-  const method = moveStarts(paragraph`a square doubles its area`({ sources: [] }));
+  const methodStarts = moveStarts(paragraph`a square doubles its area`({ sources: [] }));
   // Each move starts 6 frames (0.1 s at 60 frames a second) before its word. The first word comes
   // 1.5 s after the heading, and the card docks after 1.0 s, so the first move has its lead too.
-  expect(method).toEqual([(core[0] ?? 0) - 6, (core[1] ?? 0) - 6]);
+  expect(methodStarts).toEqual([(core[0] ?? 0) - 6, (core[1] ?? 0) - 6]);
 });
 
 /** The first diagnostic of reading a chapter with `timeline` (no errors: undefined). */
@@ -237,4 +237,10 @@ test("a bad escape or a line break in the mechanism is the core tag error at its
   const broken = firstDiagnostic(() => [paragraph`one\rtwo`({ sources: [] }), say`So.`]);
   expect(broken?.message).toBe("paragraph: write the text on one line");
   expect(broken?.location?.line).toBe(237);
+});
+
+test("method with no config is method with null or undefined passed: the config parameter is optional (?)", () => {
+  expect(method()).toEqual(method(null));
+  expect(method()).toEqual(method(undefined));
+  expect(method().ruleSet?.map((rule) => rule.id)).toEqual(rules.map((rule) => rule.id));
 });

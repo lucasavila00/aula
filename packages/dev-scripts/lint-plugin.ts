@@ -53,13 +53,19 @@
 // `aula/no-default-parameters` (#1469, ported from q's `no-default-parameters`): no parameter
 // carries a default value (`function f(a = 1)`); callers pass the argument explicitly. The q
 // rule also reports the defaults nested in a React component's props object (`({a = 1})` in a
-// `.tsx` file), and only those nested forms. The one exemption is the Manim CE API that `m`
-// exports, which stays as Manim writes it (`Circle(radius = 1, ...)`): given the surface rooted
-// in `packages/aula-core/src/manim.ts` (its named re-exports and `export *` targets, followed
-// transitively), a function that the current file exports under a name in that surface -- or,
-// in an `export *` file, any locally exported function -- is exempt, as are the constructor
-// and the public methods of an exported class of the surface. Private helpers in the same
-// files, and exported functions outside the surface, are not exempt.
+// `.tsx` file), and only those nested forms. The exemptions are the public API surfaces, which
+// stay convenient for their callers: the Manim CE API that `m` exports (`Circle(radius = 1,
+// ...)`), given the surface rooted in `packages/aula-core/src/manim.ts`, and the entry surface
+// of each published (not `private`) package, given the entry files its `package.json` names
+// (`exports`, `main` or `bin`) -- a published shim such as `@beff/aula` re-exporting a name of
+// a private package makes that name public, so the derivation follows named re-exports,
+// `export *` and `export * as` targets transitively, filtered to the names each hop actually
+// exports (a name a shim does not re-export stays strict, and a declared entry file that is
+// missing grants no exemption: fail-strict). In either surface, a function that the current
+// file exports under a name in the surface -- or, in an `export *` file or a root entry file,
+// any locally exported function -- is exempt, as are the constructor and the public methods
+// of an exported class of the surface. Private helpers in the same files, and exported
+// functions outside the surfaces, are not exempt.
 
 // `aula/no-re-export` (#1468, ported from q's `no-re-export`): a module that re-exports what
 // another module defines hides where a name comes from, and gives one name two import paths.
@@ -79,8 +85,8 @@
 // helper it calls at its use site: declare a named helper function and call it there instead.
 // An IIFE inside a JSX expression container is not reported.
 
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, relative as pathRelative, resolve, sep } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join, relative as pathRelative, resolve, sep } from "node:path";
 
 interface Node {
   type: string;
@@ -259,29 +265,36 @@ const NO_DEFAULT_PARAMETER = "Avoid default parameters. Make callers pass the ar
 const NO_REACT_PROP_DEFAULT =
   "Avoid default values in React component props. Make callers pass the prop explicitly instead.";
 
-/** One `export ... from "..."` of a file of the `m` surface: a star target, or the source
- * names a named re-export carries out of the target. */
+/** One name of an export list: the name in the target module, and the name it is exported as. */
+interface ExportPair {
+  readonly source: string;
+  readonly exported: string;
+  readonly isType: boolean;
+}
+
+/** One `export ... from "..."` of a file of a public surface: a star target, a namespace
+ * target (`export * as ns from`), or the pairs a named re-export carries out of the target. */
 interface ExportTarget {
   readonly source: string;
   readonly star: boolean;
-  readonly names: readonly string[];
-  readonly typeNames: readonly string[];
+  readonly namespace: string | null | undefined;
+  readonly pairs: readonly ExportPair[];
   readonly typeOnly: boolean;
 }
 
-/** The names of one export list, split into values and `type` entries. */
-function listNames(list: string): { names: string[]; typeNames: string[] } {
-  const names: string[] = [];
-  const typeNames: string[] = [];
+/** The names of one export list as (source, exported) pairs; a `type` entry is marked. */
+function listPairs(list: string): ExportPair[] {
+  const pairs: ExportPair[] = [];
   for (const entry of list.split(",")) {
     const trimmed = entry.trim();
     if (trimmed === "") continue;
     const isType = trimmed.startsWith("type ");
-    const sourceName = (isType ? trimmed.slice("type ".length) : trimmed).split(/\s+as\s+/)[0]?.trim();
-    if (sourceName == null || sourceName === "") continue;
-    (isType ? typeNames : names).push(sourceName);
+    const parts = (isType ? trimmed.slice("type ".length) : trimmed).split(/\s+as\s+/);
+    const source = parts[0]?.trim();
+    if (source == null || source === "") continue;
+    pairs.push({ source, exported: parts[1]?.trim() ?? source, isType });
   }
-  return { names, typeNames };
+  return pairs;
 }
 
 /** The `export ... from` statements of `text`, value and type-only. */
@@ -290,33 +303,38 @@ function surfaceExportTargets(text: string): readonly ExportTarget[] {
   const named = /export\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']/g;
   let match: RegExpExecArray | null | undefined = named.exec(text);
   while (match != null) {
-    const { names, typeNames } = listNames(match[1] ?? "");
-    targets.push({ source: match[2] ?? "", star: false, names, typeNames, typeOnly: false });
+    targets.push({
+      source: match[2] ?? "",
+      star: false,
+      namespace: null,
+      pairs: listPairs(match[1] ?? ""),
+      typeOnly: false,
+    });
     match = named.exec(text);
   }
   const typed = /export\s+type\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']/g;
   match = typed.exec(text);
   while (match != null) {
-    const { names, typeNames } = listNames(match[1] ?? "");
-    targets.push({
-      source: match[2] ?? "",
-      star: false,
-      names: [],
-      typeNames: [...names, ...typeNames],
-      typeOnly: true,
-    });
+    const pairs = listPairs(match[1] ?? "").map((pair) => ({ ...pair, isType: true }));
+    targets.push({ source: match[2] ?? "", star: false, namespace: null, pairs, typeOnly: true });
     match = typed.exec(text);
+  }
+  const namespace = /export\s*\*\s*as\s+([A-Za-z_$][\w$]*)\s+from\s*["']([^"']+)["']/g;
+  match = namespace.exec(text);
+  while (match != null) {
+    targets.push({ source: match[2] ?? "", star: false, namespace: match[1], pairs: [], typeOnly: false });
+    match = namespace.exec(text);
   }
   const star = /export\s*\*\s*from\s*["']([^"']+)["']/g;
   match = star.exec(text);
   while (match != null) {
-    targets.push({ source: match[1] ?? "", star: true, names: [], typeNames: [], typeOnly: false });
+    targets.push({ source: match[1] ?? "", star: true, namespace: null, pairs: [], typeOnly: false });
     match = star.exec(text);
   }
   return targets;
 }
 
-/** What the `m` surface takes from one file: every local export (`star`), or the named ones. */
+/** What a public surface takes from one file: every local export (`star`), or the named ones. */
 interface SurfaceEntry {
   star: boolean;
   readonly names: Set<string>;
@@ -324,47 +342,210 @@ interface SurfaceEntry {
 
 const surfaceCache = new Map<string, ReadonlyMap<string, SurfaceEntry>>();
 
+/** The `package.json` object at `path`, or `undefined` when there is none or it is no object. */
+function manifestObjectAt(path: string): object | null | undefined {
+  if (!existsSync(path)) return undefined;
+  const parsed: unknown = JSON.parse(readFileSync(path, "utf8"));
+  return typeof parsed === "object" && parsed != null ? parsed : undefined;
+}
+
+/** The folders of the packages under `cwd/packages`, by absolute path, in name order. */
+function packageFolders(cwd: string): string[] {
+  const root = resolve(cwd, "packages");
+  if (!existsSync(root)) return [];
+  return readdirSync(root, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => join(root, entry.name))
+    .toSorted();
+}
+
+/** The `.ts` spelling of a built `.js` (or `.mjs` / `.cjs`) path. */
+function asTypescript(path: string): string {
+  return path.replace(/\.(?:js|mjs|cjs)$/, ".ts");
+}
+
+/** The entry files a manifest target can mean in the source tree, first choice first: the
+ * target itself, its `.ts` spelling, and -- for a built target (`dist/...`, as the `bin` of
+ * `@beff/aula-cli` is) -- the same path unstripped of `dist/` in this package or in the
+ * sibling source package (`packages/aula-cli-src/`), whose `dist/` mirrors it. */
+function entryCandidates(cwd: string, packageDir: string, target: string): string[] {
+  const normalized = target.startsWith("./") ? target.slice(2) : target;
+  const candidates: string[] = [];
+  const add = (candidate: string): void => {
+    if (!candidates.includes(candidate)) candidates.push(candidate);
+  };
+  add(resolve(packageDir, normalized));
+  add(resolve(packageDir, asTypescript(normalized)));
+  if (normalized.startsWith("dist/")) {
+    const stripped = normalized.slice("dist/".length);
+    add(resolve(packageDir, stripped));
+    add(resolve(packageDir, asTypescript(stripped)));
+    const sourceDir = `${packageDir.split(sep).pop() ?? ""}-src`;
+    add(resolve(cwd, "packages", sourceDir, stripped));
+    add(resolve(cwd, "packages", sourceDir, asTypescript(stripped)));
+  }
+  return candidates;
+}
+
+/** The entry files of one package, from the `exports`, `main` and `bin` of its manifest. A
+ * declared target with no file in the tree grants no root (fail-strict: no exemption). */
+function publishedEntryFiles(cwd: string, packageDir: string, manifest: object): string[] {
+  const targets: string[] = [...exportTargets(Reflect.get(manifest, "exports"))];
+  const main: unknown = Reflect.get(manifest, "main");
+  if (typeof main === "string") targets.push(main);
+  const bin: unknown = Reflect.get(manifest, "bin");
+  if (typeof bin === "string") targets.push(bin);
+  else if (typeof bin === "object" && bin != null) {
+    for (const value of Object.values(bin)) if (typeof value === "string") targets.push(value);
+  }
+  const files: string[] = [];
+  for (const target of targets) {
+    const found = entryCandidates(cwd, packageDir, target).find((candidate) => existsSync(candidate));
+    if (found != null && !files.includes(found)) files.push(found);
+  }
+  return files;
+}
+
+/** The source file a bare package specifier (`@beff/aula-core`, `@beff/aula-core/asset`) names,
+ * through the `exports` of the workspace package of that name; `null` for any other specifier
+ * and for a subpath the package does not export. */
+function resolveBareSource(
+  cwd: string,
+  source: string,
+  byName: ReadonlyMap<string, string>,
+): string | null | undefined {
+  const parts = source.split("/");
+  const scoped = parts[0]?.startsWith("@") === true && parts.length > 1;
+  const name = scoped ? parts.slice(0, 2).join("/") : parts[0];
+  if (name == null || name === "") return null;
+  const packageDir = byName.get(name);
+  if (packageDir == null) return null;
+  const manifest = manifestObjectAt(join(packageDir, "package.json"));
+  if (manifest == null) return null;
+  const exported: unknown = Reflect.get(manifest, "exports");
+  const subpath = scoped ? parts.slice(2) : parts.slice(1);
+  let targets: readonly string[];
+  if (subpath.length === 0) {
+    targets =
+      typeof exported === "object" && exported != null && !Array.isArray(exported)
+        ? exportTargets(Reflect.get(exported, "."))
+        : exportTargets(exported);
+  } else {
+    if (typeof exported !== "object" || exported == null || Array.isArray(exported)) return null;
+    targets = exportTargets(Reflect.get(exported, `./${subpath.join("/")}`));
+  }
+  for (const target of targets) {
+    const found = entryCandidates(cwd, packageDir, target).find((candidate) => existsSync(candidate));
+    if (found != null) return found;
+  }
+  return null;
+}
+
+/** The source file an `export ... from` source names from `fromFile`: a relative `.ts` path
+ * (or a `.js` path whose `.ts` spelling exists, or an extensionless path with a `.ts` file),
+ * or a workspace package specifier; `null` for anything else (a generated `.js` type module). */
+function resolveSurfaceSource(
+  cwd: string,
+  fromFile: string,
+  source: string,
+  byName: ReadonlyMap<string, string>,
+): string | null | undefined {
+  if (!source.startsWith(".")) return resolveBareSource(cwd, source, byName);
+  const resolved = resolve(dirname(fromFile), source);
+  if (resolved.endsWith(".ts")) return resolved;
+  if (/\.(?:js|mjs|cjs)$/.test(resolved)) {
+    const typescript = resolved.replace(/\.(?:js|mjs|cjs)$/, ".ts");
+    return existsSync(typescript) ? typescript : null;
+  }
+  for (const candidate of [`${resolved}.ts`, join(resolved, "index.ts")]) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
 /**
- * The `m` surface rooted in `packages/aula-core/src/manim.ts` under `cwd`: the files it
- * re-exports from (named lists and `export *` targets), followed transitively through their
- * own `export ... from` statements, keyed by the path from `cwd`. A missing root (a lint of
- * some other tree) yields an empty surface, so nothing is exempt.
+ * The public surfaces under `cwd`, keyed by the path from `cwd`: the `m` surface rooted in
+ * `packages/aula-core/src/manim.ts`, and the entry surface of each published (not `private`)
+ * package under `packages/`, rooted in the entry files its manifest names. A root takes every
+ * name it exports; each following hop takes only the names the exporting file actually
+ * re-exports under a name taken from it (named pairs by their exported name, `export *` by
+ * the same names, `export * as ns` as a whole namespace), so a name a private package
+ * exports but no published entry re-exports grants nothing. A missing root (a lint of some
+ * other tree) grants nothing, so the surface is then empty and nothing is exempt.
  */
-function manimSurface(cwd: string): ReadonlyMap<string, SurfaceEntry> {
+function publicSurface(cwd: string): ReadonlyMap<string, SurfaceEntry> {
   const cached = surfaceCache.get(cwd);
   if (cached != null) return cached;
   const surface = new Map<string, SurfaceEntry>();
-  const typeNamesOf = new Map<string, Set<string>>();
-  const root = resolve(cwd, "packages/aula-core/src/manim.ts");
-  const queue: string[] = [root];
-  const visited = new Set<string>();
+  const pendingTypes = new Map<string, Set<string>>();
+  const folders = packageFolders(cwd);
+  const byName = new Map<string, string>();
+  for (const folder of folders) {
+    const manifest = manifestObjectAt(join(folder, "package.json"));
+    const name: unknown = manifest == null ? undefined : Reflect.get(manifest, "name");
+    if (typeof name === "string" && name !== "" && !byName.has(name)) byName.set(name, folder);
+  }
+  const keyOf = (file: string): string => pathRelative(cwd, file).split(sep).join("/");
+  const queue: string[] = [];
+  const request = (file: string, star: boolean, names: ReadonlySet<string>): void => {
+    const key = keyOf(file);
+    const entry = surface.get(key) ?? { star: false, names: new Set<string>() };
+    let changed = false;
+    if (star && !entry.star) {
+      entry.star = true;
+      changed = true;
+    }
+    for (const name of names) {
+      if (!entry.names.has(name)) {
+        entry.names.add(name);
+        changed = true;
+      }
+    }
+    surface.set(key, entry);
+    if (changed) queue.push(file);
+  };
+  const manimRoot = resolve(cwd, "packages/aula-core/src/manim.ts");
+  if (existsSync(manimRoot)) request(manimRoot, true, new Set<string>());
+  for (const folder of folders) {
+    const manifest = manifestObjectAt(join(folder, "package.json"));
+    if (manifest == null || Reflect.get(manifest, "private") === true) continue;
+    for (const file of publishedEntryFiles(cwd, folder, manifest)) request(file, true, new Set<string>());
+  }
   while (queue.length > 0) {
-    const file = queue.pop() ?? root;
-    if (visited.has(file)) continue;
-    visited.add(file);
+    const file = queue.pop() ?? manimRoot;
     if (!existsSync(file)) continue;
+    const taken = surface.get(keyOf(file));
+    if (taken == null) continue;
+    const takenStar = taken.star;
+    const takenNames = new Set<string>(taken.names);
+    const takes = (exported: string): boolean => takenStar || takenNames.has(exported);
     for (const target of surfaceExportTargets(readFileSync(file, "utf8"))) {
-      if (!target.source.endsWith(".ts")) continue;
-      const resolved = resolve(dirname(file), target.source);
-      const key = pathRelative(cwd, resolved).split(sep).join("/");
+      const resolved = resolveSurfaceSource(cwd, file, target.source, byName);
+      if (resolved == null) continue;
       if (target.typeOnly) {
-        const pending = typeNamesOf.get(key) ?? new Set<string>();
-        for (const name of target.typeNames) pending.add(name);
-        typeNamesOf.set(key, pending);
+        const pending = pendingTypes.get(keyOf(resolved)) ?? new Set<string>();
+        for (const pair of target.pairs) if (takes(pair.exported)) pending.add(pair.source);
+        pendingTypes.set(keyOf(resolved), pending);
         continue;
       }
-      const entry = surface.get(key) ?? { star: false, names: new Set<string>() };
-      if (target.star) entry.star = true;
-      for (const name of target.names) entry.names.add(name);
-      for (const name of target.typeNames) entry.names.add(name);
-      surface.set(key, entry);
-      queue.push(resolved);
+      if (target.namespace != null) {
+        if (takes(target.namespace)) request(resolved, true, new Set<string>());
+        continue;
+      }
+      if (target.star) {
+        if (takenStar) request(resolved, true, new Set<string>());
+        else request(resolved, false, takenNames);
+        continue;
+      }
+      for (const pair of target.pairs) {
+        if (takes(pair.exported)) request(resolved, false, new Set<string>([pair.source]));
+      }
     }
   }
   // A type the surface exports is a name of the surface too (a class exported as a type here
   // is a value there through its instances), but only for a file the surface already takes
   // values from.
-  for (const [key, pending] of typeNamesOf) {
+  for (const [key, pending] of pendingTypes) {
     const entry = surface.get(key);
     if (entry == null) continue;
     for (const name of pending) entry.names.add(name);
@@ -879,12 +1060,13 @@ const plugin = {
         const file = context.filename.startsWith(`${context.cwd}/`)
           ? context.filename.slice(context.cwd.length + 1)
           : context.filename;
-        const entry = manimSurface(context.cwd).get(file.split(sep).join("/"));
+        const entry = publicSurface(context.cwd).get(file.split(sep).join("/"));
         const isReactSourceFile = /\.(?:jsx|tsx)$/.test(file);
         let exported: ReadonlySet<string> = new Set<string>();
         let aliases: ReadonlyMap<string, ReadonlySet<string>> = new Map<string, ReadonlySet<string>>();
-        // True when `name` is one the `m` surface takes from this file (any name of an
-        // `export *` file, or a named one); an unnamed export needs a star file.
+        // True when `name` is one a public surface takes from this file (any name of an
+        // `export *` file or a root entry file, or a named one); an unnamed export needs a
+        // star file.
         const inSurface = (name: string | null | undefined): boolean =>
           entry != null && (entry.star || (name != null && entry.names.has(name)));
         // True when a local binding is exported under a name of the surface, itself or by alias.
@@ -906,8 +1088,9 @@ const plugin = {
           const name = declarator?.type === "VariableDeclarator" ? declarator.id?.name : undefined;
           return bindingInSurface(name);
         };
-        // The Manim CE exemption: an exported function of the surface, or the constructor or a
-        // public method of an exported class of the surface. Nothing else is exempt.
+        // The public exemptions (the Manim CE API and the published entry surfaces): an
+        // exported function of a surface, or the constructor or a public method of an exported
+        // class of a surface. Nothing else is exempt.
         const isExempt = (node: Node): boolean => {
           const holder = node.parent;
           if (holder?.type === "MethodDefinition" || holder?.type === "PropertyDefinition") {
