@@ -12,12 +12,17 @@
 // link(#1253) and full screen), the player's own context menu (whose item opens the Info
 // dialog), and the "Next" button at the end of a video.
 
+import { uiStrings, type UiStrings } from "@beff/aula-video";
+
 /** Where the aula link of the bar and of the Info dialog goes: the repository, for now. */
 export const AULA_URL = "https://github.com/lucasavila00/aula";
-/** The name and the tooltip of the aula link of the bar. */
-export const AULA_LINK_NAME = "Made with aula. How to make a video like this (GitHub, opens in a new tab)";
+/** The name and the tooltip of the aula link of the bar, in English. */
+export const AULA_LINK_NAME = uiStrings("en").controls.aulaLink;
 
-export const MARKUP = `
+/** The markup of the player, with the strings of its root (#1459). */
+export function markup(strings: UiStrings): string {
+  const controls = strings.controls;
+  return `
     <main data-build="idle" data-playback="idle">
       <div class="player" data-controls="shown" data-input="mouse">
         <div class="recommend" role="status" hidden>
@@ -26,59 +31,59 @@ export const MARKUP = `
           <button type="button" class="recommend-keep"></button>
         </div>
         <div class="stage">
-          <p class="hint">Choose a video.</p>
+          <p class="hint">${controls.hint}</p>
           <p class="caption" data-size="medium" data-colors="white-on-dark" hidden aria-live="polite"></p>
           <div class="waits">
             <p class="busy" role="status" aria-live="polite"></p>
-            <button class="voice-cancel" hidden>Cancel</button>
+            <button class="voice-cancel" hidden>${controls.cancel}</button>
             <p class="voice-toast" role="alert"></p>
           </div>
         </div>
         <div class="center">
-          <button class="back10" aria-label="Back 10 seconds" disabled>
+          <button class="back10" aria-label="${controls.back10}" disabled>
             <svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z" /><text x="12" y="16.5" text-anchor="middle">10</text></svg>
           </button>
-          <button class="center-play" aria-label="Play" disabled>
+          <button class="center-play" aria-label="${controls.play}" disabled>
             <svg class="icon-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
             <svg class="icon-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
           </button>
-          <button class="forward10" aria-label="Forward 10 seconds" disabled>
+          <button class="forward10" aria-label="${controls.forward10}" disabled>
             <svg viewBox="0 0 24 24"><path d="M12 5V2l5 4-5 4V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z" /><text x="12" y="16.5" text-anchor="middle">10</text></svg>
           </button>
         </div>
         <div class="controls">
           <span class="track">
-            <input class="seek" type="range" aria-label="Seek" min="0" max="0" step="any" value="0" disabled />
+            <input class="seek" type="range" aria-label="${controls.seek}" min="0" max="0" step="any" value="0" disabled />
             <span class="bar" aria-hidden="true"><span class="ready"></span><span class="making"></span><span class="played"></span><span class="ticks"></span></span>
             <span class="head" aria-hidden="true"></span>
             <span class="tip" aria-hidden="true" hidden></span>
           </span>
           <div class="buttons">
-            <button class="play" aria-label="Play" disabled>
+            <button class="play" aria-label="${controls.play}" disabled>
               <svg class="icon-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
               <svg class="icon-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
             </button>
-            <button class="mute" aria-label="Mute" aria-pressed="false">
+            <button class="mute" aria-label="${controls.mute}" aria-pressed="false">
               <svg viewBox="0 0 24 24">
                 <path d="M4 9v6h4l5 5V4L8 9z" />
                 <path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" />
                 <path class="cross" d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" />
               </svg>
             </button>
-            <input class="volume" type="range" aria-label="Volume" min="0" max="1" step="0.05" value="1" />
+            <input class="volume" type="range" aria-label="${controls.volume}" min="0" max="1" step="0.05" value="1" />
             <span class="time">0:00 / 0:00</span>
-            <button class="captions" aria-label="Captions" aria-pressed="true">
+            <button class="captions" aria-label="${controls.captions}" aria-pressed="true">
               <svg viewBox="0 0 24 24">
                 <path d="M4 6h16v12H4z" fill="none" stroke="currentColor" stroke-width="2" />
                 <path d="M7 10h4M13 10h4M7 14h10" fill="none" stroke="currentColor" stroke-width="2" />
               </svg>
             </button>
-            <button class="settings-button" aria-label="Settings" aria-haspopup="menu" aria-expanded="false" aria-controls="settings-menu">
+            <button class="settings-button" aria-label="${controls.settings}" aria-haspopup="menu" aria-expanded="false" aria-controls="settings-menu">
               <svg viewBox="0 0 24 24">
                 <path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.4zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" />
               </svg>
             </button>
-            <a class="aula-link" href="${AULA_URL}" target="_blank" rel="noopener noreferrer" aria-label="${AULA_LINK_NAME}" title="${AULA_LINK_NAME}">
+            <a class="aula-link" href="${AULA_URL}" target="_blank" rel="noopener noreferrer" aria-label="${controls.aulaLink}" title="${controls.aulaLink}">
               <span>aula</span>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2" />
@@ -86,17 +91,21 @@ export const MARKUP = `
                 <circle cx="12" cy="16.75" r="1.25" />
               </svg>
             </a>
-            <button class="fullscreen" aria-label="Full screen">
+            <button class="fullscreen" aria-label="${controls.fullscreen}">
               <svg viewBox="0 0 24 24">
                 <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2" />
               </svg>
             </button>
           </div>
         </div>
-        <div class="context-menu" role="menu" aria-label="Player" hidden>
-          <button type="button" role="menuitem" aria-haspopup="dialog">Info</button>
+        <div class="context-menu" role="menu" aria-label="${controls.player}" hidden>
+          <button type="button" role="menuitem" aria-haspopup="dialog">${controls.info}</button>
         </div>
         <button class="next" hidden></button>
       </div>
     </main>
 `;
+}
+
+/** The markup of the player in English: what every page had (#1459). */
+export const MARKUP = markup(uiStrings("en"));

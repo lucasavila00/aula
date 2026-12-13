@@ -1,6 +1,17 @@
 import { expect, test } from "vitest";
 
-import { chapterLabel, markdownHref, nextOf, titleOf, viewHref, viewsOf, viewTitle, VIEWS } from "./views.ts";
+import { fill, uiStrings } from "./ui-catalog/index.ts";
+import {
+  chapterLabel,
+  markdownHref,
+  nextOf,
+  titleOf,
+  viewHref,
+  viewLabel,
+  viewsOf,
+  viewTitle,
+  VIEWS,
+} from "./views.ts";
 
 test("the URL of each view of a video, from the site root", () => {
   expect(viewHref("start-here", "video")).toBe("start-here/");
@@ -67,4 +78,25 @@ test("the title block and the next video of a list: a number and a place only in
   expect(titleOf(videos.slice(0, 1), 0)).toEqual({ title: "A", meta: "" });
   expect(nextOf(videos, 0)).toEqual({ video: videos[1], label: "Next: 2. B" });
   expect(nextOf(videos, 1)).toBeNull();
+});
+
+test("the labels and the place of a view as the caller resolved them (#1459); English by default", () => {
+  const strings = uiStrings("pt-BR");
+  expect(viewLabel("article", strings.views.article)).toBe("Artigo");
+  expect(viewLabel("article")).toBe("Article");
+  expect(viewTitle("Course", { title: "Start Here" }, "article", strings.views.article)).toBe("Start Here · Artigo");
+  expect(viewTitle("Course", { title: "Start Here" }, "article")).toBe("Start Here · Article");
+  const videos = [
+    { id: "a", title: "A", sections: [], views: ["video" as const] },
+    { id: "b", title: "B", sections: [{ id: "s", title: "S" }], views: ["video" as const] },
+  ];
+  expect(titleOf(videos, 1, (place, total) => fill(strings.title.place, { place, total }))).toEqual({
+    title: "2. B",
+    meta: "S · Vídeo 2 de 2",
+  });
+  expect(nextOf(videos, 0, (position, title) => fill(strings.next.label, { position, title }))).toEqual({
+    video: videos[1],
+    label: "Próximo: 2. B",
+  });
+  expect(VIEWS.map((view) => view.name)).toEqual(["video", "article", "slides"]);
 });

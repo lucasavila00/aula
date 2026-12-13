@@ -5,6 +5,8 @@
 
 import { megabytes } from "@beff/aula-core/run";
 
+import { fill, plural, uiStrings, type UiStrings } from "@beff/aula-video";
+
 /** `bytes` in MB: the one function of `@beff/aula-core/run` (1024², one decimal), re-exported
  * for this file's tests; the same number the CLI's messages show (#1270). */
 export { megabytes };
@@ -52,62 +54,72 @@ export interface Row {
   detail: string;
 }
 
-const voiceDetail = (state: SplashState): string => {
-  if (state.voice === "waiting") return "Waiting";
-  if (state.voice === "downloaded") return "Downloaded";
-  if (state.voice === "start") return "Starting…";
-  if (state.voice === "done") return "Ready";
+const voiceDetail = (state: SplashState, strings: UiStrings): string => {
+  const splash = strings.splash;
+  if (state.voice === "waiting") return splash.waiting;
+  if (state.voice === "downloaded") return splash.downloaded;
+  if (state.voice === "start") return splash.starting;
+  if (state.voice === "done") return splash.ready;
   if (state.total === null)
-    return state.received === 0 ? "Downloading…" : `Downloading… ${megabytes(state.received)} MB`;
-  return `Downloading… ${megabytes(Math.min(state.received, state.total))} of ${megabytes(state.total)} MB`;
+    return state.received === 0
+      ? splash.downloading
+      : fill(splash.downloadingReceived, { mb: megabytes(state.received) });
+  return fill(splash.downloadingOf, {
+    received: megabytes(Math.min(state.received, state.total)),
+    total: megabytes(state.total),
+  });
 };
 
-const engineDetail: Record<EnginePhase, string> = {
-  engine: "Loading the engine…",
-  project: "Loading the project…",
-  done: "Ready",
-};
-
-/** The four rows of the splash, in order. */
-export function rows(state: SplashState): Row[] {
+/** The four rows of the splash, in order, in the language of `text` (#1459). */
+export function rows(state: SplashState, strings: UiStrings = uiStrings("en")): Row[] {
+  const splash = strings.splash;
+  const engineDetail: Record<EnginePhase, string> = {
+    engine: splash.loadingEngine,
+    project: splash.loadingProject,
+    done: splash.ready,
+  };
   const videos = state.videos;
   return [
-    { name: "app", label: "App", mode: state.app ? "done" : "loading", detail: state.app ? "Ready" : "Loading…" },
+    {
+      name: "app",
+      label: splash.appRow,
+      mode: state.app ? "done" : "loading",
+      detail: state.app ? splash.ready : splash.loadingRow,
+    },
     {
       name: "engine",
-      label: "Engine",
+      label: splash.engineRow,
       mode: !state.app ? "waiting" : state.engine === "done" ? "done" : "loading",
-      detail: state.app ? engineDetail[state.engine] : "Waiting",
+      detail: state.app ? engineDetail[state.engine] : splash.waiting,
     },
     {
       name: "videos",
-      label: "Videos",
+      label: splash.videosRow,
       mode: videos !== null ? "done" : state.app ? "loading" : "waiting",
       detail:
         videos !== null
-          ? videos === 1
-            ? "1 video"
-            : `${String(videos)} videos`
+          ? fill(plural(splash.videosCount, videos, strings.language), { count: videos })
           : state.app
-            ? "Loading the list…"
-            : "Waiting",
+            ? splash.loadingList
+            : splash.waiting,
     },
     {
       name: "voice",
-      label: "Voice",
+      label: splash.voiceRow,
       mode: state.voice === "waiting" ? "waiting" : state.voice === "done" ? "done" : "loading",
-      detail: voiceDetail(state),
+      detail: voiceDetail(state, strings),
     },
   ];
 }
 
-/** The line above the rows: what the page waits for now. */
-export function status(state: SplashState): string {
-  if (!state.app) return "Loading aula…";
-  if (state.engine !== "done") return "Loading the engine…";
-  if (state.videos === null) return "Loading the videos…";
-  if (state.voice !== "done") return "Loading the voice…";
-  return "Drawing the first video…";
+/** The line above the rows: what the page waits for now, in the language of `text` (#1459). */
+export function status(state: SplashState, strings: UiStrings = uiStrings("en")): string {
+  const splash = strings.splash;
+  if (!state.app) return splash.loadingAula;
+  if (state.engine !== "done") return splash.loadingEngine;
+  if (state.videos === null) return splash.loadingVideos;
+  if (state.voice !== "done") return splash.loadingVoice;
+  return splash.drawingFirst;
 }
 
 /** The weight of each load in the bar. The downloads are most of the wait: the voice's weight

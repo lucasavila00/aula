@@ -125,6 +125,7 @@ import type {
   TimelineChapter,
 } from "@beff/aula-video";
 import { NOT_LISTED_CODE, readyEnd, readyParts, type Span } from "@beff/aula-video";
+import { uiStrings, type UiStrings } from "@beff/aula-video";
 import type { AudioCapability } from "./capabilities.ts";
 import { feed } from "./feed.ts";
 import type { VoiceLoad } from "./narrator/voice-load.ts";
@@ -428,7 +429,11 @@ interface Segment {
   speed: number;
 }
 
-export function createPlayer(capabilities: PlayerCapabilities, view: View): Player {
+export function createPlayer(
+  capabilities: PlayerCapabilities,
+  view: View,
+  strings: UiStrings = uiStrings("en"),
+): Player {
   let video: Video | null = null;
   /** The state of the player: only `dispatch` changes it. */
   let state: State = IDLE;
@@ -678,7 +683,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     refresh(current, speed);
     if (build.errors.length > 0) {
       const missing = build.errors.find((d) => d.code === NOT_LISTED_CODE);
-      current.error = missing ? "This video is not in the list." : "The video could not be built.";
+      current.error = missing ? strings.app.videoNotInList : strings.app.videoCouldNotBeBuilt;
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- in the page, `build.errors` are the build worker's `shown` diagnostics (client.ts spreads the state's `errors`, which the worker posts with their texts), read as their type
       view.fail(current.error, build.errors as ShownDiagnostic[]);
     } else if (current.error !== null) {

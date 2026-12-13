@@ -397,7 +397,7 @@ export function Slides() {
     <div className="pr-gutter-right pb-end-6 pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:col-start-1 wide:row-start-1 wide:w-full wide:pt-aula-6 wide:pr-aula-6 wide:pl-wide-left">
       <section
         className="slides mx-auto w-full wide:max-w-none"
-        aria-label="Slides"
+        aria-label={shell.strings.views.slides}
         data-slide={current.id}
         data-settled={settled ?? ""}
         onPointerDown={(event) => {
@@ -426,7 +426,7 @@ export function Slides() {
               has not passed the player's delay yet. */}
           <div className="waits">
             <p className="busy" role="status" aria-live="polite">
-              {showWaiting && waiting !== null ? waitText({ kind: "draw", chapter: waiting }) : ""}
+              {showWaiting && waiting !== null ? waitText({ kind: "draw", chapter: waiting }, shell.strings) : ""}
             </p>
           </div>
         </div>
@@ -436,16 +436,14 @@ export function Slides() {
           </span>
         )}
         {embed ? (
-          <p className="embed-note mt-aula-2 text-body text-page-fg-2">
-            This paragraph has a clip in the video. The clip is not in the slides.
-          </p>
+          <p className="embed-note mt-aula-2 text-body text-page-fg-2">{shell.strings.slides.embedNote}</p>
         ) : null}
         <div className="slides-controls mt-aula-3 flex items-center gap-aula-2">
           <button
             type="button"
             className="previous-slide flex h-control w-control shrink-0 cursor-pointer items-center justify-center rounded-round border border-page-line text-title font-semibold text-page-fg hover:bg-page-hover disabled:cursor-default disabled:opacity-40"
             disabled={index === 0}
-            aria-label="Previous slide"
+            aria-label={shell.strings.slides.previous}
             onClick={() => {
               step(-1);
             }}
@@ -492,7 +490,7 @@ export function Slides() {
             type="button"
             className="next-slide flex h-control w-control shrink-0 cursor-pointer items-center justify-center rounded-round border border-page-line text-title font-semibold text-page-fg hover:bg-page-hover disabled:cursor-default disabled:opacity-40"
             disabled={index === slides.length - 1}
-            aria-label="Next slide"
+            aria-label={shell.strings.slides.next}
             onClick={() => {
               step(1);
             }}
