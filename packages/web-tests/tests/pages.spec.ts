@@ -1166,8 +1166,8 @@ test("the MD segment of the view switch opens the Markdown of the video as text 
   await page.waitForURL(/\/from-request-to-video\/index\.md$/);
   const text = await page.locator("body").innerText();
   expect(text).toContain("# From Request to Video");
-  expect(text).toContain("## 1. Four assets, one chain");
-  expect(text).toContain("Four assets make one video, one from another.");
+  expect(text).toContain("## 1. A request becomes a video");
+  expect(text).toContain("A request becomes four assets in a chain, and each one passes its check.");
 });
 
 test("a script that does not load: the splash says so, with no page behind it", async ({ browser }) => {
