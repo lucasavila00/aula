@@ -2,7 +2,7 @@
 // the page gives to the build task. The build asks for the speech of a cue (its clock too); the
 // page runs each request as a cue task on the worker pool.
 
-import type { Voice } from "@beff/aula-core";
+import type { NarrationLanguage, Voice } from "@beff/aula-core";
 import type { TextCue } from "@beff/aula-narration";
 
 import type { Speech } from "../capabilities.ts";
@@ -18,6 +18,8 @@ export interface SpeakRequest {
   words: readonly string[];
   /** The voice that speaks the cue. */
   voice: Voice;
+  /** The language of the video of the cue (#1429). */
+  language?: NarrationLanguage | undefined;
   /** The text of the cue (`plain`, `sentences` and `sentencePause`). */
   text: TextCue;
 }

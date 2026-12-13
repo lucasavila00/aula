@@ -15,6 +15,24 @@ fn texts(t: Vec<ChapterText>) -> Vec<aula_engine::ChapterText> {
     t.into_iter().map(chapter_text).collect()
 }
 
+thread_local! {
+    /// The language of the narration now (`"en-GB"` or `"pt-BR"`, #1429), set by the host with
+    /// `set-narration-language` before the text rules of a project, as `set-ink` does. The rules
+    /// that read a `say` follow it: the lexicon of the language, the plain text of a text voice,
+    /// the word count of a sentence and the estimate's rate. Empty is English.
+    static LANGUAGE: RefCell<String> = const { RefCell::new(String::new()) };
+}
+
+/// Sets the language of the narration (`set-narration-language` of the WIT).
+pub(crate) fn set_language(language: &str) {
+    LANGUAGE.with(|l| *l.borrow_mut() = language.to_string());
+}
+
+/// True when the language of the narration now is Brazilian Portuguese.
+pub(crate) fn portuguese() -> bool {
+    LANGUAGE.with(|l| l.borrow().as_str() == "pt-BR")
+}
+
 /// `# title`, then each chapter's script with its chapter lines.
 pub(crate) fn script_markdown(title: String, t: Vec<ChapterText>) -> String {
     let mut parts = vec![format!("# {title}\n")];
@@ -61,8 +79,13 @@ fn has_spoken_sound(spoken: &str) -> bool {
     if tokens_over_limit(spoken).is_some() {
         return true;
     }
-    let Ok(phonemes) = phonemize(&crate::lexicon::apply(spoken)) else {
-        return false;
+    let phonemes = if portuguese() {
+        phonemize_pt_text(spoken)
+    } else {
+        let Ok(phonemes) = phonemize(&crate::lexicon::apply(spoken)) else {
+            return false;
+        };
+        phonemes
     };
     phonemes.chars().any(|c| {
         c != 'ˈ' && c != 'ˌ' && (c.is_alphabetic() || c == 'ː') && aula_engine::PHONEMES.contains(c)
@@ -105,6 +128,11 @@ pub(crate) fn narration_limit(
 /// The number of tagger tokens of the spoken text `spoken`, when it is more than
 /// [`aula_g2p::MAX_TOKENS`]. None when it fits, or when the G2P data is not loaded.
 fn tokens_over_limit(spoken: &str) -> Option<usize> {
+    // The limit is the English tagger's workspace (`aula_g2p::MAX_TOKENS`): eSpeak NG has no
+    // such limit, so a pt-BR text has no tagger limit.
+    if portuguese() {
+        return None;
+    }
     let spoken = crate::lexicon::apply(spoken);
     let tokens = with_g2p(|g2p| g2p.token_count(&spoken)).ok()?.ok()?;
     (tokens > aula_g2p::MAX_TOKENS).then_some(tokens)
@@ -121,8 +149,14 @@ fn sentence_limits<'a>(
 ) -> Vec<aula_diagnostic::Diagnostic> {
     let words = aula_engine::words(written);
     let limit = crate::sentences::CHUNK_WORDS;
-    crate::sentences::too_long(&words, plain)
-        .into_iter()
+    let plain_pt;
+    let long = if portuguese() {
+        plain_pt = crate::lexicon::plain_pt(plain);
+        crate::sentences::too_long_pt(&words, &plain_pt, &mut Espeak)
+    } else {
+        crate::sentences::too_long(&words, plain)
+    };
+    long.into_iter()
         .map(|(start, count)| {
             let quote: Vec<&str> = words[start..].iter().take(8).copied().collect();
             let more = if words.len() - start > 8 { "…" } else { "" };
@@ -266,7 +300,11 @@ pub(crate) fn narration_script(
                 .into_iter()
                 .zip(plain)
                 .map(|(line, (plain, readers))| {
-                    let mut plain = crate::lexicon::plain(&plain);
+                    let mut plain = if portuguese() {
+                        crate::lexicon::plain_pt(&plain)
+                    } else {
+                        crate::lexicon::plain(&plain)
+                    };
                     // A title or a heading gets a period when it has no final mark.
                     let stop = plain.last().is_some_and(|w| !w.ends_with(['.', '!', '?']));
                     if let (true, Some(last)) = (line.text.ends_with('.') && stop, plain.last_mut())
@@ -391,9 +429,20 @@ pub(crate) fn paragraph_frames(n: Narration, t: ChapterText) -> Vec<u32> {
         .collect()
 }
 
+/// Characters a second of the pt-BR aula-voice on the paragraphs of `examples/language-pt-br/`
+/// (#1429): 637 characters over 40.58 s of sound (46.68 s measured, less 4 s of pauses between
+/// sentences and 2.1 s of margins), measured with the pinned narrator's clock on those
+/// paragraphs, with no pause between sentences and no margins (the same measure as the English
+/// rate, `packages/dev-scripts/estimate-rate.test.ts`).
+const PT_CHARS_PER_SECOND: f64 = 15.7;
+
 pub(crate) fn estimate_narration(cues: Vec<ScriptCue>) -> Narration {
     let lines: Vec<narration::Line> = cues.into_iter().map(line).collect();
-    narration_record(narration::estimate(&lines))
+    if portuguese() {
+        narration_record(narration::estimate_with(&lines, PT_CHARS_PER_SECOND))
+    } else {
+        narration_record(narration::estimate(&lines))
+    }
 }
 
 /// The words of a narration text (`aula_engine::words`).
@@ -476,9 +525,68 @@ pub(crate) fn phonemize_with_unknowns(text: &str) -> Result<(String, Vec<String>
     })
 }
 
-/// Kokoro's Portuguese phonemes: `EspeakG2P("pt-br")` on the eSpeak component. No English tagger.
-pub(crate) fn phonemize_pt_br(text: &str) -> String {
-    aula_g2p::espeak::espeak_g2p(text, &mut Espeak)
+/// The parts of a token with misaki's inline form `[word](/phonemes/)`: the marks before it,
+/// its phonemes and the marks after it.
+fn inline_parts(t: &str) -> Option<(&str, &str, &str)> {
+    let open = t.find('[')?;
+    let mid = t[open..].find("](/").map(|m| open + m)?;
+    let start = mid + 3;
+    let end = t[start..].find("/)").map(|e| start + e)?;
+    Some((&t[..open], &t[start..end], &t[end + 2..]))
+}
+
+/// Kokoro's Portuguese phonemes of `text`: aula's Portuguese lexicon rules first
+/// (`lexicon::apply_pt`), then eSpeak NG `pt-br` through misaki's `EspeakG2P`. A word with an
+/// inline form (a `pronounce` word, or a word of the project lexicon) keeps its phonemes: the
+/// marks around it go to eSpeak NG, its phonemes go as they are. No English tagger.
+pub(crate) fn phonemize_pt_text(text: &str) -> String {
+    let text = crate::lexicon::apply_pt(text);
+    let mut out: Vec<String> = Vec::new();
+    let mut run: Vec<&str> = Vec::new();
+    for t in aula_engine::words(&text) {
+        let inline = aula_engine::has_inline_form(t).then(|| inline_parts(t)).flatten();
+        match inline {
+            Some((lead, phonemes, trail)) => {
+                if !run.is_empty() {
+                    out.push(aula_g2p::espeak::espeak_g2p(&run.join(" "), &mut Espeak));
+                    run.clear();
+                }
+                let mut said = String::new();
+                for part in [
+                    if lead.is_empty() {
+                        None
+                    } else {
+                        Some(aula_g2p::espeak::espeak_g2p(lead, &mut Espeak))
+                    },
+                    if phonemes.is_empty() { None } else { Some(phonemes.to_string()) },
+                    if trail.is_empty() {
+                        None
+                    } else {
+                        Some(aula_g2p::espeak::espeak_g2p(trail, &mut Espeak))
+                    },
+                ]
+                .into_iter()
+                .flatten()
+                {
+                    let part = part.trim().to_string();
+                    if !part.is_empty() {
+                        if !said.is_empty() {
+                            said.push(' ');
+                        }
+                        said.push_str(&part);
+                    }
+                }
+                if !said.is_empty() {
+                    out.push(said);
+                }
+            }
+            None => run.push(t),
+        }
+    }
+    if !run.is_empty() {
+        out.push(aula_g2p::espeak::espeak_g2p(&run.join(" "), &mut Espeak));
+    }
+    out.join(" ")
 }
 
 /// The phonemes of English text as misaki reads it. The `phonemize` export puts aula's
@@ -512,6 +620,11 @@ pub(crate) fn phonemize_many(texts: &[String]) -> Result<Vec<String>, Diagnostic
 ///   does, so these are the words that eSpeak NG reads in the narration. A symbol that eSpeak
 ///   NG reads (`=`, `≤`) is not a word.
 pub(crate) fn unclear_words(given: &[String]) -> Result<Vec<UnclearWord>, Diagnostic> {
+    // eSpeak NG reads every Portuguese word by its rules: there is no dictionary to miss, and
+    // the ambiguous list of the lexicon is English (#1416, decision 5).
+    if portuguese() {
+        return Ok(Vec::new());
+    }
     let spoken = given.join(" ");
     // A text over the narration limit has its own error (`limit-narration-text`), and no notes.
     if tokens_over_limit(&spoken).is_some() {
@@ -529,6 +642,9 @@ pub(crate) fn unclear_words_from(
     parts: &[String],
     alone: Option<&[String]>,
 ) -> Result<Vec<UnclearWord>, Diagnostic> {
+    if portuguese() {
+        return Ok(Vec::new());
+    }
     let words: Vec<&str> = given.iter().map(String::as_str).collect();
     // The lexicon reads a square bracket as a round one.
     let said: Vec<String> = words.iter().map(|w| w.replace('[', "(").replace(']', ")")).collect();

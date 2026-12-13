@@ -79,7 +79,7 @@ async function rawSound(
   const parts = narratorParts(capabilities, options);
   if (voice === "aula/aula") {
     await initG2p();
-    const real = await aulaVoiceModel(await parts.aulaVoice());
+    const real = await aulaVoiceModel(await parts.aulaVoice("en-GB"));
     return async (text) => {
       const calls: Float32Array[] = [];
       const model: AulaVoiceModel = {

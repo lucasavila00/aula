@@ -3,7 +3,7 @@
 // render (render.ts) shows a state, and the loop (ui.ts) runs the effects through the edge
 // (edge.ts). No field of the state is read back from the DOM.
 
-import { type Mode, NARRATORS, type Voice } from "@beff/aula-core";
+import { DEFAULT_LANGUAGE, type Mode, type NarrationLanguage, NARRATORS, type Voice } from "@beff/aula-core";
 import { type InstrumentName, type MusicMix, VOICES } from "@beff/aula-narration";
 import { effectiveVoice, type Pauses, type Tuning, type VoiceChoice } from "@beff/aula-video";
 
@@ -101,6 +101,10 @@ export interface UiState {
   /** The video's value of each setting, from the theme of the video that the build said last
    * (`videoValues`); the mode's is the browser's mode (`prefers-color-scheme`, #1214). */
   videoValues: SettingValues;
+  /** The language of the narration of the current video (#1429), from its theme: the voices
+   * dialog shows the voices of this language, and a picked voice of another language does not
+   * speak it. */
+  language: NarrationLanguage;
   /** The sound is muted. */
   muted: boolean;
   /** The value of the volume slider, from 0 to 1. */
@@ -475,6 +479,7 @@ export function start(): UiState {
       mode: VIDEO,
     },
     videoValues: videoValues(null, SETTINGS.mode.default),
+    language: DEFAULT_LANGUAGE,
     muted: false,
     volume: 1,
     dialog: false,
@@ -990,7 +995,7 @@ const choose = (state: UiState, picked: Choice<Voice>): Step => {
  * the download of the one before. */
 function pick(state: UiState, picked: Choice<Voice>): Step {
   const before: Effect[] = state.picking ? [{ kind: "cancel load" }] : [];
-  const voice = effectiveVoice(state.videoValues.narrator, choiceOf(picked));
+  const voice = effectiveVoice(state.videoValues.narrator, choiceOf(picked), state.language);
   before.push({ kind: "expect", voice });
   if (VOICES[voice].provider === "aula") {
     const chosen = choose(state, picked);
@@ -1109,6 +1114,7 @@ export function reduce(state: UiState, event: UiEvent): Step {
       // A video that the build has not loaded keeps the video's values of the last one.
       return same({
         ...state,
+        language: event.theme?.language ?? state.language,
         videoValues: event.theme === null ? state.videoValues : videoValues(event.theme, state.videoValues.mode),
         video: { name: event.name, theme: event.theme },
         look: event.theme ?? state.look,

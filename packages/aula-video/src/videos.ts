@@ -91,7 +91,7 @@
 import type { Capabilities, Capability } from "@beff/diy";
 import type { Either } from "@beff/aula-core/errors";
 import { FPS } from "@beff/aula-core/run";
-import { DEFAULT_VOICE, type Music, type Voice } from "@beff/aula-core";
+import { DEFAULT_LANGUAGE, DEFAULT_VOICE, type Music, type NarrationLanguage, type Voice } from "@beff/aula-core";
 import { type Diagnostic, estimateNarration, type Narration, type ScriptCue } from "@beff/aula-core/text";
 import {
   type ChapterTimeline,
@@ -175,7 +175,8 @@ async function unlessDropped<T>(request: Promise<T>): Promise<T | undefined> {
 /** The key of a cue with the voice `voice`: the voice key (its id and its pins, `voiceKey`), the
  * words and the pause between sentences. A change of the voice makes each cue again, and a new pin
  * never uses an old sound. */
-const keyOf = (cue: ScriptCue, voice: Voice): string => JSON.stringify([voiceKey(voice), cue.words, cue.sentencePause]);
+const keyOf = (cue: ScriptCue, voice: Voice, language: NarrationLanguage): string =>
+  JSON.stringify([voiceKey(voice, language), cue.words, cue.sentencePause]);
 
 /** The lead of the build: a chapter is due this many seconds before the player gets to it. It holds
  * what the estimate of the work does not count: the drawing and the mix of the chapter, a long cue
@@ -297,6 +298,10 @@ class Build {
   project: LocalVideo | null = null;
   /** The voice that speaks the video (`VoiceLike.effective`), set at each load. */
   voice: Voice = DEFAULT_VOICE;
+  /** The language of the loaded video (#1429): the root's `aula.json` language. */
+  language(): NarrationLanguage {
+    return this.project?.language ?? DEFAULT_LANGUAGE;
+  }
   /** The workers of the voice (`VoiceLike.workers`), set at each load. */
   workers = 1;
   /** The fields of the project's theme for the player's settings, set at each load: null before
@@ -470,7 +475,9 @@ class Build {
   /** The keys of the cues of the chapters of the kept part. */
   keptKeys(): Set<string> {
     return new Set(
-      [...this.keptPart()].flatMap((index) => (this.script[index] ?? []).map((cue) => keyOf(cue, this.voice))),
+      [...this.keptPart()].flatMap((index) =>
+        (this.script[index] ?? []).map((cue) => keyOf(cue, this.voice, this.language())),
+      ),
     );
   }
 
@@ -488,7 +495,7 @@ class Build {
       }
       this.drawn[index] = false;
       for (const cue of cues) {
-        const key = keyOf(cue, this.voice);
+        const key = keyOf(cue, this.voice, this.language());
         const kept = this.kept.get(key);
         if (!kept || keys.has(key)) continue;
         kept.sounds.clear();
@@ -527,13 +534,13 @@ class Build {
 
   /** True when cue `cue` has a speech, or one in progress. */
   said(cue: ScriptCue): boolean {
-    const key = keyOf(cue, this.voice);
+    const key = keyOf(cue, this.voice, this.language());
     return this.kept.has(key) || this.speaking.has(key);
   }
 
   /** True when each cue of chapter `chapter` has its clock. */
   clocked(chapter: number): boolean {
-    return (this.script[chapter] ?? []).every((cue) => this.kept.has(keyOf(cue, this.voice)));
+    return (this.script[chapter] ?? []).every((cue) => this.kept.has(keyOf(cue, this.voice, this.language())));
   }
 
   /** The cues that the window needs, nearest to the position first: the cue at the position to the
@@ -574,7 +581,7 @@ class Build {
       let unmade = 0;
       (this.script[index] ?? []).forEach((cue, i) => {
         const place = span.cues[i];
-        if (place && !this.kept.has(keyOf(cue, this.voice))) unmade += place.end - place.start;
+        if (place && !this.kept.has(keyOf(cue, this.voice, this.language()))) unmade += place.end - place.start;
       });
       const left = measured ? (span.start - at) / this.speed - FILL_SECONDS : 0;
       return [{ work: unmade * rate, left }];
@@ -637,8 +644,8 @@ class Build {
   narration(index: number): Narration {
     const cues = this.script[index] ?? [];
     const timings = cues.map((cue) => {
-      const kept = this.kept.get(keyOf(cue, this.voice));
-      if (!kept) throw new Error(`no clock of the cue ${keyOf(cue, this.voice)}`);
+      const kept = this.kept.get(keyOf(cue, this.voice, this.language()));
+      if (!kept) throw new Error(`no clock of the cue ${keyOf(cue, this.voice, this.language())}`);
       return kept.timing;
     });
     return timeChapter(cues, timings);
@@ -647,7 +654,7 @@ class Build {
   /** Draws chapter `index` of `project` on the clocks of its cues, and publishes the drawing when
    * it differs from the published one. A Left has the diagnostics of the drawing. */
   draw(project: LocalVideo, index: number): Either<Diagnostic[], void> {
-    const keys = (this.script[index] ?? []).map((cue) => keyOf(cue, this.voice));
+    const keys = (this.script[index] ?? []).map((cue) => keyOf(cue, this.voice, this.language()));
     const narration = this.narration(index);
     const drawn = project.render(index, narration);
     if (drawn._tag === "Left") return drawn;
@@ -833,7 +840,7 @@ class Build {
 
   /** Drops the cues that the script no longer has. */
   forget(): void {
-    const live = new Set(this.script.flat().map((cue) => keyOf(cue, this.voice)));
+    const live = new Set(this.script.flat().map((cue) => keyOf(cue, this.voice, this.language())));
     for (const key of this.kept.keys()) if (!live.has(key)) this.kept.delete(key);
   }
 
@@ -857,7 +864,7 @@ class Build {
       speeches: this.script.map((cues, index) => {
         const drawing = this.drawings[index];
         if (drawing && !drawing.stale) return null;
-        const done = cues.filter((cue) => this.kept.has(keyOf(cue, this.voice))).length;
+        const done = cues.filter((cue) => this.kept.has(keyOf(cue, this.voice, this.language()))).length;
         return { done, total: cues.length };
       }),
     };
@@ -995,7 +1002,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     const [project, script] = result.right;
     build.project = project;
     build.theme = playerTheme(project);
-    const voice = capabilities.voice.effective(project.narrator);
+    const voice = capabilities.voice.effective(project.narrator, project.language);
     const tuned = JSON.stringify(tuning);
     // Another voice, or other pauses or another mix: the old sound stops at once, and the player
     // waits for the new one. The old drawings keep their picture until the chapters are drawn
@@ -1008,7 +1015,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     build.workers = Math.max(1, capabilities.voice.workers(voice));
     build.titles = project.titles;
     build.script = script;
-    build.estimates = script.map((cues) => estimateNarration(cues));
+    build.estimates = script.map((cues) => estimateNarration(cues, project.language));
     build.texts = script.map((cues) => captionTexts(cues));
     // The paragraphs of the article (#1283), from the same chapter texts as the script, with the
     // one helper that `index.md` uses. A script that loaded has its texts (the script reads the
@@ -1066,27 +1073,38 @@ export function localVideos(capabilities: BuildCapabilities): {
     }
     const { voice } = build;
     const { cue } = made;
-    const key = keyOf(cue, voice);
+    const key = keyOf(cue, voice, build.language());
     // The clock of a cue is its speech. The build keeps both until the video or the voice changes,
     // also when the cue is no longer in the kept part: a seek back needs them (#1106).
     const asked = capabilities.now();
     const speaking = unlessDropped(
-      capabilities.voice.speak(cue, voice).then((speech) => {
-        // The work for one second of speech of this voice (`Build.dues`).
-        if (voice === build.voice) {
-          build.totals.spent += (capabilities.now() - asked) / 1000;
-          build.totals.spoken += speech.samples.length / speech.sampleRate;
-        }
-        const timing = {
-          samples: speech.samples.length,
-          sampleRate: speech.sampleRate,
-          words: speech.words,
-          sentences: speech.sentences,
-        };
-        build.kept.set(key, { timing, sounds: new Map(), speech });
-        // The player counts the cues of the chapter that have their speech (`speeches`).
-        if (current === build) build.spoken(key);
-      }),
+      capabilities.voice
+        .speak(
+          {
+            words: cue.words,
+            plain: cue.plain,
+            sentences: cue.sentences,
+            sentencePause: cue.sentencePause,
+            language: build.language(),
+          },
+          voice,
+        )
+        .then((speech) => {
+          // The work for one second of speech of this voice (`Build.dues`).
+          if (voice === build.voice) {
+            build.totals.spent += (capabilities.now() - asked) / 1000;
+            build.totals.spoken += speech.samples.length / speech.sampleRate;
+          }
+          const timing = {
+            samples: speech.samples.length,
+            sampleRate: speech.sampleRate,
+            words: speech.words,
+            sentences: speech.sentences,
+          };
+          build.kept.set(key, { timing, sounds: new Map(), speech });
+          // The player counts the cues of the chapter that have their speech (`speeches`).
+          if (current === build) build.spoken(key);
+        }),
     ).finally(() => {
       build.speaking.delete(key);
     });

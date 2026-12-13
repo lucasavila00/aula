@@ -33,23 +33,26 @@ export interface DeclaredRoot {
   theme: string;
   /** The `theme` field as written in `aula.json`. */
   themeWritten: string;
+  /** The language of the narration (`"pt-BR"`), or undefined for English: the optional
+   * `language` field of `aula.json` (#1429). Every video of the root has this language. */
+  language: "pt-BR" | undefined;
 }
 
 /** The `bad-aula-json` error of an `aula.json` that is not
- * `{"entry": "<module>", "theme": "<module>"}`. */
+ * `{"entry": "<module>", "theme": "<module>", "language"?: "pt-BR"}`. */
 function badAULAJson(shown: string, reason: string): Problems {
   return new Problems([
     error(`${shown}: ${reason}`, {
       code: "bad-aula-json",
       location: { file: shown, line: 1, col: 0 },
-      hint: `aula.json has two fields: {"entry": "./index.ts", "theme": "./theme.ts"}`,
+      hint: `aula.json has the fields {"entry": "./index.ts", "theme": "./theme.ts"} and the optional "language": "pt-BR"`,
     }),
   ]);
 }
 
 /** The declared root of the `aula.json` at `file` in `folder`, named from `root` (the working
  * directory). Throws `bad-aula-json` when the file is not exactly the fields `entry` and
- * `theme`, both strings. */
+ * `theme` (both strings) and the optional `language` (`"pt-BR"` only). */
 async function declared(
   capabilities: Capabilities<FsCapability>,
   root: string,
@@ -65,8 +68,12 @@ async function declared(
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw badAULAJson(shown, `expected {"entry": "<module>", "theme": "<module>"}`);
   }
-  const extra = Object.keys(value).find((key) => key !== "entry" && key !== "theme");
+  const extra = Object.keys(value).find((key) => key !== "entry" && key !== "theme" && key !== "language");
   if (extra !== undefined) throw badAULAJson(shown, `unexpected field "${extra}"`);
+  const language: unknown = Reflect.get(value, "language");
+  if (language !== undefined && language !== "pt-BR") {
+    throw badAULAJson(shown, `"language" must be "pt-BR" or left out for English; it is ${JSON.stringify(language)}`);
+  }
   const parsed = Parsers.AulaJson.safeParse(value);
   if (!parsed.success) {
     const entry: unknown = Reflect.get(value, "entry");
@@ -89,6 +96,7 @@ async function declared(
     entryWritten: parsed.data.entry,
     theme: path.resolve(folder, parsed.data.theme),
     themeWritten: parsed.data.theme,
+    language: parsed.data.language,
   };
 }
 

@@ -195,7 +195,7 @@ test(
     /** The reads of each file, by its path. */
     const reads = new Map<string, number>();
     const parts: NarratorParts = {
-      aulaVoice: () => files.aulaVoice(),
+      aulaVoice: (language) => files.aulaVoice(language),
       file: (pinned) => {
         reads.set(pinned.path, (reads.get(pinned.path) ?? 0) + 1);
         return files.file(pinned);

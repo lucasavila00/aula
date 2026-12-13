@@ -20,6 +20,7 @@ import {
 import { AulaError, fault } from "./errors.ts";
 import type { SayPart } from "./generated/interfaces/aula-engine-engine.js";
 import { checkThemePart, theme as defaultTheme, mergeTheme, type Theme, type ThemePart } from "./theme.ts";
+import { DEFAULT_LANGUAGE, type NarrationLanguage } from "./voices.ts";
 
 // A frame of this module is never the line of a use: an error of a font file is at the line of
 // the `AulaVideo` call.
@@ -106,6 +107,10 @@ export interface AulaVideo extends Required<Omit<AulaVideoFields, "theme" | "tit
    * boolean there, as it does for a video alone). `undefined` on a video that no `seriesVideos`
    * has resolved and that gives none: `aula check` reads that as the default, false. */
   readonly warningsAreErrors: boolean | undefined;
+  /** The language of the narration of the video (#1429): the `language` field of the root's
+   * `aula.json`, resolved by the loader (`withRootLanguage`); `"en-GB"` when the root gives
+   * none. Not a field of `AulaVideo({…})`: the root has one language for all its videos. */
+  readonly language: NarrationLanguage;
   /** The kind of the value: aula recognizes a video only by this tag (`isAulaVideo`). */
   readonly _tag: "AulaVideo";
   /** The AulaVideo call: its second frame is the project module (`definedAt` in
@@ -169,6 +174,7 @@ export function AulaVideo<S extends string>(fields: AulaVideoFieldsOf<S>): AulaV
     storyboard: "",
     draft: false,
     ...fields,
+    language: DEFAULT_LANGUAGE,
     _tag: "AulaVideo",
     theme: mergeTheme(defaultTheme, ownTheme),
     ownTheme,
@@ -227,6 +233,9 @@ export interface AulaSeriesFields {
 
 /** What `AulaSeries` returns: a plain object with the tag `"AulaSeries"`. */
 export interface AulaSeries extends Readonly<AulaSeriesFields> {
+  /** The language of the narration of the series' videos (#1429): resolved from the root's
+   * `aula.json` by the loader, as a video's. `seriesVideos` gives it to each video. */
+  readonly language: NarrationLanguage;
   /** The kind of the value: aula recognizes a series only by this tag (`isAulaSeries`). */
   readonly _tag: "AulaSeries";
   /** The AulaSeries call. */
@@ -269,7 +278,7 @@ export function AulaSeries(fields: AulaSeriesFields): AulaSeries {
   checkUnique("AulaSeries", "series", series, call);
   checkThemePart("AulaSeries", fields.theme, call);
   checkWarningsAreErrors("AulaSeries", fields.warningsAreErrors);
-  return { ...fields, _tag: "AulaSeries", call };
+  return { ...fields, language: DEFAULT_LANGUAGE, _tag: "AulaSeries", call };
 }
 
 /** True for an `AulaSeries`: an object with the tag `"AulaSeries"`. */
@@ -346,6 +355,7 @@ export function seriesVideos(root: AulaVideo | AulaSeries): {
         video: {
           ...entry,
           warningsAreErrors,
+          language: root.language,
           theme: mergeTheme(defaultTheme, ...here, entry.ownTheme),
         },
         sections: headings,
@@ -364,4 +374,11 @@ export function seriesVideos(root: AulaVideo | AulaSeries): {
 export function withRootTheme<T extends AulaVideo | AulaSeries>(entry: T, theme: ThemePart): T {
   if (isAulaVideo(entry)) return { ...entry, theme: mergeTheme(defaultTheme, theme, entry.ownTheme) };
   return { ...entry, theme: mergeTheme(theme, entry.theme ?? {}) };
+}
+
+/** `entry` with the language of its root's `aula.json` (#1429): a video carries it; a series
+ * carries it to each of its videos in `seriesVideos`. A loader applies it once, with
+ * `withRootTheme`, when it loads the entry module of a declared root. */
+export function withRootLanguage<T extends AulaVideo | AulaSeries>(entry: T, language: NarrationLanguage): T {
+  return { ...entry, language };
 }

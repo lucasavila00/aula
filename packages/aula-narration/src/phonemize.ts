@@ -78,18 +78,21 @@ export function britishPhonemizer(vocab: ReadonlySet<string>, lexicon: Lexicon =
   return phonemizer;
 }
 
-/** Kokoro's Brazilian Portuguese phonemes, keeping only `vocab`. eSpeak NG `pt-br` through
- * misaki 0.9.4 `EspeakG2P`, in the engine. No lexicon and no English tagger. */
-export function portuguesePhonemizer(vocab: ReadonlySet<string>): Phonemize {
+/** Kokoro's Brazilian Portuguese phonemes, keeping only `vocab`: the project lexicon, aula's
+ * Portuguese lexicon rules (in the engine, `lexicon::apply_pt`), then eSpeak NG `pt-br` through
+ * misaki 0.9.4 `EspeakG2P`. No English tagger. */
+export function portuguesePhonemizer(vocab: ReadonlySet<string>, lexicon: Lexicon = {}): Phonemize {
   const cache = new Map<string, Promise<string>>();
+  const lex = lexiconKey(lexicon);
   const read = async (text: string): Promise<string> => {
-    const hit = cache.get(text);
+    const key = `${lex}\0${text}`;
+    const hit = cache.get(key);
     if (hit) return hit;
     const pending = (async () => {
       await loadEngine();
-      return keepVocab(phonemizePtBr(text), vocab);
+      return keepVocab(phonemizePtBr(text, lexicon), vocab);
     })();
-    cache.set(text, pending);
+    cache.set(key, pending);
     return pending;
   };
   return read;

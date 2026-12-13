@@ -6,7 +6,7 @@
 // narrator stops the app: the port's listener throws it to the error handler of the build's
 // worker, which gives it to the page.
 
-import type { Voice } from "@beff/aula-core";
+import type { NarrationLanguage, Voice } from "@beff/aula-core";
 import { type TextCue, VOICES } from "@beff/aula-narration";
 import { DroppedCue, effectiveVoice, type VoiceChoice, type VoiceLike } from "@beff/aula-video";
 
@@ -42,7 +42,15 @@ export function portNarrator(port: MessagePort, voices: () => VoiceChoice, worke
   port.start();
   /** Posts a request for the speech of a cue and waits for its answer. */
   const ask = (
-    { words, plain, sentences, sentencePause }: { words: readonly string[] } & TextCue,
+    {
+      words,
+      plain,
+      sentences,
+      sentencePause,
+      language,
+    }: { words: readonly string[] } & TextCue & {
+        language?: NarrationLanguage;
+      },
     voice: Voice,
   ): Promise<NarratorAnswer> =>
     new Promise((resolve) => {
@@ -50,10 +58,10 @@ export function portNarrator(port: MessagePort, voices: () => VoiceChoice, worke
       waiting.set(id, resolve);
       const text = { plain: [...plain], sentences: Array.from(sentences), sentencePause };
       // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a port's postMessage has no target origin
-      port.postMessage({ id, words, voice, text } satisfies SpeakRequest);
+      port.postMessage({ id, words, voice, language, text } satisfies SpeakRequest);
     });
   return {
-    effective: (recommended) => effectiveVoice(recommended, voices()),
+    effective: (recommended, language) => effectiveVoice(recommended, voices(), language),
     workers: (voice) => (VOICES[voice].provider === "aula" ? workers.aulaVoice : workers.phonon),
     speak: async (cue, voice): Promise<Speech> => {
       const answer = await ask(cue, voice);

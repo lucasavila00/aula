@@ -10,8 +10,10 @@ import { fileURLToPath } from "node:url";
 
 import {
   AULA_VOICE_HOST,
+  AULA_VOICE_HOST_PT,
   AULA_VOICE_RELEASE,
   AULA_VOICE_WEIGHTS,
+  AULA_VOICE_WEIGHTS_PT,
   assetPath,
   type Hosts,
   HOSTS_ID,
@@ -59,7 +61,12 @@ const FOLDER = "aula-build-folder-id";
  * npm package has none. Each URL holds the file's SHA-256, so the browser cannot keep an old file
  * after a new model (#623). The hosts are in the page's HTML (`HOSTS_ID`, src/hosts.ts), not in its
  * scripts, so the CLI can change them. */
-const HOSTS: Hosts = { voice: AULA_VOICE_HOST, music: MUSIC_HOST, phonon: PHONON_HOST };
+const HOSTS: Hosts = {
+  voice: AULA_VOICE_HOST,
+  voicePt: AULA_VOICE_HOST_PT,
+  music: MUSIC_HOST,
+  phonon: PHONON_HOST,
+};
 
 /** The loading splash (src/splash/): its style, its error script and its markup go into the
  * page's HTML, so it paints on the first response, before the script bundle. With them go the
@@ -75,7 +82,11 @@ function splash(): Plugin {
         children: JSON.stringify(HOSTS),
         injectTo: "head-prepend",
       },
-      { tag: "script", children: voiceScript(assetPath(AULA_VOICE_WEIGHTS)), injectTo: "head-prepend" },
+      {
+        tag: "script",
+        children: voiceScript(assetPath(AULA_VOICE_WEIGHTS), assetPath(AULA_VOICE_WEIGHTS_PT)),
+        injectTo: "head-prepend",
+      },
       { tag: "script", children: SPLASH_SCRIPT, injectTo: "head-prepend" },
       // The page tokens first (#1270): PAGE_STYLE has the one copy of the page colours, and
       // SPLASH_STYLE (and, later, app.css, which does not declare them again) uses them.

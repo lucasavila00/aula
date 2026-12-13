@@ -9,7 +9,7 @@
 // `NARRATORS`) is ignored: the setting is the video's value, and the key stays, so a newer player
 // still finds its value. An error of the storage goes up: nothing here catches it.
 
-import { isVoice, type Mode, type Theme, type Voice } from "@beff/aula-core";
+import { isVoice, type Mode, type NarrationLanguage, type Theme, type Voice } from "@beff/aula-core";
 import { MUSIC_MIX, type MusicMix } from "@beff/aula-narration";
 import type { Pauses } from "@beff/aula-video";
 
@@ -77,6 +77,8 @@ export type Choices = { [K in SettingName]: Choice<SettingValues[K]> };
  * (#1157): its accent (`theme.page`) and the colour of the player box (`theme.picture.background`). */
 export interface VideoTheme {
   narrator: Voice;
+  /** The language of the narration of the video (#1429), when the theme gives it. */
+  language?: NarrationLanguage;
   captions: Theme["captions"];
   pauses: Pauses;
   mode: Theme["mode"];

@@ -4,7 +4,7 @@
 // downloaded) make their narrator here, so a cue gives the same bytes in Node and in the browser.
 
 import type { Capabilities } from "@beff/diy";
-import type { Voice } from "@beff/aula-core";
+import { DEFAULT_LANGUAGE, type NarrationLanguage, type Voice } from "@beff/aula-core";
 import type { Either } from "@beff/aula-core/errors";
 import { initG2p } from "@beff/aula-core/run";
 
@@ -18,9 +18,9 @@ import {
 } from "./aula-voice.ts";
 import { speechNarrator } from "./speech-narrator.ts";
 import type { SentencePace } from "./pace.ts";
-import { britishPhonemizer } from "./phonemize.ts";
+import { britishPhonemizer, portuguesePhonemizer } from "./phonemize.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
-import type { Speech } from "./tokens.ts";
+import type { Phonemize, Speech } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
 import { type PhononModel, type PhononRuntime, phononModel, phononNarrator } from "./phonon.ts";
 
@@ -70,14 +70,18 @@ export interface Narrator {
  * `aula check` (built only for `tryTime`, in the run storage of the caller) to the clock of its
  * kept speech: one layout serves `speak`, `time` and `tryTime` (#1365). Its `predict` is
  * `predictAulaVoice` as it is (#1362). */
-export function narratorOf(weights: () => Promise<Uint8Array>): Narrator {
+export function narratorOf(
+  weights: () => Promise<Uint8Array>,
+  phonemizeOf: Phonemize = phonemize,
+  language: NarrationLanguage = DEFAULT_LANGUAGE,
+): Narrator {
   let loading: Promise<AulaVoiceParts> | null = null;
   const parts = (): Promise<AulaVoiceParts> =>
     (loading ??= (async () => {
       const { aulaVoiceModel } = await import("./aula-voice-tts.ts");
       // `tryTime` reads the G2P of the cue from the engine: its data loads with the model.
       await initG2p();
-      return { model: await aulaVoiceModel(await weights()), phonemize };
+      return { model: await aulaVoiceModel(await weights()), phonemize: phonemizeOf, language };
     })());
   const base = speechNarrator(
     async (words, text) => speakAulaVoice(await parts(), words, text),
@@ -88,6 +92,8 @@ export function narratorOf(weights: () => Promise<Uint8Array>): Narrator {
     tryTime: async (storage, words, text) => {
       const timed = await base.tryTime(storage, words, text);
       if (timed._tag === "Left") return timed;
+      // A pt-BR cue has no English cue phonemes for the notes of `aula check` (#1429).
+      if (language === "pt-BR") return timed;
       return { _tag: "Right", right: { ...timed.right, cue: cuePhonemesFor(storage, words) } };
     },
   };
@@ -97,7 +103,8 @@ export function narratorOf(weights: () => Promise<Uint8Array>): Narrator {
  * it: aula-voice is the reference and the fallback), and the bytes of a pinned file of the voice.
  * The CLI gets them from the models folder, and the page from its downloads. */
 export interface NarratorParts {
-  aulaVoice(): Promise<Uint8Array>;
+  /** The weight file of aula-voice for `language`: the English model, or the pt-BR one. */
+  aulaVoice(language: NarrationLanguage): Promise<Uint8Array>;
   file(file: PinnedFile): Promise<Uint8Array>;
   /** The runtime of the Phonon voices, loaded: the CLI and the page each load its build. */
   phonon(): Promise<PhononRuntime>;
@@ -114,12 +121,13 @@ export interface VoiceDownload {
 /** The narrators of one process: the CLI makes them one time and asks for the narrator of each
  * project's voice. */
 export interface Narrators {
-  /** The narrator of `voice`. */
-  of(voice: Voice): Narrator;
-  /** Gets the files of `voice` and of aula-voice into the models folder, and checks their size
-   * and SHA-256. A Left is the file that could not be had: `aula` reports it as `voice-download`
-   * at the project's AulaVideo call. */
-  files(voice: Voice): Promise<Either<VoiceDownload, void>>;
+  /** The narrator of `voice` speaking `language` (`"en-GB"` by default): `aula/aula` is a voice
+   * of every language, and the language gives its model and its phonemizer (#1429). */
+  of(voice: Voice, language?: NarrationLanguage): Narrator;
+  /** Gets the files of `voice` speaking `language` and of aula-voice into the models folder, and
+   * checks their size and SHA-256. A Left is the file that could not be had: `aula` reports it as
+   * `voice-download` at the project's AulaVideo call. */
+  files(voice: Voice, language?: NarrationLanguage): Promise<Either<VoiceDownload, void>>;
 }
 
 /** The narrators of the one narrator `given`, for each voice: for tests with a fake narrator. */
@@ -141,16 +149,26 @@ export function narratorsOf(parts: NarratorParts): Pick<Narrators, "of"> {
     models.set(key, found);
     return found;
   };
-  const made = new Map<Voice, Narrator>();
-  const of = (voice: Voice): Narrator => {
+  const made = new Map<string, Narrator>();
+  const of = (voice: Voice, language: NarrationLanguage = DEFAULT_LANGUAGE): Narrator => {
     const entry = VOICES[voice];
     const voiceFile = entry.files[3];
+    // A Phonon voice speaks English only in this release set (#1429; #1420 gives pt-BR its
+    // Phonon voices): a pt-BR video speaks `aula/aula`.
+    if (language === "pt-BR" && entry.provider === "phonon") {
+      throw new Error(`the voice ${voice} cannot speak pt-BR: give a voice of pt-BR (aula/aula)`);
+    }
+    const key = `${voice}\0${language}`;
     const kept =
-      made.get(voice) ??
+      made.get(key) ??
       (entry.provider === "aula" || !voiceFile
-        ? narratorOf(() => parts.aulaVoice())
-        : phononNarrator(voice, voiceFile, modelOf(entry.files.slice(0, 3)), () => of("aula/aula")));
-    made.set(voice, kept);
+        ? narratorOf(
+            () => parts.aulaVoice(language),
+            language === "pt-BR" ? portuguesePhonemizer(new Set(KOKORO_VOCAB.keys())) : phonemize,
+            language,
+          )
+        : phononNarrator(voice, voiceFile, modelOf(entry.files.slice(0, 3)), () => of("aula/aula", language)));
+    made.set(key, kept);
     return kept;
   };
   return { of };

@@ -109,6 +109,7 @@ function setup(
     draft: false,
     music: name === "demo" && options.music ? { seed: options.music.seed } : false,
     narrator: "aula/aula",
+    language: "en-GB",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     mode: "dark",
@@ -322,6 +323,7 @@ describe("the app's build", () => {
     // the mode that the video forces, and the colours of the page.
     expect(state("demo").theme).toEqual({
       narrator: "aula/aula",
+      language: "en-GB",
       captions: { on: true, size: "medium", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
       mode: "dark",

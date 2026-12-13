@@ -13,10 +13,11 @@ export function createTokens(lexicon: Lexicon = {}): (text: string) => Promise<T
   return textTokens(lexicon);
 }
 
-/** Kokoro batches for Brazilian Portuguese: `EspeakG2P("pt-br")` in the engine, then the same
- * token table as English. There is no lexicon: the flag takes no folder. */
-export function portugueseTokens(): (text: string) => Promise<TokenBatch[]> {
-  const phonemize = portuguesePhonemizer(new Set(KOKORO_VOCAB.keys()));
+/** Kokoro batches for Brazilian Portuguese: the video lexicon and aula's Portuguese rules, then
+ * `EspeakG2P("pt-br")` in the engine, then the same token table as English. `--language pt-BR`
+ * takes no folder and so no lexicon; a pt-BR folder gives its lexicon (#1429). */
+export function portugueseTokens(lexicon: Lexicon = {}): (text: string) => Promise<TokenBatch[]> {
+  const phonemize = portuguesePhonemizer(new Set(KOKORO_VOCAB.keys()), lexicon);
   return (text) => tokenBatches(KOKORO_VOCAB, phonemize, text);
 }
 

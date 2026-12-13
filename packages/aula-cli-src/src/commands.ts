@@ -36,7 +36,6 @@ import {
   pickBed,
   srtText,
   type TokenBatch,
-  VOICES,
   wav,
 } from "@beff/aula-narration";
 import {
@@ -557,7 +556,7 @@ export async function preview(
  * the narrator, draws every chapter on the narration, in parallel, at the size and rate of
  * `format` (by default `VIDEO`: 1280×720 at 60 fps), puts the waits of the narration into its
  * audio, and writes `file`: one H.264 and AAC MP4 file with the captions as a `mov_text`
- * subtitle track in the language of the voice (`VOICES`). With `srt`, it also writes the same
+ * subtitle track in the language of the video (`project.language`). With `srt`, it also writes the same
  * captions to that path as an SRT file. It keeps no narration. `notice` (`--notice`) is the
  * text of the notice of this file, in place of the notice of the theme. The file has the
  * notice in its `comment` and `copyright` tags. */
@@ -575,7 +574,7 @@ export async function exportVideo(
     notice === undefined ? declared : { ...declared, theme: m.mergeTheme(declared.theme, { picture: { notice } }) };
   const names = chapterNames(project);
   const voice = runVoice(project, given);
-  const language = iso639Code(VOICES[voice].language);
+  const language = iso639Code(project.language);
   const checked = await exportCheck(project, host(capabilities, root), capabilities.clock.pause);
   await printChecked(capabilities, root, project, checked);
   if (checked.errors > 0) {

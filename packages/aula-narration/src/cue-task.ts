@@ -6,7 +6,7 @@
 // size. It uses no Node API: the player runs it in a Web Worker of its pool too (#939).
 
 import type { Capabilities, Capability } from "@beff/diy";
-import { DEFAULT_VOICE, type Voice } from "@beff/aula-core";
+import { DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula-core";
 import type { Either } from "@beff/aula-core/errors";
 
 import type { NoSpokenKind, Timing } from "./aula-voice.ts";
@@ -19,36 +19,40 @@ type NarratorCapability = Capability<"narrator", Pick<Narrators, "of">>;
 /** What a cue task uses: the narrator of its worker. */
 type CueTaskCapabilities = Capabilities<NarratorCapability>;
 
-/** One cue: the words of a script cue (`ScriptCue.words`), the voice that speaks it, and the text
- * of the cue (`plain`, `sentences` and `sentencePause`). */
+/** One cue: the words of a script cue (`ScriptCue.words`), the voice that speaks it, the
+ * language of the video it belongs to (absent is English), and the text of the cue (`plain`,
+ * `sentences` and `sentencePause`). */
 export interface Cue {
   words: readonly string[];
   voice: Voice;
+  language?: NarrationLanguage | undefined;
   text: TextCue;
 }
 
 /** The speech of a cue: its samples and its word times. */
 export function speak(capabilities: CueTaskCapabilities, cue: Cue): Promise<Speech> {
-  return capabilities.narrator.of(cue.voice).speak(cue.words, cue.text);
+  return capabilities.narrator.of(cue.voice, cue.language).speak(cue.words, cue.text);
 }
 
 /** The clock of a cue, with no samples. */
 export function time(capabilities: CueTaskCapabilities, cue: Cue): Promise<Timing> {
-  return capabilities.narrator.of(cue.voice).time(cue.words, cue.text);
+  return capabilities.narrator.of(cue.voice, cue.language).time(cue.words, cue.text);
 }
 
 /** The clock of a cue for `aula check`: `Left` when it has no spoken sound. The G2P of the cue
  * is kept in the run storage of the worker. */
 export function tryTime(capabilities: CueTaskCapabilities, cue: Cue): Promise<Either<NoSpokenKind, Timing>> {
-  return capabilities.narrator.of(cue.voice).tryTime(runStorageCapabilities(processRunStorage), cue.words, cue.text);
+  return capabilities.narrator
+    .of(cue.voice, cue.language)
+    .tryTime(runStorageCapabilities(processRunStorage), cue.words, cue.text);
 }
 
 /** The predicted clock of a cue for `aula check` (#1362): aula-voice's duration predictor alone,
- * whatever the voice of the cue. `Left` when it has no spoken sound. The G2P of the cue is kept in
- * the run storage of the worker. */
+ * whatever the voice of the cue, in the language of the cue. `Left` when it has no spoken sound.
+ * The G2P of the cue is kept in the run storage of the worker. */
 export function predict(capabilities: CueTaskCapabilities, cue: Cue): Promise<Either<NoSpokenKind, Timing>> {
   return capabilities.narrator
-    .of(DEFAULT_VOICE)
+    .of(DEFAULT_VOICE, cue.language)
     .predict(runStorageCapabilities(processRunStorage), cue.words, cue.text);
 }
 

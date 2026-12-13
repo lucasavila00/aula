@@ -9,7 +9,14 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
 
-import { isAulaVideo, isAulaSeries, withRootTheme, type AulaVideo, type AulaSeries } from "@beff/aula-core";
+import {
+  isAulaVideo,
+  isAulaSeries,
+  withRootLanguage,
+  withRootTheme,
+  type AulaVideo,
+  type AulaSeries,
+} from "@beff/aula-core";
 import { type Host, importUserModule, initG2p, loadEngine, loadTex, propertyOf, v8Frames } from "@beff/aula-core/run";
 import type { Diagnostic } from "@beff/aula-core/text";
 import { INDEX, NOT_INDEX_HINT, noIndexMessage, notIndexMessage } from "@beff/aula-bundle";
@@ -248,7 +255,8 @@ export async function loadIndex(
     { file: shown(declared.file), written: declared.themeWritten, module: shown(declared.theme) },
     propertyOf(themeLoaded.right, "default"),
   );
-  return withRootTheme(exported, part);
+  const themed = withRootTheme(exported, part);
+  return declared.language === undefined ? themed : withRootLanguage(themed, declared.language);
 }
 
 /** Imports the `index.ts` of `folder` (`loadIndex`), whose default export must be one video. */

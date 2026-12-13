@@ -14,7 +14,7 @@
 
 import { compileEngineModules, g2pData } from "@beff/aula-core/run";
 import type { Voice } from "@beff/aula-core";
-import { AULA_VOICE_WEIGHTS, assetUrl, VOICES } from "@beff/aula-narration";
+import { AULA_VOICE_WEIGHTS, AULA_VOICE_WEIGHTS_PT, assetUrl, VOICES } from "@beff/aula-narration";
 import type { RunOptions } from "@beff/aula-video/pool";
 
 import { runApp, type Services } from "./app.ts";
@@ -277,13 +277,13 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     weights: async (progress) => {
       const request = platform.aulaVoice;
       if (!request) throw new Error("the page has no request for aula-voice's weight file");
-      const url = assetUrl(hosts.voice, AULA_VOICE_WEIGHTS);
+      // The weights of the language of the root (#1429): the page's hosts element names it.
+      const weights = hosts.language === "pt-BR" ? AULA_VOICE_WEIGHTS_PT : AULA_VOICE_WEIGHTS;
+      const url = assetUrl(hosts.language === "pt-BR" ? (hosts.voicePt ?? hosts.voice) : hosts.voice, weights);
       const response = await request;
       if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
-      const bytes = await readWithProgress(response, AULA_VOICE_WEIGHTS.bytes, progress, () =>
-        platform.performance.now(),
-      );
-      const checked = await keepAsset(store, url, bytes, AULA_VOICE_WEIGHTS.sha256);
+      const bytes = await readWithProgress(response, weights.bytes, progress, () => platform.performance.now());
+      const checked = await keepAsset(store, url, bytes, weights.sha256);
       if (checked._tag === "Left") throw new Error(checked.left);
       return bytes;
     },
@@ -313,12 +313,12 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       serveNarrator(
         channel.port1,
         {
-          speak: (words, spoken, text, signal) =>
+          speak: (words, spoken, language, text, signal) =>
             cue(spoken, () =>
               run(
                 spoken,
                 (options, threads) =>
-                  pool.run(threads ? SPEAK_THREADS : SPEAK, { words, voice: spoken, text }, options),
+                  pool.run(threads ? SPEAK_THREADS : SPEAK, { words, voice: spoken, language, text }, options),
                 signal,
               ),
             ),

@@ -8,7 +8,13 @@
 import { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, type AulaVideo } from "@beff/aula-core";
 import { type Either, settled } from "@beff/aula-core/errors";
 import { chapterNames, type Host } from "@beff/aula-core/run";
-import { check as textProblems, narrationScript, unclearWords, unclearWordsFrom } from "@beff/aula-core/text";
+import {
+  check as textProblems,
+  narrationScript,
+  setNarrationLanguage,
+  unclearWords,
+  unclearWordsFrom,
+} from "@beff/aula-core/text";
 import type { ChapterText, Location, Narration, ScriptCue, UnclearWord } from "@beff/aula-core/text";
 import type { Capabilities } from "@beff/diy";
 import {
@@ -241,6 +247,7 @@ export async function checkTimed<T>(
   pause: Pause,
   time: (cues: ScriptCue[][]) => Promise<T>,
 ): Promise<CheckedAndTimed<T>> {
+  setNarrationLanguage(project.language);
   const reads: ReturnType<typeof readChapter>[] = [];
   for (let index = 1; index <= project.chapters.length; index++) {
     await pause();

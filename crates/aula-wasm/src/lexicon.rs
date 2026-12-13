@@ -869,6 +869,448 @@ pub(crate) fn plain(words: &[String]) -> Vec<String> {
         .collect()
 }
 
+// ---------- Brazilian Portuguese (#1429) ----------
+//
+// The Portuguese rules of this lexicon: they change the text before eSpeak NG `pt-br` reads it
+// (`text::phonemize_pt_br`), so the CLI, `aula web` and the browser use the same rules. Only
+// these rules run for pt-BR; no English rule above runs (no comma thousands, no "point oh", no
+// fraction, time or ISO date), and no word of [`WORDS`]/[`CASED`] gets an inline form (those
+// phonemes are English). eSpeak NG reads plain Portuguese numbers itself ("2024" is "dois mil e
+// vinte e quatro", `1.024` and `3,5` included), so the tables say a number only with a unit, a
+// symbol, a file name, a power, an amount in reais or a percent. A date and a time are written
+// as words in the `say`; no rule reads them.
+
+/// A symbol alone, between spaces, and its Portuguese words.
+const PT_SYMBOLS: &[(&str, &str)] = &[
+    ("!=", "diferente de"),
+    ("#", "cerquilha"),
+    ("->", "seta"),
+    ("<", "menor que"),
+    (">", "maior que"),
+    ("=>", "seta"),
+    ("∈", "pertence a"),
+    ("∑", "soma"),
+];
+
+/// A unit in Portuguese, its words for one and for more, and true when it is said as words alone
+/// too. A unit that can be another word alone (`s`, `min`, `m`, `%`, `h`) is said as words only
+/// after a number.
+const PT_UNITS: &[(&str, &str, &str, bool)] = &[
+    ("%", "por cento", "por cento", false),
+    ("°C", "grau Celsius", "graus Celsius", false),
+    ("°F", "grau Fahrenheit", "graus Fahrenheit", false),
+    ("GB", "gigabyte", "gigabytes", true),
+    ("GHz", "gigahertz", "gigahertz", true),
+    ("GiB", "gibibyte", "gibibytes", true),
+    ("Hz", "hertz", "hertz", true),
+    ("KB", "quilobyte", "quilobytes", true),
+    ("KiB", "kibibyte", "kibibytes", true),
+    ("MB", "megabyte", "megabytes", true),
+    ("MHz", "megahertz", "megahertz", true),
+    ("MiB", "mebibyte", "mebibytes", true),
+    ("TB", "terabyte", "terabytes", true),
+    ("cm", "centímetro", "centímetros", true),
+    ("dB", "decibel", "decibéis", true),
+    ("g", "grama", "gramas", false),
+    ("h", "hora", "horas", false),
+    ("kg", "quilograma", "quilogramas", true),
+    ("km", "quilômetro", "quilômetros", true),
+    ("km/h", "quilômetro por hora", "quilômetros por hora", false),
+    ("kHz", "quilohertz", "quilohertz", true),
+    ("m", "metro", "metros", false),
+    ("mg", "miligrama", "miligramas", true),
+    ("min", "minuto", "minutos", false),
+    ("ml", "mililitro", "mililitros", true),
+    ("mL", "mililitro", "mililitros", true),
+    ("mm", "milímetro", "milímetros", true),
+    ("ms", "milissegundo", "milissegundos", true),
+    ("ns", "nanossegundo", "nanossegundos", true),
+    ("px", "pixel", "pixels", true),
+    ("s", "segundo", "segundos", false),
+    ("µs", "microssegundo", "microssegundos", true),
+];
+
+/// The scale words after an amount in reais (`R$ 3,5 milhões`).
+const PT_SCALES: &[&str] =
+    &["mil", "milhão", "milhões", "bilhão", "bilhões", "trilhão", "trilhões"];
+
+/// The length of the Portuguese number at the start of `t` (`1.024`, `3,5`, `-2`): digits with
+/// `.` as the thousands mark and `,` as the decimal mark, each followed by a digit. 0 when there
+/// is none.
+fn pt_number_len(t: &str) -> usize {
+    let sign = t.strip_prefix(['-', '−']).map_or(0, |rest| t.len() - rest.len());
+    let body = &t[sign..];
+    if !body.starts_with(|c: char| c.is_ascii_digit()) {
+        return 0;
+    }
+    let mut end = 0;
+    let mut rest = body;
+    loop {
+        let digit =
+            rest.chars().take_while(|c| c.is_ascii_digit()).map(char::len_utf8).sum::<usize>();
+        if digit == 0 {
+            break;
+        }
+        end += digit;
+        rest = &body[end..];
+        let mark = rest.chars().next().filter(|c| *c == '.' || *c == ',');
+        let after = mark.map_or("", |c| &rest[c.len_utf8()..]);
+        if mark.is_none() || !after.starts_with(|c: char| c.is_ascii_digit()) {
+            break;
+        }
+        end += 1;
+        rest = &body[end..];
+    }
+    sign + end
+}
+
+/// True when the whole of `t` is one Portuguese number.
+fn is_number_pt(t: &str) -> bool {
+    !t.is_empty() && pt_number_len(t) == t.len()
+}
+
+/// True when the Portuguese number `n` is one (`1`, `-1`), so its unit is singular.
+fn is_one_pt(n: &str) -> bool {
+    matches!(n, "1" | "-1" | "−1")
+}
+
+/// The Portuguese words of a unit after the number `n`: one or more.
+fn unit_pt(n: &str, u: &str) -> Option<&'static str> {
+    let (_, one, more, _) = PT_UNITS.iter().find(|(symbol, ..)| *symbol == u)?;
+    Some(if is_one_pt(n) { one } else { more })
+}
+
+/// The Portuguese words of a unit that is said as words alone (`em ms`).
+fn unit_alone_pt(u: &str) -> Option<String> {
+    PT_UNITS
+        .iter()
+        .find(|(symbol, .., alone)| *alone && *symbol == u)
+        .map(|(_, _, more, _)| more.to_string())
+}
+
+/// A Portuguese number and a unit with no space (`50ms`, `8GB`, `25°C`, `12%`): the number and
+/// the words of the unit. `s` joined to a number is a unit only after a decimal comma (`0,8s`),
+/// so `1990s` does not change.
+fn number_and_unit_pt(t: &str) -> Option<String> {
+    let n = pt_number_len(t);
+    let (num, u) = t.split_at(n);
+    if n == 0 || u.is_empty() {
+        return None;
+    }
+    if u == "s" && !num.contains(',') {
+        return None;
+    }
+    unit_pt(num, u).map(|words| format!("{num} {words}"))
+}
+
+/// An extension or a hidden file (`.ts`, `.tar.gz`): "ponto" before each part.
+fn extension_pt(t: &str) -> Option<String> {
+    let rest = t.strip_prefix('.')?;
+    let ok = rest.starts_with(|c: char| c.is_alphabetic())
+        && rest.chars().all(|c| c.is_alphanumeric() || c == '.')
+        && !rest.ends_with('.')
+        && !rest.contains("..");
+    ok.then(|| format!("ponto {}", rest.replace('.', " ponto ")))
+}
+
+/// The words of a run of superscript characters in Portuguese: `²` is "ao quadrado", `³` "ao
+/// cubo", and others "elevado a" the number (`⁻³` is "elevado a menos 3").
+fn power_pt(run: &str) -> Option<String> {
+    let said: String = run
+        .chars()
+        .map(|c| match c {
+            '⁰' => Some("0"),
+            '¹' => Some("1"),
+            '²' => Some("2"),
+            '³' => Some("3"),
+            '⁴' => Some("4"),
+            '⁵' => Some("5"),
+            '⁶' => Some("6"),
+            '⁷' => Some("7"),
+            '⁸' => Some("8"),
+            '⁹' => Some("9"),
+            '⁻' => Some("menos "),
+            'ⁿ' => Some("n"),
+            _ => None,
+        })
+        .collect::<Option<String>>()?;
+    let said = said.trim();
+    Some(match said {
+        "2" => "ao quadrado".to_string(),
+        "3" => "ao cubo".to_string(),
+        _ => format!("elevado a {said}"),
+    })
+}
+
+/// The token `t` with each power after a character said as Portuguese words: `x²` is "x ao
+/// quadrado".
+fn superscripts_pt(t: &str) -> Option<String> {
+    let start = t.find(|c| SUPERSCRIPTS.contains(c))?;
+    let end = t[start..].find(|c| !SUPERSCRIPTS.contains(c)).map_or(t.len(), |e| start + e);
+    if start == 0 {
+        return None;
+    }
+    let words = power_pt(&t[start..end])?;
+    let mut out = format!("{} {words}", &t[..start]);
+    if end < t.len() {
+        out.push(' ');
+        out.push_str(&t[end..]);
+    }
+    // One power a token: a second run stays as written (eSpeak NG reads the digits).
+    Some(out)
+}
+
+/// A symbol of the Portuguese table, as words.
+fn symbol_pt(t: &str) -> Option<&'static str> {
+    PT_SYMBOLS.iter().find(|(s, _)| *s == t).map(|(_, w)| *w)
+}
+
+/// One token of the text, as eSpeak NG `pt-br` must read it (`before` is the token before it,
+/// for a unit after a number).
+fn say_pt(t: &str, before: Option<&str>) -> String {
+    let (lead, core, trail) = marks(t);
+    if core.is_empty() {
+        return t.to_string();
+    }
+    let number = before.map(marks).filter(|(_, n, end)| end.is_empty() && is_number_pt(n));
+    if let Some(words) = number.and_then(|(_, n, _)| unit_pt(n, core)) {
+        return format!("{lead}{words}{trail}");
+    }
+    if let Some(words) = symbol_pt(core) {
+        return format!("{lead}{words}{trail}");
+    }
+    if let Some(rest) = core.strip_prefix("R$").filter(|r| is_number_pt(r)) {
+        let real = if is_one_pt(rest) { "real" } else { "reais" };
+        return format!("{lead}{rest} {real}{trail}");
+    }
+    if let Some(words) = unit_alone_pt(core) {
+        return format!("{lead}{words}{trail}");
+    }
+    if let Some(said) = number_and_unit_pt(core) {
+        return format!("{lead}{said}{trail}");
+    }
+    if let Some(said) = extension_pt(core) {
+        return format!("{lead}{said}{trail}");
+    }
+    let parts: Vec<&str> = core.split('.').collect();
+    if is_file_name(&parts) {
+        return format!("{lead}{}{trail}", core.replace('.', " ponto "));
+    }
+    if let Some(said) = superscripts_pt(core) {
+        return format!("{lead}{said}{trail}");
+    }
+    t.to_string()
+}
+
+/// The amount in reais of the token at `words[i]` (`R$` alone with the number at `words[i + 1]`,
+/// or `R$20` joined in `joined`): the amount said as words and the tokens it takes. An optional
+/// scale word after the number (`milhões`) goes before "de reais".
+fn reais_amount(
+    words: &[&str],
+    i: usize,
+    lead: &str,
+    trail: &str,
+    joined: Option<&str>,
+) -> Option<(String, usize)> {
+    let (num, num_trail, mut taken) = match joined {
+        Some(num) => (num, trail, 1),
+        None => {
+            let next = words.get(i + 1)?;
+            if aula_engine::has_inline_form(next) {
+                return None;
+            }
+            let (nlead, ncore, ntrail) = marks(next);
+            if !nlead.is_empty() || !is_number_pt(ncore) {
+                return None;
+            }
+            (ncore, ntrail, 2)
+        }
+    };
+    let mut said = format!("{lead}{num}");
+    let mut trail = num_trail;
+    if let Some(scale_token) = words.get(i + taken) {
+        let (_, score, strail) = marks(scale_token);
+        if PT_SCALES.contains(&score) && !aula_engine::has_inline_form(scale_token) {
+            said.push(' ');
+            said.push_str(score);
+            said.push_str(" de reais");
+            trail = strail;
+            taken += 1;
+            said.push_str(trail);
+            return Some((said, taken));
+        }
+    }
+    if is_one_pt(num) {
+        said.push_str(" real");
+    } else {
+        said.push_str(" reais");
+    }
+    said.push_str(trail);
+    Some((said, taken))
+}
+
+/// The text of a `pt-BR` root with the Portuguese rules of this lexicon said as words: a unit
+/// after a number, a symbol alone, a file name, an extension, a power, an amount in reais and a
+/// percent. A word with misaki's inline form already (a `pronounce` word) stays as it is, as in
+/// [`apply`]. A changed text has one space between its words, as [`apply`] gives.
+pub(crate) fn apply_pt(text: &str) -> String {
+    let words: Vec<&str> = aula_engine::words(text);
+    let mut said: Vec<String> = Vec::with_capacity(words.len());
+    let mut i = 0;
+    while i < words.len() {
+        let t = words[i];
+        if aula_engine::has_inline_form(t) {
+            said.push(t.to_string());
+            i += 1;
+            continue;
+        }
+        let (lead, core, trail) = marks(t);
+        // `R$` before its amount (`R$ 20`, `R$ 3,5 milhões`, `R$20`): the amount and "reais",
+        // with the scale word before "de reais" (`3,5 milhões de reais`). eSpeak NG alone
+        // reads `R$` as "real dólar".
+        let joined = core.strip_prefix("R$").filter(|r| is_number_pt(r));
+        if core == "R$" || joined.is_some() {
+            let amount = reais_amount(&words, i, lead, trail, joined);
+            match amount {
+                Some((amount, taken)) => {
+                    said.push(amount);
+                    i += taken;
+                    continue;
+                }
+                None => {
+                    said.push(t.to_string());
+                    i += 1;
+                    continue;
+                }
+            }
+        }
+        said.push(say_pt(t, i.checked_sub(1).map(|j| words[j])));
+        i += 1;
+    }
+    if said.iter().map(|s| s.as_str()).eq(words.iter().copied()) {
+        return text.to_string();
+    }
+    said.join(" ")
+}
+
+/// The text that a voice that reads text speaks for each word of a `pt-BR` cue: the Portuguese
+/// rules of [`say_pt`], as [`plain`] is for English.
+pub(crate) fn plain_pt(words: &[String]) -> Vec<String> {
+    let mut before: Option<&str> = None;
+    words
+        .iter()
+        .map(|w| {
+            let tokens: Vec<&str> = w.split_whitespace().collect();
+            let said: Vec<String> = tokens
+                .iter()
+                .enumerate()
+                .map(|(k, t)| {
+                    let prev = if k == 0 { before } else { Some(tokens[k - 1]) };
+                    if aula_engine::has_inline_form(t) {
+                        written_words(t)
+                    } else {
+                        written_words(&say_pt(t, prev))
+                    }
+                })
+                .collect();
+            before = tokens.last().copied().or(before);
+            said.join(" ")
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod pt_tests {
+    use super::{apply_pt, plain_pt};
+
+    fn of(words: &[&str]) -> Vec<String> {
+        plain_pt(&words.iter().map(|w| w.to_string()).collect::<Vec<_>>())
+    }
+
+    #[test]
+    fn a_unit_after_a_number_is_said_as_words_with_the_singular_after_one() {
+        assert_eq!(apply_pt("em 50 ms e 8 GB"), "em 50 milissegundos e 8 gigabytes");
+        assert_eq!(apply_pt("em 1 ms"), "em 1 milissegundo");
+        assert_eq!(apply_pt("a 25°C de manhã"), "a 25 graus Celsius de manhã");
+        assert_eq!(apply_pt("em 1 °C"), "em 1 grau Celsius");
+        assert_eq!(apply_pt("em 3 s"), "em 3 segundos");
+        assert_eq!(apply_pt("em 1 s"), "em 1 segundo");
+        assert_eq!(apply_pt("a 10 km/h"), "a 10 quilômetros por hora");
+        assert_eq!(apply_pt("a 1 km/h"), "a 1 quilômetro por hora");
+        assert_eq!(apply_pt("em 50ms"), "em 50 milissegundos");
+        assert_eq!(apply_pt("em 8GB"), "em 8 gigabytes");
+        // A unit alone: `ms` as a word, but `s` alone stays (another word).
+        assert_eq!(of(&["em", "ms"]), ["em", "milissegundos"]);
+        assert_eq!(of(&["o", "s"]), ["o", "s"]);
+    }
+
+    #[test]
+    fn a_symbol_alone_is_said_as_words() {
+        assert_eq!(apply_pt("a => b"), "a seta b");
+        assert_eq!(apply_pt("a -> b"), "a seta b");
+        assert_eq!(apply_pt("a != b"), "a diferente de b");
+        assert_eq!(apply_pt("a < b"), "a menor que b");
+        assert_eq!(apply_pt("a > b"), "a maior que b");
+        assert_eq!(apply_pt("o # cerquilha"), "o cerquilha cerquilha");
+        assert_eq!(apply_pt("∑ de tudo"), "soma de tudo");
+        assert_eq!(apply_pt("x ∈ A"), "x pertence a A");
+        // A symbol in a word does not change.
+        assert_eq!(apply_pt("a<b"), "a<b");
+    }
+
+    #[test]
+    fn a_file_name_and_an_extension_are_said_with_ponto() {
+        assert_eq!(apply_pt("o package.json aqui"), "o package ponto json aqui");
+        assert_eq!(apply_pt("o arquivo .ts"), "o arquivo ponto ts");
+        assert_eq!(apply_pt("o Node.js roda"), "o Node ponto js roda");
+        assert_eq!(apply_pt("o archive.tar.gz"), "o archive ponto tar ponto gz");
+        // A number with a dot is not a file name.
+        assert_eq!(apply_pt("em 2024."), "em 2024.");
+        assert_eq!(apply_pt("o valor 1.024"), "o valor 1.024");
+    }
+
+    #[test]
+    fn a_power_is_said_as_words() {
+        assert_eq!(apply_pt("o x² aqui"), "o x ao quadrado aqui");
+        assert_eq!(apply_pt("o 10⁻³ aqui"), "o 10 elevado a menos 3 aqui");
+        assert_eq!(apply_pt("o x³"), "o x ao cubo");
+        assert_eq!(apply_pt("o x⁴"), "o x elevado a 4");
+    }
+
+    #[test]
+    fn an_amount_in_reais_is_said_as_words() {
+        assert_eq!(apply_pt("custa R$ 20"), "custa 20 reais");
+        assert_eq!(apply_pt("custa R$ 1"), "custa 1 real");
+        assert_eq!(apply_pt("custa R$3,5 milhões"), "custa 3,5 milhões de reais");
+        assert_eq!(apply_pt("custa R$ 3,5 milhões."), "custa 3,5 milhões de reais.");
+        assert_eq!(apply_pt("custa R$ 1 milhão"), "custa 1 milhão de reais");
+        assert_eq!(apply_pt("custa R$20"), "custa 20 reais");
+    }
+
+    #[test]
+    fn a_percent_is_said_as_words() {
+        assert_eq!(apply_pt("em 12%"), "em 12 por cento");
+        assert_eq!(apply_pt("em 12 %"), "em 12 por cento");
+        assert_eq!(apply_pt("em 1 %"), "em 1 por cento");
+    }
+
+    #[test]
+    fn the_english_rules_do_not_run_for_pt() {
+        // No fraction, time, ISO date or "point oh": eSpeak NG reads the numbers itself.
+        for text in ["a 3/4", "às 9:30am", "em 2026-12-02", "vem 2.0"] {
+            assert_eq!(apply_pt(text), text, "{text}");
+        }
+        // `1.024` (thousands) and `3,5` (decimal) stay as written for eSpeak NG.
+        assert_eq!(apply_pt("são 1.024 arquivos"), "são 1.024 arquivos");
+        assert_eq!(apply_pt("são 3,5 litros"), "são 3,5 litros");
+    }
+
+    #[test]
+    fn an_inline_form_stays_as_it_is() {
+        assert_eq!(apply_pt("o [Docker](/dˈɔkeʁ/) aqui"), "o [Docker](/dˈɔkeʁ/) aqui");
+    }
+}
+
 /// The middle of a token: the token with no marks around it and no possessive `'s`.
 pub(crate) fn middle(t: &str) -> &str {
     let core = marks(t).1;
@@ -1049,17 +1491,24 @@ fn aula_reading(phonemes: Option<String>, say: Option<&str>) -> Option<Pronuncia
 }
 
 /// The phonemes of a reading: phonemes as they are, or words with the front end of the
-/// narrator (this lexicon, then misaki). Only the symbols of Kokoro's token table stay, as the
-/// narrator keeps only those.
-fn reading_phonemes(reading: Pronunciation) -> Result<String, Diagnostic> {
+/// narrator of its language (this lexicon of the language, then its G2P). Only the symbols of
+/// Kokoro's token table stay, as the narrator keeps only those. `pt` says its words with the
+/// Portuguese front end; the other, with misaki's British G2P.
+fn reading_phonemes(reading: Pronunciation, pt: bool) -> Result<String, Diagnostic> {
     Ok(match reading {
         Pronunciation::Phonemes(p) => p,
-        Pronunciation::Words(words) => crate::text::phonemize(&apply(&words))?
-            .chars()
-            .filter(|c| aula_engine::PHONEMES.contains(*c))
-            .collect::<String>()
-            .trim()
-            .to_string(),
+        Pronunciation::Words(words) => {
+            if pt {
+                crate::text::phonemize_pt_text(&words)
+            } else {
+                crate::text::phonemize(&apply(&words))?
+            }
+        }
+        .chars()
+        .filter(|c| aula_engine::PHONEMES.contains(*c))
+        .collect::<String>()
+        .trim()
+        .to_string(),
     })
 }
 
@@ -1087,7 +1536,9 @@ pub(crate) fn say_parts(
             continue;
         };
         let WordReading { say, phonemes } = reading;
-        let phonemes = aula_reading(phonemes, say.as_deref()).map(reading_phonemes).transpose()?;
+        let phonemes = aula_reading(phonemes, say.as_deref())
+            .map(|r| reading_phonemes(r, crate::text::portuguese()))
+            .transpose()?;
         let said = say.map(|w| w.trim().to_string());
         out.push(aula_engine::SayPart::Pronounce { written: part.text, phonemes, said });
     }
@@ -1097,6 +1548,19 @@ pub(crate) fn say_parts(
 /// The project lexicon of `entries` and the problems of its entries, each a code, a message and
 /// a hint. A reading with a problem is left out of the lexicon.
 pub(crate) fn project(entries: Vec<LexiconEntry>) -> (Project, Vec<(String, String, String)>) {
+    project_language(entries, crate::text::portuguese())
+}
+
+/// [`project`] with its `say` readings phonemized with the Portuguese front end: the
+/// `phonemize-pt-br` entry, whose language is its own and does not read the language set now.
+pub(crate) fn project_pt(entries: Vec<LexiconEntry>) -> (Project, Vec<(String, String, String)>) {
+    project_language(entries, true)
+}
+
+fn project_language(
+    entries: Vec<LexiconEntry>,
+    pt: bool,
+) -> (Project, Vec<(String, String, String)>) {
     let mut words = Vec::new();
     let mut problems = Vec::new();
     for LexiconEntry { word, reading: WordReading { say, phonemes } } in entries {
@@ -1120,7 +1584,7 @@ pub(crate) fn project(entries: Vec<LexiconEntry>) -> (Project, Vec<(String, Stri
             said => said,
         };
         let phonemes = match aula_reading(phonemes, said.as_deref())
-            .map(|reading| aula_phonemes(&word, reading))
+            .map(|reading| aula_phonemes(&word, reading, pt))
         {
             Some(Ok(p)) => Some(p),
             Some(Err(problem)) => {
@@ -1138,7 +1602,11 @@ pub(crate) fn project(entries: Vec<LexiconEntry>) -> (Project, Vec<(String, Stri
 
 /// The phonemes of the reading of the voices of `aula` of the lexicon key `word`, or its
 /// problem: a code, a message and a hint.
-fn aula_phonemes(word: &str, reading: Pronunciation) -> Result<String, (String, String, String)> {
+fn aula_phonemes(
+    word: &str,
+    reading: Pronunciation,
+    pt: bool,
+) -> Result<String, (String, String, String)> {
     if let Pronunciation::Phonemes(p) = &reading {
         let unknown: String = p.chars().filter(|c| !aula_engine::PHONEMES.contains(*c)).collect();
         if !unknown.is_empty() {
@@ -1151,7 +1619,7 @@ fn aula_phonemes(word: &str, reading: Pronunciation) -> Result<String, (String, 
             ));
         }
     }
-    match reading_phonemes(reading) {
+    match reading_phonemes(reading, pt) {
         Ok(p) if !p.trim().is_empty() => Ok(p.trim().to_string()),
         Ok(_) => Err((
             "lexicon-no-phonemes".into(),

@@ -147,6 +147,7 @@ function entryTree(tree: Tree, root: string, declared: DeclaredRoot): Tree {
       theme: declared.themeWritten,
       entryPath: rel(declared.entry),
       themePath: rel(declared.theme),
+      ...(declared.language === undefined ? {} : { language: declared.language }),
     })};`,
     `export const __aulaTheme = theme;`,
     "",

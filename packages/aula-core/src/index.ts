@@ -20,7 +20,15 @@ export {
   show,
   tagText,
 } from "./engine.ts";
-export { AulaSeries, AulaVideo, isAulaSeries, isAulaVideo, seriesVideos, withRootTheme } from "./video.ts";
+export {
+  AulaSeries,
+  AulaVideo,
+  isAulaSeries,
+  isAulaVideo,
+  seriesVideos,
+  withRootLanguage,
+  withRootTheme,
+} from "./video.ts";
 export type {
   AulaSeriesFields,
   AulaVideoFields,
@@ -33,8 +41,8 @@ export type {
 export { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, renderChapter, renderScene } from "./run.ts";
 export { loadEngine } from "./load.ts";
 export type { Asset } from "./asset.ts";
-export { DEFAULT_VOICE, isVoice, NARRATORS, voices } from "./voices.ts";
-export type { Narrator, NarratorInfo, Provider, Voice } from "./voices.ts";
+export { DEFAULT_LANGUAGE, DEFAULT_VOICE, isVoice, NARRATORS, voices } from "./voices.ts";
+export type { NarrationLanguage, Narrator, NarratorInfo, Provider, Voice } from "./voices.ts";
 export type {
   Card,
   AulaChapterFields,

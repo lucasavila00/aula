@@ -946,9 +946,16 @@ interface engine {
   /// (crates/aula-g2p), with eSpeak NG for the words its dictionaries do not have. An error
   /// where misaki raises one (for example a number of more than 4,300 digits).
   phonemize: func(text: string, lexicon: list<lexicon-entry>) -> result<string, diagnostic>;
-  /// The phonemes of Brazilian Portuguese as Kokoro's `pt-br` voice reads it: misaki 0.9.4
-  /// `EspeakG2P("pt-br")`, version left unset, on eSpeak NG. No lexicon and no English tagger.
-  phonemize-pt-br: func(text: string) -> string;
+  /// The phonemes of Brazilian Portuguese as Kokoro's `pt-br` voice reads it: the project
+  /// lexicon `lexicon`, then aula's Portuguese lexicon rules (crates/aula-wasm/src/lexicon.rs),
+  /// then misaki 0.9.4 `EspeakG2P("pt-br")`, version left unset, on eSpeak NG. No English tagger.
+  phonemize-pt-br: func(text: string, lexicon: list<lexicon-entry>) -> string;
+  /// Sets the language of the narration (`"en-GB"` or `"pt-BR"`, #1429): the text rules that read
+  /// a `say` (the lexicon of its language, the plain text of a text voice, the estimate's rate,
+  /// the sentence limit's word count) follow it. The host sets it before the rules of a project,
+  /// as `set-ink` and `set-notice-band` do. The phonemize functions above do not read it: each
+  /// is one language's own G2P.
+  set-narration-language: func(language: string);
   /// The phonemes of many independent texts, in input order. Each string equals `phonemize` of
   /// that text alone. The tagger batches its matrix products across the documents. The project
   /// lexicon `lexicon` is applied as for `phonemize`.

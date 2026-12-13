@@ -37,3 +37,12 @@ export const voices: readonly Voice[] = Object.keys(NARRATORS).filter(isVoice);
 /** The narrator of `m.theme`: the voice of a run that gives none, when no part of the theme
  * gives a narrator. */
 export const DEFAULT_VOICE: Voice = "aula/aula";
+
+/** The language of the narration of a root (#1429): the `language` field of its `aula.json`.
+ * Absent there, the root narrates in English (`"en-GB"`, the default). `"pt-BR"` narrates in
+ * Brazilian Portuguese. The language is a fact of the root, resolved onto each video
+ * (`AulaVideo.language`); it is not a theme field and no video gives it. */
+export type NarrationLanguage = "en-GB" | "pt-BR";
+
+/** The language of a root whose `aula.json` gives none. */
+export const DEFAULT_LANGUAGE: NarrationLanguage = "en-GB";

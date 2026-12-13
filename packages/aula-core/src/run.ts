@@ -31,6 +31,13 @@ import { hasPending, takePending } from "./host.ts";
 import type { Diagnostic, Frame, Location, ChapterText, Narration } from "./text.ts";
 import { runUserCode } from "./user-code.ts";
 import { badReadings, lexiconEntries } from "./lexicon.ts";
+import type { NarrationLanguage } from "./voices.ts";
+
+/** Sets the language of the narration in the engine from `project` (#1429), before its chapter
+ * runs: the text rules under a `say` follow it. */
+const setLanguage = (project: { readonly language: NarrationLanguage }): void => {
+  engine.setNarrationLanguage(project.language);
+};
 import type { MediaSource } from "./media.ts";
 import type { FontDefaults, LoadedFont, RoleFont } from "./generated/interfaces/aula-engine-engine.js";
 import { assetName, type AssetPlace, isDiagnostic as isUnresolved, ownModule, resolveAsset } from "./asset.ts";
@@ -328,7 +335,7 @@ function assetPlace(project: Pick<AulaVideo, "call">, host: Host, index: number,
 const MAX_FONT_BYTES = 10 * 1024 * 1024;
 
 /** The parts of a project that its fonts come from. */
-type FontProject = Pick<AulaVideo, "theme" | "call">;
+type FontProject = Pick<AulaVideo, "theme" | "call" | "language">;
 
 /** The font files of `project` in the engine's form, read with the host, and the problem of
  * each file that cannot be read, at the line that gave its path (`font-file`). A file that cannot
@@ -497,10 +504,11 @@ export function renderScene(draw: (s: Scene) => void, options: ReadOptions = {})
 /** Reads chapter `index` (from 1) of `project`: its text and its text problems, with no move
  * run. The paragraph checks run only when the chapter is checked (`checkChapter`). */
 export function readChapter(
-  project: Pick<AulaVideo, "title" | "chapters" | "theme" | "call">,
+  project: Pick<AulaVideo, "title" | "chapters" | "theme" | "call" | "language">,
   index: number,
   options: ReadOptions = {},
 ): ChapterResult<ChapterText> {
+  setLanguage(project);
   const host = options.host ?? NODE;
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
@@ -514,10 +522,11 @@ export function readChapter(
  * engine's checks of the picture after each animation, the kit findings and the paragraph
  * checks. With sync by construction, no check depends on the length of a `say`. */
 export function checkChapter(
-  project: Pick<AulaVideo, "title" | "chapters" | "theme" | "call">,
+  project: Pick<AulaVideo, "title" | "chapters" | "theme" | "call" | "language">,
   index: number,
   options: ReadOptions = {},
 ): ChapterResult<{ diagnostics: Diagnostic[] }> {
+  setLanguage(project);
   const host = options.host ?? NODE;
   const { theme } = project;
   if (index === 0) {
@@ -540,7 +549,11 @@ export function checkChapter(
  * `phonemes` that does not read phonemes, no `say` and no phonemes), a key that is not one word,
  * an empty `say`, and a phoneme that is not in Kokoro's token table. `aula check` gives them
  * once for the project. A chapter leaves out an entry with a problem. */
-export function checkLexicon(project: Pick<AulaVideo, "theme" | "call">, options: ReadOptions = {}): Diagnostic[] {
+export function checkLexicon(
+  project: Pick<AulaVideo, "theme" | "call" | "language">,
+  options: ReadOptions = {},
+): Diagnostic[] {
+  setLanguage(project);
   const host = options.host ?? NODE;
   const frame = definedAt(project, host);
   const location = { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
@@ -556,9 +569,10 @@ export function checkLexicon(project: Pick<AulaVideo, "theme" | "call">, options
  * part is not one word, a phoneme is not in Kokoro's token table, the reading has no
  * phonemes). `aula check` gives them once for the project. A plain string has none. */
 export function checkTitle(
-  project: Pick<AulaVideo, "titleParts" | "titleCall" | "call">,
+  project: Pick<AulaVideo, "titleParts" | "titleCall" | "call" | "language">,
   options: ReadOptions = {},
 ): Diagnostic[] {
+  setLanguage(project);
   const host = options.host ?? NODE;
   const at = definedAt(project, host);
   const frame = host.frames(project.titleCall).find((f) => f.file === at.file) ?? at;
@@ -585,10 +599,11 @@ export interface RenderOptions extends ReadOptions {
  * length in frames, the waits of the narration and the warnings at the moves that the
  * narration waits for. */
 export function renderChapter(
-  project: Pick<AulaVideo, "title" | "chapters" | "theme" | "call">,
+  project: Pick<AulaVideo, "title" | "chapters" | "theme" | "call" | "language">,
   index: number,
   options: RenderOptions,
 ): ChapterResult<ChapterRun> {
+  setLanguage(project);
   const host = options.host ?? NODE;
   const drawing = {
     narration: options.narration,

@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 import { AulaError } from "@beff/aula-core/errors";
 import { attempt } from "@beff/aula-video/pool";
-import { iso639Code, NARRATION_LANGUAGE, type Speech } from "@beff/aula-narration";
+import { iso639Code, type Speech } from "@beff/aula-narration";
 import { music } from "@beff/aula-core/run";
 import type { Narrator } from "@beff/aula-narration/node";
 import { Capabilities } from "@beff/diy";
@@ -125,6 +125,8 @@ test("the export format: the default is 1280x720 at 60 fps; --resolution gives t
 test("the narration language maps to its ISO 639-2 code; an unknown language is an error", () => {
   expect(iso639Code("en-GB")).toBe("eng");
   expect(iso639Code("en")).toBe("eng");
+  expect(iso639Code("pt-BR")).toBe("por");
+  expect(iso639Code("pt")).toBe("por");
   expect(() => iso639Code("xx-YY")).toThrow('No ISO 639-2 code for the language tag "xx-YY"');
   expect(() => iso639Code("")).toThrow("No ISO 639-2 code");
 });
@@ -233,7 +235,7 @@ function startOf(audio: Float32Array, reference: Float32Array): number {
 const SUBTITLES = {
   codec_type: "subtitle",
   codec_name: "mov_text",
-  tags: { language: iso639Code(NARRATION_LANGUAGE) },
+  tags: { language: iso639Code("en-GB") },
   disposition: { default: 1 },
 };
 

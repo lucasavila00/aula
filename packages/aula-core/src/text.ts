@@ -3,6 +3,7 @@
 import { engine } from "./load.ts";
 import { type Lexicon, lexiconEntries } from "./lexicon.ts";
 import type { Theme } from "./theme.ts";
+import { DEFAULT_LANGUAGE, type NarrationLanguage } from "./voices.ts";
 import type { Diagnostic, Location, ChapterText } from "./generated/interfaces/aula-engine-types.js";
 import type {
   Narration,
@@ -73,13 +74,23 @@ export function scriptMarkdown(title: string, texts: readonly ChapterText[]): st
  * `sentencePause`. The CLI and the browser make the script with this call. A `pronounce` word of
  * the title whose reading the narrator cannot read throws that error: no title part is spoken as
  * written or dropped. */
+/** Sets the language of the narration in the engine (#1429): the text rules that read a `say`
+ * (the lexicon of its language, the plain text of a text voice, the word count of a sentence,
+ * the estimate's rate) follow it. `narrationScript` and `estimateNarration` set it from their
+ * project; the chapter runs of `run.ts` set it from theirs. */
+export function setNarrationLanguage(language: NarrationLanguage): void {
+  engine.setNarrationLanguage(language);
+}
+
 export function narrationScript(
   project: {
     readonly titleParts: readonly SayPart[];
     readonly theme: { readonly narration: Theme["narration"] };
+    readonly language?: NarrationLanguage;
   },
   texts: readonly ChapterText[],
 ): ScriptCue[][] {
+  setNarrationLanguage(project.language ?? DEFAULT_LANGUAGE);
   const { lexicon, paragraphPauseSeconds, sentencePauseSeconds } = project.theme.narration;
   return engine.narrationScript(
     [...project.titleParts],
@@ -133,8 +144,13 @@ export function videoPace(chapters: readonly Pace[]): Pace {
   return engine.videoPace([...chapters]);
 }
 
-/** The narration of a chapter estimated from its script cues. */
-export function estimateNarration(cues: readonly ScriptCue[]): Narration {
+/** The narration of a chapter estimated from its script cues, at the rate of `language`
+ * (`"en-GB"` by default): characters a second of that language's aula-voice. */
+export function estimateNarration(
+  cues: readonly ScriptCue[],
+  language: NarrationLanguage = DEFAULT_LANGUAGE,
+): Narration {
+  setNarrationLanguage(language);
   return engine.estimateNarration([...cues]);
 }
 
@@ -160,11 +176,11 @@ export function phonemize(text: string, lexicon: Lexicon = {}): string {
   return engine.phonemize(text, lexiconEntries(lexicon));
 }
 
-/** The phonemes of Brazilian Portuguese as Kokoro's `pt-br` voice reads it: misaki 0.9.4
- * `EspeakG2P("pt-br")` on eSpeak NG, version left unset. No lexicon and no English tagger.
- * The engine must be loaded (`loadEngine`). */
-export function phonemizePtBr(text: string): string {
-  return engine.phonemizePtBr(text);
+/** The phonemes of Brazilian Portuguese as Kokoro's `pt-br` voice reads it: the video lexicon
+ * `lexicon`, aula's Portuguese lexicon rules, then misaki 0.9.4 `EspeakG2P("pt-br")` on eSpeak
+ * NG, version left unset. No English tagger. The engine must be loaded (`loadEngine`). */
+export function phonemizePtBr(text: string, lexicon: Lexicon = {}): string {
+  return engine.phonemizePtBr(text, lexiconEntries(lexicon));
 }
 
 /** The phonemes of many independent texts, in input order. Each string equals `phonemize` of

@@ -6,10 +6,16 @@
 // mono; `time` is `speak` with no samples; one start for each word of the cue; the same samples
 // on each run, in Node and in the browser.
 
-import type { Provider, Voice } from "@beff/aula-core";
+import { DEFAULT_LANGUAGE, type NarrationLanguage, type Provider, type Voice } from "@beff/aula-core";
 
 import { assetPath, assetUrl } from "./assets.ts";
-import { AULA_VOICE_HOST, AULA_VOICE_RELEASE, AULA_VOICE_WEIGHTS } from "./aula-voice.ts";
+import {
+  AULA_VOICE_HOST,
+  AULA_VOICE_HOST_PT,
+  AULA_VOICE_RELEASE,
+  AULA_VOICE_WEIGHTS,
+  AULA_VOICE_WEIGHTS_PT,
+} from "./aula-voice.ts";
 import { PHONON_VOICES } from "./phonon-files.ts";
 
 /** A file of a voice: its path in the asset cache (`<sha256>/<file>`), its URL on the voice's host
@@ -57,11 +63,27 @@ export const VOICES: { readonly [V in Voice]: VoiceEntry & { id: V } } = {
   },
 };
 
+/** The pinned files of `voice` speaking `language` (#1429): `aula/aula` is a voice of every
+ * language with the same id, and the language of the video gives its files — the English
+ * aula-voice weights for `"en-GB"`, the pt-BR ones for `"pt-BR"`. Each other voice speaks
+ * English only, so its files do not depend on the language. */
+export function voiceFiles(voice: Voice, language: NarrationLanguage = DEFAULT_LANGUAGE): readonly PinnedFile[] {
+  if (voice === "aula/aula" && language === "pt-BR") {
+    return [
+      {
+        ...AULA_VOICE_WEIGHTS_PT,
+        path: assetPath(AULA_VOICE_WEIGHTS_PT),
+        url: assetUrl(AULA_VOICE_HOST_PT, AULA_VOICE_WEIGHTS_PT),
+      },
+    ];
+  }
+  return VOICES[voice].files;
+}
+
 /** The key of a voice in the key of a kept clock or speech: its id and the first 12 hex digits
- * of the SHA-256 of each file. A new pin never uses an old sound. */
-export function voiceKey(voice: Voice): string {
-  const entry = VOICES[voice];
-  return [entry.id, ...entry.files.map((file) => file.sha256.slice(0, 12))].join(":");
+ * of the SHA-256 of each file, for the language it speaks. A new pin never uses an old sound. */
+export function voiceKey(voice: Voice, language: NarrationLanguage = DEFAULT_LANGUAGE): string {
+  return [voice, ...voiceFiles(voice, language).map((file) => file.sha256.slice(0, 12))].join(":");
 }
 
 /** The most words of one sentence (#934, ADR 03). A voice that reads text speaks each sentence of
