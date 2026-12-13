@@ -47,8 +47,12 @@
 // `aula/no-useless-object` (#1470, ported from q's `no-useless-object`): an object literal
 // that only copies same-named fields from one object (`{ a: src.a, b: src.b }`) adds nothing
 // to `src` itself, and a field copied again after spreading that same object
-// (`{ ...src, a: src.a }`) adds nothing to the spread. Use the source object directly, or a
-// beff parser when extra properties must be removed.
+// (`{ ...src, a: src.a }`) adds nothing to the spread. The same rebuild spelled with
+// bindings destructured or aliased from that one source in the same scope (`const { a } =
+// src; return { a }`, a renamed destructuring, `const a = src.a; return { a }`, a
+// destructured parameter rebuilt in the body) is reported too, unless a binding it uses is
+// referenced anywhere else in the scope. Use the source object directly, or pick exactly
+// the fields a boundary needs (`pick` of `@beff/aula-core/pick`).
 //
 // `aula/no-nullish-coalesce-noop` (#1471, ported from q's `no-nullish-coalesce-noop`):
 // `x ?? null` and `x ?? undefined` change nothing, because `null` and `undefined` are the
@@ -225,7 +229,7 @@ function hasType(types: readonly Node[], kind: string): boolean {
 }
 
 const USELESS_OBJECT =
-  "Avoid useless object projections. Use the source object directly, or use a beff parser if extra properties must be removed.";
+  "Avoid useless object projections. Use the source object directly, or pick exactly the fields a boundary needs.";
 
 /** The static name of a property `key`: an identifier's name, or a string literal's value. */
 function staticKeyName(key: Node | null | undefined): string | null | undefined {
@@ -265,6 +269,140 @@ function identityProjection(property: Node): string | null | undefined {
     return undefined;
   }
   return member.object.name;
+}
+
+/** A binding that copies one field of one source: a destructured name, a renamed
+ * destructuring, a plain alias (`const a = src.a`), or a parameter pattern field. */
+interface RebuiltBinding {
+  source: string;
+  prop: string;
+}
+
+/** The nearest enclosing function or program of `node`: the scope rebuild tracking walks. */
+function enclosingScope(node: Node): Node | null | undefined {
+  let current = node.parent;
+  while (current != null) {
+    if (
+      current.type === "Program" ||
+      current.type === "FunctionDeclaration" ||
+      current.type === "FunctionExpression" ||
+      current.type === "ArrowFunctionExpression"
+    ) {
+      return current;
+    }
+    current = current.parent;
+  }
+  return undefined;
+}
+
+/** The bindings an object `pattern` takes from `source`: plain `key: local` fields only. */
+function patternBindings(pattern: Node | null | undefined, source: string, into: Map<string, RebuiltBinding>): void {
+  if (pattern == null || pattern.type !== "ObjectPattern") return;
+  for (const property of pattern.properties ?? []) {
+    if (property.type !== "Property" || property.kind !== "init" || property.computed || property.method) continue;
+    const keyName = staticKeyName(property.key);
+    const local = property.value;
+    if (keyName == null || local == null || local.type !== "Identifier" || typeof local.name !== "string") continue;
+    into.set(local.name, { source, prop: keyName });
+  }
+}
+
+/** The canonical source name of a destructuring initializer: an identifier, or `ns.field`. */
+function sourceNameOf(init: Node | null | undefined): string | null | undefined {
+  if (init == null) return undefined;
+  if (init.type === "Identifier" && typeof init.name === "string") return init.name;
+  if (
+    init.type === "MemberExpression" &&
+    !init.computed &&
+    init.object?.type === "Identifier" &&
+    typeof init.object.name === "string" &&
+    init.property?.type === "Identifier" &&
+    typeof init.property.name === "string"
+  ) {
+    return `${init.object.name}.${init.property.name}`;
+  }
+  return undefined;
+}
+
+/** The bindings `declarator` copies from one source: a destructuring, or a plain alias. */
+function declaratorBindings(declarator: Node, into: Map<string, RebuiltBinding>): void {
+  const init = declarator.init;
+  if (init == null) return;
+  if (declarator.id?.type === "ObjectPattern") {
+    const source = sourceNameOf(init);
+    if (source != null) patternBindings(declarator.id, source, into);
+    return;
+  }
+  if (
+    declarator.id?.type === "Identifier" &&
+    typeof declarator.id.name === "string" &&
+    init.type === "MemberExpression" &&
+    !init.computed &&
+    init.object?.type === "Identifier" &&
+    typeof init.object.name === "string" &&
+    init.property?.type === "Identifier" &&
+    typeof init.property.name === "string"
+  ) {
+    into.set(declarator.id.name, { source: init.object.name, prop: init.property.name });
+  }
+}
+
+/** Walk `scope` once: the bindings in force where `candidate` sits, and how often each is
+ * referenced anywhere else in the scope. References inside `candidate` itself and inside
+ * the definition that binds a name do not count; nested functions are walked for references
+ * (a closure capture is a use) but their own declarations are not registered. */
+function analyzeScope(
+  scope: Node,
+  candidate: Node,
+): { bindings: Map<string, RebuiltBinding>; refs: Map<string, number> } | null | undefined {
+  const bindings = new Map<string, RebuiltBinding>();
+  const refs = new Map<string, number>();
+  let snapshot: Map<string, RebuiltBinding> | null | undefined;
+  const walkValue = (value: unknown, collect: boolean, excluded: boolean): void => {
+    if (Array.isArray(value)) {
+      for (const item of value) walkValue(item, collect, excluded);
+      return;
+    }
+    if (isNode(value)) walkNode(value, collect, excluded);
+  };
+  const walkNode = (node: Node, collect: boolean, excluded: boolean): void => {
+    if (node === candidate) {
+      snapshot = new Map(bindings);
+      return;
+    }
+    if (!excluded && node.type === "Identifier" && typeof node.name === "string" && bindings.has(node.name)) {
+      refs.set(node.name, (refs.get(node.name) ?? 0) + 1);
+    }
+    if (node.type === "VariableDeclarator" && collect && !excluded) {
+      walkValue(node.init, collect, excluded);
+      declaratorBindings(node, bindings);
+      walkValue(node.id, collect, true);
+      return;
+    }
+    const isFunction =
+      node.type === "FunctionDeclaration" ||
+      node.type === "FunctionExpression" ||
+      node.type === "ArrowFunctionExpression";
+    if (isFunction && node === scope) {
+      for (const param of node.params ?? []) patternBindings(param, "(parameters)", bindings);
+      walkValue(node.params, false, true);
+      walkValue(node.body, collect, excluded);
+      return;
+    }
+    for (const key of Reflect.ownKeys(node)) {
+      if (key === "parent") continue;
+      const child: unknown = Reflect.get(node, key);
+      walkValue(child, isFunction ? false : collect, excluded);
+    }
+  };
+  walkNode(scope, true, false);
+  return snapshot == null ? undefined : { bindings: snapshot, refs };
+}
+
+/** The rebuild tracking of the scope enclosing `node`, when a scope encloses it. */
+function scopeRebuilds(node: Node): { bindings: Map<string, RebuiltBinding>; refs: Map<string, number> } | null | undefined {
+  const scope = enclosingScope(node);
+  return scope == null ? undefined : analyzeScope(scope, node);
 }
 
 const FORWARDER =
@@ -610,6 +748,8 @@ const plugin = {
         ObjectExpression: (node: Node) => {
           const properties = node.properties ?? [];
           if (properties.length === 0) return;
+          const rebuilt = scopeRebuilds(node);
+          const usedBindings = new Set<string>();
           let hasProjection = false;
           let hasSpread = false;
           let lastSpreadSourceName: string | null | undefined;
@@ -622,16 +762,36 @@ const plugin = {
               continue;
             }
             const projectionSource = identityProjection(property);
-            if (projectionSource == null) return;
+            let source: string | null | undefined = projectionSource;
+            if (projectionSource == null) {
+              // A rebuild from a binding destructured or aliased from one source in this
+              // scope: the value is the plain local, and the field it copied is the key.
+              if (property.type !== "Property" || property.kind !== "init" || property.method || property.computed) {
+                return;
+              }
+              const keyName = staticKeyName(property.key);
+              if (keyName == null || !isNode(property.value) || property.value.type !== "Identifier") return;
+              const local: unknown = property.value.name;
+              if (typeof local !== "string") return;
+              const binding = rebuilt?.bindings.get(local);
+              if (binding == null || binding.prop !== keyName) return;
+              source = binding.source;
+              usedBindings.add(local);
+            }
+            if (source == null) return;
             hasProjection = true;
-            sourceName ??= projectionSource;
-            if (!hasSpread && projectionSource !== sourceName) return;
-            if (lastSpreadSourceName !== projectionSource) {
+            sourceName ??= source;
+            if (!hasSpread && source !== sourceName) return;
+            if (lastSpreadSourceName !== source) {
               allProjectionsRedundantWithPriorSpread = false;
             }
           }
           if (!hasProjection) return;
           if (hasSpread && !allProjectionsRedundantWithPriorSpread) return;
+          // A binding used anywhere besides this literal is extracted for a reason: keep it.
+          for (const used of usedBindings) {
+            if ((rebuilt?.refs.get(used) ?? 0) > 0) return;
+          }
           context.report({ node, message: USELESS_OBJECT });
         },
       }),

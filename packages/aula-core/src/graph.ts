@@ -525,8 +525,7 @@ export class GraphMobject extends Mobject {
     });
     const pos = layoutOf(vertices, edges, o);
     for (const [v, mob] of this.vertices) mob.moveTo(pos.get(v) ?? pos.get(String(v)) ?? ORIGIN);
-    const { edgeConfig } = o;
-    this.addEdges(...edges, { edgeConfig });
+    this.addEdges(...edges, o);
     this.addUpdater((g) => g.updateEdges());
   }
 

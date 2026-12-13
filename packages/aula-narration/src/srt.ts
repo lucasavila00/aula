@@ -8,6 +8,7 @@ import {
   type NarrationWord,
   words as wordsOf,
 } from "@beff/aula-core/text";
+import { pick } from "@beff/aula-core/pick";
 
 /** One subtitle block for SRT and for the web player. */
 export interface Subtitle {
@@ -124,7 +125,7 @@ function cueSubtitles(words: readonly TimedWord[]): Subtitle[] {
     start: block[0]?.start ?? 0,
     end: block[block.length - 1]?.end ?? 0,
     text: wrapLines(block.map((w) => w.text)),
-    words: block.map(({ text, start }) => ({ text, start })),
+    words: block.map((w) => pick(w, ["text", "start"])),
   }));
 }
 

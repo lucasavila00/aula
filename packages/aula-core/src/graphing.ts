@@ -47,6 +47,7 @@ import {
 } from "./engine.ts";
 import { BLUE, BLUE_D, BLUE_E, GREEN, GREEN_E, MAROON_B, DARK_GREY, LIGHT_GREY } from "./colors-palette.ts";
 import { Brace, type LabelConstructor } from "./braces.ts";
+import { pick } from "./pick.ts";
 import {
   Arrow,
   ArrowTipMobject,
@@ -2085,9 +2086,8 @@ export function BarChart(values: readonly number[], opts: BarChartOptions = {}):
   if (barNames != null) {
     const x = chart.xAxis;
     const labels = barNames.map((name, i) => {
-      const { fontSize } = x;
-      const label = x.labelConstructor(name, { fontSize });
-      if (label.fontSize > 0) label.scale(fontSize / label.fontSize);
+      const label = x.labelConstructor(name, pick(x, ["fontSize"]));
+      if (label.fontSize > 0) label.scale(x.fontSize / label.fontSize);
       return label.nextTo(x.numberToPoint(i + 0.5), (values[i] ?? 0) < 0 ? UP : DOWN, { buff: x.lineToNumberBuff });
     });
     x.add(VGroup(labels));

@@ -2,6 +2,7 @@
 // drawn, its frame window and its stills. The drawing of the PNG files is the caller's.
 
 import type { ResolvedVideo } from "@beff/aula-core";
+import { pick } from "@beff/aula-core/pick";
 import { chapterNames, FPS } from "@beff/aula-core/run";
 import type { ChapterText, Narration, PlayedEmbed } from "@beff/aula-core/text";
 import { chapterIndex, paragraphCue } from "./chapters.ts";
@@ -136,9 +137,8 @@ export function pictureGroups(window: readonly [number, number], stills: readonl
       cols: 3,
       rows: 3,
       tiles: stills.map((s) => {
-        const { name, frame } = s;
         const embed = tileEmbed(s);
-        return embed == null ? { name, frame } : { name, frame, embed };
+        return embed == null ? pick(s, ["name", "frame"]) : { ...pick(s, ["name", "frame"]), embed };
       }),
     },
     { folder: "motion", cols: 4, rows: 4, tiles: motion },

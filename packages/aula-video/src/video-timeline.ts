@@ -7,6 +7,7 @@
 // the voice of the run. No sound is made and no other voice runs.
 
 import { DEFAULT_VOICE, renderChapter, type AulaChapter, type ResolvedVideo, type Voice } from "@beff/aula-core";
+import { pick } from "@beff/aula-core/pick";
 import { chapterNames, type Host } from "@beff/aula-core/run";
 import {
   timeline as engineTimeline,
@@ -194,14 +195,13 @@ function stillName(item: EngineItem): string | undefined | null {
 /** The model item of an engine item, with no findings yet. */
 export function timelineItem(item: EngineItem): ChapterItem {
   const still = stillName(item);
-  const timing = item.kind === "show" || item.kind === "open" ? item.timing : undefined;
   return {
     kind: item.kind,
     line: item.place?.line ?? 0,
     col: item.place?.col ?? 0,
     seconds: item.seconds == null ? null : item.seconds,
     text: item.text,
-    ...(timing == null ? {} : { timing }),
+    ...(item.kind === "show" || item.kind === "open" ? pick(item, ["timing"]) : {}),
     ...(item.kind === "paragraph" ? { notes: item.notes.map((n): [string, string[]] => [n.key, n.values]) } : {}),
     ...(item.clip == null ? {} : { clip: { path: item.clip.path, length: item.clip.length } }),
     ...(still == null ? {} : { still }),

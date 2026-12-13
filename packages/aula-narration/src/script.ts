@@ -8,6 +8,7 @@
 // (`timeChapter`) and plays each cue alone: `placeCues` gives the place of each cue sound on the
 // clock of the picture, and `cueSamples` its samples. Both give the same samples.
 
+import { pick } from "@beff/aula-core/pick";
 import { chapterNarration, type Narration, type NarrationWait, type ScriptCue } from "@beff/aula-core/text";
 
 import type { WordTime } from "./align.ts";
@@ -115,17 +116,16 @@ export function cueSamples(speech: Speech, place: CuePlace): Float32Array<ArrayB
 export function timeChapter(cues: readonly ScriptCue[], timings: readonly Timing[]): Narration {
   const rate = timings[0]?.sampleRate ?? 0;
   if (timings.some((t) => t.sampleRate !== rate)) throw new Error("the narrator changed its sample rate");
-  const spoken = timings.map((t) => {
-    const { samples } = t;
-    return t.words
+  const spoken = timings.map((t) =>
+    t.words
       ? {
-          samples,
+          samples: t.samples,
           starts: starts(t.words),
           ...(t.sentences == null ? {} : { sentences: Float64Array.from(t.sentences) }),
           ...(t.spoken == null ? {} : { words: t.spoken }),
         }
-      : { samples };
-  });
+      : pick(t, ["samples"]),
+  );
   return chapterNarration(cues, spoken, rate);
 }
 

@@ -40,6 +40,7 @@ import { AulaError, fault } from "./errors.ts";
 import { type Asset, type AssetUse, isAsset, isDiagnostic, notAsset, ownModule, type ResolvedAsset } from "./asset.ts";
 import { READING_FORM, type Reading, rawReading, readingProblem } from "./lexicon.ts";
 import { probeMedia } from "./media.ts";
+import { pick } from "./pick.ts";
 import { probePicture } from "./picture.ts";
 import type { Theme } from "./theme.ts";
 import { type ChapterFacts, type Notes, OrderRules, type ParagraphFacts, timedFindings } from "./rules.ts";
@@ -4627,11 +4628,10 @@ function clipFile(
     }
     picture = found.path;
   }
-  const { kind, seconds } = probed;
   return {
     path: main.path,
     image: picture,
-    file: { tag: "ok", val: { kind, seconds } },
+    file: { tag: "ok", val: pick(probed, ["kind", "seconds"]) },
     problems: [],
   };
 }

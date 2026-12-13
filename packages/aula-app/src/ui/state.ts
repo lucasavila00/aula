@@ -4,6 +4,7 @@
 // (edge.ts). No field of the state is read back from the DOM.
 
 import { type Mode, type NarrationLanguage, NARRATORS, type Voice } from "@beff/aula-core";
+import { pick as pickFields } from "@beff/aula-core/pick";
 import { type InstrumentName, type MusicMix, VOICES } from "@beff/aula-narration";
 import { effectiveVoice, type Pauses, type Tuning, type VoiceChoice, fill, uiStrings } from "@beff/aula-video";
 
@@ -919,13 +920,10 @@ function controlsEvent(state: UiState, event: Extract<UiEvent, { type: ControlsE
       });
     case "chosen":
       return same({ ...state, chosen: true });
-    case "playing": {
-      const { playing } = event;
-      return same(withControls(state, { playing }));
-    }
+    case "playing":
+      return same(withControls(state, pickFields(event, ["playing"])));
     case "pointer down": {
-      const { input } = event;
-      const pointed = withControls(state, { input });
+      const pointed = withControls(state, pickFields(event, ["input"]));
       // A touch on a control keeps the controls for their time.
       return event.input === "touch" && event.control ? wake(pointed, event.at) : same(pointed);
     }
@@ -933,10 +931,8 @@ function controlsEvent(state: UiState, event: Extract<UiEvent, { type: ControlsE
       return wake(withControls(state, { input: "mouse" }), event.at);
     case "mouse leave":
       return same(withControls(sleep(state), { over: false }));
-    case "bar hover": {
-      const { over } = event;
-      return same(withControls(state, { over }));
-    }
+    case "bar hover":
+      return same(withControls(state, pickFields(event, ["over"])));
     case "stage click":
       return stageClick(state, event.at);
     case "drag":
@@ -1109,13 +1105,11 @@ export function reduce(state: UiState, event: UiEvent): Step {
       return state.dialog
         ? { state: { ...state, dialog: false }, effects: [{ kind: "focus", target: "settings" }] }
         : same(state);
-    case "context menu": {
-      const { x, y } = event;
+    case "context menu":
       return {
-        state: { ...state, menu: { open: false }, context: { x, y } },
+        state: { ...state, menu: { open: false }, context: pickFields(event, ["x", "y"]) },
         effects: [{ kind: "focus", target: "context" }],
       };
-    }
     case "context closed":
       return state.context == null
         ? same(state)
@@ -1140,17 +1134,15 @@ export function reduce(state: UiState, event: UiEvent): Step {
       return kept(state, event);
     case "scheme":
       return same({ ...state, videoValues: { ...state.videoValues, mode: event.mode } });
-    case "video": {
+    case "video":
       // A video that the build has not loaded keeps the video's values of the last one.
-      const { name, theme } = event;
       return same({
         ...state,
-        language: theme?.language ?? state.language,
-        videoValues: theme == null ? state.videoValues : videoValues(theme, state.videoValues.mode),
-        video: { name, theme },
-        look: theme ?? state.look,
+        language: event.theme?.language ?? state.language,
+        videoValues: event.theme == null ? state.videoValues : videoValues(event.theme, state.videoValues.mode),
+        video: pickFields(event, ["name", "theme"]),
+        look: event.theme ?? state.look,
       });
-    }
     case "prepared":
       return state.picking?.id === event.id ? choose(state, state.picking.picked) : same(state);
     case "prepare failed":

@@ -68,7 +68,7 @@ async function build() {
     const state: BuildState | null | undefined = last;
     const drawn = state?.chapters[1];
     if (!drawn?.sound || drawn.stale) throw new Error("chapter 1 has no sound");
-    return { cues: drawn.cues.map(({ at, length }) => ({ at, length })), sound: drawn.sound };
+    return { cues: drawn.cues, sound: drawn.sound };
   };
   const tune = (tuning: Tuning) => {
     built.tune(tuning, { chapter: 1, seconds: 0 });

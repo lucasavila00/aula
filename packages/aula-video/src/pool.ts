@@ -58,6 +58,7 @@
 
 import type { Capability } from "@beff/diy";
 import { AulaError, type Either } from "@beff/aula-core/errors";
+import { pick } from "@beff/aula-core/pick";
 
 import { NOW, workersNeeded } from "./schedule.ts";
 
@@ -758,9 +759,8 @@ export function taskGroup(pool: Pool): <A, R>(task: TaskRef<A, R>, arg: A) => Pr
   let group = new AbortController();
   return async (task, arg) => {
     const own = group;
-    const { signal } = own;
     try {
-      return await pool.run(task, arg, { signal });
+      return await pool.run(task, arg, pick(own, ["signal"]));
     } catch (error: unknown) {
       // A task that the group stopped fails with the reason of the group: the first error.
       if (!own.signal.aborted) {

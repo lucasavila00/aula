@@ -2,6 +2,8 @@
 // the pool.
 import { describe, expect, test } from "vitest";
 
+import { pick } from "@beff/aula-core/pick";
+
 import {
   createPool,
   effects,
@@ -351,9 +353,8 @@ describe("the pool with fake workers", () => {
     const fake = fakeTransport();
     const pool = createPool(fake.transport, { ...options, size: 1 });
     const stop = new AbortController();
-    const { signal } = stop;
-    const first = pool.run(TASK, 1, { signal });
-    const second = pool.run(TASK, 2, { signal });
+    const first = pool.run(TASK, 1, pick(stop, ["signal"]));
+    const second = pool.run(TASK, 2, pick(stop, ["signal"]));
     const third = pool.run(TASK, 3);
     await settle();
     stop.abort(new Error("the cue 7 failed"));

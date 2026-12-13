@@ -357,7 +357,7 @@ export function chapterMixer(
  * at the sum of the lengths before it (`length`: the samples of the chapter without its tail).
  * The tail of a chapter adds to the start of the next. The engine joins them. */
 export function joinChapters(parts: readonly { samples: Float32Array; length: number }[]): Float32Array<ArrayBuffer> {
-  return new Float32Array(music.join(parts.map(({ samples, length }) => ({ samples, length }))));
+  return new Float32Array(music.join([...parts]));
 }
 
 /** The engine's timeline of chapter `index` of `count`: its place in the video gives the

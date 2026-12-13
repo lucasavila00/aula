@@ -7,6 +7,7 @@ import { printErrors } from "@beff/client";
 
 import * as Engine from "@beff/aula-core";
 import { type Either, fault } from "@beff/aula-core/errors";
+import { pick } from "@beff/aula-core/pick";
 import {
   chapterNames,
   definedAt,
@@ -333,19 +334,13 @@ export const listedVideo = ({ id, title, sections, page }: LocalVideo): Video =>
 
 /** The fields of the theme of `project` that the player reads (`BuildState.theme`, #1158): the
  * build sends them when it loads the video, and the article has them in its data. */
-export const playerTheme = ({
-  narrator,
-  language,
-  captions,
-  pauses,
-  mode,
-  page,
-  background,
-  notice,
-}: Pick<
-  LocalVideo,
-  "narrator" | "language" | "captions" | "pauses" | "mode" | "page" | "background" | "notice"
->): PlayerTheme => ({ narrator, language, captions, pauses, mode, page, background, notice });
+export const playerTheme = (
+  project: Pick<
+    LocalVideo,
+    "narrator" | "language" | "captions" | "pauses" | "mode" | "page" | "background" | "notice"
+  >,
+): PlayerTheme =>
+  pick(project, ["narrator", "language", "captions", "pauses", "mode", "page", "background", "notice"]);
 
 /** The projects a root lists after draft filtering. Drafts stay out unless `includeDrafts`. */
 export function listedProjects(

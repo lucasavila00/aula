@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { AulaVideo, AulaSeries, say, recommendedVoice } from "@beff/aula-core";
+import { pick } from "@beff/aula-core/pick";
 import { PROVIDED_IMPORTS, type WorkspaceBundle } from "@beff/aula-bundle";
 
 import {
@@ -107,7 +108,7 @@ describe("loadBuiltVideos", () => {
     expect(loaded._tag).toBe("Right");
     if (loaded._tag !== "Right") return;
     expect(loaded.right.title).toBe("Course");
-    expect(loaded.right.projects.map(({ id, sections, title }) => ({ id, sections, title }))).toEqual([
+    expect(loaded.right.projects.map((p) => pick(p, ["id", "sections", "title"]))).toEqual([
       { id: "intro", sections: [{ id: "basics", title: "Basics" }], title: "Intro" },
     ]);
     expect(loaded.right.projects[0]?.draft).toBe(false);

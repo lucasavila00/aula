@@ -2,6 +2,7 @@
 // rules of aula-method warn there when two videos get the same music bed).
 
 import { type ResolvedVideo, type Rule, seriesFindings, type VideoFacts } from "@beff/aula-core";
+import { pick } from "@beff/aula-core/pick";
 import { definedAt, type Host } from "@beff/aula-core/run";
 import type { Diagnostic } from "@beff/aula-core/text";
 import { bedName, pickBed } from "@beff/aula-narration";
@@ -10,10 +11,9 @@ import { bedName, pickBed } from "@beff/aula-narration";
  * music (the seed, and the bed that the seed picks). Load the engine first. */
 function factsOf(video: ResolvedVideo, host: Host): VideoFacts {
   const frame = definedAt(video, host);
-  const { file, line, col } = frame;
   return {
     id: video.id,
-    place: { file, line, col },
+    place: pick(frame, ["file", "line", "col"]),
     music: video.music === false ? undefined : { seed: video.music.seed, bed: bedName(pickBed(video.music.seed)) },
   };
 }

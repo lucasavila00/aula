@@ -21,6 +21,7 @@ import {
   type Weight,
 } from "./engine.ts";
 import { AulaError, fault } from "./errors.ts";
+import { pick } from "./pick.ts";
 import type { SayPart } from "./generated/interfaces/aula-engine-engine.js";
 import {
   checkThemePart,
@@ -367,8 +368,7 @@ export function resolveVideos(
     const hereWarnings = series.warningsAreErrors ?? nearestWarnings;
     for (const entry of series.videos) {
       if (isAulaSeries(entry)) {
-        const { id, title } = entry;
-        visit(entry, here, [...headings, { id, title }], hereWarnings);
+        visit(entry, here, [...headings, pick(entry, ["id", "title"])], hereWarnings);
         continue;
       }
       const first = seen.get(entry.id);

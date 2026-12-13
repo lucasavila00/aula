@@ -58,6 +58,8 @@ interface FakeNode {
   typeArguments?: FakeNode | null | undefined;
   typeName?: FakeNode | null | undefined;
   typeParameters?: FakeNode | null | undefined;
+  params?: readonly FakeNode[] | null | undefined;
+  init?: FakeNode | null | undefined;
 }
 
 const id = (name: string): FakeNode => ({ type: "Identifier", value: undefined, name });
@@ -623,4 +625,195 @@ test("the index file of a package is not reported, and a fixture index file is",
   expect(declared(alias("InFixture"), "/repo/packages/aula-cli-src/src/fixtures/notes/index.ts")).toEqual([
     "InFixture",
   ]);
+});
+
+const patternProp = (key: string, local: string): FakeNode => ({
+  type: "Property",
+  value: id(local),
+  kind: "init",
+  key: id(key),
+  computed: false,
+  shorthand: false,
+  method: false,
+});
+const shorthandProp = (name: string): FakeNode => ({
+  type: "Property",
+  value: id(name),
+  kind: "init",
+  key: id(name),
+  computed: false,
+  shorthand: true,
+  method: false,
+});
+const patternOf = (...properties: readonly FakeNode[]): FakeNode => ({
+  type: "ObjectPattern",
+  value: undefined,
+  properties,
+});
+const declaredBinding = (binding: FakeNode, init: FakeNode): FakeNode => ({
+  type: "VariableDeclarator",
+  value: undefined,
+  id: binding,
+  init,
+});
+const returnOf = (candidate: FakeNode): FakeNode => ({
+  type: "ReturnStatement",
+  value: undefined,
+  argument: candidate,
+});
+const useOf = (name: string): FakeNode => ({
+  type: "ExpressionStatement",
+  value: undefined,
+  expression: {
+    type: "CallExpression",
+    value: undefined,
+    callee: { type: "Identifier", name: "use" },
+    arguments: [id(name)],
+  },
+});
+
+/** The messages `no-useless-object` reports for `candidate` inside a fake function whose
+ * parameters are `params` and whose body statements are `statements` (before the return). */
+function rebuildMessages(
+  candidate: FakeNode,
+  statements: readonly FakeNode[],
+  params: readonly FakeNode[] = [],
+): string[] {
+  const block: FakeNode = { type: "BlockStatement", value: undefined, body: [...statements, returnOf(candidate)] };
+  const fn: FakeNode = { type: "FunctionDeclaration", value: undefined, params, body: block };
+  block.parent = fn;
+  candidate.parent = block;
+  return uselessMessages(candidate);
+}
+
+test("a full shorthand rebuild from one destructuring is reported", () => {
+  const candidate = objectOf(shorthandProp("a"), shorthandProp("b"));
+  const messages = rebuildMessages(candidate, [
+    declaredBinding(patternOf(patternProp("a", "a"), patternProp("b", "b")), id("src")),
+  ]);
+  expect(messages).toHaveLength(1);
+  expect(messages[0]).toContain("useless object projections");
+});
+
+test("a renamed destructuring rebuild is reported; a renamed-field shorthand is not", () => {
+  const renamed = objectOf(patternProp("a", "x"), patternProp("b", "y"));
+  expect(
+    rebuildMessages(renamed, [declaredBinding(patternOf(patternProp("a", "x"), patternProp("b", "y")), id("src"))]),
+  ).toHaveLength(1);
+  const renamedField = objectOf(shorthandProp("x"));
+  expect(rebuildMessages(renamedField, [declaredBinding(patternOf(patternProp("a", "x")), id("src"))])).toEqual([]);
+});
+
+test("an aliased field rebuild is reported, plain and renamed", () => {
+  expect(rebuildMessages(objectOf(shorthandProp("a")), [declaredBinding(id("a"), member("src", "a"))])).toHaveLength(1);
+  expect(rebuildMessages(objectOf(patternProp("a", "x")), [declaredBinding(id("x"), member("src", "a"))])).toHaveLength(
+    1,
+  );
+  const nested = declaredBinding(id("a"), {
+    type: "MemberExpression",
+    value: undefined,
+    computed: false,
+    object: member("src", "ns"),
+    property: id("a"),
+  });
+  expect(rebuildMessages(objectOf(shorthandProp("a")), [nested])).toEqual([]);
+});
+
+test("a spread then destructured-rebuild is reported once", () => {
+  const candidate = objectOf(spreadOf("src"), shorthandProp("a"));
+  expect(rebuildMessages(candidate, [declaredBinding(patternOf(patternProp("a", "a")), id("src"))])).toHaveLength(1);
+});
+
+test("a destructured-parameter rebuild is reported", () => {
+  const candidate = objectOf(shorthandProp("a"), shorthandProp("b"));
+  expect(rebuildMessages(candidate, [], [patternOf(patternProp("a", "a"), patternProp("b", "b"))])).toHaveLength(1);
+});
+
+test("a subset shorthand rebuild from one source is reported (the pick decision)", () => {
+  const candidate = objectOf(shorthandProp("a"));
+  expect(rebuildMessages(candidate, [declaredBinding(patternOf(patternProp("a", "a")), id("src"))])).toHaveLength(1);
+});
+
+test("a many-field destructure rebuild is reported (the parity pattern)", () => {
+  const names = Array.from({ length: 42 }, (_, i) => `rate${String(i)}`);
+  const candidate = objectOf(...names.map((name) => shorthandProp(name)));
+  const messages = rebuildMessages(candidate, [
+    declaredBinding(patternOf(...names.map((name) => patternProp(name, name))), id("m")),
+  ]);
+  expect(messages).toHaveLength(1);
+});
+
+test("a binding used elsewhere in the scope is not reported, before or after the literal", () => {
+  const beforeUse = objectOf(shorthandProp("a"), shorthandProp("b"));
+  expect(
+    rebuildMessages(beforeUse, [
+      declaredBinding(patternOf(patternProp("a", "a"), patternProp("b", "b")), id("src")),
+      useOf("a"),
+    ]),
+  ).toEqual([]);
+  const paramUse = objectOf(shorthandProp("a"));
+  expect(rebuildMessages(paramUse, [useOf("a")], [patternOf(patternProp("a", "a"))])).toEqual([]);
+  const afterUse = objectOf(shorthandProp("a"));
+  const block: FakeNode = {
+    type: "BlockStatement",
+    value: undefined,
+    body: [declaredBinding(patternOf(patternProp("a", "a")), id("src")), returnOf(afterUse), useOf("a")],
+  };
+  const fn: FakeNode = { type: "FunctionDeclaration", value: undefined, params: [], body: block };
+  block.parent = fn;
+  afterUse.parent = block;
+  expect(uselessMessages(afterUse)).toEqual([]);
+});
+
+test("a rebuild beside a transformed or computed field is not reported", () => {
+  const transformed = objectOf(shorthandProp("a"), {
+    type: "Property",
+    value: { type: "CallExpression", value: undefined, callee: { type: "Identifier", name: "compute" }, arguments: [] },
+    kind: "init",
+    key: id("b"),
+    computed: false,
+    shorthand: false,
+    method: false,
+  });
+  expect(rebuildMessages(transformed, [declaredBinding(patternOf(patternProp("a", "a")), id("src"))])).toEqual([]);
+  const computed = objectOf(shorthandProp("a"), {
+    type: "Property",
+    value: id("v"),
+    kind: "init",
+    key: id("k"),
+    computed: true,
+    shorthand: false,
+    method: false,
+  });
+  expect(rebuildMessages(computed, [declaredBinding(patternOf(patternProp("a", "a")), id("src"))])).toEqual([]);
+});
+
+test("a rebuild mixing two sources, or rebuilt after its binding, is not reported", () => {
+  const mixed = objectOf(shorthandProp("a"), shorthandProp("b"));
+  expect(
+    rebuildMessages(mixed, [
+      declaredBinding(patternOf(patternProp("a", "a")), id("src")),
+      declaredBinding(patternOf(patternProp("b", "b")), id("other")),
+    ]),
+  ).toEqual([]);
+  const late = objectOf(shorthandProp("a"));
+  const block: FakeNode = {
+    type: "BlockStatement",
+    value: undefined,
+    body: [returnOf(late), declaredBinding(patternOf(patternProp("a", "a")), id("src"))],
+  };
+  const fn: FakeNode = { type: "FunctionDeclaration", value: undefined, params: [], body: block };
+  block.parent = fn;
+  late.parent = block;
+  expect(uselessMessages(late)).toEqual([]);
+});
+
+test("a rest-omission shape is not reported", () => {
+  const candidate = objectOf(spreadOf("rest"));
+  const restPattern = patternOf(patternProp("drop", "drop"), {
+    type: "RestElement",
+    value: undefined,
+    argument: id("rest"),
+  });
+  expect(rebuildMessages(candidate, [declaredBinding(restPattern, id("src"))])).toEqual([]);
 });

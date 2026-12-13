@@ -3,6 +3,7 @@
 import { expect, test } from "vitest";
 
 import { AulaVideo, m, renderChapter, say } from "./index.ts";
+import { pick } from "./pick.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
@@ -53,78 +54,18 @@ function frames(move: (s: m.Scene) => void, look: () => string) {
 const at = (f: m.RateFunc) => [0, 0.25, 0.5, 0.75, 1].map((t) => f(t).toFixed(3)).join(" ");
 
 test("the built-in rate functions are functions, with Manim's values", () => {
-  const {
-    linear,
-    smooth,
-    thereAndBack,
-    thereAndBackWithPause,
-    easeInSine,
-    easeOutSine,
-    easeInOutSine,
-    easeInQuad,
-    easeOutQuad,
-    easeInOutQuad,
-    easeInCubic,
-    easeOutCubic,
-    easeInOutCubic,
-    easeInQuart,
-    easeOutQuart,
-    easeInOutQuart,
-    easeInQuint,
-    easeOutQuint,
-    easeInOutQuint,
-    easeInExpo,
-    easeOutExpo,
-    easeInOutExpo,
-    easeInCirc,
-    easeOutCirc,
-    easeInOutCirc,
-    easeInBack,
-    easeOutBack,
-    easeInOutBack,
-    easeInElastic,
-    easeOutElastic,
-    easeInOutElastic,
-    easeInBounce,
-    easeOutBounce,
-    easeInOutBounce,
-  } = m;
-  const all = {
-    linear,
-    smooth,
-    thereAndBack,
-    thereAndBackWithPause,
-    easeInSine,
-    easeOutSine,
-    easeInOutSine,
-    easeInQuad,
-    easeOutQuad,
-    easeInOutQuad,
-    easeInCubic,
-    easeOutCubic,
-    easeInOutCubic,
-    easeInQuart,
-    easeOutQuart,
-    easeInOutQuart,
-    easeInQuint,
-    easeOutQuint,
-    easeInOutQuint,
-    easeInExpo,
-    easeOutExpo,
-    easeInOutExpo,
-    easeInCirc,
-    easeOutCirc,
-    easeInOutCirc,
-    easeInBack,
-    easeOutBack,
-    easeInOutBack,
-    easeInElastic,
-    easeOutElastic,
-    easeInOutElastic,
-    easeInBounce,
-    easeOutBounce,
-    easeInOutBounce,
-  };
+  const all = pick(m, [
+    "linear", "smooth", "thereAndBack", "thereAndBackWithPause",
+    "easeInSine", "easeOutSine", "easeInOutSine", "easeInQuad",
+    "easeOutQuad", "easeInOutQuad", "easeInCubic", "easeOutCubic",
+    "easeInOutCubic", "easeInQuart", "easeOutQuart", "easeInOutQuart",
+    "easeInQuint", "easeOutQuint", "easeInOutQuint", "easeInExpo",
+    "easeOutExpo", "easeInOutExpo", "easeInCirc", "easeOutCirc",
+    "easeInOutCirc", "easeInBack", "easeOutBack", "easeInOutBack",
+    "easeInElastic", "easeOutElastic", "easeInOutElastic", "easeInBounce",
+    "easeOutBounce", "easeInOutBounce",
+  ]);
+
   expect(Object.entries(all).map(([name, f]) => `${name.padEnd(22)} ${at(f)}`)).toMatchInlineSnapshot(`
     [
       "linear                 0.000 0.250 0.500 0.750 1.000",

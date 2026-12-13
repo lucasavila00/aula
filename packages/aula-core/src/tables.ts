@@ -76,11 +76,9 @@ const size = (m: Mobject, f: (m: Mobject) => number): number => (m.hasPoints() |
 /** Manim's `arrange_in_grid` with a buff for each direction: each cell is as wide as its column
  * and as high as its row; an entry goes to the `cellAlignment` of its cell. */
 function grid(table: readonly (readonly Mobject[])[], hBuff: number, vBuff: number, config: GridConfig): void {
-  const rows = table.length;
   const cols = table[0]?.length ?? 0;
-  const heights = Array.from(
-    { length: rows },
-    (_, i) => config.rowHeights?.[i] ?? Math.max(0, ...(table[i] ?? []).map((m) => size(m, (x) => x.height))),
+  const heights = table.map(
+    (row, i) => config.rowHeights?.[i] ?? Math.max(0, ...row.map((m) => size(m, (x) => x.height))),
   );
   const widths = Array.from(
     { length: cols },
