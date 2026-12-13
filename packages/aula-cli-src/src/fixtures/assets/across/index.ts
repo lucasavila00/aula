@@ -5,7 +5,6 @@ import { theme } from "../../errors/theme.ts";
 import { framedPicture } from "./chapters.ts";
 
 export default AulaVideo({
-  base: {},
   id: "across",
   music: false,
   title: say`Across files`,

@@ -263,9 +263,9 @@ const benchCaps = Capabilities.create<FsCapability>({ fs: effects.fs });
 const projectFolder = path.resolve(root, project);
 const declared = await declaredRoot(benchCaps, root, projectFolder);
 const at =
-  declared === null || declared.root === projectFolder
+  declared === null || declared.folder === projectFolder
     ? [project]
-    : [declared.root, "--video", (await loadVideo(benchCaps, root, projectFolder)).id];
+    : [declared.folder, "--video", (await loadVideo(benchCaps, root, projectFolder)).id];
 
 const check = await aula(["check", ...at]);
 const built = await sceneBuild(project);

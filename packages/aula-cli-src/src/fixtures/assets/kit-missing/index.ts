@@ -6,7 +6,6 @@ import { missingLogo } from "asset-error-kit/missing";
 import { theme } from "../../errors/theme.ts";
 
 export default AulaVideo({
-  base: {},
   id: "kit-missing",
   music: false,
   title: say`A missing kit file`,

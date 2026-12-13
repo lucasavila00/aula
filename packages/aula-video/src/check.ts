@@ -7,7 +7,7 @@
 
 import { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, type AulaVideo } from "@beff/aula-core";
 import { type Either, settled } from "@beff/aula-core/errors";
-import { chapterNames, definedAt, type Host } from "@beff/aula-core/run";
+import { chapterNames, type Host } from "@beff/aula-core/run";
 import { check as textProblems, narrationScript, unclearWords, unclearWordsFrom } from "@beff/aula-core/text";
 import type { ChapterText, Location, Narration, ScriptCue, UnclearWord } from "@beff/aula-core/text";
 import type { Capabilities } from "@beff/diy";
@@ -191,8 +191,7 @@ export interface Checked {
   /** The number of open moves (``show`note``25%` `` with no move function) of the checked chapters. */
   open: number;
   texts: ChapterText[];
-  /** The findings of the video that no chapter gives: the fonts, the lexicon, the title and
-   * the `theme-no-base` warning (#1402). */
+  /** The findings of the video that no chapter gives: the fonts, the lexicon and the title. */
   video: Diagnostic[];
   /** The findings of each checked chapter (0 is the title card), by its index. */
   chapters: ReadonlyMap<number, readonly Diagnostic[]>;
@@ -214,26 +213,6 @@ const EMPTY: ChapterText = {
 /** Lets the event loop run (`setImmediate` in the CLI): between two chapters of the order pass, the
  * pool starts its workers and sends them the cues. */
 export type Pause = () => Promise<void>;
-
-/** The `theme-no-base` warning of `project` (#1402), one time for the video, at its `AulaVideo`
- * call: when no `base` applies to it, `aula check` warns. It is a warning, not an error: a video
- * with no base still runs. `base: {}` is a choice (only the core), and turns it off. The check
- * layer gives it; the core knows no base theme beyond the slot. */
-function themeNoBase(project: AulaVideo, host: Host): Diagnostic[] {
-  if (project.base !== undefined) return [];
-  const frame = definedAt(project, host);
-  return [
-    {
-      severity: "warning",
-      code: "theme-no-base",
-      message: "the video has no base theme",
-      hint: "give base: method() of @beff/aula-method, or your own base theme. Give base: {} to use only the core",
-      location: { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col },
-      stack: [],
-      related: [],
-    },
-  ];
-}
 
 /** The order pass and the clock of a project, at the same time (#1167). */
 export interface CheckedAndTimed<T> {
@@ -300,9 +279,7 @@ export async function checkTimed<T>(
   }
   const byChapter = [...unloaded, ...[...own].toSorted(([a], [b]) => a - b)];
   // The lexicon, the title and the fonts are the project's: their problems are in each check, once.
-  // With them, the warning for a video with no base theme (#1402), once for the video.
   const video = [
-    ...themeNoBase(project, host),
     ...checkFonts(project, { host }),
     ...checkLexicon(project, { host }),
     ...checkTitle(project, { host }),

@@ -1,5 +1,4 @@
 import { AulaVideo, say } from "@beff/aula";
-import { method } from "@beff/aula-method";
 import { theme } from "example-kit";
 import { accounting } from "./accounting.ts";
 import aBankInTwoColumns from "./a-bank-in-two-columns.ts";
@@ -10,7 +9,6 @@ import theContractAndTheCourt from "./the-contract-and-the-court.ts";
 
 export default AulaVideo({
   id: "bank-funding-and-solvency",
-  base: method(),
   music: false,
   title: say`Bank Funding and Solvency`,
   theme: { ...theme, ruleSet: [accounting] },

@@ -9,18 +9,20 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
 
-import { isAulaVideo, isAulaSeries, type AulaVideo, type AulaSeries } from "@beff/aula-core";
+import { isAulaVideo, isAulaSeries, withRootTheme, type AulaVideo, type AulaSeries } from "@beff/aula-core";
 import { type Host, importUserModule, initG2p, loadEngine, loadTex, propertyOf, v8Frames } from "@beff/aula-core/run";
 import type { Diagnostic } from "@beff/aula-core/text";
 import { INDEX, NOT_INDEX_HINT, noIndexMessage, notIndexMessage } from "@beff/aula-bundle";
 import type { FsCapability } from "@beff/aula-narration/node";
 import { diagnosticsOf, error, Problems, wrongArgument } from "./diagnostics.ts";
+import { themePartOf } from "./workspace.ts";
 
 /** The file operations of the tools (@beff/aula-narration defines them, so the core packages and
  * the CLI take the same capability). */
 export type { FsCapability };
 
-export { declaredRoot, type DeclaredRoot } from "./root.ts";
+import { declaredRoot, missingModuleError, type DeclaredRoot } from "./root.ts";
+export { declaredRoot, missingModuleError, type DeclaredRoot };
 
 /** Imports a module by its URL (`import()` of the caller). */
 export type LoadModule = (url: string) => Promise<unknown>;
@@ -166,10 +168,30 @@ function stoppedByOtherChapter(
   );
 }
 
-/** Imports the `index.ts` of `folder` (an absolute path) with `load`, and with it every module
- * that it imports. Its default export is a video or a series. A folder with no `index.ts` or a
- * wrong export throws Problems; when `only` names chapters and another chapter module fails during
- * import, throws Problems naming that chapter; any other import error goes up as it is, and the
+/** The failure of the entry or theme module `declared` names, with its first diagnostic
+ * prefixed by what the `aula.json` declares (the code and place of the failure stay). */
+function declaresError(
+  root: string,
+  declared: DeclaredRoot,
+  kind: "entry" | "theme",
+  thrown: unknown,
+  theHost: Host,
+): Problems {
+  const diagnostics = diagnosticsOf(thrown, theHost);
+  const [first, ...rest] = diagnostics;
+  if (first === undefined) return new Problems(diagnostics);
+  const shown = path.relative(root, declared.file) || declared.file;
+  const written = kind === "entry" ? declared.entryWritten : declared.themeWritten;
+  return new Problems([{ ...first, message: `${shown} declares ${kind} "${written}": ${first.message}` }, ...rest]);
+}
+
+/** Imports the module of `folder` (an absolute path) with `load`, and with it every module
+ * that it imports. Its default export is a video or a series. The module is the `entry` of
+ * the folder's `aula.json` when the folder is the root it declares (#1435), with the theme of
+ * that file laid under its theme parts (#1433); otherwise it is the folder's `index.ts`, as
+ * before. A missing module or a wrong export throws Problems (naming the `aula.json` in the
+ * first case); when `only` names chapters and another chapter module fails during import,
+ * throws Problems naming that chapter; any other import error goes up as it is, and the
  * caller reports it at its line. It loads the engine first: the code calls it. */
 export async function loadIndex(
   capabilities: Capabilities<FsCapability>,
@@ -179,19 +201,35 @@ export async function loadIndex(
   only: readonly string[] = [],
   glue: readonly string[] = [],
 ): Promise<AulaVideo | AulaSeries> {
-  const file = path.join(folder, INDEX);
-  if (!capabilities.fs.existsSync(file)) throw wrongArgument(noIndexMessage(path.relative(root, folder) || "."));
+  const declared = await declaredRoot(capabilities, root, folder);
+  const atRoot = declared !== null && declared.folder === path.resolve(folder);
+  const shown = (at: string): string => path.relative(root, at) || at;
+  const file = atRoot ? declared.entry : path.join(folder, INDEX);
+  if (!capabilities.fs.existsSync(file)) {
+    if (atRoot) throw missingModuleError(root, declared, "entry");
+    throw wrongArgument(noIndexMessage(path.relative(root, folder) || "."));
+  }
   await loadEngine();
   await initG2p();
   await loadTex();
   const loaded = await importUserModule(() => load(pathToFileURL(file).href));
   if (loaded._tag === "Left") {
-    throw stoppedByOtherChapter(capabilities, root, folder, file, only, glue, loaded.left) ?? loaded.left;
+    const stopped = stoppedByOtherChapter(capabilities, root, folder, file, only, glue, loaded.left);
+    if (stopped !== undefined) throw stopped;
+    throw atRoot ? declaresError(root, declared, "entry", loaded.left, host(capabilities, root, glue)) : loaded.left;
   }
   const module: unknown = loaded.right;
   const exported: unknown = propertyOf(module, "default");
   if (!isAulaVideo(exported) && !isAulaSeries(exported)) {
     const rel = path.relative(root, file);
+    if (atRoot) {
+      throw new Problems([
+        error(
+          `the default export of ${rel} is not an AulaVideo or an AulaSeries, as ${shown(declared.file)} declares it as entry`,
+          { code: "not-entry", location: { file: rel, line: 1, col: 0 }, hint: NOT_INDEX_HINT },
+        ),
+      ]);
+    }
     throw new Problems([
       error(notIndexMessage(rel), {
         code: "not-index",
@@ -200,7 +238,17 @@ export async function loadIndex(
       }),
     ]);
   }
-  return exported;
+  if (!atRoot) return exported;
+  if (!capabilities.fs.existsSync(declared.theme)) throw missingModuleError(root, declared, "theme");
+  const themeLoaded = await importUserModule(() => load(pathToFileURL(declared.theme).href));
+  if (themeLoaded._tag === "Left") {
+    throw declaresError(root, declared, "theme", themeLoaded.left, host(capabilities, root, glue));
+  }
+  const part = await themePartOf(
+    { file: shown(declared.file), written: declared.themeWritten, module: shown(declared.theme) },
+    propertyOf(themeLoaded.right, "default"),
+  );
+  return withRootTheme(exported, part);
 }
 
 /** Imports the `index.ts` of `folder` (`loadIndex`), whose default export must be one video. */
@@ -214,10 +262,10 @@ export async function loadVideo(
 ): Promise<AulaVideo> {
   const exported = await loadIndex(capabilities, load, root, folder, only, glue);
   if (isAulaVideo(exported)) return exported;
-  throw wrongArgument(
-    `${path.relative(root, path.join(folder, INDEX))} is a series, not one video`,
-    "give the folder of one video",
-  );
+  const declared = await declaredRoot(capabilities, root, folder);
+  const file =
+    declared !== null && declared.folder === path.resolve(folder) ? declared.entry : path.join(folder, INDEX);
+  throw wrongArgument(`${path.relative(root, file)} is a series, not one video`, "give the folder of one video");
 }
 
 /** `d` with its source line from the file under `root` (the workspace root), when it has a

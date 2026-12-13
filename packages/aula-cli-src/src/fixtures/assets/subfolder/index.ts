@@ -4,7 +4,6 @@ import { theme } from "../../errors/theme.ts";
 import one from "./chapters/one.ts";
 
 export default AulaVideo({
-  base: {},
   id: "subfolder",
   music: false,
   title: say`A chapter in a subfolder`,

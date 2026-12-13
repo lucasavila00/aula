@@ -1,10 +1,8 @@
 import { AulaVideo, say } from "@beff/aula";
-import { method } from "@beff/aula-method";
 import { theme } from "example-kit";
 import aHighTone from "./a-high-tone.ts";
 
 export default AulaVideo({
-  base: method(),
   id: "embed-top-band",
   music: false,
   title: say`Embed Top Band`,

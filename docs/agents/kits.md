@@ -163,7 +163,7 @@ if (n > 3 || !columns.every((c) => c <= 2)) {
 
 ### Editorial rules
 
-The core of aula has no style rule. It gives read-only facts about the video, and calls the hooks of the rules of the theme: `theme.ruleSet`, a list of rules. Each rule reports its findings, and `aula check` prints them with their `file:line:col`. `m.theme` has no rule. The rules of [the method](#the-paragraph-of-the-method) come from its base theme: a series root gives `base: method()` of `@beff/aula-method` (refer to [Themes](#themes)), and `rules` stays exported for a project that builds its own base theme. A theme part that gives `ruleSet` adds its rules to the rules of the parts before it (the base first), and for one rule id the nearest part wins, so a video adds a rule with `theme: { ruleSet: [mine] }`, with no copy of the method's list. To turn off or change a rule of the method, a series or a video gives its own `base: method({ rules: { ... } })` (refer to [The base theme](#themes)). A component reports what only its code knows with `s.warn(code, message, at?)`.
+The core of aula has no style rule. It gives read-only facts about the video, and calls the hooks of the rules of the theme: `theme.ruleSet`, a list of rules. Each rule reports its findings, and `aula check` prints them with their `file:line:col`. `m.theme` has no rule. The rules of [the method](#the-paragraph-of-the-method) come from its theme: a root gives `method()` of `@beff/aula-method` in its `theme.ts` (refer to [Themes](#themes)), and `rules` stays exported for a project that builds its own theme. A theme part that gives `ruleSet` adds its rules to the rules of the parts before it (the root theme first), and for one rule id the nearest part wins, so a video adds a rule with `theme: { ruleSet: [mine] }`, with no copy of the method's list. To turn off or change a rule of the method, a root gives its own `method({ rules: { ... } })` in its `theme.ts` (refer to [The theme of the root](#themes)). A component reports what only its code knows with `s.warn(code, message, at?)`.
 
 ```ts
 /** One style rule. `id` is its code in the findings. `options` are its numbers, with their
@@ -221,11 +221,11 @@ export const accounting: Rule = {
   }),
 };
 
-// index.ts (the series root gives base: method())
+// index.ts (the root theme is the method, in theme.ts)
 AulaVideo({ /* … */ theme: { ...theme, ruleSet: [accounting] } });
 ```
 
-A project changes a rule of the method in its `base`: `method({ rules: { "slow-move": ["warn", { factor: 4 }] } })` (refer to [Themes](#themes)). A kit that builds its own base theme changes a number with the options of the rule: `{ ...slowMove, options: { factor: 4 } }`. To test a rule, run `aula check --json` on a small fixture (refer to [Tests](#tests)).
+A project changes a rule of the method in its root theme (`theme.ts`): `method({ rules: { "slow-move": ["warn", { factor: 4 }] } })` (refer to [Themes](#themes)). A kit that builds its own theme changes a number with the options of the rule: `{ ...slowMove, options: { factor: 4 } }`. To test a rule, run `aula check --json` on a small fixture (refer to [Tests](#tests)).
 
 ### The skills of the method
 
@@ -275,42 +275,48 @@ Run `aula check` from the folder that the paths start from, such as the reposito
 
 The theme is the house style of a video: what aula draws (`picture`), what the narrator speaks (`narration`), and the captions (`captions`) and the page (`page`) of the player. The content of a video (`id`, `title`, `storyboard`, `chapters`, `draft`, `music`) is not in it.
 
-`m.theme` is the complete default theme. A kit exports a part of a theme (`m.ThemePart`: each group and each field is optional), and a video or a series gives a part as its `theme` (`AulaVideo({ theme })`, `AulaSeries({ theme })`, refer to [API](./api.md#a-series-aulaseries)). The theme of a video is `m.theme`, then the nearest `base`, then the part of each series from the root down, then the part of the video: for each field, the nearest part that gives it wins. Three fields add up: the font files (`picture.fonts`; for one family, weight and style, the nearest file wins), the words of the lexicon (`narration.lexicon`; for one word, the nearest reading wins) and the rules (`ruleSet`; for one rule id, the nearest part's rule wins, and the rules keep the order in which their ids first appear).
+`m.theme` is the complete default theme. A kit exports a part of a theme (`m.ThemePart`: each group and each field is optional), and a video or a series gives a part as its `theme` (`AulaVideo({ theme })`, `AulaSeries({ theme })`, refer to [API](./api.md#a-series-aulaseries)). The theme of a video is `m.theme`, then the theme of the root's `aula.json` when a loader applies one, then the part of each series from the root down, then the part of the video: for each field, the nearest part that gives it wins. Three fields add up: the font files (`picture.fonts`; for one family, weight and style, the nearest file wins), the words of the lexicon (`narration.lexicon`; for one word, the nearest reading wins) and the rules (`ruleSet`; for one rule id, the nearest part's rule wins, and the rules keep the order in which their ids first appear).
 
-### The base theme and the two contracts
+### The theme of the root and the two contracts
 
-`AulaVideo` and `AulaSeries` each take one more part: `base`, a `m.ThemePart` laid over `m.theme` and under the `theme` parts. The nearest `base` applies: the video's, else the nearest series above it that gives one. A series root gives it one time for all its videos:
+The theme of a root is not a field of `AulaVideo` or `AulaSeries`: it is the default export of the theme module its `aula.json` names (#1433), a `m.ThemePart` laid over `m.theme` and under the `theme` parts. A root gives it one time for all its videos, in files beside its entry module:
+
+```json
+{ "entry": "./index.ts", "theme": "./theme.ts" }
+```
 
 ```ts
+// theme.ts
 import { method } from "@beff/aula-method";
 
-export default AulaSeries({ id: "bank", base: method(), theme: kit.theme, videos: [...] });
+export default method();
 ```
 
 There are two contracts:
 
-- **The core (`m.theme`) is fixed.** It gives each field that needs a value to draw or to narrate, and these values do not change in a later release for a change of style (a defect can still change one). A video that uses only the core looks and sounds the same after each update. `m.theme.ruleSet` is empty: the core holds no style rule. `base: {}` is a base with nothing in it: the video uses only the core, and `aula check` does not warn for it.
-- **The base theme of the method is a contract that changes.** `method()` of `@beff/aula-method` gives each field of `m.theme` that has a value again (all but the three content fields `picture.fonts`, `picture.notice` and `narration.lexicon`), with the same values as the core today, written in the method on purpose, and the rules of the method. When the method changes its style (other pauses, another palette, a new rule), only the method changes.
+- **The core (`m.theme`) is fixed.** It gives each field that needs a value to draw or to narrate, and these values do not change in a later release for a change of style (a defect can still change one). A video that uses only the core looks and sounds the same after each update. `m.theme.ruleSet` is empty: the core holds no style rule. `export default {}` in a `theme.ts` is a theme with nothing in it: the video uses only the core.
+- **The theme of the method is a contract that changes.** `method()` of `@beff/aula-method` gives each field of `m.theme` that has a value again (all but the three content fields `picture.fonts`, `picture.notice` and `narration.lexicon`), with the same values as the core today, written in the method on purpose, and the rules of the method. When the method changes its style (other pauses, another palette, a new rule), only the method changes.
 
-With no `base` on a video or above it, `aula check` warns `theme-no-base` one time for the video (refer to [Finding codes](./cli.md#finding-codes)).
+With no `aula.json` above a folder, no root theme applies: the theme of a video is `m.theme`, then the `theme` parts of its series and its own, and nothing warns for the missing root theme.
 
-Run the commands on the root that gives the `base`: when an `aula.json` declares that root, a command on the video folder refuses (`error[not-root]`) instead of running without the series settings, and `--video <id>` on the root selects the video (refer to [CLI](./cli.md#arguments)).
+Run the commands on the root whose `theme.ts` gives the theme: when an `aula.json` declares that root, a command on the video folder refuses (`error[not-root]`) instead of running without the series settings, and `--video <id>` on the root selects the video (refer to [CLI](./cli.md#arguments)).
 
 ### `method(config)`
 
-`method(config?)` returns the base theme of the method. `config.rules` has the shape of ESLint: each rule id maps to `"off"`, `"warn"`, `"error"` or `[severity, options]`:
+`method(config?)` returns the theme of the method. `config.rules` has the shape of ESLint: each rule id maps to `"off"`, `"warn"`, `"error"` or `[severity, options]`:
 
 ```ts
-base: method({
+// theme.ts
+export default method({
   rules: {
     "fast-chapter": ["warn", { maxWordsAMinute: 165 }],
     "layout-overlap": "error",
     "music-same-bed": "off",
   },
-}),
+});
 ```
 
-`"off"` removes the rule from `ruleSet`; `"warn"` and `"error"` set its severity; an option that is left out keeps its default. The type of `config.rules` has each rule id with its options, so the editor completes and checks them. `method()` throws at the call for an unknown id (the message gives the nearest id), a severity that is not one of the three, or an option that a rule does not have or that is of the wrong type. `rules` of `@beff/aula-method` stays exported for a project that builds its own base theme.
+`"off"` removes the rule from `ruleSet`; `"warn"` and `"error"` set its severity; an option that is left out keeps its default. The type of `config.rules` has each rule id with its options, so the editor completes and checks them. `method()` throws at the call for an unknown id (the message gives the nearest id), a severity that is not one of the three, or an option that a rule does not have or that is of the wrong type. `rules` of `@beff/aula-method` stays exported for a project that builds its own theme.
 
 `example-kit` exports the colours of its palette and its lexicon:
 

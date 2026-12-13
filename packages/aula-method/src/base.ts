@@ -1,9 +1,10 @@
-// The base theme of the method (#1402): `method(config?)` gives the style values of the method
-// and its rules, as a `base` (`AulaVideo({ base })`, `AulaSeries({ base })`). The values are
-// the values of `m.theme` today, written here on purpose: the core theme is a fixed contract,
-// and the method changes its own copy when it changes its style. The three content fields of
-// the theme (`picture.fonts`, `picture.notice`, `narration.lexicon`) are not here: a video
-// gives them as its content. A series root writes `base: method()` one time for its videos.
+// The theme of the method (#1402, #1433): `method(config?)` gives the style values of the
+// method and its rules, as the theme part a root's `theme.ts` exports as its default. The
+// values are the values of `m.theme` today, written here on purpose: the core theme is a fixed
+// contract, and the method changes its own copy when it changes its style. The three content
+// fields of the theme (`picture.fonts`, `picture.notice`, `narration.lexicon`) are not here: a
+// video gives them as its content. A root writes `export default method()` one time, in its
+// `theme.ts`, for all its videos.
 import { m, type Rule, type ThemePart } from "@beff/aula";
 
 import {

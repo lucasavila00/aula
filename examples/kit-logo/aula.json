@@ -1,1 +1,1 @@
-{ "root": "." }
+{ "entry": "./index.ts", "theme": "./theme.ts" }

@@ -57,7 +57,7 @@ export async function refuseNotRoot(
   args: Args,
 ): Promise<void> {
   const declared = await declaredRoot(capabilities, cwd, folder);
-  if (declared === null || declared.root === path.resolve(folder)) return;
+  if (declared === null || declared.folder === path.resolve(folder)) return;
   const shown = (where: string): string => path.relative(cwd, where) || ".";
   const given = args.values.get("--video");
   const id =
@@ -69,7 +69,7 @@ export async function refuseNotRoot(
   const [first, ...more] = args.positional.slice(1);
   const afterOutput = command === "preview" || command === "export" || command === "site";
   const suggestion = [
-    shown(declared.root),
+    shown(declared.folder),
     ...(afterOutput && first !== undefined ? [first] : []),
     ...(id === undefined ? [] : ["--video", id]),
     ...(afterOutput ? more : args.positional.slice(1)),

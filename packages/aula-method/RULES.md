@@ -6,7 +6,7 @@ The narrator says every word. The picture has one job: it shows the **mechanism*
 
 Each rule has a tag when a program finds it:
 
-- **[check]**: the rules of `@beff/aula-method` (`rules`, in the `ruleSet` that the base theme of the method gives, `base: method()` at the series root) report it. The timing warnings are [check] too: the agent that makes the script or the animation fixes them (refer to [The warnings](METHOD.md#the-warnings)). A number in a [check] tag is the default of the rule that it names: the person, or the project skill, changes it in `method({ rules: { ... } })`, and the agent does not change it to pass a step.
+- **[check]**: the rules of `@beff/aula-method` (`rules`, in the `ruleSet` that the theme of the method gives, in the root's `theme.ts`) report it. The timing warnings are [check] too: the agent that makes the script or the animation fixes them (refer to [The warnings](METHOD.md#the-warnings)). A number in a [check] tag is the default of the rule that it names: the person, or the project skill, changes it in `method({ rules: { ... } })`, and the agent does not change it to pass a step.
 - **[core]**: aula reports it with no rule: an error of the engine.
 
 `aula timeline` prints the finding of a [check] or [core] rule under its item, and `aula check` prints the same findings (refer to [The commands](METHOD.md#the-commands)). These rules passed when the count line has no warnings.

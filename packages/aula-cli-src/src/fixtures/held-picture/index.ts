@@ -6,7 +6,6 @@ import { theme } from "../errors/theme.ts";
 import { clock } from "../rules.ts";
 
 export default AulaVideo({
-  base: {},
   id: "held-picture",
   music: false,
   title: say`Held picture`,

@@ -1,5 +1,4 @@
 import { AulaSeries } from "@beff/aula";
-import { method } from "@beff/aula-method";
 import bankFunding from "./bank-funding-and-solvency/index.ts";
 import embedClip from "./embed-clip/index.ts";
 import embedTopBand from "./embed-top-band/index.ts";
@@ -24,7 +23,6 @@ import voicePhonon from "./voice-phonon/index.ts";
 export default AulaSeries({
   id: "examples",
   title: "Aula examples",
-  base: method(),
   videos: [
     bankFunding,
     embedClip,

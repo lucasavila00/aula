@@ -1,5 +1,4 @@
 import { AulaVideo, m, say } from "@beff/aula";
-import { method } from "@beff/aula-method";
 import { theme } from "example-kit";
 import everyText from "./every-text.ts";
 import fontsOnScreen from "./fonts-on-screen.ts";
@@ -9,7 +8,6 @@ import serifItalic from "./fonts/NotoSerif-Italic.ttf";
 import serifRegular from "./fonts/NotoSerif-Regular.ttf";
 
 export default AulaVideo({
-  base: method(),
   id: "video-fonts",
   music: false,
   title: say`Project Fonts`,

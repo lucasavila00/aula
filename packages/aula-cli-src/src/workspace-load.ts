@@ -1,5 +1,6 @@
 // Load the videos of a workspace the same way `aula site` and `aula web` do: from an already-built
-// `WorkspaceBundle` of its `index.ts`, with `@beff/aula-method` stubbed so chapter checks never run.
+// `WorkspaceBundle` of its entry module (its `aula.json` `entry`, or its `index.ts`), with
+// `@beff/aula-method` stubbed so chapter checks never run.
 // The host reads the files of the folder, so the text of a chapter reads as in `aula check` (the
 // article of a video, #1261, and the first paragraph of its page).
 // One resolver turns a root folder into the list of videos; draft filtering is shared.
@@ -17,8 +18,10 @@ import {
   INDEX,
   noIndexMessage,
   SOURCE_PREFIX,
+  type Tree,
   type WorkspaceBundle,
 } from "@beff/aula-bundle";
+import { declaredRoot, missingModuleError, type DeclaredRoot } from "@beff/aula-video/node";
 import {
   bundleFrames,
   draftSkipMessage,
@@ -130,10 +133,35 @@ async function loadWorkspaceProjects(
   return loaded.right;
 }
 
-/** The videos of the `index.ts` of `root` after draft filtering: one shared path for web and site.
- * Prints a skip line for each draft left out. Throws `noIndexMessage` when the root has no
- * `index.ts`. An empty `projects` with skip lines means every video was a draft. The bundle keeps
- * the drafts, and the page leaves them out unless `includeDrafts`. */
+/** The tree of `root` with a synthetic entry module (`aula-entry.ts`) that re-exports the
+ * entry module its `aula.json` declares and also exports its theme module (#1435, #1433), so
+ * the bundle carries both and `loadBuiltVideos` applies the theme under the entry's parts. */
+function entryTree(tree: Tree, root: string, declared: DeclaredRoot): Tree {
+  const rel = (at: string): string => path.relative(root, at).split(path.sep).join("/");
+  const text = [
+    `import theme from "./${rel(declared.theme)}";`,
+    `export { default } from "./${rel(declared.entry)}";`,
+    `export const __aulaJson = ${JSON.stringify({
+      file: "aula.json",
+      entry: declared.entryWritten,
+      theme: declared.themeWritten,
+      entryPath: rel(declared.entry),
+      themePath: rel(declared.theme),
+    })};`,
+    `export const __aulaTheme = theme;`,
+    "",
+  ].join("\n");
+  return {
+    ...tree,
+    read: (file: string) => (file === "aula-entry.ts" ? Promise.resolve(text) : tree.read(file)),
+  };
+}
+
+/** The videos of the entry module of `root` after draft filtering: one shared path for web and
+ * site. Prints a skip line for each draft left out. Throws `noIndexMessage` when the root has no
+ * `index.ts` (and no `aula.json` applies), `bad-entry` naming its `aula.json` when a declared
+ * entry or theme module does not exist. An empty `projects` with skip lines means every video
+ * was a draft. The bundle keeps the drafts, and the page leaves them out unless `includeDrafts`. */
 export async function resolveRootProjects(
   capabilities: Capabilities<FsCapability | LogCapability>,
   root: string,
@@ -145,10 +173,19 @@ export async function resolveRootProjects(
   bundle: WorkspaceBundle;
   inputs: string[];
 }> {
-  if (!capabilities.fs.existsSync(path.join(root, INDEX))) throw wrongArgument(noIndexMessage(root));
+  const declared = await declaredRoot(capabilities, root, root);
+  const atRoot = declared !== null && declared.folder === path.resolve(root);
+  if (atRoot) {
+    if (!capabilities.fs.existsSync(declared.entry)) throw missingModuleError(root, declared, "entry");
+    if (!capabilities.fs.existsSync(declared.theme)) throw missingModuleError(root, declared, "theme");
+  } else if (!capabilities.fs.existsSync(path.join(root, INDEX))) {
+    throw wrongArgument(noIndexMessage(root));
+  }
   const tree = nodeTree(capabilities, root);
   await using bundler = createNodeBundler();
-  const bundled = await bundleWorkspace(bundler, tree, path.basename(root));
+  const bundled = atRoot
+    ? await bundleWorkspace(bundler, entryTree(tree, root, declared), path.basename(root), "aula-entry.ts")
+    : await bundleWorkspace(bundler, tree, path.basename(root));
   if (bundled._tag === "Left") throw new Problems(bundled.left);
   const { inputs } = bundled.right;
   const bundle = includeDrafts ? { ...bundled.right.bundle, includeDrafts: true } : bundled.right.bundle;

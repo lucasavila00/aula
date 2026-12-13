@@ -4,9 +4,11 @@
 
 import parse from "../generated/parser.js";
 
-/** The `aula.json` beside a root folder: its one field, the root folder relative to the file. */
+/** The `aula.json` beside a root folder (#1435, #1433): its two fields, the entry module and
+ * the theme module, paths relative to the file. */
 export interface AulaJson {
-  root: string;
+  entry: string;
+  theme: string;
 }
 
 export const Parsers = parse.buildParsers<{

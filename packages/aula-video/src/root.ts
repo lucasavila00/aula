@@ -1,11 +1,12 @@
-// The root a folder belongs to, as its `aula.json` declares (#1427): the lookup walks from
-// the folder given up its parents — never to a parent `index.ts` — and stops at the first
-// folder with an `aula.json` (the nearest file wins), after checking that folder for one, at
-// the first folder with a `.git` (a file or a folder), or at the filesystem root. An
-// `aula.json` has one field, `root`, the root folder relative to the file; the caller refuses
-// a folder that is not that root, so a command pointed at a video folder cannot silently run
-// without the root's settings. With no `aula.json` found, there is no declared root and the
-// folder given stands.
+// The root a folder belongs to, as its `aula.json` declares (#1427, #1435, #1433): the lookup
+// walks from the folder given up its parents — never to a parent `index.ts` — and stops at
+// the first folder with an `aula.json` (the nearest file wins), after checking that folder
+// for one, at the first folder with a `.git` (a file or a folder), or at the filesystem root.
+// The folder of `aula.json` is the root; the file names its entry module and its theme module,
+// paths relative to it. The caller refuses a folder that is not that root, so a command
+// pointed at a video folder cannot silently run without the root's settings. With no
+// `aula.json` found, there is no declared root, no entry or theme module applies, and the
+// folder given stands with the `index.ts` convention.
 
 import path from "node:path";
 
@@ -17,30 +18,38 @@ import { error, Problems } from "./diagnostics.ts";
 import { Parsers } from "./parsers.ts";
 import { attempt } from "./pool.ts";
 
-/** The `aula.json` that governs a folder: the file, the folder that holds it, and the root
- * folder it declares (absolute). */
+/** The `aula.json` that governs a folder: the file, its folder (the declared root), and the
+ * entry and theme modules it declares (absolute paths, with the paths as written). */
 export interface DeclaredRoot {
-  /** The folder that holds `aula.json` (absolute). */
+  /** The folder that holds `aula.json` (absolute): the root folder. */
   folder: string;
   /** The `aula.json` file (absolute). */
   file: string;
-  /** The root folder it declares (absolute): the `root` field, resolved from its folder. */
-  root: string;
+  /** The entry module (absolute): the `entry` field, resolved from the folder of the file. */
+  entry: string;
+  /** The `entry` field as written in `aula.json`. */
+  entryWritten: string;
+  /** The theme module (absolute): the `theme` field, resolved from the folder of the file. */
+  theme: string;
+  /** The `theme` field as written in `aula.json`. */
+  themeWritten: string;
 }
 
-/** The `bad-aula-json` error of an `aula.json` that is not `{"root": "<folder>"}`. */
+/** The `bad-aula-json` error of an `aula.json` that is not
+ * `{"entry": "<module>", "theme": "<module>"}`. */
 function badAULAJson(shown: string, reason: string): Problems {
   return new Problems([
     error(`${shown}: ${reason}`, {
       code: "bad-aula-json",
       location: { file: shown, line: 1, col: 0 },
-      hint: `aula.json has one field: {"root": "<folder relative to this file>"}`,
+      hint: `aula.json has two fields: {"entry": "./index.ts", "theme": "./theme.ts"}`,
     }),
   ]);
 }
 
 /** The declared root of the `aula.json` at `file` in `folder`, named from `root` (the working
- * directory). Throws `bad-aula-json` when the file is not one field, `root`, a string. */
+ * directory). Throws `bad-aula-json` when the file is not exactly the fields `entry` and
+ * `theme`, both strings. */
 async function declared(
   capabilities: Capabilities<FsCapability>,
   root: string,
@@ -54,15 +63,48 @@ async function declared(
   if (json._tag === "Left") throw badAULAJson(shown, "invalid JSON");
   const value = json.right;
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw badAULAJson(shown, `expected {"root": "<folder>"}`);
+    throw badAULAJson(shown, `expected {"entry": "<module>", "theme": "<module>"}`);
   }
-  const extra = Object.keys(value).find((key) => key !== "root");
+  const extra = Object.keys(value).find((key) => key !== "entry" && key !== "theme");
   if (extra !== undefined) throw badAULAJson(shown, `unexpected field "${extra}"`);
   const parsed = Parsers.AulaJson.safeParse(value);
   if (!parsed.success) {
-    throw badAULAJson(shown, Reflect.get(value, "root") === undefined ? `missing "root"` : `"root" must be a string`);
+    const entry: unknown = Reflect.get(value, "entry");
+    const theme: unknown = Reflect.get(value, "theme");
+    throw badAULAJson(
+      shown,
+      entry === undefined
+        ? `missing "entry"`
+        : typeof entry !== "string"
+          ? `"entry" must be a string`
+          : theme === undefined
+            ? `missing "theme"`
+            : `"theme" must be a string`,
+    );
   }
-  return { folder, file, root: path.resolve(folder, parsed.data.root) };
+  return {
+    folder,
+    file,
+    entry: path.resolve(folder, parsed.data.entry),
+    entryWritten: parsed.data.entry,
+    theme: path.resolve(folder, parsed.data.theme),
+    themeWritten: parsed.data.theme,
+  };
+}
+
+/** The `bad-entry` error of the entry or theme module `declared` names when it does not exist,
+ * named from `root` (the working directory). */
+export function missingModuleError(root: string, found: DeclaredRoot, kind: "entry" | "theme"): Problems {
+  const shown = (at: string): string => path.relative(root, at) || at;
+  const written = kind === "entry" ? found.entryWritten : found.themeWritten;
+  const module = kind === "entry" ? found.entry : found.theme;
+  return new Problems([
+    error(`${shown(found.file)} declares ${kind} "${written}", but ${shown(module)} does not exist`, {
+      code: "bad-entry",
+      location: { file: shown(found.file), line: 1, col: 0 },
+      hint: `create the ${kind} module, or fix the ${kind} field of aula.json`,
+    }),
+  ]);
 }
 
 /** The root that an `aula.json` declares for `folder` (absolute), or null when the lookup finds

@@ -68,9 +68,9 @@ test("preview keeps its output folder before --video, and its chapters after", a
 });
 
 test("a series that is not the root gives no --video: its videos are not one", async () => {
-  const [diagnostic] = await refused(ROOT, "check", "examples/series", ["examples/series"]);
+  const [diagnostic] = await refused(ROOT, "check", "examples/short", ["examples/short"]);
   expect(diagnostic?.message).toBe(
-    "examples/series is not the root that examples/aula.json declares: run aula check examples",
+    "examples/short is not the root that examples/aula.json declares: run aula check examples",
   );
 });
 
@@ -85,6 +85,17 @@ test("the declared roots themselves pass, each one", async () => {
   await expect(
     refuseNotRoot(capabilities, ROOT, "check", path.join(ROOT, "examples/kit-logo"), parseArgs("check", ["x"])),
   ).resolves.toBeUndefined();
+  // examples/series is its own root too (the web tests build its site by spawning `aula site`).
+  await expect(
+    refuseNotRoot(capabilities, ROOT, "check", path.join(ROOT, "examples/series"), parseArgs("check", ["x"])),
+  ).resolves.toBeUndefined();
+});
+
+test("a video folder under examples/series is refused toward examples/series, its nearest root", async () => {
+  const [diagnostic] = await refused(ROOT, "check", "examples/series/01-start-here", ["examples/series/01-start-here"]);
+  expect(diagnostic?.message).toBe(
+    "examples/series/01-start-here is not the root that examples/series/aula.json declares: run aula check examples/series --video start-here",
+  );
 });
 
 test("a folder under examples/kit-logo is refused toward kit-logo, its nearest root", async () => {
@@ -109,7 +120,7 @@ test("a folder with no aula.json above it runs as before", async () => {
 test("a malformed aula.json stops the command with bad-aula-json", async () => {
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-root-"));
   const base = temp.path;
-  await writeFile(path.join(base, "aula.json"), `{"root": ".", "extra": 1}`);
+  await writeFile(path.join(base, "aula.json"), `{"entry": "./index.ts", "theme": "./theme.ts", "extra": 1}`);
   await mkdir(path.join(base, "vid"));
   expect(await refused(base, "check", "vid", ["vid"])).toEqual([
     expect.objectContaining({
