@@ -26,7 +26,10 @@ const memory = (): SettingStore & { entries: Map<string, string> } => {
   const entries = new Map<string, string>();
   return {
     entries,
-    getItem: (key) => entries.get(key) ?? null,
+    getItem: (key) => {
+      const value = entries.get(key);
+      return value == null ? null : value;
+    },
     setItem: (key, value) => {
       entries.set(key, value);
     },

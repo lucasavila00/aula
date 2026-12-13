@@ -53,7 +53,7 @@ const links = (selector: string): (string | null | undefined)[][] =>
 /** `rows` (from `links`) with each href resolved against `at`, the URL of the page: a link is
  * right when the URL it lands on is, from whatever route the page shows. */
 const resolvedLinks = (rows: (string | null | undefined)[][], at: string): (string | null | undefined)[][] =>
-  rows.map((row) => [row[0] ?? null, row[1] == null ? null : new URL(row[1], at).pathname, row[2] ?? null]);
+  rows.map((row) => [row[0], row[1] == null ? null : new URL(row[1], at).pathname, row[2]]);
 
 /** The first class of each child of the side column, in their order. */
 const sideOrder = (): string[] =>

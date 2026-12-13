@@ -30,7 +30,10 @@ const memory = (): SettingStore & { entries: Map<string, string> } => {
   const entries = new Map<string, string>();
   return {
     entries,
-    getItem: (key) => entries.get(key) ?? null,
+    getItem: (key) => {
+      const value = entries.get(key);
+      return value == null ? null : value;
+    },
     setItem: (key, value) => {
       entries.set(key, value);
     },
@@ -110,7 +113,7 @@ type Fake = ReturnType<typeof fakeEdge>;
 
 /** The full screen API of a document, as a plain fake: `element` is in full screen. */
 const fullscreenOf = (fake: Fake, element: Element | null | undefined): FullscreenDocument => ({
-  fullscreenElement: element ?? null,
+  fullscreenElement: element == null ? null : element,
   exitFullscreen: () => {
     fake.screen.push("exit");
     return Promise.resolve();

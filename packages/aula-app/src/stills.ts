@@ -66,7 +66,7 @@ export function articleStills(env: StillsEnv): Stills {
         images = chapterOf(name, chapter);
         chapters.set(of, images);
       }
-      const found = images.then((all) => all?.[paragraph] ?? null);
+      const found = images.then((all) => all?.[paragraph]);
       paragraphs.set(key, found);
       return found;
     },

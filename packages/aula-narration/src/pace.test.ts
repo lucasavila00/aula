@@ -49,7 +49,7 @@ describe("pace", () => {
     );
     expect(paced.words).toEqual([word("Go", 0.15, 0.25), word("now.", 0.35, 0.55)]);
     // With no word times, the voice times the words another way.
-    expect(pacedSpeech([sound(600, 100, 500)], RATE, 1, ["Go now."]).words).toBeNull();
+    expect(pacedSpeech([sound(600, 100, 500)], RATE, 1, ["Go now."]).words).toBeUndefined();
   });
 
   test("the quiet sound around the span is kept, and only the outer 10 ms of each margin fade", () => {

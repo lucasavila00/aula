@@ -200,7 +200,7 @@ export function Slides() {
     const frameOf = (slide: SlideRef): number =>
       slide.paragraph == null ? data.cardFrame : (data.frames[slide.paragraph] ?? 0);
     const send = async (frame: number, paragraph: number | null | undefined): Promise<void> => {
-      const textKey = paragraph == null ? null : (data.textKeys[paragraph] ?? null);
+      const textKey = paragraph == null ? null : data.textKeys[paragraph];
       await shell.slides.show({
         kind: "show",
         key: data.key,
@@ -393,8 +393,8 @@ export function Slides() {
   // On a phone only the current chapter's dots show, flanked by the numbers of the chapter
   // before and the chapter after it (app.css).
   const groupChapters = groups.map((group) => group.chapter);
-  const beforeChapter = groupChapters.filter((chapter) => chapter < current.chapter).at(-1) ?? null;
-  const afterChapter = groupChapters.find((chapter) => chapter > current.chapter) ?? null;
+  const beforeChapter = groupChapters.filter((chapter) => chapter < current.chapter).at(-1);
+  const afterChapter = groupChapters.find((chapter) => chapter > current.chapter);
   return (
     <div className="pr-gutter-right pb-end-6 pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:col-start-1 wide:row-start-1 wide:w-full wide:pt-aula-6 wide:pr-aula-6 wide:pl-wide-left">
       <section

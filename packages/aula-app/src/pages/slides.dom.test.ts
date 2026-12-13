@@ -452,7 +452,7 @@ const busyText = (): string => document.querySelector(".slides-frame .busy")?.te
 
 /** The slide of the current progress dot. */
 const currentDot = (): string | null | undefined =>
-  document.querySelector(".slide-dot[data-state='current']")?.getAttribute("data-slide") ?? null;
+  document.querySelector(".slide-dot[data-state='current']")?.getAttribute("data-slide");
 
 /** Clicks Next, in the same flush the viewer would see. */
 const clickNext = (): void => {

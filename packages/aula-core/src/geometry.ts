@@ -856,7 +856,7 @@ export function ArcPolygon(...args: (Points | ArcPolygonOptions)[]): ArcPolygonM
     return ArcBetweenPoints(v, vs[(k + 1) % n] ?? v, c);
   });
   const m = new ArcPolygonMobject(pathNode(arcs.flatMap((a) => a.getPoints())));
-  styled(m, style ?? undefined);
+  styled(m, style);
   return m.add(arcs);
 }
 
@@ -878,7 +878,7 @@ export function ArcPolygonFromArcs(...args: (Mobject | StyleOptions)[]): ArcPoly
     for (let k = 0; k < n; k++) ps.push(...straight(lerp(from, to, k / n), lerp(from, to, (k + 1) / n)));
   });
   const m = new ArcPolygonMobject(pathNode(ps));
-  styled(m, style ?? undefined);
+  styled(m, style == null ? undefined : style);
   return m.add(arcs);
 }
 
@@ -1625,7 +1625,7 @@ export function Cutout(mainShape: Mobject, ...args: (Mobject | StyleOptions)[]):
     const own = h.getPoints();
     ps.push(...(signedArea(own) > 0 === ccw ? reversedPath(own) : own));
   }
-  return styled(wrap(pathNode(ps)), style ?? undefined);
+  return styled(wrap(pathNode(ps)), style == null ? undefined : style);
 }
 
 /** The convex hull of the points, counter-clockwise (Manim `ConvexHull`). */
