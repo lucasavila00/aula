@@ -1,26 +1,29 @@
 name: Set up a Playwright browser
 description: >
-  One browser of the web tests (chromium, firefox or webkit), with its system libraries, and the
-  pinned files (aula-voice's weight file and the stems) for the web tests. The browser, the
-  pinned files and the packages of the system libraries come from the Actions cache.
+  One browser of the web tests (chromium, firefox or webkit), with its system libraries, and aula's
+  asset cache for the server of `aula web`. The browser, the asset cache and the packages of the
+  system libraries come from the Actions cache.
 
 inputs:
   browser:
     description: "chromium, firefox or webkit"
     required: true
+  shard:
+    description: "The shard of the job, for the key of the asset cache"
+    required: true
 
 runs:
   using: composite
   steps:
-    # The Node server narrates and times the cues with aula-voice on aula-tts, and the tests serve
-    # the hosts of the weight file and the stems from the asset cache (packages/web-tests/hosts.ts).
+    # The server of `aula web` (the node group) gets aula-voice's weight file, the stems and the
+    # Phonon files through the product's download, into aula's asset cache, as a user's install
+    # does (#1530); the Actions cache keeps that folder. The pages of the built sites download
+    # their files from the real hosts, with the page's own code. One key for each shard: the cache
+    # saves only on a miss, so shards that shared a key would keep the files of one of them.
     - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: ~/.cache/aula/assets
-        key: aula-assets-${{ hashFiles('packages/aula-narration/src/aula-voice.ts', 'packages/aula-narration/src/music.ts', 'packages/dev-scripts/assets.ts') }}
-    - name: Download the pinned files of the tests
-      shell: bash
-      run: node packages/dev-scripts/fetch-assets.ts
+        key: aula-assets-web-${{ inputs.browser }}-${{ inputs.shard }}-${{ hashFiles('packages/aula-narration/src/aula-voice.ts', 'packages/aula-narration/src/music.ts', 'packages/aula-narration/src/phonon-files.ts') }}
     - name: Read the Playwright version and the runner image
       id: playwright
       shell: bash

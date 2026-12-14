@@ -1,7 +1,6 @@
 import type { Page } from "@playwright/test";
-import { chaptersTab, test, videosTab } from "../test.ts";
-import { expect } from "@playwright/test";
-import { serveHosts } from "../hosts.ts";
+import { chaptersTab, videosTab } from "../test.ts";
+import { expect, test } from "@playwright/test";
 import { narratorSwap } from "../narrator-swap.ts";
 import { press } from "../controls.ts";
 
@@ -255,7 +254,6 @@ let page: Page;
 
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
-  await serveHosts(page.context());
   await recorded(page);
 });
 

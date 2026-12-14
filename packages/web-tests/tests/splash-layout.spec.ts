@@ -1,5 +1,4 @@
-import { test } from "../test.ts";
-import { expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { SPLASH_STYLE, splashMarkup } from "../../aula-app/src/splash/markup.ts";
 import { megabytes } from "../../aula-core/src/media.ts";
 import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";

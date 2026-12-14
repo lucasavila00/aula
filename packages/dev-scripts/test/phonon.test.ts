@@ -1,6 +1,5 @@
-// The Phonon voices in Node (#934): the narrator of the CLI on the voice phonon/maeve. It reads the
-// files from the models folder and never downloads (fetch-assets.ts puts them there). It runs the
-// model. `pnpm test` runs it with the narration tests.
+// The Phonon voices in Node (#934): the narrator of the CLI on the voice phonon/maeve. It gets the
+// files as the CLI does (assets.ts: the asset cache, downloaded on first use). It runs the model. `pnpm test` runs it with the narration tests.
 
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -26,19 +25,13 @@ import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
 
 import { CHUNK_WORDS, type NarratorParts, narratorsOf, VOICES } from "../../aula-narration/src/index.ts";
-import { type FsCapability, narratorParts, narrators } from "../../aula-narration/src/node.ts";
-import { ASSETS, noDownload, PHONON_SECOND_VOICE, PHONON_TEST_VOICE } from "../assets.ts";
+import { type FsCapability, narratorParts, narrators, pinnedFiles } from "../../aula-narration/src/node.ts";
+import { TEST_DOWNLOAD, PHONON_SECOND_VOICE, PHONON_TEST_VOICE } from "../assets.ts";
 import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 /** The download and the files of the models, as the CLI gives them. */
-const options = {
-  fetch: noDownload,
-  sleep: () => Promise.resolve(),
-  cache: ASSETS,
-  downloading: () => undefined,
-  downloadTried: () => undefined,
-};
+const options = TEST_DOWNLOAD;
 
 /** The SHA-256 of the samples of `x`. */
 const hash = (x: Float32Array): string => createHash("sha256").update(new Uint8Array(x.buffer)).digest("hex");
@@ -64,11 +57,13 @@ beforeAll(async () => {
   await runtime.default({ module_or_path: await fs.readFile(wasm) });
 });
 
-/** The bytes of a file of the voice of the tests, from the models folder. */
-const file = (index: number): Promise<Uint8Array> => {
+/** The bytes of a file of the voice of the tests, from the asset cache (`pinnedFiles`). */
+const file = async (index: number): Promise<Uint8Array> => {
   const pinned = VOICES[PHONON_TEST_VOICE].files[index];
   if (!pinned) throw new Error(`the voice has no file ${String(index)}`);
-  return fs.readFile(path.join(ASSETS, pinned.path));
+  const [bytes] = await pinnedFiles(capabilities, options, [pinned]);
+  if (!bytes) throw new Error(`no bytes for ${pinned.path}`);
+  return bytes;
 };
 
 test(

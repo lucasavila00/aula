@@ -4,9 +4,8 @@
 //   and the browser's parts (the same engine, aula-tts, and the same phonemizer, misaki). The word
 //   times and the length must be equal (`time` is `speak` without the samples), and the word
 //   times are kept as a snapshot. The times come from the model's own durations (`alignWords`).
-// It reads the weight file from the models folder and never downloads (fetch-assets.ts puts the
-// release files there). It runs the model. `pnpm test` runs it with the narration tests, after
-// fetch-assets.ts.
+// It gets the weight file as the CLI does (assets.ts: the asset cache, downloaded on first use).
+// It runs the model. `pnpm test` runs it with the narration tests.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -29,7 +28,7 @@ import {
 import { words as wordsOf } from "../../aula-core/src/text.ts";
 import { aulaVoiceModel } from "../../aula-narration/src/aula-voice-tts.ts";
 import { aulaVoice, type FsCapability } from "../../aula-narration/src/node.ts";
-import { ASSETS, noDownload } from "../assets.ts";
+import { ASSETS, TEST_DOWNLOAD } from "../assets.ts";
 
 /** Texts as the script has them: a title, a heading, and paragraphs with
  * clauses, numbers, a question and a long sentence. The last one is longer than one model call
@@ -48,13 +47,7 @@ const capabilities = Capabilities.create<FsCapability>({
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 /** The download and the files of the model, as the CLI gives them. */
-const options = {
-  fetch: noDownload,
-  sleep: () => Promise.resolve(),
-  cache: ASSETS,
-  downloading: () => undefined,
-  downloadTried: () => undefined,
-};
+const options = TEST_DOWNLOAD;
 const weights = path.join(ASSETS, AULA_VOICE_WEIGHTS.sha256, AULA_VOICE_WEIGHTS.path);
 
 /** One short text in Brazilian Portuguese (#1429) and one in Latin American Spanish (#1418,

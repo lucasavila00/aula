@@ -1,8 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { test } from "../test.ts";
-import { expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { HOSTED_WEIGHTS } from "../hosts.ts";
 import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
 import { idleNarrators } from "../idle-narrator.ts";

@@ -5,9 +5,9 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
 
-import { test, videosTab } from "../test.ts";
-import { expect } from "@playwright/test";
-import { HOSTED_WEIGHTS, isHosted, serveHosts } from "../hosts.ts";
+import { videosTab } from "../test.ts";
+import { expect, test } from "@playwright/test";
+import { HOSTED_WEIGHTS, isHosted } from "../hosts.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { FIXTURES_SITE, ISOLATION_SITE } from "../sites.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
@@ -19,9 +19,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // screen and plays nothing (#1315): there is no fallback voice. A fake narrator speaks silence at
 // once (fast-narrator.ts). The weight
 // file and the stems come from their hosts, another origin (#956): the worker leaves those requests
-// to the browser, which checks CORS. The tests serve the hosts from the asset cache (hosts.ts).
-// In WebKit, Playwright does not route the requests of a page that a service worker controls: those
-// files come from the real hosts there.
+// to the browser, which checks CORS. They come from the real hosts (hosts.ts).
 //
 // The other tests block service workers (playwright.config.ts): this file allows them.
 
@@ -195,7 +193,6 @@ test("with service workers blocked, the page is not isolated: it shows the error
   browser,
 }) => {
   await using context = await browser.newContext({ serviceWorkers: "block", baseURL: ISOLATION_SITE });
-  await serveHosts(context);
   const page = await context.newPage();
   await fakeNarrator(page, fastNarrators, SPEAK_MS);
   const documents = loads(page, () => true);

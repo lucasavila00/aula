@@ -1,9 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { test } from "../test.ts";
-import { expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { clickBrowser } from "../click-browser.ts";
-import { newHostedPage } from "../hosts.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { press } from "../controls.ts";
 
@@ -98,7 +96,7 @@ test.describe.configure({ mode: "serial" });
 let page: Page;
 
 test.beforeAll(async ({ browser }) => {
-  page = await newHostedPage(browser);
+  page = await browser.newPage();
   const [narrowest] = WIDTHS;
   if (!narrowest) throw new Error("no width");
   await page.setViewportSize(narrowest.viewport);

@@ -26,7 +26,7 @@ import { pageHosts } from "./hosts.ts";
 import { ISOLATION_FAIL_MARK, RELOAD_MARK } from "./isolation/register.ts";
 import type { Router } from "./route.ts";
 import type { Shell } from "./shell.ts";
-import { phononFiles, readWithProgress } from "./narrator/download.ts";
+import { namedByUrl, phononFiles, readWithProgress } from "./narrator/download.ts";
 import { serveNarrator } from "./narrator/serve.ts";
 import { type SettingStore, siteStore } from "./settings.ts";
 import { voiceLoads } from "./narrator/voice-load.ts";
@@ -284,9 +284,13 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       // the narration tables give its file (`aulaVoiceOf`) and its host (`voiceHostOf`).
       const weights = aulaVoiceOf(hosts.language).file;
       const url = assetUrl(voiceHostOf(hosts, hosts.language), weights);
-      const response = await request;
+      // One try, with no retry (#1530): a failure is the error screen, with the URL of the file.
+      const response = await namedByUrl(url, request);
       if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
-      const bytes = await readWithProgress(response, weights.bytes, progress, () => platform.performance.now(), 100);
+      const bytes = await namedByUrl(
+        url,
+        readWithProgress(response, weights.bytes, progress, () => platform.performance.now(), 100),
+      );
       const checked = await keepAsset(store, url, bytes, weights.sha256);
       if (checked._tag === "Left") throw new Error(checked.left);
       return bytes;

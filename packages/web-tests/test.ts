@@ -1,16 +1,5 @@
-// The `test` of the web tests: Playwright's, with the hosts of the hosted files served from the
-// asset cache (hosts.ts) in each context of the fixtures. A test that makes its own page or
-// context calls `serveHosts` on it.
-import { type Page, test as base } from "@playwright/test";
-
-import { serveHosts } from "./hosts.ts";
-
-export const test = base.extend({
-  context: async ({ context }, use) => {
-    await serveHosts(context);
-    await use(context);
-  },
-});
+// Helpers of the web tests that several spec files use.
+import type { Page } from "@playwright/test";
 
 /** Opens the list of videos of `page` with the header of the playlist box (#1260), when it is not
  * open. A click event, found with a CSS selector: it reaches the button under the splash too,

@@ -51,22 +51,6 @@ export type FsCapability = Capability<"fs", FsLike>;
 /** The part of `fetch` that the download uses. */
 export type Fetch = (url: string, init: { headers: Record<string, string> }) => Promise<Response>;
 
-/** A wait, in milliseconds: the backoff between tries of a download. The entry point gives the
- * real one; a test gives a fake that records the waits and settles at once. */
-export type Sleep = (ms: number) => Promise<void>;
-
-/** One try of a download, after it ends: a try that failed, with whether another follows, or a
- * try that succeeded after a failure. A first try that succeeds is not reported: `downloading`
- * already said the download starts, and the happy path adds no line. */
-export type DownloadTried =
-  | { kind: "failed"; file: string; attempt: number; tries: number; reason: string; retrying: boolean }
-  | { kind: "downloaded"; file: string; attempt: number; tries: number };
-
-/** The number of tries of one download. */
-export const DOWNLOAD_TRIES = 4;
-/** The wait before the second try, in milliseconds. Each later wait is two times longer. */
-export const DOWNLOAD_FIRST_WAIT = 500;
-
 /** Why a download failed in transport: the code of its cause (`ECONNRESET`), or the message of
  * the cause, or the message of the error. A rejected `fetch` arrives as `fetch failed`, whose
  * cause alone says what failed; without the cause the reason would name nothing. */
@@ -106,16 +90,14 @@ async function writeAtomic(
 }
 
 /** The bytes of the file at `url`, kept at `destination`: downloaded on first use. A kept file
- * with another SHA-256 than `hash` is downloaded again. A download with an HTTP error, another
- * size or another SHA-256 is a Left: a voice file reports it as `voice-download`. `downloading`
- * gets the file name before a download.
+ * with another SHA-256 than `hash` is downloaded again. `downloading` gets the file name before a
+ * download.
  *
- * A try that fails in transport (a rejected `fetch` or `arrayBuffer()`), with an HTTP 5xx, short
- * or with another SHA-256 is tried again after a wait that doubles each time (#1428): a reset
- * connection, or a body cut short, is not the pinned file's fault, and the SHA-256 makes each
- * try safe. An HTTP status below 500 is not tried again. After the last try, the Left of that
- * try is the result, with its reason unchanged. `downloadTried` gets each failed try as it
- * fails, and a try that succeeds after a failure; a first try that succeeds gets nothing. */
+ * One try, with no retry and no fallback (#1530): a download that fails in transport, with an
+ * HTTP error, short or with another SHA-256 is a Left that names the URL and the reason. Only a
+ * whole file with the pinned SHA-256 is kept, written to a temporary file in the same folder and
+ * renamed into place (`writeAtomic`): several processes (the workers of the CLI's pool, the test
+ * workers) can ask for the same file at once, and each sees a whole file or none. */
 async function download(
   capabilities: Capabilities<FsCapability>,
   options: AulaVoiceOptions,
@@ -129,83 +111,60 @@ async function download(
     const kept = new Uint8Array(capabilities.fs.readFileSync(destination));
     if (sha256(kept) === hash) return { _tag: "Right", right: kept };
   }
-  const file = path.basename(destination);
-  options.downloading(file);
-  let failure: VoiceDownload = { url, status: null, reason: "the download failed" };
-  for (let attempt = 1; attempt <= DOWNLOAD_TRIES; attempt++) {
-    if (attempt > 1) await options.sleep(DOWNLOAD_FIRST_WAIT * 2 ** (attempt - 2));
-    let bytes: Uint8Array | null | undefined = null;
-    let retrying = true;
-    try {
-      // Identity, not gzip: the host serves an empty body to a gzip-accepting request for some
-      // pinned files (the en and pt-BR weight files, seen 2026-12-14), and the SHA-256 below
-      // gates the exact bytes either way, so compression would buy nothing here.
-      const response = await options.fetch(url, {
-        headers: { "User-Agent": "aula", "Accept-Encoding": "identity" },
-      });
-      if (!response.ok) {
-        failure = { url, status: response.status, reason: `HTTP ${String(response.status)}` };
-        retrying = response.status >= 500;
-      } else {
-        const body = new Uint8Array(await response.arrayBuffer());
-        // A compressed body (a host may send the weight file with gzip) has the length of the
-        // compressed bytes: only a plain body is checked by its length. The SHA-256 checks each file.
-        const plain = response.headers.get("Content-Encoding") == null;
-        // Content-Length is optional in HTTP: a server may omit it, and a value that is not a
-        // number names no length. Either way this length check is skipped; the pinned SHA-256
-        // below still gates every accepted body, so skipping accepts nothing by itself. A length
-        // of 0 (or a negative one) is kept as the number it parses to, as before.
-        const lengthHeader = response.headers.get("Content-Length");
-        const expected = lengthHeader == null ? null : Number(lengthHeader);
-        if (plain && expected != null && !Number.isNaN(expected) && expected !== 0 && body.byteLength !== expected) {
-          failure = { url, status: null, reason: "the download is not complete; run again to retry" };
-        } else if (sha256(body) !== hash) {
-          failure = { url, status: null, reason: "the download has the wrong SHA-256" };
-        } else {
-          bytes = body;
-        }
-      }
-    } catch (error) {
-      failure = { url, status: null, reason: transportReason(error) };
-    }
-    if (bytes != null) {
-      await writeAtomic(capabilities, destination, bytes);
-      if (attempt > 1) options.downloadTried({ kind: "downloaded", file, attempt, tries: DOWNLOAD_TRIES });
-      return { _tag: "Right", right: bytes };
-    }
-    const again = retrying && attempt < DOWNLOAD_TRIES;
-    options.downloadTried({
-      kind: "failed",
-      file,
-      attempt,
-      tries: DOWNLOAD_TRIES,
-      reason: failure.reason,
-      retrying: again,
+  options.downloading(path.basename(destination));
+  let body: Uint8Array;
+  let plain: boolean;
+  let expected: number | null | undefined;
+  try {
+    // Identity, not gzip: the host serves an empty body to a gzip-accepting request for some
+    // pinned files (the en and pt-BR weight files, seen 2026-12-14), and the SHA-256 below
+    // gates the exact bytes either way, so compression would buy nothing here.
+    // `Connection: close`: each download has a connection of its own. A kept-alive connection
+    // that the host closed while the event loop was busy (a model run, the order pass of
+    // `check`) is still in the pool, and a download that reuses it fails at once with
+    // `UND_ERR_SOCKET` (#1530: the second release file after a model run, every time).
+    const response = await options.fetch(url, {
+      headers: { "User-Agent": "aula", "Accept-Encoding": "identity", Connection: "close" },
     });
-    if (!again) return { _tag: "Left", left: failure };
+    if (!response.ok)
+      return { _tag: "Left", left: { url, status: response.status, reason: `HTTP ${String(response.status)}` } };
+    body = new Uint8Array(await response.arrayBuffer());
+    // A compressed body (a host may send the weight file with gzip) has the length of the
+    // compressed bytes: only a plain body is checked by its length. The SHA-256 checks each file.
+    plain = response.headers.get("Content-Encoding") == null;
+    // Content-Length is optional in HTTP: a server may omit it, and a value that is not a number
+    // names no length. Either way this length check is skipped; the pinned SHA-256 below still
+    // gates every accepted body.
+    const lengthHeader = response.headers.get("Content-Length");
+    expected = lengthHeader == null ? null : Number(lengthHeader);
+  } catch (error) {
+    return { _tag: "Left", left: { url, status: null, reason: transportReason(error) } };
   }
-  return { _tag: "Left", left: failure };
+  if (plain && expected != null && !Number.isNaN(expected) && expected !== 0 && body.byteLength !== expected) {
+    return { _tag: "Left", left: { url, status: null, reason: "the download is not complete" } };
+  }
+  if (sha256(body) !== hash)
+    return { _tag: "Left", left: { url, status: null, reason: "the download has the wrong SHA-256" } };
+  await writeAtomic(capabilities, destination, body);
+  return { _tag: "Right", right: body };
 }
 
 /** The bytes of `got`, or the error of its failed download. */
 function bytesOf(got: Either<VoiceDownload, Uint8Array>): Uint8Array {
   if (got._tag === "Right") return got.right;
   const { url, reason } = got.left;
-  return fault(`cannot download ${url}: ${reason}`, "run the command again; if it fails again, report it");
+  const file = url.split("/").at(-1) ?? url;
+  return fault(`cannot download ${file} from ${url}: ${reason}`, "run the command again; if it fails again, report it");
 }
 
 /** What aula-voice in Node needs besides the files. */
 export interface AulaVoiceOptions {
   /** The download of the pinned files. */
   fetch: Fetch;
-  /** The wait between tries of a download, in milliseconds. */
-  sleep: Sleep;
   /** The asset cache (`assetCache`). */
   cache: string;
   /** Called with the name of a file before its download. */
   downloading: (file: string) => void;
-  /** Called after a try of a download fails, and after a try that succeeds after a failure. */
-  downloadTried: (tried: DownloadTried) => void;
 }
 
 /** The asset cache of aula, from the environment `env` and the home folder `home`: `AULA_CACHE`,

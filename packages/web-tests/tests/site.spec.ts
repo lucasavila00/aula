@@ -1,5 +1,5 @@
-import { test, videosTab } from "../test.ts";
-import { expect } from "@playwright/test";
+import { videosTab } from "../test.ts";
+import { expect, test } from "@playwright/test";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { press, twiceSpeed } from "../controls.ts";

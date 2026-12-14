@@ -49,6 +49,15 @@ export async function readWithProgress(
   return bytes;
 }
 
+/** `running`, the download of the file at `url` or the read of its body: a failure (a network
+ * error, a body cut short) rejects with an error that names the URL (`<url>: <cause>`), as the
+ * error screen shows it. There is no retry (#1530). */
+export async function namedByUrl<R>(url: string, running: Promise<R>): Promise<R> {
+  const got = await attempt(running);
+  if (got._tag === "Left") throw new Error(`${url}: ${got.left.message}`, { cause: got.left });
+  return got.right;
+}
+
 /** What the downloads of the files of the Phonon voices use: the page gives its own. */
 export interface PhononDownload {
   /** The host of the Phonon files (src/hosts.ts). */
@@ -67,22 +76,28 @@ export interface PhononDownload {
 
 /** The files of the Phonon voices: a file is the copy in the Cache Storage, or a download that is
  * checked and then kept (src/asset-cache.ts). A file downloads one time: each later ask gets the
- * same bytes. A failed download goes, so a later pick tries again. It rejects with what failed: the
- * file and the cause (`<path>: HTTP 404`). */
+ * same bytes. There is no retry: a failed download goes, so a later pick of the viewer asks again.
+ * It rejects with what failed: the file's URL and the cause (`<url>: HTTP 404`). */
 export function phononFiles(download: PhononDownload): (file: PinnedFile) => Promise<ArrayBuffer | SharedArrayBuffer> {
   const { host, store } = download;
   const get = async (file: PinnedFile): Promise<ArrayBuffer | SharedArrayBuffer> => {
     const url = `${host}${file.path}`;
-    const response = await assetResponse(store, url, (at) => download.fetch(at));
-    if (!response.ok) throw new Error(`${file.path}: HTTP ${String(response.status)}`);
-    const bytes = await readWithProgress(
-      response,
-      file.bytes,
-      (received) => {
-        download.progress(file, received);
-      },
-      () => download.now(),
-      100,
+    const response = await namedByUrl(
+      url,
+      assetResponse(store, url, (at) => download.fetch(at)),
+    );
+    if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
+    const bytes = await namedByUrl(
+      url,
+      readWithProgress(
+        response,
+        file.bytes,
+        (received) => {
+          download.progress(file, received);
+        },
+        () => download.now(),
+        100,
+      ),
     );
     const checked = await keepAsset(store, url, bytes, file.sha256);
     if (checked._tag === "Left") throw new Error(`${file.path}: ${checked.left}`);

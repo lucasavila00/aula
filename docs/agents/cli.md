@@ -316,7 +316,17 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
 ## Files
 
 - Work files (the scene files, and for `export` the narration audio and the chapter videos) go to a new folder in the system's temporary folder. The command deletes it when it ends, also when an error stops it.
-- The asset cache is `~/.cache/aula/assets/<sha256>/<file>`. The variable `AULA_CACHE` moves it. The CLI downloads a file from its host only when the file is not there, and checks its SHA-256. A download that fails in transport, with HTTP 5xx, short or with another SHA-256 is tried again up to four times, after a wait that doubles each time ([#1428](https://github.com/lucasavila00/aula/issues/1428)); an HTTP status below 500 fails at once. Each failed try is logged with its reason and whether another try follows, and a download that succeeds after a failure says on which try. A failure that remains names the URL and the reason (for a transport failure, the code of its cause).
+- The asset cache is `~/.cache/aula/assets/<sha256>/<file>`. The variable `AULA_CACHE` moves it. The CLI downloads a file from its host only when the file is not there, and checks its SHA-256 (a kept file too). A download is one try, with no retry and no fallback ([#1530](https://github.com/lucasavila00/aula/issues/1530)): a download that fails, that is short or that has another SHA-256 stops the command with an error that names the file, its URL and the reason (for a transport failure, the code of its cause). Run the command again to download the file again. Only a whole file with its SHA-256 is kept: the CLI writes it to a temporary file in the same folder and renames it into place, so several commands, or the workers of one command, can download the same file at once.
+- In CI, keep the asset cache between runs, so that a run does not download the files again. On GitHub Actions:
+
+  ```yaml
+  - uses: actions/cache@v4
+    with:
+      path: ~/.cache/aula/assets
+      key: aula-assets-${{ hashFiles('pnpm-lock.yaml') }}
+  ```
+
+  The key changes with the lock file, so a new version of aula, with new pinned files, starts a new cache. A miss downloads the files that the run needs and saves them; a hit downloads nothing, and aula still checks the SHA-256 of each file. With `AULA_CACHE`, cache that folder. aula's own CI keeps its cache the same way (`.github/actions/test-tools`).
 - The first command that narrates or times the video downloads the narrator's weight file into the asset cache. Those commands are `check`, `timeline`, `preview`, `export` and `aula web`. Refer to [Narration](./narration.md#the-release-and-the-download) for the release, its model card and the download. When the narrator cannot load, the command stops with the error. It has no other clock.
 - A command with a Phonon voice (`export --voice`, or its narrator of the theme) downloads the Phonon model (about 65 MB) and the file of the voice into the asset cache, on top of aula-voice's weight file: aula-voice gives the word times of each voice. `check`, `timeline` and `preview` download neither: they time the cues with aula-voice's duration predictor and do not read the narrator of the theme (#1384). `aula web` serves the files of each voice to its page. Refer to [Narration](./narration.md#voices).
 - The first command that needs the music of a video downloads the stems of its bed (4 files of 1.7 MB) from their host into the asset cache. Those commands are `export` and `aula web` (when the page asks for them). `aula site` writes no stems (the page loads them from the host), unless you pass `--copy-assets`. Refer to [Narration](./narration.md#the-music-bed).

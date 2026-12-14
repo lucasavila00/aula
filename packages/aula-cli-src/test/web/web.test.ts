@@ -317,19 +317,10 @@ describe("aula web", () => {
 const FIXTURES = fileURLToPath(new URL("../../../../fixtures", import.meta.url));
 /** The built page of the CLI's npm package (aula-web-pages builds it). */
 const PAGE_ASSETS = fileURLToPath(new URL("../../web/site/assets/", import.meta.url));
-/** The asset cache, where packages/dev-scripts/fetch-assets.ts puts the weight file. */
+/** The asset cache: the server gets the weight file there, as the CLI does. */
 const CACHE = assetCache(process.env, os.homedir());
 /** The element of the hosts of a page: the one part of a page that differs from `aula site`. */
 const HOSTS = new RegExp(`<script id="${HOSTS_ID}"[^>]*>[^<]*</script>`);
-
-/** The server's `fetch`: a file that is not in the asset cache is an error that names it. */
-const noDownload = (url: string): Promise<Response> =>
-  Promise.reject(
-    new Error(
-      `${url.split("/").at(-1) ?? url} is not in ${CACHE} with its pinned SHA-256. ` +
-        "The tests do not download: run `node packages/dev-scripts/fetch-assets.ts` (`pnpm test` runs it first).",
-    ),
-  );
 
 /** The path of `file` (a path of a site) as a URL path. */
 const urlOf = (file: string): string => `/${file.split("/").map(encodeURIComponent).join("/")}`;
@@ -374,9 +365,9 @@ describe("aula web fixtures", () => {
       >({
         clock: stillClock,
         watch: () => ({ close: () => undefined }),
-        weights: aulaVoiceWeights(base, noDownload, CACHE, "en"),
-        musicFiles: musicStemBytes(base, noDownload, CACHE),
-        hostedFiles: hostedFileBytes(base, noDownload, CACHE),
+        weights: aulaVoiceWeights(base, fetch, CACHE, "en"),
+        musicFiles: musicStemBytes(base, fetch, CACHE),
+        hostedFiles: hostedFileBytes(base, fetch, CACHE),
       }),
     );
     written = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-fixtures-"));

@@ -35,7 +35,8 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 //   headers) the service worker of a static host and the error screen of a page that is not
 //   isolated, and voices-site.spec.ts the same error. seek-bar.spec.ts checks the ready parts of the seek bar;
 //   no-dispose.spec.ts builds a video with no `Symbol.dispose`, as in Safari (#1047); speed.spec.ts
-//   plays a video at 2× (#1151).
+//   plays a video at 2× (#1151); downloads.spec.ts breaks the download of the weight file from
+//   its host (#1530). Every page downloads the weight file and the stems from their real hosts.
 // - "base": the site of fixtures/series, served under a base path (`--base`). routes.spec.ts
 //   opens the URL of each video, and moves back and forward between the list and the videos.
 // - "offline": the site of a project with music, made with `aula site --copy-assets`.
@@ -102,6 +103,7 @@ const GROUPS = [
       "speed.spec.ts",
       "deep-links.spec.ts",
       "view-moves.spec.ts",
+      "downloads.spec.ts",
     ],
   },
   { name: "base", port: base, path: BASE_PATH, testMatch: ["routes.spec.ts", "deep-links.spec.ts"] },

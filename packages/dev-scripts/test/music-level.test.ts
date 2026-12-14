@@ -15,9 +15,8 @@
 //   the paragraphs: the bed does not swell after a heading.
 // - The true peak of the mix of the chapter (the engine's mixer: narration and bed, at the gain of
 //   the mix) is -1 dBTP or lower, in each set. true-peak.test.ts checks the whole video.
-// It reads the weight file and the stems from the models folder and never downloads
-// (fetch-assets.ts puts the release files there). It runs the model. `pnpm test` runs it with
-// the narration tests, after fetch-assets.ts.
+// It gets the weight file and the stems as the CLI does (assets.ts: the asset cache, downloaded on
+// first use). It runs the model. `pnpm test` runs it with the narration tests.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -31,7 +30,7 @@ import { expect, test } from "vitest";
 
 import { joinChapter, loadMusicBed, musicSpans, pickBed, type Speech } from "../../aula-narration/src/index.ts";
 import { aulaVoice, type FsCapability, musicStems } from "../../aula-narration/src/node.ts";
-import { ASSETS, noDownload } from "../assets.ts";
+import { TEST_DOWNLOAD } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "../../aula-video/src/node.ts";
 import { bandLevels, loudness, truePeak } from "../loudness.ts";
@@ -41,13 +40,7 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PROJECT = path.join(ROOT, "fixtures/pages/a-long-music-video");
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-const options = {
-  fetch: noDownload,
-  sleep: () => Promise.resolve(),
-  cache: ASSETS,
-  downloading: () => undefined,
-  downloadTried: () => undefined,
-};
+const options = TEST_DOWNLOAD;
 
 /** The samples of `samples` that are in `spans`, one after the other. */
 function inside(samples: Float32Array, spans: readonly { start: number; end: number }[]): Float32Array {

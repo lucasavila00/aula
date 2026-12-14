@@ -27,9 +27,7 @@ test("two voices at the same time fetch aula-voice.avw once, with one downloadin
       urls.push(url);
       return Promise.resolve(new Response("not here", { status: 404 }));
     },
-    sleep: () => Promise.resolve(),
     cache: cacheFolder.path,
-    downloadTried: () => undefined,
     downloading: (file) => {
       downloading.push(file);
     },
@@ -48,9 +46,7 @@ test("two Phonon voices fetch the three shared model files once each", async () 
       urls.push(url);
       return Promise.resolve(new Response("not here", { status: 404 }));
     },
-    sleep: () => Promise.resolve(),
     cache: cacheFolder.path,
-    downloadTried: () => undefined,
     downloading: () => undefined,
   });
   await Promise.all([voices.files("phonon/hugh", "en"), voices.files("phonon/maeve", "en")]);
