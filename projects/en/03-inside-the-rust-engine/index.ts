@@ -27,7 +27,7 @@ Recurring objects:
 
 Colours: teal is the picture that a chapter draws, violet is the engine, blue is the renderer, green is narration audio, amber is a value that changes over time (progress, a keyframe), red is a finding or an error. Grey is structure.
 
-Sizes are schematic, except the spoken numbers.`,
+The spoken numbers are exact.`,
   chapters: [
     aTreeOfSharedNodes,
     fromStartToTarget,

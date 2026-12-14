@@ -27,7 +27,7 @@ Recurring objects:
 
 Colours: teal is text (the request, say words and notes), amber is code that runs (the animation), green is narration audio, blue is the browser, violet is aula, red is a finding, white is an actor (the person, the agents). Grey is structure.
 
-Sizes are schematic. The spoken numbers are exact: four assets, a tenth of a second before the first word, a wait of one second.`,
+The spoken numbers are exact: four assets, a tenth of a second before the first word, a wait of one second.`,
   chapters: [
     aRequestBecomesAVideo,
     sourcesComeFirst,

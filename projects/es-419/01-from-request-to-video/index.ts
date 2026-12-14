@@ -39,7 +39,7 @@ Objetos recurrentes:
 
 Colores: el verde azulado es texto (la petición, las palabras del say y las notas), el ámbar es código que se ejecuta (la animación), el verde es audio de narración, el azul es el navegador, el violeta es aula, el rojo es un hallazgo, el blanco es un actor (la persona, los agentes). El gris es estructura.
 
-Los tamaños son esquemáticos. Los números hablados son exactos: cuatro recursos, una décima de segundo antes de la primera palabra, una espera de un segundo.`,
+Los números hablados son exactos: cuatro recursos, una décima de segundo antes de la primera palabra, una espera de un segundo.`,
   chapters: [
     aRequestBecomesAVideo,
     sourcesComeFirst,

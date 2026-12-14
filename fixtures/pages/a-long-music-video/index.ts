@@ -11,6 +11,6 @@ export default AulaVideo({
   music: { seed: "warm-field" },
   title: say`A Long Music Video`,
   theme,
-  storyboard: `A test fixture: a long narrated video with a music bed, made for the web tests and the audio tests. Units are schematic.`,
+  storyboard: `A test fixture: a long narrated video with a music bed, made for the web tests and the audio tests.`,
   chapters: [aSeedIsPlanted, rainFeedsThePlants, aRiverOnward, aGardenThroughTheSeason, theHarvestGathered],
 });

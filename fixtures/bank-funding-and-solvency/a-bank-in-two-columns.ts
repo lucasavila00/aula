@@ -41,7 +41,6 @@ export default AulaChapter({
     const [left, right] = [sheet.x("a"), sheet.x("l")];
     const [colW, base] = [sheet.colW(), sheet.base()];
     const w = colW / 2;
-    const schematic = kit.note("schematic units");
     let customers: m.Mobject;
     let custLabel: m.Mobject;
     let ties: m.Mobject;
@@ -79,7 +78,7 @@ export default AulaChapter({
         const floor = sheet.floor();
         floor.setStroke({ opacity: 0 });
         s.add(sheet);
-        s.play(floor.animate.setStroke({ opacity: 1 }), rise, m.FadeIn(schematic));
+        s.play(floor.animate.setStroke({ opacity: 1 }), rise);
       }),
       say`mostly loans, with a slice of cash on top. The right column holds what the bank owes,`,
       show`the left column fills: a tall loans block, then a thin cash slice settles on top``25%`((s) => {

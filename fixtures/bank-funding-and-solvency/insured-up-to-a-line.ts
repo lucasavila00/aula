@@ -26,7 +26,6 @@ export default AulaChapter({
     "insurance as capped slots — each depositor, at each bank, in each ownership category, gets one slot with the same gold cap line; money below the line is insured (teal), money above it is uninsured (red).",
   camera: "breathe",
   timeline: () => {
-    const schematic = kit.note("schematic units");
     const date = kit.dateTag("March 2023");
     let slotA: ReturnType<typeof kit.Slot>;
     let aLabel: m.Mobject;
@@ -72,7 +71,7 @@ export default AulaChapter({
       paragraph`the $250,000 cap applies per depositor, per bank, per ownership category.`({ sources: [NOTES] }),
       say`In March twenty twenty-three, the FDIC's standard insurance`,
       show`the date tag sets in the corner``25%`((s) => {
-        s.play(m.FadeIn(date), m.FadeIn(schematic));
+        s.play(m.FadeIn(date));
       }),
       say`covered American deposits up to`,
       show`an empty Bank A slot appears with its $250,000 cap line``25%`((s) => {
@@ -150,7 +149,7 @@ export default AulaChapter({
       say`The host uses a bank`,
       say`that raised its advertised coverage`,
       show`one large balance bar stands at the left, tagged "Host's bank", over one slot tagged $250,000``25%`((s) => {
-        s.fadeAll({ keep: [schematic] });
+        s.fadeAll();
         bar = kit.chip(5, kit.LIAB, { width: 0.9, opacity: 0.6 }).moveTo([-5.9, -0.4]);
         tag = m.Text("Host's bank", { fontSize: 19, color: kit.LIAB }).nextTo(bar, m.UP, { buff: 0.15 });
         const [gu, gcap] = [0.001, 250];
@@ -285,7 +284,7 @@ export default AulaChapter({
           uninsured = m
             .Text("uninsured", { fontSize: 19, color: kit.LOSS })
             .nextTo(people[0][1], m.RIGHT, { buff: 0.2 });
-          s.fadeAll({ keep: [schematic] });
+          s.fadeAll();
           ties = people.map(([key, f]): [string, m.Mobject] => {
             const rect = sheet.block(key).submobjects[0];
             return [

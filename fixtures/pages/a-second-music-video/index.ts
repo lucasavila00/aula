@@ -10,6 +10,6 @@ export default AulaVideo({
   music: { seed: "a-second-music-video" },
   title: say`A Second Music Video`,
   theme,
-  storyboard: `A test fixture: a second narrated video with a music bed and four chapters. Units are schematic.`,
+  storyboard: `A test fixture: a second narrated video with a music bed and four chapters.`,
   chapters: [aWorkshopBegins, toolsOnTheBench, framesAndJoints, theFinishedWork],
 });
