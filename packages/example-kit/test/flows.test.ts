@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { m } from "@beff/aula";
-import { kit } from "./index.ts";
+import { kit } from "../index.ts";
 
 test("stream reads its rate and opacity trackers", () => {
   const s = kit.Stream(

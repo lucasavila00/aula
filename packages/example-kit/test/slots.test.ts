@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { kit } from "./index.ts";
+import { kit } from "../index.ts";
 
 test("overflow is red", () => {
   const slot = kit.Slot(0.0, -2.9, 250.0, 0.0082, { width: 1.6 });

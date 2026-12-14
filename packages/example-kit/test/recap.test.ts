@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { m } from "@beff/aula";
 
-import { kit } from "./index.ts";
+import { kit } from "../index.ts";
 
 test("three panels at most", () => {
   const [a, b, c] = [

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
-import { kit } from "./index.ts";
-import { DIM, INK } from "./palette.ts";
+import { kit } from "../index.ts";
+import { DIM, INK } from "../palette.ts";
 
 test("glyphs build", () => {
   const f = kit.figure({ color: kit.LIAB, label: "depositor" });

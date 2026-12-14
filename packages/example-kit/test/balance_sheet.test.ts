@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { kit } from "./index.ts";
+import { kit } from "../index.ts";
 
 const loans = () => [kit.row("loans", 60.0, kit.ASSET)];
 const deposits = () => [kit.row("deposits", 45.0, kit.LIAB)];
