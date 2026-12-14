@@ -1,11 +1,14 @@
 {
   "name": "aula-homepage",
   "private": true,
-  "description": "The homepage of the public website: one static page at the site root, with what aula is, how to start, and a link to the videos of each language. No player, no engine, no wasm.",
+  "description": "The homepage of the public website: one static page at the site root, with what aula is, how to start, and a link to the videos of each language. No player, no engine, no wasm. Its build derives the favicon and the header's mark from aula's mark (`@beff/aula-core/mark.svg`).",
   "type": "module",
   "scripts": {
     "build": "node build.ts",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
+  },
+  "dependencies": {
+    "@beff/aula-core": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.11"

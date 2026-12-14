@@ -249,7 +249,7 @@ async function reachable(page: Page, control: Locator, touch: boolean): Promise<
 }
 
 /** The aula link of the control bar (#1253). */
-const aulaLink = (page: Page): Locator => page.getByRole("link", { name: /^Made with aula/ });
+const aulaLink = (page: Page): Locator => page.getByRole("link", { name: "aula", exact: true });
 
 /** Checks that the row of buttons of the control bar fits: it does not overflow. */
 async function rowFits(page: Page): Promise<void> {

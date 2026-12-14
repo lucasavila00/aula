@@ -258,7 +258,7 @@ const aulaLink = (): HTMLAnchorElement => {
   return link;
 };
 
-test("the aula link of the bar opens the homepage in a new tab, between the settings button and the full screen button", () => {
+test("the aula link of the bar is aula's mark, named aula, and opens the homepage in a new tab, between the settings button and the full screen button", () => {
   const links = dom.bar.querySelectorAll("a");
   expect(links).toHaveLength(1);
   const link = aulaLink();
@@ -269,10 +269,15 @@ test("the aula link of the bar opens the homepage in a new tab, between the sett
   expect(link.getAttribute("rel")?.split(" ")).toEqual(expect.arrayContaining(["noopener", "noreferrer"]));
   expect(link.getAttribute("aria-label")).toBe(AULA_LINK_NAME);
   expect(link.getAttribute("title")).toBe(AULA_LINK_NAME);
-  const text = link.textContent.trim();
-  expect(text).toBe("aula");
-  expect(AULA_LINK_NAME).toContain(text);
-  expect(link.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  // aula's mark alone (#1532): no text, one icon, named "aula" by the link.
+  expect(AULA_LINK_NAME).toBe("aula");
+  expect(link.textContent.trim()).toBe("");
+  const icons = link.querySelectorAll("svg");
+  expect(icons).toHaveLength(1);
+  expect(icons[0]?.classList.contains("aula-mark")).toBe(true);
+  expect(icons[0]?.getAttribute("aria-hidden")).toBe("true");
+  expect(icons[0]?.getAttribute("viewBox")).toBe("0 0 32 32");
+  expect(link.querySelector("style")).toBeNull();
   expect(link.previousElementSibling).toBe(dom.settings);
   expect(link.nextElementSibling).toBe(dom.fullscreen);
 });

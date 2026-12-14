@@ -19,13 +19,15 @@
 
 import { RELOAD_MARK } from "../isolation/register.ts";
 import { SETTINGS, siteKey } from "../settings.ts";
+import { inlineMark } from "@beff/aula-core/mark";
 import { uiStrings } from "@beff/aula-video";
 
 /** The inside of `#splash`, in the language `language` of its root (#1459): the build writes the
  * English one into the page it makes, and `aula site`/`aula web` rewrite it for a `"pt-BR"` or
  * `"es-419"` root (the same rewrite that sets `<html lang>` and the hosts language, site.ts of
- * the CLI). */
-export function splashMarkup(language: string): string {
+ * the CLI). `mark` is the source of aula's mark (`@beff/aula-core/mark.svg`, #1532), which goes
+ * before the wordmark. */
+export function splashMarkup(language: string, mark: string): string {
   const splash = uiStrings(language).splash;
   const stages: [name: string, label: string, detail: string, mode: string][] = [
     ["app", splash.appRow, splash.loadingRow, "loading"],
@@ -39,11 +41,8 @@ export function splashMarkup(language: string): string {
         `<li data-stage="${name}" data-mode="${mode}"><span class="splash-mark"></span><span class="splash-label">${label}</span><span class="splash-detail">${detail}</span></li>`,
     )
     .join("");
-  return `<div class="splash-card"><p class="splash-name">aula</p><p class="splash-status" role="status">${splash.loadingAula}</p><div class="splash-bar" aria-hidden="true"><span></span></div><ul class="splash-stages">${rows}</ul><noscript><style>#splash .splash-status,#splash .splash-bar,#splash .splash-stages{display:none}</style><p class="splash-status">${splash.needsJavaScript}</p></noscript></div>`;
+  return `<div class="splash-card"><p class="splash-name">${inlineMark(mark, "splash-logo")}<span>aula</span></p><p class="splash-status" role="status">${splash.loadingAula}</p><div class="splash-bar" aria-hidden="true"><span></span></div><ul class="splash-stages">${rows}</ul><noscript><style>#splash .splash-status,#splash .splash-bar,#splash .splash-stages{display:none}</style><p class="splash-status">${splash.needsJavaScript}</p></noscript></div>`;
 }
-
-/** The inside of `#splash` of the page the build makes: English, as every page was. */
-export const SPLASH_MARKUP = splashMarkup("en");
 
 /** The CSS of the splash, for a `<style>` in the head (after `PAGE_STYLE`, whose tokens it
  * uses: no colour of its own, in either mode). A waiting row's label is `--aula-page-fg-2`, as
@@ -52,7 +51,8 @@ export const SPLASH_STYLE = `
 #splash{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:var(--aula-page-bg);color:var(--aula-page-fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;opacity:1;visibility:visible}
 #splash[data-state="done"]{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease,visibility 0s linear .25s}
 #splash .splash-card{width:min(22rem,calc(100vw - 2rem))}
-#splash .splash-name{margin:0 0 1.25rem;font-size:.8rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--aula-page-fg-2)}
+#splash .splash-name{display:flex;align-items:center;gap:.4rem;height:1.25rem;margin:0 0 1.25rem;font-size:.8rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--aula-page-fg-2)}
+#splash .splash-logo{flex:none;width:1.25rem;height:1.25rem}
 #splash .splash-status{margin:0 0 .75rem;height:1.5rem;font-size:1.1rem;font-weight:600;line-height:1.5rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #splash[data-failed] .splash-status{height:auto;white-space:normal;color:var(--aula-error)}
 #splash[data-failed] .splash-bar,#splash[data-failed] .splash-stages{display:none}

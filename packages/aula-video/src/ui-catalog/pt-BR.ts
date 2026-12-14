@@ -21,7 +21,7 @@ export const PORTUGUESE_CATALOG: UiCatalog = {
     fullscreen: "Tela cheia",
     player: "Player",
     info: "Informações",
-    aulaLink: "Feito com o aula (abre em uma nova aba)",
+    aulaLink: "aula",
   },
   waits: {
     build: "Montando o vídeo…",
