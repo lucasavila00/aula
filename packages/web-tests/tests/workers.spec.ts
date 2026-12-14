@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { test } from "../test.ts";
-import { expect } from "@playwright/test";
+import { type BrowserContext, expect, type Page } from "@playwright/test";
 import { HOSTED_WEIGHTS } from "../hosts.ts";
 import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
 import { idleNarrators } from "../idle-narrator.ts";
@@ -54,9 +54,9 @@ test("the worker of the pool reads a task posted when it starts", async ({ page 
 
 // The site has no copy of aula-voice's weight file: the page downloads it from its host (#956),
 // one time, and checks its SHA-256. It keeps it in Cache Storage by its URL (#961).
-// A new load takes the kept copy, with no request. The test runs in a browser profile on disk
-// (profile.ts), as a viewer's browser does.
-test("the page keeps aula-voice's weight file in Cache Storage, and a new load does not download it", async ({
+// A later visit takes the kept copy, with no request. The test runs in a browser profile on disk
+// (profile.ts), as a viewer's browser does, and opens it again for the later visit.
+test("the page keeps aula-voice's weight file in Cache Storage, and a later visit does not download it", async ({
   playwright,
   browserName,
   baseURL,
@@ -64,18 +64,22 @@ test("the page keeps aula-voice's weight file in Cache Storage, and a new load d
 }) => {
   if (baseURL == null) throw new Error("the project has no baseURL");
   await using profile = await profileContext(playwright, browserName, { baseURL, viewport, serviceWorkers: "block" });
-  const page = await profile.context.newPage();
-  await fakeNarrator(page, idleNarrators, 0);
   const asked: string[] = [];
-  page.on("request", (request) => {
-    if (request.url() === HOSTED_WEIGHTS) asked.push(request.url());
-  });
+  const visit = async (context: BrowserContext): Promise<Page> => {
+    const opened = await context.newPage();
+    await fakeNarrator(opened, idleNarrators, 0);
+    opened.on("request", (request) => {
+      if (request.url() === HOSTED_WEIGHTS) asked.push(request.url());
+    });
+    await opened.goto("/");
+    return opened;
+  };
+  const page = await visit(profile.context);
   const kept = (): Promise<number> =>
     page.evaluate(async (url) => {
       const copy = await (await caches.open("aula-assets")).match(url);
       return copy ? (await copy.arrayBuffer()).byteLength : 0;
     }, HOSTED_WEIGHTS);
-  await page.goto("/");
   await test.step("the page downloads aula-voice's weight file from its host one time", async () => {
     await expect(page.locator('#splash li[data-stage="voice"] .splash-detail')).toHaveText("Downloaded", {
       timeout: 120_000,
@@ -85,10 +89,10 @@ test("the page keeps aula-voice's weight file in Cache Storage, and a new load d
   });
   await expect.poll(kept, { timeout: 120_000 }).toBe(AULA_VOICE_WEIGHTS.bytes);
   expect(asked).toEqual([HOSTED_WEIGHTS]);
-  await page.reload();
-  await expect(page.locator('#splash li[data-stage="voice"] .splash-detail')).toHaveText("Downloaded", {
+  const later = await visit(await profile.reopen());
+  await expect(later.locator('#splash li[data-stage="voice"] .splash-detail')).toHaveText("Downloaded", {
     timeout: 120_000,
   });
   expect(asked).toEqual([HOSTED_WEIGHTS]);
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(later.getByRole("alert")).toHaveCount(0);
 });
