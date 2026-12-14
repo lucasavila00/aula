@@ -13,6 +13,8 @@
     "format": "oxfmt --ignore-path=.gitignore --ignore-path=.oxfmtignore packages projects fixtures",
     "format:check": "oxfmt --check --ignore-path=.gitignore --ignore-path=.oxfmtignore packages projects fixtures",
     "test:web": "pnpm --filter web-tests test",
+    "storybook": "pnpm --filter aula-storybook storybook",
+    "build-storybook": "pnpm --filter aula-storybook build-storybook",
     "golden:update": "node packages/dev-scripts/golden-update.ts",
     "lint": "oxlint --type-aware --deny-warnings packages",
     "diy:check": "diy-cli -p diy.json",
