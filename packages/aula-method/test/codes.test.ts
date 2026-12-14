@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { checkChapter, AulaChapter, AulaVideo, m, say, show } from "@beff/aula-core";
 import { v8Frames } from "@beff/aula-core/run";
 
-import { paragraph, rules } from "./index.ts";
+import { paragraph, rules } from "../src/index.ts";
 import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const theme: m.ThemePart = {

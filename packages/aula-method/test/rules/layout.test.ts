@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 import { AulaChapter, AulaVideo, checkChapter, m, paragraph, say, show, type Rule } from "@beff/aula-core";
 
-import { rules } from "./index.ts";
+import { rules } from "../../src/rules/index.ts";
 import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const theme: m.ThemePart = {

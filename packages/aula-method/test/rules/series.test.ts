@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import type { Report, VideoFacts } from "@beff/aula-core";
 import type { Location } from "@beff/aula-core/text";
 
-import { musicSameBed, musicSameSeed } from "./series.ts";
+import { musicSameBed, musicSameSeed } from "../../src/rules/series.ts";
 
 const at = (line: number): Location => ({ file: "index.ts", line, col: 1 });
 

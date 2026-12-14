@@ -19,8 +19,8 @@ import {
 } from "@beff/aula-core";
 import { chapterNarration, narrationScript, type ScriptCue } from "@beff/aula-core/text";
 
-import { rules } from "./index.ts";
-import { fastChapter, heldPictureSpeech, longParagraph } from "./clock.ts";
+import { rules } from "../../src/rules/index.ts";
+import { fastChapter, heldPictureSpeech, longParagraph } from "../../src/rules/clock.ts";
 import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const theme: m.ThemePart = {

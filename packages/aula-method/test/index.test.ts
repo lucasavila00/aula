@@ -16,7 +16,7 @@ import {
 import { v8Frames } from "@beff/aula-core/run";
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 
-import { method, paragraph, rules } from "./index.ts";
+import { method, paragraph, rules } from "../src/index.ts";
 import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const theme: m.ThemePart = {

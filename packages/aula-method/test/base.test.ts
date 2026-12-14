@@ -5,7 +5,7 @@
 import { AulaVideo, m, say, type Rule } from "@beff/aula";
 import { expect, test } from "vitest";
 
-import { method, rules, type MethodConfig } from "./index.ts";
+import { method, rules, type MethodConfig } from "../src/index.ts";
 import { resolveVideo } from "@beff/aula-core";
 import { EN } from "@beff/aula-core/test-inputs";
 
