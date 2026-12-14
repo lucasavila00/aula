@@ -22,7 +22,7 @@ export const SPANISH_CATALOG: UiCatalog = {
     fullscreen: "Pantalla completa",
     player: "Reproductor",
     info: "Información",
-    aulaLink: "Hecho con aula (se abre en una pestaña nueva)",
+    aulaLink: "aula",
   },
   waits: {
     build: "Armando el video…",

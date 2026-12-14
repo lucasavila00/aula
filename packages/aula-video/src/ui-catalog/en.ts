@@ -26,7 +26,7 @@ export const ENGLISH_CATALOG = {
     fullscreen: "Full screen",
     player: "Player",
     info: "Info",
-    aulaLink: "Made with aula (opens in a new tab)",
+    aulaLink: "aula",
   },
   waits: {
     build: "Building the video…",

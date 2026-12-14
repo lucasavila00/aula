@@ -3,6 +3,7 @@
 // with no load, no timer and no network.
 import { useLayoutEffect, useRef } from "react";
 
+import MARK from "@beff/aula-core/mark.svg?raw";
 import { uiStrings } from "@beff/aula-video";
 
 import { splashMarkup } from "../../../aula-app/src/splash/markup.ts";
@@ -21,7 +22,7 @@ export function SplashFrame({ language, state }: SplashFrameProps) {
     const element = root.current;
     if (!element) return;
     const strings = uiStrings(language);
-    element.innerHTML = splashMarkup(language);
+    element.innerHTML = splashMarkup(language, MARK);
     element.removeAttribute("data-state");
     element.removeAttribute("data-failed");
     element.removeAttribute("data-live");

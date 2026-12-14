@@ -9,9 +9,12 @@
 // which is empty when nothing loads, with the "Cancel" of the load of a voice and the toast), the
 // center buttons of touch, the control bar (the seek bar with its ready parts, the part that is
 // being made and the label of a place, then a row of buttons with the settings button, the aula
-// link(#1253) and full screen), the player's own context menu (whose item opens the Info
-// dialog), and the "Next" button at the end of a video.
+// link (aula's mark, #1532) and full screen), the player's own context menu (whose item opens
+// the Info dialog, as the Info row of the settings menu does), and the "Next" button at the end
+// of a video.
 
+import { inlineMark } from "@beff/aula-core/mark";
+import MARK from "@beff/aula-core/mark.svg?raw";
 import type { UiStrings } from "@beff/aula-video";
 
 /** The homepage of aula, where the aula link of the bar goes: the one URL that the viewer UI links
@@ -82,12 +85,7 @@ export function markup(strings: UiStrings): string {
               </svg>
             </button>
             <a class="aula-link" href="${AULA_URL}" target="_blank" rel="noopener noreferrer" aria-label="${controls.aulaLink}" title="${controls.aulaLink}">
-              <span>aula</span>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2" />
-                <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-                <circle cx="12" cy="16.75" r="1.25" />
-              </svg>
+              ${inlineMark(MARK, "aula-mark")}
             </a>
             <button class="fullscreen" aria-label="${controls.fullscreen}">
               <svg viewBox="0 0 24 24">

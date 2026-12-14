@@ -48,7 +48,7 @@ The first-level folder says what its JS and TS code is for. Code lives only in t
 | `packages/aula-bundle` | `@beff/aula-bundle` (private, in the CLI bundle): the bundler of videos (`aula site`, `aula web`). |
 | `packages/aula-video` | `@beff/aula-video` (private, in the CLI bundle): the video operations of `check`, `timeline` and `preview`. Refer to [Packages](#packages). |
 | `packages/aula-app` | The web app, in TypeScript (private): the player, the in-browser build, the narrator and the stylesheet (Tailwind CSS). It has no entry file. See [Web app](./web.md). |
-| `packages/aula-homepage` | The homepage of the public website (private): one static page, `index.html`, that `build.ts` (its entry file) copies into the site root. It has no player, no engine and no wasm. |
+| `packages/aula-homepage` | The homepage of the public website (private): one static page, `index.html`, that `build.ts` (its entry file) writes into the site root with aula's mark in it. It has no player, no engine and no wasm. |
 | `packages/aula-web-pages` | The one build of the web app (private): its entry file. Vite builds it into `packages/aula-cli-src/web/site/`; `pnpm install` and the CLI's `pnpm build` do this. `aula site` writes it into each site, and `aula web` serves it (ADR 04). |
 | `packages/aula-method` | `@beff/aula-method` (published): the framework over the core. The skills (`skills/aula-video-research/`, `skills/aula-video/`), METHOD.md, RULES.md, REVIEW.md, `paragraph` and `rules`, the style rules of `aula check` (#1392). No core package imports it: a lint rule in `oxlint.config.ts` fails on such an import. |
 | `packages/web-tests` | The Playwright tests of the web player (private). |
@@ -285,6 +285,7 @@ aula's mark (#1532) has one source: `packages/aula-core/src/mark.svg` (`@beff/au
 
 - `pnpm storybook` starts its server at http://localhost:6006. `pnpm build-storybook` writes the static build into `packages/aula-storybook/storybook-static/`. CI's lint job runs `pnpm build-storybook`, so a story that does not build fails.
 - `.storybook/preview.tsx` gives each story the head of the app's page: the page tokens (`PAGE_STYLE`), the splash's style and the app's stylesheet (`aula-app/src/app.css`, through Tailwind CSS in `vite.config.ts`). The toolbar sets the mode (light or dark: the `data-mode` of the root) and the viewport (a phone of 360px and a desktop of 1280px).
+- The control bar story (`src/controls/`) renders the player's markup (`markup` of `aula-app`), with aula's mark at the right of its bar.
 - The splash stories (`src/splash/`) build each state with the splash's model (`model.ts` of `aula-app`) and paint it with the code that paints the page (`paintSplash` and `endSplash` of `splash/splash.ts`). There is one file for each language, with one story for each state in the order of a cold start; the `state` control steps through them.
 
 To add a story, add a `<name>.stories.tsx` file in `src/`, in the folder of its part. Render the part with the app's own code: import it from `aula-app` by its relative path, and build its state with the app's functions, never with a copy of them. If the app paints a state together with its timing, first split the painting into a function that takes the state, and call it from both the app and the story.
