@@ -367,7 +367,7 @@ export function placeOf(router: SiteRouter): Place {
   const view = leaf?.staticData.view;
   if (leaf == null || view == null) throw new Error(`the page has no view at ${router.state.location.href}`);
   const params: Partial<Record<string, string>> = leaf.params;
-  return { video: params["video"] == null ? null : params["video"], view };
+  return { video: params["video"] == null ? null : params["video"], view, hash: router.state.location.hash };
 }
 
 /** The router of the app (route.ts) on `router`. */
@@ -377,6 +377,9 @@ export const appRouter = (router: SiteRouter): Router => ({
     const place = placeOf(router);
     if (place.video === name && place.view === "video") return;
     void router.navigate({ to: "/$video/", params: { video: name } });
+  },
+  slide: (video, id) => {
+    void router.navigate({ to: "/$video/slides/", params: { video }, hash: id, replace: true });
   },
   changed: (changed) => {
     router.subscribe("onResolved", () => {

@@ -18,13 +18,14 @@ async function at(path: string) {
 
 test("each URL form of a site is its place: the list, the player of a video and its article; index.html is its folder", async () => {
   const forms: [string, string, ReturnType<typeof placeOf>][] = [
-    ["/videos/", "/videos/", { video: null, view: "video" }],
-    ["/videos/index.html", "/videos/", { video: null, view: "video" }],
-    ["/videos/intro/", "/videos/intro/", { video: "intro", view: "video" }],
-    ["/videos/intro/index.html", "/videos/intro/", { video: "intro", view: "video" }],
-    ["/videos/intro/article/", "/videos/intro/article/", { video: "intro", view: "article" }],
-    ["/videos/intro/article/index.html", "/videos/intro/article/", { video: "intro", view: "article" }],
-    ["/videos/caf%C3%A9/", "/videos/caf%C3%A9/", { video: "café", view: "video" }],
+    ["/videos/", "/videos/", { video: null, view: "video", hash: "" }],
+    ["/videos/index.html", "/videos/", { video: null, view: "video", hash: "" }],
+    ["/videos/intro/", "/videos/intro/", { video: "intro", view: "video", hash: "" }],
+    ["/videos/intro/index.html", "/videos/intro/", { video: "intro", view: "video", hash: "" }],
+    ["/videos/intro/article/", "/videos/intro/article/", { video: "intro", view: "article", hash: "" }],
+    ["/videos/intro/article/index.html", "/videos/intro/article/", { video: "intro", view: "article", hash: "" }],
+    ["/videos/caf%C3%A9/", "/videos/caf%C3%A9/", { video: "café", view: "video", hash: "" }],
+    ["/videos/intro/slides/#c1p2", "/videos/intro/slides/", { video: "intro", view: "slides", hash: "c1p2" }],
   ];
   for (const [path, shown, place] of forms) {
     const router = await at(path);
@@ -331,7 +332,7 @@ test("each page of the app on a site (`appPages`, the paths that aula site write
   ].map((video) => ({ ...video, views: [...video.views] }));
   for (const page of appPages(videos)) {
     const router = await at(`${ROOT.pathname}${page.path}`);
-    expect([page.path, placeOf(router)]).toEqual([page.path, { video: page.video, view: page.view }]);
+    expect([page.path, placeOf(router)]).toEqual([page.path, { video: page.video, view: page.view, hash: "" }]);
   }
   for (const video of videos)
     for (const view of VIEWS) {

@@ -90,8 +90,12 @@ interface Controls {
 }
 
 export interface UiState {
-  /** The settings menu: closed, or open on a panel. A menu opens on its main panel. */
-  menu: { open: false } | { open: true; panel: Panel };
+  /** The settings menu: closed, or open on a panel. A menu opens on its main panel. `typed` is
+   * the text the viewer typed in a number field and has not applied yet (on leaving the field, or
+   * with Enter): the field shows it until then. */
+  menu: ({ open: false } | { open: true; panel: Panel }) & {
+    typed?: { field: FieldId; text: string } | null | undefined;
+  };
   /** The choice of each setting of the player (#1158): the video's value, or the viewer's value.
    * The captions are shown or not, with their size; the speed is that of the player (#1151); the
    * narrator is the voice (#934). */
@@ -343,7 +347,11 @@ export type UiEvent =
   | { type: "settings key"; key: "ArrowDown" | "ArrowUp" }
   | { type: "menu key"; key: MenuKey; at: ItemId | null | undefined }
   | { type: "menu click"; item: ItemId }
-  /** The viewer typed `value` in the number field `field`, and left it or pressed Enter. */
+  /** The viewer typed `text` in the number field `field`: it applies when they leave the field or
+   * press Enter. */
+  | { type: "field input"; field: FieldId; text: string }
+  /** The number field `field` applies `value`: the viewer typed it and left the field or pressed
+   * Enter, or stepped it (its stepper, an arrow key or the wheel). */
   | { type: "field change"; field: FieldId; value: number }
   | { type: "outside click" }
   | { type: "captions click" }
@@ -650,9 +658,12 @@ const captions = (state: UiState, value: KeptCaptions): Step => change(state, "c
 /** The sound after the viewer changes it: the new state, and its output level. */
 const sound = (state: UiState): Step => ({ state, effects: [{ kind: "volume", level: level(state) }] });
 
+/** The menu closed. A typed text stays: the field applies it when it loses the focus. */
+const closedMenu = (state: UiState): UiState["menu"] => ({ open: false, typed: state.menu.typed });
+
 /** The menu open on `panel`, with the focus on the item that `to` picks from its items. */
 const show = (state: UiState, panel: Panel, to: (shown: readonly ItemId[]) => ItemId | undefined | null): Step => {
-  const next: UiState = { ...state, menu: { open: true, panel } };
+  const next: UiState = { ...state, menu: { open: true, panel, typed: state.menu.typed } };
   const target = to(items(next));
   return { state: next, effects: target == null ? [] : [{ kind: "focus", target }] };
 };
@@ -660,7 +671,7 @@ const show = (state: UiState, panel: Panel, to: (shown: readonly ItemId[]) => It
 /** The menu closed; `focus` gives the focus back to the settings button. The next open shows the
  * main panel. */
 const close = (state: UiState, focus: boolean): Step => ({
-  state: { ...state, menu: { open: false } },
+  state: { ...state, menu: closedMenu(state) },
   effects: focus ? [{ kind: "focus", target: "settings" }] : [],
 });
 
@@ -746,11 +757,11 @@ function menuClick(state: UiState, item: ItemId): Step {
   switch (item) {
     case "narrator":
       return {
-        state: { ...state, menu: { open: false }, dialog: true },
+        state: { ...state, menu: closedMenu(state), dialog: true },
         effects: [{ kind: "focus", target: "current voice" }],
       };
     case "info":
-      return same({ ...state, menu: { open: false }, info: true });
+      return same({ ...state, menu: closedMenu(state), info: true });
     case "captions":
     case "colors":
     case "words":
@@ -1086,8 +1097,10 @@ export function reduce(state: UiState, event: UiEvent): Step {
       return menuKey(state, event.key, event.at);
     case "menu click":
       return menuClick(state, event.item);
+    case "field input":
+      return same({ ...state, menu: { ...state.menu, typed: { field: event.field, text: event.text } } });
     case "field change":
-      return fieldChange(state, event.field, event.value);
+      return fieldChange({ ...state, menu: { ...state.menu, typed: undefined } }, event.field, event.value);
     case "outside click":
       if (state.context != null) return same({ ...state, context: null });
       return state.menu.open ? close(state, false) : same(state);
@@ -1105,7 +1118,7 @@ export function reduce(state: UiState, event: UiEvent): Step {
         : same(state);
     case "context menu":
       return {
-        state: { ...state, menu: { open: false }, context: { x: event.x, y: event.y } },
+        state: { ...state, menu: closedMenu(state), context: { x: event.x, y: event.y } },
         effects: [{ kind: "focus", target: "context" }],
       };
     case "context closed":
