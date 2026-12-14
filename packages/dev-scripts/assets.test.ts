@@ -32,8 +32,6 @@ import {
   AULA_VOICE_FILES,
   AULA_VOICE_FILES_ES,
   AULA_VOICE_FILES_PT,
-  AULA_VOICE_HOST_ES,
-  AULA_VOICE_HOST_PT,
   AULA_VOICE_RELEASE,
   AULA_VOICE_RELEASE_PT,
   AULA_VOICE_WEIGHTS,
@@ -161,8 +159,9 @@ test("the files are the pinned files, at <cache>/<sha256>/<file>, from the relea
     sha256: model.sha256,
     bytes: model.bytes,
   });
+  // The weight files, from their releases, not from the Pages host (`voiceWeightsUrl` in assets.ts).
   expect(assets[3]?.url).toBe(
-    `https://lucasavila00.github.io/aula-voice/models/aula-voice/${AULA_VOICE_WEIGHTS.sha256}/aula-voice.avw`,
+    `https://github.com/lucasavila00/aula-voice/releases/download/models-avw-${AULA_VOICE_WEIGHTS.sha256.slice(0, 8)}/aula-voice.avw`,
   );
   // The pt-BR release (#1429), beside the English one.
   expect(assets.slice(4, 8).map(({ file }) => file)).toEqual([
@@ -175,7 +174,9 @@ test("the files are the pinned files, at <cache>/<sha256>/<file>, from the relea
     url: `https://github.com/lucasavila00/aula-voice/releases/download/${AULA_VOICE_RELEASE_PT}/model.safetensors`,
     sha256: AULA_VOICE_FILES_PT.model.sha256,
   });
-  expect(assets[7]?.url).toBe(`${AULA_VOICE_HOST_PT}${AULA_VOICE_WEIGHTS_PT.sha256}/aula-voice.avw`);
+  expect(assets[7]?.url).toBe(
+    `https://github.com/lucasavila00/aula-voice/releases/download/models-avw-${AULA_VOICE_WEIGHTS_PT.sha256.slice(0, 8)}/aula-voice.avw`,
+  );
   // The es-419 release (#1418), beside the others.
   expect(assets.slice(8, 12).map(({ file }) => file)).toEqual([
     `/cache/${AULA_VOICE_FILES_ES.model.sha256}/model.safetensors`,
@@ -183,7 +184,9 @@ test("the files are the pinned files, at <cache>/<sha256>/<file>, from the relea
     `/cache/${AULA_VOICE_ONNX_ES.sha256}/model.onnx`,
     `/cache/${AULA_VOICE_WEIGHTS_ES.sha256}/aula-voice.avw`,
   ]);
-  expect(assets[11]?.url).toBe(`${AULA_VOICE_HOST_ES}${AULA_VOICE_WEIGHTS_ES.sha256}/aula-voice.avw`);
+  expect(assets[11]?.url).toBe(
+    `https://github.com/lucasavila00/aula-voice/releases/download/models-avw-${AULA_VOICE_WEIGHTS_ES.sha256.slice(0, 8)}/aula-voice.avw`,
+  );
   // The Phonon voices of the tests (#934): the model and the voice file of each, from their host.
   const phonon = [
     ...VOICES[PHONON_TEST_VOICE].files,

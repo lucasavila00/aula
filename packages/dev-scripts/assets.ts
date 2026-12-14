@@ -1,5 +1,5 @@
-// The files that the tests read (aula issues #892, #893 and #956): aula-voice's weight file and
-// every stem, from their hosts, and the raw model of the pinned release of aula-voice
+// The files that the tests read (aula issues #892, #893 and #956): aula-voice's weight file, from
+// its release (`voiceWeightsUrl` below), every stem from their host, and the raw model of the pinned release of aula-voice
 // (`model.safetensors` and `config.json`) with its ONNX export (`model.onnx`, the reference of
 // tts-tests/test/release.test.ts), from the release. The pins (name, size, SHA-256) are the ones
 // of @beff/aula-narration (aula-voice.ts and music.ts); only the ONNX export, which aula itself
@@ -26,9 +26,6 @@ import {
   AULA_VOICE_FILES,
   AULA_VOICE_FILES_ES,
   AULA_VOICE_FILES_PT,
-  AULA_VOICE_HOST,
-  AULA_VOICE_HOST_ES,
-  AULA_VOICE_HOST_PT,
   AULA_VOICE_RELEASE_ES,
   AULA_VOICE_RELEASE_PT,
   AULA_VOICE_WEIGHTS,
@@ -88,6 +85,15 @@ export const PHONON_SECOND_VOICE = "phonon/hugh";
  * menu in the player's tests. */
 export const PHONON_LONG_NAME_VOICE = "phonon/elodie-rose";
 
+/** The URL of a weight file in the release `models-avw-<sha256 prefix>` of aula-voice: the file the
+ * Pages site (`AULA_VOICE_HOST*`) is built from. Taken from the release, not from Pages, because
+ * Pages caches a variant of a weight file with an empty body (`content-length: 0`, `max-age: 600`)
+ * for minutes at a time — seen 2026-12-14 on the pt-BR and es-419 files, with and without gzip —
+ * and every retry of `fetchAsset` then gets that same empty body. The release serves the plain
+ * bytes under either encoding, and the pinned SHA-256 gates them either way. */
+const voiceWeightsUrl = (file: ModelFile): string =>
+  `https://github.com/lucasavila00/aula-voice/releases/download/models-avw-${file.sha256.slice(0, 8)}/${file.path}`;
+
 /** The files that the tests read, kept in the asset cache `cache`. */
 export function testAssets(cache: string): Asset[] {
   const asset = (url: string, file: ModelFile): Asset => ({
@@ -100,17 +106,17 @@ export function testAssets(cache: string): Asset[] {
     ...[AULA_VOICE_FILES.model, AULA_VOICE_FILES.config, AULA_VOICE_ONNX].map((file) =>
       asset(aulaVoiceUrl(file, AULA_VOICE_RELEASE), file),
     ),
-    asset(assetUrl(AULA_VOICE_HOST, AULA_VOICE_WEIGHTS), AULA_VOICE_WEIGHTS),
-    // The pt-BR release (#1429): its raw files, its ONNX export and its hosted weight file.
+    asset(voiceWeightsUrl(AULA_VOICE_WEIGHTS), AULA_VOICE_WEIGHTS),
+    // The pt-BR release (#1429): its raw files, its ONNX export and its weight file.
     ...[AULA_VOICE_FILES_PT.model, AULA_VOICE_FILES_PT.config, AULA_VOICE_ONNX_PT].map((file) =>
       asset(aulaVoiceUrl(file, AULA_VOICE_RELEASE_PT), file),
     ),
-    asset(assetUrl(AULA_VOICE_HOST_PT, AULA_VOICE_WEIGHTS_PT), AULA_VOICE_WEIGHTS_PT),
-    // The es-419 release (#1418): its raw files, its ONNX export and its hosted weight file.
+    asset(voiceWeightsUrl(AULA_VOICE_WEIGHTS_PT), AULA_VOICE_WEIGHTS_PT),
+    // The es-419 release (#1418): its raw files, its ONNX export and its weight file.
     ...[AULA_VOICE_FILES_ES.model, AULA_VOICE_FILES_ES.config, AULA_VOICE_ONNX_ES].map((file) =>
       asset(aulaVoiceUrl(file, AULA_VOICE_RELEASE_ES), file),
     ),
-    asset(assetUrl(AULA_VOICE_HOST_ES, AULA_VOICE_WEIGHTS_ES), AULA_VOICE_WEIGHTS_ES),
+    asset(voiceWeightsUrl(AULA_VOICE_WEIGHTS_ES), AULA_VOICE_WEIGHTS_ES),
     // The Phonon voices of the tests (#934): the model and the voice file of each.
     ...[
       ...VOICES[PHONON_TEST_VOICE].files,
