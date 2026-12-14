@@ -34,7 +34,7 @@ jobs:
       - name: Compare m to Manim CE
         # The test's own limit is 10 minutes (manim-parity.test.ts).
         timeout-minutes: 10
-        run: pnpm exec vitest run packages/aula-cli-src/src/manim-parity.test.ts
+        run: pnpm exec vitest run packages/aula-cli-src/test/manim-parity.test.ts
         env:
           AULA_MANIM_PARITY: "1"
           AULA_MANIM_PYTHON: /tmp/aula-manim/bin/python

@@ -1,7 +1,0 @@
-error[paragraph-no-say]: the paragraph before has no say
- --> packages/aula-cli-src/src/fixtures/errors/empty-paragraph.ts:8:20
-  |
-8 |   timeline: () => [paragraph({}, {}), paragraph({}, {}), say`Words.`],
-  |                    ^
-  = next paragraph: packages/aula-cli-src/src/fixtures/errors/empty-paragraph.ts:8:39
-  = hint: each paragraph is one narration cue: give it at least one say

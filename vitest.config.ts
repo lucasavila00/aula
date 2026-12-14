@@ -14,8 +14,8 @@ import { aulaFiles } from "./packages/aula/src/vite.ts";
 // from a project.
 const DOM_TESTS = "packages/*/**/*.dom.test.ts";
 const NARRATION_TESTS = [
-  "packages/aula-cli-src/src/reproducibility.test.ts",
-  "packages/aula-cli-src/src/check-pool.test.ts",
+  "packages/aula-cli-src/test/reproducibility.test.ts",
+  "packages/aula-cli-src/test/check-pool.test.ts",
   "packages/dev-scripts/same-times.test.ts",
   "packages/dev-scripts/clock-is-speech.test.ts",
   "packages/dev-scripts/estimate-rate.test.ts",

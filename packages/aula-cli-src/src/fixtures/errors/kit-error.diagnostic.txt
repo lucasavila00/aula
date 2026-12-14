@@ -1,6 +1,0 @@
-error[thrown]: thing: no "colr"; use color or size
-  --> packages/aula-cli-src/src/fixtures/errors/kit-error.ts:14:13
-   |
-14 |       s.add(thing("colr"));
-   |             ^
-   = in thing (packages/aula-cli-src/src/fixtures/errors/thing.ts:5:50)

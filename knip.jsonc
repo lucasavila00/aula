@@ -86,17 +86,17 @@
       "entry": [
         "src/pool-worker.ts",
         "src/*-task.ts",
-        "src/fixtures/pool-tasks/*.ts",
+        "test/fixtures/pool-tasks/*.ts",
         "src/aula-resolve-hook.ts",
-        "src/fixtures/check-series/index.ts",
-        "src/fixtures/check-series/04-unlisted/index.ts",
+        "test/fixtures/check-series/index.ts",
+        "test/fixtures/check-series/04-unlisted/index.ts",
         // The asset fixtures that a test loads by its folder path (the kit errors: the test
         // installs kit-src/ in node_modules of the fixture first).
-        "src/fixtures/assets/*/index.ts",
-        "src/fixtures/assets/kit-src/card.js",
-        "src/fixtures/assets/kit-src/missing.js",
+        "test/fixtures/assets/*/index.ts",
+        "test/fixtures/assets/kit-src/card.js",
+        "test/fixtures/assets/kit-src/missing.js",
         // The site of the web tests' offline.spec.ts: `aula site` builds it by its folder path.
-        "src/fixtures/offline-site/index.ts"
+        "test/fixtures/offline-site/index.ts"
       ],
       // @beff/client: the generated Beff validators (generated/, ignored by Git) import it.
       // asset-error-kit: assets.test.ts installs it in node_modules of its fixtures.
