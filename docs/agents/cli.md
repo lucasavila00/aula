@@ -176,7 +176,7 @@ Each video has its own page, `<out>/<video>/index.html`, where `<video>` is the 
 
 `site` prints the output folder, the number of videos and files, and the size.
 
-The public website is made in this way: the Pages workflow runs `aula site projects/<lang> <out>/<lang>` for each language, after it builds the homepage into `<out>`.
+The public website is made in this way: the Pages workflow runs `aula site projects/<lang> <out>/<lang>` for each language, after it draws the pictures of the homepage with `aula preview --no-guides` and builds the homepage into `<out>`.
 
 ## timeline
 

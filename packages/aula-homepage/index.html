@@ -3,157 +3,406 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>aula</title>
+    <title>aula: narrated explainer videos, made by your coding agent</title>
     <!-- aula:favicon -->
     <meta
       name="description"
-      content="aula is the tool that a coding agent uses to make narrated explainer videos."
+      content="aula is the tool that a coding agent uses to make narrated explainer videos. You ask the agent for a video, the agent writes it with aula, and you watch it in the browser."
     />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="aula" />
+    <meta property="og:description" content="Narrated explainer videos, made by your coding agent." />
+    <meta property="og:url" content="https://lucasavila00.github.io/aula/" />
+    <meta property="og:image" content="https://lucasavila00.github.io/aula/hero.png" />
+    <meta name="twitter:card" content="summary_large_image" />
     <style>
-      :root {
-        color-scheme: light dark;
-        --bg: #f7f7f5;
-        --ink: #1b1d22;
-        --muted: #5d636e;
-        --line: #d9dbdf;
-        --code: #ececea;
-        --accent: #0f8f80;
-      }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #11141a;
-          --ink: #e8e9ec;
-          --muted: #9aa1ad;
-          --line: #2a2f39;
-          --code: #1b1f27;
-          --accent: #5fd0bf;
-        }
-      }
+      /* aula:tokens */
       * {
         box-sizing: border-box;
       }
+      html {
+        scroll-behavior: smooth;
+      }
       body {
         margin: 0;
-        background: var(--bg);
-        color: var(--ink);
-        font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+        background: var(--aula-page-bg);
+        color: var(--aula-page-fg);
+        font:
+          17px/1.6 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          system-ui,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
       }
-      main {
-        max-width: 42rem;
-        margin: 0 auto;
-        padding: 4rem 1.25rem 3rem;
+      a {
+        color: var(--aula-accent);
+        text-underline-offset: 0.18em;
       }
-      h1 {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        font-size: 3rem;
-        line-height: 1;
-        margin: 0 0 1rem;
-        letter-spacing: -0.02em;
+      :focus-visible {
+        outline: 2px solid var(--aula-accent);
+        outline-offset: 3px;
+        border-radius: 4px;
       }
-      h1 .mark {
-        flex: none;
-        width: 1em;
-        height: 1em;
+      .wide,
+      .text {
+        margin-inline: auto;
+        padding-inline: 1.25rem;
       }
-      h2 {
-        font-size: 1.15rem;
-        margin: 2.5rem 0 0.5rem;
+      .wide {
+        max-width: 66.5rem;
+      }
+      .text {
+        max-width: 44.5rem;
       }
       p {
         margin: 0 0 1rem;
       }
-      pre {
-        background: var(--code);
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        padding: 0.9rem 1rem;
-        overflow-x: auto;
-        white-space: pre-wrap;
-        font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+
+      /* The header: the mark and the name, and the link to the repository. */
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-top: 1.25rem;
+        padding-bottom: 1.25rem;
       }
-      code {
-        font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace;
+      .name {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 1.25rem;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      .name .mark {
+        width: 1.5em;
+        height: 1.5em;
+        flex: none;
+      }
+      header a,
+      footer a {
+        color: var(--aula-page-fg-2);
+        text-decoration: none;
+        font-size: 0.95rem;
+      }
+      header a:hover,
+      footer a:hover {
+        color: var(--aula-page-fg);
+        text-decoration: underline;
+      }
+
+      /* Above the fold: the one line, the buttons, the picture. */
+      .hero {
+        padding-top: 3.5rem;
+        text-align: center;
+      }
+      h1 {
+        max-width: 18ch;
+        margin: 0 auto 1.25rem;
+        font-size: clamp(2.25rem, 6vw, 3.75rem);
+        font-weight: 700;
+        line-height: 1.05;
+        letter-spacing: -0.03em;
+        text-wrap: balance;
+      }
+      .lead {
+        max-width: 34rem;
+        margin: 0 auto;
+        font-size: 1.15rem;
+        color: var(--aula-page-fg-2);
+        text-wrap: balance;
       }
       .buttons {
         display: flex;
         flex-wrap: wrap;
+        justify-content: center;
         gap: 0.75rem;
-        margin: 1rem 0 0;
+        margin: 2rem 0 3rem;
       }
       .button {
         display: inline-block;
-        padding: 0.6rem 1.1rem;
+        padding: 0.65rem 1.25rem;
+        border: 1px solid var(--aula-page-line);
         border-radius: 8px;
-        border: 1px solid var(--accent);
-        color: var(--accent);
-        text-decoration: none;
+        color: var(--aula-page-fg);
         font-weight: 600;
+        text-decoration: none;
       }
-      .button:hover,
-      .button:focus-visible {
-        background: var(--accent);
-        color: var(--bg);
+      .button:hover {
+        background: var(--aula-page-hover);
+      }
+      .button.primary {
+        border-color: var(--aula-page-fg);
+        background: var(--aula-page-fg);
+        color: var(--aula-page-bg);
+      }
+      .button.primary:hover {
+        opacity: 0.85;
+      }
+      .picture {
+        display: block;
+        overflow: hidden;
+        border: 1px solid var(--aula-page-line);
+        border-radius: 8px;
+        background: var(--aula-page-hover);
+      }
+      .picture img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16 / 9;
+      }
+
+      /* The sections. */
+      section {
+        padding-top: 5rem;
+      }
+      h2 {
+        margin: 0 0 1.25rem;
+        font-size: 0.8rem;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--aula-page-fg-2);
+      }
+      h3 {
+        margin: 2rem 0 0.5rem;
+        font-size: 1.05rem;
+      }
+
+      /* Watch: one card for each language. */
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1.25rem;
+      }
+      .card {
+        display: block;
+        color: var(--aula-page-fg);
+        text-decoration: none;
+      }
+      .card:hover .picture {
+        border-color: var(--aula-page-fg-2);
+      }
+      .card strong {
+        display: block;
+        margin-top: 0.75rem;
+        font-size: 1.1rem;
+      }
+      .card .title {
+        display: block;
+        color: var(--aula-page-fg-2);
+        font-size: 0.95rem;
+      }
+
+      /* How it works: three steps. */
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1.25rem 2rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        counter-reset: step;
+      }
+      .steps li {
+        counter-increment: step;
+        padding-top: 1rem;
+        border-top: 1px solid var(--aula-page-line);
+      }
+      .steps li::before {
+        content: counter(step);
+        display: block;
+        margin-bottom: 0.25rem;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--aula-page-fg-2);
+        font-variant-numeric: tabular-nums;
+      }
+      .steps strong {
+        display: block;
+        margin-bottom: 0.25rem;
+      }
+      .steps p {
+        margin: 0;
+        color: var(--aula-page-fg-2);
+        font-size: 0.95rem;
+      }
+
+      /* The prompts. */
+      pre {
+        margin: 0 0 1rem;
+        padding: 0.9rem 1rem;
+        border: 1px solid var(--aula-page-line);
+        border-radius: 8px;
+        background: var(--aula-page-hover);
+        overflow-x: auto;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        user-select: all;
+        font:
+          14px/1.5 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          monospace;
+      }
+      code {
+        font:
+          0.9em ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          monospace;
+      }
+
+      body > footer {
+        margin-top: 5rem;
+        padding-top: 2rem;
+        padding-bottom: 3rem;
+        border-top: 1px solid var(--aula-page-line);
+        color: var(--aula-page-fg-2);
+        font-size: 0.95rem;
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1.5rem;
       }
       blockquote {
-        margin: 3.5rem 0 0;
-        padding: 1.5rem 0 0;
-        border-top: 1px solid var(--line);
-        color: var(--muted);
+        margin: 2rem 0 0;
         font-style: italic;
       }
       blockquote p {
-        margin: 0 0 0.25rem;
-        font-size: 1.15rem;
+        margin: 0 0 0.15rem;
       }
       blockquote footer {
         font-style: normal;
-        font-size: 0.9rem;
+        font-size: 0.85rem;
       }
-      .github {
-        display: inline-block;
-        margin-top: 2rem;
-        color: var(--muted);
+
+      @media (max-width: 720px) {
+        .hero {
+          padding-top: 2rem;
+        }
+        .cards,
+        .steps {
+          grid-template-columns: 1fr;
+        }
+        section {
+          padding-top: 3.5rem;
+        }
       }
     </style>
   </head>
   <body>
+    <header class="wide">
+      <span class="name"><!-- aula:mark -->aula</span>
+      <a href="https://github.com/lucasavila00/aula">GitHub</a>
+    </header>
+
     <main>
-      <h1><!-- aula:mark -->aula</h1>
-      <p>
-        aula is the tool that a coding agent uses to make narrated explainer videos. You ask the
-        agent for a video. The agent writes it with aula. You watch it in the browser.
-      </p>
-
-      <h2>Install</h2>
-      <p>Tell your coding agent:</p>
-      <pre>Install the aula skills from https://github.com/lucasavila00/aula/tree/main/packages/aula-method</pre>
-      <p>The agent installs the packages and the tools that aula needs.</p>
-
-      <h2>Make a video</h2>
-      <p>Ask your agent for a video, for example:</p>
-      <pre>Research the 2008 financial crisis and make a 5-minute aula video that
-explains it to someone with no finance background.
-Use the aula-video skill.</pre>
-      <p>
-        When the video is ready, the agent gives you the address of <code>aula web</code>. Watch it
-        there, and ask for changes in plain words.
-      </p>
-
-      <h2>Watch the videos made with aula</h2>
-      <div class="buttons">
-        <a class="button" href="en/">English</a>
-        <a class="button" href="pt-br/" hreflang="pt-BR">Português</a>
-        <a class="button" href="es-419/" hreflang="es-419">Español</a>
+      <div class="hero wide">
+        <h1>Narrated explainer videos, made by your coding agent.</h1>
+        <p class="lead">You ask the agent for a video. The agent writes it with aula. You watch it in the browser.</p>
+        <div class="buttons">
+          <a class="button primary" href="en/from-request-to-video/">Watch a video</a>
+          <a class="button" href="#install">Install</a>
+        </div>
+        <a class="picture" href="en/from-request-to-video/">
+          <img
+            src="hero.png"
+            width="1280"
+            height="720"
+            alt="A frame of the aula video “From Request to Video”. Open the video."
+          />
+        </a>
       </div>
 
-      <a class="github" href="https://github.com/lucasavila00/aula">github.com/lucasavila00/aula</a>
+      <section class="wide" id="watch">
+        <h2>Watch the videos made with aula</h2>
+        <div class="cards">
+          <a class="card" href="en/" hreflang="en">
+            <span class="picture">
+              <img src="poster-en.png" width="1280" height="720" alt="" loading="lazy" />
+            </span>
+            <strong>English</strong>
+            <span class="title">From Request to Video, and more</span>
+          </a>
+          <a class="card" href="pt-br/" hreflang="pt-BR" lang="pt-BR">
+            <span class="picture">
+              <img src="poster-pt-br.png" width="1280" height="720" alt="" loading="lazy" />
+            </span>
+            <strong>Português</strong>
+            <span class="title">Do pedido ao vídeo</span>
+          </a>
+          <a class="card" href="es-419/" hreflang="es-419" lang="es-419">
+            <span class="picture">
+              <img src="poster-es-419.png" width="1280" height="720" alt="" loading="lazy" />
+            </span>
+            <strong>Español</strong>
+            <span class="title">De la petición al video</span>
+          </a>
+        </div>
+      </section>
 
+      <section class="wide" id="how">
+        <h2>How it works</h2>
+        <ol class="steps">
+          <li>
+            <strong>You ask</strong>
+            <p>Tell your coding agent the subject, the audience and the length, in plain words.</p>
+          </li>
+          <li>
+            <strong>The agent writes</strong>
+            <p>
+              It reads the sources, writes the script and draws each chapter in code. aula checks the work and tells the
+              agent what to fix.
+            </p>
+          </li>
+          <li>
+            <strong>You watch</strong>
+            <p>
+              The video plays in your browser, with a voice that runs on your machine. Ask for changes in plain words.
+            </p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="text" id="install">
+        <h2>Install</h2>
+        <p>Tell your coding agent:</p>
+        <pre>Install the aula skills from https://github.com/lucasavila00/aula/tree/main/packages/aula-method</pre>
+        <p>The agent installs the packages and the tools that aula needs.</p>
+
+        <h3>Make a video</h3>
+        <p>Ask your agent for a video, for example:</p>
+        <pre>
+Research the 2008 financial crisis and make a 5-minute aula video that
+explains it to someone with no finance background.
+Use the aula-video skill.</pre>
+        <p>
+          When the video is ready, the agent gives you the address of <code>aula web</code>. Watch it there, and ask for
+          changes in plain words.
+        </p>
+        <p>
+          aula is MIT. A video in English is free for any use, commercial too.
+          <a href="https://github.com/lucasavila00/aula#languages-and-licenses">Languages and licenses</a>
+          has the terms of the Portuguese and Spanish voices.
+        </p>
+      </section>
+    </main>
+
+    <footer class="wide">
+      <nav>
+        <a href="https://github.com/lucasavila00/aula">GitHub</a>
+        <a href="https://github.com/lucasavila00/aula#documentation">Documentation</a>
+        <a href="https://www.npmjs.com/package/@beff/aula">npm</a>
+        <a href="https://github.com/lucasavila00/aula/blob/main/LICENSE">MIT license</a>
+      </nav>
       <blockquote>
         <p lang="de">Wir müssen wissen. Wir werden wissen.</p>
         <footer>David Hilbert, 1930</footer>
       </blockquote>
-    </main>
+    </footer>
   </body>
 </html>
