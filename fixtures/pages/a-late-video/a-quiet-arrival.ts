@@ -24,7 +24,7 @@ export default AulaChapter({
         .moveTo([-3.2 + width / 2 - 0.2, -1.7]);
 
     return [
-      paragraph({}, {}),
+      paragraph(),
       say`The path runs beside the soft grass beside it while the road leads onward.`,
       show`a square grows at the top and the gold dot steps right, while the blue bar stretches below``25%`((s) => {
         s.add(bar, dot);
@@ -37,7 +37,7 @@ export default AulaChapter({
         bar = grown;
       }),
 
-      paragraph({}, {}),
+      paragraph(),
       say`The cart follows the worn stones at its edge while the work proceeds without haste.`,
       show`another square appears above, the dot moves on, and the bar grows under it``25%`((s) => {
         s.play(m.GrowFromCenter(squares[1]), dot.animate.shift([0.85, 0]));
@@ -49,7 +49,7 @@ export default AulaChapter({
         bar = grown;
       }),
 
-      paragraph({}, {}),
+      paragraph(),
       say`The field winds through the leaves along its length as the season turns toward autumn.`,
       show`a new square grows into the row while the bar reaches further right``25%`((s) => {
         s.play(m.GrowFromCenter(squares[2]), dot.animate.shift([0.85, 0]));
@@ -61,7 +61,7 @@ export default AulaChapter({
         bar = grown;
       }),
 
-      paragraph({}, {}),
+      paragraph(),
       say`The furrow passes the deep cuts in the earth while the road leads onward.`,
       show`a square grows at the top and the gold dot steps right, while the blue bar stretches below``25%`((s) => {
         s.play(m.GrowFromCenter(squares[3]), dot.animate.shift([0.85, 0]));

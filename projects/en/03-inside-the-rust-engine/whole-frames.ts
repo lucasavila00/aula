@@ -1,9 +1,8 @@
 import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
-import { kit } from "example-kit";
 
-import { frameGrid, label, wordTick } from "./parts.ts";
+import { AUDIO, GREY, PIC, VALUE, frameGrid, label, wordTick } from "./parts.ts";
 
 const CHAPTER = "crates/aula-engine/src/chapter.rs";
 const NARRATION = "crates/aula-engine/src/narration.rs";
@@ -21,7 +20,7 @@ export default AulaChapter({
     const Y = -0.6;
     const grid = frameGrid(-6, STEP, 21, Y);
     const x = grid.x;
-    const framesName = label("frames", kit.DIM, 20).nextTo(grid.base, m.DOWN, { buff: 0.2 }).alignTo(grid.base, m.LEFT);
+    const framesName = label("frames", GREY, 20).nextTo(grid.base, m.DOWN, { buff: 0.2 }).alignTo(grid.base, m.LEFT);
 
     // The narration strip and its word ticks, which fall between frame ticks.
     const STRIP_Y = 0.35;
@@ -30,8 +29,8 @@ export default AulaChapter({
     const stripPart = (x0: number, x1: number): m.Mobject =>
       m
         .Rectangle({ width: x1 - x0, height: 0.5 })
-        .setStroke(kit.CASH, { width: 2 })
-        .setFill(kit.CASH, { opacity: 0.3 })
+        .setStroke(AUDIO, { width: 2 })
+        .setFill(AUDIO, { opacity: 0.3 })
         .moveTo([(x0 + x1) / 2, STRIP_Y + 0.25]);
     /** How far the audio of each chapter ends from its nearest frame tick, before the rounding. */
     const OFF = [-0.2, 0.2];
@@ -39,7 +38,7 @@ export default AulaChapter({
     const stripRight = stripPart(x(SPLIT), 6 + (OFF[1] ?? 0));
     /** The strip as one piece, until the chapters split it. */
     const strip = stripPart(-6, 6);
-    const stripName = label("narration", kit.CASH, 20).nextTo(strip, m.UP, { buff: 0.15 }).alignTo(strip, m.LEFT);
+    const stripName = label("narration", AUDIO, 20).nextTo(strip, m.UP, { buff: 0.15 }).alignTo(strip, m.LEFT);
     /** Each word: its frame tick and its offset from it, in steps (under one half, so the tick is the nearest). */
     const WORDS: [number, number][] = [
       [1, 0.3],
@@ -53,26 +52,26 @@ export default AulaChapter({
     const words = WORDS.map(([i, off]) => ({ tick: i, mob: wordTick(x(i) + off * STEP, STRIP_Y + 0.05, 0.4) }));
     /** How far the second chapter drops below the first, to show its own start. */
     const DROP = 1.7;
-    const rightBase = m.Line([x(SPLIT), Y], [x(20), Y]).setStroke(kit.DIM, { width: 2 });
-    const boundary = m.Line([x(SPLIT), Y], [x(SPLIT), STRIP_Y + 0.5 + DROP]).setStroke(kit.DIM, { width: 3 });
+    const rightBase = m.Line([x(SPLIT), Y], [x(20), Y]).setStroke(GREY, { width: 2 });
+    const boundary = m.Line([x(SPLIT), Y], [x(SPLIT), STRIP_Y + 0.5 + DROP]).setStroke(GREY, { width: 3 });
     const right = m.VGroup(
       rightBase,
       ...grid.ticks.slice(SPLIT),
       ...words.filter((w) => w.tick >= SPLIT).map((w) => w.mob),
       stripRight,
     );
-    const leftBase = m.Line([x(0), Y], [x(SPLIT), Y]).setStroke(kit.DIM, { width: 2 });
+    const leftBase = m.Line([x(0), Y], [x(SPLIT), Y]).setStroke(GREY, { width: 2 });
     /** The first chapter's last tick: its end, after its tick at SPLIT goes with the second chapter. */
-    const leftEnd = m.Line([x(SPLIT), Y], [x(SPLIT), Y + 0.3]).setStroke(kit.DIM, { width: 2.5 });
+    const leftEnd = m.Line([x(SPLIT), Y], [x(SPLIT), Y + 0.3]).setStroke(GREY, { width: 2.5 });
     /** The "0" beside the first tick of each chapter (the second one after it drops). */
     const zeros = [x(0), x(SPLIT)].map((at, k) =>
-      label("0", kit.DIM, 20).moveTo([at + 0.15, Y + 0.5 - (k === 1 ? DROP : 0)]),
+      label("0", GREY, 20).moveTo([at + 0.15, Y + 0.5 - (k === 1 ? DROP : 0)]),
     );
     /** The end of each chapter's narration, a little off its frame tick (the second one after it drops). */
     const ends = [x(SPLIT), x(20)].map((at, k) =>
       m
         .Line([at + (OFF[k] ?? 0), Y], [at + (OFF[k] ?? 0), STRIP_Y + 0.5])
-        .setStroke(kit.CASH, { width: 5 })
+        .setStroke(AUDIO, { width: 5 })
         .shift([0, k === 1 ? -DROP : 0]),
     );
     /** The first chapter's grid at full width again, for the plays of paragraph 3. */
@@ -87,59 +86,59 @@ export default AulaChapter({
     /** A bar sits inside the outline of its play, `INSET` from each side, so that two plays never read as one bar. */
     const INSET = 0.1;
     /** An amber bar in the outline from `from` to `to`, `fill` of its width full. */
-    const bar = (y: number, from: number, to: number, fill: number): m.Mobject => {
+    const bar = (y: number, from: number, to: number, fill = 1): m.Mobject => {
       const width = (x(to) - x(from) - 2 * INSET) * fill;
       return m
         .Rectangle({ width, height: 0.3 })
-        .setStroke(kit.EQUITY, { width: 0 })
-        .setFill(kit.EQUITY, { opacity: 0.85 })
+        .setStroke(VALUE, { width: 0 })
+        .setFill(VALUE, { opacity: 0.85 })
         .moveTo([x(from) + INSET + width / 2, y]);
     };
     /** The short animation keeps its length in proportion: two fifths of its share. */
     const shortBar = bar(0.2, START, MID, 2 / 5);
-    const longBar = bar(0.75, START, MID, 1);
+    const longBar = bar(0.75, START, MID);
     /** The bar of the second play, in the middle row of its own outline: not a continuation of the long bar. */
-    const secondBar = bar(0.475, MID, END, 1);
+    const secondBar = bar(0.475, MID, END);
     /** The share of one play: an amber outline over its frames, around both bars. */
     const share = (from: number, to: number): m.Mobject =>
       m
         .Rectangle({ width: x(to) - x(from), height: 1.0 })
-        .setStroke(kit.EQUITY, { width: 2.5 })
+        .setStroke(VALUE, { width: 2.5 })
         .moveTo([(x(from) + x(to)) / 2, 0.475]);
     const shares = [share(START, MID), share(MID, END)];
-    const startTick = m.Line([x(START), Y], [x(START), 1.05]).setStroke(kit.EQUITY, { width: 2.5 });
+    const startTick = m.Line([x(START), Y], [x(START), 1.05]).setStroke(VALUE, { width: 2.5 });
     /** The finish tick: thicker than the divider of the outlines, and below the ruler, so that it stands out from it. */
-    const finish = m.Line([x(MID), Y - 0.3], [x(MID), 1.05]).setStroke(kit.EQUITY, { width: 7 });
+    const finish = m.Line([x(MID), Y - 0.3], [x(MID), 1.05]).setStroke(VALUE, { width: 7 });
     /** The end of the move: its share of the say ends here, and the picture holds. */
-    const endWord = m.Line([x(END), Y], [x(END), 1.05]).setStroke(kit.EQUITY, { width: 2.5 });
+    const endWord = m.Line([x(END), Y], [x(END), 1.05]).setStroke(VALUE, { width: 2.5 });
     const nextWord = wordTick(x(NEXT_WORD), Y + 0.35, 0.5);
     /** The say of the move, from its first word to the first word of the next say: the move takes a share of it. */
     const sayBar = m
       .Rectangle({ width: x(NEXT_WORD) - x(START), height: 0.18 })
-      .setStroke(kit.CASH, { width: 2 })
-      .setFill(kit.CASH, { opacity: 0.35 })
+      .setStroke(AUDIO, { width: 2 })
+      .setFill(AUDIO, { opacity: 0.35 })
       .moveTo([(x(START) + x(NEXT_WORD)) / 2, 1.3]);
     /** A short piece of narration that starts at the next word: its tick marks that word start. */
     const nextSpeech = m
       .Rectangle({ width: 3 * STEP, height: 0.5 })
-      .setStroke(kit.CASH, { width: 2 })
-      .setFill(kit.CASH, { opacity: 0.3 })
+      .setStroke(AUDIO, { width: 2 })
+      .setFill(AUDIO, { opacity: 0.3 })
       .moveTo([x(NEXT_WORD) + 1.5 * STEP, STRIP_Y + 0.25]);
     const nextSpeechTick = wordTick(x(NEXT_WORD), STRIP_Y + 0.05, 0.4);
     const marker = m
       .Triangle()
       .scale(0.16)
       .rotate(m.PI)
-      .setStroke(kit.EQUITY, { width: 0 })
-      .setFill(kit.EQUITY, { opacity: 1 })
+      .setStroke(VALUE, { width: 0 })
+      .setFill(VALUE, { opacity: 1 })
       .moveTo([x(END), Y + 0.5]);
     const stills = Array.from({ length: NEXT_WORD - END }, (_, k) => {
       const center: m.Point = [x(END + k) + STEP / 2, Y - 0.45];
-      const edge = m.Rectangle({ width: 0.42, height: 0.3 }).setStroke(kit.DIM, { width: 2 }).moveTo(center);
+      const edge = m.Rectangle({ width: 0.42, height: 0.3 }).setStroke(GREY, { width: 2 }).moveTo(center);
       const box = m
         .Rectangle({ width: 0.22, height: 0.13 })
-        .setStroke(kit.ASSET, { width: 1.5 })
-        .setFill(kit.ASSET, { opacity: 0.35 })
+        .setStroke(PIC, { width: 1.5 })
+        .setFill(PIC, { opacity: 0.35 })
         .moveTo(center);
       return m.VGroup(edge, box);
     });

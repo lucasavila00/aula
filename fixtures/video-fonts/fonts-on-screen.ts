@@ -18,19 +18,19 @@ export default AulaChapter({
     const field = m.Underline(name);
 
     return [
-      paragraph({}, {}),
+      paragraph(),
       say`The project gives its own font files, and every text uses them.`,
       show`a serif line fades in``25%`((s) => {
         s.play(m.FadeIn(body));
       }),
 
-      paragraph({}, {}),
+      paragraph(),
       say`One family has a bold face and an italic face.`,
       show`a line with a bold word and an italic word fades in``50%`((s) => {
         s.play(m.FadeIn(styles));
       }),
 
-      paragraph({}, {}),
+      paragraph(),
       say`A setting name uses the fixed-width family of the project, and a line marks its name.`,
       show`a monospaced setting fades in and its name is underlined``50%`((s) => {
         s.play(m.FadeIn(code));

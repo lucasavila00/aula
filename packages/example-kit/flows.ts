@@ -74,7 +74,7 @@ export type StreamComponent = m.Mobject & {
  * trackers. To stop the stream, animate the trackers and remove it:
  * `s.play(stream.rate.animate.setValue(0), stream.opacity.animate.setValue(0)); s.remove(stream);`.
  * `branch(points, share)` gives a new Stream with that share of the dots. */
-export function Stream(points: m.Point[], color: m.Color, given: Partial<StreamOptions>): StreamComponent {
+export function Stream(points: m.Point[], color: m.Color, given: Partial<StreamOptions> = {}): StreamComponent {
   const opts = { ...STREAM, ...given };
   const dots = Array.from({ length: opts.dots }, () => m.Dot(m.ORIGIN, { radius: opts.radius, color }));
   const group = m.VGroup(...dots);

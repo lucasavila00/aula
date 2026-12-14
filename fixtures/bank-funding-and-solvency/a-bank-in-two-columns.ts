@@ -1,6 +1,6 @@
 import { m, AulaChapter, say, show } from "@beff/aula";
 
-import { kit, type StreamComponent } from "example-kit";
+import { kit } from "example-kit";
 import { paragraph } from "@beff/aula-method";
 
 /** The sources of the chapter: the notes of the project. */
@@ -50,9 +50,9 @@ export default AulaChapter({
     let depY: number;
     let fund: m.Mobject;
     let fundLabel: m.Mobject;
-    let inflow: StreamComponent;
+    let inflow: kit.StreamComponent;
     let interestLine: m.Mobject;
-    let interest: StreamComponent;
+    let interest: kit.StreamComponent;
     let intLabel: m.Mobject;
     let qY: number;
     let queue: m.Mobject;

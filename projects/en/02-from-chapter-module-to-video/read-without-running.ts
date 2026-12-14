@@ -2,10 +2,9 @@ import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { kit, type Tile } from "example-kit";
+import { kit } from "example-kit";
 
-const { arrow, box, engineBox, label, timelineColumn, tag } = kit.aula;
-const { CASH: AUDIO, LIAB: HOST, ASSET: TEXT } = kit;
+const { AUDIO, HOST, TEXT, arrow, box, engineBox, label, timelineColumn, tag } = kit.aula;
 
 const RUN = "packages/aula-core/src/run.ts";
 const ENGINE = "packages/aula-core/src/engine.ts";
@@ -17,8 +16,8 @@ const TEXTS = "packages/aula-video/src/chapters.ts";
 const CORE: m.Point = [-1.2, 1.0];
 
 /** One tile of the timeline column with its word lines and its socket, without its plug. */
-const tileGroup = (t: Tile): m.Mobject =>
-  m.VGroup(...[t.body, t.words, t.socket].filter((x): x is m.Mobject => x != null));
+const tileGroup = (t: kit.aula.Tile): m.Mobject =>
+  m.VGroup(...[t.body, t.words, t.socket].filter((x): x is m.Mobject => x !== undefined));
 
 /** A tile slides into the engine box and is gone. */
 const intoEngine = (g: m.Mobject): m.Animation => g.animate.moveTo(CORE).scale(0.15).setOpacity(0);
@@ -82,7 +81,7 @@ export default AulaChapter({
       top: [-5.0, 2.1],
     });
     const tiles = column.tiles.map(tileGroup);
-    const plugs = column.tiles.flatMap((t) => (t.plug == null ? [] : [t.plug]));
+    const plugs = column.tiles.flatMap((t) => (t.plug === undefined ? [] : [t.plug]));
     const pile: m.Point[] = [
       [-3.05, 0.3],
       [-2.95, 0.58],
@@ -91,9 +90,9 @@ export default AulaChapter({
     engine.group.shift(m.sub(CORE, engine.frame.getCenter()));
 
     const blocks = [textBlock([-1.2, -0.3]), textBlock([-1.2, -1.1])];
-    const textName = label("chapter text", TEXT, 22).moveTo([-1.2, -1.68]);
+    const textName = label("chapter text", TEXT).moveTo([-1.2, -1.68]);
     // Fully inside each teal block (left of centre), not clipped across its edge.
-    const tags = [tag("chapter.ts:3", 16), tag("chapter.ts:8", 16)].map((t, i) => {
+    const tags = [tag("chapter.ts:3"), tag("chapter.ts:8")].map((t, i) => {
       const block = blocks[i];
       return t.moveTo([block.getCenter()[0] - 0.35, block.getCenter()[1]]);
     });
@@ -103,7 +102,7 @@ export default AulaChapter({
     const timeline = terminal("timeline", [4.0, 0.45]);
     const check = terminal("check", [4.0, -0.75]);
     const voice = speaker([3.35, -1.8]);
-    const narrate = label("narrate", AUDIO, 22).nextTo(voice, m.RIGHT, { buff: 0.3 });
+    const narrate = label("narrate", AUDIO).nextTo(voice, m.RIGHT, { buff: 0.3 });
 
     return [
       paragraph`the text pass gives the engine every item in order and never calls a move.`({
@@ -157,12 +156,12 @@ export default AulaChapter({
       say`The script and timeline commands print this text.`,
       show`two arrows lead from the teal stack to two blue terminal boxes, script and timeline``25%`((s) => {
         s.play(m.FadeIn(script), m.FadeIn(timeline));
-        s.play(m.GrowArrow(arrow(from, left(script), kit.DIM)), m.GrowArrow(arrow(from, left(timeline), kit.DIM)));
+        s.play(m.GrowArrow(arrow(from, left(script))), m.GrowArrow(arrow(from, left(timeline))));
       }),
       say`aula check runs its text rules on the same text,`,
       show`a third arrow leads to a blue check box``25%`((s) => {
         s.play(m.FadeIn(check));
-        s.play(m.GrowArrow(arrow(from, left(check), kit.DIM)));
+        s.play(m.GrowArrow(arrow(from, left(check))));
       }),
       say`and the narration starts from it.`,
       show`a green arrow leads from the teal stack to a green speaker shape``25%`((s) => {

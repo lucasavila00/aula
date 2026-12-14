@@ -1,6 +1,6 @@
 import { m, AulaChapter, say, show } from "@beff/aula";
 
-import { kit, type BalanceSheet, type Row, type StreamComponent } from "example-kit";
+import { kit } from "example-kit";
 import { paragraph } from "@beff/aula-method";
 
 /** The sources of the chapter: the notes of the project. */
@@ -16,15 +16,15 @@ const SLABS = ["_d1", "_d2", "_d3", "_d4"];
 /** A keyed list: `[key, mobject]` pairs. */
 type Keyed = [string, m.Mobject][];
 
-const get = (items: Keyed, key: string): m.Mobject | null | undefined => {
+const get = (items: Keyed, key: string): m.Mobject | null => {
   const found = items.find(([name]) => name === key);
-  return found == null ? null : found[1];
+  return found === undefined ? null : found[1];
 };
 
 /** The mobject of `key`, which the chapter knows is in `items`. */
 const need = (items: Keyed, key: string): m.Mobject => {
   const found = get(items, key);
-  if (found == null) {
+  if (found === null) {
     throw new Error(`${key} is not in the list`);
   }
   return found;
@@ -39,7 +39,7 @@ const tidy = (chapter: m.Scene, leaving: m.Mobject[]) => {
 const shifted = (mob: m.Mobject, v: m.Point) => mob.animate.shift(v);
 
 /** Rope from the right edge of a sheet block to the left of a figure or crowd. */
-const tie = (sheet: BalanceSheet, key: string, who: m.Mobject) => {
+const tie = (sheet: kit.BalanceSheet, key: string, who: m.Mobject) => {
   const rect = sheet.block(key).submobjects[0];
   return kit.rope(
     () => rect.getRight(),
@@ -55,7 +55,7 @@ const rivalsBoxes = () =>
     kit.actor("SocGen", kit.VIOLET, 2.4, 18).moveTo([4.6, -0.05]),
   );
 
-const rivalPipes = (sheet: BalanceSheet, boxes: m.Mobject[], width: number, pull: number) =>
+const rivalPipes = (sheet: kit.BalanceSheet, boxes: m.Mobject[], width: number, pull: number) =>
   m.VGroup(
     ...boxes.map((b, i) =>
       kit.pipe(
@@ -94,7 +94,7 @@ export default AulaChapter({
     ];
 
     /** The starting liabilities `keys`, in order, then `extra`. */
-    const liab = (keys: string[], extra: Row[]) => START_LIAB.filter((r) => keys.includes(r.name)).concat(extra);
+    const liab = (keys: string[], extra: kit.Row[]) => START_LIAB.filter((r) => keys.includes(r.name)).concat(extra);
 
     /** The first three starting assets (loans and the sale slab) and `cash`. */
     const withCash = (cash: number) => START_ASSETS.slice(0, 3).concat([kit.row("cash", cash, kit.CASH)]);
@@ -132,22 +132,22 @@ export default AulaChapter({
       return [key, item];
     });
     const crowdHome = crowds.map(([, item]) => item.getCenter());
-    const makeRopes = (target: BalanceSheet) =>
+    const makeRopes = (target: kit.BalanceSheet) =>
       people.concat(crowds).map(([key, f]): [string, m.Mobject] => [key, tie(target, key, f)]);
 
     // Slabs leave with whoever pulls them while cash drops: one coupled move. Returns
     // the animations and what to remove after the move.
     const depart = (
-      target: BalanceSheet,
+      target: kit.BalanceSheet,
       tied: Keyed,
       departed: Keyed,
       keys: string[],
-      assets: Row[],
-      liabilities: Row[],
+      assets: kit.Row[],
+      liabilities: kit.Row[],
     ): [m.Animation[], m.Mobject[]] => {
       const carriers = keys
         .flatMap((key) => [get(people, key), get(crowds, key), get(tied, key)])
-        .filter((mob) => mob != null);
+        .filter((mob) => mob !== null);
       const [blocks, anims] = target.withdraw(keys, { assets, liabilities }, m.mul(m.RIGHT, 3.2), carriers);
       const children = blocks.submobjects;
       keys.forEach((key, i) => {
@@ -173,9 +173,9 @@ export default AulaChapter({
     let names: m.Mobject;
     let lines: m.Mobject;
     let shut: m.Mobject;
-    let CENTRAL: Row;
+    let CENTRAL: kit.Row;
     let feed: m.Mobject;
-    let flow: StreamComponent;
+    let flow: kit.StreamComponent;
     let full: m.Mobject;
     let missing: m.Mobject;
     let walker: m.Mobject;

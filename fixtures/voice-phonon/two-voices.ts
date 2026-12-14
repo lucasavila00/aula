@@ -18,7 +18,7 @@ export default AulaChapter({
     const long = bar(6);
 
     return [
-      paragraph({}, {}),
+      paragraph(),
       say`This narrator reads the words of each sentence, not their sounds.`,
       show`a short blue bar fades in``25%`((s) => {
         s.play(m.FadeIn(short));

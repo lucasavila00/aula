@@ -9,7 +9,7 @@ export default AulaChapter({
     const label = m.Text("Mobject", { fontSize: 48 });
     const box = m.SurroundingRectangle(label, { buff: 0.3 });
     return [
-      paragraph({}, {}),
+      paragraph(),
       say`Aula calls a thing on the screen a Mobject.`,
       show`the word Mobject writes in the centre``25%`((s) => {
         s.play(m.Write(label));
@@ -18,7 +18,7 @@ export default AulaChapter({
       show`a box grows around the word``25%`((s) => {
         s.play(m.Create(box));
       }),
-      paragraph({}, {}),
+      paragraph(),
       say`GB is Great Britain. Pronounce comes first, and here the file is 4 ${pronounce("GB", { say: "gigabytes" })}.`,
       show`the box and the word stay``25%`(() => {}),
     ];

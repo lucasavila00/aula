@@ -1,9 +1,8 @@
 import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
-import { kit } from "example-kit";
 
-import { blankNode, code, edge, label, picture, stripFrame, treeNode } from "./parts.ts";
+import { FAINT, GREY, INK, blankNode, code, edge, label, picture, stripFrame, treeNode } from "./parts.ts";
 
 const CORE = "crates/aula-core/src/lib.rs";
 const MOBJECT = "crates/aula-core/src/mobject.rs";
@@ -16,11 +15,11 @@ const MOB = "pub struct Mob(Rc<Shared>);";
 
 /** A small handle tag: a name in a grey outline. */
 function handleTag(name: string, center: m.Point): m.Mobject {
-  const words = label(name, kit.INK, 20);
+  const words = label(name, INK, 20);
   const frame = m
     .RoundedRectangle({ width: 0.62, height: 0.44, cornerRadius: 0.06 })
-    .setStroke(kit.INK, { width: 2.5 })
-    .setFill(kit.DIM, { opacity: 0.5 })
+    .setStroke(INK, { width: 2.5 })
+    .setFill(GREY, { opacity: 0.5 })
     .moveTo(center);
   return m.VGroup(frame, words.moveTo(center));
 }
@@ -29,10 +28,10 @@ function handleTag(name: string, center: m.Point): m.Mobject {
 function slot(name: string, center: m.Point): m.Mobject {
   const frame = m
     .Rectangle({ width: 1.3, height: 0.4 })
-    .setStroke(kit.DIM, { width: 2 })
-    .setFill(kit.FAINT, { opacity: 0.6 })
+    .setStroke(GREY, { width: 2 })
+    .setFill(FAINT, { opacity: 0.6 })
     .moveTo(center);
-  return m.VGroup(frame, label(name, kit.INK, 18).moveTo(center));
+  return m.VGroup(frame, label(name, INK, 18).moveTo(center));
 }
 
 export default AulaChapter({
@@ -42,29 +41,29 @@ export default AulaChapter({
     "the scene tree: a group node with leaf nodes under it, joined by grey lines, next to the teal box and label that it draws.",
   camera: "push-in",
   timeline: () => {
-    const pic = picture([3.6, 0.7], 1);
-    const group = treeNode("group", [-3.6, 1.7], 1.3);
-    const boxNode = treeNode("box", [-4.7, 0.5], 1.3);
-    const textNode = treeNode("text", [-2.5, 0.5], 1.3);
+    const pic = picture([3.6, 0.7]);
+    const group = treeNode("group", [-3.6, 1.7]);
+    const boxNode = treeNode("box", [-4.7, 0.5]);
+    const textNode = treeNode("text", [-2.5, 0.5]);
     const edges = [edge(group, boxNode), edge(group, textNode)];
     const tree = m.VGroup(...edges, group, boxNode, textNode);
-    const strip = [0, 1, 2, 3].map((i) => stripFrame([1.5 + i * 1.4, -1.5], 0));
+    const strip = [0, 1, 2, 3].map((i) => stripFrame([1.5 + i * 1.4, -1.5]));
 
     // Paragraph 2: the four slots of a node, and the letter leaves of the text node.
     const slots = ["points", "style", "children", "kind"].map((n, i) => slot(n, [-4.7, -0.3 - i * 0.5]));
-    const slotLine = m.Line([-4.7, boxNode.bottom()], [-4.7, -0.1]).setStroke(kit.DIM, { width: 2 });
+    const slotLine = m.Line([-4.7, boxNode.bottom()], [-4.7, -0.1]).setStroke(GREY, { width: 2 });
     const letters = pic.text.submobjects.map((glyph, i) => {
       const center: m.Point = [-3.25 + i * 0.5, -0.6];
       const frame = m
         .RoundedRectangle({ width: 0.42, height: 0.5, cornerRadius: 0.06 })
-        .setStroke(kit.DIM, { width: 2 })
-        .setFill(kit.FAINT, { opacity: 1 })
+        .setStroke(GREY, { width: 2 })
+        .setFill(FAINT, { opacity: 1 })
         .moveTo(center);
       const outline = glyph.copy().scale(1.2).moveTo(center);
       return {
         frame,
         outline,
-        line: m.Line([-2.5, textNode.bottom()], [center[0], frame.top()]).setStroke(kit.DIM, { width: 2 }),
+        line: m.Line([-2.5, textNode.bottom()], [center[0], frame.top()]).setStroke(GREY, { width: 2 }),
       };
     });
 
@@ -74,19 +73,19 @@ export default AulaChapter({
     const a = handleTag("a", [-6.2, 2.2]);
     const b = handleTag("b", [-6.2, 1.2]);
     const pointers = [a, b].map((t) =>
-      m.Arrow([t.right(), t.getCenter()[1]], [group.left(), group.getCenter()[1]], { buff: 0.06 }).setColor(kit.INK),
+      m.Arrow([t.right(), t.getCenter()[1]], [group.left(), group.getCenter()[1]], { buff: 0.06 }).setColor(INK),
     );
     // The copy has the same shape with no node names: its one label, copy, keeps the labels on screen few.
-    const copyGroup = blankNode([0.3, 1.7], 1.3);
+    const copyGroup = blankNode([0.3, 1.7]);
     const copyBox = blankNode([-0.6, 0.5], 1.0);
     const copyText = blankNode([1.2, 0.5], 1.0);
     const copyTree = m.VGroup(edge(copyGroup, copyBox), edge(copyGroup, copyText), copyGroup, copyBox, copyText);
-    const copyName = label("copy", kit.DIM, 20).nextTo(copyTree, m.DOWN, { buff: 0.2 });
+    const copyName = label("copy", GREY, 20).nextTo(copyTree, m.DOWN, { buff: 0.2 });
 
     // Paragraph 4: the stage.
-    const stageBar = m.Line([-6.0, -1.6], [-1.2, -1.6]).setStroke(kit.DIM, { width: 4 });
-    const stageName = label("stage", kit.DIM, 20).nextTo(stageBar, m.DOWN, { buff: 0.15 });
-    const pointer = m.Arrow([6.6, 2.1], [5.5, 0.85], { buff: 0 }).setStroke(kit.INK, { width: 6 }).setColor(kit.INK);
+    const stageBar = m.Line([-6.0, -1.6], [-1.2, -1.6]).setStroke(GREY, { width: 4 });
+    const stageName = label("stage", GREY, 20).nextTo(stageBar, m.DOWN, { buff: 0.15 });
+    const pointer = m.Arrow([6.6, 2.1], [5.5, 0.85], { buff: 0 }).setStroke(INK, { width: 6 }).setColor(INK);
 
     return [
       paragraph`every picture is a tree of nodes, and the engine must turn that tree into timed frames.`({
@@ -146,7 +145,7 @@ export default AulaChapter({
         (s) => {
           s.play(m.FadeIn(b), m.GrowArrow(pointers[1] ?? b));
           const frame = group.submobjects[0] ?? group;
-          s.play(frame.animate.setStroke(kit.INK, { width: 7 }));
+          s.play(frame.animate.setStroke(INK, { width: 7 }));
         },
       ),
       say`Copy makes a new tree.`,
@@ -172,7 +171,7 @@ export default AulaChapter({
       say`The stage lists the top-level nodes in drawing order.`,
       show`the code panel and the handle tags leave; a second top-level node, arrow, appears beside the group node; a grey stage bar appears under the tree with two slots, group then arrow, left to right; in the picture, a white arrow is drawn over the teal box, on top, because its slot is later``25%`(
         (s) => {
-          const arrowNode = treeNode("arrow", [-1.3, 1.7], 1.3);
+          const arrowNode = treeNode("arrow", [-1.3, 1.7]);
           // The handle tags have done their job: they leave with the code panel.
           s.play(
             m.FadeOut(panel),

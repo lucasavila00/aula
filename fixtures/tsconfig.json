@@ -1,7 +1,5 @@
 {
-  "extends": "../tsconfig.base.json",
-  // Chapters index their own literal arrays (`const [a, b] = sheet.blocks`): the flag would only add `!`.
-  "compilerOptions": { "noUncheckedIndexedAccess": false },
+  "extends": "../tsconfig.video.json",
   "include": ["**/*.ts"],
   "exclude": ["node_modules"]
 }

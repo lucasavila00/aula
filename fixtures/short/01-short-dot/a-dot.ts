@@ -6,7 +6,7 @@ export default AulaChapter({
   metaphor: "a dot",
   camera: "off",
   timeline: () => [
-    paragraph({}, {}),
+    paragraph(),
     say`A dot.`,
     show`a gold dot fades in at the centre``25%`((s) => {
       s.play(m.FadeIn(m.Dot(m.ORIGIN, { radius: 0.3 }).setFill("#EBB24C")));

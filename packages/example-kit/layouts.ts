@@ -52,7 +52,7 @@ export function box(text: string, color: m.Color, width: number, height: number,
 export interface ChipOptions {
   width: number;
   /** The label. `null`: none. */
-  label: string | null | undefined;
+  label: string | null;
   /** The font size of the label. */
   size: number;
   /** The fill opacity. */
@@ -68,14 +68,14 @@ const CHIP: ChipOptions = {
 
 /** A loose amount being carried: a filled rectangle `height` high (child 0), with an
  * optional INK label (child 1). */
-export function chip(height: number, color: m.Color, given: Partial<ChipOptions>): m.Mobject {
+export function chip(height: number, color: m.Color, given: Partial<ChipOptions> = {}): m.Mobject {
   const o = { ...CHIP, ...given };
   const rect = m
     .Rectangle({ width: o.width, height })
     .setStroke(color, { width: 2.0, opacity: 1.0 })
     .setFill(color, { opacity: o.opacity });
   const group = m.VGroup(rect);
-  if (o.label != null) {
+  if (o.label !== null) {
     group.add(m.Text(o.label, { fontSize: o.size, color: INK }).moveTo(rect));
   }
   return group;
@@ -112,7 +112,7 @@ const LADDER: LadderOptions = {
  * `rows` are `[name, color]` rungs, top first. Child 0 is the group of rungs, each a group
  * (rect, label).
  * Methods: mob(), rung(i), rects(), empty(i), erase(i, label, size). */
-export function Ladder(rows: readonly (readonly [string, m.Color])[], given: Partial<LadderOptions>) {
+export function Ladder(rows: readonly (readonly [string, m.Color])[], given: Partial<LadderOptions> = {}) {
   const o = { ...LADDER, ...given };
   const rungs = m
     .VGroup(
@@ -130,7 +130,7 @@ export function Ladder(rows: readonly (readonly [string, m.Color])[], given: Par
     )
     .arrange(m.DOWN, { buff: o.buff });
   const group = m.VGroup(rungs);
-  const rung = (i: number): m.Mobject => group.submobjects[0]!.submobjects[i]!;
+  const rung = (i: number): m.Mobject => group.submobjects[0].submobjects[i];
   return Object.assign(group, {
     /** The group. */
     mob() {
@@ -140,22 +140,22 @@ export function Ladder(rows: readonly (readonly [string, m.Color])[], given: Par
     rung,
     /** The rectangles of the rungs, top first: targets for blocks to morph into. */
     rects() {
-      return group.submobjects[0]!.submobjects.map((r) => r.submobjects[0]!);
+      return group.submobjects[0].submobjects.map((r) => r.submobjects[0]);
     },
     /** The rung's fill drains to a solid red outline with a faint red fill; its name
      * stays and turns red. Returns an array of Anims. */
     empty(index: number): m.Animation[] {
       const row = rung(index);
-      const rect = row.submobjects[0]!;
-      const name = row.submobjects[1]!;
+      const rect = row.submobjects[0];
+      const name = row.submobjects[1];
       return [m.FadeTransform(rect, erased(rect)), name.animate.setColor(LOSS)];
     },
     /** The rung becomes a solid red outline with a faint red fill and its name a bold
      * red `label` of `size`: the claim no longer exists. Returns an array of Anims. */
     erase(index: number, label: string, size: number): m.Animation[] {
       const row = rung(index);
-      const rect = row.submobjects[0]!;
-      const name = row.submobjects[1]!;
+      const rect = row.submobjects[0];
+      const name = row.submobjects[1];
       return [
         m.FadeTransform(rect, erased(rect)),
         m.FadeTransform(name, m.Text(label, { fontSize: size, color: LOSS, weight: m.BOLD }).moveTo(name)),

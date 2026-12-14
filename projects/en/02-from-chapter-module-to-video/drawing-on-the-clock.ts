@@ -4,8 +4,7 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { box, label, timelineColumn, segment, tick, timeLine } = kit.aula;
-const { EQUITY: CODE, LOSS: ERROR, DIM: GREY, LIAB: HOST, INK } = kit;
+const { CODE, ERROR, GREY, HOST, INK, box, label, timelineColumn, segment, tick, timeLine } = kit.aula;
 
 const RUN = "packages/aula-core/src/run.ts";
 const ENGINE = "packages/aula-core/src/engine.ts";
@@ -49,7 +48,7 @@ const fileBlock = (x0: number, x1: number, y: number, height: number): m.Mobject
     .moveTo([(x0 + x1) / 2, y]);
 
 /** An amber play bar from `x0` to `x1` under the time line. */
-const playBar = (x0: number, x1: number, color: m.Color): m.Mobject =>
+const playBar = (x0: number, x1: number, color: m.Color = CODE): m.Mobject =>
   m
     .Rectangle({ width: x1 - x0, height: 0.14 })
     .setStroke(color, { width: 0 })
@@ -95,25 +94,25 @@ export default AulaChapter({
       top: [-4.8, 2.5],
     });
     const tileGroups = column.tiles.map((t) =>
-      m.VGroup(...[t.body, t.words, t.socket, t.plug].filter((x): x is m.Mobject => x != null)),
+      m.VGroup(...[t.body, t.words, t.socket, t.plug].filter((x): x is m.Mobject => x !== undefined)),
     );
-    const plugs = column.tiles.flatMap((t) => (t.plug == null ? [] : [t.plug]));
+    const plugs = column.tiles.flatMap((t) => (t.plug === undefined ? [] : [t.plug]));
     const line = timeLine(-6.3, 6.3, LINE_Y);
-    const audio = SAYS.map((w) => segment(w.x0, w.x1, LINE_Y, 0.3));
-    const ticks = SAYS.flatMap((w) => w.words.map((x) => tick(x, LINE_Y, 0.22)));
+    const audio = SAYS.map((w) => segment(w.x0, w.x1, LINE_Y));
+    const ticks = SAYS.flatMap((w) => w.words.map((x) => tick(x, LINE_Y)));
     /** The two parts of the first move, then the one part of the second move. */
-    const parts = [playBar(SAYS[0].x0, PART_END, CODE), playBar(PART_END + BAR_GAP, QUARTER_END, CODE)] as const;
-    const last = playBar(SAYS[1].x0, LAST_END, CODE);
+    const parts = [playBar(SAYS[0].x0, PART_END), playBar(PART_END + BAR_GAP, QUARTER_END)] as const;
+    const last = playBar(SAYS[1].x0, LAST_END);
     /** The holds after each move, to the next say or to the end of the audio. */
     const holds = [
       holdLine(QUARTER_END + BAR_GAP, SAYS[1].x0 - BAR_GAP),
       holdLine(LAST_END + BAR_GAP, AUDIO_END - BAR_GAP),
     ];
     const [plug0, plug1] = plugs;
-    if (plug0 == null || plug1 == null) throw new Error("two show tiles");
+    if (plug0 === undefined || plug1 === undefined) throw new Error("two show tiles");
     const scene = fileBlock(-6.0, -5.95, SCENE_Y, 0.6);
-    const sceneName = label("scene", INK, 22).moveTo([-0.5, SCENE_Y + 0.3 + 0.27]);
-    const checkName = label("check", INK, 22);
+    const sceneName = label("scene").moveTo([-0.5, SCENE_Y + 0.3 + 0.27]);
+    const checkName = label("check");
     // Above the gap in the green audio, where no plug and no tick stands.
     const gap = m.Line([SAYS[1].x0, LINE_Y + 0.4], [SAYS[1].x0 + LONGER - 0.05, LINE_Y + 0.4]);
     const bracket = m.Brace(gap, m.UP).setColor(ERROR);
@@ -134,7 +133,7 @@ export default AulaChapter({
     const kept = lanes.flatMap((l) => l.frames.filter((_, i) => KEPT.has(i)));
     const dropped = lanes.flatMap((l) => l.frames.filter((_, i) => !KEPT.has(i)));
     const midKept = mid.frames.filter((_, i) => KEPT.has(i));
-    const keptName = label("moves, every 0.5s", INK, 22).nextTo(outlines[0] ?? line, m.UP, { buff: 0.15 });
+    const keptName = label("moves, every 0.5s").nextTo(outlines[0] ?? line, m.UP, { buff: 0.15 });
     /** A contact sheet: a grid of `cols` × `rows` frames in a file block, centered at `x`. */
     const sheetAt = (x: number, cols: number, rows: number): m.Mobject =>
       m.VGroup(
@@ -148,10 +147,10 @@ export default AulaChapter({
       );
     const sheets = [sheetAt(-2.2, 3, 3), sheetAt(2.2, 4, 4)] as const;
     const sheetNames = [
-      label("stills", INK, 22).nextTo(sheets[0], m.DOWN, { buff: 0.15 }),
-      label("motion", INK, 22).nextTo(sheets[1], m.DOWN, { buff: 0.15 }),
+      label("stills").nextTo(sheets[0], m.DOWN, { buff: 0.15 }),
+      label("motion").nextTo(sheets[1], m.DOWN, { buff: 0.15 }),
     ];
-    const reviewName = label("review", HOST, 22).nextTo(m.VGroup(...sheets), m.UP, { buff: 0.3 });
+    const reviewName = label("review", HOST).nextTo(m.VGroup(...sheets), m.UP, { buff: 0.3 });
 
     return [
       paragraph`the render pass runs each move from the first word of the say above it.`({
@@ -234,11 +233,11 @@ export default AulaChapter({
           const split = (SAYS[0].x0 + end - BAR_GAP) / 2;
           s.play(
             m.FadeOut(holds[0]),
-            m.Transform(parts[0], playBar(SAYS[0].x0, split, CODE)),
-            m.Transform(parts[1], playBar(split + BAR_GAP, end, CODE)),
+            m.Transform(parts[0], playBar(SAYS[0].x0, split)),
+            m.Transform(parts[1], playBar(split + BAR_GAP, end)),
           );
           const later = [audio[1], ...ticks.slice(SAYS[0].words.length), plug1, last, holds[1], checkName].filter(
-            (x): x is m.Mobject => x != null,
+            (x): x is m.Mobject => x !== undefined,
           );
           const longer = m
             .Rectangle({ width: AUDIO_END + LONGER + 6.0, height: 0.4 })

@@ -24,7 +24,7 @@ export default AulaChapter({
         .moveTo([-3.2 + width / 2 - 0.2, -1.7]);
 
     return [
-      paragraph({}, {}),
+      paragraph(),
       say`The board rests by the fresh shavings on the floor as the afternoon light lengthens.`,
       show`a square grows at the top and the gold dot steps right, while the blue bar stretches below``25%`((s) => {
         s.add(bar, dot);
@@ -37,7 +37,7 @@ export default AulaChapter({
         bar = grown;
       }),
 
-      paragraph({}, {}),
+      paragraph(),
       say`The handle holds the handle worn smooth while the frame stands square.`,
       show`another square appears above, the dot moves on, and the bar grows under it``25%`((s) => {
         s.play(m.GrowFromCenter(squares[1]), dot.animate.shift([0.85, 0]));
@@ -49,7 +49,7 @@ export default AulaChapter({
         bar = grown;
       }),
 
-      paragraph({}, {}),
+      paragraph(),
       say`The bench waits beside the first mark of the pencil while the room stays quiet and ready.`,
       show`a new square grows into the row while the bar reaches further right``25%`((s) => {
         s.play(m.GrowFromCenter(squares[2]), dot.animate.shift([0.85, 0]));
@@ -61,7 +61,7 @@ export default AulaChapter({
         bar = grown;
       }),
 
-      paragraph({}, {}),
+      paragraph(),
       say`The frame keeps the small parts in a tray as the afternoon light lengthens.`,
       show`a square grows at the top and the gold dot steps right, while the blue bar stretches below``25%`((s) => {
         s.play(m.GrowFromCenter(squares[3]), dot.animate.shift([0.85, 0]));
@@ -73,7 +73,7 @@ export default AulaChapter({
         bar = grown;
       }),
 
-      paragraph({}, {}),
+      paragraph(),
       say`The board keeps near the clean edge of the board while the frame stands square.`,
       show`another square appears above, the dot moves on, and the bar grows under it``25%`((s) => {
         s.play(m.GrowFromCenter(squares[4]), dot.animate.shift([0.85, 0]));
@@ -85,7 +85,7 @@ export default AulaChapter({
         bar = grown;
       }),
 
-      paragraph({}, {}),
+      paragraph(),
       say`The handle shows the corner joint of the frame while the room stays quiet and ready.`,
       show`a new square grows into the row while the bar reaches further right``25%`((s) => {
         s.play(m.GrowFromCenter(squares[5]), dot.animate.shift([0.85, 0]));

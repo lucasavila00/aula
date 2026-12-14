@@ -4,8 +4,7 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { arrow, box, engineBox, label, timelineColumn, tag } = kit.aula;
-const { DIM: GREY, LIAB: HOST, INK } = kit;
+const { GREY, HOST, INK, arrow, box, engineBox, label, timelineColumn, tag } = kit.aula;
 
 const ENGINE = "packages/aula-core/src/engine.ts";
 const CHAPTERS = "docs/agents/chapters.md";
@@ -91,13 +90,13 @@ export default AulaChapter({
       addLineNumbers: false,
       paragraphConfig: { fontSize: 16 },
     });
-    const panelName = label("chapter module", INK, 22).nextTo(panel, m.UP, { buff: 0.15 });
+    const panelName = label("chapter module").nextTo(panel, m.UP, { buff: 0.15 });
     const video = videoFrame([4.3, -0.4]);
-    const videoName = label("video", INK, 22).nextTo(video, m.UP, { buff: 0.15 });
+    const videoName = label("video").nextTo(video, m.UP, { buff: 0.15 });
     // The engine under the Node.js side: the subject of the sibling video.
     const rust = engineBox(2.4, 0.8);
     rust.group.shift(m.sub([4.3, -2.3], rust.frame.getCenter()));
-    const toVideo = arrow([panel.right() + 0.05, -0.4], [video.left() - 0.05, -0.4], GREY);
+    const toVideo = arrow([panel.right() + 0.05, -0.4], [video.left() - 0.05, -0.4]);
 
     // Paragraph 2: the project box, its index.ts, and the Node box that imports it.
     const project = box("project", GREY, { width: 3.4, height: 2.9, fill: 0 });
@@ -111,7 +110,7 @@ export default AulaChapter({
       .setFill(GREY, { opacity: 0.25 })
       .moveTo([5.2, 2.0]);
     const pkg = m.VGroup(pkgFrame, label("index.ts", INK, 20).moveTo([5.2, 2.0]));
-    const pkgArrow = arrow([5.2, 1.66], [project.frame.right() + 0.05, 0.2], GREY);
+    const pkgArrow = arrow([5.2, 1.66], [project.frame.right() + 0.05, 0.2]);
     const node = box("Node", HOST, { width: 1.8, height: 1.3, fill: 0.35 });
     node.frame.moveTo([-3.6, -0.75]);
     node.name.nextTo(node.frame, m.UP, { buff: 0.12 });
@@ -164,7 +163,7 @@ export default AulaChapter({
         (s) => {
           const [first, ...more] = chapters;
           const [firstFrame, firstName] = first?.submobjects ?? [];
-          if (first == null || firstFrame == null || firstName == null) return;
+          if (first === undefined || firstFrame === undefined || firstName === undefined) return;
           // A copy shrinks into the tile frame, so the panel keeps its shape for paragraph 3. The
           // tile's name fades in when the tile has its size.
           const ghost = panel.copy();
@@ -230,7 +229,7 @@ export default AulaChapter({
               ...column.tiles.map((t, i) => {
                 const name = names[i];
                 const enter = m.FadeIn(t.body, { shift: m.mul(m.DOWN, 0.15) });
-                return name == null ? enter : m.AnimationGroup(enter, m.FadeIn(name));
+                return name === undefined ? enter : m.AnimationGroup(enter, m.FadeIn(name));
               }),
               { lagRatio: 0.25 },
             ),
@@ -239,7 +238,7 @@ export default AulaChapter({
       ),
       say`A say item holds the next words of the narration.`,
       show`short teal lines fill each say tile, one line for each phrase``50%`((s) => {
-        const words = column.tiles.flatMap((t) => (t.words == null ? [] : [t.words]));
+        const words = column.tiles.flatMap((t) => (t.words === undefined ? [] : [t.words]));
         s.play(m.LaggedStart(...words.map((w) => m.Create(w)), { lagRatio: 0.3 }));
       }),
       paragraph`a show item holds a note, and can carry a move function.`({
@@ -248,8 +247,8 @@ export default AulaChapter({
       say`A show item holds a note, and can hold a function that changes the picture.`,
       show`each amber show tile gets an empty socket at its right; an amber plug slides into the first socket, and the first show line of the code panel gets a function``40%`(
         (s) => {
-          const sockets = column.tiles.flatMap((t) => (t.socket == null ? [] : [t.socket]));
-          const plugs = column.tiles.flatMap((t) => (t.plug == null ? [] : [t.plug]));
+          const sockets = column.tiles.flatMap((t) => (t.socket === undefined ? [] : [t.socket]));
+          const plugs = column.tiles.flatMap((t) => (t.plug === undefined ? [] : [t.plug]));
           s.play(...sockets.map((x) => m.FadeIn(x)));
           panelDone.alignTo(panel, m.LEFT).alignTo(panel, m.UP);
           s.play(

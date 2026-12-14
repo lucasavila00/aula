@@ -4,8 +4,8 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { arrow, box, engineBox, label, timelineColumn, segment, tick, timeLine } = kit.aula;
-const { VIOLET: ENGINE, ASSET: TEXT, FAINT, DIM: GREY, LIAB: HOST, INK } = kit;
+const { ENGINE, TEXT, FAINT, GREY, HOST, INK, arrow, box, engineBox, label, timelineColumn, segment, tick, timeLine } =
+  kit.aula;
 
 const SERVER = "packages/aula-cli-src/src/web/server.ts";
 const WEB = "docs/agents/web.md";
@@ -69,7 +69,7 @@ const moduleTile = (center: m.Point): m.Mobject =>
 
 /** Every part of a timeline column: the tiles, the word lines, the sockets and the plugs. */
 const columnParts = (column: ReturnType<typeof timelineColumn>): m.Mobject[] =>
-  column.tiles.flatMap((t) => [t.body, t.words, t.socket, t.plug].filter((x): x is m.Mobject => x != null));
+  column.tiles.flatMap((t) => [t.body, t.words, t.socket, t.plug].filter((x): x is m.Mobject => x !== undefined));
 
 /** A small engine box with no name, for the recap. */
 const smallEngine = (center: m.Point): m.Mobject =>
@@ -129,7 +129,7 @@ export default AulaChapter({
         .setFill(GREY, { opacity: 0 })
         .moveTo([x + segW / 2, lineY + 0.15]),
     );
-    const segs = segX.map((x) => segment(x, x + segW, lineY, 0.3));
+    const segs = segX.map((x) => segment(x, x + segW, lineY));
     const head = m.Line([-1.0, lineY - 0.15], [-1.0, lineY + 0.5]).setStroke(HOST, { width: 4 });
     const canvas = label("Canvas 2D", INK, 20).moveTo([-0.2, lineY + 0.8]);
 
@@ -168,10 +168,10 @@ export default AulaChapter({
       .moveTo([-2.6, 0.4]);
     const recapLineY = -0.6;
     const recapLine = timeLine(-1.0, 2.6, recapLineY);
-    const recapSeg = segment(-0.8, 2.4, recapLineY, 0.3);
+    const recapSeg = segment(-0.8, 2.4, recapLineY);
     const tickX = [-0.7, -0.2, 0.4, 1.0, 1.5, 2.1];
-    const ticks = tickX.map((x) => tick(x, recapLineY, 0.22));
-    const recapPlugs = recap.tiles.flatMap((t) => (t.plug == null ? [] : [t.plug]));
+    const ticks = tickX.map((x) => tick(x, recapLineY));
+    const recapPlugs = recap.tiles.flatMap((t) => (t.plug === undefined ? [] : [t.plug]));
     // The Node box of chapter 1, with no name: the recap adds no labels.
     const nodeBox = box("", HOST, { width: 1.8, height: 1.3, fill: 0.35 });
     nodeBox.frame.moveTo([4.4, 1.0]);
@@ -189,7 +189,7 @@ export default AulaChapter({
       show`three arrows run from the server to the browser, one after the other: files, changes and model``25%`((s) => {
         feeds.forEach((a, i) => {
           const name = feedNames[i];
-          if (name == null) return;
+          if (name === undefined) return;
           s.play(m.GrowArrow(a), m.FadeIn(name));
           if (i < 2) s.wait();
         });
@@ -264,7 +264,7 @@ export default AulaChapter({
       show`one chapter tile in the timeline column changes; its segment on the time line empties and fills again, and the play head stays where it was``45%`(
         (s) => {
           const seg = segs[1];
-          if (changed?.words == null || seg == null) return;
+          if (changed?.words === undefined || seg === undefined) return;
           s.play(m.FadeIn(saveName), m.FadeOut(canvas), m.Transform(changed.words, newWords));
           s.play(m.FadeOut(seg));
           s.wait();

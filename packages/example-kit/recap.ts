@@ -16,7 +16,7 @@ export interface RecapOptions {
   gap: number;
   /** Objects per column: `[2, 1]` is two stacked left and one right, and the widest object
    * of a column sets its width. `null`: one object per column. */
-  columns: number[] | null | undefined;
+  columns: number[] | null;
 }
 
 const RECAP: RecapOptions = {
@@ -31,7 +31,7 @@ const RECAP: RecapOptions = {
 function targets(where: string, items: readonly m.Mobject[], given: Partial<RecapOptions>): m.Mobject[] {
   const o = { ...RECAP, ...given };
   const n = items.length;
-  const columns = o.columns == null ? items.map(() => 1) : o.columns;
+  const columns = o.columns === null ? items.map(() => 1) : o.columns;
   const held = columns.reduce((a, c) => a + c, 0);
   if (held !== n) {
     throw new Error(
@@ -58,7 +58,7 @@ function targets(where: string, items: readonly m.Mobject[], given: Partial<Reca
   const cells: [number, number, number, number][] = [];
   let left = -o.total / 2.0;
   groups.forEach((group, gi) => {
-    const width = (room * shares[gi]!) / totalShare;
+    const width = (room * shares[gi]) / totalShare;
     const count = group.length;
     const height = (o.top - o.bottom - o.gap * (count - 1.0)) / count;
     for (let i = 0; i < group.length; i++) {
@@ -68,7 +68,7 @@ function targets(where: string, items: readonly m.Mobject[], given: Partial<Reca
     left += width + o.gap;
   });
   return items.map((mob, i) => {
-    const [width, height, x, y] = cells[i]!;
+    const [width, height, x, y] = cells[i];
     const target = mob.copy();
     const [w, h] = size(target);
     const scale = Math.min(width / Math.max(w, 1e-6), height / Math.max(h, 1e-6));
@@ -84,14 +84,14 @@ function targets(where: string, items: readonly m.Mobject[], given: Partial<Reca
  * A component reads its new scale and place from its drawing (`follower`). Play them on the first phrase of
  * the recap. `items` are Mobjects or components. At most three objects and two per column.
  */
-export function recap(items: readonly m.Mobject[], given: Partial<RecapOptions>): m.Animation[] {
-  return targets("recap", items, given).map((t, i) => m.Transform(items[i]!, t));
+export function recap(items: readonly m.Mobject[], given: Partial<RecapOptions> = {}): m.Animation[] {
+  return targets("recap", items, given).map((t, i) => m.Transform(items[i], t));
 }
 
 /** `recap` applied at once, for objects that appear already in their recap panels.
  * Same options as `recap`. */
-export function placeRecap(items: readonly m.Mobject[], given: Partial<RecapOptions>): void {
+export function placeRecap(items: readonly m.Mobject[], given: Partial<RecapOptions> = {}): void {
   targets("placeRecap", items, given).forEach((t, i) => {
-    items[i]!.become(t);
+    items[i].become(t);
   });
 }

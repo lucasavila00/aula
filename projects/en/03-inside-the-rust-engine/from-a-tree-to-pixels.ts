@@ -1,9 +1,8 @@
 import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
-import { kit } from "example-kit";
 
-import { edge, frameGrid, picture, pixelGrid, treeNode, wordTick } from "./parts.ts";
+import { AUDIO, GREY, INK, PIC, VALUE, edge, frameGrid, picture, pixelGrid, treeNode, wordTick } from "./parts.ts";
 
 /** The pixels of the teal box in the pixel grid. */
 const inside = (c: number, r: number): boolean => c >= 3 && c <= 10 && r >= 2 && r <= 6;
@@ -17,7 +16,7 @@ export default AulaChapter({
   camera: "breathe",
   timeline: () => {
     // Left: the scene tree and the teal box that it draws.
-    const group = treeNode("group", [-4.6, 1.3], 1.3);
+    const group = treeNode("group", [-4.6, 1.3]);
     const boxNode = treeNode("box", [-5.4, 0.2], 1.1);
     const textNode = treeNode("text", [-3.8, 0.2], 1.1);
     const tree = m.VGroup(edge(group, boxNode), edge(group, textNode), group, boxNode, textNode);
@@ -27,21 +26,21 @@ export default AulaChapter({
     const grid = frameGrid(-2.0, 0.5, 9, -1.1);
     const strip = m
       .Rectangle({ width: 4.0, height: 0.45 })
-      .setStroke(kit.CASH, { width: 2 })
-      .setFill(kit.CASH, { opacity: 0.35 })
+      .setStroke(AUDIO, { width: 2 })
+      .setFill(AUDIO, { opacity: 0.35 })
       .moveTo([0, 0.0]);
     const word = wordTick(grid.x(4) + 0.21, -0.2, 0.36);
 
     // Right: one lane with keyframe dots, and the pixel grid.
-    const lane = m.Line([2.6, 1.2], [6.6, 1.2]).setStroke(kit.DIM, { width: 6 });
+    const lane = m.Line([2.6, 1.2], [6.6, 1.2]).setStroke(GREY, { width: 6 });
     const dots = [0, 3, 4, 5].map((i) =>
       m
         .Dot([2.85 + i * 0.5, 1.2], { radius: 0.09 })
-        .setFill(kit.EQUITY, { opacity: 1 })
-        .setStroke(kit.EQUITY, { width: 0 }),
+        .setFill(VALUE, { opacity: 1 })
+        .setStroke(VALUE, { width: 0 }),
     );
     const pixels = pixelGrid([4.6, -1.0], 14, 9, 0.28, (c, r) =>
-      labelPixel(c, r) ? kit.INK : inside(c, r) ? kit.ASSET : "#1B222B",
+      labelPixel(c, r) ? INK : inside(c, r) ? PIC : "#1B222B",
     );
 
     return [

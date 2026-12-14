@@ -8,7 +8,7 @@ export default AulaChapter({
   timeline: () => {
     const line = m.Text("The project gives its own logo.", { fontSize: 30 });
     return [
-      paragraph({}, {}),
+      paragraph(),
       say`The project gives the kit its own logo.`,
       show`a line of text fades in``25%`((s) => {
         s.play(m.FadeIn(line));
