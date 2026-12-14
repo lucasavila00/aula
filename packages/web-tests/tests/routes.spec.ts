@@ -608,7 +608,8 @@ test("walking across a chapter boundary moves no chapter bytes over the page's t
       const bytes = bytesOf(message, seen) + bytesOf(transfer, seen);
       if (bytes === 0) return;
       tally.bytes += bytes;
-      const kind = typeof message === "object" && message != null ? String(Reflect.get(message, "kind")) : typeof message;
+      const kind =
+        typeof message === "object" && message != null ? String(Reflect.get(message, "kind")) : typeof message;
       tally.messages.push(`${direction} ${kind}: ${String(bytes)} B`);
     };
     const seenEvents = new WeakSet<Event>();
@@ -626,7 +627,8 @@ test("walking across a chapter boundary moves no chapter bytes over the page's t
           Reflect.apply(post, this, [message, transfer]);
         },
       });
-      const add: EventTarget["addEventListener"] = EventTarget.prototype.addEventListener;
+      const add: unknown = Reflect.get(EventTarget.prototype, "addEventListener");
+      if (typeof add !== "function") continue;
       Object.defineProperty(target, "addEventListener", {
         value: function addEventListener(
           this: EventTarget,
@@ -639,26 +641,29 @@ test("walking across a chapter boundary moves no chapter bytes over the page's t
         },
       });
       const handler = Object.getOwnPropertyDescriptor(target, "onmessage");
-      const setHandler = handler?.set;
-      if (handler && setHandler)
+      const setHandler: unknown = handler == null ? null : Reflect.get(handler, "set");
+      if (handler && typeof setHandler === "function")
         Object.defineProperty(target, "onmessage", {
           ...handler,
           set(this: EventTarget, listener: ((event: MessageEvent) => void) | null | undefined) {
-            setHandler.call(
-              this,
+            Reflect.apply(setHandler, this, [
               listener == null
                 ? null
                 : (event: MessageEvent) => {
                     incoming(event);
                     listener.call(this, event);
                   },
-            );
+            ]);
           },
         });
     }
   });
   await page.goto("start-here/slides/#c0");
   await settled(page, "c0");
+  // The count starts once the build is done: during the cold build the hidden player takes each
+  // chapter's scene and sound as they come, so the video plays at once. The walk measures the
+  // slides' own path.
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await page.evaluate(() => {
     Reflect.set(Reflect.get(window, "aulaBytes"), "counting", true);
   });
