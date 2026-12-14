@@ -9,5 +9,5 @@
     "rewriteRelativeImportExtensions": true
   },
   "include": ["src/*.ts", "../aula-core/src/*.ts"],
-  "exclude": ["node_modules", "../aula-core/src/**/*.test.ts", "dist"]
+  "exclude": ["node_modules", "dist"]
 }
