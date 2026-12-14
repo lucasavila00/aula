@@ -81,7 +81,7 @@ async function settingsPage(
   current = await openPage("intro/", {}, fake.outside, [], "en");
   const page = current.page;
   shown(() => {
-    page.send({ type: "kept", settings: readSettings(store) });
+    page.send({ type: "kept", settings: readSettings(store, "en") });
   });
   return { page, fake, store };
 }

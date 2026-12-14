@@ -28,7 +28,7 @@ import type { Router } from "./route.ts";
 import type { Shell } from "./shell.ts";
 import { phononFiles, readWithProgress } from "./narrator/download.ts";
 import { serveNarrator } from "./narrator/serve.ts";
-import type { SettingStore } from "./settings.ts";
+import { type SettingStore, siteStore } from "./settings.ts";
 import { voiceLoads } from "./narrator/voice-load.ts";
 import { browserPool, browserSize, phononWorkers } from "./pool/pool-browser.ts";
 import { browserTask } from "./pool/tasks.ts";
@@ -221,7 +221,9 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     // isolated, and never gets here not isolated. A failure that comes after the app starts
     // reaches the same handler as the early script's throw.
     isolationFailed: !isolated && platform.document.documentElement.hasAttribute(ISOLATION_FAIL_MARK),
-    settings: platform.localStorage,
+    // The settings of this site only (#1528): every site of the origin has its own keys. The base
+    // URL is the site root's now, before the URL changes.
+    settings: siteStore(platform.localStorage, platform.document.baseURI),
     frame: (callback) => platform.requestAnimationFrame(callback),
     audio: webAudio(
       (options) => new AudioContext(options),

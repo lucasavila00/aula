@@ -66,11 +66,12 @@ export interface VoiceChoice {
 
 /** The voice that speaks a video whose project recommends `recommended`, with the setting
  * `choice`: the picked voice, else the recommended one. No other voice ever speaks in its place:
- * a page that cannot run a voice, or a voice that fails to load, is an error (#1315). A picked
- * voice that does not speak the language of the video (#1429, #1438, #1418) is not a choice for it, so
- * the recommended voice speaks it. */
+ * a page that cannot run a voice, or a voice that fails to load, is an error (#1315). The player
+ * keeps a pick for each language and reads only a voice that speaks it (#1528), so a picked voice
+ * that does not speak the language of the video (#1429, #1438, #1418) is a bug: it throws. */
 export function effectiveVoice(recommended: Voice, choice: VoiceChoice, language: ResolvedVideo["language"]): Voice {
   const picked = choice.picked;
-  if (picked != null && !speaks(picked, language)) return recommended;
-  return picked ?? recommended;
+  if (picked == null) return recommended;
+  if (!speaks(picked, language)) throw new Error(`the picked voice ${picked} cannot speak a ${language} video`);
+  return picked;
 }

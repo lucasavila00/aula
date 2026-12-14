@@ -40,7 +40,6 @@ export default AulaChapter({
     "the right-hand column of the balance sheet split into a ladder of claims, filled from the top down by losses; then Credit Suisse's own blocks pushed, split or erased.",
   camera: "breathe",
   timeline: () => {
-    const schematic = kit.note("schematic units");
     let sheet: BalanceSheet;
     let order: [string, m.Color][];
     let targets: m.Mobject[];
@@ -97,7 +96,7 @@ export default AulaChapter({
             equityName: "_equity",
           },
         );
-        s.play(m.FadeIn(sheet), m.FadeIn(schematic));
+        s.play(m.FadeIn(sheet));
         order = [
           ["shareholders", kit.EQUITY],
           ["bondholders", kit.LIAB],
@@ -217,7 +216,7 @@ export default AulaChapter({
           buyersLabel = m.Text("buyers", { fontSize: 19, color: kit.INK }).moveTo([2.7, FLOOR - 0.3]);
           const copy = bankBlock(1.8, -0.6, 0.6);
           view = m.Text("Host's view", { fontSize: 19, color: kit.EQUITY }).nextTo(copy, m.UP, { buff: 0.15 });
-          const leaving = s.getTopLevelMobjects().filter((mob) => mob !== schematic && mob !== running);
+          const leaving = s.getTopLevelMobjects().filter((mob) => mob !== running);
           s.play(
             leaving.map((mob) => m.FadeOut(mob)),
             running.rate.animate.setValue(0),

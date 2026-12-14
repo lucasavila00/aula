@@ -7,6 +7,6 @@ export default AulaVideo({
   music: false,
   title: say`One Frame Streak`,
   theme,
-  storyboard: `A test fixture of issue #338: a cup grows by a pure scale, then morphs into a cup of another shape. Units are schematic.`,
+  storyboard: `A test fixture of issue #338: a cup grows by a pure scale, then morphs into a cup of another shape.`,
   chapters: [aCupShrinks],
 });

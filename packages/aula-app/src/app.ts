@@ -54,7 +54,8 @@ export interface Services {
   /** The page will not be cross-origin isolated and will not load again to become so (#1315,
    * src/isolation/register.ts): the app shows the error screen and plays no video. */
   isolationFailed: boolean;
-  /** The store of the player's settings (src/settings.ts, #1024): the page's `localStorage`. */
+  /** The store of the player's settings (src/settings.ts, #1024): the page's `localStorage`, for
+   * the page's site (`siteStore`). */
   settings: SettingStore;
   /** `requestAnimationFrame`: the callback gets the time of the frame, in milliseconds. */
   frame(callback: (time: number) => void): void;
@@ -175,7 +176,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   // The kept settings (#1024), read once before the first build.
   page.send({
     type: "kept",
-    settings: readSettings(services.settings),
+    settings: readSettings(services.settings, services.language),
   });
   const narrator = services.narrator(
     weights,

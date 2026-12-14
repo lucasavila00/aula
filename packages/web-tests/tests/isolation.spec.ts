@@ -144,7 +144,7 @@ test("the load again of the first visit shows no error screen, also when it stop
   // comes at once after the fetch starts: the reload stops it. Firefox and WebKit fail the fetch
   // at once, while the page still shows, and the app gets the error.
   await page.addInitScript(() => {
-    if (sessionStorage.getItem("aula-isolation-reload") != null) return;
+    if (sessionStorage.getItem("/aula-isolation-reload") != null) return;
     let reload: (() => void) | undefined | null;
     const change = Promise.withResolvers<void>();
     const container = navigator.serviceWorker;

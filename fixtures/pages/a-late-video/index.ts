@@ -9,6 +9,6 @@ export default AulaVideo({
   music: false,
   title: say`A Late Video Arrives Slowly`,
   theme,
-  storyboard: `A test fixture: a short narrated video with no music bed. Units are schematic.`,
+  storyboard: `A test fixture: a short narrated video with no music bed.`,
   chapters: [aQuietArrival, aSteadyPace, aLateFinish],
 });
