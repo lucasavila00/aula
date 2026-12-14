@@ -30,7 +30,7 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import plugin from "./lint-plugin.ts";
+import plugin from "../lint-plugin.ts";
 
 interface FakeNode {
   type: string;
@@ -675,7 +675,7 @@ test("an empty interface extending one plain name is reported; its forms with me
 
 test("the index file of a package is not reported, and a fixture index file is", () => {
   expect(declared(alias("InIndex", {}), "/repo/packages/aula-core/src/index.ts")).toEqual([]);
-  expect(declared(alias("InFixture", {}), "/repo/packages/aula-cli-src/src/fixtures/notes/index.ts")).toEqual([
+  expect(declared(alias("InFixture", {}), "/repo/packages/aula-cli-src/test/fixtures/notes/index.ts")).toEqual([
     "InFixture",
   ]);
 });

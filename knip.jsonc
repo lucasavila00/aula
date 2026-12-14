@@ -96,7 +96,9 @@
         "test/fixtures/assets/kit-src/card.js",
         "test/fixtures/assets/kit-src/missing.js",
         // The site of the web tests' offline.spec.ts: `aula site` builds it by its folder path.
-        "test/fixtures/offline-site/index.ts"
+        "test/fixtures/offline-site/index.ts",
+        // The embed-items fixture: export.test.ts encodes the folder by its path.
+        "test/fixtures/embed-items/index.ts"
       ],
       // @beff/client: the generated Beff validators (generated/, ignored by Git) import it.
       // asset-error-kit: assets.test.ts installs it in node_modules of its fixtures.

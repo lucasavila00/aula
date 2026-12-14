@@ -3,8 +3,8 @@
 // hand (`.github/workflows/stress.yml`).
 import { expect, test } from "vitest";
 
-import { CASES, draw } from "./stress-cases.ts";
-import { type Expected, type Outcome, type Point, BUDGET, pointsOf, verdict } from "./stress-verdict.ts";
+import { CASES, draw } from "../stress-cases.ts";
+import { type Expected, type Outcome, type Point, BUDGET, pointsOf, verdict } from "../stress-verdict.ts";
 
 const MIB = 1024 * 1024;
 

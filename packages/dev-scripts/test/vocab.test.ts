@@ -9,9 +9,9 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vitest";
 
-import { KOKORO_PHONEMES, KOKORO_VOCAB, TOKEN_TABLE } from "../aula-narration/src/vocab.ts";
+import { KOKORO_PHONEMES, KOKORO_VOCAB, TOKEN_TABLE } from "../../aula-narration/src/vocab.ts";
 
-const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PHONEMES_FILE = join(ROOT, "packages/aula-narration/src/kokoro-phonemes.txt");
 const TOKENIZER_FILE = join(ROOT, "packages/dev-scripts/fixtures/kokoro-tokenizer.json");
 

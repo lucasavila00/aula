@@ -455,6 +455,7 @@ export default defineConfig({
         "packages/aula-core/scripts/components-cache.ts",
         "packages/aula/scripts/*.ts",
         "packages/dev-scripts/*.ts",
+        "packages/dev-scripts/test/*.ts",
         "packages/tts-tests/scripts/*.ts",
         "packages/web-tests/playwright.config.ts",
         "packages/web-tests/build-sites.ts",

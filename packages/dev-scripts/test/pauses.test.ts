@@ -19,9 +19,9 @@ import { v8Frames } from "@beff/aula-core/run";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
 
-import { narrateScript, scriptAudio } from "../aula-narration/src/index.ts";
-import { type FsCapability, narrators } from "../aula-narration/src/node.ts";
-import { ASSETS, noDownload, PHONON_TEST_VOICE } from "./assets.ts";
+import { narrateScript, scriptAudio } from "../../aula-narration/src/index.ts";
+import { type FsCapability, narrators } from "../../aula-narration/src/node.ts";
+import { ASSETS, noDownload, PHONON_TEST_VOICE } from "../assets.ts";
 import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });

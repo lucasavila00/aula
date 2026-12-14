@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vitest";
 
-const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const WIT = path.join(ROOT, "crates/aula-wasm/wit/engine.wit");
 
 type Layer = "shell" | "core" | "userspace" | "tooling";

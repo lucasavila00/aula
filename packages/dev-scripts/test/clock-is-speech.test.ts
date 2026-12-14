@@ -23,13 +23,13 @@ import { narrationScript, words as wordsOf } from "@beff/aula-core/text";
 import { recommendedVoice, resolveVideos } from "@beff/aula-core";
 import { expect, test } from "vitest";
 
-import { joinChapter, type Speech, timeChapter, type Timing } from "../aula-narration/src/index.ts";
-import { aulaVoice, type FsCapability } from "../aula-narration/src/node.ts";
-import { ASSETS, noDownload } from "./assets.ts";
-import { texts } from "../aula-video/src/chapters.ts";
-import { host, inputsOf, loadIndex } from "../aula-video/src/node.ts";
+import { joinChapter, type Speech, timeChapter, type Timing } from "../../aula-narration/src/index.ts";
+import { aulaVoice, type FsCapability } from "../../aula-narration/src/node.ts";
+import { ASSETS, noDownload } from "../assets.ts";
+import { texts } from "../../aula-video/src/chapters.ts";
+import { host, inputsOf, loadIndex } from "../../aula-video/src/node.ts";
 
-const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 /** The download and the files of the model, as the CLI gives them. */

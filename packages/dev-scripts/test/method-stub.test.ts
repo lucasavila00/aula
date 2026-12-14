@@ -3,7 +3,7 @@
 // a video that imports one rule of the method by its name loads there too.
 import { expect, test } from "vitest";
 
-const source = (file: string): string => new URL(`../${file}`, import.meta.url).href;
+const source = (file: string): string => new URL(`../../${file}`, import.meta.url).href;
 
 test("the stub of @beff/aula-method has every rule of the package", async () => {
   const method: unknown = await import(source("aula-method/src/index.ts"));

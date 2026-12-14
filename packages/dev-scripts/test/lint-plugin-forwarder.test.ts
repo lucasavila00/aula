@@ -7,7 +7,7 @@
 // variable declarator nodes, and the messages they report.
 import { expect, test } from "vitest";
 
-import plugin from "./lint-plugin.ts";
+import plugin from "../lint-plugin.ts";
 
 const MESSAGE =
   "avoid useless function forwarders: use the called function directly instead (packages/dev-scripts/lint-plugin.ts)";

@@ -25,11 +25,11 @@ import {
   spanishPhonemizer,
   speakAulaVoice,
   timingOf,
-} from "../aula-narration/src/index.ts";
-import { words as wordsOf } from "../aula-core/src/text.ts";
-import { aulaVoiceModel } from "../aula-narration/src/aula-voice-tts.ts";
-import { aulaVoice, type FsCapability } from "../aula-narration/src/node.ts";
-import { ASSETS, noDownload } from "./assets.ts";
+} from "../../aula-narration/src/index.ts";
+import { words as wordsOf } from "../../aula-core/src/text.ts";
+import { aulaVoiceModel } from "../../aula-narration/src/aula-voice-tts.ts";
+import { aulaVoice, type FsCapability } from "../../aula-narration/src/node.ts";
+import { ASSETS, noDownload } from "../assets.ts";
 
 /** Texts as the script has them: a title, a heading, and paragraphs with
  * clauses, numbers, a question and a long sentence. The last one is longer than one model call

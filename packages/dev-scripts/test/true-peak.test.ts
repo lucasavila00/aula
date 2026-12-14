@@ -17,16 +17,16 @@ import { loadEngine } from "@beff/aula-core/run";
 import { narrationScript } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
-import { joinChapter, loadMusicBed, pickBed, type Speech } from "../aula-narration/src/index.ts";
-import { aulaVoice, type FsCapability, musicStems } from "../aula-narration/src/node.ts";
-import { ASSETS, noDownload } from "./assets.ts";
-import { texts } from "../aula-video/src/chapters.ts";
-import { exportAudio } from "../aula-video/src/export.ts";
-import { host, loadVideo } from "../aula-video/src/node.ts";
-import { loudness, truePeak } from "./loudness.ts";
-import { MUSIC_MIX } from "../aula-narration/src/music.ts";
+import { joinChapter, loadMusicBed, pickBed, type Speech } from "../../aula-narration/src/index.ts";
+import { aulaVoice, type FsCapability, musicStems } from "../../aula-narration/src/node.ts";
+import { ASSETS, noDownload } from "../assets.ts";
+import { texts } from "../../aula-video/src/chapters.ts";
+import { exportAudio } from "../../aula-video/src/export.ts";
+import { host, loadVideo } from "../../aula-video/src/node.ts";
+import { loudness, truePeak } from "../loudness.ts";
+import { MUSIC_MIX } from "../../aula-narration/src/music.ts";
 
-const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PROJECT = path.join(ROOT, "fixtures/pages/a-long-music-video");
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });

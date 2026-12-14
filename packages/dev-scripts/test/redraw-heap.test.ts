@@ -4,7 +4,7 @@ import { runInNewContext } from "node:vm";
 
 import { expect, test } from "vitest";
 
-import { draw, redrawnWave } from "./stress-cases.ts";
+import { draw, redrawnWave } from "../stress-cases.ts";
 
 setFlagsFromString("--expose-gc");
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the `gc` of `--expose-gc`

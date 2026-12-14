@@ -25,12 +25,12 @@ import { Capabilities } from "@beff/diy";
 import { estimateNarration, LEAD_MARGIN, narrationScript, TRAIL_MARGIN } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
-import { aulaVoice, type FsCapability } from "../aula-narration/src/node.ts";
-import { ASSETS, noDownload } from "./assets.ts";
-import { texts } from "../aula-video/src/chapters.ts";
-import { host, loadVideo } from "../aula-video/src/node.ts";
+import { aulaVoice, type FsCapability } from "../../aula-narration/src/node.ts";
+import { ASSETS, noDownload } from "../assets.ts";
+import { texts } from "../../aula-video/src/chapters.ts";
+import { host, loadVideo } from "../../aula-video/src/node.ts";
 
-const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 const options = {

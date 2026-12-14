@@ -27,13 +27,13 @@ import {
   speakAulaVoice,
   VOICES,
   withWaits,
-} from "../aula-narration/src/index.ts";
-import { phonemize } from "../aula-narration/src/narrator.ts";
-import { aulaVoiceModel } from "../aula-narration/src/aula-voice-tts.ts";
-import { type FsCapability, narratorParts, narrators } from "../aula-narration/src/node.ts";
-import { soundSpan } from "../aula-narration/src/pace.ts";
-import { phononLanguage, phononModel } from "../aula-narration/src/phonon.ts";
-import { ASSETS, noDownload, PHONON_TEST_VOICE } from "./assets.ts";
+} from "../../aula-narration/src/index.ts";
+import { phonemize } from "../../aula-narration/src/narrator.ts";
+import { aulaVoiceModel } from "../../aula-narration/src/aula-voice-tts.ts";
+import { type FsCapability, narratorParts, narrators } from "../../aula-narration/src/node.ts";
+import { soundSpan } from "../../aula-narration/src/pace.ts";
+import { phononLanguage, phononModel } from "../../aula-narration/src/phonon.ts";
+import { ASSETS, noDownload, PHONON_TEST_VOICE } from "../assets.ts";
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 const options = {

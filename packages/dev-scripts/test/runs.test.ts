@@ -7,7 +7,7 @@ import { AulaChapter, AulaVideo, m, paragraph, readChapter, say, show } from "@b
 import type { SayTimelineItem } from "@beff/aula-core";
 import { engineMemoryBytes } from "@beff/aula-core/run";
 
-import { caseNamed, draw, host } from "./stress-cases.ts";
+import { caseNamed, draw, host } from "../stress-cases.ts";
 import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 test("the engine memory after 20 chapters is that after 2", { timeout: 120_000 }, () => {

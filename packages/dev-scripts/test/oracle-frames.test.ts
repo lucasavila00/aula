@@ -22,11 +22,11 @@ import { OP, type SceneInfo, type SceneSampler, loadSampler, sceneInfo, sceneLay
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
-import type { FsCapability } from "../aula-narration/src/node.ts";
-import { texts } from "../aula-video/src/chapters.ts";
-import { host, inputsOf, loadIndex } from "../aula-video/src/node.ts";
+import type { FsCapability } from "../../aula-narration/src/node.ts";
+import { texts } from "../../aula-video/src/chapters.ts";
+import { host, inputsOf, loadIndex } from "../../aula-video/src/node.ts";
 
-const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, readFileSync, statSync } });
 
 /** The errors of a number of a command, by what it is. */

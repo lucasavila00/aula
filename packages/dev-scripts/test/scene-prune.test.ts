@@ -19,11 +19,11 @@ import { KIND, LAYER, SLOT, type SceneInfo, type SceneKey, sceneInfo, sceneLayer
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
-import type { FsCapability } from "../aula-narration/src/node.ts";
-import { texts } from "../aula-video/src/chapters.ts";
-import { host, loadVideo } from "../aula-video/src/node.ts";
+import type { FsCapability } from "../../aula-narration/src/node.ts";
+import { texts } from "../../aula-video/src/chapters.ts";
+import { host, loadVideo } from "../../aula-video/src/node.ts";
 
-const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, readFileSync, statSync } });
 
 /** The tracks of a shape layer: their names, their error and their count of numbers (0: the

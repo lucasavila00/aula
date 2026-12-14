@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vitest";
 
-const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 /** A clean git environment: no user or system config (and so no hooks path of another tool). */
 const ENV = {
