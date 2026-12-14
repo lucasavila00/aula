@@ -17,6 +17,8 @@
     "./sampler": "./src/sampler.ts",
     "./asset": "./src/asset.ts",
     "./page-tokens": "./src/page-tokens.ts",
+    "./mark": "./src/mark.ts",
+    "./mark.svg": "./src/mark.svg",
     "./test-inputs": "./src/test-inputs.ts"
   },
   "engines": {

@@ -5,6 +5,7 @@
 // on the default (English) strings; catalog parity across languages is checked by the
 // catalog's own suite (@beff/aula-video, ui-catalog/catalog.test.ts).
 
+import MARK from "@beff/aula-core/mark.svg?raw";
 import { fill, uiStrings } from "@beff/aula-video";
 import { expect, test } from "vitest";
 
@@ -57,11 +58,11 @@ test("a pt-BR root gets the Portuguese player, settings and splash text", () => 
     "Preparando a fala do capítulo 2… 1/3 falas",
   );
   expect(strings.splash.loadingAula).toBe("Carregando o aula…");
-  expect(splashMarkup("pt-BR")).toContain("Carregando o aula…");
-  expect(splashMarkup("pt-BR")).toContain(">Aplicativo<");
-  expect(splashMarkup("pt-BR")).not.toContain("Loading aula…");
+  expect(splashMarkup("pt-BR", MARK)).toContain("Carregando o aula…");
+  expect(splashMarkup("pt-BR", MARK)).toContain(">Aplicativo<");
+  expect(splashMarkup("pt-BR", MARK)).not.toContain("Loading aula…");
   expect(splashScript("pt-BR")).toContain("O aplicativo não carregou. Recarregue a página.");
-  expect(splashMarkup("en")).toContain("Loading aula…");
+  expect(splashMarkup("en", MARK)).toContain("Loading aula…");
   expect(splashScript("en")).toContain("The app did not load. Reload the page.");
 });
 
@@ -70,8 +71,8 @@ test("an es-419 root gets the Spanish player, settings and splash text (#1418)",
   expect(strings.controls.settings).toBe("Configuración");
   expect(strings.menu.rows.captions).toBe("Subtítulos");
   expect(fill(strings.waits.voice, { name: "aula-voice", percent: 25 })).toBe("Cargando la voz aula-voice… 25%");
-  expect(splashMarkup("es-419")).toContain("Cargando aula…");
-  expect(splashMarkup("es-419")).not.toContain("Loading aula…");
+  expect(splashMarkup("es-419", MARK)).toContain("Cargando aula…");
+  expect(splashMarkup("es-419", MARK)).not.toContain("Loading aula…");
   expect(splashScript("es-419")).toContain("La aplicación no cargó. Recarga la página.");
 });
 
