@@ -26,7 +26,6 @@ export default AulaChapter({
     "insurance as capped slots — each depositor, at each bank, in each ownership category, gets one slot with the same gold cap line; money below the line is insured (teal), money above it is uninsured (red).",
   camera: "breathe",
   timeline: () => {
-    const date = kit.dateTag("March 2023");
     let slotA: ReturnType<typeof kit.Slot>;
     let aLabel: m.Mobject;
     let balance: m.Mobject;
@@ -56,7 +55,6 @@ export default AulaChapter({
     let ties: [string, m.Mobject][];
     let lid: m.Mobject;
     let regulators: m.Mobject;
-    let closed: m.Mobject;
     let axes: m.Mobject;
     let rates: m.Mobject;
     let rateLine: m.Mobject;
@@ -70,9 +68,6 @@ export default AulaChapter({
     return [
       paragraph`the $250,000 cap applies per depositor, per bank, per ownership category.`({ sources: [NOTES] }),
       say`In March twenty twenty-three, the FDIC's standard insurance`,
-      show`the date tag sets in the corner``25%`((s) => {
-        s.play(m.FadeIn(date));
-      }),
       say`covered American deposits up to`,
       show`an empty Bank A slot appears with its $250,000 cap line``25%`((s) => {
         slotA = slot(-2.6, 1.6);
@@ -128,7 +123,6 @@ export default AulaChapter({
         // Above the red fill of the middle slot, so the label sits on the background.
         const deps = m.Text("depositors", { fontSize: 19, color: kit.LIAB }).moveTo([0.9, 3.1]);
         s.play(
-          m.FadeOut(date),
           m.FadeOut(aLabel),
           m.FadeOut(bLabel),
           m.Create(slotC),
@@ -327,25 +321,22 @@ export default AulaChapter({
         },
       ),
       say`Regulators closed it on the tenth of March. A Federal Reserve review later named`,
-      show`a violet regulator box draws a bar across the top of both columns, shutting the bank; a March 10 tag``25%`(
-        (s) => {
-          sheet.block("cash").submobjects[2].setOpacity(0); // the emptied slice's name goes with it
-          // The regulators' bar is drawn from their box across both columns, just above
-          // them: a lid shutting the bank.
-          const lidY = sheet.top("l") + 0.3;
-          lid = m
-            .Rectangle({ width: right - left + sheet.colW() + 0.4, height: 0.26 })
-            .setStroke(kit.VIOLET, { width: 4, opacity: 1 })
-            .setFill(kit.VIOLET, { opacity: 0.7 })
-            .moveTo([(left + right) / 2, lidY]);
-          regulators = kit.actor("regulators", kit.VIOLET, null, 18).nextTo(lid, m.RIGHT, { buff: 0.15 });
-          closed = kit.dateTag("March 10");
-          s.play(m.FadeIn(regulators), m.FadeIn(closed));
-          s.play(m.GrowFromEdge(lid, m.RIGHT));
-        },
-      ),
+      show`a violet regulator box draws a bar across the top of both columns, shutting the bank``25%`((s) => {
+        sheet.block("cash").submobjects[2].setOpacity(0); // the emptied slice's name goes with it
+        // The regulators' bar is drawn from their box across both columns, just above
+        // them: a lid shutting the bank.
+        const lidY = sheet.top("l") + 0.3;
+        lid = m
+          .Rectangle({ width: right - left + sheet.colW() + 0.4, height: 0.26 })
+          .setStroke(kit.VIOLET, { width: 4, opacity: 1 })
+          .setFill(kit.VIOLET, { opacity: 0.7 })
+          .moveTo([(left + right) / 2, lidY]);
+        regulators = kit.actor("regulators", kit.VIOLET, null, 18).nextTo(lid, m.RIGHT, { buff: 0.15 });
+        s.play(m.FadeIn(regulators));
+        s.play(m.GrowFromEdge(lid, m.RIGHT));
+      }),
       say`interest-rate and liquidity risks, and`,
-      show`an April 2023 tag; a small rate line climbs beside the bank, next to its emptied cash slice``25%`((s) => {
+      show`a small rate line climbs beside the bank, next to its emptied cash slice``25%`((s) => {
         s.play(m.FadeOut(regulators));
         const ax0: m.Point = [-6.3, 0.2];
         axes = m.VGroup(
@@ -361,8 +352,7 @@ export default AulaChapter({
             opacity: 1,
           }),
         );
-        const review = kit.dateTag("April 2023");
-        s.play(m.Transform(closed, review), m.FadeOut(uninsured), m.FadeIn(axes), m.FadeIn(rates), m.FadeIn(rateLine));
+        s.play(m.FadeOut(uninsured), m.FadeIn(axes), m.FadeIn(rates), m.FadeIn(rateLine));
         s.play(rate.animate.setValue(1.4));
       }),
       say`failures by management and supervisors.`,
@@ -379,9 +369,8 @@ export default AulaChapter({
         sources: [NOTES],
       }),
       say`On the twelfth of March, the authorities announced that`,
-      show`the management and supervisors boxes retire; a March 12 tag replaces April 2023``25%`((s) => {
-        const twelfth = kit.dateTag("March 12");
-        s.play(m.FadeOut(mgmt), m.FadeOut(sups), m.FadeOut(lid), m.Transform(closed, twelfth));
+      show`the management and supervisors boxes retire``25%`((s) => {
+        s.play(m.FadeOut(mgmt), m.FadeOut(sups), m.FadeOut(lid));
       }),
       say`they would protect all of its depositors, above the line as well.`,
       show`a green barrier rises over the deposit slabs still on the sheet, past the cap line; their red tops turn teal``25%`(
@@ -431,7 +420,7 @@ export default AulaChapter({
         const cap3 = m
           .Text("$250,000", { fontSize: 17, color: kit.EQUITY })
           .nextTo(others[0].capLine(), m.LEFT, { buff: 0.12 });
-        s.play(svbGroup.animate.shift(m.mul(m.LEFT, 2.5)), m.FadeOut(closed));
+        s.play(svbGroup.animate.shift(m.mul(m.LEFT, 2.5)));
         s.play(
           others.map((o) => m.Create(o)),
           held.map((h) => m.FadeIn(h)),

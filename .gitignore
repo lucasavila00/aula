@@ -26,3 +26,5 @@ packages/web-tests/site/
 /spikes
 packages/aula-core/dist
 packages/aula/package.publish.json
+# The static build of the Storybook (`pnpm build-storybook`).
+packages/aula-storybook/storybook-static/

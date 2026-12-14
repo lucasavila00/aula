@@ -371,8 +371,9 @@ test("the page lists the fixture videos; one click narrates a video and plays it
 });
 
 test("a seek into a chapter that is not drawn: its sound starts in less than 3 s, after the speeches of that chapter", async () => {
-  // A narrator that takes 300 ms for each speech.
-  speakMs = 300;
+  // A narrator that takes 150 ms for each speech. The page has at most 2 speeches in work (the
+  // narrator workers, #1517), so the speeches of the chapter take about 6 rounds: about 0.9 s.
+  speakMs = 150;
   try {
     await page.evaluate(() => {
       window.soundStarts.length = 0;
@@ -427,9 +428,9 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
     const line = `A seek to second ${to.toFixed(1)} of ${max.toFixed(1)}: the sound starts ${String(Math.round(sound))} ms after the seek.`;
     console.log(line);
     test.info().annotations.push({ type: "seek to sound", description: line });
-    // The speeches of the chapter of 300 ms each, on the workers in parallel, and its drawing:
-    // about 1 s in CI. The limit is 3 s: a seek that waits for the narration of other chapters
-    // takes much longer.
+    // The speeches of the chapter, 2 at a time, and its drawing: about 1.7 s in Firefox and 1.3 s
+    // in Chromium. The limit is 3 s: a seek that waits for the narration of other chapters (52 more
+    // speeches, 26 more rounds of 150 ms) takes about 3.9 s more.
     expect(sound).toBeLessThan(3000);
     await expect(page.getByRole("alert")).toBeHidden();
     // A click on another video while the narrator holds each speech: the player waits, and the

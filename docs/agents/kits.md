@@ -414,8 +414,6 @@ The value is a text, `{ text: "…" }` or `false`. `false` in the theme of a vid
 - **The content stays above the band.** With a notice, the [safe area](./chapters.md#safe-area) ends above the band: `toEdge` and `toCorner` take the top of the band as the bottom edge, and the rules of the method warn at content in the band (`notice-overlap`). A [clip](./chapters.md#clips-between-says) fits above the band too.
 - **One file with another text.** `aula export --notice "<text>"` gives the file that text in place of the notice of the theme ([CLI](./cli.md#export)). The MP4 has the notice in its `comment` and `copyright` tags.
 
-A notice is a visible mark. It tells a viewer that the video is not for others, but a person can crop it out of a copy. The access to a video is the job of the host that serves the site or the file.
-
 ## Lexicon
 
 A kit gives the words of its domain that the voices read badly in the `narration.lexicon` of its part, each with its reading (refer to [Narration](./narration.md#the-video-lexicon)). A video or a series adds its own words in its part: the words add up, and a word of the video replaces the same word of the kit. `example-kit` has the Manim names that the example projects use:

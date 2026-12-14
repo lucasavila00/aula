@@ -60,25 +60,36 @@ export class Splash {
   end(): void {
     if (this.ended || !this.root) return;
     this.ended = true;
-    this.root.style.setProperty("--splash-progress", "1");
-    this.root.setAttribute("data-state", "done");
+    endSplash(this.root);
   }
 
   private draw(): void {
-    const root = this.root;
-    if (!root || this.ended) return;
-    const text = status(this.state, this.strings);
-    const line = root.querySelector(".splash-status");
-    if (line && line.textContent !== text) line.textContent = text;
-    root.style.setProperty("--splash-progress", String(progress(this.state)));
-    for (const row of rows(this.state, this.strings)) this.drawRow(root, row);
+    if (!this.root || this.ended) return;
+    paintSplash(this.root, this.state, this.strings);
   }
+}
 
-  private drawRow(root: HTMLElement, row: Row): void {
-    const element = root.querySelector(`li[data-stage="${row.name}"]`);
-    if (!element) return;
-    if (element.getAttribute("data-mode") !== row.mode) element.setAttribute("data-mode", row.mode);
-    const detail = element.querySelector(".splash-detail");
-    if (detail && detail.textContent !== row.detail) detail.textContent = row.detail;
-  }
+/** Paints `state` into the splash `root` (`#splash` with the markup of markup.ts): the line above
+ * the rows, the bar and each row. It reads no clock and keeps no state, so the page and a frozen
+ * story of one state (packages/aula-storybook) paint the same DOM. */
+export function paintSplash(root: HTMLElement, state: SplashState, strings: UiStrings): void {
+  const text = status(state, strings);
+  const line = root.querySelector(".splash-status");
+  if (line && line.textContent !== text) line.textContent = text;
+  root.style.setProperty("--splash-progress", String(progress(state)));
+  for (const row of rows(state, strings)) paintRow(root, row);
+}
+
+/** Ends the splash `root`: a full bar, and it fades out (`data-state="done"`). */
+export function endSplash(root: HTMLElement): void {
+  root.style.setProperty("--splash-progress", "1");
+  root.setAttribute("data-state", "done");
+}
+
+function paintRow(root: HTMLElement, row: Row): void {
+  const element = root.querySelector(`li[data-stage="${row.name}"]`);
+  if (!element) return;
+  if (element.getAttribute("data-mode") !== row.mode) element.setAttribute("data-mode", row.mode);
+  const detail = element.querySelector(".splash-detail");
+  if (detail && detail.textContent !== row.detail) detail.textContent = row.detail;
 }

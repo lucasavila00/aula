@@ -42,6 +42,7 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   "packages/dev-scripts": "tooling",
   "packages/web-tests": "tooling",
   "packages/tts-tests": "tooling",
+  "packages/aula-storybook": "tooling",
 };
 
 /** The layers that each layer may import, besides its own package. */

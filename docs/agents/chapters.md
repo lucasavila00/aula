@@ -300,10 +300,6 @@ When its `say` takes 7 seconds, the first move takes 40% of it, 2.8 seconds, for
 
 Outside a move (the card of a kit), Manim's run times are seconds. Refer to [Run times](./api.md#run-times).
 
-## Upgrading
-
-An old video may have `show` items with no timing. Each `show` needs one. Add `` `25%` `` after every note that has none: replace ``` show`note` ``` with ``` show`note``25%` ``` and ``` show`note`((s) => { … }) ``` with ``` show`note``25%`((s) => { … }) ```. One search-and-replace on the video folder does it: find `show\`([^\`]+)\`(?!\`)` and replace with `show\`$1\`\`25%\``. The result is only a start: review each move with `aula preview` and change the share where it is wrong. Refer to [How long a move takes](#how-long-a-move-takes).
-
 ## Updaters in a move
 
 Give an updater `dt` only for motion that goes on in a hold (a flow, a spin). An object that follows other objects gets an updater without `dt`.

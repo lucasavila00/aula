@@ -59,10 +59,8 @@ export default AulaChapter({
     let ubsLabel: m.Mobject;
     let csLabel: m.Mobject;
     let buyersLabel: m.Mobject;
-    let view: m.Mobject;
     let pieces: m.Mobject;
     let level: m.Mobject;
-    let march: m.Mobject;
     let finma: m.Mobject;
     let amount: m.Mobject;
     let merged: m.Mobject;
@@ -197,7 +195,7 @@ export default AulaChapter({
       ),
       say`Before the decisive weekend,`,
       say`the host argued for breaking Credit Suisse up.`,
-      show`a row of Swiss bank blocks stands on a floor; above it, a copy of Credit Suisse tagged "Host's view" splits into pieces``25%`(
+      show`a row of Swiss bank blocks stands on a floor; above it, a copy of Credit Suisse splits into pieces``25%`(
         (s) => {
           const spec = [
             [-5.7, 1],
@@ -215,7 +213,6 @@ export default AulaChapter({
           csLabel = m.Text("Credit Suisse", { fontSize: 19, color: kit.INK }).nextTo(cs, m.DOWN, { buff: 0.12 });
           buyersLabel = m.Text("buyers", { fontSize: 19, color: kit.INK }).moveTo([2.7, FLOOR - 0.3]);
           const copy = bankBlock(1.8, -0.6, 0.6);
-          view = m.Text("Host's view", { fontSize: 19, color: kit.EQUITY }).nextTo(copy, m.UP, { buff: 0.15 });
           const leaving = s.getTopLevelMobjects().filter((mob) => mob !== running);
           s.play(
             leaving.map((mob) => m.FadeOut(mob)),
@@ -227,7 +224,6 @@ export default AulaChapter({
             m.FadeIn(csLabel),
             m.FadeIn(buyersLabel),
             m.FadeIn(copy),
-            m.FadeIn(view),
           );
           s.remove(running);
           pieces = m
@@ -261,12 +257,9 @@ export default AulaChapter({
 
       paragraph`FINMA moved the whole bank into UBS, with public money, and services continued.`({ sources: [NOTES] }),
       say`The Swiss supervisor is FINMA. On the nineteenth of March,`,
-      show`the split pieces fade; a March 19 tag; Credit Suisse stands whole in the row``25%`((s) => {
-        march = kit.dateTag("March 19");
+      show`the split pieces fade; Credit Suisse stands whole in the row``25%`((s) => {
         s.play(
-          m.FadeOut(view),
           m.FadeOut(buyersLabel),
-          m.FadeIn(march),
           m.Transform(ubs, bankBlock(2.2, -4.2, FLOOR)),
           m.Transform(buyer1, bankBlock(1, 2, FLOOR)),
           m.Transform(buyer2, bankBlock(1.1, 3.4, FLOOR)),
@@ -315,7 +308,7 @@ export default AulaChapter({
         (s) => {
           const csOut = bankBlock(1.8, -4.2, FLOOR).moveTo(m.add(ubs.getCenter(), m.mul(m.UP, 0.6)));
           s.add(csOut);
-          const gone = [pub, publicLabel, cust, march, level, ground, ubsLabel]
+          const gone = [pub, publicLabel, cust, level, ground, ubsLabel]
             .concat(banks.slice(0, 1))
             .concat(banks.slice(3));
           s.play(
