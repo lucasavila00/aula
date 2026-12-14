@@ -276,9 +276,6 @@ importers:
       '@beff/aula-video':
         specifier: workspace:*
         version: link:../aula-video
-      aula-app:
-        specifier: workspace:*
-        version: link:../aula-app
     devDependencies:
       '@storybook/react-vite':
         specifier: ^11.0.5
@@ -301,9 +298,6 @@ importers:
       storybook:
         specifier: ^11.0.5
         version: 11.0.5(@types/react@19.3.3)(prettier@2.8.8)(react@19.3.1)
-      tailwindcss:
-        specifier: ^4.3.5
-        version: 4.3.5
       vite:
         specifier: ^8.4.0
         version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)

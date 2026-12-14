@@ -7,6 +7,7 @@ import type { Preview } from "@storybook/react-vite";
 
 import { PAGE_STYLE } from "@beff/aula-core/page-tokens";
 import { SPLASH_STYLE } from "../../aula-app/src/splash/markup.ts";
+// oxlint-disable-next-line import/no-unassigned-import -- the stylesheet is imported for its effect
 import "../../aula-app/src/app.css";
 
 for (const [id, css] of [

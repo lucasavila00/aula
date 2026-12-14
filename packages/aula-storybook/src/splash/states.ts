@@ -5,13 +5,7 @@
 // file, in tenths of a MB of three digits.
 import { AULA_VOICE_WEIGHTS } from "@beff/aula-narration";
 
-import {
-  START,
-  type SplashState,
-  withEngine,
-  withVideos,
-  withVoice,
-} from "../../../aula-app/src/splash/model.ts";
+import { START, type SplashState, withEngine, withVideos, withVoice } from "../../../aula-app/src/splash/model.ts";
 
 const TOTAL = AULA_VOICE_WEIGHTS.bytes;
 const MB = 1024 * 1024;
@@ -26,10 +20,27 @@ const voiceDownloaded = withVoice(voiceDownloading, "downloaded", TOTAL, TOTAL);
 const voiceStarting = withVoice(voiceDownloaded, "start", 0, null);
 const voiceReady = withVoice(voiceStarting, "done", 0, null);
 
-/** Each state of the splash, by its name, in order. `done` is the last state, ended: the splash
+/** The names of the states of the splash, in order. `done` is the last state, ended: the splash
  * fades out. `failed` is a script of the page that did not load, before the page's script
  * started: the splash's inline script marks it (`splashScript` of markup.ts). */
-export const SPLASH_STATES = {
+export const STATE_NAMES = [
+  "start",
+  "engine downloading",
+  "engine runs the project",
+  "engine ready",
+  "videos counted",
+  "voice downloading",
+  "voice downloaded",
+  "voice starting",
+  "voice ready",
+  "done",
+  "failed",
+] as const;
+
+export type SplashStateName = (typeof STATE_NAMES)[number];
+
+/** The model's state of each state of the splash. */
+export const SPLASH_STATES: Readonly<Record<SplashStateName, SplashState>> = {
   start: START,
   "engine downloading": engineDownloading,
   "engine runs the project": engineProject,
@@ -41,8 +52,4 @@ export const SPLASH_STATES = {
   "voice ready": voiceReady,
   done: voiceReady,
   failed: START,
-} as const satisfies Record<string, SplashState>;
-
-export type SplashStateName = keyof typeof SPLASH_STATES;
-
-export const STATE_NAMES = Object.keys(SPLASH_STATES) as SplashStateName[];
+};
