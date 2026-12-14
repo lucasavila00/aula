@@ -37,7 +37,12 @@ function errors(rules: Readonly<Record<string, Setting>> | undefined, from: stri
 
 /** The React part of the web app: its recommended rule sets. */
 const REACT = {
-  files: ["packages/aula-app/src/pages/**/*.ts", "packages/aula-app/src/pages/**/*.tsx"],
+  files: [
+    "packages/aula-app/src/pages/**/*.ts",
+    "packages/aula-app/src/pages/**/*.tsx",
+    "packages/aula-app/test/pages/**/*.ts",
+    "packages/aula-app/test/pages/**/*.tsx",
+  ],
   rules: {
     ...errors(react.configs.flat.recommended.rules, "react", "react-js"),
     ...errors(react.configs.flat["jsx-runtime"].rules, "react", "react-js"),
@@ -235,7 +240,12 @@ export default defineConfig({
       },
     },
     {
-      files: ["packages/aula-app/src/**/*.ts", "packages/aula-app/src/**/*.tsx"],
+      files: [
+        "packages/aula-app/src/**/*.ts",
+        "packages/aula-app/src/**/*.tsx",
+        "packages/aula-app/test/**/*.ts",
+        "packages/aula-app/test/**/*.tsx",
+      ],
       rules: {
         "no-restricted-globals": [
           "error",
@@ -333,7 +343,7 @@ export default defineConfig({
       },
     },
     {
-      files: ["packages/aula-app/src/**/*.dom.test.ts", "packages/aula-app/src/fixtures/page.ts"],
+      files: ["packages/aula-app/test/**/*.dom.test.ts", "packages/aula-app/test/fixtures/page.ts"],
       rules: {
         "no-restricted-globals": [
           "error",
