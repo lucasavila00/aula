@@ -3,8 +3,10 @@
 // `import * as React` and as `React.<hook>`. An override that sets `no-restricted-imports` or
 // `no-restricted-properties` replaces the base setting, so the test lints a file in each place
 // that has one: the core packages and the app, a task module, the video code (a kit, a fixture
-// and a real video), and a package with the base rules only. It runs the real oxlint with the real config, in a temporary
-// copy of the layout (the config's globs are relative to its folder).
+// and a real video), and a package with the base rules only. The one exception is the file of
+// the DOM hooks of the pages (dom-effects.ts): it imports an effect hook with no ban, and a file
+// beside it still fails. The test runs the real oxlint with the real config, in a temporary copy
+// of the layout (the config's globs are relative to its folder).
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -26,6 +28,9 @@ const FILES = [
   "packages/some-package/effects.ts",
 ];
 
+/** The one file that may import an effect hook. */
+const DOM_EFFECTS = "packages/aula-app/src/pages/dom-effects.ts";
+
 const SOURCE = `import { useEffect, useInsertionEffect, useLayoutEffect } from "react";
 import * as React from "react";
 
@@ -45,7 +50,7 @@ interface Diagnostic {
 
 // The real oxlint loads the JS plugins of the config: a few seconds.
 test(
-  "each React effect hook fails the lint in every package, whatever override sets the restricted imports and properties",
+  "each React effect hook fails the lint in every package but dom-effects.ts, whatever override sets the restricted imports and properties",
   { timeout: 60_000 },
   async () => {
     await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-react-effects-"));
@@ -58,9 +63,13 @@ test(
       await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
       await fs.writeFile(path.join(root, file), SOURCE);
     }
+    await fs.writeFile(
+      path.join(root, DOM_EFFECTS),
+      'import { useLayoutEffect } from "react";\n\nexport const hook = useLayoutEffect;\n',
+    );
     const result = spawnSync(
       path.join(ROOT, "node_modules/.bin/oxlint"),
-      ["-c", "oxlint.config.ts", "-f", "json", ...FILES],
+      ["-c", "oxlint.config.ts", "-f", "json", ...FILES, DOM_EFFECTS],
       { cwd: root, encoding: "utf8" },
     );
     expect(result.status).toBe(1);
@@ -80,8 +89,11 @@ test(
       "eslint(no-restricted-properties): 'React.useInsertionEffect' is restricted from being used.",
       "eslint(no-restricted-properties): 'React.useLayoutEffect' is restricted from being used.",
     ];
-    expect(Object.fromEntries(FILES.map((file) => [file, banned(file)]))).toEqual(
-      Object.fromEntries(FILES.map((file) => [file, each])),
-    );
+    expect(Object.fromEntries([...FILES, DOM_EFFECTS].map((file) => [file, banned(file)]))).toEqual({
+      ...Object.fromEntries(FILES.map((file) => [file, each])),
+      [DOM_EFFECTS]: [],
+    });
+    // The file is linted: its other rules still report (the export of an import).
+    expect(diagnostics.some((d) => d.filename === DOM_EFFECTS)).toBe(true);
   },
 );

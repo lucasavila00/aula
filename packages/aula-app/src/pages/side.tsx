@@ -7,16 +7,16 @@
 // component selects the fields that it shows (`useSelector`).
 //
 // In the player, the panel is the one box with its own scroll. It scrolls itself (never the page)
-// to keep the current chapter, block or video in view: the ref callback of the current row
-// reveals it (#1554), as React calls it in the commit that makes the row current or shows its
-// box. The list of the article is a part of the page, but in the two columns of the wide layout (`ArticleChapters`). Each element has its look in Tailwind classes, from the
-// tokens of the page (`@theme` of app.css); the class names without a utility (`side`, `row`,
-// `playlist`…) name the parts for the tests.
+// to keep the current chapter, block or video in view (`useReveal` of dom-effects.ts). The list of
+// the article is a part of the page, but in the two columns of the wide layout (`ArticleChapters`).
+// Each element has its look in Tailwind classes, from the tokens of the page (`@theme` of
+// app.css); the class names without a utility (`side`, `row`, `playlist`…) name the parts for the
+// tests.
 
 import { Link, useMatches, useRouter, useRouterState } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
-import { Fragment, type KeyboardEvent, type ReactNode, type Ref, useCallback } from "react";
+import { Fragment, type KeyboardEvent, type ReactNode, type Ref, useRef } from "react";
 
 import {
   chapterLabel,
@@ -37,17 +37,8 @@ import { clock } from "../timeline.ts";
 import { diagnosticText } from "../build/protocol.ts";
 import { isTabKey, type ListPanel, TABS } from "../ui/state.ts";
 import { useShell } from "./context.ts";
+import { useReveal } from "./dom-effects.ts";
 import type { ViewData } from "./router.ts";
-
-/** Scrolls `box` (a panel or the list of the playlist box: a box with its own scroll) to show
- * `row`. The page never scrolls for it. A box that does not show does not scroll. */
-function reveal(box: HTMLElement | null | undefined, row: HTMLElement | null | undefined): void {
-  if (!row || !box || box.scrollHeight <= box.clientHeight) return;
-  const shown = box.getBoundingClientRect();
-  const at = row.getBoundingClientRect();
-  if (at.top < shown.top) box.scrollTop -= shown.top - at.top;
-  else if (at.bottom > shown.bottom) box.scrollTop += at.bottom - shown.bottom;
-}
 
 /** The view of the URL, its video and its data: the route that matches last has them (router.ts). */
 function shownView(leaf: { params: object; loaderData?: ViewData | undefined | null } | undefined | null): {
@@ -152,10 +143,14 @@ function VideoItems({
   videos: readonly Video[];
   chosen: string | null | undefined;
   view: ViewName;
-  currentRef: (row: HTMLElement | null | undefined) => void;
+  currentRef: { current: HTMLElement | null | undefined };
 }) {
   const shell = useShell();
   const many = videos.length > 1;
+  /** Keeps the row of the chosen video. */
+  const keep = (element: HTMLElement | null | undefined): void => {
+    currentRef.current = element;
+  };
   return items.map((item) => {
     if (item.kind === "section") {
       const Heading = item.depth === 0 ? "h3" : item.depth === 1 ? "h4" : "h5";
@@ -194,7 +189,7 @@ function VideoItems({
         {view === "video" ? (
           <button
             type="button"
-            ref={chosen ? currentRef : undefined}
+            ref={chosen ? keep : undefined}
             className={ROW}
             data-id={video.id}
             aria-label={label}
@@ -211,7 +206,7 @@ function VideoItems({
             to={routeOf(video.views.includes(view) ? view : "video")}
             params={{ video: video.id }}
             activeOptions={EXACT}
-            ref={chosen ? currentRef : undefined}
+            ref={chosen ? keep : undefined}
             className={ROW}
             data-id={video.id}
             aria-label={label}
@@ -284,14 +279,10 @@ function Playlist({ view, meta }: { view: ViewName; meta: string }) {
     (ui) => ({ playlist: ui.playlist, manyVideos: ui.manyVideos }),
     { compare: shallow },
   );
-  // The list opens on the current video: the callback changes when the list opens, so React calls
-  // it again with the same row.
-  const currentRef = useCallback(
-    (row: HTMLElement | null | undefined) => {
-      if (row && playlist) reveal(row.closest<HTMLElement>("#panel-videos"), row);
-    },
-    [playlist],
-  );
+  const listRef = useRef<HTMLElement>(null);
+  const currentRef = useRef<HTMLElement>(null);
+  // The list opens on the current video.
+  useReveal(listRef, currentRef, playlist);
   const listed = videos ?? [];
   return (
     <div
@@ -318,6 +309,7 @@ function Playlist({ view, meta }: { view: ViewName; meta: string }) {
         </svg>
       </button>
       <section
+        ref={listRef}
         className="playlist-list max-h-(--aula-playlist-height) overflow-y-auto overscroll-contain border-t border-page-line py-aula-1 focus-visible:-outline-offset-2"
         id="panel-videos"
         aria-label={shell.strings.side.videos}
@@ -484,24 +476,21 @@ function blockStarts(transcript: readonly Transcribed[]): number[] {
 /** The Transcript panel (#1202): the text of every chapter, the block at the position marked. */
 function Transcript(props: { hidden: boolean }) {
   const shell = useShell();
+  const panel = useRef<HTMLDivElement>(null);
+  const cue = useRef<HTMLParagraphElement>(null);
   const { transcript, block, word } = useSelector(
     shell.side,
     (side) => ({ transcript: side.transcript, block: side.current.block, word: side.current.word }),
     { compare: shallow },
   );
-  // The panel follows the block at the position (only its paragraph gets the ref), and shows it at
-  // once when its tab is selected (the callback changes with `hidden`).
+  // The panel follows the block at the position, and shows it at once when its tab is selected.
   const { hidden } = props;
-  const cue = useCallback(
-    (paragraph: HTMLParagraphElement | null | undefined) => {
-      if (paragraph && !hidden) reveal(paragraph.closest<HTMLElement>("#panel-transcript"), paragraph);
-    },
-    [hidden],
-  );
+  useReveal(panel, cue, hidden || block < 0 ? null : block);
   const keys = chapterKeys(transcript);
   const starts = blockStarts(transcript);
   return (
     <div
+      ref={panel}
       className={`${PANEL} transcript px-aula-2 pt-0 pb-end-12`}
       role="tabpanel"
       id="panel-transcript"
@@ -537,14 +526,11 @@ const tabNames = (strings: Shell["strings"]): Record<ListPanel, string> => ({
 function Tabs() {
   const shell = useShell();
   const tab = useSelector(shell.ui, (ui) => ui.tab);
-  // The panel follows the chapter at the position (only its row gets the ref), and shows it at
-  // once when its tab is selected (the callback changes with `tab`).
-  const row = useCallback(
-    (button: HTMLButtonElement | null | undefined) => {
-      if (button && tab === "chapters") reveal(button.closest<HTMLElement>("#panel-chapters"), button);
-    },
-    [tab],
-  );
+  const chapter = useSelector(shell.side, (side) => side.current.chapter);
+  const chapters = useRef<HTMLDivElement>(null);
+  const row = useRef<HTMLButtonElement>(null);
+  // The panel follows the chapter at the position, and shows it at once when its tab is selected.
+  useReveal(chapters, row, tab !== "chapters" || chapter < 0 ? null : chapter);
   const key = (event: KeyboardEvent, at: ListPanel): void => {
     const { key: pressed } = event;
     if (!isTabKey(pressed)) return;
@@ -582,6 +568,7 @@ function Tabs() {
         ))}
       </div>
       <div
+        ref={chapters}
         className={`${PANEL} pb-end-2`}
         role="tabpanel"
         id="panel-chapters"

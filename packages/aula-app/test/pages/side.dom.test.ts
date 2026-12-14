@@ -394,7 +394,7 @@ const at = (now: number, duration: number, chapter: number): Moment => ({
   making: null,
 });
 
-test("the Chapters panel scrolls itself to the current chapter (its row's ref callback, #1554), and does not while the Transcript tab shows", async () => {
+test("the Chapters panel scrolls itself to the current chapter (useReveal, #1554), and does not while the Transcript tab shows", async () => {
   open = await openPage("intro/", {}, undefined, [], "en");
   const { page } = open;
   shown(() => {
@@ -428,7 +428,7 @@ test("the Chapters panel scrolls itself to the current chapter (its row's ref ca
   expect(panel.scrollTop).toBe(350);
 });
 
-test("the Transcript panel follows the block at the position (its paragraph's ref callback, #1554), and shows it at once when its tab is selected", async () => {
+test("the Transcript panel follows the block at the position (useReveal, #1554), and shows it at once when its tab is selected", async () => {
   open = await openPage("intro/", {}, undefined, [], "en");
   const { page } = open;
   const blocks = Array.from({ length: 8 }, (_, index) => ({
@@ -465,7 +465,7 @@ test("the Transcript panel follows the block at the position (its paragraph's re
   expect(panel.scrollTop).toBe(300);
 });
 
-test("the list of the playlist box opens on the chosen video (its row's ref callback, #1554)", async () => {
+test("the list of the playlist box opens on the chosen video (useReveal, #1554)", async () => {
   open = await openPage("intro/", {}, undefined, [], "en");
   const { page } = open;
   const many: Video[] = Array.from({ length: 8 }, (_, index) => ({

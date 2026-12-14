@@ -1,4 +1,4 @@
-// The frozen splash of the Storybook (src/splash/splash-frame.tsx): its ref callback paints the
+// The frozen splash of the Storybook (src/splash/splash-frame.tsx): its plain ref callback paints the
 // state when it mounts, and again when the state or the language changes (#1554).
 import { createElement } from "react";
 import { flushSync } from "react-dom";

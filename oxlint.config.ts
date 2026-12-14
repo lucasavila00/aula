@@ -35,12 +35,14 @@ function errors(rules: Readonly<Record<string, Setting>> | undefined, from: stri
   );
 }
 
-/** No React effects anywhere (#1554): they run late, run twice and depend on the order of
- * renders. The DOM work they did is a ref callback, an event handler, or the shell's work after
- * the state changes. An override that sets `no-restricted-imports` or `no-restricted-properties`
- * replaces the base setting, so each one carries these too. */
+/** No React effects (#1554): they run late, run twice and depend on the order of renders. The work
+ * goes in an event handler, or in the shell after the state changes. The DOM work that React
+ * cannot do with props (a native dialog, the scroll of a box) is two hooks in one file,
+ * packages/aula-app/src/pages/dom-effects.ts, the one file whose override allows them. An override
+ * that sets `no-restricted-imports` or `no-restricted-properties` replaces the base setting, so
+ * each one carries these too. */
 const NO_REACT_EFFECTS_MESSAGE =
-  "No React effects (#1554): use a ref callback, an event handler, or the shell after the state changes.";
+  "No React effects (#1554): do the work in an event handler or in the shell after the state changes. A DOM hook goes in packages/aula-app/src/pages/dom-effects.ts. Do not give a ref callback a dependency list.";
 const NO_REACT_EFFECTS = {
   name: "react",
   importNames: ["useEffect", "useLayoutEffect", "useInsertionEffect"],
@@ -51,6 +53,14 @@ const NO_REACT_EFFECT_PROPERTIES = ["useEffect", "useLayoutEffect", "useInsertio
   property,
   message: NO_REACT_EFFECTS_MESSAGE,
 }));
+
+/** The core never imports the framework: the restricted imports of the core packages and the app. */
+const NO_AULA_METHOD_MESSAGE =
+  "The core never imports the framework (@beff/aula-method): dependencies go project -> framework -> core.";
+const NO_AULA_METHOD = { name: "@beff/aula-method", message: NO_AULA_METHOD_MESSAGE };
+const NO_AULA_METHOD_PATTERNS = [
+  { group: ["**/aula-method/**", "@beff/aula-method/*"], message: NO_AULA_METHOD_MESSAGE },
+];
 
 /** The React part of the web app: its recommended rule sets. */
 const REACT = {
@@ -535,23 +545,18 @@ export default defineConfig({
         "no-restricted-imports": [
           "error",
           {
-            paths: [
-              NO_REACT_EFFECTS,
-              {
-                name: "@beff/aula-method",
-                message:
-                  "The core never imports the framework (@beff/aula-method): dependencies go project -> framework -> core.",
-              },
-            ],
-            patterns: [
-              {
-                group: ["**/aula-method/**", "@beff/aula-method/*"],
-                message:
-                  "The core never imports the framework (@beff/aula-method): dependencies go project -> framework -> core.",
-              },
-            ],
+            paths: [NO_REACT_EFFECTS, NO_AULA_METHOD],
+            patterns: NO_AULA_METHOD_PATTERNS,
           },
         ],
+      },
+    },
+    // The one file with React effects (#1554): the DOM hooks of the pages. It keeps the other
+    // restricted imports of the app.
+    {
+      files: ["packages/aula-app/src/pages/dom-effects.ts"],
+      rules: {
+        "no-restricted-imports": ["error", { paths: [NO_AULA_METHOD], patterns: NO_AULA_METHOD_PATTERNS }],
       },
     },
     {

@@ -10,7 +10,7 @@
 // after React commits the render that shows the panel or the dialog.
 
 import { useSelector } from "@tanstack/react-store";
-import { type ReactNode, useCallback } from "react";
+import { type ReactNode, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 
 import {
@@ -48,6 +48,7 @@ import {
   type UiState,
 } from "../ui/state.ts";
 import { useShell } from "./context.ts";
+import { useDialog } from "./dom-effects.ts";
 import { type Pauses, fill, type UiStrings } from "@beff/aula-video";
 
 /** A row whose submenu is a group of options. */
@@ -587,16 +588,6 @@ function VoiceRow({
   );
 }
 
-/** Opens the native `dialog` when `open` (modal: the rest of the page is inert while it shows),
- * and closes it when not. The ref callback of each dialog calls it with its `open`: React calls the
- * callback in the commit, and again when `open` changes (#1554). It does nothing when the dialog is
- * already so. */
-function showDialog(dialog: HTMLDialogElement | null | undefined, open: boolean): void {
-  if (dialog == null) return;
-  if (open && !dialog.open) dialog.showModal();
-  else if (!open && dialog.open) dialog.close();
-}
-
 /** The React props of a native `dialog` that call `closed` when the browser closes it (Escape,
  * or a programmatic close from the state, which the state then ignores) and on a click on the
  * dialog itself (its backdrop). */
@@ -622,13 +613,8 @@ function VoicesDialog({
   send: (event: UiEvent) => void;
   strings: UiStrings;
 }) {
-  const open = state.dialog;
-  const ref = useCallback(
-    (dialog: HTMLDialogElement | null | undefined) => {
-      showDialog(dialog, open);
-    },
-    [open],
-  );
+  const ref = useRef<HTMLDialogElement>(null);
+  useDialog(ref, state.dialog);
   const recommended = state.videoValues.narrator;
   const current = state.settings.narrator._tag === "video" ? "" : state.settings.narrator.value;
   const sections: ReactNode[] = [];
@@ -723,12 +709,8 @@ function InfoDialog({
   send: (event: UiEvent) => void;
   strings: UiStrings;
 }) {
-  const ref = useCallback(
-    (dialog: HTMLDialogElement | null | undefined) => {
-      showDialog(dialog, open);
-    },
-    [open],
-  );
+  const ref = useRef<HTMLDialogElement>(null);
+  useDialog(ref, open);
   return (
     <dialog
       ref={ref}
@@ -772,8 +754,8 @@ function InfoDialog({
 }
 
 /** The settings menu and its dialogs, in the player box. The shell moves the focus where the UI
- * state asks (`focusPlayer` of view.ts), after the commit that shows it (the dialog's ref callback
- * opens it first). */
+ * state asks (`focusPlayer` of view.ts), after the commit that shows it (the dialog's
+ * `useDialog` opens it first). */
 export function PlayerDialogs() {
   const shell = useShell();
   const state = useSelector(shell.ui, (ui) => ui, {

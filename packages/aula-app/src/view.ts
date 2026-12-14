@@ -54,7 +54,7 @@ function focusOn(element: HTMLElement | null | undefined, target: FocusTarget): 
  * of the menu, the current voice of the dialog of the voices, or the first item of the context
  * menu. The UI state asks for it right after it sets the new state, in the event that changed it:
  * `flushSync` commits React's render of that state first (the menu or the dialog that shows, which
- * its ref callback opens), so the element is in the DOM. */
+ * `useDialog` of pages/dom-effects.ts opens), so the element is in the DOM. */
 export function focusPlayer(player: HTMLElement, target: FocusTarget): void {
   flushSync(() => undefined);
   if (target === "settings") focusOn(player.querySelector<HTMLElement>(".settings-button"), target);
