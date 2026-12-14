@@ -66,8 +66,10 @@ test("a chapter of the article moves to its section and puts its hash in the URL
 
 /** Opens the article of start-here in a window of `size`, scrolls it by `by` px with the wheel
  * over `over`, and checks that the page moved, then that Back from the player gives the article
- * back at its scroll. The click on "Video" must not scroll the page first (a click on a link out of
- * view scrolls to it, and Back then gives that scroll back): the link is in view at the scroll. */
+ * back at its scroll. The click on "Video" must not scroll the page first, or Back gives that
+ * scroll back: it is a click event on the link, not Playwright's click, whose retry after an
+ * "element is not stable" check scrolls the link into view with a forced alignment (it moved the
+ * page 96 px in Firefox, and the article then came back at that place). */
 async function backKeepsScroll(
   page: Page,
   size: { width: number; height: number },
@@ -76,6 +78,11 @@ async function backKeepsScroll(
 ): Promise<void> {
   await page.setViewportSize(size);
   await page.goto("start-here/article/");
+  // A cold load: the article shows nothing until the engine has started and built the video
+  // (article.tsx), which takes several seconds (more on a loaded CI runner). The splash ends when
+  // the article attaches, so its end is the article's readiness, bounded as each cold start of
+  // these tests is (playback.spec.ts).
+  await expect(page.locator("#splash")).toBeHidden({ timeout: 60_000 });
   const title = page.getByRole("heading", { level: 1 });
   await expect(title).toHaveText("Start Here");
   const top = async (): Promise<number> => (await title.boundingBox())?.y ?? Number.NaN;
@@ -93,8 +100,7 @@ async function backKeepsScroll(
     .toBe(true);
   const scrolled = await top();
   const video = views(page).getByRole("link", { name: "Video" });
-  await expect(video).toBeInViewport({ ratio: 1 });
-  await video.click();
+  await video.dispatchEvent("click");
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/`);
   await page.goBack();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/article/`);
