@@ -116,8 +116,8 @@ test("the text scene of a slide has the words and no shadow (#1262, #1311)", asy
 });
 
 /** The longest paragraph of "Bitcoin and Centralized Digital Money" (354 characters): longer
- * than the longest paragraph of the real videos in `projects/` today (256 characters), so it
- * stands for them here (#1349); the build measures each video's own paragraphs itself. */
+ * than the paragraphs of the videos of this repository today, so it
+ * stands for the longest case here (#1349); the build measures each video's own paragraphs itself. */
 const LONGEST =
   "It could also take tax out of every payment. Rick's example was a bill he already pays under today's system: Zoom, fifteen thousand six hundred and fifty-four pesos. On top came four thousand four hundred and fifteen pesos of tax on spending in dollars, and five thousand one hundred and fifty-one of income-tax withholding. About sixty-one percent more.";
 

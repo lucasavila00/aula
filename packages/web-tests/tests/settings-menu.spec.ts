@@ -8,7 +8,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 import { press } from "../controls.ts";
 
 // The settings menu of the player keeps each row on one line (#1026), on the isolated page of
-// `aula web examples`, which runs every voice. The narrator is a fake that answers at once, so CI
+// `aula web fixtures`, which runs every voice. The narrator is a fake that answers at once, so CI
 // downloads no model. The page opens on its first video, whose project recommends aula-voice. The
 // values of the rows come from a kept setting: the values, their names and their tooltips are
 // tested with no browser (src/ui/ of aula-app, #1049). Only the layout needs a browser.

@@ -1139,9 +1139,9 @@ test("the controls hide while the video plays, and show when it does not; the ce
 
 test("the title of the site is the name of the series in the header of the playlist box", () => {
   shown(() => {
-    page.siteTitle("Examples");
+    page.siteTitle("Fixtures");
   });
-  expect(series().querySelector(".series-name")?.textContent).toBe("Examples");
+  expect(series().querySelector(".series-name")?.textContent).toBe("Fixtures");
 });
 
 test("the tabs: Chapters at the start; a click selects a tab and shows only its panel; Left, Right, Home and End select and move the focus, and do not seek; the tab stays after a change of video", () => {

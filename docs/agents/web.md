@@ -10,8 +10,8 @@ The web app builds and plays the videos of a folder in the browser: the video or
 
 ```bash
 pnpm aula web .
-pnpm aula web examples --port 8080
-pnpm aula web examples --host 0.0.0.0 --port 4173
+pnpm aula web fixtures --port 8080
+pnpm aula web fixtures --host 0.0.0.0 --port 4173
 ```
 
 - `--port <port>` sets the port. The default is a free port.
@@ -130,7 +130,7 @@ The root is the folder argument. Point `aula web` and `aula site` at the folder 
 
 ## Draft videos
 
-A draft is a video that is not complete: `AulaVideo({ draft: true, … })`. `aula check`, `aula web` and `aula site` skip each draft of the root `index.ts` unless you pass `--include-drafts`. For each draft that they skip, they print one line: `skipping <id> because it is a draft (pass --include-drafts to check it)`. If the page still has a draft's id selected (a stale tab or an old choice), it shows "This video is not in the list" and keeps running. Examples named `*-draft` (animatics in the docs) are finished fixtures. They are not drafts. They have no `draft: true`.
+A draft is a video that is not complete: `AulaVideo({ draft: true, … })`. `aula check`, `aula web` and `aula site` skip each draft of the root `index.ts` unless you pass `--include-drafts`. For each draft that they skip, they print one line: `skipping <id> because it is a draft (pass --include-drafts to check it)`. If the page still has a draft's id selected (a stale tab or an old choice), it shows "This video is not in the list" and keeps running. Fixtures named `*-draft` (animatics in the docs) are finished fixtures. They are not drafts. They have no `draft: true`.
 
 The page accepts some TypeScript that Node does not run. `aula check` and CI are the authority on what a chapter can contain.
 
@@ -222,11 +222,11 @@ A narrator can use WebAssembly threads only in a cross-origin isolated page (`cr
 
 ## A site
 
-`aula site <folder> <out>` makes a website of a video or a series, as plain files, for any static host ([`site`](./cli.md#site)). The public website is one: the Pages workflow runs `aula site projects/` on each push to `main`, so the page lists the videos of `projects/index.ts`, in the [order of its `videos`](#the-order-of-the-videos). A new real video is on the page after it is added to `projects/index.ts`. The examples of `examples/` are not on the page.
+`aula site <folder> <out>` makes a website of a video or a series, as plain files, for any static host ([`site`](./cli.md#site)). The public website is one: the Pages workflow runs `aula site projects/` on each push to `main`, so the page lists the videos of `projects/index.ts`, in the [order of its `videos`](#the-order-of-the-videos). A new real video is on the page after it is added to `projects/index.ts`. The fixtures of `fixtures/` are not on the page.
 
 Only the output folder as a whole is the output. Its files and names can change (for example #956 moved the narrator weight file and the stems to their hosts). Deploy or host that folder; do not depend on a particular file name inside it. The page title is the title of the root `index.ts`. With `--base`, the command sets the `<base>` of the page. No raw `.ts` source tree is copied.
 
-The browser bundles no code. `aula site` bundles the workspace once in Node with the same helper as `aula web` and builds the same video list for the same folder (`site.test.ts` checks it for `examples/series/`). The page opens the site at start, renders the sidebar, and chooses the first video, paused at 0:00.
+The browser bundles no code. `aula site` bundles the workspace once in Node with the same helper as `aula web` and builds the same video list for the same folder (`site.test.ts` checks it for `fixtures/series/`). The page opens the site at start, renders the sidebar, and chooses the first video, paused at 0:00.
 
 Each video has its own URL: `<site>/<video>/`, where `<video>` is the id of the video. aula never makes, changes or redirects an id: the author keeps the URL of a video stable. `aula site` writes `<out>/<video>/index.html` for each video, and `<out>/<video>/article/index.html` for its article. Each is the same app page, with a `<base href>` at the site root (`../`, `../../`, or the `--base` path), so it works under any base path on any static host, with no server rewrite. The router of the app reads the path of the URL under the site root; `<path>/index.html` is the same place as `<path>/`, and the router changes the URL to `<path>/`. The hash of a URL is never a route: it is a section of the article or a slide of the slides (`#c<n>`, `#c<n>p<m>`). Its `<title>` and `og:title` are the title of the video, and its `og:description` is the first paragraph of the video, so a link in a chat shows the name of the video.
 

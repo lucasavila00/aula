@@ -9,10 +9,10 @@ import { test, videosTab } from "../test.ts";
 import { expect } from "@playwright/test";
 import { HOSTED_WEIGHTS, isHosted, serveHosts } from "../hosts.ts";
 import { fastNarrators } from "../fast-narrator.ts";
-import { EXAMPLES_SITE, ISOLATION_SITE } from "../sites.ts";
+import { FIXTURES_SITE, ISOLATION_SITE } from "../sites.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
-// Cross-origin isolation (#933) on the site of the examples, served with no isolation headers, as
+// Cross-origin isolation (#933) on the site of the fixtures, served with no isolation headers, as
 // GitHub Pages does (ISOLATION_SITE, playwright.config.ts): the other preview servers send the
 // headers, as `aula web` does. The page registers the service worker `isolation.js`, which adds
 // the headers, and loads again one time. When the page cannot be isolated, it shows the error
@@ -282,7 +282,7 @@ test("while videos with an embed clip and an m.Image play, each request of the p
         bytes: [...new Uint8Array(await response.arrayBuffer())],
       };
     }, file);
-    const whole = await readFile(join(EXAMPLES_SITE, file));
+    const whole = await readFile(join(FIXTURES_SITE, file));
     expect(answer.status).toBe(206);
     expect(answer.range).toBe(`bytes 100-199/${String(whole.length)}`);
     expect(answer.bytes).toEqual([...whole.subarray(100, 200)]);

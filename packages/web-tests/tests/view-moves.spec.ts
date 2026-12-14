@@ -6,7 +6,7 @@ import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { press } from "../controls.ts";
 
-// The moves between the videos and their views on the examples site (#1281): the page is one app,
+// The moves between the videos and their views on the fixtures site (#1281): the page is one app,
 // so the player keeps its place and its build across the views, and a hidden player (another view)
 // holds no wake lock and paints nothing, and paints at its size when it shows again. A fake
 // narrator speaks silence at once (fast-narrator.ts).

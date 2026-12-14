@@ -5,7 +5,7 @@ import { expect } from "@playwright/test";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { press } from "../controls.ts";
 
-// The speed of the player (#1151), on the site of the examples: the Speed row of the settings menu,
+// The speed of the player (#1151), on the site of the fixtures: the Speed row of the settings menu,
 // the kept setting, and a video at 2×. A fake narrator speaks each word as a tone of 220 Hz (at
 // once, so the player never waits for it), and an audio worklet records what the page plays. At
 // 2× the time of the video goes 2 seconds for each second of the audio clock, and the tone keeps
@@ -23,7 +23,7 @@ declare global {
   }
 }
 
-/** A video of the examples with no music. */
+/** A video of the fixtures with no music. */
 const VIDEO = "Bank Funding and Solvency";
 
 /** The tone of the fake narrator. */

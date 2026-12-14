@@ -8,9 +8,9 @@ import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { profileContext } from "../profile.ts";
-import { PROJECTS_SITE } from "../sites.ts";
+import { PAGES_SITE } from "../sites.ts";
 
-const ASSETS = join(PROJECTS_SITE, "assets");
+const ASSETS = join(PAGES_SITE, "assets");
 
 // The worker of the pool of the Pages build: the entry chunk `assets/<id>/pool-worker.js`. The
 // pool posts a task as soon as the worker says that it is ready, but a page or a test can post

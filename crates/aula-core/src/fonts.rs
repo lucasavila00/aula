@@ -604,14 +604,14 @@ pub(crate) mod tests {
     use super::*;
 
     pub(crate) static SERIF: &[u8] =
-        include_bytes!("../../../examples/video-fonts/fonts/NotoSerif-Regular.ttf");
+        include_bytes!("../../../fixtures/video-fonts/fonts/NotoSerif-Regular.ttf");
     /// Noto Serif Bold at 2048 units per em (the other faces have 1000).
     pub(crate) static SERIF_BOLD: &[u8] =
-        include_bytes!("../../../examples/video-fonts/fonts/NotoSerif-Bold.ttf");
+        include_bytes!("../../../fixtures/video-fonts/fonts/NotoSerif-Bold.ttf");
     pub(crate) static SERIF_ITALIC: &[u8] =
-        include_bytes!("../../../examples/video-fonts/fonts/NotoSerif-Italic.ttf");
+        include_bytes!("../../../fixtures/video-fonts/fonts/NotoSerif-Italic.ttf");
     pub(crate) static SANS_MONO: &[u8] =
-        include_bytes!("../../../examples/video-fonts/fonts/NotoSansMono-Regular.ttf");
+        include_bytes!("../../../fixtures/video-fonts/fonts/NotoSansMono-Regular.ttf");
     /// JetBrains Mono, the variable file (a `wght` axis from 100 to 800), printable ASCII.
     static VARIABLE: &[u8] = include_bytes!("../fonts/test/JetBrainsMono-Variable-subset.ttf");
 
@@ -629,8 +629,8 @@ pub(crate) mod tests {
         file("Serif", Some(weight), italic, bytes)
     }
 
-    /// Sets the fonts of the example project: Serif for body and heading, Mono for mono.
-    pub(crate) fn example_fonts() -> Vec<String> {
+    /// Sets the fonts of the fixture project: Serif for body and heading, Mono for mono.
+    pub(crate) fn fixture_fonts() -> Vec<String> {
         let role = |family: &str, weight| RoleFont { family: family.into(), weight };
         set_fonts(
             vec![
@@ -788,7 +788,7 @@ pub(crate) mod tests {
     /// family has reaches a built-in face.
     #[test]
     fn project_roles_never_reach_a_builtin_face() {
-        assert_eq!(example_fonts(), Vec::<String>::new());
+        assert_eq!(fixture_fonts(), Vec::<String>::new());
         without_builtin_faces(|| {
             for role in [Role::Body, Role::Heading, Role::Mono] {
                 for font in [None, Some("Monospace")] {
@@ -940,10 +940,10 @@ pub(crate) mod tests {
     fn the_set_of_fonts_has_an_identity() {
         set_fonts(vec![], Defaults::default());
         assert_eq!(fonts_id(), 0);
-        assert_eq!(example_fonts(), Vec::<String>::new());
+        assert_eq!(fixture_fonts(), Vec::<String>::new());
         let a = fonts_id();
         assert_ne!(a, 0);
-        assert_eq!(example_fonts(), Vec::<String>::new());
+        assert_eq!(fixture_fonts(), Vec::<String>::new());
         assert_eq!(fonts_id(), a);
         set_fonts(vec![], Defaults::default());
         assert_eq!(fonts_id(), 0);

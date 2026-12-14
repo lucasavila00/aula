@@ -568,11 +568,11 @@ test.skipIf(!media && process.env["CI"] == null)(
 
 const near = (a: number | undefined | null, b: number): boolean => Math.abs((a ?? 999) - b) <= 12;
 
-/** A video with the embed items of examples/embed-clip and a short say between two clips. */
+/** A video with the embed items of fixtures/embed-clip and a short say between two clips. */
 const EMBED_ITEMS = fileURLToPath(new URL("./fixtures/embed-items", import.meta.url));
 
 /** The seconds (every quarter) where the pixel of the frame of `file` at the centre of row `y`
- * (the centre of the frame by default) is the green of the pictures of `examples/embed-clip`
+ * (the centre of the frame by default) is the green of the pictures of `fixtures/embed-clip`
  * (RGB 45, 106, 79, within the rounding of the encoder). */
 async function greenSeconds(
   capabilities: Capabilities<FsCapability | SpawnCapability>,
@@ -623,7 +623,7 @@ test.skipIf(!media && process.env["CI"] == null)(
         render: testRender(2),
       }),
     );
-    // The embed rows of examples/embed-clip, with short says and no animation.
+    // The embed rows of fixtures/embed-clip, with short says and no animation.
     const example = await loadVideo(capabilities, ROOT, EMBED_ITEMS, []);
     const file = path.join(temp, "out", "embed.mp4");
     expect(await exportVideo(capabilities, ROOT, example, file, undefined, VIDEO)).toBe(true);
@@ -712,7 +712,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       }),
     );
     // The clip is a WAV sound at 48 kHz: a tone at 16 kHz with the amplitude 0.5, for 1 second.
-    const example = await loadVideo(capabilities, ROOT, path.join(ROOT, "examples/embed-top-band"), []);
+    const example = await loadVideo(capabilities, ROOT, path.join(ROOT, "fixtures/embed-top-band"), []);
     const file = path.join(temp, "embed.mp4");
     expect(await exportVideo(capabilities, ROOT, example, file, undefined, VIDEO)).toBe(true);
     const rate = 48_000;

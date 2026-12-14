@@ -2,9 +2,10 @@
 // second, with the set pause between two sentences. The web app shows it as the length of a
 // chapter only before the narrator loads (packages/aula-video/src/videos.ts), so it must stay
 // near the narrator's real clock. The narrator changes with each release of aula-voice, and this
-// test checks the rate again on each run: it times each paragraph of projects/ with the pinned
-// narrator (`time`, the clock of the cue), and fails when the estimate of all the paragraphs is
-// more than 2 % from the narrator's clock. The full pass is English: the estimate's formula is
+// test checks the rate again on each run: it times each paragraph of
+// `fixtures/bank-funding-and-solvency` (the fixture written as a real video's paragraphs are) with
+// the pinned narrator (`time`, the clock of the cue), and fails when the estimate of all the
+// paragraphs is more than 2 % from the narrator's clock. The full pass is English: the estimate's formula is
 // generic, and the rate of each other language (pt-BR, es-419) is pinned as a constant in
 // `estimate.test.ts` of aula-cli-src, with no model run. When it fails, set `CHARS_PER_SECOND`
 // (crates/aula-video/src/narration.rs) to the rate of the sound that it prints: the characters
@@ -15,7 +16,7 @@
 // It reads the weight file from the models folder and never downloads (fetch-assets.ts puts the
 // release files there). `pnpm test` runs it with the narration tests, after fetch-assets.ts.
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,14 +41,14 @@ const options = {
   downloadTried: () => undefined,
 };
 
-/** The project folders of projects/. */
-const projects = (): string[] =>
-  readdirSync(path.join(ROOT, "projects"), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && existsSync(path.join(ROOT, "projects", entry.name, "index.ts")))
-    .map((entry) => path.join(ROOT, "projects", entry.name));
+// The one folder: the bank fixture, whose paragraphs are written as a real video's are (the
+// simpler sentences of the other fixtures speak faster characters a second, and would measure
+// the words, not the rate).
+const FOLDERS: readonly string[] = ["bank-funding-and-solvency"];
+const projects = (): string[] => FOLDERS.map((name) => path.join(ROOT, "fixtures", name));
 
 test(
-  "the estimate of the paragraphs of projects/ is within 2 % of the narrator's clock",
+  "the estimate of the paragraphs of the fixture videos is within 2 % of the narrator's clock",
   { timeout: 1_200_000 },
   async () => {
     const narrator = aulaVoice(capabilities, options, "en");

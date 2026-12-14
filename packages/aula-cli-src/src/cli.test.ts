@@ -165,20 +165,20 @@ describe("aula CLI", () => {
   test("aula web: required folder, port and host (127.0.0.1 by default); . is the current folder", () => {
     expect(() => web([])).toThrow("missing <folder>");
     expect(web(["."])).toEqual({ root: "/work", port: 0, host: "127.0.0.1", includeDrafts: false });
-    expect(web(["examples", "--port", "8080"])).toEqual({
-      root: "/work/examples",
+    expect(web(["fixtures", "--port", "8080"])).toEqual({
+      root: "/work/fixtures",
       port: 8080,
       host: "127.0.0.1",
       includeDrafts: false,
     });
-    expect(web(["examples", "--host", "0.0.0.0", "--port", "4173", "--include-drafts"])).toEqual({
-      root: "/work/examples",
+    expect(web(["fixtures", "--host", "0.0.0.0", "--port", "4173", "--include-drafts"])).toEqual({
+      root: "/work/fixtures",
       port: 4173,
       host: "0.0.0.0",
       includeDrafts: true,
     });
     expect(() => web(["a", "b"])).toThrow("unexpected argument b");
-    expect(() => web(["examples", "--title", "x"])).toThrow("unknown option --title");
+    expect(() => web(["fixtures", "--title", "x"])).toThrow("unknown option --title");
   });
 
   test(". works as the folder for check and web", () => {
@@ -255,9 +255,9 @@ describe("aula CLI", () => {
     "a closed output pipe does not stop a command: it runs to the end, with no error",
     { timeout: 60_000 },
     async () => {
-      // As `aula timeline examples --video first-video | head -0`: the reader closes stdout before the first line.
+      // As `aula timeline fixtures --video first-video | head -0`: the reader closes stdout before the first line.
       const cli = fileURLToPath(new URL("cli.ts", import.meta.url));
-      const child = spawn("node", [cli, "timeline", "examples", "--video", "first-video"], {
+      const child = spawn("node", [cli, "timeline", "fixtures", "--video", "first-video"], {
         cwd: fileURLToPath(new URL("../../..", import.meta.url)),
         stdio: ["ignore", "pipe", "pipe"],
       });

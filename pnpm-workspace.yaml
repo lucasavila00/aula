@@ -1,5 +1,5 @@
 packages:
   - packages/*
   - projects
-  - examples
-  - examples/kit-logo/logo-kit
+  - fixtures
+  - fixtures/kit-logo/logo-kit

@@ -1,7 +1,7 @@
 // The `not-root` refusal (#1427): a folder that an `aula.json` does not declare as its root
 // is refused before anything runs, with the command that selects its video on the declared
 // root (`--video <id>`); the root itself, and a folder with no `aula.json` above it, run as
-// before. `examples/aula.json` and `projects/aula.json` declare their folders.
+// before. `fixtures/aula.json` and `fixtures/pages/aula.json` declare their folders.
 import { mkdir, writeFile } from "node:fs/promises";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -34,74 +34,80 @@ async function refused(cwd: string, command: CommandName, folder: string, argv: 
 }
 
 test("a video folder under a declared root is refused with the plan's message, before anything runs", async () => {
-  expect(await refused(ROOT, "check", "examples/first-video", ["examples/first-video"])).toEqual([
+  expect(await refused(ROOT, "check", "fixtures/first-video", ["fixtures/first-video"])).toEqual([
     expect.objectContaining({
       severity: "error",
       code: "not-root",
       message:
-        "examples/first-video is not the root that examples/aula.json declares: run aula check examples --video first-video",
+        "fixtures/first-video is not the root that fixtures/aula.json declares: run aula check fixtures --video first-video",
     }),
   ]);
 });
 
 test("the command line's --video is kept, and chapters stay after it", async () => {
-  const [diagnostic] = await refused(ROOT, "timeline", "examples/first-video", [
-    "examples/first-video",
+  const [diagnostic] = await refused(ROOT, "timeline", "fixtures/first-video", [
+    "fixtures/first-video",
     "double-the-side",
     "--video",
     "first-video",
   ]);
   expect(diagnostic?.message).toBe(
-    "examples/first-video is not the root that examples/aula.json declares: run aula timeline examples --video first-video double-the-side",
+    "fixtures/first-video is not the root that fixtures/aula.json declares: run aula timeline fixtures --video first-video double-the-side",
   );
 });
 
 test("preview keeps its output folder before --video, and its chapters after", async () => {
-  const [diagnostic] = await refused(ROOT, "preview", "examples/first-video", [
-    "examples/first-video",
+  const [diagnostic] = await refused(ROOT, "preview", "fixtures/first-video", [
+    "fixtures/first-video",
     "out",
     "double-the-side",
   ]);
   expect(diagnostic?.message).toBe(
-    "examples/first-video is not the root that examples/aula.json declares: run aula preview examples out --video first-video double-the-side",
+    "fixtures/first-video is not the root that fixtures/aula.json declares: run aula preview fixtures out --video first-video double-the-side",
   );
 });
 
 test("a series that is not the root gives no --video: its videos are not one", async () => {
-  const [diagnostic] = await refused(ROOT, "check", "examples/short", ["examples/short"]);
+  const [diagnostic] = await refused(ROOT, "check", "fixtures/short", ["fixtures/short"]);
   expect(diagnostic?.message).toBe(
-    "examples/short is not the root that examples/aula.json declares: run aula check examples",
+    "fixtures/short is not the root that fixtures/aula.json declares: run aula check fixtures",
   );
 });
 
 test("the declared roots themselves pass, each one", async () => {
   await expect(
-    refuseNotRoot(capabilities, ROOT, "check", path.join(ROOT, "examples"), parseArgs("check", ["examples"])),
+    refuseNotRoot(capabilities, ROOT, "check", path.join(ROOT, "fixtures"), parseArgs("check", ["fixtures"])),
   ).resolves.toBeUndefined();
   await expect(
-    refuseNotRoot(capabilities, ROOT, "check", path.join(ROOT, "projects"), parseArgs("check", ["projects"])),
+    refuseNotRoot(
+      capabilities,
+      ROOT,
+      "check",
+      path.join(ROOT, "fixtures/pages"),
+      parseArgs("check", ["fixtures/pages"]),
+    ),
   ).resolves.toBeUndefined();
   // The nested series with its own aula.json is its own root (the nearest file wins).
   await expect(
-    refuseNotRoot(capabilities, ROOT, "check", path.join(ROOT, "examples/kit-logo"), parseArgs("check", ["x"])),
+    refuseNotRoot(capabilities, ROOT, "check", path.join(ROOT, "fixtures/kit-logo"), parseArgs("check", ["x"])),
   ).resolves.toBeUndefined();
-  // examples/series is its own root too (the web tests build its site by spawning `aula site`).
+  // fixtures/series is its own root too (the web tests build its site by spawning `aula site`).
   await expect(
-    refuseNotRoot(capabilities, ROOT, "check", path.join(ROOT, "examples/series"), parseArgs("check", ["x"])),
+    refuseNotRoot(capabilities, ROOT, "check", path.join(ROOT, "fixtures/series"), parseArgs("check", ["x"])),
   ).resolves.toBeUndefined();
 });
 
-test("a video folder under examples/series is refused toward examples/series, its nearest root", async () => {
-  const [diagnostic] = await refused(ROOT, "check", "examples/series/01-start-here", ["examples/series/01-start-here"]);
+test("a video folder under fixtures/series is refused toward fixtures/series, its nearest root", async () => {
+  const [diagnostic] = await refused(ROOT, "check", "fixtures/series/01-start-here", ["fixtures/series/01-start-here"]);
   expect(diagnostic?.message).toBe(
-    "examples/series/01-start-here is not the root that examples/series/aula.json declares: run aula check examples/series --video start-here",
+    "fixtures/series/01-start-here is not the root that fixtures/series/aula.json declares: run aula check fixtures/series --video start-here",
   );
 });
 
-test("a folder under examples/kit-logo is refused toward kit-logo, its nearest root", async () => {
-  const [diagnostic] = await refused(ROOT, "check", "examples/kit-logo/talk", ["examples/kit-logo/talk"]);
+test("a folder under fixtures/kit-logo is refused toward kit-logo, its nearest root", async () => {
+  const [diagnostic] = await refused(ROOT, "check", "fixtures/kit-logo/talk", ["fixtures/kit-logo/talk"]);
   expect(diagnostic?.message).toBe(
-    "examples/kit-logo/talk is not the root that examples/kit-logo/aula.json declares: run aula check examples/kit-logo --video talk",
+    "fixtures/kit-logo/talk is not the root that fixtures/kit-logo/aula.json declares: run aula check fixtures/kit-logo --video talk",
   );
 });
 
@@ -119,7 +125,7 @@ test("a folder with no aula.json above it runs as before", async () => {
 
 test("the pt-BR and es-419 roots pass, and a language other than en, pt-BR and es-419 is bad-aula-json naming aula.json", async () => {
   // The declared pt-BR (#1429) and es-419 (#1418) roots themselves pass.
-  for (const folder of ["examples/language-pt-br", "examples/language-es"]) {
+  for (const folder of ["fixtures/language-pt-br", "fixtures/language-es"]) {
     await expect(
       refuseNotRoot(capabilities, ROOT, "check", path.join(ROOT, folder), parseArgs("check", [folder])),
     ).resolves.toBeUndefined();

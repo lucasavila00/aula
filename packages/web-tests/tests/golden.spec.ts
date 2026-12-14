@@ -11,7 +11,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 
 // The golden frames of the web player (#925): the frames of
 // packages/aula-cli-src/src/fixtures/golden-frames/frames.json, shown by the player of the site of
-// the examples, with the fast narrator (fast-narrator.ts): word i of a cue starts at 0.3·i
+// the fixtures, with the fast narrator (fast-narrator.ts): word i of a cue starts at 0.3·i
 // seconds, so the clock of each chapter is the clock of the export's golden frames
 // (packages/aula-cli-src/src/golden-frames.test.ts). Nothing depends on the time of the run, on
 // audio or on the fonts of the machine: the scene has its own glyphs, and the page is paused at

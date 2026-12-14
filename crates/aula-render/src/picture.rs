@@ -315,7 +315,7 @@ mod tests {
 
     /// The SVG fixture of `m.Image`: 80×40, a linear gradient from #7b2ff7 to #00d4ff across, and
     /// a white circle with a black stroke in the middle.
-    const LOGO: &[u8] = include_bytes!("../../../examples/image-scene/pictures/logo.svg");
+    const LOGO: &[u8] = include_bytes!("../../../fixtures/image-scene/pictures/logo.svg");
 
     /// The luminance steps between neighbours on row `y` of a `w` pixels wide frame: the largest.
     fn sharpest(frame: &[u8], w: usize, y: usize) -> u32 {
@@ -474,7 +474,7 @@ mod tests {
         .to_bytes()
     }
 
-    const DIAGRAM: &[u8] = include_bytes!("../../../examples/image-scene/pictures/diagram.svg");
+    const DIAGRAM: &[u8] = include_bytes!("../../../fixtures/image-scene/pictures/diagram.svg");
 
     #[test]
     fn a_picture_that_moves_turns_fades_and_zooms_is_made_into_a_texture_once() {

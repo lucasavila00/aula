@@ -1,6 +1,6 @@
 // A file is an ES import (#1127): `import logo from "./logo.svg"` starts at the folder of the file
 // that has the import. These tests run the fixtures of fixtures/assets/ and the example
-// examples/kit-logo on the host of Node (`aula check`, `aula preview`, `aula export`) and check
+// fixtures/kit-logo on the host of Node (`aula check`, `aula preview`, `aula export`) and check
 // what each run draws, plays and reports: the bytes of the pictures in the scene, the paths of the
 // clips, and the place of each error.
 import { createHash } from "node:crypto";
@@ -76,7 +76,7 @@ const example = (folder: string): Promise<ResolvedVideo> =>
 
 /** The video `id` of the series of an example folder, with the fields that its series gives, as
  * `aula check <folder> --video <id>` loads it. */
-async function exampleVideo(folder: string, id: string): Promise<ResolvedVideo> {
+async function fixtureVideo(folder: string, id: string): Promise<ResolvedVideo> {
   const root = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder), [], [], undefined);
   const found = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos.find(
     (each) => each.id === id,
@@ -110,25 +110,25 @@ describe("the title card (#922)", () => {
 });
 
 describe("a kit ships its files", () => {
-  const KIT = "examples/kit-logo/logo-kit/brand/logo.svg";
+  const KIT = "fixtures/kit-logo/logo-kit/brand/logo.svg";
 
   test("the title card and a chapter card draw the file of the kit, not the project's file with the same path", async () => {
-    // The series examples/kit-logo gives `talk` the card and the fonts of the kit.
-    const talk = await exampleVideo("examples/kit-logo", "talk");
+    // The series fixtures/kit-logo gives `talk` the card and the fonts of the kit.
+    const talk = await fixtureVideo("fixtures/kit-logo", "talk");
     expect(checkFonts(talk, { host: disk })).toEqual([]);
     for (const index of [0, 1]) {
       expect(errors(talk, index), `chapter ${String(index)}`).toEqual([]);
       expect(pictures(talk, index), `chapter ${String(index)}`).toEqual([fileSha(KIT)]);
     }
-    expect(fileSha("examples/kit-logo/talk/brand/logo.svg")).not.toEqual(fileSha(KIT));
+    expect(fileSha("fixtures/kit-logo/talk/brand/logo.svg")).not.toEqual(fileSha(KIT));
   });
 
   test("a project replaces the file of the kit with a file that it imports", async () => {
-    const own = await exampleVideo("examples/kit-logo", "own-logo");
+    const own = await fixtureVideo("fixtures/kit-logo", "own-logo");
     for (const index of [0, 1]) {
       expect(errors(own, index), `chapter ${String(index)}`).toEqual([]);
       expect(pictures(own, index), `chapter ${String(index)}`).toEqual([
-        fileSha("examples/kit-logo/own-logo/brand/logo.svg"),
+        fileSha("fixtures/kit-logo/own-logo/brand/logo.svg"),
       ]);
     }
   });
@@ -381,11 +381,11 @@ const glyphs = (project: ResolvedVideo, family: string): number[][] =>
 
 describe("fonts", () => {
   test("a font that a kit imports draws the text in its family", async () => {
-    const talk = await exampleVideo("examples/kit-logo", "talk");
-    const fonts = await example("examples/video-fonts");
-    // The kit's file is a copy of the mono file of examples/video-fonts.
-    expect(fileSha("examples/kit-logo/logo-kit/fonts/NotoSansMono-Regular.ttf")).toEqual(
-      fileSha("examples/video-fonts/fonts/NotoSansMono-Regular.ttf"),
+    const talk = await fixtureVideo("fixtures/kit-logo", "talk");
+    const fonts = await example("fixtures/video-fonts");
+    // The kit's file is a copy of the mono file of fixtures/video-fonts.
+    expect(fileSha("fixtures/kit-logo/logo-kit/fonts/NotoSansMono-Regular.ttf")).toEqual(
+      fileSha("fixtures/video-fonts/fonts/NotoSansMono-Regular.ttf"),
     );
     const kit = glyphs(talk, "Logo Mono");
     expect(kit).toEqual(glyphs(fonts, "Noto Sans Mono"));

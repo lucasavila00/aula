@@ -34,13 +34,13 @@ const speak = (words: readonly string[]): Speech => {
 /** Fake stems: one loop of 1 s for each instrument, each a different constant. */
 const stems = MUSIC_LIBRARY.instruments.map((_, i) => new Int16Array(RATE).fill(1000 * (i + 1)));
 
-/** The build of examples/two-columns with music, and each cue that the narrator was asked for. */
+/** The build of fixtures/two-columns with music, and each cue that the narrator was asked for. */
 async function build() {
   const loaded = await loadVideo(
     capabilities,
     (url) => import(url),
     ROOT,
-    path.join(ROOT, "examples/two-columns"),
+    path.join(ROOT, "fixtures/two-columns"),
     [],
     [],
     undefined,

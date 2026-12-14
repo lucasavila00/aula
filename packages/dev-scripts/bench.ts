@@ -1,5 +1,5 @@
 // `pnpm bench [<folder>]`: one measurement of each, on the folder of one video (default:
-// examples/bank-funding-and-solvency, the largest example):
+// fixtures/bank-funding-and-solvency, the largest example):
 // - `aula check`;
 // - the scene build of the watch path (`aula web`): the app's project load (the esbuild bundle of
 //   the project module), the script, and `renderChapter` for every chapter, in this
@@ -60,7 +60,7 @@ async function folders(folder: string): Promise<string[]> {
 }
 
 /** The video of a bench with no folder: the largest example, named by its folder. */
-const DEFAULT_PROJECT = "examples/bank-funding-and-solvency";
+const DEFAULT_PROJECT = "fixtures/bank-funding-and-solvency";
 
 const since = (start: number): number => (performance.now() - start) / 1000;
 

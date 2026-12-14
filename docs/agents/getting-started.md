@@ -48,7 +48,7 @@ first-video-draft/
   double-the-side.ts
 ```
 
-Run each command as `pnpm aula <command> <folder>`, such as `pnpm aula check first-video` or `pnpm aula check .` from inside the video folder — unless an `aula.json` above declares a root: then the command runs on that root, with `--video <id>` for one video. In this repository, the folder [`examples`](../../examples) has this layout and declares itself the root: run the commands of this page from the repository root on `examples` (`pnpm aula check examples`, `pnpm aula check examples --video first-video`, `pnpm aula web examples`). A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
+Run each command as `pnpm aula <command> <folder>`, such as `pnpm aula check first-video` or `pnpm aula check .` from inside the video folder — unless an `aula.json` above declares a root: then the command runs on that root, with `--video <id>` for one video. In this repository, the folder [`fixtures`](../../fixtures) has this layout and declares itself the root: run the commands of this page from the repository root on `fixtures` (`pnpm aula check fixtures`, `pnpm aula check fixtures --video first-video`, `pnpm aula web fixtures`). A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
 
 ## Make a first video
 
@@ -64,7 +64,7 @@ export default AulaVideo({
   title: say`First Video (draft)`,
   music: { seed: "first-video" },
   theme,
-  storyboard: `The script and the storyboard notes of the first example, with no animation code.`,
+  storyboard: `The script and the storyboard notes of the first fixture, with no animation code.`,
   chapters: [doubleTheSide],
 });
 ```
@@ -123,7 +123,7 @@ pnpm aula web first-video-draft
 
 ## Animate the moves
 
-Give each `show` its move: ``` show`note``25%`((s) => { … }) ```. A move takes the share of its `say` that its timing gives, and its plays split that time in proportion to their Manim run times (refer to [Chapters](./chapters.md#how-long-a-move-takes)). Do not change the texts. Objects for the whole chapter go before `return [` in `timeline`. The finished chapter of this example is in the [README](../../README.md#a-chapter). Check the types and one chapter, then run `aula preview` and open each of its contact sheets (`stills/sheet-*.png`, `motion/sheet-*.png`) with your image tool (refer to [CLI](./cli.md#preview)). `tsc` finds a name that `m` does not have; `check` gives only `… is not a function`.
+Give each `show` its move: ``` show`note``25%`((s) => { … }) ```. A move takes the share of its `say` that its timing gives, and its plays split that time in proportion to their Manim run times (refer to [Chapters](./chapters.md#how-long-a-move-takes)). Do not change the texts. Objects for the whole chapter go before `return [` in `timeline`. The finished chapter of this fixture is in the [README](../../README.md#a-chapter). Check the types and one chapter, then run `aula preview` and open each of its contact sheets (`stills/sheet-*.png`, `motion/sheet-*.png`) with your image tool (refer to [CLI](./cli.md#preview)). `tsc` finds a name that `m` does not have; `check` gives only `… is not a function`.
 
 ```bash
 pnpm exec tsc --noEmit
@@ -149,7 +149,7 @@ To host the videos, make a website of the folder of a video or of a series: `pnp
 
 ## A project skill
 
-A repository can have its own short skill. It names the skill that it wraps (`aula-video`, `aula-video-research`, or both), and adds the paths, what a source is, the extra review items and the gates of the project. Refer to [How a project adds to the skills](../../packages/aula-method/METHOD.md#how-a-project-adds-to-the-skills). The [example project skill](../../examples/skills/example-video/SKILL.md) and the [bank video's guide](../../examples/bank-funding-and-solvency/GUIDE.md) are models.
+A repository can have its own short skill. It names the skill that it wraps (`aula-video`, `aula-video-research`, or both), and adds the paths, what a source is, the extra review items and the gates of the project. Refer to [How a project adds to the skills](../../packages/aula-method/METHOD.md#how-a-project-adds-to-the-skills). The [example project skill](../../fixtures/skills/example-video/SKILL.md) and the [bank video's guide](../../fixtures/bank-funding-and-solvency/GUIDE.md) are models.
 
 ## Next steps
 

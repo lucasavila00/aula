@@ -24,8 +24,8 @@ const theme: ThemePart = {
   },
 };
 
-const EXAMPLE = new URL("../../../examples/embed-clip/", import.meta.url);
-const example = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, EXAMPLE)));
+const FIXTURE = new URL("../../../fixtures/embed-clip/", import.meta.url);
+const example = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, FIXTURE)));
 
 /** The files of the host, by their names. */
 const files = new Map<string, Uint8Array>([

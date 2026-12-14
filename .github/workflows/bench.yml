@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       video:
-        description: The folder of one video, such as examples/two-columns. Empty gives examples/bank-funding-and-solvency, the largest example..
+        description: The folder of one video, such as fixtures/two-columns. Empty gives fixtures/bank-funding-and-solvency, the largest fixture.
         required: false
         default: ""
 
@@ -32,7 +32,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
         timeout-minutes: 5
-      # About 2 minutes for the largest example; a larger video takes longer.
+      # About 2 minutes for the largest fixture; a larger video takes longer.
       - run: pnpm bench "$VIDEO"
         timeout-minutes: 10
         env:

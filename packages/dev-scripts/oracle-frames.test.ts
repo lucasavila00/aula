@@ -1,5 +1,5 @@
 // The engine stores each animation of a chapter one time, and the sampler computes each frame from
-// that description (#901). This test draws each chapter of each example of examples/ twice: with the scene of the
+// that description (#901). This test draws each chapter of each example of fixtures/ twice: with the scene of the
 // engine, and with the oracle (`oracle: true`), a recording that takes no description of an
 // animation and keeps every look and every key. The sampler draws the same frames from both:
 //
@@ -420,13 +420,13 @@ function betweenTapeFrames(oracle: Uint8Array): Set<number> {
   return frames;
 }
 
-test("each chapter of the examples draws the frames of the oracle", { timeout: 900_000 }, async () => {
-  // The videos of examples/index.ts, drafts too.
+test("each chapter of the fixtures draws the frames of the oracle", { timeout: 900_000 }, async () => {
+  // The videos of fixtures/index.ts, drafts too.
   const root = await loadIndex(
     capabilities,
     (url) => import(url),
     ROOT,
-    path.join(ROOT, "examples"),
+    path.join(ROOT, "fixtures"),
     [],
     [],
     undefined,

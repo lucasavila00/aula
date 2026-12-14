@@ -7,7 +7,7 @@ import { narratorSwap } from "../narrator-swap.ts";
 // falls to 0 in a few milliseconds where it plays, before the ready part ends. It plays again
 // when 2 s are ready.
 //
-// The test plays a real video with music, with a fake narrator that is slower than real time: it
+// The test plays a fixture video with music, with a fake narrator that is slower than real time: it
 // speaks each cue as a smooth tone, and its speech comes 1.2 times the length of the speech after
 // the request (a Phonon voice on a slow CPU). An audio worklet records what the page plays
 // (before the output of the page's audio context), and the test logs each message between the
@@ -36,8 +36,8 @@ declare global {
   }
 }
 
-/** A real video of projects/ with music. */
-const VIDEO = "From Chapter Module to Video";
+/** The second fixture video of `fixtures/pages/`, with music. */
+const VIDEO = "A Second Music Video";
 
 /** The tone of the fake narrator, and how slow it is: its speech comes `slow` times the length of
  * the speech after the request. */
