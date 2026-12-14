@@ -1,5 +1,0 @@
----
-"@beff/aula": patch
----
-
-Back to a view now gives its exact scroll back also when the document grows in the same frame as the restore's first applies. The scroll chase verified each apply's landing by overwriting the document size it had applied at, and then waited for a resize or scroll event to correct a landing the settling layout had moved: if the document grew during that very frame (the article's side column or text settling after the route rendered), the browser clamped the apply to the shorter maximum, the landing frame recorded the grown size as already seen, and no further event was guaranteed — a layout-driven scroll event could then be taken for the reader's scrollbar drag and end the chase, leaving Back short of the reader's place (a Playwright trace caught it 106 px short, title steady at the clamped place). Each apply now verifies its landing against the size it applied at: a grown document or a scroll the layout moved under the apply is corrected at once, a landing at the shorter document's maximum waits for it to grow, and the reader's own scroll (a wheel, a touch, a key, a pointer, or a scrollbar drag) still ends the chase at once.
