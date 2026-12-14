@@ -20,14 +20,14 @@ export default AulaChapter({
     // insured slot and the claims ladder each replay their key motion.
 
     const rung = kit.erased(m.Rectangle({ width: 2.4, height: 0.75 }).moveTo([-4.8, -1.2]));
-    const at1 = m.Text("AT1", { fontSize: 20, color: kit.LOSS }).nextTo(rung, m.DOWN, { buff: 0.12 });
+    const at1 = m.Text("AT1", { fontSize: 28, color: kit.LOSS }).nextTo(rung, m.DOWN, { buff: 0.12 });
     const doc = kit.document(kit.VIOLET, 0.5, 0.62).scale(1.5).moveTo([-4.8, 0.35]);
-    const docLabel = m.Text("prospectus", { fontSize: 19, color: kit.VIOLET }).nextTo(doc, m.LEFT, { buff: 0.2 });
+    const docLabel = m.Text("prospectus", { fontSize: 28, color: kit.VIOLET }).nextTo(doc, m.UP, { buff: 0.15 });
     const holders = m
       .VGroup(...[0, 1, 2].map(() => kit.figure({ color: kit.INK })))
       .arrange(m.RIGHT, { buff: 0.2 })
       .moveTo([-4.8, 2.15]);
-    const holdersLabel = m.Text("holders", { fontSize: 19, color: kit.INK }).nextTo(holders, m.RIGHT, { buff: 0.2 });
+    const holdersLabel = m.Text("holders", { fontSize: 28, color: kit.INK }).nextTo(holders, m.RIGHT, { buff: 0.2 });
     let zeroLine: m.Mobject;
     let lane: m.Mobject;
     let court: m.Mobject;
@@ -68,7 +68,7 @@ export default AulaChapter({
           .setStroke(kit.INK, { width: 2.5, opacity: 1 })
           .moveTo([0.3, -0.95]);
         court = m
-          .Text("court", { fontSize: 19, color: kit.INK })
+          .Text("court", { fontSize: 28, color: kit.INK })
           .nextTo(lane, m.DOWN, { buff: 0.12 })
           .alignTo(lane, m.RIGHT);
         entry = m.add(lane.getLeft(), m.mul(m.RIGHT, 0.25));
@@ -88,7 +88,7 @@ export default AulaChapter({
           .VGroup(...[0, 1, 2].map(() => kit.figure({ color: kit.INK, scale: 0.8 })))
           .arrange(m.RIGHT, { buff: 0.12 })
           .moveTo([2, 1.6]);
-        holdoutsLabel = m.Text("holdouts", { fontSize: 18, color: kit.INK }).nextTo(holdouts, m.DOWN, { buff: 0.12 });
+        holdoutsLabel = m.Text("holdouts", { fontSize: 28, color: kit.INK }).nextTo(holdouts, m.DOWN, { buff: 0.12 });
         s.play(m.Create(smallCourt), m.FadeIn(holdouts), m.FadeIn(holdoutsLabel));
         const [courtSpot, courtC] = [smallCourt.getCenter(), smallCourt];
         s.play(holdouts.animate.moveTo(courtSpot), holdoutsLabel.animate.nextTo(courtC, m.DOWN, { buff: 0.12 }));
@@ -99,7 +99,7 @@ export default AulaChapter({
       }),
       say`The clause was real, and FINMA invoked it. But the host's claim about the court`,
       show`a violet FINMA arrow runs along the prospectus line into the erased rung``25%`((s) => {
-        finma = kit.actor("FINMA", kit.VIOLET, null, 19).moveTo([-2.9, 1]);
+        finma = kit.actor("FINMA", kit.VIOLET, null, 28).moveTo([-2.55, 1]);
         s.play(m.FadeIn(finma));
         push = kit.houseArrow(
           m.add(finma.getBottom(), m.mul(m.LEFT, 0.2)),
@@ -145,7 +145,7 @@ export default AulaChapter({
       say`a court recorded about two hundred and thirty appeals from investors.`,
       show`the tokens roll into the court track; a 230 count``25%`((s) => {
         const inside = [0, 1, 2].map((i) => m.add(lane.getLeft(), m.mul(m.RIGHT, 0.9 + 0.5 * i)));
-        count = m.Text("230 appeals", { fontSize: 19, color: kit.VIOLET }).nextTo(lane, m.DOWN, { buff: 0.12 });
+        count = m.Text("230 appeals", { fontSize: 28, color: kit.VIOLET }).nextTo(lane, m.DOWN, { buff: 0.12 });
         s.play(
           tokens.submobjects.map((t, i) => t.animate.moveTo(inside[i])),
           m.FadeIn(count),
@@ -161,7 +161,7 @@ export default AulaChapter({
         s.play(m.FadeOut(finma), m.FadeOut(push), m.FadeOut(count), tokens.animate.shift(m.mul(m.RIGHT, 0.6)));
       }),
       say`that the investors would win, or that the write-down was unlawful. Accepting a loss clause`,
-      show`two outcome slots appear at the far end of the track (appeal succeeds, appeal fails); the tokens stop mid-track; both slots stay empty``25%`(
+      show`two outcome slots appear at the far end of the track (win, lose); the tokens stop mid-track; both slots stay empty``25%`(
         (s) => {
           slots = m
             .VGroup(
@@ -177,12 +177,8 @@ export default AulaChapter({
             ),
           );
           outcomes = m.VGroup(
-            m
-              .Text("appeal succeeds", { fontSize: 18, color: kit.DIM })
-              .nextTo(slots.submobjects[0], m.UP, { buff: 0.1 }),
-            m
-              .Text("appeal fails", { fontSize: 18, color: kit.DIM })
-              .nextTo(slots.submobjects[1], m.RIGHT, { buff: 0.12 }),
+            m.Text("win", { fontSize: 28, color: kit.DIM }).nextTo(slots.submobjects[0], m.RIGHT, { buff: 0.12 }),
+            m.Text("lose", { fontSize: 28, color: kit.DIM }).nextTo(slots.submobjects[1], m.RIGHT, { buff: 0.12 }),
           );
           const laneC = lane.getCenter();
           s.play(m.Create(slots), m.Create(feeds), m.FadeIn(outcomes), tokens.animate.moveTo(laneC));
@@ -230,9 +226,9 @@ export default AulaChapter({
               headers: false,
             },
           );
-          const slot = kit.Slot(0, -2.9, 250, 0.0082, { width: 1.6 });
+          const slot = kit.Slot(0.5, -2.9, 250, 0.0082, { width: 1.6 });
           const slotCap = m
-            .Text("$250,000", { fontSize: 19, color: kit.EQUITY })
+            .Text("$250,000", { fontSize: 28, color: kit.EQUITY })
             .nextTo(slot.capLine(), m.LEFT, { buff: 0.15 });
           const insured = m.VGroup(slot.mob(), slotCap);
           ladder = kit.Ladder(
@@ -244,7 +240,7 @@ export default AulaChapter({
             ],
             { width: 2.6, height: 0.75 },
           );
-          ladder.moveTo([4.5, -0.6]);
+          ladder.moveTo([4.5, -0.2]);
           s.play(
             courtParts.map((mo) => m.FadeOut(mo)),
             m.FadeIn(sheet),

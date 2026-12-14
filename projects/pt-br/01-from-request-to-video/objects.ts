@@ -23,8 +23,11 @@ export const colors = {
 } as const;
 const { TEXT, CODE, HOST, ENGINE, ERROR, GREY, INK, ACTOR } = colors;
 
-/** The chain: the largest layout that fits the safe area (x from -6.83 to 6.83) is 12.4 wide at scale 1. */
+/** The chain: the largest layout that fits the safe area (x from -6.83 to 6.83) is 12.4 wide at scale 1.
+ * A name may hold a line break, to stay as narrow as its tile. */
 const CHAIN_NAMES = ["Fontes", "Roteiro", "Storyboard", "Animação"] as const;
+/** The size of the tile names, at every scale of the chain. */
+const NAME_SIZE = 28;
 
 /** The person: a white circle head over a rounded body, `height` tall, centered at `center`.
  * `body` and `head` are the parts; `group` is the figure. */
@@ -108,7 +111,7 @@ export function thread(from: m.Point, page: m.Mobject): m.Mobject {
 
 /** One tile of the chain. */
 export interface ChainTile {
-  /** The name above the tile. */
+  /** The name under the tile: shown only in a chain made with `named`. */
   name: m.Mobject;
   /** The rounded frame: an outline when missing, filled when made. */
   frame: m.Mobject;
@@ -126,9 +129,10 @@ export interface ChainTile {
   empty: () => m.Animation[];
 }
 
-/** The chain of four tiles, Sources, Script, Storyboard and Animation, left to right, with names above and
- * grey arrows between them. Every tile starts as an outline (its content hidden). At `scale` 1 it is 12.4 wide
- * and fits the safe area. `checks[i]` is the check bar after tile i: across the arrow after tile i, and at the
+/** The chain of four tiles, Sources, Script, Storyboard and Animation, left to right, joined by grey arrows.
+ * With `named`, each tile has its name under it, at size 28 whatever the scale: the scale must leave room
+ * for the names side by side (0.64 or more). Every tile starts as an outline (its content hidden). At
+ * `scale` 1 it is 12.4 wide and fits the safe area. `checks[i]` is the check bar after tile i: across the arrow after tile i, and at the
  * right of the Animation tile for the last. A check starts dropped (or lifted, with `lifted`); `lift()` and `drop()` move it. `chain` is
  * the whole group (tiles, names and arrows, not the checks). */
 export function chain(
@@ -139,6 +143,8 @@ export function chain(
     made?: number;
     /** How many checks, from the left, start lifted. */
     lifted?: number;
+    /** Whether each tile has its name under it. */
+    named?: boolean;
   } = {},
 ): {
   group: m.Mobject;
@@ -162,7 +168,8 @@ export function chain(
       .setFill(color, { opacity: 0 })
       .moveTo(center);
     const content = tileContent(i, center, k).setOpacity(0);
-    const title = label(name, INK, 22 * k).nextTo(frame, m.UP, { buff: 0.12 * k });
+    const lines = name.split("\n").map((line) => label(line, INK, NAME_SIZE));
+    const title = m.VGroup(...lines).arrange(m.DOWN, { buff: 0.06 }).nextTo(frame, m.DOWN, { buff: 0.15 });
     const tile: ChainTile = {
       name: title,
       frame,
@@ -204,7 +211,7 @@ export function chain(
     c.bar.shift([0, lift]).setOpacity(0.4);
   });
   return {
-    group: m.VGroup(...tiles.map((t) => m.VGroup(t.group, t.name)), ...arrows),
+    group: m.VGroup(...tiles.map((t) => (opts.named === true ? m.VGroup(t.group, t.name) : t.group)), ...arrows),
     tiles,
     arrows,
     checks,

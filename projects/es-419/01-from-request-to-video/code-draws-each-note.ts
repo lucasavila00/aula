@@ -61,9 +61,9 @@ export default AulaChapter({
         .moveTo([sx, sy]),
       { numDashes: 48 },
     );
-    const labelIn: m.Point = [sx + 0.5, sy + 0.15];
-    const labelOut: m.Point = [sx + 0.5, sy + 0.72];
-    const frameLabel = label("etiqueta", GREY, 18).moveTo(labelIn);
+    const labelIn: m.Point = [sx + 0.4, sy + 0.15];
+    const labelOut: m.Point = [sx + 0.4, sy + 0.68];
+    const frameLabel = label("etiqueta", GREY).moveTo(labelIn);
     const dot = finding([plugAt[0] + 0.22, plugAt[1] + 0.2], 0.1);
     /** The first chapter, as one group that shrinks and grows back. */
     const chapter = m.VGroup(...main.parts, plug0, toFrame, win.group, square);

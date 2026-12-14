@@ -16,21 +16,23 @@ const EXCERPT = [
   "export default AulaChapter({",
   "  heading: say`Double the side`,",
   '  metaphor: "a square tiled…",',
-  "  timeline: () => [",
-  "    paragraph({}, {}),",
-  "    say`Now double the length…`,",
-  "    show`three more unit squares…``25%`,",
-  "    say`The new square holds…`,",
-  "    show`the area under…``25%`,",
-  "  ],",
+  "  timeline: () => […],",
   "});",
 ].join("\n");
 
-/** The excerpt once its first move has a function, as in fixtures/first-video/double-the-side.ts. */
-const EXCERPT_DONE = EXCERPT.replace(
-  "show`three more unit squares…``25%`,",
-  "show`three more unit squares…``25%`((s) => …),",
-);
+/** The timeline of the same call, shortened: a larger part of the excerpt. */
+const TIMELINE = [
+  "timeline: () => [",
+  "  paragraph(…),",
+  "  say`Now double…`,",
+  "  show`three more…`,",
+  "  say`The new…`,",
+  "  show`the area…`,",
+  "],",
+].join("\n");
+
+/** The timeline once its first move has a function, as in fixtures/first-video/double-the-side.ts. */
+const TIMELINE_DONE = TIMELINE.replace("show`three more…`,", "show`three more…`(s => …),");
 
 /** The items of the excerpt, in order. */
 const EXCERPT_ITEMS = ["paragraph", "say", "show", "say", "show"] as const;
@@ -38,33 +40,44 @@ const EXCERPT_ITEMS = ["paragraph", "say", "show", "say", "show"] as const;
 /** The line of the AulaChapter call in double-the-side.ts. */
 const CALL_LINE = 3;
 
+/** A code panel of an excerpt, without line numbers. */
+function codePanel(codeString: string): m.CodeMobject {
+  return m.Code({
+    codeString,
+    language: "typescript",
+    background: "rectangle",
+    addLineNumbers: false,
+    paragraphConfig: { fontSize: 28 },
+  });
+}
+
 /** A blank video frame with a play bar. */
 function videoFrame(center: m.Point): m.Mobject {
   const [x, y] = center;
   const screen = m
-    .RoundedRectangle({ width: 3.4, height: 2.1, cornerRadius: 0.1 })
+    .RoundedRectangle({ width: 2.9, height: 1.9, cornerRadius: 0.1 })
     .setStroke(INK, { width: 3 })
     .setFill(INK, { opacity: 0.04 })
     .moveTo([x, y]);
-  const bar = m.Line([x - 1.2, y - 0.8], [x + 1.45, y - 0.8]).setStroke(GREY, { width: 4 });
+  const bar = m.Line([x - 1.0, y - 0.7], [x + 1.2, y - 0.7]).setStroke(GREY, { width: 4 });
   const play = m
     .Triangle()
     .scale(0.1)
     .rotate(-m.PI / 2)
     .setStroke(INK, { width: 0 })
     .setFill(INK, { opacity: 1 })
-    .moveTo([x - 1.42, y - 0.8]);
+    .moveTo([x - 1.2, y - 0.7]);
   return m.VGroup(screen, bar, play);
 }
 
 /** A small chapter tile, as an outline. */
 function chapterTile(center: m.Point): m.Mobject {
   const frame = m
-    .RoundedRectangle({ width: 2.8, height: 0.64, cornerRadius: 0.08 })
+    .RoundedRectangle({ width: 2.8, height: 0.66, cornerRadius: 0.08 })
     .setStroke(GREY, { width: 2.5 })
     .setFill(GREY, { opacity: 0 })
     .moveTo(center);
-  return m.VGroup(frame, label("chapter", INK, 20).moveTo(center));
+  return m.VGroup(frame, label("chapter").moveTo(center));
 }
 
 export default AulaChapter({
@@ -75,61 +88,54 @@ export default AulaChapter({
   camera: "breathe",
   timeline: () => {
     // Paragraph 1: the chapter module and the video.
-    const panel = m.Code({
-      codeString: EXCERPT,
-      language: "typescript",
-      background: "rectangle",
-      addLineNumbers: false,
-      paragraphConfig: { fontSize: 16 },
-    });
-    panel.moveTo([-3.2, 0.15]);
-    const panelDone = m.Code({
-      codeString: EXCERPT_DONE,
-      language: "typescript",
-      background: "rectangle",
-      addLineNumbers: false,
-      paragraphConfig: { fontSize: 16 },
-    });
+    const panel = codePanel(EXCERPT);
+    panel.moveTo([-6.5 + panel.width / 2, 0.7]);
     const panelName = label("chapter module").nextTo(panel, m.UP, { buff: 0.15 });
-    const video = videoFrame([4.3, -0.4]);
+    const video = videoFrame([5.0, 0.9]);
     const videoName = label("video").nextTo(video, m.UP, { buff: 0.15 });
     // The engine under the Node.js side: the subject of the sibling video.
-    const rust = engineBox(2.4, 0.8);
-    rust.group.shift(m.sub([4.3, -2.3], rust.frame.getCenter()));
-    const toVideo = arrow([panel.right() + 0.05, -0.4], [video.left() - 0.05, -0.4]);
+    const rust = engineBox(2.4, 0.7);
+    rust.group.shift(m.sub([5.0, -1.3], rust.frame.getCenter()));
+    const toVideo = arrow([panel.right() + 0.05, 0.9], [video.left() - 0.05, 0.9]);
 
     // Paragraph 2: the project box, its index.ts, and the Node box that imports it.
     const project = box("project", GREY, { width: 3.4, height: 2.9, fill: 0 });
-    project.frame.moveTo([1.4, -1.0]);
+    project.frame.moveTo([1.4, -0.4]);
     project.name.nextTo(project.frame, m.UP, { buff: 0.12 });
-    const chapters = [0, 1, 2].map((i) => chapterTile([1.4, -0.2 - i * 0.8]));
+    const chapters = [0, 1, 2].map((i) => chapterTile([1.4, 0.4 - i * 0.8]));
     const chapterFrames = chapters.map((c) => c.submobjects[0] ?? c);
     const pkgFrame = m
-      .RoundedRectangle({ width: 2.0, height: 0.6, cornerRadius: 0.08 })
+      .RoundedRectangle({ width: 2.0, height: 0.7, cornerRadius: 0.08 })
       .setStroke(GREY, { width: 2.5 })
       .setFill(GREY, { opacity: 0.25 })
-      .moveTo([5.2, 2.0]);
-    const pkg = m.VGroup(pkgFrame, label("index.ts", INK, 20).moveTo([5.2, 2.0]));
-    const pkgArrow = arrow([5.2, 1.66], [project.frame.right() + 0.05, 0.2]);
+      .moveTo([5.2, 2.4]);
+    const pkg = m.VGroup(pkgFrame, label("index.ts").moveTo([5.2, 2.4]));
+    const pkgArrow = arrow([5.2, 2.0], [project.frame.right() + 0.05, 0.8]);
     const node = box("Node", HOST, { width: 1.8, height: 1.3, fill: 0.35 });
-    node.frame.moveTo([-3.6, -0.75]);
+    node.frame.moveTo([-3.6, -0.15]);
     node.name.nextTo(node.frame, m.UP, { buff: 0.12 });
-    const nodeArrow = arrow([node.frame.right() + 0.05, -0.75], [project.frame.left() - 0.05, -0.75], HOST);
+    const nodeArrow = arrow([node.frame.right() + 0.05, -0.15], [project.frame.left() - 0.05, -0.15], HOST);
 
     // Paragraph 3: the file-and-line tag on the first line.
     const firstLine = panel.codeLines.submobjects[0] ?? panel;
     let fileLine: m.Mobject;
 
-    // Paragraph 4: the timeline column of the excerpt.
-    const column = timelineColumn(EXCERPT_ITEMS, { width: 2.0, top: [4.6, 1.2], moves: [true, false] });
+    // Paragraph 4: a larger part of the excerpt, its timeline, and the timeline column.
+    const timeline = codePanel(TIMELINE);
+    timeline.moveTo([-6.6 + timeline.width / 2, 0.55]);
+    const timelineDone = codePanel(TIMELINE_DONE);
+    timelineDone.alignTo(timeline, m.LEFT).alignTo(timeline, m.UP);
+    const column = timelineColumn(EXCERPT_ITEMS, { width: 2.0, top: [4.4, 1.9], moves: [true, false] });
     const [bar, firstSay, firstShow] = column.tiles;
     const names = [
-      label("paragraph", INK, 18).nextTo(bar?.body ?? column.group, m.LEFT, { buff: 0.2 }),
-      label("say", INK, 18).nextTo(firstSay?.body ?? column.group, m.LEFT, { buff: 0.2 }),
-      label("show", INK, 18).nextTo(firstShow?.body ?? column.group, m.LEFT, { buff: 0.2 }),
+      label("paragraph")
+        .nextTo(bar?.body ?? column.group, m.LEFT, { buff: 0.2 })
+        .shift(m.mul(m.UP, 0.1)),
+      label("say").nextTo(firstSay?.body ?? column.group, m.LEFT, { buff: 0.2 }),
+      label("show").nextTo(firstShow?.body ?? column.group, m.LEFT, { buff: 0.2 }),
     ];
     const lastShow = column.tiles.filter((t) => t.kind === "show").at(-1);
-    const openName = label("open move", INK, 18).nextTo(lastShow?.body ?? column.group, m.LEFT, { buff: 0.2 });
+    const openName = label("open move").nextTo(lastShow?.body ?? column.group, m.DOWN, { buff: 0.2 });
 
     return [
       paragraph`a chapter module goes in and a narrated video comes out.`({
@@ -204,14 +210,14 @@ export default AulaChapter({
       paragraph`AulaChapter stores the fields and the place of its call, and runs nothing.`({ sources: [ENGINE] }),
       say`Define chapter makes no engine call.`,
       show`the boxes leave; the AulaChapter code panel comes back at the center``25%`((s) => {
-        panel.moveTo([0, 0.15]);
+        panel.moveTo([0, 0.6]);
         s.play(...[node.group, nodeArrow, project.group, ...chapters, pkg, pkgArrow].map((x) => m.FadeOut(x)));
         s.play(m.FadeIn(panel));
       }),
       say`It stores the fields, with the file and line of its own call. It reads these from the call stack.`,
       show`a small grey tag with a file name and a line number clips onto the first line of the code panel``45%`(
         (s) => {
-          fileLine = tag(`double-the-side.ts:${CALL_LINE}`, 18);
+          fileLine = tag(`double-the-side.ts:${CALL_LINE}`);
           fileLine.moveTo([firstLine.left() + fileLine.width / 2, panel.top() + fileLine.height / 2 - 0.06]);
           s.play(m.FadeIn(fileLine, { shift: m.mul(m.DOWN, 0.4) }));
         },
@@ -221,9 +227,9 @@ export default AulaChapter({
         sources: [CHAPTERS, ENGINE, "fixtures/first-video/double-the-side.ts"],
       }),
       say`The timeline function returns the items, in time order.`,
-      show`the code panel moves to the left; at the right, the timeline column builds from the top: a grey paragraph bar, then teal say tiles and amber show tiles in the order of the code lines``25%`(
+      show`the code panel gives way to a larger excerpt of its timeline at the left; at the right, the timeline column builds from the top: a grey paragraph bar, then teal say tiles and amber show tiles in the order of the code lines``25%`(
         (s) => {
-          s.play(m.VGroup(panel, fileLine).animate.shift([-3.2 - panel.getCenter()[0], 0]));
+          s.play(m.FadeOut(m.VGroup(panel, fileLine)), m.FadeIn(timeline, { shift: m.mul(m.RIGHT, 0.3) }));
           s.play(
             m.LaggedStart(
               ...column.tiles.map((t, i) => {
@@ -245,16 +251,15 @@ export default AulaChapter({
         sources: [CHAPTERS, ENGINE, "fixtures/first-video/double-the-side.ts"],
       }),
       say`A show item holds a note, and can hold a function that changes the picture.`,
-      show`each amber show tile gets an empty socket at its right; an amber plug slides into the first socket, and the first show line of the code panel gets a function``40%`(
+      show`each amber show tile gets an empty socket at its right; an amber plug slides into the first socket, and the first show line of the timeline excerpt gets a function``40%`(
         (s) => {
           const sockets = column.tiles.flatMap((t) => (t.socket === undefined ? [] : [t.socket]));
           const plugs = column.tiles.flatMap((t) => (t.plug === undefined ? [] : [t.plug]));
           s.play(...sockets.map((x) => m.FadeIn(x)));
-          panelDone.alignTo(panel, m.LEFT).alignTo(panel, m.UP);
           s.play(
             ...plugs.map((x) => m.FadeIn(x, { shift: m.mul(m.LEFT, 0.5) })),
-            m.FadeOut(panel),
-            m.FadeIn(panelDone),
+            m.FadeOut(timeline),
+            m.FadeIn(timelineDone),
           );
         },
       ),
@@ -263,7 +268,7 @@ export default AulaChapter({
         sources: [CHAPTERS, ENGINE, "fixtures/first-video/double-the-side.ts"],
       }),
       say`A show with no function is an open move. Until someone writes it, the picture holds still.`,
-      show`the name open move appears beside the last show tile, whose socket is empty``25%`((s) => {
+      show`the name open move appears under the last show tile, whose socket is empty``25%`((s) => {
         s.play(m.FadeIn(openName));
       }),
     ];

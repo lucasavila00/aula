@@ -37,7 +37,7 @@ const FIGURE: FigureOptions = {
   color: VIOLET,
   scale: 1.0,
   label: null,
-  size: 17.0,
+  size: 28.0,
   fill: 0.85,
 };
 
@@ -364,9 +364,9 @@ An unknown group or field, or a value of the wrong kind, is an error at the call
 | `accent` | `#E9B04A` | The kicker and the rule of the card, and the docked chapter number. |
 | `docked` | `#7E8A96` | The docked heading. |
 | `headingSize` | 52 | The font size of the big heading. |
-| `kickerSize` | 20 | The font size of the kicker. |
-| `dockedSize` | 24 | The font size of the docked heading. |
-| `numberSize` | 16 | The font size of the docked chapter number. |
+| `kickerSize` | 28 | The font size of the kicker. |
+| `dockedSize` | 28 | The font size of the docked heading. |
+| `numberSize` | 28 | The font size of the docked chapter number. |
 | `headingFont` | `"Nunito Sans"` (the house font) | The font of the heading role: the big heading, the docked heading, and each text with `role: "heading"`. |
 | `headingWeight` | 700 | The weight of the heading role: the weight of a heading text that gives none. The font needs a face of it. |
 | `bodyFont` | `"Nunito Sans"` | The font of the body role: every text that gives no `font` and no other role (the texts of the chapters, the numbers, the labels, the text parts of `m.Tex` and `m.MathTex`, the kicker and the docked chapter number). |

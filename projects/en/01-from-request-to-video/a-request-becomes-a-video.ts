@@ -21,21 +21,21 @@ export default AulaChapter({
   camera: "push-in",
   timeline: () => {
     const Y = 0.65;
-    const who = person([-6.0, Y]);
+    const who = person([-6.2, Y]);
     const helper = agent([-2, Y]);
     const words = request([-4.9, Y]);
-    const screen = browser([5.2, Y], 2.6);
-    const c = chain({ center: [-0.5, Y], scale: 0.55, lifted: 4 });
+    const screen = browser([5.7, Y], 2.1);
+    /** The left edge of the browser window, where the arrows end. */
+    const SCREEN_X = 4.65;
+    const c = chain({ center: [-0.35, Y], scale: 0.66, lifted: 4, named: true });
     const [t0, t1, t2, t3] = c.tiles;
     if (t0 == null || t1 == null || t2 == null || t3 == null) throw new Error("four tiles");
-    // The names of a small chain stay readable.
-    for (const t of c.tiles) t.name.scale(1.4);
-    const toScreen = arrow([-1.5, Y], [3.9, Y], colors.GREY);
-    const fromCheck = arrow([(c.checks[3]?.bar.getCenter()[0] ?? 0) + 0.12, Y], [3.9, Y], colors.GREY);
+    const toScreen = arrow([-1.5, Y], [SCREEN_X, Y], colors.GREY);
+    const fromCheck = arrow([(c.checks[3]?.bar.getCenter()[0] ?? 0) + 0.12, Y], [SCREEN_X, Y], colors.GREY);
     const dot = finding([c.checks[1]?.bar.getCenter()[0] ?? 0, Y + 0.385]);
     // The checks start lifted and hidden: each is added and dropped by a move.
     for (const k of c.checks) k.bar.setOpacity(0);
-    const helperX = -5.0;
+    const helperX = -5.2;
     return [
       paragraph`a person asks a coding agent for a video in plain words, and watches the result in a browser.`({
         sources: [README, WHAT],
@@ -70,18 +70,18 @@ export default AulaChapter({
       ),
       say`There the agent makes four assets in a chain:`,
       say`the sources, the script, the storyboard and the animation.`,
-      show`four outline tiles grow out of the agent and slide right into a row in the gap, each with its name above it as it is spoken, joined by grey arrows``100%`(
+      show`four outline tiles grow out of the agent and slide right into a row in the gap, each with its name under it as it is spoken, joined by grey arrows``100%`(
         (s) => {
-          // Each tile slides out of the agent in a lane under the row, then rises into place,
-          // so it never crosses a tile that is already there. Its name and arrow come when it stops.
+          // Each tile slides out of the agent in a lane over the row, then drops into place,
+          // so it never crosses a tile or a name that is already there. Its name and arrow come when it stops.
           const lane = 1.1;
-          const from: m.Point = [helperX, Y - lane];
-          for (const t of c.tiles) t.group.shift([0, -lane]);
+          const from: m.Point = [helperX, Y + lane];
+          for (const t of c.tiles) t.group.shift([0, lane]);
           c.tiles.forEach((t, i) => {
             const arrowIn = c.arrows[i - 1];
             s.play(m.FadeIn(t.group, { targetPosition: from, scale: 0.1, runTime: 0.3 }));
             s.play(
-              t.group.animate.shift([0, lane]),
+              t.group.animate.shift([0, -lane]),
               m.FadeIn(t.name, { rateFunc: m.smooth }),
               ...(arrowIn == null ? [] : [m.GrowArrow(arrowIn)]),
               { runTime: 0.4 },

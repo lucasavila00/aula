@@ -149,7 +149,7 @@ function build(st: SheetState): Block[] {
     const half = st.colW / 2.0 + 0.15;
     const end = across ? right : left;
     const l = m.Line([left - half, ly], [end + half, ly]).setStroke(VIOLET, { width: 3.0, opacity: 1.0 });
-    const label = m.Text(name, { fontSize: 17.0, color: VIOLET }).nextTo(l, m.LEFT, { buff: 0.1 });
+    const label = m.Text(name, { fontSize: 28.0, color: VIOLET }).nextTo(l, m.LEFT, { buff: 0.1 });
     if (name.length === 0) {
       label.setOpacity(0.0);
     }
@@ -240,7 +240,7 @@ const BALANCE_SHEET: BalanceSheetOptions = {
   width: 2.1,
   gap: 0.35,
   values: false,
-  labelSize: 20.0,
+  labelSize: 28.0,
   headers: true,
   equityStyle: "solid",
   equityName: "equity",
@@ -296,8 +296,8 @@ export function BalanceSheet(
   const base = cy - 2.2;
   const headers = o.headers
     ? m.VGroup(
-        m.Text("assets", { fontSize: 17.0, color: DIM }).moveTo([left, base - 0.3]),
-        m.Text("claims", { fontSize: 17.0, color: DIM }).moveTo([right, base - 0.3]),
+        m.Text("assets", { fontSize: 28.0, color: DIM }).moveTo([left, base - 0.3]),
+        m.Text("claims", { fontSize: 28.0, color: DIM }).moveTo([right, base - 0.3]),
       )
     : m.VGroup();
   const floor = m.Line([left - o.width / 2.0 - 0.15, base], [right + o.width / 2.0 + 0.15, base]).setStroke(DIM, {

@@ -17,9 +17,16 @@ interface Measured {
   group: m.Mobject;
 }
 
+/** The size of the labels on the inspected frame: above the limit of 28, so that a label can shrink and stay legal. */
+const SIZE = 40;
+/** The size the first label shrinks to: just above the limit. */
+const SHRUNK = 30;
+/** The smallest legal text size (packages/aula-method/src/rules/layout.ts). */
+const LIMIT = 28;
+
 /** A label of the inspected frame, with its grey measuring box. */
 function measured(text: string, center: m.Point): Measured {
-  const word = label(text, INK, 30).moveTo(center);
+  const word = label(text, INK, SIZE).moveTo(center);
   const box = m.SurroundingRectangle(word, { color: GREY, buff: 0.1 }).setStroke(GREY, { width: 2 });
   return { word, box, group: m.VGroup(word, box) };
 }
@@ -68,7 +75,7 @@ function stack(x: number, top: number, view: boolean): { group: m.Mobject; dashe
       .moveTo([x, top - 1.3]),
     { numDashes: 16 },
   );
-  const tag = label("Smith's view", INK, 16).nextTo(dashed, m.DOWN, { buff: 0.3 });
+  const tag = label("Smith's view", INK).nextTo(dashed, m.DOWN, { buff: 0.3 });
   return { group: m.VGroup(...texts, dashed, tag), dashed, tag };
 }
 
@@ -97,10 +104,10 @@ export default AulaChapter({
       .Rectangle({ width: 1.5, height: 0.16 })
       .setStroke(VALUE, { width: 0 })
       .setFill(VALUE, { opacity: 1 });
-    const minName = label("one move", GREY, 18);
+    const minName = label("one move", GREY);
 
     // Paragraph 3: the file and line tag.
-    const tagWords = label("chapter.ts:36", INK, 18);
+    const tagWords = label("chapter.ts:36", INK);
     const tag = m
       .VGroup(
         m
@@ -120,8 +127,8 @@ export default AulaChapter({
     /** With no clock, the moves stand at equal steps. */
     const ORDER_STEP = 1.2;
     const timeLine = m.Line([x0, lineY], [x0 + 11.2, lineY]).setStroke(GREY, { width: 2.5 });
-    const order = label("order", GREY, 18).nextTo(timeLine, m.DOWN, { buff: 0.5 }).alignTo(timeLine, m.RIGHT);
-    const seconds = label("seconds", GREY, 18).nextTo(timeLine, m.DOWN, { buff: 0.5 }).alignTo(timeLine, m.RIGHT);
+    const order = label("order", GREY).nextTo(timeLine, m.DOWN, { buff: 0.5 }).alignTo(timeLine, m.RIGHT);
+    const seconds = label("seconds", GREY).nextTo(timeLine, m.DOWN, { buff: 0.5 }).alignTo(timeLine, m.RIGHT);
     const says = durations.map((d, i) =>
       m
         .RoundedRectangle({ width: d - 0.1, height: 0.22, cornerRadius: 0.06 })
@@ -146,25 +153,25 @@ export default AulaChapter({
     let blame: m.Mobject = m.VGroup();
 
     // Paragraph 5: three paragraphs, their stacks, and the check of a framework.
-    const paragraphs = [-4.6, -2.6, -0.6].map((x, i) =>
+    const paragraphs = [-5.2, -2.4, 0.4].map((x, i) =>
       m.VGroup(
         m
-          .Rectangle({ width: 1.6, height: 0.5 })
+          .Rectangle({ width: 2.5, height: 0.6 })
           .setStroke(GREY, { width: 2.5 })
           .setFill(FAINT, { opacity: 1 })
           .moveTo([x, 1.3]),
-        label(`paragraph ${i + 1}`, INK, 16).moveTo([x, 1.3]),
+        label(`paragraph ${i + 1}`, INK).moveTo([x, 1.3]),
       ),
     );
-    const stacks = [-4.6, -2.6, -0.6].map((x, i) => stack(x, 0.9, i === 0));
+    const stacks = [-5.2, -2.4, 0.4].map((x, i) => stack(x, 0.9, i === 0));
     const check = m.VGroup(
       m
-        .RoundedRectangle({ width: 2.6, height: 2.2, cornerRadius: 0.1 })
+        .RoundedRectangle({ width: 3.0, height: 2.6, cornerRadius: 0.1 })
         .setStroke(GREY, { width: 3 })
         .setFill(GREY, { opacity: 0.15 })
-        .moveTo([4.2, 0.4]),
+        .moveTo([4.4, 0.2]),
     );
-    const checkName = label("paragraph check", GREY, 18).nextTo(check, m.UP, { buff: 0.12 });
+    const checkName = label("paragraph check", GREY).nextTo(check, m.UP, { buff: 0.12 });
 
     return [
       paragraph`after every play, the engine measures each visible text on the frame.`({ sources: [AUDIT, CHAPTER] }),
@@ -181,19 +188,19 @@ export default AulaChapter({
       paragraph`a text that is too small, outside the frame or too near another text is a finding.`({
         sources: [AUDIT],
       }),
-      say`A text below size fourteen is a finding.`,
-      show`two short grey lines beside the first label mark the height of a size fourteen text; the label and its box shrink to just above the lines and stay grey; then an empty copy of the box shrinks below the lines and turns red``25%`(
+      say`A text below size twenty-eight is a finding.`,
+      show`two short grey lines beside the first label mark the height of a size twenty-eight text; the label and its box shrink to just above the lines and stay grey; then an empty copy of the box shrinks below the lines and turns red``25%`(
         (s) => {
-          const h14 = total.word.height * (14 / 30);
-          const lx = total.box.left() - 0.45;
+          const hMin = total.word.height * (LIMIT / SIZE);
+          const lx = (frame.left() + total.box.left()) / 2;
           const [, cy] = total.word.getCenter();
           limitLines = m.VGroup(
-            m.Line([lx - 0.3, cy + h14 / 2], [lx + 0.3, cy + h14 / 2]).setStroke(INK, { width: 3 }),
-            m.Line([lx - 0.3, cy - h14 / 2], [lx + 0.3, cy - h14 / 2]).setStroke(INK, { width: 3 }),
+            m.Line([lx - 0.3, cy + hMin / 2], [lx + 0.3, cy + hMin / 2]).setStroke(INK, { width: 3 }),
+            m.Line([lx - 0.3, cy - hMin / 2], [lx + 0.3, cy - hMin / 2]).setStroke(INK, { width: 3 }),
           );
-          limitLines.add(label("size 14", GREY, 16).nextTo(limitLines, m.DOWN, { buff: 0.15 }));
+          limitLines.add(label(`${LIMIT}`, GREY).nextTo(limitLines, m.DOWN, { buff: 0.15 }));
           s.play(m.Create(limitLines));
-          s.play(total.group.animate.scale(16 / 30));
+          s.play(total.group.animate.scale(SHRUNK / SIZE));
           small = total.box.copy();
           s.play(small.animate.moveTo([lx, cy]));
           s.play(small.animate.scale(0.55).setStroke(RED, { width: 3.5 }));
@@ -202,7 +209,7 @@ export default AulaChapter({
       say`So is a text that leaves the frame.`,
       show`the first label grows back to its size with a grey box; a second label slides past the frame edge, and its box turns red``25%`(
         (s) => {
-          s.play(m.FadeOut(small), m.FadeOut(limitLines), total.group.animate.scale(30 / 16));
+          s.play(m.FadeOut(small), m.FadeOut(limitLines), total.group.animate.scale(SIZE / SHRUNK));
           s.play(loan.group.animate.shift([1.9, 0]));
           s.play(mark(loan, true));
         },
@@ -243,7 +250,7 @@ export default AulaChapter({
           minimum.moveTo([at[0] + 0.75, at[1]]);
           shown.moveTo([at[0] + 0.45, at[1]]);
           minName.nextTo(minimum, m.DOWN, { buff: 0.1 });
-          const briefBar = textBar(label("fee", INK, 30).moveTo([2.6, -0.45]));
+          const briefBar = textBar(label("fee", INK, SIZE).moveTo([2.6, -0.45]));
           const brief = {
             group: m.VGroup(
               briefBar,

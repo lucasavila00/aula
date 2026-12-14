@@ -29,7 +29,7 @@ const paint =
 
 /** A small frame-number tag. */
 function frameTag(n: number): m.Mobject {
-  const words = label(`frame ${n}`, INK, 20);
+  const words = label(`frame ${n}`, INK);
   const frame = m
     .RoundedRectangle({ width: words.width + 0.3, height: words.height + 0.22, cornerRadius: 0.06 })
     .setStroke(GREY, { width: 2 })
@@ -48,8 +48,8 @@ export default AulaChapter({
     const BOX: m.Point = [-0.8, 0.2];
     const box = frameBox(2.6, 1.8, BLUE, 0.16).moveTo(BOX);
     const boxName = label("renderer", BLUE).nextTo(box, m.UP, { buff: 0.12 });
-    const sampler = label("sampler", INK, 20).moveTo([BOX[0], BOX[1] + 0.35]);
-    const vello = label("vello_cpu", INK, 20).moveTo([BOX[0], BOX[1] - 0.35]);
+    const sampler = label("sampler", INK).moveTo([BOX[0], BOX[1] + 0.35]);
+    const vello = label("vello_cpu", INK).moveTo([BOX[0], BOX[1] - 0.35]);
 
     // Paragraph 1: the layer bars of a scene at the left.
     const bars = [0, 1, 2, 3].map((i) =>
@@ -73,7 +73,7 @@ export default AulaChapter({
     const second = pixelGrid(LOW, COLS, ROWS, CELL, paint(4));
     const out = arrow([box.right(), BOX[1] + 0.3], [first.group.left(), TOP[1]], BLUE);
     const out2 = arrow([box.right(), BOX[1] - 0.3], [second.group.left(), LOW[1]], BLUE);
-    const differ = label("differing pixels: 0", INK, 20).nextTo(first.group, m.DOWN, { buff: 0.35 });
+    const differ = label("differing pixels: 0", INK).nextTo(first.group, m.DOWN, { buff: 0.35 });
 
     // Paragraph 4: six stills tiled into a contact sheet.
     const names = ["L0019", "L0021", "L0025", "L0031", "L0033", "L0039"];
@@ -82,7 +82,7 @@ export default AulaChapter({
       const row = Math.floor(i / 3);
       const center: m.Point = [3.7 + (col - 1) * 1.6, 0.4 - row * 1.4];
       const still = stripFrame(center, -0.25 + 0.1 * i);
-      const caption = label(name, GREY, 16).nextTo(still, m.DOWN, { buff: 0.1 });
+      const caption = label(name, GREY).nextTo(still, m.DOWN, { buff: 0.1 });
       return { still, caption };
     });
     const sheet = m.Rectangle({ width: 5.1, height: 3.1 }).setStroke(GREY, { width: 2 }).moveTo([3.7, -0.38]);

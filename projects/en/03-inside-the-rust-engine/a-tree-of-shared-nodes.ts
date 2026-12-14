@@ -15,9 +15,9 @@ const MOB = "pub struct Mob(Rc<Shared>);";
 
 /** A small handle tag: a name in a grey outline. */
 function handleTag(name: string, center: m.Point): m.Mobject {
-  const words = label(name, INK, 20);
+  const words = label(name, INK, 28);
   const frame = m
-    .RoundedRectangle({ width: 0.62, height: 0.44, cornerRadius: 0.06 })
+    .RoundedRectangle({ width: 0.7, height: 0.6, cornerRadius: 0.06 })
     .setStroke(INK, { width: 2.5 })
     .setFill(GREY, { opacity: 0.5 })
     .moveTo(center);
@@ -27,11 +27,11 @@ function handleTag(name: string, center: m.Point): m.Mobject {
 /** A small slot of a node: an outline with its field name. */
 function slot(name: string, center: m.Point): m.Mobject {
   const frame = m
-    .Rectangle({ width: 1.3, height: 0.4 })
+    .Rectangle({ width: 1.7, height: 0.46 })
     .setStroke(GREY, { width: 2 })
     .setFill(FAINT, { opacity: 0.6 })
     .moveTo(center);
-  return m.VGroup(frame, label(name, INK, 18).moveTo(center));
+  return m.VGroup(frame, label(name, INK, 28).moveTo(center));
 }
 
 export default AulaChapter({
@@ -50,7 +50,7 @@ export default AulaChapter({
     const strip = [0, 1, 2, 3].map((i) => stripFrame([1.5 + i * 1.4, -1.5]));
 
     // Paragraph 2: the four slots of a node, and the letter leaves of the text node.
-    const slots = ["points", "style", "children", "kind"].map((n, i) => slot(n, [-4.7, -0.3 - i * 0.5]));
+    const slots = ["points", "style", "children", "kind"].map((n, i) => slot(n, [-4.7, -0.33 - i * 0.46]));
     const slotLine = m.Line([-4.7, boxNode.bottom()], [-4.7, -0.1]).setStroke(GREY, { width: 2 });
     const letters = pic.text.submobjects.map((glyph, i) => {
       const center: m.Point = [-3.25 + i * 0.5, -0.6];
@@ -68,7 +68,7 @@ export default AulaChapter({
     });
 
     // Paragraph 3: the struct, two handles, and the copy.
-    const panel = code(MOB, { size: 20 });
+    const panel = code(MOB);
     panel.moveTo([3.4, 2.9]);
     const a = handleTag("a", [-6.2, 2.2]);
     const b = handleTag("b", [-6.2, 1.2]);
@@ -80,11 +80,11 @@ export default AulaChapter({
     const copyBox = blankNode([-0.6, 0.5], 1.0);
     const copyText = blankNode([1.2, 0.5], 1.0);
     const copyTree = m.VGroup(edge(copyGroup, copyBox), edge(copyGroup, copyText), copyGroup, copyBox, copyText);
-    const copyName = label("copy", GREY, 20).nextTo(copyTree, m.DOWN, { buff: 0.2 });
+    const copyName = label("copy", GREY).nextTo(copyTree, m.DOWN, { buff: 0.2 });
 
     // Paragraph 4: the stage.
-    const stageBar = m.Line([-6.0, -1.6], [-1.2, -1.6]).setStroke(GREY, { width: 4 });
-    const stageName = label("stage", GREY, 20).nextTo(stageBar, m.DOWN, { buff: 0.15 });
+    const stageBar = m.Line([-6.0, -1.0], [-1.2, -1.0]).setStroke(GREY, { width: 4 });
+    const stageName = label("stage", GREY).nextTo(stageBar, m.DOWN, { buff: 0.15 });
     const pointer = m.Arrow([6.6, 2.1], [5.5, 0.85], { buff: 0 }).setStroke(INK, { width: 6 }).setColor(INK);
 
     return [
@@ -179,8 +179,8 @@ export default AulaChapter({
             m.FadeIn(arrowNode, { shift: m.mul(m.LEFT, 0.3) }),
           );
           s.play(m.Create(stageBar), m.FadeIn(stageName));
-          const first = treeNode("group", [-4.6, -1.25], 1.4);
-          const second = treeNode("arrow", [-2.6, -1.25], 1.4);
+          const first = treeNode("group", [-4.6, -0.65], 1.4);
+          const second = treeNode("arrow", [-2.6, -0.65], 1.4);
           s.play(m.TransformFromCopy(group, first));
           s.play(m.TransformFromCopy(arrowNode, second));
           s.play(m.GrowArrow(pointer));

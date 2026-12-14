@@ -4,7 +4,7 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { ENGINE, TEXT, FAINT, GREY, HOST, INK, arrow, box, engineBox, label, timelineColumn, segment, tick, timeLine } =
+const { ENGINE, TEXT, FAINT, GREY, HOST, arrow, box, engineBox, label, timelineColumn, segment, tick, timeLine } =
   kit.aula;
 
 const SERVER = "packages/aula-cli-src/src/web/server.ts";
@@ -32,15 +32,16 @@ function browserWindow(width: number, height: number, center: m.Point): { group:
   const [cx, cy] = center;
   const top = cy + height / 2;
   const left = cx - width / 2;
-  const bar = m.Line([left, top - 0.42], [left + width, top - 0.42]).setStroke(HOST, { width: 2 });
+  // The bar is tall enough for a title in the label size.
+  const bar = m.Line([left, top - 0.6], [left + width, top - 0.6]).setStroke(HOST, { width: 2 });
   const dots = [0, 1, 2].map((i) =>
     m
       .Circle({ radius: 0.06 })
       .setStroke(HOST, { width: 0 })
       .setFill(HOST, { opacity: 1 })
-      .moveTo([left + 0.26 + i * 0.22, top - 0.21]),
+      .moveTo([left + 0.26 + i * 0.22, top - 0.3]),
   );
-  return { group: m.VGroup(frame, bar, ...dots), barY: top - 0.21 };
+  return { group: m.VGroup(frame, bar, ...dots), barY: top - 0.3 };
 }
 
 /** A grey folder: a block with a tab at its top left. */
@@ -93,9 +94,7 @@ export default AulaChapter({
     const browser = browserWindow(9.4, 5.8, [1.8, -0.6]);
     const lanes = [0.6, -0.4, -1.4];
     const feeds = lanes.map((y) => arrow([-5.0, y], [-2.9, y], HOST));
-    const feedNames = ["files", "changes", "model"].map((t, i) =>
-      label(t, INK, 20).moveTo([-3.95, (lanes[i] ?? 0) + 0.3]),
-    );
+    const feedNames = ["files", "changes", "model"].map((t, i) => label(t).moveTo([-3.95, (lanes[i] ?? 0) + 0.32]));
 
     // Paragraph 2: chapter modules ride the files arrow, pass through the esbuild box and become one
     // bundle; the bundle opens into the timeline column.
@@ -106,16 +105,16 @@ export default AulaChapter({
       .setFill(FAINT, { opacity: 1 })
       .moveTo([-2.0, 0.6]);
     // Label above the box so chapter tiles can pass through its centre without covering the name.
-    const esbuild = m.VGroup(esbuildFrame, label("esbuild", INK, 20).nextTo(esbuildFrame, m.UP, { buff: 0.08 }));
+    const esbuild = m.VGroup(esbuildFrame, label("esbuild").nextTo(esbuildFrame, m.UP, { buff: 0.08 }));
     const bundle = m
       .Rectangle({ width: 1.6, height: 1.1 })
       .setStroke(GREY, { width: 3 })
       .setFill(FAINT, { opacity: 1 })
       .moveTo([0.4, 0.6]);
-    const bundleName = label("bundle", INK, 20).nextTo(bundle, m.UP, { buff: 0.12 });
+    const bundleName = label("bundle").nextTo(bundle, m.UP, { buff: 0.12 });
     const column = timelineColumn(["paragraph", "say", "show", "say", "show"], { width: 1.8, top: [-1.0, 1.55] });
     const engine = engineBox(2.4, 2.0);
-    engine.group.shift([3.4, 0.3]);
+    engine.group.shift([3.4, 0.0]);
 
     // Paragraph 3: the time line of six chapters at the bottom of the browser.
     const lineY = -2.2;
@@ -131,11 +130,11 @@ export default AulaChapter({
     );
     const segs = segX.map((x) => segment(x, x + segW, lineY));
     const head = m.Line([-1.0, lineY - 0.15], [-1.0, lineY + 0.5]).setStroke(HOST, { width: 4 });
-    const canvas = label("Canvas 2D", INK, 20).moveTo([-0.2, lineY + 0.8]);
+    const canvas = label("Canvas 2D").moveTo([-0.2, lineY + 0.8]);
 
     // Paragraph 4: the save label and the new word lines of the changed say tile.
     const changed = column.tiles[1];
-    const saveName = label("save", INK, 20).moveTo([-2.42, 1.1]);
+    const saveName = label("save").nextTo(changed?.body ?? column.group, m.RIGHT, { buff: 0.2 });
     const newWords = m.VGroup(
       ...[0.35, 0.7].map((f, i) =>
         m.Line([-1.72, 1.17 - i * 0.14], [-1.72 + f * 1.8, 1.17 - i * 0.14]).setStroke(TEXT, { width: 3 }),
@@ -144,18 +143,18 @@ export default AulaChapter({
 
     // Paragraph 5: the folder at the left, and the GitHub Pages name on the title bar.
     const folderBlock = folder([-5.7, -0.4]);
-    const folderName = label("folder", INK, 20).nextTo(folderBlock, m.DOWN, { buff: 0.16 });
+    const folderName = label("folder").nextTo(folderBlock, m.DOWN, { buff: 0.16 });
     const folderFeed = arrow([-5.0, -0.4], [-2.9, -0.4], GREY);
-    const pages = label("GitHub Pages", INK, 18).moveTo([1.8, browser.barY]);
+    const pages = label("GitHub Pages").moveTo([1.8, browser.barY]);
     // The videos of the repository: three numbered blocks above the folder.
     const videoBlocks = [1, 2, 3].map((n, i) => {
-      const y = 1.85 - i * 0.55;
+      const y = 1.95 - i * 0.6;
       const frame = m
-        .RoundedRectangle({ width: 1.3, height: 0.42, cornerRadius: 0.06 })
+        .RoundedRectangle({ width: 1.3, height: 0.5, cornerRadius: 0.06 })
         .setStroke(GREY, { width: 2.5 })
         .setFill(FAINT, { opacity: 1 })
         .moveTo([-5.7, y]);
-      return m.VGroup(frame, label(String(n), INK, 18).moveTo([-5.7, y]));
+      return m.VGroup(frame, label(String(n)).moveTo([-5.7, y]));
     });
     const videoFeed = arrow([-5.0, 1.3], [-2.9, 1.3], GREY);
 
