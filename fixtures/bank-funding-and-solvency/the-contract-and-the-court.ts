@@ -19,7 +19,6 @@ export default AulaChapter({
     // appeals enter, and their outcome stays open. Then the recap: the balance sheet, the
     // insured slot and the claims ladder each replay their key motion.
 
-    const schematic = kit.note("schematic units");
     const rung = kit.erased(m.Rectangle({ width: 2.4, height: 0.75 }).moveTo([-4.8, -1.2]));
     const at1 = m.Text("AT1", { fontSize: 20, color: kit.LOSS }).nextTo(rung, m.DOWN, { buff: 0.12 });
     const doc = kit.document(kit.VIOLET, 0.5, 0.62).scale(1.5).moveTo([-4.8, 0.35]);
@@ -56,7 +55,7 @@ export default AulaChapter({
       say`The host's lesson was to`,
       say`read the prospectus before buying. In his account, holders had accepted a contingency clause that could`,
       show`a prospectus sheet unfolds above the erased AT1 rung; holder figures appear above it``25%`((s) => {
-        s.play(m.FadeIn(rung), m.FadeIn(at1), m.FadeIn(schematic));
+        s.play(m.FadeIn(rung), m.FadeIn(at1));
         s.play(m.FadeIn(doc, { scale: 0.3 }), m.FadeIn(docLabel), m.FadeIn(holders), m.FadeIn(holdersLabel));
       }),
       say`send the bonds to zero, and had`,

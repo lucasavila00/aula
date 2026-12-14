@@ -39,7 +39,7 @@ Objetos recorrentes:
 
 Cores: verde-azulado é texto (o pedido, as palavras dos says e as notas), âmbar é código que roda (a animação), verde é áudio de narração, azul é o navegador, violeta é o aula, vermelho é um problema, branco é um ator (a pessoa, os agentes). Cinza é estrutura.
 
-Os tamanhos são esquemáticos. Os números falados são exatos: quatro peças, um décimo de segundo antes da primeira palavra, uma espera de um segundo.`,
+Os números falados são exatos: quatro peças, um décimo de segundo antes da primeira palavra, uma espera de um segundo.`,
   chapters: [
     aRequestBecomesAVideo,
     sourcesComeFirst,
