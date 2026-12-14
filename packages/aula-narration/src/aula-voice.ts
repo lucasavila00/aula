@@ -113,9 +113,8 @@ export const AULA_VOICE_WEIGHTS: ModelFile = {
   sha256: "62dc1918e2c0124c673400985ff139ae98705583cc57f2b019b0cdd62c4c042f",
 };
 
-/** The host of aula-voice's weight file: the GitHub Pages site of aula-voice. Its workflow
- * downloads the file from the release `models-avw-62dc1918` and checks it. */
-export const AULA_VOICE_HOST = "https://lucasavila00.github.io/aula-voice/models/aula-voice/";
+/** The host of aula-voice's weight file: the asset host (`aula.lucasavila.com`), which holds the file of the release `models-avw-62dc1918`. */
+export const AULA_VOICE_HOST = "https://aula.lucasavila.com/aula-voice/models/aula-voice/";
 
 /** The URL of a raw file of the release. */
 export const aulaVoiceUrl = (file: ModelFile, release: string): string =>
@@ -150,8 +149,8 @@ export const AULA_VOICE_WEIGHTS_PT: ModelFile = {
   sha256: "6d322126e41cbc04151633d312d9e6d16d56a98fc704ff8005f2eff59587d1ea",
 };
 
-/** The host of the pt-BR weight file: the GitHub Pages site of aula-voice. */
-export const AULA_VOICE_HOST_PT = "https://lucasavila00.github.io/aula-voice/models/aula-voice-pt-br/";
+/** The host of the pt-BR weight file: the asset host (`aula.lucasavila.com`). */
+export const AULA_VOICE_HOST_PT = "https://aula.lucasavila.com/aula-voice/models/aula-voice-pt-br/";
 
 /** The release of aula-voice for Latin American Spanish (#1418): the v0.2.13 student with no
  * change, trained from zero on Kokoro `ef_dora` (28.36 h) at step 10,000 (run es-419-smoke). Its
@@ -182,9 +181,8 @@ export const AULA_VOICE_WEIGHTS_ES: ModelFile = {
   sha256: "dd1f10372983691abb9130da8e862efe86fe6f75ea759b2ceea2698d6315fb75",
 };
 
-/** The host of the es-419 weight file: the GitHub Pages site of aula-voice. Its workflow
- * downloads the file from the release `models-avw-dd1f1037` and checks it. */
-export const AULA_VOICE_HOST_ES = "https://lucasavila00.github.io/aula-voice/models/aula-voice-es-419/";
+/** The host of the es-419 weight file: the asset host (`aula.lucasavila.com`), which holds the file of the release `models-avw-dd1f1037`. */
+export const AULA_VOICE_HOST_ES = "https://aula.lucasavila.com/aula-voice/models/aula-voice-es-419/";
 
 /** One narration language's pipeline data (#1429, #1418): its aula-voice weight file and host,
  * its phonemizer factory, and its cue G2P for the notes of `aula check` (#1462). Every language

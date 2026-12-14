@@ -252,8 +252,8 @@ After a deploy, a page from the browser's cache reloads itself one time, and get
 
 The weight file and the music stems are not in the site and not in the npm package (#956). Each family of files has one host, which serves a file at `<host><sha256>/<file>`:
 
-- aula-voice's weight file: `https://lucasavila00.github.io/aula-voice/models/aula-voice/` (`AULA_VOICE_HOST`).
-- The stems: `https://lucasavila00.github.io/aula-ost/stems/` (`MUSIC_HOST`).
+- aula-voice's weight file: `https://aula.lucasavila.com/aula-voice/models/aula-voice/` (`AULA_VOICE_HOST`).
+- The stems: `https://aula.lucasavila.com/aula-ost/stems/` (`MUSIC_HOST`).
 
 The page (`packages/aula-web-pages`) loads the files from the hosts. On `aula web`, it loads them from the server, at `/aula-assets/<sha256>/<file>` (`SITE_ASSETS`, as a site of `aula site --copy-assets`): the server serves them from the CLI's asset cache, so `aula web` works with no network. The first request for a file downloads it from its host and checks its SHA-256, as the CLI does.
 

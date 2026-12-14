@@ -148,7 +148,7 @@ async function download(
         retrying = response.status >= 500;
       } else {
         const body = new Uint8Array(await response.arrayBuffer());
-        // A compressed body (GitHub Pages sends the weight file with gzip) has the length of the
+        // A compressed body (a host may send the weight file with gzip) has the length of the
         // compressed bytes: only a plain body is checked by its length. The SHA-256 checks each file.
         const plain = response.headers.get("Content-Encoding") == null;
         // Content-Length is optional in HTTP: a server may omit it, and a value that is not a
