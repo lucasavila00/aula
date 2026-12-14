@@ -115,7 +115,6 @@ export default AulaChapter({
     const cs = m
       .Text("Credit Suisse", { fontSize: 22, color: kit.INK, weight: m.BOLD })
       .moveTo([left, sheet.top("a") + 0.4]);
-    const date = kit.dateTag("March 2023");
     const gone: Keyed = [];
 
     // Depositors: one large figure per slab, beside its own slab, so ropes never cross.
@@ -181,7 +180,6 @@ export default AulaChapter({
     let missing: m.Mobject;
     let walker: m.Mobject;
     let amount: m.Mobject;
-    let view: m.Mobject;
     let frames: m.Mobject[];
     let eb: number;
     let et: number;
@@ -193,8 +191,8 @@ export default AulaChapter({
         sources: [NOTES],
       }),
       say`In mid-March twenty twenty-three, the host turned to Credit Suisse. He pointed out that`,
-      show`the date tag and the bank name set; the balance sheet appears with a tall cash slice``25%`((s) => {
-        s.play(m.FadeIn(sheet), m.FadeIn(cs), m.FadeIn(date));
+      show`the bank name sets; the balance sheet appears with a tall cash slice``25%`((s) => {
+        s.play(m.FadeIn(sheet), m.FadeIn(cs));
       }),
       say`a bank serving wealthy clients does not need a mass panic.`,
       show`the deposits block splits into a dozen thick slabs, each roped to a large depositor figure; a thin strip at the bottom ropes to a still crowd of small figures``25%`(
@@ -227,7 +225,7 @@ export default AulaChapter({
         { sources: [NOTES] },
       ),
       say`Every withdrawal takes cash out of the left column, and`,
-      show`the Credit Suisse and date tags fade; the pulled slabs leave with their figures and, in the same motion, the cash slice drops by their total``25%`(
+      show`the Credit Suisse tag fades; the pulled slabs leave with their figures and, in the same motion, the cash slice drops by their total``25%`(
         (s) => {
           [anims, leaving] = depart(
             sheet,
@@ -237,7 +235,7 @@ export default AulaChapter({
             withCash(26),
             liab(["_r1", "_r2", "_d1", "_d2", "_d3", "_f1", "_f2"], []),
           );
-          s.play(anims, m.FadeOut(cs), m.FadeOut(date), m.FadeOut(clients));
+          s.play(anims, m.FadeOut(cs), m.FadeOut(clients));
           tidy(s, leaving);
         },
       ),
@@ -441,15 +439,12 @@ export default AulaChapter({
         sources: [NOTES],
       }),
       say`For Credit Suisse, the host doubted that about fifty-four billion dollars of emergency liquidity could overcome the collapse in confidence.`,
-      show`the Credit Suisse tag returns; the emergency pipe is tagged with the amount; a "Host's view" tag sits beside the leaving figures``25%`(
-        (s) => {
-          const feedStart = feed.getStart();
-          amount = m.Text("$54 billion", { fontSize: 20, color: kit.VIOLET }).nextTo(feedStart, m.UP, { buff: 0.15 });
-          amount.shift([feedStart[0] - amount.left(), 0]);
-          view = m.Text("Host's view", { fontSize: 19, color: kit.EQUITY }).nextTo(walker, m.UP, { buff: 0.2 });
-          s.play(m.FadeIn(cs), m.FadeIn(amount), m.FadeIn(view));
-        },
-      ),
+      show`the Credit Suisse tag returns; the emergency pipe is tagged with the amount``25%`((s) => {
+        const feedStart = feed.getStart();
+        amount = m.Text("$54 billion", { fontSize: 20, color: kit.VIOLET }).nextTo(feedStart, m.UP, { buff: 0.15 });
+        amount.shift([feedStart[0] - amount.left(), 0]);
+        s.play(m.FadeIn(cs), m.FadeIn(amount));
+      }),
 
       paragraph`a capital ratio measures the cushion, not the cash today or tomorrow's funding.`({ sources: [NOTES] }),
       say`A strong capital figure does not settle this. In July twenty twenty-two, Credit Suisse reported a core capital ratio of`,
@@ -483,7 +478,6 @@ export default AulaChapter({
             flow.rate.animate.setValue(0),
             flow.opacity.animate.setValue(0),
             m.FadeOut(amount),
-            m.FadeOut(view),
             m.FadeOut(oldRope),
             sheet.to({ assets: START_ASSETS, liabilities: START_LIAB }),
             returning,
@@ -492,7 +486,7 @@ export default AulaChapter({
           s.remove(oldRope);
           ropes = makeRopes(sheet);
           // The rival boxes return without their names: this paragraph does not name them, and the
-          // ratio and its date need the room among the labels on screen.
+          // ratio needs the room among the labels on screen.
           rivals = rivalsBoxes();
           frames = rivals.submobjects.map((r) => r.submobjects[0]);
           lines = rivalPipes(sheet, frames, 9, 0);
@@ -504,11 +498,10 @@ export default AulaChapter({
         },
       ),
       say`thirteen and a half percent.`,
-      show`a 13.5% tag and a July 2022 date attach beside the cushion``25%`((s) => {
+      show`a 13.5% tag attaches beside the cushion``25%`((s) => {
         [eb, et] = sheet.span("equity");
         ratio = m.Text("13.5%", { fontSize: 22, color: kit.EQUITY, weight: m.BOLD }).moveTo([right, et + 0.3]);
-        const july = kit.dateTag("July 2022");
-        s.play(m.FadeIn(ratio), m.FadeIn(july));
+        s.play(m.FadeIn(ratio));
       }),
       say`A ratio measures the cushion. It does not show`,
       show`a ruler measures the cushion's thickness``25%`((s) => {
