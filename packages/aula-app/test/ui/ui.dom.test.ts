@@ -228,7 +228,7 @@ const open = (fake: Fake, full: Element | null | undefined): Ui => {
   const { settings } = fake.outside;
   send({
     type: "kept",
-    settings: readSettings(settings),
+    settings: readSettings(settings, "en"),
   });
   return {
     store: ui.store,
@@ -588,7 +588,7 @@ test("the keys: Down from the Captions row is the Narrator row; it opens the dia
   const page = pageOn(store);
   page.send({
     type: "kept",
-    settings: readSettings(store),
+    settings: readSettings(store, "en"),
   });
   page.send({ type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") });
   // Enter on the settings button is a click on it: the menu opens on the Captions row.
@@ -618,7 +618,7 @@ test("the page hides the caption line while the captions are off, and shows the 
   const page = pageOn(store);
   page.send({
     type: "kept",
-    settings: readSettings(store),
+    settings: readSettings(store, "en"),
   });
   const line = page.captionLine;
   page.caption("A dot appears.");

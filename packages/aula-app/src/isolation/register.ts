@@ -75,15 +75,14 @@ export interface IsolationWorker {
  *
  * - Isolated already: it downloads. It cannot be — no secure context, no service workers, or the
  *   page is in a frame (a frame of another site cannot be isolated unless that site is): it fails.
- * - The flag `aula-isolation-reload` of `sessionStorage` is set: the page loaded again one time in
- *   this tab. It never loads again, isolated or not (no loop): not isolated, it fails.
+ * - The flag `aula-isolation-reload` of the site (after the path of its root) of `sessionStorage`
+ *   is set: a page of this site loaded again one time in this tab. It never loads again, isolated or not (no loop): not isolated, it fails.
  * - The worker controls the page, and the page is not isolated: it loads the page again.
  * - Else it registers `isolation.js` at the root of the site (`document.baseURI`, so the page of a
  *   video, with its `<base>`, is in its scope), and loads the page again when the worker controls
  *   it. When the registration fails, or no worker comes to control the page (the worker was
  *   active before: a hard reload skips it), it fails. */
 export function registerIsolation(page: IsolationPage, download: () => void, failed: () => void): void {
-  const FLAG = "aula-isolation-reload";
   const container = page.navigator.serviceWorker;
   if (page.crossOriginIsolated) {
     download();
@@ -93,6 +92,10 @@ export function registerIsolation(page: IsolationPage, download: () => void, fai
     failed();
     return;
   }
+  // The flag of this site only (#1528): the sites of one origin share the tab's `sessionStorage`,
+  // and each site has its own worker, so a load again on one site says nothing about another. Its
+  // key is `siteKey` of src/settings.ts, written here because the build writes this body alone.
+  const FLAG = new URL("./", page.document.baseURI).pathname + "aula-isolation-reload";
   if (page.sessionStorage.getItem(FLAG) != null) {
     failed();
     return;
