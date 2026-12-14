@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { FromWorker, ToWorker } from "./messages.ts";
-import { browserPool, browserSize } from "./pool-browser.ts";
+import { browserPool, browserSize, phononWorkers } from "./pool-browser.ts";
 
 /** True for the page's listener of the messages: a function that takes a message. */
 const onMessage = (listener: unknown): listener is (event: { data: FromWorker }) => void =>
@@ -60,10 +60,28 @@ test("a shared value is made one time and copied to each worker that asks, never
 });
 
 test("the size is one worker for each CPU less the page's thread, in half the memory, at least 1", () => {
+  expect(browserSize(32)).toBe(31);
+  expect(browserSize(16)).toBe(15);
   expect(browserSize(8)).toBe(7);
   expect(browserSize(8, 8)).toBe(7);
   expect(browserSize(8, 2)).toBe(2);
+  expect(browserSize(3)).toBe(2);
+  expect(browserSize(2)).toBe(1);
   expect(browserSize(1)).toBe(1);
   expect(browserSize(undefined)).toBe(1);
+  expect(browserSize(null)).toBe(1);
   expect(browserSize(4, 0.25)).toBe(1);
+  expect(browserSize(8, 1)).toBe(1);
+});
+
+test("the Phonon workers are at most 3 and cpus less 4, at least 1 (#1517 measured: at most 2 made the first sound later, with no fewer dropped frames)", () => {
+  expect(phononWorkers(1)).toBe(1);
+  expect(phononWorkers(2)).toBe(1);
+  expect(phononWorkers(3)).toBe(1);
+  expect(phononWorkers(4)).toBe(1);
+  expect(phononWorkers(5)).toBe(1);
+  expect(phononWorkers(6)).toBe(2);
+  expect(phononWorkers(7)).toBe(3);
+  expect(phononWorkers(8)).toBe(3);
+  expect(phononWorkers(16)).toBe(3);
 });

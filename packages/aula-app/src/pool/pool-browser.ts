@@ -48,6 +48,11 @@ export const browserSize = (cpus: number | undefined | null, deviceMemory?: numb
     WORKER_MEMORY,
   );
 
+/** The Phonon workers of the page for `cpus`: at most 3 and `cpus` less 4, at least 1 (the thread
+ * build takes 3 of them, each other worker one; services.ts). Measured for #1517, this size
+ * stays: at most 2 workers made the first sound later with no fewer dropped frames. */
+export const phononWorkers = (cpus: number): number => Math.max(1, Math.min(3, cpus - 4));
+
 /** The memory of one worker with the engine and aula-voice loaded, in bytes: as in the CLI. */
 const WORKER_MEMORY = 384 * 1024 * 1024;
 
