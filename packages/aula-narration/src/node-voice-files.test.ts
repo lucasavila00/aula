@@ -10,6 +10,7 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
+import { AULA_VOICE_WEIGHTS } from "./aula-voice.ts";
 import { type FsCapability, narrators } from "./node.ts";
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
@@ -37,6 +38,10 @@ test("two voices at the same time fetch aula-voice.avw once, with one downloadin
   const [phonon, aula] = await Promise.all([voices.files("phonon/hugh", "en"), voices.files("aula/aula", "en")]);
   expect([phonon._tag, aula._tag]).toEqual(["Left", "Left"]);
   expect(fetched(urls, "aula-voice.avw")).toBe(1);
+  // Node takes the weight file from its release, not from the Pages host (`voiceWeightsUrl` in node.ts).
+  expect(urls.find((url) => url.endsWith("/aula-voice.avw"))).toBe(
+    `https://github.com/lucasavila00/aula-voice/releases/download/models-avw-${AULA_VOICE_WEIGHTS.sha256.slice(0, 8)}/aula-voice.avw`,
+  );
   expect(downloading.filter((file) => file === "aula-voice.avw")).toHaveLength(1);
 });
 

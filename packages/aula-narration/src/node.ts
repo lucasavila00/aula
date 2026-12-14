@@ -232,14 +232,25 @@ export function textTokens(lexicon: Lexicon, language: NarrationLanguage): (text
   return (text) => tokenBatches(KOKORO_VOCAB, phonemize, text);
 }
 
-/** The engine's weight file of aula-voice for `language` (`aulaVoiceOf`: its pin), from its host through the asset cache. A Left is a file that could not be had. */
+/** The URL of a weight file in the release `models-avw-<sha256 prefix>` of aula-voice: the file the
+ * Pages site (`AULA_VOICE_HOST*`) is built from. Node takes it from the release, not from Pages,
+ * because Pages caches a variant of a weight file with an empty body for minutes at a time (seen
+ * 2026-12-14 on the en, pt-BR and es-419 files; the test assets take it from the same release, in
+ * `packages/dev-scripts/assets.ts`) and every retry then gets that same empty body. The pinned
+ * SHA-256 gates the bytes either way. The browser player still loads the file from the Pages host. */
+const voiceWeightsUrl = (file: AssetFile): string =>
+  `https://github.com/lucasavila00/aula-voice/releases/download/models-avw-${file.sha256.slice(0, 8)}/${file.path}`;
+
+/** The engine's weight file of aula-voice for `language` (`aulaVoiceOf`: its pin), from its release
+ * through the asset cache. A Left is a file that could not be had. */
 function aulaVoiceWeights(
   capabilities: Capabilities<FsCapability>,
   options: AulaVoiceOptions,
   language: NarrationLanguage,
 ): Promise<Either<VoiceDownload, Uint8Array>> {
-  const { file, host } = aulaVoiceOf(language);
-  return hostedFile(capabilities, options, host, file);
+  const { file } = aulaVoiceOf(language);
+  const destination = cachedAsset(options.cache, file);
+  return download(capabilities, options, destination, voiceWeightsUrl(file), file.sha256);
 }
 
 /** The engine's weight file of aula-voice for `language` (`aulaVoiceWeights`): the CLI gets it
