@@ -2,7 +2,7 @@
 
 import { expect, test } from "vitest";
 
-import { picturePages, type TileGroup } from "./preview.ts";
+import { picturePages, type TileGroup } from "../src/preview.ts";
 
 const tiles = (prefix: string, count: number): TileGroup["tiles"] =>
   Array.from({ length: count }, (_, k) => ({ name: `${prefix}${String(k)}`, frame: k * 30 }));

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { effectiveVoice } from "./voice.ts";
+import { effectiveVoice } from "../src/voice.ts";
 
 test("the player's voice: the picked voice, else the project's", () => {
   expect(effectiveVoice("phonon/hugh", { picked: null }, "en")).toBe("phonon/hugh");

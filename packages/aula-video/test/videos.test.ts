@@ -6,8 +6,8 @@ import { type Diagnostic, estimateNarration, type PlayedEmbed } from "@beff/aula
 import { describe, expect, test } from "vitest";
 
 import type { Voice } from "@beff/aula-core";
-import type { BuildState, MusicCapability, Place, VoiceCapability } from "./video-types.ts";
-import { readyEnd, readyParts } from "./ready.ts";
+import type { BuildState, MusicCapability, Place, VoiceCapability } from "../src/video-types.ts";
+import { readyEnd, readyParts } from "../src/ready.ts";
 import {
   KEEP_SECONDS,
   localVideos,
@@ -15,8 +15,8 @@ import {
   windowChapters,
   type WindowSpan,
   type WorkspaceCapability,
-} from "./videos.ts";
-import type { LocalVideo } from "./workspace.ts";
+} from "../src/videos.ts";
+import type { LocalVideo } from "../src/workspace.ts";
 
 const cue = (text: string, kind: ScriptCue["kind"]): ScriptCue => ({
   text,

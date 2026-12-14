@@ -17,7 +17,7 @@ import {
   slideTextScene,
   slideWrapChars,
   wrapSlideText,
-} from "./slides.ts";
+} from "../src/slides.ts";
 
 /** The points of the outline at word `at` of `words`/`floats`. */
 function outlinePoints(words: Uint32Array, floats: Float32Array, at: number): [number, number][] {

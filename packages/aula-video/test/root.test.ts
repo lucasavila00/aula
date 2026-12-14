@@ -15,9 +15,9 @@ import { expect, test } from "vitest";
 
 import { AulaSeries, AulaVideo, recommendedVoice, resolveVideos, say } from "@beff/aula-core";
 
-import { Problems } from "./diagnostics.ts";
-import { declaredRoot, inputsOf, loadIndex, type FsCapability, type LoadModule } from "./node.ts";
-import { attempt } from "./pool.ts";
+import { Problems } from "../src/diagnostics.ts";
+import { declaredRoot, inputsOf, loadIndex, type FsCapability, type LoadModule } from "../src/node.ts";
+import { attempt } from "../src/pool.ts";
 
 const capabilities = Capabilities.create<FsCapability>({
   fs: { ...fs, existsSync, statSync, readFileSync },

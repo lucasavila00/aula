@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { MARGIN, NOW, workersNeeded } from "./schedule.ts";
+import { MARGIN, NOW, workersNeeded } from "../src/schedule.ts";
 
 describe("the workers that the dues need (#1172)", () => {
   test("no due needs no worker", () => {

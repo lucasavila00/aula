@@ -3,7 +3,7 @@ import { parse } from "yaml";
 
 import type { ChapterText } from "@beff/aula-core/text";
 
-import { escapeMarkdown, llmsTxt, paragraphText, videoMarkdown } from "./markdown.ts";
+import { escapeMarkdown, llmsTxt, paragraphText, videoMarkdown } from "../src/markdown.ts";
 
 // The Markdown of a video (#1263) and `llms.txt` of a site: pure functions of the chapter texts.
 
@@ -56,7 +56,7 @@ test("the Markdown: the title as #, a numbered ## per chapter, one paragraph per
 });
 
 test("the notice of a video is in the YAML front matter of its Markdown, not a bare first line (#1346)", () => {
-  // The title and notice of the fixture `packages/aula-cli-src/src/fixtures/notice` (its
+  // The title and notice of the fixture `packages/aula-cli-src/test/fixtures/notice` (its
   // `index.md` is this Markdown): the file starts with the front matter, then its `#` title.
   expect(
     videoMarkdown(

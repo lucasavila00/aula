@@ -13,7 +13,7 @@ import {
   oneVideo,
   workspaceHost,
   type WorkspaceFiles,
-} from "./workspace.ts";
+} from "../src/workspace.ts";
 
 /** A workspace in memory: the files `files`, by their paths. */
 const workspace = (files: Record<string, string>): WorkspaceFiles => ({

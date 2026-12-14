@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import type { Narration } from "@beff/aula-core/text";
 import { delayNarration, subtitlesOf } from "@beff/aula-narration";
 
-import { scriptSubtitles } from "./export.ts";
+import { scriptSubtitles } from "../src/export.ts";
 
 test("scriptSubtitles offsets chapters like clipPlan starts", () => {
   const first: Narration = {

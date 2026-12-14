@@ -5,9 +5,9 @@
 
 import { expect, test } from "vitest";
 
-import { ENGLISH_CATALOG } from "./en.ts";
-import { fill, mergeCatalog, plural, UI_CATALOGS, uiStrings, type UiCatalog } from "./index.ts";
-import { VIEWS } from "../views.ts";
+import { ENGLISH_CATALOG } from "../../src/ui-catalog/en.ts";
+import { fill, mergeCatalog, plural, UI_CATALOGS, uiStrings, type UiCatalog } from "../../src/ui-catalog/index.ts";
+import { VIEWS } from "../../src/views.ts";
 
 /** Every leaf of `value`, by its path. */
 function leaves(value: unknown, path: string): Map<string, unknown> {

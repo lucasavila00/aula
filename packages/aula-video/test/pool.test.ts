@@ -20,7 +20,7 @@ import {
   type WorkerState,
   memoryHolds,
   workersToStart,
-} from "./pool.ts";
+} from "../src/pool.ts";
 
 /** The memory limit of the pool in these tests. */
 const CAP = 1024;

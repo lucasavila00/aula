@@ -11,8 +11,8 @@ import { EN } from "@beff/aula-core/test-inputs";
 import { oneNarrator } from "@beff/aula-narration";
 import { expect, test } from "vitest";
 
-import { noteLine, providerNotes, wordNotes } from "./notes.ts";
-import { videoTimeline } from "./video-timeline.ts";
+import { noteLine, providerNotes, wordNotes } from "../src/notes.ts";
+import { videoTimeline } from "../src/video-timeline.ts";
 
 const theme: ThemePart = {
   picture: {

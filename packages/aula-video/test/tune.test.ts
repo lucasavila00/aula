@@ -11,10 +11,10 @@ import { Capabilities } from "@beff/diy";
 import { MUSIC_LIBRARY, MUSIC_MIX, type Speech } from "@beff/aula-narration";
 import { expect, test } from "vitest";
 
-import { type FsCapability, host, loadVideo } from "./node.ts";
-import type { BuildState, MusicCapability, Tuning, VoiceCapability } from "./video-types.ts";
-import { localVideos, type NowCapability, type WorkspaceCapability } from "./videos.ts";
-import { localProject } from "./workspace.ts";
+import { type FsCapability, host, loadVideo } from "../src/node.ts";
+import type { BuildState, MusicCapability, Tuning, VoiceCapability } from "../src/video-types.ts";
+import { localVideos, type NowCapability, type WorkspaceCapability } from "../src/videos.ts";
+import { localProject } from "../src/workspace.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = MUSIC_LIBRARY.sampleRate;

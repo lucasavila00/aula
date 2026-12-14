@@ -4,7 +4,7 @@ import { type Host, loadEngine } from "@beff/aula-core/run";
 import { bedName, pickBed } from "@beff/aula-narration";
 import { beforeAll, expect, test } from "vitest";
 
-import { seriesChecks } from "./music.ts";
+import { seriesChecks } from "../src/music.ts";
 import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 beforeAll(async () => {

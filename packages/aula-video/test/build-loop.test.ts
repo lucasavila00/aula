@@ -1,7 +1,7 @@
 import type { Diagnostic } from "@beff/aula-core/text";
 import { describe, expect, test } from "vitest";
 
-import { building, errorsOf, type Facts, IDLE, type Loop, type LoopEvent, next } from "./build-loop.ts";
+import { building, errorsOf, type Facts, IDLE, type Loop, type LoopEvent, next } from "../src/build-loop.ts";
 
 const broke = (message: string): Diagnostic => ({
   severity: "error",

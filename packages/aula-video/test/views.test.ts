@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { fill, uiStrings } from "./ui-catalog/index.ts";
+import { fill, uiStrings } from "../src/ui-catalog/index.ts";
 
 import {
   chapterLabel,
@@ -12,7 +12,7 @@ import {
   viewsOf,
   viewTitle,
   VIEWS,
-} from "./views.ts";
+} from "../src/views.ts";
 
 const ENGLISH = uiStrings("en");
 const enPlace = (place: string, total: string): string => fill(ENGLISH.title.place, { place, total });

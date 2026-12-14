@@ -25,8 +25,8 @@ import { fileAsset } from "@beff/aula-core/asset";
 import { estimateNarration, type Narration, narrationScript } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
-import { texts } from "./chapters.ts";
-import { type FsCapability, host, loadVideo } from "./node.ts";
+import { texts } from "../src/chapters.ts";
+import { type FsCapability, host, loadVideo } from "../src/node.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/video-fonts");

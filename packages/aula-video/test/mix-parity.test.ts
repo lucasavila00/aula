@@ -22,12 +22,12 @@ import { narrationScript } from "@beff/aula-core/text";
 import { joinChapter, loadMusicBed, MUSIC_LIBRARY, type Speech } from "@beff/aula-narration";
 import { expect, test } from "vitest";
 
-import { texts } from "./chapters.ts";
-import { exportAudio } from "./export.ts";
-import { type FsCapability, host, loadVideo } from "./node.ts";
-import type { BuildState, MusicCapability, VoiceCapability } from "./video-types.ts";
-import { localVideos, type NowCapability, type WorkspaceCapability } from "./videos.ts";
-import { localProject } from "./workspace.ts";
+import { texts } from "../src/chapters.ts";
+import { exportAudio } from "../src/export.ts";
+import { type FsCapability, host, loadVideo } from "../src/node.ts";
+import type { BuildState, MusicCapability, VoiceCapability } from "../src/video-types.ts";
+import { localVideos, type NowCapability, type WorkspaceCapability } from "../src/videos.ts";
+import { localProject } from "../src/workspace.ts";
 import { MUSIC_MIX } from "../../aula-narration/src/music.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));

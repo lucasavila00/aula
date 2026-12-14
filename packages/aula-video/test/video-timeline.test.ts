@@ -14,11 +14,18 @@ import {
   type Pace,
   type Diagnostic,
 } from "@beff/aula-core/text";
-import { chapterIndexes } from "./check.ts";
+import { chapterIndexes } from "../src/check.ts";
 import { error } from "@beff/aula-core/run";
 
-import { countLine, findingsOf, formatDuration, formatTimeline, notesOf, warningsAsErrors } from "./timeline-text.ts";
-import { itemAt, type ChapterTimeline, timelineItem, type VideoTimeline } from "./video-timeline.ts";
+import {
+  countLine,
+  findingsOf,
+  formatDuration,
+  formatTimeline,
+  notesOf,
+  warningsAsErrors,
+} from "../src/timeline-text.ts";
+import { itemAt, type ChapterTimeline, timelineItem, type VideoTimeline } from "../src/video-timeline.ts";
 import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const place = (line: number) => ({ file: "chapter.ts", line, col: 1 });

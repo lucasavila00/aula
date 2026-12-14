@@ -10,7 +10,7 @@ import { v8Frames } from "@beff/aula-core/run";
 import { narrationScript, phonemize, type ScriptCue } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
-import { noteLine, providerNotes } from "./notes.ts";
+import { noteLine, providerNotes } from "../src/notes.ts";
 import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
