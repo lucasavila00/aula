@@ -81,9 +81,8 @@ export const MUSIC_MIX: MusicMix = {
 /** The release of aula-ost with the stems: the source of the host's copies. */
 export const MUSIC_RELEASE = "v0.1.0";
 
-/** The host of the stems: the GitHub Pages site of aula-ost. Its workflow downloads the stems
- * from the release and checks them. The CLI and the page download each stem from there. */
-export const MUSIC_HOST = "https://lucasavila00.github.io/aula-ost/stems/";
+/** The host of the stems: the asset host (`aula.lucasavila.com`), which holds the stems of the release. The CLI and the page download each stem from there. */
+export const MUSIC_HOST = "https://aula.lucasavila.com/aula-ost/stems/";
 
 /** The stem library. Each take is a WAV file: mono, 16-bit, `sampleRate`, `loopSamples`
  * samples. */

@@ -1,6 +1,6 @@
 // `node packages/dev-scripts/phonon-voices.ts <aula-models>/phonon/files.tsv`: writes the table of
 // the Phonon voices (#934) from the pinned catalogue. It reads the size, the SHA-256 and the source
-// URL of each file from the `files.tsv` of the aula-models repository (the files that its Pages
+// URL of each file from the `files.tsv` of the aula-models repository (the files that its
 // site serves), downloads the pinned `voices.jsonl` and checks it, and keeps the English voices of
 // the catalogue (locale en-us or en-gb; no character voices), on Phonon 31M (Apache-2.0), and the
 // Brazilian Portuguese voices (locale pt-br), on Phonon 40M pt (CC BY-NC 4.0, #1438), and the
@@ -14,8 +14,8 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-/** The base URL of the files: the Pages site of aula-models. */
-const BASE = "https://lucasavila00.github.io/aula-models/phonon";
+/** The base URL of the files: the asset host (`aula.lucasavila.com`). */
+const BASE = "https://aula.lucasavila.com/aula-models/phonon";
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 interface Row {
@@ -165,7 +165,7 @@ writeFileSync(
 import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
 import type { PinnedFile, VoiceEntry } from "./voices.ts";
 
-/** The host of the Phonon files: the Pages site of aula-models (#956). */
+/** The host of the Phonon files: the asset host (\`aula.lucasavila.com\`, #956). */
 export const PHONON_HOST = "${BASE}/";
 
 /** \`file\` on the host, kept in the asset cache as \`<sha256>/<file>\`. */

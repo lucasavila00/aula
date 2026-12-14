@@ -3,8 +3,8 @@
 import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
 import type { PinnedFile, VoiceEntry } from "./voices.ts";
 
-/** The host of the Phonon files: the Pages site of aula-models (#956). */
-export const PHONON_HOST = "https://lucasavila00.github.io/aula-models/phonon/";
+/** The host of the Phonon files: the asset host (`aula.lucasavila.com`, #956). */
+export const PHONON_HOST = "https://aula.lucasavila.com/aula-models/phonon/";
 
 /** `file` on the host, kept in the asset cache as `<sha256>/<file>`. */
 const pinned = (file: AssetFile): PinnedFile => ({ ...file, path: assetPath(file), url: assetUrl(PHONON_HOST, file) });

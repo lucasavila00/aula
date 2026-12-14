@@ -38,7 +38,7 @@ test("a stem downloads from the host of the stems one time, and then comes from 
   };
   expect(await musicStemFiles(capabilities, options, [FILE])).toEqual([BYTES]);
   expect(await musicStemFiles(capabilities, options, [FILE])).toEqual([BYTES]);
-  expect(urls).toEqual([`https://lucasavila00.github.io/aula-ost/stems/${FILE.sha256}/pulse-0.wav`]);
+  expect(urls).toEqual([`https://aula.lucasavila.com/aula-ost/stems/${FILE.sha256}/pulse-0.wav`]);
   expect(await fs.readFile(path.join(cache, FILE.sha256, FILE.path))).toEqual(Buffer.from(BYTES));
   expect(cachedAsset(cache, FILE)).toBe(path.join(cache, FILE.sha256, FILE.path));
 });

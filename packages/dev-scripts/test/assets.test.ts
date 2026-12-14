@@ -162,7 +162,7 @@ test("the files are the pinned files, at <cache>/<sha256>/<file>, from the relea
     bytes: model.bytes,
   });
   expect(assets[3]?.url).toBe(
-    `https://lucasavila00.github.io/aula-voice/models/aula-voice/${AULA_VOICE_WEIGHTS.sha256}/aula-voice.avw`,
+    `https://aula.lucasavila.com/aula-voice/models/aula-voice/${AULA_VOICE_WEIGHTS.sha256}/aula-voice.avw`,
   );
   // The pt-BR release (#1429), beside the English one.
   expect(assets.slice(4, 8).map(({ file }) => file)).toEqual([
@@ -192,13 +192,13 @@ test("the files are the pinned files, at <cache>/<sha256>/<file>, from the relea
   ];
   expect(assets.slice(12, 12 + phonon.length).map(({ url, file }) => [url, file])).toEqual(
     phonon.map((pinned) => [
-      `https://lucasavila00.github.io/aula-models/phonon/${pinned.sha256}/${pinned.path.split("/").at(-1) ?? ""}`,
+      `https://aula.lucasavila.com/aula-models/phonon/${pinned.sha256}/${pinned.path.split("/").at(-1) ?? ""}`,
       `/cache/${pinned.sha256}/${pinned.path.split("/").at(-1) ?? ""}`,
     ]),
   );
   const stems = MUSIC_LIBRARY.instruments.flatMap((instrument) => instrument.takes);
   expect(assets.slice(12 + phonon.length).map(({ url }) => url)).toEqual(
-    stems.map((stem) => `https://lucasavila00.github.io/aula-ost/stems/${stem.sha256}/${stem.path}`),
+    stems.map((stem) => `https://aula.lucasavila.com/aula-ost/stems/${stem.sha256}/${stem.path}`),
   );
 });
 

@@ -222,7 +222,7 @@ A narrator can use WebAssembly threads only in a cross-origin isolated page (`cr
 
 ## A site
 
-`aula site <folder> <out>` makes a website of a video or a series, as plain files, for any static host ([`site`](./cli.md#site)). The public website is one: the Pages workflow runs `aula site projects/` on each push to `main`, so the page lists the videos of `projects/index.ts`, in the [order of its `videos`](#the-order-of-the-videos). A new real video is on the page after it is added to `projects/index.ts`. The fixtures of `fixtures/` are not on the page.
+`aula site <folder> <out>` makes a website of a video or a series, as plain files, for any static host ([`site`](./cli.md#site)). The public website is a homepage at the site root (`packages/aula-homepage`, one static page) and one site per language under it: on each push to `main`, the Pages workflow builds the homepage into `site/`, then runs `aula site projects/<lang> site/<lang>` for `en`, `pt-br` and `es-419`. Each root narrates in one language (`language` of its `aula.json`), and each site is under its own subpath with its own `llms.txt` (no `--base`: the URLs are relative). A video is at `/<lang>/<video>/`. Each site lists the videos of `projects/<lang>/index.ts`, in the [order of its `videos`](#the-order-of-the-videos). A new real video is on its site after it is added to the `index.ts` of its language. A root is its own workspace package (`aula-videos-<lang>`), because packages above the folder are out of reach for `aula site`. The fixtures of `fixtures/` are not on the page.
 
 Only the output folder as a whole is the output. Its files and names can change (for example #956 moved the narrator weight file and the stems to their hosts). Deploy or host that folder; do not depend on a particular file name inside it. The page title is the title of the root `index.ts`. With `--base`, the command sets the `<base>` of the page. No raw `.ts` source tree is copied.
 
@@ -252,8 +252,8 @@ After a deploy, a page from the browser's cache reloads itself one time, and get
 
 The weight file and the music stems are not in the site and not in the npm package (#956). Each family of files has one host, which serves a file at `<host><sha256>/<file>`:
 
-- aula-voice's weight file: `https://lucasavila00.github.io/aula-voice/models/aula-voice/` (`AULA_VOICE_HOST`).
-- The stems: `https://lucasavila00.github.io/aula-ost/stems/` (`MUSIC_HOST`).
+- aula-voice's weight file: `https://aula.lucasavila.com/aula-voice/models/aula-voice/` (`AULA_VOICE_HOST`).
+- The stems: `https://aula.lucasavila.com/aula-ost/stems/` (`MUSIC_HOST`).
 
 The page (`packages/aula-web-pages`) loads the files from the hosts. On `aula web`, it loads them from the server, at `/aula-assets/<sha256>/<file>` (`SITE_ASSETS`, as a site of `aula site --copy-assets`): the server serves them from the CLI's asset cache, so `aula web` works with no network. The first request for a file downloads it from its host and checks its SHA-256, as the CLI does.
 

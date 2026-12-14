@@ -234,6 +234,12 @@ importers:
         specifier: 3.2.2
         version: 3.2.2
 
+  packages/aula-homepage:
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+
   packages/aula-method:
     dependencies:
       '@beff/aula':
@@ -356,17 +362,41 @@ importers:
         specifier: ^0.28.2
         version: 0.28.2
 
-  projects:
+  projects/en:
     dependencies:
       '@beff/aula':
         specifier: workspace:*
-        version: link:../packages/aula
+        version: link:../../packages/aula
       '@beff/aula-method':
         specifier: workspace:*
-        version: link:../packages/aula-method
+        version: link:../../packages/aula-method
       example-kit:
         specifier: workspace:*
-        version: link:../packages/example-kit
+        version: link:../../packages/example-kit
+
+  projects/es-419:
+    dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../../packages/aula
+      '@beff/aula-method':
+        specifier: workspace:*
+        version: link:../../packages/aula-method
+      example-kit:
+        specifier: workspace:*
+        version: link:../../packages/example-kit
+
+  projects/pt-br:
+    dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../../packages/aula
+      '@beff/aula-method':
+        specifier: workspace:*
+        version: link:../../packages/aula-method
+      example-kit:
+        specifier: workspace:*
+        version: link:../../packages/example-kit
 
 packages:
 

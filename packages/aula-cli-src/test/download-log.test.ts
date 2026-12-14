@@ -22,7 +22,7 @@ const FILE: StemFile = {
   bytes: BYTES.length,
   sha256: createHash("sha256").update(BYTES).digest("hex"),
 };
-const URL_OF_FILE = `https://lucasavila00.github.io/aula-ost/stems/${FILE.sha256}/pulse-0.wav`;
+const URL_OF_FILE = `https://aula.lucasavila.com/aula-ost/stems/${FILE.sha256}/pulse-0.wav`;
 
 test("the line of a try: a failure that retries, a failure that gives up, a recovered download", () => {
   expect(

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>aula</title>
+    <meta
+      name="description"
+      content="aula is the tool that a coding agent uses to make narrated explainer videos."
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f7f7f5;
+        --ink: #1b1d22;
+        --muted: #5d636e;
+        --line: #d9dbdf;
+        --code: #ececea;
+        --accent: #0f8f80;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #11141a;
+          --ink: #e8e9ec;
+          --muted: #9aa1ad;
+          --line: #2a2f39;
+          --code: #1b1f27;
+          --accent: #5fd0bf;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      main {
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 4rem 1.25rem 3rem;
+      }
+      h1 {
+        font-size: 3rem;
+        line-height: 1;
+        margin: 0 0 1rem;
+        letter-spacing: -0.02em;
+      }
+      h2 {
+        font-size: 1.15rem;
+        margin: 2.5rem 0 0.5rem;
+      }
+      p {
+        margin: 0 0 1rem;
+      }
+      pre {
+        background: var(--code);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 0.9rem 1rem;
+        overflow-x: auto;
+        white-space: pre-wrap;
+        font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      code {
+        font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin: 1rem 0 0;
+      }
+      .button {
+        display: inline-block;
+        padding: 0.6rem 1.1rem;
+        border-radius: 8px;
+        border: 1px solid var(--accent);
+        color: var(--accent);
+        text-decoration: none;
+        font-weight: 600;
+      }
+      .button:hover,
+      .button:focus-visible {
+        background: var(--accent);
+        color: var(--bg);
+      }
+      blockquote {
+        margin: 3.5rem 0 0;
+        padding: 1.5rem 0 0;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-style: italic;
+      }
+      blockquote p {
+        margin: 0 0 0.25rem;
+        font-size: 1.15rem;
+      }
+      blockquote footer {
+        font-style: normal;
+        font-size: 0.9rem;
+      }
+      .github {
+        display: inline-block;
+        margin-top: 2rem;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>aula</h1>
+      <p>
+        aula is the tool that a coding agent uses to make narrated explainer videos. You ask the
+        agent for a video. The agent writes it with aula. You watch it in the browser.
+      </p>
+
+      <h2>Install</h2>
+      <p>Tell your coding agent:</p>
+      <pre>Install the aula skills from https://github.com/lucasavila00/aula/tree/main/packages/aula-method</pre>
+      <p>The agent installs the packages and the tools that aula needs.</p>
+
+      <h2>Make a video</h2>
+      <p>Ask your agent for a video, for example:</p>
+      <pre>Research the 2008 financial crisis and make a 5-minute aula video that
+explains it to someone with no finance background.
+Use the aula-video skill.</pre>
+      <p>
+        When the video is ready, the agent gives you the address of <code>aula web</code>. Watch it
+        there, and ask for changes in plain words.
+      </p>
+
+      <h2>Watch the videos made with aula</h2>
+      <div class="buttons">
+        <a class="button" href="en/">English</a>
+        <a class="button" href="pt-br/" hreflang="pt-BR">Português</a>
+        <a class="button" href="es-419/" hreflang="es-419">Español</a>
+      </div>
+
+      <a class="github" href="https://github.com/lucasavila00/aula">github.com/lucasavila00/aula</a>
+
+      <blockquote>
+        <p lang="de">Wir müssen wissen. Wir werden wissen.</p>
+        <footer>David Hilbert, 1930</footer>
+      </blockquote>
+    </main>
+  </body>
+</html>
