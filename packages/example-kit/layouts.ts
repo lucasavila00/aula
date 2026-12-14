@@ -1,12 +1,7 @@
-/** Layouts and small pieces: dateTag, houseArrow, pill, card, box, chip, erased, Ladder. */
+/** Layouts and small pieces: houseArrow, pill, card, box, chip, erased, Ladder. */
 import { m } from "@beff/aula";
 
-import { DIM, EQUITY, INK, LOSS, LOSS_FILL } from "./palette.ts";
-
-/** A date pinned to the top-right corner (size 19, EQUITY). */
-export function dateTag(text: string): m.Mobject {
-  return m.Text(text, { fontSize: 19.0, color: EQUITY }).toCorner(m.UR, { buff: 0.35 });
-}
+import { INK, LOSS, LOSS_FILL } from "./palette.ts";
 
 /** An arrow with the kit's proportions: gap 0.1, tip 0.2, tip at most 0.25 of the length.
  * `width` is the stroke width. */
@@ -101,10 +96,6 @@ export interface LadderOptions {
   buff: number;
   /** The font size of the labels. */
   size: number;
-  /** The caption above. `null`: none. */
-  top: string | null | undefined;
-  /** The caption below. `null`: none. */
-  bottom: string | null | undefined;
   /** Show the names. */
   labels: boolean;
 }
@@ -114,14 +105,12 @@ const LADDER: LadderOptions = {
   height: 0.75,
   buff: 0.08,
   size: 21.0,
-  top: null,
-  bottom: null,
   labels: true,
 };
 
 /** Stacked, labelled blocks, top rung first: a capital structure or a priority order.
  * `rows` are `[name, color]` rungs, top first. Child 0 is the group of rungs, each a group
- * (rect, label); optional captions follow.
+ * (rect, label).
  * Methods: mob(), rung(i), rects(), empty(i), erase(i, label, size). */
 export function Ladder(rows: readonly (readonly [string, m.Color])[], given: Partial<LadderOptions>) {
   const o = { ...LADDER, ...given };
@@ -141,12 +130,6 @@ export function Ladder(rows: readonly (readonly [string, m.Color])[], given: Par
     )
     .arrange(m.DOWN, { buff: o.buff });
   const group = m.VGroup(rungs);
-  if (o.top != null) {
-    group.add(m.Text(o.top, { fontSize: 16.0, color: DIM }).nextTo(rungs, m.UP, { buff: 0.12 }));
-  }
-  if (o.bottom != null) {
-    group.add(m.Text(o.bottom, { fontSize: 16.0, color: DIM }).nextTo(rungs, m.DOWN, { buff: 0.12 }));
-  }
   const rung = (i: number): m.Mobject => group.submobjects[0]!.submobjects[i]!;
   return Object.assign(group, {
     /** The group. */

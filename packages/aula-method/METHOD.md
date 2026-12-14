@@ -78,7 +78,7 @@ The script and the storyboard are written together (Scripts 6), in the video mod
 
 - Read the sources. List the claims, numbers and examples that the video can use.
 - Choose the chapters: one idea for each chapter, a first move that shows the central object, a recap last (Scripts 9).
-- Write the video module: the `title`, the `music` (Scripts 13), the `storyboard` header (the recurring objects, symbols and colours, and what the sizes mean) and the `chapters` in order.
+- Write the video module: the `title`, the `music` (Scripts 13), the `storyboard` header (the recurring objects, symbols and colours) and the `chapters` in order.
 - For each chapter, write the `heading`, the `metaphor`, the `camera` (Storyboards 8) and the items. Write the `say` items and the notes together, for the ear (Scripts 5 and 14), in paragraphs of 2 to 4 sentences (Scripts 8). Pick the timing of each `show` for that move (Scripts 8).
 
 **Check**: `aula check <root>` has no error and no script [warning](#the-warnings). It also checks that each path in `sources` is a file. Then one [text review](REVIEW.md#the-text-review) of the finished text, against the sources and RULES.md. This check is worth its cost before any animation: a text finding on an animated paragraph deletes its functions.
@@ -252,7 +252,7 @@ A project writes its own short skill. It names the skill that it wraps: "follow 
 - **Pipeline**: extra inputs, commands or gates for an asset. The order of the assets does not change.
 - **Gates**: the text gate (after the check of the script and the storyboard) and the watch gate. With no gate, the work continues.
 
-The project's kit can add checks in code: its theme gives its own rules in `ruleSet`, which adds up over the rules of the root theme (`method()` of `@beff/aula-method` in the root's `theme.ts`), written on the same API. To leave out a rule of the method, or give one other numbers, the person (or the project skill) configures the root theme: `method({ rules: { "music-same-bed": "off", "slow-move": ["warn", { factor: 4 }] } })`. The agent does not change that configuration to pass a step. Refer to [Editorial rules](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md#editorial-rules).
+The project's kit can add checks in code: its theme gives its own rules in `ruleSet`, which adds up over the rules of the root theme (`method()` of `@beff/aula-method` in the root's `theme.ts`), written on the same API. To leave out a rule of the method, or give one other numbers, the person (or the project skill) configures the root theme: `method({ rules: { "music-same-bed": "off", "slow-move": ["warn", { factor: 4 }] } })`. Refer to [Editorial rules](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md#editorial-rules).
 
 ## Set up a repository
 

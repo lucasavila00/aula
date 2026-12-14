@@ -33,14 +33,12 @@ export default AulaChapter({
     let court: m.Mobject;
     let entry: m.Point;
     let gate: m.Mobject;
-    let gateTag: m.Mobject;
     let smallCourt: m.Mobject;
     let holdouts: m.Mobject;
     let holdoutsLabel: m.Mobject;
     let finma: m.Mobject;
     let push: m.Mobject;
     let tokens: m.Mobject;
-    let may: m.Mobject;
     let count: m.Mobject;
     let slots: m.Mobject;
     let feeds: m.Mobject;
@@ -64,7 +62,7 @@ export default AulaChapter({
         s.play(m.Create(zeroLine));
       }),
       say`agreed not to sue.`,
-      show`a court track appears to the right; a gate tagged "Host's view" closes across its entrance``25%`((s) => {
+      show`a court track appears to the right; a gate closes across its entrance``25%`((s) => {
         lane = m
           .RoundedRectangle({ width: 5.8, height: 0.9, cornerRadius: 0.35 })
           .setStroke(kit.INK, { width: 2.5, opacity: 1 })
@@ -77,9 +75,8 @@ export default AulaChapter({
         gate = m
           .Line(m.add(entry, m.mul(m.UP, 0.6)), m.add(entry, m.mul(m.DOWN, 0.6)))
           .setStroke(kit.EQUITY, { width: 7, opacity: 1 });
-        gateTag = m.Text("Host's view", { fontSize: 18, color: kit.EQUITY }).nextTo(gate, m.UP, { buff: 0.12 });
         s.play(m.Create(lane), m.FadeIn(court));
-        s.play(m.Create(gate), m.FadeIn(gateTag));
+        s.play(m.Create(gate));
       }),
       say`He contrasted them with Argentine bondholders who held out and sued.`,
       show`on the far side, a separate group of figures walks into a small court box of their own``25%`((s) => {
@@ -113,17 +110,16 @@ export default AulaChapter({
         s.play(m.Create(push));
       }),
       say`was too categorical. In May twenty twenty-three,`,
-      show`the holdouts' side panel fades; appeal tokens leave the holders toward the gate, and as the first one approaches, the "Host's view" tag lifts off the gate and the gate opens``25%`(
+      show`the holdouts' side panel fades; appeal tokens leave the holders toward the gate, and as the first one approaches, the gate lifts away``25%`(
         (s) => {
-          // The host's gate lifts away with its tag before any appeal passes beneath.
-          const lifted = m.VGroup(gate, gateTag);
+          // The host's gate lifts away before any appeal passes beneath.
           s.play(
             m.FadeOut(holdouts),
             m.FadeOut(holdoutsLabel),
             m.FadeOut(smallCourt),
-            fadedShift(lifted, m.mul(m.UP, 1.2)),
+            fadedShift(gate, m.mul(m.UP, 1.2)),
           );
-          s.remove(lifted);
+          s.remove(gate);
           tokens = m.VGroup(
             ...[0, 1, 2].map(() =>
               m
@@ -147,13 +143,11 @@ export default AulaChapter({
         },
       ),
       say`a court recorded about two hundred and thirty appeals from investors.`,
-      show`the tokens roll into the court track; a May 2023 tag and a 230 count``25%`((s) => {
+      show`the tokens roll into the court track; a 230 count``25%`((s) => {
         const inside = [0, 1, 2].map((i) => m.add(lane.getLeft(), m.mul(m.RIGHT, 0.9 + 0.5 * i)));
-        may = kit.dateTag("May 2023");
         count = m.Text("230 appeals", { fontSize: 19, color: kit.VIOLET }).nextTo(lane, m.DOWN, { buff: 0.12 });
         s.play(
           tokens.submobjects.map((t, i) => t.animate.moveTo(inside[i])),
-          m.FadeIn(may),
           m.FadeIn(count),
         );
       }),
@@ -164,13 +158,7 @@ export default AulaChapter({
       say`Those appeals showed only that`,
       say`the door was open. They did not show`,
       show`the court track's entrance stays clear, tokens inside``25%`((s) => {
-        s.play(
-          m.FadeOut(finma),
-          m.FadeOut(push),
-          m.FadeOut(may),
-          m.FadeOut(count),
-          tokens.animate.shift(m.mul(m.RIGHT, 0.6)),
-        );
+        s.play(m.FadeOut(finma), m.FadeOut(push), m.FadeOut(count), tokens.animate.shift(m.mul(m.RIGHT, 0.6)));
       }),
       say`that the investors would win, or that the write-down was unlawful. Accepting a loss clause`,
       show`two outcome slots appear at the far end of the track (appeal succeeds, appeal fails); the tokens stop mid-track; both slots stay empty``25%`(

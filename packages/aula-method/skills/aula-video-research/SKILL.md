@@ -39,8 +39,6 @@ When the agent has no tool to search or to fetch, stop. Tell the person, and ask
 3. Write one file for each source that answers a question. Copy only the passages that the video can use, not the full page.
 4. Stop when each question has a source. When two searches find no source for a question, the question is a gap. Do not search more.
 
-How much to research is not a setting. The stop rule of step 4 is the only limit, at each effort level.
-
 ## The exit
 
 - `ls notes/<video>/` lists one file or more, and each file has its `URL` and one extract or more.
@@ -56,4 +54,3 @@ The skill ends with this report. There is no approval step. When the person aske
 - Do not change the words of an extract, or join two passages into one.
 - Do not write a URL that you did not open. When a fetch fails, do not use the source, and say so in the report.
 - Do not fill a gap. A gap goes to the person. The script then leaves the claim out (Scripts 2).
-- Do not read an effort level. The brief gives none, and the work is the same at each level.
