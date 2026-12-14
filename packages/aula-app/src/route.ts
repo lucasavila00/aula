@@ -7,10 +7,12 @@
 
 import type { ViewName } from "@beff/aula-video";
 
-/** The place of a URL: its video (null: the list) and its view. */
+/** The place of a URL: its video (null: the list), its view, and its fragment, with no `#`
+ * ("": none). */
 export interface Place {
   video: string | null | undefined;
   view: ViewName;
+  hash: string;
 }
 
 /** The URL of the page, in the history of the browser. */
@@ -19,6 +21,9 @@ export interface Router {
   current(): Place;
   /** Puts the URL of the player of video `name` in the history, when the page is not at it. */
   push(name: string): void;
+  /** Replaces the URL with the slide `id` of the slides of video `video`: the fragment follows
+   * the slide, with no new entry in the history, so Back leaves the slides. */
+  slide(video: string, id: string): void;
   /** Calls `changed` after each change of the URL: a link, back or forward. */
   changed(changed: () => void): void;
 }

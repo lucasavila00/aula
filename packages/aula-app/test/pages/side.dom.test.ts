@@ -347,8 +347,8 @@ test("the app puts the URL of a player in the history one time, and hears each m
   router.history.forward();
   await moved;
   expect(heard).toEqual([
-    { video: "rates", view: "video" },
-    { video: "intro", view: "article" },
-    { video: "rates", view: "video" },
+    { video: "rates", view: "video", hash: "" },
+    { video: "intro", view: "article", hash: "" },
+    { video: "rates", view: "video", hash: "" },
   ]);
 });

@@ -1172,3 +1172,21 @@ test("the colours of the page follow the theme of the video: the accent of its m
   const next = reduce(loading, { type: "video", name: "next", theme: base }).state;
   expect(pageColors(next)).toEqual({ accent: "#8AB4F8", stage: "#0F1318" });
 });
+
+test("typed text of a number field waits in the menu, through a close of the menu, until its field change applies the number and clears it", () => {
+  const pauses = after(start("en"), { type: "settings click" }, { type: "menu click", item: "pauses" }).state;
+  const typed = reduce(pauses, { type: "field input", field: "pause:sentence", text: "0.2" });
+  expect(typed).toEqual({
+    state: { ...pauses, menu: { ...pauses.menu, typed: { field: "pause:sentence", text: "0.2" } } },
+    effects: [],
+  });
+  // Escape closes the menu before the field loses the focus: the text stays for its blur.
+  const closed = reduce(typed.state, key("Escape", "pause:sentence")).state;
+  expect(closed.menu).toEqual({ open: false, typed: { field: "pause:sentence", text: "0.2" } });
+  const applied = reduce(closed, { type: "field change", field: "pause:sentence", value: 0.2 });
+  expect(applied.state.menu.typed).toBeUndefined();
+  expect(setting(applied.state, "pauses").sentencePauseSeconds).toBe(0.2);
+  // A number the field does not take changes nothing, and clears the text too.
+  const wrong = reduce(typed.state, { type: "field change", field: "pause:sentence", value: Number.NaN });
+  expect(wrong).toEqual({ state: pauses, effects: [] });
+});
