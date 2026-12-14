@@ -65,7 +65,7 @@ test("aula/aula speaking pt-BR has the pt-BR weights, its host and its own key",
   expect(files[0]?.sha256).toBe("6d322126e41cbc04151633d312d9e6d16d56a98fc704ff8005f2eff59587d1ea");
   expect(files[0]?.path).toBe("6d322126e41cbc04151633d312d9e6d16d56a98fc704ff8005f2eff59587d1ea/aula-voice.avw");
   expect(files[0]?.url).toBe(
-    "https://lucasavila00.github.io/aula-voice/models/aula-voice-pt-br/6d322126e41cbc04151633d312d9e6d16d56a98fc704ff8005f2eff59587d1ea/aula-voice.avw",
+    "https://aula.lucasavila.com/aula-voice/models/aula-voice-pt-br/6d322126e41cbc04151633d312d9e6d16d56a98fc704ff8005f2eff59587d1ea/aula-voice.avw",
   );
   expect(voiceKey("aula/aula", "pt-BR")).not.toBe(voiceKey("aula/aula", "en"));
   expect(voiceKey("aula/aula", "pt-BR")).toContain("6d322126e41c");
