@@ -694,7 +694,7 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Six
 
 ## Names that are not in Manim
 
-The API of `m`, of the mobjects and of the scene `s` is Manim CE's API. A chapter also uses the chapter format (`AulaChapter`, `paragraph`, `say`, `show`, `embed`, `pronounce`), which is not on `m` ([Chapters](./chapters.md#the-calls)). The names of this table are on `m`, on a mobject or on `s`, and are not in Manim CE on purpose. A test (`packages/aula-core/src/manim-ce.test.ts`) reads the names from the types of `m` and fails when a name is neither in Manim CE (`manim-ce.json`) nor in this table. A key is a name of `m` (`theme`), a member of every mobject (`Mobject.left`), a member of one class (`VDict.get`) or a member of the scene (`Scene.fadeAll`). A class that a Manim name makes (`CircleMobject`, which `m.Circle` returns) counts as that Manim name.
+The API of `m`, of the mobjects and of the scene `s` is Manim CE's API. A chapter also uses the chapter format (`AulaChapter`, `paragraph`, `say`, `show`, `embed`, `pronounce`), which is not on `m` ([Chapters](./chapters.md#the-calls)). The names of this table are on `m`, on a mobject or on `s`, and are not in Manim CE on purpose. A test (`packages/aula-core/test/manim-ce.test.ts`) reads the names from the types of `m` and fails when a name is neither in Manim CE (`manim-ce.json`) nor in this table. A key is a name of `m` (`theme`), a member of every mobject (`Mobject.left`), a member of one class (`VDict.get`) or a member of the scene (`Scene.fadeAll`). A class that a Manim name makes (`CircleMobject`, which `m.Circle` returns) counts as that Manim name.
 
 | aula names | Reason |
 | --- | --- |
@@ -712,7 +712,7 @@ The API of `m`, of the mobjects and of the scene `s` is Manim CE's API. A chapte
 
 ## Out of scope
 
-[`packages/aula-core/manim-ce.json`](../../packages/aula-core/manim-ce.json) lists every public class, function, constant and option of Manim CE, with its CE signature. `packages/aula-core/scripts/manim-ce.py` makes it from the CE source. A test (`packages/aula-core/src/manim-ce.test.ts`) fails when a CE name is not in `m` and not in this table. A key is a CE name in camelCase (`Arc`), a member (`Mobject.getImage`), an option (`Rotate(axis)`, `Mobject.rotate(axis)`) or a whole module (`manim.utils.file_ops`).
+[`packages/aula-core/manim-ce.json`](../../packages/aula-core/manim-ce.json) lists every public class, function, constant and option of Manim CE, with its CE signature. `packages/aula-core/scripts/manim-ce.py` makes it from the CE source. A test (`packages/aula-core/test/manim-ce.test.ts`) fails when a CE name is not in `m` and not in this table. A key is a CE name in camelCase (`Arc`), a member (`Mobject.getImage`), an option (`Rotate(axis)`, `Mobject.rotate(axis)`) or a whole module (`manim.utils.file_ops`).
 
 | CE names | Reason |
 | --- | --- |

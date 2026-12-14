@@ -11,7 +11,7 @@
 // - The same project with no fonts draws other scenes: the scenes come from the font files.
 //
 // The web app reads the font files as bytes, and runs a chapter again until it has them. The test
-// of that path (the same scenes as `aula export`) is packages/aula-app/src/build/fonts.test.ts.
+// of that path (the same scenes as `aula export`) is packages/aula-app/test/build/fonts.test.ts.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";

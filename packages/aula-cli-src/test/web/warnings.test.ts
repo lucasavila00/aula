@@ -59,7 +59,7 @@ function slowProject() {
   });
 }
 
-/** Narrator clock: 0.3 s a word at 1000 samples/s (same as packages/aula-core/src/sync.test.ts). */
+/** Narrator clock: 0.3 s a word at 1000 samples/s (same as packages/aula-core/test/sync.test.ts). */
 function fakeTiming(words: readonly string[]) {
   return {
     samples: words.length * 300,

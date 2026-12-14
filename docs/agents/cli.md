@@ -342,7 +342,7 @@ The diagnostic:
 
 ```text
 error[before-first-paragraph]: say: called before the first paragraph()
- --> packages/aula-cli-src/src/fixtures/errors/say-first.ts:6:23
+ --> packages/aula-cli-src/test/fixtures/errors/say-first.ts:6:23
   |
 6 |   timeline: () => [say`Words before the paragraph.`],
   |                       ^

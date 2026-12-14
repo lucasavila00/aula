@@ -48,7 +48,7 @@
 //!
 //! With the library v0.1.0 of aula-ost and the narration of aula-voice, the full bed is about
 //! 23 LU under the narration with no duck, and about 34 LU under it while the narrator speaks (EBU
-//! R128, `packages/dev-scripts/music-level.test.ts`).
+//! R128, `packages/dev-scripts/test/music-level.test.ts`).
 //!
 //! The first chapter fades in over [`FADE_IN`] seconds. The last chapter fades out over
 //! [`FADE_OUT`] seconds, and the fade starts after the last word: when the chapter has less than

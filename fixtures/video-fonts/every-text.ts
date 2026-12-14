@@ -2,7 +2,7 @@ import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
 /** One object of each kind of text of the engine, by name. A test makes them with the project's
  * fonts and with none, and checks that no glyph of a built-in face is in the first set
- * (packages/aula-video/src/fonts-parity.test.ts). Make them in the timeline: a text keeps the
+ * (packages/aula-video/test/fonts-parity.test.ts). Make them in the timeline: a text keeps the
  * fonts that were set when it was made. The test reads it by name, so knip cannot see the use.
  * @public */
 export function everyKind() {

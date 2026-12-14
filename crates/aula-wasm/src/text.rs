@@ -511,7 +511,7 @@ pub(crate) fn paragraph_frames(n: Narration, t: ChapterText) -> Vec<u32> {
 /// (#1429): 637 characters over 40.58 s of sound (46.68 s measured, less 4 s of pauses between
 /// sentences and 2.1 s of margins), measured with the pinned narrator's clock on those
 /// paragraphs, with no pause between sentences and no margins (the same measure as the English
-/// rate, `packages/dev-scripts/estimate-rate.test.ts`).
+/// rate, `packages/dev-scripts/test/estimate-rate.test.ts`).
 const PT_CHARS_PER_SECOND: f64 = 15.7;
 
 /// Characters a second of the es-419 aula-voice on the paragraphs of `fixtures/language-es/`
