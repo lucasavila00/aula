@@ -91,7 +91,7 @@ export default AulaChapter({
           s.add(row.group);
           s.wait();
           s.play(row.group.animate.scale(SMALL).moveTo([0, TOP]));
-          const from = (row.tiles[0]?.frame.getCenter() ?? [0, TOP]) as m.Point;
+          const from = row.tiles[0]?.frame.getCenter() ?? [0, TOP];
           grown.forEach((p) => p.scale(0.4).moveTo(from));
           s.add(...grown);
           // The pages lift out of the tile and fan out below it, then settle into the stack.

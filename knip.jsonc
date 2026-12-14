@@ -13,7 +13,7 @@
   // layout. Knip reads .gitignore by default; listing them keeps them out even without it.
   "ignore": ["**/.claude/**", "packages/aula-cli-src/web/app/**"],
   "workspaces": {
-    // Video code (projects/, fixtures/ and the kits that videos use): every file is an entry, so
+    // Video code (the top-level folders examples/, fixtures/ and projects/): every file is an entry, so
     // knip reports no unused export or file there. A command loads a video by its folder path,
     // and a test reads a fixture's export by name; dead code in a video breaks nothing. Knip still
     // checks the dependencies of these packages.
@@ -26,7 +26,7 @@
     "fixtures/kit-logo/logo-kit": {
       "entry": ["**/*.ts"]
     },
-    "packages/example-kit": {
+    "examples/*": {
       "entry": ["**/*.ts"]
     },
     "packages/dev-scripts": {

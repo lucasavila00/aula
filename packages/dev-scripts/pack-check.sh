@@ -68,7 +68,7 @@ if tar -xOzf "$out/aula.tgz" package/package.json | grep aula-core; then exit 1;
 # The CLI from its tarball, in an empty folder: an example with its kit. The kit is a plain
 # folder here: its workspace dependency comes from the install.
 install=$(mktemp -d)
-cp -r fixtures/first-video packages/example-kit "$install/"
+cp -r fixtures/first-video examples/example-kit "$install/"
 (
   cd "$install"
   echo '{ "private": true, "type": "module" }' > package.json

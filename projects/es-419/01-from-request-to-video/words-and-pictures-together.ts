@@ -77,7 +77,7 @@ export default AulaChapter({
         .setFill(INK, { opacity: 0.55 })
         .moveTo(b.getCenter());
     });
-    const kept = (i: number) => {
+    const kept = (i: number): m.Mobject[] => {
       const t = tile(i);
       if (i === 0 || i === 7) return [bars[i === 0 ? 0 : 1] ?? t.body];
       return [t.body, t.words].filter((x): x is m.Mobject => x != null);

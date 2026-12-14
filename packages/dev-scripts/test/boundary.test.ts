@@ -34,7 +34,7 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   "packages/aula-bundle": "core",
   "packages/aula-video": "core",
   "packages/aula-method": "userspace",
-  "packages/example-kit": "userspace",
+  "examples/example-kit": "userspace",
   "projects/en": "userspace",
   "projects/pt-br": "userspace",
   "projects/es-419": "userspace",
@@ -59,11 +59,18 @@ const SHELL_BUILDS: Readonly<Record<string, readonly string[]>> = {
   "packages/aula-web-pages": ["packages/aula-app"],
 };
 
-/** The workspace package folders (pnpm-workspace.yaml: packages/*, projects/*, fixtures). */
+/** The workspace package folders (pnpm-workspace.yaml: packages/*, examples/*, projects/*, fixtures). */
 function workspaceFolders(): string[] {
   return execFileSync(
     "git",
-    ["ls-files", "--", "packages/*/package.json", "projects/*/package.json", "fixtures/package.json"],
+    [
+      "ls-files",
+      "--",
+      "packages/*/package.json",
+      "examples/*/package.json",
+      "projects/*/package.json",
+      "fixtures/package.json",
+    ],
     {
       cwd: ROOT,
       encoding: "utf8",
@@ -154,6 +161,25 @@ function edges(): { from: string; to: string; where: string }[] {
   return out;
 }
 
+/** The top-level folders that may hold JS and TS code: aula's code, the examples for users, the
+ * test fixture videos and the real videos. The root keeps only the config files of its tools. */
+const CODE_FOLDERS = ["packages", "examples", "fixtures", "projects"];
+const ROOT_CONFIGS = ["oxlint.config.ts", "vitest.config.ts"];
+
+test("JS and TS code lives only in packages/, examples/, fixtures/ and projects/", () => {
+  const stray = execFileSync(
+    "git",
+    ["ls-files", "--", "*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.mjs", "*.cjs", "*.jsx"],
+    {
+      cwd: ROOT,
+      encoding: "utf8",
+    },
+  )
+    .split("\n")
+    .filter((f) => f !== "" && !ROOT_CONFIGS.includes(f) && !CODE_FOLDERS.includes(f.split("/")[0] ?? ""));
+  expect(stray).toEqual([]);
+});
+
 test("each workspace package has a layer", () => {
   expect(FOLDERS.filter((folder) => LAYERS[folder] == null)).toEqual([]);
 });
@@ -178,7 +204,7 @@ test("the check sees the imports of the packages", () => {
   expect(all).toContain("packages/aula-cli-src -> packages/aula-narration");
   expect(all).toContain("packages/aula-cli-src -> packages/aula-video");
   expect(all).toContain("packages/aula-web-pages -> packages/aula-app");
-  expect(all).toContain("fixtures -> packages/example-kit");
+  expect(all).toContain("fixtures -> examples/example-kit");
 });
 
 function pascal(kebab: string): string {
