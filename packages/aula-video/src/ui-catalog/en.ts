@@ -26,7 +26,7 @@ export const ENGLISH_CATALOG = {
     fullscreen: "Full screen",
     player: "Player",
     info: "Info",
-    aulaLink: "Made with aula. How to make a video like this (GitHub, opens in a new tab)",
+    aulaLink: "Made with aula (opens in a new tab)",
   },
   waits: {
     build: "Building the video…",
@@ -153,7 +153,6 @@ export const ENGLISH_CATALOG = {
     voiceLabel: "{name} ({gender})",
     voiceLabelNonCommercial: "{name} ({gender}, non-commercial)",
     madeWith: "Made with aula.",
-    howToMake: "How to make a video like this",
     voiceTag: "voice {voice}",
   },
   side: {

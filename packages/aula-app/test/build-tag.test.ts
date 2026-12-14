@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { buildTag, commitUrl, shortCommit } from "../src/build-tag.ts";
+import { buildTag, shortCommit } from "../src/build-tag.ts";
 
 describe("buildTag", () => {
   test("formats aula and aula-voice versions for the webapp footer", () => {
@@ -10,8 +10,7 @@ describe("buildTag", () => {
 });
 
 describe("commit footer", () => {
-  test("shortens a SHA and builds the GitHub commit URL", () => {
+  test("shortens a SHA", () => {
     expect(shortCommit("abcdef0123456789")).toBe("abcdef0");
-    expect(commitUrl("abcdef0123456789")).toBe("https://github.com/lucasavila00/aula/commit/abcdef0123456789");
   });
 });

@@ -14,8 +14,9 @@
 
 import type { UiStrings } from "@beff/aula-video";
 
-/** Where the aula link of the bar and of the Info dialog goes: the repository, for now. */
-export const AULA_URL = "https://github.com/lucasavila00/aula";
+/** The homepage of aula, where the aula link of the bar goes: the one URL that the viewer UI links
+ * to (#1550). */
+export const AULA_URL = "https://lucasavila00.github.io/aula/";
 /** The markup of the player, with the strings of its root (#1459). */
 export function markup(strings: UiStrings): string {
   const controls = strings.controls;

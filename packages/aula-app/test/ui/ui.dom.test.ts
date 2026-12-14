@@ -8,7 +8,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test } from "vitest";
 
 import { fakePlayer } from "../fixtures/page.ts";
-import { AULA_URL, markup } from "../../src/markup.ts";
+import { markup } from "../../src/markup.ts";
 import { ShellContext } from "../../src/pages/context.ts";
 import { PlayerDialogs } from "../../src/pages/settings.tsx";
 import { readSettings, SETTINGS, type SettingStore, type VideoTheme } from "../../src/settings.ts";
@@ -836,13 +836,8 @@ test("the Info row of the settings menu and Info of the player's context menu op
   expect(info.open).toBe(true);
   expect(settingsButton().getAttribute("aria-expanded")).toBe("false");
   expect(info.querySelector(".build-tag")).not.toBeNull();
-  const madeWith = info.querySelector(".made-with");
-  expect(madeWith?.textContent).toContain("Made with aula.");
-  const links = madeWith?.querySelectorAll("a") ?? [];
-  expect(links).toHaveLength(1);
-  expect(links[0]?.getAttribute("href")).toBe(AULA_URL);
-  expect(links[0]?.getAttribute("target")).toBe("_blank");
-  expect(links[0]?.getAttribute("rel")?.split(" ")).toContain("noopener");
+  expect(info.querySelector(".made-with")?.textContent).toBe("Made with aula.");
+  expect(info.querySelectorAll("a")).toHaveLength(0);
   info.querySelector<HTMLElement>(".info-close")?.click();
   expect(info.open).toBe(false);
   expect(focused()).toBe("settings");

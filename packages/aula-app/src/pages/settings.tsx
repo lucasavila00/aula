@@ -25,8 +25,7 @@ import {
 } from "@beff/aula-core";
 import type { MusicMix } from "@beff/aula-narration";
 
-import { commitUrl, shortCommit } from "../build-tag.ts";
-import { AULA_URL } from "../markup.ts";
+import { shortCommit } from "../build-tag.ts";
 import type { KeptCaptions } from "../parsers.ts";
 import {
   MENU_OPTIONS,
@@ -703,7 +702,7 @@ function VoicesDialog({
   );
 }
 
-/** The Info dialog (#1203): the "Made with aula" line with the aula link, then the build tag
+/** The Info dialog (#1203): the "Made with aula" line, then the build tag
  * (the versions of aula and aula-voice, and the commit of a Pages build) with the voice that
  * speaks the video. "Close", a click on the backdrop or Escape closes it. */
 function InfoDialog({
@@ -745,20 +744,13 @@ function InfoDialog({
           <Close />
         </button>
       </div>
-      <p className="made-with">
-        {strings.menu.madeWith}{" "}
-        <a href={AULA_URL} target="_blank" rel="noopener noreferrer">
-          {strings.menu.howToMake}
-        </a>
-      </p>
+      <p className="made-with">{strings.menu.madeWith}</p>
       <p className="build-tag">
         {tag}
         {commit === "" ? null : (
           <>
             {" · "}
-            <a href={commitUrl(commit)} target="_blank" rel="noopener noreferrer">
-              {shortCommit(commit)}
-            </a>
+            {shortCommit(commit)}
           </>
         )}
         {voice == null ? null : (
