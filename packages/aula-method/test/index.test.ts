@@ -1,0 +1,246 @@
+import { expect, test } from "vitest";
+import {
+  checkChapter,
+  AulaChapter,
+  AulaVideo,
+  m,
+  paragraph as coreParagraph,
+  readChapter,
+  renderChapter,
+  say,
+  show,
+  type OpenMove,
+  type TimelineItem,
+  type Rule,
+} from "@beff/aula-core";
+import { v8Frames } from "@beff/aula-core/run";
+import { estimateNarration, narrationScript } from "@beff/aula-core/text";
+
+import { method, paragraph, rules } from "../src/index.ts";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
+
+const theme: m.ThemePart = {
+  ruleSet: rules,
+  picture: {
+    background: "#000000",
+    heading: "#FFFFFF",
+    accent: "#FFFF00",
+    docked: "#888888",
+    headingSize: 52,
+    kickerSize: 20,
+    dockedSize: 24,
+    numberSize: 16,
+  },
+};
+
+/** The diagnostics of `check` on a one-chapter project: it runs its moves in order, and the
+ * paragraph checks run then. Each is `<severity> line <n>: <message>`. `exists` says which paths
+ * are files. */
+function diagnostics(chapter: ReturnType<typeof AulaChapter>, exists: (path: string) => boolean): string[] {
+  const project = resolvedVideo(
+    AulaVideo({ id: "a-project", music: false, title: say`A project`, theme, chapters: [chapter] }),
+  );
+  const host = { frames: v8Frames, name: (file: string) => file, exists };
+  const checked = checkChapter(project, 1, { host });
+  return checked.diagnostics.map((d) => `${d.severity} line ${String(d.location?.line)}: ${d.message}`);
+}
+
+/** A one-paragraph chapter: `first` starts it, then one say and the open move `note` with a
+ * function. */
+const chapter = (first: TimelineItem, line: TimelineItem, note: OpenMove) =>
+  AulaChapter({
+    id: "two-squares",
+    heading: say`Two squares`,
+    metaphor: "a square tiled with unit squares",
+    camera: "off",
+    timeline: () => [
+      first,
+      line,
+      note((s) => {
+        s.play(m.FadeIn(m.Square({ sideLength: 2 })));
+      }),
+    ],
+  });
+
+test("a paragraph with no mechanism is a warning", () => {
+  const broken = chapter(
+    paragraph``({ sources: [] }),
+    say`A square with sides of one unit has an area of one.`,
+    show`a caption under a dashed square``25%`,
+  );
+  expect(diagnostics(broken, () => true)).toMatchInlineSnapshot(`
+    [
+      "warning line 67: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
+    ]
+  `);
+});
+
+test("a paragraph with a mechanism passes", () => {
+  const clean = chapter(
+    paragraph`the area grows four times.`({ sources: ["a book on squares"] }),
+    say`So the square with sides of two holds four unit squares.`,
+    show`the four unit squares hold``25%`,
+  );
+  expect(diagnostics(clean, () => true)).toMatchInlineSnapshot(`[]`);
+});
+
+test("a kit adds its own rule beside the rules of the method", () => {
+  const nameTheUnit: Rule = {
+    id: "kit-name-unit",
+    options: {},
+    create: () => ({
+      paragraph(p, _, report) {
+        for (const move of p.moves.filter((each) => !each.note.includes("unit")))
+          report({ message: "name the unit", at: move.place });
+      },
+    }),
+  };
+  const kitTheme: m.ThemePart = { ...theme, ruleSet: [...rules, nameTheUnit] };
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "a-project",
+      music: false,
+      title: say`A project`,
+      theme: kitTheme,
+      chapters: [
+        chapter(paragraph`the area grows.`({ sources: [] }), say`The square grows.`, show`the square grows``25%`),
+      ],
+    }),
+  );
+  const host = { frames: v8Frames, name: (file: string) => file, exists: () => true };
+  const checked = checkChapter(project, 1, { host }).diagnostics;
+  expect(checked.map((d) => `${d.severity} ${String(d.code)} line ${String(d.location?.line)}: ${d.message}`))
+    .toMatchInlineSnapshot(`
+      [
+        "warning kit-name-unit line 106: name the unit",
+      ]
+    `);
+});
+
+/** A one-paragraph chapter whose one move runs `move`. */
+const onScreen = (move: (s: m.Scene) => void) =>
+  AulaChapter({
+    id: "two-squares",
+    heading: say`Two squares`,
+    metaphor: "a square tiled with unit squares",
+    camera: "off",
+    timeline: () => [
+      paragraph`the area grows four times.`({ sources: [] }),
+      say`So the square with sides of two holds four unit squares.`,
+      show`the square appears with its names``25%`(move),
+    ],
+  });
+
+test("a text on screen may have more than three words", () => {
+  const texts = onScreen((s) => {
+    s.play(
+      m.FadeIn(m.Text("area 4", { fontSize: 24 }).moveTo([-4, 2])),
+      m.FadeIn(m.Text("one big square of four", { fontSize: 24 }).moveTo([-4, 0])),
+      m.FadeIn(m.Code({ codeString: "const side = two * one;" }).moveTo([3, 2])),
+      m.FadeIn(m.MathTex("a = s \\cdot s \\text{ for every square}").moveTo([3, -2])),
+    );
+  });
+  expect(diagnostics(texts, () => true)).toMatchInlineSnapshot(`[]`);
+});
+
+test("a path in sources that is not a file is a warning at the paragraph's line; free text and a URL are not paths", () => {
+  const files = new Set(["notes/square.md"]);
+  const sourced = chapter(
+    paragraph`the area grows four times.`({
+      sources: ["notes/squares.md", "notes/square.md", "an interview", "https://example.com/squares"],
+    }),
+    say`So the square with sides of two holds four unit squares.`,
+    show`the four unit squares hold``25%`,
+  );
+  expect(diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
+    [
+      "warning line 149: "notes/squares.md": this path is not a file: correct the path or add the file",
+    ]
+  `);
+});
+
+/** The frame where each move of a one-paragraph chapter starts, drawn on a fixed clock:
+ * `first` starts the paragraph, then two says, each with a move. */
+function moveStarts(first: TimelineItem): number[] {
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "a-project",
+      music: false,
+      title: say`A project`,
+      theme,
+      chapters: [
+        AulaChapter({
+          id: "two-squares",
+          heading: say`Two squares`,
+          metaphor: "a square tiled with unit squares",
+          camera: "off",
+          timeline: () => [
+            first,
+            say`A square with sides of one unit has an area of one.`,
+            show`a square fades in``25%`((s) => {
+              s.play(m.FadeIn(m.Square({ sideLength: 2 })));
+            }),
+            say`Double the side, and the area is four.`,
+            show`three more squares fade in``25%`((s) => {
+              s.play(m.FadeIn(m.Square({ sideLength: 1 })));
+            }),
+          ],
+        }),
+      ],
+    }),
+  );
+  const host = { frames: v8Frames, name: (file: string) => file, exists: () => true };
+  const text = readChapter(project, 1, { host }).value;
+  if (text == null) throw new Error("the chapter did not read");
+  const narration = estimateNarration(narrationScript(project, [text])[1] ?? [], "en");
+  const drawn = renderChapter(project, 1, { host, narration, lint: true }).value;
+  if (drawn == null) throw new Error("the chapter did not draw");
+  return drawn.moves;
+}
+
+test("the method starts each move 0.1 s before its words", () => {
+  const core = moveStarts(coreParagraph({}, {}));
+  const methodStarts = moveStarts(paragraph`a square doubles its area`({ sources: [] }));
+  // Each move starts 6 frames (0.1 s at 60 frames a second) before its word. The first word comes
+  // 1.5 s after the heading, and the card docks after 1.0 s, so the first move has its lead too.
+  expect(methodStarts).toEqual([(core[0] ?? 0) - 6, (core[1] ?? 0) - 6]);
+});
+
+/** The first diagnostic of reading a chapter with `timeline` (no errors: undefined). */
+const firstDiagnostic = (timeline: () => TimelineItem[]) => {
+  const bad = AulaChapter({
+    id: "two-squares",
+    heading: say`Two squares`,
+    metaphor: "a square tiled with unit squares",
+    camera: "off",
+    timeline,
+  });
+  const project = resolvedVideo(
+    AulaVideo({ id: "a-project", music: false, title: say`A project`, theme, chapters: [bad] }),
+  );
+  const host = { frames: v8Frames, name: (file: string) => file, exists: () => true };
+  return readChapter(project, 1, { host }).diagnostics[0];
+};
+
+test("a bad escape or a line break in the mechanism is the core tag error at its line", () => {
+  // A template with an invalid escape: the JS engine gives its cooked part as undefined
+  // (Vitest's transform would cook the escape away, so the test builds the strings by hand).
+  const badEscape = Object.assign([undefined], { raw: ["the area \\d grows."] });
+  const escape = firstDiagnostic(() => [
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the strings of a template with an invalid escape, as the engine gives them
+    paragraph(badEscape as unknown as TemplateStringsArray)({ sources: [] }),
+    say`So.`,
+  ]);
+  expect(escape?.message).toBe("paragraph: the text has an invalid escape");
+  expect(escape?.hint).toBe("escape only a backtick, a backslash and ${ with a backslash");
+  expect(escape?.location?.line).toBe(231);
+  const broken = firstDiagnostic(() => [paragraph`one\rtwo`({ sources: [] }), say`So.`]);
+  expect(broken?.message).toBe("paragraph: write the text on one line");
+  expect(broken?.location?.line).toBe(237);
+});
+
+test("method with no config is method with null or undefined passed: the config parameter is optional (?)", () => {
+  expect(method()).toEqual(method(null));
+  expect(method()).toEqual(method(undefined));
+  expect(method().ruleSet?.map((rule) => rule.id)).toEqual(rules.map((rule) => rule.id));
+});

@@ -1,0 +1,127 @@
+// The project lexicon (#483) and `pronounce` give the same phonemes in the CLI and in the browser.
+// Both read the lexicon from the project module (`theme.narration.lexicon`), and the engine puts
+// each word of it in the spoken text of the script: in each `say`, in the title and in each
+// heading (#491). The title and the heading of the example are a `say` with `pronounce` (#499).
+// This test loads one example as each one does:
+// - the CLI: `loadVideo` (Node's `import()`) and `checkProject`;
+// - the browser (`aula web`, the Pages build): `loadVideos` with the esbuild bundles of the app,
+//   then the project's `script`.
+// The spoken text of each cue, and so its phonemes, must be the same.
+
+import { existsSync, readFileSync, statSync } from "node:fs";
+import * as fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { Capabilities } from "@beff/diy";
+import * as esbuild from "esbuild-wasm";
+import { expect, test } from "vitest";
+
+import { narrationScript, phonemize, type ScriptCue, words } from "../../aula-core/src/text.ts";
+import { plainFrames } from "../../aula-app/src/crash.ts";
+import { checkProject } from "../../aula-video/src/check.ts";
+import { wordNotes } from "../../aula-video/src/notes.ts";
+import { loadVideos, workspaceHost } from "../../aula-video/src/workspace.ts";
+import type { FsCapability } from "../../aula-video/src/node.ts";
+import { host, loadVideo } from "../../aula-cli-src/src/video.ts";
+import { recommendedVoice } from "@beff/aula-core";
+
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
+const FIXTURE = "fixtures/video-lexicon";
+
+/** The cues of the CLI's script. */
+async function cli(): Promise<ScriptCue[][]> {
+  const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+  const project = await loadVideo(capabilities, ROOT, path.join(ROOT, FIXTURE), []);
+  const checked = await checkProject(project, host(capabilities, ROOT), null, () => Promise.resolve());
+  expect(checked.findings).toEqual([]);
+  return narrationScript(project, checked.texts);
+}
+
+/** The cues of the browser's script: the page's load of a folder with this one
+ * project, with the esbuild bundles that it imports. */
+async function browser(): Promise<ScriptCue[][]> {
+  await using modulesFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-lexicon-"));
+  const modules = modulesFolder.path;
+  let count = 0;
+  const parent = path.join(ROOT, path.dirname(FIXTURE));
+  const at = (file: string): string => path.join(parent, file);
+  const files = {
+    name: () => Promise.resolve(path.basename(parent)),
+    // The root `index.ts` of the parent folder: the one video.
+    read: async (file: string) =>
+      file === "index.ts"
+        ? `export { default } from "./${path.basename(FIXTURE)}/index.ts";\n`
+        : existsSync(at(file))
+          ? fs.readFile(at(file), "utf8")
+          : null,
+    list: async (sub: string) => {
+      if (sub === "") return [path.basename(FIXTURE)];
+      if (!existsSync(at(sub))) return [];
+      const entries = await fs.readdir(at(sub), { withFileTypes: true });
+      return entries.filter((e) => e.isDirectory()).map((e) => e.name);
+    },
+    watch: () => undefined,
+  };
+  const loader = {
+    load: async (bundle: { code: string }) => {
+      count += 1;
+      const file = path.join(modules, `bundle-${String(count)}.mjs`);
+      await fs.writeFile(file, bundle.code);
+      const url = pathToFileURL(file).href;
+      return { url, exports: (await import(url)) as unknown };
+    },
+  };
+  const source = (file: string): string => pathToFileURL(path.join(ROOT, file)).href;
+  // The packages that the page provides, from their sources.
+  const player = {
+    "@beff/aula": source("packages/aula/src/index.ts"),
+    "@beff/aula-method": source("packages/aula-method/src/index.ts"),
+  };
+  const loaded = await loadVideos(files, workspaceHost(plainFrames), loader, esbuild, player, recommendedVoice);
+  if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
+  const [project] = loaded.right.projects;
+  if (project == null) throw new Error(`${FIXTURE} has no index.ts`);
+  const script = project.script();
+  if (script._tag === "Left") throw new Error(script.left.map((d) => d.message).join("\n"));
+  return script.right.script;
+}
+
+/** The spoken text of each cue. */
+const spoken = (script: ScriptCue[][]): string[][] => script.map((cues) => cues.map((c) => c.words.join(" ")));
+
+/** The notes of `aula check` on a script, with no place: each one names the files in its way. */
+const notes = (script: ScriptCue[][]): string[] =>
+  wordNotes(script, null, null, "en").map((n) => `${n.kind} ${n.word} ${String(n.uses)}: ${n.reading}`);
+
+/** The script with no reading from `pronounce` or the video lexicon. */
+const written = (script: ScriptCue[][]): ScriptCue[][] =>
+  script.map((cues) => cues.map((c) => ({ ...c, words: words(c.text) })));
+
+test("the CLI and the browser give the same phonemes for the video lexicon and pronounce", async () => {
+  const [nodeCues, browserCues] = [await cli(), await browser()];
+  const [inNode, inBrowser] = [spoken(nodeCues), spoken(browserCues)];
+  expect(inBrowser).toEqual(inNode);
+  const paragraphs = inNode[1]?.slice(1) ?? [];
+  // The project's words, the kit's words, and a pronounce that comes before the lexicon.
+  expect(paragraphs.join(" ")).toContain("[Aula](/ˈWlə/)");
+  expect(paragraphs.join(" ")).toContain(`[Mobject](/${phonemize("M object", {})}/)`);
+  expect(paragraphs.join(" ")).toContain(`[GB](/${phonemize("gigabytes", {})}/)`);
+  // The title and the heading are spoken with the lexicon too (#491), and with their pronounce
+  // words (#499).
+  const red = `[read](/${phonemize("red", {})}/)`;
+  expect(inNode[0]).toEqual([`The lexicon of [aula](/ˈWlə/), ${red} aloud.`]);
+  expect(inNode[1]?.[0]).toBe(`How a [Mobject](/${phonemize("M object", {})}/) is ${red}.`);
+  expect(inBrowser.flat().map((t) => phonemize(t, {}))).toEqual(inNode.flat().map((t) => phonemize(t, {})));
+  // The notes of `aula check` (#495) come from the script, so they are the same too. The lexicon
+  // decides each unclear word of this example: without it, the words have notes.
+  expect(notes(browserCues)).toEqual(notes(nodeCues));
+  expect(notes(nodeCues)).toEqual([]);
+  expect(notes(written(browserCues))).toEqual(notes(written(nodeCues)));
+  expect(notes(written(nodeCues)).map((n) => n.split(":")[0])).toEqual([
+    "unknown aula 3",
+    "unknown Mobject 3",
+    "ambiguous GB 1",
+  ]);
+});

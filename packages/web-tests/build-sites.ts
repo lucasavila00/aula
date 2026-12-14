@@ -15,7 +15,7 @@ const BUILDS: readonly (readonly string[])[] = [
   ["fixtures/pages", PAGES_SITE],
   ["fixtures", FIXTURES_SITE],
   ["fixtures/series", BASE_SITE, "--base", BASE_PATH],
-  ["packages/aula-cli-src/src/fixtures/offline-site", OFFLINE_SITE, "--copy-assets"],
+  ["packages/aula-cli-src/test/fixtures/offline-site", OFFLINE_SITE, "--copy-assets"],
 ];
 
 /** Runs `aula site <args>`; resolves to null when it succeeds, else to the reason. */

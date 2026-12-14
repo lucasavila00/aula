@@ -37,7 +37,12 @@ function errors(rules: Readonly<Record<string, Setting>> | undefined, from: stri
 
 /** The React part of the web app: its recommended rule sets. */
 const REACT = {
-  files: ["packages/aula-app/src/pages/**/*.ts", "packages/aula-app/src/pages/**/*.tsx"],
+  files: [
+    "packages/aula-app/src/pages/**/*.ts",
+    "packages/aula-app/src/pages/**/*.tsx",
+    "packages/aula-app/test/pages/**/*.ts",
+    "packages/aula-app/test/pages/**/*.tsx",
+  ],
   rules: {
     ...errors(react.configs.flat.recommended.rules, "react", "react-js"),
     ...errors(react.configs.flat["jsx-runtime"].rules, "react", "react-js"),
@@ -201,7 +206,7 @@ export default defineConfig({
           "packages/aula-cli-src/src/aula-resolve-hook.ts",
           "packages/aula-cli-src/src/cli.ts",
           "packages/aula-cli-src/src/render-task.ts",
-          "packages/aula-cli-src/src/fixtures/pool-tasks/kinds.ts",
+          "packages/aula-cli-src/test/fixtures/pool-tasks/kinds.ts",
           "packages/aula-cli-src/src/web/server.ts",
           "packages/aula-core/src/user-code.ts",
           "packages/aula-core/src/errors.ts",
@@ -235,7 +240,12 @@ export default defineConfig({
       },
     },
     {
-      files: ["packages/aula-app/src/**/*.ts", "packages/aula-app/src/**/*.tsx"],
+      files: [
+        "packages/aula-app/src/**/*.ts",
+        "packages/aula-app/src/**/*.tsx",
+        "packages/aula-app/test/**/*.ts",
+        "packages/aula-app/test/**/*.tsx",
+      ],
       rules: {
         "no-restricted-globals": [
           "error",
@@ -333,7 +343,7 @@ export default defineConfig({
       },
     },
     {
-      files: ["packages/aula-app/src/**/*.dom.test.ts", "packages/aula-app/src/fixtures/page.ts"],
+      files: ["packages/aula-app/test/**/*.dom.test.ts", "packages/aula-app/test/fixtures/page.ts"],
       rules: {
         "no-restricted-globals": [
           "error",
@@ -429,22 +439,23 @@ export default defineConfig({
       files: [
         "packages/aula-cli-src/src/cli.ts",
         "packages/aula-cli-src/src/pool-worker.ts",
-        "packages/aula-cli-src/src/pool-node.test.ts",
-        "packages/aula-cli-src/src/fixtures/test-pool.ts",
-        "packages/aula-cli-src/src/fixtures/pool-tasks/*.ts",
-        "packages/aula-cli-src/src/export.test.ts",
-        "packages/aula-cli-src/src/fixtures/large-morph/preview.ts",
-        "packages/aula-cli-src/src/reproducibility.test.ts",
-        "packages/aula-cli-src/src/check-pool.test.ts",
-        "packages/aula-cli-src/src/web/web.test.ts",
+        "packages/aula-cli-src/test/pool-node.test.ts",
+        "packages/aula-cli-src/test/fixtures/test-pool.ts",
+        "packages/aula-cli-src/test/fixtures/pool-tasks/*.ts",
+        "packages/aula-cli-src/test/export.test.ts",
+        "packages/aula-cli-src/test/fixtures/large-morph/preview.ts",
+        "packages/aula-cli-src/test/reproducibility.test.ts",
+        "packages/aula-cli-src/test/check-pool.test.ts",
+        "packages/aula-cli-src/test/web/web.test.ts",
         "packages/tts-tests/test/release.test.ts",
-        "packages/aula-cli-src/src/manim-parity.test.ts",
-        "packages/aula-cli-src/src/golden-frames.test.ts",
-        "packages/aula-cli-src/src/compile-cache.test.ts",
+        "packages/aula-cli-src/test/manim-parity.test.ts",
+        "packages/aula-cli-src/test/golden-frames.test.ts",
+        "packages/aula-cli-src/test/compile-cache.test.ts",
         "packages/aula-core/scripts/engine-build.ts",
         "packages/aula-core/scripts/components-cache.ts",
         "packages/aula/scripts/*.ts",
         "packages/dev-scripts/*.ts",
+        "packages/dev-scripts/test/*.ts",
         "packages/tts-tests/scripts/*.ts",
         "packages/web-tests/playwright.config.ts",
         "packages/web-tests/build-sites.ts",

@@ -14,16 +14,16 @@ import { aulaFiles } from "./packages/aula/src/vite.ts";
 // from a project.
 const DOM_TESTS = "packages/*/**/*.dom.test.ts";
 const NARRATION_TESTS = [
-  "packages/aula-cli-src/src/reproducibility.test.ts",
-  "packages/aula-cli-src/src/check-pool.test.ts",
-  "packages/dev-scripts/same-times.test.ts",
-  "packages/dev-scripts/clock-is-speech.test.ts",
-  "packages/dev-scripts/estimate-rate.test.ts",
-  "packages/dev-scripts/music-level.test.ts",
-  "packages/dev-scripts/true-peak.test.ts",
-  "packages/dev-scripts/cue-pool.test.ts",
-  "packages/dev-scripts/phonon.test.ts",
-  "packages/dev-scripts/sound-margins.test.ts",
+  "packages/aula-cli-src/test/reproducibility.test.ts",
+  "packages/aula-cli-src/test/check-pool.test.ts",
+  "packages/dev-scripts/test/same-times.test.ts",
+  "packages/dev-scripts/test/clock-is-speech.test.ts",
+  "packages/dev-scripts/test/estimate-rate.test.ts",
+  "packages/dev-scripts/test/music-level.test.ts",
+  "packages/dev-scripts/test/true-peak.test.ts",
+  "packages/dev-scripts/test/cue-pool.test.ts",
+  "packages/dev-scripts/test/phonon.test.ts",
+  "packages/dev-scripts/test/sound-margins.test.ts",
 ];
 const EXCLUDE = [
   "**/node_modules/**",

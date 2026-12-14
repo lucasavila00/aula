@@ -1,0 +1,267 @@
+// The layout rules of the method (#1392), on the stage of the order pass of `aula check`. They
+// were the layout audit of the engine: the same findings, the same messages.
+import { expect, test } from "vitest";
+
+import { AulaChapter, AulaVideo, checkChapter, m, paragraph, say, show, type Rule } from "@beff/aula-core";
+
+import { rules } from "../../src/rules/index.ts";
+import { resolvedVideo } from "@beff/aula-core/test-inputs";
+
+const theme: m.ThemePart = {
+  ruleSet: rules,
+  picture: { background: "#000000", heading: "#FFFFFF", accent: "#FFFF00", docked: "#888888" },
+};
+
+/** The findings of `aula check` on a chapter of one move that runs `move`, with the theme part
+ * `picture` and the rules `ruleSet`: `severity code: message`. */
+function findings(
+  move: (s: m.Scene) => void,
+  options: {
+    picture?: m.ThemePart["picture"] | null | undefined;
+    ruleSet?: readonly Rule[] | null | undefined;
+    camera?: "off" | "push-in" | "drift" | "breathe" | null | undefined;
+  },
+): string[] {
+  const chapter = AulaChapter({
+    id: "layout",
+    heading: say`Layout`,
+    metaphor: "a sheet",
+    camera: options.camera ?? "off",
+    timeline: () => [paragraph({}, {}), say`A line ends there.`, show`the objects fade in``25%`(move)],
+  });
+  const project = resolvedVideo(
+    AulaVideo({
+      id: "layout",
+      music: false,
+      title: say`Layout`,
+      theme: { ...theme, ruleSet: options.ruleSet ?? rules, picture: { ...theme.picture, ...options.picture } },
+      chapters: [chapter],
+    }),
+  );
+  return checkChapter(project, 1, {})
+    .diagnostics.filter((d) => d.code !== "slide-empty")
+    .map((d) => `${d.severity} ${String(d.code)}: ${d.message}`);
+}
+
+/** The findings of one play that fades `objects` in. */
+const shown = (objects: () => m.Mobject[], options?: Parameters<typeof findings>[1] | null | undefined): string[] =>
+  findings((s) => {
+    s.play(...objects().map((o) => m.FadeIn(o)));
+  }, options ?? {});
+
+const label = (text: string, fontSize: number): m.Mobject => m.Text(text, { fontSize });
+
+test("a clean frame has no finding", () => {
+  expect(shown(() => [m.Rectangle({ width: 9, height: 4 }), label("label", 21)])).toEqual([]);
+});
+
+test("a tiny text and a text out of the safe area", () => {
+  expect(
+    shown(() => [
+      m.Rectangle({ width: 9, height: 4 }),
+      label("tiny", 10).moveTo([0, -1]),
+      label("edge", 21).moveTo([7, -1.5]),
+    ]),
+  ).toEqual(['warning layout-tiny: tiny text (10): "tiny"', 'warning layout-frame: out of the safe area: "edge"']);
+});
+
+test("a missing glyph is an error; the phonetic letters of the house font are not", () => {
+  expect(shown(() => [label("ʃˈɛlf ə→", 21).moveTo([0, 1]), label("ok 日本", 21).moveTo([0, -1])])).toEqual([
+    'error layout-glyph: no glyph for "日本" (a box is drawn): "ok 日本"',
+  ]);
+});
+
+test("two texts that overlap, and an arrow that crosses a text", () => {
+  expect(
+    shown(() => [
+      m.Rectangle({ width: 9, height: 4 }),
+      label("cash", 21).moveTo([0, 1]),
+      label("debt", 21).moveTo([0.1, 1.05]),
+      m.Arrow([-3, -1], [3, -1]),
+      label("bonds", 21).moveTo([0, -1]),
+    ]),
+  ).toEqual([
+    'warning layout-arrow: arrow crosses text: "bonds"',
+    'warning layout-overlap: text overlap: "cash" / "debt"',
+  ]);
+});
+
+const box = () => m.Rectangle({ width: 3.2, height: 2.2 }).setFill(m.WHITE, { opacity: 0.45 }).moveTo([0, 0.6]);
+const caption = (y: number) => label("601 bins · 20 Hz apart · 0–12 kHz", 16).moveTo([0, y]);
+const touching = () => {
+  const t = label("touch", 16);
+  return t.moveTo([0, -0.5 - t.height / 2]);
+};
+
+test("a text that crosses the edge of a box warns; a text inside it, clear of it or touching it does not (#618)", () => {
+  const crossing = shown(() => [box(), caption(-0.55)]);
+  expect(crossing).toContain('warning layout-shape: text overlaps shape: "601 bins · 20 Hz apart · 0–12 kHz"');
+  expect(shown(() => [box(), label("head", 32).moveTo([0, 0.6])]).filter((f) => f.includes("layout-shape"))).toEqual(
+    [],
+  );
+  expect(shown(() => [box(), caption(-0.85)]).filter((f) => f.includes("layout-shape"))).toEqual([]);
+  expect(shown(() => [box(), touching()]).filter((f) => f.includes("layout-shape"))).toEqual([]);
+});
+
+const block = () => m.Code({ codeString: "export default AulaChapter({\nf(x)" });
+
+/** The overlaps of a code block and a label that `place` puts by it. */
+const near = (place: (code: m.Mobject) => m.Mobject) =>
+  shown(() => {
+    const code = block();
+    return [code, place(code)];
+  }).filter((f) => f.includes("layout-overlap"));
+
+test("a label in the empty space of a code line does not overlap it; a label on its characters does", () => {
+  expect(near((code) => label("tag", 18).moveTo([code.getRight()[0] - 0.5, code.getBottom()[1] + 0.45]))).toEqual([]);
+  expect(near((code) => label("over", 18).moveTo([code.getLeft()[0] + 0.8, code.getBottom()[1] + 0.45]))).toHaveLength(
+    1,
+  );
+});
+
+const dark = () => m.Text("dark", { fontSize: 21, color: m.BLACK });
+
+test("the contrast of a text on its backdrop", () => {
+  expect(shown(() => [dark()])).toEqual(['warning layout-contrast: low contrast: "dark" has 1.0:1 on its background']);
+  expect(shown(() => [label("pale", 21).setOpacity(0.3)])).toEqual([
+    'warning layout-contrast: low contrast: "pale" has 2.5:1 on its background',
+  ]);
+  // Dark on a covering white box is 21:1; the same box at fill opacity 0.2 is not enough.
+  expect(shown(() => [m.Rectangle({ width: 4, height: 2 }).setFill(m.WHITE, { opacity: 1 }), dark()])).toEqual([]);
+  expect(shown(() => [m.Rectangle({ width: 4, height: 2 }).setFill(m.WHITE, { opacity: 0.2 }), dark()])).toEqual([
+    'warning layout-contrast: low contrast: "dark" has 1.7:1 on its background',
+  ]);
+  // A box with no fill does not change the backdrop.
+  expect(shown(() => [m.Rectangle({ width: 4, height: 2 }), dark()])).toEqual([
+    'warning layout-contrast: low contrast: "dark" has 1.0:1 on its background',
+  ]);
+});
+
+test("a text whose box leaves is checked again", () => {
+  expect(
+    findings((s) => {
+      const white = m.Rectangle({ width: 4, height: 2 }).setFill(m.WHITE, { opacity: 1 });
+      s.play(m.FadeIn(white), m.FadeIn(m.Text("dark", { fontSize: 21, color: m.BLACK })));
+      s.play(m.FadeOut(white));
+    }, {}),
+  ).toEqual(['warning layout-contrast: low contrast: "dark" has 1.0:1 on its background']);
+});
+
+test("a text that leaves in the move that shows it", () => {
+  expect(
+    findings((s) => {
+      const note = label("cash", 21);
+      s.play(m.FadeIn(note));
+      s.play(m.FadeOut(note));
+    }, {}),
+  ).toEqual(['warning layout-brief: brief: "cash" leaves in the move that shows it']);
+  // The text is quoted as written, with its spaces (#1400).
+  expect(
+    findings((s) => {
+      const note = label("cash note", 21);
+      s.play(m.FadeIn(note));
+      s.play(m.FadeOut(note));
+    }, {}),
+  ).toEqual(['warning layout-brief: brief: "cash note" leaves in the move that shows it']);
+});
+
+test("a finding quotes a text as written, with its spaces (#1400)", () => {
+  const written = "rows never change; old rows stay";
+  expect(shown(() => [label(written, 21).moveTo([0, -2.5])])).toContain(
+    `warning caption-overlap: in the caption band: "${written}"`,
+  );
+  expect(shown(() => [m.Text(written, { fontSize: 21, color: m.BLACK })])).toContain(
+    `warning layout-contrast: low contrast: "${written}" has 1.0:1 on its background`,
+  );
+  expect(shown(() => [box(), label(written, 16).moveTo([0, -0.55])])).toContain(
+    `warning layout-shape: text overlaps shape: "${written}"`,
+  );
+});
+
+test("two animations of one play that change one object; two members of one group are not one object", () => {
+  expect(
+    findings((s) => {
+      const text = label("label", 21);
+      const group = m.VGroup(m.Rectangle({ width: 2, height: 1 }), text);
+      s.add(group);
+      s.play(group.animate.scale(0.5), text.animate.setColor(m.WHITE));
+      const [a, b] = [m.Square({ sideLength: 1 }), m.Square({ sideLength: 1 })];
+      s.add(m.VGroup(a, b));
+      s.play(a.animate.shift([0.5, 0]), m.FadeOut(b));
+    }, {}).filter((f) => f.includes("shared-object-play")),
+  ).toEqual([
+    "warning shared-object-play: animations 1 and 2 of this play change the same object: animation 2 wins for it, and the change of animation 1 is lost there",
+  ]);
+});
+
+/** The edge of the safe area on the right, to 0.01 units: the frame less the margin of the
+ * camera modes. */
+const safeRight = m.FRAME_WIDTH / 2 - 0.27;
+
+/** A label whose right edge is `past` units past the right edge of the safe area, at height `y`. */
+function atEdge(past: number, y: number): m.Mobject {
+  const t = label("edge", 24);
+  return t.moveTo([safeRight + past - t.width / 2, y]);
+}
+
+test("content out of the safe area is a finding in every camera mode, and the mode does not change the findings (#775)", () => {
+  for (const camera of ["push-in", "drift", "breathe", "off"] as const) {
+    expect(shown(() => [atEdge(0.02, 0)], { camera })).toEqual(['warning layout-frame: out of the safe area: "edge"']);
+    expect(shown(() => [atEdge(-0.02, 0)], { camera })).toEqual([]);
+    // A box past the edge, in the frame; a box out of the frame is not seen.
+    expect(shown(() => [m.Square({ sideLength: 1 }).moveTo([safeRight - 0.4, 0])], { camera })).toEqual([
+      "warning layout-frame: out of the safe area: a Square",
+    ]);
+    expect(shown(() => [m.Square({ sideLength: 1 }).moveTo([9, 0])], { camera })).toEqual([]);
+  }
+});
+
+const at = (bottom: number) => {
+  const t = label("note", 24);
+  return t.moveTo([0, bottom + t.height / 2]);
+};
+
+test("a text in the caption band; a shape there is no finding (#1356)", () => {
+  expect(shown(() => [at(-2.02)])).toEqual(['warning caption-overlap: in the caption band: "note"']);
+  expect(shown(() => [at(-1.98)])).toEqual([]);
+  expect(shown(() => [m.Rectangle({ width: 1, height: 1 }).moveTo([0, -2.4])])).toEqual([]);
+  // Out of the safe area too: only layout-frame.
+  expect(shown(() => [atEdge(0.02, -2.5)])).toEqual(['warning layout-frame: out of the safe area: "edge"']);
+});
+
+const low = () => label("too low", 20).moveTo([3, -3.6]);
+
+test("content in the notice band, or nearer to it than the margin, is notice-overlap and not also caption-overlap", () => {
+  const notice = { notice: "Confidential — do not share" };
+  expect(shown(() => [low()])).toEqual(['warning caption-overlap: in the caption band: "too low"']);
+  expect(shown(() => [low()], { picture: notice })).toEqual(['warning notice-overlap: in the notice band: "too low"']);
+  // toEdge and toCorner take the top of the band as the bottom edge: in the caption band, above the notice.
+  expect(
+    shown(
+      () => [
+        label("example values", 20).toEdge(m.DOWN, { buff: 0.3 }),
+        label("schematic", 20).toCorner(m.DR, { buff: 0.3 }),
+      ],
+      {
+        picture: notice,
+      },
+    ),
+  ).toEqual([
+    'warning caption-overlap: in the caption band: "example values"',
+    'warning caption-overlap: in the caption band: "schematic"',
+  ]);
+});
+
+const over: m.Card = (s) => {
+  s.play(m.FadeIn(m.Text("over the notice", { fontSize: 16 }).toEdge(m.LEFT, { buff: 0.35 }).setY(-3.8)));
+};
+
+test("a text over the notice of a card is an overlap that names it", () => {
+  const found = findings(() => {}, { picture: { notice: "Confidential — do not share", card: over } });
+  expect(found.some((f) => f.includes("layout-overlap") && f.includes("Confidential"))).toBe(true);
+  expect(findings(() => {}, { picture: { card: over } }).some((f) => f.includes("layout-overlap"))).toBe(false);
+});
+
+test("a video whose theme has no rule has no finding of the layout", () => {
+  expect(shown(() => [label("tiny", 10), label("ok 日本", 21).moveTo([7, 0])], { ruleSet: [] })).toEqual([]);
+});

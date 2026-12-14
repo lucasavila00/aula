@@ -1,0 +1,39 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`check of a chapter by name: it prints the findings of that chapter, and only the counts of the chapter that does not load 1`] = `
+{
+  "ok": true,
+  "out": [
+    "warning[fixture-good-ran]: the good chapter ran
+  --> packages/aula-cli-src/test/fixtures/unloaded/good.ts:13:9
+   |
+13 |       s.warn("fixture-good-ran", "the good chapter ran");
+   |         ^
+",
+    "other chapters: 1 errors, 0 warnings",
+    "unloaded: 0 errors, 1 warnings, 0 open moves",
+  ],
+}
+`;
+
+exports[`check of the whole video: it reports the chapter that does not load, and checks the others 1`] = `
+{
+  "ok": false,
+  "out": [
+    "warning[fixture-good-ran]: the good chapter ran
+  --> packages/aula-cli-src/test/fixtures/unloaded/good.ts:13:9
+   |
+13 |       s.warn("fixture-good-ran", "the good chapter ran");
+   |         ^
+",
+    "error[type-error]: m.Nothing is not a function
+  --> packages/aula-cli-src/test/fixtures/unloaded/broken.ts:10:11
+   |
+10 |     throw new TypeError("m.Nothing is not a function");
+   |           ^
+   = hint: run tsc: it finds wrong names before aula runs
+",
+    "unloaded: 1 errors, 1 warnings, 0 open moves",
+  ],
+}
+`;

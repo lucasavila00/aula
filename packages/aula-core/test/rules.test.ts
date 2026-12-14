@@ -1,0 +1,151 @@
+// The rules of a theme (#1392): the core calls the hook of each rule with the facts of the video,
+// and gives each finding the id of its rule as its code, the severity of the rule and, by
+// default, the line of the hook. A hook that throws is an error at that line.
+import { expect, test } from "vitest";
+
+import {
+  AulaChapter,
+  AulaVideo,
+  checkChapter,
+  m,
+  paragraph,
+  readChapter,
+  renderChapter,
+  say,
+  seriesFindings,
+  show,
+  type Rule,
+} from "../src/index.ts";
+import { estimateNarration, narrationScript } from "../src/text.ts";
+import { resolvedVideo } from "../src/test-inputs.ts";
+import type { ResolvedVideo } from "../src/video.ts";
+
+const LINE = Number(new Error().stack?.match(/rules\.test\.ts:(\d+)/)?.[1]);
+
+/** A video of one chapter: one paragraph, one say and one move that fades a label in, with the
+ * rules `ruleSet`. */
+function video(ruleSet: readonly Rule[]): ResolvedVideo {
+  const chapter = AulaChapter({
+    id: "rules",
+    heading: say`Rules`,
+    metaphor: "a sheet",
+    camera: "off",
+    timeline: () => [
+      paragraph({ topic: "a label" }, {}),
+      say`A label fades in.`,
+      show`a label fades in``25%`((s) => {
+        s.play(m.FadeIn(m.Text("label", { fontSize: 24 })));
+      }),
+    ],
+  });
+  return resolvedVideo(
+    AulaVideo({ id: "rules", music: false, title: say`Rules`, theme: { ruleSet }, chapters: [chapter] }),
+  );
+}
+
+/** A rule that reports each hook that aula calls, at the default place. */
+const every: Rule = {
+  id: "every-hook",
+  options: {},
+  create: () => ({
+    play: (stage, report) =>
+      report({ message: `play ${stage.texts.map((t) => (t.chrome ? "chrome" : t.text)).join(" ")}` }),
+    paragraph: (p, chapter, report) =>
+      report({
+        message: `paragraph ${String(p.index)} of chapter ${String(chapter.number)}: ${String(p.notes.topic)}`,
+      }),
+    chapter: (chapter, report) => report({ message: `chapter ${chapter.heading}` }),
+    timedMove: (move, report) => report({ message: `move ${move.seconds > 0 ? "timed" : "untimed"}` }),
+    timedChapter: (chapter, report) => report({ message: `timed chapter ${String(chapter.timed.length)}` }),
+  }),
+};
+
+const lines = (
+  found: readonly {
+    severity: string;
+    code?: string | null | undefined;
+    message: string;
+    location?: { line: number } | null | undefined;
+  }[],
+) => found.map((d) => `${d.severity} ${String(d.code)} ${String((d.location?.line ?? 0) - LINE)}: ${d.message}`);
+
+test("aula check calls play after each animation, paragraph after its last move and chapter at its end", () => {
+  // The card's plays come first: the heading and its number, then the move of the chapter.
+  const found = lines(checkChapter(video([every]), 1, {}).diagnostics);
+  expect(found.filter((f) => !f.includes("play"))).toEqual([
+    "warning every-hook 11: paragraph 0 of chapter 1: a label",
+    "warning every-hook 7: chapter Rules",
+  ]);
+  expect(found.at(-3)).toBe("warning every-hook 14: play chrome chrome chrome label");
+});
+
+test("the clock calls timedMove for each move and timedChapter for the chapter", () => {
+  const project = video([every]);
+  const text = readChapter(project, 1, {}).value;
+  if (text == null) throw new Error("the chapter did not read");
+  const narration = estimateNarration(narrationScript(project, [text])[1] ?? [], "en");
+  expect(lines(renderChapter(project, 1, { narration, lint: true }).diagnostics)).toEqual([
+    "warning every-hook 13: move timed",
+    "warning every-hook 7: timed chapter 1",
+  ]);
+});
+
+test("a rule gives its severity; a finding at one place with one message is one finding", () => {
+  const twice: Rule = {
+    id: "twice",
+    severity: "error",
+    options: {},
+    create: () => ({
+      chapter: (_, report) => {
+        report({ message: "one", hint: "fix it" });
+        report({ message: "one", hint: "fix it" });
+      },
+    }),
+  };
+  const found = checkChapter(video([twice]), 1, {}).diagnostics;
+  expect(found.map((d) => [d.severity, d.code, d.message, d.hint])).toEqual([["error", "twice", "one", "fix it"]]);
+});
+
+test("a hook that throws is an error at the line of the hook, and the other rules run", () => {
+  const throws: Rule = {
+    id: "throws",
+    options: {},
+    create: () => ({
+      paragraph: () => {
+        throw new Error("no notes");
+      },
+    }),
+  };
+  const found = lines(checkChapter(video([throws, every]), 1, {}).diagnostics);
+  expect(found).toContain("error rule-threw 11: the rule throws threw in its paragraph hook: no notes");
+  expect(found).toContain("warning every-hook 7: chapter Rules");
+});
+
+test("the options of a rule go to create", () => {
+  const sized: Rule<{ least: number }> = {
+    id: "sized",
+    options: { least: 100 },
+    create: ({ least }) => ({
+      play: (stage, report) => {
+        for (const t of stage.texts)
+          if (t.fontSize < least && !t.chrome) report({ message: `${t.text} < ${String(least)}` });
+      },
+    }),
+  };
+  expect(checkChapter(video([sized]), 1, {}).diagnostics.map((d) => d.message)).toEqual(["label < 100"]);
+  expect(checkChapter(video([{ ...sized, options: { least: 10 } }]), 1, {}).diagnostics).toEqual([]);
+});
+
+test("the series hook gets the videos of the folder", () => {
+  const place = { file: "index.ts", line: 1, col: 1 };
+  const counted: Rule = {
+    id: "counted",
+    options: {},
+    create: () => ({ series: (videos, report) => report({ message: videos.map((v) => v.id).join(" "), at: place }) }),
+  };
+  const videos = [
+    { id: "a", place, music: undefined },
+    { id: "b", place, music: { seed: "b", bed: "x" } },
+  ];
+  expect(seriesFindings([counted], videos).map((d) => d.message)).toEqual(["a b"]);
+});

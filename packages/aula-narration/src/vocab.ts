@@ -1,6 +1,6 @@
 // Kokoro v1.0's token table: each phoneme and its token id. It is `model.vocab` of
 // `tokenizer.json` of the ONNX export at its pinned revision (`TOKEN_TABLE`;
-// packages/dev-scripts/vocab.test.ts checks it). Kokoro is Apache-2.0. The aula-voice narrator and
+// packages/dev-scripts/test/vocab.test.ts checks it). Kokoro is Apache-2.0. The aula-voice narrator and
 // `aula tokens` read it; it is small, so it is in the code and needs no download.
 
 /**
@@ -136,5 +136,5 @@ export const KOKORO_VOCAB: ReadonlyMap<string, number> = new Map([
 export const KOKORO_SYMBOLS: string = Array.from(KOKORO_VOCAB.keys()).join("");
 
 /** The reading symbols: `KOKORO_SYMBOLS` without the pad `$`. The engine includes
- * `kokoro-phonemes.txt`, and `packages/dev-scripts/vocab.test.ts` checks that file against this. */
+ * `kokoro-phonemes.txt`, and `packages/dev-scripts/test/vocab.test.ts` checks that file against this. */
 export const KOKORO_PHONEMES: string = KOKORO_SYMBOLS.replaceAll("$", "");

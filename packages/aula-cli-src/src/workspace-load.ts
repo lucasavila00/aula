@@ -45,7 +45,7 @@ import type { LogCapability } from "./capabilities.ts";
 
 import { tempFolder } from "./temp.ts";
 
-/** The rules that `@beff/aula-method` exports, by name (`packages/dev-scripts/method-stub.test.ts`
+/** The rules that `@beff/aula-method` exports, by name (`packages/dev-scripts/test/method-stub.test.ts`
  * keeps the list equal to the package's).
  * @public */
 export const METHOD_RULES: readonly string[] = [

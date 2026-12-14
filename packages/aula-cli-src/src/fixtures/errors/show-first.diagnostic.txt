@@ -1,6 +1,0 @@
-error[show-before-say]: show: called before the first say of its paragraph
- --> packages/aula-cli-src/src/fixtures/errors/show-first.ts:8:43
-  |
-8 |   timeline: () => [paragraph({}, {}), show`the sheet appears``25%`(() => {}), say`A bank owns loans.`],
-  |                                           ^
-  = hint: a move starts on the first word of the say above it: put this show below the first say

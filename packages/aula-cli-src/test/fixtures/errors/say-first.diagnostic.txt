@@ -1,0 +1,6 @@
+error[before-first-paragraph]: say: called before the first paragraph()
+ --> packages/aula-cli-src/test/fixtures/errors/say-first.ts:8:23
+  |
+8 |   timeline: () => [say`Words before the paragraph.`],
+  |                       ^
+  = hint: start the paragraph first: paragraph()

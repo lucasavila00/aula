@@ -1,4 +1,4 @@
-# The Python environment of the Manim parity test (src/manim-parity.test.ts): Manim CE and the
+# The Python environment of the Manim parity test (test/manim-parity.test.ts): Manim CE and the
 # packages it needs, at the versions of uv.lock. `.github/workflows/manim.yml` makes it with
 # `uv sync --frozen`.
 [project]
