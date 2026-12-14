@@ -1,10 +1,15 @@
+import { useSelector } from "@tanstack/react-store";
+import { createStore } from "@tanstack/store";
+import { createElement } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test } from "vitest";
 
 import type { Subtitle, Video } from "@beff/aula-video";
 import { openPage, shown, type TestPage } from "./fixtures/page.ts";
 import type { Wait } from "../src/playback.ts";
 import type { Clip, Moment, Transcribed } from "../src/player.ts";
-import type { Page } from "../src/view.ts";
+import { focusPlayer, focusSide, type Page } from "../src/view.ts";
 
 // The render of the page from the state of the player (#1049): `Page.render(moment)` at each
 // animation frame, and the list of videos and the chapters, on the whole page in happy-dom: the
@@ -1209,4 +1214,93 @@ test("the tabs: Chapters at the start; a click selects a tab and shows only its 
     page.videos(VIDEOS);
   });
   expect(series().getAttribute("aria-expanded")).toBe("true");
+});
+
+/** A React root in a new element of the page that renders `render(visible)` of the store `store`:
+ * a change of the store is a render that React has not committed yet. */
+const pending = (render: (visible: boolean) => ReturnType<typeof createElement>) => {
+  const store = createStore(false);
+  const box = document.createElement("div");
+  document.body.append(box);
+  const root = createRoot(box);
+  function Shown() {
+    return render(useSelector(store, (value) => value));
+  }
+  flushSync(() => {
+    root.render(createElement(Shown));
+  });
+  return { box, store, root };
+};
+
+test("the shell moves the focus in the player after React commits the new state (#1554): the element of each target, and an error for a missing one", () => {
+  const { box, store, root } = pending((visible) =>
+    createElement(
+      "div",
+      null,
+      createElement("button", { type: "button", className: "settings-button" }),
+      visible ? createElement("button", { type: "button", "data-item": "speed" }) : null,
+      visible
+        ? createElement(
+            "div",
+            { className: "voices-list" },
+            createElement("button", { type: "button", "aria-current": "true", "data-voice": "now" }),
+          )
+        : null,
+      visible
+        ? createElement(
+            "div",
+            { className: "context-menu" },
+            createElement("button", { type: "button", role: "menuitem", "data-item": "info" }),
+          )
+        : null,
+    ),
+  );
+  // The state changes, and the shell moves the focus in the same event, before React renders.
+  store.setState(() => true);
+  focusPlayer(box, "speed");
+  expect(document.activeElement?.getAttribute("data-item")).toBe("speed");
+  focusPlayer(box, "current voice");
+  expect(document.activeElement?.getAttribute("data-voice")).toBe("now");
+  focusPlayer(box, "context");
+  expect(document.activeElement?.getAttribute("data-item")).toBe("info");
+  focusPlayer(box, "settings");
+  expect(document.activeElement?.className).toBe("settings-button");
+  store.setState(() => false);
+  expect(() => {
+    focusPlayer(box, "speed");
+  }).toThrow("the page has no element for the focus target speed");
+  root.unmount();
+});
+
+test("the shell moves the focus in the side column after React commits the new state (#1554): the header, the current video else the list, a tab, and an error for a missing one", () => {
+  const { box, store, root } = pending((visible) =>
+    createElement(
+      "aside",
+      { className: "side" },
+      createElement("button", { type: "button", className: "series" }),
+      createElement(
+        "section",
+        { className: "playlist-list", tabIndex: -1 },
+        visible ? createElement("button", { type: "button", "aria-current": "true", "data-id": "chosen" }) : null,
+      ),
+      visible ? createElement("button", { type: "button", "data-tab": "chapters" }) : null,
+      visible ? createElement("button", { type: "button", "data-tab": "transcript" }) : null,
+    ),
+  );
+  focusSide(box, "current video");
+  expect(document.activeElement?.className).toBe("playlist-list");
+  store.setState(() => true);
+  focusSide(box, "current video");
+  expect(document.activeElement?.getAttribute("data-id")).toBe("chosen");
+  focusSide(box, "tab:transcript");
+  expect(document.activeElement?.getAttribute("data-tab")).toBe("transcript");
+  focusSide(box, "tab:chapters");
+  expect(document.activeElement?.getAttribute("data-tab")).toBe("chapters");
+  focusSide(box, "playlist");
+  expect(document.activeElement?.className).toBe("series");
+  store.setState(() => false);
+  expect(() => {
+    focusSide(box, "tab:chapters");
+  }).toThrow("the page has no element for the focus target tab:chapters");
+  root.unmount();
 });

@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import type { Video } from "@beff/aula-video";
 import { type LoadedText, openPage, shown, type TestPage } from "../fixtures/page.ts";
 import { appRouter } from "../../src/pages/router.ts";
+import type { Moment } from "../../src/player.ts";
 
 // The React part of the page (#1281) in each view: the side column, the same components in the
 // player and in the article, and the article itself.
@@ -351,4 +352,138 @@ test("the app puts the URL of a player in the history one time, and hears each m
     { video: "intro", view: "article", hash: "" },
     { video: "rates", view: "video", hash: "" },
   ]);
+});
+
+/** Gives the box `box` a layout, as happy-dom has none: 100 px high with its own scroll, its rows
+ * `rows` 50 px each, one under the other from its top, moved by its `scrollTop`. */
+const layout = (box: HTMLElement, rows: readonly HTMLElement[]): void => {
+  Object.defineProperty(box, "clientHeight", { configurable: true, value: 100 });
+  Object.defineProperty(box, "scrollHeight", { configurable: true, value: rows.length * 50 });
+  Object.defineProperty(box, "getBoundingClientRect", {
+    configurable: true,
+    value: () => DOMRect.fromRect({ x: 0, y: 0, width: 300, height: 100 }),
+  });
+  for (const [index, row] of rows.entries()) {
+    Object.defineProperty(row, "getBoundingClientRect", {
+      configurable: true,
+      value: () => DOMRect.fromRect({ x: 0, y: index * 50 - box.scrollTop, width: 300, height: 50 }),
+    });
+  }
+};
+
+/** An element of the page; a missing one fails the test. */
+const element = (selector: string): HTMLElement => {
+  const found = document.querySelector<HTMLElement>(selector);
+  if (!found) throw new Error(`the page has no ${selector}`);
+  return found;
+};
+
+/** The moment of the player at `now` seconds of a video of `duration`, playing, at `chapter`. */
+const at = (now: number, duration: number, chapter: number): Moment => ({
+  now,
+  duration,
+  playback: "playing",
+  caption: null,
+  waiting: false,
+  loading: false,
+  wait: null,
+  error: null,
+  chapter,
+  ready: [{ start: 0, end: duration }],
+  readyEnd: duration,
+  making: null,
+});
+
+test("the Chapters panel scrolls itself to the current chapter (its row's ref callback, #1554), and does not while the Transcript tab shows", async () => {
+  open = await openPage("intro/", {}, undefined, [], "en");
+  const { page } = open;
+  shown(() => {
+    page.chapters(
+      Array.from({ length: 10 }, (_, index) => ({ title: `Chapter ${String(index)}`, start: index * 10 })),
+      100,
+    );
+  });
+  const panel = element("#panel-chapters");
+  layout(panel, [...panel.querySelectorAll<HTMLElement>("li > button")]);
+  shown(() => {
+    page.render(at(65, 100, 6));
+  });
+  // Row 6 is at 300..350 in a box of 100: the box scrolls to show its bottom.
+  expect(panel.scrollTop).toBe(250);
+  shown(() => {
+    page.render(at(15, 100, 1));
+  });
+  expect(panel.scrollTop).toBe(50);
+  shown(() => {
+    element('[data-tab="transcript"]').click();
+  });
+  shown(() => {
+    page.render(at(85, 100, 8));
+  });
+  expect(panel.scrollTop).toBe(50);
+  // The tab selected again: the panel shows the current chapter at once.
+  shown(() => {
+    element('[data-tab="chapters"]').click();
+  });
+  expect(panel.scrollTop).toBe(350);
+});
+
+test("the Transcript panel follows the block at the position (its paragraph's ref callback, #1554), and shows it at once when its tab is selected", async () => {
+  open = await openPage("intro/", {}, undefined, [], "en");
+  const { page } = open;
+  const blocks = Array.from({ length: 8 }, (_, index) => ({
+    start: index * 10,
+    end: index * 10 + 5,
+    text: `Block ${String(index)}.`,
+    words: [{ text: `Block ${String(index)}.`, start: index * 10 }],
+  }));
+  shown(() => {
+    page.chapters([{ title: "Title", start: 0 }], 80);
+    page.transcript([
+      {
+        title: "Title",
+        start: 0,
+        texts: blocks.map((block) => ({ text: block.text, words: [block.text] })),
+        blocks,
+      },
+    ]);
+  });
+  const panel = element("#panel-transcript");
+  layout(panel, [...panel.querySelectorAll<HTMLElement>("p.cue")]);
+  // The panel is hidden: the block changes, but it does not scroll.
+  shown(() => {
+    page.render(at(51, 80, 0));
+  });
+  expect(panel.scrollTop).toBe(0);
+  shown(() => {
+    element('[data-tab="transcript"]').click();
+  });
+  expect(panel.scrollTop).toBe(200);
+  shown(() => {
+    page.render(at(71, 80, 0));
+  });
+  expect(panel.scrollTop).toBe(300);
+});
+
+test("the list of the playlist box opens on the chosen video (its row's ref callback, #1554)", async () => {
+  open = await openPage("intro/", {}, undefined, [], "en");
+  const { page } = open;
+  const many: Video[] = Array.from({ length: 8 }, (_, index) => ({
+    id: `video-${String(index)}`,
+    title: `Video ${String(index)}`,
+    sections: [],
+    views: ["video"],
+  }));
+  shown(() => {
+    page.videos(many);
+    page.pick("video-5");
+  });
+  const list = element("#panel-videos");
+  layout(list, [...list.querySelectorAll<HTMLElement>("li > button")]);
+  expect(list.scrollTop).toBe(0);
+  shown(() => {
+    element(".side .series").click();
+  });
+  expect(list.scrollTop).toBe(200);
+  expect(document.activeElement?.getAttribute("data-id")).toBe("video-5");
 });

@@ -35,6 +35,23 @@ function errors(rules: Readonly<Record<string, Setting>> | undefined, from: stri
   );
 }
 
+/** No React effects anywhere (#1554): they run late, run twice and depend on the order of
+ * renders. The DOM work they did is a ref callback, an event handler, or the shell's work after
+ * the state changes. An override that sets `no-restricted-imports` or `no-restricted-properties`
+ * replaces the base setting, so each one carries these too. */
+const NO_REACT_EFFECTS_MESSAGE =
+  "No React effects (#1554): use a ref callback, an event handler, or the shell after the state changes.";
+const NO_REACT_EFFECTS = {
+  name: "react",
+  importNames: ["useEffect", "useLayoutEffect", "useInsertionEffect"],
+  message: NO_REACT_EFFECTS_MESSAGE,
+};
+const NO_REACT_EFFECT_PROPERTIES = ["useEffect", "useLayoutEffect", "useInsertionEffect"].map((property) => ({
+  object: "React",
+  property,
+  message: NO_REACT_EFFECTS_MESSAGE,
+}));
+
 /** The React part of the web app: its recommended rule sets. */
 const REACT = {
   files: [
@@ -61,7 +78,7 @@ const VIDEO_CODE = {
   files: ["packages/example-kit/**/*.ts"],
   rules: {
     "typescript/no-explicit-any": "off",
-    "no-restricted-properties": "off",
+    "no-restricted-properties": ["error", ...NO_REACT_EFFECT_PROPERTIES],
     "no-restricted-globals": "off",
     "no-empty": "off",
     "no-underscore-dangle": "off",
@@ -169,7 +186,9 @@ export default defineConfig({
         property: "mocked",
         message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
       },
+      ...NO_REACT_EFFECT_PROPERTIES,
     ],
+    "no-restricted-imports": ["error", { paths: [NO_REACT_EFFECTS] }],
     "no-global-assign": "error",
     "no-extend-native": "error",
     "no-restricted-globals": [
@@ -522,6 +541,7 @@ export default defineConfig({
           "error",
           {
             paths: [
+              NO_REACT_EFFECTS,
               {
                 name: "@beff/aula-method",
                 message:
@@ -551,6 +571,7 @@ export default defineConfig({
           "error",
           {
             paths: [
+              NO_REACT_EFFECTS,
               {
                 name: "node:child_process",
                 message:
