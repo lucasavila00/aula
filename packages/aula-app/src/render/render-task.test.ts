@@ -20,7 +20,7 @@ const { slide, slidePort, take } = await import("./render-task.ts");
 
 /** The photo of the image-scene example, as the one file of `photoHost` (as in still.test.ts). */
 const PHOTO = new Uint8Array(
-  readFileSync(new URL("../../../../examples/image-scene/pictures/photo.png", import.meta.url)),
+  readFileSync(new URL("../../../../fixtures/image-scene/pictures/photo.png", import.meta.url)),
 );
 
 /** A host whose one file is `photo.png`, as in picture.test.ts of the core. */

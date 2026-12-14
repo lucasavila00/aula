@@ -1,12 +1,12 @@
 import { test, videosTab } from "../test.ts";
 import { expect } from "@playwright/test";
 import { clickBrowser } from "../click-browser.ts";
-import { EXAMPLES } from "../examples.ts";
+import { FIXTURES } from "../fixtures.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
 // The output that `aula web` and `aula site` share (ADR 04), in a browser: this file runs on `aula
-// web examples` (the node group) and on the site that `aula site examples` made, on a static server
+// web fixtures` (the node group) and on the site that `aula site fixtures` made, on a static server
 // with no fallback to a page (the site group). The list, the media files in the page, and the
 // isolation of the page. The HTTP answers and the files (the paths, the titles, the Open Graph
 // tags, the site bundle, `media/`, the 404 of an unknown path, the splash, the headers) need no
@@ -14,11 +14,11 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // title of the page are rules of the workspace (aula-app's workspace.test.ts); routes.spec.ts
 // keeps one test of them in a browser. The narrator is a fake, so CI downloads no model.
 
-/** The title of the site: the title of the AulaSeries of examples/index.ts. */
-const SITE_TITLE = "Aula examples";
+/** The title of the site: the title of the AulaSeries of fixtures/index.ts. */
+const SITE_TITLE = "Aula fixtures";
 
-/** A path of a file of a package's kit (#922): examples/kit-logo/talk uses the kit logo-kit, a
- * link from examples/node_modules to kit-logo/logo-kit. The file has its real path (#1072). */
+/** A path of a file of a package's kit (#922): fixtures/kit-logo/talk uses the kit logo-kit, a
+ * link from fixtures/node_modules to kit-logo/logo-kit. The file has its real path (#1072). */
 const LOGO = "kit-logo/logo-kit/brand/logo.svg";
 
 /** The name of a video's button: its number, then its title. */
@@ -29,7 +29,7 @@ test("the list page lists the videos in the order and the sections of the layout
   await page.goto("/");
   await expect(page).toHaveTitle(SITE_TITLE);
   await videosTab(page);
-  // examples/series is a series in the series of examples/index.ts: its videos come under its
+  // fixtures/series is a series in the series of fixtures/index.ts: its videos come under its
   // heading. Its draft (wip) is not in the list.
   await expect(page.getByRole("heading", { name: "Series" })).toBeVisible();
   const series = page.getByRole("list", { name: "Series" }).getByRole("button");
@@ -38,7 +38,7 @@ test("the list page lists the videos in the order and the sections of the layout
   await expect(series.nth(1)).toHaveAccessibleName(numbered("Next Steps"));
   const videos = page.getByRole("list", { name: "Videos" }).getByRole("button");
   await expect(videos.first()).toHaveAccessibleName(/^1\. /);
-  for (const example of EXAMPLES) {
+  for (const example of FIXTURES) {
     await expect(
       page.getByRole("list", { name: "Videos" }).getByRole("button", { name: numbered(example.title) }),
     ).toHaveCount(1);
@@ -64,7 +64,7 @@ test("a video plays the clips of its embed rows and the file of its kit, and the
   });
   await page.goto("/");
   await expect(page.locator("main")).toHaveAttribute("data-playback", /^(paused|idle)$/);
-  // The title card of examples/kit-logo/talk draws the logo file of its kit.
+  // The title card of fixtures/kit-logo/talk draws the logo file of its kit.
   await videosTab(page);
   await page
     .getByRole("list", { name: "Kit logo" })

@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { test } from "../test.ts";
 import { expect } from "@playwright/test";
-import { EXAMPLES_SITE } from "../sites.ts";
+import { FIXTURES_SITE } from "../sites.ts";
 
 // What the player's sound processor renders in each browser (#1109, #1110): the built module of
 // the player's audio worklet (aula-app's player-worklet.ts) in an audio context, with the gain
@@ -23,7 +23,7 @@ declare global {
 
 /** The path of the built worklet module in the site. */
 function workletPath(): string {
-  const files = readdirSync(EXAMPLES_SITE, { recursive: true, encoding: "utf8" });
+  const files = readdirSync(FIXTURES_SITE, { recursive: true, encoding: "utf8" });
   const found = files.filter((file) => /(^|\/)player-worklet-[\w-]+\.js$/.test(file));
   if (found.length !== 1) throw new Error(`the site has ${String(found.length)} player worklet modules`);
   return `/${(found[0] ?? "").split(path.sep).join("/")}`;

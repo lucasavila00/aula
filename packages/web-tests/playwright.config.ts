@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 
 import { defineConfig, devices } from "@playwright/test";
 
-import { BASE_PATH, BASE_SITE, EXAMPLES_SITE, ISOLATION_SITE, OFFLINE_SITE, PROJECTS_SITE } from "./sites.ts";
+import { BASE_PATH, BASE_SITE, FIXTURES_SITE, ISOLATION_SITE, OFFLINE_SITE, PAGES_SITE } from "./sites.ts";
 
 const node = 8765;
 const pages = 8766;
@@ -17,26 +17,26 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 // The web app in Chromium, Firefox and WebKit (the engine of Safari). `aula web` and `aula site`
 // serve the same files (ADR 04): shared.spec.ts runs on `aula web` (the node group); the files of
 // the site are checked by site.test.ts of aula-cli-src and isolation.spec.ts plays its videos.
-// - "node": `aula web examples`. shared.spec.ts, and what only `aula web` does: the files of its
+// - "node": `aula web fixtures`. shared.spec.ts, and what only `aula web` does: the files of its
 //   asset cache (node.spec.ts: the page narrates with the real aula-voice worker, with the weight
 //   file from the server; voices.spec.ts and settings-menu.spec.ts; pool.spec.ts;
 //   responsive.spec.ts: the layout of the page on a phone, a tablet and a desktop).
 //   The HTTP answers of `aula web` (its routes, headers and files) need no browser: web.test.ts of
 //   aula-cli-src checks them.
-// - "edit": the same server as "node" (`aula web examples`, its port), after the node project of
-//   its browser. Its tests (edit.spec.ts) write broken chapter and kit files into examples/ while
+// - "edit": the same server as "node" (`aula web fixtures`, its port), after the node project of
+//   its browser. Its tests (edit.spec.ts) write broken chapter and kit files into fixtures/ while
 //   that server serves them (#1304), so nothing may read it while a file is broken. The other
 //   groups read built sites, not those files, so they can run next to it.
-// - "pages": the site of projects/en/, as the public website has it. Its tests put a fake narrator in
+// - "pages": the site of fixtures/pages/. Its tests put a fake narrator in
 //   place of the narrator worker (aula-voice), so CI downloads no model.
-// - "site": the site of the examples, made by `aula site examples`.
+// - "site": the site of the fixtures, made by `aula site fixtures`.
 //   playback.spec.ts plays one example on it through each path of the player, with a fake
 //   narrator that the test controls; isolation.spec.ts (on its own server, with no isolation
 //   headers) the service worker of a static host and the error screen of a page that is not
 //   isolated, and voices-site.spec.ts the same error. seek-bar.spec.ts checks the ready parts of the seek bar;
 //   no-dispose.spec.ts builds a video with no `Symbol.dispose`, as in Safari (#1047); speed.spec.ts
 //   plays a video at 2× (#1151).
-// - "base": the site of examples/series, served under a base path (`--base`). routes.spec.ts
+// - "base": the site of fixtures/series, served under a base path (`--base`). routes.spec.ts
 //   opens the URL of each video, and moves back and forward between the list and the videos.
 // - "offline": the site of a project with music, made with `aula site --copy-assets`.
 //   offline.spec.ts plays it with the real narrator and the hosts of aula blocked (#958).
@@ -133,7 +133,7 @@ export default defineConfig({
   ),
   webServer: [
     {
-      command: `pnpm aula web examples --port ${String(node)}`,
+      command: `pnpm aula web fixtures --port ${String(node)}`,
       cwd: "../..",
       url: `http://127.0.0.1:${String(node)}/`,
       reuseExistingServer: false,
@@ -141,7 +141,7 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
-      command: `pnpm --dir packages/aula-web-pages exec vite preview --config ${previewConfig} --outDir ${PROJECTS_SITE} --port ${String(pages)} --strictPort --bypass-lock --host 127.0.0.1`,
+      command: `pnpm --dir packages/aula-web-pages exec vite preview --config ${previewConfig} --outDir ${PAGES_SITE} --port ${String(pages)} --strictPort --bypass-lock --host 127.0.0.1`,
       cwd: "../..",
       url: `http://127.0.0.1:${String(pages)}/`,
       reuseExistingServer: false,
@@ -149,7 +149,7 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: `pnpm --dir packages/aula-web-pages exec vite preview --config ${previewConfig} --outDir ${EXAMPLES_SITE} --port ${String(site)} --strictPort --bypass-lock --host 127.0.0.1`,
+      command: `pnpm --dir packages/aula-web-pages exec vite preview --config ${previewConfig} --outDir ${FIXTURES_SITE} --port ${String(site)} --strictPort --bypass-lock --host 127.0.0.1`,
       cwd: "../..",
       url: `http://127.0.0.1:${String(site)}/`,
       reuseExistingServer: false,
@@ -172,10 +172,10 @@ export default defineConfig({
       stdout: "pipe",
       timeout: 60_000,
     },
-    // The site of the examples with no isolation headers, as a static host serves it: only
+    // The site of the fixtures with no isolation headers, as a static host serves it: only
     // isolation.spec.ts and voices-site.spec.ts use it (through ISOLATION_SITE).
     {
-      command: `pnpm --dir packages/aula-web-pages exec vite preview --outDir ${EXAMPLES_SITE} --port ${isolation} --strictPort --bypass-lock --host 127.0.0.1`,
+      command: `pnpm --dir packages/aula-web-pages exec vite preview --outDir ${FIXTURES_SITE} --port ${isolation} --strictPort --bypass-lock --host 127.0.0.1`,
       cwd: "../..",
       url: ISOLATION_SITE,
       reuseExistingServer: false,

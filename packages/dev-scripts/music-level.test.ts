@@ -1,4 +1,4 @@
-// The level of the music bed under the narration (#785, #818), measured on chapter 1 of project 01:
+// The level of the music bed under the narration (#785, #818), measured on chapter 1 of the long music fixture (`fixtures/pages/a-long-music-video`):
 // the narration of aula-voice, and the bed of the pinned library (the release of aula-ost) with the
 // levels of crates/aula-engine/src/music.rs and packages/aula-narration/src/music.ts.
 // The chapter is measured three times, once for each set of the arc of the instruments (#1381):
@@ -38,7 +38,7 @@ import { bandLevels, loudness, truePeak } from "./loudness.ts";
 import { MUSIC_MIX } from "../aula-narration/src/music.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const PROJECT = path.join(ROOT, "projects/en/01-from-request-to-video");
+const PROJECT = path.join(ROOT, "fixtures/pages/a-long-music-video");
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 const options = {
@@ -73,7 +73,7 @@ test(
   async () => {
     await loadEngine();
     const project = await loadVideo(capabilities, (url) => import(url), ROOT, PROJECT, [], [], undefined);
-    if (project.music === false) throw new Error("project 01 has no music");
+    if (project.music === false) throw new Error("the long music fixture has no music");
     const script = narrationScript(project, texts(project, host(capabilities, ROOT, [])));
     // Chapter 1: the first chapter after the title, with its heading card and its paragraphs.
     const cues = script[1] ?? [];

@@ -10,7 +10,7 @@ import { press } from "../controls.ts";
 // follows the sound.
 // When the page's thread is busy, the sound plays on, and the picture skips frames to catch up.
 //
-// The test plays a real video with music, with a fake narrator that speaks each cue as a smooth
+// The test plays a fixture video with music, with a fake narrator that speaks each cue as a smooth
 // tone. An audio worklet records what the page plays (before the output of the page's audio
 // context). In the middle of a chapter the test keeps the page's thread busy for 2 s. Then it looks
 // at the recording: no gap (a run of silence where the music plays), and no step between two
@@ -43,8 +43,8 @@ declare global {
   }
 }
 
-/** A real video of projects/en/ with music and many chapters. */
-const VIDEO = "From Chapter Module to Video";
+/** The second fixture video of `fixtures/pages/`, with music and four chapters. */
+const VIDEO = "A Second Music Video";
 
 /** The tone of the fake narrator: its frequency and its level. */
 const TONE = { hertz: 220, level: 0.3 };

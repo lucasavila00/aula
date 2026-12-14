@@ -1,11 +1,13 @@
 // The Node side of packages/web-tests/tests/sampler.spec.ts: `node scene-hashes.ts <out folder>` draws each chapter of
-// each video of projects/en/ on its estimated narration, writes its scene to
+// each fixture video it lists (`fixtures/bank-funding-and-solvency`, `fixtures/equity-formula` and
+// `fixtures/two-columns`: folders whose modules Node imports with no asset file) on its estimated
+// narration, writes its scene to
 // `<out folder>/<project>-<chapter>.scene`, samples frames of it with the sampler module
 // (crates/aula-sampler, as the render worker of the web app loads it), and writes the SHA-256 of
 // the command buffer of each frame to `<out folder>/hashes.json`:
 // `{ "<file>": { "<frame>": "<hex>" } }`. The browser samples the same frames of the same files.
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,9 +39,9 @@ const [outArg] = process.argv.slice(2);
   await initG2p();
   await loadTex();
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, readFileSync, statSync } });
-  const folders = readdirSync(path.join(ROOT, "projects/en"), { withFileTypes: true })
-    .filter((e) => e.isDirectory() && existsSync(path.join(ROOT, "projects/en", e.name, "index.ts")))
-    .map((e) => path.join(ROOT, "projects/en", e.name));
+  const folders = ["bank-funding-and-solvency", "equity-formula", "two-columns"].map((name) =>
+    path.join(ROOT, "fixtures", name),
+  );
   const sampler = await loadSampler();
   const hashes: Record<string, Record<string, string>> = {};
   await fs.mkdir(outArg, { recursive: true });

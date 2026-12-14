@@ -28,12 +28,12 @@ import { host, loadVideo } from "../aula-cli-src/src/video.ts";
 import { recommendedVoice } from "@beff/aula-core";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
-const EXAMPLE = "examples/video-lexicon";
+const FIXTURE = "fixtures/video-lexicon";
 
 /** The cues of the CLI's script. */
 async function cli(): Promise<ScriptCue[][]> {
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-  const project = await loadVideo(capabilities, ROOT, path.join(ROOT, EXAMPLE), []);
+  const project = await loadVideo(capabilities, ROOT, path.join(ROOT, FIXTURE), []);
   const checked = await checkProject(project, host(capabilities, ROOT), null, () => Promise.resolve());
   expect(checked.findings).toEqual([]);
   return narrationScript(project, checked.texts);
@@ -45,19 +45,19 @@ async function browser(): Promise<ScriptCue[][]> {
   await using modulesFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-lexicon-"));
   const modules = modulesFolder.path;
   let count = 0;
-  const parent = path.join(ROOT, path.dirname(EXAMPLE));
+  const parent = path.join(ROOT, path.dirname(FIXTURE));
   const at = (file: string): string => path.join(parent, file);
   const files = {
     name: () => Promise.resolve(path.basename(parent)),
     // The root `index.ts` of the parent folder: the one video.
     read: async (file: string) =>
       file === "index.ts"
-        ? `export { default } from "./${path.basename(EXAMPLE)}/index.ts";\n`
+        ? `export { default } from "./${path.basename(FIXTURE)}/index.ts";\n`
         : existsSync(at(file))
           ? fs.readFile(at(file), "utf8")
           : null,
     list: async (sub: string) => {
-      if (sub === "") return [path.basename(EXAMPLE)];
+      if (sub === "") return [path.basename(FIXTURE)];
       if (!existsSync(at(sub))) return [];
       const entries = await fs.readdir(at(sub), { withFileTypes: true });
       return entries.filter((e) => e.isDirectory()).map((e) => e.name);
@@ -82,7 +82,7 @@ async function browser(): Promise<ScriptCue[][]> {
   const loaded = await loadVideos(files, workspaceHost(plainFrames), loader, esbuild, player, recommendedVoice);
   if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
   const [project] = loaded.right.projects;
-  if (project == null) throw new Error(`${EXAMPLE} has no index.ts`);
+  if (project == null) throw new Error(`${FIXTURE} has no index.ts`);
   const script = project.script();
   if (script._tag === "Left") throw new Error(script.left.map((d) => d.message).join("\n"));
   return script.right.script;

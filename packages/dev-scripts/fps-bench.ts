@@ -1,5 +1,6 @@
 // `pnpm bench:fps [<folder>...]`: what the frame rate of the engine costs, on the built engine
-// (default: every project of projects/en/). The rate is the one in the built engine (`FPS` in
+// (default: the fixture videos `fixtures/bank-funding-and-solvency`, `fixtures/image-scene` and
+// `fixtures/two-columns`). The rate is the one in the built engine (`FPS` in
 // crates/aula-engine/src/chapter.rs and packages/aula-core/src/run.ts). To measure another rate, change
 // both, run `pnpm build:engine`, and run this command again. It measures:
 // - in Node, for each project: the size of the scene of each chapter (raw and gzip), its keys and
@@ -282,6 +283,10 @@ async function browserRun(url: string, title: string, chapters: number, gpu: boo
   // The splash covers the page until the engine and the voice are ready.
   await page.locator("#splash").waitFor({ state: "hidden", timeout: 10 * 60_000 });
   const start = performance.now();
+  // The list of videos is closed once the first video is chosen (`.playlist .series` opens it, as
+  // `videosTab` of packages/web-tests/test.ts does).
+  const series = page.locator(".playlist .series");
+  if ((await series.getAttribute("aria-expanded")) !== "true") await series.click();
   await page.locator("nav ol button", { hasText: title }).first().click();
   await page.waitForSelector('main[data-build="done"]', { timeout: 10 * 60_000 });
   const build = since(start);
@@ -332,18 +337,15 @@ async function browserRun(url: string, title: string, chapters: number, gpu: boo
 /** The title of the project in `folder`, from its index.ts. */
 async function titleOf(folder: string): Promise<string> {
   const source = await fs.readFile(path.join(root, folder, "index.ts"), "utf8");
-  const title = /title:\s*"([^"]+)"/.exec(source)?.[1];
-  if (title == null) throw new Error(`${folder}/index.ts has no title`);
-  return title;
+  const title = /title:\s*(?:say`([^`]+)`|"([^"]+)")/.exec(source);
+  const name = title?.[1] ?? title?.[2];
+  if (name == null) throw new Error(`${folder}/index.ts has no title`);
+  return name;
 }
 
 const given = process.argv.slice(2);
 const folders =
-  given.length > 0
-    ? given
-    : (await fs.readdir(path.join(root, "projects/en"), { withFileTypes: true }))
-        .filter((e) => e.isDirectory() && existsSync(path.join(root, "projects/en", e.name, "index.ts")))
-        .map((e) => `projects/en/${e.name}`);
+  given.length > 0 ? given : ["fixtures/bank-funding-and-solvency", "fixtures/image-scene", "fixtures/two-columns"];
 
 const results = [];
 for (const folder of folders) {

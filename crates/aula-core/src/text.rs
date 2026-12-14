@@ -465,7 +465,7 @@ pub fn text_styled(
 mod tests {
     use super::*;
     use crate::color::WHITE;
-    use crate::fonts::tests::{SERIF, example_fonts, file, without_builtin_faces};
+    use crate::fonts::tests::{SERIF, file, fixture_fonts, without_builtin_faces};
     use crate::fonts::{Defaults, set_fonts};
 
     /// Text of the body role at `size` in white, bold (weight 700) or normal.
@@ -651,11 +651,11 @@ mod tests {
         set_fonts(vec![], Defaults::default());
     }
 
-    /// The bold face of the example has 2048 units per em and the regular face 1000: each
+    /// The bold face of the fixture has 2048 units per em and the regular face 1000: each
     /// run is scaled by the units of its own face.
     #[test]
     fn each_face_is_scaled_by_its_own_units_per_em() {
-        assert_eq!(example_fonts(), Vec::<String>::new());
+        assert_eq!(fixture_fonts(), Vec::<String>::new());
         let height = |s: &TextStyle| styled("H", s).height();
         let regular = height(&TextStyle::default());
         let bold = height(&TextStyle { weight: Some(BOLD), ..TextStyle::default() });
@@ -674,7 +674,7 @@ mod tests {
         use crate::code::{Background, CodeOptions, Panel, code};
         use crate::graphing::{NumberLineOpts, number_line};
         use crate::numbers::{Number, decimal_number};
-        assert_eq!(example_fonts(), Vec::<String>::new());
+        assert_eq!(fixture_fonts(), Vec::<String>::new());
         without_builtin_faces(|| {
             let words = "Café — “quoted” 3 × 4°…";
             let t = styled(words, &TextStyle::default());
@@ -738,7 +738,7 @@ mod tests {
     #[test]
     fn set_value_keeps_the_face() {
         use crate::numbers::{Number, decimal_number};
-        assert_eq!(example_fonts(), Vec::<String>::new());
+        assert_eq!(fixture_fonts(), Vec::<String>::new());
         let number = |v| Number {
             value: v,
             num_decimal_places: 0,

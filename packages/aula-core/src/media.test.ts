@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 
 import { MAX_CLIP_BYTES, type MediaInfo, probeMedia } from "./media.ts";
 
-const CLIPS = new URL("../../../examples/embed-clip/", import.meta.url);
+const CLIPS = new URL("../../../fixtures/embed-clip/", import.meta.url);
 const file = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, CLIPS)));
 const source = (bytes: Uint8Array, size: number) => ({ size, read: () => bytes });
 const probe = (bytes: Uint8Array): MediaInfo | string => probeMedia(source(bytes, bytes.length));

@@ -8,7 +8,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // paint again, and its compositor draws the window again. Firefox used about 60% of one CPU core
 // that way while a video played.
 //
-// The test plays a chapter of a real video of the Pages build, with captions on. On each animation
+// The test plays a chapter of a fixture video of the pages site, with captions on. On each animation
 // frame it reads the markup of the player and takes the DOM changes (a MutationObserver) since the
 // frame before. A frame where the markup is the same must have no DOM change, and a frame with a
 // change must be one where something that shows changed in that frame: the time or caption text,
@@ -21,8 +21,8 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // The narrator is a fake in place of the narrator workers (fast-narrator.ts), so CI downloads no
 // model.
 
-/** A real video of projects/en/, with captions. */
-const VIDEO = "From Request to Video";
+/** The long fixture video of `fixtures/pages/`, with captions. */
+const VIDEO = "A Long Music Video";
 
 /** Milliseconds that the fake narrator takes for each cue. */
 const SPEAK_MS = 50;

@@ -10,7 +10,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // the first play, a reload, an error and a slow network. The other paths (a click on a chapter, a
 // pause, a seek, the end) are rules of the player: player.test.ts and playback.test.ts check them,
 // and view.dom.test.ts checks the render of the indicator and the ring. The page is
-// the site of the examples (`aula site examples`), with the real build worker and a fake narrator
+// the site of the fixtures (`aula site fixtures`), with the real build worker and a fake narrator
 // that the test controls (controlled-narrator.ts): it can hold each speech, as a slow narrator.
 //
 // At each step, the test checks what the viewer sees: the loading indicator on the player (a

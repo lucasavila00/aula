@@ -4,13 +4,13 @@ import { fileURLToPath } from "node:url";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
-/** The real videos of this repository, as the public website has them: `aula site projects/en/` (the site of one language). */
-export const PROJECTS_SITE = here("site/projects");
+/** The pages fixture videos: `aula site fixtures/pages/`. */
+export const PAGES_SITE = here("site/pages");
 
-/** The example videos, as examples/index.ts lists them: `aula site examples/`. */
-export const EXAMPLES_SITE = here("site/examples");
+/** The fixture videos, as fixtures/index.ts lists them: `aula site fixtures/`. */
+export const FIXTURES_SITE = here("site/fixtures");
 
-/** The series of two videos, as a host serves it under a base path: `aula site examples/series
+/** The series of two videos, as a host serves it under a base path: `aula site fixtures/series
  * --base /videos/`. */
 export const BASE_SITE = here("site/base");
 
@@ -21,7 +21,7 @@ export const BASE_PATH = "/videos/";
  * packages/aula-cli-src/src/fixtures/offline-site --copy-assets` (#958). */
 export const OFFLINE_SITE = here("site/offline");
 
-/** The site of the examples served with no isolation headers, as a static host serves it
+/** The site of the fixtures served with no isolation headers, as a static host serves it
  * (isolation.spec.ts, voices-site.spec.ts): its page registers the isolation service worker, or
  * shows the error screen when it cannot be isolated (#1315). */
 export const ISOLATION_SITE = "http://127.0.0.1:8770/";

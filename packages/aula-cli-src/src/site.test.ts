@@ -41,8 +41,8 @@ import { lineLog, testFs } from "./fixtures/capabilities.ts";
 import { host } from "./video.ts";
 import { inside, pageHtml, pageInLanguage, site, videoHtml, within } from "./site.ts";
 
-const EXAMPLES = fileURLToPath(new URL("../../../examples", import.meta.url));
-const SERIES = path.join(EXAMPLES, "series");
+const FIXTURES = fileURLToPath(new URL("../../../fixtures", import.meta.url));
+const SERIES = path.join(FIXTURES, "series");
 /** The capabilities of a site: the files, the lines it prints in `lines`, and hosted files whose
  * bytes are their own path (the asset cache is not used). */
 function capabilities(lines: string[]): Capabilities<FsCapability | HostedFilesCapability | LogCapability> {
@@ -154,14 +154,14 @@ const series = (id: string, title: string, folders: readonly string[], more: str
 
 const site0 = { folder: SERIES, base: null };
 
-/** The site of examples/series with no base path, built one time for the two tests that read
+/** The site of fixtures/series with no base path, built one time for the two tests that read
  * it: its folder, the lines it printed, and the result of `site`. The tests do not change it. */
 let seriesSite: Promise<{ out: string; lines: string[]; ok: boolean }> | undefined | null;
 const seriesFolder = await temp();
 afterAll(async () => {
   await seriesFolder[Symbol.asyncDispose]();
 });
-/** Builds the site of examples/series and gives its folder, lines and result. */
+/** Builds the site of fixtures/series and gives its folder, lines and result. */
 async function buildSeriesSite(): Promise<{ out: string; lines: string[]; ok: boolean }> {
   const out = seriesFolder.path;
   const lines: string[] = [];
@@ -173,10 +173,10 @@ function builtSeries(): Promise<{ out: string; lines: string[]; ok: boolean }> {
   return seriesSite;
 }
 
-// It builds the site of examples/series (esbuild and the engine): more than the default 5
+// It builds the site of fixtures/series (esbuild and the engine): more than the default 5
 // seconds on a CI runner.
 test(
-  "the site of examples/series: prebuilt site bundle, no tree/ or tree.json, drafts omitted",
+  "the site of fixtures/series: prebuilt site bundle, no tree/ or tree.json, drafts omitted",
   { timeout: 60_000 },
   async () => {
     const { out, lines, ok } = await builtSeries();
@@ -217,10 +217,10 @@ test(
   },
 );
 
-// It builds the site of examples/series with a base path (esbuild and the engine): more than the
+// It builds the site of fixtures/series with a base path (esbuild and the engine): more than the
 // default 5 seconds on a CI runner.
 test(
-  "each video of examples/series has its page, with its title and Open Graph tags, at the site root",
+  "each video of fixtures/series has its page, with its title and Open Graph tags, at the site root",
   { timeout: 60_000 },
   async () => {
     const { out } = await builtSeries();
@@ -250,7 +250,7 @@ test(
 // title of the article and its base at the site root, written for each video whose theme leaves
 // `page.article` on. It has no data file: the app reads the loaded video, as the player does.
 test(
-  "each video of examples/series has its article page, but the one whose theme turns it off; no video has an article.json",
+  "each video of fixtures/series has its article page, but the one whose theme turns it off; no video has an article.json",
   { timeout: 60_000 },
   async () => {
     const { out } = await builtSeries();
@@ -281,7 +281,7 @@ test(
 // listing the videos that have one, and the alternate link in the head of each page of such a
 // video. The video whose theme turns its article off (next-steps) has none of them.
 test(
-  "each video of examples/series with its article has its index.md, the alternate link and a row in llms.txt; the one without has none",
+  "each video of fixtures/series with its article has its index.md, the alternate link and a row in llms.txt; the one without has none",
   { timeout: 60_000 },
   async () => {
     const { out } = await builtSeries();
@@ -377,19 +377,19 @@ test(
   },
 );
 
-// The files that `aula site examples` writes, which a static host serves (ADR 04). A path that is
+// The files that `aula site fixtures` writes, which a static host serves (ADR 04). A path that is
 // not a file of the site is 404 by the rule of the host: aula's part is the set of files. web.test.ts
 // checks the same site on `aula web`.
 test(
-  "the site of examples: the list page, a page for each video, the site bundle, only the listed media files, and no other file",
+  "the site of fixtures: the list page, a page for each video, the site bundle, only the listed media files, and no other file",
   { timeout: 60_000 },
   async () => {
     await using outFolder = await temp();
     const out = outFolder.path;
-    expect(await site(capabilities([]), { folder: EXAMPLES, out, base: null })).toBe(true);
+    expect(await site(capabilities([]), { folder: FIXTURES, out, base: null })).toBe(true);
     // The list page: the site's title, and the splash with its inline style, so neither waits for a file.
     const index = await fs.readFile(path.join(out, "index.html"), "utf8");
-    expect(index).toContain("<title>Aula examples</title>");
+    expect(index).toContain("<title>Aula fixtures</title>");
     expect(index).toContain('id="splash"');
     expect(index).toMatch(/<style>[^<]*#splash\{/);
     // The page of a video in a section.
@@ -401,7 +401,7 @@ test(
     // No article.json, also of a video whose chapters make formulas (#1283).
     expect(existsSync(path.join(out, "equity-formula/article.json"))).toBe(false);
     const { name, title, code, map, videos, media } = await bundleJson(out);
-    expect({ name, title }).toEqual({ name: "examples", title: "Aula examples" });
+    expect({ name, title }).toEqual({ name: "fixtures", title: "Aula fixtures" });
     expect(code.length).toBeGreaterThan(0);
     expect(map.length).toBeGreaterThan(0);
     expect(videos).toContainEqual({
@@ -415,7 +415,7 @@ test(
     expect(existsSync(path.join(out, "wip"))).toBe(false);
     // The clip of an embed item, and a file of a package's kit (#922).
     expect(media).toContain("embed-clip/clips/demo.mp4");
-    // The kit is linked from examples/node_modules to kit-logo/logo-kit: its files have their real
+    // The kit is linked from fixtures/node_modules to kit-logo/logo-kit: its files have their real
     // paths, one time each, in a sorted list (#1072).
     expect(media).toContain("kit-logo/logo-kit/brand/logo.svg");
     expect(media.filter((file) => file.startsWith("node_modules/logo-kit/"))).toEqual([]);
@@ -737,9 +737,9 @@ test("a site with music beds has no stems: the page loads them from their host",
   expect((await fs.readdir(out, { recursive: true })).filter((name) => name.endsWith(".wav"))).toEqual([]);
 });
 
-const PROJECT_FONTS = fileURLToPath(new URL("../../../examples/video-fonts", import.meta.url));
+const PROJECT_FONTS = fileURLToPath(new URL("../../../fixtures/video-fonts", import.meta.url));
 
-test("the site of examples/video-fonts has its four font files in media/", async () => {
+test("the site of fixtures/video-fonts has its four font files in media/", async () => {
   await using outFolder = await temp();
   const out = outFolder.path;
   expect(await site(capabilities([]), { folder: PROJECT_FONTS, out, base: null })).toBe(true);
@@ -768,15 +768,15 @@ async function siteBytes(out: string): Promise<Map<string, Buffer>> {
 }
 
 // A kit ships its files (#922). Each file has one name: its real path from the root, after the
-// links (#1072). The series examples/kit-logo gives the kit's card and font to its videos, and its
-// kit logo-kit is a link from examples/node_modules to kit-logo/logo-kit, a folder in the root.
+// links (#1072). The series fixtures/kit-logo gives the kit's card and font to its videos, and its
+// kit logo-kit is a link from fixtures/node_modules to kit-logo/logo-kit, a folder in the root.
 test(
-  "the site of examples/kit-logo has each file of its linked kit one time, at the name that aula check gives it",
+  "the site of fixtures/kit-logo has each file of its linked kit one time, at the name that aula check gives it",
   { timeout: 120_000 },
   async () => {
     await using outFolder = await temp();
     const out = outFolder.path;
-    const folder = fileURLToPath(new URL("../../../examples/kit-logo", import.meta.url));
+    const folder = fileURLToPath(new URL("../../../fixtures/kit-logo", import.meta.url));
     expect(await site(capabilities([]), { folder, out, base: null })).toBe(true);
     // The files that the code imports: not the logo of talk/brand/, which no module imports.
     const { media } = await bundleJson(out);

@@ -30,7 +30,7 @@ import { phononFiles, readWithProgress } from "./narrator/download.ts";
 import { serveNarrator } from "./narrator/serve.ts";
 import type { SettingStore } from "./settings.ts";
 import { voiceLoads } from "./narrator/voice-load.ts";
-import { browserPool, browserSize } from "./pool/pool-browser.ts";
+import { browserPool, browserSize, phononWorkers } from "./pool/pool-browser.ts";
 import { browserTask } from "./pool/tasks.ts";
 import { voiceFileName } from "./pool/voice-files.ts";
 import { compileWasm, PHONON_WASM } from "./pool/phonon-wasm.ts";
@@ -100,11 +100,9 @@ const SPEAK_THREADS = browserTask("cue-threads", "speak");
 const OPEN_BUILD = browserTask("build", "open");
 
 /** The workers of the Phonon voices: each one has a copy of the model, so they are few (the memory
- * of a page is not unbounded, and Firefox does not tell it). The first one runs the thread build. */
-const PHONON_WORKERS = ["phonon-threads", "phonon-1", "phonon-2"] as const;
-
-/** The Phonon workers for `cpus` CPUs: the thread build takes 3 of them, each other worker one. */
-const phononWorkers = (cpus: number): number => Math.max(1, Math.min(PHONON_WORKERS.length, cpus - 4));
+ * of a page is not unbounded, and Firefox does not tell it), at most 2 (`phononWorkers`, #1517).
+ * The first one runs the thread build. */
+const PHONON_WORKERS = ["phonon-threads", "phonon-1"] as const;
 const RENDER = browserTask("render", "take");
 const STILLS = browserTask("render", "stills");
 const SLIDE = browserTask("render", "slide");

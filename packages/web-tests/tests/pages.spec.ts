@@ -7,16 +7,16 @@ import { MUSIC_LIBRARY } from "../../aula-narration/src/music.ts";
 import { chaptersTab, test, videosTab } from "../test.ts";
 import { expect } from "@playwright/test";
 import { HOSTED_WEIGHTS, newHostedPage } from "../hosts.ts";
-import { PROJECTS_SITE } from "../sites.ts";
+import { PAGES_SITE } from "../sites.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator, narratorSwap } from "../narrator-swap.ts";
 import { indicatorOnStage } from "../on-stage.ts";
 import { press } from "../controls.ts";
 
-// The public website, made as the Pages workflow makes it (`aula site projects/en/`, see sites.ts) and
-// served as static files. The page lists the real videos of projects/en/ from the prebuilt
-// site bundle (`bundle-<build id>.json`) that the command wrote, and opens one: it narrates and
-// plays it. The page
+// The pages fixture site (`aula site fixtures/pages/`, see sites.ts), served as static files.
+// The page lists the fixture videos of `fixtures/pages/` from the prebuilt site bundle
+// (`bundle-<build id>.json`) that the command wrote, and opens one: it narrates and plays it.
+// The page
 // narrates with aula-voice. The test puts a fake in place of the narrator worker: CI downloads no model. It answers each speech with silence and even word
 // times, or with an error that stops the app. It answers each clock (`time`) at once, with the
 // length and the word times of the speech: the clock of a fake is the clock of its speech.
@@ -105,14 +105,14 @@ let failure: string | null | undefined = null;
 /** Milliseconds that the fake narrator takes for each speech. */
 let speakMs = 0;
 
-/** A real video of projects/en/. */
-const VIDEO = { name: "from-chapter-module-to-video", title: "From Chapter Module to Video", number: 2 };
+/** The second fixture video of `fixtures/pages/`. */
+const VIDEO = { name: "a-second-music-video", title: "A Second Music Video", number: 2 };
 
-/** A real video of projects/en/ with a long last chapter (about 1 minute). */
-const SEEK_VIDEO = "From Request to Video";
+/** The long fixture video of `fixtures/pages/`, with a long last chapter (about 1 minute). */
+const SEEK_VIDEO = "A Long Music Video";
 
-/** A real video of projects/en/ that no test before the test of a late narrator builds. */
-const LATE_VIDEO = "Inside the Rust Engine";
+/** A fixture video of `fixtures/pages/` that no test before the test of a late narrator builds. */
+const LATE_VIDEO = "A Late Video Arrives Slowly";
 
 test.beforeAll(async ({ browser }) => {
   page = await newHostedPage(browser);
@@ -322,15 +322,15 @@ test.afterAll(async () => {
 /** The list of videos that the series button opens. */
 const videos = () => page.getByRole("list", { name: "Videos" }).getByRole("button");
 
-/** The real videos of projects/en/, in the order of `videos` in projects/en/index.ts: the name of each
+/** The fixture videos of `fixtures/pages/`, in the order of `videos` in its index.ts: the name of each
  * button (its number and its title) and the id that shows under its title. */
 const LISTED = [
-  { name: "1. From Request to Video", id: "from-request-to-video" },
-  { name: "2. From Chapter Module to Video", id: "from-chapter-module-to-video" },
-  { name: "3. Inside the Rust Engine", id: "inside-the-rust-engine" },
+  { name: "1. A Long Music Video", id: "a-long-music-video" },
+  { name: "2. A Second Music Video", id: "a-second-music-video" },
+  { name: "3. A Late Video Arrives Slowly", id: "a-late-video" },
 ];
 
-/** The list shows the real videos of projects/en/ in the order of the code, each with its id. */
+/** The list shows the fixture videos in the order of the code, each with its id. */
 const expectListed = async () => {
   await videosTab(page);
   await expect(videos()).toHaveCount(LISTED.length);
@@ -341,8 +341,8 @@ const expectListed = async () => {
   }
 };
 
-test("the page lists the real videos; one click narrates a video and plays it without loading esbuild", async () => {
-  await test.step("the page lists the real videos in the order of videos in projects/en/index.ts, with numbers and their ids", async () => {
+test("the page lists the fixture videos; one click narrates a video and plays it without loading esbuild", async () => {
+  await test.step("the page lists the fixture videos in the order of videos in fixtures/pages/index.ts, with numbers and their ids", async () => {
     await expectListed();
     // Cold visit: the list needs no esbuild. (The page builds the first video when the engine
     // loads, and its chapters may load MathJax then: the test of the sidebar before the engine
@@ -463,7 +463,7 @@ test("the page opens with the first video chosen and paused at 0:00, and builds 
   expect(await page.evaluate(() => window.fakeAudio.starts)).toBe(0);
   // The first video is the chosen one (the series button shows the list).
   await videosTab(page);
-  await expect(page.locator("nav ol button[aria-current=true]")).toHaveAccessibleName("1. From Request to Video");
+  await expect(page.locator("nav ol button[aria-current=true]")).toHaveAccessibleName("1. A Long Music Video");
   await press(page.locator("main button.play"));
   await expect(main).toHaveAttribute("data-playback", "playing");
 });
@@ -908,7 +908,7 @@ test("a page opened with a src parameter downloads nothing from it and shows the
   page.on("request", listen);
   await page.goto("/?src=linked/equity-formula.zip");
   await expectListed();
-  await expect(page.locator("nav ol button[aria-current=true]")).toHaveAccessibleName("1. From Request to Video");
+  await expect(page.locator("nav ol button[aria-current=true]")).toHaveAccessibleName("1. A Long Music Video");
   // The first video builds: its title card shows.
   await expect(picture()).toHaveCount(1, { timeout: 60_000 });
   page.off("request", listen);
@@ -923,7 +923,7 @@ test("a page opened with a src parameter downloads nothing from it and shows the
 // another entry script. The tests answer the document requests with a changed index.html: the
 // script's own fetch is not a document request, so it gets the real file.
 
-const DIST = PROJECTS_SITE;
+const DIST = PAGES_SITE;
 
 /** The built index.html. */
 const builtPage = (): string => readFileSync(join(DIST, "index.html"), "utf8");
@@ -1149,25 +1149,25 @@ test("the MD segment of the view switch opens the Markdown of the video as text 
   // Its href, resolved against the URL of the page, is the Markdown file of the video.
   const resolved = async (): Promise<string> =>
     new URL((await markdown.getAttribute("href")) ?? "", page.url()).pathname;
-  expect(await resolved()).toBe("/from-request-to-video/index.md");
+  expect(await resolved()).toBe("/a-long-music-video/index.md");
   await expect(markdown).not.toHaveAttribute("aria-current", /./);
   const box = await markdown.boundingBox();
   expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44);
   // A move to the article in the app (the page does not load again, and this site's root page
   // has no `<base>`): the MD href still resolves to the same file from the article's URL.
   await page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: "Article" }).click();
-  await expect(page).toHaveURL(/\/from-request-to-video\/article\/$/);
+  await expect(page).toHaveURL(/\/a-long-music-video\/article\/$/);
   await expect(page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: "Article" })).toHaveAttribute(
     "aria-current",
     "page",
   );
-  expect(await resolved()).toBe("/from-request-to-video/index.md");
+  expect(await resolved()).toBe("/a-long-music-video/index.md");
   await markdown.click();
-  await page.waitForURL(/\/from-request-to-video\/index\.md$/);
+  await page.waitForURL(/\/a-long-music-video\/index\.md$/);
   const text = await page.locator("body").innerText();
-  expect(text).toContain("# From Request to Video");
-  expect(text).toContain("## 1. A request becomes a video");
-  expect(text).toContain("A request becomes four assets in a chain, and each one passes its check.");
+  expect(text).toContain("# A Long Music Video");
+  expect(text).toContain("## 1. A seed is planted");
+  expect(text).toContain("The sprout drinks the steady air through the field and the work begins again.");
 });
 
 test("a script that does not load: the splash says so, with no page behind it", async ({ browser }) => {

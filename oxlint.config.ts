@@ -214,14 +214,15 @@ export default defineConfig({
       },
     ],
   },
-  // `projects/` is finished video content, not framework code (#1510): no lint there. The
-  // formatter and `tsc` still cover it.
+  // `projects/` and `fixtures/` are video content, not framework code (#1510, #1512): no lint
+  // there. The formatter and `tsc` still cover them.
   ignorePatterns: [
     "**/generated/**",
     "crates/**",
     "**/.claude/**",
     "packages/aula-cli-src/web/app/**",
     "projects/**",
+    "fixtures/**",
   ],
   overrides: [
     REACT,

@@ -126,8 +126,8 @@ describe("resolvePackage", () => {
       },
       { packages: ["other", "kit"] },
     );
-    expect(await resolvePackage(workspace, "example-kit", "projects/a/index.ts")).toBe("packages/kit/index.ts");
-    expect(await resolvePackage(workspace, "missing", "projects/a/index.ts")).toBeNull();
+    expect(await resolvePackage(workspace, "example-kit", "fixtures/a/index.ts")).toBe("packages/kit/index.ts");
+    expect(await resolvePackage(workspace, "missing", "fixtures/a/index.ts")).toBeNull();
   });
 
   test("an exports target that is a list, and a main with no exports or module", async () => {

@@ -7,7 +7,7 @@ import { newHostedPage } from "../hosts.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { press } from "../controls.ts";
 
-// The look of the player (#987), on a real video of the Pages build, in Chromium:
+// The look of the player (#987), on a fixture video of the pages site, in Chromium:
 // - the contrast of its colors, from the computed styles, on WCAG 2.2 AA: text 4.5:1 or more;
 //   icons, the seek track, the chapter gaps and the focus ring 3:1 or more. The control bar is on
 //   its scrim over the picture, whose colours come from the theme (#1157): its colours are checked
@@ -21,8 +21,8 @@ import { press } from "../controls.ts";
 // The narrator is a fake in place of the narrator workers (fast-narrator.ts), so CI downloads no
 // model. The colors are the same in each browser, and only Chromium has the metrics.
 
-/** A real video of projects/en/, with chapters and captions. */
-const VIDEO = "From Request to Video";
+/** The long fixture video of `fixtures/pages/`, with chapters and captions. */
+const VIDEO = "A Long Music Video";
 
 test.skip(
   ({ browserName }) => browserName !== "chromium",

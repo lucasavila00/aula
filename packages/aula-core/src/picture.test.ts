@@ -21,8 +21,8 @@ import { MAX_PICTURE_BYTES, MAX_PICTURE_PIXELS, probePicture, type Picture } fro
 import { type Host, v8Frames } from "./run.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
-const EXAMPLE = new URL("../../../examples/image-scene/pictures/", import.meta.url);
-const example = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, EXAMPLE)));
+const FIXTURE = new URL("../../../fixtures/image-scene/pictures/", import.meta.url);
+const example = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, FIXTURE)));
 
 const source = (bytes: Uint8Array) => ({ size: bytes.length, read: () => bytes });
 const text = (value: string): Uint8Array => new TextEncoder().encode(value);
@@ -140,7 +140,7 @@ describe("the formats", () => {
 describe("the files that aula refuses", () => {
   test("a file of no known format", () => {
     expect(probe(text("hello"))).toContain("has an unknown format: aula draws PNG, JPEG, WebP, GIF");
-    const clip = new Uint8Array(readFileSync(new URL("../../embed-clip/clips/demo.mp4", EXAMPLE)));
+    const clip = new Uint8Array(readFileSync(new URL("../../embed-clip/clips/demo.mp4", FIXTURE)));
     expect(probe(clip)).toContain("unknown format");
   });
 

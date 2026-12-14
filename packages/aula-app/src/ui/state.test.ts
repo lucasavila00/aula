@@ -102,7 +102,7 @@ const themeOf = (narrator: Voice | null | undefined): VideoTheme | null | undefi
         background: "#0F1318",
       };
 
-/** The state of an isolated page on examples/voice-phonon (it recommends Maeve), with the kept
+/** The state of an isolated page on fixtures/voice-phonon (it recommends Maeve), with the kept
  * narrator `narrator`. */
 const onMaeve = (narrator?: Choice<Voice> | null | undefined): UiState =>
   after(start("en"), kept(narrator == null ? VIDEO : narrator, VIDEO), {

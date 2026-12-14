@@ -1,4 +1,4 @@
-// The true peak of the whole audio of project 01 (#824): every chapter, narrated by aula-voice,
+// The true peak of the whole audio of the long music fixture (`fixtures/pages/a-long-music-video`) (#824): every chapter, narrated by aula-voice,
 // drawn for its waits, and mixed by the engine with the music bed of the project (`exportAudio`,
 // the audio that `aula export` encodes and that the web app plays). The true peak (ITU-R BS.1770,
 // 4× oversampling, loudness.ts) is -1 dBTP or lower.
@@ -27,7 +27,7 @@ import { loudness, truePeak } from "./loudness.ts";
 import { MUSIC_MIX } from "../aula-narration/src/music.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const PROJECT = path.join(ROOT, "projects/en/01-from-request-to-video");
+const PROJECT = path.join(ROOT, "fixtures/pages/a-long-music-video");
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 const options = {
@@ -38,29 +38,33 @@ const options = {
   downloadTried: () => undefined,
 };
 
-test("the whole mixed audio of project 01 has a true peak of -1 dBTP or lower", { timeout: 1_800_000 }, async () => {
-  await loadEngine();
-  const project = await loadVideo(capabilities, (url) => import(url), ROOT, PROJECT, [], [], undefined);
-  if (project.music === false) throw new Error("project 01 has no music");
-  const hosted = host(capabilities, ROOT, []);
-  const script = narrationScript(project, texts(project, hosted));
-  const narrator = aulaVoice(capabilities, options, "en");
-  const chapters = [];
-  for (const [index, cues] of script.entries()) {
-    const speeches: Speech[] = [];
-    for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
-    const narrated = joinChapter(cues, speeches);
-    const drawn = renderChapter(project, index, { host: hosted, narration: narrated.narration });
-    if (!drawn.ok || !drawn.value) throw new Error(`chapter ${String(index)} did not draw`);
-    chapters.push({ narrated, waits: drawn.value.waits, embeds: drawn.value.embeds });
-  }
-  const bed = loadMusicBed(await musicStems(capabilities, options, pickBed(project.music.seed)), MUSIC_MIX);
-  const { samples, sampleRate } = exportAudio(bed, chapters);
-  const peak = truePeak(samples);
-  console.log(
-    `true-peak: ${String(chapters.length)} chapters, ${(samples.length / sampleRate).toFixed(1)} s, ` +
-      `${loudness(samples, sampleRate).toFixed(1)} LUFS, true peak ${peak.toFixed(2)} dBTP`,
-  );
-  expect(samples.length).toBeGreaterThan(60 * sampleRate);
-  expect(peak).toBeLessThanOrEqual(-1);
-});
+test(
+  "the whole mixed audio of the long music fixture has a true peak of -1 dBTP or lower",
+  { timeout: 1_800_000 },
+  async () => {
+    await loadEngine();
+    const project = await loadVideo(capabilities, (url) => import(url), ROOT, PROJECT, [], [], undefined);
+    if (project.music === false) throw new Error("the long music fixture has no music");
+    const hosted = host(capabilities, ROOT, []);
+    const script = narrationScript(project, texts(project, hosted));
+    const narrator = aulaVoice(capabilities, options, "en");
+    const chapters = [];
+    for (const [index, cues] of script.entries()) {
+      const speeches: Speech[] = [];
+      for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
+      const narrated = joinChapter(cues, speeches);
+      const drawn = renderChapter(project, index, { host: hosted, narration: narrated.narration });
+      if (!drawn.ok || !drawn.value) throw new Error(`chapter ${String(index)} did not draw`);
+      chapters.push({ narrated, waits: drawn.value.waits, embeds: drawn.value.embeds });
+    }
+    const bed = loadMusicBed(await musicStems(capabilities, options, pickBed(project.music.seed)), MUSIC_MIX);
+    const { samples, sampleRate } = exportAudio(bed, chapters);
+    const peak = truePeak(samples);
+    console.log(
+      `true-peak: ${String(chapters.length)} chapters, ${(samples.length / sampleRate).toFixed(1)} s, ` +
+        `${loudness(samples, sampleRate).toFixed(1)} LUFS, true peak ${peak.toFixed(2)} dBTP`,
+    );
+    expect(samples.length).toBeGreaterThan(60 * sampleRate);
+    expect(peak).toBeLessThanOrEqual(-1);
+  },
+);

@@ -7,7 +7,7 @@ import { newHostedPage } from "../hosts.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
 // The seek bar shows the ready parts of the video and the part that the build makes now (#1025),
-// on the site of the examples, with a slow fake narrator that the test controls: it holds each
+// on the site of the fixtures, with a slow fake narrator that the test controls: it holds each
 // speech (the clock of a cue is its speech) until the test answers it.
 //
 // - Playback starts when the ready part passes the position by the buffer of the start rule, and

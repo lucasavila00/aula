@@ -38,7 +38,7 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   "projects/en": "userspace",
   "projects/pt-br": "userspace",
   "projects/es-419": "userspace",
-  examples: "userspace",
+  fixtures: "userspace",
   "packages/dev-scripts": "tooling",
   "packages/web-tests": "tooling",
   "packages/tts-tests": "tooling",
@@ -58,11 +58,11 @@ const SHELL_BUILDS: Readonly<Record<string, readonly string[]>> = {
   "packages/aula-web-pages": ["packages/aula-app"],
 };
 
-/** The workspace package folders (pnpm-workspace.yaml: packages/*, projects/*, examples). */
+/** The workspace package folders (pnpm-workspace.yaml: packages/*, projects/*, fixtures). */
 function workspaceFolders(): string[] {
   return execFileSync(
     "git",
-    ["ls-files", "--", "packages/*/package.json", "projects/*/package.json", "examples/package.json"],
+    ["ls-files", "--", "packages/*/package.json", "projects/*/package.json", "fixtures/package.json"],
     {
       cwd: ROOT,
       encoding: "utf8",
@@ -177,7 +177,7 @@ test("the check sees the imports of the packages", () => {
   expect(all).toContain("packages/aula-cli-src -> packages/aula-narration");
   expect(all).toContain("packages/aula-cli-src -> packages/aula-video");
   expect(all).toContain("packages/aula-web-pages -> packages/aula-app");
-  expect(all).toContain("examples -> packages/example-kit");
+  expect(all).toContain("fixtures -> packages/example-kit");
 });
 
 function pascal(kebab: string): string {

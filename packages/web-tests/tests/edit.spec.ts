@@ -3,13 +3,13 @@ import type { Page } from "@playwright/test";
 
 import { chaptersTab, test, videosTab } from "../test.ts";
 import { expect } from "@playwright/test";
-import { EXAMPLES } from "../examples.ts";
+import { FIXTURES } from "../fixtures.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { press, twiceSpeed } from "../controls.ts";
 
 // The live edits of `aula web` (ADR 04): the tests of node.spec.ts that write files. They write a
-// broken chapter or kit file into examples/ (and the example kit) while the same `aula web
-// examples` server serves them, so they run in their own group ("edit", playwright.config.ts),
+// broken chapter or kit file into fixtures/ (and the example kit) while the same `aula web
+// fixtures` server serves them, so they run in their own group ("edit", playwright.config.ts),
 // after the node group of their browser (#1304): nothing reads that server while a file is broken.
 // The other groups read built sites, not those files, and can run next to them.
 
@@ -25,7 +25,7 @@ test.describe.configure({ mode: "serial" });
 
 test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
 
-const [first] = EXAMPLES;
+const [first] = FIXTURES;
 if (!first) throw new Error("no example project");
 const { title } = first;
 let page: Page;
@@ -108,7 +108,7 @@ test.afterAll(async () => {
 });
 
 // The chapter of the first example's chapter 1, and the kit's palette (a linked package).
-const CHAPTER = new URL("../../../examples/two-columns/a-bank-in-two-columns.ts", import.meta.url);
+const CHAPTER = new URL("../../../fixtures/two-columns/a-bank-in-two-columns.ts", import.meta.url);
 const PALETTE = new URL("../../example-kit/palette.ts", import.meta.url);
 
 /** Replaces `from` with `to` in `file`; returns the old text. */

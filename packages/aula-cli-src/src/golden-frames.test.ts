@@ -1,4 +1,4 @@
-// The golden frames of the export (#925): a few frames of the examples, drawn by the renderer of
+// The golden frames of the export (#925): a few frames of the fixtures, drawn by the renderer of
 // `aula export` (crates/aula-render, vello_cpu), compared pixel by pixel with the committed PNG
 // files of fixtures/golden-frames/. The export is the same on every run, so each pixel must be
 // the same: a change that moves a shape, drops a glyph, changes a colour or breaks the camera
@@ -48,7 +48,7 @@ const HEIGHT = 240;
 interface Golden {
   /** The name of its file: `<name>.png`. */
   name: string;
-  /** The folder of the example in examples/. */
+  /** The folder of the example in fixtures/. */
   example: string;
   /** The chapter: 0 is the title card. */
   chapter: number;
@@ -88,7 +88,7 @@ async function sceneOf(example: string, chapter: number): Promise<Uint8Array> {
     capabilities,
     (url) => import(url),
     ROOT,
-    path.join(ROOT, "examples", example),
+    path.join(ROOT, "fixtures", example),
     [],
     [],
     undefined,

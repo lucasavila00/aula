@@ -29,7 +29,7 @@ import { resolveRootProjects } from "./workspace-load.ts";
 import { oneNarrator } from "@beff/aula-narration";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const SERIES = path.join(ROOT, "examples/series");
+const SERIES = path.join(ROOT, "fixtures/series");
 const DRAFT = path.join(SERIES, "03-wip");
 const FAILING = path.join(ROOT, "packages/aula-cli-src/src/fixtures/check-series");
 // The shape of #1426 (in the method package, so its series root can give the theme of the
@@ -276,15 +276,15 @@ const checkArgs = (argv: string[]) => checkOptions("/work", parseArgs("check", a
 test("check options: required folder, chapters, --video, --json, --include-drafts; . is the current folder", () => {
   expect(() => checkArgs([])).toThrow("missing <folder>");
   expect(checkArgs(["."])).toEqual({ root: "/work", only: [], json: false, includeDrafts: false, video: undefined });
-  expect(checkArgs(["examples", "--json", "--include-drafts"])).toEqual({
-    root: "/work/examples",
+  expect(checkArgs(["fixtures", "--json", "--include-drafts"])).toEqual({
+    root: "/work/fixtures",
     only: [],
     json: true,
     includeDrafts: true,
     video: undefined,
   });
-  expect(checkArgs(["examples/first-video", "double-the-side"])).toEqual({
-    root: "/work/examples/first-video",
+  expect(checkArgs(["fixtures/first-video", "double-the-side"])).toEqual({
+    root: "/work/fixtures/first-video",
     only: ["double-the-side"],
     json: false,
     includeDrafts: false,

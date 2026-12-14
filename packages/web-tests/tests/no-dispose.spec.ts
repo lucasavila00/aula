@@ -10,7 +10,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // `using` to a helper that reads `Symbol.dispose`, and the code makes its disposable objects with
 // `[Symbol.dispose]`. Playwright's WebKit has the symbols, so this test takes them away, as Safari
 // has it: in the page, and in each worker of the pool, before any code of the app runs. Then it
-// builds one video of the site of the examples. The simulation is the same in each engine, so it
+// builds one video of the site of the fixtures. The simulation is the same in each engine, so it
 // runs in WebKit only (Safari's engine): the other browsers would repeat it.
 
 const VIDEO = "Equity Formula";
