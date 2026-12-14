@@ -4,8 +4,10 @@
 //
 // The splash is a layer over the page, not a part of its layout: `position: fixed`, over the
 // whole window. The app's markup (src/markup.ts) goes into the body beside it and lays out
-// as it always does, so when the splash goes nothing moves. Its rows have a fixed height and a
-// fixed width, and its numbers are tabular, so a text that changes moves no other.
+// as it always does, so when the splash goes nothing moves. Its rows are one grid with a fixed row
+// height: the label column is as wide as the longest label of the language (labels never change
+// while the page loads), every detail starts at the same x, and its numbers are tabular, so a
+// text that changes moves no other.
 //
 // splash.ts changes it while the page loads. The attributes it uses:
 // - `#splash[data-live]`: the page's script started (the splash is the page's, not the HTML's);
@@ -53,15 +55,15 @@ export const SPLASH_STYLE = `
 #splash[data-failed] .splash-status{color:var(--aula-error)}
 #splash .splash-bar{height:4px;margin-bottom:1.25rem;overflow:hidden;border-radius:2px;background:var(--aula-page-line)}
 #splash .splash-bar span{display:block;height:100%;width:100%;background:var(--aula-accent);transform-origin:left;transform:scaleX(var(--splash-progress,.02));transition:transform .3s ease}
-#splash .splash-stages{margin:0;padding:0;list-style:none}
-#splash li{display:flex;align-items:center;gap:.65rem;height:1.9rem;font-size:.9rem}
-#splash .splash-mark{flex:none;box-sizing:border-box;width:.9rem;height:.9rem;border:2px solid var(--splash-mark);border-radius:50%}
+#splash .splash-stages{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:auto auto 1fr;grid-auto-rows:1.9rem;align-items:center;column-gap:.65rem}
+#splash li{display:contents;font-size:.9rem}
+#splash .splash-mark{box-sizing:border-box;width:.9rem;height:.9rem;border:2px solid var(--splash-mark);border-radius:50%}
 #splash li[data-mode="loading"] .splash-mark{border-color:var(--aula-accent) var(--aula-accent) var(--splash-mark) var(--splash-mark);animation:splash-spin .9s linear infinite}
 #splash li[data-mode="done"] .splash-mark{border-color:var(--aula-accent);background:var(--aula-accent) radial-gradient(circle,var(--aula-page-bg) 28%,transparent 32%)}
 #splash[data-failed] li .splash-mark,#splash[data-state="done"] li .splash-mark{animation:none}
-#splash .splash-label{flex:none;width:3.6rem;font-weight:600}
+#splash .splash-label{white-space:nowrap;font-size:.9rem;font-weight:600}
 #splash li[data-mode="waiting"] .splash-label,#splash li[data-mode="waiting"] .splash-detail{color:var(--aula-page-fg-2)}
-#splash .splash-detail{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;color:var(--aula-page-fg-2)}
+#splash .splash-detail{min-width:0;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;color:var(--aula-page-fg-2)}
 @keyframes splash-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){#splash[data-state="done"]{transition:none}#splash .splash-bar span{transition:none}#splash li[data-mode="loading"] .splash-mark{animation:none}}
 `.trim();

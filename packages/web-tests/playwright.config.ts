@@ -68,6 +68,7 @@ const GROUPS = [
       "voices.spec.ts",
       "settings-menu.spec.ts",
       "responsive.spec.ts",
+      "splash-layout.spec.ts",
     ],
   },
   { name: "edit", port: node, afterNode: true, testMatch: ["edit.spec.ts"] },
