@@ -167,10 +167,14 @@ const CODE_FOLDERS = ["packages", "examples", "fixtures", "projects"];
 const ROOT_CONFIGS = ["oxlint.config.ts", "vitest.config.ts"];
 
 test("JS and TS code lives only in packages/, examples/, fixtures/ and projects/", () => {
-  const stray = execFileSync("git", ["ls-files", "--", "*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.mjs", "*.cjs", "*.jsx"], {
-    cwd: ROOT,
-    encoding: "utf8",
-  })
+  const stray = execFileSync(
+    "git",
+    ["ls-files", "--", "*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.mjs", "*.cjs", "*.jsx"],
+    {
+      cwd: ROOT,
+      encoding: "utf8",
+    },
+  )
     .split("\n")
     .filter((f) => f !== "" && !ROOT_CONFIGS.includes(f) && !CODE_FOLDERS.includes(f.split("/")[0] ?? ""));
   expect(stray).toEqual([]);

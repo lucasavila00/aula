@@ -81,6 +81,8 @@ const VIDEO_CODE = {
     "aula/no-nullish-coalesce-noop": "off",
     "aula/no-inline-iife": "off",
     "aula/no-catch": "off",
+    // A chapter keeps its helpers next to the scene that uses them.
+    "unicorn/consistent-function-scoping": "off",
   },
 } as const;
 

@@ -29,6 +29,15 @@ Each install and build in CI and in the scripts uses the lock file as it is: `ca
 
 ## Layout
 
+The first-level folder says what its JS and TS code is for. Code lives only in these four:
+
+- `packages/`: aula's own code, the published packages, the app and the tooling. It has every lint and type rule.
+- `examples/`: example code for users, such as a kit.
+- `fixtures/`: the test fixture videos.
+- `projects/`: the real videos.
+
+`examples/`, `fixtures/` and `projects/` are video code, with a lighter profile: `tsconfig.video.json`, the `VIDEO_CODE` override of `oxlint.config.ts` and no unused-export check in `knip.jsonc`. The Rust code is in `crates/`. `packages/dev-scripts/test/boundary.test.ts` fails on a JS or TS file in another folder (the root keeps only `oxlint.config.ts` and `vitest.config.ts`).
+
 | Folder | Contents |
 | --- | --- |
 | `packages/aula-core` | `@beff/aula-core` (private): the TypeScript layer over the generated engine component.
@@ -45,7 +54,7 @@ Each install and build in CI and in the scripts uses the lock file as it is: `ca
 | `packages/web-tests` | The Playwright tests of the web player (private). |
 | `packages/aula-storybook` | The Storybook of the web app's UI (private): frozen states of its parts, such as the loading splash. Refer to [Storybook](#storybook). |
 | `packages/tts-tests` | The tests of the narrator engine (private): `crates/aula-tts` through the `tts` export of the component. Random weights in CI (determinism, faults, golden hashes, parity with a copy of ONNX Runtime's arithmetic), and scripts that compare it with ONNX Runtime Web on the model files. |
-| `packages/example-kit` | `example-kit`: an example userspace kit (private), with only the generic parts of the videos and fixtures. |
+| `examples/example-kit` | `example-kit`: an example userspace kit (private), with only the generic parts of the videos and fixtures. |
 | `packages/dev-scripts` | The scripts and the repository-wide tests of this repository (private). |
 | `projects/en`, `projects/pt-br`, `projects/es-419` | The real videos (private), one root per language, each its own workspace package (`aula-videos-<lang>`): each folder with `index.ts` is one video, and `index.ts` is the series of the site of that language (`aula site projects/<lang>`, at `/<lang>/` of the public website): it lists each video in order. `aula.json` names its entry (`./index.ts`) and its theme (`./theme.ts`, the method). |
 | `fixtures` | The fixture videos (private): each folder with `index.ts` is one video or one series. `index.ts` lists every fixture; `series/` and `kit-logo/` are nested series in it, each its own root with its own `aula.json`. `skills/example-video/SKILL.md` is the model of a project skill. Refer to [Fixtures](./fixtures.md). |
