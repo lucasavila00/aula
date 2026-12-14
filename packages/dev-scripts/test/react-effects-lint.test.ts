@@ -2,8 +2,8 @@
 // `useLayoutEffect` or `useInsertionEffect` fails the lint everywhere, as a named import, through
 // `import * as React` and as `React.<hook>`. An override that sets `no-restricted-imports` or
 // `no-restricted-properties` replaces the base setting, so the test lints a file in each place
-// that has one: the core packages and the app, a task module and a kit (the video code), and a
-// package with the base rules only. It runs the real oxlint with the real config, in a temporary
+// that has one: the core packages and the app, a task module, the video code (a kit, a fixture
+// and a real video), and a package with the base rules only. It runs the real oxlint with the real config, in a temporary
 // copy of the layout (the config's globs are relative to its folder).
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
@@ -20,7 +20,9 @@ const FILES = [
   "packages/aula-app/src/pages/effects.tsx",
   "packages/aula-core/src/effects.ts",
   "packages/aula-cli-src/src/effects-task.ts",
-  "packages/example-kit/effects.ts",
+  "examples/example-kit/effects.ts",
+  "fixtures/some-video/effects.ts",
+  "projects/en/some-video/effects.ts",
   "packages/some-package/effects.ts",
 ];
 
