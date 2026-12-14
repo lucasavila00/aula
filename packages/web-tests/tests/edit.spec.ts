@@ -109,7 +109,7 @@ test.afterAll(async () => {
 
 // The chapter of the first example's chapter 1, and the kit's palette (a linked package).
 const CHAPTER = new URL("../../../fixtures/two-columns/a-bank-in-two-columns.ts", import.meta.url);
-const PALETTE = new URL("../../example-kit/palette.ts", import.meta.url);
+const PALETTE = new URL("../../../examples/example-kit/palette.ts", import.meta.url);
 
 /** Replaces `from` with `to` in `file`; returns the old text. */
 const edit = async (file: URL, from: string, to: string): Promise<string> => {

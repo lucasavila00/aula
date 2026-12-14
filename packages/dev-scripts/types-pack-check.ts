@@ -52,7 +52,7 @@ const mathjax = realpathSync(
 symlinkSync(mathjax, join(modules, "mathjax-full"));
 const noModules = (from: string): boolean => !from.includes("node_modules");
 cpSync(join(ROOT, "fixtures/kit-logo"), join(app, "kit-logo"), { recursive: true, filter: noModules });
-cpSync(join(ROOT, "packages/example-kit"), join(app, "example-kit"), { recursive: true, filter: noModules });
+cpSync(join(ROOT, "examples/example-kit"), join(app, "example-kit"), { recursive: true, filter: noModules });
 symlinkSync(join(app, "kit-logo/logo-kit"), join(modules, "logo-kit"));
 symlinkSync(join(app, "example-kit"), join(modules, "example-kit"));
 
