@@ -29,12 +29,12 @@ import { loadVideo } from "./video.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-/** The project of `examples/voice-phonon/` (its theme narrator is `phonon/maeve`), loaded as the
+/** The project of `fixtures/voice-phonon/` (its theme narrator is `phonon/maeve`), loaded as the
  * CLI loads a folder: this shell package may not import the userspace example (boundary.test.ts),
  * so the folder goes through `loadVideo` and no import names it. */
 async function voicePhonon(): Promise<ResolvedVideo> {
   const caps = Capabilities.create<FsCapability>({ fs: testFs });
-  const project = await loadVideo(caps, ROOT, path.join(ROOT, "examples", "voice-phonon"), []);
+  const project = await loadVideo(caps, ROOT, path.join(ROOT, "fixtures", "voice-phonon"), []);
   expect(project.theme.narration.narrator).toBe("phonon/maeve");
   return project;
 }

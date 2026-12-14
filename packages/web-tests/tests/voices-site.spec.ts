@@ -4,7 +4,7 @@ import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { ISOLATION_SITE } from "../sites.ts";
 
-// A page that is not cross-origin isolated (#1315), on the site of the examples served with no
+// A page that is not cross-origin isolated (#1315), on the site of the fixtures served with no
 // isolation headers (ISOLATION_SITE) and with service workers blocked (playwright.config.ts): it
 // shows the error screen, with the cause and a Reload button, and plays nothing. There is no
 // fallback to aula-voice: a project that recommends phonon/maeve never plays with it here, and

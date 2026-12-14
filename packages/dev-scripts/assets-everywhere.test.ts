@@ -1,4 +1,4 @@
-// Each consumer loads the same file (#922). The video `talk` of examples/kit-logo/index.ts uses the kit
+// Each consumer loads the same file (#922). The video `talk` of fixtures/kit-logo/index.ts uses the kit
 // logo-kit, which ships its logo and its font: the series gives them. The test draws the title card and the chapter on the host of Node
 // (`aula check`, `aula preview` and `aula export` draw there), and from the bundle of `aula web`
 // as the web app loads it (the prebuilt bundle, and the files that the server reads). The scenes
@@ -29,9 +29,9 @@ import { host, loadIndex } from "../aula-cli-src/src/video.ts";
 import { inputsOf } from "../aula-video/src/node.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
-const EXAMPLES = "examples/kit-logo";
+const FIXTURES = "fixtures/kit-logo";
 const VIDEO = "talk";
-const KIT_LOGO = "examples/kit-logo/logo-kit/brand/logo.svg";
+const KIT_LOGO = "fixtures/kit-logo/logo-kit/brand/logo.svg";
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 
 const sha = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
@@ -41,11 +41,11 @@ test(
   { timeout: 120_000 },
   async () => {
     // The host of Node.
-    const series = await loadIndex(capabilities, ROOT, path.join(ROOT, EXAMPLES), []);
+    const series = await loadIndex(capabilities, ROOT, path.join(ROOT, FIXTURES), []);
     const project = resolveVideos(series.entry, inputsOf(series, recommendedVoice, undefined)).videos.find(
       (video) => video.id === VIDEO,
     );
-    if (project == null) throw new Error(`${EXAMPLES}/index.ts has no video ${VIDEO}`);
+    if (project == null) throw new Error(`${FIXTURES}/index.ts has no video ${VIDEO}`);
     const disk = host(capabilities, ROOT);
     const narrations = narrationScript(project, texts(project, disk)).map((cues) =>
       estimateNarration(cues, project.language),
@@ -73,9 +73,9 @@ test(
     expect(withLogo.png()).not.toEqual(without.png());
 
     // `aula web`: the bundle of the series folder, made on the disk.
-    const tree = nodeTree(capabilities, path.join(ROOT, EXAMPLES));
+    const tree = nodeTree(capabilities, path.join(ROOT, FIXTURES));
     await using bundler = createNodeBundler(() => import("esbuild-wasm"));
-    const bundled = await bundleWorkspace(bundler, tree, EXAMPLES, INDEX);
+    const bundled = await bundleWorkspace(bundler, tree, FIXTURES, INDEX);
     if (bundled._tag === "Left") throw new Error(bundled.left.map((d) => d.message).join("\n"));
 
     // The web app loads the bundle, and reads the files that the server reads (`/media/…`).

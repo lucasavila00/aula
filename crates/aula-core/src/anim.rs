@@ -1750,7 +1750,7 @@ mod tests {
         // The shape of a balance-sheet block inside its sheet: a visible rectangle, an
         // outline counterpart drawn at opacity 0, a label hidden in place (both at
         // opacity 0), and a whole subgroup not drawn. Fading the visible composite in
-        // must not reveal any of them (the regression behind the bank example's
+        // must not reveal any of them (the regression behind the bank fixture's
         // white columns and shown hidden labels after #1407).
         let mut stage = Stage::default();
         let visible = rectangle(4.0, 2.0);

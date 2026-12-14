@@ -6,8 +6,8 @@
 // - `aula export` (`exportAudio`) joins the speeches of a chapter (`joinChapter`), draws on that
 //   narration, and mixes the whole narration of the chapter with its waits (`withWaits`).
 //
-// The test runs both on examples of this repository, with the music on, a fake narrator and fake
-// stems, and compares the audio of each chapter, bit for bit. The chapters of the examples are
+// The test runs both on fixtures of this repository, with the music on, a fake narrator and fake
+// stems, and compares the audio of each chapter, bit for bit. The chapters of the fixtures are
 // chapters of each set of the arc of the instruments (#1381), so the two paths mix the arc the
 // same way.
 
@@ -133,13 +133,13 @@ const ALL = "pulse+piano+pad+bass";
  * the title and chapter 1 are the pad and the bass, chapter 2 adds the pulse, and chapters 3 to 5
  * are all four instruments. The two others have the title card and one chapter: the pad and the
  * bass, then all four. */
-const EXAMPLES: [string, string[]][] = [
-  ["examples/two-columns", [PAD_BASS, ALL]],
-  ["examples/embed-clip", [PAD_BASS, ALL]],
-  ["examples/bank-funding-and-solvency", [PAD_BASS, PULSE_PAD_BASS, ALL]],
+const FIXTURES: [string, string[]][] = [
+  ["fixtures/two-columns", [PAD_BASS, ALL]],
+  ["fixtures/embed-clip", [PAD_BASS, ALL]],
+  ["fixtures/bank-funding-and-solvency", [PAD_BASS, PULSE_PAD_BASS, ALL]],
 ];
 
-test.each(EXAMPLES)(
+test.each(FIXTURES)(
   "%s: the web app and aula export give the same samples for each chapter",
   { timeout: 120_000 },
   async (folder, want) => {

@@ -307,9 +307,8 @@ const MANIFESTS: Readonly<Record<string, unknown>> = {
     },
   },
   "packages/example-kit": { exports: { ".": "./index.ts" } },
-  projects: {},
-  examples: { exports: { ".": "./index.ts" } },
-  "examples/kit-logo/logo-kit": { exports: { ".": "./card.ts" } },
+  fixtures: { exports: { ".": "./index.ts" } },
+  "fixtures/kit-logo/logo-kit": { exports: { ".": "./card.ts" } },
 };
 
 test("re-exports in the files a package's exports name are not reported, whatever the exports shape", () => {
@@ -333,10 +332,10 @@ test("manim.ts, the module of the m namespace, is always a public entry", () => 
 });
 
 test("the nearest package.json wins: a package nested in another is its own package", () => {
-  const entry = reExport("/repo/examples/kit-logo/logo-kit/card.ts", MANIFESTS);
+  const entry = reExport("/repo/fixtures/kit-logo/logo-kit/card.ts", MANIFESTS);
   entry.visitors.ExportNamedDeclaration?.(exportFrom("./x.ts"));
   expect(entry.messages).toEqual([]);
-  const other = reExport("/repo/examples/kit-logo/logo-kit/other.ts", MANIFESTS);
+  const other = reExport("/repo/fixtures/kit-logo/logo-kit/other.ts", MANIFESTS);
   other.visitors.ExportNamedDeclaration?.(exportFrom("./x.ts"));
   expect(other.messages).toHaveLength(1);
 });
@@ -347,7 +346,7 @@ test("a re-export in a file no exports entry names is reported, in every form", 
   expect(from.messages).toHaveLength(1);
   expect(from.messages[0]).toContain("Do not re-export");
 
-  const all = reExport("/repo/projects/03-video/parts.ts", MANIFESTS);
+  const all = reExport("/repo/fixtures/a-video/parts.ts", MANIFESTS);
   all.visitors.ExportAllDeclaration?.({ type: "ExportAllDeclaration", value: undefined });
   expect(all.messages).toHaveLength(1);
 
@@ -370,7 +369,7 @@ test("a re-export in a file no exports entry names is reported, in every form", 
 });
 
 test("export const forwarding an imported binding or member is reported; other values are not", () => {
-  const { messages, visitors } = reExport("/repo/projects/03-video/parts.ts", MANIFESTS);
+  const { messages, visitors } = reExport("/repo/fixtures/a-video/parts.ts", MANIFESTS);
   visitors.ImportDeclaration?.(importOf("kit"));
   visitors.ExportNamedDeclaration?.(exportConst("PIC", member("kit", "ASSET")));
   visitors.ExportNamedDeclaration?.(exportConst("ALIAS", id("kit")));

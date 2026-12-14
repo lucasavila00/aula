@@ -1,5 +1,5 @@
 // The fonts of a project reach every text, in `aula check`, in `aula export` and in the web app
-// (#886). `examples/video-fonts` gives a family to each role of its theme (body, heading and
+// (#886). `fixtures/video-fonts` gives a family to each role of its theme (body, heading and
 // mono). Its chapters have each kind of text of the engine (`everyKind` of `every-text.ts`), the
 // title card, the chapter cards and the docked heading.
 //
@@ -29,7 +29,7 @@ import { texts } from "./chapters.ts";
 import { type FsCapability, host, loadVideo } from "./node.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const EXAMPLE = path.join(ROOT, "examples/video-fonts");
+const FIXTURE = path.join(ROOT, "fixtures/video-fonts");
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 
 /** `project` with the fields of `picture` in the picture of its theme. */
@@ -96,7 +96,7 @@ function kindShapes(
 /** The `everyKind` of the example's `every-text.ts`, checked: a function that gives an object of
  * engine objects. The example is userspace, so this package reads it at run time. */
 async function loadEveryKind(): Promise<() => Record<string, m.Mobject>> {
-  const module: unknown = await import(path.join(EXAMPLE, "every-text.ts"));
+  const module: unknown = await import(path.join(FIXTURE, "every-text.ts"));
   const make: unknown = typeof module === "object" && module != null ? Reflect.get(module, "everyKind") : undefined;
   if (typeof make !== "function") throw new Error("every-text.ts exports no everyKind function");
   return () => {
@@ -112,10 +112,10 @@ async function loadEveryKind(): Promise<() => Record<string, m.Mobject>> {
 }
 
 test(
-  "examples/video-fonts: aula check passes, and with no fonts each chapter draws another scene",
+  "fixtures/video-fonts: aula check passes, and with no fonts each chapter draws another scene",
   { timeout: 120_000 },
   async () => {
-    const project = await loadVideo(capabilities, (url) => import(url), ROOT, EXAMPLE, [], [], undefined);
+    const project = await loadVideo(capabilities, (url) => import(url), ROOT, FIXTURE, [], [], undefined);
     const disk = host(capabilities, ROOT, []);
 
     // aula check: the fonts, then each chapter (0 is the title card).
@@ -139,8 +139,8 @@ test(
   },
 );
 
-test("examples/video-fonts: no kind of text has a glyph of a built-in face", { timeout: 120_000 }, async () => {
-  const project = await loadVideo(capabilities, (url) => import(url), ROOT, EXAMPLE, [], [], undefined);
+test("fixtures/video-fonts: no kind of text has a glyph of a built-in face", { timeout: 120_000 }, async () => {
+  const project = await loadVideo(capabilities, (url) => import(url), ROOT, FIXTURE, [], [], undefined);
   const disk = host(capabilities, ROOT, []);
   const everyKind = await loadEveryKind();
   await loadTex();
@@ -148,7 +148,7 @@ test("examples/video-fonts: no kind of text has a glyph of a built-in face", { t
   // The third font: Noto Sans Mono for each role and each face. Its glyphs are not the glyphs of
   // a built-in face.
   // The asset of the file, as its import gives it.
-  const mono = fileAsset(path.join(EXAMPLE, "fonts/NotoSansMono-Regular.ttf"));
+  const mono = fileAsset(path.join(FIXTURE, "fonts/NotoSansMono-Regular.ttf"));
   const third = withPicture(project, {
     fonts: [
       { family: "Third", file: mono },

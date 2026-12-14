@@ -53,7 +53,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: "node",
-          include: ["packages/*/**/*.test.ts", "projects/**/*.test.ts", "examples/**/*.test.ts"],
+          include: ["packages/*/**/*.test.ts", "projects/**/*.test.ts", "fixtures/**/*.test.ts"],
           exclude: [...EXCLUDE, DOM_TESTS, ...NARRATION_TESTS],
           // The engine loads on its first use (`loadEngine()`), not at its import.
           setupFiles: ["packages/dev-scripts/engine-setup.ts"],

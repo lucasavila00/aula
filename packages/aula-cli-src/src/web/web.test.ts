@@ -313,8 +313,8 @@ describe("aula web", () => {
   }, 30_000);
 });
 
-/** The example projects: `aula web examples`. */
-const EXAMPLES = fileURLToPath(new URL("../../../../examples", import.meta.url));
+/** The example projects: `aula web fixtures`. */
+const FIXTURES = fileURLToPath(new URL("../../../../fixtures", import.meta.url));
 /** The built page of the CLI's npm package (aula-web-pages builds it). */
 const PAGE_ASSETS = fileURLToPath(new URL("../../web/site/assets/", import.meta.url));
 /** The asset cache, where packages/dev-scripts/fetch-assets.ts puts the weight file. */
@@ -334,15 +334,15 @@ const noDownload = (url: string): Promise<Response> =>
 /** The path of `file` (a path of a site) as a URL path. */
 const urlOf = (file: string): string => `/${file.split("/").map(encodeURIComponent).join("/")}`;
 
-// `aula web examples`, as a browser or `curl` gets it (ADR 04): the routes, the headers, and the
-// files, which are the files of `aula site examples`. The files of the asset cache are real.
-describe("aula web examples", () => {
+// `aula web fixtures`, as a browser or `curl` gets it (ADR 04): the routes, the headers, and the
+// files, which are the files of `aula site fixtures`. The files of the asset cache are real.
+describe("aula web fixtures", () => {
   const lines: string[] = [];
   const stop = new AbortController();
   let running: Promise<void> | undefined | null;
   let url = "";
   let written: fs.DisposableTempDir | undefined | null;
-  /** The folder of `aula site examples`. */
+  /** The folder of `aula site fixtures`. */
   /** The HTTP status of each route, one request at a time (a POST sends a text to speak). */
   const statuses = async (
     routes: readonly string[],
@@ -356,11 +356,11 @@ describe("aula web examples", () => {
     return result;
   };
   const out = (): string => {
-    if (written == null) throw new Error("the site of examples is not written");
+    if (written == null) throw new Error("the site of fixtures is not written");
     return written.path;
   };
 
-  // It builds the site of examples two times (esbuild and the engine), for `aula site` and for the
+  // It builds the site of fixtures two times (esbuild and the engine), for `aula site` and for the
   // server: more than the default 10 seconds of a hook on a CI runner.
   beforeAll(async () => {
     const base = Capabilities.create<FsCapability | LogCapability>({
@@ -379,11 +379,11 @@ describe("aula web examples", () => {
         hostedFiles: hostedFileBytes(base, noDownload, CACHE),
       }),
     );
-    written = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-examples-"));
-    if (!(await site(capabilities, { folder: EXAMPLES, out: written.path, base: null }))) {
-      throw new Error(`aula site examples failed: ${lines.join("\n")}`);
+    written = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-fixtures-"));
+    if (!(await site(capabilities, { folder: FIXTURES, out: written.path, base: null }))) {
+      throw new Error(`aula site fixtures failed: ${lines.join("\n")}`);
     }
-    running = serve(capabilities, { root: EXAMPLES, port: 0, stop: stop.signal });
+    running = serve(capabilities, { root: FIXTURES, port: 0, stop: stop.signal });
     const start = lines.length;
     while (lines.length === start) await new Promise((r) => setTimeout(r, 10));
     const open = /http:\/\/127\.0\.0\.1:\d+/.exec(lines.at(-1) ?? "")?.[0];
@@ -400,7 +400,7 @@ describe("aula web examples", () => {
     await written?.[Symbol.asyncDispose]();
   });
 
-  test("each file of the site of examples has the same bytes on aula web, apart from the hosts of the pages", async () => {
+  test("each file of the site of fixtures has the same bytes on aula web, apart from the hosts of the pages", async () => {
     const paths = (await fs.readdir(out(), { recursive: true }))
       .filter((file) => statSync(path.join(out(), file)).isFile())
       .map((file) => file.split(path.sep).join("/"));
@@ -429,7 +429,7 @@ describe("aula web examples", () => {
     expect(index.status).toBe(200);
     expect(index.headers.get("content-type")).toBe("text/html; charset=utf-8");
     const html = await index.text();
-    expect(html).toContain("<title>Aula examples</title>");
+    expect(html).toContain("<title>Aula fixtures</title>");
     // The splash is in the HTML and its style is inline: neither waits for a file.
     expect(html).toContain('id="splash"');
     expect(html).toMatch(/<style>[^<]*#splash\{/);
@@ -474,9 +474,9 @@ describe("aula web examples", () => {
     const response = await fetch(`${url}/${await bundleNameAt(url)}`);
     expect(response.headers.get("content-type")).toBe("application/json");
     const json: SiteBundleJson = JSON.parse(await response.text());
-    if (json._tag === "Left") throw new Error("the site bundle of examples has diagnostics");
+    if (json._tag === "Left") throw new Error("the site bundle of fixtures has diagnostics");
     const { name, title, media } = json.right;
-    expect({ name, title }).toEqual({ name: "examples", title: "Aula examples" });
+    expect({ name, title }).toEqual({ name: "fixtures", title: "Aula fixtures" });
     expect(media).toContain("embed-clip/clips/demo.mp4");
     expect(media).toContain("kit-logo/logo-kit/brand/logo.svg");
     const listed = media.map((file) => urlOf(`media/${file}`));
@@ -487,7 +487,7 @@ describe("aula web examples", () => {
 
   test("the app pages of the site are the pages of its views (`appPages`), on aula site and on aula web; each other path of a view of a video is 404 (#1281)", async () => {
     const json: SiteBundleJson = JSON.parse(await fs.readFile(path.join(out(), await bundleFileIn(out())), "utf8"));
-    if (json._tag === "Left") throw new Error("the site bundle of examples has diagnostics");
+    if (json._tag === "Left") throw new Error("the site bundle of fixtures has diagnostics");
     const pages = appPages(json.right.videos).map((page) => page.path);
     const files = (await fs.readdir(out(), { recursive: true }))
       .map((file) => file.split(path.sep).join("/"))

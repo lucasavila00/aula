@@ -29,15 +29,15 @@ test("options of one video: --video and --include-drafts; a missing folder is th
     folder: "/work",
     rest: [],
   });
-  expect(parseArgs("export", ["examples", "out.mp4", "--video", "talk"]).values.get("--video")).toBe("talk");
+  expect(parseArgs("export", ["fixtures", "out.mp4", "--video", "talk"]).values.get("--video")).toBe("talk");
   // `check` takes --video too (#1426): with it, it checks only that video of the series.
   expect(COMMANDS.check.options).toContain("--video");
   expect(parseArgs("check", ["playlist", "one", "--video", "intro"]).values.get("--video")).toBe("intro");
 });
 
 test("aula site has no --title and no --voice: the root index.ts gives them", () => {
-  expect(() => parseArgs("site", ["examples", "out", "--title", "T"])).toThrow("unknown option --title");
-  expect(() => parseArgs("site", ["examples", "out", "--voice", "aula/aula"])).toThrow("aula site takes no --voice");
+  expect(() => parseArgs("site", ["fixtures", "out", "--title", "T"])).toThrow("unknown option --title");
+  expect(() => parseArgs("site", ["fixtures", "out", "--voice", "aula/aula"])).toThrow("aula site takes no --voice");
 });
 
 test("--no-guides is an option of preview only (#1308)", () => {

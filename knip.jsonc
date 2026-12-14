@@ -19,7 +19,7 @@
       // theme.ts: loaded by path, as the theme module its aula.json declares.
       "entry": ["index.ts", "*/index.ts", "theme.ts"]
     },
-    "examples": {
+    "fixtures": {
       // theme.ts: loaded by path, as the theme module an aula.json declares.
       "entry": ["index.ts", "*/index.ts", "*/*/index.ts", "theme.ts", "*/theme.ts"]
     },

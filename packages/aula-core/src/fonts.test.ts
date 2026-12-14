@@ -1,6 +1,6 @@
 // Fonts: the font files of a theme (`theme.picture.fonts`), the `font` option of `m.Text` and
 // the theme's `headingFont`, `bodyFont` and `monoFont`. The font files are the subsets of Noto Serif in
-// `examples/video-fonts/fonts/` (SIL OFL, `OFL.txt` beside them).
+// `fixtures/video-fonts/fonts/` (SIL OFL, `OFL.txt` beside them).
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -27,7 +27,7 @@ import { type Host, v8Frames, withProjectFonts } from "./run.ts";
 import { estimateNarration, narrationScript, type ThemePart } from "./text.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
-const FONTS = new URL("../../../examples/video-fonts/fonts/", import.meta.url);
+const FONTS = new URL("../../../fixtures/video-fonts/fonts/", import.meta.url);
 const fontFile = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, FONTS)));
 
 const theme: ThemePart = {

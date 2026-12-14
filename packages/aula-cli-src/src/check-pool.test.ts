@@ -40,7 +40,7 @@ import { checkRoot } from "./commands.ts";
 import { testPool } from "./fixtures/test-pool.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const SERIES = path.join(ROOT, "examples/series");
+const SERIES = path.join(ROOT, "fixtures/series");
 const VIDEOS = ["01-start-here", "02-next-steps", "03-wip"].map((folder) => path.join(SERIES, folder));
 const ASSETS = assetCache(process.env, os.homedir());
 

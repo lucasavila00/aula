@@ -1,6 +1,6 @@
 // The cues of a video on the worker pool (#935): the narrator of the CLI gives each cue to the
 // next free worker (cue-task.ts), and each worker runs its own instance of aula-voice on aula's
-// engine. The tests narrate the script of examples/bank-funding-and-solvency:
+// engine. The tests narrate the script of fixtures/bank-funding-and-solvency:
 // - with 1 worker and with 4 workers, and in this process (the engine of the browser too): the
 //   same bytes. The first cues of the example (title, heading and the first paragraphs) go
 //   through the three modes: the equality and the dispatch to free workers are per cue, so the
@@ -39,7 +39,7 @@ import { nodePool, POOL_WORKER } from "../aula-cli-src/src/pool-node.ts";
 import { ASSETS, noDownload } from "./assets.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const EXAMPLE = path.join(ROOT, "examples/bank-funding-and-solvency");
+const FIXTURE = path.join(ROOT, "fixtures/bank-funding-and-solvency");
 
 const files = Capabilities.create<FsCapability | LogCapability>({
   fs: { ...fs, existsSync, statSync, readFileSync },
@@ -104,7 +104,7 @@ const voiceOn = (pool: Pool) =>
 
 /** The script of the example: the cues of each chapter. */
 async function script(): Promise<ScriptCue[][]> {
-  const project = await loadVideo(files, (url) => import(url), ROOT, EXAMPLE, [], [], undefined);
+  const project = await loadVideo(files, (url) => import(url), ROOT, FIXTURE, [], [], undefined);
   return narrationScript(project, texts(project, host(files, ROOT, [])));
 }
 

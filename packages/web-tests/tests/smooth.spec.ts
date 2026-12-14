@@ -5,7 +5,7 @@ import { mainThreadTasks, TRACE_CATEGORIES } from "../main-thread.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
 // The main thread of the page stays free while a video plays and builds (#393). The page plays a
-// real video of the Pages build while its cues arrive and its chapters change: it starts at the
+// fixture video of the pages site while its cues arrive and its chapters change: it starts at the
 // title card, plays into chapter 1, then jumps to other chapters that are not built yet. A
 // Chromium trace records each task of the main thread during playback. The test fails on a long
 // task: a task that uses more than 50 ms of CPU time (the browser's limit of a long task).
@@ -20,8 +20,8 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // clock of a cue at once, and speaks each cue after a short time, as a fast narrator does: the
 // drawings and the cue sounds arrive while the video plays.
 
-/** A real video of projects/ with many chapters. */
-const VIDEO = "From Chapter Module to Video";
+/** The second fixture video of `fixtures/pages/`, with four chapters. */
+const VIDEO = "A Second Music Video";
 
 /** Milliseconds that the fake narrator takes for each cue. */
 const SPEAK_MS = 300;

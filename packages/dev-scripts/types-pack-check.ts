@@ -4,7 +4,7 @@
 // - The names that `dist/index.d.ts` exports are the names that `src/index.ts` exports, values
 //   and types.
 // - The value names of `dist/index.d.ts` are the keys of `dist/index.js`.
-// - `tsc --noEmit` passes on examples/kit-logo (a `AulaSeries` index, a kit that imports
+// - `tsc --noEmit` passes on fixtures/kit-logo (a `AulaSeries` index, a kit that imports
 //   `type FontFile`) and on example-kit, with `@beff/aula` and `@beff/aula-method` from the
 //   tarballs, not the sources (example-kit imports `rules` from `@beff/aula-method`).
 // It needs no network: the tarballs are unpacked into a temporary node_modules.
@@ -51,7 +51,7 @@ const mathjax = realpathSync(
 );
 symlinkSync(mathjax, join(modules, "mathjax-full"));
 const noModules = (from: string): boolean => !from.includes("node_modules");
-cpSync(join(ROOT, "examples/kit-logo"), join(app, "kit-logo"), { recursive: true, filter: noModules });
+cpSync(join(ROOT, "fixtures/kit-logo"), join(app, "kit-logo"), { recursive: true, filter: noModules });
 cpSync(join(ROOT, "packages/example-kit"), join(app, "example-kit"), { recursive: true, filter: noModules });
 symlinkSync(join(app, "kit-logo/logo-kit"), join(modules, "logo-kit"));
 symlinkSync(join(app, "example-kit"), join(modules, "example-kit"));
@@ -137,7 +137,7 @@ const tsc = spawnSync(process.execPath, [tscBin, "-p", app], {
   encoding: "utf8",
 });
 if (tsc.status !== 0)
-  problems.push(`tsc --noEmit on examples/kit-logo and example-kit failed:\n${tsc.stdout}${tsc.stderr}`);
+  problems.push(`tsc --noEmit on fixtures/kit-logo and example-kit failed:\n${tsc.stdout}${tsc.stderr}`);
 
 if (problems.length > 0) {
   console.error(problems.join("\n"));

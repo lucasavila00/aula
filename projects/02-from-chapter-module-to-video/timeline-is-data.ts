@@ -11,7 +11,7 @@ const ENGINE = "packages/aula-core/src/engine.ts";
 const CHAPTERS = "docs/agents/chapters.md";
 const PROJECT = "packages/aula-video/src/node.ts";
 
-/** The AulaChapter call of examples/first-video-draft/double-the-side.ts, shortened. Its line
+/** The AulaChapter call of fixtures/first-video-draft/double-the-side.ts, shortened. Its line
  * numbers start at the line of the call. */
 const EXCERPT = [
   "export default AulaChapter({",
@@ -27,7 +27,7 @@ const EXCERPT = [
   "});",
 ].join("\n");
 
-/** The excerpt once its first move has a function, as in examples/first-video/double-the-side.ts. */
+/** The excerpt once its first move has a function, as in fixtures/first-video/double-the-side.ts. */
 const EXCERPT_DONE = EXCERPT.replace(
   "show`three more unit squares…``25%`,",
   "show`three more unit squares…``25%`((s) => …),",
@@ -219,7 +219,7 @@ export default AulaChapter({
       ),
 
       paragraph`timeline returns an ordered list of items, and a say item holds the next words.`({
-        sources: [CHAPTERS, ENGINE, "examples/first-video/double-the-side.ts"],
+        sources: [CHAPTERS, ENGINE, "fixtures/first-video/double-the-side.ts"],
       }),
       say`The timeline function returns the items, in time order.`,
       show`the code panel moves to the left; at the right, the timeline column builds from the top: a grey paragraph bar, then teal say tiles and amber show tiles in the order of the code lines``25%`(
@@ -243,7 +243,7 @@ export default AulaChapter({
         s.play(m.LaggedStart(...words.map((w) => m.Create(w)), { lagRatio: 0.3 }));
       }),
       paragraph`a show item holds a note, and can carry a move function.`({
-        sources: [CHAPTERS, ENGINE, "examples/first-video/double-the-side.ts"],
+        sources: [CHAPTERS, ENGINE, "fixtures/first-video/double-the-side.ts"],
       }),
       say`A show item holds a note, and can hold a function that changes the picture.`,
       show`each amber show tile gets an empty socket at its right; an amber plug slides into the first socket, and the first show line of the code panel gets a function``40%`(
@@ -261,7 +261,7 @@ export default AulaChapter({
       ),
 
       paragraph`a show with no function is an open move, and the picture holds still until someone writes it.`({
-        sources: [CHAPTERS, ENGINE, "examples/first-video/double-the-side.ts"],
+        sources: [CHAPTERS, ENGINE, "fixtures/first-video/double-the-side.ts"],
       }),
       say`A show with no function is an open move. Until someone writes it, the picture holds still.`,
       show`the name open move appears beside the last show tile, whose socket is empty``25%`((s) => {

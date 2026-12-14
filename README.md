@@ -64,7 +64,7 @@ Watch the videos made with aula: https://lucasavila00.github.io/aula/
 | [CLI](./docs/agents/cli.md)                         | Every command, its options and its output.                                       |
 | [Narration](./docs/agents/narration.md)             | The narrator (aula-voice), the requirements, word timings and reproducibility.   |
 | [Web app](./docs/agents/web.md)                     | `aula web`, `aula site`, the narrator and the model file.          |
-| [Examples](./docs/agents/examples.md)               | The example videos and what each one shows.                                      |
+| [Fixtures](./docs/agents/fixtures.md)               | The fixture videos and what each one shows.                                      |
 | [Development](./docs/agents/development.md)         | The repository layout, the checks and the releases.                              |
 | [Known issues](./docs/agents/known-issues.md)       | Limits that we keep for now. Do not report them again.                           |
 | [METHOD.md](./packages/aula-method/METHOD.md)       | The assets of a video and the check of each one, with the skills `aula-video-research` and `aula-video`. |

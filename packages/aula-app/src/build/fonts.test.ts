@@ -1,6 +1,6 @@
 // The fonts of a project on the web app's path (#886): the build worker (`buildHost`) asks the page
 // for the font files as bytes, and runs a chapter again until it has them. The test drives the
-// real `buildHost` with `examples/video-fonts`: the page gives the bundle of the example, as
+// real `buildHost` with `fixtures/video-fonts`: the page gives the bundle of the example, as
 // `aula web` makes it, and the files from the disk, and a fake narrator gives the clock of each cue. Each chapter that the build draws must
 // be the scene of `aula export` (`renderChapter`) on the same clock, bit for bit.
 
@@ -27,14 +27,14 @@ import type { FilesAnswer, FilesQuestion, FromBuild, ToBuild } from "./protocol.
 import { INDEX } from "../../../aula-bundle/src/index.ts";
 
 const ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
-const EXAMPLE = path.join(ROOT, "examples/video-fonts");
+const FIXTURE = path.join(ROOT, "fixtures/video-fonts");
 const NAME = "video-fonts";
 
 /** The path on disk of `file`, a path from the workspace root (the example folder). A path in
  * `node_modules/` is looked for in each folder up from the example, as Node does. */
 function diskPath(file: string): string {
-  if (!file.startsWith("node_modules/")) return path.join(EXAMPLE, file);
-  for (let dir = EXAMPLE; ; dir = path.dirname(dir)) {
+  if (!file.startsWith("node_modules/")) return path.join(FIXTURE, file);
+  for (let dir = FIXTURE; ; dir = path.dirname(dir)) {
     const found = path.join(dir, file);
     const pkg = file.split("/").slice(0, file.startsWith("node_modules/@") ? 3 : 2);
     if (existsSync(path.join(dir, ...pkg)) || dir === path.dirname(dir)) return found;
@@ -94,7 +94,7 @@ function fakeNarrator(port: MessagePort): void {
 }
 
 test(
-  "the web build of examples/video-fonts fetches its font files and draws the scenes of aula export",
+  "the web build of fixtures/video-fonts fetches its font files and draws the scenes of aula export",
   {
     timeout: 240_000,
   },
@@ -188,7 +188,7 @@ test(
       capabilities,
       (url) => import(/* @vite-ignore */ url),
       ROOT,
-      EXAMPLE,
+      FIXTURE,
       [],
       [],
       undefined,

@@ -206,7 +206,7 @@ The facts:
 - `TimedMove` has the `seconds` of a move, its length in Manim, `atFloor` (every play at the floor of half a second) and the seconds that the narration waits for it. `TimedChapter` is the `ChapterFacts` with the `pace` of the chapter and, for each paragraph, the words that the narrator spoke, the seconds of its speech and the start of each `say`.
 - `VideoFacts` is a video of the folder: its `id`, its `place` and its music (`seed` and `bed`).
 
-A rule that remembers something between two hooks of a chapter (the texts of the plays before) keeps it in the closure of `create`. A hook that throws is an error (`rule-threw`) at the line of the hook. The bank example video adds its accounting rule, in [accounting.ts](../../examples/bank-funding-and-solvency/accounting.ts), beside the rules of the method:
+A rule that remembers something between two hooks of a chapter (the texts of the plays before) keeps it in the closure of `create`. A hook that throws is an error (`rule-threw`) at the line of the hook. The bank fixture video adds its accounting rule, in [accounting.ts](../../fixtures/bank-funding-and-solvency/accounting.ts), beside the rules of the method:
 
 ```ts
 export const accounting: Rule = {
@@ -234,7 +234,7 @@ The framework package `@beff/aula-method` has two skills. They share the assets 
 - [`aula-video-research`](../../packages/aula-method/skills/aula-video-research/SKILL.md) finds the sources for a video, and saves one file of word-for-word extracts for each source. It writes no script.
 - [`aula-video`](../../packages/aula-method/skills/aula-video/SKILL.md) makes a new video, or changes a video that exists: it makes the earliest asset that is missing or rejected, and each asset after it, and keeps the others.
 
-A project skill names the skill that it wraps, by its name and its path, for example "follow the skill `aula-video` (`node_modules/@beff/aula-method/skills/aula-video/SKILL.md`)". A project skill for both jobs names each of these skills and says which request goes to which skill. It adds only the rules of the project: refer to [How a project adds to the skills](../../packages/aula-method/METHOD.md#how-a-project-adds-to-the-skills). The [example project skill](../../examples/skills/example-video/SKILL.md) is a model.
+A project skill names the skill that it wraps, by its name and its path, for example "follow the skill `aula-video` (`node_modules/@beff/aula-method/skills/aula-video/SKILL.md`)". A project skill for both jobs names each of these skills and says which request goes to which skill. It adds only the rules of the project: refer to [How a project adds to the skills](../../packages/aula-method/METHOD.md#how-a-project-adds-to-the-skills). The [example project skill](../../fixtures/skills/example-video/SKILL.md) is a model.
 
 ### The paragraph of the method
 
@@ -359,7 +359,7 @@ An unknown group or field, or a value of the wrong kind, is an error at the call
 | Field | Default | What it sets |
 | --- | --- | --- |
 | `background` | `#0F1318` | The colour of the frame. |
-| `ink` | `#FFFFFF` | The colour of a text and a shape that gives none: `m.Text`, `m.MathTex`, `m.Tex`, `m.Paragraph`, `m.DecimalNumber`, `m.Line`, `m.Square`, `m.Arrow`, `m.Brace`, `m.Dot`, number lines and axes, and the other mobjects that are white in Manim when no colour is given. A colour given on the call wins. A light `background` needs a dark `ink` (refer to `examples/light-theme`). A colour `"#RRGGBB"`. |
+| `ink` | `#FFFFFF` | The colour of a text and a shape that gives none: `m.Text`, `m.MathTex`, `m.Tex`, `m.Paragraph`, `m.DecimalNumber`, `m.Line`, `m.Square`, `m.Arrow`, `m.Brace`, `m.Dot`, number lines and axes, and the other mobjects that are white in Manim when no colour is given. A colour given on the call wins. A light `background` needs a dark `ink` (refer to `fixtures/light-theme`). A colour `"#RRGGBB"`. |
 | `heading` | `#ECE7DC` | The big heading of the card. |
 | `accent` | `#E9B04A` | The kicker and the rule of the card, and the docked chapter number. |
 | `docked` | `#7E8A96` | The docked heading. |
@@ -438,7 +438,7 @@ A `say` serves every provider of voices. A reading with `phonemes` for `aula` ha
 
 ## Files of a kit
 
-A kit ships its files in its package: a logo, a picture, a font. It [imports](./api.md#files) each file, and the path starts at the folder of the kit file that has the import. So the file is the same in each video that uses the kit. `examples/kit-logo` has a kit, `logo-kit`, and two videos that use it:
+A kit ships its files in its package: a logo, a picture, a font. It [imports](./api.md#files) each file, and the path starts at the folder of the kit file that has the import. So the file is the same in each video that uses the kit. `fixtures/kit-logo` has a kit, `logo-kit`, and two videos that use it:
 
 ```ts
 // logo-kit/card.ts

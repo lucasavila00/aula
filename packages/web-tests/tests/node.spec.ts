@@ -4,7 +4,7 @@ import { chaptersTab, test, videosTab } from "../test.ts";
 import { expect } from "@playwright/test";
 import { assetUrl, SITE_ASSETS } from "../../aula-narration/src/assets.ts";
 import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
-import { EXAMPLES } from "../examples.ts";
+import { FIXTURES } from "../fixtures.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { twiceSpeed } from "../controls.ts";
@@ -30,7 +30,7 @@ test.describe.configure({ mode: "serial" });
 
 test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
 
-const [first] = EXAMPLES;
+const [first] = FIXTURES;
 if (!first) throw new Error("no example project");
 const { title } = first;
 let page: Page;

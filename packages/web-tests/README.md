@@ -1,6 +1,6 @@
 # web-tests
 
-Playwright tests of the aula web player in Chromium, Firefox and WebKit (the engine of Safari), on the videos and the examples of this repository.
+Playwright tests of the aula web player in Chromium, Firefox and WebKit (the engine of Safari), on the videos and the fixtures of this repository.
 
 It is a separate package because these tests need a browser and a running server. CI runs them in their own jobs, one for each browser, apart from the unit tests.
 

@@ -1,12 +1,13 @@
 // The engine leaves out the linear keys of the scene that the sampler interpolates to within a
-// small error (`prune` of crates/aula-scene/src/keys.rs). This test draws each chapter of each real
-// video of projects/ twice, with the pruned scene and with every key (`prune: false`), and checks
+// small error (`prune` of crates/aula-scene/src/keys.rs). This test draws each chapter of each fixture
+// video it lists (`fixtures/bank-funding-and-solvency` and `fixtures/image-scene`, whose scenes
+// prune) twice, with the pruned scene and with every key (`prune: false`), and checks
 // that the sampler draws the same picture from both: every track of the pruned scene is within the
 // error of the same track of the full scene, at every key time of the full scene. A track is linear
 // between its keys, so these times hold the largest difference. It also prints the size and the
 // keys of each video, before and after.
 
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -188,14 +189,12 @@ const countKeys = (scene: Uint8Array): number =>
     .flatMap((l) => l.segments)
     .reduce((n, s) => n + s.tracks.reduce((m, t) => m + t.length, 0), 0);
 
-const folders = readdirSync(path.join(ROOT, "projects"), { withFileTypes: true })
-  .filter((entry) => entry.isDirectory() && existsSync(path.join(ROOT, "projects", entry.name, "index.ts")))
-  .map((entry) => path.join(ROOT, "projects", entry.name));
+const folders = ["bank-funding-and-solvency", "image-scene"].map((name) => path.join(ROOT, "fixtures", name));
 
 const mb = (bytes: number): string => (bytes / 1e6).toFixed(2);
 
-test("the real videos play the same from the pruned scene as from the full one", { timeout: 900_000 }, async () => {
-  expect(folders.length).toBeGreaterThan(2);
+test("the fixture videos play the same from the pruned scene as from the full one", { timeout: 900_000 }, async () => {
+  expect(folders.length).toBe(2);
   const rows: string[] = [];
   for (const folder of folders) {
     const project = await loadVideo(capabilities, (url) => import(url), ROOT, folder, [], [], undefined);

@@ -76,10 +76,10 @@ const theme: ThemePart = {
   page: { slides: false },
 };
 
-/** The files of `examples/embed-clip`, that the `embed`s of the cases play. */
-const CLIPS = fileURLToPath(new URL("../../examples/embed-clip/", import.meta.url));
+/** The files of `fixtures/embed-clip`, that the `embed`s of the cases play. */
+const CLIPS = fileURLToPath(new URL("../../fixtures/embed-clip/", import.meta.url));
 
-/** The host of the cases: V8 frames, and the files of an `embed` from `examples/embed-clip`
+/** The host of the cases: V8 frames, and the files of an `embed` from `fixtures/embed-clip`
  * (the video folder of a case is this folder, which has no clips). */
 export const host: Host = {
   frames: v8Frames,
@@ -93,7 +93,7 @@ export const host: Host = {
   },
 };
 
-/** The file `name` of `examples/embed-clip`, as an import of it gives it. */
+/** The file `name` of `fixtures/embed-clip`, as an import of it gives it. */
 const clip = (name: string): Asset => fileAsset(path.join(CLIPS, name));
 
 /** A project of the cases with `chapters`. */
@@ -654,7 +654,7 @@ export const CASES: readonly StressCase[] = [
   },
   {
     name: "embeds",
-    builds: "n `embed` items between `say`s, with the files of `examples/embed-clip`, over 20 objects that stay.",
+    builds: "n `embed` items between `say`s, with the files of `fixtures/embed-clip`, over 20 objects that stay.",
     sizes: [10, 20, 40],
     order: { n: 1 },
     sceneBudget: 32 * MIB,

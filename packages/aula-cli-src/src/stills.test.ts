@@ -255,7 +255,7 @@ test(
   "the still frames computed by the CLI exclude the next move: its clock keeps the method lead",
   { timeout: 180_000 },
   async () => {
-    const bank = fileURLToPath(new URL("../../../examples/bank-funding-and-solvency", import.meta.url));
+    const bank = fileURLToPath(new URL("../../../fixtures/bank-funding-and-solvency", import.meta.url));
     const capabilities = Capabilities.create<FsCapability | LogCapability>({
       fs: testFs,
       log: lineLog([], null),

@@ -5,7 +5,7 @@
 // shows the pictures and plays the samples of `aula export` only while this is true.
 //
 // The test runs the narrator of the CLI (the same engine and phonemizer as the browser:
-// same-times.test.ts) on each cue of each project of examples/. For each chapter, the narration on
+// same-times.test.ts) on each cue of each project of fixtures/. For each chapter, the narration on
 // the clocks (`timeChapter`) must be the narration of the joined speeches (`joinChapter`). Each
 // other language (pt-BR #1429, es-419 #1418) gets one short cue on its own narrator: the full
 // pass is English, and what differs is the phonemizer and the model of the language.
@@ -51,14 +51,14 @@ const clockOf = (speech: Speech): Timing => ({
   ...(speech.spoken == null ? {} : { spoken: speech.spoken }),
 });
 
-test("the clock of each cue of examples/ is the clock of its speech", { timeout: 1_200_000 }, async () => {
+test("the clock of each cue of fixtures/ is the clock of its speech", { timeout: 1_200_000 }, async () => {
   const narrator = aulaVoice(capabilities, options, "en");
-  // The videos of examples/index.ts, drafts too.
+  // The videos of fixtures/index.ts, drafts too.
   const root = await loadIndex(
     capabilities,
     (url) => import(url),
     ROOT,
-    path.join(ROOT, "examples"),
+    path.join(ROOT, "fixtures"),
     [],
     [],
     undefined,

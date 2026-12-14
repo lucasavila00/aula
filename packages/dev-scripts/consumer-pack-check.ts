@@ -99,7 +99,7 @@ writeFileSync(
   ) + "\n",
 );
 mkdirSync(join(install, "pictures"));
-copyFileSync(join(ROOT, "examples/image-scene/pictures/photo.png"), join(install, "pictures/photo.png"));
+copyFileSync(join(ROOT, "fixtures/image-scene/pictures/photo.png"), join(install, "pictures/photo.png"));
 writeFileSync(
   join(install, "chapter.ts"),
   `import { AulaChapter, paragraph, say, show, m } from "@beff/aula";
