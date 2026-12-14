@@ -1,6 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "types": ["node"] },
-  "include": ["build.ts"],
+  "include": ["build.ts", "test"],
   "exclude": ["node_modules"]
 }
