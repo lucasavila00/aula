@@ -21,7 +21,7 @@ The fixtures are in [`fixtures`](../../fixtures): the small videos that the test
 
 | Chapter | Kit components and engine features |
 | --- | --- |
-| `a-bank-in-two-columns` | `BalanceSheet` and its moves, `Stream` (dots that flow along a pipe), `travel`, `figure`, `padlock`, `ruler`, and the `schematic units` note. |
+| `a-bank-in-two-columns` | `BalanceSheet` and its moves, `Stream` (dots that flow along a pipe), `travel`, `figure`, `padlock`, and `ruler`. |
 | `how-a-run-feeds-itself` | A feedback loop: withdrawals drain cash, a fire sale makes a loss, and equity absorbs it. `rope` ties depositors to their deposits with updaters. `actor` is an institution that acts on the picture. |
 | `insured-up-to-a-line` | `Slot`: insurance slots with a cap line, and contents that overflow above it. |
 | `who-absorbs-the-loss` | `Ladder`: the order of claims. `document` and `erased` show a contract and a written-down claim. |

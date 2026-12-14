@@ -22,7 +22,7 @@ Recurring objects:
 
 Colours: teal is text (say words and notes), amber is code that runs (move functions, callbacks), violet is the engine, green is narration audio, blue is a process or a host (Node, the server, the browser), red is an error. Grey is structure.
 
-Sizes are schematic. The spoken numbers are exact: one frame each half second, one second of narration wait.`,
+The spoken numbers are exact: one frame each half second, one second of narration wait.`,
   chapters: [
     timelineIsData,
     readWithoutRunning,

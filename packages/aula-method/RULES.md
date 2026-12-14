@@ -94,7 +94,7 @@ The storyboard is the `metaphor` and the `camera` of each chapter, the `storyboa
 3. **An element appears on the `say` that names it,** and stays long enough to be read: until a later move. [check: a text that leaves in the move that shows it]
 4. **Labels name things.** A label is not a conclusion.
 5. **The picture obeys its own arithmetic.** Sizes agree with the spoken numbers. Proportions stay the same from move to move. Countable groups match the stated counts. A part that the narration says does not change does not change in the geometry. [project: the invariants of its subject, in its kit]
-6. **Mark numbers that are only illustrative.** Mark a picture with sizes that are not data, for example with a "schematic units" note. Do not show invented numbers as data. Each size, step or ruler agrees with one of these: the narration speaks it, or it is marked schematic.
+6. **Every number on screen is data.** Show a number, a scale step or a ruler only when it is true and the narration speaks it. When the sizes of a picture are not data, show no numbers and no scale: let the shapes compare. Do not label a picture as schematic, illustrative or fictional.
 7. **Actors act.** An actor (a person, an institution, a force) pushes, cuts, routes, moves or pays an object of the picture. It is not a stamp on the picture.
 8. **Show a contrast as two pictures** that behave differently, side by side. Do not write "A ≠ B".
 9. **No leftovers.** An object that has done its job leaves fully. Half-faded ghosts, stray bars, old labels, and frozen mid-transit dots from a stopped stream confuse the next picture.

@@ -7,6 +7,6 @@ export default AulaVideo({
   music: false,
   title: say`Start Here`,
   theme,
-  storyboard: `A test fixture of a series: the first video of the section "Series" (fixtures/series/index.ts). Units are schematic.`,
+  storyboard: `A test fixture of a series: the first video of the section "Series" (fixtures/series/index.ts).`,
   chapters: [aDotAppears],
 });

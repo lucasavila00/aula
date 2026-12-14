@@ -112,7 +112,6 @@ export default AulaChapter({
     });
     const [left, right] = [sheet.x("a"), sheet.x("l")];
     const w = sheet.colW() / 2;
-    const schematic = kit.note("schematic units");
     const cs = m
       .Text("Credit Suisse", { fontSize: 22, color: kit.INK, weight: m.BOLD })
       .moveTo([left, sheet.top("a") + 0.4]);
@@ -195,7 +194,7 @@ export default AulaChapter({
       }),
       say`In mid-March twenty twenty-three, the host turned to Credit Suisse. He pointed out that`,
       show`the date tag and the bank name set; the balance sheet appears with a tall cash slice``25%`((s) => {
-        s.play(m.FadeIn(sheet), m.FadeIn(cs), m.FadeIn(date), m.FadeIn(schematic));
+        s.play(m.FadeIn(sheet), m.FadeIn(cs), m.FadeIn(date));
       }),
       say`a bank serving wealthy clients does not need a mass panic.`,
       show`the deposits block splits into a dozen thick slabs, each roped to a large depositor figure; a thin strip at the bottom ropes to a still crowd of small figures``25%`(

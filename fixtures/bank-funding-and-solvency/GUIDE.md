@@ -28,7 +28,6 @@ This rule adds to RULES.md, Pictures 5 (the picture obeys its own arithmetic).
 - If cash drains and nothing else moves, the picture says that equity decreased. If the narration says that equity does not change, the geometry shows no change.
 - A payment that includes repayment decreases the debt by exactly that part. Draw interest as a separate part of the payment.
 - Zero equity is a cap of zero height. A hole appears only below the liabilities line.
-- Block sizes are schematic units, with a `kit.note("schematic units")` (RULES.md, Pictures 6). Only the figures that the narration speaks are data.
 
 ## Named institutions
 

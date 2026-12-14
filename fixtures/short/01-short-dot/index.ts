@@ -7,6 +7,6 @@ export default AulaVideo({
   music: false,
   title: say`Short Dot`,
   theme,
-  storyboard: `A test fixture: the first video of the section "Short" (fixtures/short/index.ts). The web tests play it to its end with the real narrator and click "Next". Units are schematic.`,
+  storyboard: `A test fixture: the first video of the section "Short" (fixtures/short/index.ts). The web tests play it to its end with the real narrator and click "Next".`,
   chapters: [aDot],
 });
