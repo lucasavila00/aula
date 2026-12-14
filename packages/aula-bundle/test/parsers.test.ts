@@ -3,7 +3,7 @@
 // parses in all three spellings, and a present value parses as itself.
 import { expect, test } from "vitest";
 
-import { Parsers } from "./parsers.ts";
+import { Parsers } from "../src/parsers.ts";
 
 test("each optional field of a package.json parses absent, as null and as undefined", () => {
   const fields = ["name", "version", "exports", "module", "main", "workspaces"] as const;
