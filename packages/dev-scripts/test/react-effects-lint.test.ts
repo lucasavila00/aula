@@ -38,10 +38,10 @@ export const hooks = [useEffect, useLayoutEffect, useInsertionEffect, React.useE
 `;
 
 /** True when `value` is the JSON report of oxlint: its diagnostics. */
-const isReport = (value: unknown): value is { diagnostics: Diagnostic[] } =>
+const isReport = (value: unknown): value is { diagnostics: LintDiagnostic[] } =>
   typeof value === "object" && value != null && "diagnostics" in value && Array.isArray(value.diagnostics);
 
-interface Diagnostic {
+interface LintDiagnostic {
   code: string;
   message: string;
   help?: string | null | undefined;
