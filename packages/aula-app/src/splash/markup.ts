@@ -7,7 +7,8 @@
 // as it always does, so when the splash goes nothing moves. Its rows are one grid with a fixed row
 // height: the label column is as wide as the longest label of the language (labels never change
 // while the page loads), every detail starts at the same x, and its numbers are tabular, so a
-// text that changes moves no other.
+// text that changes moves no other. A failed load is the last state: its line wraps, so the reload
+// that it asks for always shows, and the bar and the rows, which say nothing more then, hide.
 //
 // splash.ts changes it while the page loads. The attributes it uses:
 // - `#splash[data-live]`: the page's script started (the splash is the page's, not the HTML's);
@@ -50,10 +51,11 @@ export const SPLASH_MARKUP = splashMarkup("en");
 export const SPLASH_STYLE = `
 #splash{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:var(--aula-page-bg);color:var(--aula-page-fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;opacity:1;visibility:visible}
 #splash[data-state="done"]{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease,visibility 0s linear .25s}
-#splash .splash-card{width:min(22rem,calc(100vw - 3rem))}
+#splash .splash-card{width:min(22rem,calc(100vw - 2rem))}
 #splash .splash-name{margin:0 0 1.25rem;font-size:.8rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--aula-page-fg-2)}
 #splash .splash-status{margin:0 0 .75rem;height:1.5rem;font-size:1.1rem;font-weight:600;line-height:1.5rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#splash[data-failed] .splash-status{color:var(--aula-error)}
+#splash[data-failed] .splash-status{height:auto;white-space:normal;color:var(--aula-error)}
+#splash[data-failed] .splash-bar,#splash[data-failed] .splash-stages{display:none}
 #splash .splash-bar{height:4px;margin-bottom:1.25rem;overflow:hidden;border-radius:2px;background:var(--aula-page-line)}
 #splash .splash-bar span{display:block;height:100%;width:100%;background:var(--aula-accent);transform-origin:left;transform:scaleX(var(--splash-progress,.02));transition:transform .3s ease}
 #splash .splash-stages{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:auto auto 1fr;grid-auto-rows:1.9rem;align-items:center;column-gap:.65rem}
