@@ -75,7 +75,7 @@ test("the size is at most 2 workers (#1517), and otherwise one for each CPU less
   expect(browserSize(8, 1)).toBe(1);
 });
 
-test("the Phonon workers are at most 2 (#1517), and otherwise at most 3 and cpus less 4, at least 1", () => {
+test("the Phonon workers are at most 2 (#1517), otherwise cpus less 4, at least 1", () => {
   expect(phononWorkers(1)).toBe(1);
   expect(phononWorkers(2)).toBe(1);
   expect(phononWorkers(3)).toBe(1);

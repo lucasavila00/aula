@@ -54,10 +54,10 @@ export const browserSize = (cpus: number | undefined | null, deviceMemory?: numb
     ),
   );
 
-/** The Phonon workers of the page for `cpus`: at most 2 (#1517), and otherwise at most 3 and
- * `cpus` less 4, at least 1 (the thread build takes 3 of them, each other worker one;
- * services.ts). */
-export const phononWorkers = (cpus: number): number => Math.min(2, Math.max(1, Math.min(3, cpus - 4)));
+/** The Phonon workers of the page for `cpus`: at most 2 (#1517), otherwise `cpus` less 4, at least 1.
+ * The first worker runs the thread build (3 threads, `phonon-runtime.ts`); each other worker runs
+ * one thread. */
+export const phononWorkers = (cpus: number): number => Math.min(2, Math.max(1, cpus - 4));
 
 /** The memory of one worker with the engine and aula-voice loaded, in bytes: as in the CLI. */
 const WORKER_MEMORY = 384 * 1024 * 1024;
