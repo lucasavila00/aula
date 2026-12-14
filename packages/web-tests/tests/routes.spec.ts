@@ -581,31 +581,86 @@ test("toggling the views away and back while its chapter is still drawing (#1386
   await expect(slides(page).locator("canvas")).toBeVisible();
 });
 
-test("walking across a chapter boundary records no main-thread longtask over 50 ms (#1324)", async ({ page }) => {
-  // Every longtask of the page, with its start, from before the first script: the walk
-  // below is then measured from its own start, not from the load. A browser with no
-  // longtask entries (Firefox, WebKit) records "unsupported" and the check passes by
-  // measuring nothing; Chromium measures the walk.
+test("walking across a chapter boundary moves no chapter bytes over the page's thread (#1324)", async ({ page }) => {
+  // The binary bytes of every message that the page's thread posts to a worker or a port, or
+  // gets from one: the byteLength of each ArrayBuffer and view in the message and in its transfer
+  // list. A chapter's scene and text scenes go from the build worker to the render worker over
+  // their own port (docs/agents/web.md, #1324): the page posts and gets only small messages, so a
+  // walk across a chapter boundary moves no bytes over its thread. Bytes do not stretch with the
+  // load of the machine, as a time does. The narrator swap (narrator-swap.ts) makes `Worker` of
+  // the window fixed, so the incoming messages are counted on the prototypes of the receivers.
   await page.addInitScript(() => {
-    const entries: { start: number; duration: number }[] = [];
-    // A browser that never records one (Firefox, WebKit) leaves this empty list.
-    sessionStorage.setItem("aula-longtasks", "[]");
-    try {
-      new PerformanceObserver((list) => {
-        for (const entry of list.getEntries()) entries.push({ start: entry.startTime, duration: entry.duration });
-        sessionStorage.setItem("aula-longtasks", JSON.stringify(entries));
-      }).observe({ type: "longtask", buffered: true });
-      // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- a browser with no longtask entries records "unsupported": the check then measures nothing there
-    } catch {
-      sessionStorage.setItem("aula-longtasks", "unsupported");
+    const tally = { counting: false, bytes: 0, messages: [] as string[] };
+    Object.defineProperty(window, "aulaBytes", { value: tally });
+    const bytesOf = (value: unknown, seen: Set<unknown>): number => {
+      if (value == null || typeof value !== "object" || seen.has(value)) return 0;
+      seen.add(value);
+      if (value instanceof ArrayBuffer) return value.byteLength;
+      if (typeof SharedArrayBuffer !== "undefined" && value instanceof SharedArrayBuffer) return value.byteLength;
+      if (ArrayBuffer.isView(value)) return value.byteLength;
+      if (value instanceof Map) return bytesOf([...value.keys(), ...value.values()], seen);
+      if (value instanceof Set) return bytesOf([...value], seen);
+      return Object.values(value).reduce((sum: number, inner) => sum + bytesOf(inner, seen), 0);
+    };
+    const count = (direction: string, message: unknown, transfer: unknown): void => {
+      if (!tally.counting) return;
+      const seen = new Set<unknown>();
+      const bytes = bytesOf(message, seen) + bytesOf(transfer, seen);
+      if (bytes === 0) return;
+      tally.bytes += bytes;
+      const kind = typeof message === "object" && message != null ? String(Reflect.get(message, "kind")) : typeof message;
+      tally.messages.push(`${direction} ${kind}: ${String(bytes)} B`);
+    };
+    const seenEvents = new WeakSet<Event>();
+    const incoming = (event: Event): void => {
+      if (seenEvents.has(event) || !(event instanceof MessageEvent)) return;
+      seenEvents.add(event);
+      count("in", event.data, null);
+    };
+    for (const target of [Worker.prototype, MessagePort.prototype]) {
+      const post: unknown = Reflect.get(target, "postMessage");
+      if (typeof post !== "function") continue;
+      Object.defineProperty(target, "postMessage", {
+        value: function postMessage(this: Worker | MessagePort, message: unknown, transfer: unknown) {
+          count("out", message, transfer);
+          Reflect.apply(post, this, [message, transfer]);
+        },
+      });
+      const add: EventTarget["addEventListener"] = EventTarget.prototype.addEventListener;
+      Object.defineProperty(target, "addEventListener", {
+        value: function addEventListener(
+          this: EventTarget,
+          type: string,
+          listener: EventListenerOrEventListenerObject | null | undefined,
+          options: boolean | AddEventListenerOptions | null | undefined,
+        ) {
+          if (type === "message") Reflect.apply(add, this, [type, incoming, options]);
+          Reflect.apply(add, this, [type, listener, options]);
+        },
+      });
+      const handler = Object.getOwnPropertyDescriptor(target, "onmessage");
+      const setHandler = handler?.set;
+      if (handler && setHandler)
+        Object.defineProperty(target, "onmessage", {
+          ...handler,
+          set(this: EventTarget, listener: ((event: MessageEvent) => void) | null | undefined) {
+            setHandler.call(
+              this,
+              listener == null
+                ? null
+                : (event: MessageEvent) => {
+                    incoming(event);
+                    listener.call(this, event);
+                  },
+            );
+          },
+        });
     }
   });
   await page.goto("start-here/slides/#c0");
   await settled(page, "c0");
-  const walkStart = await page.evaluate(() => {
-    const now = window.performance.now();
-    sessionStorage.setItem("aula-walk-start", String(now));
-    return now;
+  await page.evaluate(() => {
+    Reflect.set(Reflect.get(window, "aulaBytes"), "counting", true);
   });
   // Across the boundary and back, by the buttons and the keys.
   await slides(page).getByRole("button", { name: "Next slide" }).click();
@@ -620,21 +675,10 @@ test("walking across a chapter boundary records no main-thread longtask over 50 
   await settled(page, "c0");
   await page.keyboard.press("End");
   await settled(page, "c1p1");
-  const result = await page.evaluate(() => ({
-    start: Number(sessionStorage.getItem("aula-walk-start") ?? "0"),
-    entries: sessionStorage.getItem("aula-longtasks") ?? "",
-  }));
-  expect(result.start).toBe(walkStart);
-  if (result.entries !== "unsupported") {
-    const parsed: unknown = JSON.parse(result.entries);
-    const entries = (Array.isArray(parsed) ? parsed : []).flatMap((one) => {
-      if (typeof one !== "object" || one == null) return [];
-      const start = Reflect.get(one, "start");
-      const duration = Reflect.get(one, "duration");
-      return typeof start === "number" && typeof duration === "number" ? [{ start, duration }] : [];
-    });
-    const walked = entries.filter((entry) => entry.start >= result.start);
-    const longest = walked.reduce((max, entry) => Math.max(max, entry.duration), 0);
-    expect(longest).toBeLessThanOrEqual(50);
-  }
+  const moved = await page.evaluate(() => {
+    const tally: { counting: boolean; bytes: number; messages: string[] } = Reflect.get(window, "aulaBytes");
+    tally.counting = false;
+    return { bytes: tally.bytes, messages: tally.messages };
+  });
+  expect(moved).toEqual({ bytes: 0, messages: [] });
 });
