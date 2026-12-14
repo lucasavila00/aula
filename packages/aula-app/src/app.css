@@ -702,25 +702,17 @@
     height: 24px;
     fill: currentColor;
   }
-  /* The aula link (#1253): the word and a "?" icon, as high as a button. Below 420 px with a
-   * mouse, the play button shows and the row has no room for it: it hides. */
+  /* The aula link (#1253): aula's mark alone (#1532), the size and colour of the other icons, in
+   * a box as big as a button. Below 420 px with a mouse, the play button shows and the row has no
+   * room for it: it hides. */
   .controls .aula-link {
     flex: none;
-    display: flex;
-    align-items: center;
-    gap: var(--aula-space-1);
-    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    width: var(--aula-control);
     height: var(--aula-control);
-    padding: 0 var(--aula-space-2);
     border-radius: var(--aula-radius-m);
     color: inherit;
-    font-size: 15px;
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .controls .aula-link svg {
-    width: 16px;
-    height: 16px;
   }
   @media (hover: hover) {
     .controls .aula-link:hover {

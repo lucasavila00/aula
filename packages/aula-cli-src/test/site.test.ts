@@ -32,6 +32,7 @@ import {
 } from "@beff/aula-video";
 import { inputsOf, loadIndex, type FsCapability } from "@beff/aula-video/node";
 import { ASSET_EXTENSIONS } from "@beff/aula-core/asset";
+import { faviconHref } from "@beff/aula-core/mark";
 import { recommendedVoice, renderChapter, resolveVideos } from "@beff/aula-core";
 import { type Host, loadEngine, loadTex } from "@beff/aula-core/run";
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
@@ -216,6 +217,18 @@ test(
     expect(lines.at(-1)).toEqual(expect.stringMatching(/^.+: 2 videos, \d+ files, \d+ kB$/));
   },
 );
+
+test("every page of the site has aula's mark as its favicon, derived from its one source (#1532)", async () => {
+  const { out } = await builtSeries();
+  const source = await fs.readFile(fileURLToPath(import.meta.resolve("@beff/aula-core/mark.svg")), "utf8");
+  const icon = /<link rel="icon" type="image\/svg\+xml" href="([^"]+)"/;
+  const pages = ["index.html", "start-here/index.html", "next-steps/index.html"];
+  const hrefs = await Promise.all(
+    pages.map(async (page) => [page, icon.exec(await fs.readFile(path.join(out, page), "utf8"))?.[1]]),
+  );
+  expect(hrefs).toEqual(pages.map((page) => [page, faviconHref(source)]));
+  expect(decodeURIComponent(faviconHref(source).slice("data:image/svg+xml,".length))).toBe(source.trim());
+});
 
 // It builds the site of fixtures/series with a base path (esbuild and the engine): more than the
 // default 5 seconds on a CI runner.

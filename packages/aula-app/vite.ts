@@ -33,7 +33,8 @@ import type { Plugin, UserConfig } from "vite";
 
 import { buildTag } from "./src/build-tag.ts";
 import { voiceScript } from "./src/narrator/early.ts";
-import { SPLASH_MARKUP, SPLASH_SCRIPT, SPLASH_STYLE } from "./src/splash/markup.ts";
+import { SPLASH_SCRIPT, SPLASH_STYLE, splashMarkup } from "./src/splash/markup.ts";
+import { faviconHref } from "@beff/aula-core/mark";
 import { PAGE_STYLE } from "@beff/aula-core/page-tokens";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
@@ -91,10 +92,13 @@ const VOICE_BY_LANGUAGE = Object.fromEntries(
     }),
 );
 
+/** The source of aula's mark (#1532): the favicon and the splash derive their forms from it. */
+const MARK = readFileSync(createRequire(import.meta.url).resolve("@beff/aula-core/mark.svg"), "utf8");
+
 /** The loading splash (src/splash/): its style, its error script and its markup go into the
  * page's HTML, so it paints on the first response, before the script bundle. With them go the
- * page's hosts (src/hosts.ts) and the request for the weight file (src/narrator/early.ts), which
- * starts in parallel with the bundle. */
+ * page's favicon (aula's mark), the page's hosts (src/hosts.ts) and the request for the weight
+ * file (src/narrator/early.ts), which starts in parallel with the bundle. */
 function splash(): Plugin {
   return {
     name: "aula-splash",
@@ -115,7 +119,8 @@ function splash(): Plugin {
       // SPLASH_STYLE (and, later, app.css, which does not declare them again) uses them.
       { tag: "style", children: PAGE_STYLE, injectTo: "head-prepend" },
       { tag: "style", children: SPLASH_STYLE, injectTo: "head-prepend" },
-      { tag: "div", attrs: { id: "splash" }, children: SPLASH_MARKUP, injectTo: "body-prepend" },
+      { tag: "link", attrs: { rel: "icon", type: "image/svg+xml", href: faviconHref(MARK) }, injectTo: "head" },
+      { tag: "div", attrs: { id: "splash" }, children: splashMarkup("en", MARK), injectTo: "body-prepend" },
     ],
   };
 }
