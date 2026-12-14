@@ -1,0 +1,83 @@
+import { test } from "../test.ts";
+import { expect } from "@playwright/test";
+import { SPLASH_STYLE, splashMarkup } from "../../aula-app/src/splash/markup.ts";
+import { megabytes } from "../../aula-core/src/media.ts";
+import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
+import { fill, uiStrings } from "../../aula-video/src/index.ts";
+
+// The rows of the loading splash in each language (#1527): the label column is as wide as the
+// longest label of the language, every detail starts at the same x, and no label or detail is cut,
+// at a phone width and at a desktop width. The splash is the HTML and CSS of the build alone, so
+// the page here is that markup and nothing else (no server, no script).
+
+test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
+
+const LANGUAGES = ["en", "pt-BR", "es-419"];
+const WIDTHS = [360, 1280];
+
+for (const language of LANGUAGES) {
+  for (const width of WIDTHS) {
+    test(`splash rows of ${language} at ${width}px: labels fit their column, details line up and are not cut`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 700 });
+      await page.setContent(
+        `<!doctype html><html><head><style>body{margin:0}${SPLASH_STYLE}</style></head><body><div id="splash">${splashMarkup(language)}</div></body></html>`,
+      );
+      // The longest detail that the rows show, in every row: the download of the voice's real
+      // weight file, with three digits of each number (as model.ts writes it).
+      const total = AULA_VOICE_WEIGHTS.bytes;
+      const longest = fill(uiStrings(language).splash.downloadingOf, {
+        received: megabytes(total - 0.1 * 1024 * 1024),
+        total: megabytes(total),
+      });
+      await page.locator("#splash .splash-detail").evaluateAll((details, text) => {
+        for (const detail of details) detail.textContent = text;
+      }, longest);
+
+      const rows = await page.locator("#splash li").evaluateAll((items) =>
+        items.map((item) => {
+          const label = item.querySelector(".splash-label")!;
+          const detail = item.querySelector(".splash-detail")!;
+          const l = label.getBoundingClientRect();
+          const d = detail.getBoundingClientRect();
+          return {
+            label: label.textContent,
+            labelCut: label.scrollWidth > label.clientWidth,
+            detailCut: detail.scrollWidth > detail.clientWidth,
+            labelRight: l.right,
+            detailLeft: d.left,
+          };
+        }),
+      );
+      expect(rows).toHaveLength(4);
+      for (const row of rows) {
+        expect(row.labelCut, `label ${row.label} is cut`).toBe(false);
+        expect(row.detailCut, `detail of ${row.label} is cut: "${longest}"`).toBe(false);
+        expect(row.labelRight, `label ${row.label} runs into its detail`).toBeLessThanOrEqual(row.detailLeft);
+      }
+      expect(new Set(rows.map((row) => Math.round(row.detailLeft))).size, "details start at one x").toBe(1);
+    });
+  }
+}
+
+// A script of the page that did not load: the line says so in full (it asks for a reload), at a
+// phone width, and the bar and the rows hide.
+for (const language of LANGUAGES) {
+  test(`failed splash of ${language} at 360px: the whole line shows, with no bar and no rows`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 700 });
+    await page.setContent(
+      `<!doctype html><html><head><style>body{margin:0}${SPLASH_STYLE}</style></head><body><div id="splash" data-failed>${splashMarkup(language)}</div></body></html>`,
+    );
+    const line = page.locator("#splash .splash-status");
+    await line.evaluate((element, text) => {
+      element.textContent = text;
+    }, uiStrings(language).splash.appDidNotLoad);
+    const cut = await line.evaluate(
+      (element) => element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight,
+    );
+    expect(cut, "the failed line is cut").toBe(false);
+    await expect(page.locator("#splash .splash-bar")).toBeHidden();
+    await expect(page.locator("#splash .splash-stages")).toBeHidden();
+  });
+}

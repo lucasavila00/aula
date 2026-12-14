@@ -122,6 +122,11 @@ jobs:
       - name: Bundle check
         run: pnpm check:bundles
         timeout-minutes: 2
+      # The static build of the Storybook of the web app (packages/aula-storybook): a story that
+      # does not build fails here.
+      - name: Storybook build
+        run: pnpm build-storybook
+        timeout-minutes: 2
       # Every chapter of every published project and fixture runs, with every check and no frames.
       # `aula check` on a series skips draft: true; check a draft with --include-drafts.
       - run: |
