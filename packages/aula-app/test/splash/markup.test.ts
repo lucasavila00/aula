@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 
 import { expect, test } from "vitest";
 
-import { SPLASH_STYLE } from "../../src/splash/markup.ts";
+import { keepChoice, type SettingStore, siteStore, viewer } from "../../src/settings.ts";
+import { SPLASH_SCRIPT, SPLASH_STYLE } from "../../src/splash/markup.ts";
 import { PAGE_STYLE, PAGE_TOKENS } from "@beff/aula-core/page-tokens";
 
 /** The channels of a colour "#rrggbb", from 0 to 255. */
@@ -62,4 +64,50 @@ test("app.css does not declare the page tokens again (#1270)", () => {
   expect(css).not.toMatch(/--aula-error:\s*#[0-9a-fA-F]/);
   // The old splash greys have no copy left in the app.
   expect(css).not.toContain("#6e6e73");
+});
+
+/** The mode that the splash script sets on a page whose base URL is `baseURI`, with the origin's
+ * `localStorage` `store`, in a browser whose own mode is light. */
+const splashMode = (store: SettingStore, baseURI: string): string | null | undefined => {
+  let mode: string | null | undefined;
+  runInNewContext(SPLASH_SCRIPT, {
+    URL,
+    localStorage: store,
+    matchMedia: () => ({ matches: false }),
+    addEventListener: () => undefined,
+    document: {
+      baseURI,
+      documentElement: {
+        setAttribute: (name: string, value: string) => {
+          if (name === "data-mode") mode = value;
+        },
+      },
+    },
+  });
+  return mode;
+};
+
+test("the splash script reads the mode under the key of the page's site, the key the app keeps it under (#1528)", () => {
+  const entries = new Map<string, string>();
+  const origin: SettingStore = {
+    getItem: (key) => {
+      const value = entries.get(key);
+      return value == null ? null : value;
+    },
+    setItem: (key, value) => {
+      entries.set(key, value);
+    },
+    removeItem: (key) => {
+      entries.delete(key);
+    },
+  };
+  keepChoice(siteStore(origin, "https://example.com/aula/en/"), "mode", viewer("dark"));
+  expect(splashMode(origin, "https://example.com/aula/en/")).toBe("dark");
+  expect(splashMode(origin, "https://example.com/aula/en/index.html")).toBe("dark");
+  // Another site of the origin: the browser's mode.
+  expect(splashMode(origin, "https://example.com/aula/pt-br/")).toBe("light");
+  // The old key, with no path before it, is not read.
+  entries.clear();
+  entries.set("aula.mode", '{"mode":"dark"}');
+  expect(splashMode(origin, "https://example.com/aula/en/")).toBe("light");
 });

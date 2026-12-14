@@ -1,14 +1,15 @@
 // The player's settings that the browser keeps (#1024, #1158): one key for each setting in the
-// origin's `localStorage`, so a setting holds for each video of the site. The sites of every
-// language share one origin: the narrator, which depends on the language, has one key for each
-// language of a root (#1528); the other settings have one key for every language. Each setting is one of two
+// origin's `localStorage`, so a setting holds for each video of the site. Every site of an origin
+// (the site of each language, at `/aula/en/`, `/aula/pt-br/`, …) keeps its own settings (#1528): the
+// app reads and writes them only through `siteStore`, which puts the path of the site's root before
+// each key. Each setting is one of two
 // choices (`Choice`): the video's value, with no key, or the viewer's value, with a key. The video's
 // value comes from the theme of the video (`VideoTheme`); a setting with no field in the theme (the
 // speed, the mark of the spoken word, the mix of the music) has its hard-wired default as the video's value. The app reads each key once, before the
 // first build, and writes it when the viewer changes the setting: a pick keeps a key, and the reset
 // ("Auto: the video's value") removes it. A kept value that is not valid here (bad JSON, a shape
 // that its Beff parser rejects, for example from a newer version, or a voice id that is not in
-// `NARRATORS` or does not speak the language of the root) is ignored: the setting is the video's value, and the key stays, so a newer player
+// `NARRATORS` or that does not speak the language of the root) is ignored: the setting is the video's value, and the key stays, so a newer player
 // still finds its value. An error of the storage goes up: nothing here catches it.
 
 import { isVoice, type Mode, speaks, type NarrationLanguage, type Theme, type Voice } from "@beff/aula-core";
@@ -19,6 +20,22 @@ import { type CaptionColors, type CaptionSize, type KeptCaptions, Parsers } from
 
 /** The browser's storage of the settings: the page's `localStorage`. */
 export type SettingStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+/** The key in the origin's `localStorage` of the setting key `key` on the site of the page whose
+ * base URL is `baseURI`: the path of the site's root, then `key` (`/aula/en/aula.mode`). Two sites
+ * of one origin never share a key (#1528). The splash script of the page writes this function's
+ * source into the page (src/splash/markup.ts), so it names nothing outside its body. */
+export function siteKey(baseURI: string, key: string): string {
+  return new URL("./", baseURI).pathname + key;
+}
+
+/** `store` for the site of the page whose base URL is `baseURI` (`siteKey`): the one store of the
+ * settings that the app uses. Take `baseURI` when the page opens, before the URL changes. */
+export const siteStore = (store: SettingStore, baseURI: string): SettingStore => ({
+  getItem: (key) => store.getItem(siteKey(baseURI, key)),
+  setItem: (key, value) => store.setItem(siteKey(baseURI, key), value),
+  removeItem: (key) => store.removeItem(siteKey(baseURI, key)),
+});
 
 /** The choice of a setting: the video's value (no key), or the viewer's value (a key). */
 export type Choice<T> = { _tag: "video" } | { _tag: "viewer"; value: T };
@@ -37,9 +54,9 @@ export interface Setting<T> {
   default: T;
   /** The kept shape of the viewer's value `value`. */
   keep(value: T): unknown;
-  /** The choice of a kept value: the viewer's value, the video's value (a kept shape that says so,
-   * as `{ _tag: "recommended" }` of the narrator), or not valid here. */
-  parse(value: unknown): { success: true; data: Choice<T> } | { success: false };
+  /** The choice of a kept value on a root in `language`: the viewer's value, the video's value (a
+   * kept shape that says so, as `{ _tag: "recommended" }` of the narrator), or not valid here. */
+  parse(value: unknown, language: NarrationLanguage): { success: true; data: Choice<T> } | { success: false };
 }
 
 /** The speeds of the player, in the order of the menu (#1151): the video plays this many times
@@ -88,7 +105,7 @@ export interface VideoTheme {
   background: Theme["picture"]["background"];
 }
 
-/** The key of the player's Appearance setting in `localStorage`: `{ "mode": "dark" }` (#1214). */
+/** The key of the player's Appearance setting (`siteKey`): `{ "mode": "dark" }` (#1214). */
 const MODE_KEY = "aula.mode";
 
 /** The kept shape of a viewer's value that is the value itself (the captions, the speed). */
@@ -112,40 +129,19 @@ const times =
     return valid ? parsed : { success: false };
   };
 
-/** The voice of a video whose theme names none, and before the build loads the video. */
-const DEFAULT_NARRATOR: Voice = "aula/aula";
-
-/** The narrator setting of the roots in `language` (#1528): its own key, and a kept voice that does
- * not speak `language` is not valid here. */
-export const narratorSetting = (language: NarrationLanguage): Setting<Voice> => ({
-  key: `aula.narrator.${language}`,
-  default: DEFAULT_NARRATOR,
-  keep: (narrator) => ({ _tag: "picked", narrator }),
-  parse: (value) => {
-    const parsed = Parsers.NarratorSetting.safeParse(value);
-    if (!parsed.success) return { success: false };
-    const kept = parsed.data;
-    if (kept._tag === "recommended") return { success: true, data: VIDEO };
-    const { narrator } = kept;
-    return isVoice(narrator) && speaks(narrator, language)
-      ? { success: true, data: viewer(narrator) }
-      : { success: false };
-  },
-});
-
-/** The settings of the player but the narrator (`narratorSetting`, one for each language).
+/** The settings of the player.
  *
  * The kept shapes are a public contract: they stay in the browsers of viewers across versions. A
  * change never gives an old key a new meaning. A new field is optional, and its absence means the
  * old behaviour; a new shape gets a new key (for example `aula.captions.v2`), and the old key is
  * then not read. A value that this player cannot parse (a newer `_tag`, a newer shape) is ignored and
- * kept: its key changes only when the viewer changes that setting.
+ * kept: its key changes only when the viewer changes that setting. Each key is the key of the
+ * setting on the page's site (`siteKey`): `aula.mode` is `/aula/en/aula.mode` on the site at
+ * `/aula/en/`. The keys with no path before them (before #1528) are not read.
  *
- * - `aula.narrator.<language>` (`aula.narrator.en`, `aula.narrator.pt-BR`, `aula.narrator.es-419`):
- *   `{ "_tag": "picked", "narrator": "phonon/hugh" }` (#1040, #1528), the pick of the roots of that
- *   language (`narratorSetting`). The id of a voice that is not in `NARRATORS`, or that does not
- *   speak the language, is not valid here. `{ "_tag": "recommended" }` is the video's value.
- *   `aula.narrator`, the one key of every language before #1528, is no longer read.
+ * - `aula.narrator`: `{ "_tag": "picked", "narrator": "phonon/hugh" }` (#1040). The id of a voice
+ *   that is not in `NARRATORS`, or that does not speak the language of the root (another root
+ *   that `aula web` served at the same origin and path), is not valid here. `{ "_tag": "recommended" }` is the video's value.
  * - `aula.captions`: `{ "on": false, "size": "large" }`.
  * - `aula.captions.colors`: `{ "colors": "yellow-on-dark" }` (#1159).
  * - `aula.captions.position` is no longer read (#1356): a stored value is ignored, and the
@@ -159,7 +155,22 @@ export const narratorSetting = (language: NarrationLanguage): Setting<Voice> => 
  *   "holdSeconds": 4, "duckLeadSeconds": 1, "releaseDelaySeconds": 0.5, "duckReleaseSeconds": 5 }`
  *   (#1115). A time under 0 is not valid here.
  * - `aula.mode`: `{ "mode": "dark" }` (#1214). No key is Auto: the browser's mode. */
-export const SETTINGS: { [K in Exclude<SettingName, "narrator">]: Setting<SettingValues[K]> } = {
+export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
+  narrator: {
+    key: "aula.narrator",
+    default: "aula/aula",
+    keep: (narrator) => ({ _tag: "picked", narrator }),
+    parse: (value, language) => {
+      const parsed = Parsers.NarratorSetting.safeParse(value);
+      if (!parsed.success) return { success: false };
+      const kept = parsed.data;
+      if (kept._tag === "recommended") return { success: true, data: VIDEO };
+      const { narrator } = kept;
+      return isVoice(narrator) && speaks(narrator, language)
+        ? { success: true, data: viewer(narrator) }
+        : { success: false };
+    },
+  },
   captions: {
     key: "aula.captions",
     default: { on: true, size: "medium" },
@@ -371,7 +382,7 @@ export const MENU_OPTIONS = {
  * speed and the mix, and each setting before the build loads the video). The mode's is `scheme`,
  * the browser's mode (Auto). */
 export const videoValues = (theme: VideoTheme | null | undefined, scheme: Mode): SettingValues => ({
-  narrator: theme?.narrator ?? DEFAULT_NARRATOR,
+  narrator: theme?.narrator ?? SETTINGS.narrator.default,
   captions: theme ? { on: theme.captions.on, size: theme.captions.size } : SETTINGS.captions.default,
   captionColors: theme?.captions.colors ?? SETTINGS.captionColors.default,
   captionWords: SETTINGS.captionWords.default,
@@ -396,31 +407,25 @@ function json(text: string): unknown {
   }
 }
 
-/** The kept choice of `setting`: the video's value when it has no key, or when its kept value is
- * not valid here (and then its key stays). */
-export function readSetting<T>(store: SettingStore, setting: Setting<T>): Choice<T> {
+/** The kept choice of `setting` on a root in `language`: the video's value when it has no key, or
+ * when its kept value is not valid here (and then its key stays). */
+export function readSetting<T>(store: SettingStore, setting: Setting<T>, language: NarrationLanguage): Choice<T> {
   const text = store.getItem(setting.key);
   if (text == null) return VIDEO;
-  const parsed = setting.parse(json(text));
+  const parsed = setting.parse(json(text), language);
   return parsed.success ? parsed.data : VIDEO;
 }
 
-/** Each setting of the roots in `language`. */
-const settingsOf = (language: NarrationLanguage): { [K in SettingName]: Setting<SettingValues[K]> } => ({
-  narrator: narratorSetting(language),
-  ...SETTINGS,
-});
-
-/** The kept choice of each setting of a root in `language`. */
+/** The kept choice of each setting on a root in `language`. */
 export const readSettings = (store: SettingStore, language: NarrationLanguage): Choices => ({
-  narrator: readSetting(store, narratorSetting(language)),
-  captions: readSetting(store, SETTINGS.captions),
-  captionColors: readSetting(store, SETTINGS.captionColors),
-  captionWords: readSetting(store, SETTINGS.captionWords),
-  speed: readSetting(store, SETTINGS.speed),
-  pauses: readSetting(store, SETTINGS.pauses),
-  mix: readSetting(store, SETTINGS.mix),
-  mode: readSetting(store, SETTINGS.mode),
+  narrator: readSetting(store, SETTINGS.narrator, language),
+  captions: readSetting(store, SETTINGS.captions, language),
+  captionColors: readSetting(store, SETTINGS.captionColors, language),
+  captionWords: readSetting(store, SETTINGS.captionWords, language),
+  speed: readSetting(store, SETTINGS.speed, language),
+  pauses: readSetting(store, SETTINGS.pauses, language),
+  mix: readSetting(store, SETTINGS.mix, language),
+  mode: readSetting(store, SETTINGS.mode, language),
 });
 
 /** Keeps `choice` for `setting`: the video's value removes the key, and the viewer's value writes
@@ -430,12 +435,7 @@ export function writeSetting<T>(store: SettingStore, setting: Setting<T>, choice
   else store.setItem(setting.key, JSON.stringify(setting.keep(choice.value)));
 }
 
-/** Keeps `choice` for the setting `name` of a root in `language`. */
-export const keepChoice = <K extends SettingName>(
-  store: SettingStore,
-  language: NarrationLanguage,
-  name: K,
-  choice: Choices[K],
-): void => {
-  writeSetting(store, settingsOf(language)[name], choice);
+/** Keeps `choice` for the setting `name`. */
+export const keepChoice = <K extends SettingName>(store: SettingStore, name: K, choice: Choices[K]): void => {
+  writeSetting(store, SETTINGS[name], choice);
 };

@@ -15,6 +15,7 @@
 // - `li[data-stage][data-mode]`: a row, and `waiting`, `loading` or `done`.
 
 import { RELOAD_MARK } from "../isolation/register.ts";
+import { SETTINGS, siteKey } from "../settings.ts";
 import { uiStrings } from "@beff/aula-video";
 
 /** The inside of `#splash`, in the language `language` of its root (#1459): the build writes the
@@ -68,7 +69,8 @@ export const SPLASH_STYLE = `
 
 /** A classic inline script for the head, run before anything else. It sets the mode of the page
  * (`data-mode` of the root, #1214) before the first paint, so a dark page has no white flash: the
- * viewer's kept mode (`aula.mode`, as `SETTINGS.mode` of src/settings.ts reads it), else the
+ * viewer's kept mode (`SETTINGS.mode` of src/settings.ts, under the key of the page's site:
+ * `siteKey`, whose source this script carries, as `siteStore` reads it), else the
  * browser's. This read is display-only: it cannot import the app's Beff parsers, and it decides
  * nothing trusted — `SETTINGS.mode` re-reads the same key with `Parsers.KeptMode`
  * (src/parsers.ts) when the app starts, and an invalid kept value falls back there as it does
@@ -79,7 +81,7 @@ export const SPLASH_STYLE = `
  * inline and classic, because the page's own script is the file that can be missing. */
 /** The inline script above, in the language `language` of its root (#1459). */
 export function splashScript(language: string): string {
-  return `(function(){var m;try{m=JSON.parse(localStorage.getItem("aula.mode")).mode}catch(e){}if(m!=="light"&&m!=="dark")m=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-mode",m)})();addEventListener("error",function(){var s=document.getElementById("splash");if(!s||s.hasAttribute("data-live")||document.documentElement.hasAttribute("${RELOAD_MARK}"))return;s.setAttribute("data-failed","");var t=s.querySelector(".splash-status");if(t)t.textContent=${JSON.stringify(uiStrings(language).splash.appDidNotLoad)}},true);`;
+  return `(function(){var m;try{m=JSON.parse(localStorage.getItem((${siteKey.toString()})(document.baseURI,${JSON.stringify(SETTINGS.mode.key)}))).mode}catch(e){}if(m!=="light"&&m!=="dark")m=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-mode",m)})();addEventListener("error",function(){var s=document.getElementById("splash");if(!s||s.hasAttribute("data-live")||document.documentElement.hasAttribute("${RELOAD_MARK}"))return;s.setAttribute("data-failed","");var t=s.querySelector(".splash-status");if(t)t.textContent=${JSON.stringify(uiStrings(language).splash.appDidNotLoad)}},true);`;
 }
 
 /** The inline script of the page the build makes: English, as every page was. */

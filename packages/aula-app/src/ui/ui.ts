@@ -33,7 +33,7 @@ export function createUi(dom: UiDom, edge: UiEdge, state: UiState, strings: UiSt
     const shown = store.state;
     switch (effect.kind) {
       case "keep":
-        keepChoice(edge.settings, shown.language, effect.setting, shown.settings[effect.setting]);
+        keepChoice(edge.settings, effect.setting, shown.settings[effect.setting]);
         return;
       case "speed":
         edge.useSpeed(setting(shown, "speed"));

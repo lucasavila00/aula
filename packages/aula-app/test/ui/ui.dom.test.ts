@@ -11,7 +11,7 @@ import { fakePlayer } from "../fixtures/page.ts";
 import { AULA_URL, markup } from "../../src/markup.ts";
 import { ShellContext } from "../../src/pages/context.ts";
 import { PlayerDialogs } from "../../src/pages/settings.tsx";
-import { narratorSetting, readSettings, SETTINGS, type SettingStore, type VideoTheme } from "../../src/settings.ts";
+import { readSettings, SETTINGS, type SettingStore, type VideoTheme } from "../../src/settings.ts";
 import { videoSlides } from "../../src/slides.ts";
 import { Page } from "../../src/view.ts";
 import type { LockWindow } from "../../src/fill-screen.ts";
@@ -410,7 +410,7 @@ test("a pick keeps the voice; a new page on the same store builds with it, and s
   open(fake, null);
   voiceRow("aula-voice (female)").click();
   menuItem("size:small").click();
-  expect(JSON.parse(store.entries.get(narratorSetting("en").key) ?? "null")).toEqual({
+  expect(JSON.parse(store.entries.get(SETTINGS.narrator.key) ?? "null")).toEqual({
     _tag: "picked",
     narrator: "aula/aula",
   });
@@ -434,7 +434,7 @@ test("a pick keeps the voice; a new page on the same store builds with it, and s
 
 test("a pick whose download fails asks the app to crash with what failed: no toast, and no fallback voice", async () => {
   const store = memory();
-  store.setItem(narratorSetting("en").key, '{"_tag":"picked","narrator":"aula/aula"}');
+  store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"aula/aula"}');
   const fake = fakeEdge(store);
   const { calls, downloads, timers } = fake;
   open(fake, null);
@@ -448,7 +448,7 @@ test("a pick whose download fails asks the app to crash with what failed: no toa
     "expect null",
     "crash The voice Hugh did not load: abc/voice.bin: HTTP 404",
   ]);
-  expect(store.entries.get(narratorSetting("en").key)).toBe('{"_tag":"picked","narrator":"aula/aula"}');
+  expect(store.entries.get(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"aula/aula"}');
   expect(timers.map(({ ms }) => ms)).toEqual([]);
 });
 
@@ -495,10 +495,10 @@ test("'Cancel' of a pick stops its download; its later end changes nothing", asy
 
 test("a kept Phonon voice stays: no toast, its key stays, and the menu has a Narrator row", () => {
   const store = memory();
-  store.setItem(narratorSetting("en").key, '{"_tag":"picked","narrator":"phonon/hugh"}');
+  store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"phonon/hugh"}');
   const ui = open(fakeEdge(store), null);
   expect(toast()).toBe("");
-  expect(store.entries.get(narratorSetting("en").key)).toBe('{"_tag":"picked","narrator":"phonon/hugh"}');
+  expect(store.entries.get(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"phonon/hugh"}');
   expect(voiceChoice(ui.state).picked).toBe("phonon/hugh");
   expect(document.body.querySelector<HTMLElement>("[data-open=narrator]")?.hidden).toBe(false);
   expect(currentVoice()).toBe("Hugh (male)");
@@ -506,19 +506,19 @@ test("a kept Phonon voice stays: no toast, its key stays, and the menu has a Nar
 
 test("a kept aula-voice beside a video that recommends Maeve: no toast, the banner shows, and the key stays", () => {
   const store = memory();
-  store.setItem(narratorSetting("en").key, '{"_tag":"picked","narrator":"aula/aula"}');
+  store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"aula/aula"}');
   const ui = open(fakeEdge(store), null);
   ui.send({ type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") });
   expect(toast()).toBe("");
   expect(document.body.querySelector<HTMLElement>(".recommend")?.hidden).toBe(false);
-  expect(store.entries.get(narratorSetting("en").key)).toBe('{"_tag":"picked","narrator":"aula/aula"}');
+  expect(store.entries.get(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"aula/aula"}');
 });
 
 test("kept values that do not parse here: each setting is its default, with no toast, and the keys stay", () => {
   const store = memory();
   const values = ['{"_tag":"mixed","voices":["hugh"]}', '{"_tag":"picked","narrator":"phonon/nobody"}'];
   for (const value of values) {
-    store.setItem(narratorSetting("en").key, value);
+    store.setItem(SETTINGS.narrator.key, value);
     store.setItem(SETTINGS.captions.key, '{"on":false,"size":"huge"}');
     const ui = open(fakeEdge(store), null);
     ui.send({ type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") });
@@ -527,20 +527,20 @@ test("kept values that do not parse here: each setting is its default, with no t
     expect(toast()).toBe("");
     expect(currentVoice()).toBe("Use recommended (Maeve)");
     expect(document.body.querySelector<HTMLElement>(".recommend")?.hidden).toBe(true);
-    expect(store.entries.get(narratorSetting("en").key)).toBe(value);
+    expect(store.entries.get(SETTINGS.narrator.key)).toBe(value);
     expect(store.entries.get(SETTINGS.captions.key)).toBe('{"on":false,"size":"huge"}');
   }
 });
 
 test("the banner: 'Keep' hides it and keeps the setting; a new page shows it again; 'Use' sets 'Use recommended'", async () => {
   const store = memory();
-  store.setItem(narratorSetting("en").key, '{"_tag":"picked","narrator":"aula/aula"}');
+  store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"aula/aula"}');
   const ui = open(fakeEdge(store), null);
   ui.send({ type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") });
   expect(banner().hidden).toBe(false);
   banner().querySelector<HTMLElement>(".recommend-keep")?.click();
   expect(banner().hidden).toBe(true);
-  expect(store.entries.get(narratorSetting("en").key)).toBe('{"_tag":"picked","narrator":"aula/aula"}');
+  expect(store.entries.get(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"aula/aula"}');
   const fake = fakeEdge(store);
   const { calls, downloads } = fake;
   const again = open(fake, null);
@@ -550,7 +550,7 @@ test("the banner: 'Keep' hides it and keeps the setting; a new page shows it aga
   expect(banner().hidden).toBe(true);
   downloads[0]?.done();
   await settled();
-  expect(store.entries.has(narratorSetting("en").key)).toBe(false);
+  expect(store.entries.has(SETTINGS.narrator.key)).toBe(false);
   expect(calls).toEqual(["expect phonon/maeve", "prepare phonon/maeve", "use null"]);
 });
 
@@ -757,7 +757,7 @@ test("Left goes back to the row of the submenu; Up on the settings button opens 
 
 test("the Narrator row closes the menu and opens the dialog of the voices, with the focus on the voice of the setting", () => {
   const store = memory();
-  store.setItem(narratorSetting("en").key, '{"_tag":"picked","narrator":"phonon/hugh"}');
+  store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"phonon/hugh"}');
   open(fakeEdge(store), null);
   settingsButton().click();
   menuItem("narrator").click();

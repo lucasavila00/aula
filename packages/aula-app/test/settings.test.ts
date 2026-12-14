@@ -1,16 +1,18 @@
-import { speaks, voices } from "@beff/aula-core";
+import { isNarrationLanguage, NARRATION_LANGUAGES, type NarrationLanguage, speaks, voices } from "@beff/aula-core";
 import { MUSIC_MIX } from "@beff/aula-narration";
 import { expect, test } from "vitest";
 
 import {
   type Choice,
+  type Choices,
   keepChoice,
-  narratorSetting,
   readSetting,
   readSettings,
   type Setting,
   SETTINGS,
   type SettingStore,
+  siteKey,
+  siteStore,
   SPEEDS,
   VIDEO,
   valueOf,
@@ -18,6 +20,9 @@ import {
   viewer,
   writeSetting,
 } from "../src/settings.ts";
+
+/** Each narration language. */
+const LANGUAGES = Object.keys(NARRATION_LANGUAGES).filter(isNarrationLanguage);
 
 /** A store in memory, as `localStorage`. */
 const memory = (entries: Record<string, string>): SettingStore & { entries: Map<string, string> } => {
@@ -37,21 +42,30 @@ const memory = (entries: Record<string, string>): SettingStore & { entries: Map<
   };
 };
 
-/** The setting `name` read from a store with `text` at its key, and whether the key stays. */
-const read = <T>(setting: Setting<T>, text: string): { value: Choice<T>; kept: boolean } => {
+/** The setting `name` read on a root in `language` from a store with `text` at its key, and
+ * whether the key stays. */
+const readIn = <T>(
+  setting: Setting<T>,
+  text: string,
+  language: NarrationLanguage,
+): { value: Choice<T>; kept: boolean } => {
   const store = memory({ [setting.key]: text });
-  const value = readSetting(store, setting);
+  const value = readSetting(store, setting, language);
   return { value, kept: store.entries.has(setting.key) };
 };
 
-test("the narrator parser takes each id of NARRATORS that speaks the language, and ignores the fields that it does not know; 'recommended' is the video's value", () => {
-  expect(read(narratorSetting("en"), '{"_tag":"recommended"}')).toEqual({ value: VIDEO, kept: true });
-  for (const narrator of voices.filter((voice) => speaks(voice, "en")))
-    expect(read(narratorSetting("en"), JSON.stringify({ _tag: "picked", narrator }))).toEqual({
-      value: viewer(narrator),
-      kept: true,
-    });
-  expect(read(narratorSetting("en"), '{"_tag":"picked","narrator":"phonon/hugh","speed":2}').value).toEqual(
+/** `readIn` on an English root. */
+const read = <T>(setting: Setting<T>, text: string): { value: Choice<T>; kept: boolean } => readIn(setting, text, "en");
+
+test("the narrator parser takes each id of NARRATORS that speaks the language of the root, and ignores the fields that it does not know; 'recommended' is the video's value", () => {
+  expect(read(SETTINGS.narrator, '{"_tag":"recommended"}')).toEqual({ value: VIDEO, kept: true });
+  for (const language of LANGUAGES)
+    for (const narrator of voices.filter((voice) => speaks(voice, language)))
+      expect(readIn(SETTINGS.narrator, JSON.stringify({ _tag: "picked", narrator }), language)).toEqual({
+        value: viewer(narrator),
+        kept: true,
+      });
+  expect(read(SETTINGS.narrator, '{"_tag":"picked","narrator":"phonon/hugh","speed":2}').value).toEqual(
     viewer("phonon/hugh"),
   );
 });
@@ -72,39 +86,68 @@ test("a narrator value that does not parse here, or an id that is not in NARRATO
     // A `_tag` of a newer version.
     '{"_tag":"mixed","voices":["hugh"]}',
   ])
-    expect({ text, ...read(narratorSetting("en"), text) }).toEqual({ text, value: VIDEO, kept: true });
+    expect({ text, ...read(SETTINGS.narrator, text) }).toEqual({ text, value: VIDEO, kept: true });
 });
 
 test("a kept voice that does not speak the language of the root is the video's value, and its key stays (#1528)", () => {
-  for (const language of ["en", "pt-BR", "es-419"] as const)
+  // Another root that `aula web` served at the same origin and path kept it.
+  for (const language of LANGUAGES)
     for (const narrator of voices.filter((voice) => !speaks(voice, language))) {
       const text = JSON.stringify({ _tag: "picked", narrator });
-      expect({ language, ...read(narratorSetting(language), text) }).toEqual({ language, value: VIDEO, kept: true });
+      expect({ language, ...readIn(SETTINGS.narrator, text, language) }).toEqual({
+        language,
+        value: VIDEO,
+        kept: true,
+      });
     }
 });
 
-test("each language keeps its own pick of the narrator (#1528): a pick on an en root leaves a pt-BR root at 'recommended', and each pick survives a pick in the other language", () => {
-  expect(narratorSetting("en").key).toBe("aula.narrator.en");
-  expect(narratorSetting("pt-BR").key).toBe("aula.narrator.pt-BR");
-  expect(narratorSetting("es-419").key).toBe("aula.narrator.es-419");
-  const store = memory({});
-  keepChoice(store, "en", "narrator", viewer("phonon/hugh"));
-  expect(readSettings(store, "en").narrator).toEqual(viewer("phonon/hugh"));
-  expect(readSettings(store, "pt-BR").narrator).toEqual(VIDEO);
-  const portuguese = voices.find((voice) => voice !== "aula/aula" && speaks(voice, "pt-BR"));
-  if (portuguese == null) throw new Error("no Portuguese voice in NARRATORS");
-  keepChoice(store, "pt-BR", "narrator", viewer(portuguese));
-  expect(readSettings(store, "pt-BR").narrator).toEqual(viewer(portuguese));
-  expect(readSettings(store, "en").narrator).toEqual(viewer("phonon/hugh"));
-  keepChoice(store, "en", "narrator", viewer("aula/aula"));
-  expect(readSettings(store, "en").narrator).toEqual(viewer("aula/aula"));
-  expect(readSettings(store, "pt-BR").narrator).toEqual(viewer(portuguese));
-  // The one key of every language before #1528 is not read.
-  const old = memory({ "aula.narrator": '{"_tag":"picked","narrator":"phonon/hugh"}' });
-  expect(readSettings(old, "en").narrator).toEqual(VIDEO);
-  // The other settings keep one key for every language.
-  keepChoice(store, "en", "speed", viewer(1.5));
-  expect(readSettings(store, "pt-BR").speed).toEqual(viewer(1.5));
+test("each setting kept on one site is not seen on another site of the same origin (#1528)", () => {
+  const origin = memory({});
+  const en = siteStore(origin, "https://example.com/aula/en/");
+  const ptBr = siteStore(origin, "https://example.com/aula/pt-br/");
+  const top = siteStore(origin, "https://example.com/");
+  const picked: Choices = {
+    narrator: viewer("aula/aula"),
+    captions: viewer({ on: false, size: "large" }),
+    captionColors: viewer("yellow-on-dark"),
+    captionWords: viewer(true),
+    speed: viewer(1.5),
+    pauses: viewer({ paragraphPauseSeconds: 1, sentencePauseSeconds: 0.5 }),
+    mix: viewer({ ...MUSIC_MIX, levelDb: -20 }),
+    mode: viewer("dark"),
+  };
+  keepChoice(en, "narrator", picked.narrator);
+  keepChoice(en, "captions", picked.captions);
+  keepChoice(en, "captionColors", picked.captionColors);
+  keepChoice(en, "captionWords", picked.captionWords);
+  keepChoice(en, "speed", picked.speed);
+  keepChoice(en, "pauses", picked.pauses);
+  keepChoice(en, "mix", picked.mix);
+  keepChoice(en, "mode", picked.mode);
+  expect(readSettings(en, "en")).toEqual(picked);
+  const none = Object.fromEntries(Object.keys(picked).map((name) => [name, VIDEO]));
+  expect(readSettings(ptBr, "pt-BR")).toEqual(none);
+  expect(readSettings(top, "en")).toEqual(none);
+  // The old keys, with no path before them, are not read.
+  const old = memory({ "aula.mode": '{"mode":"dark"}', "aula.narrator": '{"_tag":"picked","narrator":"aula/aula"}' });
+  expect(readSettings(siteStore(old, "https://example.com/aula/en/"), "en")).toEqual(none);
+  // Each key of the origin is the key of the setting after the path of its site.
+  expect([...origin.entries.keys()].toSorted()).toEqual(
+    Object.values(SETTINGS)
+      .map((setting) => `/aula/en/${setting.key}`)
+      .toSorted(),
+  );
+  // A page of a video has a `<base href>` at the site root: the same keys as the root page.
+  expect(siteStore(origin, "https://example.com/aula/en/some-video/../").getItem(SETTINGS.mode.key)).toBe(
+    '{"mode":"dark"}',
+  );
+  expect(siteKey("https://example.com/aula/en/index.html", SETTINGS.mode.key)).toBe("/aula/en/aula.mode");
+  // The reset removes the key of its site only.
+  ptBr.setItem(SETTINGS.speed.key, '{"speed":2}');
+  keepChoice(en, "speed", VIDEO);
+  expect(readSettings(en, "en").speed).toEqual(VIDEO);
+  expect(readSettings(ptBr, "pt-BR").speed).toEqual(viewer(2));
 });
 
 test("the captions parser takes the valid shapes, and ignores the fields that it does not know", () => {
@@ -202,17 +245,17 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
   });
   writeSetting(store, SETTINGS.captions, viewer({ on: false, size: "medium" }));
   expect(store.getItem(SETTINGS.captions.key)).toBe('{"on":false,"size":"medium"}');
-  expect(readSetting(store, SETTINGS.captions)).toEqual(viewer({ on: false, size: "medium" }));
+  expect(readSetting(store, SETTINGS.captions, "en")).toEqual(viewer({ on: false, size: "medium" }));
   // The viewer's value that is the default is still the viewer's: it holds for a video whose
   // theme gives another value.
   writeSetting(store, SETTINGS.captions, viewer({ on: true, size: "medium" }));
-  expect(readSetting(store, SETTINGS.captions)).toEqual(viewer({ on: true, size: "medium" }));
+  expect(readSetting(store, SETTINGS.captions, "en")).toEqual(viewer({ on: true, size: "medium" }));
   writeSetting(store, SETTINGS.captions, VIDEO);
   expect(store.entries.has(SETTINGS.captions.key)).toBe(false);
   writeSetting(store, SETTINGS.speed, viewer(1));
   expect(store.getItem(SETTINGS.speed.key)).toBe('{"speed":1}');
-  writeSetting(store, narratorSetting("en"), viewer("phonon/hugh"));
-  expect(store.getItem(narratorSetting("en").key)).toBe('{"_tag":"picked","narrator":"phonon/hugh"}');
+  writeSetting(store, SETTINGS.narrator, viewer("phonon/hugh"));
+  expect(store.getItem(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"phonon/hugh"}');
   writeSetting(store, SETTINGS.captionWords, viewer(true));
   expect(store.getItem(SETTINGS.captionWords.key)).toBe('{"on":true}');
   writeSetting(store, SETTINGS.mode, viewer("dark"));
@@ -233,10 +276,10 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
   writeSetting(store, SETTINGS.pauses, viewer({ paragraphPauseSeconds: 1, sentencePauseSeconds: 0.5 }));
   expect(store.getItem(SETTINGS.pauses.key)).toBe('{"paragraphPauseSeconds":1,"sentencePauseSeconds":0.5}');
   writeSetting(store, SETTINGS.mix, viewer({ ...MUSIC_MIX, levelDb: -20 }));
-  expect(readSetting(store, SETTINGS.mix)).toEqual(viewer({ ...MUSIC_MIX, levelDb: -20 }));
+  expect(readSetting(store, SETTINGS.mix, "en")).toEqual(viewer({ ...MUSIC_MIX, levelDb: -20 }));
   writeSetting(store, SETTINGS.pauses, VIDEO);
   writeSetting(store, SETTINGS.mix, VIDEO);
-  writeSetting(store, narratorSetting("en"), VIDEO);
+  writeSetting(store, SETTINGS.narrator, VIDEO);
   writeSetting(store, SETTINGS.captionWords, VIDEO);
   writeSetting(store, SETTINGS.speed, VIDEO);
   writeSetting(store, SETTINGS.mode, VIDEO);

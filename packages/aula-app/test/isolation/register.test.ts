@@ -127,7 +127,7 @@ test("a first visit registers the worker at the site root, does not download or 
   container.control();
   worker.move("activated");
   expect(done).toEqual({ reloads: 1, downloads: 0, failed: 0 });
-  expect(storage.get("aula-isolation-reload")).toBe("1");
+  expect(storage.get("/videos/aula-isolation-reload")).toBe("1");
   // The errors of the work that the reload stops show no error screen (#1149).
   expect(attributes.has(RELOAD_MARK)).toBe(true);
 });
@@ -136,7 +136,7 @@ test("after one load again, the page never loads again: not isolated, it fails",
   const container = new FakeContainer({ installing: null, waiting: null });
   container.controller = {};
   const { page, done, download, failed, storage } = fakePage(container, {});
-  storage.set("aula-isolation-reload", "1");
+  storage.set("/videos/aula-isolation-reload", "1");
   registerIsolation(page, download, failed);
   expect(done).toEqual({ reloads: 0, downloads: 0, failed: 1 });
 });
@@ -186,4 +186,14 @@ test("a register that gives no registration (service workers blocked by a tool) 
   registerIsolation(page, download, failed);
   await settled();
   expect(done).toEqual({ reloads: 0, downloads: 0, failed: 1 });
+});
+
+test("the flag of another site of the origin in the tab does not stop this site's load again (#1528)", () => {
+  const container = new FakeContainer({ installing: null, waiting: null });
+  container.controller = {};
+  const { page, done, download, failed, storage } = fakePage(container, {});
+  storage.set("/other/aula-isolation-reload", "1");
+  registerIsolation(page, download, failed);
+  expect(done).toEqual({ reloads: 1, downloads: 0, failed: 0 });
+  expect(storage.get("/videos/aula-isolation-reload")).toBe("1");
 });
