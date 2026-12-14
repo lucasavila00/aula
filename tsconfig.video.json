@@ -1,5 +1,5 @@
 {
-  // Video code: projects/, fixtures/ and the kits that videos use (packages/example-kit). It keeps
+  // Video code: the top-level folders examples/, fixtures/ and projects/. It keeps
   // the type checks of tsconfig.base.json that catch real bugs (`strict` and the rest), but not
   // the two flags that only make chapter and kit code longer: an index into a literal array would
   // need a `!`, and an optional property would need `| undefined` to take `undefined`.

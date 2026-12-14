@@ -51,14 +51,15 @@ const REACT = {
   },
 };
 
-/** Video code: the kits that videos use (`projects/` and `fixtures/` are not linted at all). The
- * rules for aula's implementation (DIY capabilities, no mocks, the nullish and default-parameter
- * rules, the re-export and catch rules, the style rules) are off: a kit is drawing code that a
- * video imports, not executable source of aula, and those rules only made agents contort it. It
- * keeps the categories `correctness` and `suspicious`, the promise rules, unused variables and
- * `tsc`, which catch real bugs, and the boundary test keeps its imports in line. */
+/** Video code: the top-level folders `examples/`, `fixtures/` and `projects/`. `packages/` is
+ * aula's own code and has every rule. The rules for aula's implementation (DIY capabilities, no
+ * mocks, the nullish and default-parameter rules, the re-export and catch rules, the style rules)
+ * are off: a kit or a chapter is drawing code that a video runs, not executable source of aula,
+ * and those rules only made agents contort it. It keeps the categories `correctness` and
+ * `suspicious`, the promise rules, unused variables and `tsc`, which catch real bugs, and the
+ * boundary test keeps its imports in line. */
 const VIDEO_CODE = {
-  files: ["packages/example-kit/**/*.ts"],
+  files: ["examples/**", "fixtures/**", "projects/**"],
   rules: {
     "typescript/no-explicit-any": "off",
     "no-restricted-properties": "off",
@@ -251,17 +252,9 @@ export default defineConfig({
       },
     ],
   },
-  // `projects/` and `fixtures/` are video content, not framework code (#1510, #1512): no lint
-  // there. The formatter and `tsc` (tsconfig.video.json) still cover them. The kits that videos
-  // use are linted with the video profile (VIDEO_CODE, the last override).
-  ignorePatterns: [
-    "**/generated/**",
-    "crates/**",
-    "**/.claude/**",
-    "packages/aula-cli-src/web/app/**",
-    "projects/**",
-    "fixtures/**",
-  ],
+  // `examples/`, `fixtures/` and `projects/` are video code: the video profile (VIDEO_CODE, the
+  // last override) lints them.
+  ignorePatterns: ["**/generated/**", "crates/**", "**/.claude/**", "packages/aula-cli-src/web/app/**"],
   overrides: [
     REACT,
     {

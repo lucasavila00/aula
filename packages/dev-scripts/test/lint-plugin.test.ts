@@ -306,7 +306,7 @@ const MANIFESTS: Readonly<Record<string, unknown>> = {
       "./text": ["./src/text.ts"],
     },
   },
-  "packages/example-kit": { exports: { ".": "./index.ts" } },
+  "examples/example-kit": { exports: { ".": "./index.ts" } },
   fixtures: { exports: { ".": "./index.ts" } },
   "fixtures/kit-logo/logo-kit": { exports: { ".": "./card.ts" } },
 };
@@ -316,7 +316,7 @@ test("re-exports in the files a package's exports name are not reported, whateve
     "/repo/packages/aula-core/src/index.ts",
     "/repo/packages/aula-core/src/run.ts",
     "/repo/packages/aula-core/src/text.ts",
-    "/repo/packages/example-kit/index.ts",
+    "/repo/examples/example-kit/index.ts",
   ]) {
     const { messages, visitors } = reExport(file, MANIFESTS);
     visitors.ExportNamedDeclaration?.(exportFrom("./x.ts"));
