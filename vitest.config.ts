@@ -1,4 +1,6 @@
-import { defineConfig } from "vitest/config";
+import { readFileSync } from "node:fs";
+
+import { defineConfig, type Plugin } from "vitest/config";
 
 import { aulaFiles } from "./packages/aula/src/vite.ts";
 
@@ -33,10 +35,24 @@ const EXCLUDE = [
   "packages/aula-cli-src/web/app/**",
 ];
 
+/** An import with `?raw` is the text of its file, as in the app's Vite build: the app imports the
+ * source of aula's mark so (`@beff/aula-core/mark.svg?raw`, #1532). Before `aulaFiles()`, which
+ * would make it an `Asset`. */
+function rawText(): Plugin {
+  return {
+    name: "raw-text",
+    enforce: "pre",
+    load(id) {
+      const [file, query] = id.split("?");
+      return query === "raw" && file != null ? `export default ${JSON.stringify(readFileSync(file, "utf8"))};` : null;
+    },
+  };
+}
+
 export default defineConfig({
   // An import of a file that a scene loads (`import logo from "./logo.svg"`) is its `Asset`, as in
   // a kit's Vitest (`@beff/aula/vite`): a test imports a chapter as the CLI does.
-  plugins: [aulaFiles()],
+  plugins: [rawText(), aulaFiles()],
   test: {
     exclude: EXCLUDE,
     // A test or a hook that hangs fails with its name in the log. A slow test sets its own, larger

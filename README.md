@@ -1,3 +1,5 @@
+<img src="packages/aula-core/src/mark.svg" alt="" width="64" height="64">
+
 # aula
 
 aula is the tool that a coding agent uses to make narrated explainer videos. You ask the agent for a video. The agent writes it with aula. You watch it in the browser.

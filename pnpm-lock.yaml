@@ -235,6 +235,10 @@ importers:
         version: 3.2.2
 
   packages/aula-homepage:
+    dependencies:
+      '@beff/aula-core':
+        specifier: workspace:*
+        version: link:../aula-core
     devDependencies:
       '@types/node':
         specifier: ^26.6.11
