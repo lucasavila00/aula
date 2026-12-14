@@ -15,7 +15,7 @@
   "workspaces": {
     // A command takes a folder and reads its index.ts: a video, or a series that imports its
     // videos. A video folder runs alone too, and a series can nest a series (series/).
-    "projects": {
+    "projects/*": {
       // theme.ts: loaded by path, as the theme module its aula.json declares.
       "entry": ["index.ts", "*/index.ts", "theme.ts"]
     },

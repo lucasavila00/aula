@@ -27,6 +27,7 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   "packages/aula-cli": "shell",
   "packages/aula-app": "shell",
   "packages/aula-web-pages": "shell",
+  "packages/aula-homepage": "shell",
   "packages/aula": "core",
   "packages/aula-core": "core",
   "packages/aula-narration": "core",
@@ -34,7 +35,9 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   "packages/aula-video": "core",
   "packages/aula-method": "userspace",
   "packages/example-kit": "userspace",
-  projects: "userspace",
+  "projects/en": "userspace",
+  "projects/pt-br": "userspace",
+  "projects/es-419": "userspace",
   fixtures: "userspace",
   "packages/dev-scripts": "tooling",
   "packages/web-tests": "tooling",
@@ -55,11 +58,11 @@ const SHELL_BUILDS: Readonly<Record<string, readonly string[]>> = {
   "packages/aula-web-pages": ["packages/aula-app"],
 };
 
-/** The workspace package folders (pnpm-workspace.yaml: packages/*, projects, fixtures). */
+/** The workspace package folders (pnpm-workspace.yaml: packages/*, projects/*, fixtures). */
 function workspaceFolders(): string[] {
   return execFileSync(
     "git",
-    ["ls-files", "--", "packages/*/package.json", "projects/package.json", "fixtures/package.json"],
+    ["ls-files", "--", "packages/*/package.json", "projects/*/package.json", "fixtures/package.json"],
     {
       cwd: ROOT,
       encoding: "utf8",

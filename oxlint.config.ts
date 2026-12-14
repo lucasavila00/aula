@@ -450,6 +450,7 @@ export default defineConfig({
         "packages/web-tests/build-sites.ts",
         "packages/web-tests/tests/pool.spec.ts",
         "packages/aula-web-pages/src/**/*.ts",
+        "packages/aula-homepage/build.ts",
         "packages/aula-app/vite.ts",
         "packages/aula-app/src/pool/pool-worker-main.ts",
         "packages/aula-app/src/pool/pool-worker.ts",

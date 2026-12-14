@@ -137,7 +137,12 @@ async function download(
     let bytes: Uint8Array | null | undefined = null;
     let retrying = true;
     try {
-      const response = await options.fetch(url, { headers: { "User-Agent": "aula" } });
+      // Identity, not gzip: the host serves an empty body to a gzip-accepting request for some
+      // pinned files (the en and pt-BR weight files, seen 2026-12-14), and the SHA-256 below
+      // gates the exact bytes either way, so compression would buy nothing here.
+      const response = await options.fetch(url, {
+        headers: { "User-Agent": "aula", "Accept-Encoding": "identity" },
+      });
       if (!response.ok) {
         failure = { url, status: response.status, reason: `HTTP ${String(response.status)}` };
         retrying = response.status >= 500;

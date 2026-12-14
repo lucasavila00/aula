@@ -24,7 +24,12 @@ const TIMEOUT = 300_000;
 /** `fetch` as an Either: fetch reports a network error only by a throw. */
 async function get(url: string): Promise<Either<string, Uint8Array>> {
   try {
-    const response = await fetch(url, { headers: { "User-Agent": "aula" }, signal: AbortSignal.timeout(TIMEOUT) });
+    // Identity, not gzip: the host serves an empty body to a gzip-accepting request for some
+    // pinned files (see packages/aula-narration/src/node.ts).
+    const response = await fetch(url, {
+      headers: { "User-Agent": "aula", "Accept-Encoding": "identity" },
+      signal: AbortSignal.timeout(TIMEOUT),
+    });
     if (!response.ok) return { _tag: "Left", left: `HTTP ${String(response.status)}` };
     return { _tag: "Right", right: new Uint8Array(await response.arrayBuffer()) };
   } catch (error) {

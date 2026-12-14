@@ -125,7 +125,9 @@ jobs:
       # Every chapter of every published project and fixture runs, with every check and no frames.
       # `aula check` on a series skips draft: true; check a draft with --include-drafts.
       - run: |
-          pnpm aula check projects
+          pnpm aula check projects/en
+          pnpm aula check projects/pt-br
+          pnpm aula check projects/es-419
           pnpm aula check fixtures
         timeout-minutes: 3
       # The three npm packages as npm gets them: build, pack, and check the tarballs, the install

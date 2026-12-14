@@ -17,12 +17,12 @@
 
 ## Videos and fixtures
 
-- `projects/` has only the real videos: full videos made with the skill, that a person watches. The public website is `aula site projects/`: it shows the videos that `projects/index.ts` lists.
+- `projects/` has only the real videos: full videos made with the skill, that a person watches. It has one root per language, each its own workspace package: `projects/en/`, `projects/pt-br/` and `projects/es-419/`. The public website is a homepage (`packages/aula-homepage`) at the site root and `aula site projects/<lang>` of each root under `/<lang>/`: each site shows the videos that `projects/<lang>/index.ts` lists.
 - `fixtures/` has the small fixture videos that the tests, the docs and the bench use, in `fixtures/<name>/`. The public website does not show them.
 - Tests never read `projects/`: no test, bench or script reads a real video's folder, text, audio or scene. They read `fixtures/` only (the boundary test may name `projects/` as a workspace folder). What `projects/` still needs checked stays the `aula check projects/<lang>` step of CI.
-- A new real video is a new folder in `projects/` with its `id`, and a new line in the `videos` of `projects/index.ts`: the place in `videos` is its place in the list of the public website ([The order of the videos](docs/agents/web.md#the-order-of-the-videos)). A new test fixture is a new folder in `fixtures/`, and a new line in the `videos` of `fixtures/index.ts`.
+- A new real video is a new folder in `projects/<lang>/` with its `id`, and a new line in the `videos` of `projects/<lang>/index.ts`: the place in `videos` is its place in the list of the site of that language ([The order of the videos](docs/agents/web.md#the-order-of-the-videos)). A new test fixture is a new folder in `fixtures/`, and a new line in the `videos` of `fixtures/index.ts`.
 - Do not add a draft or a fixture to `projects/`. For work that is not complete in a series, use `AulaVideo({ draft: true })`. `aula check`, `aula web` and `aula site` skip it unless you pass `--include-drafts`.
-- Both use the kit (`packages/example-kit/`, `example-kit`). Run the commands from the repository root with the path of the root: `pnpm aula check projects`, `pnpm aula check fixtures` (one video with `--video <id>`; each skips `draft: true` unless you pass `--include-drafts`), `pnpm aula web fixtures`.
+- Both use the kit (`packages/example-kit/`, `example-kit`). Run the commands from the repository root with the path of the root: `pnpm aula check projects/en` (one check per root: `projects/pt-br`, `projects/es-419`), `pnpm aula check fixtures` (one video with `--video <id>`; each skips `draft: true` unless you pass `--include-drafts`), `pnpm aula web fixtures`.
 - A new package goes in `packages/`. No other top-level folder holds JS or TS code: JS and TS live only in `packages/`, `projects/` and `fixtures/`.
 
 ## Work
