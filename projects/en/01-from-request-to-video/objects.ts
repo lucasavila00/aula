@@ -169,7 +169,10 @@ export function chain(
       .moveTo(center);
     const content = tileContent(i, center, k).setOpacity(0);
     const lines = name.split("\n").map((line) => label(line, INK, NAME_SIZE));
-    const title = m.VGroup(...lines).arrange(m.DOWN, { buff: 0.06 }).nextTo(frame, m.DOWN, { buff: 0.15 });
+    const title = m
+      .VGroup(...lines)
+      .arrange(m.DOWN, { buff: 0.06 })
+      .nextTo(frame, m.DOWN, { buff: 0.15 });
     const tile: ChainTile = {
       name: title,
       frame,
