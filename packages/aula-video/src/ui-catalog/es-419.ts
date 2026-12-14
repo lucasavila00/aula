@@ -22,7 +22,7 @@ export const SPANISH_CATALOG: UiCatalog = {
     fullscreen: "Pantalla completa",
     player: "Reproductor",
     info: "Información",
-    aulaLink: "Hecho con aula. Cómo hacer un video como este (GitHub, se abre en una pestaña nueva)",
+    aulaLink: "Hecho con aula (se abre en una pestaña nueva)",
   },
   waits: {
     build: "Armando el video…",
@@ -150,7 +150,6 @@ export const SPANISH_CATALOG: UiCatalog = {
     voiceLabel: "{name} ({gender})",
     voiceLabelNonCommercial: "{name} ({gender}, no comercial)",
     madeWith: "Hecho con aula.",
-    howToMake: "Cómo hacer un video como este",
     voiceTag: "voz {voice}",
   },
   side: {

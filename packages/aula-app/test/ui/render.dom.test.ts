@@ -258,12 +258,13 @@ const aulaLink = (): HTMLAnchorElement => {
   return link;
 };
 
-test("the aula link of the bar opens the aula repository in a new tab, between the settings button and the full screen button", () => {
+test("the aula link of the bar opens the homepage in a new tab, between the settings button and the full screen button", () => {
   const links = dom.bar.querySelectorAll("a");
   expect(links).toHaveLength(1);
   const link = aulaLink();
   expect(links[0]).toBe(link);
   expect(link.getAttribute("href")).toBe(AULA_URL);
+  expect(AULA_URL).toBe("https://lucasavila00.github.io/aula/");
   expect(link.getAttribute("target")).toBe("_blank");
   expect(link.getAttribute("rel")?.split(" ")).toEqual(expect.arrayContaining(["noopener", "noreferrer"]));
   expect(link.getAttribute("aria-label")).toBe(AULA_LINK_NAME);

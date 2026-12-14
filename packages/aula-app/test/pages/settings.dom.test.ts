@@ -3,7 +3,6 @@ import type { VoiceChoice } from "@beff/aula-video";
 import { afterEach, expect, test } from "vitest";
 
 import { openPage, shown, type TestPage } from "../fixtures/page.ts";
-import { AULA_URL } from "../../src/markup.ts";
 import { MENU_ROWS, readSettings, SETTINGS, type SettingStore, type Speed, VIDEO, viewer } from "../../src/settings.ts";
 import type { Outside } from "../../src/ui/edge.ts";
 import { isItem, ITEMS, type Panel, setting } from "../../src/ui/state.ts";
@@ -674,7 +673,7 @@ test("the Pauses and Music panels: each field has its number, its lowest value a
   expect(item("reset:mix").textContent).toBe("Auto: the video's value (Level -12.6 dB)");
 });
 
-test("the Info row of the menu and Info of the context menu open the Info dialog, with the made-with link and the build tag; Close, Escape and the backdrop close it, each giving the focus back", async () => {
+test("the Info row of the menu and Info of the context menu open the Info dialog, with the made-with line, no link, and the build tag; Close, Escape and the backdrop close it, each giving the focus back", async () => {
   const { page } = await settingsPage(memory());
   const info = dialog("info");
   click(settingsButton());
@@ -689,13 +688,8 @@ test("the Info row of the menu and Info of the context menu open the Info dialog
   const tag = info.querySelector(".build-tag");
   expect(tag?.textContent).toContain("test-tag");
   expect(tag?.querySelector(".playing-voice")?.textContent).toBe("voice phonon/hugh");
-  const madeWith = info.querySelector(".made-with");
-  expect(madeWith?.textContent).toContain("Made with aula.");
-  const links = madeWith?.querySelectorAll("a") ?? [];
-  expect(links).toHaveLength(1);
-  expect(links[0]?.getAttribute("href")).toBe(AULA_URL);
-  expect(links[0]?.getAttribute("target")).toBe("_blank");
-  expect(links[0]?.getAttribute("rel")).toBe("noopener noreferrer");
+  expect(info.querySelector(".made-with")?.textContent).toBe("Made with aula.");
+  expect(info.querySelectorAll("a")).toHaveLength(0);
   // "Close".
   click(info.querySelector<HTMLElement>(".info-close") ?? info);
   expect(info.open).toBe(false);

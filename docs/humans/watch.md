@@ -1,6 +1,6 @@
 # Watch the video
 
-To see what aula makes, open https://lucasavila00.github.io/aula/. The page lists the videos made with aula in its repository. Click one to play it: the page narrates it in your browser.
+To see what aula makes, open https://lucasavila00.github.io/aula/ and pick a language. The page of each language lists the videos made with aula in its repository. Click one to play it: the page narrates it in your browser.
 
 Watching the video is the goal. The agent starts `aula web` and gives you its address. Open it in your browser. The page lists the videos. Click a video to play it.
 

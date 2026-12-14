@@ -1351,8 +1351,8 @@
       background: var(--aula-menu-hover);
     }
   }
-  /* The Info dialog: the "Made with aula" line with the link to aula (#1253), then the build tag,
-   * the aula and aula-voice versions and the commit link of a Pages build. */
+  /* The Info dialog: the "Made with aula" line, then the build tag: the aula and aula-voice
+   * versions and the commit of a Pages build. */
   .info .made-with {
     margin: 0;
     padding: var(--aula-space-4) var(--aula-space-4) 0;
@@ -1363,11 +1363,6 @@
     padding: var(--aula-space-4);
     line-height: 1.5;
     font-variant-numeric: tabular-nums;
-  }
-  .info :is(.made-with, .build-tag) a {
-    color: inherit;
-    text-decoration: underline;
-    text-underline-offset: 0.12em;
   }
 }
 

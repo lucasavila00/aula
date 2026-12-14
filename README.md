@@ -38,7 +38,7 @@ When the video is ready, the agent gives you the address of `aula web`. Watch it
 
 ## Watch
 
-[![The aula player on "Inside the Rust Engine": the smooth ease curve, and the chapters in the side column](./docs/player.png)](https://lucasavila00.github.io/aula/inside-the-rust-engine/)
+[![The aula player on "Inside the Rust Engine": the smooth ease curve, and the chapters in the side column](./docs/player.png)](https://lucasavila00.github.io/aula/en/inside-the-rust-engine/)
 
 Watch the videos made with aula: https://lucasavila00.github.io/aula/
 
