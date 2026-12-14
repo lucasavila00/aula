@@ -3,10 +3,10 @@
 import { phonemize as engine, words as wordsOf } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
-import { splitPhonemes, timesOfWords, tokenize, MAX_PHONEME_LENGTH } from "./tokens.ts";
-import { textTokens } from "./node.ts";
-import { britishPhonemizer } from "./phonemize.ts";
-import { KOKORO_VOCAB } from "./vocab.ts";
+import { splitPhonemes, timesOfWords, tokenize, MAX_PHONEME_LENGTH } from "../src/tokens.ts";
+import { textTokens } from "../src/node.ts";
+import { britishPhonemizer } from "../src/phonemize.ts";
+import { KOKORO_VOCAB } from "../src/vocab.ts";
 
 const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()), {});
 

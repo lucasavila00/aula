@@ -10,7 +10,7 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { type FsCapability, narrators } from "./node.ts";
+import { type FsCapability, narrators } from "../src/node.ts";
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 

@@ -2,9 +2,9 @@
 // speech once, and a `Left` is returned by `tryTime` and thrown by `speak` and `time`.
 import { expect, test } from "vitest";
 
-import { speechNarrator, timingOf } from "./speech-narrator.ts";
-import { InMemoryRunStorage, runStorageCapabilities } from "./run-storage.ts";
-import type { Speech } from "./tokens.ts";
+import { speechNarrator, timingOf } from "../src/speech-narrator.ts";
+import { InMemoryRunStorage, runStorageCapabilities } from "../src/run-storage.ts";
+import type { Speech } from "../src/tokens.ts";
 
 const storage = runStorageCapabilities(new InMemoryRunStorage());
 

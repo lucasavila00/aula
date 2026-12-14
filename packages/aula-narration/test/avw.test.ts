@@ -3,7 +3,7 @@
 // the file (crates/aula-tts/src/config.rs; packages/tts-tests/test/release-config.test.ts).
 import { expect, test } from "vitest";
 
-import { studentWeightFile } from "./avw.ts";
+import { studentWeightFile } from "../src/avw.ts";
 
 const encode = (value: unknown): Uint8Array => new TextEncoder().encode(JSON.stringify(value));
 

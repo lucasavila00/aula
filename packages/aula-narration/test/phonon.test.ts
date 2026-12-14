@@ -3,11 +3,11 @@
 // and its `Timing.reference` is the reference's `tryTime`.
 import { expect, test } from "vitest";
 
-import { phononLanguage, phononNarrator, type PhononModel } from "./phonon.ts";
-import { speechNarrator, timingOf } from "./speech-narrator.ts";
-import { InMemoryRunStorage, runStorageCapabilities } from "./run-storage.ts";
-import type { Speech } from "./tokens.ts";
-import { VOICES } from "./voices.ts";
+import { phononLanguage, phononNarrator, type PhononModel } from "../src/phonon.ts";
+import { speechNarrator, timingOf } from "../src/speech-narrator.ts";
+import { InMemoryRunStorage, runStorageCapabilities } from "../src/run-storage.ts";
+import type { Speech } from "../src/tokens.ts";
+import { VOICES } from "../src/voices.ts";
 
 const storage = runStorageCapabilities(new InMemoryRunStorage());
 

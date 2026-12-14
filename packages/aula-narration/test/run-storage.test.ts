@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { getOrCompute, InMemoryRunStorage, runStorageCapabilities } from "./run-storage.ts";
+import { getOrCompute, InMemoryRunStorage, runStorageCapabilities } from "../src/run-storage.ts";
 
 test("getOrCompute runs the function once for the same id", () => {
   const runStorage = new InMemoryRunStorage();

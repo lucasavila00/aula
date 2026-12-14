@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { splitPhonemes, tokenBatches, tokenEdges, trimSpan } from "./tokens.ts";
+import { splitPhonemes, tokenBatches, tokenEdges, trimSpan } from "../src/tokens.ts";
 
 // The phonemizer's newline is not in the vocabulary: the batches have one space there.
 const phonemize = async (text: string): Promise<string> => text.replace("|", "\n");

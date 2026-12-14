@@ -21,9 +21,9 @@ import {
   aulaVoiceOf,
   LANGUAGE_PIPES,
   languagePipe,
-} from "./aula-voice.ts";
-import { KOKORO_VOCAB } from "./vocab.ts";
-import { VOICES, voiceFiles, voiceKey } from "./voices.ts";
+} from "../src/aula-voice.ts";
+import { KOKORO_VOCAB } from "../src/vocab.ts";
+import { VOICES, voiceFiles, voiceKey } from "../src/voices.ts";
 
 test("the table has one entry for each voice, with its own id and the provider of its id", () => {
   expect(Object.keys(VOICES).toSorted()).toEqual([...voices].toSorted());

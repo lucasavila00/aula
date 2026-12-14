@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { alignWords, type PhonemeTime, roundHalfEven } from "./align.ts";
+import { alignWords, type PhonemeTime, roundHalfEven } from "../src/align.ts";
 
 /** One timing per character, 0.1 seconds each. */
 const timed = (phones: string): PhonemeTime[] =>

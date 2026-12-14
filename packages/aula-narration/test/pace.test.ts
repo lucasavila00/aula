@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { pacedSpeech, sentenceRanges, soundSpan } from "./pace.ts";
+import { pacedSpeech, sentenceRanges, soundSpan } from "../src/pace.ts";
 
 /** Samples a second of these tests: one sample a millisecond. */
 const RATE = 1000;

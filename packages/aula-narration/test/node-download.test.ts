@@ -13,7 +13,7 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { type StemFile } from "./music.ts";
+import { type StemFile } from "../src/music.ts";
 import {
   DOWNLOAD_FIRST_WAIT,
   DOWNLOAD_TRIES,
@@ -23,7 +23,7 @@ import {
   type FsCapability,
   musicStemFiles,
   narrators,
-} from "./node.ts";
+} from "../src/node.ts";
 
 const BYTES = new TextEncoder().encode("the bytes of a stem");
 const FILE: StemFile = {

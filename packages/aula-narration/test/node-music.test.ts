@@ -7,8 +7,8 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { type StemFile } from "./music.ts";
-import { assetCache, cachedAsset, type FsCapability, musicStemFiles } from "./node.ts";
+import { type StemFile } from "../src/music.ts";
+import { assetCache, cachedAsset, type FsCapability, musicStemFiles } from "../src/node.ts";
 
 const BYTES = new TextEncoder().encode("the bytes of a stem");
 const FILE: StemFile = {

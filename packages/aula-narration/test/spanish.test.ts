@@ -6,15 +6,15 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
 
-import { britishPhonemizer, spanishPhonemizer } from "./phonemize.ts";
-import { tokenBatches, type TokenBatch } from "./tokens.ts";
-import { KOKORO_VOCAB } from "./vocab.ts";
+import { britishPhonemizer, spanishPhonemizer } from "../src/phonemize.ts";
+import { tokenBatches, type TokenBatch } from "../src/tokens.ts";
+import { KOKORO_VOCAB } from "../src/vocab.ts";
 
 interface Fixture {
   probes: { text: string; batches: TokenBatch[] }[];
 }
 
-const fixture: Fixture = JSON.parse(readFileSync(new URL("./spanish-probes.json", import.meta.url), "utf8"));
+const fixture: Fixture = JSON.parse(readFileSync(new URL("spanish-probes.json", import.meta.url), "utf8"));
 const phonemize = spanishPhonemizer(new Set(KOKORO_VOCAB.keys()), {});
 
 test("the nine probes give the tokens of Kokoro's es-419 front end", async () => {

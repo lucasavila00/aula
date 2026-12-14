@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { loadEngine } from "@beff/aula-core/run";
 import { type Narration, words as wordsOf } from "@beff/aula-core/text";
 
-import { captionTexts, delayNarration, formatSrtTime, srtText, subtitlesOf, type Subtitle } from "./srt.ts";
+import { captionTexts, delayNarration, formatSrtTime, srtText, subtitlesOf, type Subtitle } from "../src/srt.ts";
 
 /** A narration of one cue at 10 samples a second. */
 const cue = (text: string, words: { text: string; startFrame: number }[], endFrame: number): Narration => ({

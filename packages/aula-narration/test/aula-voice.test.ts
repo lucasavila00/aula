@@ -7,13 +7,13 @@ import {
   MAX_TOKENS,
   predictAulaVoice,
   speakAulaVoice,
-} from "./aula-voice.ts";
-import { speechNarrator, timingOf } from "./speech-narrator.ts";
-import type { SentencePace } from "./pace.ts";
-import { britishPhonemizer } from "./phonemize.ts";
-import { processRunStorage, runStorageCapabilities } from "./run-storage.ts";
-import { isSound, type Speech, timesOfWords } from "./tokens.ts";
-import { KOKORO_VOCAB } from "./vocab.ts";
+} from "../src/aula-voice.ts";
+import { speechNarrator, timingOf } from "../src/speech-narrator.ts";
+import type { SentencePace } from "../src/pace.ts";
+import { britishPhonemizer } from "../src/phonemize.ts";
+import { processRunStorage, runStorageCapabilities } from "../src/run-storage.ts";
+import { isSound, type Speech, timesOfWords } from "../src/tokens.ts";
+import { KOKORO_VOCAB } from "../src/vocab.ts";
 
 /** A fake misaki: the text itself, lower case, as its phonemes. */
 const phonemize = (text: string): Promise<string> => Promise.resolve(text.toLowerCase());

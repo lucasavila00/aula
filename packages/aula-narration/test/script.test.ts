@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import type { Speech } from "./tokens.ts";
-import { cueSamples, joinChapter, narrateScript, placeCues, timeChapter, withWaits } from "./script.ts";
+import type { Speech } from "../src/tokens.ts";
+import { cueSamples, joinChapter, narrateScript, placeCues, timeChapter, withWaits } from "../src/script.ts";
 import type { ScriptCue } from "@beff/aula-core/text";
 
 const CUES: ScriptCue[] = [

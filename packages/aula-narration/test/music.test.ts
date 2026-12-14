@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { loadEngine } from "@beff/aula-core/run";
 import { beforeAll, expect, test } from "vitest";
 
-import type { Timing } from "./aula-voice.ts";
+import type { Timing } from "../src/aula-voice.ts";
 import {
   bedName,
   type ChapterMixer,
@@ -15,8 +15,8 @@ import {
   musicSpans,
   pickBed,
   stemSamples,
-} from "./music.ts";
-import { timeChapter } from "./script.ts";
+} from "../src/music.ts";
+import { timeChapter } from "../src/script.ts";
 import type { ScriptCue } from "@beff/aula-core/text";
 
 beforeAll(async () => {
