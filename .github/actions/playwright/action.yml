@@ -8,22 +8,17 @@ inputs:
   browser:
     description: "chromium, firefox or webkit"
     required: true
-  shard:
-    description: "The shard of the job, for the key of the asset cache"
-    required: true
 
 runs:
   using: composite
   steps:
-    # The server of `aula web` (the node group) gets aula-voice's weight file, the stems and the
-    # Phonon files through the product's download, into aula's asset cache, as a user's install
-    # does (#1530); the Actions cache keeps that folder. The pages of the built sites download
-    # their files from the real hosts, with the page's own code. One key for each shard: the cache
-    # saves only on a miss, so shards that shared a key would keep the files of one of them.
-    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+    # The server of `aula web` (the node group) and `aula site --copy-assets` (packages/web-tests/
+    # build-sites.ts) get aula-voice's weight file, the stems and the Phonon files through the
+    # product's download, into aula's asset cache (#1530). The pages load them from the server or
+    # from the site, never from the internet. Every job of the web tests reads the same files.
+    - uses: ./.github/actions/asset-cache
       with:
-        path: ~/.cache/aula/assets
-        key: aula-assets-web-${{ inputs.browser }}-${{ inputs.shard }}-${{ hashFiles('packages/aula-narration/src/aula-voice.ts', 'packages/aula-narration/src/music.ts', 'packages/aula-narration/src/phonon-files.ts') }}
+        files: web
     - name: Read the Playwright version and the runner image
       id: playwright
       shell: bash

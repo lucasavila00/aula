@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 import { videosTab } from "../test.ts";
 import { expect, test } from "@playwright/test";
-import { HOSTED_WEIGHTS, isHosted } from "../hosts.ts";
+import { isSiteWeights, SITE_WEIGHTS } from "../hosts.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { FIXTURES_SITE, ISOLATION_SITE } from "../sites.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
@@ -18,8 +18,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // the headers, and loads again one time. When the page cannot be isolated, it shows the error
 // screen and plays nothing (#1315): there is no fallback voice. A fake narrator speaks silence at
 // once (fast-narrator.ts). The weight
-// file and the stems come from their hosts, another origin (#956): the worker leaves those requests
-// to the browser, which checks CORS. They come from the real hosts (hosts.ts).
+// file and the stems come from the site's copy (`aula site --copy-assets`, build-sites.ts).
 //
 // The other tests block service workers (playwright.config.ts): this file allows them.
 
@@ -46,7 +45,7 @@ function loads(page: Page, count: (request: Request) => boolean): { count: numbe
 function weightRequests(page: Page): string[] {
   const seen: string[] = [];
   page.on("request", (request) => {
-    if (request.url() === HOSTED_WEIGHTS) seen.push(request.url());
+    if (isSiteWeights(request.url())) seen.push(request.url());
   });
   return seen;
 }
@@ -62,17 +61,17 @@ const FETCHES = "aula-test-weight-fetches";
  * same tab. */
 async function weightFetches(page: Page): Promise<() => Promise<number>> {
   await page.addInitScript(
-    ({ url, key }) => {
+    ({ path, key }) => {
       const original = window.fetch.bind(window);
       window.fetch = (input: RequestInfo | URL, init?: RequestInit | null | undefined): Promise<Response> => {
         const raw = input instanceof Request ? input.url : input instanceof URL ? input.href : input;
-        if (new URL(raw, document.baseURI).href === url) {
+        if (new URL(raw, document.baseURI).pathname.endsWith(`/${path}`)) {
           sessionStorage.setItem(key, String(Number(sessionStorage.getItem(key) ?? "0") + 1));
         }
         return original(input, init == null ? undefined : init);
       };
     },
-    { url: HOSTED_WEIGHTS, key: FETCHES },
+    { path: SITE_WEIGHTS, key: FETCHES },
   );
   return () => page.evaluate((key) => Number(sessionStorage.getItem(key) ?? "0"), FETCHES);
 }
@@ -98,7 +97,7 @@ async function isolationError(frame: Page | Frame): Promise<void> {
   await expect(frame.locator("main")).toBeHidden();
 }
 
-test("on a host with no isolation headers, the page is isolated after one load again, downloads the weight file one time from its host, and plays", async ({
+test("on a host with no isolation headers, the page is isolated after one load again, downloads the weight file one time, and plays", async ({
   page,
 }) => {
   const documents = loads(page, () => true);
@@ -256,7 +255,7 @@ async function openIsolated(page: Page, video: string): Promise<void> {
   await page.waitForFunction(() => crossOriginIsolated, undefined, { timeout: 30_000 });
 }
 
-test("while videos with an embed clip and an m.Image play, each request of the page goes to the origin of the page or to a host of the hosted files", async ({
+test("while videos with an embed clip and an m.Image play, each request of the page goes to the origin of the page", async ({
   page,
 }) => {
   const origin = new URL(ISOLATION_SITE).origin;
@@ -264,7 +263,7 @@ test("while videos with an embed clip and an m.Image play, each request of the p
   page.context().on("request", (request) => {
     const url = new URL(request.url());
     // A `data:` URL loads nothing. A `blob:` URL has the origin of the page that made it.
-    if (url.protocol !== "data:" && url.origin !== origin && !isHosted(request.url())) others.push(request.url());
+    if (url.protocol !== "data:" && url.origin !== origin) others.push(request.url());
   });
   await openIsolated(page, "embed-clip/");
   await plays(page);

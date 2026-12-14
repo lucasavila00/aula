@@ -6,7 +6,7 @@ import { ASSET_CACHE } from "../../aula-app/src/asset-cache.ts";
 import { MUSIC_LIBRARY } from "../../aula-narration/src/music.ts";
 import { chaptersTab, videosTab } from "../test.ts";
 import { expect, test } from "@playwright/test";
-import { HOSTED_WEIGHTS } from "../hosts.ts";
+import { isSiteWeights } from "../hosts.ts";
 import { PAGES_SITE } from "../sites.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator, narratorSwap } from "../narrator-swap.ts";
@@ -1037,7 +1037,7 @@ test("one held load: the splash paints before any script, the voice downloads fr
   });
   const weights: string[] = [];
   other.on("request", (request) => {
-    if (request.url() === HOSTED_WEIGHTS) weights.push(request.url());
+    if (isSiteWeights(request.url())) weights.push(request.url());
   });
   const started = other.waitForEvent("worker", (worker) => worker.url().includes("/pool-worker.js"));
   // Held: the entry script and the wasm files. Only the inline script of the HTML can ask for the
