@@ -100,8 +100,9 @@ const SPEAK_THREADS = browserTask("cue-threads", "speak");
 const OPEN_BUILD = browserTask("build", "open");
 
 /** The workers of the Phonon voices: each one has a copy of the model, so they are few (the memory
- * of a page is not unbounded, and Firefox does not tell it). The first one runs the thread build. */
-const PHONON_WORKERS = ["phonon-threads", "phonon-1", "phonon-2"] as const;
+ * of a page is not unbounded, and Firefox does not tell it), at most 2 (`phononWorkers`, #1517).
+ * The first one runs the thread build. */
+const PHONON_WORKERS = ["phonon-threads", "phonon-1"] as const;
 const RENDER = browserTask("render", "take");
 const STILLS = browserTask("render", "stills");
 const SLIDE = browserTask("render", "slide");

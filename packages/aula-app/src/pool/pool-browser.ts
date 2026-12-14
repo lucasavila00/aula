@@ -12,8 +12,10 @@
 // - A worker with an error that no code handled (an `error` event, or a rejection) is stopped: its
 //   task fails with the error, and the next task starts a new worker. `crashed` gets the message and
 //   the stack.
-// - The size is one worker for each CPU less the page's thread, and not more than half the device
-//   memory holds, where the browser gives it (`browserSize`). The pool grows by need up to it
+// - The size is at most 2 workers (#1517), and otherwise one worker for each CPU less the page's
+//   thread, and not more than half the device memory holds, where the browser gives it
+//   (`browserSize`): the narrator workers must not crowd out the page, the render worker and the
+//   audio worklet on a real machine. The pool grows by need up to it
 //   (`workersToStart` of the core). A browser frees
 //   the memory of a worker only when the worker ends, so no worker is recycled after a task.
 // - `run` in a worker of the pool throws `task-in-task`: a task never waits for another task.
@@ -39,19 +41,23 @@ export function markWorker(): void {
 }
 
 /** The size of the pool for `cpus` (`navigator.hardwareConcurrency`) and `deviceMemory`
- * (`navigator.deviceMemory`, in GiB, where the browser gives it): one worker for each CPU less the
- * page's thread, not more than half the memory holds, at least 1. */
+ * (`navigator.deviceMemory`, in GiB, where the browser gives it): at most 2 workers (#1517), and
+ * otherwise one worker for each CPU less the page's thread, not more than half the memory holds,
+ * at least 1. */
 export const browserSize = (cpus: number | undefined | null, deviceMemory?: number | null | undefined): number =>
-  poolSize(
-    Math.max(1, (cpus ?? 2) - 1),
-    deviceMemory == null ? Number.POSITIVE_INFINITY : (deviceMemory * 2 ** 30) / 2,
-    WORKER_MEMORY,
+  Math.min(
+    2,
+    poolSize(
+      Math.max(1, (cpus ?? 2) - 1),
+      deviceMemory == null ? Number.POSITIVE_INFINITY : (deviceMemory * 2 ** 30) / 2,
+      WORKER_MEMORY,
+    ),
   );
 
-/** The Phonon workers of the page for `cpus`: at most 3 and `cpus` less 4, at least 1 (the thread
- * build takes 3 of them, each other worker one; services.ts). Measured for #1517, this size
- * stays: at most 2 workers made the first sound later with no fewer dropped frames. */
-export const phononWorkers = (cpus: number): number => Math.max(1, Math.min(3, cpus - 4));
+/** The Phonon workers of the page for `cpus`: at most 2 (#1517), and otherwise at most 3 and
+ * `cpus` less 4, at least 1 (the thread build takes 3 of them, each other worker one;
+ * services.ts). */
+export const phononWorkers = (cpus: number): number => Math.min(2, Math.max(1, Math.min(3, cpus - 4)));
 
 /** The memory of one worker with the engine and aula-voice loaded, in bytes: as in the CLI. */
 const WORKER_MEMORY = 384 * 1024 * 1024;

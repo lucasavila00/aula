@@ -59,12 +59,13 @@ test("a shared value is made one time and copied to each worker that asks, never
   for (const run of runs) await expect(run).rejects.toThrow("the worker pool is closed");
 });
 
-test("the size is one worker for each CPU less the page's thread, in half the memory, at least 1", () => {
-  expect(browserSize(32)).toBe(31);
-  expect(browserSize(16)).toBe(15);
-  expect(browserSize(8)).toBe(7);
-  expect(browserSize(8, 8)).toBe(7);
+test("the size is at most 2 workers (#1517), and otherwise one for each CPU less the page's thread, in half the memory, at least 1", () => {
+  expect(browserSize(32)).toBe(2);
+  expect(browserSize(16)).toBe(2);
+  expect(browserSize(8)).toBe(2);
+  expect(browserSize(8, 8)).toBe(2);
   expect(browserSize(8, 2)).toBe(2);
+  expect(browserSize(4)).toBe(2);
   expect(browserSize(3)).toBe(2);
   expect(browserSize(2)).toBe(1);
   expect(browserSize(1)).toBe(1);
@@ -74,14 +75,15 @@ test("the size is one worker for each CPU less the page's thread, in half the me
   expect(browserSize(8, 1)).toBe(1);
 });
 
-test("the Phonon workers are at most 3 and cpus less 4, at least 1 (#1517 measured: at most 2 made the first sound later, with no fewer dropped frames)", () => {
+test("the Phonon workers are at most 2 (#1517), and otherwise at most 3 and cpus less 4, at least 1", () => {
   expect(phononWorkers(1)).toBe(1);
   expect(phononWorkers(2)).toBe(1);
   expect(phononWorkers(3)).toBe(1);
   expect(phononWorkers(4)).toBe(1);
   expect(phononWorkers(5)).toBe(1);
   expect(phononWorkers(6)).toBe(2);
-  expect(phononWorkers(7)).toBe(3);
-  expect(phononWorkers(8)).toBe(3);
-  expect(phononWorkers(16)).toBe(3);
+  expect(phononWorkers(7)).toBe(2);
+  expect(phononWorkers(8)).toBe(2);
+  expect(phononWorkers(16)).toBe(2);
+  expect(phononWorkers(32)).toBe(2);
 });
