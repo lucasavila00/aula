@@ -5,8 +5,8 @@ import { expect, test } from "vitest";
 import { readChapter, recommendedVoice, resolveVideo } from "@beff/aula-core";
 import { narrationScript } from "@beff/aula-core/text";
 
-import video from "./index.ts";
-import theme from "./theme.ts";
+import video from "../index.ts";
+import theme from "../theme.ts";
 
 test("¿ and ¡ stay with the first word of their sentence", () => {
   const project = resolveVideo(video, {
