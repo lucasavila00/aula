@@ -60,6 +60,12 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
+  examples/example-kit:
+    dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../../packages/aula
+
   fixtures:
     dependencies:
       '@beff/aula':
@@ -73,7 +79,7 @@ importers:
         version: link:../packages/aula-method
       example-kit:
         specifier: workspace:*
-        version: link:../packages/example-kit
+        version: link:../examples/example-kit
       logo-kit:
         specifier: workspace:*
         version: link:kit-logo/logo-kit
@@ -365,12 +371,6 @@ importers:
         specifier: 0.8.5
         version: 0.8.5
 
-  packages/example-kit:
-    dependencies:
-      '@beff/aula':
-        specifier: workspace:*
-        version: link:../aula
-
   packages/tts-tests:
     dependencies:
       '@beff/aula-core':
@@ -413,7 +413,7 @@ importers:
         version: link:../../packages/aula-method
       example-kit:
         specifier: workspace:*
-        version: link:../../packages/example-kit
+        version: link:../../examples/example-kit
 
   projects/es-419:
     dependencies:
@@ -425,7 +425,7 @@ importers:
         version: link:../../packages/aula-method
       example-kit:
         specifier: workspace:*
-        version: link:../../packages/example-kit
+        version: link:../../examples/example-kit
 
   projects/pt-br:
     dependencies:
@@ -437,7 +437,7 @@ importers:
         version: link:../../packages/aula-method
       example-kit:
         specifier: workspace:*
-        version: link:../../packages/example-kit
+        version: link:../../examples/example-kit
 
 packages:
 
