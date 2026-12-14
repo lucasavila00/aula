@@ -175,7 +175,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   // The kept settings (#1024), read once before the first build.
   page.send({
     type: "kept",
-    settings: readSettings(services.settings),
+    settings: readSettings(services.settings, services.language),
   });
   const narrator = services.narrator(
     weights,

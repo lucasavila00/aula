@@ -4,7 +4,16 @@ import { afterEach, expect, test } from "vitest";
 
 import { openPage, shown, type TestPage } from "../fixtures/page.ts";
 import { AULA_URL } from "../../src/markup.ts";
-import { MENU_ROWS, readSettings, SETTINGS, type SettingStore, type Speed, VIDEO, viewer } from "../../src/settings.ts";
+import {
+  MENU_ROWS,
+  narratorSetting,
+  readSettings,
+  SETTINGS,
+  type SettingStore,
+  type Speed,
+  VIDEO,
+  viewer,
+} from "../../src/settings.ts";
 import type { Outside } from "../../src/ui/edge.ts";
 import { isItem, ITEMS, type Panel, setting } from "../../src/ui/state.ts";
 
@@ -81,7 +90,7 @@ async function settingsPage(
   current = await openPage("intro/", {}, fake.outside, [], "en");
   const page = current.page;
   shown(() => {
-    page.send({ type: "kept", settings: readSettings(store) });
+    page.send({ type: "kept", settings: readSettings(store, "en") });
   });
   return { page, fake, store };
 }
@@ -559,7 +568,7 @@ test("the row of the setting is the current one", async () => {
 
 test("the Narrator row closes the menu and opens the dialog on the voice of the setting; Escape, Close and the backdrop close it, each giving the focus back", async () => {
   const store = memory();
-  store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"phonon/hugh"}');
+  store.setItem(narratorSetting("en").key, '{"_tag":"picked","narrator":"phonon/hugh"}');
   const { page } = await settingsPage(store);
   const voices = dialog("voices");
   click(settingsButton());
@@ -601,7 +610,7 @@ test("a pick of a voice closes the dialog, keeps it, and gives the focus back; '
   expect(dialog("voices").open).toBe(false);
   expect(document.activeElement).toBe(settingsButton());
   expect(fake.calls).toEqual(["expect aula/aula", "use aula/aula"]);
-  expect(JSON.parse(store.entries.get(SETTINGS.narrator.key) ?? "null")).toEqual({
+  expect(JSON.parse(store.entries.get(narratorSetting("en").key) ?? "null")).toEqual({
     _tag: "picked",
     narrator: "aula/aula",
   });
@@ -614,7 +623,7 @@ test("a pick of a voice closes the dialog, keeps it, and gives the focus back; '
   fake.downloads[0]?.done();
   await settled();
   shown(() => undefined);
-  expect(store.entries.has(SETTINGS.narrator.key)).toBe(false);
+  expect(store.entries.has(narratorSetting("en").key)).toBe(false);
   expect(currentVoices()).toEqual(["Use recommended (Maeve)"]);
   expect(dialog("voices").open).toBe(false);
 });
