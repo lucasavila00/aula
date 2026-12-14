@@ -6,7 +6,7 @@ const loans = () => [kit.row("loans", 60.0, kit.ASSET)];
 const deposits = () => [kit.row("deposits", 45.0, kit.LIAB)];
 
 test("equity is derived", () => {
-  const sheet = kit.BalanceSheet(loans(), deposits(), {});
+  const sheet = kit.BalanceSheet(loans(), deposits());
   expect(sheet.equity()).toBe(15.0);
   const [bottom, top] = sheet.span("equity");
   expect(top - bottom).toBeCloseTo(15.0 * 0.045, 9);
@@ -14,7 +14,7 @@ test("equity is derived", () => {
 });
 
 test("unbalanced columns are flagged", () => {
-  const sheet = kit.BalanceSheet(loans(), deposits(), {});
+  const sheet = kit.BalanceSheet(loans(), deposits());
   // Stage only the deposits: the equity cap stays hidden.
   sheet.block("equity").setOpacity(0.0);
   const problem = sheet.problem();
@@ -22,7 +22,7 @@ test("unbalanced columns are flagged", () => {
 });
 
 test("to grows new rows", () => {
-  const sheet = kit.BalanceSheet([], [], {});
+  const sheet = kit.BalanceSheet([], []);
   const anims = sheet.to({ assets: loans() });
   // loans, equity and shortfall
   expect(anims.length).toBe(3);
@@ -31,7 +31,7 @@ test("to grows new rows", () => {
 });
 
 test("withdraw detaches", () => {
-  const sheet = kit.BalanceSheet(loans(), deposits(), {});
+  const sheet = kit.BalanceSheet(loans(), deposits());
   const [gone, anims] = sheet.withdraw(["deposits"], { liabilities: [] }, [3.0, 0.0], []);
   expect(gone.submobjects.length).toBe(1);
   // the departure and the sheet's moves
@@ -40,7 +40,7 @@ test("withdraw detaches", () => {
 });
 
 test("a wrong row or block name fails with the names", () => {
-  const sheet = kit.BalanceSheet(loans(), deposits(), {});
+  const sheet = kit.BalanceSheet(loans(), deposits());
   expect(() => sheet.block("lons")).toThrow(/no block "lons"/);
   expect(() => sheet.span("lons")).toThrow(/no row "lons"/);
 });

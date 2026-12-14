@@ -11,15 +11,15 @@ test("stream reads its rate and opacity trackers", () => {
     kit.CASH,
     {},
   );
-  const before = s.submobjects[0]!.getX();
+  const before = s.submobjects[0].getX();
   s.update(0.4);
-  expect(s.submobjects[0]!.getX() > before, "the first dot moves forward").toBe(true);
+  expect(s.submobjects[0].getX() > before, "the first dot moves forward").toBe(true);
   s.rate.setValue(0.0);
   s.opacity.setValue(0.0);
-  const stopped = s.submobjects[0]!.getX();
+  const stopped = s.submobjects[0].getX();
   s.update(0.4);
-  expect(s.submobjects[0]!.getX(), "rate 0 stops the dots").toBeCloseTo(stopped, 9);
-  expect(s.submobjects[0]!.getFillOpacity(), "opacity 0 hides the dots").toBe(0.0);
+  expect(s.submobjects[0].getX(), "rate 0 stops the dots").toBeCloseTo(stopped, 9);
+  expect(s.submobjects[0].getFillOpacity(), "opacity 0 hides the dots").toBe(0.0);
   const branch = s.branch(
     [
       [0.0, 0.0],

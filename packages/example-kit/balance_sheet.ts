@@ -67,7 +67,7 @@ interface SheetState {
   equityName: string;
   shortfallName: string;
   equityColor: m.Color;
-  limit: [ratio: number, name: string, across: boolean] | null | undefined;
+  limit: [ratio: number, name: string, across: boolean] | null;
   blocks: Block[];
 }
 
@@ -75,7 +75,7 @@ function equityOf(st: SheetState): number {
   return total(st.assets) - total(st.liabilities);
 }
 
-function get(st: SheetState, key: string): m.Mobject | null | undefined {
+function get(st: SheetState, key: string): m.Mobject | null {
   const found = st.blocks.find((b) => b[0] === key);
   return found ? found[1] : null;
 }
@@ -143,7 +143,7 @@ function build(st: SheetState): Block[] {
     "shortfall",
     makeBlock(st, left, assetTop, st.shortfallName, Math.max(-equity, 0.0), LOSS, "hole", equity < 0.0),
   ]);
-  if (st.limit != null) {
+  if (st.limit !== null) {
     const [ratio, name, across] = st.limit;
     const ly = st.base + ratio * total(st.assets) * st.unit;
     const half = st.colW / 2.0 + 0.15;
@@ -159,15 +159,15 @@ function build(st: SheetState): Block[] {
 }
 
 // "unbalanced" or "gap" problems of the drawn columns, or null for a valid sheet.
-function sheetProblem(st: SheetState): string | null | undefined {
+function sheetProblem(st: SheetState): string | null {
   const tops: number[] = [];
   const problems: string[] = [];
   for (const x of st.columns) {
     const spans: [number, number][] = [];
     for (const [, block] of st.blocks) {
-      const rect = block.submobjects[0]!;
+      const rect = block.submobjects[0];
       let shown = Math.max(rect.getFillOpacity(), rect.getStrokeOpacity());
-      for (const d of block.submobjects[1]!.getFamily()) {
+      for (const d of block.submobjects[1].getFamily()) {
         if (d.hasPoints()) {
           shown = Math.max(shown, d.getStrokeOpacity());
         }
@@ -181,14 +181,14 @@ function sheetProblem(st: SheetState): string | null | undefined {
     }
     const sorted = spans.toSorted((a, b) => (a[0] !== b[0] ? a[0] - b[0] : a[1] - b[1]));
     for (let i = 0; i + 1 < sorted.length; i++) {
-      if (sorted[i + 1]![0] - sorted[i]![1] > 0.08) {
+      if (sorted[i + 1][0] - sorted[i][1] > 0.08) {
         problems.push("has a gap in a column");
       }
     }
-    tops.push(sorted[sorted.length - 1]![1]);
+    tops.push(sorted[sorted.length - 1][1]);
   }
   const [a, b] = tops;
-  if (a != null && b != null && Math.abs(a - b) > 0.08) {
+  if (a !== undefined && b !== undefined && Math.abs(a - b) > 0.08) {
     problems.push(`is unbalanced (column tops differ by ${Math.abs(a - b).toFixed(2)})`);
   }
   const unique = [...new Set(problems)];
@@ -198,7 +198,7 @@ function sheetProblem(st: SheetState): string | null | undefined {
 // The value of row `key` in `rows`, 0 if there is none.
 function valueOf(rows: readonly Row[], key: string): number {
   const r = rows.find((e) => e.name === key);
-  return r == null ? 0.0 : r.value;
+  return r === undefined ? 0.0 : r.value;
 }
 
 /** A solid row `{name, value, color, style: "solid"}` (`name` with a `_` prefix: no label). */
@@ -250,11 +250,11 @@ const BALANCE_SHEET: BalanceSheetOptions = {
 
 /** A change for `to`: null keeps a side or the style. */
 export interface BalanceSheetChange {
-  assets: Row[] | null | undefined;
-  liabilities: Row[] | null | undefined;
-  equityStyle: Style | null | undefined;
+  assets: Row[] | null;
+  liabilities: Row[] | null;
+  equityStyle: Style | null;
   /** Animates only these block keys (the others stay, so a story can be staged). */
-  only: string[] | null | undefined;
+  only: string[] | null;
   /** These keys arrive with their labels hidden (show them later by animating
    * `sheet.block(key).submobjects[2]`). */
   quiet: string[];
@@ -284,7 +284,11 @@ interface Counterparty {
  * assetKey, liabilityKey), recolor(key, name, color), detach(key), attach(key,
  * block), problem(). A side is "a" (assets) or "l" (liabilities).
  */
-export function BalanceSheet(assets: readonly Row[], liabilities: readonly Row[], given: Partial<BalanceSheetOptions>) {
+export function BalanceSheet(
+  assets: readonly Row[],
+  liabilities: readonly Row[],
+  given: Partial<BalanceSheetOptions> = {},
+) {
   const o = { ...BALANCE_SHEET, ...given };
   const [cx, cy] = o.center;
   const left = cx - (o.width + o.gap) / 2.0;
@@ -367,7 +371,7 @@ export function BalanceSheet(assets: readonly Row[], liabilities: readonly Row[]
 
   const block = (key: string): m.Mobject => {
     const b = get(st, key);
-    if (b == null) {
+    if (b === null) {
       const allowed = st.blocks.map((e) => e[0]);
       throw new Error(`BalanceSheet.block: no block "${key}" on the balance sheet; blocks: ${allowed.join(", ")}`);
     }
@@ -377,23 +381,23 @@ export function BalanceSheet(assets: readonly Row[], liabilities: readonly Row[]
   const to = (change: Partial<BalanceSheetChange>): m.Animation[] => {
     sync();
     const c = { ...TO, ...change };
-    if (c.assets != null) {
+    if (c.assets !== null) {
       st.assets = copyRows(c.assets);
     }
-    if (c.liabilities != null) {
+    if (c.liabilities !== null) {
       st.liabilities = copyRows(c.liabilities);
     }
-    if (c.equityStyle != null) {
+    if (c.equityStyle !== null) {
       st.equityStyle = c.equityStyle;
     }
-    const wanted = (key: string): boolean => c.only == null || c.only.includes(key);
+    const wanted = (key: string): boolean => c.only === null || c.only.includes(key);
     const anims: m.Animation[] = [];
     for (const [key, target] of build(st)) {
       if (!wanted(key)) {
         continue;
       }
       let current = get(st, key);
-      if (current == null) {
+      if (current === null) {
         const start = target.copy().setOpacity(0.0);
         start.stretch(0.001, 1, { aboutEdge: m.DOWN });
         st.blocks.push([key, start]);
@@ -401,13 +405,13 @@ export function BalanceSheet(assets: readonly Row[], liabilities: readonly Row[]
         current = start;
       }
       if (c.quiet.includes(key)) {
-        target.submobjects[2]!.setOpacity(0.0);
+        target.submobjects[2].setOpacity(0.0);
       }
       anims.push(m.Transform(current, target));
     }
     const present = [...st.assets, ...st.liabilities].map((r) => r.name);
     present.push("equity", "shortfall");
-    if (st.limit != null) {
+    if (st.limit !== null) {
       present.push("limit");
     }
     for (const [key, b] of st.blocks) {
@@ -471,7 +475,7 @@ export function BalanceSheet(assets: readonly Row[], liabilities: readonly Row[]
     },
     /** The floor line. */
     floor(): m.Mobject {
-      return group.submobjects[0]!;
+      return group.submobjects[0];
     },
     /** `[assets, liabilities, equityStyle]` now, to restore later with `to`. */
     snapshot(): [Row[], Row[], Style] {
@@ -541,12 +545,12 @@ export function BalanceSheet(assets: readonly Row[], liabilities: readonly Row[]
     },
     /** Animations that rename or recolour one block in place, with the same height
      * (reserves become bills). `name` or `color` null keeps it. */
-    recolor(key: string, name: string | null | undefined, color: m.Color | null | undefined): m.Animation[] {
+    recolor(key: string, name: string | null, color: m.Color | null): m.Animation[] {
       const nm = name ?? key;
       for (const r of [...st.assets, ...st.liabilities]) {
         if (r.name === key) {
           r.name = nm;
-          if (color != null) {
+          if (color !== null) {
             r.color = color;
           }
         }
@@ -568,10 +572,10 @@ export function BalanceSheet(assets: readonly Row[], liabilities: readonly Row[]
     },
     /** The balance audit now: "balance sheet has a gap ..."/"... is unbalanced ...", or
      * null for a valid picture. */
-    problem(): string | null | undefined {
+    problem(): string | null {
       sync();
       const p = sheetProblem(st);
-      return p == null ? null : `balance sheet ${p}`;
+      return p === null ? null : `balance sheet ${p}`;
     },
   });
 }

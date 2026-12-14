@@ -3,8 +3,7 @@ import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 /** One object of each kind of text of the engine, by name. A test makes them with the project's
  * fonts and with none, and checks that no glyph of a built-in face is in the first set
  * (packages/aula-video/test/fonts-parity.test.ts). Make them in the timeline: a text keeps the
- * fonts that were set when it was made. The test reads it by name, so knip cannot see the use.
- * @public */
+ * fonts that were set when it was made. */
 export function everyKind() {
   const square = m.Square({ sideLength: 0.6 });
   const axes = m.Axes({ xRange: [0, 4, 1], yRange: [0, 2, 1], xLength: 3, yLength: 1.5 });
@@ -61,13 +60,13 @@ export default AulaChapter({
     barChart.scale(0.55).moveTo([-0.4, -1.7]);
 
     return [
-      paragraph({}, {}),
+      paragraph(),
       say`Every text of the page uses the family of the project.`,
       show`a title, text lines and numbers fade in on the left``25%`((s) => {
         s.play(m.FadeIn(title), m.FadeIn(top));
       }),
 
-      paragraph({}, {}),
+      paragraph(),
       say`The code, the table, the formulas and the charts use it too.`,
       show`code, a table, formulas, a list and charts fade in``50%`((s) => {
         s.play(m.FadeIn(code), m.FadeIn(table), m.FadeIn(numberLine), m.FadeIn(right), m.FadeIn(barChart));

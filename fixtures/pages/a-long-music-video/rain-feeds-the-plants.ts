@@ -24,7 +24,7 @@ export default AulaChapter({
         .moveTo([-3.2 + width / 2 - 0.2, -1.7]);
 
     return [
-      paragraph({}, {}),
+      paragraph(),
       say`The sun spreads through the quiet shade of the row and waits for the next bright day.`,
       show`a square grows at the top and the gold dot steps right, while the blue bar stretches below``25%`((s) => {
         s.add(bar, dot);
@@ -37,7 +37,7 @@ export default AulaChapter({
         bar = grown;
       }),
 
-      paragraph({}, {}),
+      paragraph(),
       say`The soil turns toward the gentle rain on its leaves before the next rain arrives.`,
       show`another square appears above, the dot moves on, and the bar grows under it``25%`((s) => {
         s.play(m.GrowFromCenter(squares[1]), dot.animate.shift([0.85, 0]));
@@ -49,7 +49,7 @@ export default AulaChapter({
         bar = grown;
       }),
 
-      paragraph({}, {}),
+      paragraph(),
       say`The sprout settles into the soft earth around it and the work begins again.`,
       show`a new square grows into the row while the bar reaches further right``25%`((s) => {
         s.play(m.GrowFromCenter(squares[2]), dot.animate.shift([0.85, 0]));
@@ -61,7 +61,7 @@ export default AulaChapter({
         bar = grown;
       }),
 
-      paragraph({}, {}),
+      paragraph(),
       say`The stem holds the warm light of the morning and waits for the next bright day.`,
       show`a square grows at the top and the gold dot steps right, while the blue bar stretches below``25%`((s) => {
         s.play(m.GrowFromCenter(squares[3]), dot.animate.shift([0.85, 0]));
@@ -73,7 +73,7 @@ export default AulaChapter({
         bar = grown;
       }),
 
-      paragraph({}, {}),
+      paragraph(),
       say`The sun drinks the cool water under the surface before the next rain arrives.`,
       show`another square appears above, the dot moves on, and the bar grows under it``25%`((s) => {
         s.play(m.GrowFromCenter(squares[4]), dot.animate.shift([0.85, 0]));
@@ -85,7 +85,7 @@ export default AulaChapter({
         bar = grown;
       }),
 
-      paragraph({}, {}),
+      paragraph(),
       say`The soil finds the long warmth of the afternoon and the work begins again.`,
       show`a new square grows into the row while the bar reaches further right``25%`((s) => {
         s.play(m.GrowFromCenter(squares[5]), dot.animate.shift([0.85, 0]));

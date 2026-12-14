@@ -12,7 +12,7 @@ const fonts: FontFile[] = [{ family: "Logo Mono", file: mono }];
 /** The card of the kit: the logo under the title on the title card, and small in a corner of
  * each chapter card. `logo` replaces the logo of the kit. */
 export const makeCard =
-  (o: { logo?: Asset | null | undefined }): m.Card =>
+  (o: { logo?: Asset } = {}): m.Card =>
   (s, heading) => {
     const file = o.logo ?? LOGO;
     const logo =
@@ -25,4 +25,4 @@ export const makeCard =
   };
 
 /** The part of a theme of the kit: its font for the body texts, and its card. */
-export const theme: m.ThemePart = { picture: { bodyFont: "Logo Mono", fonts, card: makeCard({}) } };
+export const theme: m.ThemePart = { picture: { bodyFont: "Logo Mono", fonts, card: makeCard() } };

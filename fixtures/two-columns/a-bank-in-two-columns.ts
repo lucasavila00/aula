@@ -19,7 +19,7 @@ export default AulaChapter({
     });
 
     return [
-      paragraph({}, {}),
+      paragraph(),
       say`A bank owns loans. On the other side,`,
       show`the loans block rises on the left, matched by gold equity on the right``25%`((s) => {
         s.add(sheet);
@@ -30,7 +30,7 @@ export default AulaChapter({
         s.play(sheet.to({ assets: LOANS, liabilities: DEPOSITS }));
       }),
 
-      paragraph({}, {}),
+      paragraph(),
       say`So`,
       say`the gap between them is equity.`,
       show`the gold equity block pulses``25%`((s) => {

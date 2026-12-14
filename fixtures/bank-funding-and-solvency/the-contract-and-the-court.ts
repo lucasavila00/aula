@@ -1,6 +1,6 @@
 import { m, AulaChapter, say, show } from "@beff/aula";
 
-import { kit, type BalanceSheet } from "example-kit";
+import { kit } from "example-kit";
 import { paragraph } from "@beff/aula-method";
 
 /** The sources of the chapter: the notes of the project. */
@@ -43,7 +43,7 @@ export default AulaChapter({
     let slots: m.Mobject;
     let feeds: m.Mobject;
     let outcomes: m.Mobject;
-    let sheet: BalanceSheet;
+    let sheet: kit.BalanceSheet;
     let ladder: ReturnType<typeof kit.Ladder>;
 
     return [
@@ -251,7 +251,7 @@ export default AulaChapter({
             m.FadeIn(insured),
             m.FadeIn(ladder),
           );
-          s.play(kit.recap([sheet, insured, ladder], {}));
+          s.play(kit.recap([sheet, insured, ladder]));
           const slotFill = slot.contents([[450, "new"]]);
           s.play(slotFill.submobjects.map((part) => m.GrowFromEdge(part, m.DOWN)));
         },

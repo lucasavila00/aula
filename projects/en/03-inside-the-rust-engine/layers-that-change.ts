@@ -1,9 +1,8 @@
 import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
-import { kit } from "example-kit";
 
-import { label } from "./parts.ts";
+import { FAINT, GREY, INK, PIC, VALUE, label } from "./parts.ts";
 
 const RECORDER = "crates/aula-scene/src/record.rs";
 const SCENE_LIB = "crates/aula-scene/src/lib.rs";
@@ -36,29 +35,28 @@ function miniBox(center: m.Point, look: Look): m.Mobject {
   const points: m.Point[] = [[x - w, y - h], [x + w, y - h], ...[1, 0.75, 0.5, 0.25, 0].map(top)];
   return m
     .Polygon(points)
-    .setStroke(kit.ASSET, { width: 2.5 })
-    .setFill(kit.ASSET, { opacity: look.bright ? 0.85 : 0.35 });
+    .setStroke(PIC, { width: 2.5 })
+    .setFill(PIC, { opacity: look.bright ? 0.85 : 0.35 });
 }
 
 /** The contents of strip frame `i`: the mini box and the white bar of its label. */
 function contents(i: number, look: Look): { box: m.Mobject; bar: m.Mobject } {
   const center: m.Point = [col(i) + look.dx, STRIP_Y];
   const box = miniBox(center, look);
-  const bar = m.Line([center[0] - 0.13, STRIP_Y], [center[0] + 0.13, STRIP_Y]).setStroke(kit.INK, { width: 4 });
+  const bar = m.Line([center[0] - 0.13, STRIP_Y], [center[0] + 0.13, STRIP_Y]).setStroke(INK, { width: 4 });
   return { box, bar };
 }
 
 /** An amber dot in lane `lane` at frame `i`: a look the recorder kept. */
-const dot = (lane: number, i: number): m.Mobject =>
-  m.Dot([col(i), LANES[lane] ?? 0], { radius: 0.09 }).setColor(kit.EQUITY);
+const dot = (lane: number, i: number): m.Mobject => m.Dot([col(i), LANES[lane] ?? 0], { radius: 0.09 }).setColor(VALUE);
 
 /** An amber path icon in the box lane at frame `i`: a small outline, bowed by `bend`. */
-function pathIcon(i: number, bend: number): m.Mobject {
+function pathIcon(i: number, bend = 0): m.Mobject {
   const look: Look = { dx: 0, bright: false, bend };
   return miniBox([col(i), LANES[0]], look)
     .scale(0.55)
-    .setStroke(kit.EQUITY, { width: 3 })
-    .setFill(kit.EQUITY, { opacity: 0 });
+    .setStroke(VALUE, { width: 3 })
+    .setFill(VALUE, { opacity: 0 });
 }
 
 /** The recording of paragraph 1: frame 0 is empty, the box appears at frame 1 and gets a brighter
@@ -75,46 +73,46 @@ export default AulaChapter({
     const outlines = Array.from({ length: 8 }, (_, i) =>
       m
         .Rectangle({ width: 1.2, height: 0.72 })
-        .setStroke(kit.DIM, { width: 2 })
+        .setStroke(GREY, { width: 2 })
         .moveTo([col(i), STRIP_Y]),
     );
     const frames = Array.from({ length: 8 }, (_, i) => (i === 0 ? null : contents(i, first(i))));
-    const names = LANE_NAMES.map((n, k) => label(n, kit.INK, 18).moveTo([-6.1, LANES[k] ?? 0]));
-    const lines = LANES.map((y) => m.Line([col(0) - 0.6, y], [col(7) + 0.6, y]).setStroke(kit.FAINT, { width: 2 }));
+    const names = LANE_NAMES.map((n, k) => label(n, INK, 18).moveTo([-6.1, LANES[k] ?? 0]));
+    const lines = LANES.map((y) => m.Line([col(0) - 0.6, y], [col(7) + 0.6, y]).setStroke(FAINT, { width: 2 }));
     const boxDots = [dot(0, 1), dot(0, 3)];
     const letterDots = [1, 2, 3, 4].map((k) => dot(k, 1));
     const bars = LANES.map((y) =>
       m
         .Rectangle({ width: col(7) + 0.6 - (col(1) - 0.6), height: 0.2 })
-        .setStroke(kit.DIM, { width: 0 })
-        .setFill(kit.FAINT, { opacity: 1 })
+        .setStroke(GREY, { width: 0 })
+        .setFill(FAINT, { opacity: 1 })
         .moveTo([(col(1) - 0.6 + col(7) + 0.6) / 2, y]),
     );
     // The dots again, as new leaves drawn above the bars.
     const keptBoxDots = boxDots.map((d) => d.copy());
     const keptLetterDots = letterDots.map((d) => d.copy());
-    const icon = pathIcon(1, 0);
+    const icon = pathIcon(1);
     const slideDots = [0, 1, 2, 3, 4].flatMap((k) => [dot(k, 4), dot(k, 5)]);
     const bendIcons = [pathIcon(6, 0.08), pathIcon(7, 0.18)];
 
     // Paragraph 3: the panel of one letter lane.
-    const glyph = m.Text("aula", { fontSize: 110, color: kit.INK }).submobjects[0] ?? m.VGroup();
-    glyph.setFill(kit.INK, { opacity: 0 }).setStroke(kit.INK, { width: 3 }).moveTo([-1.1, -1.1]);
+    const glyph = m.Text("aula", { fontSize: 110, color: INK }).submobjects[0] ?? m.VGroup();
+    glyph.setFill(INK, { opacity: 0 }).setStroke(INK, { width: 3 }).moveTo([-1.1, -1.1]);
     const swatch = m
       .Square({ sideLength: 0.7 })
-      .setStroke(kit.DIM, { width: 2 })
-      .setFill(kit.INK, { opacity: 1 })
+      .setStroke(GREY, { width: 2 })
+      .setFill(INK, { opacity: 1 })
       .moveTo([1.1, -1.1]);
     const panel = m
       .RoundedRectangle({ width: 4.6, height: 1.75, cornerRadius: 0.1 })
-      .setStroke(kit.DIM, { width: 2.5 })
-      .setFill(kit.FAINT, { opacity: 0.4 })
+      .setStroke(GREY, { width: 2.5 })
+      .setFill(FAINT, { opacity: 0.4 })
       .moveTo([0, -1.35]);
     // The opened lane stays marked: an outline around it and a grey link down to the panel.
     const laneY = LANES[1];
     const laneMark = m
       .Rectangle({ width: col(7) - col(1) + 1.35, height: 0.34 })
-      .setStroke(kit.INK, { width: 2 })
+      .setStroke(INK, { width: 2 })
       .moveTo([(col(1) + col(7)) / 2, laneY]);
     const link = m
       .VMobject()
@@ -124,9 +122,9 @@ export default AulaChapter({
         [-3.95, -1.35],
         [-2.3, -1.35],
       ])
-      .setStroke(kit.DIM, { width: 2.5 });
-    const pathName = label("path", kit.INK, 18).moveTo([-1.1, -1.78]);
-    const fillName = label("fill", kit.INK, 18).moveTo([1.1, -1.78]);
+      .setStroke(GREY, { width: 2.5 });
+    const pathName = label("path", INK, 18).moveTo([-1.1, -1.78]);
+    const fillName = label("fill", INK, 18).moveTo([1.1, -1.78]);
 
     return [
       paragraph`the recorder is the frame sink: on every frame it reads each leaf and keeps its look only when it changes.`(
@@ -140,7 +138,9 @@ export default AulaChapter({
           m.LaggedStart(
             ...outlines.map((o, i) => {
               const f = frames[i];
-              return f == null ? m.FadeIn(o) : m.AnimationGroup(m.FadeIn(o), m.FadeIn(f.box), m.FadeIn(f.bar));
+              return f === null || f === undefined
+                ? m.FadeIn(o)
+                : m.AnimationGroup(m.FadeIn(o), m.FadeIn(f.box), m.FadeIn(f.bar));
             }),
             { lagRatio: 0.25 },
           ),
@@ -180,7 +180,7 @@ export default AulaChapter({
           const moved = [4, 5, 6, 7].map((i) => {
             const f = frames[i];
             const to = contents(i, { dx: i === 4 ? 0.16 : 0.32, bright: true, bend: 0 });
-            return f == null ? [] : [f.box.animate.become(to.box), f.bar.animate.become(to.bar)];
+            return f === null || f === undefined ? [] : [f.box.animate.become(to.box), f.bar.animate.become(to.bar)];
           });
           s.play(...moved.flat());
           s.play(m.LaggedStart(...slideDots.map((d) => m.GrowFromCenter(d)), { lagRatio: 0.1 }));
@@ -192,7 +192,7 @@ export default AulaChapter({
           const bent = [6, 7].map((i) => {
             const f = frames[i];
             const to = contents(i, { dx: 0.32, bright: true, bend: i === 6 ? 0.08 : 0.18 });
-            return f == null ? [] : [f.box.animate.become(to.box)];
+            return f === null || f === undefined ? [] : [f.box.animate.become(to.box)];
           });
           s.play(...bent.flat());
           s.play(m.LaggedStart(...bendIcons.map((b) => m.FadeIn(b, { scale: 0.5 })), { lagRatio: 0.4 }));

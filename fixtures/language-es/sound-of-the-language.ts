@@ -12,7 +12,7 @@ export default AulaChapter({
     const rain = m.Text("la lluvia", { fontSize: 48 }).moveTo([1.8, -0.8]);
 
     return [
-      paragraph({}, {}),
+      paragraph(),
       say`La narración lee cada palabra con la voz de su idioma.`,
       show`las palabras la voz aparecen``25%`((s) => {
         s.play(m.FadeIn(voice));
@@ -22,7 +22,7 @@ export default AulaChapter({
         s.play(m.FadeIn(tempo));
       }),
 
-      paragraph({}, {}),
+      paragraph(),
       say`En 2024, el corazón de la mañana guarda cada archivo con cariño.`,
       show`el rótulo 2024 aparece abajo``25%`((s) => {
         s.play(m.FadeIn(year));

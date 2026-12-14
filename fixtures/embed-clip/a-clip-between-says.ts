@@ -15,19 +15,19 @@ export default AulaChapter({
     const square = m.Square({ sideLength: 1.5 }).setFill(m.YELLOW, { opacity: 0.5 });
 
     return [
-      paragraph({}, {}),
+      paragraph(),
       say`Here is a yellow square.`,
       show`a yellow square fades in at the centre``25%`((s) => {
         s.play(m.FadeIn(square));
       }),
 
-      paragraph({}, {}),
+      paragraph(),
       say`First comes a video in MP4.`,
       embed`a test pattern with a tone, in MP4`(demoMp4),
       say`Then the same video plays in WebM.`,
       embed`a test pattern with a tone, in WebM`(demoWebm),
 
-      paragraph({}, {}),
+      paragraph(),
       say`A WAV sound plays over a picture.`,
       embed`a green picture while a tone plays`(toneWav, { image: tonePng }),
       say`An MP3 sound plays over a JPEG picture.`,

@@ -51,6 +51,38 @@ const REACT = {
   },
 };
 
+/** Video code: the kits that videos use (`projects/` and `fixtures/` are not linted at all). The
+ * rules for aula's implementation (DIY capabilities, no mocks, the nullish and default-parameter
+ * rules, the re-export and catch rules, the style rules) are off: a kit is drawing code that a
+ * video imports, not executable source of aula, and those rules only made agents contort it. It
+ * keeps the categories `correctness` and `suspicious`, the promise rules, unused variables and
+ * `tsc`, which catch real bugs, and the boundary test keeps its imports in line. */
+const VIDEO_CODE = {
+  files: ["packages/example-kit/**/*.ts"],
+  rules: {
+    "typescript/no-explicit-any": "off",
+    "no-restricted-properties": "off",
+    "no-restricted-globals": "off",
+    "no-empty": "off",
+    "no-underscore-dangle": "off",
+    "no-shadow": "off",
+    "import/first": "off",
+    "import/no-anonymous-default-export": "off",
+    "import/no-duplicates": "off",
+    "aula/no-inline-import-type": "off",
+    "aula/no-swallow": "off",
+    "aula/no-default-parameters": "off",
+    "aula/no-re-export": "off",
+    "aula/no-useless-function-forwarder": "off",
+    "aula/no-useless-type-alias": "off",
+    "aula/no-strict-nullish-comparison": "off",
+    "aula/no-incomplete-nullish-types": "off",
+    "aula/no-nullish-coalesce-noop": "off",
+    "aula/no-inline-iife": "off",
+    "aula/no-catch": "off",
+  },
+} as const;
+
 export default defineConfig({
   plugins: ["typescript", "unicorn", "oxc", "import", "vitest"],
   jsPlugins: ["./packages/dev-scripts/lint-plugin.ts", ...REACT_PLUGINS],
@@ -220,7 +252,8 @@ export default defineConfig({
     ],
   },
   // `projects/` and `fixtures/` are video content, not framework code (#1510, #1512): no lint
-  // there. The formatter and `tsc` still cover them.
+  // there. The formatter and `tsc` (tsconfig.video.json) still cover them. The kits that videos
+  // use are linted with the video profile (VIDEO_CODE, the last override).
   ignorePatterns: [
     "**/generated/**",
     "crates/**",
@@ -541,6 +574,7 @@ export default defineConfig({
         ],
       },
     },
+    VIDEO_CODE,
   ],
   settings: {
     react: {

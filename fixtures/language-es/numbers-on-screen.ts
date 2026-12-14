@@ -14,7 +14,7 @@ export default AulaChapter({
     const whale = m.Text("Docker", { fontSize: 48 }).moveTo([2.6, -1.2]);
 
     return [
-      paragraph({}, {}),
+      paragraph(),
       say`Son 1.024 archivos y la versión 3,5 ocupa 8 GB en el disco.`,
       show`los rótulos 1.024 y 3,5 aparecen``25%`((s) => {
         s.play(m.FadeIn(files), m.FadeIn(version));
@@ -24,13 +24,13 @@ export default AulaChapter({
         s.play(m.Create(square));
       }),
 
-      paragraph({}, {}),
+      paragraph(),
       say`El paquete cuesta US$ 20 y el plan entero cuesta $ 3,5 millones.`,
       show`el rótulo US$ 20 aparece al lado``25%`((s) => {
         s.play(m.FadeIn(price));
       }),
 
-      paragraph({}, {}),
+      paragraph(),
       say`El archivo package.json lista cada dependencia del proyecto con su nombre y su versión exacta.`,
       show`el rótulo package.json aparece abajo``25%`((s) => {
         s.play(m.FadeIn(pack));
@@ -40,7 +40,7 @@ export default AulaChapter({
         s.play(m.FadeIn(whale));
       }),
 
-      paragraph({}, {}),
+      paragraph(),
       say`La mañana entera pasa despacio cuando esperamos que el corazón lata dos veces antes de abrir el nuevo archivo package.json.`,
       show`los rótulos quedan en la pantalla``25%`(() => {}),
     ];

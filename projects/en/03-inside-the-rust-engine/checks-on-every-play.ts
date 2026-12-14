@@ -1,9 +1,8 @@
 import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
-import { kit } from "example-kit";
 
-import { label } from "./parts.ts";
+import { AUDIO, FAINT, GREY, INK, RED, VALUE, label } from "./parts.ts";
 
 const AUDIT = "packages/aula-method/src/rules/layout.ts";
 const CHAPTER = "crates/aula-engine/src/chapter.rs";
@@ -20,21 +19,21 @@ interface Measured {
 
 /** A label of the inspected frame, with its grey measuring box. */
 function measured(text: string, center: m.Point): Measured {
-  const word = label(text, kit.INK, 30).moveTo(center);
-  const box = m.SurroundingRectangle(word, { color: kit.DIM, buff: 0.1 }).setStroke(kit.DIM, { width: 2 });
+  const word = label(text, INK, 30).moveTo(center);
+  const box = m.SurroundingRectangle(word, { color: GREY, buff: 0.1 }).setStroke(GREY, { width: 2 });
   return { word, box, group: m.VGroup(word, box) };
 }
 
 /** The box turns red (true) or grey (false). */
 const mark = (l: Measured, red: boolean): m.Animation =>
-  l.box.animate.setStroke(red ? kit.LOSS : kit.DIM, { width: red ? 3.5 : 2 });
+  l.box.animate.setStroke(red ? RED : GREY, { width: red ? 3.5 : 2 });
 
 /** A text bar: a grey bar of the size of `word`, at its place. */
 const textBar = (word: m.Mobject): m.Mobject =>
   m
     .Rectangle({ width: word.width, height: word.height * 0.7 })
-    .setStroke(kit.DIM, { width: 0 })
-    .setFill(kit.DIM, { opacity: 0.8 })
+    .setStroke(GREY, { width: 0 })
+    .setFill(GREY, { opacity: 0.8 })
     .moveTo(word.getCenter());
 
 /** An open rectangular outline (four lines). A closed rectangle would count as a painted
@@ -45,35 +44,31 @@ function frameOutline(width: number, height: number, center: m.Point): m.Mobject
   const h = height / 2;
   const stroke = { width: 3 };
   return m.VGroup(
-    m.Line([cx - w, cy + h], [cx + w, cy + h]).setStroke(kit.DIM, stroke),
-    m.Line([cx + w, cy + h], [cx + w, cy - h]).setStroke(kit.DIM, stroke),
-    m.Line([cx + w, cy - h], [cx - w, cy - h]).setStroke(kit.DIM, stroke),
-    m.Line([cx - w, cy - h], [cx - w, cy + h]).setStroke(kit.DIM, stroke),
+    m.Line([cx - w, cy + h], [cx + w, cy + h]).setStroke(GREY, stroke),
+    m.Line([cx + w, cy + h], [cx + w, cy - h]).setStroke(GREY, stroke),
+    m.Line([cx + w, cy - h], [cx - w, cy - h]).setStroke(GREY, stroke),
+    m.Line([cx - w, cy - h], [cx - w, cy + h]).setStroke(GREY, stroke),
   );
 }
 
 /** A stack under a paragraph: two text bars and, with `view`, a dashed shape with its tag. */
-function stack(
-  x: number,
-  top: number,
-  view: boolean,
-): { group: m.Mobject; dashed?: m.Mobject | null | undefined; tag?: m.Mobject | null | undefined } {
+function stack(x: number, top: number, view: boolean): { group: m.Mobject; dashed?: m.Mobject; tag?: m.Mobject } {
   const texts = [0, 1].map((i) =>
     m
       .Rectangle({ width: 1.2, height: 0.3 })
-      .setStroke(kit.DIM, { width: 0 })
-      .setFill(kit.DIM, { opacity: 0.8 })
+      .setStroke(GREY, { width: 0 })
+      .setFill(GREY, { opacity: 0.8 })
       .moveTo([x, top - 0.3 - i * 0.45]),
   );
   if (!view) return { group: m.VGroup(...texts) };
   const dashed = m.DashedVMobject(
     m
       .Rectangle({ width: 1.2, height: 0.45 })
-      .setStroke(kit.INK, { width: 2.5 })
+      .setStroke(INK, { width: 2.5 })
       .moveTo([x, top - 1.3]),
     { numDashes: 16 },
   );
-  const tag = label("Smith's view", kit.INK, 16).nextTo(dashed, m.DOWN, { buff: 0.3 });
+  const tag = label("Smith's view", INK, 16).nextTo(dashed, m.DOWN, { buff: 0.3 });
   return { group: m.VGroup(...texts, dashed, tag), dashed, tag };
 }
 
@@ -93,25 +88,25 @@ export default AulaChapter({
     let limitLines: m.Mobject = m.VGroup();
     let small: m.Mobject = m.VGroup();
     const start: m.Point = [-2.0, -1.9];
-    const pointer = m.Arrow(start, [-0.6, -0.9], { buff: 0 }).setColor(kit.INK);
-    const across = m.Arrow([-0.2, -1.6], [1.5, -1.0], { buff: 0 }).setColor(kit.INK);
+    const pointer = m.Arrow(start, [-0.6, -0.9], { buff: 0 }).setColor(INK);
+    const across = m.Arrow([-0.2, -1.6], [1.5, -1.0], { buff: 0 }).setColor(INK);
 
     // Paragraph 2: the brief text and the bar of its move.
-    const minimum = m.Rectangle({ width: 1.5, height: 0.16 }).setStroke(kit.DIM, { width: 2 });
+    const minimum = m.Rectangle({ width: 1.5, height: 0.16 }).setStroke(GREY, { width: 2 });
     const shown = m
       .Rectangle({ width: 1.5, height: 0.16 })
-      .setStroke(kit.EQUITY, { width: 0 })
-      .setFill(kit.EQUITY, { opacity: 1 });
-    const minName = label("one move", kit.DIM, 18);
+      .setStroke(VALUE, { width: 0 })
+      .setFill(VALUE, { opacity: 1 });
+    const minName = label("one move", GREY, 18);
 
     // Paragraph 3: the file and line tag.
-    const tagWords = label("chapter.ts:36", kit.INK, 18);
+    const tagWords = label("chapter.ts:36", INK, 18);
     const tag = m
       .VGroup(
         m
           .RoundedRectangle({ width: tagWords.width + 0.3, height: tagWords.height + 0.2, cornerRadius: 0.06 })
-          .setStroke(kit.DIM, { width: 1.5 })
-          .setFill(kit.FAINT, { opacity: 1 }),
+          .setStroke(GREY, { width: 1.5 })
+          .setFill(FAINT, { opacity: 1 }),
         tagWords,
       )
       .moveTo([-5.0, -1.0]);
@@ -124,26 +119,26 @@ export default AulaChapter({
     const starts = [x0, x0 + 4.3, x0 + 6.0];
     /** With no clock, the moves stand at equal steps. */
     const ORDER_STEP = 1.2;
-    const timeLine = m.Line([x0, lineY], [x0 + 11.2, lineY]).setStroke(kit.DIM, { width: 2.5 });
-    const order = label("order", kit.DIM, 18).nextTo(timeLine, m.DOWN, { buff: 0.5 }).alignTo(timeLine, m.RIGHT);
-    const seconds = label("seconds", kit.DIM, 18).nextTo(timeLine, m.DOWN, { buff: 0.5 }).alignTo(timeLine, m.RIGHT);
+    const timeLine = m.Line([x0, lineY], [x0 + 11.2, lineY]).setStroke(GREY, { width: 2.5 });
+    const order = label("order", GREY, 18).nextTo(timeLine, m.DOWN, { buff: 0.5 }).alignTo(timeLine, m.RIGHT);
+    const seconds = label("seconds", GREY, 18).nextTo(timeLine, m.DOWN, { buff: 0.5 }).alignTo(timeLine, m.RIGHT);
     const says = durations.map((d, i) =>
       m
         .RoundedRectangle({ width: d - 0.1, height: 0.22, cornerRadius: 0.06 })
-        .setStroke(kit.CASH, { width: 2 })
-        .setFill(kit.CASH, { opacity: 0.35 })
+        .setStroke(AUDIO, { width: 2 })
+        .setFill(AUDIO, { opacity: 0.35 })
         .moveTo([(starts[i] ?? 0) + d / 2, lineY + 0.55]),
     );
     const ticks = starts.map((_, i) =>
-      m.Line([x0 + i * ORDER_STEP, lineY - 0.12], [x0 + i * ORDER_STEP, lineY + 0.85]).setStroke(kit.INK, { width: 4 }),
+      m.Line([x0 + i * ORDER_STEP, lineY - 0.12], [x0 + i * ORDER_STEP, lineY + 0.85]).setStroke(INK, { width: 4 }),
     );
     /** Each move takes a quarter of its say: an amber bar from its tick, a quarter of the way to
      * the next say. */
     const moveBar = (from: number, to: number): m.Mobject =>
       m
         .Rectangle({ width: to - from - 0.1, height: 0.16 })
-        .setStroke(kit.EQUITY, { width: 0 })
-        .setFill(kit.EQUITY, { opacity: 0.85 })
+        .setStroke(VALUE, { width: 0 })
+        .setFill(VALUE, { opacity: 0.85 })
         .moveTo([(from + to - 0.1) / 2, lineY - 0.3]);
     const moveBars = durations.map((d, i) => moveBar(starts[i] ?? 0, (starts[i] ?? 0) + 0.1 + d / 4));
     /** The middle move sets its own length: longer than its say, so the narration waits. */
@@ -155,21 +150,21 @@ export default AulaChapter({
       m.VGroup(
         m
           .Rectangle({ width: 1.6, height: 0.5 })
-          .setStroke(kit.DIM, { width: 2.5 })
-          .setFill(kit.FAINT, { opacity: 1 })
+          .setStroke(GREY, { width: 2.5 })
+          .setFill(FAINT, { opacity: 1 })
           .moveTo([x, 1.3]),
-        label(`paragraph ${i + 1}`, kit.INK, 16).moveTo([x, 1.3]),
+        label(`paragraph ${i + 1}`, INK, 16).moveTo([x, 1.3]),
       ),
     );
     const stacks = [-4.6, -2.6, -0.6].map((x, i) => stack(x, 0.9, i === 0));
     const check = m.VGroup(
       m
         .RoundedRectangle({ width: 2.6, height: 2.2, cornerRadius: 0.1 })
-        .setStroke(kit.DIM, { width: 3 })
-        .setFill(kit.DIM, { opacity: 0.15 })
+        .setStroke(GREY, { width: 3 })
+        .setFill(GREY, { opacity: 0.15 })
         .moveTo([4.2, 0.4]),
     );
-    const checkName = label("paragraph check", kit.DIM, 18).nextTo(check, m.UP, { buff: 0.12 });
+    const checkName = label("paragraph check", GREY, 18).nextTo(check, m.UP, { buff: 0.12 });
 
     return [
       paragraph`after every play, the engine measures each visible text on the frame.`({ sources: [AUDIT, CHAPTER] }),
@@ -193,15 +188,15 @@ export default AulaChapter({
           const lx = total.box.left() - 0.45;
           const [, cy] = total.word.getCenter();
           limitLines = m.VGroup(
-            m.Line([lx - 0.3, cy + h14 / 2], [lx + 0.3, cy + h14 / 2]).setStroke(kit.INK, { width: 3 }),
-            m.Line([lx - 0.3, cy - h14 / 2], [lx + 0.3, cy - h14 / 2]).setStroke(kit.INK, { width: 3 }),
+            m.Line([lx - 0.3, cy + h14 / 2], [lx + 0.3, cy + h14 / 2]).setStroke(INK, { width: 3 }),
+            m.Line([lx - 0.3, cy - h14 / 2], [lx + 0.3, cy - h14 / 2]).setStroke(INK, { width: 3 }),
           );
-          limitLines.add(label("size 14", kit.DIM, 16).nextTo(limitLines, m.DOWN, { buff: 0.15 }));
+          limitLines.add(label("size 14", GREY, 16).nextTo(limitLines, m.DOWN, { buff: 0.15 }));
           s.play(m.Create(limitLines));
           s.play(total.group.animate.scale(16 / 30));
           small = total.box.copy();
           s.play(small.animate.moveTo([lx, cy]));
-          s.play(small.animate.scale(0.55).setStroke(kit.LOSS, { width: 3.5 }));
+          s.play(small.animate.scale(0.55).setStroke(RED, { width: 3.5 }));
         },
       ),
       say`So is a text that leaves the frame.`,
@@ -215,10 +210,7 @@ export default AulaChapter({
       say`So are two texts nearer than six hundredths of a unit.`,
       show`the second label slides back into the frame with a grey box; then the first two labels slide together until their boxes almost touch, and both boxes turn red``25%`(
         (s) => {
-          s.play(
-            loan.word.animate.shift([-1.9, 0]),
-            loan.box.animate.shift([-1.9, 0]).setStroke(kit.DIM, { width: 2 }),
-          );
+          s.play(loan.word.animate.shift([-1.9, 0]), loan.box.animate.shift([-1.9, 0]).setStroke(GREY, { width: 2 }));
           const gap = loan.box.left() - total.box.right() - 0.04;
           s.play(total.group.animate.shift([gap / 2, 0]), loan.group.animate.shift([-gap / 2, 0]));
           s.play(mark(total, true), mark(loan, true));
@@ -233,9 +225,9 @@ export default AulaChapter({
         (s) => {
           s.play(
             total.word.animate.moveTo([-0.9, 0.6]),
-            total.box.animate.moveTo([-0.9, 0.6]).setStroke(kit.DIM, { width: 2 }),
+            total.box.animate.moveTo([-0.9, 0.6]).setStroke(GREY, { width: 2 }),
             loan.word.animate.moveTo([2.5, 0.6]),
-            loan.box.animate.moveTo([2.5, 0.6]).setStroke(kit.DIM, { width: 2 }),
+            loan.box.animate.moveTo([2.5, 0.6]).setStroke(GREY, { width: 2 }),
           );
           s.play(m.FadeOut(cash.word), m.FadeIn(cashBar));
           s.play(m.Transform(pointer, across));
@@ -245,17 +237,17 @@ export default AulaChapter({
       say`A text that one move shows and removes is too brief to read.`,
       show`the arrow swings back, the third box goes back to grey and its bar turns back into its label; a grey outline marks one move; a new short text bar appears and fades out while an amber bar fills the outline; the bar turns red``25%`(
         (s) => {
-          s.play(mark(cash, false), m.Transform(pointer, m.Arrow(start, [-0.6, -0.9], { buff: 0 }).setColor(kit.INK)));
+          s.play(mark(cash, false), m.Transform(pointer, m.Arrow(start, [-0.6, -0.9], { buff: 0 }).setColor(INK)));
           s.play(m.FadeOut(cashBar), m.FadeIn(cash.word));
           const at: m.Point = [2.1, -1.05];
           minimum.moveTo([at[0] + 0.75, at[1]]);
           shown.moveTo([at[0] + 0.45, at[1]]);
           minName.nextTo(minimum, m.DOWN, { buff: 0.1 });
-          const briefBar = textBar(label("fee", kit.INK, 30).moveTo([2.6, -0.45]));
+          const briefBar = textBar(label("fee", INK, 30).moveTo([2.6, -0.45]));
           const brief = {
             group: m.VGroup(
               briefBar,
-              m.SurroundingRectangle(briefBar, { color: kit.DIM, buff: 0.1 }).setStroke(kit.DIM, { width: 2 }),
+              m.SurroundingRectangle(briefBar, { color: GREY, buff: 0.1 }).setStroke(GREY, { width: 2 }),
             ),
           };
           s.play(m.Create(minimum), m.FadeIn(minName));
@@ -267,7 +259,7 @@ export default AulaChapter({
             ),
             m.GrowFromEdge(shown, m.LEFT, { runTime: 0.9, rateFunc: m.linear }),
           );
-          s.play(shown.animate.setFill(kit.LOSS, { opacity: 1 }));
+          s.play(shown.animate.setFill(RED, { opacity: 1 }));
         },
       ),
 
@@ -283,7 +275,7 @@ export default AulaChapter({
             [tag.getCenter()[0], -2.65],
             [tag.getCenter()[0], tag.bottom()],
           ])
-          .setStroke(kit.LOSS, { width: 3 });
+          .setStroke(RED, { width: 3 });
         s.play(m.Create(blame));
       }),
 
@@ -321,8 +313,8 @@ export default AulaChapter({
         (s) => {
           const from = starts[1] ?? 0;
           const middle = moveBars[1];
-          if (middle != null) s.play(m.Transform(middle, moveBar(from, from + (durations[1] ?? 0) + LONGER)));
-          const later = [says[2], ticks[2], moveBars[2]].filter((x): x is m.Mobject => x != null);
+          if (middle !== undefined) s.play(m.Transform(middle, moveBar(from, from + (durations[1] ?? 0) + LONGER)));
+          const later = [says[2], ticks[2], moveBars[2]].filter((x): x is m.Mobject => x !== undefined);
           s.play(...later.map((x) => x.animate.shift([LONGER, 0])));
         },
       ),
@@ -347,16 +339,16 @@ export default AulaChapter({
         (s) => {
           s.play(m.Create(check), m.FadeIn(checkName));
           const first = stacks[0];
-          if (first == null) return;
+          if (first === undefined) return;
           const [cx, cy] = check.getCenter();
           s.play(first.group.animate.shift([0, -0.55]));
           s.play(first.group.animate.moveTo([cx, first.group.getCenter()[1]]));
           s.play(first.group.animate.moveTo([cx, cy]));
           const { dashed, tag: view } = first;
-          if (dashed == null || view == null) return;
+          if (dashed === undefined || view === undefined) return;
           const tie = m
             .Line([dashed.getCenter()[0], dashed.bottom() - 0.04], [view.getCenter()[0], view.top() + 0.04])
-            .setStroke(kit.INK, { width: 3 });
+            .setStroke(INK, { width: 3 });
           s.play(m.Create(tie));
         },
       ),

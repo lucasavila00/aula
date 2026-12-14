@@ -17,7 +17,7 @@ export const accounting: Rule = {
     paragraph(p, _, report) {
       const notes = p.moves.map((move) => move.note.toLowerCase());
       const out = p.moves.find((move) => CASH_OUT.test(move.note.toLowerCase()));
-      if (out == null || notes.some((note) => OTHER_SIDE.some((word) => note.includes(word)))) return;
+      if (out === undefined || notes.some((note) => OTHER_SIDE.some((word) => note.includes(word)))) return;
       report({
         message:
           "cash leaves and no liability or equity changes in this paragraph: show the equal change (the accounting rule of the bank project's GUIDE.md)",

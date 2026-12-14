@@ -1,6 +1,6 @@
 import { m, AulaChapter, say, show } from "@beff/aula";
 
-import { kit, type BalanceSheet, type StreamComponent } from "example-kit";
+import { kit } from "example-kit";
 import { paragraph } from "@beff/aula-method";
 
 /** The sources of the chapter: the notes of the project. */
@@ -40,7 +40,7 @@ export default AulaChapter({
     "the right-hand column of the balance sheet split into a ladder of claims, filled from the top down by losses; then Credit Suisse's own blocks pushed, split or erased.",
   camera: "breathe",
   timeline: () => {
-    let sheet: BalanceSheet;
+    let sheet: kit.BalanceSheet;
     let order: [string, m.Color][];
     let targets: m.Mobject[];
     let rungs: m.Mobject[];
@@ -48,7 +48,7 @@ export default AulaChapter({
     let tag: m.Mobject;
     let businessLabel: m.Mobject;
     let assets: m.Mobject;
-    let running: StreamComponent;
+    let running: kit.StreamComponent;
     let link: m.Mobject;
     let banks: m.Mobject[];
     let ubs: m.Mobject;
@@ -66,8 +66,8 @@ export default AulaChapter({
     let merged: m.Mobject;
     let pub: m.Mobject;
     let publicLabel: m.Mobject;
-    let publicFlow: StreamComponent;
-    let service: StreamComponent;
+    let publicFlow: kit.StreamComponent;
+    let service: kit.StreamComponent;
     let cust: m.Mobject;
     let spots: m.Mobject[];
     let rects: m.Mobject[];
