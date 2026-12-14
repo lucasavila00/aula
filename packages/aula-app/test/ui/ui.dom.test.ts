@@ -21,6 +21,13 @@ import { browserEdge, type FullscreenDocument, type Outside } from "../../src/ui
 import { listen, uiDom } from "../../src/ui/render.ts";
 import { AWAKE_MS, type FocusTarget, setting, start, TURN_MS, type UiEvent, voiceChoice } from "../../src/ui/state.ts";
 import { createUi, type Ui } from "../../src/ui/ui.ts";
+import type { Router } from "../../src/route.ts";
+
+/** The URL of a page with no slides: the dialogs here never show the slides. */
+const noSlides: Pick<Router, "current" | "slide"> = {
+  current: () => ({ video: null, view: "video", hash: "" }),
+  slide: () => undefined,
+};
 
 const ENGLISH = uiStrings("en");
 const TURN_TEXT = ENGLISH.toast.turnDevice;
@@ -221,6 +228,9 @@ const open = (fake: Fake, full: Element | null | undefined): Ui => {
       ask: () => Promise.resolve(null),
       paint: () => Promise.resolve({ frame: -1 }),
       frame: () => Promise.resolve(0),
+      side: createStore(SIDE_START),
+      router: noSlides,
+      settled: () => undefined,
     }),
     settled: () => undefined,
     changed: () => undefined,
@@ -242,6 +252,33 @@ const open = (fake: Fake, full: Element | null | undefined): Ui => {
 const button = (): HTMLElement => document.body.querySelector<HTMLElement>(".controls .captions") ?? document.body;
 const menuItem = (id: string): HTMLElement =>
   document.body.querySelector<HTMLElement>(`[data-item="${id}"]`) ?? document.body;
+
+/** Puts `text` in the number field `field` as a browser does: the field's own value setter (React
+ * tracks the property's), then an `input` event, which is an `InputEvent` with an `inputType` for
+ * typed text and a plain `Event` for a step (the stepper, an arrow key or the wheel). */
+const putIn = (field: HTMLInputElement, text: string, typed: boolean): void => {
+  flushSync(() => {
+    field.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(field, text);
+    field.dispatchEvent(
+      typed
+        ? new InputEvent("input", { bubbles: true, inputType: "insertText", data: text })
+        : new Event("input", { bubbles: true }),
+    );
+  });
+};
+
+/** The viewer types `text` in the number field `field`. */
+const typeIn = (field: HTMLInputElement, text: string): void => {
+  putIn(field, text, true);
+};
+
+/** The viewer leaves the field `field`. */
+const leave = (field: HTMLInputElement): void => {
+  flushSync(() => {
+    field.blur();
+  });
+};
 const rowValue = (): string | null | undefined =>
   document.body.querySelector("[data-open=captions] .value")?.textContent;
 /** The caption line on the picture. */
@@ -576,6 +613,9 @@ const pageOn = (settings: SettingStore): Page => {
         ask: () => Promise.resolve(null),
         paint: () => Promise.resolve({ frame: -1 }),
         frame: () => Promise.resolve(0),
+        side: page.side,
+        router: noSlides,
+        settled: () => undefined,
       }),
       buildTag: { tag: "test-tag", commit: "" },
     }),
@@ -970,8 +1010,8 @@ test("the Pauses row: 'Auto · <value>', a typed pause keeps the viewer's value 
   if (!(field instanceof HTMLInputElement)) throw new Error("the sentence pause is not an input");
   expect(field.value).toBe("0.5");
   expect(menuItem("reset:pauses").textContent).toBe("Auto: the video's value (3 s · 0.5 s)");
-  field.value = "0.25";
-  field.dispatchEvent(new Event("change", { bubbles: true }));
+  typeIn(field, "0.25");
+  leave(field);
   expect(row.querySelector(".value")?.textContent).toBe("3 s · 0.25 s");
   expect(row.getAttribute("data-choice")).toBe("viewer");
   expect(store.getItem(SETTINGS.pauses.key)).toBe('{"paragraphPauseSeconds":3,"sentencePauseSeconds":0.25}');
@@ -979,14 +1019,46 @@ test("the Pauses row: 'Auto · <value>', a typed pause keeps the viewer's value 
     `tune ${JSON.stringify({ pauses: { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.25 }, mix: MUSIC_MIX })}`,
   );
   // A pause under 0 changes nothing: the field shows the pause again when it loses the focus.
-  field.value = "-1";
-  field.dispatchEvent(new Event("change", { bubbles: true }));
+  typeIn(field, "-1");
+  leave(field);
   expect(store.getItem(SETTINGS.pauses.key)).toBe('{"paragraphPauseSeconds":3,"sentencePauseSeconds":0.25}');
   menuItem("reset:pauses").click();
   expect(field.value).toBe("0.5");
   expect(row.querySelector(".value")?.textContent).toBe("Auto · 3 s · 0.5 s");
   expect(store.getItem(SETTINGS.pauses.key)).toBeNull();
   expect(fake.calls.at(-1)).toBe(`tune ${JSON.stringify({ pauses: null, mix: MUSIC_MIX })}`);
+});
+
+test("a number field keeps the typed text until the viewer leaves it or presses Enter; a step applies at once", () => {
+  const store = memory();
+  const fake = fakeEdge(store);
+  open(fake, null);
+  settingsButton().click();
+  menuItem("advanced").click();
+  menuItem("pauses").click();
+  const field = menuItem("pause:sentence");
+  if (!(field instanceof HTMLInputElement)) throw new Error("the sentence pause is not an input");
+  expect(field.value).toBe("1");
+  // Typed text shows, and changes nothing yet.
+  typeIn(field, "0.2");
+  expect(field.value).toBe("0.2");
+  expect(store.getItem(SETTINGS.pauses.key)).toBeNull();
+  // Enter applies it.
+  flushSync(() => {
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  });
+  expect(JSON.parse(store.getItem(SETTINGS.pauses.key) ?? "null")).toMatchObject({ sentencePauseSeconds: 0.2 });
+  expect(field.value).toBe("0.2");
+  // A step (an `input` event with no `inputType`) applies at once, with no blur.
+  putIn(field, "0.3", false);
+  expect(JSON.parse(store.getItem(SETTINGS.pauses.key) ?? "null")).toMatchObject({ sentencePauseSeconds: 0.3 });
+  expect(field.value).toBe("0.3");
+  // Text that is not a number shows while typed, and leaving the field shows the number again.
+  typeIn(field, "");
+  expect(field.value).toBe("");
+  leave(field);
+  expect(field.value).toBe("0.3");
+  expect(JSON.parse(store.getItem(SETTINGS.pauses.key) ?? "null")).toMatchObject({ sentencePauseSeconds: 0.3 });
 });
 
 test("the Music row: a typed duck keeps the viewer's mix, and a new page reads it; the reset removes its key", () => {
@@ -1002,8 +1074,8 @@ test("the Music row: a typed duck keeps the viewer's mix, and a new page reads i
   const bass = menuItem("mix:bass");
   if (!(level instanceof HTMLInputElement) || !(bass instanceof HTMLInputElement)) throw new Error("no input");
   expect([level.value, bass.value]).toEqual(["-12.6", "-6"]);
-  bass.value = "-9";
-  bass.dispatchEvent(new Event("change", { bubbles: true }));
+  typeIn(bass, "-9");
+  leave(bass);
   const mix = { ...MUSIC_MIX, ducksDb: { ...MUSIC_MIX.ducksDb, bass: -9 } };
   expect(fake.calls.at(-1)).toBe(`tune ${JSON.stringify({ pauses: null, mix })}`);
   expect(row.getAttribute("data-choice")).toBe("viewer");

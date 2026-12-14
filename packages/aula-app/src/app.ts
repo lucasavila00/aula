@@ -338,13 +338,29 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   if (services.isolationFailed) {
     send({ type: "crashed", crash: { message: strings.app.isolationError, place: null, stack: [] } });
   }
+  /** The slides of the videos (#1262): the build draws a chapter's slides on demand, and the
+   * render task paints the current slide live. The slide show follows the URL and the keys. */
+  const slides = videoSlides({
+    ask: (name, chapter, key) => built.slides(name, chapter, key),
+    paint: (message) => services.slidePaint(message),
+    frame: () =>
+      new Promise((resolve) => {
+        services.frame(resolve);
+      }),
+    side: page.side,
+    router,
+    settled: () => {
+      splash.end();
+    },
+  });
   // A click on a video chooses it, and a link, back and forward choose the video of the URL.
   page.onViewerChoice = (name) => {
     send({ type: "chose", name });
   };
   router.changed(() => {
-    const { video, view } = router.current();
-    send({ type: "url changed", name: video, view });
+    const now = router.current();
+    send({ type: "url changed", name: now.video, view: now.view });
+    slides.placed(now);
   });
   page.wire(player, (level) => {
     all.audio.volume(level);
@@ -355,6 +371,10 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   // before the click.
   document.addEventListener("click", () => {
     player.unlock();
+  });
+  // Left, Right, Home and End walk the slides while they show (slides.ts).
+  document.addEventListener("keydown", (event) => {
+    slides.key(event);
   });
   const tick = (): void => {
     if (state.kind !== "open") return;
@@ -394,16 +414,6 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     drop: (url) => {
       services.dropUrl(url);
     },
-  });
-  /** The slides of the videos (#1262): the build draws a chapter's slides on demand, and the
-   * render task paints the current slide live. */
-  const slides = videoSlides({
-    ask: (name, chapter, key) => built.slides(name, chapter, key),
-    paint: (message) => services.slidePaint(message),
-    frame: () =>
-      new Promise((resolve) => {
-        services.frame(resolve);
-      }),
   });
   /** The listeners of the changes of the files: the React part of the page (`Shell.changed`). */
   const changes: (() => void)[] = [];

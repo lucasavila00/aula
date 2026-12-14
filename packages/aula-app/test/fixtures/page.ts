@@ -106,9 +106,6 @@ export async function openPage(
   // The view of the URL shows, as the app shows it (app.ts).
   const app = appRouter(router);
   page.showView(app.current().view);
-  app.changed(() => {
-    page.showView(app.current().view);
-  });
   const settled = { count: 0 };
   const stilled: string[] = [];
   const painted = { count: 0 };
@@ -159,6 +156,21 @@ export async function openPage(
       clock += 1000;
       return Promise.resolve(clock);
     },
+    side: page.side,
+    router: app,
+    settled: () => {
+      settled.count += 1;
+    },
+  });
+  app.changed(() => {
+    const place = app.current();
+    page.showView(place.view);
+    slides.placed(place);
+  });
+  // The keys of the slides, on the document, as the app listens (app.ts). The page of an earlier
+  // test in the same worker keeps its listener: its slides have no canvas, so it does nothing.
+  document.addEventListener("keydown", (event) => {
+    slides.key(event);
   });
   const shell = page.shell({
     settled: () => {

@@ -15,10 +15,10 @@
 // here, and `main` has
 // `data-view="article"`.
 
-import { useParams, useRouterState } from "@tanstack/react-router";
+import { useParams, useRouter } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
-import { Suspense, use, useEffect, useRef } from "react";
+import { Suspense, use, useCallback, useState } from "react";
 
 import { useShell } from "./context.ts";
 
@@ -36,7 +36,7 @@ function Still({ video, chapter, paragraph }: { video: string; chapter: number; 
 export function Article() {
   const shell = useShell();
   const video = useParams({ strict: false }).video;
-  const hash = useRouterState({ select: (state) => state.location.hash });
+  const router = useRouter();
   const { chapters, paragraphs, chosen, notice } = useSelector(
     shell.side,
     (side) => ({ chapters: side.chapters, paragraphs: side.paragraphs, chosen: side.chosen, notice: side.notice }),
@@ -45,28 +45,28 @@ export function Article() {
   // The loaded video of the URL: its timeline and its paragraphs are there together, from the
   // same state of the build (`BuildState`), and the chosen video is this one.
   const ready = video != null && chosen === video && chapters.length > 0 && paragraphs.length === chapters.length;
-  /** True while the article waits for its video: it scrolls to the section of the URL when the
+  /** True when the article waited for its video: it scrolls to the section of the URL when the
    * video comes, as the router does when the article is there at once. */
-  const late = useRef(!ready);
+  const [late, setLate] = useState(!ready);
+  if (!ready && !late) setLate(true);
   // The view shows its content: the loading splash goes. A section of the URL that showed late
-  // (a cold link) gets its scroll here: the router tried before the text was there.
-  useEffect(() => {
-    if (!ready) {
-      late.current = true;
-      return;
-    }
-    shell.settled();
-    if (late.current) {
-      late.current = false;
-      const id = hash.startsWith("#") ? hash.slice(1) : "";
-      if (id !== "") shell.main.ownerDocument.getElementById(id)?.scrollIntoView();
-    }
-  }, [ready, shell, hash]);
+  // (a cold link) gets its scroll here: the router tried before the text was there. The hash is
+  // read when the article attaches: the article does not follow it.
+  const shows = useCallback(
+    (article: HTMLElement | null | undefined) => {
+      if (article == null) return;
+      shell.settled();
+      if (!late) return;
+      const id = router.state.location.hash;
+      if (id !== "") article.ownerDocument.getElementById(id)?.scrollIntoView();
+    },
+    [shell, router, late],
+  );
   if (!ready || video == null) return null;
   const title = chapters[0]?.title ?? "";
   return (
     <div className="pr-gutter-right pb-end-6 pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:col-start-1 wide:row-start-1 wide:w-full wide:bg-page-bg wide:pt-aula-6 wide:pr-aula-6 wide:pl-wide-left">
-      <article className="article mx-auto max-w-reading text-reading leading-reading">
+      <article ref={shows} className="article mx-auto max-w-reading text-reading leading-reading">
         {notice == null ? null : (
           <p className="notice mt-aula-6 mb-0 w-full rounded-l border border-page-line px-aula-3 py-aula-2 text-note text-page-fg-2">
             {notice}

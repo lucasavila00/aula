@@ -3,7 +3,7 @@
 // so they show in full screen and keep the place and the sheet and viewport-cover layouts that
 // app.css encodes. The player island itself stays TypeScript/DOM (view.ts). The UI state
 // (src/ui/state.ts) is the one store (`Shell.ui`): each component selects it and sends the same
-// `UiEvent`s the hand-written rendering sent (`menu click`, `menu key`, `field change`,
+// `UiEvent`s the hand-written rendering sent (`menu click`, `menu key`, `field input`, `field change`,
 // `voice click`, `dialog closed`, `info closed`). The rows, notes, options and resets come from
 // the tables of settings.ts (`MENU_ROWS`, `MENU_OPTIONS`): no row list, option list, id or label
 // is copied here. The focus requests of the state (`playerFocus` of the shell, as the side
@@ -11,7 +11,7 @@
 // is in the DOM.
 
 import { useSelector } from "@tanstack/react-store";
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useCallback, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
 import {
@@ -270,42 +270,51 @@ function Reset({ state, id, strings }: { state: UiState; id: MenuRowId; strings:
   );
 }
 
-/** A number field of the Pauses or the Music submenu. Its number is the value of its setting in
- * the state; while the viewer types, the state does not change (its change, on leaving the field
- * or with Enter, sends `field change`), so the field keeps its typed text: a new number from the
- * state writes it only when the field does not have the focus, and leaving the field writes the
- * number of the state (as the hand-written render did). */
+/** A number field of the Pauses or the Music submenu, controlled by the state. While the viewer
+ * types, the state keeps the text (`field input`) and the field shows it; leaving the field or
+ * Enter applies its number (`field change`). A step (the stepper, an arrow key or the wheel: an
+ * `input` event with no `inputType`) applies at once. Otherwise the field shows the number of its
+ * setting. */
 function NumberField({
   state,
+  send,
   id,
   label,
   min,
 }: {
   state: UiState;
+  send: (event: UiEvent) => void;
   id: ItemId;
   label: string;
   min?: number | null | undefined;
 }) {
   if (!isField(id)) throw new Error(`the menu has no field ${id}`);
-  const value = String(fieldValue(state, id));
-  const ref = useRef<HTMLInputElement>(null);
-  useLayoutEffect(() => {
-    const field = ref.current;
-    if (field != null && field !== field.ownerDocument.activeElement) field.value = value;
-  }, [value]);
+  const typed = state.menu.typed?.field === id ? state.menu.typed : null;
+  /** Applies the typed text of this field, if any. */
+  const apply = (field: HTMLInputElement): void => {
+    if (typed != null) send({ type: "field change", field: id, value: field.valueAsNumber });
+  };
   return (
     <label className="field">
       <span className="name">{label}</span>
       <input
-        ref={ref}
         type="number"
         tabIndex={-1}
         data-item={id}
-        defaultValue={value}
+        value={typed == null ? String(fieldValue(state, id)) : typed.text}
         min={min == null ? undefined : min}
         step="0.1"
+        onChange={(event) => {
+          const native = event.nativeEvent;
+          const typing = "inputType" in native && typeof native.inputType === "string" && native.inputType !== "";
+          if (typing) send({ type: "field input", field: id, text: event.currentTarget.value });
+          else send({ type: "field change", field: id, value: event.currentTarget.valueAsNumber });
+        }}
         onBlur={(event) => {
-          event.currentTarget.value = value;
+          apply(event.currentTarget);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") apply(event.currentTarget);
         }}
       />
     </label>
@@ -358,48 +367,68 @@ function OptionsPanel({
 }
 
 /** The submenu of the pauses: a field for each pause, in seconds. */
-function PausesPanel({ state, hidden, strings }: { state: UiState; hidden: boolean; strings: UiStrings }) {
+function PausesPanel({
+  state,
+  send,
+  hidden,
+  strings,
+}: {
+  state: UiState;
+  send: (event: UiEvent) => void;
+  hidden: boolean;
+  strings: UiStrings;
+}) {
   return (
     <div className="panel" data-panel="pauses" hidden={hidden}>
       <Back id="pauses" strings={strings} />
       <Note id="pauses" strings={strings} />
       <Reset state={state} id="pauses" strings={strings} />
       <div role="group" aria-label={rowLabel(strings, "pauses")}>
-        <NumberField state={state} id="pause:paragraph" label={strings.menu.betweenParagraphs} min={0} />
-        <NumberField state={state} id="pause:sentence" label={strings.menu.betweenSentences} min={0} />
+        <NumberField state={state} send={send} id="pause:paragraph" label={strings.menu.betweenParagraphs} min={0} />
+        <NumberField state={state} send={send} id="pause:sentence" label={strings.menu.betweenSentences} min={0} />
       </div>
     </div>
   );
 }
 
 /** The submenu of the music: the level, the duck of each instrument and the times of the duck. */
-function MixPanel({ state, hidden, strings }: { state: UiState; hidden: boolean; strings: UiStrings }) {
+function MixPanel({
+  state,
+  send,
+  hidden,
+  strings,
+}: {
+  state: UiState;
+  send: (event: UiEvent) => void;
+  hidden: boolean;
+  strings: UiStrings;
+}) {
   return (
     <div className="panel" data-panel="mix" hidden={hidden}>
       <Back id="mix" strings={strings} />
       <Note id="mix" strings={strings} />
       <Reset state={state} id="mix" strings={strings} />
       <div role="group" aria-label={strings.menu.levelGroup}>
-        <NumberField state={state} id="mix:level" label={strings.menu.levelField} />
+        <NumberField state={state} send={send} id="mix:level" label={strings.menu.levelField} />
       </div>
       <div role="group" aria-label={strings.menu.duckGroup}>
         <span className="settings-group" aria-hidden="true">
           {strings.menu.duckGroup}
         </span>
-        <NumberField state={state} id="mix:pulse" label={strings.menu.pulse} />
-        <NumberField state={state} id="mix:piano" label={strings.menu.piano} />
-        <NumberField state={state} id="mix:pad" label={strings.menu.pad} />
-        <NumberField state={state} id="mix:bass" label={strings.menu.bass} />
-        <NumberField state={state} id="mix:card" label={strings.menu.titleCard} />
+        <NumberField state={state} send={send} id="mix:pulse" label={strings.menu.pulse} />
+        <NumberField state={state} send={send} id="mix:piano" label={strings.menu.piano} />
+        <NumberField state={state} send={send} id="mix:pad" label={strings.menu.pad} />
+        <NumberField state={state} send={send} id="mix:bass" label={strings.menu.bass} />
+        <NumberField state={state} send={send} id="mix:card" label={strings.menu.titleCard} />
       </div>
       <div role="group" aria-label={strings.menu.duckTimes}>
         <span className="settings-group" aria-hidden="true">
           {strings.menu.duckTimes}
         </span>
-        <NumberField state={state} id="mix:hold" label={strings.menu.hold} min={0} />
-        <NumberField state={state} id="mix:lead" label={strings.menu.lead} min={0} />
-        <NumberField state={state} id="mix:delay" label={strings.menu.releaseDelay} min={0} />
-        <NumberField state={state} id="mix:release" label={strings.menu.release} min={0} />
+        <NumberField state={state} send={send} id="mix:hold" label={strings.menu.hold} min={0} />
+        <NumberField state={state} send={send} id="mix:lead" label={strings.menu.lead} min={0} />
+        <NumberField state={state} send={send} id="mix:delay" label={strings.menu.releaseDelay} min={0} />
+        <NumberField state={state} send={send} id="mix:release" label={strings.menu.release} min={0} />
       </div>
     </div>
   );
@@ -420,55 +449,37 @@ function SettingsMenu({
   send: (event: UiEvent) => void;
   strings: UiStrings;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
   const shown: Panel = state.menu.open ? state.menu.panel : "main";
-  useEffect(() => {
-    const menu = ref.current;
-    if (menu == null) return undefined;
-    // The menu's own listeners, native as the hand-written menu's were: a click is a `menu
-    // click` of its item, a key of the menu is a `menu key` with the item that has the focus
-    // (Tab keeps its default action), and a number field's `change` (on leaving it, or with
-    // Enter) is a `field change` with its number.
-    const onChange = (event: Event): void => {
-      const id = itemOf(event.target instanceof HTMLInputElement ? event.target : null);
-      if (id == null || !isField(id) || !(event.target instanceof HTMLInputElement)) return;
-      send({ type: "field change", field: id, value: event.target.valueAsNumber });
-    };
-    const onClick = (event: MouseEvent): void => {
-      const id = itemOf(event.target instanceof Element ? event.target : null);
-      if (id != null) send({ type: "menu click", item: id });
-    };
-    const onKeyDown = (event: KeyboardEvent): void => {
-      const { key } = event;
-      if (!isMenuKey(key)) return;
-      // In a number field, Left, Right, Home and End move in its text.
-      if (
-        event.target instanceof HTMLInputElement &&
-        key !== "ArrowUp" &&
-        key !== "ArrowDown" &&
-        key !== "Escape" &&
-        key !== "Tab"
-      )
-        return;
-      if (key !== "Tab") event.preventDefault();
-      const focused = menu.ownerDocument.activeElement;
-      send({ type: "menu key", key, at: focused && menu.contains(focused) ? itemOf(focused) : null });
-    };
-    menu.addEventListener("change", onChange);
-    menu.addEventListener("click", onClick);
-    menu.addEventListener("keydown", onKeyDown);
-    return () => {
-      menu.removeEventListener("change", onChange);
-      menu.removeEventListener("click", onClick);
-      menu.removeEventListener("keydown", onKeyDown);
-    };
-  }, [send]);
   return (
+    // oxlint-disable-next-line jsx-a11y-js/interactive-supports-focus -- the menu's items take the focus (a roving focus, tabindex -1 on each item, as the menu button pattern of WAI-ARIA has it); the menu only hears their clicks and keys
     <div
-      ref={ref}
       className="settings-menu"
       id="settings-menu"
       role="menu"
+      // A click is a `menu click` of its item.
+      onClick={(event) => {
+        const id = itemOf(event.target instanceof Element ? event.target : null);
+        if (id != null) send({ type: "menu click", item: id });
+      }}
+      // A key of the menu is a `menu key` with the item that has the focus (Tab keeps its
+      // default action).
+      onKeyDown={(event) => {
+        const { key } = event;
+        if (!isMenuKey(key)) return;
+        // In a number field, Left, Right, Home and End move in its text.
+        if (
+          event.target instanceof HTMLInputElement &&
+          key !== "ArrowUp" &&
+          key !== "ArrowDown" &&
+          key !== "Escape" &&
+          key !== "Tab"
+        )
+          return;
+        if (key !== "Tab") event.preventDefault();
+        const menu = event.currentTarget;
+        const focused = menu.ownerDocument.activeElement;
+        send({ type: "menu key", key, at: focused && menu.contains(focused) ? itemOf(focused) : null });
+      }}
       aria-label={panelName(shown, strings)}
       aria-describedby={shown === "main" ? undefined : `settings-note-${shown}`}
       data-open={state.menu.open ? "true" : undefined}
@@ -491,8 +502,8 @@ function SettingsMenu({
       {OPTION_ROWS.map((id) => (
         <OptionsPanel key={id} state={state} id={id} hidden={shown !== id} strings={strings} />
       ))}
-      <PausesPanel state={state} hidden={shown !== "pauses"} strings={strings} />
-      <MixPanel state={state} hidden={shown !== "mix"} strings={strings} />
+      <PausesPanel state={state} send={send} hidden={shown !== "pauses"} strings={strings} />
+      <MixPanel state={state} send={send} hidden={shown !== "mix"} strings={strings} />
     </div>
   );
 }
@@ -579,33 +590,25 @@ function VoiceRow({
 }
 
 /** Keeps a native `dialog`, open and closed with `open` (modal: the rest of the page is inert
- * while it shows), and calls `closed` when the browser closes it (Escape, or a programmatic
- * close from the state, which the state then ignores) and on a click on the dialog itself (its
- * backdrop). The listeners are native, as the hand-written dialogs' were. */
-function useDialog(ref: { current: HTMLDialogElement | null | undefined }, open: boolean, closed: () => void): void {
+ * while it shows). */
+function useDialog(ref: { current: HTMLDialogElement | null | undefined }, open: boolean): void {
   useLayoutEffect(() => {
     const dialog = ref.current;
     if (dialog == null) return;
     if (open && !dialog.open) dialog.showModal();
     else if (!open && dialog.open) dialog.close();
   }, [open, ref]);
-  useEffect(() => {
-    const dialog = ref.current;
-    if (dialog == null) return undefined;
-    const onClose = (): void => {
-      closed();
-    };
-    const onClick = (event: MouseEvent): void => {
-      if (event.target === dialog) closed();
-    };
-    dialog.addEventListener("close", onClose);
-    dialog.addEventListener("click", onClick);
-    return () => {
-      dialog.removeEventListener("close", onClose);
-      dialog.removeEventListener("click", onClick);
-    };
-  }, [closed, ref]);
 }
+
+/** The React props of a native `dialog` that call `closed` when the browser closes it (Escape,
+ * or a programmatic close from the state, which the state then ignores) and on a click on the
+ * dialog itself (its backdrop). */
+const closing = (closed: () => void) => ({
+  onClose: closed,
+  onClick: (event: { target: EventTarget; currentTarget: EventTarget }) => {
+    if (event.target === event.currentTarget) closed();
+  },
+});
 
 /** The dialog of the voices that the Narrator row opens: "Use recommended (<name>)", then a
  * section for each group (British English with aula-voice first, then American English), with
@@ -623,9 +626,7 @@ function VoicesDialog({
   strings: UiStrings;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useDialog(ref, state.dialog, () => {
-    send({ type: "dialog closed" });
-  });
+  useDialog(ref, state.dialog);
   const recommended = state.videoValues.narrator;
   const current = state.settings.narrator._tag === "video" ? "" : state.settings.narrator.value;
   const sections: ReactNode[] = [];
@@ -665,7 +666,14 @@ function VoicesDialog({
     );
   }
   return (
-    <dialog ref={ref} className="voices" aria-labelledby="voices-title">
+    <dialog
+      ref={ref}
+      className="voices"
+      aria-labelledby="voices-title"
+      {...closing(() => {
+        send({ type: "dialog closed" });
+      })}
+    >
       <div className="voices-head">
         <h2 id="voices-title">{strings.menu.narrator}</h2>
         <button
@@ -714,11 +722,16 @@ function InfoDialog({
   strings: UiStrings;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useDialog(ref, open, () => {
-    send({ type: "info closed" });
-  });
+  useDialog(ref, open);
   return (
-    <dialog ref={ref} className="info" aria-labelledby="info-title">
+    <dialog
+      ref={ref}
+      className="info"
+      aria-labelledby="info-title"
+      {...closing(() => {
+        send({ type: "info closed" });
+      })}
+    >
       <div className="info-head">
         <h2 id="info-title">{strings.menu.info}</h2>
         <button

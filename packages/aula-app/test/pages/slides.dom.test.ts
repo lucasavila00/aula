@@ -49,14 +49,14 @@ async function settled(id: string): Promise<void> {
   });
 }
 
-/** Dispatches a keydown of `pressed` on the window of the page. */
+/** Dispatches a keydown of `pressed` on the document of the page. */
 const pressKey = (pressed: string): void => {
   shown(() => {
-    document.defaultView?.dispatchEvent(new KeyboardEvent("keydown", { key: pressed, bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: pressed, bubbles: true }));
   });
 };
 
-/** Dispatches a cancelable keydown of `pressed` on `element` (it bubbles to the page's window
+/** Dispatches a cancelable keydown of `pressed` on `element` (it bubbles to the page's document
  * listener, as a key pressed with the focus on the element does). Returns the dispatch result:
  * false when a handler prevented the default. */
 const pressOn = (element: HTMLElement, pressed: string): boolean => {
