@@ -165,7 +165,7 @@ writeFileSync(
 import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
 import type { PinnedFile, VoiceEntry } from "./voices.ts";
 
-/** The host of the Phonon files: the asset host (`aula.lucasavila.com`, #956). */
+/** The host of the Phonon files: the asset host (\`aula.lucasavila.com\`, #956). */
 export const PHONON_HOST = "${BASE}/";
 
 /** \`file\` on the host, kept in the asset cache as \`<sha256>/<file>\`. */
