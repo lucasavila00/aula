@@ -85,7 +85,8 @@ import type {
   SpawnCapability,
 } from "./capabilities.ts";
 
-import { assemble, ffmpeg, hasAudio, type Placed, type VideoFormat } from "./media.ts";
+import { captionsAss } from "./captions.ts";
+import { assemble, ffmpeg, hasAudio, needsSubtitlesFilter, type Placed, type VideoFormat } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import { Parsers } from "./parsers.ts";
 import { printDiagnostics } from "./problems.ts";
@@ -550,8 +551,10 @@ export async function preview(
  * then stops on an open move, narrates the script with
  * the narrator, draws every chapter on the narration, in parallel, at the size and rate of
  * `format` (by default `VIDEO`: 1280×720 at 60 fps), puts the waits of the narration into its
- * audio, and writes `file`: one H.264 and AAC MP4 file with the captions as a `mov_text`
- * subtitle track in the language of the video (`project.language`). With `srt`, it also writes the same
+ * audio, and writes `file`: one H.264 and AAC MP4 file with the captions drawn in the picture
+ * (`captions` `"picture"`, in the style of `theme.captions`), or, with `"track"` or with
+ * `theme.captions.on` false, a clean picture and the captions as a `mov_text` subtitle track in
+ * the language of the video (`project.language`). With `srt`, it also writes the same
  * captions to that path as an SRT file. It keeps no narration. The voice is the narrator of the
  * resolved theme, the run's `--voice` when given, and the notice is the resolved notice (with
  * `--notice`, and the voice notice first for a non-commercial voice, #1461). The file has the
@@ -564,7 +567,9 @@ export async function exportVideo(
   file: string,
   srt: string | null | undefined,
   format: VideoFormat,
+  captions: "picture" | "track",
 ): Promise<boolean> {
+  const burn = captions === "picture" && project.theme.captions.on;
   const voice = project.theme.narration.narrator;
   if (nonCommercial(voice)) capabilities.log.out(VOICE_NOTICE);
   const names = chapterNames(project);
@@ -584,6 +589,7 @@ export async function exportVideo(
   }
   // Before the narration, which takes minutes.
   await ffmpeg(capabilities, ["-version"]);
+  if (burn) await needsSubtitlesFilter(capabilities);
 
   return withWork(capabilities, async (work) => {
     const audio = path.join(work, "narration.wav");
@@ -647,7 +653,8 @@ export async function exportVideo(
       ),
     );
     const { background } = project.theme.picture;
-    const captions = srtText(scriptSubtitles(drawn.map((d) => d.narration)));
+    const subtitles = scriptSubtitles(drawn.map((d) => d.narration));
+    const text = srtText(subtitles);
     await assemble(capabilities, {
       work,
       clips,
@@ -656,7 +663,8 @@ export async function exportVideo(
       out: file,
       placed,
       background,
-      captions,
+      captions: text,
+      burned: burn ? captionsAss(subtitles, project.theme.captions, format) : null,
       language,
       notice: noticeText(project.theme.picture.notice),
       noticeShare: noticeBand(project.theme) / m.FRAME_HEIGHT,
@@ -665,7 +673,7 @@ export async function exportVideo(
     capabilities.log.out(file);
     if (srt != null) {
       await capabilities.fs.mkdir(path.dirname(srt), { recursive: true });
-      await capabilities.fs.writeFile(srt, captions, "utf8");
+      await capabilities.fs.writeFile(srt, text, "utf8");
       capabilities.log.out(srt);
     }
     return true;

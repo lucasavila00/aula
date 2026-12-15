@@ -146,7 +146,8 @@ export async function run(
       const file = fileArgument(cwd, first, { extensions: [".mp4"], what: "video" });
       const srt = values.get("--srt");
       const captions = srt == null ? undefined : fileArgument(cwd, String(srt), { extensions: [".srt"], what: "SRT" });
-      return commands.exportVideo(capabilities, cwd, folder, project, file, captions, exportFormat(values));
+      const mode = values.get("--captions") === "track" ? "track" : "picture";
+      return commands.exportVideo(capabilities, cwd, folder, project, file, captions, exportFormat(values), mode);
     }
     case "timeline":
       // `timeline` has no voice (#1384): it times the cues with aula-voice's durations only.

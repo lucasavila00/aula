@@ -8,6 +8,8 @@ import type { Capabilities } from "@beff/diy";
 
 import type { LogCapability, SpawnCapability } from "./capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
+import { aulaError } from "aula-engine";
+
 import { run } from "./process.ts";
 
 /** The picture and rate of `aula export`: its width and height in pixels, and its frames a second. */
@@ -43,8 +45,9 @@ async function ffmpegRun(
   capabilities: Capabilities<SpawnCapability>,
   args: readonly string[],
   input?: ((stdin: Writable) => Promise<void>) | null | undefined,
+  cwd?: string | null | undefined,
 ): Promise<void> {
-  const options = input == null ? {} : { feed: input };
+  const options = { ...(input == null ? {} : { feed: input }), ...(cwd == null ? {} : { cwd }) };
   const ran = await run(
     capabilities,
     "ffmpeg",
@@ -68,6 +71,18 @@ export const ffmpegFed: (
   args: readonly string[],
   input: (stdin: Writable) => Promise<void>,
 ) => Promise<void> = ffmpegRun;
+
+/** Stops with a clear error when ffmpeg has no `subtitles` filter (an ffmpeg built without
+ * libass): `aula export` draws the captions in the picture with it. */
+export async function needsSubtitlesFilter(capabilities: Capabilities<SpawnCapability>): Promise<void> {
+  const { stdout } = await run(capabilities, "ffmpeg", ["-hide_banner", "-filters"], {});
+  if (!/^\s*\S+\s+subtitles\s/m.test(stdout)) {
+    throw aulaError(
+      "ffmpeg has no subtitles filter (libass): aula export draws the captions in the picture with it",
+      "install an ffmpeg built with libass, or give --captions track",
+    );
+  }
+}
 
 /** The length of a media file in seconds, as ffmpeg reports it. */
 async function duration(capabilities: Capabilities<SpawnCapability>, file: string): Promise<number> {
@@ -116,6 +131,7 @@ function overlayArgs(
   background: string,
   noticeShare: number,
   format: VideoFormat,
+  last: string | null | undefined,
 ): string[] {
   const { width, height: fullHeight, fps } = format;
   const height = fullHeight - Math.round(noticeShare * fullHeight);
@@ -162,6 +178,10 @@ function overlayArgs(
   } else {
     graph.push(`[1:a]${RESAMPLE}[mix]`);
   }
+  if (last != null) {
+    graph.push(`[${video}]${last}[drawn]`);
+    video = "drawn";
+  }
   const maps = [video === "0:v" ? "0:v:0" : `[${video}]`, "[mix]"];
   return [...inputs, "-filter_complex", graph.join(";"), "-map", maps[0] ?? "", "-map", maps[1] ?? ""];
 }
@@ -176,7 +196,9 @@ const signed = (x: number): string => `${x >= 0 ? "+" : ""}${x.toFixed(2)}`;
  * (the share `noticeShare` of the height), at the size and rate of `format` (the default
  * format, `VIDEO`). The file has `notice`, the notice of the video, in its `comment`
  * and `copyright` tags. Checks that the video is as long as the narration (`seconds`), within
- * one frame at the rate of `format`. */
+ * one frame at the rate of `format`. With `burned` (an ASS file, `captionsAss`), the captions are
+ * drawn in the picture, after the clips, and the file has no subtitle track: the video is
+ * encoded again. */
 export async function assemble(
   capabilities: Capabilities<FsCapability | LogCapability | SpawnCapability>,
   options: {
@@ -192,6 +214,7 @@ export async function assemble(
     notice?: string | undefined | null;
     noticeShare?: number | null | undefined;
     format?: VideoFormat | null | undefined;
+    burned?: string | null | undefined;
   },
 ): Promise<void> {
   const format = options.format ?? VIDEO;
@@ -201,30 +224,42 @@ export async function assemble(
   await capabilities.fs.writeFile(captions, options.captions, "utf8");
   const join = ["-f", "concat", "-safe", "0", "-i", concat, "-i", options.audio, "-i", captions];
   const placed = options.placed ?? [];
+  // ffmpeg runs in `work`, so the filter names the ASS file with no path to escape.
+  const burned = options.burned == null ? null : "subtitles=captions.ass";
+  if (options.burned != null)
+    await capabilities.fs.writeFile(path.join(options.work, "captions.ass"), options.burned, "utf8");
   const mapped =
     placed.length === 0
-      ? ["-map", "0:v:0", "-map", "1:a:0", "-af", RESAMPLE]
-      : overlayArgs(placed, options.background ?? "black", options.noticeShare ?? 0, format);
+      ? [...(burned == null ? [] : ["-vf", burned]), "-map", "0:v:0", "-map", "1:a:0", "-af", RESAMPLE]
+      : overlayArgs(placed, options.background ?? "black", options.noticeShare ?? 0, format, burned);
   const video =
-    placed.length === 0
+    placed.length === 0 && burned == null
       ? ["-c:v", "copy"]
       : ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p"];
-  const subtitles = [
-    "-map",
-    "2:s:0",
-    "-c:s",
-    "mov_text",
-    "-metadata:s:s:0",
-    `language=${options.language}`,
-    "-disposition:s:0",
-    "default",
-  ];
+  const subtitles =
+    burned != null
+      ? []
+      : [
+          "-map",
+          "2:s:0",
+          "-c:s",
+          "mov_text",
+          "-metadata:s:s:0",
+          `language=${options.language}`,
+          "-disposition:s:0",
+          "default",
+        ];
   const codecs = [...video, ...AUDIO, "-movflags", "+faststart"];
   const tags =
     options.notice == null
       ? []
       : ["-metadata", `comment=${options.notice}`, "-metadata", `copyright=${options.notice}`];
-  await ffmpeg(capabilities, [...join, ...mapped, ...subtitles, ...codecs, ...tags, options.out]);
+  await ffmpegRun(
+    capabilities,
+    [...join, ...mapped, ...subtitles, ...codecs, ...tags, options.out],
+    null,
+    options.work,
+  );
   const length = await duration(capabilities, options.out);
   const diff = length - options.seconds;
   capabilities.log.out(`video ${length.toFixed(2)}s  narration ${options.seconds.toFixed(2)}s  diff ${signed(diff)}s`);

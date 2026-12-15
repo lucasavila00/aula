@@ -16,7 +16,7 @@ The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `aul
 | [`aula check [<chapter> ...] [--video <id>] [--include-drafts] [--json]`](#check) | The gate. CI runs it. |
 | [`aula timeline [<chapter>[:<line>] ...] [--video <id>] [--include-drafts] [--json]`](#timeline) | The video as text, with each finding under its item. |
 | [`aula preview <out> [<chapter>[:<line>] ...] [--video <id>] [--include-drafts] [--no-guides]`](#preview) | PNG stills and contact sheets. |
-| [`aula export <file.mp4> [--video <id>] [--include-drafts] [--srt <file.srt>] [--notice <text>] [--resolution <720|1080|1440|2160>] [--fps <30|60>] [--voice <voice>]`](#export) | The MP4 file for a person. Never a check. Needs `ffmpeg`. |
+| [`aula export <file.mp4> [--video <id>] [--include-drafts] [--srt <file.srt>] [--captions <picture|track>] [--notice <text>] [--resolution <720|1080|1440|2160>] [--fps <30|60>] [--voice <voice>]`](#export) | The MP4 file for a person. Never a check. Needs `ffmpeg`. |
 | [`aula web [--include-drafts] [--port <port>] [--host <host>]`](./web.md) | The web player, for the person. |
 | [`aula site <out> [--include-drafts] [--base <path>] [--copy-assets]`](#site) | A static website of the videos. |
 | [`aula tokens [--video <id>] [--include-drafts] [--language <language>]`](#tokens) | Kokoro token ids of texts. |
@@ -73,10 +73,10 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 
 ## export
 
-- Export only after the person approved the video in `aula web`.
+- Export only after the person approved the video in `aula web`. Where the person cannot open `aula web` (Claude chat, a cloud session), the MP4 is the watch gate: export after each change.
 - It runs `check` first. An error or an open move stops it.
 - It narrates the video in the run, with `--voice` or the narrator of the theme.
-- The captions go into the MP4 as a soft subtitle track. `--srt` also writes them to a file.
+- It draws the captions in the picture, in the style of `theme.captions` (ffmpeg needs libass). `--captions track` gives a clean picture and a soft subtitle track. `--srt` also writes them to a file.
 - `--notice <text>` replaces the [notice](./kits.md#the-notice) of the theme in this file. No option removes a notice.
 - It needs `ffmpeg` on the `PATH`.
 

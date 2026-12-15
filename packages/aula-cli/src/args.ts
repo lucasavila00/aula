@@ -40,6 +40,12 @@ export const OPTIONS = {
     about: "leave out the dashed guide of the safe area from the stills (default: draw it)",
   },
   "--srt": { value: "<file.srt>", about: "also write the captions to this SRT file" },
+  "--captions": {
+    value: "<picture|track>",
+    choices: ["picture", "track"],
+    about:
+      "picture: draw the captions in the picture, as the player shows them (theme.captions); track: a clean picture and the captions as a subtitle track, for a site that shows its own captions (default: picture)",
+  },
   "--notice": {
     value: "<text>",
     about:
@@ -138,10 +144,10 @@ export const COMMANDS = {
   },
   export: {
     arguments: [{ name: "<file.mp4>", about: "the video file to write" }],
-    options: ["--video", "--include-drafts", "--srt", "--notice", "--resolution", "--fps", "--voice"],
+    options: ["--video", "--include-drafts", "--srt", "--captions", "--notice", "--resolution", "--fps", "--voice"],
     summary: "The video file to send to a person, never a check: narrated in this run.",
     description:
-      "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions as a subtitle track. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline, preview or web. It needs one video: on a series, give --video <id>.",
+      "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions drawn in the picture (--captions track gives a clean picture and a subtitle track). It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline, preview or web. It needs one video: on a series, give --video <id>.",
   },
   web: {
     arguments: [],

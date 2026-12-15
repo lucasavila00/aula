@@ -378,7 +378,7 @@ test.skipIf(!media && process.env["CI"] == null)(
 );
 
 test.skipIf(!media && process.env["CI"] == null)(
-  "export writes an H.264 and AAC-LC MP4 at 1280x720 and 60 fps, as long as the narration",
+  "export --captions track writes an H.264 and AAC-LC MP4 at 1280x720 and 60 fps, as long as the narration, with the captions as a track",
   { timeout: 120_000 },
   async () => {
     await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-test-"));
@@ -409,7 +409,7 @@ test.skipIf(!media && process.env["CI"] == null)(
         render: testRender(2),
       }),
     );
-    // The command line: `aula export out/export.mp4 --srt other/captions.srt`.
+    // The command line: `aula export out/export.mp4 --captions track --srt other/captions.srt`.
     const ok = await runCommand(
       capabilities,
       temp,
@@ -418,7 +418,10 @@ test.skipIf(!media && process.env["CI"] == null)(
       project,
       ["out/export.mp4"],
       new Set(),
-      new Map([["--srt", "other/captions.srt"]]),
+      new Map([
+        ["--captions", "track"],
+        ["--srt", "other/captions.srt"],
+      ]),
     );
     expect(ok).toBe(true);
     const file = path.join(temp, "out", "export.mp4");
@@ -568,15 +571,92 @@ test.skipIf(!media && process.env["CI"] == null)(
             pix_fmt: "yuv420p",
           },
           { codec_type: "audio", codec_name: "aac", sample_rate: "48000", channels: 1 },
-          SUBTITLES,
         ],
       });
+      // The captions are in the picture: no subtitle track.
+      expect(await streams(capabilities, file)).toHaveProperty("streams.length", 2);
       // The length line: the video is as long as the narration, within one frame at its rate.
       const line = out.filter((l) => l.startsWith("video ")).at(-1);
       const [video, narration] = (line?.match(/[0-9.]+/g) ?? []).map(Number);
       const fps = Number(each.rate.split("/")[0]);
       expect(Math.abs((video ?? 0) - (narration ?? 1))).toBeLessThanOrEqual(1 / fps);
     }
+  },
+);
+
+/** The grey pixels (one byte each) of the frame of `file` at second `at`. */
+async function greyFrame(
+  capabilities: Capabilities<FsCapability | SpawnCapability>,
+  file: string,
+  at: number,
+): Promise<Uint8Array> {
+  const raw = `${file}.grey`;
+  await ffmpeg(capabilities, [
+    "-ss",
+    at.toFixed(3),
+    "-i",
+    file,
+    "-frames:v",
+    "1",
+    "-f",
+    "rawvideo",
+    "-pix_fmt",
+    "gray",
+    raw,
+  ]);
+  return capabilities.fs.readFile(raw);
+}
+
+test.skipIf(!media && process.env["CI"] == null)(
+  "export draws the captions in the picture by default, in the caption band, and writes no track",
+  { timeout: 240_000 },
+  async () => {
+    await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-captions-test-"));
+    const temp = tempFolder.path;
+    const capabilities = Capabilities.create<
+      | ClockCapability
+      | EnvCapability
+      | FsCapability
+      | LogCapability
+      | MusicCapability
+      | NarratorCapability
+      | RenderCapability
+      | SpawnCapability
+    >({
+      clock: stillClock,
+      env: { variables: {}, temp, parallelism: 2 },
+      fs: testFs,
+      log: collectingLog([], []),
+      spawn,
+      narrator: oneNarrator(narrator),
+      music: () => Promise.reject(new Error("these projects have no music")),
+      render: testRender(2),
+    });
+    const exported = async (mode: "picture" | "track"): Promise<string> => {
+      const file = path.join(temp, `${mode}.mp4`);
+      const values = new Map([
+        ["--captions", mode],
+        ["--srt", `${mode}.srt`],
+      ]);
+      expect(await runCommand(capabilities, temp, temp, "export", shortProject, [file], new Set(), values)).toBe(true);
+      return file;
+    };
+    const drawn = await exported("picture");
+    const clean = await exported("track");
+    expect(await streams(capabilities, drawn)).toHaveProperty("streams.length", 2);
+    expect(await streams(capabilities, clean)).toHaveProperty("streams.length", 3);
+    // The middle of the first caption: the two pictures differ only in the caption band (the
+    // bottom quarter), around its middle.
+    const [first] = cues(await fs.readFile(path.join(temp, "picture.srt"), "utf8"));
+    const at = ((first?.start ?? 0) + (first?.end ?? 0)) / 2000;
+    const [a, b] = await Promise.all([greyFrame(capabilities, drawn, at), greyFrame(capabilities, clean, at)]);
+    const changed = (from: number, to: number): number => {
+      let count = 0;
+      for (let i = from * 1280; i < to * 1280; i++) if (Math.abs((a[i] ?? 0) - (b[i] ?? 0)) > 40) count += 1;
+      return count;
+    };
+    expect(changed(0, 540)).toBe(0);
+    expect(changed(540, 720)).toBeGreaterThan(500);
   },
 );
 
@@ -640,20 +720,20 @@ test.skipIf(!media && process.env["CI"] == null)(
     // The embed rows of fixtures/embed-clip, with short says and no animation.
     const example = await loadVideo(capabilities, ROOT, EMBED_ITEMS);
     const file = path.join(temp, "out", "embed.mp4");
-    expect(await exportVideo(capabilities, ROOT, ROOT, example, file, undefined, VIDEO)).toBe(true);
+    expect(await exportVideo(capabilities, ROOT, ROOT, example, file, undefined, VIDEO, "picture")).toBe(true);
     // Without --srt, export writes the MP4 and nothing else.
     expect(await fs.readdir(path.join(temp, "out"))).toEqual(["embed.mp4"]);
     const line = out.find((l) => l.startsWith("video "));
     const [video, narration] = (line?.match(/[0-9.]+/g) ?? []).map(Number);
     expect(Math.abs((video ?? 0) - (narration ?? 1))).toBeLessThanOrEqual(1 / 60);
-    // The video is encoded again with the clips: the captions are still a track.
+    // The video is encoded again with the clips, and the captions are drawn over them: no track.
     expect(await streams(capabilities, file)).toMatchObject({
       streams: [
         { codec_type: "video", codec_name: "h264", width: 1280, height: 720 },
         { codec_type: "audio", codec_name: "aac", sample_rate: "48000", channels: 1 },
-        SUBTITLES,
       ],
     });
+    expect(await streams(capabilities, file)).toHaveProperty("streams.length", 2);
     // Two sounds with a picture of their own: each covers 1.2 s and more, so at least 4 quarters.
     expect((await greenSeconds(capabilities, file, 360)).length).toBeGreaterThanOrEqual(8);
   },
@@ -687,7 +767,8 @@ test.skipIf(!media && process.env["CI"] == null)(
     if (!isAulaVideo(loaded.entry)) throw new Error("not one video");
     const example = resolveVideo(loaded.entry, inputsOf(loaded, recommendedVoice, notice));
     const file = path.join(temp, "notice.mp4");
-    expect(await exportVideo(capabilities, ROOT, ROOT, example, file, undefined, VIDEO)).toBe(true);
+    // A track: no caption in the picture covers the rows that the test reads.
+    expect(await exportVideo(capabilities, ROOT, ROOT, example, file, undefined, VIDEO, "track")).toBe(true);
     const probe = await run(
       capabilities,
       "ffprobe",
@@ -728,7 +809,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     // The clip is a WAV sound at 48 kHz: a tone at 16 kHz with the amplitude 0.5, for 1 second.
     const example = videoOf(await loadEntry(capabilities, ROOT, path.join(ROOT, "fixtures")), "embed-top-band");
     const file = path.join(temp, "embed.mp4");
-    expect(await exportVideo(capabilities, ROOT, ROOT, example, file, undefined, VIDEO)).toBe(true);
+    expect(await exportVideo(capabilities, ROOT, ROOT, example, file, undefined, VIDEO, "picture")).toBe(true);
     const rate = 48_000;
     const audio = await decoded(capabilities, file, rate, path.join(temp, "decoded.f32"));
     // The loudest 50 ms of the tone in the track: within 1 dB of the clip.
@@ -781,6 +862,7 @@ test("export stops at check on an open move", async () => {
     "x.mp4",
     undefined,
     VIDEO,
+    "picture",
   );
   expect(ok).toBe(false);
   expect(out.join("\n")).toContain('show: the move "a move to come" has no animation yet');
@@ -836,6 +918,7 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
     "x.mp4",
     undefined,
     VIDEO,
+    "picture",
   );
   expect(ok).toBe(false);
   expect(out.join("\n")).toContain("error[test-missing-glyph]: no glyph for 日本: ok 日本");

@@ -105,4 +105,4 @@ Run `tsc` first: it finds a wrong name of `m`. Open each contact sheet of `previ
 
 ## Give the video to the person
 
-The work is done when the person likes the video in `aula web`. To send a file, run `pnpm aula export out/first-video.mp4` ([CLI](./cli.md#export)). To host the videos, run `pnpm aula site site-out` ([CLI](./cli.md#site)).
+The work is done when the person likes the video in `aula web`. Where the person cannot open `aula web` (Claude chat, a cloud session), give the MP4 of `aula export` instead. To send a file, run `pnpm aula export out/first-video.mp4` ([CLI](./cli.md#export)). To host the videos, run `pnpm aula site site-out` ([CLI](./cli.md#site)).
