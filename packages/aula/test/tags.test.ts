@@ -113,7 +113,7 @@ test("an entry of videos that is not a video or a series is an error at its inde
   ).toThrow(
     expect.objectContaining({
       message: "AulaSeries: videos[2] is not an AulaVideo or an AulaSeries",
-      hint: "import the default export of the index.ts of the video or of the series",
+      hint: "import the default export of the module of the video or of the series",
     }),
   );
 });
