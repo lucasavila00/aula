@@ -1,6 +1,24 @@
+import { existsSync, readFileSync, statSync } from "node:fs";
+import * as fs from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+
+import { Capabilities } from "@beff/diy";
+import { initG2p, loadEngine } from "aula-engine";
+import type { FsCapability } from "aula-voice/node";
 import { describe, expect, test } from "vitest";
 
-import { AulaVideo, AulaSeries, say, recommendedVoice } from "@beff/aula";
+import {
+  AulaChapter,
+  AulaVideo,
+  AulaSeries,
+  m,
+  paragraph,
+  resolveVideo,
+  say,
+  show,
+  recommendedVoice,
+} from "@beff/aula";
+import { host } from "../src/node.ts";
 import { PROVIDED_IMPORTS, type WorkspaceBundle } from "../src/bundle.ts";
 
 import {
@@ -8,6 +26,7 @@ import {
   draftSkipMessage,
   listedProjects,
   loadBuiltVideos,
+  localProject,
   loadVideos,
   type LocalVideo,
   oneVideo,
@@ -310,5 +329,52 @@ describe("oneVideo", () => {
     expect(oneVideo([videos[0] ?? { id: "", draft: false }], { ...options, series: false, video: undefined })).toBe(
       videos[0],
     );
+  });
+});
+
+/** A chapter `id` whose `timeline` throws. */
+const broken = (id: string) =>
+  AulaChapter({
+    id,
+    heading: say`Broken`,
+    metaphor: "a draft",
+    camera: "off",
+    timeline: () => {
+      throw new ReferenceError("halfEditedSymbol is not defined");
+    },
+  });
+
+describe("localProject", () => {
+  test("chapters that throw: the script and the texts give the diagnostics of every one, each with its prefix", async () => {
+    await loadEngine();
+    await initG2p();
+    const good = AulaChapter({
+      id: "good",
+      heading: say`Good`,
+      metaphor: "a square",
+      camera: "off",
+      timeline: () => [
+        paragraph({}, {}),
+        say`A square appears.`,
+        show`square``25%`((s) => s.play(m.FadeIn(m.Square()))),
+      ],
+    });
+    const video = resolveVideo(
+      AulaVideo({ id: "w", music: false, title: say`W`, chapters: [good, broken("first"), broken("second")] }),
+      { rootTheme: {}, language: "en", voice: recommendedVoice, notice: undefined },
+    );
+    const root = fileURLToPath(new URL("../../..", import.meta.url));
+    const files = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+    const project = localProject(video, host(files, root, []));
+    const expected = [
+      "video w, chapter first: halfEditedSymbol is not defined",
+      "video w, chapter second: halfEditedSymbol is not defined",
+    ];
+    const script = project.script();
+    if (script._tag === "Right") throw new Error("the script did not fail");
+    expect(script.left.map((d) => d.message)).toEqual(expected);
+    const texts = project.texts();
+    if (texts._tag === "Right") throw new Error("the texts did not fail");
+    expect(texts.left.map((d) => d.message)).toEqual(expected);
   });
 });

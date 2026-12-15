@@ -1,4 +1,4 @@
-error[thrown]: thing: no "colr"; use color or size
+error[thrown]: video errors, chapter kit-error: thing: no "colr"; use color or size
   --> packages/aula-cli/test/fixtures/errors/kit-error.ts:14:13
    |
 14 |       s.add(thing("colr"));

@@ -158,12 +158,12 @@ test("a move with no timing, or a wrong one, stops at its item", () => {
   // @ts-expect-error -- `show`note`` with no timing is not an item.
   const none = readTimeline(() => [paragraph({}, {}), say`A square.`, show`a square`]);
   expect(none.map((d) => [d.message, d.hint, d.location?.line])).toEqual([
-    ["show: the move has no timing", fix, Number(line) + 2],
+    ["video sync, chapter sync: show: the move has no timing", fix, Number(line) + 2],
   ]);
   // The form of #374, a function right after the note: a type error, and the same error.
   // @ts-expect-error -- a function is not a timing.
   const old = readTimeline(() => [paragraph({}, {}), say`A square.`, show`a square`(() => {})]);
-  expect(old.map((d) => d.message)).toEqual(["show: the move has no timing"]);
+  expect(old.map((d) => d.message)).toEqual(["video sync, chapter sync: show: the move has no timing"]);
   for (const [item, text] of [
     [() => show`a square``fast`, "fast"],
     [() => show`a square``25`, "25"],
@@ -172,7 +172,9 @@ test("a move with no timing, or a wrong one, stops at its item", () => {
     [() => show`a square`` 25%`, " 25%"],
   ] as const) {
     const wrong = readTimeline(() => [paragraph({}, {}), say`A square.`, item()]);
-    expect(wrong.map((d) => [d.message, d.hint])).toEqual([[`show: \`${text}\` is not a timing`, fix]]);
+    expect(wrong.map((d) => [d.message, d.hint])).toEqual([
+      [`video sync, chapter sync: show: \`${text}\` is not a timing`, fix],
+    ]);
   }
 });
 
@@ -284,7 +286,7 @@ test("a move does not read an object on the real clock after its first part", ()
     "Animate a ValueTracker that its updater reads (for example a rate or an opacity), then `s.remove` the object. If the object does not move by itself in a hold, give it an updater without `dt`.";
   const found = checkChapter(project, 1, {}).diagnostics[0];
   expect([found?.message, found?.hint, found?.location?.line]).toEqual([
-    "getCenter: this object runs on the real clock, so a move cannot read or change it after its first part",
+    "video sync, chapter sync: getCenter: this object runs on the real clock, so a move cannot read or change it after its first part",
     closedFix,
     line,
   ]);
@@ -327,7 +329,7 @@ test("a move does not read an object on the real clock after its first part", ()
   );
   const faded = checkChapter(fadeProject, 1, {}).diagnostics[0];
   expect([faded?.message, faded?.hint]).toEqual([
-    "s.play: this changes an object on the real clock in a move",
+    "video sync, chapter sync: s.play: this changes an object on the real clock in a move",
     closedFix,
   ]);
 });
@@ -337,9 +339,9 @@ test("a runTime of a play and the seconds of a wait in a move are numbers above 
   expect(first((s) => s.wait(0.5))).toBeUndefined();
   expect(first((s) => s.wait())).toBeUndefined();
   expect(first((s) => s.play(m.FadeIn(m.Square()), { runTime: Number.NaN }))).toBe(
-    "s.play: runTime must be a number above 0",
+    "video sync, chapter sync: s.play: runTime must be a number above 0",
   );
-  expect(first((s) => s.wait(0))).toBe("s.wait: duration must be a number above 0");
+  expect(first((s) => s.wait(0))).toBe("video sync, chapter sync: s.wait: duration must be a number above 0");
   // The error is at the line of the call.
   const project = resolvedVideo(
     AulaVideo({
@@ -366,7 +368,10 @@ test("a runTime of a play and the seconds of a wait in a move are numbers above 
   );
   const line = Number(new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1]) - 7;
   const found = checkChapter(project, 1, {}).diagnostics[0];
-  expect([found?.message, found?.location?.line]).toEqual(["s.play: runTime must be a number above 0", line]);
+  expect([found?.message, found?.location?.line]).toEqual([
+    "video sync, chapter sync: s.play: runTime must be a number above 0",
+    line,
+  ]);
 });
 
 test("ambient real-clock stream flows through holds and reads animated ValueTrackers per frame", () => {
@@ -531,7 +536,7 @@ test("an object that the make function of alwaysRedraw made is freed after its f
     ];
   });
   expect(run.diagnostics.map((d) => d.message)).toEqual([
-    "Mobject: the make function of alwaysRedraw made this object for one frame, and the engine freed it after that frame",
+    "video sync, chapter sync: Mobject: the make function of alwaysRedraw made this object for one frame, and the engine freed it after that frame",
   ]);
 });
 

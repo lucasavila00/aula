@@ -12,12 +12,12 @@ export { chapterTargets, pictureGroups, picturePages, pictureStills, previewJobs
 export type { PicturePage, TileGroup } from "./preview.ts";
 export { paragraphStillFrame, paragraphStillFrames, paragraphWindow, stillsOf } from "./stills.ts";
 export {
+  checkModel,
   countLine,
   findingsOf,
   formatDuration,
   formatTimeline,
   notesOf,
-  othersLine,
   timelineJson,
   warningsAsErrors,
 } from "./timeline-text.ts";

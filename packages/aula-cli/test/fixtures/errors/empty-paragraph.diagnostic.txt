@@ -1,4 +1,4 @@
-error[paragraph-no-say]: the paragraph before has no say
+error[paragraph-no-say]: video errors, chapter empty-paragraph: the paragraph before has no say
  --> packages/aula-cli/test/fixtures/errors/empty-paragraph.ts:8:20
   |
 8 |   timeline: () => [paragraph({}, {}), paragraph({}, {}), say`Words.`],

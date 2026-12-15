@@ -375,16 +375,17 @@ export function draftSkipMessage(name: string): string {
 /** One resolved video, run on the engine, on `host`. */
 export function localProject(definition: Engine.ResolvedVideo, host: Host): LocalVideo {
   const count = definition.chapters.length + 1;
-  /** The run of each chapter that the engine reads, or the diagnostics of the first that it
+  /** The run of each chapter that the engine reads, or the diagnostics of every chapter that it
    * cannot read. */
   const reads = (): Either<Diagnostic[], { value: ChapterText; diagnostics: Diagnostic[] }[]> => {
     const runs: { value: ChapterText; diagnostics: Diagnostic[] }[] = [];
+    const failed: Diagnostic[] = [];
     for (const i of definition.chapters.keys()) {
       const { value, diagnostics } = Engine.readChapter(definition, i + 1, { host });
-      if (value == null) return { _tag: "Left", left: diagnostics };
-      runs.push({ value, diagnostics });
+      if (value == null) failed.push(...diagnostics);
+      else runs.push({ value, diagnostics });
     }
-    return { _tag: "Right", right: runs };
+    return failed.length > 0 ? { _tag: "Left", left: failed } : { _tag: "Right", right: runs };
   };
   /** The one size and wrap of this video's slide text (#1349), computed on its first text
    * scene from all its paragraphs and kept for the rest. */
@@ -418,15 +419,15 @@ export function localProject(definition: Engine.ResolvedVideo, host: Host): Loca
     },
     script: (pauses) => {
       // A text that the narrator cannot read (`limit-narration-text`) stops the script here,
-      // at its place: the narrator would fail on it with no place.
+      // at its place: the narrator would fail on it with no place. The diagnostics are those of
+      // every chapter that fails.
       const limits = Engine.checkTitle(definition, { host }).filter(isNarrationLimit);
-      if (limits.length > 0) return { _tag: "Left", left: limits };
       const read = reads();
-      if (read._tag === "Left") return read;
-      for (const run of read.right) {
-        const over = run.diagnostics.filter(isNarrationLimit);
-        if (over.length > 0) return { _tag: "Left", left: over };
-      }
+      const over = [
+        ...limits,
+        ...(read._tag === "Left" ? read.left : read.right.flatMap((run) => run.diagnostics.filter(isNarrationLimit))),
+      ];
+      if (over.length > 0 || read._tag === "Left") return { _tag: "Left", left: over };
       const chapters = read.right.map((run) => run.value);
       const { theme } = definition;
       const narration = pauses == null ? theme.narration : { ...theme.narration, ...pauses };

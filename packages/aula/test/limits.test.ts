@@ -91,14 +91,22 @@ test("a group nested 500 levels deep draws, and one more level is an error at th
     const deeper = m.VGroup(deep, m.Dot());
     return moving((s) => s.play(m.FadeIn(deeper)));
   }, 1);
-  expect(made).toEqual({ message: "this VGroup is nested 501 levels deep; the limit is 500", hint: GROUP_FIX, line });
+  expect(made).toEqual({
+    message: "video limits, chapter limits: this VGroup is nested 501 levels deep; the limit is 500",
+    hint: GROUP_FIX,
+    line,
+  });
   const added = firstError(() => {
     const outer = m.VGroup();
     line = here() + 1;
     outer.add(chain(500));
     return moving((s) => s.play(m.FadeIn(outer)));
   }, 1);
-  expect(added).toEqual({ message: "this VGroup is nested 501 levels deep; the limit is 500", hint: GROUP_FIX, line });
+  expect(added).toEqual({
+    message: "video limits, chapter limits: this VGroup is nested 501 levels deep; the limit is 500",
+    hint: GROUP_FIX,
+    line,
+  });
 });
 
 /** Animations nested `levels` deep: a `Succession` in an `AnimationGroup` in a `Succession`,
@@ -125,7 +133,7 @@ test("animations nested 100 levels deep play, and one more level is an error at 
     1,
   );
   expect(found).toEqual({
-    message: "these animations are nested 101 levels deep; the limit is 100",
+    message: "video limits, chapter limits: these animations are nested 101 levels deep; the limit is 100",
     hint: "give the animations to one Succession or one AnimationGroup as a flat list",
     line,
   });
@@ -143,7 +151,7 @@ test("a path of 100 000 curves draws, and one more curve is an error at the call
     return moving((s) => s.add(wave));
   }, 1);
   expect(found).toEqual({
-    message: "this VMobject has 100 001 curves; the limit is 100 000",
+    message: "video limits, chapter limits: this VMobject has 100 001 curves; the limit is 100 000",
     hint: "draw fewer points: the frame is 854 pixels wide, and more points than pixels do not show",
     line,
   });
@@ -168,7 +176,7 @@ test("a move that shows 20 000 shapes draws, and one more shape is an error at t
     1,
   );
   expect(found).toEqual({
-    message: "this move shows 20 001 shapes at one time; the limit is 20 000",
+    message: "video limits, chapter limits: this move shows 20 001 shapes at one time; the limit is 20 000",
     hint: "draw many small marks as one object: one path (m.VMobject().setPointsAsCorners(points)), or one path with many parts",
     line,
   });
@@ -194,7 +202,7 @@ test("a recording over 1 GiB is an error at the play that goes over", { timeout:
     20,
   );
   expect(found?.message).toMatch(
-    /^the recording of this chapter is over 1 GiB at this move: 1 objects change their outline on each of [\d ]+ frames$/,
+    /^video limits, chapter limits: the recording of this chapter is over 1 GiB at this move: 1 objects change their outline on each of [\d ]+ frames$/,
   );
   expect([found?.hint, found?.line]).toEqual([
     "use fewer objects or fewer points in this move, or make the move shorter; a move that only shifts, scales or fades an object stores no outline for each frame",
