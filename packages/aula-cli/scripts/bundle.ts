@@ -26,7 +26,7 @@ const DIST = join(PACKAGE, "dist");
 const AULA = join(PACKAGE, "../aula/src");
 
 rmSync(DIST, { recursive: true, force: true });
-await esbuild.build({
+const { metafile } = await esbuild.build({
   absWorkingDir: PACKAGE,
   entryPoints: [
     "src/cli.ts",
@@ -47,6 +47,7 @@ await esbuild.build({
   target: "node24",
   external: ["esbuild-wasm", "phonon-tts"],
   logLevel: "warning",
+  metafile: true,
 });
 await esbuild.stop();
 
@@ -65,6 +66,7 @@ const ROOT = join(PACKAGE, "../..");
 const LICENSES: Record<string, string> = {
   "aula-voice-g2p-NOTICE.txt": "crates/aula-voice-g2p/NOTICE",
   "espeak-ng-COPYING.txt": "crates/aula-voice-g2p/espeak/COPYING",
+  "skia-pathops-NOTICE.txt": "crates/aula-mobject/NOTICE-skia",
   "fonts-OFL-NunitoSans.txt": "crates/aula-mobject/fonts/OFL.txt",
   "fonts-OFL-JetBrainsMono.txt": "crates/aula-mobject/fonts/OFL-JetBrainsMono.txt",
   "fonts-OFL-NotoSans.txt": "crates/aula-mobject/fonts/OFL-NotoSans.txt",
@@ -75,6 +77,29 @@ const LICENSES: Record<string, string> = {
 };
 for (const [name, from] of Object.entries(LICENSES)) {
   cpSync(join(ROOT, from), join(DIST, "licenses", name));
+}
+// The license file of each package that the bundle inlines (#1603): the file in the package's
+// folder, and its name in dist/licenses/ (packages with the same text share one file). The
+// bundle's inputs (the metafile) give the packages: one with no row here stops the build.
+// @beff/client and @beff/diy are by aula's author, as aula is.
+const OWN = new Set(["@beff/client", "@beff/diy"]);
+const PACKAGE_LICENSES: Record<string, { file: string; as: string }> = {
+  "mathjax-full": { file: "LICENSE", as: "mathjax-LICENSE.txt" },
+  mhchemparser: { file: "LICENSE.txt", as: "mhchemparser-LICENSE.txt" },
+  "@jridgewell/resolve-uri": { file: "LICENSE", as: "jridgewell-resolve-uri-LICENSE.txt" },
+  "@jridgewell/sourcemap-codec": { file: "LICENSE", as: "jridgewell-sourcemap-codec-trace-mapping-LICENSE.txt" },
+  "@jridgewell/trace-mapping": { file: "LICENSE", as: "jridgewell-sourcemap-codec-trace-mapping-LICENSE.txt" },
+};
+const inlined = new Map<string, string>();
+for (const input of Object.keys(metafile.inputs)) {
+  const match = /^(.*\/node_modules\/)((?:@[^/]+\/)?[^/]+)\//.exec(input);
+  if (match?.[1] != null && match[2] != null) inlined.set(match[2], join(PACKAGE, match[1], match[2]));
+}
+for (const [name, folder] of inlined) {
+  if (OWN.has(name)) continue;
+  const license = PACKAGE_LICENSES[name];
+  if (license == null) throw new Error(`the bundle inlines ${name}, which has no row in PACKAGE_LICENSES of bundle.ts`);
+  cpSync(join(folder, license.file), join(DIST, "licenses", license.as));
 }
 
 // Engine wasm / G2P for the public entries and the inlined core (load.ts URLs next to the chunk).
