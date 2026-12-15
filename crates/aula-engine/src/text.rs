@@ -7,8 +7,8 @@ use aula_script::storyboard;
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Note};
 use crate::bindings::exports::aula::engine::engine::{
-    CueKind, ItemClip, ItemKind, LexiconEntry, Narration, SayPart, ScriptCue, SentenceSound,
-    Speech, SpokenCue, TimelineEntry, UnclearKind, UnclearWord,
+    CueKind, ItemClip, ItemKind, LexiconEntry, Narration, PacedSpeech, SayPart, ScriptCue,
+    SentenceSound, SpokenCue, TimelineEntry, UnclearKind, UnclearWord,
 };
 use crate::convert::{chapter_text, diagnostic, narration_record};
 fn texts(t: Vec<ChapterText>) -> Vec<aula_stage::ChapterText> {
@@ -814,11 +814,7 @@ fn spoken_record(s: narration::Spoken) -> SpokenCue {
 }
 
 /// The predicted clock of a cue from the sound of each sentence.
-pub(crate) fn pace_cue(
-    cue: ScriptCue,
-    sentences: Vec<SentenceSound>,
-    sample_rate: f64,
-) -> SpokenCue {
+pub(crate) fn pace_cue(sentences: Vec<SentenceSound>, pause: f64, sample_rate: f64) -> SpokenCue {
     let sentences: Vec<aula_script::pace::SentenceSound> = sentences
         .into_iter()
         .map(|s| aula_script::pace::SentenceSound {
@@ -827,19 +823,20 @@ pub(crate) fn pace_cue(
             words: s.words.map(samples),
         })
         .collect();
-    spoken_record(aula_script::pace::pace_cue(&line(cue), &sentences, sample_rate))
+    spoken_record(aula_script::pace::pace_cue(&sentences, pause, sample_rate))
 }
 
 /// The speech of a cue from the audio of each sentence.
 pub(crate) fn pace_speech(
-    cue: ScriptCue,
     audio: Vec<Vec<f32>>,
+    texts: Vec<String>,
     words: Option<Vec<Vec<u32>>>,
+    pause: f64,
     sample_rate: f64,
-) -> Result<Speech, Diagnostic> {
+) -> Result<PacedSpeech, Diagnostic> {
     let words: Option<Vec<Vec<i64>>> = words.map(|w| w.into_iter().map(samples).collect());
-    aula_script::pace::pace_speech(&line(cue), &audio, words.as_deref(), sample_rate)
-        .map(|(samples, clock)| Speech { samples, clock: spoken_record(clock) })
+    aula_script::pace::pace_speech(&audio, &texts, words.as_deref(), pause, sample_rate)
+        .map(|(samples, clock)| PacedSpeech { samples, clock: spoken_record(clock) })
         .map_err(|message| crate::convert::err_code(message, None, "speech-no-sound"))
 }
 

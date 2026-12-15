@@ -7,7 +7,7 @@ use aula_stage::timeline::{CuePlace, sounds};
 
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::music::{
-    BedMix, ChapterMix as ChapterMixHandle, ChapterTimeline, Guest, GuestChapterMix, GuestMusicBed,
+    BedMix, ChapterMix as ChapterMixHandle, DrawnTimeline, Guest, GuestChapterMix, GuestMusicBed,
     MixPart, MusicBed, MusicStem,
 };
 use crate::{Component, run};
@@ -38,7 +38,7 @@ impl Guest for Component {
 }
 
 /// The engine's timeline of a chapter.
-fn timeline(chapter: ChapterTimeline) -> aula_stage::timeline::ChapterTimeline {
+fn timeline(chapter: DrawnTimeline) -> aula_stage::timeline::ChapterTimeline {
     crate::convert::timeline(chapter)
 }
 
@@ -58,7 +58,7 @@ fn started(
 }
 
 impl GuestChapterMix for ChapterMixRes {
-    fn silent(chapter: ChapterTimeline, rate: u32) -> Result<ChapterMixHandle, Diagnostic> {
+    fn silent(chapter: DrawnTimeline, rate: u32) -> Result<ChapterMixHandle, Diagnostic> {
         run(|| {
             let t = timeline(chapter);
             let mix = ChapterMix::silent(t.samples as u32, rate).map_err(fail)?;
@@ -114,7 +114,7 @@ impl GuestMusicBed for MusicBedRes {
 
     fn chapter(
         &self,
-        chapter: ChapterTimeline,
+        chapter: DrawnTimeline,
         index: u32,
         count: u32,
     ) -> Result<Vec<f32>, Diagnostic> {
@@ -123,7 +123,7 @@ impl GuestMusicBed for MusicBedRes {
 
     fn mixer(
         &self,
-        chapter: ChapterTimeline,
+        chapter: DrawnTimeline,
         index: u32,
         count: u32,
         rate: u32,

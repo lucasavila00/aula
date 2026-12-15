@@ -422,9 +422,9 @@ pub(crate) fn engine_pace(
 }
 
 /// The WIT form of a chapter timeline.
-pub(crate) fn timeline_record(x: tl::ChapterTimeline) -> w::ChapterTimeline {
+pub(crate) fn timeline_record(x: tl::ChapterTimeline) -> w::DrawnTimeline {
     let u = |v: i64| v as u32;
-    w::ChapterTimeline {
+    w::DrawnTimeline {
         sample_rate: x.clock.rate,
         samples: u(x.samples),
         frames: u(x.frames),
@@ -445,7 +445,7 @@ pub(crate) fn timeline_record(x: tl::ChapterTimeline) -> w::ChapterTimeline {
         clips: x
             .clips
             .into_iter()
-            .map(|c| w::Clip {
+            .map(|c| w::ChapterClip {
                 path: c.path,
                 image: c.image,
                 kind: kind(c.kind),
@@ -461,7 +461,7 @@ pub(crate) fn timeline_record(x: tl::ChapterTimeline) -> w::ChapterTimeline {
 }
 
 /// The engine's form of a WIT chapter timeline.
-pub(crate) fn timeline(x: w::ChapterTimeline) -> tl::ChapterTimeline {
+pub(crate) fn timeline(x: w::DrawnTimeline) -> tl::ChapterTimeline {
     let i = i64::from;
     tl::ChapterTimeline {
         clock: aula_stage::Clock { rate: x.sample_rate, fps: aula_stage::chapter::FPS },
@@ -538,9 +538,9 @@ pub(crate) fn video_record(x: tl::Video) -> w::TimedVideo {
 }
 
 /// The engine's form of a WIT timed chapter.
-pub(crate) fn timed(x: w::TimedChapter) -> tl::Timed {
+pub(crate) fn timed(x: w::ChapterSource) -> tl::Timed {
     match x {
-        w::TimedChapter::Drawn(t) => tl::Timed::Drawn(timeline(t)),
-        w::TimedChapter::Estimate(n) => tl::Timed::Estimate(narration(n)),
+        w::ChapterSource::Drawn(t) => tl::Timed::Drawn(timeline(t)),
+        w::ChapterSource::Estimate(n) => tl::Timed::Estimate(narration(n)),
     }
 }

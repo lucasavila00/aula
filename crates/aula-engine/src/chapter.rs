@@ -467,7 +467,7 @@ impl GuestChapter for ChapterRes {
             .collect()
     }
 
-    fn timeline(&self) -> crate::bindings::exports::aula::engine::engine::ChapterTimeline {
+    fn timeline(&self) -> crate::bindings::exports::aula::engine::engine::DrawnTimeline {
         crate::convert::timeline_record(self.inner.borrow().timeline())
     }
 

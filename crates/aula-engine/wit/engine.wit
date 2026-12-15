@@ -730,21 +730,21 @@ interface engine {
   record cue-place { at: u32, samples: u32, pieces: list<piece> }
   /// A clip that plays in a chapter: its file, the sample and the frame of the chapter where it
   /// starts, and the samples, the frames (rounded up) and the seconds that it covers.
-  record clip { path: string, image: option<string>, kind: embed-kind, at: u32, samples: u32, frame: u32, frames: u32, seconds: f64 }
+  record chapter-clip { path: string, image: option<string>, kind: embed-kind, at: u32, samples: u32, frame: u32, frames: u32, seconds: f64 }
   /// The timeline of a drawn chapter (crates/aula-stage/src/timeline.rs): its length in samples
   /// (the narration and every wait) and in frames, the narration on the clock of the picture, the
   /// place of each cue, the clips and the frame where each move started.
-  record chapter-timeline {
+  record drawn-timeline {
     sample-rate: f64,
     samples: u32,
     frames: u32,
     narration: narration,
     cues: list<cue-place>,
-    clips: list<clip>,
+    clips: list<chapter-clip>,
     moves: list<u32>,
   }
   /// A chapter of a video: drawn, or the estimate of its narration.
-  variant timed-chapter { drawn(chapter-timeline), estimate(narration) }
+  variant chapter-source { drawn(drawn-timeline), estimate(narration) }
   /// The speech of one cue in the video: from its first to its last sample.
   record video-cue { start: time, end: time }
   /// A clip in the video.
@@ -890,7 +890,7 @@ interface engine {
     /// the move does not read or change them. Empty outside a move.
     closed: func() -> list<u32>;
     /// The timeline of the chapter (render pass, after `finish`).
-    timeline: func() -> chapter-timeline;
+    timeline: func() -> drawn-timeline;
     /// The pace of the chapter on the narrator's clock (render pass, after `finish`): none for
     /// the title card and for a narration that the narrator did not count (an estimate).
     pace: func() -> option<pace>;
@@ -948,19 +948,21 @@ interface engine {
   /// its words, when the voice gave them.
   record sentence-sound { start: u32, end: u32, words: option<list<u32>> }
   /// The samples of the speech of a cue, and its clock.
-  record speech { samples: list<f32>, clock: spoken-cue }
-  /// The predicted clock of `cue` (no audio): each sentence keeps its margins around its sound,
-  /// with the sentence pause of the cue between two sounds (crates/aula-script/src/pace.rs).
-  pace-cue: func(cue: script-cue, sentences: list<sentence-sound>, sample-rate: f64) -> spoken-cue;
-  /// The speech of `cue` from the audio of each sentence as the voice gave it, and the start of
-  /// each of its words in it: the engine finds the sound, keeps the margins, fades them and puts
-  /// the pauses. A sentence with no sound is an error.
-  pace-speech: func(cue: script-cue, audio: list<list<f32>>, words: option<list<list<u32>>>, sample-rate: f64) -> result<speech, diagnostic>;
+  record paced-speech { samples: list<f32>, clock: spoken-cue }
+  /// The predicted clock of a cue from the sound of each of its sentences (no audio): each
+  /// sentence keeps its margins around its sound, with `sentence-pause` seconds between two sounds
+  /// (crates/aula-script/src/pace.rs).
+  pace-cue: func(sentences: list<sentence-sound>, sentence-pause: f64, sample-rate: f64) -> spoken-cue;
+  /// The speech of a cue from the audio of each sentence as the voice gave it (of the text
+  /// `texts[k]`), and the start of each of its words in it: the engine finds the sound, keeps the
+  /// margins, fades them and puts `sentence-pause` seconds between two sounds. A sentence with no
+  /// sound is an error that names it.
+  pace-speech: func(audio: list<list<f32>>, texts: list<string>, words: option<list<list<u32>>>, sentence-pause: f64, sample-rate: f64) -> result<paced-speech, diagnostic>;
   /// The timeline of a video of `chapters` at `fps` video frames a second
   /// (crates/aula-stage/src/timeline.rs): each chapter starts at the sum of the samples before it,
   /// at the rate of the first drawn chapter, and has the video frames from the frame of its start
   /// to the frame of the next start.
-  video-timeline: func(chapters: list<timed-chapter>, fps: f64) -> timed-video;
+  video-timeline: func(chapters: list<chapter-source>, fps: f64) -> timed-video;
   /// The sample of the player's sound (at `sound-rate`, played at `speed`) where a chapter that
   /// starts at sample `start` of a video at `sample-rate` starts.
   sound-start: func(start: u32, sample-rate: f64, sound-rate: u32, speed: f64) -> u32;
@@ -1122,7 +1124,7 @@ interface tts {
 /// roots: the same bits on every machine.
 interface music {
   use types.{diagnostic};
-  use engine.{chapter-timeline};
+  use engine.{drawn-timeline};
 
   /// One stem: one take of one instrument. `samples` is the loop, mono 16-bit, at the rate of
   /// the bed. `gain-db` is its level in the library, and `duck-db` its duck under speech.
@@ -1142,11 +1144,11 @@ interface music {
     load: static func(stems: list<music-stem>, sample-rate: f64, mix: bed-mix) -> result<music-bed, diagnostic>;
     /// The music of one chapter: its length in samples, and 1 second more (the crossfade into
     /// the next chapter) when it is not the last chapter.
-    chapter: func(chapter: chapter-timeline, index: u32, count: u32) -> result<list<f32>, diagnostic>;
+    chapter: func(chapter: drawn-timeline, index: u32, count: u32) -> result<list<f32>, diagnostic>;
     /// The mixer of chapter `index` of `count` (0 is the title card) with the music of this bed
     /// (crates/aula-stage/src/mix.rs). It gives the audio at `rate` samples per second. An error
     /// when it cannot resample to `rate`.
-    mixer: func(chapter: chapter-timeline, index: u32, count: u32, rate: u32) -> result<chapter-mix, diagnostic>;
+    mixer: func(chapter: drawn-timeline, index: u32, count: u32, rate: u32) -> result<chapter-mix, diagnostic>;
   }
 
   /// One chapter of a video: its audio (with its tail) and its length without the tail.
@@ -1157,7 +1159,7 @@ interface music {
   resource chapter-mix {
     /// The mixer of a chapter with no music, which gives the audio at `rate` samples per second.
     /// An error when it cannot resample to `rate`.
-    silent: static func(chapter: chapter-timeline, rate: u32) -> result<chapter-mix, diagnostic>;
+    silent: static func(chapter: drawn-timeline, rate: u32) -> result<chapter-mix, diagnostic>;
     /// The audio of the chapter at the mixer's rate: its music (or silence), with the speech of
     /// each spoken cue (`speeches[i]` of cue `i`, at the rate of the narration; none: not
     /// spoken) placed by its pieces, stretched to `speed` with the same pitch

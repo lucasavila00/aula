@@ -8,7 +8,7 @@
 use aula_stage::Clock;
 use aula_stage::chapter::FPS;
 
-use crate::narration::{Line, Spoken};
+use crate::narration::Spoken;
 
 /// Seconds of the voice's audio that each sentence keeps before its first sound, so that a soft
 /// onset (/h/, /f/, /s/, a breath) is not cut (#1075). Where the audio is shorter, silence fills
@@ -89,47 +89,38 @@ pub fn pace_sounds(sentences: &[SentenceSound], pause: f64, clock: &Clock) -> Sp
     }
 }
 
-/// The words of each sentence of `line`: `(first, end)`.
-fn ranges(line: &Line) -> Vec<(usize, usize)> {
-    let count = line.words.len();
-    line.sentences
-        .iter()
-        .enumerate()
-        .map(|(k, &first)| (first, line.sentences.get(k + 1).copied().unwrap_or(count)))
-        .collect()
+/// The predicted clock of a cue from the sound of each of its sentences, with `pause` seconds
+/// between two sentences, at `sample_rate`.
+pub fn pace_cue(sentences: &[SentenceSound], pause: f64, sample_rate: f64) -> Spoken {
+    pace_sounds(sentences, pause, &Clock { rate: sample_rate, fps: FPS })
 }
 
-/// The predicted clock of `line` from the sound of each of its sentences, at `sample_rate`.
-pub fn pace_cue(line: &Line, sentences: &[SentenceSound], sample_rate: f64) -> Spoken {
-    pace_sounds(sentences, line.sentence_pause, &Clock { rate: sample_rate, fps: FPS })
-}
-
-/// The speech of `line` from the audio of each of its sentences (`audio[k]`, at `sample_rate`),
-/// and the start of each word of sentence k in its audio (`words[k]`), when the voice gave them:
-/// its samples and its clock ([`pace_sounds`]). Each sound keeps its margins, with silence where
-/// the audio is shorter; the outer 10 ms of each margin fade in or out, so the cut does not click,
-/// and no sample of a sound changes. A sentence with no sound is an error that names it.
+/// The speech of a cue from the audio of each of its sentences (`audio[k]`, at `sample_rate`, of
+/// the text `texts[k]`), and the start of each word of sentence k in its audio (`words[k]`), when
+/// the voice gave them: its samples and its clock ([`pace_sounds`], `pause` seconds between two
+/// sentences). Each sound keeps its margins, with silence where the audio is shorter; the outer
+/// 10 ms of each margin fade in or out, so the cut does not click, and no sample of a sound
+/// changes. A sentence with no sound is an error that names it.
 pub fn pace_speech(
-    line: &Line,
     audio: &[Vec<f32>],
+    texts: &[String],
     words: Option<&[Vec<i64>]>,
+    pause: f64,
     sample_rate: f64,
 ) -> Result<(Vec<f32>, Spoken), String> {
     let clock = Clock { rate: sample_rate, fps: FPS };
-    let ranges = ranges(line);
     let sentences = audio
         .iter()
         .enumerate()
         .map(|(k, a)| {
             let (start, end) = sound_span(a, &clock).ok_or_else(|| {
-                let (first, end) = ranges.get(k).copied().unwrap_or((0, 0));
-                let text = line.words.get(first..end).unwrap_or_default().join(" ");
+                let text = texts.get(k).map_or("", String::as_str);
                 format!("the voice gave no sound for the sentence {text:?}")
             })?;
             Ok(SentenceSound { start, end, words: words.and_then(|w| w.get(k).cloned()) })
         })
         .collect::<Result<Vec<_>, String>>()?;
-    let spoken = pace_sounds(&sentences, line.sentence_pause, &clock);
+    let spoken = pace_sounds(&sentences, pause, &clock);
     let lead = clock.samples(LEAD_MARGIN);
     let trail = clock.samples(TRAIL_MARGIN);
     let mut samples = vec![0.0f32; spoken.samples as usize];
@@ -155,7 +146,6 @@ pub fn pace_speech(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::narration::Kind;
 
     const RATE: f64 = 1000.0;
     const CLOCK: Clock = Clock { rate: RATE, fps: FPS };
@@ -168,16 +158,8 @@ mod tests {
         out
     }
 
-    fn line(sentences: Vec<usize>, pause: f64) -> Line {
-        Line {
-            text: "One. Two.".into(),
-            words: vec!["One.".into(), "Two.".into()],
-            kind: Kind::Paragraph,
-            place: None,
-            pause: 0.0,
-            sentences,
-            sentence_pause: pause,
-        }
+    fn texts() -> Vec<String> {
+        vec!["One.".into(), "Two.".into()]
     }
 
     #[test]
@@ -221,7 +203,7 @@ mod tests {
     #[test]
     fn a_speech_keeps_the_sound_and_fades_the_margins() {
         let audio = vec![tone(300, 200, 400), tone(0, 100, 0)];
-        let (samples, spoken) = pace_speech(&line(vec![0, 1], 1.0), &audio, None, RATE).unwrap();
+        let (samples, spoken) = pace_speech(&audio, &texts(), None, 1.0, RATE).unwrap();
         assert_eq!(samples.len() as i64, spoken.samples);
         // No sample of a sound changes.
         assert_eq!(samples[150..350], audio[0][300..500]);
@@ -235,7 +217,7 @@ mod tests {
     #[test]
     fn a_sentence_with_no_sound_is_an_error_that_names_it() {
         let audio = vec![tone(0, 100, 0), vec![0.0; 100]];
-        let error = pace_speech(&line(vec![0, 1], 1.0), &audio, None, RATE).unwrap_err();
+        let error = pace_speech(&audio, &texts(), None, 1.0, RATE).unwrap_err();
         assert!(error.contains("\"Two.\""), "{error}");
     }
 }

@@ -496,22 +496,23 @@ impl Guest for Component {
         })
     }
     fn pace_cue(
-        cue: bindings::exports::aula::engine::engine::ScriptCue,
         sentences: Vec<bindings::exports::aula::engine::engine::SentenceSound>,
+        sentence_pause: f64,
         sample_rate: f64,
     ) -> bindings::exports::aula::engine::engine::SpokenCue {
-        text::pace_cue(cue, sentences, sample_rate)
+        text::pace_cue(sentences, sentence_pause, sample_rate)
     }
     fn pace_speech(
-        cue: bindings::exports::aula::engine::engine::ScriptCue,
         audio: Vec<Vec<f32>>,
+        texts: Vec<String>,
         words: Option<Vec<Vec<u32>>>,
+        sentence_pause: f64,
         sample_rate: f64,
-    ) -> Result<bindings::exports::aula::engine::engine::Speech, Diagnostic> {
-        text::pace_speech(cue, audio, words, sample_rate)
+    ) -> Result<bindings::exports::aula::engine::engine::PacedSpeech, Diagnostic> {
+        text::pace_speech(audio, texts, words, sentence_pause, sample_rate)
     }
     fn video_timeline(
-        chapters: Vec<bindings::exports::aula::engine::engine::TimedChapter>,
+        chapters: Vec<bindings::exports::aula::engine::engine::ChapterSource>,
         fps: f64,
     ) -> bindings::exports::aula::engine::engine::TimedVideo {
         let chapters: Vec<_> = chapters.into_iter().map(convert::timed).collect();
