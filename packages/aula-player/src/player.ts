@@ -669,6 +669,12 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     }
   };
 
+  /** Where the page shows the diagnostics: at the position, or, while playback stops before the
+   * ready part ends (the condition of `stopped`), where that part ends, so a failed chapter ahead
+   * shows its error and the wait does not go on with no message. */
+  const errorPlace = (current: Video): number =>
+    state.kind === "waiting" || state.kind === "failed" ? readyAt(current, position()) : position();
+
   /** Takes the build's new state: the timeline, the chapters and errors. */
   const update = (current: Video, build: BuildState): void => {
     // The ticks of the seek bar are places on it: a new length moves them too.
@@ -712,7 +718,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same for the diagnostics of each failed chapter
     current.failed = build.failed as ShownDiagnostic[][];
     current.shown = null;
-    showErrors(current, position());
+    showErrors(current, errorPlace(current));
     view.build(build.errors.length > 0 ? "failed" : build.building ? "running" : "done");
     dispatch(current, { type: "built", facts: facts(current) });
     sync(current);
@@ -797,7 +803,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
       const current = video;
       // A change of the clock that the browser did not tell comes now, as a "clock" event.
       capabilities.audio.check();
-      showErrors(current, position());
+      showErrors(current, errorPlace(current));
       dispatch(current, { type: "frame", facts: facts(current) });
       // The picture, the caption and the time follow the sound that the viewer hears: the audio
       // time at the speaker. They read it at each frame, so a late frame skips to it.

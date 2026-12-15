@@ -1072,11 +1072,14 @@ describe("the player", () => {
     player.seek(5);
     player.tick();
     expect(errors).toEqual([]);
-    // Playback from the chapter before waits at the failed chapter: the build cannot make it, and
-    // that is no defect.
+    // Playback from the chapter before stops before the failed chapter: the build cannot make it,
+    // and that is no defect. The wait shows the error of the chapter ahead.
     player.seek(1);
     player.play();
     expect(() => publish(failed)).not.toThrow();
+    expect(errors).toEqual(["video a, chapter b: boom"]);
+    expect(player.tick()).toMatchObject({ error: "The video could not be built." });
+    expect(errors).toEqual(["video a, chapter b: boom"]);
   });
 });
 
