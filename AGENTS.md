@@ -1,6 +1,6 @@
 # Repository instructions
 
-[README.md](README.md) has what aula is and links to the docs. [docs/humans/](docs/humans/) is for the person who asks for a video. [docs/agents/](docs/agents/) is for the agent: the setup, the chapter format, the API, kits, the commands and the layout ([Development](docs/agents/development.md)). The framework [`packages/aula-method`](packages/aula-method) has the production skill and the rules for scripts, pictures and reviews. The core packages never import it.
+[README.md](README.md) has what aula is and links to the docs. [The docs on the website](packages/aula-homepage/docs/) are for the person who asks for a video. [docs/agents/](docs/agents/) is for the agent: the setup, the chapter format, the API, kits, the commands and the layout ([Development](docs/agents/development.md)). The framework [`packages/aula-method`](packages/aula-method) has the production skill and the rules for scripts, pictures and reviews. The core packages never import it.
 
 ## Code
 
@@ -19,7 +19,7 @@
 
 ## Videos and fixtures
 
-- `projects/` has only the real videos: full videos made with the skill, that a person watches. It has one root per language, each its own workspace package: `projects/en/`, `projects/pt-br/` and `projects/es/`. The public website is a homepage (`packages/aula-homepage`) at the site root and the `aula site` of each root under `/<lang>/`: each site shows the videos that `projects/<lang>/index.ts` lists.
+- `projects/` has only the real videos: full videos made with the skill, that a person watches. It has one root per language, each its own workspace package: `projects/en/`, `projects/pt-br/` and `projects/es/`. The public website is a homepage and four docs pages (`packages/aula-homepage`) at the site root and the `aula site` of each root under `/<lang>/`: each site shows the videos that `projects/<lang>/index.ts` lists.
 - `fixtures/` has the small fixture videos that the tests, the docs and the bench use, in `fixtures/<name>/`. The public website does not show them.
 - Tests never read `projects/`: no test, bench or script reads a real video's folder, text, audio or scene. They read `fixtures/` only (the boundary test may name `projects/` as a workspace folder). What `projects/` still needs checked stays the `aula check` step of CI.
 - A new real video is a new folder in `projects/<lang>/` with its `id`, and a new line in the `videos` of `projects/<lang>/index.ts`: the place in `videos` is its place in the list of the site of that language ([The order of the videos](docs/agents/web.md#the-order-of-the-videos)). A new test fixture is a new folder in `fixtures/`, and a new line in the `videos` of `fixtures/index.ts`.

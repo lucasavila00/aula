@@ -9,7 +9,7 @@ import { agent, browser, chain, colors, finding, person, request } from "./objec
 const { arrow } = kit.aula;
 
 const README = "../../README.md";
-const WHAT = "../../docs/humans/what-is-aula.md";
+const START = "../../packages/aula-homepage/docs/index.html";
 const METHOD = "../../packages/aula-method/METHOD.md";
 const SKILL = "../../packages/aula-method/skills/aula-video/SKILL.md";
 
@@ -38,7 +38,7 @@ export default AulaChapter({
     const helperX = -5.2;
     return [
       paragraph`a person asks a coding agent for a video in plain words, and watches the result in a browser.`({
-        sources: [README, WHAT],
+        sources: [README, START],
       }),
       say`A person asks a coding agent for a video, in plain words.`,
       show`the white person figure appears at the left and the white agent figure at the center; a short teal line of words travels from the person to the agent``40%`(
@@ -98,7 +98,7 @@ export default AulaChapter({
 
       paragraph`each asset passes a check before the next one is built on it, and a problem goes back to the asset that holds it.`(
         {
-          sources: [METHOD, WHAT],
+          sources: [METHOD, START],
         },
       ),
       say`Each asset passes a check before the agent builds on it.`,

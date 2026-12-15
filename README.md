@@ -28,7 +28,7 @@ explains it to someone with no finance background.
 Use the aula-video skill.
 ```
 
-When the video is ready, the agent gives you the address of `aula web`. Watch it there, and ask for changes in plain words. [Ask for a video](./docs/humans/ask-for-a-video.md) has the other ways to ask.
+When the video is ready, the agent gives you the address of `aula web`. Watch it there, and ask for changes in plain words. [Ask for a video](https://lucasavila00.github.io/aula/docs/ask/) has the other ways to ask.
 
 ## Languages and licenses
 
@@ -46,12 +46,7 @@ When the video is ready, the agent gives you the address of `aula web`. Watch it
 
 ### For people
 
-| Page                                                 | Contents                                                  |
-| ---------------------------------------------------- | --------------------------------------------------------- |
-| [What aula is](./docs/humans/what-is-aula.md)         | What aula does for you, and what the agent does.          |
-| [Set up](./docs/humans/set-up.md)                     | The skills, and where your sources are.                   |
-| [Ask for a video](./docs/humans/ask-for-a-video.md)   | What to tell the agent.                                   |
-| [Watch the video](./docs/humans/watch.md)             | Watch in `aula web`, ask for changes, and finish.         |
+The docs for the person who asks for a video are on the website: https://lucasavila00.github.io/aula/docs/.
 
 ### For agents
 

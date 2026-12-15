@@ -6,8 +6,7 @@ import { agent, chain, colors, person, sourceStack, thread } from "./objects.ts"
 
 const { TEXT, GREY } = colors;
 
-const ASK = "../../docs/humans/ask-for-a-video.md";
-const SETUP = "../../docs/humans/set-up.md";
+const ASK = "../../packages/aula-homepage/docs/ask.html";
 const METHOD = "../../packages/aula-method/METHOD.md";
 const RULES = "../../packages/aula-method/RULES.md";
 const RESEARCH = "../../packages/aula-method/skills/aula-video-research/SKILL.md";
@@ -149,7 +148,7 @@ export default AulaChapter({
       ),
 
       paragraph`each paragraph names its source, and a sentence with no source is removed.`({
-        sources: [SETUP, RULES],
+        sources: [METHOD, RULES],
       }),
       say`Each paragraph of the script names the files it comes from.`,
       show`three thin grey paragraph bars, each with short teal word lines, appear at the right, and a thin grey thread runs from each bar to one page of the stack``60%`(

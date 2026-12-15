@@ -1,4 +1,5 @@
-// build.ts writes the homepage and copies one still of `aula preview` for each picture (#1533).
+// build.ts writes the homepage and the docs pages in the shell, and copies one still of
+// `aula preview` for each picture (#1533).
 import { spawn } from "node:child_process";
 import { mkdtempDisposable, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -38,17 +39,28 @@ test("a missing still is an error that names the aula preview command to run", a
   );
 });
 
-test("each picture is the still of its move, counted in the order of the lines", async () => {
+test("the picture is the still of its move, counted in the order of the lines", async () => {
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-homepage-"));
   const posters = join(temp.path, "posters");
   await stills(posters, "en", "watch-then-ask", 9);
-  for (const lang of ["en", "pt-br", "es"]) await stills(posters, lang, "words-and-pictures-together", 12);
   const site = join(temp.path, "site");
   expect(await build(site, posters)).toEqual({ code: 0, stderr: "" });
   expect(await readFile(join(site, "hero.png"), "utf8")).toBe("L0060.png");
-  for (const lang of ["en", "pt-br", "es"]) {
-    expect(await readFile(join(site, `poster-${lang}.png`), "utf8")).toBe("L0090.png");
-  }
   const html = await readFile(join(site, "index.html"), "utf8");
-  expect(html).not.toMatch(/<!-- aula:|\/\* aula:/);
+  expect(html).not.toMatch(/<!-- aula:|\/\* aula:|{{/);
+});
+
+test("a docs page has the row of the docs pages, its Next link, and relative links", async () => {
+  await using temp = await mkdtempDisposable(join(tmpdir(), "aula-homepage-"));
+  const posters = join(temp.path, "posters");
+  await stills(posters, "en", "watch-then-ask", 9);
+  const site = join(temp.path, "site");
+  expect(await build(site, posters)).toEqual({ code: 0, stderr: "" });
+  const ask = await readFile(join(site, "docs", "ask", "index.html"), "utf8");
+  expect(ask).not.toMatch(/<!-- aula:|\/\* aula:|{{/);
+  expect(ask).toContain('<a href="../../docs/ask/" aria-current="page">Ask for a video</a>');
+  expect(ask).toContain('<a href="../../docs/watch/">Next: Watch and change</a>');
+  expect(ask).toContain('<a class="name" href="../../">');
+  const share = await readFile(join(site, "docs", "share", "index.html"), "utf8");
+  expect(share).not.toContain("Next:");
 });
