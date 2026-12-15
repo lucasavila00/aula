@@ -114,3 +114,21 @@ test("a stem that the page loaded for one bed is not downloaded again for anothe
   expect(host.asked).toHaveLength(2 + STEMS.length);
   expect(counts).toEqual([1, 2, 3, 4]);
 });
+
+test("a stem whose load throws is loaded again by the next ask", async () => {
+  const first = STEMS[0];
+  if (!first) throw new Error("no stem");
+  let throws = true;
+  const asked: string[] = [];
+  const fetcher = (url: string): Promise<Response> => {
+    asked.push(url);
+    if (throws) return Promise.reject(new Error("the network is down"));
+    return Promise.resolve(new Response(first.bytes));
+  };
+  const music = hostedStems(store, HOST, fetcher);
+  await expect(music.stems([first.file], () => undefined)).rejects.toThrow("the network is down");
+  throws = false;
+  const again = await music.stems([first.file], () => undefined);
+  expect(again._tag).toBe("Right");
+  expect(asked).toHaveLength(2);
+});

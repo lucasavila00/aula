@@ -7,10 +7,10 @@
 // The build keeps the samples of each stem for the page, by its file (#1101): a video whose bed
 // has a stem that another video of the page loaded takes it, with no download and no decode. The
 // promise is kept, so two videos that ask for one stem at the same time load it one time. A stem
-// that fails is not kept. The state of a video still has `stems` until
+// that fails, or whose load throws, is not kept. The state of a video still has `stems` until
 // every stem of its bed is loaded (ADR 06): a kept stem only loads at once.
 
-import type { Either } from "aula-engine";
+import { type Either, settled } from "aula-engine";
 import { assetUrl } from "aula-voice";
 import { type StemFile, stemSamples } from "aula-music";
 import type { MusicLike } from "aula-site";
@@ -35,12 +35,13 @@ export function hostedStems(store: AssetStore, host: string, fetcher: (url: stri
     const url = assetUrl(host, file);
     const kept = decoded.get(url);
     if (kept) return kept;
-    // A stem that fails goes: a new ask loads it again.
-    const loading = load(url, file).then((one) => {
-      if (one._tag === "Left") decoded.delete(url);
-      return one;
-    });
+    const loading = load(url, file);
     decoded.set(url, loading);
+    // A stem that fails, or whose load throws, goes: a new ask loads it again. The throw still
+    // goes up to the caller.
+    void settled(loading).then((done) => {
+      if (done._tag === "Left" || done.right._tag === "Left") decoded.delete(url);
+    });
     return loading;
   };
   return {
