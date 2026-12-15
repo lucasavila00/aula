@@ -180,7 +180,12 @@ impl Rules for English {
         let said = match body.split_once('.') {
             // misaki says only "2" for `2.0`.
             Some((int, "0")) => format!("{} point oh", whole(int, sign == 0)),
-            Some(_) => clean(&numbers::float(&body.replace(',', "")).unwrap_or_default()),
+            Some((int, frac)) => match numbers::float(&body.replace(',', "")) {
+                Some(words) => clean(&words),
+                None => {
+                    format!("{} point {}", whole(int, false), super::digit_words(frac, &DIGITS))
+                }
+            },
             None => whole(body, sign == 0),
         };
         format!("{minus}{said}")
@@ -248,8 +253,11 @@ fn whole(int: &str, year: bool) -> String {
     if int.len() > 1 && int.starts_with('0') {
         return super::digit_words(int, &DIGITS);
     }
-    if year && int.len() == 4 {
-        return clean(&numbers::year(int).unwrap_or_default());
+    if year
+        && int.len() == 4
+        && let Some(words) = numbers::year(int)
+    {
+        return clean(&words);
     }
     cardinal(int)
 }
@@ -523,6 +531,9 @@ mod tests {
     fn names_and_symbols_are_said_as_words() {
         for (text, expected) in [
             ("package.json", "package dot json"),
+            ("video.mp4", "video dot mp four"),
+            (".mp4", "dot mp four"),
+            ("²", "two"),
             ("Node.js.", "Node dot js."),
             ("a/package.json", "a/package dot json"),
             (".tar.gz", "dot tar dot gz"),

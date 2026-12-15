@@ -286,8 +286,17 @@ pub(crate) fn localized_number(
     };
     let mut out = if sign > 0 { format!("{minus} {int_words}") } else { int_words };
     if let Some(frac) = frac {
-        let zeros = frac.len() - frac.trim_start_matches('0').len();
-        let mut said: Vec<String> = vec![cardinal("0", None); zeros];
+        // A decimal part of more than three digits is said digit by digit (`3,14159`).
+        let zeros = if frac.len() > 3 {
+            frac.len()
+        } else {
+            frac.len() - frac.trim_start_matches('0').len()
+        };
+        let mut said: Vec<String> = if frac.len() > 3 {
+            frac.chars().map(|c| cardinal(&c.to_string(), None)).collect()
+        } else {
+            vec![cardinal("0", None); zeros]
+        };
         if zeros < frac.len() {
             said.push(cardinal(&frac[zeros..], None));
         }
@@ -588,6 +597,8 @@ mod tests {
             ("1:05", "uma e cinco"),
             ("v1.2", "v um ponto dois"),
             ("package.json", "package ponto json"),
+            ("video.mp4", "video ponto mp quatro"),
+            ("3,14159", "três vírgula um quatro um cinco nove"),
             (".ts", "ponto ts"),
             ("a => b", "a seta b"),
         ] {

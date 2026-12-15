@@ -196,7 +196,10 @@ impl Rules for Spanish {
         localized_number_len(t)
     }
 
+    /// A decimal number before a masculine noun keeps "uno" (`1,5 km` is "uno coma cinco
+    /// kilómetros"); only a whole number takes "un".
     fn number(n: &str, gender: Option<Gender>) -> String {
+        let gender = if n.contains(',') && gender == Some(M) { None } else { gender };
         localized_number(n, gender, "menos", "coma", "punto", &cardinal)
     }
 
@@ -468,6 +471,10 @@ mod tests {
             ("1:05", "una y cinco"),
             ("en $ y US$", "en pesos y dólares"),
             ("el package.json", "el package punto json"),
+            ("1,5 km", "uno coma cinco kilómetros"),
+            ("$ 1,5 millones", "uno coma cinco millones de pesos"),
+            ("1 km", "un kilómetro"),
+            ("video.mp4", "video punto mp cuatro"),
         ] {
             assert_eq!(say(text), words, "{text}");
         }

@@ -330,7 +330,7 @@ impl FrontEnd {
     }
 }
 
-/// The words of a cue as the narrator says them: the spoken step of the language of
+/// The words of a cue as aula-voice says them: the spoken step of the language of
 /// `front_end`, for each written word. An English word of the tables with a digit in it (`ipv4`)
 /// gets its inline form first, so the step does not read its digit.
 fn step<S: AsRef<str>>(words: &[S], front_end: FrontEnd) -> Vec<String> {
@@ -425,7 +425,10 @@ pub(crate) fn plain(words: &[String], front_end: FrontEnd) -> Vec<String> {
         .enumerate()
         .flat_map(|(i, w)| aula_stage::words(w).into_iter().map(move |t| (i, t)))
         .collect();
-    let said = step(&tokens.iter().map(|(_, t)| *t).collect::<Vec<_>>(), front_end);
+    // No table word gets an inline form here: a voice that reads text says `ipv4` as the step
+    // writes it ("ipv four").
+    let said =
+        spoken::spoken(&tokens.iter().map(|(_, t)| *t).collect::<Vec<_>>(), front_end.language());
     let mut out = vec![String::new(); words.len()];
     for ((i, _), s) in tokens.iter().zip(said) {
         let s = written_words(&s);
@@ -811,6 +814,14 @@ mod plain_tests {
         assert_eq!(
             of(&["The", "Gee Bee", "drive."], FrontEnd::British),
             ["The", "Gee Bee", "drive."]
+        );
+    }
+
+    #[test]
+    fn a_table_word_with_a_digit_has_no_digit_in_the_plain_text() {
+        assert_eq!(
+            of(&["the", "ipv4", "address"], FrontEnd::British),
+            ["the", "ipv four", "address"]
         );
     }
 

@@ -312,7 +312,10 @@ fn extension<R: Rules>(t: &str) -> Option<String> {
         && rest.chars().all(|c| c.is_alphanumeric() || c == '.')
         && !rest.ends_with('.')
         && !rest.contains("..");
-    ok.then(|| format!("{} {}", R::DOT, rest.replace('.', &format!(" {} ", R::DOT))))
+    ok.then(|| {
+        let parts: Vec<String> = rest.split('.').map(numbers_in::<R>).collect();
+        format!("{} {}", R::DOT, parts.join(&format!(" {} ", R::DOT)))
+    })
 }
 
 /// The superscript characters of a power.
@@ -350,7 +353,14 @@ fn superscripts<R: Rules>(t: &str) -> String {
                     out.push(' ');
                 }
             }
-            _ => out.push_str(&rest[start..end]),
+            // A power with nothing before it (`²` alone) is its number.
+            _ => match superscript_parts(&rest[start..end]) {
+                Some((minus, said)) if said != "n" => {
+                    let sign = if minus { "-" } else { "" };
+                    out.push_str(&R::number(&format!("{sign}{said}"), None));
+                }
+                _ => out.push_str(&rest[start..end]),
+            },
         }
         rest = &rest[end..];
     }
@@ -380,6 +390,7 @@ fn in_token<R: Rules>(t: &str) -> String {
         let run = rest[..end].trim_end_matches('.');
         let parts: Vec<&str> = run.split('.').collect();
         if is_file_name(&parts) {
+            let parts: Vec<String> = parts.iter().map(|p| numbers_in::<R>(p)).collect();
             out.push_str(&parts.join(&format!(" {} ", R::DOT)));
         } else {
             out.push_str(&numbers_in::<R>(run));
