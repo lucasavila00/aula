@@ -1,6 +1,7 @@
 // aula-music: the music bed: the pinned stems, the pick of a bed, the mix, and the music rule of a
 // video. `./node` has the stems through the asset cache in Node.
-export { projectFiles } from "./hosted.ts";
+export { projectFiles, siteVoices } from "./hosted.ts";
+export type { BundledVoices } from "./hosted.ts";
 export {
   MUSIC_HOST,
   MUSIC_LIBRARY,

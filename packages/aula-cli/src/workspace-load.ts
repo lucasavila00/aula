@@ -30,6 +30,7 @@ import {
 } from "aula-project";
 import { declaredRoot, missingModuleError, type DeclaredRoot } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
+import type { BundledVoices } from "aula-music";
 import { bundleFrames, original, registerSourceMap } from "aula-video";
 import { Problems, wrongArgument, type Host, loadTex, type MediaSource } from "aula-engine";
 
@@ -180,6 +181,7 @@ export async function resolveRootProjects(
   projects: LocalVideo[];
   bundle: WorkspaceBundle;
   inputs: string[];
+  bundled: BundledVoices;
 }> {
   const declared = await declaredRoot(capabilities, root, root);
   const atRoot = declared != null && declared.folder === path.resolve(root);
@@ -209,5 +211,8 @@ export async function resolveRootProjects(
   for (const project of loaded) {
     if (project.draft && !includeDrafts) capabilities.log.out(draftSkipMessage(project.id));
   }
-  return { title, loaded, projects, bundle, inputs };
+  // The voices that `--copy-assets` bundles besides the aula voice (#1560): `bundle.voices` of the
+  // root's aula.json, none without it.
+  const bundledVoices = (atRoot ? declared.bundle?.voices : null) ?? [];
+  return { title, loaded, projects, bundle, inputs, bundled: bundledVoices };
 }

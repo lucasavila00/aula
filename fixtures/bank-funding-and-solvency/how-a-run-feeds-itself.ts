@@ -319,7 +319,7 @@ export default AulaChapter({
         // Over the top of both columns, then down into the cap: never across the cash.
         const above = e1 + 0.45;
         const start = red.getCenter();
-        s.play(kit.travel(red, [start, [start[0], above], [right, above]]), m.FadeOut(lossLabel));
+        s.play(kit.travel(red, [start, [start[0], above], [right, above]]));
         const colW = sheet.colW();
         s.play(
           red.animate.stretchToFitWidth(colW, { aboutEdge: m.ORIGIN }).moveTo(sliceTop).setOpacity(0),
@@ -331,7 +331,7 @@ export default AulaChapter({
       show`as the cushion thins, the figures nearest it turn and leave at once with their slabs, faster than before; the cash slice drops with them and the next loan block heads to the market``25%`(
         (s) => {
           [anims, leaving] = depart(sheet, ropes, gone, ["_r2"], loansAnd(12), liab(["_r1", "_d1", "_f1", "_f2"], []));
-          s.play(anims);
+          s.play(...anims, m.FadeOut(lossLabel));
           tidy(s, leaving);
         },
       ),

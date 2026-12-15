@@ -23,7 +23,7 @@ pub use aula_mobject::Anim;
 pub use camera::{CameraMode, MODES};
 pub use chapter::{
     Chapter, ClipFile, FrameSink, Header, IntoAnims, Length, MIN_PART, Options, Play, Played,
-    Timed, TimedMove, TimedParagraph,
+    Timed, TimedMove, TimedParagraph, TimedText,
 };
 pub use facts::{ArrowFact, Bounds, Object, PictureFact, RegionFact, StageFacts, TextFact};
 pub use narration::Narration;

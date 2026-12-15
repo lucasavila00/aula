@@ -1,0 +1,54 @@
+// The hosted files of a site of `aula site --copy-assets` (#1560): the aula voice and the voices of
+// `bundle.voices`, and only the stems of the beds of the videos. A voice that a video recommends or
+// uses and that the site does not bundle is an error.
+import { loadEngine } from "aula-engine";
+import { beforeAll, expect, test } from "vitest";
+
+import { assetPath, voiceFiles, VOICES } from "aula-voice";
+import { voices } from "@beff/aula";
+
+import { pickBed } from "../src/music.ts";
+import { projectFiles, siteVoices } from "../src/hosted.ts";
+
+beforeAll(async () => {
+  await loadEngine();
+});
+
+const video = (id: string, narrator: "aula/aula" | "phonon/hugh" | "phonon/maeve", seed: string | null | undefined) =>
+  ({
+    id,
+    music: seed == null ? false : { seed },
+    narrator,
+    voice: narrator,
+    language: "en",
+  }) as const;
+
+const paths = (files: readonly { path: string }[]): string[] => files.map((file) => file.path);
+
+test("the aula voice, the voices of bundle.voices and the stems of the beds of the videos, and no other", () => {
+  const files = projectFiles([video("a", "phonon/hugh", "a"), video("b", "aula/aula", null)], ["phonon/hugh"]);
+  const expected = [
+    ...paths(voiceFiles("aula/aula", "en")),
+    ...paths(VOICES["phonon/hugh"].files),
+    ...pickBed("a").map(assetPath),
+  ];
+  expect(paths(files)).toEqual([...new Set(expected)].toSorted());
+});
+
+test('"all" bundles every voice', () => {
+  expect(siteVoices("all")).toEqual(voices);
+  expect(siteVoices([])).toEqual(["aula/aula"]);
+  const files = paths(projectFiles([video("a", "phonon/hugh", null)], "all"));
+  for (const file of VOICES["phonon/maeve"].files) expect(files).toContain(file.path);
+});
+
+test("a voice that a video recommends or uses and that the site does not bundle is an error", () => {
+  expect(() => projectFiles([video("intro", "phonon/hugh", null)], [])).toThrow(
+    'video "intro" recommends "phonon/hugh", but --copy-assets bundles only the voices in bundle.voices of aula.json, and "phonon/hugh" is not there',
+  );
+  expect(() =>
+    projectFiles([{ ...video("intro", "aula/aula", null), voice: "phonon/maeve" }], ["phonon/hugh"]),
+  ).toThrow(
+    'video "intro" uses "phonon/maeve", but --copy-assets bundles only the voices in bundle.voices of aula.json, and "phonon/maeve" is not there',
+  );
+});

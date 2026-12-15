@@ -13,7 +13,7 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { AulaSeries, AulaVideo, recommendedVoice, resolveVideos, say } from "@beff/aula";
+import { AulaSeries, AulaVideo, recommendedVoice, resolveVideos, say, voices } from "@beff/aula";
 
 import { Problems } from "aula-engine";
 import { declaredRoot, inputsOf, loadIndex, type LoadModule } from "../src/node.ts";
@@ -281,11 +281,35 @@ test("a malformed aula.json is bad-aula-json, with the error of its format, befo
     'aula.json: (language) expected one of "en", "es-419", "pt-BR"..., received: null',
   );
   expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts", "language": "en", "extra": 1}`)).toBe(
-    'aula.json: (extra) extra property. Allowed: "entry", "language", "theme", received: 1',
+    'aula.json: (extra) extra property. Allowed: "bundle", "entry", "language", "theme", received: 1',
   );
   // The field of #1427 is gone: `root` is an extra property now.
   expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts", "language": "en", "root": "."}`)).toBe(
-    'aula.json: (root) extra property. Allowed: "entry", "language", "theme", received: "."',
+    'aula.json: (root) extra property. Allowed: "bundle", "entry", "language", "theme", received: "."',
+  );
+});
+
+/** The declared root of an `aula.json` with the `bundle` field `bundle` (JSON text). */
+const declared = async (bundle: string) => {
+  await using temp = await base(
+    new Map([["aula.json", `{"entry": "./main.ts", "theme": "./theme.ts", "language": "en", "bundle": ${bundle}}`]]),
+    [],
+  );
+  return await declaredRoot(capabilities, temp.path, temp.path);
+};
+
+test('bundle.voices of aula.json is "all" or a list of voice ids; a wrong id lists every known id (#1560)', async () => {
+  expect((await declared(`{"voices": "all"}`))?.bundle).toEqual({ voices: "all" });
+  expect((await declared(`{"voices": ["phonon/hugh"]}`))?.bundle).toEqual({ voices: ["phonon/hugh"] });
+  const wrong = await attempt(declared(`{"voices": ["phonon/nope"]}`));
+  if (wrong._tag === "Right" || !(wrong.left instanceof Problems)) throw new Error("expected Problems");
+  const message = wrong.left.diagnostics[0]?.message ?? "";
+  expect(message).toContain('(bundle.voices[0]) expected one of "aula/aula"');
+  expect(message).toContain(`bundle.voices is "all" or a list of these voice ids: ${voices.join(", ")}`);
+  expect(wrong.left.diagnostics[0]?.code).toBe("bad-aula-json");
+  // `bundle` is an object.
+  await expect(declared(`["phonon/hugh"]`)).rejects.toThrow(
+    /\(bundle\) Failed to decode one of \(expected nullish value \| expected object\)/,
   );
 });
 

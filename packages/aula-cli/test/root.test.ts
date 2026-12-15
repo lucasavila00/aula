@@ -169,7 +169,7 @@ test("a malformed aula.json stops the command with bad-aula-json", async () => {
     expect.objectContaining({
       severity: "error",
       code: "bad-aula-json",
-      message: `aula.json: (extra) extra property. Allowed: "entry", "language", "theme", received: 1`,
+      message: `aula.json: (extra) extra property. Allowed: "bundle", "entry", "language", "theme", received: 1`,
     }),
   ]);
 });

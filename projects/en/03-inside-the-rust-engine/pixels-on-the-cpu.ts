@@ -95,26 +95,26 @@ export default AulaChapter({
       ),
       say`The renderer loads the scene of a chapter,`,
       show`a blue renderer box appears at the left, and a stack of grey layer bars, the scene, beside it``25%`((s) => {
-        s.play(m.FadeIn(box), m.FadeIn(boxName));
-        s.play(m.FadeIn(layers), m.FadeIn(layersName));
+        s.play(m.FadeIn(box), m.FadeIn(boxName), m.FadeIn(layers), m.FadeIn(layersName));
       }),
       say`and reads it in place with a sampler.`,
-      show`the stack of layer bars and its name slide into the renderer box, and the sampler appears in it``25%`(
+      show`the stack of layer bars slides into the renderer box, and the sampler appears in it``25%`((s) => {
+        s.play(
+          layers.animate
+            .scale(0.55)
+            .moveTo([BOX[0], BOX[1] + 0.35])
+            .setOpacity(0),
+          m.FadeIn(sampler),
+        );
+      }),
+      say`Ask for a frame number. The sampler gives the draw commands of that frame. Vello C P U draws them on the processor, as a grid of pixels.`,
+      show`the scene's name slides into the box; a frame number tag goes into the box, and a pixel grid builds at the right, row by row, into the teal box and its label``50%`(
         (s) => {
           s.play(
             m.FadeOut(layersName, { targetPosition: [BOX[0], BOX[1] + 0.35], scale: 0.3 }),
-            layers.animate
-              .scale(0.55)
-              .moveTo([BOX[0], BOX[1] + 0.35])
-              .setOpacity(0),
-            m.FadeIn(sampler),
+            m.FadeIn(tag),
+            m.FadeIn(vello),
           );
-        },
-      ),
-      say`Ask for a frame number. The sampler gives the draw commands of that frame. Vello C P U draws them on the processor, as a grid of pixels.`,
-      show`a frame number tag goes into the box, and a pixel grid builds at the right, row by row, into the teal box and its label``50%`(
-        (s) => {
-          s.play(m.FadeIn(tag), m.FadeIn(vello));
           s.play(tag.animate.moveTo(tagAt));
           s.play(m.GrowArrow(feed));
           s.play(m.GrowArrow(out));
