@@ -55,6 +55,8 @@ export type {
   Chaining,
   FaceOptions,
   TrackerMethods,
+  METHOD_FUNC,
+  METHOD_SELF,
 } from "./engine.ts";
 export type { TextRole } from "aula-engine";
 export {
@@ -127,8 +129,6 @@ export {
   Animation,
   ValueTracker,
   ValueTrackerObject,
-  METHOD_FUNC,
-  METHOD_SELF,
   MathTex,
   MathTexMobject,
   Code,
