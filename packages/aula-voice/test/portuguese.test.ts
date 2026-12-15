@@ -30,8 +30,8 @@ test("coração keeps its nasal vowel and its tap", async () => {
 });
 
 test("the Portuguese rules of the lexicon are said as words, then read by eSpeak NG", async () => {
-  // Each form phonemizes exactly as its words do: the rule runs before eSpeak NG (`apply_pt`
-  // of crates/aula-engine/src/lexicon.rs, tested there as text).
+  // Each form phonemizes exactly as its words do: the spoken step runs before eSpeak NG
+  // (crates/aula-voice-g2p/src/spoken/pt.rs, tested there as text).
   const pairs: [string, string][] = [
     ["em 50 ms", "em 50 milissegundos"],
     ["em 8 GB", "em 8 gigabytes"],
@@ -57,12 +57,11 @@ test("the Portuguese rules of the lexicon are said as words, then read by eSpeak
   }
 });
 
-test("eSpeak NG reads the plain numbers: 3,5 is three and a half, 2024 is its words", async () => {
-  expect(await phonemize("3,5")).toBe("trˈes,sˈiŋkʊ");
-  expect(await phonemize("2024")).toBe("dˈoɪz mˈiʊ i vˈiŋʧyikwˈatrʊ");
-  // `1.024` as written: eSpeak NG reads the dot as a mark, so it says "um zero vinte e
-  // quatro", not "mil e vinte e quatro" (verified #1429; no rule reads it yet).
-  expect(await phonemize("1.024")).toBe("ˈũŋ.zˈɛɾʊ vˈiŋʧyikwˈatrʊ");
+test("the spoken step writes the numbers as words before eSpeak NG: 3,5 and 1.024 are not read digit by digit", async () => {
+  // crates/aula-voice-g2p/src/spoken/pt.rs (#1541): no digit gets to eSpeak NG.
+  expect(await phonemize("3,5")).toBe(await phonemize("três vírgula cinco"));
+  expect(await phonemize("1.024")).toBe(await phonemize("mil e vinte e quatro"));
+  expect(await phonemize("2024")).toBe(await phonemize("dois mil e vinte e quatro"));
 });
 
 test("a word of the project lexicon is read with its Portuguese say", async () => {

@@ -26,11 +26,14 @@ import type { PinnedFile } from "./voices.ts";
 /** The runtime: the raw module of `phonon-tts`, loaded. */
 export type PhononRuntime = Pick<typeof Raw, "Model">;
 
-/** The fixed inputs of the runtime (#934): constants of the family, not settings. They are the
- * defaults of the runtime; the seed makes its noise the same on each run. The language of the
- * runtime (its reading of numbers, amounts and dates) is the language of the model's voices. */
+/** The fixed inputs of the runtime (#934): constants of the family, not settings. The seed makes
+ * its noise the same on each run. The language of the runtime is the language of the model's
+ * voices. The rewrites are the runtime's `"default"` without its four rules that read digits
+ * (`numbers`, `currency`, `dashed-digits`, `local-dates`): the engine's spoken step writes every
+ * number, amount and date of the `plain` text as words (#1541), so aula-voice and Phonon say the
+ * same words. The rules for codes, emails, URLs and abbreviations stay: aula has none. */
 const QUANT = "q8";
-const REWRITES = "default";
+const REWRITES = "codes,emails,urls,abbreviations,elongations";
 const TEMPERATURE = 0.3;
 const SEED = 4_242_424_242_424_242n;
 /** The samples a second of the speech. */
@@ -185,7 +188,13 @@ async function speech(
   reference: Narrator,
 ): Promise<Speech> {
   const ranges = sentenceRanges(text.sentences, text.plain.length);
-  const sentences = ranges.map(([first, end]) => text.plain.slice(first, end).join(" "));
+  // A sign whose number has its words (`R$` of `R$ 20`) has no words of its own.
+  const sentences = ranges.map(([first, end]) =>
+    text.plain
+      .slice(first, end)
+      .filter((word) => word !== "")
+      .join(" "),
+  );
   const sounds = await Promise.all(sentences.map((sentence) => sound(sentence)));
   const { samples, starts, begins } = pacedSpeech(sounds, RATE, text.sentencePause, sentences);
   const said = await reference.speak(words, text);

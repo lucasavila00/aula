@@ -110,7 +110,10 @@ test("an ambiguous word: the context decides its reading, and the lexicon gives 
     "ambiguous GB: gigabytes",
     "ambiguous *: times",
   ]);
-  expect(lines("At 3:00 we meet, or at 14:30.")).toEqual(["ambiguous 3:00: 3 o'clock", "ambiguous 14:30: 14 30"]);
+  expect(lines("At 3:00 we meet, or at 14:30.")).toEqual([
+    "ambiguous 3:00: three o'clock",
+    "ambiguous 14:30: fourteen thirty",
+  ]);
   // A unit after a number and a time with "am" or "pm" have one reading.
   expect(lines("It is 4 GB or 8GB, at 9:30am and 3:00pm. The MB and 2 * 3.")).toEqual(["ambiguous *: times"]);
 });
@@ -173,7 +176,7 @@ test("a localized cue takes the same path, with its own data (#1462)", () => {
   expect(lines("The sin of GB at 3:00.")).toEqual([
     "ambiguous sin: sine",
     "ambiguous GB: gigabytes",
-    "ambiguous 3:00: 3 o'clock",
+    "ambiguous 3:00: three o'clock",
   ]);
 });
 

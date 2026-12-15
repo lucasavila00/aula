@@ -1099,7 +1099,10 @@ impl Guest for Component {
         lexicon: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
     ) -> Result<String, Diagnostic> {
         let project = crate::lexicon::project(lexicon).0;
-        text::phonemize(&crate::lexicon::apply(&project.apply(&text)))
+        text::phonemize(&crate::lexicon::say(
+            &project.apply(&text),
+            crate::lexicon::FrontEnd::British,
+        ))
     }
     fn phonemize_pt_br(
         text: String,
@@ -1123,8 +1126,12 @@ impl Guest for Component {
         lexicon: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
     ) -> Result<Vec<String>, Diagnostic> {
         let project = crate::lexicon::project(lexicon).0;
-        let prepared: Vec<String> =
-            texts.into_iter().map(|text| crate::lexicon::apply(&project.apply(&text))).collect();
+        let prepared: Vec<String> = texts
+            .into_iter()
+            .map(|text| {
+                crate::lexicon::say(&project.apply(&text), crate::lexicon::FrontEnd::British)
+            })
+            .collect();
         text::phonemize_many(&prepared)
     }
     fn phonemize_with_unknowns(
@@ -1132,8 +1139,10 @@ impl Guest for Component {
         lexicon: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
     ) -> Result<bindings::exports::aula::engine::engine::G2pResult, Diagnostic> {
         let project = crate::lexicon::project(lexicon).0;
-        let (phonemes, unknowns) =
-            text::phonemize_with_unknowns(&crate::lexicon::apply(&project.apply(&text)))?;
+        let (phonemes, unknowns) = text::phonemize_with_unknowns(&crate::lexicon::say(
+            &project.apply(&text),
+            crate::lexicon::FrontEnd::British,
+        ))?;
         Ok(bindings::exports::aula::engine::engine::G2pResult { phonemes, unknowns })
     }
     fn load_g2p_data(

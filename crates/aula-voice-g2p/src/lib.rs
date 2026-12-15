@@ -11,6 +11,7 @@ pub mod en;
 pub mod espeak;
 pub mod numbers;
 pub mod pyunicode;
+pub mod spoken;
 pub mod tagger;
 pub mod tokenizer;
 

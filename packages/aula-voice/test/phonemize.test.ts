@@ -26,12 +26,12 @@ test("a number is read whole, with its currency after it", async () => {
   expect(readings).toMatchInlineSnapshot(`
     {
       "$1": "wˈʌn dˈɒlə",
-      "$1.5 million": "wˈʌn pYnt fˈIv mˈɪljən dˈɒləz",
+      "$1.5 million": "wˈʌn pˈYnt fˈIv mˈɪljən dˈɒləz",
       "$250,000": "tˈuː hˈʌndɹəd fˈɪfti θˈWzᵊnd dˈɒləz",
       "1, 2, 3": "wˈʌn, tˈuː, θɹˈiː",
       "1,500": "wˈʌn θˈWzᵊnd fˈIv hˈʌndɹəd",
       "10%": "tˈɛn pəsˈɛnt",
-      "3,000.50": "θɹˈiː θˈWzᵊnd pYnt fˈIv",
+      "3,000.50": "θɹˈiː θˈWzᵊnd pˈYnt fˈIv",
       "€40,000": "fˈɔːti θˈWzᵊnd jˈʊəɹQz",
     }
   `);

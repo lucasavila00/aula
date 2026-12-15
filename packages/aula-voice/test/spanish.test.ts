@@ -17,8 +17,10 @@ interface Fixture {
 const fixture: Fixture = JSON.parse(readFileSync(new URL("spanish-probes.json", import.meta.url), "utf8"));
 const phonemize = spanishPhonemizer(new Set(KOKORO_VOCAB.keys()), {});
 
-test("the nine probes give the tokens of Kokoro's es-419 front end", async () => {
-  expect(fixture.probes).toHaveLength(9);
+// A probe with digits is not here: the spoken step writes the digits as words before eSpeak NG
+// (#1541), so Python's reading of the digits is not the narrator's.
+test("the eight probes give the tokens of Kokoro's es-419 front end", async () => {
+  expect(fixture.probes).toHaveLength(8);
   for (const { text, batches } of fixture.probes) {
     expect(await tokenBatches(KOKORO_VOCAB, phonemize, text)).toEqual(batches);
   }
@@ -37,8 +39,8 @@ test("cielo, zapato and lluvia have no Castilian sounds: /s/ for c and z, /ʝ/ f
 });
 
 test("the Spanish rules of the lexicon are said as words, then read by eSpeak NG", async () => {
-  // Each form phonemizes exactly as its words do: the rule runs before eSpeak NG (`apply_es`
-  // of crates/aula-engine/src/lexicon.rs, tested there as text).
+  // Each form phonemizes exactly as its words do: the spoken step runs before eSpeak NG
+  // (crates/aula-voice-g2p/src/spoken/es.rs, tested there as text).
   const pairs: [string, string][] = [
     ["en 50 ms", "en 50 milisegundos"],
     ["en 8 GB", "en 8 gigabytes"],
@@ -64,14 +66,12 @@ test("the Spanish rules of the lexicon are said as words, then read by eSpeak NG
   }
 });
 
-test("eSpeak NG reads the plain numbers, with the marks split as misaki's backend splits them", async () => {
-  expect(await phonemize("2024")).toBe("dˈos mˈil βAntikwˈatɾo");
-  // `3,5` and `1.024` as written: phonemizer-fork cuts the text at every mark, `.` and `,` between
-  // digits included, so eSpeak NG reads the pieces apart ("tres, cinco", "uno.cero veinticuatro"),
-  // not "tres coma cinco" or "mil veinticuatro" (verified #1418 against phonemizer-fork 3.3.2; no
-  // rule reads them yet, as in Portuguese #1429).
-  expect(await phonemize("3,5")).toBe("tɾˈes,sˈinko");
-  expect(await phonemize("1.024")).toBe("ˈuno.sˈeɾo βˌAntikwˈatɾo");
+test("the spoken step writes the numbers as words before eSpeak NG: 3,5 and 1.024 are not read digit by digit", async () => {
+  // crates/aula-voice-g2p/src/spoken/es.rs (#1541): no digit gets to eSpeak NG, so misaki's
+  // backend has no mark between digits to cut at.
+  expect(await phonemize("3,5")).toBe(await phonemize("tres coma cinco"));
+  expect(await phonemize("1.024")).toBe(await phonemize("mil veinticuatro"));
+  expect(await phonemize("2024")).toBe(await phonemize("dos mil veinticuatro"));
 });
 
 test("a word of the project lexicon is read with its Spanish say", async () => {
