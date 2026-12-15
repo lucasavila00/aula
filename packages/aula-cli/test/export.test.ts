@@ -68,7 +68,11 @@ function narratorOf(signal: (i: number) => number): { speak: Narrator["speak"]; 
       const { samples, sampleRate, words } = await speak(given);
       return { _tag: "Right", right: { samples: samples.length, sampleRate, words, sentences: null } };
     },
-    predict: () => Promise.reject(new Error("export does not use the predicted clock")),
+    // The check that export runs first (ADR 10) times the cues on the predicted clock.
+    predict: async (_capabilities, given) => {
+      const { samples, sampleRate, words } = await speak(given);
+      return { _tag: "Right", right: { samples: samples.length, sampleRate, words, sentences: null } };
+    },
   };
   return { speak, narrator };
 }

@@ -44,9 +44,9 @@ import { bedName, loadMusicBed, pickBed, seriesChecks, MUSIC_MIX } from "aula-mu
 import { iso639Code, type NarratedChapter, srtText, type TokenBatch, wav, projectNarrator } from "aula-voice";
 import {
   checkTimed,
-  type Checked,
   clipPlan,
   clock,
+  checkModel,
   countLine,
   exportAudio,
   exportCheck,
@@ -70,7 +70,6 @@ import {
   timelineJson,
   type VideoTimeline,
   videoTimeline,
-  warningsAsErrors,
 } from "aula-video";
 import { draftSkipMessage, oneVideo, attempt } from "aula-project";
 import { diskPath, inputsOf } from "aula-project/node";
@@ -188,17 +187,6 @@ const onDisk = (capabilities: Capabilities<FsCapability>, root: string, groups: 
     }),
   }));
 
-/** Prints the findings and the count line of a checked project. */
-async function printChecked(
-  capabilities: Capabilities<FsCapability | LogCapability>,
-  root: string,
-  project: ResolvedVideo,
-  checked: Checked,
-): Promise<void> {
-  await printDiagnostics(capabilities, root, checked.findings, (text) => capabilities.log.out(text));
-  printCounts(capabilities, { name: project.id, ...checked, openMoves: checked.open });
-}
-
 /** Prints the count line. */
 function printCounts(capabilities: Capabilities<LogCapability>, counts: Parameters<typeof countLine>[0]): void {
   capabilities.log.out(countLine(counts));
@@ -232,8 +220,13 @@ export async function check(
   only: readonly string[],
   json: boolean,
 ): Promise<boolean> {
-  const built = await modelOf(capabilities, root, project, only);
-  const model = project.warningsAreErrors ? warningsAsErrors(built) : built;
+  const model = await checkModel(
+    capabilities.narrator,
+    project,
+    host(capabilities, root),
+    only,
+    capabilities.clock.pause,
+  );
   const findings = findingsOf(model);
   const notes = notesOf(model);
   if (json) {
@@ -541,7 +534,8 @@ export async function preview(
   });
 }
 
-/** `aula export`: checks (it stops on an error or an open move), narrates the script with
+/** `aula export`: runs `aula check` on the video first (`check`: it stops on an error, ADR 10),
+ * then stops on an open move, narrates the script with
  * the narrator, draws every chapter on the narration, in parallel, at the size and rate of
  * `format` (by default `VIDEO`: 1280×720 at 60 fps), puts the waits of the narration into its
  * audio, and writes `file`: one H.264 and AAC MP4 file with the captions as a `mov_text`
@@ -562,9 +556,16 @@ export async function exportVideo(
   if (nonCommercial(voice)) capabilities.log.out(VOICE_NOTICE);
   const names = chapterNames(project);
   const language = iso639Code(project.language);
+  // The checks of `aula check` first: an error means no output (ADR 10). Warnings print, and do
+  // not stop it.
+  if (!(await check(capabilities, root, project, [], false))) {
+    capabilities.log.out(`export ${project.id}: stopped at check: fix the errors above`);
+    return false;
+  }
   const checked = await exportCheck(project, host(capabilities, root), capabilities.clock.pause);
-  await printChecked(capabilities, root, project, checked);
   if (checked.errors > 0) {
+    // After `check`, the errors left are the open moves.
+    await printDiagnostics(capabilities, root, checked.findings.filter(isError), (text) => capabilities.log.out(text));
     capabilities.log.out(`export ${project.id}: stopped at check: fix the errors above`);
     return false;
   }

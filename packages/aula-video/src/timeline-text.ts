@@ -1,10 +1,21 @@
 // The text of the model of a video (`VideoTimeline`): `aula timeline`, and the lists of findings
 // and notes and the count line of `aula check`. Pure functions: the callers print.
 
-import { renderDiagnostic, type Location, type Pace, type PaceStretch, type Diagnostic, asErrors } from "aula-engine";
+import {
+  renderDiagnostic,
+  type Host,
+  type Location,
+  type Pace,
+  type PaceStretch,
+  type Diagnostic,
+  asErrors,
+} from "aula-engine";
 
 import { noteLine, notesLine, type WordNote } from "./notes.ts";
-import type { ChapterTimeline, ChapterItem, VideoTimeline } from "./video-timeline.ts";
+import type { ResolvedVideo } from "@beff/aula";
+import type { Narrators } from "aula-voice";
+import type { Pause } from "./check.ts";
+import { type ChapterTimeline, type ChapterItem, type VideoTimeline, videoTimeline } from "./video-timeline.ts";
 
 /** Storyboard header: `# <title>`, then the project's storyboard. */
 function storyboardHeader(title: string, storyboard: string): string {
@@ -126,6 +137,21 @@ export function warningsAsErrors(model: VideoTimeline): VideoTimeline {
       items: chapter.items.map((item) => ({ ...item, findings: asErrors(item.findings) })),
     })),
   };
+}
+
+/** The model of `aula check` of `project` for the targets `given` (every chapter when none):
+ * `videoTimeline`, with each warning as an error when the video's resolved `warningsAreErrors` is
+ * true (#1409). `aula check` prints it, and every command that builds output (`site`, `export`)
+ * runs it first and stops on an error (ADR 10). */
+export async function checkModel(
+  narrators: Narrators,
+  project: ResolvedVideo,
+  host: Host,
+  given: readonly string[],
+  pause: Pause,
+): Promise<VideoTimeline> {
+  const built = await videoTimeline(narrators, project, host, given, pause);
+  return project.warningsAreErrors ? warningsAsErrors(built) : built;
 }
 
 /** The notes of the model as one list, in the order of the timeline. */

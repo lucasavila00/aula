@@ -217,6 +217,9 @@ async function main(argv: readonly string[]): Promise<number> {
     const hosted = Capabilities.create<HostedFilesCapability>({ hostedFiles: hostedFileBytes(base, fetch, cache) });
     const options = siteOptions(cwd, args);
     await refuseNotRoot(capabilities, cwd, command, options.folder, args);
+    // The checks of `aula check` on the videos of the site first: an error means no site (ADR 10).
+    const { checkRoot } = await import("./commands.ts");
+    if (!(await checkRoot(capabilities, cwd, options.folder, [], false, options.includeDrafts ?? false))) return 1;
     return (await site(Capabilities.extend(capabilities, hosted), options)) ? 0 : 1;
   }
   if (command === "check") {

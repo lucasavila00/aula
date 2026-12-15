@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -527,7 +528,7 @@ test("draft: true videos stay out of the site list", async () => {
   expect(existsSync(path.join(out, "wip"))).toBe(false);
 });
 
-test("a video with a chapter that throws is left out: the site has the others, prints the error, and fails", async () => {
+test("a video with a chapter that throws: no site is written, the error prints, and the site fails", async () => {
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await using outFolder = await temp();
@@ -554,10 +555,33 @@ test("a video with a chapter that throws is left out: the site has the others, p
   });
   expect(await site(caps, { folder: root, out, base: null })).toBe(false);
   expect(errs.join("\n")).toContain("video broken, chapter setup: halfEditedSymbol is not defined");
-  const { videos } = await bundleJson(out);
-  expect(videos.map((video) => video.id)).toEqual(["good"]);
-  expect(existsSync(path.join(out, "good", "index.md"))).toBe(true);
-  expect(existsSync(path.join(out, "broken"))).toBe(false);
+  expect(await fs.readdir(out)).toEqual([]);
+});
+
+test("aula site runs aula check first: a check error means no site and exit 1", { timeout: 120_000 }, async () => {
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
+  await using outFolder = await temp();
+  const out = path.join(outFolder.path, "site");
+  // A warning of a move is an error under warningsAreErrors: only the check sees it.
+  const strict = [
+    'import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";',
+    "const chapter = AulaChapter({",
+    '  id: "one", heading: say`One`, metaphor: "a square", camera: "off",',
+    "  timeline: () => [paragraph({}, {}), say`A square appears.`, show`a square``25%`((s) => {",
+    '    s.warn("strict-warning", "a warning that is an error here");',
+    "    s.play(m.FadeIn(m.Square()));",
+    "  })],",
+    "});",
+    'export default AulaVideo({ id: "strict", music: false, title: say`Strict`, warningsAreErrors: true, chapters: [chapter] });',
+    "",
+  ].join("\n");
+  await write(root, { "index.ts": strict });
+  const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
+  const ran = spawnSync("node", [cli, "site", root, out], { cwd: root, encoding: "utf8" });
+  expect(ran.status).toBe(1);
+  expect(ran.stdout).toContain("error[strict-warning]: a warning that is an error here");
+  expect(existsSync(out)).toBe(false);
 });
 
 test("only drafts: skip lines and no site files, --include-drafts keeps them", async () => {

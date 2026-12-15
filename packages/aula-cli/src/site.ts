@@ -451,8 +451,9 @@ export function within(outer: string, inner: string): string | null | undefined 
 /** True when `inner` is `outer` or a file or folder inside it (a file named `..x` is inside). */
 export const inside = (outer: string, inner: string): boolean => within(outer, inner) != null;
 
-/** `aula site`: writes the files of the site of the folder (`siteFiles`) into `out`. A video with
- * a chapter that fails is left out, with its diagnostics on stderr, and the result is false. */
+/** `aula site`: writes the files of the site of the folder (`siteFiles`) into `out`. When a chapter
+ * of any video fails, it writes nothing: it prints the diagnostics of every failed chapter on
+ * stderr, and the result is false. */
 export async function site(
   capabilities: Capabilities<FsCapability | HostedFilesCapability | LogCapability>,
   options: SiteOptions,
@@ -469,18 +470,17 @@ export async function site(
       "give an output folder that is outside the root folder",
     );
   }
-  const all = await resolveRootProjects(capabilities, folder, includeDrafts);
-  if (all.projects.length === 0) return true;
-  // A video with a chapter that fails is left out: its diagnostics print, and the site has the
-  // other videos.
-  const failed = all.projects.flatMap((project) => {
+  const resolved = await resolveRootProjects(capabilities, folder, includeDrafts);
+  if (resolved.projects.length === 0) return true;
+  // A build does not finish with a chapter that fails: no file is written.
+  const failed = resolved.projects.flatMap((project) => {
     const script = project.script();
-    return script._tag === "Left" ? [{ id: project.id, diagnostics: script.left }] : [];
+    return script._tag === "Left" ? script.left : [];
   });
-  for (const { diagnostics } of failed) {
-    await printDiagnostics(capabilities, folder, diagnostics, (line) => capabilities.log.err(line.trimEnd()));
+  if (failed.length > 0) {
+    await printDiagnostics(capabilities, folder, failed, (line) => capabilities.log.err(line.trimEnd()));
+    return false;
   }
-  const resolved = { ...all, projects: all.projects.filter((project) => !failed.some((f) => f.id === project.id)) };
   const files = await siteFiles(
     capabilities,
     folder,
@@ -522,5 +522,5 @@ export async function site(
   capabilities.log.out(
     `${out}: ${String(resolved.projects.length)} videos, ${String(copied.length)} files, ${String(Math.ceil(bytes / 1024))} kB`,
   );
-  return failed.length === 0;
+  return true;
 }

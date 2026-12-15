@@ -6,7 +6,7 @@ Node catches every defect of a video: `aula check`, the bundling and the build. 
 
 The browser player is for a person who watches the whole video. It never plays one chapter, and it assumes that the video is valid. If a video still fails in `aula web` (a chapter that does not read or does not draw), the page shows its errors clearly: the diagnostics of every chapter that fails, each with its prefix. It does nothing more. There is no recovery, no placeholder and no play of the other chapters. The other videos of the root keep working.
 
-`aula site` leaves out a video with a chapter that fails: it is not in the list of videos, and the site has no pages and no `index.md` for it. The site has the other videos. `site` prints the diagnostics and exits with 1.
+A build does not finish with something that fails. Every command that builds output (`aula site`, `aula export`) first runs the checks of `aula check` on what it builds, with the same function (`checkModel` of aula-video, and `warningsAreErrors` applies). An error means no output: the command prints the diagnostics as `aula check` prints them and exits with 1. A warning prints and does not stop it. When a chapter of any video fails, `aula site` writes no site: it writes no file in the output folder, prints every diagnostic with its prefix, and exits with 1.
 
 ## Why
 
@@ -16,8 +16,13 @@ The person who watches a video is not the one who fixes it. The agent that makes
 
 We rejected a player that plays the other chapters of a video and gives a failed chapter a fixed length that shows its error. It needs per-chapter state in the build, a placeholder length, rules for the wait before a failed chapter, and error display that follows the position. That is a lot of code and a lot of states to test, for a case that should not happen: Node catches the defect first, and a broken video is not something to watch.
 
+## Rejected: a site without the broken video
+
+We rejected an `aula site` that leaves out a broken video and writes the others. A build that finishes hides the failure: a published site would lose a video with no failed step to show it. The defect is fixed in Node, and the site is built again.
+
 ## Consequences
 
 - A check of one chapter does not run the code of the others. The check of the whole video is the gate, and CI runs it (`aula check projects/<lang>`).
 - The build of the player has one error state for each video. It does not throw and it does not hang on a broken chapter.
 - A new kind of defect gets a check in Node, not a recovery in the browser.
+- `aula site` writes a whole site or nothing: an older site in the output folder stays as it was.
