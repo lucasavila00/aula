@@ -120,7 +120,7 @@ export default AulaChapter({
       paragraph`a deposit adds the same amount to cash and to what is owed, so equity does not move.`({
         sources: [NOTES],
       }),
-      say`When a customer deposits fifteen,`,
+      say`When a customer deposits fifteen dollars in cash at the bank,`,
       show`a +15 chunk leaves a customer figure and travels to the bank``25%`((s) => {
         const first = customers.submobjects[0];
         plus = kit

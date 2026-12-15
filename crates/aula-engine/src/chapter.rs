@@ -11,7 +11,7 @@ use serde_json::{Value as Json, json};
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note};
 use crate::bindings::exports::aula::engine::engine::{
     AnimationBorrow, ClipFile, GuestChapter, LexiconEntry, MobjectBorrow, Narration, NarrationWait,
-    PlayedEmbed, SayPart, StageFacts, TimedMove, TimedParagraph,
+    PlayedEmbed, SayPart, StageFacts, TimedMove, TimedParagraph, TimedText,
 };
 use crate::convert::{diagnostic, engine_kind, kind, narration_record, place, wit_stage, wit_text};
 use crate::lexicon::say_parts;
@@ -440,6 +440,15 @@ impl GuestChapter for ChapterRes {
                 manim: m.manim,
                 at_floor: m.at_floor,
                 narration_waits: m.narration_waits,
+                texts: m
+                    .texts
+                    .iter()
+                    .map(|t| TimedText {
+                        content: t.content.clone(),
+                        words: t.words as u32,
+                        seconds: t.seconds,
+                    })
+                    .collect(),
             })
             .collect()
     }

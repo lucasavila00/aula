@@ -155,12 +155,13 @@ export default AulaChapter({
         },
       ),
       say`Move a group through its handle, and every point of every node under it moves.`,
-      show`the copy leaves; the group node moves, and the teal box and its label shift right together``25%`((s) => {
-        s.play(m.FadeOut(copyTree), m.FadeOut(copyName));
+      show`the group node moves, the copy leaves, and the teal box and its label shift right together``30%`((s) => {
         // The handle a pushes: the whole tree under the group moves as one, with its handles, and so
-        // does the picture that it draws.
+        // does the picture that it draws. The copy leaves as the tree moves.
         s.play(a.animate.shift([0.25, 0]));
         s.play(
+          m.FadeOut(copyTree),
+          m.FadeOut(copyName),
           m.VGroup(tree, b, ...pointers).animate.shift([0.55, 0]),
           a.animate.shift([0.3, 0]),
           pic.group.animate.shift([1.2, 0]),
@@ -177,8 +178,9 @@ export default AulaChapter({
             m.FadeOut(panel),
             ...[a, b, ...pointers].map((x) => m.FadeOut(x)),
             m.FadeIn(arrowNode, { shift: m.mul(m.LEFT, 0.3) }),
+            m.Create(stageBar),
+            m.FadeIn(stageName),
           );
-          s.play(m.Create(stageBar), m.FadeIn(stageName));
           const first = treeNode("group", [-4.6, -0.65], 1.4);
           const second = treeNode("arrow", [-2.6, -0.65], 1.4);
           s.play(m.TransformFromCopy(group, first));

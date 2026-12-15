@@ -69,18 +69,23 @@ export default AulaChapter({
 
     return [
       paragraph(),
-      say`Every text of the page uses the family of the project.`,
-      show`a title, text lines and numbers fade in``25%`((s) => {
+      say`Every text of the page uses the family of the project. The title, the plain line, the styled words, the two lines of the paragraph and the three numbers are set in it.`,
+      show`a title, text lines and numbers fade in``10%`((s) => {
         s.play(m.FadeIn(title), m.FadeIn(top));
+      }),
+      say`The decimal counts up, and its new digits keep the same family.`,
+      show`the decimal counts up``25%`((s) => {
         s.play(m.ChangeDecimalToValue(decimal, 2.5));
       }),
 
       paragraph(),
-      say`The code and the table use it too.`,
+      say`The code and the table use it too. The line of code, the four cells of the table and the numbers of the line are set in it.`,
       show`the text lines give way to code, a table and a number line``10%`((s) => {
         s.play(m.FadeOut(top), m.FadeIn(blocks));
       }),
-      say`So do the formulas and the charts.`,
+
+      paragraph(),
+      say`So do the formulas and the charts. The formula, the list, the label of the brace, the variable and the names of the bars are set in it.`,
       show`they give way to formulas, a list, a brace and a bar chart``10%`((s) => {
         s.play(m.FadeOut(blocks), m.FadeIn(charts));
       }),

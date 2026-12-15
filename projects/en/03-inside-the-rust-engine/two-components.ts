@@ -226,7 +226,7 @@ export default AulaChapter({
       say`A Rust panic is an engine bug. A hook reports it to the host, and then the instance stops.`,
       show`the engine box turns red and a red call arrow carries a report out through the door, up and over to the host box, on the path of the callback, then the engine box and the eSpeak NG box in it go dark``25%`(
         (s) => {
-          s.play(m.FadeOut(diag), engine.animate.setStroke(RED, { width: 3 }).setFill(RED, { opacity: 0.3 }));
+          s.play(engine.animate.setStroke(RED, { width: 3 }).setFill(RED, { opacity: 0.3 }));
           s.play(m.Create(report), m.FadeIn(reportName));
           s.wait();
           s.play(

@@ -130,10 +130,14 @@ interface engine {
   /// a notice); `caption-band` the bottom quarter of the frame, where captions show. `shared` is
   /// the first two animations (counted from 1) of the play whose objects share a member.
   record stage-facts { place: location, moves: u32, frame: rect, margin: point, safe-area: rect, notice-band: option<rect>, caption-band: rect, texts: list<text-fact>, regions: list<region-fact>, arrows: list<arrow-fact>, pictures: list<picture-fact>, shared: option<tuple<u32, u32>> }
+  /// A text that a move shows (render pass): its text, its words as the narrator counts them,
+  /// and the seconds from the frame where it is fully shown to the frame where it starts to
+  /// leave or to change (or the chapter end).
+  record timed-text { content: string, words: u32, seconds: f64 }
   /// One move on the narrator's clock (render pass): its `show` line, its seconds, the sum of
   /// the Manim lengths of its parts, whether no play of it is above the least length of a part
-  /// (`at-floor`), and the seconds that the narration waits for it.
-  record timed-move { place: location, seconds: f64, manim: f64, at-floor: bool, narration-waits: f64 }
+  /// (`at-floor`), the seconds that the narration waits for it, and each text that it shows.
+  record timed-move { place: location, seconds: f64, manim: f64, at-floor: bool, narration-waits: f64, texts: list<timed-text> }
   /// One paragraph on the narrator's clock (render pass): the words that the narrator spoke
   /// (none in an estimate), the seconds of its speech, whether the narrator gave the time of
   /// each word, and the second at which each `say` starts from the start of its cue, and last
