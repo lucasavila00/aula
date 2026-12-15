@@ -82,8 +82,6 @@ export interface VideoTimeline {
   errors: number;
   warnings: number;
   openMoves: number;
-  /** The counts of the chapters that are not in the scope. */
-  others: { errors: number; warnings: number };
   /** The findings and the notes of the video: no chapter owns them. */
   findings: Diagnostic[];
   notes: WordNote[];
@@ -254,7 +252,6 @@ export async function videoTimeline(
     errors: checked.errors,
     warnings: checked.warnings,
     openMoves: checked.open,
-    others: checked.others,
     findings: [...checked.video, ...(checked.chapters.get(0) ?? []), ...(unspoken.get(0) ?? [])],
     notes: [],
     chapters: [],

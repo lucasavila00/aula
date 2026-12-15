@@ -47,15 +47,7 @@ const clockOf = (speech: Speech): Timing => ({
 test("the clock of each cue of fixtures/ is the clock of its speech", { timeout: 1_200_000 }, async () => {
   const narrator = aulaVoice(capabilities, options, "en");
   // The videos of fixtures/index.ts, drafts too.
-  const root = await loadIndex(
-    capabilities,
-    (url) => import(url),
-    ROOT,
-    path.join(ROOT, "fixtures"),
-    [],
-    [],
-    undefined,
-  );
+  const root = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
   const found = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos;
   expect(found.length).toBeGreaterThan(5);
   let cues = 0;

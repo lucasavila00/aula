@@ -44,7 +44,6 @@ async function build() {
     ROOT,
     path.join(ROOT, "fixtures/two-columns"),
     [],
-    [],
     undefined,
   );
   const local = localProject({ ...loaded, music: { seed: "tune" } }, host(capabilities, ROOT, []));

@@ -1,12 +1,15 @@
 // One Phonon cue computes the aula-voice layout once (#1365): with a fake Phonon model and a fake
 // reference narrator that counts its `make` calls, one `tryTime` makes the reference speech once,
 // and its `Timing.reference` is the reference's `tryTime`.
+import { loadEngine, narrationScript } from "aula-engine";
 import { expect, test } from "vitest";
 
+import { languagePipe } from "../src/aula-voice.ts";
 import { phononLanguage, phononNarrator, type PhononModel } from "../src/phonon.ts";
 import { speechNarrator, timingOf } from "../src/speech-narrator.ts";
 import { InMemoryRunStorage, runStorageCapabilities } from "../src/run-storage.ts";
 import type { Speech } from "../src/tokens.ts";
+import { KOKORO_VOCAB } from "../src/vocab.ts";
 import { VOICES } from "../src/voices.ts";
 
 const storage = runStorageCapabilities(new InMemoryRunStorage());
@@ -95,4 +98,70 @@ test("a reference Left is the Phonon tryTime, with no Phonon sound", async () =>
     left: "no-spoken",
   });
   expect(sounds.count).toBe(0);
+});
+
+/** The cases of #1541: the written text, and the words of the spoken step in each language. */
+const CASES: Record<"en" | "pt-BR" | "es-419", [string, string][]> = {
+  en: [
+    ["1,024", "one thousand twenty four"],
+    ["3.5", "three point five"],
+    ["$20", "twenty dollars"],
+    ["12%", "twelve percent"],
+    ["25°C", "twenty five degrees Celsius"],
+    ["1 h", "one hour"],
+  ],
+  "pt-BR": [
+    ["1.024", "mil e vinte e quatro"],
+    ["3,5", "três vírgula cinco"],
+    ["R$ 20", "vinte reais"],
+    ["12%", "doze por cento"],
+    ["02/12/2026", "dois de dezembro de dois mil e vinte e seis"],
+    ["1 h", "uma hora"],
+  ],
+  "es-419": [
+    ["1.024", "mil veinticuatro"],
+    ["3,5", "tres coma cinco"],
+    ["$ 20", "veinte pesos"],
+    ["12%", "doce por ciento"],
+    ["02/12/2026", "dos de diciembre de dos mil veintiséis"],
+    ["1 h", "una hora"],
+  ],
+};
+
+test("Phonon and aula-voice say the same words for each case of #1541 (no digit gets to a voice)", async () => {
+  await loadEngine();
+  for (const language of ["en", "pt-BR", "es-419"] as const) {
+    const phonemize = languagePipe(language).phonemizer(new Set(KOKORO_VOCAB.keys()), {});
+    for (const [written, said] of CASES[language]) {
+      const theme = { narration: { lexicon: {}, paragraphPauseSeconds: 1, sentencePauseSeconds: 0.5 } };
+      const cue = narrationScript({ titleParts: [{ text: written }], theme, language }, [])[0]?.[0];
+      if (cue == null) throw new Error(`no title cue for ${written}`);
+      // The text that the fake Phonon model gets.
+      const heard: string[] = [];
+      const model: PhononModel = {
+        voice: () => Promise.resolve(0),
+        sound: (_voice, sentence) => {
+          heard.push(sentence);
+          return Promise.resolve(new Float32Array(2400).fill(0.25));
+        },
+      };
+      const speech: Speech = {
+        samples: new Float32Array(4800).fill(0.25),
+        sampleRate: 24_000,
+        words: cue.words.map((word, i) => ({ text: word, start: i * 0.01, end: (i + 1) * 0.01 })),
+        sentences: [0],
+        spoken: cue.words.length,
+      };
+      const reference = speechNarrator(
+        async () => ({ _tag: "Right" as const, right: speech }),
+        async () => ({ _tag: "Right" as const, right: timingOf(speech) }),
+      );
+      const narrator = phononNarrator("phonon/hugh", voiceFile, model, () => reference);
+      await narrator.speak(cue.words, { plain: cue.plain, sentences: cue.sentences, sentencePause: 0 });
+      expect(heard, `${language} ${written}`).toEqual([`${said}.`]);
+      expect(heard.join(" ")).not.toMatch(/\d/);
+      // aula-voice phonemizes the words of the cue as the same words.
+      expect(await phonemize(cue.words.join(" ")), `${language} ${written}`).toBe(await phonemize(`${said}.`));
+    }
+  }
 });

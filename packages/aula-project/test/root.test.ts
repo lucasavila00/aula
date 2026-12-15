@@ -358,7 +358,6 @@ test("loadIndex loads the entry by its declared name (not index.ts) and applies 
     repo,
     repo,
     [],
-    [],
     undefined,
   );
   const [first] = resolveVideos(loaded.entry, inputsOf(loaded, recommendedVoice, undefined)).videos;
@@ -375,7 +374,6 @@ test("loadIndex with no aula.json keeps the index.ts convention and no root them
     repo,
     repo,
     [],
-    [],
     undefined,
   );
   expect(loaded.rootTheme).toEqual({});
@@ -389,7 +387,7 @@ test("a missing entry file is bad-entry, naming aula.json", async () => {
   );
   const repo = temp.path;
   const result = await attempt(
-    loadIndex(capabilities, loaderOf(new Map<string, unknown>()), repo, repo, [], [], undefined),
+    loadIndex(capabilities, loaderOf(new Map<string, unknown>()), repo, repo, [], undefined),
   );
   if (result._tag === "Right") throw new Error("loadIndex did not throw");
   if (!(result.left instanceof Problems)) throw result.left;
@@ -412,15 +410,7 @@ test("a missing theme file is bad-entry, naming aula.json", async () => {
   );
   const repo = temp.path;
   const result = await attempt(
-    loadIndex(
-      capabilities,
-      loaderOf(new Map<string, unknown>([["main.ts", aVideo("v")]])),
-      repo,
-      repo,
-      [],
-      [],
-      undefined,
-    ),
+    loadIndex(capabilities, loaderOf(new Map<string, unknown>([["main.ts", aVideo("v")]])), repo, repo, [], undefined),
   );
   if (result._tag === "Right") throw new Error("loadIndex did not throw");
   if (!(result.left instanceof Problems)) throw result.left;
@@ -458,7 +448,6 @@ test("loadIndex loads a theme specifier through the injected resolver and applie
     repo,
     repo,
     [],
-    [],
     (folder) => path.join(folder, "node_modules/my-kit/theme.ts"),
   );
   const [first] = resolveVideos(loaded.entry, inputsOf(loaded, recommendedVoice, undefined)).videos;
@@ -487,7 +476,6 @@ test("a theme specifier module that is not a theme part is bad-entry, naming the
         ),
         repo,
         repo,
-        [],
         [],
         kitThemeFile,
       ),
@@ -523,7 +511,7 @@ test("an entry whose default export is not a video or series is not-entry, namin
   );
   const repo = temp.path;
   const result = await attempt(
-    loadIndex(capabilities, loaderOf(new Map<string, unknown>([["main.ts", 42]])), repo, repo, [], [], undefined),
+    loadIndex(capabilities, loaderOf(new Map<string, unknown>([["main.ts", 42]])), repo, repo, [], undefined),
   );
   if (result._tag === "Right") throw new Error("loadIndex did not throw");
   if (!(result.left instanceof Problems)) throw result.left;
@@ -557,7 +545,6 @@ test("a theme module that is not a theme part is bad-entry, naming aula.json", a
       repo,
       repo,
       [],
-      [],
       undefined,
     ),
   );
@@ -582,7 +569,6 @@ test("a theme module that is not a theme part is bad-entry, naming aula.json", a
       repo,
       repo,
       [],
-      [],
       undefined,
     ),
   );
@@ -596,7 +582,7 @@ test("a theme module that is not a theme part is bad-entry, naming aula.json", a
   ]);
 });
 
-test("an entry module that fails to load names aula.json on its first diagnostic", async () => {
+test("an entry module that fails to load throws its error as it is", async () => {
   await using temp = await base(
     new Map([
       ["aula.json", AULA_JSON],
@@ -613,12 +599,11 @@ test("an entry module that fails to load names aula.json on its first diagnostic
       repo,
       repo,
       [],
-      [],
       undefined,
     ),
   );
   if (result._tag === "Right") throw new Error("loadIndex did not throw");
-  if (!(result.left instanceof Problems)) throw result.left;
-  expect(result.left.diagnostics[0]?.message).toContain(`aula.json declares entry "./main.ts": `);
-  expect(result.left.diagnostics[0]?.message).toContain("kaboom");
+  expect(result.left).toBeInstanceOf(Error);
+  expect(result.left).not.toBeInstanceOf(Problems);
+  expect(result.left instanceof Error ? result.left.message : "").toBe("kaboom");
 });

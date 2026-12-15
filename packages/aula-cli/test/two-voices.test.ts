@@ -33,7 +33,7 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
  * so the folder goes through `loadVideo` and no import names it. */
 async function voicePhonon(): Promise<ResolvedVideo> {
   const caps = Capabilities.create<FsCapability>({ fs: testFs });
-  const project = await loadVideo(caps, ROOT, path.join(ROOT, "fixtures", "voice-phonon"), []);
+  const project = await loadVideo(caps, ROOT, path.join(ROOT, "fixtures", "voice-phonon"));
   expect(project.theme.narration.narrator).toBe("phonon/maeve");
   return project;
 }

@@ -79,12 +79,12 @@ const CLI = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
 
 /** The project of an example folder, as `aula check` loads it. */
 const example = (folder: string): Promise<ResolvedVideo> =>
-  loadNodeProject(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder), [], [], undefined);
+  loadNodeProject(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder), [], undefined);
 
 /** The video `id` of the series of an example folder, with the fields that its series gives, as
  * `aula check <folder> --video <id>` loads it. */
 async function fixtureVideo(folder: string, id: string): Promise<ResolvedVideo> {
-  const root = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder), [], [], undefined);
+  const root = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder), [], undefined);
   const found = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos.find(
     (each) => each.id === id,
   );
@@ -326,7 +326,7 @@ describe("aula check of a card on the title card", () => {
     const { status, findings } = withKit("kit-throws", (folder) => check(ROOT, folder));
     expect(status).toBe(1);
     expect(findings[0]).toMatchObject({
-      message: "the card failed",
+      message: expect.stringMatching(/^video [^,]+, chapter title: the card failed$/),
       location: { file: "node_modules/asset-error-kit/card.js", line: 8 },
     });
   });

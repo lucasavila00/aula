@@ -91,7 +91,6 @@ async function sceneOf(example: string, chapter: number): Promise<Uint8Array> {
     ROOT,
     path.join(ROOT, "fixtures", example),
     [],
-    [],
     undefined,
   );
   const disk = host(capabilities, ROOT, []);

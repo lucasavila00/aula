@@ -48,7 +48,7 @@ test("each cue has the text of each word for a text voice, and the first word of
   expect(cue?.plain).toEqual([
     "It",
     "takes",
-    "50",
+    "fifty",
     "milliseconds.",
     "Then",
     "the",
@@ -118,7 +118,7 @@ test("a word of the lexicon counts as its spoken words, and the error names it",
 });
 
 test("a number counts as its words", () => {
-  // "250,000" is five words: "two hundred and fifty thousand".
+  // 19 words, and "250,000" is four more: "two hundred fifty thousand".
   const chapter = AulaChapter({
     id: "numbers",
     heading: say`Numbers`,
@@ -126,7 +126,7 @@ test("a number counts as its words", () => {
     camera: "off",
     timeline: () => [
       paragraph({}, {}),
-      say`Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word 250,000.`,
+      say`Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word 250,000.`,
       show`a hold``25%`,
     ],
   });

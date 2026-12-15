@@ -65,9 +65,9 @@ The core has no style rule: the engine reports only its errors (the codes of the
 
 When the folder lists more than one video and no `--video` picks one, `check` prints progress on stderr: one line `checking N/M <id>` before each video, in the same count for drafts that it skips. Each result prints as its video finishes, headed on stderr by a line `checked N/M <id>, <time>` with that video's time (a skipped draft prints `skipped N/M <id>, <time>` and its skip line at once, before any video still running). At the end it prints a short summary on stderr: how many videos passed, failed and were skipped, and the total time. A single-video run does not print those lines. Progress, the per-video lines and the summary stay on stderr so `--json` on stdout stays valid. The videos run at the same time, up to the CPU count.
 
-- With chapter ids, it runs the code of only those chapters. The text rules always run on the whole video. It prints only the findings of those chapters, and only their errors change the result. When the other chapters have findings, one line gives their count: `other chapters: N errors, M warnings`.
+- With chapter ids, it reads and runs the code of only those chapters: the `timeline` of another chapter is not called. This is for the subagent that writes one chapter: it checks only its own work, and a half-written chapter of another subagent does not stop it. It prints only the findings of those chapters, and only their errors change the result.
 - **Sources**: a rule can ask if a path, from the working directory, is a file. The rules of `@beff/aula-method` report each path in the `sources` of a paragraph that is not a file. Run `check` from the folder that the paths start from. Refer to [Kits](./kits.md#check-the-sources).
-- A chapter that does not load is an error finding, with its load error. `check` still checks the other chapters.
+- A chapter whose code throws is an error finding, with its error. Its message starts with `video <id>, chapter <id>: ` (the title card is chapter `title`). `check` still checks the other chapters.
 - **Narration waits, slow moves, long paragraphs, fast chapters and held pictures**: when the order pass has no error, `check` times the moves, and the rules of the method warn. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
 - **Clips**: `check` reads the header of the file of each [`embed`](./chapters.md#clips-between-says) (its format, its codec and its length), and reports at the line of the `embed` a file in a format that aula does not play (`asset-kind`), above 50 MB or with no length (`asset-file`). An import of a file that is not there stops at the line of the import (`import-missing`, refer to [Files](./api.md#files)). The rules of the method warn when the `say` above an `embed` does not end a sentence.
 - **Pictures**: `check` reads each file of an [`m.Image`](./api.md#images) and reports at the line of the call, with the codes of [Files](./api.md#files), a file in a format that aula does not draw, a picture that depends on the viewer (an animated WebP, an EXIF rotation, an SVG with text or a script), above 10 MB or above 36 million pixels.
@@ -89,7 +89,7 @@ Style rules belong to the kit: the rules of its theme, and `s.warn` in a compone
 
 `check` prints the findings in the order of [`timeline`](#timeline), then one line for the project, the count line: `<name>: N errors, M warnings, T open moves`. With chapters, N and M count only the findings of those chapters. `timeline` and `preview` end with the same line. `check` and `timeline` read one model of the video, so the first line of a finding (`warning[<code>]: …`) is the same in the two commands: search for it in the output of `timeline` to see its item.
 
-With the warnings-are-errors mode (#1409: `warningsAreErrors: true` on the video, or on the nearest series above it; refer to [API](./api.md#a-series-aulaseries)), `check` reports each warning as an error instead: it prints as `error[<code>]: …`, N counts it (and the `other chapters:` line counts the warnings of the other chapters as errors), `check --json` gives `severity: "error"`, and the exit code is 1 when there is one. A rule that is off gives no finding, so it gives no error either; a note is not a warning and does not change. The mode is a field of the video, not a flag, so a local `check` and CI see the same errors. `timeline`, `preview` and `export` do not take it: there the warnings stay warnings, with the same count line as before.
+With the warnings-are-errors mode (#1409: `warningsAreErrors: true` on the video, or on the nearest series above it; refer to [API](./api.md#a-series-aulaseries)), `check` reports each warning as an error instead: it prints as `error[<code>]: …`, N counts it, `check --json` gives `severity: "error"`, and the exit code is 1 when there is one. A rule that is off gives no finding, so it gives no error either; a note is not a warning and does not change. The mode is a field of the video, not a flag, so a local `check` and CI see the same errors. `timeline`, `preview` and `export` do not take it: there the warnings stay warnings, with the same count line as before.
 
 After the findings, `check` prints a note for each word of the narration whose reading is not clear: a word that no dictionary has, and a word whose reading the context decides. A note is one line, and it is not a finding: it does not change N, M or the exit code. With chapters, the notes are those of the narration of those chapters. `timeline` prints each note under the item of its first use. `preview` and `export` do not print the notes. Refer to [Narration](./narration.md#words-whose-reading-is-not-clear).
 
@@ -98,7 +98,7 @@ note: "Lottie": no dictionary has it, and eSpeak NG says /lˈɒti/ (2 uses, the 
 1 note: a note is not an error. Give each word its reading with pronounce or in the video lexicon
 ```
 
-`check --json` prints one JSON object in place of the text, for a program or an agent: `name`, `errors`, `warnings`, `openMoves`, `others` (the counts of the other chapters), `findings` (the diagnostics) and `notes`. Each finding has a stable `code` (for example `show-no-timing` or `method-no-mechanism`): assert on `code`, never on `message` — the text of a message can change in any release. A kit's own findings use the `code` that the kit gives. Each note has `word`, `kind` (`"unknown"`, `"ambiguous"`, `"provider"` or `"missing-data"`), `reading` (phonemes for an unknown word, words for an ambiguous word, the provider with no reading for a provider note, and the missing data for a missing-data note, whose `word` is the language and whose `uses` are its cues), `uses` and `place` (`file:line` of the first use, or `null` for the title). The exit code is the same as without `--json`.
+`check --json` prints one JSON object in place of the text, for a program or an agent: `name`, `errors`, `warnings`, `openMoves`, `findings` (the diagnostics) and `notes`. Each finding has a stable `code` (for example `show-no-timing` or `method-no-mechanism`): assert on `code`, never on `message` — the text of a message can change in any release. A kit's own findings use the `code` that the kit gives. Each note has `word`, `kind` (`"unknown"`, `"ambiguous"`, `"provider"` or `"missing-data"`), `reading` (phonemes for an unknown word, words for an ambiguous word, the provider with no reading for a provider note, and the missing data for a missing-data note, whose `word` is the language and whose `uses` are its cues), `uses` and `place` (`file:line` of the first use, or `null` for the title). The exit code is the same as without `--json`.
 
 ## preview
 
@@ -106,7 +106,7 @@ note: "Lottie": no dictionary has it, and eSpeak NG says /lˈɒti/ (2 uses, the 
 
 The pictures are PNG files of the frames of the scene, at the frames that the engine gives. aula needs no video tool.
 
-- With chapters, it times and draws only those chapters. An error in another chapter, also a chapter whose `timeline` does not load, does not stop it. When a syntax or import error in another chapter module stops Node from loading `index.ts`, the diagnostic says `stopped by an error in <chapter>: …`.
+- With chapters, it reads, times and draws only those chapters: the `timeline` of another chapter is not called. A syntax or import error in a module stops Node from loading `index.ts`: that is Node's own error, at its line.
 - With no chapter, it draws all the chapters of the video.
 - `<chapter>:<line>` draws only the paragraph that holds line `<line>` of the chapter module: the frames from the start of that paragraph to the start of the next one. This is the cheapest picture of one move.
 - It deletes the old contents of each chapter folder that it writes. It writes only PNG files.
@@ -137,7 +137,7 @@ A reviewer opens the contact sheets of the chapter folders, then runs `timeline`
 pnpm aula export first-video out/first-video.mp4
 ```
 
-1. It runs `check` on the whole video and prints the findings. An error or an open move stops it, so an unfinished video is never exported.
+1. It runs `aula check` on the whole video first (the same checks, with `warningsAreErrors`) and prints its output. An error stops it, and so does an open move, so an unfinished video is never exported ([ADR 10](../adr/10-node-catches-the-browser-reports.md)).
 2. It narrates the script with the voice of the run, as `aula web` does. The narration is the clock of the video: each move starts on its spoken word, as in `aula web`. It makes the cues in parallel on the worker pool (up to one worker for each core), with the same bytes as one process. It prints one line for each cue, in the order of the script. It keeps no narration on disk.
 3. It draws each chapter on the narration, in parallel (one task on the worker pool for each chapter), and encodes it with `ffmpeg`. The engine records the scene at 60 fps, and the renderer samples and draws it at the size and frame rate of the export. For a video with [clips](./chapters.md#clips-between-says), `ffmpeg` also lays each video, or the picture of each sound, over the chapter at the second of its `embed`, fitted to the export size (less the notice band, which keeps its share of the height) on the background of the theme, and mixes its sound into the silence of the narration (the narration and the sound of each clip are resampled to 48 kHz mono before the mix, so a clip keeps its top band). A video with no clip is encoded as before.
 4. It puts the narration waits into the audio as silence. The engine mixes the audio of each chapter (the narration, and for a video with `music: { seed }` the [music bed](./narration.md#the-music-bed) under it) and joins the chapters. The mix goes to `ffmpeg` as 32-bit float samples, with no clipping and no rounding. `ffmpeg` resamples it once from 24 kHz to 48 kHz with a long filter and encodes it as AAC-LC at 256 kb/s, mono. With music it prints `Music: <bed> (seed "<seed>")`. It prints the length of the narration, and stops when the video and the narration differ by more than one frame.
@@ -187,6 +187,8 @@ Each video has its own page, `<out>/<video>/index.html`, where `<video>` is the 
 
 `site` prints the output folder, the number of videos and files, and the size.
 
+`site` runs `aula check` on the videos of the root first (the same checks, with `warningsAreErrors`; drafts only with `--include-drafts`), and prints its output. An error means no site: it writes no file and exits with 1. A warning does not stop it. When a chapter of any video fails (its `timeline` throws, or its text is longer than the narrator reads), `site` writes no site: it writes no file in the output folder, prints the diagnostics of every failed chapter, each with its `video <id>, chapter <id>: ` prefix, and exits with 1. A build does not finish with something that fails ([ADR 10](../adr/10-node-catches-the-browser-reports.md)).
+
 The public website is made in this way: the Pages workflow runs `aula site projects/<lang> <out>/<lang>` for each language, after it draws the pictures of the homepage with `aula preview --no-guides` and builds the homepage into `<out>`.
 
 ## timeline
@@ -200,7 +202,7 @@ It runs the passes of `check` one time on the chapters (all, or the given ones):
 3. Each item of the chapter: each `paragraph` with its notes (`mechanism:`, `sources:`), each `say`, each move (`show`, or `open` when it has no function) and each [`embed`](./chapters.md#clips-between-says), with its line, its second and its text or note. The seconds are on the narrator's clock, with the narration waits, as in `preview`.
 4. Under each item, its findings, and the notes of the words whose first use is in its paragraph.
 5. The [pace report](#the-pace-report) of each chapter and of the video.
-6. The line that counts the notes, the line `other chapters: …` when you give chapters and the other chapters have findings, and the count line of `check`.
+6. The line that counts the notes, and the count line of `check`.
 
 ```text
 ## a-bank-in-two-columns
@@ -239,7 +241,6 @@ interface VideoTimeline {
   errors: number;
   warnings: number;
   openMoves: number;
-  others: { errors: number; warnings: number }; // the chapters that are not in the scope
   findings: Diagnostic[]; // the findings of the video: no chapter owns them
   notes: WordNote[];
   chapters: ChapterTimeline[];
@@ -322,7 +323,7 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
 
 `aula tokens <folder> [--video <id>] [--include-drafts]` reads the texts with the lexicon of the video of the folder: it gives the phonemes that the narrator reads in that video. Use it to test a reading (refer to [Test a reading](./narration.md#test-a-reading)).
 
-`aula tokens --language pt-BR` is the Brazilian Portuguese path ([#1422](https://github.com/lucasavila00/aula/issues/1422)). The phonemes are eSpeak NG `pt-br` through misaki 0.9.4 `EspeakG2P`, in the engine (no Python), with the version left unset, so a nasal vowel stays, with aula's [Portuguese rules](./narration.md#the-portuguese-rules). The batches and the token table are the same as the British path. The flag takes no folder. With no `--language`, the command is the British path above — except with a folder whose root declares `"language": "pt-BR"` or `"es-419"` in its `aula.json`: then `aula tokens <folder>` reads that language with the lexicon of its video, as the British path reads English with its folder's lexicon (#1429). `aula tokens --language es-419` is the Latin American Spanish path (#1418): eSpeak NG `es-419` through misaki 0.9.4 `EspeakG2P`, with aula's [Spanish rules](./narration.md#the-spanish-rules), and the same batches and token table.
+`aula tokens --language pt-BR` is the Brazilian Portuguese path ([#1422](https://github.com/lucasavila00/aula/issues/1422)). The phonemes are eSpeak NG `pt-br` through misaki 0.9.4 `EspeakG2P`, in the engine (no Python), with the version left unset, so a nasal vowel stays, with the [Portuguese rules](./narration.md#the-portuguese-and-spanish-rules) of the spoken step. The batches and the token table are the same as the British path. The flag takes no folder. With no `--language`, the command is the British path above — except with a folder whose root declares `"language": "pt-BR"` or `"es-419"` in its `aula.json`: then `aula tokens <folder>` reads that language with the lexicon of its video, as the British path reads English with its folder's lexicon (#1429). `aula tokens --language es-419` is the Latin American Spanish path (#1418): eSpeak NG `es-419` through misaki 0.9.4 `EspeakG2P`, with the [Spanish rules](./narration.md#the-portuguese-and-spanish-rules) of the spoken step, and the same batches and token table.
 
 ## Files
 

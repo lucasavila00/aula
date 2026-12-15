@@ -33,7 +33,7 @@ const FIXTURE = "fixtures/video-lexicon";
 /** The cues of the CLI's script. */
 async function cli(): Promise<ScriptCue[][]> {
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-  const project = await loadVideo(capabilities, ROOT, path.join(ROOT, FIXTURE), []);
+  const project = await loadVideo(capabilities, ROOT, path.join(ROOT, FIXTURE));
   const checked = await checkProject(project, host(capabilities, ROOT), null, () => Promise.resolve());
   expect(checked.findings).toEqual([]);
   return narrationScript(project, checked.texts);

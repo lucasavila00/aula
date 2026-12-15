@@ -135,7 +135,6 @@ function model(chapters: readonly ChapterTimeline[], paces: readonly (Pace | nul
     errors: 0,
     warnings: 0,
     openMoves: 0,
-    others: { errors: 0, warnings: 0 },
     findings: [],
     notes: [],
     chapters: chapters.map((c, i) => ({ ...c, pace: paces[i] ?? c.pace })),
@@ -244,12 +243,10 @@ test("warningsAsErrors turns each warning of the model into an error, counts inc
     notes: [{ word: "aula", kind: "unknown", reading: "ˈɔːlə", uses: 1, place: null }],
     errors: 1,
     warnings: 3,
-    others: { errors: 1, warnings: 2 },
   };
   const strict = warningsAsErrors(video);
   expect(strict.errors).toBe(4);
   expect(strict.warnings).toBe(0);
-  expect(strict.others).toEqual({ errors: 3, warnings: 0 });
   expect(findingsOf(strict).map((d) => d.severity)).toEqual(["error", "error", "error", "error"]);
   expect(findingsOf(strict).map((d) => d.code)).toEqual(["test", "test", "test", "test"]);
   expect(countLine(strict)).toBe("v: 4 errors, 0 warnings, 0 open moves");
