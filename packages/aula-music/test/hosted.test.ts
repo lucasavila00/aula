@@ -18,7 +18,7 @@ const video = (
   id: string,
   narrator: "aula/aula" | "phonon/hugh" | "phonon/maeve",
   seed: string | null | undefined,
-  track: Track = "major-125",
+  track: Track,
 ) =>
   ({
     id,
@@ -33,7 +33,11 @@ const paths = (files: readonly { path: string }[]): string[] => files.map((file)
 
 test("the aula voice, the voices of bundle.voices and the stems of the beds of the videos, and no other", () => {
   const files = projectFiles(
-    [video("a", "phonon/hugh", "a"), video("b", "aula/aula", null), video("c", "aula/aula", "c", "minor-94")],
+    [
+      video("a", "phonon/hugh", "a", "major-125"),
+      video("b", "aula/aula", null, "major-125"),
+      video("c", "aula/aula", "c", "minor-94"),
+    ],
     ["phonon/hugh"],
   );
   const expected = [
@@ -48,16 +52,16 @@ test("the aula voice, the voices of bundle.voices and the stems of the beds of t
 test('"all" bundles every voice', () => {
   expect(siteVoices("all")).toEqual(voices);
   expect(siteVoices([])).toEqual(["aula/aula"]);
-  const files = paths(projectFiles([video("a", "phonon/hugh", null)], "all"));
+  const files = paths(projectFiles([video("a", "phonon/hugh", null, "major-125")], "all"));
   for (const file of VOICES["phonon/maeve"].files) expect(files).toContain(file.path);
 });
 
 test("a voice that a video recommends or uses and that the site does not bundle is an error", () => {
-  expect(() => projectFiles([video("intro", "phonon/hugh", null)], [])).toThrow(
+  expect(() => projectFiles([video("intro", "phonon/hugh", null, "major-125")], [])).toThrow(
     'video "intro" recommends "phonon/hugh", but --copy-assets bundles only the voices in bundle.voices of aula.json, and "phonon/hugh" is not there',
   );
   expect(() =>
-    projectFiles([{ ...video("intro", "aula/aula", null), voice: "phonon/maeve" }], ["phonon/hugh"]),
+    projectFiles([{ ...video("intro", "aula/aula", null, "major-125"), voice: "phonon/maeve" }], ["phonon/hugh"]),
   ).toThrow(
     'video "intro" uses "phonon/maeve", but --copy-assets bundles only the voices in bundle.voices of aula.json, and "phonon/maeve" is not there',
   );

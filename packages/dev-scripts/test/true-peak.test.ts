@@ -12,8 +12,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { TRACKS } from "@beff/aula";
-import { renderChapter } from "@beff/aula";
+import { renderChapter, TRACKS } from "@beff/aula";
 import { loadEngine, narrationScript } from "aula-engine";
 import { expect, test } from "vitest";
 

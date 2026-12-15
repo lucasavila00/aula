@@ -43,7 +43,7 @@ export type InstrumentName = "pulse" | "piano" | "pad" | "bass";
  * release's manifest: each track has aula's level of the instrument, plus the dB that its stems
  * are under the level of aula-ost's first track (the `gainDb` of the manifest less the
  * manifest's level of the instrument). Its duck is in the mix (`MusicMix`). */
-export interface Instrument {
+interface Instrument {
   name: InstrumentName;
   gainDb: number;
   enterAt: number;
@@ -349,16 +349,16 @@ export function pickBed(track: Track, seed: string): StemFile[] {
 /** The name of the bed `files` of the track `track`: the track, then the take of each instrument
  * (`major-125: pulse-2 piano-0 …`). */
 export function bedName(track: Track, files: readonly StemFile[]): string {
-  const takes = MUSIC_LIBRARY.tracks[track].instruments.map(({ name, takes }, i) => {
+  const picked = MUSIC_LIBRARY.tracks[track].instruments.map(({ name, takes }, i) => {
     const file = files[i];
     return `${name}-${String(file ? takes.indexOf(file) : -1)}`;
   });
-  return `${track}: ${takes.join(" ")}`;
+  return `${track}: ${picked.join(" ")}`;
 }
 
 /** The loop length of the stem file named `name`: the `loopSamples` of its track, or undefined
  * for a name that is not a stem of the library. */
-function loopOf(name: string): number | undefined {
+function loopOf(name: string): number | null | undefined {
   return Object.values(MUSIC_LIBRARY.tracks).find((t) =>
     t.instruments.some((instrument) => instrument.takes.some((file) => file.path === name)),
   )?.loopSamples;
