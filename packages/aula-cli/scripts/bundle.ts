@@ -72,6 +72,8 @@ const LICENSES: Record<string, string> = {
   "phonon-tts-LICENSE-APACHE.txt": "packages/aula-voice/node_modules/phonon-tts/LICENSE-APACHE",
   "phonon-tts-LICENSE-MIT.txt": "packages/aula-voice/node_modules/phonon-tts/LICENSE-MIT",
   "phonon-tts-THIRD_PARTY_LICENSES.md": "packages/aula-voice/node_modules/phonon-tts/THIRD_PARTY_LICENSES.md",
+  // The Rust crates of the engine and renderer wasm (packages/aula-engine/scripts/rust-licenses.ts).
+  "rust-crates-LICENSES.txt": "packages/aula-engine/src/generated/rust-crates-LICENSES.txt",
 };
 for (const [name, from] of Object.entries(LICENSES)) {
   cpSync(join(ROOT, from), join(DIST, "licenses", name));

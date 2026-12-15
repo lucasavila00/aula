@@ -7,7 +7,8 @@
 # - no manifest has development dependencies or scripts, or names a private package;
 # - no tarball has tests or TypeScript sources (only declarations), each tarball has its
 #   CHANGELOG.md, and no file breaks the size rule (pack-sizes-check.ts);
-# - the license files and fields: the engine has eSpeak NG (GPL-3.0-or-later);
+# - the license files and fields: the engine has eSpeak NG (GPL-3.0-or-later), and the texts of
+#   the Rust crates of its wasm (rust-licenses.ts);
 # - the CLI from its tarball runs `aula check` and `aula timeline` on an example with its kit, in
 #   an empty folder without the workspace, and `aula --help` in a new folder;
 # - consumer-pack-check.ts: no aula-engine import in the files, the authoring API type-checks and runs,
@@ -63,6 +64,8 @@ for package in aula aula-cli; do
   [ "$(license "$package")" = "MIT AND GPL-3.0-or-later" ]
 done
 [ "$(license aula-method)" = "MIT" ]
+# Both have the license texts of every Rust crate compiled into the engine wasm (#1609).
+node packages/aula-engine/scripts/rust-licenses.ts --check "$out/aula.tgz" "$out/aula-cli.tgz"
 
 # The CLI from its tarball, in an empty folder: an example with its kit. The kit is a plain
 # folder here: its workspace dependency comes from the install.
