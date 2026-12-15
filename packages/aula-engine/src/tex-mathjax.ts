@@ -1,5 +1,7 @@
 // MathJax (TeX input, SVG output, the lite DOM) for m.MathTex and m.Tex. Loaded only when a
-// chapter needs TeX (`loadTex` in tex.ts), so a video with no math does not download it (#626).
+// chapter needs TeX (tex.ts), so a video with no math does not download it (#626). It imports no
+// module of aula, only types: Node loads it with `require` at the first formula (node.ts),
+// also where another module loader runs the rest of aula (Vitest). The caller gives the engine.
 //
 // MathJax lays out the formula and draws the math glyphs in its TeX font. The text parts
 // (`\text`, `\textbf`, `\textit`, `\texttt`, and the text of `m.Tex`) are text: MathJax asks
@@ -13,9 +15,8 @@ import { TeX } from "mathjax-full/js/input/tex.js";
 import { mathjax } from "mathjax-full/js/mathjax.js";
 import { SVG } from "mathjax-full/js/output/svg.js";
 
-import { type Either, fault } from "./errors.ts";
+import type { Either } from "./errors.ts";
 import type { FaceStyle, Glyph, ShapedText } from "./generated/interfaces/aula-engine-engine.js";
-import { engine } from "./load.ts";
 import { BaseConfiguration } from "mathjax-full/js/input/tex/base/BaseConfiguration.js";
 import { AmsConfiguration } from "mathjax-full/js/input/tex/ams/AmsConfiguration.js";
 import { BoldsymbolConfiguration } from "mathjax-full/js/input/tex/boldsymbol/BoldsymbolConfiguration.js";
@@ -59,9 +60,25 @@ const PACKAGES: readonly string[] = [
 /** `[a, b, c, d, e, f]`: `x' = a x + c y + e`, `y' = b x + d y + f`. */
 type Affine = [number, number, number, number, number, number];
 
+/** What MathJax needs from aula: the engine's text shaping, and the error of a formula. */
+export interface TexHost {
+  /** The id of the fonts of the engine now. */
+  readonly fontsId: () => unknown;
+  readonly shapeText: (text: string, face: FaceStyle) => ShapedText;
+  /** Throws a aula error with `message` and `hint`: the fix. */
+  readonly fault: (message: string, hint: string) => never;
+}
+
+/** The host of the formula that is converted now: `texGlyphs` sets it. */
+let host: TexHost | undefined | null;
+function hostNow(): TexHost {
+  if (host == null) throw new Error("MathJax converts a formula only in texGlyphs");
+  return host;
+}
+
 /** Throws the error of a formula that aula cannot draw, with the fix. */
 function fail(name: Formula, message: string): never {
-  return fault(
+  return hostNow().fault(
     `${name}: ${message}`,
     "each argument and each {{ }} group must be LaTeX that parses alone (MathJax with the TeX packages of docs/agents/api.md); colour parts with setColorByTex",
   );
@@ -90,10 +107,10 @@ const shapes = new Map<string, ShapedText>();
 /** The text part `text` in `face`, shaped by the engine (in ems). A character that the face has
  * no glyph for is an error. */
 function shaped(name: Formula, text: string, face: FaceStyle): ShapedText {
-  const key = JSON.stringify([String(engine.fontsId()), face, text]);
+  const key = JSON.stringify([String(hostNow().fontsId()), face, text]);
   const known = shapes.get(key);
   if (known != null) return known;
-  const s = engine.shapeText(text, face);
+  const s = hostNow().shapeText(text, face);
   if (s.missing.length > 0) {
     fail(
       name,
@@ -319,15 +336,17 @@ const cache = new Map<string, Glyph[][]>();
 
 /** The glyphs of each part of a formula of `name`, at `fontSize`, centred later by the engine;
  * `separators[i]` goes after part `i`. Tex reads the parts as text-mode LaTeX, MathTex as math.
- * A formula that does not parse throws a AulaError that names the part. */
+ * A formula that does not parse throws the error of `from.fault`, which names the part. */
 export function texGlyphs(
+  from: TexHost,
   name: Formula,
   parts: readonly string[],
   separators: readonly string[],
   fontSize: number,
 ): Glyph[][] {
+  host = from;
   // The text parts depend on the fonts of the project that runs.
-  const key = JSON.stringify([name, parts, separators, fontSize, String(engine.fontsId())]);
+  const key = JSON.stringify([name, parts, separators, fontSize, String(from.fontsId())]);
   const known = cache.get(key);
   if (known != null) return known;
   const after = (i: number): string => separators[i] ?? "";

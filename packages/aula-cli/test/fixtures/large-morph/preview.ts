@@ -12,7 +12,8 @@ import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { initG2p, loadEngine, loadTex } from "aula-engine";
+import { initG2p, loadEngine } from "aula-engine";
+import { lazyTex } from "aula-engine/node";
 import type { PoolCapability } from "aula-project";
 
 import type {
@@ -37,7 +38,7 @@ import { resolvedVideo } from "../../test-inputs.ts";
 
 await loadEngine();
 await initG2p();
-await loadTex();
+lazyTex();
 const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
 const [work = ""] = process.argv.slice(2);
 const out: string[] = [];

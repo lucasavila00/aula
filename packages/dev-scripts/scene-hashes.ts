@@ -14,7 +14,8 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { renderChapter } from "@beff/aula";
-import { initG2p, loadEngine, loadTex, loadSampler, sceneInfo, estimateNarration, narrationScript } from "aula-engine";
+import { initG2p, loadEngine, loadSampler, sceneInfo, estimateNarration, narrationScript } from "aula-engine";
+import { lazyTex } from "aula-engine/node";
 
 import type { FsCapability } from "aula-voice/node";
 import { texts } from "../aula-video/src/chapters.ts";
@@ -35,7 +36,7 @@ const [outArg] = process.argv.slice(2);
   if (outArg == null) throw new Error("usage: node scene-hashes.ts <out folder>");
   await loadEngine();
   await initG2p();
-  await loadTex();
+  lazyTex();
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, readFileSync, statSync } });
   const folders = ["bank-funding-and-solvency", "equity-formula", "two-columns"].map((name) =>
     path.join(ROOT, "fixtures", name),

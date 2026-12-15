@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { checkChapter, checkFonts, m, type ResolvedVideo, renderChapter, withProjectFonts } from "@beff/aula";
-import { type Host, loadTex, fileAsset, estimateNarration, type Narration, narrationScript } from "aula-engine";
+import { type Host, fileAsset, estimateNarration, type Narration, narrationScript } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { texts } from "aula-video";
@@ -158,7 +158,6 @@ test("fixtures/video-fonts: no kind of text has a glyph of a built-in face", { t
   );
   const disk = host(capabilities, ROOT, []);
   const everyKind = await loadEveryKind();
-  await loadTex();
 
   // The third font: Noto Sans Mono for each role and each face. Its glyphs are not the glyphs of
   // a built-in face.

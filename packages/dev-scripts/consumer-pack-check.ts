@@ -12,15 +12,16 @@
 //   but a license notice (licenses/, third-party-licenses/): it belongs to its component
 // - `tsc` passes on a chapter that uses the authoring API and imports a picture, and the import
 //   of each extension that aula loads is an `Asset` (#1127)
-// - a Vitest test with the config of docs/agents/kits.md (`setupFiles: ["@beff/aula/vitest"]`,
+// - a Vitest run with the config of docs/agents/kits.md (`setupFiles: ["@beff/aula/vitest"]`,
 //   `aulaFiles()`) makes `m.Rectangle(...)`, `m.MathTex("x^2")` and `m.Tex("hello")` from the
-//   packed package, and `@beff/aula` exports no load function
+//   packed package, and `@beff/aula` exports no load function. MathJax loads at the first
+//   formula: the test file with no formula does not load it
 // - the plugin `aulaFiles()` of `@beff/aula/node` makes the module of an imported file: its
 //   default export is an Asset (#1127)
 // - `npx aula tokens .` reads a text with the lexicon of the video (a test of a reading), and
 //   `npx aula tokens --language en` without it
 // - `npx aula check --json` on that chapter gives findings, also with an older @beff/aula version,
-//   and the imported picture has no error
+//   and the imported picture and the formula have no error
 // It checks no list of export names: the package can add or remove exports on v0.
 // types-pack-check.ts checks that the types of the tarball match its JS.
 import { execFileSync, spawnSync } from "node:child_process";
@@ -233,6 +234,10 @@ timeline: () => [
   show\`a square\`\`25%\`((s) => {
     s.play(m.FadeIn(m.Square({ sideLength: 2 })));
   }),
+  say\`A formula appears.\`,
+  show\`a formula\`\`25%\`((s) => {
+    s.play(m.Write(m.MathTex("x^2").shift([0, 2])));
+  }),
   say\`A photo appears.\`,
   show\`a photo\`\`25%\`((s) => {
     s.play(m.FadeIn(m.Image(photo, { height: 2 })));
@@ -277,20 +282,39 @@ writeFileSync(
 import { defineConfig } from "vitest/config";
 export default defineConfig({
 plugins: [aulaFiles()],
-test: { include: ["kit.test.mjs"], setupFiles: ["@beff/aula/vitest"] },
+test: { include: ["*.test.mjs"], setupFiles: ["@beff/aula/vitest"] },
 });
 `,
 );
+// The files of MathJax that this Node process has loaded: `require` loads it at the first formula.
+const MATHJAX = `import { createRequire } from "node:module";
+const mathjax = () => Object.keys(createRequire(import.meta.url).cache).filter((file) => file.endsWith("tex-mathjax.js"));
+`;
 writeFileSync(
   join(install, "kit.test.mjs"),
   `import { expect, test } from "vitest";
 import * as aula from "@beff/aula";
+${MATHJAX}
 test("a shape and a formula, with no load call", () => {
 expect(Object.keys(aula).filter((name) => name.startsWith("load"))).toEqual([]);
 const { m } = aula;
 expect(m.Rectangle({ width: 1, height: 1 }).width).toBe(1);
+expect(mathjax()).toEqual([]);
 expect(m.MathTex("x^2").width).toBeGreaterThan(0);
+expect(mathjax().length).toBe(1);
 expect(m.Tex("hello").width).toBeGreaterThan(0);
+expect(() => m.MathTex("\\\\frac{")).toThrow(/does not parse/);
+});
+`,
+);
+writeFileSync(
+  join(install, "no-formula.test.mjs"),
+  `import { expect, test } from "vitest";
+import { m } from "@beff/aula";
+${MATHJAX}
+test("a test file with no formula does not load MathJax", () => {
+expect(m.Rectangle({ width: 1, height: 1 }).width).toBe(1);
+expect(mathjax()).toEqual([]);
 });
 `,
 );
@@ -380,6 +404,10 @@ if (!("findings" in parsed) && !("errors" in parsed) && !("warnings" in parsed))
 }
 if (/"code":\s*"(asset|import)-/.test(check.stdout ?? "")) {
   throw new Error(`aula check found a problem of the imported picture:\n${check.stdout ?? ""}`);
+}
+// The packed CLI loads MathJax at the formula of the chapter.
+if (/MathJax|MathTex/.test(check.stdout ?? "")) {
+  throw new Error(`aula check found a problem of the formula:\n${check.stdout ?? ""}`);
 }
 
 const installedRaw: unknown = JSON.parse(readFileSync(join(install, "node_modules/@beff/aula/package.json"), "utf8"));

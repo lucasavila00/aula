@@ -9,7 +9,8 @@
     "stripInternal": true,
     "rewriteRelativeImportExtensions": true,
     "paths": {
-      "aula-engine": ["../aula-engine/dist/index.d.ts"]
+      "aula-engine": ["../aula-engine/dist/index.d.ts"],
+      "aula-engine/node": ["../aula-engine/dist/node.d.ts"]
     }
   },
   "include": ["src/*.ts"],
