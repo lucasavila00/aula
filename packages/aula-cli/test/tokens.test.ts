@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { refuseLanguageFolder } from "../src/tokens.ts";
 
 test("a --language with a folder is an argument error naming the tag", () => {
-  for (const language of ["pt-BR", "es-419"]) {
+  for (const language of ["pt-BR", "es"]) {
     expect(() => refuseLanguageFolder("video", language)).toThrow(
       expect.objectContaining({
         diagnostics: [

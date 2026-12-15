@@ -13,7 +13,7 @@ import { voiceScript } from "../../src/narrator/early.ts";
 
 const BY_LANGUAGE = {
   "pt-BR": { path: "ptsha/aula-voice.avw", hostKey: "voicePt" },
-  "es-419": { path: "essha/aula-voice.avw", hostKey: "voiceEs" },
+  es: { path: "essha/aula-voice.avw", hostKey: "voiceEs" },
 };
 const SCRIPT = voiceScript("ensha/aula-voice.avw", BY_LANGUAGE);
 
@@ -63,8 +63,8 @@ test("a pt-BR page downloads the pt-BR file from the pt-BR host", async () => {
   expect(url).toBe("https://pt.example/voice/ptsha/aula-voice.avw");
 });
 
-test("an es-419 page downloads the es-419 file from the es-419 host", async () => {
-  const url = await fetchedUrl(SCRIPT, { ...BASE, voiceEs: "https://es.example/voice/", language: "es-419" });
+test("an es page downloads the es file from the es host", async () => {
+  const url = await fetchedUrl(SCRIPT, { ...BASE, voiceEs: "https://es.example/voice/", language: "es" });
   expect(url).toBe("https://es.example/voice/essha/aula-voice.avw");
 });
 

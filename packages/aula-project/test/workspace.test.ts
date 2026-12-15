@@ -239,10 +239,10 @@ describe("declaredModulesOf", () => {
       "(file) expected string, received: undefined",
     );
     expect(() => declaredModulesOf({ __aulaJson: { entry: "./main.ts" } })).toThrow(
-      '(language) expected one of "en", "es-419", "pt-BR"..., received: undefined',
+      '(language) expected one of "en", "es", "pt-BR"..., received: undefined',
     );
     expect(() => declaredModulesOf({ __aulaJson: { ...record, language: "en-GB" } })).toThrow(
-      '(language) expected one of "en", "es-419", "pt-BR"..., received: "en-GB"',
+      '(language) expected one of "en", "es", "pt-BR"..., received: "en-GB"',
     );
     expect(() => declaredModulesOf({ __aulaJson: "aula.json" })).toThrow(
       'the bundle\'s __aulaJson does not have its format: expected object, received: "aula.json"',

@@ -6,7 +6,7 @@ Narrated explainer videos, made by your coding agent. You ask the agent for a vi
 
 [![The aula player on "From Request to Video": a picture of the chapter "Words and pictures together", the captions, and the chapters in the side column](./docs/player.png)](https://lucasavila00.github.io/aula/en/from-request-to-video/)
 
-Watch the videos made with aula at https://lucasavila00.github.io/aula/, in [English](https://lucasavila00.github.io/aula/en/), [Português](https://lucasavila00.github.io/aula/pt-br/) and [Español](https://lucasavila00.github.io/aula/es-419/).
+Watch the videos made with aula at https://lucasavila00.github.io/aula/, in [English](https://lucasavila00.github.io/aula/en/), [Português](https://lucasavila00.github.io/aula/pt-br/) and [Español](https://lucasavila00.github.io/aula/es/).
 
 ## Install
 
@@ -34,13 +34,13 @@ When the video is ready, the agent gives you the address of `aula web`. Watch it
 
 **English is free for any use, commercial too.** aula is MIT, and every English voice (`aula/aula` and the 25 Phonon 31M voices) is Apache-2.0. A video in English has no limit.
 
-**Brazilian Portuguese and Latin American Spanish:** `aula/aula` is Apache-2.0, with no limit. The Phonon 40M voices (12 for Portuguese, 25 for Spanish) are CC BY-NC 4.0: a video narrated with one of them may not be used commercially, and aula shows this notice on every frame of it: "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use."
+**Brazilian Portuguese and Spanish:** `aula/aula` is Apache-2.0, with no limit. The Phonon 40M voices (12 for Portuguese, 25 for Spanish) are CC BY-NC 4.0: a video narrated with one of them may not be used commercially, and aula shows this notice on every frame of it: "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use."
 
 | Language             | `aula/aula`                  | Phonon voices                               |
 | -------------------- | ---------------------------- | ------------------------------------------- |
 | English              | Apache-2.0, free for any use | Phonon 31M, Apache-2.0, free for any use    |
 | Brazilian Portuguese | Apache-2.0, free for any use | Phonon 40M, CC BY-NC 4.0, non-commercial    |
-| Latin American Spanish | Apache-2.0, free for any use | Phonon 40M, CC BY-NC 4.0, non-commercial  |
+| Spanish | Apache-2.0, free for any use | Phonon 40M, CC BY-NC 4.0, non-commercial  |
 
 ## Documentation
 

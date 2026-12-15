@@ -1,14 +1,16 @@
 // Packs @beff/aula, @beff/aula-cli and @beff/aula-method (or reuses AULA_TGZ / CLI_TGZ /
 // METHOD_TGZ), installs them in a temp project, and checks:
-// - the packed @beff/aula (package.json, JS and .d.ts) has no import of `aula-engine`
+// - the packed @beff/aula (package.json, JS and .d.ts) has no import of `aula-engine`, nor of
+//   `mathjax-full`: it bundles the part of MathJax that it uses
 // - each file of a `generated/` folder in the two tarballs is loaded by a shipped file, no source
 //   map has the generated glue in `sourcesContent`, and no wasm file has a `name` section or a
 //   path of the build machine (#1594, #1595)
 // - each runtime dependency of the packed @beff/aula is imported by a file of its dist
 // - `tsc` passes on a chapter that uses the authoring API and imports a picture, and the import
 //   of each extension that aula loads is an `Asset` (#1127)
-// - `await loadEngine()` then `m.Rectangle(...)` works from the packed package
-// - `await loadEngine()` of `@beff/aula` then `m.Rectangle(...)` works (same engine singleton)
+// - a Vitest test with the config of docs/agents/kits.md (`setupFiles: ["@beff/aula/vitest"]`,
+//   `aulaFiles()`) makes `m.Rectangle(...)`, `m.MathTex("x^2")` and `m.Tex("hello")` from the
+//   packed package, and `@beff/aula` exports no load function
 // - the plugin `aulaFiles()` of `@beff/aula/node` makes the module of an imported file: its
 //   default export is an Asset (#1127)
 // - `npx aula tokens .` reads a text with the lexicon of the video (a test of a reading), and
@@ -56,27 +58,23 @@ const extracted = join(temp, "packed");
 mkdirSync(extracted);
 execFileSync("tar", ["-xzf", aulaTgz, "-C", extracted]);
 const packedRoot = join(extracted, "package");
-const leak = spawnSync(
-  "grep",
-  [
-    "-R",
-    "-l",
-    "-E",
-    "--include=*.js",
-    "--include=*.d.ts",
-    "--include=*.json",
-    `["']aula-engine(/[^"']*)?["']`,
-    packedRoot,
-  ],
-  { encoding: "utf8", maxBuffer: 2 * 1024 * 1024 },
-);
-if (leak.status === 0 && (leak.stdout ?? "").trim() !== "") {
-  throw new Error(`packed files still import aula-engine:\n${leak.stdout}`);
+/** Fails if a file of the packed package with one of `includes` names `module` in quotes. */
+function noImportOf(module: string, includes: readonly string[]): void {
+  const leak = spawnSync(
+    "grep",
+    ["-R", "-l", "-E", ...includes.map((i) => `--include=${i}`), `["']${module}(/[^"']*)?["']`, packedRoot],
+    { encoding: "utf8", maxBuffer: 2 * 1024 * 1024 },
+  );
+  if (leak.status === 0 && (leak.stdout ?? "").trim() !== "") {
+    throw new Error(`packed files still import ${module}:\n${leak.stdout}`);
+  }
+  if (leak.status !== 0 && leak.status !== 1) {
+    process.stderr.write((leak.stdout ?? "") + (leak.stderr ?? ""));
+    throw new Error("grep failed while scanning the packed package");
+  }
 }
-if (leak.status !== 0 && leak.status !== 1) {
-  process.stderr.write((leak.stdout ?? "") + (leak.stderr ?? ""));
-  throw new Error("grep failed while scanning the packed package");
-}
+noImportOf("aula-engine", ["*.js", "*.d.ts", "*.json"]);
+noImportOf("mathjax-full", ["*.js", "*.d.ts"]);
 // Each runtime dependency of the packed @beff/aula is imported by its dist: a dependency that no
 // file imports only makes each install bigger (#1593).
 const packedJson: unknown = JSON.parse(readFileSync(join(packedRoot, "package.json"), "utf8"));
@@ -252,15 +250,28 @@ writeFileSync(
   ].join("\n"),
 );
 
+// A kit's Vitest, as docs/agents/kits.md gives it: the test calls no load function.
 writeFileSync(
-  join(install, "assert-load-engine.mjs"),
-  `import { loadEngine, m } from "@beff/aula";
-await loadEngine();
-const box = m.Rectangle({ width: 1.0, height: 1.0 });
-if (typeof box.width !== "number") {
-console.error("m.Rectangle after loadEngine did not give a Mobject");
-process.exit(1);
-}
+  join(install, "vitest.config.mjs"),
+  `import { aulaFiles } from "@beff/aula/node";
+import { defineConfig } from "vitest/config";
+export default defineConfig({
+plugins: [aulaFiles()],
+test: { include: ["kit.test.mjs"], setupFiles: ["@beff/aula/vitest"] },
+});
+`,
+);
+writeFileSync(
+  join(install, "kit.test.mjs"),
+  `import { expect, test } from "vitest";
+import * as aula from "@beff/aula";
+test("a shape and a formula, with no load call", () => {
+expect(Object.keys(aula).filter((name) => name.startsWith("load"))).toEqual([]);
+const { m } = aula;
+expect(m.Rectangle({ width: 1, height: 1 }).width).toBe(1);
+expect(m.MathTex("x^2").width).toBeGreaterThan(0);
+expect(m.Tex("hello").width).toBeGreaterThan(0);
+});
 `,
 );
 writeFileSync(
@@ -274,22 +285,10 @@ process.exit(1);
 }
 `,
 );
-writeFileSync(
-  join(install, "assert-vitest-setup.mjs"),
-  `import { loadEngine, m } from "@beff/aula";
-await loadEngine();
-const box = m.Rectangle({ width: 1.0, height: 1.0 });
-if (typeof box.width !== "number") {
-console.error("m.Rectangle after loadEngine() did not give a Mobject");
-process.exit(1);
-}
-`,
-);
 
-run("npm", ["install", aulaTgz, cliTgz, methodTgz, "typescript@5.9.3"], install);
+run("npm", ["install", aulaTgz, cliTgz, methodTgz, "typescript@5.9.3", "vitest@5.1.2"], install);
 run("npx", ["tsc", "-p", "."], install);
-run("node", ["assert-load-engine.mjs"], install);
-run("node", ["assert-vitest-setup.mjs"], install);
+run("npx", ["vitest", "run"], install);
 run("node", ["assert-vite-plugin.mjs"], install);
 
 /** The phonemes of `text` from the packed `aula tokens`, with the arguments `args`. */

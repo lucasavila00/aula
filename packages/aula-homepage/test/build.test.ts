@@ -42,11 +42,11 @@ test("each picture is the still of its move, counted in the order of the lines",
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-homepage-"));
   const posters = join(temp.path, "posters");
   await stills(posters, "en", "watch-then-ask", 9);
-  for (const lang of ["en", "pt-br", "es-419"]) await stills(posters, lang, "words-and-pictures-together", 12);
+  for (const lang of ["en", "pt-br", "es"]) await stills(posters, lang, "words-and-pictures-together", 12);
   const site = join(temp.path, "site");
   expect(await build(site, posters)).toEqual({ code: 0, stderr: "" });
   expect(await readFile(join(site, "hero.png"), "utf8")).toBe("L0060.png");
-  for (const lang of ["en", "pt-br", "es-419"]) {
+  for (const lang of ["en", "pt-br", "es"]) {
     expect(await readFile(join(site, `poster-${lang}.png`), "utf8")).toBe("L0090.png");
   }
   const html = await readFile(join(site, "index.html"), "utf8");

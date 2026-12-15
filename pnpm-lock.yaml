@@ -482,7 +482,7 @@ importers:
         specifier: workspace:*
         version: link:../../examples/example-kit
 
-  projects/es-419:
+  projects/es:
     dependencies:
       '@beff/aula':
         specifier: workspace:*

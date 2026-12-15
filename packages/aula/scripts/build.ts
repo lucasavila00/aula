@@ -1,4 +1,5 @@
-// Bundles the public entries of @beff/aula (`.` and `./node`) with aula-engine inlined (Rolldown),
+// Bundles the public entries of @beff/aula (`.`, `./node` and `./vitest`) with aula-engine inlined
+// (Rolldown),
 // and emits one .d.ts for each module, with the declarations of aula-engine in dist/engine/, so
 // the types do not import the private package. Copies the engine wasm and G2P data.
 import { execFileSync } from "node:child_process";
@@ -28,6 +29,7 @@ cpSync(join(ENGINE, "src/generated"), join(ENGINE, "dist/generated"), { recursiv
 const entries = {
   index: join(PACKAGE, "src/index.ts"),
   node: join(PACKAGE, "src/node.ts"),
+  vitest: join(PACKAGE, "src/vitest.ts"),
 };
 
 {
@@ -108,6 +110,7 @@ const LICENSES: Record<string, string> = {
   "fonts-OFL-NunitoSans.txt": "crates/aula-mobject/fonts/OFL.txt",
   "fonts-OFL-JetBrainsMono.txt": "crates/aula-mobject/fonts/OFL-JetBrainsMono.txt",
   "fonts-OFL-NotoSans.txt": "crates/aula-mobject/fonts/OFL-NotoSans.txt",
+  "mathjax-LICENSE.txt": "packages/aula-engine/node_modules/mathjax-full/LICENSE",
 };
 for (const [name, from] of Object.entries(LICENSES)) {
   cpSync(join(ROOT, from), join(DIST, "licenses", name));
@@ -135,6 +138,7 @@ const published = {
   exports: {
     ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
     "./node": { types: "./dist/node.d.ts", default: "./dist/node.js" },
+    "./vitest": { types: "./dist/vitest.d.ts", default: "./dist/vitest.js" },
   },
   engines: pkg.engines,
   publishConfig: { access: "public" },

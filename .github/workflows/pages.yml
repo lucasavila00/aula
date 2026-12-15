@@ -49,14 +49,14 @@ jobs:
       - run: |
           pnpm aula preview projects/en "$RUNNER_TEMP/posters/en" words-and-pictures-together watch-then-ask --video from-request-to-video --no-guides
           pnpm aula preview projects/pt-br "$RUNNER_TEMP/posters/pt-br" words-and-pictures-together --video from-request-to-video --no-guides
-          pnpm aula preview projects/es-419 "$RUNNER_TEMP/posters/es-419" words-and-pictures-together --video from-request-to-video --no-guides
+          pnpm aula preview projects/es "$RUNNER_TEMP/posters/es" words-and-pictures-together --video from-request-to-video --no-guides
         timeout-minutes: 5
       - run: pnpm --filter aula-homepage build "$GITHUB_WORKSPACE/site" "$RUNNER_TEMP/posters"
         timeout-minutes: 1
       - run: |
           pnpm aula site projects/en site/en
           pnpm aula site projects/pt-br site/pt-br
-          pnpm aula site projects/es-419 site/es-419
+          pnpm aula site projects/es site/es
         timeout-minutes: 6
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:

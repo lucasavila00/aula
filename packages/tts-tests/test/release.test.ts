@@ -83,7 +83,7 @@ const CUES: string[] = [
  * with no model run. */
 const CUES_PT: string[] = ["Um pedido, três camadas."];
 
-/** One cue in Latin American Spanish (#1418, with `¿` and `¡`), for the same reason as the
+/** One cue in Spanish (#1418, with `¿` and `¡`), for the same reason as the
  * pt-BR cue above; the forms of its rules are pinned as tokens in `spanish.test.ts` of
  * aula-voice, with no model run. */
 const CUES_ES: string[] = ["¿Por qué espera la jugada? ¡Empieza en la primera palabra de su frase, y no antes!"];
@@ -159,10 +159,10 @@ test(
         full: false,
       },
       {
-        name: "es-419",
+        name: "es",
         files: AULA_VOICE_FILES_ES,
         weights: AULA_VOICE_WEIGHTS_ES,
-        language: "es-419" as const,
+        language: "es" as const,
         cues: CUES_ES,
         phonemize: spanishPhonemizer(new Set(KOKORO_VOCAB.keys()), {}),
         onnxFile: AULA_VOICE_ONNX_ES,

@@ -4,13 +4,12 @@
 # gets them. CI runs it on each pull request (the job `pack` of ci.yml), and publish.yml runs it
 # before `npm publish`, so a defect in a package shows on its pull request.
 # The checks:
-# - the CLI manifest has no development dependencies and names no private package;
+# - no manifest has development dependencies or scripts, or names a private package;
 # - no tarball has tests or TypeScript sources (only declarations), each tarball has its
 #   CHANGELOG.md, and no file breaks the size rule (pack-sizes-check.ts);
 # - the license files and fields: the engine has eSpeak NG (GPL-3.0-or-later) and Skia PathOps,
 #   and the CLI has the page's third-party licenses; the CLI build itself stops when it inlines a
 #   package with no license file (scripts/bundle.ts of aula-cli, from esbuild's metafile);
-# - the manifest of @beff/aula does not name aula-engine;
 # - the CLI from its tarball runs `aula check` and `aula timeline` on an example with its kit, in
 #   an empty folder without the workspace, and `aula --help` in a new folder;
 # - consumer-pack-check.ts: no aula-engine import in the files, the authoring API type-checks and runs,
@@ -41,11 +40,13 @@ for package in aula aula-cli aula-method; do
 done
 ls -l "$out"/*.tgz
 
-# The published CLI manifest has no development dependencies and names no private package.
+# Each published manifest has no development dependencies, no scripts and names no private package.
 # (`set -e` does not stop on a failed `! command`, so the checks use `if`.)
-manifest=$(tar -xOzf "$out/aula-cli.tgz" package/package.json)
-echo "$manifest"
-if grep -E 'devDependencies|"(aula-engine|aula-voice|aula-music|aula-video|aula-site|aula-project|aula-player)"' <<<"$manifest"; then exit 1; fi
+for package in aula aula-cli aula-method; do
+  manifest=$(tar -xOzf "$out/$package.tgz" package/package.json)
+  echo "$manifest"
+  if grep -E '"(devDependencies|scripts)"|"(aula-engine|aula-voice|aula-music|aula-video|aula-site|aula-project|aula-player)"|workspace:' <<<"$manifest"; then exit 1; fi
+done
 
 for package in aula aula-cli aula-method; do
   echo "== $package: $(tar -tzf "$out/$package.tgz" | wc -l) files"
@@ -68,8 +69,6 @@ done
 tar -tzf "$out/aula-cli.tgz" | grep -x 'package/dist/web/site/third-party-licenses.md' > /dev/null
 # The page's notices of the engine are the files of dist/licenses/ (web/shared.json).
 grep -F '"web/site/third-party-licenses/espeak-ng-COPYING.txt": "licenses/espeak-ng-COPYING.txt"' <(tar -xOzf "$out/aula-cli.tgz" package/dist/web/shared.json) > /dev/null
-# Public @beff/aula does not name the private core.
-if tar -xOzf "$out/aula.tgz" package/package.json | grep aula-engine; then exit 1; fi
 
 # The CLI from its tarball, in an empty folder: an example with its kit. The kit is a plain
 # folder here: its workspace dependency comes from the install.

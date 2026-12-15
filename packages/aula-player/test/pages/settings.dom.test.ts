@@ -521,10 +521,10 @@ test("a pt-BR video lists aula-voice and the Phonon 40M voices, each marked non-
   expect(voiceRow("Davi (male, non-commercial)").dataset["voice"]).toBe("phonon/davi");
 });
 
-test("an es-419 video lists aula-voice and the Phonon 40M es voices, Latin America first, each marked non-commercial (#1440)", async () => {
+test("an es video lists aula-voice and the Phonon 40M es voices, Latin America first, each marked non-commercial (#1440)", async () => {
   const { page } = await settingsPage(memory());
   shown(() => {
-    page.send({ type: "video", name: "es", theme: { ...maeveTheme, narrator: "aula/aula", language: "es-419" } });
+    page.send({ type: "video", name: "es", theme: { ...maeveTheme, narrator: "aula/aula", language: "es" } });
   });
   const list = dialog("voices").querySelector(".voices-list");
   if (list == null) throw new Error("the dialog has no list");

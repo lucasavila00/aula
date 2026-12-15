@@ -14,7 +14,7 @@ import {
 import { NARRATORS } from "../src/narrators.ts";
 
 test("each declared language has a registry row, and the default is one of them", () => {
-  expect(Object.keys(NARRATION_LANGUAGES).toSorted()).toEqual(["en", "es-419", "pt-BR"]);
+  expect(Object.keys(NARRATION_LANGUAGES).toSorted()).toEqual(["en", "es", "pt-BR"]);
   expect(NARRATION_LANGUAGES[DEFAULT_NARRATION_LANGUAGE]).toBeDefined();
   for (const language of Object.keys(NARRATION_LANGUAGES).filter(isNarrationLanguage)) {
     expect(NARRATION_LANGUAGES[language].voiceLanguages.length).toBeGreaterThan(0);
@@ -22,7 +22,7 @@ test("each declared language has a registry row, and the default is one of them"
   // English has the ambiguous list; the localized languages have none (#1462).
   expect(NARRATION_LANGUAGES.en.ambiguousList).toBe(true);
   expect(NARRATION_LANGUAGES["pt-BR"].ambiguousList).toBe(false);
-  expect(NARRATION_LANGUAGES["es-419"].ambiguousList).toBe(false);
+  expect(NARRATION_LANGUAGES["es"].ambiguousList).toBe(false);
 });
 
 test("every Phonon voice's locale is a row of the language it speaks", () => {
@@ -47,10 +47,10 @@ test("aula/aula speaks every declared language; each Phonon voice speaks only it
       .filter((language) => speaks(voice, language));
     expect(speaking).toHaveLength(1);
   }
-  // The 25 Phonon 40M es voices speak es-419 (#1440), with aula/aula.
-  expect(voices.filter((voice) => speaks(voice, "es-419"))).toHaveLength(26);
-  expect(voices.filter((voice) => speaks(voice, "es-419"))).toContain("phonon/rebeca");
-  expect(voices.filter((voice) => speaks(voice, "es-419"))).not.toContain("phonon/debora");
+  // The 25 Phonon 40M es voices speak es (#1440), with aula/aula.
+  expect(voices.filter((voice) => speaks(voice, "es"))).toHaveLength(26);
+  expect(voices.filter((voice) => speaks(voice, "es"))).toContain("phonon/rebeca");
+  expect(voices.filter((voice) => speaks(voice, "es"))).not.toContain("phonon/debora");
   expect(voices.filter((voice) => speaks(voice, "pt-BR"))).toContain("aula/aula");
   expect(voices.filter((voice) => speaks(voice, "pt-BR"))).not.toContain("phonon/hugh");
 });
@@ -58,7 +58,7 @@ test("aula/aula speaks every declared language; each Phonon voice speaks only it
 test("the guard accepts the declared tags and nothing else", () => {
   expect(isNarrationLanguage("en")).toBe(true);
   expect(isNarrationLanguage("pt-BR")).toBe(true);
-  expect(isNarrationLanguage("es-419")).toBe(true);
+  expect(isNarrationLanguage("es")).toBe(true);
   expect(isNarrationLanguage("fr")).toBe(false);
   expect(isNarrationLanguage("en-GB")).toBe(false);
   expect(isNarrationLanguage("")).toBe(false);

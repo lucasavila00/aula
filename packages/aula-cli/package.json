@@ -32,8 +32,8 @@
     "build:parsers": "beff -p beff.json",
     "build": "pnpm --filter aula-player build && node scripts/bundle.ts",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo",
-    "prepack": "node scripts/prepack.ts",
-    "postpack": "node scripts/postpack.ts"
+    "prepack": "node ../dev-scripts/prepack.ts",
+    "postpack": "node ../dev-scripts/postpack.ts"
   },
   "devDependencies": {
     "@beff/aula": "workspace:*",

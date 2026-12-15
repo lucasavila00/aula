@@ -5,7 +5,7 @@ import { uiStrings } from "aula-site";
 import { markup } from "../../../aula-player/src/markup.ts";
 
 export interface PlayerFrameProps {
-  /** The language of the root: `en`, `pt-BR` or `es-419`. */
+  /** The language of the root: `en`, `pt-BR` or `es`. */
   language: string;
 }
 

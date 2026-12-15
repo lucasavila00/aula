@@ -29,7 +29,7 @@ pub(crate) fn word_count(plain: &str) -> usize {
 /// number counts as the words eSpeak NG reads for it (the runs with a sound in its phonemes),
 /// each other token as one word. `plain` has the rules of the lexicon of its language said as
 /// words already. `g2p` reads the number with the voice of its language (`espeak_g2p` for pt-BR,
-/// `espeak_g2p_es` for es-419): the caller passes the front end's function as data, so no branch
+/// `espeak_g2p_es` for es): the caller passes the front end's function as data, so no branch
 /// on the language lives here.
 fn word_count_espeak(
     plain: &str,
@@ -113,7 +113,7 @@ pub(crate) fn too_long_pt(
     too_long_espeak(words, plain, espeak, aula_voice_g2p::espeak::espeak_g2p)
 }
 
-/// [`too_long_espeak`] for an `es-419` cue.
+/// [`too_long_espeak`] for an `es` cue.
 pub(crate) fn too_long_es(
     words: &[&str],
     plain: &[String],
