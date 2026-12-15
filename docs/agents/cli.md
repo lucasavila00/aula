@@ -73,7 +73,7 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 
 ## export
 
-- Export only after the person approved the video in `aula web`.
+- Export when the person asks for a file, or as the watch gate when the person cannot open an address of your machine (Claude chat, a cloud session). Then export again after each change.
 - It runs `check` first. An error or an open move stops it.
 - It narrates the video in the run, with `--voice` or the narrator of the theme.
 - The captions go into the MP4 as a soft subtitle track. `--srt` also writes them to a file.
