@@ -3,11 +3,13 @@
 use aula_diagnostic as d;
 use aula_stage::narration as n;
 use aula_stage::text as t;
+use aula_stage::timeline as tl;
 
 use crate::bindings::aula::engine::types::{
     ChapterText, Diagnostic, Embed, EmbedKind, Frame, Location, Move, Note, ParagraphText,
     Providers, Related, Say, Severity,
 };
+use crate::bindings::exports::aula::engine::engine as w;
 use crate::bindings::exports::aula::engine::engine::{
     ArrowFact, Narration, NarrationCue, NarrationSentence, NarrationWord, PictureFact,
     Rect as BoxRecord, RegionFact, StageFacts, TextFact,
@@ -416,5 +418,129 @@ pub(crate) fn engine_pace(
         shot_seconds: x.shot_seconds,
         waits: x.waits as usize,
         wait_seconds: x.wait_seconds,
+    }
+}
+
+/// The WIT form of a chapter timeline.
+pub(crate) fn timeline_record(x: tl::ChapterTimeline) -> w::ChapterTimeline {
+    let u = |v: i64| v as u32;
+    w::ChapterTimeline {
+        sample_rate: x.clock.rate,
+        samples: u(x.samples),
+        frames: u(x.frames),
+        narration: narration_record(x.narration),
+        cues: x
+            .cues
+            .into_iter()
+            .map(|c| w::CuePlace {
+                at: u(c.at),
+                samples: u(c.samples),
+                pieces: c
+                    .pieces
+                    .iter()
+                    .map(|p| w::Piece { from: u(p.from), at: u(p.at), samples: u(p.samples) })
+                    .collect(),
+            })
+            .collect(),
+        clips: x
+            .clips
+            .into_iter()
+            .map(|c| w::Clip {
+                path: c.path,
+                image: c.image,
+                kind: kind(c.kind),
+                at: u(c.at),
+                samples: u(c.samples),
+                frame: u(c.frame),
+                frames: u(c.frames),
+                seconds: c.seconds,
+            })
+            .collect(),
+        moves: x.moves.into_iter().map(u).collect(),
+    }
+}
+
+/// The engine's form of a WIT chapter timeline.
+pub(crate) fn timeline(x: w::ChapterTimeline) -> tl::ChapterTimeline {
+    let i = i64::from;
+    tl::ChapterTimeline {
+        clock: aula_stage::Clock { rate: x.sample_rate, fps: aula_stage::chapter::FPS },
+        samples: i(x.samples),
+        frames: i(x.frames),
+        narration: narration(x.narration),
+        cues: x
+            .cues
+            .into_iter()
+            .map(|c| tl::CuePlace {
+                at: i(c.at),
+                samples: i(c.samples),
+                pieces: c
+                    .pieces
+                    .iter()
+                    .map(|p| tl::Piece { from: i(p.from), at: i(p.at), samples: i(p.samples) })
+                    .collect(),
+            })
+            .collect(),
+        clips: x
+            .clips
+            .into_iter()
+            .map(|c| tl::Clip {
+                path: c.path,
+                image: c.image,
+                kind: engine_kind(c.kind),
+                at: i(c.at),
+                samples: i(c.samples),
+                frame: i(c.frame),
+                frames: i(c.frames),
+                seconds: c.seconds,
+            })
+            .collect(),
+        moves: x.moves.into_iter().map(i).collect(),
+    }
+}
+
+/// The WIT form of a time.
+pub(crate) fn time(x: tl::Time) -> w::Time {
+    w::Time { sample: x.sample as u32, seconds: x.seconds }
+}
+
+/// The WIT form of a video timeline.
+pub(crate) fn video_record(x: tl::Video) -> w::TimedVideo {
+    w::TimedVideo {
+        sample_rate: x.clock.rate,
+        end: time(x.end),
+        chapters: x
+            .chapters
+            .into_iter()
+            .map(|c| w::VideoChapter {
+                start: time(c.start),
+                end: time(c.end),
+                frames: c.frames.into_iter().map(|f| f as u32).collect(),
+                cues: c
+                    .cues
+                    .into_iter()
+                    .map(|(start, end)| w::VideoCue { start: time(start), end: time(end) })
+                    .collect(),
+                clips: c
+                    .clips
+                    .into_iter()
+                    .map(|v| w::VideoClip {
+                        path: v.path,
+                        image: v.image,
+                        kind: kind(v.kind),
+                        start: time(v.start),
+                        end: time(v.end),
+                    })
+                    .collect(),
+            })
+            .collect(),
+    }
+}
+
+/// The engine's form of a WIT timed chapter.
+pub(crate) fn timed(x: w::TimedChapter) -> tl::Timed {
+    match x {
+        w::TimedChapter::Drawn(t) => tl::Timed::Drawn(timeline(t)),
+        w::TimedChapter::Estimate(n) => tl::Timed::Estimate(narration(n)),
     }
 }

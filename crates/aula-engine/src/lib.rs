@@ -495,13 +495,35 @@ impl Guest for Component {
             )
         })
     }
-    fn delay_narration(
-        narration: bindings::exports::aula::engine::engine::Narration,
-        waits: Vec<bindings::exports::aula::engine::engine::NarrationWait>,
-    ) -> bindings::exports::aula::engine::engine::Narration {
-        let waits: Vec<(i64, i64)> =
-            waits.iter().map(|w| (i64::from(w.sample), i64::from(w.samples))).collect();
-        convert::narration_record(convert::narration(narration).delayed(&waits))
+    fn pace_cue(
+        cue: bindings::exports::aula::engine::engine::ScriptCue,
+        sentences: Vec<bindings::exports::aula::engine::engine::SentenceSound>,
+        sample_rate: f64,
+    ) -> bindings::exports::aula::engine::engine::SpokenCue {
+        text::pace_cue(cue, sentences, sample_rate)
+    }
+    fn pace_speech(
+        cue: bindings::exports::aula::engine::engine::ScriptCue,
+        audio: Vec<Vec<f32>>,
+        words: Option<Vec<Vec<u32>>>,
+        sample_rate: f64,
+    ) -> Result<bindings::exports::aula::engine::engine::Speech, Diagnostic> {
+        text::pace_speech(cue, audio, words, sample_rate)
+    }
+    fn video_timeline(
+        chapters: Vec<bindings::exports::aula::engine::engine::TimedChapter>,
+        fps: f64,
+    ) -> bindings::exports::aula::engine::engine::TimedVideo {
+        let chapters: Vec<_> = chapters.into_iter().map(convert::timed).collect();
+        convert::video_record(aula_stage::timeline::video(&chapters, fps))
+    }
+    fn sound_start(start: u32, sample_rate: f64, sound_rate: u32, speed: f64) -> u32 {
+        aula_stage::timeline::sound_start(
+            i64::from(start),
+            sample_rate,
+            f64::from(sound_rate),
+            speed,
+        ) as u32
     }
     fn shape_text(
         content: String,

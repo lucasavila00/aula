@@ -7,8 +7,8 @@ use aula_script::storyboard;
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Note};
 use crate::bindings::exports::aula::engine::engine::{
-    CueKind, ItemClip, ItemKind, LexiconEntry, Narration, SayPart, ScriptCue, SpokenCue,
-    TimelineEntry, UnclearKind, UnclearWord,
+    CueKind, ItemClip, ItemKind, LexiconEntry, Narration, SayPart, ScriptCue, SentenceSound,
+    Speech, SpokenCue, TimelineEntry, UnclearKind, UnclearWord,
 };
 use crate::convert::{chapter_text, diagnostic, narration_record};
 fn texts(t: Vec<ChapterText>) -> Vec<aula_stage::ChapterText> {
@@ -428,15 +428,7 @@ pub(crate) fn chapter_narration(
         ));
     }
     let lines: Vec<narration::Line> = cues.into_iter().map(line).collect();
-    let spoken: Vec<narration::Spoken> = spoken
-        .into_iter()
-        .map(|s| narration::Spoken {
-            samples: s.samples.into(),
-            starts: s.starts,
-            words: s.words.map(|n| n as usize),
-            sentences: s.sentences,
-        })
-        .collect();
+    let spoken: Vec<narration::Spoken> = spoken.into_iter().map(spoken_cue).collect();
     narration::narration(&lines, &spoken, sample_rate)
         .map(narration_record)
         .map_err(|message| crate::convert::err_code(message, None, "narration-error"))
@@ -791,6 +783,64 @@ pub(crate) fn unclear_words_from(
         }
     }
     Ok(out)
+}
+
+/// Samples of a list from WIT.
+fn samples(x: Vec<u32>) -> Vec<i64> {
+    x.into_iter().map(i64::from).collect()
+}
+
+/// The engine's form of a spoken cue.
+fn spoken_cue(s: SpokenCue) -> narration::Spoken {
+    narration::Spoken {
+        samples: s.samples.into(),
+        words: s.words.map(samples),
+        sentences: s.sentences.map(samples),
+        sounds: s.sounds.map(samples),
+        spoken: s.spoken.map(|n| n as usize),
+    }
+}
+
+/// The WIT form of a spoken cue.
+fn spoken_record(s: narration::Spoken) -> SpokenCue {
+    let u = |x: Vec<i64>| x.into_iter().map(|v| v as u32).collect();
+    SpokenCue {
+        samples: s.samples as u32,
+        words: s.words.map(u),
+        sentences: s.sentences.map(u),
+        sounds: s.sounds.map(u),
+        spoken: s.spoken.map(|n| n as u32),
+    }
+}
+
+/// The predicted clock of a cue from the sound of each sentence.
+pub(crate) fn pace_cue(
+    cue: ScriptCue,
+    sentences: Vec<SentenceSound>,
+    sample_rate: f64,
+) -> SpokenCue {
+    let sentences: Vec<aula_script::pace::SentenceSound> = sentences
+        .into_iter()
+        .map(|s| aula_script::pace::SentenceSound {
+            start: s.start.into(),
+            end: s.end.into(),
+            words: s.words.map(samples),
+        })
+        .collect();
+    spoken_record(aula_script::pace::pace_cue(&line(cue), &sentences, sample_rate))
+}
+
+/// The speech of a cue from the audio of each sentence.
+pub(crate) fn pace_speech(
+    cue: ScriptCue,
+    audio: Vec<Vec<f32>>,
+    words: Option<Vec<Vec<u32>>>,
+    sample_rate: f64,
+) -> Result<Speech, Diagnostic> {
+    let words: Option<Vec<Vec<i64>>> = words.map(|w| w.into_iter().map(samples).collect());
+    aula_script::pace::pace_speech(&line(cue), &audio, words.as_deref(), sample_rate)
+        .map(|(samples, clock)| Speech { samples, clock: spoken_record(clock) })
+        .map_err(|message| crate::convert::err_code(message, None, "speech-no-sound"))
 }
 
 #[cfg(test)]
