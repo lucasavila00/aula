@@ -261,7 +261,7 @@ async function main(argv: readonly string[]): Promise<number> {
 /** The one video of a command: the video of the root `root`, or `--video <id>` of its series,
  * resolved for the run's `--voice` and `--notice` (#1461). */
 async function pickVideo(args: Args, command: string, root: string): Promise<ResolvedVideo> {
-  const { isAulaSeries, recommendedVoice, resolveVideos } = await import("@beff/aula");
+  const { isAulaVideo, recommendedVoice, resolveVideos } = await import("@beff/aula");
   const { oneVideo } = await import("aula-project");
   const { inputsOf } = await import("aula-project/node");
   const loaded = await loadEntry(capabilities, cwd, root);
@@ -272,7 +272,7 @@ async function pickVideo(args: Args, command: string, root: string): Promise<Res
   return oneVideo(videos, {
     command,
     entry: relative(cwd, loaded.file),
-    series: isAulaSeries(loaded.entry),
+    series: !isAulaVideo(loaded.entry),
     video: video == null ? undefined : String(video),
     includeDrafts: args.flags.has("--include-drafts"),
   });

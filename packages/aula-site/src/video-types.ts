@@ -4,7 +4,7 @@
 import type { Capability } from "@beff/diy";
 
 import type { Either, Diagnostic, ScriptCue } from "aula-engine";
-import type { NarrationLanguage, SeriesSection, Theme, Voice } from "@beff/aula";
+import type { NarrationLanguage, Theme, Voice } from "@beff/aula";
 import type { ViewName } from "./views.ts";
 import type { CaptionText, Speech, Subtitle } from "aula-voice";
 import type { MusicMix, StemFile } from "aula-music";
@@ -14,10 +14,33 @@ export interface Video {
   /** Its id (`AulaVideo({ id })`): its URL. */
   id: string;
   title: string;
-  /** The nested series that hold it, from the root down: the headings of its sections. */
-  sections: SeriesSection[];
+  /** The text of its first paragraph: the list of its series page and its Open Graph text show
+   * it. Null when it has none. */
+  description: string | null | undefined;
+  /** The count of its chapters, the title card not included. */
+  chapters: number;
   /** Its views (`viewsOf`): the player, and each other view (`VIEWS`) that its theme leaves on. */
   views: ViewName[];
+}
+
+/** One series the page lists: a playlist of videos, in order. */
+export interface Series {
+  /** Its id (`AulaSeries({ id })`): the URL of its page in a library. */
+  id: string;
+  title: string;
+  description: string | null | undefined;
+  videos: Video[];
+}
+
+/** What a site lists: the kind of its root, its title and description, and its series. A series
+ * with no listed video (each a draft) is not in it. */
+export interface Listing {
+  /** What the entry module exports: a library (the root is the landing page), a series (the root
+   * is its page) or a video (the root is its player). */
+  root: "library" | "series" | "video";
+  title: string;
+  description: string | null | undefined;
+  series: Series[];
 }
 
 /** One chapter of the player's timeline: the title card or a chapter. */
@@ -199,10 +222,10 @@ export interface BuildWatcher {
 
 /** The build of the workspace's videos, which runs while a video plays. */
 export interface BuildLike {
-  /** The videos to list; a Left has the diagnostics of the workspace's code. It loads the
+  /** What the site lists; a Left has the diagnostics of the workspace's code. It loads the
    * projects from the files: call it each time the set of files changes. The builds use this load
    * until an edit. */
-  list(): Promise<Either<Diagnostic[], Video[]>>;
+  list(): Promise<Either<Diagnostic[], Listing>>;
   /** Builds `name`, and gives its state to `watcher` until the next watch, also after the build
    * ends: after an edit, the build draws the chapters again and speaks the changed cues. The build
    * keeps one video: the build of another video stops after its request in progress, and its

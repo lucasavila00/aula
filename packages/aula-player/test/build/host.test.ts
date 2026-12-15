@@ -32,7 +32,7 @@ const BUNDLE: WorkspaceBundle = {
 };
 
 describe("buildHost", () => {
-  test("a prebuilt bundle: the engine loads, then the project, and the list has its videos", async () => {
+  test("a prebuilt bundle: the engine loads, then the project, and the list has its root video in a series of one", async () => {
     const stages: string[] = [];
     const listed = Promise.withResolvers<Extract<FromBuild, { kind: "listed" }>>();
     const send = buildHost({
@@ -74,7 +74,21 @@ describe("buildHost", () => {
     expect(stages).toEqual(["engine", "project"]);
     expect(result.videos).toEqual({
       _tag: "Right",
-      right: [{ id: "demo", title: "Demo", sections: [], views: ["video", "article", "slides"] }],
+      right: {
+        root: "video",
+        title: "Demo",
+        description: null,
+        series: [
+          {
+            id: "demo",
+            title: "Demo",
+            description: null,
+            videos: [
+              { id: "demo", title: "Demo", description: null, chapters: 0, views: ["video", "article", "slides"] },
+            ],
+          },
+        ],
+      },
     });
   });
 
@@ -104,7 +118,10 @@ describe("buildHost", () => {
 
     send({ kind: "list", id: 2 });
     const result = await listed.promise;
-    expect(result.videos).toEqual({ _tag: "Right", right: [] });
+    expect(result.videos).toEqual({
+      _tag: "Right",
+      right: { root: "series", title: "", description: null, series: [] },
+    });
   });
 
   test("timing warnings are omitted from the page state message", async () => {

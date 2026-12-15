@@ -75,7 +75,7 @@ test.beforeAll(async ({ browser }) => {
     await weightsHeld.promise;
     await route.continue();
   });
-  await page.goto("/");
+  await page.goto("/two-columns/");
 });
 
 test.afterAll(async () => {
@@ -176,9 +176,9 @@ test("an error thrown in a build step stops the app with the error screen and it
     await engine.promise;
     await route.continue();
   });
-  await other.goto("/");
+  await other.goto("/two-columns/");
   // With no `postMessage` on the ports, the build worker's code throws. The page builds the first
-  // video when it opens: its first cue throws, with no click.
+  // video of its URL when it opens: its first cue throws, with no click.
   // The build and the render start when the page opens.
   await expect.poll(() => changed.length, { timeout: 60_000 }).toBe(2);
   await Promise.all(changed);

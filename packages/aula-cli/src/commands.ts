@@ -17,7 +17,7 @@ import { Capabilities } from "@beff/diy";
 
 import {
   DEFAULT_VOICE,
-  isAulaSeries,
+  isAulaVideo,
   m,
   noticeBand,
   noticeText,
@@ -355,7 +355,7 @@ export async function checkRoot(
               {
                 command: "check",
                 entry: path.relative(cwd, root.file),
-                series: isAulaSeries(root.entry),
+                series: !isAulaVideo(root.entry),
                 video: videoId,
                 includeDrafts,
               },

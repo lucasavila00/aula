@@ -143,3 +143,15 @@ export function pictureGroups(window: readonly [number, number], stills: readonl
     { folder: "motion", cols: 4, rows: 4, tiles: motion },
   ];
 }
+
+/** The poster of a video (#1642), `<video>/poster.png`: the last frame of chapter 1, the first
+ * chapter after the title card (a title card would repeat the title under the poster, and every
+ * poster would look the same), at `width`×`height`. A video with only its title card has the last
+ * frame of the title card. The picture is drawn on the predicted clock, as `preview` draws. */
+export const POSTER = { file: "poster.png", width: 640, height: 360 } as const;
+
+/** The chapter of the poster of a video with `chapters` chapters (the title card not included). */
+export const posterChapter = (chapters: number): number => (chapters > 0 ? 1 : 0);
+
+/** The frame of the poster in a chapter of `frames` frames: its last frame. */
+export const posterFrame = (frames: number): number => Math.max(frames - 1, 0);

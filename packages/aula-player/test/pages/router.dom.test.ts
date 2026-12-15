@@ -1,7 +1,8 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, expect, test } from "vitest";
 
-import { appPages, VIEWS, type Video } from "aula-site";
+import { appPages, VIEWS } from "aula-site";
+import { library, series, seriesListing, video } from "../fixtures/listing.ts";
 import { type LoadedText, openPage, shown as showSync, type TestPage } from "../fixtures/page.ts";
 import { placeOf, type ScrollPlatform, siteRouter } from "../../src/pages/router.ts";
 
@@ -16,11 +17,14 @@ async function at(path: string) {
   return router;
 }
 
-test("each URL form of a site is its place: the list, the player of a video and its article; index.html is its folder", async () => {
+test("each URL form of a site is its place: the root, the page of a series, the player of a video and its article; index.html is its folder", async () => {
   const forms: [string, string, ReturnType<typeof placeOf>][] = [
     ["/videos/", "/videos/", { video: null, view: "video", hash: "" }],
     ["/videos/index.html", "/videos/", { video: null, view: "video", hash: "" }],
     ["/videos/intro/", "/videos/intro/", { video: "intro", view: "video", hash: "" }],
+    // The page of a series of a library is the route of the player of an id: the list of the site
+    // tells that it is a series (`useListPage` of library.tsx).
+    ["/videos/basics/", "/videos/basics/", { video: "basics", view: "video", hash: "" }],
     ["/videos/intro/index.html", "/videos/intro/", { video: "intro", view: "video", hash: "" }],
     ["/videos/intro/article/", "/videos/intro/article/", { video: "intro", view: "article", hash: "" }],
     ["/videos/intro/article/index.html", "/videos/intro/article/", { video: "intro", view: "article", hash: "" }],
@@ -60,10 +64,10 @@ const LOADED: LoadedText = {
   paragraphs: [[], ["A dot appears.", "It moves."], ["Two dots."]],
 };
 
-const VIDEOS: Video[] = [
-  { id: "intro", title: "Intro", sections: [], views: ["video", "article"] },
-  { id: "rates", title: "Rates", sections: [], views: ["video"] },
-];
+const COURSE = seriesListing("Course", [
+  video("intro", "Intro", ["video", "article"]),
+  video("rates", "Rates", ["video"]),
+]);
 
 /** A fake window for keeping a restored scroll (`ScrollPlatform`): the page's scroll, its
  * size and its frames are the test's to move, as a browser moves them — a scroll clamped to
@@ -161,7 +165,7 @@ async function articleOn(fake: ReturnType<typeof fakePlatform>): Promise<TestPag
   const page = await openPage("intro/article/", { intro: LOADED }, undefined, [], "en", fake.platform);
   showSync(() => {
     page.page.siteTitle("Course");
-    page.page.videos(VIDEOS);
+    page.page.videos(COURSE);
     page.page.pick("intro");
     page.page.chapters(
       LOADED.titles.map((title, index) => ({ title, start: index })),
@@ -325,18 +329,20 @@ test("a reload of the entry being restored (#1481) does not overwrite its scroll
   expect(fake.y).toBe(354);
 });
 
-test("each page of the app on a site (`appPages`, the paths that aula site writes) shows its video and its view; a path below a view is not found", async () => {
-  const videos = [
-    { id: "intro", views: ["video", "article"] as const },
-    { id: "rates", views: ["video"] as const },
-  ].map((video) => ({ ...video, views: [...video.views] }));
-  for (const page of appPages(videos)) {
+test("each page of the app on a site (`appPages`, the paths that aula site writes) shows its video and its view, the page of a series its id; a path below a view is not found", async () => {
+  const videos = [video("intro", "Intro", ["video", "article"]), video("rates", "Rates", ["video"])];
+  const listing = library("Course", [series("basics", "Basics", videos)]);
+  const pages = appPages(listing);
+  expect(pages.map((page) => page.path)).toEqual(["", "basics/", "intro/", "intro/article/", "rates/"]);
+  for (const page of pages) {
     const router = await at(`${ROOT.pathname}${page.path}`);
-    expect([page.path, placeOf(router)]).toEqual([page.path, { video: page.video, view: page.view, hash: "" }]);
+    // The page of a series has no video: its route has its id.
+    const id = page.video ?? (page.path === "" ? null : page.path.slice(0, -1));
+    expect([page.path, placeOf(router)]).toEqual([page.path, { video: id, view: page.view, hash: "" }]);
   }
-  for (const video of videos)
+  for (const one of videos)
     for (const view of VIEWS) {
-      const router = await at(`${ROOT.pathname}${video.id}/${view.path}x/`);
+      const router = await at(`${ROOT.pathname}${one.id}/${view.path}x/`);
       expect(() => placeOf(router)).toThrow(/no view/);
     }
 });

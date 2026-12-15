@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 
-import type { Video } from "aula-site";
+import type { Listing, Video } from "aula-site";
+import { seriesListing, video } from "../fixtures/listing.ts";
 import { type LoadedText, openPage, shown, type TestPage } from "../fixtures/page.ts";
 import { appRouter } from "../../src/pages/router.ts";
 import type { Moment } from "../../src/player.ts";
@@ -22,9 +23,15 @@ const LOADED: LoadedText = {
 };
 
 const VIDEOS: Video[] = [
-  { id: "intro", title: "Intro", sections: [], views: ["video", "article"] },
-  { id: "rates", title: "Rates", sections: [], views: ["video"] },
+  video("intro", "Intro", ["video", "article"]),
+  video("rates", "Rates", ["video"], { chapters: 1 }),
 ];
+
+/** A root series "Course" with the two videos. */
+const COURSE = seriesListing("Course", VIDEOS);
+
+/** A root video: intro alone. */
+const ROOT_VIDEO: Listing = { ...seriesListing("Intro", [VIDEOS[0] ?? video("intro", "Intro", [])]), root: "video" };
 
 /** The page at the article of intro, with the list of videos, intro chosen and loaded (its
  * timeline and its paragraphs, as the build gives them). */
@@ -32,7 +39,7 @@ async function article(): Promise<TestPage> {
   const page = await openPage("intro/article/", { intro: LOADED }, undefined, [], "en");
   shown(() => {
     page.page.siteTitle("Course");
-    page.page.videos(VIDEOS);
+    page.page.videos(COURSE);
     page.page.pick("intro");
     page.page.chapters(
       LOADED.titles.map((title, at) => ({ title, start: at })),
@@ -64,7 +71,7 @@ test("the article waits for the loaded video (#1283): no text, and the splash st
   open = await openPage("intro/article/", { intro: LOADED }, undefined, [], "en");
   shown(() => {
     open?.page.siteTitle("Course");
-    open?.page.videos(VIDEOS);
+    open?.page.videos(COURSE);
     open?.page.pick("intro");
   });
   expect(document.querySelector("main article")).toBeNull();
@@ -167,9 +174,10 @@ test("the notice of the video (#1319, #1345) is in the title block, under the ti
 test("the side column of the article: the title as a p, the switch with Article open and MD, the playlist box, and the chapters as links to their sections", async () => {
   open = await article();
   const side = document.querySelector("main > .side");
-  // The order of the side column (#1393): the playlist box first, then the title block, the
-  // errors, then the list of the chapters of the article.
+  // The order of the side column (#1393, #1642): the link "All videos" (in its box), the playlist
+  // box, then the title block, the errors, then the list of the chapters of the article.
   expect([...(side?.children ?? [])].map((child) => child.className.split(" ")[0])).toEqual([
+    "flex",
     "playlist",
     "title-block",
     "error",
@@ -201,26 +209,27 @@ test("the side column of the article: the title as a p, the switch with Article 
   // In the list of videos, a row is a link to the same view of its video, else to its player; the
   // row of this page is current.
   expect(links('ol[aria-label="Videos"] a.row')).toEqual([
-    ["1.Introintro", "/site/intro/article/", "page"],
-    ["2.Ratesrates", "/site/rates/", null],
+    ["1.Intro2 chapters", "/site/intro/article/", "page"],
+    ["2.Rates1 chapter", "/site/rates/", null],
   ]);
   // No section in the URL: no chapter row is current.
   expect(document.querySelectorAll("ol.chapters [aria-current]")).toHaveLength(0);
 });
 
-test("the side column order (#1393): the playlist box first, then the title block, the errors, then the tab bar and the panel", async () => {
+test("the side column order (#1393): the link All videos, the playlist box, then the title block, the errors, then the tab bar and the panel", async () => {
   open = await openPage("intro/", { intro: LOADED }, undefined, [], "en");
   shown(() => {
     open?.page.siteTitle("Course");
-    open?.page.videos(VIDEOS);
+    open?.page.videos(COURSE);
     open?.page.pick("intro");
     open?.page.chapters(
       LOADED.titles.map((title, at) => ({ title, start: at })),
       LOADED.titles.length,
     );
   });
-  const parts = ["playlist", "title-block", "error", "tabs", "panel", "panel"];
+  const parts = ["flex", "playlist", "title-block", "error", "tabs", "panel", "panel"];
   expect(sideOrder()).toEqual(parts);
+  expect(document.querySelector(".side > :first-child > a.all-videos")?.getAttribute("href")).toBe("/site/");
   expect(document.querySelector(".side .playlist .series-name")?.textContent).toBe("Course");
   expect(document.querySelector(".side .title-block > h1.video-title")?.textContent).toBe("1. Intro");
   // The errors keep their place, after the title block, when one shows.
@@ -232,27 +241,12 @@ test("the side column order (#1393): the playlist box first, then the title bloc
   expect(sideOrder()).toEqual(parts);
 });
 
-test("at the site root, the player of the first video shows, and its Video segment is the current one: it links to the root", async () => {
-  open = await openPage("", {}, undefined, [], "en");
-  shown(() => {
-    open?.page.siteTitle("Course");
-    open?.page.videos(VIDEOS);
-    open?.page.pick("intro");
-  });
-  expect(resolvedLinks(links('.title-block nav[aria-label="Views"] a'), "https://host.example/site/")).toEqual([
-    ["Video", "/site/", "page"],
-    ["Article", "/site/intro/article/", null],
-    ["MD", "/site/intro/index.md", null],
-  ]);
-  expect(document.querySelector(".title-block > h1.video-title")?.textContent).toBe("1. Intro");
-});
-
 test("opened at the root with no `<base>`, a move to the article in the app keeps each link of the switch resolving to its page (the MD one to its file)", async () => {
   open = await openPage("", { intro: LOADED }, undefined, [], "en");
   const { router } = open;
   shown(() => {
     open?.page.siteTitle("Course");
-    open?.page.videos(VIDEOS);
+    open?.page.videos(ROOT_VIDEO);
     open?.page.pick("intro");
     open?.page.chapters(
       LOADED.titles.map((title, at) => ({ title, start: at })),
@@ -468,14 +462,11 @@ test("the Transcript panel follows the block at the position (useReveal, #1554),
 test("the list of the playlist box opens on the chosen video (useReveal, #1554)", async () => {
   open = await openPage("intro/", {}, undefined, [], "en");
   const { page } = open;
-  const many: Video[] = Array.from({ length: 8 }, (_, index) => ({
-    id: `video-${String(index)}`,
-    title: `Video ${String(index)}`,
-    sections: [],
-    views: ["video"],
-  }));
+  const many: Video[] = Array.from({ length: 8 }, (_, index) =>
+    video(`video-${String(index)}`, `Video ${String(index)}`, ["video"]),
+  );
   shown(() => {
-    page.videos(many);
+    page.videos(seriesListing("Course", many));
     page.pick("video-5");
   });
   const list = element("#panel-videos");

@@ -1,5 +1,7 @@
 // aula-site: the data of a site (the site bundle, the page titles, the media types), the views of
 // a video (markdown, slides), the UI strings of the player and the splash.
+export { chapterCount, listedVideos, nextOf, nextSeries, shownAt, titleOf } from "./library.ts";
+export type { Shown } from "./library.ts";
 export { llmsTxt, paragraphText, videoMarkdown } from "./markdown.ts";
 export { contentType, pageTitle } from "./site.ts";
 export type { SiteBundle, SiteBundleJson } from "./site.ts";
@@ -27,11 +29,13 @@ export type {
   BuildWatcher,
   BuiltChapter,
   Cue,
+  Listing,
   MusicCapability,
   MusicLike,
   Pauses,
   Place,
   PlayerTheme,
+  Series,
   TimelineChapter,
   Tuning,
   Video,
@@ -45,8 +49,8 @@ export {
   chapterNumber,
   escapeHtml,
   markdownHref,
-  nextOf,
-  titleOf,
+  seriesHref,
+  videoFileHref,
   viewLabel,
   viewOf,
   viewTitle,

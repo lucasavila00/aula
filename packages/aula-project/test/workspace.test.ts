@@ -10,6 +10,7 @@ import { describe, expect, test } from "vitest";
 import {
   AulaChapter,
   AulaVideo,
+  AulaLibrary,
   AulaSeries,
   m,
   paragraph,
@@ -123,10 +124,11 @@ describe("loadBuiltVideos", () => {
           return Promise.resolve({
             url: "blob:test",
             exports: rooted(
-              AulaSeries({
+              AulaLibrary({
                 id: "course",
                 title: "Course",
-                videos: [
+                description: "All of it.",
+                series: [
                   AulaSeries({
                     id: "basics",
                     title: "Basics",
@@ -149,9 +151,10 @@ describe("loadBuiltVideos", () => {
     expect(seen[0]).not.toContain("aula-provide:");
     expect(loaded._tag).toBe("Right");
     if (loaded._tag !== "Right") return;
-    expect(loaded.right.title).toBe("Course");
-    expect(loaded.right.projects.map((p) => ({ id: p.id, sections: p.sections, title: p.title }))).toEqual([
-      { id: "intro", sections: [{ id: "basics", title: "Basics" }], title: "Intro" },
+    expect(loaded.right).toMatchObject({ root: "library", title: "Course", description: "All of it." });
+    expect(loaded.right.series).toEqual([{ id: "basics", title: "Basics", description: undefined, videos: ["intro"] }]);
+    expect(loaded.right.projects.map((p) => ({ id: p.id, series: p.series, title: p.title }))).toEqual([
+      { id: "intro", series: "basics", title: "Intro" },
     ]);
     expect(loaded.right.projects[0]?.draft).toBe(false);
   });
@@ -199,8 +202,8 @@ describe("loadBuiltVideos", () => {
         {
           code: "not-entry",
           message:
-            "the default export of main.ts is not an AulaVideo or an AulaSeries, as aula.json declares it as entry",
-          hint: "write `export default AulaVideo({ id, title, music, chapters })` or `export default AulaSeries({ id, title, videos })`",
+            "the default export of main.ts is not an AulaVideo, an AulaSeries or an AulaLibrary, as aula.json declares it as entry",
+          hint: "write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaSeries({ id, title, videos })` or `export default AulaLibrary({ id, title, series })`",
         },
       ],
     });
@@ -280,7 +283,7 @@ describe("declaredModulesOf", () => {
 const listed = (name: string, draft: boolean): LocalVideo => ({
   id: name,
   file: `${name}/index.ts`,
-  sections: [],
+  series: "course",
   music: false,
   narrator: "aula/aula",
   voice: "aula/aula",

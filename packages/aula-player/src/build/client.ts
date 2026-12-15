@@ -8,7 +8,7 @@
 // loads only what changed). An error of the build stops its worker: the pool gives it to the page's
 // error handler (crash.ts), with its stack.
 
-import type { BuildLike, BuildWatcher, BuiltChapter, Place, Tuning, Video } from "aula-site";
+import type { BuildLike, BuildWatcher, BuiltChapter, Listing, Place, Tuning } from "aula-site";
 import type { VoiceChoice } from "aula-voice";
 import type { Either } from "aula-engine";
 
@@ -35,7 +35,7 @@ export interface BuildPort {
 /** The build in the worker. Its `list` gives the worker's `shown` diagnostics (with their
  * texts), as a `BuildLike` gives diagnostics. */
 export interface BuildClient {
-  build: Omit<BuildLike, "list"> & { list(): Promise<Either<ShownDiagnostic[], Video[]>> };
+  build: Omit<BuildLike, "list"> & { list(): Promise<Either<ShownDiagnostic[], Listing>> };
   /** Files changed, with the player at `place` of its timeline: the build makes its chapters
    * again, from that chapter on. */
   refresh(place: Place): void;
@@ -73,7 +73,7 @@ export function buildClient(
     worker.postMessage(message, transfer);
   };
   let asked = 0;
-  const lists = new Map<number, (videos: Either<ShownDiagnostic[], Video[]>) => void>();
+  const lists = new Map<number, (videos: Either<ShownDiagnostic[], Listing>) => void>();
   /** The files snapshot bound to each load id, so a load in progress reads one set of files. */
   const trees = new Map<number, FilesLike | null | undefined>();
   /** The number of the current watch, and its watcher. */
@@ -164,7 +164,7 @@ export function buildClient(
     build: {
       list: () => {
         const id = asked++;
-        const { promise, resolve } = Promise.withResolvers<Either<ShownDiagnostic[], Video[]>>();
+        const { promise, resolve } = Promise.withResolvers<Either<ShownDiagnostic[], Listing>>();
         lists.set(id, resolve);
         post({ kind: "list", id }, []);
         return promise;

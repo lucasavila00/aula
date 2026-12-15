@@ -49,7 +49,7 @@ const open = async (page: Page): Promise<void> => {
   await fakeNarrator(page, controlledNarrator, 0);
   await page.addInitScript(withoutDisposeSymbols);
   await page.route("**/pool-worker.js", workerWithoutSymbols);
-  await page.goto("/");
+  await page.goto("/bank-funding-and-solvency/");
 };
 
 test("with no Symbol.dispose, as in Safari, the page builds a video", async ({ browser, browserName }) => {

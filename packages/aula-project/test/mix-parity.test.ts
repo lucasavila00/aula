@@ -70,7 +70,16 @@ async function webAudio(project: Parameters<typeof localProject>[0]): Promise<Fl
         speak: ({ words }) => Promise.resolve(speak(words)),
         workers: () => 1,
       },
-      workspace: { projects: () => Promise.resolve({ _tag: "Right", right: [local] }) },
+      workspace: {
+        projects: () =>
+          Promise.resolve({
+            _tag: "Right",
+            right: {
+              listing: { root: "series" as const, title: "", description: null, series: [] },
+              projects: [local],
+            },
+          }),
+      },
     }),
   );
   built.rate(24_000);

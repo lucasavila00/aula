@@ -8,6 +8,12 @@
 //   build inlines and the notices of its wasm and data files (#1603).
 //   `index.html` has the site's title (the title of the entry module), and `<base>` with a base
 //   path.
+// - `<series>/index.html` for each series of a library (#1642): the same app page, with the
+//   title of the series. The app shows the page of the series there.
+// - `<video>/poster.png` for each video (#1642): the last frame of its chapter 1, 640×360
+//   (`POSTER` of aula-video), drawn on the predicted clock as `aula preview` draws. `aula site`
+//   writes it, and `aula web` draws it at its first request. It is the `og:image` of the pages
+//   of the video.
 // - `<video>/<path>index.html` for each view of each video that its theme leaves on (`VIEWS` of
 //   aula-video, the one list of the views and their paths; #904, #1261, #1281): the same app
 //   page, with a `<base href>` at the site root (`../`, `../../`, or the `--base` path), the title
@@ -42,29 +48,41 @@ import { fileURLToPath } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import { type Either, fault, type Diagnostic, isAssetFile, loadEngine, Problems, wrongArgument } from "aula-engine";
-import type { Voice } from "@beff/aula";
+import { DEFAULT_VOICE, type Voice } from "@beff/aula";
 import { HOSTS_ID, type PinnedFile, SITE_ASSETS } from "aula-voice";
 import { type BundledVoices, projectFiles, siteVoices } from "aula-music";
 import { printErrors } from "@beff/client";
-import { type Hosts, Parsers, type WorkspaceBundle, listedVideo, type LocalVideo } from "aula-project";
+import {
+  firstParagraph,
+  type Hosts,
+  type LoadedWorkspace,
+  Parsers,
+  siteListing,
+  type WorkspaceBundle,
+  type LocalVideo,
+} from "aula-project";
 import {
   escapeHtml,
   llmsTxt,
   markdownHref,
   pageTitle,
   type SiteBundleJson,
+  seriesHref,
   type ViewName,
   uiStrings,
+  videoFileHref,
   viewOf,
   VIEWS,
   videoMarkdown,
   viewsOf,
   viewTitle,
 } from "aula-site";
+import { clock, narrationAt, POSTER, posterChapter, posterFrame } from "aula-video";
 
-import type { HostedFilesCapability, LogCapability } from "./capabilities.ts";
+import type { HostedFilesCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { nodeTree } from "./bundler.ts";
+import { posterPng } from "./frame-png.ts";
 import { PACKAGE, packageFile, sharedFiles } from "./package.ts";
 import { printDiagnostics } from "./problems.ts";
 import { resolveRootProjects } from "./workspace-load.ts";
@@ -82,12 +100,11 @@ export interface SiteOptions {
 /** A path of a site (`index.html`, `media/a/b.png`), to a function that reads its bytes. */
 export type SiteFiles = ReadonlyMap<string, () => Promise<Uint8Array>>;
 
-/** The videos of a folder and its title, as `resolveRootProjects` gives them, or the diagnostics
- * of its code. */
+/** The videos of a folder and what its root gives the site, as `resolveRootProjects` gives
+ * them, or the diagnostics of its code. */
 export type Resolved = Either<
   Diagnostic[],
-  {
-    title: string;
+  Pick<LoadedWorkspace, "root" | "title" | "description" | "series"> & {
     projects: LocalVideo[];
     bundle: WorkspaceBundle;
     inputs: readonly string[];
@@ -225,19 +242,20 @@ export function pageInLanguage(html: string, language: string): string {
   return pairs.reduce((page, [from, to]) => page.replaceAll(from, to), hosted);
 }
 
-/** The Open Graph tags of a video page: its title and, when it has one, the text of its first
- * paragraph. */
-const openGraph = (title: string, description: string | null | undefined): string =>
+/** The Open Graph tags of a video page: its title, the text of its first paragraph when it has
+ * one, and its poster (`image`, an href). */
+const openGraph = (title: string, description: string | null | undefined, image: string): string =>
   [
     `<meta property="og:title" content="${escapeHtml(title)}" />`,
     ...(description == null ? [] : [`<meta property="og:description" content="${escapeHtml(description)}" />`]),
+    `<meta property="og:image" content="${escapeHtml(image)}" />`,
   ]
     .map((tag) => `\n    ${tag}`)
     .join("");
 
 /** `<video>/<path>index.html` of the view `view` (the player by default) of a video, on the site with
  * the title `siteTitle`: the title of the view (`viewTitle`, as the app sets it after a click) and
- * the video's Open Graph tags, and a `<base href>` at the site root (`base`, or `../` for each
+ * the video's Open Graph tags (with its poster, `poster`: an href as `markdown` is), and a `<base href>` at the site root (`base`, or `../` for each
  * folder of its path with no base path). With `markdown` (the href of its Markdown file, #1263:
  * absolute from `base` when there is one, else relative to this page, whose deployment prefix
  * the build does not know), a `<link rel="alternate">` to it, for an agent that reads the head
@@ -245,7 +263,12 @@ const openGraph = (title: string, description: string | null | undefined): strin
 export function videoHtml(
   html: string,
   siteTitle: string,
-  video: { title: string; description: string | null | undefined; markdown?: string | null | undefined },
+  video: {
+    title: string;
+    description: string | null | undefined;
+    poster: string;
+    markdown?: string | null | undefined;
+  },
   base: string | null | undefined,
   view: ViewName,
   labelFor: (view: ViewName) => string,
@@ -257,7 +280,7 @@ export function videoHtml(
       : `\n    <link rel="alternate" type="text/markdown" href="${escapeHtml(video.markdown)}" />`;
   return setTitle(html, title, base ?? rootOf(view)).replace(
     /<\/title>/,
-    () => `</title>${openGraph(title, video.description)}${alternate}`,
+    () => `</title>${openGraph(title, video.description, video.poster)}${alternate}`,
   );
 }
 
@@ -266,14 +289,6 @@ const pageOf = (id: string, view: ViewName): string => `${id}/${viewOf(view).pat
 
 /** The site root from the page of the view `view` of a video: `../` for each of its folders. */
 const rootOf = (view: ViewName): string => "../".repeat(pageOf("video", view).split("/").length - 1);
-
-/** The text of the first paragraph of `project`, or null when it has none. */
-function firstParagraph(project: LocalVideo): string | null | undefined {
-  const script = project.script();
-  if (script._tag === "Left") return null;
-  for (const cue of script.right.script.flat()) if (cue.kind === "paragraph") return cue.text;
-  return null;
-}
 
 /** The files under `folder`, as paths from it with `/`: not hidden files, not `node_modules`. */
 async function walk(capabilities: Capabilities<FsCapability>, folder: string, from: string): Promise<string[]> {
@@ -297,6 +312,22 @@ function markdownOf(project: LocalVideo): string {
   const texts = project.texts();
   if (texts._tag === "Left") throw new Problems(texts.left);
   return videoMarkdown(project.title, texts.right, project.notice);
+}
+
+/** `<video>/poster.png` of `project` (`POSTER` of aula-video): the last frame of its chapter 1,
+ * drawn on the predicted clock of the aula voice, as `aula preview` draws. A chapter that does not
+ * read or draw stops it with the diagnostics. */
+async function posterOf(capabilities: Capabilities<NarratorCapability>, project: LocalVideo): Promise<Uint8Array> {
+  const index = posterChapter(project.chapters - 1);
+  const script = project.script();
+  if (script._tag === "Left") throw new Problems(script.left);
+  const voiceFiles = await capabilities.narrator.files(DEFAULT_VOICE, project.language);
+  if (voiceFiles._tag === "Left") fault(`cannot download the voice ${DEFAULT_VOICE}: ${voiceFiles.left.url}`);
+  const narrator = capabilities.narrator.of(DEFAULT_VOICE, project.language);
+  const narrations = await clock(narrator, script.right.script, [index], project.names);
+  const drawn = project.render(index, narrationAt(narrations, index));
+  if (drawn._tag === "Left") throw new Problems(drawn.left);
+  return posterPng(drawn.right.scene, posterFrame(drawn.right.frames), POSTER.width, POSTER.height);
 }
 
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm
@@ -324,7 +355,7 @@ const text = (content: string) => (): Promise<Uint8Array> => Promise.resolve(new
  * (`bundle-<id>.json`), the media files and, with `copyAssets`, the hosted files. With
  * diagnostics, the site has only the page and the bundle, which carries them. */
 export async function siteFiles(
-  capabilities: Capabilities<FsCapability | HostedFilesCapability>,
+  capabilities: Capabilities<FsCapability | HostedFilesCapability | NarratorCapability>,
   folder: string,
   resolved: Resolved,
   options: SiteFilesOptions,
@@ -362,13 +393,24 @@ export async function siteFiles(
   // folder is `node_modules/<name>/…`. Each file has one name, so the site writes it one time
   // (#1072).
   const media = [...new Set(inputs.filter((input) => isAssetFile(input)))].toSorted();
-  const json: SiteBundleJson = {
-    _tag: "Right",
-    right: { ...bundle, title, videos: projects.map(listedVideo), media },
-  };
+  const listing = siteListing(resolved.right, projects);
+  const json: SiteBundleJson = { _tag: "Right", right: { ...bundle, ...listing, media } };
   files.set(bundleFileName, text(JSON.stringify(json)));
+  // The page of each series of a library (#1642): the same app page, with the title of the
+  // series, one folder below the root.
+  if (listing.root === "library") {
+    for (const series of listing.series) {
+      files.set(
+        `${seriesHref(series.id)}index.html`,
+        text(setTitle(built, pageTitle(title, series), options.base ?? "../")),
+      );
+    }
+  }
   for (const project of projects) {
     const description = firstParagraph(project);
+    // The poster (#1642): drawn one time, at the first read of its bytes.
+    let poster: Promise<Uint8Array> | null | undefined;
+    files.set(`${project.id}/${POSTER.file}`, () => (poster ??= posterOf(capabilities, project)));
     // Each view that its theme leaves on: the same app page at its path.
     const on = viewsOf(project.page);
     for (const view of VIEWS) {
@@ -376,6 +418,10 @@ export async function siteFiles(
       const video = {
         title: project.title,
         description,
+        poster:
+          options.base == null
+            ? videoFileHref(project.id, POSTER.file, { video: project.id, view: view.name })
+            : `${options.base}${videoFileHref(project.id, POSTER.file, null)}`,
         markdown: !project.page.article
           ? null
           : options.base == null
@@ -403,7 +449,15 @@ export async function siteFiles(
   for (const project of withMarkdown) {
     files.set(`${project.id}/index.md`, () => text(markdownOf(project))());
   }
-  if (withMarkdown.length > 0) files.set("llms.txt", text(llmsTxt(title, withMarkdown)));
+  if (withMarkdown.length > 0) {
+    const series = listing.series
+      .map((one) => ({
+        title: one.title,
+        videos: withMarkdown.filter((project) => one.videos.some((video) => video.id === project.id)),
+      }))
+      .filter((one) => one.videos.length > 0);
+    files.set("llms.txt", text(llmsTxt({ root: listing.root, title, series })));
+  }
   // A file of a package out of the folder (`node_modules/<name>/…`) is read where the tree finds
   // the package.
   for (const file of media) files.set(`media/${file}`, read(tree.diskPath(file)));
@@ -430,17 +484,32 @@ async function olderBundle(capabilities: Capabilities<FsCapability>, out: string
   return names[0];
 }
 
-/** The names of the videos of the site that an older run wrote in `out` (its site bundle): their
- * pages go before the new run writes its own. An older version wrote the bundle with no `Right`.
- * A bundle that is there but gives no videos is an error naming it, never an empty list. */
-async function olderVideos(capabilities: Capabilities<FsCapability>, out: string): Promise<string[]> {
+/** True for a name of an older bundle that is one folder of the output: not empty, no slash, not
+ * `.` or `..`. */
+const safe = (name: string): boolean => name !== "" && !/[\\/]|^\.\.?$/.test(name);
+
+/** The names of the videos and of the series of the site that an older run wrote in `out` (its
+ * site bundle): their pages go before the new run writes its own. An older version wrote the
+ * bundle with no `Right`, or with its videos and no series. A bundle that is there but gives no
+ * videos is an error naming it, never an empty list. */
+async function olderVideos(
+  capabilities: Capabilities<FsCapability>,
+  out: string,
+): Promise<{ videos: string[]; series: string[] }> {
   const bundle = await olderBundle(capabilities, out);
-  if (bundle == null) return [];
+  if (bundle == null) return { videos: [], series: [] };
   const file = path.join(out, bundle);
   const parsed = Parsers.OlderSiteBundle.safeParse(JSON.parse(await capabilities.fs.readFile(file, "utf8")));
   if (!parsed.success) return fault(`${file}: ${printErrors(parsed.errors)}`);
-  const videos = "right" in parsed.data ? parsed.data.right.videos : parsed.data.videos;
-  return videos.map((video) => video.id).filter((name) => name !== "" && !/[\\/]|^\.\.?$/.test(name));
+  const data = parsed.data;
+  const series = "right" in data && "series" in data.right ? data.right.series : [];
+  const videos =
+    "right" in data
+      ? "series" in data.right
+        ? data.right.series.flatMap((one) => one.videos)
+        : data.right.videos
+      : data.videos;
+  return { videos: videos.map((video) => video.id).filter(safe), series: series.map((one) => one.id).filter(safe) };
 }
 
 /** Removes the folder `folder` when it is empty: a folder with other files stays. */
@@ -464,7 +533,7 @@ export const inside = (outer: string, inner: string): boolean => within(outer, i
  * of any video fails, it writes nothing: it prints the diagnostics of every failed chapter on
  * stderr, and the result is false. */
 export async function site(
-  capabilities: Capabilities<FsCapability | HostedFilesCapability | LogCapability>,
+  capabilities: Capabilities<FsCapability | HostedFilesCapability | LogCapability | NarratorCapability>,
   options: SiteOptions,
 ): Promise<boolean> {
   const { folder, out, base, includeDrafts: includeDraftsValue = false, copyAssets: copyAssetsValue = false } = options;
@@ -501,18 +570,24 @@ export async function site(
   const written = await Promise.all([...files].map(async ([file, bytes]) => ({ file, bytes: await bytes() })));
 
   await capabilities.fs.mkdir(out, { recursive: true });
-  // The video pages of an older run: the videos of its site bundle.
-  for (const name of await olderVideos(capabilities, out)) {
-    const older = path.join(out, name);
-    await capabilities.fs.rm(path.join(older, "index.md"), { force: true });
+  // The video pages of an older run: the videos of its site bundle, and the pages of its series.
+  const older = await olderVideos(capabilities, out);
+  for (const name of older.series) {
+    await capabilities.fs.rm(path.join(out, name, "index.html"), { force: true });
+    await removeEmpty(capabilities, path.join(out, name));
+  }
+  for (const name of older.videos) {
+    const videoFolder = path.join(out, name);
+    await capabilities.fs.rm(path.join(videoFolder, "index.md"), { force: true });
+    await capabilities.fs.rm(path.join(videoFolder, POSTER.file), { force: true });
     // The data file that an older run wrote for the article (#1283: the article reads the loaded
     // video now, and no run writes it).
-    await capabilities.fs.rm(path.join(older, "article.json"), { force: true });
+    await capabilities.fs.rm(path.join(videoFolder, "article.json"), { force: true });
     // The page of each view, then the folders of the views.
     for (const view of VIEWS) {
       await capabilities.fs.rm(path.join(out, ...pageOf(name, view.name).split("/")), { force: true });
     }
-    for (const view of VIEWS.toReversed()) await removeEmpty(capabilities, path.join(older, view.path));
+    for (const view of VIEWS.toReversed()) await removeEmpty(capabilities, path.join(videoFolder, view.path));
   }
   for (const name of WRITTEN) await capabilities.fs.rm(path.join(out, name), { recursive: true, force: true });
   for (const entry of await capabilities.fs.readdir(out, { withFileTypes: true })) {

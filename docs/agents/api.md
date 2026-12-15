@@ -108,11 +108,11 @@ The font files are in `theme.picture.fonts`: `{ family, file, weight?, style? }`
 - Make each text in the timeline of a chapter: the video fonts exist only while a chapter runs (`text-outside-chapter`).
 - Check the licence of a font before you add it.
 
-## A series: `AulaSeries`
+## A series and a library: `AulaSeries`, `AulaLibrary`
 
-`AulaSeries({ id, title, videos, theme?, warningsAreErrors? })` lists its videos and nested series, in order. A nested series is a section of the site ([The order of the videos](./web.md#the-order-of-the-videos)).
+`AulaSeries({ id, title, description?, videos, theme?, warningsAreErrors? })` lists its videos, in order. `AulaLibrary({ id, title, description?, series, theme? })` lists its series, in order ([The order of the videos](./web.md#the-order-of-the-videos)).
 
-The theme of a video is `m.theme`, then the theme of the root's `aula.json`, then each series from the root down, then the video. For each field, the nearest part wins. The font files, the lexicon and the rules add up ([Themes](./kits.md#themes)).
+The theme of a video is `m.theme`, then the theme of the root's `aula.json`, then the library, then the series, then the video. For each field, the nearest part wins. The font files, the lexicon and the rules add up ([Themes](./kits.md#themes)).
 
 ## Limits
 

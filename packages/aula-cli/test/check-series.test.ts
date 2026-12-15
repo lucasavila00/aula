@@ -679,6 +679,6 @@ test("an entry module that exports something else is not-entry, naming the file 
       4,
     ),
   ).rejects.toThrow(
-    `the default export of ${path.relative(ROOT, path.join(root, "video.ts"))} is not an AulaVideo or an AulaSeries, as ${path.relative(ROOT, path.join(root, "aula.json"))} declares it as entry`,
+    `the default export of ${path.relative(ROOT, path.join(root, "video.ts"))} is not an AulaVideo, an AulaSeries or an AulaLibrary, as ${path.relative(ROOT, path.join(root, "aula.json"))} declares it as entry`,
   );
 });

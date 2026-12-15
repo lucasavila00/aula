@@ -7,7 +7,7 @@
 
 import { type Either, type Diagnostic, renderDiagnostic } from "aula-engine";
 import type { WorkspaceBundle } from "aula-project";
-import type { BuildState, BuiltChapter, Place, Tuning, Video } from "aula-site";
+import type { BuildState, BuiltChapter, Listing, Place, Tuning } from "aula-site";
 import type { VoiceChoice } from "aula-voice";
 
 /** A diagnostic with its text, as `renderDiagnostic` of `aula-engine` writes it. The text
@@ -122,7 +122,7 @@ export type LoadStage = "engine" | "project";
 
 /** Build worker to page. */
 export type FromBuild =
-  | { kind: "listed"; id: number; videos: Either<ShownDiagnostic[], Video[]> }
+  | { kind: "listed"; id: number; videos: Either<ShownDiagnostic[], Listing> }
   /** The new state of the build of watch `watch`: its `count` chapters, and each chapter that
    * changed by its index (undefined: not drawn). The build posts each animation one time and each
    * audio one time, and transfers the samples. */

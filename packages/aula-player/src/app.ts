@@ -25,7 +25,7 @@ import type { NarrationLanguage, Voice } from "@beff/aula";
 import { type BuildPort, buildClient } from "./build/client.ts";
 import type { AudioCapability, FilesModule } from "./capabilities.ts";
 import { type Crash, showCrash, showStale } from "./crash.ts";
-import { type BuildCapability, uiStrings, type UiStrings } from "aula-site";
+import { type BuildCapability, listedVideos, uiStrings, type UiStrings } from "aula-site";
 import type { VoiceChoice } from "aula-voice";
 import { markup } from "./markup.ts";
 import type { Shell } from "./shell.ts";
@@ -404,7 +404,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     const listing = await files.files()?.listing();
     if (listing != null) {
       page.siteTitle(listing.title);
-      send({ type: "listed", result: { _tag: "Right", right: listing.videos }, site: listing.title });
+      send({ type: "listed", result: { _tag: "Right", right: listing }, site: listing.title });
       return;
     }
     send({ type: "listed", result: await built.build.list(), site: null });
@@ -412,10 +412,11 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   /** Shows the list that came. */
   function show(listed: Exclude<List, { kind: "loading" }>): void {
     if (listed.kind === "failed") page.fail(strings.app.videosCouldNotLoad, listed.errors);
-    const videos = listed.kind === "listed" ? listed.videos : [];
-    splash.videos(videos.length);
-    if (videos.length === 0) splash.end();
-    page.videos(videos);
+    const listing = listed.kind === "listed" ? listed.listing : null;
+    const count = listing == null ? 0 : listedVideos(listing).length;
+    splash.videos(count);
+    if (count === 0) splash.end();
+    page.videos(listing);
   }
   /** The stills of the articles (#1265): the build draws them, and the render task paints them. */
   const stills = articleStills({

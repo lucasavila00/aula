@@ -1,5 +1,6 @@
 // The side column of the page (#1202, #1260, #1281, #1393): one set of components for each view. It has
-// the playlist box (the level of the series), then the title block of the video (its title, its notice when it has one (`theme.picture.notice`),
+// the link "All videos" (#1642: back to the root of the site), the playlist box (the videos of the
+// series of the video), then the title block of the video (its title, its notice when it has one (`theme.picture.notice`),
 // then the view switch with its MD segment), the errors, then the parts of the video: in the player, the tabs
 // (Chapters, Transcript) and the panel of the selected tab; in the article, the list of its
 // chapters, each a link to its section. The island (view.ts) keeps what it shows in the store
@@ -13,7 +14,7 @@
 // app.css); the class names without a utility (`side`, `row`, `playlist`…) name the parts for the
 // tests.
 
-import { Link, useMatches, useRouter, useRouterState } from "@tanstack/react-router";
+import { Link, useMatches } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
 import { Fragment, type KeyboardEvent, type ReactNode, type Ref, useRef } from "react";
@@ -22,6 +23,8 @@ import {
   chapterLabel,
   chapterNumber,
   markdownHref,
+  plural,
+  shownAt,
   titleOf,
   fill,
   type Video,
@@ -38,6 +41,7 @@ import { diagnosticText } from "../build/protocol.ts";
 import { isTabKey, type ListPanel, TABS } from "../ui/state.ts";
 import { useShell } from "./context.ts";
 import { useReveal } from "./dom-effects.ts";
+import { AllVideos, useSiteRoot } from "./library.tsx";
 import type { ViewData } from "./router.ts";
 
 /** The view of the URL, its video and its data: the route that matches last has them (router.ts). */
@@ -97,89 +101,39 @@ function RowInside(props: {
  * colour of the row. */
 const SUB = "sub truncate text-note group-aria-[current]:text-inherit";
 
-/** A video of the list, or a section with its heading and its videos. */
-type Item =
-  | { kind: "video"; video: Video; index: number }
-  | { kind: "section"; id: string; title: string; items: Item[]; key: string; depth: number };
-
-/** The videos of `videos` in their sections, from the root down: the videos of a section come
- * under its heading, and a section in a section is a list in its list. */
-function sectionsOf(videos: readonly Video[]): Item[] {
-  const top: Item[] = [];
-  const open: Extract<Item, { kind: "section" }>[] = [];
-  for (const [index, video] of videos.entries()) {
-    let kept = 0;
-    while (kept < open.length && kept < video.sections.length && open[kept]?.id === video.sections[kept]?.id) kept += 1;
-    open.splice(kept);
-    for (const [depth, section] of video.sections.entries()) {
-      if (depth < kept) continue;
-      const made: Extract<Item, { kind: "section" }> = {
-        kind: "section",
-        id: section.id,
-        title: section.title,
-        items: [],
-        key: `section-${String(index)}-${String(depth)}`,
-        depth,
-      };
-      (open.at(-1)?.items ?? top).push(made);
-      open.push(made);
-    }
-    (open.at(-1)?.items ?? top).push({ kind: "video", video, index });
-  }
-  return top;
-}
-
-/** The rows of the list of videos `items`, with the chosen video marked; `currentRef` gets the row
- * of the chosen video. A row is a button in the player (a click plays the video there), and a link
- * in another view: to the same view of the video, else to its player. */
+/** The rows of the videos `videos` of a series, with the chosen video marked; `currentRef` gets
+ * the row of the chosen video. Each row has the number of the video in its series, its title and
+ * its count of chapters. A row is a button in the player (a click plays the video there), and a
+ * link in another view: to the same view of the video, else to its player. */
 function VideoItems({
-  items,
   videos,
   chosen: picked,
   view,
   currentRef,
 }: {
-  items: readonly Item[];
   videos: readonly Video[];
   chosen: string | null | undefined;
   view: ViewName;
   currentRef: { current: HTMLElement | null | undefined };
 }) {
   const shell = useShell();
-  const many = videos.length > 1;
+  const { strings } = shell;
   /** Keeps the row of the chosen video. */
   const keep = (element: HTMLElement | null | undefined): void => {
     currentRef.current = element;
   };
-  return items.map((item) => {
-    if (item.kind === "section") {
-      const Heading = item.depth === 0 ? "h3" : item.depth === 1 ? "h4" : "h5";
-      return (
-        <li key={item.key} className="section">
-          <Heading
-            id={item.key}
-            className="mx-aula-3 mt-aula-3 mb-aula-1 text-note font-semibold tracking-caps text-page-fg-2 uppercase"
-          >
-            {item.title}
-          </Heading>
-          <ol aria-labelledby={item.key}>
-            <VideoItems items={item.items} videos={videos} chosen={picked} view={view} currentRef={currentRef} />
-          </ol>
-        </li>
-      );
-    }
-    const { video, index } = item;
-    const lead = many ? `${String(index + 1)}.` : "";
-    const label = many ? `${lead} ${video.title}` : video.title;
-    const described = `video-id-${String(index)}`;
+  return videos.map((video, index) => {
+    const lead = `${String(index + 1)}.`;
+    const label = `${lead} ${video.title}`;
+    const described = `video-chapters-${String(index)}`;
     const chosen = video.id === picked;
     const inside = (
       <RowInside
         lead={lead}
         title={video.title}
         sub={
-          <span className={`${SUB} id text-page-fg-2`} aria-hidden="true" id={described}>
-            {video.id}
+          <span className={`${SUB} chapters-count text-page-fg-2`} aria-hidden="true" id={described}>
+            {fill(plural(strings.library.chaptersCount, video.chapters, strings.language), { count: video.chapters })}
           </span>
         }
       />
@@ -226,19 +180,16 @@ const SEGMENT =
 
 /** The view switch of `video` (#1260): a link for each of its views, then the MD segment (#1263),
  * a plain link to its Markdown file, which is not a view. None for a video with one view. The link
- * of the open view is the router's active link. The site root shows the player of the first video:
- * there, its Video link is the site root, so it is the active link too. */
+ * of the open view is the router's active link. */
 function ViewSwitch(props: { video: Video }) {
   const { video } = props;
   const shell = useShell();
   const strings = shell.strings;
-  const atRoot = useRouterState({ select: (state) => state.location.pathname === "/" });
   // The site root, captured when the router was made (router.ts): the MD href is absolute from
   // it, as the links of the views are, so it resolves from every route, under every base path,
   // and against a page's `<base>` or none (the root page has none; after a move in the app, a
   // page with none has the URL of its route as its base).
-  const basepath = useRouter().basepath;
-  const root = basepath.endsWith("/") ? basepath : `${basepath}/`;
+  const root = useSiteRoot();
   if (video.views.length < 2) return null;
   return (
     <nav
@@ -248,7 +199,7 @@ function ViewSwitch(props: { video: Video }) {
       {VIEWS.filter((view) => video.views.includes(view.name)).map(({ name }) => (
         <Link
           key={name}
-          to={atRoot && name === "video" ? "/" : routeOf(name)}
+          to={routeOf(name)}
           params={{ video: video.id }}
           activeOptions={EXACT}
           className={`${SEGMENT} flex-1 px-aula-4`}
@@ -265,15 +216,14 @@ function ViewSwitch(props: { video: Video }) {
   );
 }
 
-/** The playlist box (#1260): its header opens and closes the list of videos, in the box, under it,
- * with its own scroll. A list of one video has no box. */
-function Playlist({ view, meta }: { view: ViewName; meta: string }) {
+/** The playlist box (#1260): the series of the chosen video (#1642). Its header (the title of the
+ * series and the place of the video in it) opens and closes the list of its videos, in the box,
+ * under it, with its own scroll. A series of one video has no box. */
+function Playlist({ view, series, meta }: { view: ViewName; series: string; meta: string }) {
   const shell = useShell();
-  const { site, videos, chosen } = useSelector(
-    shell.side,
-    (side) => ({ site: side.site, videos: side.videos, chosen: side.chosen }),
-    { compare: shallow },
-  );
+  const { listing, chosen } = useSelector(shell.side, (side) => ({ listing: side.listing, chosen: side.chosen }), {
+    compare: shallow,
+  });
   const { playlist, manyVideos } = useSelector(
     shell.ui,
     (ui) => ({ playlist: ui.playlist, manyVideos: ui.manyVideos }),
@@ -283,7 +233,8 @@ function Playlist({ view, meta }: { view: ViewName; meta: string }) {
   const currentRef = useRef<HTMLElement>(null);
   // The list opens on the current video.
   useReveal(listRef, currentRef, playlist);
-  const listed = videos ?? [];
+  const shown = listing == null ? null : shownAt(listing, chosen);
+  const listed = shown?.kind === "video" ? shown.series.videos : [];
   return (
     <div
       className="playlist mt-aula-3 flex-none overflow-hidden rounded-l border border-page-line bg-page-bg"
@@ -298,7 +249,7 @@ function Playlist({ view, meta }: { view: ViewName; meta: string }) {
           shell.send({ type: "playlist click" });
         }}
       >
-        <span className="series-name min-w-0 truncate font-semibold empty:hidden">{site}</span>
+        <span className="series-name min-w-0 truncate font-semibold empty:hidden">{series}</span>
         <span className="video-meta flex-none text-meta text-page-fg-2 empty:hidden">{meta}</span>
         <svg
           viewBox="0 0 24 24"
@@ -317,20 +268,14 @@ function Playlist({ view, meta }: { view: ViewName; meta: string }) {
         hidden={!playlist}
       >
         <nav aria-label={shell.strings.side.videos}>
-          <output className="loading muted m-aula-4 block text-page-fg-2" aria-live="polite" hidden={videos != null}>
+          <output className="loading muted m-aula-4 block text-page-fg-2" aria-live="polite" hidden={listing != null}>
             {shell.strings.side.loadingVideos}
           </output>
-          <p className="empty muted m-aula-4 text-page-fg-2" hidden={videos == null || listed.length > 0}>
+          <p className="empty muted m-aula-4 text-page-fg-2" hidden={listing == null || listed.length > 0}>
             {shell.strings.side.noVideosYet}
           </p>
           <ol aria-label={shell.strings.side.videos}>
-            <VideoItems
-              items={sectionsOf(listed)}
-              videos={listed}
-              chosen={chosen}
-              view={view}
-              currentRef={currentRef}
-            />
+            <VideoItems videos={listed} chosen={chosen} view={view} currentRef={currentRef} />
           </ol>
         </nav>
       </section>
@@ -672,10 +617,10 @@ function Errors() {
 /** The side column of the view of the URL. */
 export function Side() {
   const shell = useShell();
-  const { videos, chosen, chapters, notice } = useSelector(
+  const { listing, chosen, chapters, notice } = useSelector(
     shell.side,
     (side) => ({
-      videos: side.videos,
+      listing: side.listing,
       chosen: side.chosen,
       chapters: side.chapters,
       notice: side.notice,
@@ -684,10 +629,12 @@ export function Side() {
   );
   const shown = shownView(useMatches({ select: (matches) => matches.at(-1) }));
   const { view } = shown.data;
-  const listed = videos ?? [];
-  const index = listed.findIndex((video) => video.id === chosen);
-  const video = listed[index];
-  const { title, meta } = titleOf(listed, index, (place, total) => fill(shell.strings.title.place, { place, total }));
+  const at = listing == null ? null : shownAt(listing, chosen);
+  const video = at?.kind === "video" ? at.video : null;
+  const { title, series, meta } =
+    listing == null
+      ? { title: "", series: "", meta: "" }
+      : titleOf(listing, chosen, (place, total) => fill(shell.strings.title.place, { place, total }));
   const Title = view === "video" ? "h1" : "p";
   // The layouts of main (app.css): narrow, medium (`medium`), wide (`wide`: the side column at the
   // right, as high as the viewport) and short (`short`: a landscape phone, over the others). In
@@ -697,7 +644,8 @@ export function Side() {
     <aside
       className={`side mt-aula-2 flex shrink-0 grow flex-col pr-gutter-right pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:sticky wide:top-0 wide:col-start-2 wide:row-start-1 wide:m-0 wide:h-dvh wide:w-auto wide:overflow-hidden wide:border-l wide:border-page-line wide:pt-aula-2 wide:pr-wide-right wide:pb-aula-4 wide:pl-aula-2 short:static short:mx-auto short:mt-aula-2 short:mb-0 short:max-h-none short:w-(--aula-column) short:border-0 short:p-0 ${view === "video" ? "" : "max-wide:order-first max-wide:flex-none short:h-auto short:overflow-visible print:hidden!"}`}
     >
-      <Playlist view={view} meta={meta} />
+      <AllVideos />
+      <Playlist view={view} series={series} meta={meta} />
       <div className="title-block wide:px-aula-3">
         <Title className="video-title mt-aula-3 text-title leading-title font-semibold">{title}</Title>
         {notice == null ? null : <p className="notice m-0 text-note text-page-fg-2">{notice}</p>}

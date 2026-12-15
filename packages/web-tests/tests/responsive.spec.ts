@@ -44,10 +44,10 @@ const player = (page: Page): Locator => page.locator(".player");
 const picture = (page: Page): Locator => page.locator(".stage > canvas.frame");
 const chapterRows = (page: Page): Locator => page.getByRole("list", { name: "Chapters" }).getByRole("button");
 
-/** Opens the page, with the first video chosen and its first picture drawn. */
+/** Opens the player of the first video of the fixtures, with its first picture drawn. */
 async function open(page: Page): Promise<void> {
   await fakeNarrator(page, clickBrowser, 0);
-  await page.goto("/");
+  await page.goto("/bank-funding-and-solvency/");
   await expect(page.locator("main")).toHaveAttribute("data-playback", /^(paused|idle)$/);
   await expect(picture(page)).toBeVisible({ timeout: 60_000 });
   await expect(chapterRows(page).nth(1)).toBeVisible({ timeout: 60_000 });
@@ -507,6 +507,9 @@ test.describe("on a desktop, 1280 × 800, with a mouse", () => {
     });
 
     await test.step("the header of the playlist box opens its list in the box, with the focus on the current video; the list scrolls in the box; its rows share the columns of the number and of the title; the header closes it, with the focus back", async () => {
+      // The series of the video (Basics) has 5 videos: in a window 520 px high, still the wide
+      // layout, the open list is higher than the box shows (40% of the height).
+      await page.setViewportSize({ width: 1280, height: 520 });
       const header = page.locator(".playlist .series");
       await header.click();
       await expect(header).toHaveAttribute("aria-expanded", "true");
@@ -534,6 +537,7 @@ test.describe("on a desktop, 1280 × 800, with a mouse", () => {
       await expect(header).toHaveAttribute("aria-expanded", "false");
       await expect(header).toBeFocused();
       await expect(list).toBeHidden();
+      await page.setViewportSize({ width: 1280, height: 800 });
     });
 
     await test.step("the controls are over the picture; no center buttons", async () => {

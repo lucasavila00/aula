@@ -39,16 +39,18 @@ export type {
 export { readyEnd, readyParts } from "./ready.ts";
 export type { ReadyChapter, Span } from "./ready.ts";
 export { DroppedCue, MEASURES, NOT_LISTED_CODE, localVideos } from "./videos.ts";
-export type { NowCapability, WorkspaceCapability } from "./videos.ts";
+export type { ListedWorkspace, NowCapability, WorkspaceCapability } from "./videos.ts";
 export {
   declaredEntryTree,
   draftSkipMessage,
+  firstParagraph,
   listedProjects,
   listedVideo,
   loadBuiltVideos,
   loadVideos,
   oneVideo,
   ROOT_ENTRY,
+  siteListing,
   workspaceHost,
 } from "./workspace.ts";
 export type { LoadedWorkspace, LocalVideo, ModulesLike } from "./workspace.ts";

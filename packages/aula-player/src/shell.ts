@@ -10,7 +10,7 @@ import type { Readable } from "@tanstack/store";
 
 import type { Voice } from "@beff/aula";
 import type { Subtitle } from "aula-voice";
-import type { TimelineChapter, Video, UiStrings } from "aula-site";
+import type { Listing, TimelineChapter, UiStrings } from "aula-site";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 import type { Transcribed } from "./player.ts";
@@ -28,10 +28,10 @@ export const isSideFocus = (target: FocusTarget): target is SideFocus =>
 
 /** What the side column shows: the island writes it. */
 export interface SideState {
-  /** The title of the site: the name of the series in the header of the playlist box. */
+  /** The title of the site. */
   site: string;
-  /** The list of videos: null while it loads. */
-  videos: readonly Video[] | null | undefined;
+  /** What the site lists: null while it loads. */
+  listing: Listing | null | undefined;
   /** The chosen video: the player plays it, and the title block names it. */
   chosen: string | null | undefined;
   /** The error that shows under the title block, with the text of each diagnostic (the build
@@ -58,7 +58,7 @@ export interface SideState {
 
 export const SIDE_START: SideState = {
   site: "",
-  videos: null,
+  listing: null,
   chosen: null,
   error: null,
   chapters: [],
@@ -106,7 +106,8 @@ export interface Shell {
   ui: Readable<UiState>;
   /** Gives `event` to the UI state: a click or a key on a tab, a click on the playlist box. */
   send(event: UiEvent): void;
-  /** The viewer clicked the video `name` in the list of the player: it plays there. */
+  /** The viewer clicked the video `name` (a card of the list, a row of the playlist box): it
+   * plays in the player. */
   choose(name: string): void;
   /** The viewer clicked a chapter, a block or a word: the player plays from `seconds`. */
   seek(seconds: number): void;

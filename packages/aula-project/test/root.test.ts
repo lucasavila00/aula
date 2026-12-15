@@ -493,7 +493,7 @@ test("an entry whose default export is not a video or series is not-entry, namin
   expect(result.left.diagnostics).toEqual([
     expect.objectContaining({
       code: "not-entry",
-      message: `the default export of main.ts is not an AulaVideo or an AulaSeries, as aula.json declares it as entry`,
+      message: `the default export of main.ts is not an AulaVideo, an AulaSeries or an AulaLibrary, as aula.json declares it as entry`,
     }),
   ]);
 });

@@ -76,7 +76,7 @@ test.beforeAll(async ({ browser }) => {
     await promise;
   });
   await fakeNarrator(page, gatedNarrator, 0);
-  await page.goto("/");
+  await page.goto("/bank-funding-and-solvency/");
 });
 
 test.afterAll(async () => {

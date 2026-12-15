@@ -29,7 +29,8 @@ import {
   type ImportMap,
   type WorkspaceBundle,
   listedProjects,
-  type LocalVideo,
+  type ListedWorkspace,
+  siteListing,
   loadBuiltVideos,
   localVideos,
   type ModulesLike,
@@ -129,12 +130,12 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     };
   };
   /** The videos of the last load: the stills read them. */
-  let last: Promise<Either<Diagnostic[], LocalVideo[]>> | null | undefined = null;
-  const projects = (): Promise<Either<Diagnostic[], LocalVideo[]>> => {
+  let last: Promise<Either<Diagnostic[], ListedWorkspace>> | null | undefined = null;
+  const projects = (): Promise<Either<Diagnostic[], ListedWorkspace>> => {
     last = load();
     return last;
   };
-  const load = async (): Promise<Either<Diagnostic[], LocalVideo[]>> => {
+  const load = async (): Promise<Either<Diagnostic[], ListedWorkspace>> => {
     const files = filesOf(trees++);
     // The clips of the `embed` items and the pictures of `m.Image`: the engine reads their headers
     // at once, so the build reads the files first. Each load reads them again.
@@ -157,7 +158,10 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     // No files: no videos.
     if (prebuilt == null) {
       env.post({ kind: "stage", stage: "project" }, []);
-      return { _tag: "Right", right: [] };
+      return {
+        _tag: "Right",
+        right: { listing: { root: "series", title: "", description: null, series: [] }, projects: [] },
+      };
     }
     if (prebuilt._tag === "Left") {
       env.post({ kind: "stage", stage: "project" }, []);
@@ -206,14 +210,14 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         },
       };
     });
-    return { _tag: "Right", right };
+    return { _tag: "Right", right: { listing: siteListing(loaded.right, listed), projects: right } };
   };
   /** The stills of chapter `chapter` of the video `name` (#1265), from the videos of the last load
    * (or a load, before the first). */
   const stills = async (name: string, chapter: number): Promise<ChapterStills | null | undefined> => {
     const loaded = await (last ?? projects());
     if (loaded._tag === "Left") return null;
-    const project = loaded.right.find((one) => one.id === name);
+    const project = loaded.right.projects.find((one) => one.id === name);
     if (project == null) throw new Error(`the stills of the video ${name}, which the workspace does not have`);
     const texts = project.texts();
     if (texts._tag === "Left") return null;
@@ -243,7 +247,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   const slides = async (name: string, chapter: number): Promise<DrawnSlides | null | undefined> => {
     const loaded = await (last ?? projects());
     if (loaded._tag === "Left") return null;
-    const project = loaded.right.find((one) => one.id === name);
+    const project = loaded.right.projects.find((one) => one.id === name);
     if (project == null) throw new Error(`the slides of the video ${name}, which the workspace does not have`);
     const script = await (project.readScript?.() ?? project.script());
     if (script._tag === "Left") return null;

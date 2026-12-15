@@ -9,7 +9,7 @@
 import type { Theme } from "@beff/aula";
 
 import { pageTitle } from "./site.ts";
-import type { Video } from "./video-types.ts";
+import type { Listing, Video } from "./video-types.ts";
 
 /** A field of `theme.page` that turns a view on or off. */
 type PageFlag = { [K in keyof Theme["page"]]: Theme["page"][K] extends boolean ? K : never }[keyof Theme["page"]];
@@ -61,21 +61,31 @@ export const viewsOf = (page: Theme["page"]): ViewName[] =>
 export const viewHref = (video: string, view: ViewName): string => `${encodeURIComponent(video)}/${viewOf(view).path}`;
 
 /** A page of the app on a site: its path from the site root, and the video and the view that it
- * shows. */
+ * shows (a video null: the root, or the page of a series). */
 export interface AppPage {
   path: string;
   video: string | null | undefined;
   view: ViewName;
 }
 
-/** The pages of the app on a site with the videos `videos`: the root (the list, which shows the
- * player), then each view of each video. `aula site` writes the app page at each of these paths
- * and at no other, `aula web` serves the same files, and the router of the app shows each one's
- * view. */
-export const appPages = (videos: readonly Pick<Video, "id" | "views">[]): AppPage[] => [
+/** The pages of the app on the site of `listing`: the root (the landing page of a library, the
+ * page of a root series, the player of a root video), then the page of each series of a library,
+ * then each view of each video. `aula site` writes the app page at each of these paths and at no
+ * other, `aula web` serves the same files, and the router of the app shows each one. */
+export const appPages = (listing: Pick<Listing, "root" | "series">): AppPage[] => [
   { path: "", video: null, view: "video" },
-  ...videos.flatMap((video) => video.views.map((view) => ({ path: viewHref(video.id, view), video: video.id, view }))),
+  ...(listing.root === "library"
+    ? listing.series.map((series) => ({ path: seriesHref(series.id), video: null, view: "video" as const }))
+    : []),
+  ...listing.series.flatMap((series) =>
+    series.videos.flatMap((video) =>
+      video.views.map((view) => ({ path: viewHref(video.id, view), video: video.id, view })),
+    ),
+  ),
 ];
+
+/** The path of the page of the series `series` of a library, from the site root. */
+export const seriesHref = (series: string): string => `${encodeURIComponent(series)}/`;
 
 /** `text` with `&`, `<`, `>` and `"` escaped, for HTML. */
 export const escapeHtml = (text: string): string =>
@@ -89,8 +99,17 @@ export const escapeHtml = (text: string): string =>
  * basepath) prefixes the form from the root, as the view links do. The file is written when its
  * theme leaves the article on. The view switch has a link to it, the `MD` segment (#1263), when
  * the video has its article: it is not a view. */
-export const markdownHref = (video: string, from: Pick<AppPage, "video" | "view"> | null | undefined): string => {
-  const target = [encodeURIComponent(video), "index.md"];
+export const markdownHref = (video: string, from: Pick<AppPage, "video" | "view"> | null | undefined): string =>
+  videoFileHref(video, "index.md", from);
+
+/** The URL of the file `file` of the folder of the video `video` (`index.md`, `poster.png`),
+ * relative to the route `from`, as `markdownHref` gives it. */
+export const videoFileHref = (
+  video: string,
+  file: string,
+  from: Pick<AppPage, "video" | "view"> | null | undefined,
+): string => {
+  const target = [encodeURIComponent(video), file];
   if (from == null || from.video == null) return target.join("/");
   const here = [
     encodeURIComponent(from.video),
@@ -127,34 +146,3 @@ export const chapterNumber = (index: number): string => `${String(index)}.`;
  * title. */
 export const chapterLabel = (index: number, title: string, at: string | null | undefined): string =>
   [chapterNumber(index), at ?? "", title].filter((part) => part !== "").join(" ");
-
-/** Formats the place of a video in a list ("Video 3 of 5"), as the caller resolved it in the
- * language of its root (#1459). */
-export type PlaceLabel = (place: string, total: string) => string;
-
-/** Formats the label of the next video's link ("Next: 4. Its title"), as the caller resolved it
- * in the language of its root (#1459). */
-export type NextLabel = (position: string, title: string) => string;
-
-/** The title block of the video at `index` of `videos`: its title ("3. Its title"; a list of one
- * video has no number), and its sections and its place (`place`, #1459). */
-export function titleOf(videos: readonly Video[], index: number, place: PlaceLabel): { title: string; meta: string } {
-  const video = videos[index];
-  if (video == null) return { title: "", meta: "" };
-  const many = videos.length > 1;
-  const at = String(index + 1);
-  const meta = video.sections.map((section) => section.title);
-  if (many) meta.push(place(at, String(videos.length)));
-  return { title: many ? `${at}. ${video.title}` : video.title, meta: meta.join(" · ") };
-}
-
-/** The video after the one at `index` of `videos`, with the label of its link (`label`, #1459),
- * or null for the last one. */
-export function nextOf(
-  videos: readonly Video[],
-  index: number,
-  label: NextLabel,
-): { video: Video; label: string } | null | undefined {
-  const video = index < 0 ? undefined : videos[index + 1];
-  return video == null ? null : { video, label: label(String(index + 2), video.title) };
-}

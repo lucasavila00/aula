@@ -18,6 +18,8 @@
   --color-accent: var(--aula-accent);
   --color-accent-soft: var(--aula-accent-soft);
   --color-error: var(--aula-error);
+  /* The colour of the player box: the posters of the pages of the list sit on it (#1642). */
+  --color-stage: var(--aula-stage);
   --radius-s: var(--aula-radius-s);
   --radius-m: var(--aula-radius-m);
   --radius-l: var(--aula-radius-l);

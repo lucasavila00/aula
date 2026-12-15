@@ -64,7 +64,7 @@ test.beforeAll(async ({ browser }) => {
   // The narrator holds every speech but the first (the title) from the start, so only the title
   // card is ready before the first play, however long the page takes to load.
   hold();
-  await page.goto("/");
+  await page.goto("/bank-funding-and-solvency/");
 });
 
 test.afterAll(async () => {
@@ -226,7 +226,7 @@ test("a slow network: every file comes 300 ms late; the video plays, and the ind
     await new Promise((resolve) => setTimeout(resolve, 300));
     await route.continue();
   });
-  await slow.goto("/");
+  await slow.goto("/bank-funding-and-solvency/");
   await videosTab(slow);
   const button = slow.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO });
   await expect(button).toBeVisible({ timeout: 60_000 });

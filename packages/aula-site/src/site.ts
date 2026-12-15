@@ -4,12 +4,13 @@
 
 import type { Either, Diagnostic } from "aula-engine";
 
-import type { Video } from "./video-types.ts";
+import type { Listing } from "./video-types.ts";
 
-/** The workspace of a site: the fields of the canonical `WorkspaceBundle` (aula-project), the
- * site's title, the list of its videos (so the page lists them before the engine loads) and the
- * path of each static media file (`media/<path>`). */
-export interface SiteBundle {
+/** The workspace of a site: the fields of the canonical `WorkspaceBundle` (aula-project), what
+ * the site lists (`Listing`: the kind of its root, its title and description, its series and
+ * their videos, so the page lists them before the engine loads) and the path of each static media
+ * file (`media/<path>`). */
+export interface SiteBundle extends Listing {
   /** The workspace folder or zip name. */
   name: string;
   /** Bundled ESM module of the workspace index. */
@@ -18,8 +19,6 @@ export interface SiteBundle {
   map: string;
   /** When true, `draft: true` projects stay in the list (`--include-drafts`). */
   includeDrafts?: boolean | null | undefined;
-  title: string;
-  videos: Video[];
   media: string[];
 }
 
@@ -28,8 +27,9 @@ export interface SiteBundle {
  * `Left` in the page. */
 export type SiteBundleJson = Either<Diagnostic[], SiteBundle>;
 
-/** The title of a page of a site: the title of its video, or the site's title for the list. */
-export const pageTitle = (site: string, video: Pick<Video, "title"> | null | undefined): string => video?.title ?? site;
+/** The title of a page of a site: the title of its video or of its series, or the site's title
+ * for the landing page. */
+export const pageTitle = (site: string, shown: { title: string } | null | undefined): string => shown?.title ?? site;
 
 /** The media type of each kind of file of a site, by its extension: the one table of
  * `aula site`/`aula web` (the server's content type) and of the web app (the type of a clip's

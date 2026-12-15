@@ -18,12 +18,13 @@ import type {
   LogCapability,
   MusicFilesCapability,
   HostedFilesCapability,
+  NarratorCapability,
   WatchCapability,
   WeightsCapability,
 } from "../../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "../fixtures/clock.ts";
-import { lineLog, testFs } from "../fixtures/capabilities.ts";
+import { lineLog, predictNarrators, testFs } from "../fixtures/capabilities.ts";
 import { aulaVoiceWeights, hostedFileBytes, musicStemBytes } from "../../src/aula-voice.ts";
 import { site } from "../../src/site.ts";
 import { openHost, serve, sitePath } from "../../src/web/server.ts";
@@ -96,12 +97,14 @@ describe("aula web", () => {
       | LogCapability
       | MusicFilesCapability
       | HostedFilesCapability
+      | NarratorCapability
       | WatchCapability
       | WeightsCapability
     >({
       clock: stillClock,
       fs: testFs,
       log: lineLog(lines, null),
+      narrator: predictNarrators,
       watch: (folder) => {
         watched.push(folder);
         return { close: () => undefined };
@@ -124,9 +127,12 @@ describe("aula web", () => {
       expect(bundled).toMatchObject({
         _tag: "Right",
         right: {
+          root: "series",
           title: "Site",
           code: expect.stringContaining(JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])),
-          videos: [{ id: "demo", title: "Demo", sections: [] }],
+          series: [
+            { id: "site", title: "Site", videos: [{ id: "demo", title: "Demo", description: null, chapters: 0 }] },
+          ],
           media: ["01-demo/pictures/a.png"],
         },
       });
@@ -137,6 +143,11 @@ describe("aula web", () => {
       expect(index.headers.get("content-type")).toBe("text/html; charset=utf-8");
       expect(await index.text()).toContain("<title>Site</title>");
       expect(await (await fetch(`${url}/demo/`)).text()).toContain("<title>Demo</title>");
+      // The poster of the video (#1642), drawn at its first request; a root series has no series page.
+      const poster = await fetch(`${url}/demo/poster.png`);
+      expect(poster.status).toBe(200);
+      expect(poster.headers.get("content-type")).toBe("image/png");
+      expect((await fetch(`${url}/site/`)).status).toBe(404);
 
       // The media files of the list, and no other file of the folder.
       const mediaRes = await fetch(`${url}/media/01-demo/pictures/a.png`);
@@ -201,12 +212,14 @@ describe("aula web", () => {
       | LogCapability
       | MusicFilesCapability
       | HostedFilesCapability
+      | NarratorCapability
       | WatchCapability
       | WeightsCapability
     >({
       clock: stillClock,
       fs: testFs,
       log: lineLog(lines, null),
+      narrator: predictNarrators,
       watch: () => ({ close: () => undefined }),
       weights: () => Promise.resolve(new Uint8Array([1, 2])),
       musicFiles: (files) => Promise.resolve(files.map((f) => new TextEncoder().encode(`stem ${f.path}`))),
@@ -261,6 +274,7 @@ describe("aula web", () => {
       | LogCapability
       | MusicFilesCapability
       | HostedFilesCapability
+      | NarratorCapability
       | WatchCapability
       | WeightsCapability
     >({
@@ -274,6 +288,7 @@ describe("aula web", () => {
       },
       fs: testFs,
       log: lineLog(lines, lines),
+      narrator: predictNarrators,
       watch: (_folder, listener) => {
         changed = listener;
         return { close: () => undefined };
@@ -378,9 +393,15 @@ describe("aula web in fixtures", () => {
     const capabilities = Capabilities.extend(
       base,
       Capabilities.create<
-        ClockCapability | MusicFilesCapability | HostedFilesCapability | WatchCapability | WeightsCapability
+        | ClockCapability
+        | MusicFilesCapability
+        | HostedFilesCapability
+        | NarratorCapability
+        | WatchCapability
+        | WeightsCapability
       >({
         clock: stillClock,
+        narrator: predictNarrators,
         watch: () => ({ close: () => undefined }),
         weights: aulaVoiceWeights(base, fetch, CACHE, "en"),
         musicFiles: musicStemBytes(base, fetch, CACHE),
@@ -496,7 +517,8 @@ describe("aula web in fixtures", () => {
   test("the app pages of the site are the pages of its views (`appPages`), on aula site and on aula web; each other path of a view of a video is 404 (#1281)", async () => {
     const json: SiteBundleJson = JSON.parse(await fs.readFile(path.join(out(), await bundleFileIn(out())), "utf8"));
     if (json._tag === "Left") throw new Error("the site bundle of fixtures has diagnostics");
-    const pages = appPages(json.right.videos).map((page) => page.path);
+    const pages = appPages(json.right).map((page) => page.path);
+    const videos = json.right.series.flatMap((series) => series.videos);
     const files = (await fs.readdir(out(), { recursive: true }))
       .map((file) => file.split(path.sep).join("/"))
       .filter((file) => file.endsWith(".html"))
@@ -509,13 +531,13 @@ describe("aula web in fixtures", () => {
       ),
     ).toEqual(Object.fromEntries(pages.map((page) => [`/${page}`, 200])));
     // Each view that a video does not have, and each path below a view: no page.
-    const others = json.right.videos.flatMap((video) =>
+    const others = videos.flatMap((video) =>
       VIEWS.flatMap((view) => [
         ...(video.views.includes(view.name) ? [] : [`/${video.id}/${view.path}`]),
         `/${video.id}/${view.path}x/`,
       ]),
     );
-    expect(others.length).toBeGreaterThan(json.right.videos.length);
+    expect(others.length).toBeGreaterThan(videos.length);
     expect(await statuses(others, "GET")).toEqual(Object.fromEntries(others.map((route) => [route, 404])));
   });
 

@@ -172,9 +172,20 @@ test(
     });
 
     send({ kind: "list", id: 1 });
-    expect((await listed).videos).toEqual({
+    // A root video: a series of one, with its count of chapters.
+    expect((await listed).videos).toMatchObject({
       _tag: "Right",
-      right: [{ id: NAME, title: "Project Fonts", sections: [], views: ["video", "article", "slides"] }],
+      right: {
+        root: "video",
+        title: "Project Fonts",
+        series: [
+          {
+            id: NAME,
+            title: "Project Fonts",
+            videos: [{ id: NAME, title: "Project Fonts", chapters: 2, views: ["video", "article", "slides"] }],
+          },
+        ],
+      },
     });
 
     // The build draws the chapter at the place and the next one; a seek draws the last one.

@@ -100,7 +100,7 @@ test("a voice that is too slow on this device: the notice at a hold for its spee
     };
     requestAnimationFrame(watch);
   }, NARRATOR);
-  await page.goto("/");
+  await page.goto("/a-long-music-video/");
   await videosTab(page);
   await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
   const main = page.locator("main");

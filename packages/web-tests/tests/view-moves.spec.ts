@@ -133,10 +133,11 @@ test("a video, its article, the article of another video, that video, its articl
   const root = rootOf(baseURL);
   const main = page.locator("main");
   const seek = page.getByRole("slider", { name: "Seek" });
-  await page.goto("start-here/");
+  // Short Formula, then Short Dot: the two videos of the series "Short".
+  await page.goto("short-formula/");
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await views(page).getByRole("link", { name: "Article" }).click();
-  await expect(page).toHaveURL((url) => url.pathname === `${root}start-here/article/`);
+  await expect(page).toHaveURL((url) => url.pathname === `${root}short-formula/article/`);
   await videosTab(page);
   await page
     .getByRole("list", { name: "Videos" })

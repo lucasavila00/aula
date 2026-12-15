@@ -275,7 +275,8 @@ function setup() {
       },
     },
     build: {
-      list: () => Promise.resolve({ _tag: "Right", right: [] }),
+      list: () =>
+        Promise.resolve({ _tag: "Right", right: { root: "series", title: "", description: null, series: [] } }),
       watch: (_name, watching) => {
         watcher = watching;
         watcher.changed({ ...timeline([], [], true, null, 1), building: true });

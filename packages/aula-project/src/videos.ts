@@ -136,6 +136,7 @@ import {
   type BuildWatcher,
   type Measure,
   type BuiltChapter,
+  type Listing,
   type MusicCapability,
   type Place,
   type PlayerTheme,
@@ -143,7 +144,7 @@ import {
   type VoiceCapability,
   paragraphText,
 } from "aula-site";
-import { type LocalVideo, listedVideo, playerTheme } from "./workspace.ts";
+import { type LocalVideo, playerTheme } from "./workspace.ts";
 
 /** The build error when the chosen name is not in the list (a draft that was skipped, a
  * rename, a removal, or an empty list). The player shows it and keeps the app running. */
@@ -152,10 +153,16 @@ export const NOT_LISTED_CODE = "not-listed";
 /** The message of {@link NOT_LISTED_CODE}. */
 const notListedMessage = (name: string): string => `This video is not in the list (${name}).`;
 
+/** The listed projects of a workspace and what its site lists (`siteListing`). */
+export interface ListedWorkspace {
+  listing: Listing;
+  projects: LocalVideo[];
+}
+
 /** The workspace's projects, loaded from the files now on each call; a Left has the diagnostics of
  * the workspace's code. */
 interface WorkspaceLike {
-  projects(): Promise<Either<Diagnostic[], LocalVideo[]>>;
+  projects(): Promise<Either<Diagnostic[], ListedWorkspace>>;
 }
 export type WorkspaceCapability = Capability<"workspace", WorkspaceLike>;
 
@@ -953,8 +960,8 @@ export function localVideos(capabilities: BuildCapabilities): {
   /** True after `stop`: no build runs again. */
   let stopped = false;
   /** The projects of the last load: `list` loads them again, `refresh` drops them. */
-  let loaded: Promise<Either<Diagnostic[], LocalVideo[]>> | null | undefined = null;
-  const loadVideos = (): Promise<Either<Diagnostic[], LocalVideo[]>> => {
+  let loaded: Promise<Either<Diagnostic[], ListedWorkspace>> | null | undefined = null;
+  const loadVideos = (): Promise<Either<Diagnostic[], ListedWorkspace>> => {
     loaded = capabilities.workspace.projects();
     return loaded;
   };
@@ -1003,7 +1010,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     const projects = await (loaded ?? loadVideos());
     if (!fresh()) return null;
     if (projects._tag === "Left") return projects;
-    const project = projects.right.find((p) => p.id === build.name);
+    const project = projects.right.projects.find((p) => p.id === build.name);
     // A bad route alone must not crash the app: a draft that the list skipped, a rename, a
     // removal, or an empty list. The player shows the diagnostic and keeps running.
     if (!project) {
@@ -1013,7 +1020,7 @@ export function localVideos(capabilities: BuildCapabilities): {
           error(notListedMessage(build.name), {
             code: NOT_LISTED_CODE,
             hint:
-              projects.right.length === 0
+              projects.right.projects.length === 0
                 ? "The list has no video. Pass --include-drafts when every video is a draft."
                 : "Choose a video in the list, or pass --include-drafts when the video is a draft.",
           }),
@@ -1267,10 +1274,7 @@ export function localVideos(capabilities: BuildCapabilities): {
       list: async () => {
         const projects = await loadVideos();
         if (projects._tag === "Left") return projects;
-        return {
-          _tag: "Right",
-          right: projects.right.map(listedVideo),
-        };
+        return { _tag: "Right", right: projects.right.listing };
       },
       watch: (name, watcher) => {
         if (stopped) return;

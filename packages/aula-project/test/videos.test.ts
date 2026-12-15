@@ -4,7 +4,7 @@ import { MUSIC_LIBRARY } from "aula-music";
 import { describe, expect, test } from "vitest";
 
 import type { Voice } from "@beff/aula";
-import type { BuildState, MusicCapability, Place, VoiceCapability } from "aula-site";
+import type { BuildState, Listing, MusicCapability, Place, VoiceCapability } from "aula-site";
 import { readyEnd, readyParts } from "../src/ready.ts";
 import {
   KEEP_SECONDS,
@@ -15,6 +15,21 @@ import {
   type WorkspaceCapability,
 } from "../src/videos.ts";
 import type { LocalVideo } from "../src/workspace.ts";
+
+/** The list of the site that the fake workspace gives: `build.list` passes it on. */
+const LISTING: Listing = {
+  root: "series",
+  title: "Course",
+  description: null,
+  series: [
+    {
+      id: "course",
+      title: "Course",
+      description: null,
+      videos: [{ id: "demo", title: "demo", description: null, chapters: 2, views: ["video", "article", "slides"] }],
+    },
+  ],
+};
 
 const cue = (text: string, kind: ScriptCue["kind"]): ScriptCue => ({
   text,
@@ -108,10 +123,10 @@ function setup(options: {
   /** Each chapter's picture: a test edits it. */
   const pictures: string[] = [];
   const script: ScriptCue[][] = (options.video?.script ?? SCRIPT).map((c) => [...c]);
-  const project = (name: string, cues: () => ScriptCue[][], section?: string | null | undefined): LocalVideo => ({
+  const project = (name: string, cues: () => ScriptCue[][]): LocalVideo => ({
     id: name,
     file: `${name}/index.ts`,
-    sections: section == null ? [] : [{ id: section.toLowerCase(), title: section }],
+    series: "course",
     title: name,
     draft: false,
     music: name === "demo" && options.music ? { seed: options.music.seed, track: "major-125" } : false,
@@ -163,7 +178,7 @@ function setup(options: {
       };
     },
   });
-  const projects = [project("demo", () => script), project("other", () => [[cue("Other.", "title")]], "Extras")];
+  const projects = [project("demo", () => script), project("other", () => [[cue("Other.", "title")]])];
   const held = new Map<string, Promise<void>>();
   const releases = new Map<string, () => void>();
   /** The requests to the narrator in work: now, the most at one time, and the count at the start
@@ -194,7 +209,10 @@ function setup(options: {
         loads.count++;
         return Promise.resolve({
           _tag: "Right",
-          right: projects.map((each) => ({ ...each, voice: setting.picked ?? each.narrator })),
+          right: {
+            listing: LISTING,
+            projects: projects.map((each) => ({ ...each, voice: setting.picked ?? each.narrator })),
+          },
         });
       },
     },
@@ -403,20 +421,9 @@ describe("the app's build", () => {
     expect(after?.cues.every((c) => c.spoken)).toBe(true);
   });
 
-  test("lists the projects, each with its section", async () => {
+  test("lists the series and the videos of the workspace", async () => {
     const { built } = setup({});
-    expect(await built.build.list()).toEqual({
-      _tag: "Right",
-      right: [
-        { id: "demo", title: "demo", sections: [], views: ["video", "article", "slides"] },
-        {
-          id: "other",
-          title: "other",
-          sections: [{ id: "extras", title: "Extras" }],
-          views: ["video", "article", "slides"],
-        },
-      ],
-    });
+    expect(await built.build.list()).toEqual({ _tag: "Right", right: LISTING });
   });
 
   test("the script is read once, the first request is the first speech, and each chapter reads its files just before its drawing", async () => {
@@ -873,7 +880,7 @@ describe("the app's build", () => {
         music: { stems: () => Promise.reject(new Error("no music")) },
         now: () => 0,
         workspace: {
-          projects: () => Promise.resolve({ _tag: "Right", right: [] }),
+          projects: () => Promise.resolve({ _tag: "Right", right: { listing: LISTING, projects: [] } }),
         },
         voice: {
           speak: () => Promise.reject(new Error("no voice")),

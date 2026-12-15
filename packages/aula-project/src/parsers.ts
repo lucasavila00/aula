@@ -45,10 +45,21 @@ interface OlderVideo {
   id: string;
 }
 
+/** One series of an older run's site bundle (#1642): its id, the folder of its page in a
+ * library, and its videos. */
+interface OlderSeries {
+  id: string;
+  videos: OlderVideo[];
+}
+
 /** The site bundle that an older run wrote (`bundle-<id>.json`, or `bundle.json` before
- * #1314), as `olderVideos` reads it: the videos under `right`, or at the top level in a
- * bundle written before the `Right` wrapper. */
-export type OlderSiteBundle = { videos: OlderVideo[] } | { right: { videos: OlderVideo[] } };
+ * #1314), as `olderVideos` reads it: the series and their videos under `right` (#1642), the
+ * videos under `right` before, or at the top level in a bundle written before the `Right`
+ * wrapper. */
+export type OlderSiteBundle =
+  | { videos: OlderVideo[] }
+  | { right: { videos: OlderVideo[] } }
+  | { right: { series: OlderSeries[] } };
 
 /** The `aula.json` beside a root folder (#1435, #1433): its fields, the entry module and the
  * theme module, paths relative to the file; `theme` also takes a package specifier (#1444),

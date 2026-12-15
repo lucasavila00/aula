@@ -46,28 +46,45 @@ export function videoMarkdown(
   return `${parts.join("\n\n")}\n`;
 }
 
-/** `llms.txt` of a site (#1263, #1347): the site's title as `#`, then one row per video of
- * `videos` (in list order), linking its `index.md`. A notice is marked as a notice, never as the
- * description of its link: when every video has the same notice, it is written once as a
- * `> Notice: …` blockquote under the title and nothing follows the links; when the notices differ
- * (some videos have none, or a different text), each one that has a notice has `: Notice: …` after
- * its link. The caller lists only the videos that have the file. */
-export function llmsTxt(
-  title: string,
-  videos: readonly { id: string; title: string; notice?: string | null | undefined }[],
-): string {
+/** A video of `llms.txt`: its id, its title and its notice (null: none). */
+interface LlmsVideo {
+  id: string;
+  title: string;
+  notice?: string | null | undefined;
+}
+
+/** `llms.txt` of a site (#1263, #1347, #1642): the site's title as `#`, then one row per video
+ * (in list order), linking its `index.md`; in a library, the rows of each series are under its
+ * title as `##`. A notice is marked as a notice, never as the description of its link: when every
+ * video has the same notice, it is written once as a `> Notice: …` blockquote under the title and
+ * nothing follows the links; when the notices differ (some videos have none, or a different
+ * text), each one that has a notice has `: Notice: …` after its link. The caller lists only the
+ * videos that have the file, and only the series that have one of them. */
+export function llmsTxt(site: {
+  root: "library" | "series" | "video";
+  title: string;
+  series: readonly { title: string; videos: readonly LlmsVideo[] }[];
+}): string {
+  const videos = site.series.flatMap((series) => series.videos);
   const notices = videos.map((video) => video.notice);
   const first = notices[0];
   const shared = first != null && notices.every((notice) => notice === first) ? first : null;
-  const rows = videos.map(
-    (video) =>
-      `- [${escapeMarkdown(video.title)}](${encodeURIComponent(video.id)}/index.md)${
-        shared != null || video.notice == null || video.notice == null
-          ? ""
-          : `: Notice: ${escapeMarkdown(video.notice)}`
-      }`,
-  );
+  const rows = (list: readonly LlmsVideo[]): string =>
+    list
+      .map(
+        (video) =>
+          `- [${escapeMarkdown(video.title)}](${encodeURIComponent(video.id)}/index.md)${
+            shared != null || video.notice == null ? "" : `: Notice: ${escapeMarkdown(video.notice)}`
+          }`,
+      )
+      .join("\n");
   const heading =
-    shared == null ? `# ${escapeMarkdown(title)}` : `# ${escapeMarkdown(title)}\n\n> Notice: ${escapeMarkdown(shared)}`;
-  return `${heading}\n\n${rows.join("\n")}\n`;
+    shared == null
+      ? `# ${escapeMarkdown(site.title)}`
+      : `# ${escapeMarkdown(site.title)}\n\n> Notice: ${escapeMarkdown(shared)}`;
+  const body =
+    site.root === "library"
+      ? site.series.map((series) => `## ${escapeMarkdown(series.title)}\n\n${rows(series.videos)}`).join("\n\n")
+      : rows(videos);
+  return `${heading}\n\n${body}\n`;
 }
