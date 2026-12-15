@@ -5,11 +5,12 @@
 //   its sources. A relative import that leaves its package counts as an import of the package
 //   where it lands. Tooling may import any package, and no other package imports tooling;
 // - only tooling reaches into another package by a relative path: the others import its entry;
-// - an import of a package names an entry of its `exports` (`.`, `./node`): no other subpath;
+// - an import of a package names an entry of its `exports` (`.`, `./node`, `./vitest`): no other subpath;
 // - no hand-written TypeScript type or interface mirrors a WIT type: the engine-facing types
 //   come only from the jco output of crates/aula-engine/wit/engine.wit. A type that names a class
 //   of its file is a wrapper, not a mirror;
-// - an import of a core package does no async work: no top-level await in its module graph.
+// - an import of a core package does no async work: no top-level await in its module graph
+//   (but `@beff/aula/vitest`, the setup module of a kit's Vitest).
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -292,7 +293,8 @@ test("an import of a core package does no async work: no top-level await", { tim
   // module graph (ERR_REQUIRE_ASYNC_MODULE). The engine and any other wasm load on their first
   // use instead.
   const core = Object.keys(LAYERS).filter((folder) => LAYERS[folder] === "core");
-  const files = core.flatMap(entries);
+  // `@beff/aula/vitest` is the setup module of a kit's Vitest: its purpose is to await the load.
+  const files = core.flatMap(entries).filter((file) => file !== "packages/aula/src/vitest.ts");
   expect(files).toContain("packages/aula/src/index.ts");
   expect(files).toContain("packages/aula/src/node.ts");
   expect(files).toContain("packages/aula-voice/src/index.ts");
