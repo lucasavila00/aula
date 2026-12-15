@@ -15,6 +15,7 @@ import { shareCopies } from "../../scripts/share.ts";
 
 const FILES: Record<string, string> = {
   "licenses/espeak-ng-COPYING.txt": "the notice",
+  "licenses/misaki-LICENSE.txt": "the Apache license",
   "src/cli.js": "the CLI",
   "src/generated/aula.core.wasm": "the engine",
   "src/generated/tagger.bin": "the tagger",
@@ -24,10 +25,14 @@ const FILES: Record<string, string> = {
   "web/site/assets/run-Cx.js": "the site's run",
   "web/site/assets/voice_bg-Dk.wasm": "the voice",
   "web/site/third-party-licenses/espeak-ng-COPYING.txt": "the notice",
+  "web/site/third-party-licenses/misaki-LICENSE.txt": "the Apache license",
 };
 
 /** The files of a dependency, by its name and the path of each in its folder. */
-const DEPENDENCY_FILES: Record<string, string> = { "voice/wasm/voice_bg.wasm": "the voice" };
+const DEPENDENCY_FILES: Record<string, string> = {
+  "voice/wasm/voice_bg.wasm": "the voice",
+  "voice/LICENSE-APACHE": "the Apache license",
+};
 
 test("each file of the web build reads the same bytes after the package keeps one copy of each", async () => {
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-share-"));
@@ -48,6 +53,8 @@ test("each file of the web build reads the same bytes after the package keeps on
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
   const shared = await sharedFiles(capabilities, root);
   expect(shared["web/site/assets/voice_bg-Dk.wasm"]).toBe("node_modules/voice/wasm/voice_bg.wasm");
+  // A license text belongs to its component: the same bytes in a dependency is a coincidence.
+  expect(shared["web/site/third-party-licenses/misaki-LICENSE.txt"]).toBe("licenses/misaki-LICENSE.txt");
   const resolve = (specifier: string): URL => pathToFileURL(path.join(dependency.path, specifier));
   const read = Object.fromEntries(
     Object.keys(FILES).map((file) => [file, readFileSync(packageFile(shared, file, root, resolve), "utf8")]),
