@@ -224,6 +224,9 @@ function thirdPartyNotices(): Plugin {
   const notices: Record<string, string> = {
     "aula-voice-g2p-NOTICE.txt": here("../../crates/aula-voice-g2p/NOTICE"),
     "espeak-ng-COPYING.txt": here("../../crates/aula-voice-g2p/espeak/COPYING"),
+    "misaki-LICENSE.txt": here("../../crates/aula-voice-g2p/LICENSE-misaki"),
+    "spacy-LICENSE.txt": here("../../crates/aula-voice-g2p/LICENSE-spacy"),
+    "spacy-en_core_web_sm-LICENSE.txt": here("../../crates/aula-voice-g2p/LICENSE-en_core_web_sm"),
     "skia-pathops-NOTICE.txt": here("../../crates/aula-mobject/NOTICE-skia"),
     "fonts-OFL-NunitoSans.txt": here("../../crates/aula-mobject/fonts/OFL.txt"),
     "fonts-OFL-JetBrainsMono.txt": here("../../crates/aula-mobject/fonts/OFL-JetBrainsMono.txt"),

@@ -70,3 +70,12 @@ test("a file with the same bytes as another file of the package breaks the rule,
     "package/dist/web/site/isolation.js: the same bytes as package/dist/web/app/isolation.js (ship each file one time)",
   ]);
 });
+
+test("two license texts with the same bytes keep the rule", () => {
+  expect(
+    packProblems([
+      file("package/dist/licenses/misaki-LICENSE.txt", 11_357, "Apache-2.0"),
+      file("package/dist/licenses/phonon-tts-LICENSE-APACHE.txt", 11_357, "Apache-2.0"),
+    ]),
+  ).toEqual([]);
+});
