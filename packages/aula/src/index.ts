@@ -112,7 +112,9 @@ export type { ArrowFact, PictureFact, RegionFact, Rect, TextFact, TimedMove, Tim
 export { seriesFindings } from "./rules.ts";
 export type { ChapterResult, Host, StackFrame } from "aula-engine";
 export type {
+  ChapterClip,
   ChapterText,
+  CuePlace,
   Diagnostic,
   DrawnTimeline,
   Embed,
@@ -129,6 +131,7 @@ export type {
   PaceParagraph,
   PaceStretch,
   ParagraphText,
+  Piece,
   Providers,
   Related,
   Say,
