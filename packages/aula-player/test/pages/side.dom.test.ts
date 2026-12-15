@@ -378,12 +378,16 @@ const element = (selector: string): HTMLElement => {
   return found;
 };
 
-/** The moment of the player at `now` seconds of a video of `duration`, playing, at `chapter`. */
-const at = (now: number, duration: number, chapter: number): Moment => ({
+/** The time of video second `seconds`. */
+const time = (seconds: number) => ({ sample: seconds, seconds });
+
+/** The moment of the player at `now` seconds of a video of `duration`, playing, at `chapter`,
+ * with the caption `caption`. */
+const at = (now: number, duration: number, chapter: number, caption: Moment["caption"]): Moment => ({
   now,
   duration,
   playback: "playing",
-  caption: null,
+  caption,
   waiting: false,
   loading: false,
   wait: null,
@@ -406,19 +410,19 @@ test("the Chapters panel scrolls itself to the current chapter (useReveal, #1554
   const panel = element("#panel-chapters");
   layout(panel, [...panel.querySelectorAll<HTMLElement>("li > button")]);
   shown(() => {
-    page.render(at(65, 100, 6));
+    page.render(at(65, 100, 6, null));
   });
   // Row 6 is at 300..350 in a box of 100: the box scrolls to show its bottom.
   expect(panel.scrollTop).toBe(250);
   shown(() => {
-    page.render(at(15, 100, 1));
+    page.render(at(15, 100, 1, null));
   });
   expect(panel.scrollTop).toBe(50);
   shown(() => {
     element('[data-tab="transcript"]').click();
   });
   shown(() => {
-    page.render(at(85, 100, 8));
+    page.render(at(85, 100, 8, null));
   });
   expect(panel.scrollTop).toBe(50);
   // The tab selected again: the panel shows the current chapter at once.
@@ -432,10 +436,12 @@ test("the Transcript panel follows the block at the position (useReveal, #1554),
   open = await openPage("intro/", {}, undefined, [], "en");
   const { page } = open;
   const blocks = Array.from({ length: 8 }, (_, index) => ({
-    start: index * 10,
-    end: index * 10 + 5,
+    start: time(index * 10),
+    end: time(index * 10 + 5),
+    from: index * 600,
+    to: index * 600 + 300,
     lines: [`Block ${String(index)}.`],
-    words: [{ text: `Block ${String(index)}.`, start: index * 10 }],
+    words: [{ text: `Block ${String(index)}.`, start: time(index * 10) }],
   }));
   shown(() => {
     page.chapters([{ title: "Title", start: 0 }], 80);
@@ -443,8 +449,8 @@ test("the Transcript panel follows the block at the position (useReveal, #1554),
       {
         title: "Title",
         start: 0,
-        texts: blocks.map((block) => ({ lines: block.lines, words: block.lines })),
         blocks,
+        timed: true,
       },
     ]);
   });
@@ -452,7 +458,7 @@ test("the Transcript panel follows the block at the position (useReveal, #1554),
   layout(panel, [...panel.querySelectorAll<HTMLElement>("p.cue")]);
   // The panel is hidden: the block changes, but it does not scroll.
   shown(() => {
-    page.render(at(51, 80, 0));
+    page.render(at(51, 80, 0, { chapter: 0, block: 5, word: 0 }));
   });
   expect(panel.scrollTop).toBe(0);
   shown(() => {
@@ -460,7 +466,7 @@ test("the Transcript panel follows the block at the position (useReveal, #1554),
   });
   expect(panel.scrollTop).toBe(200);
   shown(() => {
-    page.render(at(71, 80, 0));
+    page.render(at(71, 80, 0, { chapter: 0, block: 7, word: 0 }));
   });
   expect(panel.scrollTop).toBe(300);
 });

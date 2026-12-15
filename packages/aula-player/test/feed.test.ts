@@ -35,7 +35,6 @@ const chapter = (soundRate: number, cues: Cue[], sound: Float32Array<ArrayBuffer
   cues,
   sound,
   background: "#000000",
-  captions: [],
   stale: false,
 });
 

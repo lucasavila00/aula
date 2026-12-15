@@ -9,7 +9,7 @@ import {
   type Place,
   uiStrings,
 } from "aula-site";
-import type { CaptionBlock as Subtitle, CaptionText, Diagnostic } from "aula-engine";
+import type { CaptionBlock, Diagnostic } from "aula-engine";
 import { NOT_LISTED_CODE } from "aula-project";
 import type { AudioCapability } from "../src/capabilities.ts";
 import { type Clip, createPlayer, type Moment, type View } from "../src/player.ts";
@@ -49,8 +49,31 @@ interface Part {
   /** A drawing of the voice before a change: its picture, with no audio. */
   stale?: boolean | null | undefined;
   /** Its captions, in chapter-local seconds. */
-  captions?: Subtitle[] | null | undefined;
+  captions?: LocalBlock[] | null | undefined;
 }
+
+/** A caption block in chapter-local seconds, with the start of each word (none: an estimate). */
+interface LocalBlock {
+  start: number;
+  end: number;
+  lines: string[];
+  words: { text: string; start?: number | null | undefined }[];
+}
+
+/** The time of video second `seconds` at the rate of the mix. */
+const videoTime = (seconds: number) => ({ sample: Math.round(MIX * seconds), seconds });
+
+/** `blocks` as the video timeline has them: in video seconds, for a chapter that starts at
+ * `start`. */
+const videoBlocks = (blocks: readonly LocalBlock[], start: number): CaptionBlock[] =>
+  blocks.map((b) => ({
+    start: videoTime(start + b.start),
+    end: videoTime(start + b.end),
+    from: Math.round(b.start * 60),
+    to: Math.round(b.end * 60),
+    lines: b.lines,
+    words: b.words.map((w) => ({ text: w.text, ...(w.start == null ? {} : { start: videoTime(start + w.start) }) })),
+  }));
 /** A chapter of `seconds` with one spoken cue over all of it, with version `version` of its sound
  * and picture. */
 const done = (seconds: number, version: number): Part => ({
@@ -145,7 +168,6 @@ function setup() {
       cues,
       sound: part.audio === false || part.stale ? undefined : stretched,
       background: "#000000",
-      captions: part.captions ?? [],
       stale: part.stale ?? false,
     };
     built.set(key, chapter);
@@ -168,27 +190,27 @@ function setup() {
       at += length;
       return { title: `S${String(index)}`, start };
     });
-    // The video timeline of the engine, at the rate of the mix: the cues and the clips of each
-    // drawn chapter after its start.
-    const time = (seconds: number) => ({ sample: Math.round(MIX * seconds), seconds });
+    // The video timeline of the engine, at the rate of the mix: the cues, the clips and the
+    // captions of each drawn chapter after its start.
     const video = {
       sampleRate: MIX,
-      end: time(at),
+      end: videoTime(at),
       chapters: chapters.map(({ start }, index) => {
         const part = parts[index];
         return {
-          start: time(start),
-          end: time(start + (lengths[index] ?? 0)),
+          start: videoTime(start),
+          end: videoTime(start + (lengths[index] ?? 0)),
           cues: (part?.cues ?? []).map((cue) => ({
-            start: time(start + cue.at),
-            end: time(start + cue.at + cue.length),
+            start: videoTime(start + cue.at),
+            end: videoTime(start + cue.at + cue.length),
           })),
           clips: (part?.clips ?? []).map(({ at: clip, seconds, path }) => ({
             path,
             kind: "video" as const,
-            start: time(start + clip),
-            end: time(start + clip + seconds),
+            start: videoTime(start + clip),
+            end: videoTime(start + clip + seconds),
           })),
+          captions: videoBlocks(part?.captions ?? [], start),
         };
       }),
     };
@@ -208,7 +230,6 @@ function setup() {
       warnings: [],
       chapters: lengths.map((_, index) => chapterOf(index, parts[index], speed)),
       speeches: lengths.map(() => null),
-      texts: lengths.map(() => []),
       paragraphs: lengths.map(() => []),
       pace: { workers: 1, cues: [] },
     };
@@ -355,21 +376,19 @@ function setup() {
       errors.length = 0;
     },
     build: () => undefined,
-    caption: () => undefined,
     paragraphs: () => undefined,
     slow: (voice) => {
       slows.push(voice);
     },
     transcript: (chapters) => {
       transcripts.push(
-        chapters.flatMap(({ title, start, texts, blocks }) => [
+        chapters.flatMap(({ title, start, blocks, timed }) => [
           `# ${title} @${String(start)}`,
-          ...(blocks == null
-            ? texts.map((t) => `untimed ${t.lines.join("\n")}`)
-            : blocks.map(
-                (b) =>
-                  `${String(b.start)}-${String(b.end)} ${b.lines.join("\n")} @${b.words.map((w) => String(w.start)).join(",")}`,
-              )),
+          ...blocks.map((b) =>
+            timed
+              ? `${String(b.start.seconds)}-${String(b.end.seconds)} ${b.lines.join("\n")} @${b.words.map((w) => String(w.start?.seconds)).join(",")}`
+              : `untimed ${b.lines.join("\n")}`,
+          ),
         ]),
       );
     },
@@ -453,19 +472,23 @@ const captioned = (text: string): Part => ({
   ],
 });
 
-/** The text of the blocks of `captioned(text)`. */
-const texts = (text: string): CaptionText[] => [
-  { lines: [`${text} one`], words: [text, "one"] },
-  { lines: [`${text} two`], words: [text, "two"] },
-];
+/** The blocks of the engine's estimate of `captioned(text)`: its words have no start. */
+const estimated = (text: string): LocalBlock[] =>
+  (captioned(text).captions ?? []).map((b) => ({ ...b, words: b.words.map((w) => ({ text: w.text })) }));
 
 describe("the player", () => {
   test("the transcript is every chapter with its title, its start and the text of its blocks; a drawn chapter has its blocks and their words in video seconds, else no times", () => {
     const { player, publish, timeline, transcripts } = setup();
-    const state = (parts: (Part | null | undefined)[]): BuildState => ({
-      ...timeline([4, 4], parts, true, null, 1),
-      texts: [texts("A"), texts("B")],
-    });
+    // A chapter that is not drawn has the blocks of the engine's estimate.
+    const state = (parts: (Part | null | undefined)[]): BuildState => {
+      const built = timeline([4, 4], parts, true, null, 1);
+      const chapters = built.video.chapters.map((chapter, i) =>
+        parts[i]
+          ? chapter
+          : { ...chapter, captions: videoBlocks(estimated(["A", "B"][i] ?? ""), chapter.start.seconds) },
+      );
+      return { ...built, video: { ...built.video, chapters } };
+    };
     player.choose("a", false);
     // Before any drawing, each chapter has its text and no times.
     publish(state([null, null]));
@@ -526,7 +549,7 @@ describe("the player", () => {
     // 0.5 s of real time is 1 video second: the picture of chapter 1 at its second 1, the caption
     // there, and the sound of its cue.
     expect(moment?.now).toBeCloseTo(1, 2);
-    expect(moment?.caption).toBe("A one");
+    expect(moment?.caption).toMatchObject({ chapter: 0, block: 0 });
     expect(shown.at(-1)).toBe(0);
     expect(frames.at(-1)).toBeCloseTo(60, 0);
     expect(at(0.49)).toBeCloseTo(0.1, 6);
@@ -534,7 +557,7 @@ describe("the player", () => {
     audio.advance(2);
     moment = player.tick();
     expect(moment?.now).toBeCloseTo(5, 2);
-    expect(moment?.caption).toBe("B one");
+    expect(moment?.caption).toMatchObject({ chapter: 1, block: 0 });
     expect(shown.at(-1)).toBe(1);
     expect(frames.at(-1)).toBeCloseTo(60, 0);
     expect(at(2.49)).toBeCloseTo(0.15, 6);
@@ -610,19 +633,19 @@ describe("the player", () => {
     expect(player.tick()?.now).toBeCloseTo(start + 1.65, 1);
   });
 
-  test("the caption of a frame is the text of the caption at the position, in its chapter; none between two", () => {
+  test("the caption of a frame is the block at the position and its word, in its chapter; none between two", () => {
     const { player, publish, timeline, audio } = setup();
     player.choose("a", true);
     publish(timeline([4, 4], [captioned("A"), captioned("B")], false, null, 1));
-    audio.advance(1);
-    expect(player.tick()?.caption).toBe("A one");
+    audio.advance(1.1);
+    expect(player.tick()?.caption).toEqual({ chapter: 0, block: 0, word: 1 });
     audio.advance(0.7);
-    expect(player.tick()?.caption).toBeUndefined();
+    expect(player.tick()?.caption).toBeNull();
     audio.advance(1);
-    expect(player.tick()?.caption).toBe("A two");
+    expect(player.tick()?.caption).toEqual({ chapter: 0, block: 1, word: 0 });
     player.seek(5);
-    audio.advance(0.1);
-    expect(player.tick()?.caption).toBe("B one");
+    audio.advance(0.2);
+    expect(player.tick()?.caption).toEqual({ chapter: 1, block: 0, word: 1 });
   });
 
   test("a clip of an embed item shows over the picture while the position is in its time, and plays with the clock", () => {

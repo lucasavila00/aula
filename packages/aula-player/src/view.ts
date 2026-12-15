@@ -29,13 +29,13 @@ import {
   type UiStrings,
 } from "aula-site";
 import { readyEnd, type Span } from "aula-project";
-import type { CaptionBlock as Subtitle } from "aula-engine";
+import type { CaptionBlock } from "aula-engine";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
 import type { Wait } from "./playback.ts";
-import type { Clip, Moment, Player, Transcribed, View } from "./player.ts";
+import type { CaptionPlace, Clip, Moment, Player, Transcribed, View } from "./player.ts";
 import { barStep, chapterAt, clock } from "./timeline.ts";
-import { type Shell, SIDE_START, type SideFocus, type SideState, transcriptBlocks } from "./shell.ts";
+import { type Shell, SIDE_START, type SideFocus, type SideState } from "./shell.ts";
 
 import { Writes } from "./writes.ts";
 import { browserEdge, type Outside } from "./ui/edge.ts";
@@ -139,31 +139,21 @@ export function placeState(moment: Pick<Moment, "ready" | "making">, at: number,
   return strings.place.notMadeYet;
 }
 
-/** True when the caption block `b` is the block `old`: the same times, text and word starts. */
-const sameBlock = (b: Subtitle, old: Subtitle | undefined | null): boolean =>
-  b.start === old?.start &&
-  b.end === old.end &&
+/** True when the caption block `b` is the block `old`: the same times, lines and words. */
+const sameBlock = (b: CaptionBlock, old: CaptionBlock | undefined | null): boolean =>
+  b.start.sample === old?.start.sample &&
+  b.end.sample === old.end.sample &&
   b.lines.join("\n") === old.lines.join("\n") &&
-  b.words.every((w, j) => w.start === old.words[j]?.start);
+  b.words.length === old.words.length &&
+  b.words.every((w, j) => w.text === old.words[j]?.text && w.start?.sample === old.words[j].start?.sample);
 
-/** True when `chapter` has the title and the text of the blocks of `old`; the times may differ. */
-const sameText = (chapter: Transcribed, old: Transcribed | undefined | null): boolean =>
+/** True when `chapter` is `old`: the same title, start, blocks and times. */
+const sameChapter = (chapter: Transcribed, old: Transcribed | undefined | null): boolean =>
   chapter.title === old?.title &&
-  chapter.texts.length === old.texts.length &&
-  chapter.texts.every(
-    (t, j) =>
-      t.lines.join("\n") === old.texts[j]?.lines.join("\n") &&
-      t.words.length === old.texts[j].words.length &&
-      t.words.every((w, k) => w === old.texts[j]?.words[k]),
-  );
-
-/** True when `chapter` is `old`: the same title, start, text and times. */
-const sameChapter = (chapter: Transcribed, old: Transcribed | undefined | null): boolean => {
-  if (!sameText(chapter, old) || chapter.start !== old?.start) return false;
-  const [blocks, before] = [chapter.blocks, old.blocks];
-  if (blocks == null || before == null) return blocks === before;
-  return blocks.length === before.length && blocks.every((b, j) => sameBlock(b, before[j]));
-};
+  chapter.start === old.start &&
+  chapter.timed === old.timed &&
+  chapter.blocks.length === old.blocks.length &&
+  chapter.blocks.every((b, j) => sameBlock(b, old.blocks[j]));
 
 /** The kind of the input of `event`: a pen is a mouse. */
 const isTouch = (event: PointerEvent): boolean => event.pointerType === "touch";
@@ -245,8 +235,7 @@ export class Page implements View {
   /** The voice that speaks the video, in the build tag of the Info dialog (pages/settings.tsx):
    * null before its first build. */
   readonly voiceInUse = createStore<Voice | null | undefined>(null);
-  /** The chapters of the transcript, and all their caption blocks in video seconds, in order (null
-   * for a block with no times). */
+  /** The chapters of the transcript, with their caption blocks. */
   private transcribed: readonly Transcribed[] = [];
   /** The share of the height of the picture that the notice band of the video takes, at its
    * bottom edge: 0 for a video with no notice. A clip stops above it. */
@@ -254,12 +243,14 @@ export class Page implements View {
   /** The paragraphs that the side column shows now (#1283): a call with the same ones shows
    * nothing again. */
   private shownParagraphs: readonly string[][] = [];
-  private blocks: readonly (Subtitle | null | undefined)[] = [];
-  /** The block at the position on the last frame, or -1, and its word at the position, or -1. */
+  /** The index of the first caption block of each chapter of the transcript, in all its blocks. */
+  private starts: number[] = [];
+  /** The block at the position on the last frame (its index in all the blocks), or -1, and its
+   * word at the position, or -1. */
   private block = -1;
   private word = -1;
-  /** The latest caption text from the player; shown when captions are on. */
-  private captionNow: string | null | undefined = null;
+  /** The latest caption from the player; shown when captions are on. */
+  private captionNow: CaptionPlace | null | undefined = null;
   /** The caption that the render worker draws now: the key of its message. */
   private drawnCaption = "";
   /** The writes of the DOM that change something: on each animation frame the page writes the DOM
@@ -551,13 +542,13 @@ export class Page implements View {
     this.renderer?.post(message);
   }
 
-  add(index: number, scene: Uint8Array): void {
+  add(index: number, scene: Uint8Array, captions: readonly (readonly string[])[]): void {
     const id = ++this.scenes;
     const info = sceneInfo(scene);
     // The picture takes the aspect ratio of the scene (app.css).
     this.writes.style(this.main, "--aula-ratio", `${String(info.width)} / ${String(info.height)}`);
     const copy = new Uint8Array(scene);
-    this.post({ kind: "add", index, id, scene: copy });
+    this.post({ kind: "add", index, id, scene: copy, captions });
     this.loaded.set(index, id);
     this.textures.delete(index);
     this.mark();
@@ -800,7 +791,12 @@ export class Page implements View {
       chapters.every((chapter, i) => sameChapter(chapter, this.transcribed[i]));
     if (same) return;
     this.transcribed = chapters;
-    this.blocks = transcriptBlocks(chapters);
+    let at = 0;
+    this.starts = chapters.map((chapter) => {
+      const start = at;
+      at += chapter.blocks.length;
+      return start;
+    });
     // The block indexes change: the next frame marks the current block again.
     this.block = -1;
     this.word = -1;
@@ -828,12 +824,12 @@ export class Page implements View {
     this.publish({ paragraphs });
   }
 
-  /** Marks the caption block at video second `now` as the current one (the block that the
-   * captions show), and its word at `now`: the last one whose start is at or before it (#1198).
-   * The transcript scrolls to a new block. */
-  private paintBlock(now: number): void {
-    const index = this.blocks.findIndex((b) => b != null && b.start <= now && now < b.end);
-    const word = this.blocks[index]?.words.findLastIndex((w) => w.start <= now) ?? -1;
+  /** Marks the caption block `at` (the block that the captions show) as the current one, and its
+   * word there (#1198). The transcript scrolls to a new block. */
+  private paintBlock(at: CaptionPlace | null | undefined): void {
+    const start = at == null ? null : this.starts[at.chapter];
+    const index = at == null || start == null ? -1 : start + at.block;
+    const word = index < 0 ? -1 : (at?.word ?? -1);
     if (index === this.block && word === this.word) return;
     this.block = index;
     this.word = word;
@@ -879,29 +875,30 @@ export class Page implements View {
    * the controls show, the caption goes up above the seek bar. */
   private paintCaption(): void {
     const { on, size } = setting(this.ui.state, "captions");
-    const text = on ? (this.captionNow ?? "") : "";
-    this.writes.text(this.captionText, text);
-    const block = this.blocks[this.block];
-    const marked = setting(this.ui.state, "captionWords") && text !== "" && block?.lines.join("\n") === text;
-    const mark = marked && this.word >= 0 ? this.word : null;
+    const at = on ? this.captionNow : null;
+    const lines = at == null ? null : this.transcribed[at.chapter]?.blocks[at.block]?.lines;
+    this.writes.text(this.captionText, lines?.join("\n") ?? "");
+    const mark = at != null && setting(this.ui.state, "captionWords") && at.word >= 0 ? at.word : null;
     const colors = setting(this.ui.state, "captionColors");
     const shown = controlsShown(this.ui.state);
-    const key = JSON.stringify([text, size, colors, mark, shown]);
+    const index = at?.chapter ?? -1;
+    const block = lines == null ? null : at?.block;
+    const key = JSON.stringify([index, this.loaded.get(index), block, size, colors, mark, shown]);
     if (key === this.drawnCaption) return;
     this.drawnCaption = key;
     let lift = 0;
-    if (shown && text !== "") {
+    if (shown && block != null) {
       const stage = this.stage.getBoundingClientRect();
       const seek = this.seekBar.getBoundingClientRect();
       if (stage.height > 0) lift = Math.max(0, stage.bottom - seek.top) / stage.height;
     }
-    // The lines of the block, as the engine broke them.
-    this.post({ kind: "caption", lines: text === "" ? [] : text.split("\n"), size, colors, mark, lift });
+    // The worker makes the picture of the block from the lines that came with its scene.
+    this.post({ kind: "caption", index, block, size, colors, mark, lift });
   }
 
-  /** The active caption text for this frame, or null. */
-  caption(text: string | null | undefined): void {
-    this.captionNow = text;
+  /** The caption of this frame (`captionAt`), or null. */
+  caption(at: CaptionPlace | null | undefined): void {
+    this.captionNow = at;
     this.paintCaption();
   }
 
@@ -954,7 +951,7 @@ export class Page implements View {
     const playing = playback === "playing" && !moment.waiting && moment.error == null;
     if (playing !== this.ui.state.controls.playing) this.send({ type: "playing", playing });
     this.paintCurrent(moment.chapter);
-    this.paintBlock(now);
+    this.paintBlock(moment.caption);
     this.writes.hidden(this.nextButton, playback !== "ended" || this.nextButton.dataset["id"] == null);
     this.caption(moment.caption);
   }

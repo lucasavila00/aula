@@ -17,7 +17,7 @@ import {
   recommendedVoice,
   resolveVideo,
 } from "@beff/aula";
-import { AulaError, music, subtitleLanguage } from "aula-engine";
+import { AulaError, engine, music } from "aula-engine";
 import { attempt } from "aula-project";
 import { type Speech, oneNarrator, type Narrator } from "aula-voice";
 import { Capabilities } from "@beff/diy";
@@ -239,7 +239,7 @@ function startOf(audio: Float32Array, reference: Float32Array): number {
 const SUBTITLES = {
   codec_type: "subtitle",
   codec_name: "mov_text",
-  tags: { language: subtitleLanguage("en") },
+  tags: { language: engine.subtitleLanguage("en") },
   disposition: { default: 1 },
 };
 

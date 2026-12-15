@@ -3,7 +3,7 @@
 
 import type { Capability } from "@beff/diy";
 
-import type { CaptionBlock, CaptionText, Either, Diagnostic, ScriptCue, TimedVideo, VideoChapter } from "aula-engine";
+import type { Either, Diagnostic, ScriptCue, TimedVideo, VideoChapter } from "aula-engine";
 import type { NarrationLanguage, SeriesSection, Theme, Voice } from "@beff/aula";
 import type { ViewName } from "./views.ts";
 import type { Speech } from "aula-voice";
@@ -64,8 +64,6 @@ export interface BuiltChapter {
   sound: Float32Array<ArrayBuffer> | undefined | null;
   /** The background of the theme, around the clips of its `embed` items. */
   background: string;
-  /** Caption blocks for this chapter, on the picture clock (waits included). */
-  captions: CaptionBlock[];
   /** True for a drawing on the clocks of a voice that no longer speaks the video: after a change
    * of voice, the build keeps it for its picture, with no sound, until it draws the chapter again
    * with the new voice. The player shows it and waits. */
@@ -73,8 +71,8 @@ export interface BuiltChapter {
 }
 
 /** The video timeline that the player reads (`videoTimeline` of the engine): the start and the
- * end of each chapter, of its cues and of its clips. The frames of the scene are not in it: the
- * page asks the render worker for a time, not a frame. */
+ * end of each chapter, of its cues and of its clips, and its caption blocks. The frames of the
+ * scene are not in it: the page asks the render worker for a time, not a frame. */
 export interface PlayedVideo extends Omit<TimedVideo, "chapters"> {
   chapters: Omit<VideoChapter, "frames">[];
 }
@@ -134,13 +132,9 @@ export interface BuildState {
   /** The warnings of the built chapters: a warning at each move that the narration waits for
    * 1 second or more. */
   warnings: Diagnostic[];
-  /** The caption blocks of each chapter, by index, from its text: there for every chapter as soon
-   * as the project is read, drawn or not. A drawn chapter's `captions` have the same text and
-   * words, with times. */
-  texts: CaptionText[][];
   /** The text of each paragraph of each chapter, by index (the title card first, with none): the
    * written words of its `say` items (`paragraphText` of markdown.ts). There for every chapter as
-   * soon as the project is read, as `texts` is. The article of the app shows them (#1283): it
+   * soon as the project is read. The article of the app shows them (#1283): it
    * waits for this, as the player waits for its timeline. */
   paragraphs: string[][];
   /** Each drawn chapter, by index; undefined before it is drawn. */

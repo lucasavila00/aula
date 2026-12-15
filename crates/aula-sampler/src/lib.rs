@@ -8,6 +8,9 @@
 //! - `stage(len) -> ptr`: the place in memory where the caller writes the `len` bytes of a scene.
 //! - `load() -> handle`: the sampler of the staged scene. A negative handle is an error: the
 //!   bytes at `error_ptr()` (`error_len()` of them, UTF-8) say why.
+//! - `frame_at(handle, seconds) -> k`: the frame of the scene at `seconds` of the chapter
+//!   (`Clock`, nearest, ties to even), at most its last frame. The player gives seconds; only
+//!   this converts them.
 //! - `frame(handle, k) -> words`: samples frame `k`. `frame_without_chrome(handle, k)` samples
 //!   it without the chrome (the stills of an article, #1284). Its commands are `words` `u32` at
 //!   `commands_ptr(handle)`; the outlines between keys are `geometry_len(handle)` words at
@@ -44,6 +47,8 @@
 use std::cell::RefCell;
 
 use aula_scene::Sampler;
+use aula_stage::chapter::FPS;
+use aula_stage::clock::Clock;
 use aula_texture::{Plan, Source, Texture};
 
 /// The samplers, by handle, the staged scene, the last plan and the last texture.
@@ -120,6 +125,16 @@ pub extern "C" fn release(handle: u32) {
 
 fn sampler<T>(handle: u32, f: impl FnOnce(&mut Sampler) -> T) -> T {
     with(|s| f(s.samplers[handle as usize].as_mut().expect("a loaded sampler")))
+}
+
+/// The frame of the scene `handle` at `seconds` of its chapter: the nearest one (`Clock`), from
+/// 0 to its last frame.
+#[unsafe(no_mangle)]
+pub extern "C" fn frame_at(handle: u32, seconds: f64) -> u32 {
+    // `Clock::frames` reads only the frame rate.
+    let k = Clock { rate: FPS, fps: FPS }.frames(seconds).max(0);
+    let last = sampler(handle, |s| s.scene().frames().saturating_sub(1));
+    u32::try_from(k).unwrap_or(u32::MAX).min(last)
 }
 
 /// Samples frame `k` of the scene `handle`, with the camera at output frame `camera` (issue
@@ -316,6 +331,20 @@ mod tests {
         stage(scene().len() as u32);
         with(|s| s.staged.copy_from_slice(&scene()));
         assert_eq!(load(), handle);
+    }
+
+    #[test]
+    fn a_second_goes_to_the_nearest_frame_up_to_the_last() {
+        let bytes = scene();
+        stage(bytes.len() as u32);
+        with(|s| s.staged.copy_from_slice(&bytes));
+        let handle = load() as u32;
+        let frames: Vec<u32> = [-1.0, 0.0, 0.5 / FPS, 1.5 / FPS, 1.6 / FPS, 10.0]
+            .iter()
+            .map(|&t| frame_at(handle, t))
+            .collect();
+        assert_eq!(frames, [0, 0, 0, 2, 2, 2]);
+        release(handle);
     }
 
     #[test]

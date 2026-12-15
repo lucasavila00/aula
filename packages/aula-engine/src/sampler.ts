@@ -103,6 +103,7 @@ interface SamplerExports {
   error_ptr(): number;
   error_len(): number;
   release(handle: number): void;
+  frame_at(handle: number, seconds: number): number;
   frame(handle: number, k: number, camera: number): number;
   frame_without_chrome(handle: number, k: number, camera: number): number;
   slide(handle: number, text: number, k: number, camera: number, chrome: number): number;
@@ -230,6 +231,12 @@ export class SceneSampler implements Disposable {
   constructor(exports: SamplerExports, handle: number) {
     this.#exports = exports;
     this.#handle = handle;
+  }
+
+  /** The frame of the scene at `seconds` of its chapter (`frame_at` of crates/aula-sampler): the
+   * nearest one, from 0 to the last. The player gives seconds; only the sampler converts them. */
+  frameAt(seconds: number): number {
+    return this.#exports.frame_at(this.#handle, seconds);
   }
 
   /** The commands of output frame `k` (60 a second), with the camera at output frame `camera`:

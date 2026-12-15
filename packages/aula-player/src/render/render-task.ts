@@ -18,11 +18,10 @@
 // its own, with the same sampler module: the page has one.
 
 import {
-  caption,
-  type CaptionOverlay,
-  FPS,
+  engine,
   type FrameCommands,
   loadEngine,
+  type Overlay,
   loadSampler,
   sceneInfo,
   type SamplerModule,
@@ -40,8 +39,8 @@ interface Loaded extends PaintedScene<Path2D, Image> {
   index: number;
   id: number;
   sampler: SceneSampler;
-  /** The last frame of the scene. */
-  last: number;
+  /** The lines of each caption block of the chapter. */
+  captions: readonly (readonly string[])[];
   /** The textures made for this scene, the ones made again too. */
   made: number;
   /** False once the chapter is dropped: its textures that are being made are closed. */
@@ -67,11 +66,11 @@ let painted:
   | { index: number | null | undefined; frame: number; camera: number; chapter: Loaded | null | undefined }
   | null
   | undefined = null;
-/** The caption over the frame (the engine's commands), the key of what it shows, and how much
- * higher it goes (a share of the height of the canvas). */
-let over: FrameCommands | null | undefined = null;
+/** The caption that the page asks for, the picture of it (the engine's commands) and the key of
+ * what that picture shows. */
+let captionWanted: Extract<ToRender, { kind: "caption" }> | null | undefined = null;
+let over: { index: number; commands: FrameCommands } | null | undefined = null;
 let overKey = "";
-let lift = 0;
 /** The milliseconds of each paint (the last 100 000). A benchmark reads them in the worker
  * (`pnpm bench:fps`, as `aulaPaintTimes`). */
 const times: number[] = [];
@@ -105,10 +104,9 @@ let tools: Tools<Path2D, Image> | null | undefined = null;
 function draw(): void {
   if (!context || !canvas || !tools) return;
   const chapter = wanted.index == null ? null : chapters.get(wanted.index);
-  // The one conversion of the player from seconds to a frame of the scene, until the sampler gives
-  // the frame of a second (`frame_at` of crates/aula-sampler, #1644).
-  const frame = chapter ? Math.min(Math.max(Math.round(wanted.seconds * FPS), 0), chapter.last) : 0;
-  const camera = chapter ? Math.round(wanted.camera * FPS) : 0;
+  // The sampler finds the frames of the seconds (`frame_at` of crates/aula-sampler).
+  const frame = chapter ? chapter.sampler.frameAt(wanted.seconds) : 0;
+  const camera = chapter ? chapter.sampler.frameAt(wanted.camera) : 0;
   if (painted && painted.chapter === chapter && painted.frame === frame && painted.camera === camera) return;
   painted = { index: wanted.index, frame, camera, chapter };
   if (!chapter) {
@@ -120,13 +118,16 @@ function draw(): void {
   const fit: Fit = fitOf(chapter.info.width, chapter.info.height, canvas.width, canvas.height);
   paint(context, chapter.sampler.frame(frame, camera), chapter, fit, tools);
   // The caption after the frame, as the export draws it.
-  if (over != null) paint(context, over, chapter, { ...fit, y: fit.y - lift * canvas.height }, tools);
+  if (over != null && over.index === chapter.index) {
+    const lift = captionWanted?.lift ?? 0;
+    paint(context, over.commands, chapter, { ...fit, y: fit.y - lift * canvas.height }, tools);
+  }
   if (times.length >= 100_000) times.splice(0, 50_000);
   times.push(performance.now() - start);
 }
 
 /** The commands of `overlay` as the painter reads a frame's: the commands, then their outlines. */
-function commandsOf(overlay: CaptionOverlay): FrameCommands {
+function commandsOf(overlay: Overlay): FrameCommands {
   const words = new Uint32Array(overlay.commands.length + overlay.geometry.length);
   words.set(overlay.commands);
   words.set(overlay.geometry, overlay.commands.length);
@@ -140,21 +141,28 @@ function commandsOf(overlay: CaptionOverlay): FrameCommands {
   };
 }
 
-/** Sets the caption of `message`: the engine lays out a new one (it loads on the first). */
-async function setCaption(message: Extract<ToRender, { kind: "caption" }>): Promise<void> {
-  const { lines, size, colors, mark } = message;
-  const key = JSON.stringify([lines, size, colors, mark]);
+/** Makes the picture of the wanted caption from the lines of its chapter, when it changed (the
+ * engine loads on the first), and paints the frame again. */
+async function paintCaption(): Promise<void> {
+  const want = captionWanted;
+  const chapter = want == null ? null : chapters.get(want.index);
+  const lines = want?.block == null ? null : chapter?.captions[want.block];
+  const key =
+    want && chapter && lines ? JSON.stringify([chapter.id, want.block, want.size, want.colors, want.mark]) : "";
   if (key !== overKey) {
     overKey = key;
-    if (lines.length === 0) over = null;
-    else {
+    over = null;
+    if (want && chapter && lines) {
       await loadEngine();
       // A later message changed the caption while the engine loaded.
       if (overKey !== key) return;
-      over = commandsOf(caption(lines, { size, colors }, mark));
+      const mark = want.mark == null ? undefined : want.mark;
+      over = {
+        index: chapter.index,
+        commands: commandsOf(engine.captionPicture([...lines], want.size, want.colors, mark)),
+      };
     }
   }
-  lift = message.lift;
   painted = null;
   draw();
 }
@@ -261,10 +269,12 @@ function apply(message: ToRender, module: SamplerModule): Promise<TextureMade | 
         made: 0,
         live: true,
         sampler: module.load(message.scene),
-        last: Math.max(info.frames - 1, 0),
+        captions: message.captions,
       };
       chapters.set(message.index, chapter);
       replan(chapter);
+      // The caption of this chapter takes its new lines.
+      if (captionWanted?.index === message.index) return paintCaption().then(() => null);
       break;
     }
     case "remove":
@@ -279,7 +289,8 @@ function apply(message: ToRender, module: SamplerModule): Promise<TextureMade | 
     case "texture":
       return makeTexture();
     case "caption":
-      return setCaption(message).then(() => null);
+      captionWanted = message;
+      return paintCaption().then(() => null);
     case "clear":
       for (const index of chapters.keys()) drop(index);
       wanted = { index: null, seconds: 0, camera: 0 };

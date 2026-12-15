@@ -66,7 +66,6 @@ const message = (
   soundRate: 10,
   cues: [{ spoken: sound != null, sentences: 1 }],
   background: "#000000",
-  captions: [],
   stale: false,
 });
 

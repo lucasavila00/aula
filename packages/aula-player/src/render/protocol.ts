@@ -12,21 +12,24 @@ export type ToRender =
   | { kind: "canvas"; canvas: OffscreenCanvas; width: number; height: number }
   /** The stage has a new size in pixels. */
   | { kind: "size"; width: number; height: number }
-  /** The scene of chapter `index` (a copy, transferred), in place of the one it had. `id` names
-   * this scene. The worker plans the textures of its pictures. */
-  | { kind: "add"; index: number; id: number; scene: Uint8Array<ArrayBuffer> }
+  /** The scene of chapter `index` (a copy, transferred), in place of the one it had, and the lines
+   * of each of its caption blocks (`captions` of the video timeline). `id` names this scene. The
+   * worker plans the textures of its pictures. */
+  | { kind: "add"; index: number; id: number; scene: Uint8Array<ArrayBuffer>; captions: readonly (readonly string[])[] }
   /** Chapter `index` is gone. */
   | { kind: "remove"; index: number }
   /** Shows chapter `index` at its second `seconds`, with the camera at its second `camera`
    * (#1247: `seconds / speed`), or no picture (null). The worker finds the frames. */
   | { kind: "show"; index: number | null | undefined; seconds: number; camera: number }
-  /** The caption over the frame: the lines of a caption block (none: no caption), in `size` and
-   * `colors`, with the word of index `mark` as the spoken word (none: no mark). The engine lays
-   * it out (`caption` of aula-engine), and the worker paints it after each frame, higher by
-   * `lift` (a share of the height of the canvas) while the controls cover the bottom. */
+  /** The caption over the frame: block `block` of chapter `index` (null: no caption), in `size`
+   * and `colors`, with the word of index `mark` as the spoken word (none: no mark). The worker
+   * makes its picture (`captionPicture` of the engine) from the lines that came with the scene,
+   * and paints it after each frame of that chapter, higher by `lift` (a share of the height of
+   * the canvas) while the controls cover the bottom. */
   | {
       kind: "caption";
-      lines: readonly string[];
+      index: number;
+      block: number | null | undefined;
       size: CaptionSize;
       colors: CaptionColors;
       mark: number | null | undefined;

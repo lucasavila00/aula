@@ -29,8 +29,8 @@ import {
   VOICE_NOTICE,
 } from "@beff/aula";
 import {
-  caption,
   chapterNames,
+  engine,
   narrationScript,
   type DrawnTimeline,
   type Narration,
@@ -40,9 +40,6 @@ import {
   isError,
   wrongArgument,
   diagnosticsOf,
-  srtText,
-  subtitleLanguage,
-  videoCaptions,
   videoTimeline as timedVideo,
 } from "aula-engine";
 import { bedName, loadMusicBed, pickBed, seriesChecks, MUSIC_MIX } from "aula-music";
@@ -570,7 +567,7 @@ export async function exportVideo(
   const voice = project.theme.narration.narrator;
   if (nonCommercial(voice)) capabilities.log.out(VOICE_NOTICE);
   const names = chapterNames(project);
-  const language = subtitleLanguage(project.language);
+  const language = engine.subtitleLanguage(project.language);
   // The checks of `aula check` first: an error means no output (ADR 10). Warnings print, and do
   // not stop it.
   if (!(await check(capabilities, root, folder, project, [], false))) {
@@ -623,16 +620,21 @@ export async function exportVideo(
       drawn.map((val) => ({ tag: "drawn", val })),
       format.fps,
     );
-    const blocks = videoCaptions(drawn.map((d) => d.narration));
     const clips = names.map((name) => path.join(work, `${name}.mp4`));
     await parallel(
       names.map((_, index) => index),
       capabilities.env.parallelism,
       async (index) => {
         const chapter = video.chapters[index];
-        // The captions of the video, drawn over the frames: the engine lays out each block.
+        // The captions of the chapter, drawn over the video frames of each block: the engine
+        // draws each one.
+        const { size, colors } = project.theme.captions;
         const drawnCaptions = burn
-          ? blocks.map(({ start, end, lines }) => ({ start, end, over: caption(lines, project.theme.captions) }))
+          ? (chapter?.captions ?? []).map(({ from, to, lines }) => ({
+              from,
+              to,
+              over: engine.captionPicture(lines, size, colors, undefined),
+            }))
           : [];
         await capabilities.render.clip({
           captions: drawnCaptions,
@@ -641,7 +643,6 @@ export async function exportVideo(
           width: format.width,
           height: format.height,
           fps: format.fps,
-          start: chapter?.start.seconds ?? 0,
           frames: chapter?.frames ?? new Uint32Array(),
         });
       },
@@ -649,7 +650,7 @@ export async function exportVideo(
     await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
     const placed = await placedClips(capabilities, root, video);
     const { background } = project.theme.picture;
-    const text = srtText(blocks);
+    const text = engine.srtText(video.chapters.flatMap((chapter) => chapter.captions));
     await assemble(capabilities, {
       work,
       clips,

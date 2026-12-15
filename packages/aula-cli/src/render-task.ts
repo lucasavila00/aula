@@ -83,7 +83,7 @@ async function write(stdin: Writable, chunk: Uint8Array): Promise<boolean> {
 }
 
 /** Writes the frames of one chapter as an H.264 MP4 file at the size and the rate of `job`: the
- * scene frame of each video frame (`job.frames`), with the caption of its second over it (the
+ * scene frame of each video frame (`job.frames`), with the caption of that frame over it (the
  * engine's commands, drawn after the frame as the player draws them). */
 export async function clip(capabilities: RenderCapabilities, job: Clip): Promise<void> {
   await capabilities.fs.mkdir(path.dirname(job.out), { recursive: true });
@@ -94,8 +94,7 @@ export async function clip(capabilities: RenderCapabilities, job: Clip): Promise
   try {
     await capabilities.ffmpeg([...input, "-i", "-", ...output], async (stdin) => {
       for (const [k, frame] of job.frames.entries()) {
-        const seconds = job.start + k / fps;
-        const over = job.captions.find((c) => c.start <= seconds && seconds < c.end)?.over;
+        const over = job.captions.find((c) => c.from <= k && k < c.to)?.over;
         if (!(await write(stdin, scene.rgba(frame, width, height, over)))) return;
       }
     });

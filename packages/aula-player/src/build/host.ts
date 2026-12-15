@@ -330,7 +330,6 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       speed: state.speed,
       theme: state.theme,
       speeches: state.speeches,
-      texts: state.texts,
       paragraphs: state.paragraphs,
       pace: state.pace,
     };

@@ -639,6 +639,16 @@ test("the keys: Down from the Captions row is the Narrator row; it opens the dia
   expect(document.activeElement).toBe(page.settings);
 });
 
+/** A caption block of `text` from second `at` to the next, with no word times. */
+const captionBlock = (at: number, text: string) => ({
+  start: { sample: at, seconds: at },
+  end: { sample: at + 1, seconds: at + 1 },
+  from: at * 60,
+  to: at * 60 + 60,
+  lines: [text],
+  words: text.split(" ").map((word) => ({ text: word })),
+});
+
 test("the live region of the caption says nothing while the captions are off, and the text of the frame when they are on", () => {
   const store = memory();
   const page = pageOn(store);
@@ -646,14 +656,22 @@ test("the live region of the caption says nothing while the captions are off, an
     type: "kept",
     settings: readSettings(store, "en"),
   });
+  page.transcript([
+    {
+      title: "One",
+      start: 0,
+      blocks: [captionBlock(0, "A dot appears."), captionBlock(1, "Then a line.")],
+      timed: true,
+    },
+  ]);
   const line = page.captionText;
   expect(line.getAttribute("aria-live")).toBe("polite");
-  page.caption("A dot appears.");
+  page.caption({ chapter: 0, block: 0, word: -1 });
   expect(line.textContent).toBe("A dot appears.");
   button().click();
   expect(line.textContent).toBe("");
   // A frame while they are off says nothing.
-  page.caption("Then a line.");
+  page.caption({ chapter: 0, block: 1, word: -1 });
   expect(line.textContent).toBe("");
   // "On" of the menu says the text of the last frame.
   menuItem("show:on").click();

@@ -18,6 +18,7 @@ export {
   unknownFile,
 } from "./asset.ts";
 export type { Asset, AssetPlace, AssetUse, ImportProblem, ResolvedAsset } from "./asset.ts";
+export { captionAt } from "./caption.ts";
 export { Problems, asErrors, diagnosticsOf, wrongArgument } from "./diagnostics.ts";
 export { AulaError, aulaError, fault, inStep, settled } from "./errors.ts";
 export type { Either } from "./errors.ts";
@@ -31,7 +32,6 @@ export type {
   CaptionBlock,
   CaptionColors,
   CaptionSize,
-  CaptionText,
   CaptionWord,
   ChapterClip,
   ChapterSource,
@@ -44,6 +44,7 @@ export type {
   LexiconEntry,
   LoadedFont,
   Narration,
+  Overlay,
   NarrationCue,
   NarrationSentence,
   NarrationWord,
@@ -141,9 +142,6 @@ export { KIND, LAYER, OP, SLOT, SamplerModule, SceneSampler, loadSampler, sceneI
 export type { FrameCommands, SceneInfo, SceneKey, SceneLayer, TextureLevel } from "./sampler.ts";
 export { loadTex, texGlyphs } from "./tex.ts";
 export {
-  caption,
-  captionTexts,
-  chapterCaptions,
   chapterNarration,
   check,
   estimateNarration,
@@ -161,17 +159,13 @@ export {
   scriptMarkdown,
   setNarrationLanguage,
   soundStart,
-  srtText,
-  subtitleLanguage,
   timeline,
   unclearWords,
   unclearWordsFrom,
-  videoCaptions,
   videoPace,
   videoTimeline,
   words,
 } from "./text.ts";
-export type { CaptionOverlay } from "./text.ts";
 export { importUserModule, runUserCode } from "./user-code.ts";
 export {
   DEFAULT_NARRATION_LANGUAGE,

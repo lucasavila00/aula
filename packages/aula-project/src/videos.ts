@@ -95,9 +95,6 @@ import {
   engine,
   error,
   type Diagnostic,
-  type CaptionText,
-  captionTexts,
-  chapterCaptions,
   type DrawnTimeline,
   estimateNarration,
   type Narration,
@@ -339,8 +336,6 @@ class Build {
   script: ScriptCue[][] = [];
   /** The engine's estimate of each chapter, from its text. */
   estimates: Narration[] = [];
-  /** The caption blocks of each chapter, from its text (`BuildState.texts`). */
-  texts: CaptionText[][] = [];
   /** The text of each paragraph of each chapter, by index, the title card first with none
    * (`BuildState.paragraphs`, #1283). */
   paragraphs: string[][] = [];
@@ -461,7 +456,7 @@ class Build {
       this.timed = {
         sampleRate,
         end,
-        chapters: chapters.map(({ start, end: last, cues, clips }) => ({ start, end: last, cues, clips })),
+        chapters: chapters.map(({ frames: _frames, ...chapter }) => chapter),
       };
     }
     return this.timed;
@@ -658,7 +653,6 @@ class Build {
       cues: [],
       sound: undefined,
       background,
-      captions: chapterCaptions(timeline.narration),
       stale: false,
     };
     const count = this.script.length;
@@ -828,7 +822,6 @@ class Build {
       speed: this.speed,
       theme: this.theme,
       warnings: this.warnings.flat(),
-      texts: this.texts,
       paragraphs: this.paragraphs,
       chapters: this.drawings.map((drawing) => drawing?.chapter),
       speeches: this.script.map((cues, index) => {
@@ -993,7 +986,6 @@ export function localVideos(capabilities: BuildCapabilities): {
     build.script = script;
     build.estimates = script.map((cues) => estimateNarration(cues, project.language));
     build.timed = null;
-    build.texts = script.map((cues) => captionTexts(cues));
     // The paragraphs of the article (#1283), from the same chapter texts as the script, with the
     // one helper that `index.md` uses. A script that loaded has its texts (the script reads the
     // same chapters); a Left here has none to show.
