@@ -13,7 +13,8 @@ import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { engineMemoryBytes, initG2p, loadEngine, loadTex } from "aula-engine";
+import { engineMemoryBytes, initG2p, loadEngine } from "aula-engine";
+import { lazyTex } from "aula-engine/node";
 import { render } from "../aula-cli/src/generated/aula-render.js";
 import { type Built, CASES, type StressCase, baseline, caseNamed, draw } from "./stress-cases.ts";
 import {
@@ -70,7 +71,7 @@ const expectedOf = (c: StressCase) => ({
 async function point(name: string, n: number, t: number, above: boolean): Promise<void> {
   await loadEngine();
   await initG2p();
-  await loadTex();
+  lazyTex();
   const c = caseNamed(name);
   let built: Built;
   if (name === "baseline") built = baseline();

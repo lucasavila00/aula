@@ -16,8 +16,8 @@ import {
   importUserModule,
   initG2p,
   loadEngine,
-  loadTex,
 } from "aula-engine";
+import { lazyTex } from "aula-engine/node";
 import type { LogCapability } from "../../../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { testFs } from "../capabilities.ts";
@@ -30,7 +30,7 @@ import { resolvedVideo } from "../../test-inputs.ts";
 
 await loadEngine();
 await initG2p();
-await loadTex();
+lazyTex();
 const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
 let printed: string[] = [];
 const capabilities = Capabilities.create<FsCapability | LogCapability>({

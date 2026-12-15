@@ -22,15 +22,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 
-import {
-  definedAt,
-  loadTex,
-  NODE,
-  type Diagnostic,
-  type Narration,
-  renderDiagnostic,
-  type ScriptCue,
-} from "aula-engine";
+import { definedAt, NODE, type Diagnostic, type Narration, renderDiagnostic, type ScriptCue } from "aula-engine";
+import { lazyTex } from "aula-engine/node";
 import { plainFrames } from "../aula-player/src/crash.ts";
 import { declaredRoot } from "aula-project/node";
 import { type FsCapability, assetCache } from "aula-voice/node";
@@ -195,7 +188,7 @@ async function sceneBuild(
   log.out("\n== Scene build of the watch path");
   let start = performance.now();
   const loaded = await loadVideos(files, workspaceHost(plainFrames), loader, esbuild, player, recommendedVoice);
-  await loadTex();
+  lazyTex();
   if (loaded._tag === "Left") throw failure(loaded.left);
   const load = since(start);
   const [project] = loaded.right.projects;

@@ -30,7 +30,6 @@ import {
 import {
   fileAsset,
   type Host,
-  loadTex,
   v8Frames,
   sceneInfo,
   type Diagnostic,
@@ -40,7 +39,7 @@ import {
 import { texts } from "aula-video";
 import { loadEntry } from "aula-project/node";
 import { videoOf } from "./root-video.ts";
-import { beforeAll, describe, expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
 import { testFs } from "./fixtures/capabilities.ts";
@@ -95,10 +94,6 @@ function pictures(project: ResolvedVideo, index: number): string[] {
 /** The errors of `aula check` of chapter `index`. */
 const errors = (project: ResolvedVideo, index: number): Diagnostic[] =>
   checkChapter(project, index, { host: disk }).diagnostics.filter((d) => d.severity === "error");
-
-beforeAll(async () => {
-  await loadTex();
-});
 
 describe("the title card (#922)", () => {
   test("a card in the project file draws a file that the project file imports", () => {

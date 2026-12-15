@@ -9,6 +9,5 @@ aula-voice-g2p ports misaki's British G2P to Rust and carries data from these pr
   reads numbers with it. src/numbers.rs gives the same words; it is written from the observed
   output, not translated from its code.
 - eSpeak NG 1.52.0 (https://github.com/espeak-ng/espeak-ng), GPL-3.0-or-later, with its data:
-  espeak/espeak.wasm is built from it by espeak/build.sh. See espeak/COPYING. Corresponding
-  Source: the build files in crates/aula-voice-g2p/espeak/ of https://github.com/lucasavila00/aula,
-  and eSpeak NG tag 1.52.0 (commit 4870adfa25b1a32b4361592f1be8a40337c58d6c), which build.sh fetches.
+  espeak/espeak.wasm is built from it by espeak/build.sh. See espeak/COPYING. The source is the
+  pinned tag in build.sh.
