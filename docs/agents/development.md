@@ -25,7 +25,7 @@ The lock files set the version of each dependency. Git keeps them all:
 
 Each install and build in CI and in the scripts uses the lock file as it is: `cargo … --locked`, `pnpm install --frozen-lockfile`, `uv sync --frozen` and `uv run --frozen`. A lock file that does not agree with its manifest makes the command fail. Only the CI step that installs the packed npm packages has no lock file: it installs them as a user does. To change a dependency, change the manifest, run `cargo update -p <crate>`, `pnpm install` or `uv lock`, and commit the lock file. The GitHub Actions are pinned to a commit SHA, with the version in a comment.
 
-`phonon-tts` (the runtime of the Phonon voices, #934) has an exact version. The table of the Phonon voices (`packages/aula-voice/src/phonon-files.ts` and `packages/aula-engine/src/narrators.ts`, the table `NARRATORS` of all voices) is written by `node packages/dev-scripts/phonon-voices.ts <files.tsv>` from the catalogue of the models host: do not edit it.
+`phonon-tts` (the runtime of the Phonon voices, #934) has an exact version. The table of the Phonon voices (`packages/aula-voice/src/phonon-files.ts` and `packages/aula-engine/src/narrators.ts`, the table `NARRATORS` of all voices) is written by `node packages/dev-scripts/phonon-voices.ts` from `packages/dev-scripts/phonon/files.tsv`, the pins of the files on the asset host: do not edit it. To add a file, add its row to `files.tsv`, upload it to the bucket at `aula-models/phonon/<sha256>/<file>` with `Cache-Control: public, max-age=31536000, immutable`, and run the script.
 
 ## Layout
 
