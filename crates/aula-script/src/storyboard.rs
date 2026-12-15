@@ -204,9 +204,10 @@ mod tests {
             .iter()
             .map(|l| Spoken {
                 samples: 10_000,
-                words: None,
-                starts: Some((0..l.words.len()).map(|i| i as f64).collect()),
+                words: Some((0..l.words.len() as i64).map(|i| i * 1000).collect()),
                 sentences: None,
+                sounds: None,
+                spoken: None,
             })
             .collect();
         narration(lines, &spoken, 1000.0).unwrap()
