@@ -91,10 +91,6 @@ importers:
         version: link:../../../packages/aula
 
   packages/aula:
-    dependencies:
-      mathjax-full:
-        specifier: 3.2.2
-        version: 3.2.2
     devDependencies:
       aula-engine:
         specifier: workspace:*

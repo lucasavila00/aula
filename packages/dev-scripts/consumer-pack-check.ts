@@ -1,6 +1,7 @@
 // Packs @beff/aula, @beff/aula-cli and @beff/aula-method (or reuses AULA_TGZ / CLI_TGZ /
 // METHOD_TGZ), installs them in a temp project, and checks:
 // - the packed @beff/aula (package.json, JS and .d.ts) has no import of `aula-engine`
+// - each runtime dependency of the packed @beff/aula is imported by a file of its dist
 // - `tsc` passes on a chapter that uses the authoring API and imports a picture, and the import
 //   of each extension that aula loads is an `Asset` (#1127)
 // - `await loadEngine()` then `m.Rectangle(...)` works from the packed package
@@ -14,7 +15,7 @@
 // It checks no list of export names: the package can add or remove exports on v0.
 // types-pack-check.ts checks that the types of the tarball match its JS.
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -72,6 +73,19 @@ if (leak.status === 0 && (leak.stdout ?? "").trim() !== "") {
 if (leak.status !== 0 && leak.status !== 1) {
   process.stderr.write((leak.stdout ?? "") + (leak.stderr ?? ""));
   throw new Error("grep failed while scanning the packed package");
+}
+// Each runtime dependency of the packed @beff/aula is imported by its dist: a dependency that no
+// file imports only makes each install bigger (#1593).
+const packedJson: unknown = JSON.parse(readFileSync(join(packedRoot, "package.json"), "utf8"));
+const declared = typeof packedJson === "object" && packedJson != null ? Reflect.get(packedJson, "dependencies") : null;
+const dist = readdirSync(join(packedRoot, "dist"), { recursive: true, encoding: "utf8" })
+  .filter((file) => file.endsWith(".js"))
+  .map((file) => readFileSync(join(packedRoot, "dist", file), "utf8"));
+for (const name of typeof declared === "object" && declared != null ? Object.keys(declared) : []) {
+  const quoted = ['"', "'"].flatMap((q) => [`${q}${name}${q}`, `${q}${name}/`]);
+  if (!dist.some((body) => quoted.some((specifier) => body.includes(specifier)))) {
+    throw new Error(`@beff/aula declares the dependency ${name}, but no file of its dist imports it`);
+  }
 }
 const install = join(temp, "app");
 mkdirSync(install);
