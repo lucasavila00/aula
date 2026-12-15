@@ -4,7 +4,7 @@
 // the types do not import the private package. Copies the engine wasm and G2P data.
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { rolldown } from "rolldown";
@@ -64,13 +64,44 @@ for (const file of readdirSync(DIST)) {
       .replace('/// <reference path="../src/files.d.ts"', '/// <reference path="./files.d.ts"'),
   );
 }
+// The declarations of the engine's generated glue that no other declaration imports (the glue's
+// own, and those of the host imports that only it names): the glue does not ship on its own.
+for (let pruned = true; pruned;) {
+  pruned = false;
+  const declarations = readdirSync(DIST, { recursive: true, encoding: "utf8" }).filter((file) =>
+    file.endsWith(".d.ts"),
+  );
+  const bodies = declarations.map((file) => readFileSync(join(DIST, file), "utf8")).join("\n");
+  for (const file of declarations) {
+    if (!file.startsWith(join("engine", "generated"))) continue;
+    const specifier = `/${basename(file, ".d.ts")}.js`;
+    if (["'", '"'].some((quote) => bodies.includes(specifier + quote))) continue;
+    rmSync(join(DIST, file));
+    pruned = true;
+  }
+}
 // The modules of the imported files (`import logo from "./logo.svg"`), which src/index.ts references.
 cpSync(join(PACKAGE, "src/files.d.ts"), join(DIST, "files.d.ts"));
 
-cpSync(join(ENGINE, "src/generated"), join(DIST, "generated"), {
-  recursive: true,
-  filter: (from) => !from.endsWith(".d.ts"),
-});
+// The files that the engine loads next to the bundle (its wasm, the G2P data). The JS glue of the
+// engine is inlined in the bundle, so it does not ship on its own.
+const LOADED = /\.(wasm|bin)$/;
+mkdirSync(join(DIST, "generated"));
+for (const name of readdirSync(join(ENGINE, "src/generated"))) {
+  if (LOADED.test(name)) cpSync(join(ENGINE, "src/generated", name), join(DIST, "generated", name));
+}
+// The source maps keep the code of aula, not the generated glue of the engine (megabytes of
+// machine-made JS that no one reads).
+for (const file of readdirSync(DIST)) {
+  if (!file.endsWith(".js.map")) continue;
+  const map: unknown = JSON.parse(readFileSync(join(DIST, file), "utf8"));
+  if (typeof map !== "object" || map == null) throw new Error(`${file} is not an object`);
+  const sources: unknown = Reflect.get(map, "sources");
+  const contents: unknown = Reflect.get(map, "sourcesContent");
+  if (!Array.isArray(sources) || !Array.isArray(contents)) continue;
+  const kept = contents.map((content: unknown, i) => (/\/generated\//.test(String(sources[i])) ? null : content));
+  writeFileSync(join(DIST, file), JSON.stringify({ ...map, sourcesContent: kept }));
+}
 
 const LICENSES: Record<string, string> = {
   "aula-voice-g2p-NOTICE.txt": "crates/aula-voice-g2p/NOTICE",

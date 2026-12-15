@@ -2,6 +2,9 @@
 // METHOD_TGZ), installs them in a temp project, and checks:
 // - the packed @beff/aula (package.json, JS and .d.ts) has no import of `aula-engine`, nor of
 //   `mathjax-full`: it bundles the part of MathJax that it uses
+// - each file of a `generated/` folder in the two tarballs is loaded by a shipped file, no source
+//   map has the generated glue in `sourcesContent`, and no wasm file has a `name` section or a
+//   path of the build machine (#1594, #1595)
 // - each runtime dependency of the packed @beff/aula is imported by a file of its dist
 // - `tsc` passes on a chapter that uses the authoring API and imports a picture, and the import
 //   of each extension that aula loads is an `Asset` (#1127)
@@ -19,7 +22,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { ASSET_EXTENSIONS } from "aula-engine";
@@ -85,6 +88,80 @@ for (const name of typeof declared === "object" && declared != null ? Object.key
     throw new Error(`@beff/aula declares the dependency ${name}, but no file of its dist imports it`);
   }
 }
+/** The names of the custom sections of the core wasm module `bytes`. */
+function customSections(bytes: Uint8Array): string[] {
+  const names: string[] = [];
+  const leb = (at: number): [number, number] => {
+    let value = 0;
+    let shift = 0;
+    for (;;) {
+      const byte = bytes[at++] ?? 0;
+      value += (byte & 0x7f) * 2 ** shift;
+      shift += 7;
+      if ((byte & 0x80) === 0) return [value, at];
+    }
+  };
+  let at = 8;
+  while (at < bytes.length) {
+    const id = bytes[at] ?? 0;
+    const [size, body] = leb(at + 1);
+    if (id === 0) {
+      const [length, name] = leb(body);
+      names.push(Buffer.from(bytes.subarray(name, name + length)).toString("utf8"));
+    }
+    at = body + size;
+  }
+  return names;
+}
+
+/** Checks what the package build ships in the tarball `tgz` (#1594, #1595). */
+function checkShipped(tgz: string): void {
+  const dir = join(temp, `shipped-${basename(tgz)}`);
+  mkdirSync(dir);
+  execFileSync("tar", ["-xzf", tgz, "-C", dir]);
+  const files = readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name));
+  const texts = new Map(
+    files.filter((file) => /\.(js|json|d\.ts)$/.test(file)).map((file) => [file, readFileSync(file, "utf8")]),
+  );
+  for (const file of files) {
+    const path = relative(dir, file);
+    if (/(^|\/)generated\//.test(path)) {
+      // A declaration is loaded by the import of its .js; the other files by their URL or path.
+      const loaded = basename(file).replace(/\.d\.ts$/, ".js");
+      const name = loaded.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const pattern = new RegExp(`/${name}["'\`]`);
+      const declaration = path.endsWith(".d.ts");
+      const loaders = [...texts].filter(([other]) => other !== file && (declaration || !other.endsWith(".d.ts")));
+      if (!loaders.some(([, body]) => pattern.test(body)))
+        throw new Error(`${basename(tgz)}: no shipped file loads ${path}`);
+    }
+    if (path.endsWith(".map")) {
+      const map: unknown = JSON.parse(readFileSync(file, "utf8"));
+      const sources: unknown = typeof map === "object" && map != null ? Reflect.get(map, "sources") : null;
+      const contents: unknown = typeof map === "object" && map != null ? Reflect.get(map, "sourcesContent") : null;
+      if (Array.isArray(sources) && Array.isArray(contents)) {
+        sources.forEach((source: unknown, i) => {
+          if (/\/generated\//.test(String(source)) && contents[i] != null)
+            throw new Error(`${basename(tgz)}: ${path} has the content of ${String(source)}`);
+        });
+      }
+    }
+    // The wasm of aula's build; phonon-tts (a dependency of the web app) builds its own.
+    if (path.endsWith(".wasm") && !basename(path).startsWith("phonon_tts")) {
+      const bytes = readFileSync(file);
+      if (customSections(bytes).includes("name")) throw new Error(`${basename(tgz)}: ${path} has a name section`);
+      const text = bytes.toString("latin1");
+      for (const machinePath of ["/home/", ".cargo/registry"]) {
+        if (text.includes(machinePath)) throw new Error(`${basename(tgz)}: ${path} has the path ${machinePath}`);
+      }
+    }
+  }
+}
+checkShipped(aulaTgz);
+checkShipped(cliTgz);
+
 const install = join(temp, "app");
 mkdirSync(install);
 writeFileSync(

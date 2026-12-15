@@ -78,7 +78,11 @@ for (const [name, from] of Object.entries(LICENSES)) {
 }
 
 // Engine wasm / G2P for the public entries and the inlined core (load.ts URLs next to the chunk).
-cpSync(join(PACKAGE, "../aula-engine/src/generated"), join(DIST, "src/generated"), { recursive: true });
+// The JS glue of the engine is inlined in the chunk, so it does not ship on its own.
+const ENGINE_GENERATED = join(PACKAGE, "../aula-engine/src/generated");
+for (const name of readdirSync(ENGINE_GENERATED)) {
+  if (/\.(wasm|bin)$/.test(name)) cpSync(join(ENGINE_GENERATED, name), join(DIST, "src/generated", name));
+}
 
 // Each file one time: the page reads the engine's files from src/generated/.
 shareCopies(DIST);
