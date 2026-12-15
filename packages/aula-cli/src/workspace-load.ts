@@ -72,6 +72,7 @@ export const METHOD_RULES: readonly string[] = [
   "sharedObjectPlay",
   "slowMove",
   "sparsePictures",
+  "textBrief",
 ];
 
 /** Stub for `@beff/aula-method`, with the engine at the URL `aula`: its `paragraph` is a core
