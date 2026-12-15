@@ -30,7 +30,7 @@ Each asset has one check, on the finished asset, before the next asset is built 
 
 Find two answers in the words of the person:
 
-- **Where**: some items, a paragraph, a chapter or the whole video. The person points with words they heard, a heading, or a time in `aula web`. `aula timeline` prints each item with its second. When the words do not give the "where", ask the person.
+- **Where**: some items, a paragraph, a chapter or the whole video. The person points with words they heard, a heading, or a time in the video. `aula timeline` prints each item with its second. When the words do not give the "where", ask the person.
 - **Which asset**: the latest asset that is wrong, from this table. Each step further back makes more again and loses work that the person did not reject. A step not far enough back patches a defect that the next check finds again in another item.
 
 | The person rejects | Make again | Keep | Cost |
@@ -71,4 +71,4 @@ A kept script keeps each spoken word. A new storyboard can split a `say` at a wo
 - Each kept asset is the same as in git before the change. For a kept script: the joined `say` texts of each paragraph.
 - Each asset that was made passed its check, or its open findings are listed for the person.
 - `aula check` has no error and no open move (and, with `warningsAreErrors` enabled, no warning).
-- The person has the `aula web` address, or the MP4 of `aula export` when they cannot open an address of your machine (refer to [Watch](../../METHOD.md#watch)), and, after a research, the source files and the gaps.
+- The person has the video: the `aula web` address on their computer, or the MP4 of `aula export` in Claude chat or a cloud session (refer to [Watch](../../METHOD.md#watch)), and, after a research, the source files and the gaps.

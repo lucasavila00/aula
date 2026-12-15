@@ -1,4 +1,4 @@
-import { videosTab } from "../test.ts";
+import { videosTab, waitForPage } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { narratorSwap } from "../narrator-swap.ts";
 
@@ -185,9 +185,7 @@ test("a slow narrator: the player holds with the indicator, and the sound has no
   const chapter1 = minutes * 60 + seconds;
   // The video plays with holds: as soon as the player has held for the speech of chapter 1, and
   // plays again with no indicator, the position comes into chapter 1, after the title card.
-  await page.waitForFunction(() => window.holds.some((hold) => hold.wait === "speak"), undefined, {
-    polling: "raf",
-  });
+  await waitForPage(page, () => window.holds.some((hold) => hold.wait === "speak"), undefined);
   await expect.poll(() => page.locator("main .player .busy").textContent(), { timeout: 60_000 }).toBe("");
   await expect.poll(async () => Number(await seek.inputValue()), { timeout: 90_000 }).toBeGreaterThan(chapter1 + 1);
   // The player held with the indicator, and played again.
@@ -215,7 +213,8 @@ test("a slow narrator: the player holds with the indicator, and the sound has no
     return { began, moved: position() - before, clock: window.audioClock() - began };
   });
   // The recording has 1 s of the sound after the busy second.
-  await page.waitForFunction(
+  await waitForPage(
+    page,
     (until) => {
       const last = window.played.at(-1);
       return last != null && last.time + last.samples.length / window.playedRate >= until;

@@ -21,6 +21,7 @@ import type {
 } from "../../aula-cli/src/capabilities.ts";
 import { nodePool, POOL_WORKER } from "../../aula-cli/src/pool-node.ts";
 import { serveHarness } from "../pool-harness/serve.ts";
+import { waitForPage } from "../test.ts";
 
 // The browser transport of the worker pool (#939), in each browser, on the origin of `aula web`
 // (the node group: the server has aula-voice's weight file). The harness (pool-harness/) puts the
@@ -113,7 +114,7 @@ test("a sentence of Phonon gives the same bytes in Node, and with the one-thread
   test.setTimeout(5 * 60_000);
   await serveHarness(page);
   await page.goto("/pool-harness/index.html");
-  await page.waitForFunction(() => "poolHarness" in window);
+  await waitForPage(page, () => "poolHarness" in window, undefined);
   const voice = "phonon/maeve";
   const files = Object.fromEntries(
     VOICES[voice].files.map((file) => [voiceFileName(file), `${LOCAL_ASSETS}${file.path}`]),
@@ -149,14 +150,14 @@ test("a sentence of Phonon gives the same bytes in Node, and with the one-thread
 test("a task in a browser worker that puts a task on the pool gets task-in-task", async ({ page }) => {
   await serveHarness(page);
   await page.goto("/pool-harness/index.html");
-  await page.waitForFunction(() => "poolHarness" in window);
+  await waitForPage(page, () => "poolHarness" in window, undefined);
   expect(await page.evaluate(async () => window.poolHarness.nested("/pool-harness/worker.js"))).toBe("task-in-task");
 });
 
 test("a worker that dies is replaced once, and its task fails with the reason", async ({ page }) => {
   await serveHarness(page);
   await page.goto("/pool-harness/index.html");
-  await page.waitForFunction(() => "poolHarness" in window);
+  await waitForPage(page, () => "poolHarness" in window, undefined);
   const result = await page.evaluate(async () => window.poolHarness.dies("/pool-harness/worker.js", "die"));
   expect(result.died).toBe("the worker stopped (the worker broke)");
   expect(result.next).toBe(4);
@@ -167,7 +168,7 @@ test("a worker that dies is replaced once, and its task fails with the reason", 
 test("a worker that dies of an error with causes gives the page each cause, in order", async ({ page }) => {
   await serveHarness(page);
   await page.goto("/pool-harness/index.html");
-  await page.waitForFunction(() => "poolHarness" in window);
+  await waitForPage(page, () => "poolHarness" in window, undefined);
   const result = await page.evaluate(async () => window.poolHarness.dies("/pool-harness/worker.js", "dieWithCause"));
   expect(result.crashes).toEqual(["the worker broke\ncaused by: the file did not save\ncaused by: the disk is full"]);
 });

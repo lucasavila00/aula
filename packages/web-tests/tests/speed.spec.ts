@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { videosTab } from "../test.ts";
+import { videosTab, waitForPage } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { press } from "../controls.ts";
@@ -204,10 +204,14 @@ test("the Speed row of the settings menu: 2× is kept, and the video plays 2 sec
     ).toBeGreaterThan(1.8);
     expect(ratio).toBeLessThan(2.2);
     // The tone of each word keeps its pitch.
-    await page.waitForFunction((until) => {
-      const last = window.played.at(-1);
-      return last != null && last.time >= until;
-    }, after.clock);
+    await waitForPage(
+      page,
+      (until) => {
+        const last = window.played.at(-1);
+        return last != null && last.time >= until;
+      },
+      after.clock,
+    );
     const words = await pitches(page, before.clock, after.clock);
     expect(words.length).toBeGreaterThan(5);
     for (const hertz of words) expect(Math.abs(hertz - TONE) / TONE, `${String(hertz)} Hz`).toBeLessThan(0.03);

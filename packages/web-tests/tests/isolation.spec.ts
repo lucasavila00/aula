@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
 
-import { videosTab } from "../test.ts";
+import { videosTab, waitForPage } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { isSiteWeights, SITE_WEIGHTS } from "../hosts.ts";
 import { fastNarrators } from "../fast-narrator.ts";
@@ -103,7 +103,7 @@ test("on a host with no isolation headers, the page is isolated after one load a
   const documents = loads(page, () => true);
   const weights = await weightFetches(page);
   await page.goto(`${ISOLATION_SITE}first-video/`);
-  await page.waitForFunction(() => crossOriginIsolated, undefined, { timeout: 30_000 });
+  await waitForPage(page, () => crossOriginIsolated, undefined, { timeout: 30_000 });
   // The list shows on the isolated page (this check was in shared.spec.ts for the static site).
   await videosTab(page);
   await expect(page.locator("nav ol button").first()).toBeVisible({ timeout: 60_000 });
@@ -180,7 +180,7 @@ test("the load again of the first visit shows no error screen, also when it stop
   });
   const documents = loads(page, () => true);
   await page.goto(`${ISOLATION_SITE}first-video/`);
-  await page.waitForFunction(() => crossOriginIsolated, undefined, { timeout: 30_000 });
+  await waitForPage(page, () => crossOriginIsolated, undefined, { timeout: 30_000 });
   await videosTab(page);
   await expect(page.locator("nav ol button").first()).toBeVisible({ timeout: 60_000 });
   expect(documents.count).toBe(2);
@@ -239,7 +239,7 @@ test("after a hard reload, which skips the service worker, the page is not isola
 }) => {
   test.skip(browserName !== "chromium", "only Chromium has a hard reload in Playwright (CDP)");
   await page.goto(`${ISOLATION_SITE}first-video/`);
-  await page.waitForFunction(() => crossOriginIsolated, undefined, { timeout: 30_000 });
+  await waitForPage(page, () => crossOriginIsolated, undefined, { timeout: 30_000 });
   const documents = loads(page, () => true);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Page.reload", { ignoreCache: true });
@@ -252,7 +252,7 @@ test("after a hard reload, which skips the service worker, the page is not isola
 /** Opens `video` and waits until the worker makes the page isolated. */
 async function openIsolated(page: Page, video: string): Promise<void> {
   await page.goto(`${ISOLATION_SITE}${video}`);
-  await page.waitForFunction(() => crossOriginIsolated, undefined, { timeout: 30_000 });
+  await waitForPage(page, () => crossOriginIsolated, undefined, { timeout: 30_000 });
 }
 
 test("while videos with an embed clip and an m.Image play, each request of the page goes to the origin of the page", async ({
