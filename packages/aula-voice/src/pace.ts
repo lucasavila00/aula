@@ -8,12 +8,6 @@ export interface SentencePace {
   sentencePause: number;
 }
 
-/** The sound of one sentence: samples `[start, end)`. */
-export interface Span {
-  start: number;
-  end: number;
-}
-
 /** The first word of each sentence of `count` words, with `0` first and in order: the sentences
  * of the cue. Any other list is an error of the caller. */
 function sentenceStarts(sentences: ArrayLike<number>, count: number): number[] {

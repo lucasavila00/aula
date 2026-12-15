@@ -16,6 +16,10 @@ export interface NarratedChapter {
   narration: Narration;
 }
 
+/** `xs` as the engine reads a list of samples. */
+const list = (xs: readonly number[] | null | undefined): Uint32Array | null | undefined =>
+  xs == null ? undefined : Uint32Array.from(xs);
+
 /** The clock of a speech or a timing as the engine reads it (`SpokenCue`). */
 export function spokenCue(clock: {
   samples: number;
@@ -24,8 +28,6 @@ export function spokenCue(clock: {
   sounds?: readonly number[] | null | undefined;
   spoken?: number | null | undefined;
 }): SpokenCue {
-  const list = (xs: readonly number[] | null | undefined): Uint32Array | undefined =>
-    xs == null ? undefined : Uint32Array.from(xs);
   const words = list(clock.words);
   const sentences = list(clock.sentences);
   const sounds = list(clock.sounds);

@@ -179,7 +179,10 @@ function setup() {
         return {
           start: time(start),
           end: time(start + (lengths[index] ?? 0)),
-          cues: (part?.cues ?? []).map((cue) => ({ start: time(start + cue.at), end: time(start + cue.at + cue.length) })),
+          cues: (part?.cues ?? []).map((cue) => ({
+            start: time(start + cue.at),
+            end: time(start + cue.at + cue.length),
+          })),
           clips: (part?.clips ?? []).map(({ at: clip, seconds, path }) => ({
             path,
             kind: "video" as const,

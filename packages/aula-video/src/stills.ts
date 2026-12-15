@@ -55,7 +55,16 @@ export function stillsOf(timeline: DrawnTimeline, text: ChapterText | null | und
     const name = `E${String(embed.place?.line ?? 0).padStart(4, "0")}`;
     const note = `embed: ${embed.note}`;
     const length = `${clip.seconds.toFixed(1)} s`;
-    return [{ name, cue, place: embed.place, note, frame, embed: { path: clip.path, image: clip.image, kind: clip.kind, length } }];
+    return [
+      {
+        name,
+        cue,
+        place: embed.place,
+        note,
+        frame,
+        embed: { path: clip.path, image: clip.image, kind: clip.kind, length },
+      },
+    ];
   });
   return [...ofMoves, ...ofEmbeds].toSorted((a, b) => a.frame - b.frame);
 }

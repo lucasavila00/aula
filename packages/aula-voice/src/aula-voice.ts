@@ -315,7 +315,8 @@ export function cuePhonemesFor(
 }
 
 /** The sample of each word of `times` (seconds, on the 1 ms grid of `timesOfWords`). */
-const wordSamples = (times: readonly WordTime[]): Uint32Array => Uint32Array.from(times, (w) => Math.round(w.start * SAMPLE_RATE));
+const wordSamples = (times: readonly WordTime[]): Uint32Array =>
+  Uint32Array.from(times, (w) => Math.round(w.start * SAMPLE_RATE));
 
 /** The clock of a cue that the engine paced (`paceSpeech`, `paceCue`), as a voice gives it. */
 function clockOf(
@@ -408,11 +409,12 @@ function phonemeTimes(edges: readonly PhonemeEdge[]): PhonemeTime[] {
   return edges.map(({ phoneme, start, end }) => ({ phoneme, start: start / SAMPLE_RATE, end: end / SAMPLE_RATE }));
 }
 
-/** The speech of `words` at the pace `pace`: each sentence is phonemized in its own pass and spoken
- * in its own calls (batches of at most `MAX_TOKENS`, whole, one after the other), its words are
- * timed from its token lengths, and the engine's `paceSpeech` joins the sentences. A cue with no
- * phonemes or no spoken sound is a `Left`. */
-async function layout(
+/** The speech of `words` (the words of a cue) at the pace `pace`: each sentence is phonemized in
+ * its own pass and spoken in its own calls (batches of at most `MAX_TOKENS`, whole, one after the
+ * other), its words are timed from its token lengths, and the engine's `paceSpeech` joins the
+ * sentences. A cue with no phonemes or no spoken sound is a `Left`. This is the `make` of
+ * `narratorOf`: its `speak` / `time` throw the `Left`, its `tryTime` returns it. */
+export async function speakAulaVoice(
   parts: AulaVoiceParts,
   words: readonly string[],
   pace: SentencePace,
@@ -455,19 +457,8 @@ async function layout(
   };
 }
 
-/** The speech of `words` (the words of a cue) at the pace `pace`, as an Either: `Left` when the
- * cue has no phonemes or no spoken sound, and each of its words timed. This is the `make` of
- * `narratorOf`: its `speak` / `time` throw the `Left`, its `tryTime` returns it. */
-export async function speakAulaVoice(
-  parts: AulaVoiceParts,
-  given: readonly string[],
-  pace: SentencePace,
-): Promise<Either<NoSpokenKind, Speech>> {
-  return layout(parts, given, pace);
-}
-
 /** The predicted clock of `words` as an Either (#1362): `Left` when the cue has no phonemes or no
- * spoken sound. It makes no sound: each sentence is phonemized and cut into calls as `layout`
+ * spoken sound. It makes no sound: each sentence is phonemized and cut into calls as `speakAulaVoice`
  * does, and the duration predictor alone gives the frames of its tokens (`AulaVoiceModel.durations`).
  * The sound of a sentence is from the start of its first sound token to the end of its last one,
  * and the engine's `paceCue` puts the margins and the pauses around it, as `paceSpeech` does with

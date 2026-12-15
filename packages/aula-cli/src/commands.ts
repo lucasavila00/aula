@@ -156,19 +156,21 @@ async function placedClips(
   video: TimedVideo,
 ): Promise<Placed[]> {
   return Promise.all(
-    video.chapters.flatMap((c) => c.clips).map(async (o) => {
-      const file = diskPath(capabilities, root, o.path);
-      const picture = o.image == null ? undefined : diskPath(capabilities, root, o.image);
-      const video = o.kind === "video";
-      return {
-        file,
-        picture,
-        seen: video || picture != null,
-        heard: !video || (await hasAudio(capabilities, file)),
-        at: o.start.seconds,
-        seconds: o.end.seconds - o.start.seconds,
-      };
-    }),
+    video.chapters
+      .flatMap((c) => c.clips)
+      .map(async (o) => {
+        const file = diskPath(capabilities, root, o.path);
+        const picture = o.image == null ? undefined : diskPath(capabilities, root, o.image);
+        const moving = o.kind === "video";
+        return {
+          file,
+          picture,
+          seen: moving || picture != null,
+          heard: !moving || (await hasAudio(capabilities, file)),
+          at: o.start.seconds,
+          seconds: o.end.seconds - o.start.seconds,
+        };
+      }),
   );
 }
 
@@ -685,10 +687,10 @@ async function videoAudio(
   narrated: readonly NarratedChapter[],
   drawn: readonly DrawnTimeline[],
 ): Promise<{ samples: Float32Array<ArrayBuffer>; sampleRate: number }> {
-  const chapters = drawn.map((timeline, i) => {
+  const chapters = drawn.map((placed, i) => {
     const chapter = narrated[i];
     if (!chapter) throw new Error(`no narration of chapter ${String(i)}`);
-    return { timeline, speeches: chapter.speeches };
+    return { timeline: placed, speeches: chapter.speeches };
   });
   if (project.music === false) return exportAudio(null, chapters);
   const { track } = project.music;

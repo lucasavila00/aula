@@ -97,13 +97,7 @@ describe("feed", () => {
     expect(second?.chapters.map((c) => c.start)).toEqual([0, 30]);
     // A change of the samples of chapter 2 from sample 1 of its sound (sample 31 of the timeline:
     // video second 2.07) is after the limit (2 s): a patch, with no new generation.
-    send.sync(
-      at2,
-      [chapter(30, [cue(true)], sound(30, 0, 1)), chapter(30, [cue(true)], sound(30, 0, 9))],
-      2,
-      0,
-      2,
-    );
+    send.sync(at2, [chapter(30, [cue(true)], sound(30, 0, 1)), chapter(30, [cue(true)], sound(30, 0, 9))], 2, 0, 2);
     expect(audios(sent).at(-1)).toMatchObject({ generation: 2, speed: 2 });
     expect(
       audios(sent)
@@ -115,13 +109,7 @@ describe("feed", () => {
   test("a sound at another rate than the context is an error: the page does not resample", () => {
     const { audio } = audioAt(48_000);
     expect(() => {
-      feed(audio).sync(
-        [0],
-        [chapter(24_000, [cue(true)], new Float32Array(2 * 24_000))],
-        1,
-        0,
-        1,
-      );
+      feed(audio).sync([0], [chapter(24_000, [cue(true)], new Float32Array(2 * 24_000))], 1, 0, 1);
     }).toThrow("The sound of chapter 1 has 24000 samples a second, and the player plays 48000.");
   });
 });

@@ -18,7 +18,6 @@ import {
   type ChapterText,
   type Location,
   type DrawnTimeline,
-  type Narration,
   type Pace,
   type ScriptCue,
   type TimelineEntry as EngineItem,

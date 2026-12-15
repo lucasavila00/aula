@@ -714,7 +714,10 @@ function narrate(built: Built, text: ChapterText, t: number): Narration {
   const spoken = cues.map((cue, i) => {
     const seconds = t > 0 && built.timed.includes(i) ? t : Math.max(cue.words.length * 0.3, 0.6);
     const step = seconds / Math.max(cue.words.length, 1);
-    return { samples: Math.round(seconds * 1000), words: Uint32Array.from(cue.words, (_, k) => Math.round(k * step * 1000)) };
+    return {
+      samples: Math.round(seconds * 1000),
+      words: Uint32Array.from(cue.words, (_, k) => Math.round(k * step * 1000)),
+    };
   });
   return chapterNarration(cues, spoken, 1000);
 }

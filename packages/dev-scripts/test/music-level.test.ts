@@ -97,7 +97,11 @@ test(
     // narration, in one piece.
     const places = narration.cues.map((cue) => {
       const length = cue.endFrame - cue.speechStartFrame;
-      return { at: cue.speechStartFrame, samples: length, pieces: [{ from: 0, at: cue.speechStartFrame, samples: length }] };
+      return {
+        at: cue.speechStartFrame,
+        samples: length,
+        pieces: [{ from: 0, at: cue.speechStartFrame, samples: length }],
+      };
     });
     const timeline: DrawnTimeline = {
       sampleRate: rate,
@@ -154,7 +158,12 @@ test(
       const [afterHeading = 0, ...between] = ducks;
       const median = between.toSorted((a, b) => a - b)[Math.floor(between.length / 2)] ?? 0;
       using mixer = bed.mixer(timeline, index, 8, 24_000);
-      const peak = truePeak(mixer.mix(speeches.map((one) => one.samples), 1));
+      const peak = truePeak(
+        mixer.mix(
+          speeches.map((one) => one.samples),
+          1,
+        ),
+      );
       return { under, pause, gapsUnder, gapsUp, swell: afterHeading - median, pauses: between.length, peak };
     };
 

@@ -284,9 +284,7 @@ test(
     expect(paragraphFrames(narration, text)[1]).toBeDefined();
     // The lead: the move starts before its cue, by the method's 0.1 s (6 frames at 60 a second).
     expect((cues[1] ?? 0) - (nextStart ?? 0)).toBe(6);
-    expect(paragraphStillFrame(narration, text, 1, frames, moves)).toBe(
-      (nextStart ?? 0) - 1,
-    );
+    expect(paragraphStillFrame(narration, text, 1, frames, moves)).toBe((nextStart ?? 0) - 1);
     expect(paragraphStillFrames(narration, text, frames, moves)[0]).toEqual({
       cue: 1,
       frame: (nextStart ?? 0) - 1,

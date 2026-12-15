@@ -207,9 +207,9 @@ export function caption(
 
 /** The caption blocks of the narration of a chapter (its waits in it, `delayNarration`), in
  * seconds of the chapter (crates/aula-engine/src/caption.rs). */
-export function chapterCaptions(narration: Narration): CaptionBlock[] {
-  return engine.chapterCaptions(narration);
-}
+export const chapterCaptions = (
+  ...args: Parameters<typeof engine.chapterCaptions>
+): ReturnType<typeof engine.chapterCaptions> => engine.chapterCaptions(...args);
 
 /** The caption blocks of a video from the narrations of its chapters (their waits in them), in
  * seconds of the video. */
@@ -228,9 +228,9 @@ export function srtText(blocks: readonly CaptionBlock[]): string {
 }
 
 /** The ISO 639-2 code of the BCP 47 tag `tag`, for the subtitle track of an MP4. */
-export function subtitleLanguage(tag: string): string {
-  return engine.subtitleLanguage(tag);
-}
+export const subtitleLanguage = (
+  ...args: Parameters<typeof engine.subtitleLanguage>
+): ReturnType<typeof engine.subtitleLanguage> => engine.subtitleLanguage(...args);
 
 /** The predicted clock of a cue from the sound of each of its sentences, with no audio
  * (crates/aula-script/src/pace.rs): the margins and the pauses of the engine. */

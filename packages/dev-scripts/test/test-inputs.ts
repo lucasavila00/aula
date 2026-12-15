@@ -13,6 +13,7 @@ export const resolvedVideo = (video: AulaVideo): ResolvedVideo => resolveVideo(v
  * silence between: the audio of a chapter with no wait, no clip and no music, at full level. */
 export function spokenSamples(chapter: NarratedChapter): Float32Array {
   const samples = new Float32Array(chapter.narration.endFrame);
-  for (const [i, cue] of chapter.narration.cues.entries()) samples.set(chapter.speeches[i]?.samples ?? [], cue.speechStartFrame);
+  for (const [i, cue] of chapter.narration.cues.entries())
+    samples.set(chapter.speeches[i]?.samples ?? [], cue.speechStartFrame);
   return samples;
 }

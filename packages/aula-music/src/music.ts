@@ -608,4 +608,3 @@ export function loadMusicBed(track: Track, stems: readonly Int16Array[], mix: Mu
     mixer: (timeline, index, count, rate) => mixerOf(bed.mixer(timeline, index, count, rate)),
   };
 }
-
