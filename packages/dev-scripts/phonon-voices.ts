@@ -1,7 +1,6 @@
-// `node packages/dev-scripts/phonon-voices.ts <aula-models>/phonon/files.tsv`: writes the table of
-// the Phonon voices (#934) from the pinned catalogue. It reads the size, the SHA-256 and the source
-// URL of each file from the `files.tsv` of the aula-models repository (the files that its
-// site serves), downloads the pinned `voices.jsonl` and checks it, and keeps the English voices of
+// `node packages/dev-scripts/phonon-voices.ts`: writes the table of the Phonon voices (#934) from
+// the pinned catalogue. It reads the size, the SHA-256 and the source URL of each file from
+// `phonon/files.tsv` beside this script (the files that the asset host serves, #1523), downloads the pinned `voices.jsonl` and checks it, and keeps the English voices of
 // the catalogue (locale en-us or en-gb; no character voices), on Phonon 31M (Apache-2.0), and the
 // Brazilian Portuguese voices (locale pt-br), on Phonon 40M pt (CC BY-NC 4.0, #1438), and the
 // Spanish voices (locales es-mx and es-es), on Phonon 40M es (CC BY-NC 4.0, #1440). It writes:
@@ -26,8 +25,7 @@ interface Row {
   license: string;
 }
 
-const tsv = process.argv[2];
-if (tsv == null) throw new Error("give the path of phonon/files.tsv of aula-models");
+const tsv = fileURLToPath(new URL("phonon/files.tsv", import.meta.url));
 const rows: Row[] = readFileSync(tsv, "utf8")
   .split("\n")
   .filter((line) => line.trim() !== "" && !line.startsWith("#"))

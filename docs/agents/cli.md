@@ -541,6 +541,7 @@ The narrator's clock (`check`, `timeline`, `preview` and `export`):
 | --- | --- | --- | --- |
 | `narration-waits` | warning | The narration waits 1 s or more for a move. | Give the `say` more words, or the move fewer parts or a smaller share. |
 | `slow-move` | warning | A move runs 3 or more times its length in Manim. | Use a smaller share. For slow motion on purpose, give `{ runTime }`. |
+| `text-brief` | warning | A text is on screen for less than its reading time: 2 s and 0.2 s for each word (3 s and 0.2 s from 10 words), the words of all the texts that its move shows. | Keep it until a later move, or show it earlier in its `say`. |
 | `long-paragraph` | warning | A paragraph has more than 45 words with no pause. | Split it: 2 to 4 sentences, one idea. |
 | `fast-chapter` | warning | The chapter is faster than 185 words a minute. | Cut words, not pauses. |
 | `held-picture-speech` | warning | One picture holds more than 14 s of speech over two or more lines. | Add a `show` for a later line, or say fewer words. |

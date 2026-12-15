@@ -349,6 +349,39 @@ struct Backdrop {
     image: bool,
 }
 
+/// The opacity above which a text is on screen for the clock of the texts (as `SEEN` of the
+/// layout rules of `@beff/aula-method`).
+const SEEN: f64 = 0.2;
+
+/// A text on screen at the end of a part of a move (the render pass): its id, its content and
+/// its opacity.
+pub(crate) struct ShownText {
+    pub(crate) id: usize,
+    pub(crate) content: String,
+    pub(crate) opacity: f64,
+}
+
+impl Chapter {
+    /// The texts on screen now, not the chrome (the render pass, after each part of a move).
+    pub(crate) fn shown_texts(&self) -> Vec<ShownText> {
+        let chrome: HashSet<usize> =
+            self.chrome.iter().flat_map(|m| m.family()).map(|m| m.id()).collect();
+        self.stage
+            .family()
+            .iter()
+            .filter(|t| {
+                t.is_text() && !chrome.contains(&t.id()) && Bounds::of(t).width() > EMPTY_TEXT
+            })
+            .map(|t| ShownText {
+                id: t.id(),
+                content: t.content(),
+                opacity: t.drawn_fill_opacity(),
+            })
+            .filter(|t| t.opacity > SEEN)
+            .collect()
+    }
+}
+
 impl Chapter {
     /// Records the chapter line of the objects on the stage that it shows for the first time
     /// (the order pass, after each play).
