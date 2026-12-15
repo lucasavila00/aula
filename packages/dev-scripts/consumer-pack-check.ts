@@ -4,6 +4,7 @@
 // - each file of a `generated/` folder in the two tarballs is loaded by a shipped file, no source
 //   map has the generated glue in `sourcesContent`, and no wasm file has a `name` section or a
 //   path of the build machine (#1594, #1595)
+// - each runtime dependency of the packed @beff/aula is imported by a file of its dist
 // - `tsc` passes on a chapter that uses the authoring API and imports a picture, and the import
 //   of each extension that aula loads is an `Asset` (#1127)
 // - `await loadEngine()` then `m.Rectangle(...)` works from the packed package
@@ -17,7 +18,7 @@
 // It checks no list of export names: the package can add or remove exports on v0.
 // types-pack-check.ts checks that the types of the tarball match its JS.
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempDisposableSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -76,6 +77,19 @@ if (leak.status !== 0 && leak.status !== 1) {
   process.stderr.write((leak.stdout ?? "") + (leak.stderr ?? ""));
   throw new Error("grep failed while scanning the packed package");
 }
+// Each runtime dependency of the packed @beff/aula is imported by its dist: a dependency that no
+// file imports only makes each install bigger (#1593).
+const packedJson: unknown = JSON.parse(readFileSync(join(packedRoot, "package.json"), "utf8"));
+const declared = typeof packedJson === "object" && packedJson != null ? Reflect.get(packedJson, "dependencies") : null;
+const dist = readdirSync(join(packedRoot, "dist"), { recursive: true, encoding: "utf8" })
+  .filter((file) => file.endsWith(".js"))
+  .map((file) => readFileSync(join(packedRoot, "dist", file), "utf8"));
+for (const name of typeof declared === "object" && declared != null ? Object.keys(declared) : []) {
+  const quoted = ['"', "'"].flatMap((q) => [`${q}${name}${q}`, `${q}${name}/`]);
+  if (!dist.some((body) => quoted.some((specifier) => body.includes(specifier)))) {
+    throw new Error(`@beff/aula declares the dependency ${name}, but no file of its dist imports it`);
+  }
+}
 /** The names of the custom sections of the core wasm module `bytes`. */
 function customSections(bytes: Uint8Array): string[] {
   const names: string[] = [];
@@ -110,15 +124,19 @@ function checkShipped(tgz: string): void {
   const files = readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => join(entry.parentPath, entry.name));
-  const loaders = files
-    .filter((file) => /\.(js|json)$/.test(file))
-    .map((file) => readFileSync(file, "utf8"))
-    .join("\n");
+  const texts = new Map(
+    files.filter((file) => /\.(js|json|d\.ts)$/.test(file)).map((file) => [file, readFileSync(file, "utf8")]),
+  );
   for (const file of files) {
     const path = relative(dir, file);
     if (/(^|\/)generated\//.test(path)) {
-      const name = basename(file).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      if (!new RegExp(`generated/${name}["'\`]`).test(loaders))
+      // A declaration is loaded by the import of its .js; the other files by their URL or path.
+      const loaded = basename(file).replace(/\.d\.ts$/, ".js");
+      const name = loaded.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const pattern = new RegExp(`/${name}["'\`]`);
+      const declaration = path.endsWith(".d.ts");
+      const loaders = [...texts].filter(([other]) => other !== file && (declaration || !other.endsWith(".d.ts")));
+      if (!loaders.some(([, body]) => pattern.test(body)))
         throw new Error(`${basename(tgz)}: no shipped file loads ${path}`);
     }
     if (path.endsWith(".map")) {

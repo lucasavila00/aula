@@ -327,7 +327,8 @@ export class ComplexValueTrackerObject {
   }
 }
 
-interface ComplexTrackerMethods {
+/** The animations of `tracker.animate` of a `ComplexValueTracker`. */
+export interface ComplexTrackerMethods {
   setValue(value: ComplexValue | number): Animation;
   incrementValue(dValue: ComplexValue | number): Animation;
 }
@@ -348,6 +349,7 @@ export class VariableMobject extends Mobject {
   /** The tracker that the number follows (Manim `tracker`). */
   readonly tracker: ValueTracker;
 
+  /** @internal */
   constructor(handle: RawMobject, label: Mobject, value: DecimalNumberMobject, tracker: ValueTracker) {
     super(handle);
     this.label = label;

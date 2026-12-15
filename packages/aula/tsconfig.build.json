@@ -4,9 +4,13 @@
     "declaration": true,
     "emitDeclarationOnly": true,
     "noEmit": false,
-    "rootDir": "..",
-    "outDir": "dist-types",
-    "rewriteRelativeImportExtensions": true
+    "rootDir": "src",
+    "outDir": "dist",
+    "stripInternal": true,
+    "rewriteRelativeImportExtensions": true,
+    "paths": {
+      "aula-engine": ["../aula-engine/dist/index.d.ts"]
+    }
   },
   "include": ["src/*.ts"],
   "exclude": ["node_modules", "dist"]

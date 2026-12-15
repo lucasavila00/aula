@@ -1,11 +1,9 @@
 // Bundles the public entries of @beff/aula (`.` and `./node`) with aula-engine inlined (Rolldown),
-// and emits rolled-up types that do not import the private package. Copies the engine wasm and
-// G2P data.
+// and emits one .d.ts for each module, with the declarations of aula-engine in dist/engine/, so
+// the types do not import the private package. Copies the engine wasm and G2P data.
 import { execFileSync } from "node:child_process";
-import process from "node:process";
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { join } from "node:path";
+import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { rolldown } from "rolldown";
@@ -20,7 +18,6 @@ const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 const ROOT = join(PACKAGE, "../..");
 const ENGINE = join(PACKAGE, "../aula-engine");
 const DIST = join(PACKAGE, "dist");
-const require = createRequire(import.meta.url);
 
 rmSync(DIST, { recursive: true, force: true });
 mkdirSync(DIST, { recursive: true });
@@ -37,7 +34,6 @@ const entries = {
   await using bundle = await rolldown({
     input: entries,
     platform: "node",
-    external: ["mathjax-full", /^mathjax-full\//],
   });
   await bundle.write({
     dir: DIST,
@@ -48,49 +44,42 @@ const entries = {
   });
 }
 
-const dtsBin = require.resolve("dts-bundle-generator/dist/bin/dts-bundle-generator.js");
-// The plugin of the imported files: its types are its own (no type of the engine).
-execFileSync(
-  process.execPath,
-  [
-    dtsBin,
-    join(PACKAGE, "src/node.ts"),
-    "-o",
-    join(DIST, "node.d.ts"),
-    "--no-check",
-    "--project",
-    join(PACKAGE, "tsconfig.types.json"),
-  ],
-  { cwd: PACKAGE, stdio: "inherit" },
-);
-execFileSync(
-  process.execPath,
-  [
-    dtsBin,
-    // The same entry as the JS bundle, so the two export the same names. tsconfig.types.json
-    // maps aula-engine to its built .d.ts files, so the types inline it.
-    join(PACKAGE, "src/index.ts"),
-    "-o",
-    join(DIST, "index.d.ts"),
-    "--no-check",
-    // Several core .d.ts files declare the same type names (Point in the WIT
-    // files and in pointcloud, PathFunc in engine and utils, Mobject as both the
-    // WIT class and the Manim type, …). With this on, dts-bundle-generator
-    // renames the colliding nodes and warns that they will not be exported.
-    // Public names users need are already on `m` and in src/index.ts.
-    "--export-referenced-types",
-    "false",
-    "--project",
-    join(PACKAGE, "tsconfig.types.json"),
-  ],
-  { cwd: PACKAGE, stdio: "inherit" },
-);
-// The modules of the imported files (`import logo from "./logo.svg"`): the rolled-up types do not
-// keep the reference of src/index.ts, so the index of dist references its copy.
+// One .d.ts for each module of src/ (tsc, with the `@internal` declarations stripped), and the
+// declarations of aula-engine in dist/engine/, which the "aula-engine" imports name.
+execFileSync("pnpm", ["exec", "tsc", "-p", "tsconfig.build.json"], { cwd: PACKAGE, stdio: "inherit" });
+cpSync(join(ENGINE, "dist"), join(DIST, "engine"), {
+  recursive: true,
+  filter: (from) => statSync(from).isDirectory() || from.endsWith(".d.ts"),
+});
+for (const file of readdirSync(DIST)) {
+  if (!file.endsWith(".d.ts")) continue;
+  const body = readFileSync(join(DIST, file), "utf8");
+  writeFileSync(
+    join(DIST, file),
+    body
+      .replaceAll('from "aula-engine"', 'from "./engine/index.js"')
+      // tsc names the reference of src/index.ts from dist/: the copy is next to it.
+      .replace('/// <reference path="../src/files.d.ts"', '/// <reference path="./files.d.ts"'),
+  );
+}
+// The declarations of the engine's generated glue that no other declaration imports (the glue's
+// own, and those of the host imports that only it names): the glue does not ship on its own.
+for (let pruned = true; pruned;) {
+  pruned = false;
+  const declarations = readdirSync(DIST, { recursive: true, encoding: "utf8" }).filter((file) =>
+    file.endsWith(".d.ts"),
+  );
+  const bodies = declarations.map((file) => readFileSync(join(DIST, file), "utf8")).join("\n");
+  for (const file of declarations) {
+    if (!file.startsWith(join("engine", "generated"))) continue;
+    const specifier = `/${basename(file, ".d.ts")}.js`;
+    if (["'", '"'].some((quote) => bodies.includes(specifier + quote))) continue;
+    rmSync(join(DIST, file));
+    pruned = true;
+  }
+}
+// The modules of the imported files (`import logo from "./logo.svg"`), which src/index.ts references.
 cpSync(join(PACKAGE, "src/files.d.ts"), join(DIST, "files.d.ts"));
-const reference = '/// <reference path="./files.d.ts" />\n';
-const types = readFileSync(join(DIST, "index.d.ts"), "utf8");
-if (!types.startsWith(reference)) writeFileSync(join(DIST, "index.d.ts"), reference + types);
 
 // The files that the engine loads next to the bundle (its wasm, the G2P data). The JS glue of the
 // engine is inlined in the bundle, so it does not ship on its own.
@@ -135,14 +124,6 @@ const pkg = {
   repository: Reflect.get(pkgRaw, "repository"),
   engines: Reflect.get(pkgRaw, "engines"),
 };
-/** The version of `mathjax-full` that aula-engine depends on. */
-function coreMathjaxVersion(): string {
-  const corePkg: unknown = require(join(ENGINE, "package.json"));
-  if (typeof corePkg !== "object" || corePkg == null) throw new Error("aula-engine package.json missing");
-  const deps = Reflect.get(corePkg, "dependencies");
-  if (typeof deps !== "object" || deps == null) throw new Error("aula-engine has no dependencies");
-  return stringProp(deps, "mathjax-full");
-}
 const published = {
   name: pkg.name,
   version: pkg.version,
@@ -156,9 +137,6 @@ const published = {
     "./node": { types: "./dist/node.d.ts", default: "./dist/node.js" },
   },
   engines: pkg.engines,
-  dependencies: {
-    "mathjax-full": coreMathjaxVersion(),
-  },
   publishConfig: { access: "public" },
 };
 writeFileSync(join(PACKAGE, "package.publish.json"), JSON.stringify(published, null, 2) + "\n");

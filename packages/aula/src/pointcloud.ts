@@ -23,14 +23,11 @@ import {
   wrap,
 } from "./engine.ts";
 import type { Color, Point as EnginePoint, Mobject as RawMobject } from "aula-engine";
-import { type ParsableManimColor, colorGradient, colorToRgba, rgbaToColor } from "./colors.ts";
+import { type ParsableManimColor, type Rgba, colorGradient, colorToRgba, rgbaToColor } from "./colors.ts";
 import { engine } from "aula-engine";
 
 /** A point: `[x, y]`. `m.Point(location)` is also Manim's one-point cloud. */
 export type Point = EnginePoint;
-
-/** `[r, g, b, a]`, each from 0 to 1. */
-type Rgba = [number, number, number, number];
 
 /** Frame units of one pixel of the frame. */
 const PIXEL = FRAME_WIDTH / PIXEL_WIDTH;

@@ -1,5 +1,7 @@
 // oxlint-disable-next-line typescript/triple-slash-reference -- a wildcard module ("*.png") is only declared in a script file, which no import can load
-/// <reference path="./files.d.ts" />
+/// <reference path="./files.d.ts" preserve="true" />
+// oxlint-disable-next-line typescript/triple-slash-reference -- the engine classes are `Disposable`: a project with an older `lib` gets the type from here
+/// <reference lib="esnext.disposable" preserve="true" />
 // `@beff/aula`: the published authoring API. A chapter module imports `m`, `AulaChapter`
 // and the timeline items; a video module imports `AulaVideo`, and a series module `AulaSeries`. Each of
 // the three is a plain function that returns a plain object with a `_tag`; `isAulaVideo`,
@@ -85,7 +87,11 @@ export type {
   Untimed,
   EmbedOptions,
   TimelineItem,
+  TimelineItemData,
   SayTimelineItem,
+  ITEM,
+  PRONOUNCE,
+  SAY,
 } from "./engine.ts";
 export type {
   ChapterFacts,
@@ -103,7 +109,34 @@ export type {
 export type { ArrowFact, PictureFact, RegionFact, Rect, TextFact, TimedMove, TimedParagraph } from "aula-engine";
 export { seriesFindings } from "./rules.ts";
 export type { ChapterResult, Host, StackFrame } from "aula-engine";
-export type { ReadOptions, RenderOptions } from "./chapter-run.ts";
+export type {
+  ChapterText,
+  Diagnostic,
+  Embed,
+  EmbedKind,
+  Frame,
+  MediaSource,
+  Move,
+  Narration,
+  NarrationCue,
+  NarrationSentence,
+  NarrationWait,
+  NarrationWord,
+  Note,
+  Pace,
+  PaceParagraph,
+  PaceStretch,
+  ParagraphText,
+  PlayedEmbed,
+  Providers,
+  Related,
+  Say,
+  SayPart,
+  Severity,
+  TimedText,
+  WordReading,
+} from "aula-engine";
+export type { FontProject, ReadOptions, RenderOptions } from "./chapter-run.ts";
 export type { Lexicon, ProviderPhonemes, Reading } from "aula-engine";
 export { checkThemePart, DEFAULT_TRACK, TRACKS } from "./theme.ts";
 export type { Captions, ColorPair, ColorPart, Mode, Theme, ThemePart, Track } from "./theme.ts";
