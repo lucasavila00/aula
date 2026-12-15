@@ -53,6 +53,7 @@ export interface MethodConfig {
         readonly "no-metaphor"?: MethodRuleSetting<NoOptions> | null | undefined;
         readonly "sparse-pictures"?: MethodRuleSetting<OptionsOf<typeof sparsePictures>> | null | undefined;
         readonly "slow-move"?: MethodRuleSetting<OptionsOf<typeof slowMove>> | null | undefined;
+        readonly "text-brief"?: MethodRuleSetting<NoOptions> | null | undefined;
         readonly "narration-waits"?: MethodRuleSetting<OptionsOf<typeof narrationWaits>> | null | undefined;
         readonly "long-paragraph"?: MethodRuleSetting<OptionsOf<typeof longParagraph>> | null | undefined;
         readonly "held-picture-speech"?: MethodRuleSetting<OptionsOf<typeof heldPictureSpeech>> | null | undefined;

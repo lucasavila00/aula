@@ -6,7 +6,7 @@
 
 import type { RuleSet } from "@beff/aula";
 
-import { fastChapter, heldPictureSpeech, longParagraph, narrationWaits, slowMove } from "./clock.ts";
+import { fastChapter, heldPictureSpeech, longParagraph, narrationWaits, slowMove, textBrief } from "./clock.ts";
 import {
   captionOverlap,
   layoutArrow,
@@ -47,6 +47,7 @@ export const rules: RuleSet = [
   noMetaphor,
   sparsePictures,
   slowMove,
+  textBrief,
   narrationWaits,
   longParagraph,
   heldPictureSpeech,

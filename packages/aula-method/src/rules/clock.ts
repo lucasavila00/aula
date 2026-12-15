@@ -20,6 +20,32 @@ export const slowMove: Rule<{ factor: number }> = {
   }),
 };
 
+/** The seconds that a viewer needs to read `words` words (BCAP, "Duration of hold"): 2 s and
+ * 0.2 s for each word, or 3 s and 0.2 s for each word from 10 words. */
+const readingSeconds = (words: number): number => (words >= 10 ? 3 : 2) + 0.2 * words;
+
+/** `text-brief`: a text that is on screen for less than its reading time, from the frame where
+ * it is fully shown to the frame where it starts to leave or to change. The words are those of
+ * all the texts that the same move shows. Without a clock, `layout-brief` finds a text that
+ * leaves in the move that shows it. */
+export const textBrief: Rule = {
+  id: "text-brief",
+  options: {},
+  create: () => ({
+    timedMove(move, report) {
+      const words = move.texts.reduce((sum, t) => sum + t.words, 0);
+      const needed = readingSeconds(words);
+      for (const t of move.texts) {
+        if (t.seconds >= needed) continue;
+        report({
+          message: `${JSON.stringify(t.content)} is on screen for ${t.seconds.toFixed(1)} s: ${String(words)} ${words === 1 ? "word needs" : "words need"} ${needed.toFixed(1)} s`,
+          hint: "keep it until a later move, or show it earlier in its say",
+        });
+      }
+    },
+  }),
+};
+
 /** `narration-waits`: the narration waits `seconds` or more for a move. */
 export const narrationWaits: Rule<{ seconds: number }> = {
   id: "narration-waits",

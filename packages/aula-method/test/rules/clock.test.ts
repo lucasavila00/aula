@@ -20,7 +20,7 @@ import {
 import { chapterNarration, narrationScript, type ScriptCue } from "aula-engine";
 
 import { rules } from "../../src/rules/index.ts";
-import { fastChapter, heldPictureSpeech, longParagraph } from "../../src/rules/clock.ts";
+import { fastChapter, heldPictureSpeech, longParagraph, textBrief } from "../../src/rules/clock.ts";
 import { resolvedVideo } from "../test-inputs.ts";
 
 const theme: m.ThemePart = {
@@ -86,6 +86,48 @@ test("a move much slower than its Manim length is a warning", () => {
   ]);
   // 10% is 0.6 s: no warning.
   expect(fade((move) => show`a square``10%`(move))).toEqual([]);
+});
+
+test("a text that leaves soon after its move shows it is a warning; one that stays is not", () => {
+  const brief = drawn(() => {
+    const word = m.Text("cash flows");
+    return [
+      paragraph({}, {}),
+      say`Cash.`,
+      show`the word``100%`((s) => s.play(m.Write(word))),
+      say`Then it leaves the screen.`,
+      show`it leaves``25%`((s) => s.play(m.FadeOut(word))),
+    ];
+  });
+  expect(brief.filter((d) => d.startsWith("text-brief"))).toEqual([
+    expect.stringMatching(/^text-brief: "cash flows" is on screen for 0\.\d s: 2 words need 2\.4 s$/),
+  ]);
+  const kept = drawn(() => [
+    paragraph({}, {}),
+    say`Cash flows from the buyer to the seller through the bank on every single day.`,
+    show`the word``25%`((s) => s.play(m.Write(m.Text("cash flows")))),
+  ]);
+  expect(kept.filter((d) => d.startsWith("text-brief"))).toEqual([]);
+});
+
+test("the reading time counts the words of all the texts of the move: 3 s and 0.2 s a word from 10 words", () => {
+  const out: string[] = [];
+  const hooks = textBrief.create(textBrief.options);
+  hooks.timedMove?.(
+    {
+      place: { file: "chapter.ts", line: 5, col: 1 },
+      seconds: 1,
+      manim: 1,
+      atFloor: false,
+      narrationWaits: 0,
+      texts: [
+        { content: "a b", words: 2, seconds: 4.9 },
+        { content: "c d e f g h i j", words: 8, seconds: 5 },
+      ],
+    },
+    (f) => out.push(f.message),
+  );
+  expect(out).toEqual(['"a b" is on screen for 4.9 s: 10 words need 5.0 s']);
 });
 
 const at = (line: number) => ({ file: "chapter.ts", line, col: 1 });

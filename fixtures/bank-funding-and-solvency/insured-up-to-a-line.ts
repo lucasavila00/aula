@@ -110,7 +110,7 @@ export default AulaChapter({
         (s) => {
           const whole = slot(-2.6, 1.6);
           const refill = whole.contents([[450, "new"]]);
-          s.play(m.Transform(slotA, whole), m.Transform(balance, refill), m.FadeOut(c1Label), m.FadeOut(c2Label));
+          s.play(m.Transform(slotA, whole), m.Transform(balance, refill));
           s.play(balance.submobjects[1].animate.setFill(kit.LOSS, { opacity: 1 }));
         },
       ),
@@ -125,6 +125,8 @@ export default AulaChapter({
         s.play(
           m.FadeOut(aLabel),
           m.FadeOut(bLabel),
+          m.FadeOut(c1Label),
+          m.FadeOut(c2Label),
           m.Create(slotC),
           fills.map((f) => m.FadeIn(f, { shift: m.mul(m.DOWN, 0.3) })),
           m.FadeIn(deps),
@@ -140,8 +142,7 @@ export default AulaChapter({
       paragraph`The host's bank advertised much higher coverage by spreading one balance across many banks.`({
         sources: [NOTES],
       }),
-      say`The host uses a bank`,
-      say`that raised its advertised coverage`,
+      say`The host uses a bank.`,
       show`one large balance bar stands at the left, tagged "Host's bank", over one slot tagged $250,000``25%`((s) => {
         s.fadeAll();
         bar = kit.chip(5, kit.LIAB, { width: 0.9, opacity: 0.6 }).moveTo([-5.9, -0.4]);
@@ -161,6 +162,7 @@ export default AulaChapter({
         });
         s.play(m.FadeIn(bar), m.FadeIn(tag), m.Create(slots[0]), m.FadeIn(cover));
       }),
+      say`That bank raised its advertised coverage`,
       say`from two hundred and fifty thousand to five million dollars per account.`,
       show`the balance splits into pieces that fill a grid of twenty small slots, one by one, as the coverage tag climbs from $250,000 to $5 million``25%`(
         (s) => {
@@ -177,8 +179,8 @@ export default AulaChapter({
           const tagSpot: m.Point = [xs[0] - 0.33, floors[1] + 1.35];
           s.play(
             slots.slice(1).map((sl) => m.Create(sl)),
-            m.LaggedStart(...pieces.submobjects.map((p, i) => m.Transform(p, landed[i])), { lagRatio: 0.04 }),
             m.FadeOut(cover),
+            m.LaggedStart(...pieces.submobjects.map((p, i) => m.Transform(p, landed[i])), { lagRatio: 0.04 }),
             m.FadeIn(m.Text("$5 million", { fontSize: 28, color: kit.EQUITY, weight: m.BOLD }).moveTo([4.6, 2.35])),
             tag.animate.moveTo(tagSpot, { alignedEdge: m.LEFT }),
           );
@@ -228,7 +230,7 @@ export default AulaChapter({
       paragraph`SVB's run in order: uninsured depositors run, cash drains, regulators close it; the Fed review later names the risks and the failures of management and supervisors.`(
         { sources: [NOTES] },
       ),
-      say`Silicon Valley Bank showed what the line meant in a run.`,
+      say`Silicon Valley Bank showed what that line meant in a real bank run.`,
       show`SVB's balance sheet builds: an assets block and a thin cash slice; deposit slabs, each red above the cap line, roped to depositor figures at the right``25%`(
         (s) => {
           runners = ["_u4", "_u3", "_u2"];
@@ -358,7 +360,7 @@ export default AulaChapter({
           mgmt = kit.actor("management", kit.VIOLET, null, 28).moveTo([left, frame.top() - 1]);
           sups = kit.actor("supervisors", kit.VIOLET, null, 28).moveTo([4.6, 1.3]);
           // The rate line has done its job: it leaves, so the two new boxes keep the labels on screen few.
-          s.play(m.FadeOut(axes), m.FadeOut(rates), m.FadeOut(rateLine), m.FadeIn(mgmt), m.FadeIn(sups));
+          s.play(m.FadeIn(mgmt), m.FadeIn(sups));
         },
       ),
 
@@ -367,7 +369,14 @@ export default AulaChapter({
       }),
       say`On the twelfth of March, the authorities announced that`,
       show`the management and supervisors boxes retire``25%`((s) => {
-        s.play(m.FadeOut(mgmt), m.FadeOut(sups), m.FadeOut(lid));
+        s.play(
+          m.FadeOut(mgmt),
+          m.FadeOut(sups),
+          m.FadeOut(lid),
+          m.FadeOut(axes),
+          m.FadeOut(rates),
+          m.FadeOut(rateLine),
+        );
       }),
       say`they would protect all of its depositors, above the line as well.`,
       show`a green barrier rises over the deposit slabs still on the sheet, past the cap line; their red tops turn teal``25%`(

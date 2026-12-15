@@ -307,7 +307,7 @@ export default AulaChapter({
       paragraph`the AT1 rung was erased to zero by FINMA acting on a clause in those bonds' own contract.`({
         sources: [NOTES],
       }),
-      say`Credit Suisse had bonds called Additional Tier One, or AT1.`,
+      say`Credit Suisse had bonds called Additional Tier One, or AT1, ranked below Tier 2.`,
       show`the Credit Suisse part slides out of the merged block as a balance sheet; its right column separates into four rungs: deposits, Tier 2, AT1, and a grey shares rung; a contract sheet is clipped to AT1``25%`(
         (s) => {
           const csOut = bankBlock(1.8, -4.2, FLOOR).moveTo(m.add(ubs.getCenter(), m.mul(m.UP, 0.6)));
