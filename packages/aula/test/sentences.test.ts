@@ -85,8 +85,36 @@ test("a sentence over the limit is an error at the line of its say; a sentence a
     ["sentence-too-long", "sentences.test.ts", sayLine],
   ]);
   expect(read.diagnostics[0]?.message).toBe(
-    `this sentence is too long to narrate: "Word Word Word Word Word Word Word Word…" has ${CHUNK_WORDS + 1} words; a sentence has at most ${CHUNK_WORDS} words`,
+    `this sentence is too long to narrate: "Word Word Word Word Word Word Word Word…" has ${CHUNK_WORDS + 1} spoken words; a sentence has at most ${CHUNK_WORDS} spoken words`,
   );
+});
+
+test("a word of the lexicon counts as its spoken words, and the error names it", () => {
+  // 21 written words; the lexicon reads "CPM" as "C P M": 22 + 1 spoken words.
+  const chapter = AulaChapter({
+    id: "lexicon",
+    heading: say`Lexicon`,
+    metaphor: "a pipe",
+    camera: "off",
+    timeline: () => [
+      paragraph({}, {}),
+      say`Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word CPM.`,
+      show`a hold``25%`,
+    ],
+  });
+  const video = resolvedVideo(
+    AulaVideo({
+      id: "video",
+      music: false,
+      title: say`Pipes`,
+      theme: { narration: { lexicon: { CPM: { say: "C P M" } } } },
+      chapters: [chapter],
+    }),
+  );
+  const read = readChapter(video, 1, { host });
+  expect(read.diagnostics.map((d) => d.message)).toEqual([
+    `this sentence is too long to narrate: "Word Word Word Word Word Word Word Word…" has ${CHUNK_WORDS + 1} spoken words ("CPM" is 3); a sentence has at most ${CHUNK_WORDS} spoken words`,
+  ]);
 });
 
 test("a number counts as its words", () => {
@@ -109,7 +137,7 @@ test("a number counts as its words", () => {
 test("a title with a sentence over the limit is an error at the line of its say", () => {
   // CHUNK_WORDS + 1 words.
   const title = say`Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word.`;
-  const titleLine = 111;
+  const titleLine = 139;
   const long = resolvedVideo(AulaVideo({ id: "video", music: false, title, chapters: [] }));
   expect(checkTitle(long, { host }).map((d) => [d.code, d.location?.line])).toEqual([["sentence-too-long", titleLine]]);
 });

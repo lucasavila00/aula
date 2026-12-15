@@ -76,7 +76,11 @@ impl crate::lexicon::FrontEnd {
     /// Each sentence of `words` longer than the limit, counted in each word's `plain` text with
     /// the lexicon rules of this front end already said as words in it (the conversion is this
     /// front end's, as [`FrontEnd::plain`] gives it for a cue).
-    pub(crate) fn too_long(self, words: &[&str], plain: &[String]) -> Vec<(usize, usize)> {
+    pub(crate) fn too_long(
+        self,
+        words: &[&str],
+        plain: &[String],
+    ) -> Vec<crate::sentences::LongSentence> {
         use crate::lexicon::FrontEnd;
         match self {
             FrontEnd::Portuguese => {
@@ -239,11 +243,20 @@ fn sentence_limits<'a>(
     let limit = crate::sentences::CHUNK_WORDS;
     let long = front_end().too_long(&words, plain);
     long.into_iter()
-        .map(|(start, count)| {
+        .map(|crate::sentences::LongSentence { start, count, multi }| {
             let quote: Vec<&str> = words[start..].iter().take(8).copied().collect();
             let more = if words.len() - start > 8 { "…" } else { "" };
+            let multi: Vec<String> = multi
+                .iter()
+                .map(|&(i, n)| {
+                    let word = words[i].trim_matches(|c: char| !c.is_alphanumeric());
+                    format!("\"{word}\" is {n}")
+                })
+                .collect();
+            let multi =
+                if multi.is_empty() { String::new() } else { format!(" ({})", multi.join(", ")) };
             let mut d = aula_diagnostic::Diagnostic::error(format!(
-                "this sentence is too long to narrate: \"{}{more}\" has {count} words; a sentence has at most {limit} words",
+                "this sentence is too long to narrate: \"{}{more}\" has {count} spoken words{multi}; a sentence has at most {limit} spoken words",
                 quote.join(" ")
             ))
             .code("sentence-too-long")
