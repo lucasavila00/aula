@@ -313,7 +313,7 @@ const MANIFESTS: Readonly<Record<string, unknown>> = {
 
 test("re-exports in the files a package's exports name are not reported, whatever the exports shape", () => {
   for (const file of [
-    "/repo/packages/aula/src/index.ts",
+    "/repo/packages/aula-engine/src/index.ts",
     "/repo/packages/aula-engine/src/run.ts",
     "/repo/packages/aula-engine/src/text.ts",
     "/repo/examples/example-kit/index.ts",

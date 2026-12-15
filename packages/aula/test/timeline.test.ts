@@ -78,10 +78,10 @@ test("the tags take only a template", () => {
 
 test("a line break in the text is an error at the item", () => {
   expect(failure(() => [paragraph({}, {}), say`one\ntwo`])).toMatchInlineSnapshot(
-    `"timeline.test.ts:86: say: write the text on one line"`,
+    `"timeline.test.ts:80: say: write the text on one line"`,
   );
   expect(failure(() => [paragraph({}, {}), say`ok`, show`one\rtwo``25%`])).toMatchInlineSnapshot(
-    `"timeline.test.ts:89: show: write the text on one line"`,
+    `"timeline.test.ts:83: show: write the text on one line"`,
   );
 });
 
@@ -150,12 +150,12 @@ test("timeline gives each item with its line, its second and the notes of each p
     ),
   ).toMatchInlineSnapshot(`
     [
-      "timeline.test.ts:130 | 2.0 | paragraph |  |  | mechanism: a square tiles the plane. | sources: notes/a.md, notes/b.md",
-      "timeline.test.ts:131 | 2.0 | say | A square with sides of one unit has an area of one. | ",
-      "timeline.test.ts:132 | 2.0 | show | a unit square fades in | 25%",
-      "timeline.test.ts:133 | 6.6 | paragraph |  | ",
-      "timeline.test.ts:134 | 6.6 | say | So. | ",
-      "timeline.test.ts:135 | 6.6 | open | it holds | 25%",
+      "timeline.test.ts:124 | 2.0 | paragraph |  |  | mechanism: a square tiles the plane. | sources: notes/a.md, notes/b.md",
+      "timeline.test.ts:125 | 2.0 | say | A square with sides of one unit has an area of one. | ",
+      "timeline.test.ts:126 | 2.0 | show | a unit square fades in | 25%",
+      "timeline.test.ts:127 | 6.6 | paragraph |  | ",
+      "timeline.test.ts:128 | 6.6 | say | So. | ",
+      "timeline.test.ts:129 | 6.6 | open | it holds | 25%",
     ]
   `);
   // With no narration, every item is there with no second.
