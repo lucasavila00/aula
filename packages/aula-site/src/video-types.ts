@@ -3,7 +3,7 @@
 
 import type { Capability } from "@beff/diy";
 
-import type { CaptionBlock, CaptionText, Either, Diagnostic, ScriptCue } from "aula-engine";
+import type { CaptionBlock, CaptionText, Either, Diagnostic, ScriptCue, TimedVideo, VideoChapter } from "aula-engine";
 import type { NarrationLanguage, SeriesSection, Theme, Voice } from "@beff/aula";
 import type { ViewName } from "./views.ts";
 import type { Speech } from "aula-voice";
@@ -33,12 +33,9 @@ export interface Place {
   seconds: number;
 }
 
-/** One cue of a drawn chapter: its place, and whether its speech is in the audio of the chapter. */
+/** One cue of a drawn chapter: whether its speech is in the audio of the chapter. Its place is in
+ * the video timeline (`BuildState.video`). */
 export interface Cue {
-  /** The sample of the chapter where its sound starts. */
-  at: number;
-  /** The samples of its sound, with the waits inside it. */
-  length: number;
   /** True when the narrator spoke it: its speech is in `BuiltChapter.sound`. Until then, the
    * audio of the chapter has silence in its place. */
   spoken: boolean;
@@ -46,37 +43,18 @@ export interface Cue {
   sentences: number;
 }
 
-/** A clip of an `embed` item in a drawn chapter: it plays from sample `at` of the chapter (the
- * silence of its wait) for `seconds`. */
-interface BuiltEmbed {
-  /** The file, a path from the workspace root. */
-  path: string;
-  /** The picture of a sound. */
-  image?: string | null | undefined;
-  kind: "video" | "sound";
-  /** The background of the theme, around the clip. */
-  background: string;
-  at: number;
-  seconds: number;
-}
-
 /** One drawn chapter: its scene (crates/aula-scene), drawn on the narrator's clock, its cues and
  * its audio. The scene can be longer than the narration: a move that starts before the narrated end
- * runs to its end. The build replaces these objects and never changes one. */
+ * runs to its end. Its times (its start, its cues and its clips) are in the video timeline
+ * (`BuildState.video`). The build replaces these objects and never changes one. */
 export interface BuiltChapter {
-  /** The bytes of the scene, which the sampler reads (aula-engine). 60 frames a
-   * second. */
+  /** The bytes of the scene, which the sampler reads (aula-engine). */
   scene: Uint8Array<ArrayBuffer>;
-  /** The samples per second of the narration: the unit of `length` and of the places of the
-   * cues. */
-  rate: number;
   /** The samples per second of `sound`: the rate of the player's sound (`localVideos`); 0 before
    * the player gives it (then the chapter has no sound). */
   soundRate: number;
-  /** The samples of the chapter, with its waits. */
-  length: number;
   cues: Cue[];
-  /** The audio of the chapter, mixed by the engine (`chapterMixer` of aula-voice): the
+  /** The audio of the chapter, mixed by the engine (`chapterMixer` of aula-music): the
    * speech of each spoken cue and the music, with every fade and duck. Mono samples at `soundRate`. It
    * starts at sample 0 of the chapter, and it is 2 seconds longer than the chapter when the music
    * crossfades into the next chapter. It is at the build's speed (`BuildState.speed`): at speed `k`
@@ -84,13 +62,21 @@ export interface BuiltChapter {
    * a new mix. Undefined while the stems of the music load, and after a change of the speed until
    * the build mixes it again. */
   sound: Float32Array<ArrayBuffer> | undefined | null;
-  embeds: BuiltEmbed[];
+  /** The background of the theme, around the clips of its `embed` items. */
+  background: string;
   /** Caption blocks for this chapter, on the picture clock (waits included). */
   captions: CaptionBlock[];
   /** True for a drawing on the clocks of a voice that no longer speaks the video: after a change
    * of voice, the build keeps it for its picture, with no sound, until it draws the chapter again
    * with the new voice. The player shows it and waits. */
   stale: boolean;
+}
+
+/** The video timeline that the player reads (`videoTimeline` of the engine): the start and the
+ * end of each chapter, of its cues and of its clips. The frames of the scene are not in it: the
+ * page asks the render worker for a time, not a frame. */
+export interface PlayedVideo extends Omit<TimedVideo, "chapters"> {
+  chapters: Omit<VideoChapter, "frames">[];
 }
 
 /** A measure of the work of the voice on one cue (#1394): the seconds that its worker took to make
@@ -119,10 +105,16 @@ export interface BuildState {
    * (`building` false, no errors), `BUFFER` seconds after it are ready: else the player waits
    * there for a build that does nothing. */
   place: Place;
-  /** The chapters, with their start seconds: a chapter that is not drawn has the length of the
-   * engine's estimate from its text. */
+  /** The video timeline (`videoTimeline` of the engine): a chapter that was never drawn has the
+   * length of the engine's estimate from its text. */
+  video: PlayedVideo;
+  /** The chapters, with their start seconds: the titles, and the starts of `video`. */
   timeline: TimelineChapter[];
+  /** The end of `video`, in seconds. */
   duration: number;
+  /** The sample of the player's sound where each chapter starts (`soundStart` of the engine), at
+   * `speed` and at the rate of the player's sound; 0 before the player gives its rate. */
+  soundStarts: number[];
   /** The diagnostics of the workspace's code that stopped the build; empty when none did. */
   errors: Diagnostic[];
   /** The files that the video needs before its first sound, while they load: `done` of `total`

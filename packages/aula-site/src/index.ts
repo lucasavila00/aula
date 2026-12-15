@@ -31,6 +31,7 @@ export type {
   MusicLike,
   Pauses,
   Place,
+  PlayedVideo,
   PlayerTheme,
   TimelineChapter,
   Tuning,

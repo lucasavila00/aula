@@ -3,7 +3,7 @@
 // after the position until they reach far enough. One rule, so the bar never says "ready" where the
 // build or the player waits.
 
-import type { TimelineChapter } from "aula-site";
+import type { PlayedVideo } from "aula-site";
 
 /** A part of the video, from video second `start` to `end`. */
 export interface Span {
@@ -12,12 +12,17 @@ export interface Span {
 }
 
 /** What the ready rule reads of a drawn chapter: its audio (undefined while the stems of the music
- * load), its sample rate, and its cues (start and length in samples, and whether they have sound). */
+ * load), and whether each of its cues has sound. */
 export interface ReadyChapter {
   sound: unknown;
-  rate: number;
-  cues: readonly { at: number; length: number; spoken: boolean }[];
+  cues: readonly { spoken: boolean }[];
 }
+
+/** What the ready rule reads of the video timeline: the end of the video, and the start of each
+ * chapter and the start and the end of each of its cues. */
+type ReadyVideo = Pick<PlayedVideo, "end"> & {
+  chapters: readonly Pick<PlayedVideo["chapters"][number], "start" | "cues">[];
+};
 
 /** The ready parts of the video: each part plays at once after a seek into it. A part is ready when
  * its chapter is drawn and has audio, and it is not in a cue with no sound. Silence between cues
@@ -25,9 +30,8 @@ export interface ReadyChapter {
  * With `none` (a pick of a voice that the build does not have yet), no part is ready. The parts are
  * in order. Two parts touch only at a cue with no sound and no length: a start before it waits. */
 export function readyParts(
-  chapters: readonly TimelineChapter[],
+  video: ReadyVideo,
   loaded: readonly (ReadyChapter | undefined | null)[],
-  duration: number,
   none: boolean,
 ): Span[] {
   const parts: Span[] = [];
@@ -38,17 +42,18 @@ export function readyParts(
     if (open != null && at > open) parts.push({ start: open, end: at });
     open = null;
   };
-  for (const [index, chapter] of chapters.entries()) {
+  for (const [index, chapter] of video.chapters.entries()) {
     const ready = loaded[index];
     if (!ready?.sound) {
-      close(chapter.start);
+      close(chapter.start.seconds);
       continue;
     }
-    open ??= chapter.start;
-    for (const cue of ready.cues) {
-      if (cue.spoken) continue;
-      const start = chapter.start + cue.at / ready.rate;
-      const end = chapter.start + (cue.at + cue.length) / ready.rate;
+    open ??= chapter.start.seconds;
+    for (const [i, cue] of ready.cues.entries()) {
+      const place = chapter.cues[i];
+      if (cue.spoken || !place) continue;
+      const start = place.start.seconds;
+      const end = place.end.seconds;
       if (start < open) {
         open = Math.max(open, end);
         continue;
@@ -58,7 +63,7 @@ export function readyParts(
       open = end;
     }
   }
-  close(duration);
+  close(video.end.seconds);
   return parts;
 }
 
