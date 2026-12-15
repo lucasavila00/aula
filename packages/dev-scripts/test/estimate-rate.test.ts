@@ -55,7 +55,15 @@ test(
     let margins = 0;
     let estimated = 0;
     for (const folder of found) {
-      const project = await loadVideo(capabilities, (url) => import(url), ROOT, folder, [], undefined);
+      const project = await loadVideo(
+        capabilities,
+        (url) => import(url),
+        ROOT,
+        path.dirname(folder),
+        [],
+        undefined,
+        path.basename(folder),
+      );
       const script = narrationScript(project, texts(project, host(capabilities, ROOT, [])));
       for (const cue of script.flat()) {
         if (cue.kind !== "paragraph") continue;

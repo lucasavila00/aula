@@ -41,16 +41,18 @@ import { testPool } from "./fixtures/test-pool.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const SERIES = path.join(ROOT, "fixtures/series");
-const VIDEOS = ["01-start-here", "02-next-steps", "03-wip"].map((folder) => path.join(SERIES, folder));
+const VIDEOS = ["start-here", "next-steps", "wip"];
 const ASSETS = assetCache(process.env, os.homedir());
 
 const files = Capabilities.create<FsCapability>({ fs: testFs });
 
-/** `aula check <folder>` on `pool`, with the narrators of the CLI: its stdout, stderr and result. */
+/** `aula check <folder>` on `pool` (with `--video <video>` when given), with the narrators of the
+ * CLI: its stdout, stderr and result. */
 async function checkOn(
   pool: Pool,
   folder: string,
   includeDrafts: boolean,
+  video?: string | null | undefined,
 ): Promise<{ ok: boolean; out: string[]; err: string[] }> {
   const out: string[] = [];
   const err: string[] = [];
@@ -73,7 +75,7 @@ async function checkOn(
       cueGroup: () => narrators.group(),
     }),
   );
-  const ok = await checkRoot(capabilities, ROOT, folder, [], false, includeDrafts);
+  const ok = await checkRoot(capabilities, ROOT, folder, [], false, includeDrafts, video);
   return { ok, out, err };
 }
 
@@ -154,10 +156,10 @@ function fakePool(answer: (request: TaskRequest) => Reply | undefined | null): {
 /** One cue task as a text: its task and its argument. */
 const cueKey = (request: TaskRequest): string => JSON.stringify([request.module, request.name, request.arg]);
 
-/** The cue tasks of the one-video check of `folder` on a fake pool, and its stdout. */
-async function oneVideo(folder: string): Promise<{ cues: string[]; out: string[] }> {
+/** The cue tasks of the check of the one video `video` of the series on a fake pool, and its stdout. */
+async function oneVideo(video: string): Promise<{ cues: string[]; out: string[] }> {
   const fake = fakePool(cueReply);
-  const { ok, out } = await checkOn(fake.pool, folder, false);
+  const { ok, out } = await checkOn(fake.pool, SERIES, false, video);
   expect(ok).toBe(true);
   return { cues: fake.sent.map(cueKey), out };
 }
@@ -223,7 +225,7 @@ test(
     const pool = testPool(4, () => undefined);
     const each: string[] = [];
     for (const video of VIDEOS) {
-      const { ok, out } = await checkOn(pool, video, true);
+      const { ok, out } = await checkOn(pool, SERIES, true, video);
       expect(ok).toBe(true);
       each.push(...out);
     }

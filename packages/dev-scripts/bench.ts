@@ -22,15 +22,23 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 
-import { loadTex, type Diagnostic, type Narration, renderDiagnostic, type ScriptCue } from "aula-engine";
+import {
+  definedAt,
+  loadTex,
+  NODE,
+  type Diagnostic,
+  type Narration,
+  renderDiagnostic,
+  type ScriptCue,
+} from "aula-engine";
 import { plainFrames } from "../aula-player/src/crash.ts";
 import { declaredRoot } from "aula-project/node";
 import { type FsCapability, assetCache } from "aula-voice/node";
 import { loadVideos, workspaceHost } from "aula-project";
 import { createAulaVoice } from "../aula-cli/src/aula-voice.ts";
-import { loadVideo } from "../aula-cli/src/video.ts";
+import { loadEntry } from "../aula-cli/src/video.ts";
 import { joinChapter } from "aula-voice";
-import { recommendedVoice } from "@beff/aula";
+import { type AulaSeries, type AulaVideo, isAulaVideo, recommendedVoice } from "@beff/aula";
 
 /** The error of diagnostics of the project's code: their text. */
 const failure = (diagnostics: readonly Diagnostic[]): Error =>
@@ -156,10 +164,13 @@ async function sceneBuild(
   const at = (file: string): string => path.join(parent, file);
   const files = {
     name: () => Promise.resolve(path.basename(parent)),
-    // The root `index.ts` of the parent folder: the one video.
+    // The `aula.json` of the parent folder, with this one video as its entry.
     read: async (file: string) =>
-      file === "index.ts"
-        ? `export { default } from "./${path.basename(folder)}/index.ts";\n`
+      file === "aula.json"
+        ? JSON.stringify({
+            ...JSON.parse(await fs.readFile(at(file), "utf8")),
+            entry: `./${path.basename(folder)}/index.ts`,
+          })
         : existsSync(at(file))
           ? fs.readFile(at(file), "utf8")
           : null,
@@ -188,7 +199,7 @@ async function sceneBuild(
   if (loaded._tag === "Left") throw failure(loaded.left);
   const load = since(start);
   const [project] = loaded.right.projects;
-  if (project == null) throw new Error(`${folder} has no index.ts`);
+  if (project == null) throw new Error(`${folder} has no video`);
   start = performance.now();
   const script = project.script();
   if (script._tag === "Left") throw failure(script.left);
@@ -257,15 +268,22 @@ const project = process.argv[2] || DEFAULT_PROJECT;
 await fs.rm(out, { recursive: true, force: true });
 await fs.mkdir(profiles, { recursive: true });
 
-// The spawned commands run on the root its `aula.json` declares, with `--video` for this
-// video, as `aula` requires (#1427); with no declared root, on the folder given, as before.
+// The spawned commands run on the root its `aula.json` declares, with `--video` for the video
+// whose `AulaVideo` call is in the folder given, as `aula` requires (#1427).
 const benchCaps = Capabilities.create<FsCapability>({ fs: effects.fs });
 const projectFolder = path.resolve(root, project);
 const declared = await declaredRoot(benchCaps, root, projectFolder);
-const at =
-  declared == null || declared.folder === projectFolder
-    ? [project]
-    : [declared.folder, "--video", (await loadVideo(benchCaps, root, projectFolder)).id];
+if (declared == null) throw new Error(`no aula.json in ${project} or above it`);
+const videoId = async (): Promise<string> => {
+  const { entry } = await loadEntry(benchCaps, root, declared.folder);
+  const videos = (one: AulaVideo | AulaSeries): AulaVideo[] => (isAulaVideo(one) ? [one] : one.videos.flatMap(videos));
+  const found = videos(entry).find(
+    (video) => !path.relative(projectFolder, definedAt(video, NODE).file).startsWith(".."),
+  );
+  if (found == null) throw new Error(`${project} has no AulaVideo of ${path.relative(root, declared.file)}`);
+  return found.id;
+};
+const at = declared.folder === projectFolder ? [project] : [declared.folder, "--video", await videoId()];
 
 const check = await aula(["check", ...at], null);
 const built = await sceneBuild(project);

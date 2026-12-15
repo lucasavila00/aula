@@ -98,8 +98,7 @@ interface Command {
 
 const FOLDER: Argument = {
   name: "<folder>",
-  about:
-    "the folder of an index.ts: its default export is one video (AulaVideo) or a series (AulaSeries); . is the current folder",
+  about: "the folder of an aula.json; . is the current folder",
 };
 
 const ONE_VIDEO =
@@ -158,7 +157,7 @@ export const COMMANDS = {
     options: ["--base", "--include-drafts", "--copy-assets"],
     summary: "A website of the videos of the folder, as plain files for any static host.",
     description:
-      "A website of the videos of the folder (as aula web): the files that index.ts imports with their packages, and the web app, as plain files in <out> for any static host. The title is the title of index.ts.",
+      "A website of the videos of the folder (as aula web): the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. The title is the title of the entry module.",
   },
   tokens: {
     arguments: [{ name: "<folder>", kind: "optional", about: "a video: read the texts with its lexicon" }],
@@ -264,7 +263,7 @@ export function commandList(): string {
     "aula: storyboard-first narrated aula videos.",
     "",
     ...wrap(
-      "Each command reads <folder>/index.ts: one video or a series of videos. <chapter> is a chapter id, such as double-the-side. Messages name the lines of the chapter modules (file:line:col).",
+      "Each command reads the entry module that aula.json names: one video or a series of videos. <chapter> is a chapter id, such as double-the-side. Messages name the lines of the chapter modules (file:line:col).",
       WIDTH,
       "",
     ),

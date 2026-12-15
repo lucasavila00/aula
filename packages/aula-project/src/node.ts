@@ -1,5 +1,5 @@
-// The parts of the project operations that need Node: the host of Node, the load of the `index.ts`
-// of a folder and the source lines of diagnostics. The default export of `index.ts` is a video
+// The parts of the project operations that need Node: the host of Node, the load of the entry
+// module of a root and the source lines of diagnostics. The default export of the entry is a video
 // (`AulaVideo` in @beff/aula: its id, its title, its theme and its chapters in order) or a
 // series (`AulaSeries`: its videos and nested series, in order).
 
@@ -11,11 +11,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import {
-  DEFAULT_NARRATION_LANGUAGE,
   isAulaVideo,
   isAulaSeries,
   recommendedVoice,
   resolveVideo,
+  resolveVideos,
   type AulaVideo,
   type AulaSeries,
   type NarrationLanguage,
@@ -37,7 +37,7 @@ import {
   wrongArgument,
 } from "aula-engine";
 import { printErrors } from "@beff/client";
-import { exportTarget, INDEX, NOT_INDEX_HINT, noIndexMessage, notIndexMessage } from "./bundle.ts";
+import { ENTRY_HINT, exportTarget, noAulaJson } from "./bundle.ts";
 import { Parsers } from "./parsers.ts";
 import type { FsCapability } from "aula-voice/node";
 
@@ -218,6 +218,8 @@ export function host(capabilities: Capabilities<FsCapability>, root: string, glu
  * `aula.json` has no root theme and is English. `resolveVideos` derives the videos from them. */
 export interface LoadedEntry<T extends AulaVideo | AulaSeries = AulaVideo | AulaSeries> {
   readonly entry: T;
+  /** The entry module (absolute) that the `aula.json` of the root names. */
+  readonly file: string;
   readonly rootTheme: ThemePart;
   readonly language: NarrationLanguage;
 }
@@ -231,14 +233,14 @@ export function inputsOf(
   return { rootTheme: loaded.rootTheme, language: loaded.language, voice, notice };
 }
 
-/** Imports the module of `folder` (an absolute path) with `load`, and with it every module
- * that it imports. Its default export is a video or a series. The module is the `entry` of
- * the folder's `aula.json` when the folder is the root it declares (#1435), and the theme
- * part of that file (a relative path, or a package specifier resolved from its folder, #1444)
- * and its language come with it (`LoadedEntry`, #1433, #1429); otherwise it is the folder's
- * `index.ts`, English with no root theme. A missing module or a wrong export throws Problems (naming the `aula.json` in the
- * first case); an import error goes up as it is, and the caller reports it at its line. It loads the engine first: the code calls it. */
-export async function loadIndex(
+/** Imports the entry module that the `aula.json` of `folder` (an absolute path) names, with
+ * `load`, and with it every module that it imports (#1435). Its default export is a video or a
+ * series. The theme part of that file (a relative path, or a package specifier resolved from
+ * its folder, #1444) and its language come with it (`LoadedEntry`, #1433, #1429). A folder with
+ * no `aula.json` is `no-aula-json`, a folder under another root is `not-root`; a missing module
+ * or a wrong export throws Problems naming the `aula.json`. An import error goes up as it is,
+ * and the caller reports it at its line. It loads the engine first: the code calls it. */
+export async function loadEntry(
   capabilities: Capabilities<FsCapability>,
   load: LoadModule,
   root: string,
@@ -246,40 +248,31 @@ export async function loadIndex(
   glue: readonly string[],
   resolveSpecifier?: ResolveSpecifier | null | undefined,
 ): Promise<LoadedEntry> {
+  const shown = (at: string): string => path.relative(root, at) || ".";
   const declared = await declaredRoot(capabilities, root, folder, resolveSpecifier);
-  const atRoot = declared != null && declared.folder === path.resolve(folder);
-  const shown = (at: string): string => path.relative(root, at) || at;
-  const file = atRoot ? declared.entry : path.join(folder, INDEX);
-  if (!capabilities.fs.existsSync(file)) {
-    if (atRoot) throw missingModuleError(root, declared, "entry");
-    throw wrongArgument(noIndexMessage(path.relative(root, folder) || "."));
+  if (declared == null) throw new Problems([noAulaJson(shown(folder))]);
+  if (declared.folder !== path.resolve(folder)) {
+    throw new Problems([
+      error(`${shown(folder)} is not the root that ${shown(declared.file)} declares`, { code: "not-root" }),
+    ]);
   }
+  const file = declared.entry;
+  if (!capabilities.fs.existsSync(file)) throw missingModuleError(root, declared, "entry");
   await loadEngine();
   await initG2p();
   await loadTex();
   const loaded = await importUserModule(() => load(pathToFileURL(file).href));
   if (loaded._tag === "Left") throw loaded.left;
-  const module: unknown = loaded.right;
-  const exported: unknown = propertyOf(module, "default");
+  const exported: unknown = propertyOf(loaded.right, "default");
   if (!isAulaVideo(exported) && !isAulaSeries(exported)) {
     const rel = path.relative(root, file);
-    if (atRoot) {
-      throw new Problems([
-        error(
-          `the default export of ${rel} is not an AulaVideo or an AulaSeries, as ${shown(declared.file)} declares it as entry`,
-          { code: "not-entry", location: { file: rel, line: 1, col: 0 }, hint: NOT_INDEX_HINT },
-        ),
-      ]);
-    }
     throw new Problems([
-      error(notIndexMessage(rel), {
-        code: "not-index",
-        location: { file: rel, line: 1, col: 0 },
-        hint: NOT_INDEX_HINT,
-      }),
+      error(
+        `the default export of ${rel} is not an AulaVideo or an AulaSeries, as ${shown(declared.file)} declares it as entry`,
+        { code: "not-entry", location: { file: rel, line: 1, col: 0 }, hint: ENTRY_HINT },
+      ),
     ]);
   }
-  if (!atRoot) return { entry: exported, rootTheme: {}, language: DEFAULT_NARRATION_LANGUAGE };
   if (!capabilities.fs.existsSync(declared.theme)) throw missingModuleError(root, declared, "theme");
   const themeLoaded = await importUserModule(() => load(pathToFileURL(declared.theme).href));
   if (themeLoaded._tag === "Left") throw themeLoaded.left;
@@ -291,11 +284,12 @@ export async function loadIndex(
     },
     propertyOf(themeLoaded.right, "default"),
   );
-  return { entry: exported, rootTheme: part, language: declared.language };
+  return { entry: exported, file, rootTheme: part, language: declared.language };
 }
 
-/** Imports the `index.ts` of `folder` (`loadIndex`), whose default export must be one video, and
- * resolves it for the voice that it recommends, with no `--notice`. */
+/** Imports the entry module of `folder` (`loadEntry`) and resolves one of its videos for the
+ * voice that it recommends, with no `--notice`: the video `video` (an id) of its series, or
+ * its one video. */
 export async function loadVideo(
   capabilities: Capabilities<FsCapability>,
   load: LoadModule,
@@ -303,13 +297,19 @@ export async function loadVideo(
   folder: string,
   glue: readonly string[],
   resolveSpecifier?: ResolveSpecifier | null | undefined,
+  video?: string | null | undefined,
 ): Promise<ResolvedVideo> {
-  const loaded = await loadIndex(capabilities, load, root, folder, glue, resolveSpecifier);
+  const loaded = await loadEntry(capabilities, load, root, folder, glue, resolveSpecifier);
   const { entry } = loaded;
-  if (isAulaVideo(entry)) return resolveVideo(entry, inputsOf(loaded, recommendedVoice, undefined));
-  const declared = await declaredRoot(capabilities, root, folder, resolveSpecifier);
-  const file = declared != null && declared.folder === path.resolve(folder) ? declared.entry : path.join(folder, INDEX);
-  throw wrongArgument(`${path.relative(root, file)} is a series, not one video`, "give the folder of one video");
+  const shown = path.relative(root, loaded.file);
+  if (video == null) {
+    if (isAulaVideo(entry)) return resolveVideo(entry, inputsOf(loaded, recommendedVoice, undefined));
+    throw wrongArgument(`${shown} is a series, not one video`, "give the id of one of its videos");
+  }
+  const { videos } = resolveVideos(entry, inputsOf(loaded, recommendedVoice, undefined));
+  const found = videos.find((each) => each.id === video);
+  if (found == null) throw wrongArgument(`${shown} has no video ${video}`);
+  return found;
 }
 
 /** `d` with its source line from the file under `root` (the workspace root), when it has a

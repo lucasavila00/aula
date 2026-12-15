@@ -69,7 +69,7 @@ export interface AulaJsonBundle {
 }
 
 /** The `aula.json` a bundle was built from, as its synthetic entry exports it
- * (`__aulaJson`, workspace-load.ts): the file's display path, the `entry` and `theme` fields as
+ * (`__aulaJson`, `declaredEntryTree`): the file's display path, the `entry` and `theme` fields as
  * written, the display paths of both modules, and the language. A bundle may also be prebuilt
  * or served, so its record is parsed here, not read by hand. */
 export interface BundledAulaJson {

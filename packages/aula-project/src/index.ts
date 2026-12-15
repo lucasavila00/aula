@@ -3,13 +3,12 @@
 // source lines.
 export { BROWSERS, BROWSER_TARGETS } from "./browsers.ts";
 export {
-  INDEX,
   PROVIDED_IMPORTS,
   SOURCE_PREFIX,
   bundle,
   bundleWorkspace,
   linkBundle,
-  noIndexMessage,
+  noAulaJson,
   resolvePackage,
 } from "./bundle.ts";
 export type { Bundle, Bundler, ImportMap, Tree, WorkspaceBundle } from "./bundle.ts";
@@ -42,12 +41,14 @@ export type { ReadyChapter, Span } from "./ready.ts";
 export { DroppedCue, MEASURES, NOT_LISTED_CODE, localVideos } from "./videos.ts";
 export type { NowCapability, WorkspaceCapability } from "./videos.ts";
 export {
+  declaredEntryTree,
   draftSkipMessage,
   listedProjects,
   listedVideo,
   loadBuiltVideos,
   loadVideos,
   oneVideo,
+  ROOT_ENTRY,
   workspaceHost,
 } from "./workspace.ts";
 export type { LoadedWorkspace, LocalVideo, ModulesLike } from "./workspace.ts";

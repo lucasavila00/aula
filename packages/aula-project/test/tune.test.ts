@@ -42,9 +42,10 @@ async function build() {
     capabilities,
     (url) => import(url),
     ROOT,
-    path.join(ROOT, "fixtures/two-columns"),
+    path.join(ROOT, "fixtures"),
     [],
     undefined,
+    "two-columns",
   );
   const local = localProject({ ...loaded, music: { seed: "tune" } }, host(capabilities, ROOT, []));
   /** The pause between the sentences of each cue that the narrator was asked for. */

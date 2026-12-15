@@ -5,8 +5,8 @@
 // (`imports`) gives each of them the URL of its module, so every bundle shares one engine. A kit
 // is a package like any other: the bundle has it.
 //
-// A workspace is the `index.ts` of a folder and the modules that it imports: a video
-// (`AulaVideo`) or a series (`AulaSeries`). No folder is scanned.
+// A workspace is the entry module that the `aula.json` of a folder names, and the modules that
+// it imports: a video (`AulaVideo`) or a series (`AulaSeries`). No folder is scanned.
 //
 // esbuild strips types a little more permissively than Node's type stripping (it accepts
 // enums and parameter properties, for example). The CLI under Node, and CI, stay the
@@ -23,6 +23,7 @@ import {
   unknownFile,
   type Either,
   type Diagnostic,
+  error,
 } from "aula-engine";
 import { printErrors } from "@beff/client";
 
@@ -81,7 +82,7 @@ export function linkBundle(code: string, player: ImportMap): string {
 export interface WorkspaceBundle {
   /** The workspace folder or zip name. */
   name: string;
-  /** Bundled ESM module of `INDEX`, with canonical `PROVIDED_IMPORTS` externals. */
+  /** Bundled ESM module of the entry module, with canonical `PROVIDED_IMPORTS` externals. */
   code: string;
   /** Source map JSON whose source names start with `SOURCE_PREFIX`. */
   map: string;
@@ -166,7 +167,7 @@ function treePlugin(tree: Tree, imports: ImportMap): Plugin {
         }
         const path = join(dirname(args.importer), args.path);
         if (path == null) return { errors: [{ text: `"${args.path}" is outside the folder you opened` }] };
-        for (const candidate of [path, `${path}.ts`, `${path}/index.ts`]) {
+        for (const candidate of [path, `${path}.ts`]) {
           if ((await tree.read(candidate)) != null) return resolved(args.path, candidate);
         }
         return failed(missingFile(args.path, path));
@@ -233,10 +234,10 @@ export async function bundle(
       logLevel: "silent",
       plugins: [treePlugin(tree, imports)],
     });
-  } catch (error) {
-    const errors: unknown = typeof error === "object" && error != null ? Reflect.get(error, "errors") : undefined;
+  } catch (failure) {
+    const errors: unknown = typeof failure === "object" && failure != null ? Reflect.get(failure, "errors") : undefined;
     if (Array.isArray(errors) && errors.every(isMessage)) return { _tag: "Left", left: errors.map(diagnostic) };
-    throw error;
+    throw failure;
   }
   const code = result.outputFiles.find((f) => f.path.endsWith(".js"))?.text;
   const map = result.outputFiles.find((f) => f.path.endsWith(".js.map"))?.text;
@@ -373,33 +374,28 @@ export async function resolvePackage(
   return null;
 }
 
-/** The module of a folder: its default export is a video (`AulaVideo`) or a series
- * (`AulaSeries`). Each command reads it, and nothing else, to find its videos. */
-export const INDEX = "index.ts";
+/** The error of a folder with no `aula.json`. */
+export const noAulaJson = (folder: string): Diagnostic =>
+  error(`no aula.json in ${folder}`, {
+    code: "no-aula-json",
+    hint: `create ${folder}/aula.json: {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}. "entry" names the module whose default export is AulaVideo(...) or AulaSeries(...). Refer to https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md#arguments`,
+  });
 
-/** The error of a folder with no `index.ts`. */
-export const noIndexMessage = (folder: string): string =>
-  `no ${INDEX} in ${folder}: export default AulaVideo(...) or AulaSeries(...)`;
-
-/** The error of an `index.ts` (`file`) whose default export is not a video or a series. */
-export const notIndexMessage = (file: string): string =>
-  `the default export of ${file} is not an AulaVideo or an AulaSeries`;
-
-/** The hint of `notIndexMessage`. */
-export const NOT_INDEX_HINT =
+/** The hint of an entry module whose default export is not a video or a series. */
+export const ENTRY_HINT =
   "write `export default AulaVideo({ id, title, music, chapters })` or `export default AulaSeries({ id, title, videos })`";
 
-/** Bundles the module `entry` (a path from the root of `tree`; `index.ts` by default) of
- * `tree`, with the modules that it imports, into one canonical `WorkspaceBundle` using the
- * host-provided `bundler`. Used by `aula site`, `aula web`, and (for `.zip` files) the browser.
- * Throws `noIndexMessage` when the tree has no `entry` module. */
+/** Bundles the module `entry` (a path from the root of `tree`) of `tree`, with the modules that
+ * it imports, into one canonical `WorkspaceBundle` using the host-provided `bundler`. Used by
+ * `aula site`, `aula web`, and (for `.zip` files) the browser. Throws when the tree has no
+ * `entry` module. */
 export async function bundleWorkspace(
   bundler: Bundler,
   tree: Tree,
   root: string,
   entry: string,
 ): Promise<Either<Diagnostic[], BundledWorkspace>> {
-  if ((await tree.read(entry)) == null) throw new Error(noIndexMessage(root));
+  if ((await tree.read(entry)) == null) throw new Error(`no ${entry} in ${root}`);
   const bundled = await bundle(bundler, tree, entry, PROVIDED_IMPORTS);
   if (bundled._tag === "Left") return bundled;
   const { code, map, inputs } = bundled.right;

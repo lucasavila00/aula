@@ -32,7 +32,7 @@ import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
-import { host, inputsOf, loadIndex } from "aula-project/node";
+import { host, inputsOf, loadEntry } from "aula-project/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, readFileSync, statSync } });
@@ -430,7 +430,7 @@ function betweenTapeFrames(oracle: Uint8Array): Set<number> {
 
 test("each chapter of the fixtures draws the frames of the oracle", { timeout: 900_000 }, async () => {
   // The videos of fixtures/index.ts, drafts too.
-  const root = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
+  const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
   const projects = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos;
   expect(projects.length).toBeGreaterThan(0);
   const sampler = await loadSampler();

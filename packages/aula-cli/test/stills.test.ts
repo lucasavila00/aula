@@ -250,12 +250,12 @@ test(
   "the still frames computed by the CLI exclude the next move: its clock keeps the method lead",
   { timeout: 180_000 },
   async () => {
-    const bank = fileURLToPath(new URL("../../../fixtures/bank-funding-and-solvency", import.meta.url));
+    const fixtures = fileURLToPath(new URL("../../../fixtures", import.meta.url));
     const capabilities = Capabilities.create<FsCapability | LogCapability>({
       fs: testFs,
       log: lineLog([], null),
     });
-    const { projects } = await resolveRootProjects(capabilities, bank, false);
+    const { projects } = await resolveRootProjects(capabilities, fixtures, false);
     const project = projects.find((one) => one.id === "bank-funding-and-solvency");
     if (project == null) throw new Error("the bank project did not load");
     const texts = project.texts();

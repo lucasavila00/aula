@@ -1,7 +1,7 @@
 // The `not-root` refusal (#1427): a folder that an `aula.json` does not declare as its root
 // is refused before anything runs, with the command that selects its video on the declared
-// root (`--video <id>`); the root itself, and a folder with no `aula.json` above it, run as
-// before. `fixtures/aula.json` and `fixtures/pages/aula.json` declare their folders.
+// root (`--video <id>`); the root itself runs, and a folder with no `aula.json` above it is
+// `no-aula-json`. `fixtures/aula.json` and `fixtures/pages/aula.json` declare their folders.
 import { mkdir, writeFile } from "node:fs/promises";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -18,6 +18,7 @@ import { parseArgs, type CommandName } from "../src/args.ts";
 import type { FsCapability } from "aula-voice/node";
 import { testFs } from "./fixtures/capabilities.ts";
 import { refuseNotRoot } from "../src/run.ts";
+import { loadEntry } from "../src/video.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const capabilities = Capabilities.create<FsCapability>({ fs: testFs });
@@ -111,16 +112,21 @@ test("a folder under fixtures/kit-logo is refused toward kit-logo, its nearest r
   );
 });
 
-test("a folder with no aula.json above it runs as before", async () => {
+test("a folder with no aula.json above it is no-aula-json, with the aula.json to create", async () => {
+  await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-no-root-"));
+  await writeFile(path.join(temp.path, "index.ts"), "export default 1;\n");
   await expect(
-    refuseNotRoot(
-      capabilities,
-      ROOT,
-      "check",
-      path.join(ROOT, "packages/aula-cli/src/fixtures"),
-      parseArgs("check", ["packages/aula-cli/src/fixtures"]),
-    ),
+    refuseNotRoot(capabilities, temp.path, "check", temp.path, parseArgs("check", ["."])),
   ).resolves.toBeUndefined();
+  await expect(loadEntry(capabilities, temp.path, temp.path)).rejects.toMatchObject({
+    diagnostics: [
+      {
+        code: "no-aula-json",
+        message: "no aula.json in .",
+        hint: 'create ./aula.json: {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}. "entry" names the module whose default export is AulaVideo(...) or AulaSeries(...). Refer to https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md#arguments',
+      },
+    ],
+  });
 });
 
 test("the pt-BR and es roots pass, and a language other than en, pt-BR and es is bad-aula-json naming aula.json", async () => {

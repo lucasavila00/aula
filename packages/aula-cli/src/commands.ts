@@ -91,7 +91,7 @@ import { Parsers } from "./parsers.ts";
 import { printDiagnostics } from "./problems.ts";
 
 import { tempFolder } from "./temp.ts";
-import { host, loadIndex } from "./video.ts";
+import { host, loadEntry } from "./video.ts";
 
 /** The capabilities of the commands that draw frames. */
 type Draw = ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability;
@@ -303,7 +303,7 @@ async function failedCheck(capabilities: Capabilities<FsCapability>, cwd: string
   return { ok: false, lines: (text.length > 0 ? text.join("\n") : error.message).split("\n"), skipped: false };
 }
 
-/** `aula check <folder>`: checks the videos of the `index.ts` of `folder` (a video, or a series in
+/** `aula check <folder>`: checks the videos of the entry module of `folder` (a video, or a series in
  * the order of its `videos`), skips drafts unless `includeDrafts`, prints each result, and is
  * false when any fail. Chapters need one video: the folder gives one, or `videoId` (`--video <id>`)
  * picks one of its series, as `oneVideo` picks it for `timeline`, `preview` and `export`; the
@@ -326,7 +326,7 @@ export async function checkRoot(
   includeDrafts: boolean,
   videoId?: string | null | undefined,
 ): Promise<boolean> {
-  const root = await loadIndex(capabilities, cwd, folder);
+  const root = await loadEntry(capabilities, cwd, folder);
   // `check` has no voice and no notice (#1384): each video as its root gives it (#1461).
   const resolved = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos.map((video) => ({
     label: video.id,
@@ -344,7 +344,7 @@ export async function checkRoot(
               resolved.map((each) => ({ id: each.video.id, draft: each.video.draft, video: each.video })),
               {
                 command: "check",
-                folder: path.relative(cwd, folder) || ".",
+                entry: path.relative(cwd, root.file),
                 series: isAulaSeries(root.entry),
                 video: videoId,
                 includeDrafts,
@@ -355,7 +355,7 @@ export async function checkRoot(
   const projects = loaded.filter((each) => includeDrafts || !each.video.draft);
   if (projects.length > 1 && only.length > 0) {
     throw wrongArgument(
-      `aula check needs one video for its chapters: ${path.relative(cwd, folder) || "."}/index.ts is a series; give --video <id>`,
+      `aula check needs one video for its chapters: ${path.relative(cwd, root.file)} is a series; give --video <id>`,
       `the ids of the videos: ${projects.map((each) => each.video.id).join(", ") || "none"}`,
     );
   }
