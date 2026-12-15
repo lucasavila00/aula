@@ -31,7 +31,7 @@ test("coração keeps its nasal vowel and its tap", async () => {
 
 test("the Portuguese rules of the lexicon are said as words, then read by eSpeak NG", async () => {
   // Each form phonemizes exactly as its words do: the rule runs before eSpeak NG (`apply_pt`
-  // of crates/aula-wasm/src/lexicon.rs, tested there as text).
+  // of crates/aula-engine/src/lexicon.rs, tested there as text).
   const pairs: [string, string][] = [
     ["em 50 ms", "em 50 milissegundos"],
     ["em 8 GB", "em 8 gigabytes"],

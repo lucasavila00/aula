@@ -1,7 +1,7 @@
 // aula-voice gives the same word times in the CLI and in the browser, so the clock that `aula
 // preview` draws on is the clock that plays. This test runs both on the same texts:
 // - the CLI's narrator (`aulaVoice` of node.ts: the weight file from aula-voice's release)
-//   and the browser's parts (the same engine, aula-tts, and the same phonemizer, misaki). The word
+//   and the browser's parts (the same engine, aula-voice-tts, and the same phonemizer, misaki). The word
 //   times and the length must be equal (`time` is `speak` without the samples), and the word
 //   times are kept as a snapshot. The times come from the model's own durations (`alignWords`).
 // It gets the weight file as the CLI does (assets.ts: the asset cache, downloaded on first use).

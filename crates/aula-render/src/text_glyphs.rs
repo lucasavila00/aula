@@ -12,9 +12,9 @@
 //! `UPDATE_SNAPSHOTS=1 cargo test -p aula-render text_glyphs`, look at the new
 //! `fixtures/text-glyphs.png`, and commit it.
 
-use aula_core::Mob;
-use aula_core::color::WHITE;
-use aula_core::text::{BOLD, Slant, TextStyle, text, text_styled};
+use aula_mobject::Mob;
+use aula_mobject::color::WHITE;
+use aula_mobject::text::{BOLD, Slant, TextStyle, text, text_styled};
 use vello_cpu::Pixmap;
 
 use crate::manim::player;

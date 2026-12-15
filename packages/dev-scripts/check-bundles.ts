@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { BROWSERS } from "aula-project";
 
-const SITE = fileURLToPath(new URL("../@beff/aula-cli/web/site", import.meta.url));
+const SITE = fileURLToPath(new URL("../aula-cli/web/site", import.meta.url));
 
 /** The features above the list that the app uses on purpose, each with its reason.
  * - `AtomicsWaitAsync`: Phonon's thread build tests for it, and has a fallback (Firefox 134).

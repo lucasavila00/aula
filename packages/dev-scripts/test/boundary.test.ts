@@ -7,7 +7,7 @@
 // - only tooling reaches into another package by a relative path: the others import its entry;
 // - an import of a package names an entry of its `exports` (`.`, `./node`): no other subpath;
 // - no hand-written TypeScript type or interface mirrors a WIT type: the engine-facing types
-//   come only from the jco output of crates/aula-wasm/wit/engine.wit. A type that names a class
+//   come only from the jco output of crates/aula-engine/wit/engine.wit. A type that names a class
 //   of its file is a wrapper, not a mirror;
 // - an import of a core package does no async work: no top-level await in its module graph.
 import { execFileSync, spawnSync } from "node:child_process";
@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const WIT = path.join(ROOT, "crates/aula-wasm/wit/engine.wit");
+const WIT = path.join(ROOT, "crates/aula-engine/wit/engine.wit");
 
 type Layer = "shell" | "core" | "userspace" | "tooling";
 

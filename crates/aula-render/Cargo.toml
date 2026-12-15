@@ -11,8 +11,8 @@ license.workspace = true
 crate-type = ["rlib"]
 
 [dependencies]
-aula-core.workspace = true
-aula-engine.workspace = true
+aula-mobject.workspace = true
+aula-stage.workspace = true
 aula-scene = { workspace = true, features = ["svg"] }
 aula-texture.workspace = true
 png = "0.18"

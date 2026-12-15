@@ -55,7 +55,7 @@ const CORE: Readonly<Record<string, URL>> = {
   "aula.core8.wasm": new URL("./generated/aula.core8.wasm", import.meta.url),
 };
 
-/** The G2P's data files (#600): the prebuilt tables of crates/aula-g2p, copied into
+/** The G2P's data files (#600): the prebuilt tables of crates/aula-voice-g2p, copied into
  * `generated/` by `scripts/engine-build.ts`. Each URL is written out, so that a bundler
  * finds the file, as with the core wasm files. */
 const G2PDATA: Readonly<Record<string, URL>> = {
@@ -79,10 +79,10 @@ const unloaded = new Proxy({} as Engine, {
 /** The engine's functions: `unloaded` until `loadEngine()` is done. A live binding: the modules
  * that import it see the loaded engine. */
 export let engine: Engine = unloaded;
-/** The narrator's inference engine (crates/aula-tts): `unloaded` until `loadEngine()` is done. */
+/** The narrator's inference engine (crates/aula-voice-tts): `unloaded` until `loadEngine()` is done. */
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same proxy: each use throws
 export let tts: Tts = unloaded as unknown as Tts;
-/** The music bed (crates/aula-engine/src/music.rs): `unloaded` until `loadEngine()` is done. */
+/** The music bed (crates/aula-stage/src/music.rs): `unloaded` until `loadEngine()` is done. */
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same proxy: each use throws
 export let music: Music = unloaded as unknown as Music;
 let root: Root | undefined | null;

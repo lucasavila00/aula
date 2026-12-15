@@ -1,0 +1,15 @@
+[package]
+name = "aula-mobject"
+description = "Shapes, text, colours and animations of the aula videos (no I/O)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+rustybuzz.workspace = true
+valo-pathops.workspace = true
+
+[lints]
+workspace = true

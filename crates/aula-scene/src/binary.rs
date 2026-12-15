@@ -16,7 +16,7 @@
 //! | clocks | 24 bytes each: the parent ([`TIME`] for the time), the rate, `a` and `b` (`f64`) |
 //! | outlines | `u32`: the word where each outline starts, then the end of the last |
 //! | index | a tree over the blocks of [`BLOCK`] frames ([`SceneView::nodes`]): for each node, the first place and the count of its layers in the list after the nodes; then the list of layers |
-//! | rates | `u32`: the word where each rate table starts ([`aula_core::rate::TABLE`] `f32`) |
+//! | rates | `u32`: the word where each rate table starts ([`aula_mobject::rate::TABLE`] `f32`) |
 //!
 //! An outline is the number of paths, then for each path the number of points and 1 when it is
 //! closed, then the points (x, y in `f32`, relative to the first point of the outline): the
@@ -45,7 +45,7 @@ use crate::scene::{
     CameraKey, Clock, Content, Kind, Layer, Morph, Paint, Picture, PictureKind, Place, Placed,
     RawShape, Scene, Segment, Track,
 };
-use aula_core::declare::Window;
+use aula_mobject::declare::Window;
 
 /// The version of the binary form. The reader takes only this version: the engine and the
 /// sampler of one build agree.
@@ -97,7 +97,7 @@ pub mod kind {
     pub const ALONG: u32 = 6;
 }
 
-/// The windows of a `partial` segment ([`aula_core::declare::Window`]).
+/// The windows of a `partial` segment ([`aula_mobject::declare::Window`]).
 pub mod window {
     /// The part 0 to `u`.
     pub const CREATE: u32 = 0;

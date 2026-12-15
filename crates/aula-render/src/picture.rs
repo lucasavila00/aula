@@ -177,7 +177,7 @@ mod tests {
         scale: f32,
         opacity: f32,
     ) -> Vec<u8> {
-        let file = aula_core::ImageFile {
+        let file = aula_mobject::ImageFile {
             path: "p".into(),
             mime: mime.into(),
             width: own.0,
@@ -279,7 +279,7 @@ mod tests {
     }
 
     fn recorded(rotate: bool) -> Player {
-        let pic = aula_core::shapes::image(aula_core::ImageFile {
+        let pic = aula_mobject::shapes::image(aula_mobject::ImageFile {
             path: "a.png".into(),
             mime: "image/png".into(),
             width: 2,
@@ -389,7 +389,7 @@ mod tests {
     /// moves, turns, fades in and zooms from scale 0.5 at frame 0 to `most` at frame 60, then
     /// back to 1 at frame 99.
     fn moving(bytes: &[u8], mime: &str, own: (u32, u32), most: f32) -> Vec<u8> {
-        let file = aula_core::ImageFile {
+        let file = aula_mobject::ImageFile {
             path: "p".into(),
             mime: mime.into(),
             width: own.0,
@@ -435,7 +435,7 @@ mod tests {
     /// A scene of 128×128 pixels with the 128×128 picture `bytes` at the top left corner, from
     /// scale 1 at frame 0 to 1/8 at frame 99.
     fn zoom_out(bytes: &[u8]) -> Vec<u8> {
-        let file = aula_core::ImageFile {
+        let file = aula_mobject::ImageFile {
             path: "p".into(),
             mime: "image/png".into(),
             width: 128,

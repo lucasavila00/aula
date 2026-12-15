@@ -1,12 +1,12 @@
 //! Contact sheets: review stills tiled with their names.
 
-use aula_core::{PIXEL_HEIGHT, PIXEL_WIDTH, SCALE, UL};
+use aula_mobject::{PIXEL_HEIGHT, PIXEL_WIDTH, SCALE, UL};
 use vello_cpu::color::{AlphaColor, Srgb};
 use vello_cpu::kurbo::{BezPath, Rect};
 use vello_cpu::{Pixmap, RenderContext, Resources};
 
 /// Fills `mob`'s outlines (pixel units, origin at `offset`) in its fill colour.
-pub(crate) fn fill(ctx: &mut RenderContext, mob: &aula_core::Mob, offset: (f64, f64)) {
+pub(crate) fn fill(ctx: &mut RenderContext, mob: &aula_mobject::Mob, offset: (f64, f64)) {
     for m in mob.family() {
         let n = m.node();
         if n.path.is_empty() || n.style.fill_opacity <= 0.0 {
@@ -55,12 +55,12 @@ pub(crate) fn tile(tiles: &[(&str, &Pixmap)], cols: u32, rows: u32) -> Result<Ve
             dst[to..to + iw * 4].copy_from_slice(&src[from..from + iw * 4]);
         }
         // The name in yellow on a black strip, top-left.
-        let mob = aula_core::text::text_styled(
+        let mob = aula_mobject::text::text_styled(
             name,
             14.0,
-            aula_core::color::YELLOW,
-            &aula_core::text::TextStyle::of(aula_core::text::FaceStyle {
-                font: Some(aula_core::text::HOUSE.to_string()),
+            aula_mobject::color::YELLOW,
+            &aula_mobject::text::TextStyle::of(aula_mobject::text::FaceStyle {
+                font: Some(aula_mobject::text::HOUSE.to_string()),
                 ..Default::default()
             }),
         )

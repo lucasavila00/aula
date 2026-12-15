@@ -1,6 +1,6 @@
 [package]
 name = "aula-compose"
-description = "The build step that plugs the eSpeak NG component (crates/aula-g2p/espeak) into the aula engine component: `wac plug`, as a library (wac-graph)."
+description = "The build step that plugs the eSpeak NG component (crates/aula-voice-g2p/espeak) into the aula engine component: `wac plug`, as a library (wac-graph)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

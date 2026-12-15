@@ -39,7 +39,7 @@ interface Golden {
   pictures?: number | null | undefined;
 }
 
-const GOLDEN = new URL("../../@beff/aula-cli/test/fixtures/golden-frames/", import.meta.url);
+const GOLDEN = new URL("../../aula-cli/test/fixtures/golden-frames/", import.meta.url);
 const isGolden = (value: unknown): value is Golden =>
   typeof value === "object" &&
   value != null &&

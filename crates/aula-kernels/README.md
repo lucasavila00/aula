@@ -6,7 +6,7 @@ The float kernels that the narrator's model and the part-of-speech tagger share:
 product and the other small operations that set the bits of their output.
 
 It is a separate crate so that these kernels have one home. aula must give the same bits on
-every run and on every target, and two copies of a kernel would drift apart. `aula-tts` and
-`aula-g2p` call this crate. Do not copy its functions back into either one.
+every run and on every target, and two copies of a kernel would drift apart. `aula-voice-tts` and
+`aula-voice-g2p` call this crate. Do not copy its functions back into either one.
 
 <!-- cargo-rdme end -->

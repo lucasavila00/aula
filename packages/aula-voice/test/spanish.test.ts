@@ -38,7 +38,7 @@ test("cielo, zapato and lluvia have no Castilian sounds: /s/ for c and z, /ʝ/ f
 
 test("the Spanish rules of the lexicon are said as words, then read by eSpeak NG", async () => {
   // Each form phonemizes exactly as its words do: the rule runs before eSpeak NG (`apply_es`
-  // of crates/aula-wasm/src/lexicon.rs, tested there as text).
+  // of crates/aula-engine/src/lexicon.rs, tested there as text).
   const pairs: [string, string][] = [
     ["en 50 ms", "en 50 milisegundos"],
     ["en 8 GB", "en 8 gigabytes"],

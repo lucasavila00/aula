@@ -1,5 +1,5 @@
 // English text to Kokoro phonemes, as Kokoro's own pipeline reads it (`KPipeline(lang_code="b")`):
-// misaki 0.9.4's British G2P, in the aula engine (crates/aula-g2p), with eSpeak NG for the words
+// misaki 0.9.4's British G2P, in the aula engine (crates/aula-voice-g2p), with eSpeak NG for the words
 // that misaki's dictionaries do not have. Only the phonemes in the model's vocabulary are kept,
 // as Kokoro's tokenizer keeps only those.
 

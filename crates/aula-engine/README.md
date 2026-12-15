@@ -2,12 +2,12 @@
 
 <!-- cargo-rdme start -->
 
-The engine of a chapter. It plays the chapter's items on the narration clock, so that each
-animation starts and ends on the words that it shows, and it measures the stage after each
-animation of the order pass (the facts that the rules of a kit read).
+The aula engine as one WebAssembly component. It puts the Rust crates of aula behind one
+interface, which the CLI and the browser both load.
 
-It is a separate crate because it is the one place where a chapter meets time. The object model
-below it knows no time, and the parts above it only read what it records. It does no I/O: the
-caller gives the narration and takes the frames.
+It is a separate crate because it is the boundary between Rust and TypeScript. The TypeScript
+layer gives the engine Manim's names, defaults and options. Here every argument is required and
+checked, and every rule that a chapter breaks is an error with its diagnostic. The crates below
+know nothing of WebAssembly or of JavaScript.
 
 <!-- cargo-rdme end -->

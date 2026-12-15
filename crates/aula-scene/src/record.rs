@@ -20,7 +20,7 @@
 //! frames (#861).
 //!
 //! Layers keep the engine's drawing order. Text is already glyph outlines, so there are no text
-//! layers or fonts. A picture ([`aula_core::Kind::Image`]) is a picture layer with the bytes of
+//! layers or fonts. A picture ([`aula_mobject::Kind::Image`]) is a picture layer with the bytes of
 //! its file; its position, rotation, scale and opacity are keys from the four corners of its
 //! path.
 //!
@@ -35,7 +35,7 @@
 //! key of a shape, so a test sees the frames of a compressed move. A property keeps one key for each output frame at most, and a second one only
 //! where a hold needs it. A linear key that lies within a small error of the line between
 //! its kept neighbours is left out ([`crate::keys`]). The leaves of an
-//! object on the real clock ([`aula_core::Clock::Real`]) keep their place and their look on the
+//! object on the real clock ([`aula_mobject::Clock::Real`]) keep their place and their look on the
 //! tape; the engine gives their looks at whole frames after the move ([`FrameSink::real`]).
 //!
 //! **Declarations.** An animation that the engine can describe declares the segments of its
@@ -55,24 +55,24 @@
 //! of the leaves on screen, not every look of the chapter.
 //!
 //! **Cost.** A frame reads only the nodes written since the frame before it
-//! ([`aula_core::take_written`]): a leaf that no one wrote looks as it did. The recording walks
-//! the stage only when its list or the children of a node changed ([`aula_core::structure`]),
+//! ([`aula_mobject::take_written`]): a leaf that no one wrote looks as it did. The recording walks
+//! the stage only when its list or the children of a node changed ([`aula_mobject::structure`]),
 //! or when a written leaf starts or stops to draw or changes its place in the drawing order. So
 //! a frame where few leaves move costs those leaves, not the stage. The drawing order of the
 //! spans is a linked list ([`Order`]).
 //!
-//! **The camera.** The camera mode of a chapter ([`aula_engine::camera`]) moves the content over
+//! **The camera.** The camera mode of a chapter ([`aula_stage::camera`]) moves the content over
 //! the chapter. The engine gives its keys ([`FrameSink::camera`]), and the leaves of the chrome
 //! ([`FrameSink::chrome`]), which the camera does not move.
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use aula_core::declare::{Clock as DeclaredClock, Parent, Segment as DeclaredSegment};
-use aula_core::limits::{Breach, grouped};
-use aula_core::{ImageFile, Mob, SCALE};
-use aula_engine::FrameSink;
-use aula_engine::camera::Key;
+use aula_mobject::declare::{Clock as DeclaredClock, Parent, Segment as DeclaredSegment};
+use aula_mobject::limits::{Breach, grouped};
+use aula_mobject::{ImageFile, Mob, SCALE};
+use aula_stage::FrameSink;
+use aula_stage::camera::Key;
 
 use crate::keys::Keying;
 use crate::scene::{Content, Layer, Picture, PictureKind};
@@ -116,7 +116,7 @@ pub(crate) struct Look {
 }
 
 pub(crate) fn px(p: Pt) -> Pt {
-    aula_core::declare::pixel(p)
+    aula_mobject::declare::pixel(p)
 }
 
 pub(crate) fn sub(a: Pt, b: Pt) -> Pt {
@@ -168,7 +168,7 @@ pub(crate) fn look_of(m: &Mob, hidden: bool, pool: &mut Pool) -> Option<Look> {
         pool.paths.push(paths);
         return None;
     }
-    let c = |c: aula_core::Color| [c.r, c.g, c.b];
+    let c = |c: aula_mobject::Color| [c.r, c.g, c.b];
     let [fr, fg, fb] = c(s.fill);
     let [sr, sg, sb] = c(s.stroke);
     Some(Look {
@@ -188,7 +188,7 @@ pub(crate) fn look_of(m: &Mob, hidden: bool, pool: &mut Pool) -> Option<Look> {
 
 /// The paths of `subpaths` in pixels, after `out`: a subpath with no curve draws nothing, and the
 /// closing curve of a closed subpath that ends on its start folds into its start vertex.
-pub(crate) fn bez_paths(subpaths: &[aula_core::Subpath], pool: &mut Pool, out: &mut Vec<Bez>) {
+pub(crate) fn bez_paths(subpaths: &[aula_mobject::Subpath], pool: &mut Pool, out: &mut Vec<Bez>) {
     for sp in subpaths {
         if sp.curves.is_empty() {
             continue;
@@ -216,7 +216,7 @@ pub(crate) fn bez_paths(subpaths: &[aula_core::Subpath], pool: &mut Pool, out: &
     }
 }
 
-/// The squares of a point cloud (16 control points each, [`aula_core::shapes::point_squares`])
+/// The squares of a point cloud (16 control points each, [`aula_mobject::shapes::point_squares`])
 /// as Manim's camera draws its points (`Camera.display_point_cloud`): it truncates the centre
 /// to its pixel `p` (`points_to_pixel_coords`, `astype(int64)`), and fills the pixels from
 /// `p - 1` to `p + 2` for a width of 4 (`get_thickening_nudges`: `range(-w // 2 + 1, w // 2 + 1)`,
@@ -637,10 +637,10 @@ pub struct Recording {
     pub(crate) tops: Vec<usize>,
     /// The serial numbers of every member of the stage at the last walk.
     pub(crate) on_stage: HashSet<usize>,
-    /// The count of the changes of children at the last frame ([`aula_core::structure`]).
+    /// The count of the changes of children at the last frame ([`aula_mobject::structure`]).
     pub(crate) structure: u64,
     /// The count of the reads of the written nodes after the last one of this recording
-    /// ([`aula_core::drains`]).
+    /// ([`aula_mobject::drains`]).
     pub(crate) drain: u64,
     /// The stage was walked at least once.
     pub(crate) walked: bool,
@@ -657,7 +657,7 @@ pub struct Recording {
     pub(crate) chrome: HashSet<usize>,
     /// The leaves of the notice: chrome too, and every frame draws them (#1344).
     pub(crate) notice: HashSet<usize>,
-    /// The keys of the camera of the camera mode ([`aula_engine::camera`]): with keys, the file
+    /// The keys of the camera of the camera mode ([`aula_stage::camera`]): with keys, the file
     /// has a camera layer, and it is the parent of each layer that is not chrome.
     pub(crate) camera: Vec<Key>,
     pub(crate) pool: Pool,
@@ -674,7 +674,7 @@ pub struct Recording {
     /// True after a breach, also when the engine took it.
     pub(crate) stopped: bool,
     /// The leaves that a declared animation of the play that runs draws, by their serial
-    /// number ([`aula_core::declare`]).
+    /// number ([`aula_mobject::declare`]).
     pub(crate) active: HashMap<usize, Active>,
     /// The leaves that two animations of the play that runs declared from the same frame: the
     /// recording keeps their looks.
@@ -822,7 +822,7 @@ impl Recording {
     /// change.
     ///
     /// The recording reads only the nodes written since the last frame
-    /// ([`aula_core::take_written`]): a node that is not written looks as it did. It walks the
+    /// ([`aula_mobject::take_written`]): a node that is not written looks as it did. It walks the
     /// stage only when the list of the stage or the children of a node changed, or a written
     /// leaf starts or stops to draw or changes its place in the drawing order. It reads every
     /// leaf on the first frame, when another reader took written nodes, after a frame that held
@@ -831,9 +831,9 @@ impl Recording {
         let (written, fresh) = if self.every {
             (Vec::new(), false)
         } else {
-            let fresh = self.walked && aula_core::drains() == self.drain;
-            let written = aula_core::take_written();
-            self.drain = aula_core::drains();
+            let fresh = self.walked && aula_mobject::drains() == self.drain;
+            let written = aula_mobject::take_written();
+            self.drain = aula_mobject::drains();
             (written, fresh)
         };
         let f = self.times.len();
@@ -849,7 +849,7 @@ impl Recording {
         if self.stopped {
             return;
         }
-        let structure = aula_core::structure();
+        let structure = aula_mobject::structure();
         let all = !fresh || self.dirty || !held.is_empty();
         let same = !all
             && structure == self.structure
@@ -1156,7 +1156,7 @@ impl Recording {
     }
 
     /// The animations of the play that runs declared `clocks` and `segments`, from the next
-    /// recorded frame ([`aula_core::declare`]).
+    /// recorded frame ([`aula_mobject::declare`]).
     pub(crate) fn declare(&mut self, clocks: Vec<DeclaredClock>, segments: Vec<DeclaredSegment>) {
         let now = self.times.len();
         for c in clocks {
@@ -1508,20 +1508,20 @@ impl FrameSink for Recorder {
 }
 
 /// The line cap: 1 butt, 2 round, 3 square.
-pub(crate) fn cap(c: aula_core::CapStyle) -> u8 {
+pub(crate) fn cap(c: aula_mobject::CapStyle) -> u8 {
     match c {
-        aula_core::CapStyle::Auto | aula_core::CapStyle::Butt => 1,
-        aula_core::CapStyle::Round => 2,
-        aula_core::CapStyle::Square => 3,
+        aula_mobject::CapStyle::Auto | aula_mobject::CapStyle::Butt => 1,
+        aula_mobject::CapStyle::Round => 2,
+        aula_mobject::CapStyle::Square => 3,
     }
 }
 
 /// The line join: 1 miter, 2 round, 3 bevel.
-pub(crate) fn join(j: aula_core::JointType) -> u8 {
+pub(crate) fn join(j: aula_mobject::JointType) -> u8 {
     match j {
-        aula_core::JointType::Auto | aula_core::JointType::Miter => 1,
-        aula_core::JointType::Round => 2,
-        aula_core::JointType::Bevel => 3,
+        aula_mobject::JointType::Auto | aula_mobject::JointType::Miter => 1,
+        aula_mobject::JointType::Round => 2,
+        aula_mobject::JointType::Bevel => 3,
     }
 }
 
@@ -1532,10 +1532,10 @@ mod tests {
     fn dots(count: usize) -> Vec<Mob> {
         (0..count)
             .map(|i| {
-                aula_core::shapes::dot(
+                aula_mobject::shapes::dot(
                     [(i % 200) as f64 * 0.05, (i / 200) as f64 * 0.05],
                     0.01,
-                    aula_core::color::WHITE,
+                    aula_mobject::color::WHITE,
                 )
             })
             .collect()
@@ -1567,8 +1567,8 @@ mod tests {
     #[test]
     fn a_recording_over_its_limit_is_an_error_and_keeps_no_more_looks() {
         let mut r = Recording::new(true);
-        let points: Vec<aula_core::P> = (0..1000).map(|i| [i as f64 * 0.01, 0.0]).collect();
-        let line = aula_core::shapes::polyline(&points);
+        let points: Vec<aula_mobject::P> = (0..1000).map(|i| [i as f64 * 0.01, 0.0]).collect();
+        let line = aula_mobject::shapes::polyline(&points);
         // The recording is near its limit: one more outline of 999 curves goes over it.
         r.bytes = RECORDING_BYTES - 1000;
         r.frame(std::slice::from_ref(&line));
@@ -1587,8 +1587,8 @@ mod tests {
     #[test]
     fn a_straight_morph_counts_two_outlines_and_one_change_for_each_frame() {
         let mut r = Recording::new(true);
-        let points: Vec<aula_core::P> = (0..1000).map(|i| [i as f64 * 0.01, 0.0]).collect();
-        let line = aula_core::shapes::polyline(&points);
+        let points: Vec<aula_mobject::P> = (0..1000).map(|i| [i as f64 * 0.01, 0.0]).collect();
+        let line = aula_mobject::shapes::polyline(&points);
         r.frame(std::slice::from_ref(&line));
         let first = r.bytes;
         for _ in 0..100 {
@@ -1620,12 +1620,12 @@ mod tests {
     #[test]
     fn a_written_span_gives_back_the_bytes_of_its_looks() {
         let mut r = Recording::new(true);
-        let line = aula_core::shapes::polyline(&[[0.0, 0.0]]);
+        let line = aula_mobject::shapes::polyline(&[[0.0, 0.0]]);
         for k in 0..50 {
             // A new outline on each frame.
-            let points: Vec<aula_core::P> =
+            let points: Vec<aula_mobject::P> =
                 (0..1000).map(|i| [i as f64 * 0.01, (i as f64 * 0.01 * k as f64).sin()]).collect();
-            line.become_points_of(&aula_core::shapes::polyline(&points));
+            line.become_points_of(&aula_mobject::shapes::polyline(&points));
             r.frame(std::slice::from_ref(&line));
         }
         let open = r.bytes;

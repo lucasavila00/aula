@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { BASE_PATH, BASE_SITE, FIXTURES_SITE, OFFLINE_SITE, PAGES_SITE } from "./sites.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const CLI = fileURLToPath(new URL("../@beff/aula-cli/src/cli.ts", import.meta.url));
+const CLI = fileURLToPath(new URL("../aula-cli/src/cli.ts", import.meta.url));
 
 /** The arguments of `aula site` for each site. */
 const BUILDS: readonly (readonly string[])[] = [

@@ -22,9 +22,9 @@
 //! `CubicBezier(ORIGIN, [1, 1, 0], [2, -1, 0], [3, 0, 0])`, all white. The PNG files are
 //! `scene.renderer.get_frame()` after `render()`, as RGB.
 
-use aula_core::color::WHITE;
-use aula_core::shapes::{cubic_bezier, point_squares, rectangle, regular_polygon, square};
-use aula_core::{Mob, SCALE};
+use aula_mobject::color::WHITE;
+use aula_mobject::shapes::{cubic_bezier, point_squares, rectangle, regular_polygon, square};
+use aula_mobject::{Mob, SCALE};
 use aula_scene::Recording;
 use vello_cpu::Pixmap;
 

@@ -59,7 +59,7 @@ function processor(rate: number) {
 const chapterOf = (length: number, tail: number, value: (i: number) => number): Float32Array<ArrayBuffer> =>
   Float32Array.from({ length: length + tail }, (_, i) => value(i));
 
-/** The audio of a video from its chapters, as `join` of crates/aula-engine/src/mix.rs makes it:
+/** The audio of a video from its chapters, as `join` of crates/aula-stage/src/mix.rs makes it:
  * each chapter at the sum of the lengths before it, its tail added to the chapters after it. */
 function join(parts: { samples: Float32Array; length: number }[]): Float32Array {
   const total = parts.reduce((sum, part) => sum + part.length, 0);

@@ -71,7 +71,7 @@ export interface Narrator {
   ): Promise<Either<NoSpokenKind, Timing>>;
 }
 
-/** aula-voice on aula's engine (aula-tts), with the weight file that `weights` gives. The model
+/** aula-voice on aula's engine (aula-voice-tts), with the weight file that `weights` gives. The model
  * loads on the first text; its import loads only then. Its `tryTime` adds the cue phonemes of
  * `aula check` (built only for `tryTime`, in the run storage of the caller) to the clock of its
  * kept speech: one layout serves `speak`, `time` and `tryTime` (#1365). Its `predict` is

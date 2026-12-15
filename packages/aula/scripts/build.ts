@@ -95,12 +95,12 @@ if (!types.startsWith(reference)) writeFileSync(join(DIST, "index.d.ts"), refere
 cpSync(join(ENGINE, "src/generated"), join(DIST, "generated"), { recursive: true });
 
 const LICENSES: Record<string, string> = {
-  "aula-g2p-NOTICE.txt": "crates/aula-g2p/NOTICE",
-  "espeak-ng-COPYING.txt": "crates/aula-g2p/espeak/COPYING",
-  "skia-pathops-NOTICE.txt": "crates/aula-core/NOTICE-skia",
-  "fonts-OFL-NunitoSans.txt": "crates/aula-core/fonts/OFL.txt",
-  "fonts-OFL-JetBrainsMono.txt": "crates/aula-core/fonts/OFL-JetBrainsMono.txt",
-  "fonts-OFL-NotoSans.txt": "crates/aula-core/fonts/OFL-NotoSans.txt",
+  "aula-voice-g2p-NOTICE.txt": "crates/aula-voice-g2p/NOTICE",
+  "espeak-ng-COPYING.txt": "crates/aula-voice-g2p/espeak/COPYING",
+  "skia-pathops-NOTICE.txt": "crates/aula-mobject/NOTICE-skia",
+  "fonts-OFL-NunitoSans.txt": "crates/aula-mobject/fonts/OFL.txt",
+  "fonts-OFL-JetBrainsMono.txt": "crates/aula-mobject/fonts/OFL-JetBrainsMono.txt",
+  "fonts-OFL-NotoSans.txt": "crates/aula-mobject/fonts/OFL-NotoSans.txt",
 };
 for (const [name, from] of Object.entries(LICENSES)) {
   cpSync(join(ROOT, from), join(DIST, "licenses", name));

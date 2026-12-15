@@ -1,6 +1,6 @@
 // The engine's API in Manim CE's form (class names kept, snake_case names in
 // camelCase, Manim's defaults, keyword arguments in one last options object), over the jco
-// bindings of the WebAssembly component (engine/generated, from crates/aula-wasm/wit).
+// bindings of the WebAssembly component (engine/generated, from crates/aula-engine/wit).
 // Besides signatures and defaults it holds only what the design puts here: AulaVideo,
 // AulaChapter and the run functions, the `.animate` builder and the
 // callback table (host.ts). index.ts exports it: the Manim names on the namespace `m`

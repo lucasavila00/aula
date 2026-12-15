@@ -39,9 +39,9 @@ fn the_sampler_does_not_allocate_after_the_first_frame() {
 /// the render of an empty frame allocates, and no more. (An outline between two keys is new on
 /// each frame: its stroke outline allocates.)
 fn the_draw_does_not_allocate_after_the_first_frame() {
-    use aula_core::Color;
-    use aula_core::shapes::{circle, rectangle};
-    use aula_core::text::text;
+    use aula_mobject::Color;
+    use aula_mobject::shapes::{circle, rectangle};
+    use aula_mobject::text::text;
     let label = text("a label that moves", 30.0, Color::hex("#FFFFFF")).expect("the house font");
     let shapes = [
         label.clone(),

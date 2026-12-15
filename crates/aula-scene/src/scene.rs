@@ -32,7 +32,7 @@
 //!   changes with no description (an updater, `alwaysRedraw`, an animation that JS drives, or a
 //!   second writer of a declared leaf) has this kind.
 //!
-//! A segment of an animation (the animation declared it, [`aula_core::declare`]) has a clock and
+//! A segment of an animation (the animation declared it, [`aula_mobject::declare`]) has a clock and
 //! the lag of its leaf: its progress `u` at a time is `rate(clamp(a × clock − b))`.
 //!
 //! **Tracks** (`raw`). Each property is a track of keys. A key has a time in output frames (not
@@ -50,10 +50,10 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use aula_core::declare::Window;
-use aula_core::declare::{Kind as Declared, Segment as DeclaredSegment};
-use aula_core::rate::Rate;
-use aula_core::{ImageFile, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
+use aula_mobject::declare::Window;
+use aula_mobject::declare::{Kind as Declared, Segment as DeclaredSegment};
+use aula_mobject::rate::Rate;
+use aula_mobject::{ImageFile, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
 
 use crate::keys::{
     COLOR_ERROR, Encoding, Keying, OPACITY_ERROR, POINT_ERROR, Row, SCALE_ERROR,
@@ -157,7 +157,7 @@ pub struct Timing {
 }
 
 /// A rate of a scene that has this bit is the table of that number in [`Scene::rates`]; else it
-/// is a built-in rate ([`aula_core::rate::Named::id`]).
+/// is a built-in rate ([`aula_mobject::rate::Named::id`]).
 pub const RATE_TABLE: u32 = 1 << 31;
 
 /// The place of an outline of a `transform` segment at one end: the points of the frame are
@@ -414,7 +414,7 @@ pub struct Picture {
 
 /// A key of the camera: at output frame `frame`, the anchor (the centre of the frame) goes to
 /// `position` and the content is scaled by `scale`; it eases to the next key on the cubic
-/// Bézier `ease` ([`aula_engine::camera::ease`]).
+/// Bézier `ease` ([`aula_stage::camera::ease`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CameraKey {
     /// The output frame.
@@ -463,7 +463,7 @@ pub struct Scene {
     pub outlines: Vec<Outline>,
     /// The clocks.
     pub clocks: Vec<Clock>,
-    /// The tables of the rates that are not built in ([`aula_core::rate::TABLE`] values each).
+    /// The tables of the rates that are not built in ([`aula_mobject::rate::TABLE`] values each).
     pub rates: Vec<Vec<f32>>,
     /// The picture files.
     pub pictures: Vec<Picture>,
@@ -584,7 +584,7 @@ fn paint_of(fill: [f64; 4], stroke: [f64; 5]) -> Paint {
 /// The fill (r, g, b, opacity) and the stroke (r, g, b, opacity, width in pixels) of `style`, as
 /// the paint of a segment. The sampler takes an opacity at most 1, and draws a stroke when its
 /// opacity and its width are above 0, as the look of a leaf does.
-fn style_paint(s: &aula_core::Style) -> Paint {
+fn style_paint(s: &aula_mobject::Style) -> Paint {
     paint_of(
         [s.fill.r, s.fill.g, s.fill.b, s.fill_opacity],
         [s.stroke.r, s.stroke.g, s.stroke.b, s.stroke_opacity, s.stroke_width * 0.01 * SCALE],
@@ -593,7 +593,7 @@ fn style_paint(s: &aula_core::Style) -> Paint {
 
 /// The look of a leaf with paths `paths` and style `s` (no picture), as [`crate::record::look`]
 /// makes it.
-fn look_of_style(paths: Vec<Bez>, s: &aula_core::Style) -> Look {
+fn look_of_style(paths: Vec<Bez>, s: &aula_mobject::Style) -> Look {
     let fill = s.fill_opacity > 0.0;
     let stroke = s.stroke_width > 0.0 && s.stroke_opacity > 0.0;
     Look {
@@ -628,7 +628,7 @@ impl Recording {
                 }
                 let id = RATE_TABLE | self.tables.len() as u32;
                 self.tables.push(rate.table());
-                self.bytes += 4 * aula_core::rate::TABLE;
+                self.bytes += 4 * aula_mobject::rate::TABLE;
                 self.custom.push((f.clone(), id));
                 id
             }
@@ -1269,8 +1269,8 @@ pub(crate) fn picture_layer(
 mod tests {
     use std::collections::HashSet;
 
-    use aula_core::shapes::rectangle;
-    use aula_core::{Color, Mob};
+    use aula_mobject::shapes::rectangle;
+    use aula_mobject::{Color, Mob};
 
     use super::*;
 
@@ -1299,7 +1299,7 @@ mod tests {
     }
 
     fn cup(w: f64) -> Mob {
-        aula_core::shapes::polyline(&[
+        aula_mobject::shapes::polyline(&[
             [-w / 2.0, 1.1],
             [-w / 2.0, 0.0],
             [w / 2.0, 0.0],
@@ -1314,12 +1314,12 @@ mod tests {
     /// in a line in its path and its transform together.
     #[test]
     fn a_layer_never_interpolates_its_path_and_its_transform_together() {
-        use aula_core::anim::{Stage, grow_from_center, replacement_transform};
+        use aula_mobject::anim::{Stage, grow_from_center, replacement_transform};
         let big = cup(1.3).move_to([-1.0, 0.0]);
         let small = cup(2.0).scale(0.25).move_to([2.0, 1.0]);
         let mut stage = Stage::of(vec![]);
         let mut r = Recording::default();
-        let play = |mut anim: aula_core::anim::Anim, stage: &mut Stage, r: &mut Recording| {
+        let play = |mut anim: aula_mobject::anim::Anim, stage: &mut Stage, r: &mut Recording| {
             anim.0.begin(stage);
             for k in 1..=8 {
                 anim.0.interpolate(k as f64 / 8.0, stage);
@@ -1365,22 +1365,23 @@ mod tests {
     /// frame.
     #[test]
     fn a_compressed_layer_never_interpolates_its_path_and_its_transform_together() {
-        use aula_core::anim::{Stage, grow_from_center, replacement_transform};
+        use aula_mobject::anim::{Stage, grow_from_center, replacement_transform};
         let none = HashSet::new();
         let big = cup(1.3).move_to([-1.0, 0.0]);
         let small = cup(2.0).scale(0.25).move_to([2.0, 1.0]);
         let mut stage = Stage::of(vec![]);
         let mut r = Recording::default();
         let mut frames = 0;
-        let mut play = |mut anim: aula_core::anim::Anim, stage: &mut Stage, r: &mut Recording| {
-            anim.0.begin(stage);
-            for k in 1..=8 {
-                anim.0.interpolate(f64::from(k) / 8.0, stage);
-                r.record(stage.mobjects(), None, &none);
-                frames += 1;
-            }
-            anim.0.finish(stage);
-        };
+        let mut play =
+            |mut anim: aula_mobject::anim::Anim, stage: &mut Stage, r: &mut Recording| {
+                anim.0.begin(stage);
+                for k in 1..=8 {
+                    anim.0.interpolate(f64::from(k) / 8.0, stage);
+                    r.record(stage.mobjects(), None, &none);
+                    frames += 1;
+                }
+                anim.0.finish(stage);
+            };
         play(grow_from_center(&big, None), &mut stage, &mut r);
         play(replacement_transform(&big, &small), &mut stage, &mut r);
         let times: Vec<f64> = (0..frames).map(|k| f64::from(k + 1) * 0.5).collect();
@@ -1498,7 +1499,7 @@ mod tests {
     }
 
     fn picture(width: u32, height: u32) -> Mob {
-        aula_core::shapes::image(aula_core::ImageFile {
+        aula_mobject::shapes::image(aula_mobject::ImageFile {
             path: "a.png".into(),
             mime: "image/png".into(),
             width,
@@ -1554,7 +1555,7 @@ mod tests {
 
     #[test]
     fn real_clock_replaced_children_are_recorded_during_a_move() {
-        use aula_core::shapes::circle;
+        use aula_mobject::shapes::circle;
         let holder = Mob::group([circle(0.2).set_fill(Color::hex("#FFFF00"), 1.0)]);
         let mut r = Recording::default();
         r.frame(std::slice::from_ref(&holder));
@@ -1581,7 +1582,7 @@ mod tests {
 
     #[test]
     fn real_clock_replaced_children_close_when_parent_leaves_mid_move() {
-        use aula_core::shapes::circle;
+        use aula_mobject::shapes::circle;
         let holder = Mob::group([circle(0.2).set_fill(Color::hex("#FFFF00"), 1.0)]);
         let mut r = Recording::default();
         r.frame(std::slice::from_ref(&holder));
@@ -1607,8 +1608,8 @@ mod tests {
     /// [`FORMAT`]: crate::binary::FORMAT
     #[test]
     fn the_scene_has_these_exact_bytes() {
-        use aula_core::anim::{Stage, replacement_transform};
-        use aula_core::shapes::circle;
+        use aula_mobject::anim::{Stage, replacement_transform};
+        use aula_mobject::shapes::circle;
         let none = HashSet::new();
         let rect = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 0.5).set_stroke(
             Color::hex("#EBB24C"),

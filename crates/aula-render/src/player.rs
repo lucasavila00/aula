@@ -206,7 +206,7 @@ impl Player {
 
     /// Frames per second.
     pub fn fps(&self) -> f64 {
-        aula_engine::chapter::FPS
+        aula_stage::chapter::FPS
     }
 
     /// Number of frames.
@@ -258,7 +258,7 @@ impl Player {
     }
 
     /// Renders frame `frame` as a review still: the picture of [`Player::png`], with (when
-    /// `guides`) the safe area ([`aula_engine::camera::safe_area`]) drawn over it as a thin
+    /// `guides`) the safe area ([`aula_stage::camera::safe_area`]) drawn over it as a thin
     /// dashed line, with its bottom edge higher by `notice_band` (the height of the notice band
     /// of the video, 0 for none), and the top of the caption band as a second amber dashed
     /// line. Without `guides` it is the frame as the player and the export show it.
@@ -291,11 +291,11 @@ const CAPTION_GUIDE: [f32; 4] = [1.0, 0.72, 0.2, 0.85];
 
 /// Draws the edge of the safe area as a dashed line, 1 pixel wide, on a picture of `w`×`h`
 /// pixels of the whole frame. The bottom edge is higher by `notice_band` scene units. It also
-/// draws the top of the caption band ([`aula_core::CAPTION_BAND`], y −2) as a second dashed
+/// draws the top of the caption band ([`aula_mobject::CAPTION_BAND`], y −2) as a second dashed
 /// horizontal line, from the left edge to the right edge of the safe-area guide, in amber.
 fn guide(context: &mut RenderContext, w: f64, h: f64, notice_band: f64) {
-    let [hx, hy] = aula_engine::camera::safe_area().half();
-    let per_unit = w / aula_core::FRAME_WIDTH;
+    let [hx, hy] = aula_stage::camera::safe_area().half();
+    let per_unit = w / aula_mobject::FRAME_WIDTH;
     let (left, right) = (w / 2.0 - hx * per_unit, w / 2.0 + hx * per_unit);
     let (top, bottom) = (h / 2.0 - hy * per_unit, h / 2.0 + (hy - notice_band) * per_unit);
     let (dash, gap) = (6.0, 4.0);
@@ -322,7 +322,7 @@ fn guide(context: &mut RenderContext, w: f64, h: f64, notice_band: f64) {
     context.set_fill_rule(Fill::NonZero);
     context.fill_path(&path);
     // The top of the caption band: y −2, edge to edge of the safe-area guide, in amber.
-    let caption_y = h / 2.0 + aula_core::CAPTION_BAND * per_unit;
+    let caption_y = h / 2.0 + aula_mobject::CAPTION_BAND * per_unit;
     let mut caption = BezPath::new();
     let mut x = left;
     while x < right {
@@ -455,13 +455,13 @@ mod tests {
     use std::f64::consts::FRAC_PI_2;
     use std::rc::Rc;
 
-    use aula_core::Color;
-    use aula_core::shapes::{arc, rectangle};
-    use aula_engine::FrameSink;
+    use aula_mobject::Color;
+    use aula_mobject::shapes::{arc, rectangle};
     use aula_scene::scene::{
         Content, Key, Kind, Layer, Morph, PaintTrack, Placed, RawShape, Scene, Segment, Shape,
     };
     use aula_scene::{Recorder, Recording};
+    use aula_stage::FrameSink;
     use vello_cpu::kurbo::{BezPath, PathEl};
 
     use super::{Player, chords};
@@ -472,7 +472,7 @@ mod tests {
 
     /// 120 frames of a white bar (the chrome) and a red box (the content), with the camera `keys`
     /// (none: no camera).
-    fn camera_scene(keys: &[aula_engine::camera::Key]) -> Player {
+    fn camera_scene(keys: &[aula_stage::camera::Key]) -> Player {
         let recording = Rc::new(RefCell::new(Recording::default()));
         let mut sink = Recorder(recording.clone());
         let bar = rectangle(3.0, 0.4).set_fill(Color::hex("#FFFFFF"), 1.0).shift([-5.0, 3.4]);
@@ -492,7 +492,7 @@ mod tests {
     /// the content is larger and the chrome stays.
     #[test]
     fn the_camera_moves_the_content_and_not_the_chrome() {
-        use aula_engine::camera::{EASE, Key, View};
+        use aula_stage::camera::{EASE, Key, View};
         let rest = View::default();
         let away = View { zoom: 0.5, shift: [1.0, 0.0] };
         let keys = [
@@ -550,8 +550,8 @@ mod tests {
         let at = |p: &vello_cpu::Pixmap, x: usize, y: usize| {
             p.data_as_u8_slice()[(y * w + x) * 4..(y * w + x) * 4 + 3].to_vec()
         };
-        let [hx, hy] = aula_engine::camera::safe_area().half();
-        let per_unit = w as f64 / aula_core::FRAME_WIDTH;
+        let [hx, hy] = aula_stage::camera::safe_area().half();
+        let per_unit = w as f64 / aula_mobject::FRAME_WIDTH;
         let left = (w as f64 / 2.0 - hx * per_unit).floor() as usize;
         let top = (h as f64 / 2.0 - hy * per_unit).floor() as usize;
         assert_ne!(at(&still, left + 2, top), at(&frame, left + 2, top));
@@ -567,7 +567,7 @@ mod tests {
         // The top of the caption band (y −2, #1356): a second dashed line in amber, from the
         // left edge to the right edge of the safe-area guide; `--no-guides` (the clean still)
         // leaves it out too.
-        let caption_y = (h as f64 / 2.0 + aula_core::CAPTION_BAND * per_unit).floor() as usize;
+        let caption_y = (h as f64 / 2.0 + aula_mobject::CAPTION_BAND * per_unit).floor() as usize;
         assert_ne!(at(&still, left + 2, caption_y), at(&frame, left + 2, caption_y));
         assert_eq!(at(&clean, left + 2, caption_y), at(&frame, left + 2, caption_y));
         let amber = at(&still, left + 2, caption_y);
@@ -583,10 +583,10 @@ mod tests {
     /// the same pixels.
     #[test]
     fn a_scene_draws_the_same_pixels_twice() {
-        use aula_core::anim::{Stage, transform};
-        let from = aula_core::text::text("same pixels", 30.0, Color::hex("#FFFFFF"))
+        use aula_mobject::anim::{Stage, transform};
+        let from = aula_mobject::text::text("same pixels", 30.0, Color::hex("#FFFFFF"))
             .expect("the house font");
-        let to = aula_core::shapes::circle(1.0).set_stroke(Color::hex("#00FF00"), 4.0, 1.0);
+        let to = aula_mobject::shapes::circle(1.0).set_stroke(Color::hex("#00FF00"), 4.0, 1.0);
         let mut stage = Stage::of(vec![from.clone()]);
         let mut r = Recording::default();
         r.frame(stage.mobjects());

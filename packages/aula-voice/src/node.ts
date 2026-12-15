@@ -3,7 +3,7 @@
 //   (`<cache>/<sha256>/<file>`, the layout of the hosts) and checks its SHA-256.
 // - The token path of `aula tokens` (tokens.ts), with Kokoro v1.0's token table (vocab.ts) and
 //   misaki (in the engine).
-// - aula-voice on aula's engine, aula-tts (`aula-voice-tts.ts`, the model of the browser too), with
+// - aula-voice on aula's engine, aula-voice-tts (`aula-voice-tts.ts`, the model of the browser too), with
 //   misaki: `speak` for `aula export`, and `time` for the commands that draw with no sound. Its
 //   weight file comes from `AULA_VOICE_HOST`. `aula web` serves it to its page, which narrates in
 //   the browser.

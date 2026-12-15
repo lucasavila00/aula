@@ -1,5 +1,5 @@
 {
- "about": "Spanish tokens from Python phonemizer-fork 3.3.2 EspeakBackend(es-419, language_switch=remove-flags) with misaki 0.9.4 EspeakG2P post-steps and Kokoro v1.0 vocab, on espeakng_loader 0.2.4 data (the pinned wheel of crates/aula-g2p/espeak/build.sh); misaki itself is not installed in the aula-voice env",
+ "about": "Spanish tokens from Python phonemizer-fork 3.3.2 EspeakBackend(es-419, language_switch=remove-flags) with misaki 0.9.4 EspeakG2P post-steps and Kokoro v1.0 vocab, on espeakng_loader 0.2.4 data (the pinned wheel of crates/aula-voice-g2p/espeak/build.sh); misaki itself is not installed in the aula-voice env",
  "probes": [
   {
    "text": "El cielo está despejado y el zapato nuevo hace ruido al caminar.",

@@ -1,5 +1,5 @@
 // The model of the aula-voice narrator: its weight file on aula's engine (`tts` of @beff/aula:
-// crates/aula-tts in the engine's WebAssembly component). The browser's worker (aula-player's
+// crates/aula-voice-tts in the engine's WebAssembly component). The browser's worker (aula-player's
 // narrator-worker.ts) and the CLI (`createAulaVoice` of node.ts) use it, so both give the same
 // audio, token lengths and word times. The test of the same word times
 // (`packages/dev-scripts/test/same-times.test.ts`) checks it.

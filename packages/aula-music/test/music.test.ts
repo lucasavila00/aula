@@ -209,7 +209,7 @@ test("the mix of a chapter is its music with each sound at its place", () => {
   const silent = chapterMixer(null, timeline, 1, 3, 24_000).mix([{ at: 1, samples: new Float32Array([0.5, 1]) }], 1);
   expect(silent.length).toBe(narration.endFrame);
   const gain = silent[2] ?? 0;
-  // The gain of the mix is -2 dB (crates/aula-engine/src/mix.rs).
+  // The gain of the mix is -2 dB (crates/aula-stage/src/mix.rs).
   expect(gain).toBeCloseTo(10 ** (-2 / 20), 6);
   expect([...silent.subarray(0, 4)]).toEqual([0, Math.fround(0.5 * gain), gain, 0]);
   // The music and the sounds at the gain of the mix.

@@ -95,7 +95,7 @@ pub(crate) fn still(
     let (w, h) = (held.width(), held.height());
     let background =
         [held.data_as_u8_slice()[0], held.data_as_u8_slice()[1], held.data_as_u8_slice()[2]];
-    let band = (notice_band / aula_core::FRAME_HEIGHT * f64::from(h)).round() as usize;
+    let band = (notice_band / aula_mobject::FRAME_HEIGHT * f64::from(h)).round() as usize;
     let above = h as usize - band;
     let mut out = Pixmap::new(w, h);
     out.data_as_u8_slice_mut()
@@ -110,13 +110,14 @@ pub(crate) fn still(
         let mut y = 0.35;
         for (i, line) in lines.iter().enumerate() {
             let size = sizes[i.min(1)];
-            let color = if i == 0 { aula_core::color::WHITE } else { aula_core::color::YELLOW };
-            let mob = aula_core::text::text_styled(
+            let color =
+                if i == 0 { aula_mobject::color::WHITE } else { aula_mobject::color::YELLOW };
+            let mob = aula_mobject::text::text_styled(
                 line,
                 size,
                 color,
-                &aula_core::text::TextStyle::of(aula_core::text::FaceStyle {
-                    font: Some(aula_core::text::HOUSE.to_string()),
+                &aula_mobject::text::TextStyle::of(aula_mobject::text::FaceStyle {
+                    font: Some(aula_mobject::text::HOUSE.to_string()),
                     ..Default::default()
                 }),
             )

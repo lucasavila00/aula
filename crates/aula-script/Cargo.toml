@@ -1,0 +1,14 @@
+[package]
+name = "aula-script"
+description = "Aula videos: the joined script and storyboard, the narration timings and the storyboard check."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+aula-stage.workspace = true
+
+[lints]
+workspace = true

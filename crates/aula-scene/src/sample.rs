@@ -29,7 +29,7 @@
 //!
 //! The sampler keeps its buffers ([`Sampler::new`] sizes them for the frame that needs the most):
 //! after the first frame, a frame allocates only for the kinds that compute a path with the
-//! functions of `aula-core` (`partial`, `border-fill` and `along`).
+//! functions of `aula-mobject` (`partial`, `border-fill` and `along`).
 //!
 //! A slide (#1262, #1311) is one of these frames split in two
 //! ([`Sampler::frame_with_text`]): the picture, scaled to fit the top part of the frame, a
@@ -38,9 +38,9 @@
 //! ([`TEXT_DEPTH`]), so the picture and the text are one frame, painted by the same painter,
 //! and never overlap.
 
-use aula_core::declare::Window;
-use aula_core::path::{part_piece, part_range, point_at_share};
-use aula_core::rate::{Named, table_at};
+use aula_mobject::declare::Window;
+use aula_mobject::path::{part_piece, part_range, point_at_share};
+use aula_mobject::rate::{Named, table_at};
 
 use crate::binary::{
     CHROME, FILL, LayerRef, NOTICE, PICTURE, STROKE, SceneView, SegmentRef, TIME, TrackRef, kind,
@@ -172,7 +172,7 @@ pub struct OwnedFrame {
 /// 1.5: too small to see), so a point of the text travels three times as far as the same
 /// point of the scene at the picture's depth, and about five times as far as the picture
 /// scaled into the top part of the slide. A chapter camera never goes past its mode's most
-/// (`aula_engine::camera`: a push-in of 4 %, a drift of 0.11 units), so the text grows by at
+/// (`aula_stage::camera`: a push-in of 4 %, a drift of 0.11 units), so the text grows by at
 /// most 12 % and shifts by at most 0.33 units: the tallest text of the band's inner box
 /// (2.2 units) stays inside the band (2.67 units) at the most, and legible throughout. The
 /// widest text of that box (10.8 units, #1349) likewise keeps at least 1 unit at each side of
@@ -181,7 +181,7 @@ pub const TEXT_DEPTH: f64 = 3.0;
 
 /// The share of the frame's height that a paragraph slide's text band takes (#1311): the
 /// bottom third (240 of 720 pixels). The picture takes the top two thirds, scaled to fit.
-/// `slideTextScene` (`aula-video`) sizes its text to the band's inner box by this share:
+/// `slideTextScene` (`aula-site`) sizes its text to the band's inner box by this share:
 /// at most 10.8 by 2.2 scene units (a frame is 14.22 by 8), centred in its own scene, and this
 /// sampler moves that centred text into the band.
 pub const SLIDE_BAND_SHARE: f64 = 1.0 / 3.0;
@@ -598,7 +598,7 @@ fn camera_at(scene: &SceneView, t: f64) -> Affine {
         for i in 1..n {
             let next = scene.camera_key(i);
             if t <= next[0] {
-                let e = aula_engine::camera::ease(
+                let e = aula_stage::camera::ease(
                     [key[4], key[5], key[6], key[7]],
                     (t - key[0]) / (next[0] - key[0]),
                 );
@@ -788,7 +788,7 @@ fn shape(
                 if arc == 0.0 {
                     [p[0] + u * (q[0] - p[0]), p[1] + u * (q[1] - p[1])]
                 } else {
-                    aula_core::anim::along_arc(p, q, u, arc)
+                    aula_mobject::anim::along_arc(p, q, u, arc)
                 }
             });
             match path {
@@ -834,7 +834,7 @@ fn shape(
 }
 
 /// Draws the part `(from, to)` of outline `id` of the scene, whose first point is at `at`, counted
-/// by curve ([`aula_core::path::part_range`]): the whole outline, or nothing.
+/// by curve ([`aula_mobject::path::part_range`]): the whole outline, or nothing.
 fn part(
     scene: &SceneView,
     layer: &LayerRef,
@@ -1070,11 +1070,11 @@ mod tests {
     use std::collections::HashSet;
     use std::rc::Rc;
 
-    use aula_core::anim::Stage;
-    use aula_core::shapes::rectangle;
-    use aula_core::{Color, Mob};
-    use aula_engine::FrameSink;
-    use aula_engine::camera::{EASE, Key, View};
+    use aula_mobject::anim::Stage;
+    use aula_mobject::shapes::rectangle;
+    use aula_mobject::{Color, Mob};
+    use aula_stage::FrameSink;
+    use aula_stage::camera::{EASE, Key, View};
 
     use super::*;
     use crate::{Recorder, Recording};
@@ -1215,9 +1215,9 @@ mod tests {
 
     #[test]
     fn a_morph_draws_an_outline_between_its_keys() {
-        use aula_core::anim::transform;
+        use aula_mobject::anim::transform;
         let from = rectangle(1.0, 1.0).set_fill(Color::hex("#FFFFFF"), 1.0);
-        let to = aula_core::shapes::circle(1.0).set_fill(Color::hex("#FFFFFF"), 1.0);
+        let to = aula_mobject::shapes::circle(1.0).set_fill(Color::hex("#FFFFFF"), 1.0);
         let mut stage = Stage::of(vec![from.clone()]);
         let mut r = Recording::default();
         r.frame(stage.mobjects());
@@ -1329,7 +1329,7 @@ mod tests {
         assert_eq!(moved[0].transform, rest[0].transform, "the chrome stays");
         assert_eq!(moved[1].transform[0], 1.5, "the content is 1.5 times as large");
         // The centre (427, 240) goes 60 px to the right: a point x goes to 1.5 x + e.
-        let e = 427.0 + aula_core::SCALE - 1.5 * 427.0;
+        let e = 427.0 + aula_mobject::SCALE - 1.5 * 427.0;
         let x = f64::from(rest[1].transform[4]);
         assert!((f64::from(moved[1].transform[4]) - (1.5 * x + e)).abs() < 1e-3);
     }
@@ -1389,7 +1389,7 @@ mod tests {
 
     #[test]
     fn a_slide_scales_its_picture_to_the_top_and_draws_its_text_at_a_nearer_depth() {
-        use aula_engine::camera::{EASE, Key, View};
+        use aula_stage::camera::{EASE, Key, View};
         // The picture: a red box, with the camera of `the_camera_moves_the_content_and_not_the_chrome`.
         let recording = Rc::new(RefCell::new(Recording::default()));
         let mut sink = Recorder(recording.clone());
@@ -1434,7 +1434,7 @@ mod tests {
 
     #[test]
     fn a_slide_text_travels_farther_than_its_picture_in_a_camera_move() {
-        use aula_engine::camera::{EASE, Key, View};
+        use aula_stage::camera::{EASE, Key, View};
         // The picture: a red box that does not itself move, with the camera of
         // `a_slide_scales_its_picture_to_the_top_and_draws_its_text_at_a_nearer_depth` (rest at
         // frame 30, one unit right and half as large again at frame 60). Only the camera moves
@@ -1495,8 +1495,8 @@ mod tests {
 
     #[test]
     fn a_slide_text_stays_in_its_band_at_the_chapter_cameras_most() {
-        use aula_engine::camera::{EASE, Key, View};
-        // The camera of a chapter never goes past its mode's most (`aula_engine::camera`):
+        use aula_stage::camera::{EASE, Key, View};
+        // The camera of a chapter never goes past its mode's most (`aula_stage::camera`):
         // a push-in grows the content by 4 % (zoom 0.04) and a drift shifts it by 0.11 units.
         // No mode does both, but together they bound every mode. The text at TEXT_DEPTH grows
         // by at most TEXT_DEPTH x 4 % and shifts by at most TEXT_DEPTH x 0.11 units; even the
@@ -1632,14 +1632,14 @@ mod tests {
 
     #[test]
     fn a_picture_is_a_command_with_its_place() {
-        let file = aula_core::ImageFile {
+        let file = aula_mobject::ImageFile {
             path: "p.png".into(),
             mime: "image/png".into(),
             width: 40,
             height: 20,
             bytes: vec![1, 2, 3],
         };
-        let pic = aula_core::shapes::image(file);
+        let pic = aula_mobject::shapes::image(file);
         let mut r = Recording::default();
         r.frame(std::slice::from_ref(&pic));
         r.frame(std::slice::from_ref(&pic));
@@ -1723,7 +1723,7 @@ mod tests {
     /// Plays `moves` in a scene at 60 frames a second, with the recording of the scene (it keeps
     /// a straight morph as its ends, and leaves out the keys on a line) and with one that keeps
     /// every look and every key; the samplers of both.
-    fn both(moves: impl Fn(&mut aula_engine::Chapter)) -> (Sampler, Sampler) {
+    fn both(moves: impl Fn(&mut aula_stage::Chapter)) -> (Sampler, Sampler) {
         let make = |every: bool| {
             let recording = Rc::new(RefCell::new(if every {
                 Recording::oracle()
@@ -1731,7 +1731,7 @@ mod tests {
                 Recording::new(true)
             }));
             let mut chapter =
-                aula_engine::Chapter::scene(Some(Box::new(Recorder(recording.clone()))));
+                aula_stage::Chapter::scene(Some(Box::new(Recorder(recording.clone()))));
             moves(&mut chapter);
             chapter.finish().unwrap();
             drop(chapter);
@@ -1776,12 +1776,12 @@ mod tests {
         s.scene().outlines()
     }
 
-    fn here() -> aula_engine::Place {
-        aula_engine::Place::new(file!(), line!(), column!())
+    fn here() -> aula_stage::Place {
+        aula_stage::Place::new(file!(), line!(), column!())
     }
 
-    fn play(c: &mut aula_engine::Chapter, anim: aula_core::anim::Anim, seconds: f64) {
-        c.play(&here(), aula_engine::Play { anims: vec![anim], run_time: Some(seconds) }).unwrap();
+    fn play(c: &mut aula_stage::Chapter, anim: aula_mobject::anim::Anim, seconds: f64) {
+        c.play(&here(), aula_stage::Play { anims: vec![anim], run_time: Some(seconds) }).unwrap();
     }
 
     /// #861: a straight morph is its two end outlines and one number for each frame, and the
@@ -1789,9 +1789,9 @@ mod tests {
     /// rate that turns back, with a `lag_ratio`, and with a fill and a stroke that change.
     #[test]
     fn a_straight_morph_draws_the_frames_of_every_look() {
-        use aula_core::anim::{replacement_transform, transform};
-        use aula_core::rate::there_and_back;
-        use aula_core::shapes::{circle, line, star};
+        use aula_mobject::anim::{replacement_transform, transform};
+        use aula_mobject::rate::there_and_back;
+        use aula_mobject::shapes::{circle, line, star};
         let painted = |m: Mob, fill: &str, stroke: &str| {
             m.set_fill(Color::hex(fill), 0.8).set_stroke(Color::hex(stroke), 4.0, 1.0)
         };
@@ -1801,7 +1801,7 @@ mod tests {
                 line([x, y], [x + 1.0, y + 0.3]).set_stroke(Color::hex("#FFFFFF"), 2.0, 1.0)
             }))
         };
-        let scenes: [Box<dyn Fn(&mut aula_engine::Chapter)>; 4] = [
+        let scenes: [Box<dyn Fn(&mut aula_stage::Chapter)>; 4] = [
             Box::new(|c| {
                 let from = rectangle(2.0, 1.0).set_stroke(Color::hex("#FFFFFF"), 3.0, 1.0);
                 c.add(&from);
@@ -1841,8 +1841,8 @@ mod tests {
     /// frames of every look.
     #[test]
     fn a_morph_along_an_arc_is_its_two_outlines() {
-        use aula_core::anim::transform;
-        use aula_core::shapes::circle;
+        use aula_mobject::anim::transform;
+        use aula_mobject::shapes::circle;
         let (mut lines, mut kept) = both(|c| {
             let from = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
             c.add(&from);
@@ -1859,14 +1859,14 @@ mod tests {
     /// out, a rate of the project (a table), and a play of animations of different lengths.
     #[test]
     fn declared_animations_draw_the_frames_of_every_look() {
-        use aula_core::anim::{fade_in, fade_out, lagged_start, succession, transform};
-        use aula_core::motion::rotate;
-        use aula_core::rate::Named;
-        use aula_core::shapes::{circle, star};
+        use aula_mobject::anim::{fade_in, fade_out, lagged_start, succession, transform};
+        use aula_mobject::motion::rotate;
+        use aula_mobject::rate::Named;
+        use aula_mobject::shapes::{circle, star};
         let painted = |m: Mob| {
             m.set_fill(Color::hex("#FF8800"), 0.7).set_stroke(Color::hex("#FFFFFF"), 3.0, 1.0)
         };
-        let scenes: [Box<dyn Fn(&mut aula_engine::Chapter)>; 6] = [
+        let scenes: [Box<dyn Fn(&mut aula_stage::Chapter)>; 6] = [
             Box::new(move |c| {
                 let s = painted(star(5, 1.0)).shift([1.0, 0.0]);
                 c.add(&s);
@@ -1915,7 +1915,7 @@ mod tests {
                     transform(&a, &painted(circle(0.4)).shift([-2.0, 1.0])).with_run_time(1.5),
                     rotate(&b, 1.0, [2.0, 0.0]).with_run_time(0.5),
                 ];
-                c.play(&here(), aula_engine::Play { anims, run_time: None }).unwrap();
+                c.play(&here(), aula_stage::Play { anims, run_time: None }).unwrap();
             }),
         ];
         for (n, moves) in scenes.iter().enumerate() {
@@ -1933,12 +1933,12 @@ mod tests {
     /// scene is much smaller.
     #[test]
     fn the_path_kinds_draw_the_frames_of_every_look() {
-        use aula_core::anim::{create, grow_arrow, uncreate, wait};
-        use aula_core::effects::{
+        use aula_mobject::anim::{create, grow_arrow, uncreate, wait};
+        use aula_mobject::effects::{
             CircumscribeOpts, Frame, circumscribe, draw_border_then_fill, flash, unwrite, write,
         };
-        use aula_core::motion::move_along_path;
-        use aula_core::shapes::{ArrowOpts, arc, arrow, circle, star};
+        use aula_mobject::motion::move_along_path;
+        use aula_mobject::shapes::{ArrowOpts, arc, arrow, circle, star};
         let painted = |m: Mob| {
             m.set_fill(Color::hex("#22AA88"), 0.8).set_stroke(Color::hex("#FFEE00"), 3.0, 1.0)
         };
@@ -1948,7 +1948,7 @@ mod tests {
                 painted(m).shift([k as f64 - n as f64 / 2.0, 0.0])
             }))
         };
-        let scenes: [Box<dyn Fn(&mut aula_engine::Chapter)>; 7] = [
+        let scenes: [Box<dyn Fn(&mut aula_stage::Chapter)>; 7] = [
             Box::new(move |c| {
                 let g = row(5);
                 play(c, create(&g), 2.0);
@@ -2008,8 +2008,8 @@ mod tests {
     /// the same for the matching of shapes back. The frames are those of every look.
     #[test]
     fn a_text_morph_with_padded_contours_is_declared() {
-        use aula_core::anim::{Mismatches, transform, transform_matching_shapes};
-        let text = |s: &str| aula_core::text::text(s, 14.0, Color::hex("#FFFFFF")).unwrap();
+        use aula_mobject::anim::{Mismatches, transform, transform_matching_shapes};
+        let text = |s: &str| aula_mobject::text::text(s, 14.0, Color::hex("#FFFFFF")).unwrap();
         let (mut lines, mut kept) = both(|c| {
             let (first, back) = (text("abode dog"), text("abode dog"));
             c.add(&first);
@@ -2025,8 +2025,8 @@ mod tests {
     /// another object) is drawn as it is: the recording keeps its looks from that frame.
     #[test]
     fn a_declared_leaf_that_another_writer_changes_draws_as_it_is() {
-        use aula_core::anim::transform;
-        use aula_core::shapes::circle;
+        use aula_mobject::anim::transform;
+        use aula_mobject::shapes::circle;
         let (mut lines, mut kept) = both(|c| {
             let m = rectangle(1.0, 1.0).set_fill(Color::hex("#00FF00"), 1.0);
             c.add(&m);
@@ -2049,7 +2049,7 @@ mod tests {
     /// adds no more than the rounding of the outlines of every look.
     #[test]
     fn a_position_that_speeds_up_draws_the_frames_of_every_look() {
-        use aula_core::shapes::circle;
+        use aula_mobject::shapes::circle;
         let (mut lines, mut kept) = both(|c| {
             for k in 0..12 {
                 let dot = circle(0.05).set_fill(Color::hex("#FFFFFF"), 1.0).shift([-6.0, 0.0]);
@@ -2084,19 +2084,19 @@ mod tests {
     /// succession and of a lagged start. The frames are those of every look.
     #[test]
     fn shared_objects_and_nested_groups_draw_the_frames_of_every_look() {
-        use aula_core::anim::{lagged_start, succession, transform};
-        use aula_core::motion::rotate;
-        use aula_core::shapes::{circle, star};
+        use aula_mobject::anim::{lagged_start, succession, transform};
+        use aula_mobject::motion::rotate;
+        use aula_mobject::shapes::{circle, star};
         let painted = |m: Mob| {
             m.set_fill(Color::hex("#22AAFF"), 0.6).set_stroke(Color::hex("#FFFFFF"), 2.0, 1.0)
         };
-        let scenes: [Box<dyn Fn(&mut aula_engine::Chapter)>; 3] = [
+        let scenes: [Box<dyn Fn(&mut aula_stage::Chapter)>; 3] = [
             Box::new(move |c| {
                 let m = painted(rectangle(1.0, 2.0));
                 c.add(&m);
                 let to = painted(star(5, 1.0)).shift([1.0, 0.0]);
                 let anims = vec![transform(&m, &to), rotate(&m, 1.0, [0.0, 0.0])];
-                c.play(&here(), aula_engine::Play { anims, run_time: Some(1.0) }).unwrap();
+                c.play(&here(), aula_stage::Play { anims, run_time: Some(1.0) }).unwrap();
             }),
             Box::new(move |c| {
                 let ms: Vec<Mob> = (0..4)
@@ -2121,7 +2121,7 @@ mod tests {
                 let all = Mob::group([tile, leaf]);
                 c.add(&all);
                 play(c, rotate(&all, 1.0, [0.0, 0.0]), 1.0);
-                play(c, aula_core::anim::fade_out(&all), 1.0);
+                play(c, aula_mobject::anim::fade_out(&all), 1.0);
             }),
         ];
         for (n, moves) in scenes.iter().enumerate() {
@@ -2134,9 +2134,9 @@ mod tests {
     /// Each built-in rate draws the frames of every look.
     #[test]
     fn each_built_in_rate_draws_the_frames_of_every_look() {
-        use aula_core::anim::transform;
-        use aula_core::rate::Named;
-        use aula_core::shapes::circle;
+        use aula_mobject::anim::transform;
+        use aula_mobject::rate::Named;
+        use aula_mobject::shapes::circle;
         let (mut lines, mut kept) = both(|c| {
             let m = rectangle(1.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
             c.add(&m);

@@ -1,0 +1,956 @@
+//! The `mobject` and `value-tracker` resources, text, `always-redraw`, the arrow options
+//! and the constants.
+
+use aula_mobject::color::{BLACK, WHITE, YELLOW};
+use aula_mobject::shapes::ArrowOpts;
+use aula_mobject::{Color, Mob, P, motion};
+
+use crate::bindings::aula::engine::host;
+use crate::bindings::aula::engine::types::Diagnostic;
+use crate::bindings::exports::aula::engine::engine::{
+    Animation, ArrowOptions, CapStyle, CodeBackground, CodeSettings, CodeStyle, EngineConstants,
+    FaceStyle, FontDefaults, Glyph, GuestMobject, GuestTracker, JointType, LoadedFont, Mobject,
+    MobjectBorrow, NumberLineSettings, NumberSettings, ShapedText, TextRole, TextSettings,
+    TextSlant,
+};
+use crate::{AnimationRes, Callback, color, hex, num, pt, pts, run, threw};
+
+/// An owned `mobject` handle.
+pub(crate) type Handle = Mobject;
+/// A borrowed `mobject`.
+pub(crate) type Borrow<'a> = MobjectBorrow<'a>;
+/// An owned `animation` handle.
+pub(crate) type AnimHandle = Animation;
+
+/// A shared handle to one node.
+pub(crate) struct MobjectRes(pub(crate) Mob);
+
+/// A new handle of `m`.
+pub(crate) fn wrap(m: Mob) -> Handle {
+    Mobject::new(MobjectRes(m))
+}
+
+/// The node of a borrowed handle.
+pub(crate) fn of(b: &Borrow<'_>) -> Mob {
+    b.get::<MobjectRes>().0.clone()
+}
+
+fn point(p: P) -> (f64, f64) {
+    (p[0], p[1])
+}
+
+/// Text in its family.
+pub(crate) fn text(content: String, o: TextSettings) -> Result<Handle, Diagnostic> {
+    let size = num("Text", "fontSize", o.size)?;
+    let c = color("Text", "color", &o.color)?;
+    let t2c = o
+        .t2c
+        .into_iter()
+        .map(|(key, value)| Ok((key.clone(), color("Text", &format!("t2c[{key:?}]"), &value)?)))
+        .collect::<Result<Vec<_>, Diagnostic>>()?;
+    let line_spacing = o.line_spacing.map(|x| num("Text", "lineSpacing", x)).transpose()?;
+    let face = face_style("Text", o.face)?;
+    let weight = |key: &String, w: u16| weight_of("Text", &format!("t2w[{key:?}]"), w);
+    let t2w = o
+        .t2w
+        .into_iter()
+        .map(|(k, w)| Ok((k.clone(), weight(&k, w)?)))
+        .collect::<Result<_, _>>()?;
+    let mut style = aula_mobject::text::TextStyle::of(face);
+    style.line_spacing = line_spacing;
+    style.t2c = t2c;
+    style.t2w = t2w;
+    style.t2s = o.t2s.into_iter().map(|(k, s)| (k, slant(s))).collect();
+    aula_mobject::text::text_styled(&content, size, c, &style).map(wrap).map_err(font_error)
+}
+
+/// The diagnostic of a text whose family or weight does not exist.
+fn font_error(e: aula_mobject::text::FontError) -> Diagnostic {
+    crate::convert::err_code(format!("Text: {e}"), Some(&e.hint()), e.code())
+}
+
+/// A weight from 1 to 1000.
+fn weight_of(label: &str, param: &str, w: u16) -> Result<u16, Diagnostic> {
+    if (1..=1000).contains(&w) {
+        Ok(w)
+    } else {
+        Err(crate::convert::err_code(
+            format!("{label}: {param} must be a weight from 1 to 1000; got {w}"),
+            None,
+            "bad-argument",
+        ))
+    }
+}
+
+/// The slant of the engine for a slant of the interface.
+fn slant(s: TextSlant) -> aula_mobject::text::Slant {
+    match s {
+        TextSlant::Upright => aula_mobject::text::Slant::Upright,
+        TextSlant::Italic => aula_mobject::text::Slant::Italic,
+        TextSlant::Oblique => aula_mobject::text::Slant::Oblique,
+    }
+}
+
+/// The face that a text of `label` asks the resolver for.
+pub(crate) fn face_style(
+    label: &str,
+    f: FaceStyle,
+) -> Result<aula_mobject::text::FaceStyle, Diagnostic> {
+    Ok(aula_mobject::text::FaceStyle {
+        font: f.font,
+        role: match f.role {
+            TextRole::Body => aula_mobject::text::Role::Body,
+            TextRole::Heading => aula_mobject::text::Role::Heading,
+            TextRole::Mono => aula_mobject::text::Role::Mono,
+        },
+        weight: f.weight.map(|w| weight_of(label, "weight", w)).transpose()?,
+        slant: slant(f.slant),
+    })
+}
+
+/// The glyphs of a text part of a formula (`shape-text`).
+pub(crate) fn shape_text(content: String, face: FaceStyle) -> Result<ShapedText, Diagnostic> {
+    let face = face_style("Tex", face)?;
+    let s = aula_mobject::text::shape_text(&content, &face)
+        .map_err(|e| crate::convert::err_code(format!("Tex: {e}"), Some(&e.hint()), e.code()))?;
+    Ok(ShapedText {
+        glyphs: s.glyphs,
+        width: s.width,
+        height: s.height,
+        depth: s.depth,
+        missing: s.missing.into_iter().map(String::from).collect(),
+    })
+}
+
+/// Sets the fonts of the project that runs (`set-fonts`).
+pub(crate) fn set_fonts(files: Vec<LoadedFont>, defaults: FontDefaults) -> Vec<String> {
+    let files = files
+        .into_iter()
+        .map(|f| aula_mobject::fonts::FontFile {
+            family: f.family,
+            weight: f.weight,
+            italic: f.italic,
+            path: f.path,
+            bytes: f.bytes,
+        })
+        .collect();
+    let role = |r: crate::bindings::exports::aula::engine::engine::RoleFont| {
+        aula_mobject::fonts::RoleFont { family: r.family, weight: r.weight }
+    };
+    let defaults = aula_mobject::fonts::Defaults {
+        body: role(defaults.body),
+        heading: role(defaults.heading),
+        mono: role(defaults.mono),
+    };
+    aula_mobject::fonts::set_fonts(files, defaults)
+}
+
+/// A picture of a file of the project (`m.Image`).
+pub(crate) fn image(
+    path: String,
+    mime: String,
+    width: u32,
+    height: u32,
+    bytes: Vec<u8>,
+) -> Result<Handle, Diagnostic> {
+    if width == 0 || height == 0 {
+        return Err(crate::convert::err_code(
+            format!("Image: {path:?} has no size"),
+            None,
+            "image-no-size",
+        ));
+    }
+    if mime == "image/svg+xml" {
+        // The parser of the export: a file that it cannot draw is an error here, at the call.
+        if let Err(problem) = aula_scene::svg::parse(&bytes) {
+            return Err(crate::convert::err_code(
+                format!("Image: {path:?} {problem}"),
+                None,
+                "image-svg",
+            ));
+        }
+    }
+    Ok(wrap(aula_mobject::shapes::image(aula_mobject::ImageFile {
+        path,
+        mime,
+        width,
+        height,
+        bytes,
+    })))
+}
+
+/// Highlighted source code (`m.Code`). A language with no grammar is an error; no language is
+/// plain text.
+pub(crate) fn code(code: String, o: CodeSettings) -> Result<Handle, Diagnostic> {
+    use aula_highlight::Style;
+    use aula_mobject::code::{Background, CodeOptions as Options, Panel};
+    let l = "Code";
+    let style = match o.formatter_style {
+        CodeStyle::Dark => Style::Dark,
+        CodeStyle::Light => Style::Light,
+    };
+    let rgb = |[r, g, b]: [u8; 3]| Color::hex(&format!("#{r:02X}{g:02X}{b:02X}"));
+    let pick = |param: &str, c: &Option<String>, default: [u8; 3]| match c {
+        Some(c) => color(l, param, c),
+        None => Ok(rgb(default)),
+    };
+    let options = Options {
+        face: face_style(l, o.face)?,
+        font_size: num(l, "paragraphConfig.fontSize", o.font_size)?,
+        line_spacing: num(l, "paragraphConfig.lineSpacing", o.line_spacing)?,
+        line_numbers_from: o.line_numbers_from,
+        line_numbers: o.add_line_numbers.then(|| rgb(style.gutter())),
+        background: match o.background {
+            CodeBackground::Rectangle => Background::Rectangle,
+            CodeBackground::Window => Background::Window,
+        },
+        panel: Panel {
+            buff: num(l, "backgroundConfig.buff", o.buff)?,
+            fill: pick("backgroundConfig.fillColor", &o.fill_color, style.panel())?,
+            fill_opacity: num(l, "backgroundConfig.fillOpacity", o.fill_opacity)?,
+            stroke: pick("backgroundConfig.strokeColor", &o.stroke_color, style.border())?,
+            stroke_width: num(l, "backgroundConfig.strokeWidth", o.stroke_width)?,
+            corner_radius: num(l, "backgroundConfig.cornerRadius", o.corner_radius)?,
+        },
+    };
+    let language = match o.language.as_deref() {
+        None => None,
+        Some(name) => Some(aula_highlight::language(name).ok_or_else(|| {
+            let hint = format!(
+                "give the name or a file extension of one of these grammars, or no language for plain text: {}",
+                aula_highlight::languages().join(", ")
+            );
+            crate::convert::err_code(
+                format!("{l}: aula has no grammar for the language {name:?}"),
+                Some(hint.as_str()),
+                "code-no-grammar",
+            )
+        })?),
+    };
+    let text = aula_mobject::code::expand_tabs(&code, o.tab_width as usize);
+    let lines: Vec<Vec<(String, Color)>> = aula_highlight::highlight(&text, language, style)
+        .into_iter()
+        .map(|runs| runs.into_iter().map(|(t, c)| (t, rgb(c))).collect())
+        .collect();
+    aula_mobject::code::code(&lines, &options).map(wrap).map_err(font_error)
+}
+
+/// A formula from glyph paths (`m.MathTex`, `m.Tex`).
+pub(crate) fn tex(name: String, parts: Vec<Vec<Glyph>>, c: String) -> Result<Handle, Diagnostic> {
+    let c = color(&name, "color", &c)?;
+    let mut paths = Vec::with_capacity(parts.len());
+    for (i, glyphs) in parts.into_iter().enumerate() {
+        let mut part = Vec::with_capacity(glyphs.len());
+        for (j, g) in glyphs.into_iter().enumerate() {
+            let (a, b, cc, d, e, f) = g.transform;
+            let m = [a, b, cc, d, e, f];
+            if m.iter().any(|x| !x.is_finite()) {
+                return Err(crate::convert::err_code(
+                    format!(
+                        "{name}: the map of glyph {j} of part {i} has a number that is not finite"
+                    ),
+                    None,
+                    "tex-bad-transform",
+                ));
+            }
+            let path = aula_mobject::svg::svg_path(&g.d, &m).map_err(|e| {
+                crate::convert::err_code(
+                    format!("{name}: the path of glyph {j} of part {i}: {e}"),
+                    None,
+                    "tex-bad-path",
+                )
+            })?;
+            part.push(path);
+        }
+        paths.push(part);
+    }
+    Ok(wrap(aula_mobject::svg::tex(paths, c, intern(name))))
+}
+
+/// `always_redraw` with a JS make function.
+pub(crate) fn always_redraw(make: u32) -> Mob {
+    let cb = Callback(make);
+    motion::always_redraw(move || {
+        if !host::call_redraw(cb.id()) {
+            threw();
+        }
+        crate::redrawn()
+    })
+}
+
+/// Arrow options with checked values.
+pub(crate) fn arrow_options(l: &str, o: ArrowOptions) -> Result<ArrowOpts, Diagnostic> {
+    Ok(ArrowOpts {
+        color: color(l, "color", &o.color)?,
+        stroke_width: num(l, "strokeWidth", o.stroke_width)?,
+        buff: num(l, "buff", o.buff)?,
+        tip_length: num(l, "tipLength", o.tip_length)?,
+        max_tip_length_to_length_ratio: num(
+            l,
+            "maxTipLengthToLengthRatio",
+            o.max_tip_length_to_length_ratio,
+        )?,
+        max_stroke_width_to_length_ratio: num(
+            l,
+            "maxStrokeWidthToLengthRatio",
+            o.max_stroke_width_to_length_ratio,
+        )?,
+    })
+}
+
+/// Directions, frame size and the engine's colours.
+pub(crate) fn constants() -> EngineConstants {
+    use aula_mobject::{
+        DL, DOWN, DR, FRAME_HEIGHT, FRAME_WIDTH, LEFT, ORIGIN, PIXEL_WIDTH, RIGHT, UL, UP, UR,
+    };
+    EngineConstants {
+        origin: point(ORIGIN),
+        up: point(UP),
+        down: point(DOWN),
+        left: point(LEFT),
+        right: point(RIGHT),
+        ul: point(UL),
+        ur: point(UR),
+        dl: point(DL),
+        dr: point(DR),
+        frame_width: FRAME_WIDTH,
+        frame_height: FRAME_HEIGHT,
+        pixel_width: PIXEL_WIDTH,
+        white: hex(WHITE),
+        black: hex(BLACK),
+        yellow: hex(YELLOW),
+        lead_margin: aula_script::narration::LEAD_MARGIN,
+        trail_margin: aula_script::narration::TRAIL_MARGIN,
+    }
+}
+
+macro_rules! label {
+    ($name:literal) => {
+        concat!("Mobject.", $name)
+    };
+}
+
+impl MobjectRes {
+    fn m(&self) -> &Mob {
+        &self.0
+    }
+    /// Manim's `throw_error_if_no_points`: a method that reads the own points of a node with
+    /// none (a group, a `DashedLine`'s own path) is an error, not the origin.
+    fn points_of_its_own(&self, l: &str) -> Result<(), Diagnostic> {
+        if self.m().has_points() {
+            return Ok(());
+        }
+        Err(crate::convert::err_code(
+            format!("{l}: the {} has no points of its own", self.m().class_name()),
+            Some("call it on a part that has points, such as mob.submobjects[0]"),
+            "mobject-no-points",
+        ))
+    }
+}
+
+impl GuestMobject for MobjectRes {
+    fn children(&self) -> Vec<Handle> {
+        self.m().children().into_iter().map(wrap).collect()
+    }
+    fn add(&self, m: Borrow<'_>) -> Result<(), Diagnostic> {
+        let child = of(&m);
+        aula_mobject::limits::group_depth(self.m().class_name(), [&child])
+            .map_err(crate::convert::breach)?;
+        self.m().add(&child);
+        Ok(())
+    }
+    fn remove(&self, m: Borrow<'_>) -> Result<(), Diagnostic> {
+        self.m().remove(&of(&m));
+        Ok(())
+    }
+    fn family(&self) -> Vec<Handle> {
+        self.m().family().into_iter().map(wrap).collect()
+    }
+    fn has_points(&self) -> bool {
+        self.m().has_points()
+    }
+    fn id(&self) -> u32 {
+        self.m().id() as u32
+    }
+    fn copy(&self) -> Handle {
+        wrap(self.m().copy())
+    }
+    fn bounds(&self) -> Option<((f64, f64), (f64, f64))> {
+        self.m().bounds().map(|(lo, hi)| (point(lo), point(hi)))
+    }
+    fn critical(&self, d: (f64, f64)) -> Result<(f64, f64), Diagnostic> {
+        Ok(point(self.m().critical(pt(label!("getCriticalPoint"), "direction", d)?)))
+    }
+    fn center(&self) -> (f64, f64) {
+        point(self.m().get_center())
+    }
+    fn left_point(&self) -> (f64, f64) {
+        point(self.m().get_left())
+    }
+    fn right_point(&self) -> (f64, f64) {
+        point(self.m().get_right())
+    }
+    fn top_point(&self) -> (f64, f64) {
+        point(self.m().get_top())
+    }
+    fn bottom_point(&self) -> (f64, f64) {
+        point(self.m().get_bottom())
+    }
+    fn x(&self) -> f64 {
+        self.m().x()
+    }
+    fn y(&self) -> f64 {
+        self.m().y()
+    }
+    fn width(&self) -> f64 {
+        self.m().width()
+    }
+    fn height(&self) -> f64 {
+        self.m().height()
+    }
+    fn left(&self) -> f64 {
+        self.m().left()
+    }
+    fn right(&self) -> f64 {
+        self.m().right()
+    }
+    fn top(&self) -> f64 {
+        self.m().top()
+    }
+    fn bottom(&self) -> f64 {
+        self.m().bottom()
+    }
+    fn start(&self) -> Result<(f64, f64), Diagnostic> {
+        self.points_of_its_own(label!("getStart"))?;
+        Ok(point(self.m().start()))
+    }
+    fn end(&self) -> Result<(f64, f64), Diagnostic> {
+        self.points_of_its_own(label!("getEnd"))?;
+        Ok(point(self.m().end()))
+    }
+    fn is_closed(&self) -> bool {
+        self.m().is_closed()
+    }
+    fn bezier_tuples(&self) -> Vec<((f64, f64), (f64, f64), (f64, f64), (f64, f64))> {
+        self.m()
+            .bezier_tuples()
+            .into_iter()
+            .map(|[a, b, c, d]| (point(a), point(b), point(c), point(d)))
+            .collect()
+    }
+    fn point_from_proportion(&self, alpha: f64) -> Result<(f64, f64), Diagnostic> {
+        let l = label!("pointFromProportion");
+        self.points_of_its_own(l)?;
+        Ok(point(self.m().point_from_proportion(num(l, "alpha", alpha)?)))
+    }
+    fn apply_points(&self, f: u32) -> Result<(), Diagnostic> {
+        let cb = Callback(f);
+        run(|| {
+            self.m().apply_points(|p| match host::call_point(cb.id(), point(p)) {
+                Some((x, y)) => [x, y],
+                None => {
+                    threw();
+                    p
+                }
+            });
+            Ok(())
+        })
+    }
+    fn shift(&self, v: (f64, f64)) -> Result<(), Diagnostic> {
+        self.m().shift(pt(label!("shift"), "vector", v)?);
+        Ok(())
+    }
+    fn scale(&self, k: f64) -> Result<(), Diagnostic> {
+        self.m().scale(num(label!("scale"), "scaleFactor", k)?);
+        Ok(())
+    }
+    fn scale_about(&self, k: f64, about: (f64, f64)) -> Result<(), Diagnostic> {
+        let l = label!("scale");
+        self.m().scale_about(num(l, "scaleFactor", k)?, pt(l, "aboutPoint", about)?);
+        Ok(())
+    }
+    fn scale_about_edge(&self, k: f64, edge: (f64, f64)) -> Result<(), Diagnostic> {
+        let l = label!("scale");
+        self.m().scale_about_edge(num(l, "scaleFactor", k)?, pt(l, "aboutEdge", edge)?);
+        Ok(())
+    }
+    fn stretch(&self, k: f64, dim: u32, edge: (f64, f64)) -> Result<(), Diagnostic> {
+        let l = label!("stretch");
+        if dim > 1 {
+            return Err(crate::convert::err_code(
+                format!("{l}: dim must be 0 (x) or 1 (y); got the number {dim}"),
+                None,
+                "mobject-bad-dim",
+            ));
+        }
+        self.m().stretch(num(l, "factor", k)?, dim as usize, pt(l, "aboutEdge", edge)?);
+        Ok(())
+    }
+    fn stretch_to_fit_height(&self, h: f64, edge: (f64, f64)) -> Result<(), Diagnostic> {
+        let l = label!("stretchToFitHeight");
+        self.m().stretch_to_fit_height(num(l, "height", h)?, pt(l, "aboutEdge", edge)?);
+        Ok(())
+    }
+    fn stretch_to_fit_width(&self, w: f64, edge: (f64, f64)) -> Result<(), Diagnostic> {
+        let l = label!("stretchToFitWidth");
+        self.m().stretch_to_fit_width(num(l, "width", w)?, pt(l, "aboutEdge", edge)?);
+        Ok(())
+    }
+    fn scale_to_fit_width(&self, w: f64) -> Result<(), Diagnostic> {
+        self.m().scale_to_fit_width(num(label!("scaleToFitWidth"), "width", w)?);
+        Ok(())
+    }
+    fn scale_to_fit_height(&self, h: f64) -> Result<(), Diagnostic> {
+        self.m().scale_to_fit_height(num(label!("scaleToFitHeight"), "height", h)?);
+        Ok(())
+    }
+    fn rotate(&self, angle: f64) -> Result<(), Diagnostic> {
+        self.m().rotate(num(label!("rotate"), "angle", angle)?);
+        Ok(())
+    }
+    fn rotate_about(&self, angle: f64, about: (f64, f64)) -> Result<(), Diagnostic> {
+        let l = label!("rotate");
+        self.m().rotate_about(num(l, "angle", angle)?, pt(l, "aboutPoint", about)?);
+        Ok(())
+    }
+    fn move_to(&self, p: (f64, f64)) -> Result<(), Diagnostic> {
+        self.m().move_to(pt(label!("moveTo"), "pointOrMobject", p)?);
+        Ok(())
+    }
+    fn to_corner(&self, d: (f64, f64), buff: f64) -> Result<(), Diagnostic> {
+        let l = label!("toCorner");
+        self.m().to_corner(pt(l, "corner", d)?, num(l, "buff", buff)?);
+        Ok(())
+    }
+    fn to_edge(&self, d: (f64, f64), buff: f64) -> Result<(), Diagnostic> {
+        let l = label!("toEdge");
+        self.m().to_edge(pt(l, "edge", d)?, num(l, "buff", buff)?);
+        Ok(())
+    }
+    fn align_to(&self, other: Borrow<'_>, d: (f64, f64)) -> Result<(), Diagnostic> {
+        self.m().align_to(&of(&other), pt(label!("alignTo"), "direction", d)?);
+        Ok(())
+    }
+    fn align_to_point(&self, p: (f64, f64), d: (f64, f64)) -> Result<(), Diagnostic> {
+        let l = label!("alignTo");
+        self.m().align_to_point(pt(l, "mobjectOrPoint", p)?, pt(l, "direction", d)?);
+        Ok(())
+    }
+    fn replace(&self, other: Borrow<'_>, dim: u32, stretch: bool) -> Result<(), Diagnostic> {
+        let other = of(&other);
+        if stretch {
+            self.m().replace_stretched(&other);
+        } else {
+            match dim {
+                0 => self.m().scale_to_fit_width(other.width()),
+                1 => self.m().scale_to_fit_height(other.height()),
+                _ => {
+                    return Err(crate::convert::err_code(
+                        format!(
+                            "{}: dimToMatch must be 0 (x) or 1 (y); got the number {dim}",
+                            label!("replace")
+                        ),
+                        None,
+                        "mobject-bad-dim",
+                    ));
+                }
+            };
+            self.m().move_to_mob(&other);
+        }
+        Ok(())
+    }
+    fn arrange(
+        &self,
+        d: (f64, f64),
+        buff: f64,
+        center: bool,
+        edge: (f64, f64),
+    ) -> Result<(), Diagnostic> {
+        let l = label!("arrange");
+        self.m().arrange(
+            pt(l, "direction", d)?,
+            num(l, "buff", buff)?,
+            center,
+            pt(l, "alignedEdge", edge)?,
+        );
+        Ok(())
+    }
+    fn set_fill(
+        &self,
+        c: Option<String>,
+        opacity: Option<f64>,
+        family: bool,
+    ) -> Result<(), Diagnostic> {
+        let l = label!("setFill");
+        let c = c.map(|c| color(l, "color", &c)).transpose()?;
+        let opacity = opacity.map(|o| num(l, "opacity", o)).transpose()?;
+        self.m().restyle(family, |s| {
+            if let Some(c) = c {
+                s.fill = c;
+            }
+            if let Some(o) = opacity {
+                s.fill_opacity = o;
+            }
+        });
+        Ok(())
+    }
+    fn set_stroke(
+        &self,
+        c: Option<String>,
+        width: Option<f64>,
+        opacity: Option<f64>,
+        family: bool,
+    ) -> Result<(), Diagnostic> {
+        let l = label!("setStroke");
+        let c = c.map(|c| color(l, "color", &c)).transpose()?;
+        let width = width.map(|w| num(l, "width", w)).transpose()?;
+        let opacity = opacity.map(|o| num(l, "opacity", o)).transpose()?;
+        self.m().restyle(family, |s| {
+            if let Some(c) = c {
+                s.stroke = c;
+            }
+            if let Some(w) = width {
+                s.stroke_width = w;
+            }
+            if let Some(o) = opacity {
+                s.stroke_opacity = o;
+            }
+        });
+        Ok(())
+    }
+    fn set_color(&self, c: String, family: bool) -> Result<(), Diagnostic> {
+        let c = color(label!("setColor"), "color", &c)?;
+        self.m().restyle(family, |s| {
+            s.fill = c;
+            s.stroke = c;
+        });
+        Ok(())
+    }
+    fn set_opacity(&self, o: f64, family: bool) -> Result<(), Diagnostic> {
+        let o = num(label!("setOpacity"), "opacity", o)?;
+        self.m().restyle(family, |s| {
+            s.fill_opacity = o;
+            s.stroke_opacity = o;
+        });
+        Ok(())
+    }
+    fn fade(&self, d: f64, family: bool) -> Result<(), Diagnostic> {
+        let d = num(label!("fade"), "darkness", d)?;
+        self.m().restyle(family, |s| {
+            s.fill_opacity *= 1.0 - d;
+            s.stroke_opacity *= 1.0 - d;
+        });
+        Ok(())
+    }
+    fn set_cap_style(&self, cap: CapStyle, family: bool) {
+        let cap = match cap {
+            CapStyle::Auto => aula_mobject::CapStyle::Auto,
+            CapStyle::Round => aula_mobject::CapStyle::Round,
+            CapStyle::Butt => aula_mobject::CapStyle::Butt,
+            CapStyle::Square => aula_mobject::CapStyle::Square,
+        };
+        self.m().restyle(family, |s| s.cap = cap);
+    }
+    fn cap_style(&self) -> CapStyle {
+        match self.m().style().cap {
+            aula_mobject::CapStyle::Auto => CapStyle::Auto,
+            aula_mobject::CapStyle::Round => CapStyle::Round,
+            aula_mobject::CapStyle::Butt => CapStyle::Butt,
+            aula_mobject::CapStyle::Square => CapStyle::Square,
+        }
+    }
+    fn set_joint_type(&self, joint: JointType, family: bool) {
+        let joint = match joint {
+            JointType::Auto => aula_mobject::JointType::Auto,
+            JointType::Round => aula_mobject::JointType::Round,
+            JointType::Bevel => aula_mobject::JointType::Bevel,
+            JointType::Miter => aula_mobject::JointType::Miter,
+        };
+        self.m().restyle(family, |s| s.joint = joint);
+    }
+    fn joint_type(&self) -> JointType {
+        match self.m().style().joint {
+            aula_mobject::JointType::Auto => JointType::Auto,
+            aula_mobject::JointType::Round => JointType::Round,
+            aula_mobject::JointType::Bevel => JointType::Bevel,
+            aula_mobject::JointType::Miter => JointType::Miter,
+        }
+    }
+    fn set_z_index(&self, z: f64, family: bool) -> Result<(), Diagnostic> {
+        self.m().set_z_index(num(label!("setZIndex"), "zIndexValue", z)?, family);
+        Ok(())
+    }
+    fn z_index(&self) -> f64 {
+        self.m().z_index()
+    }
+    fn pointwise_become_partial(
+        &self,
+        other: Borrow<'_>,
+        a: f64,
+        b: f64,
+    ) -> Result<(), Diagnostic> {
+        let l = label!("pointwiseBecomePartial");
+        let (a, b) = (num(l, "a", a)?, num(l, "b", b)?);
+        self.m().pointwise_become_partial(&of(&other), a, b);
+        Ok(())
+    }
+    fn fill_opacity(&self) -> f64 {
+        self.m().fill_opacity()
+    }
+    fn stroke_opacity(&self) -> f64 {
+        self.m().stroke_opacity()
+    }
+    fn stroke_width(&self) -> f64 {
+        self.m().stroke_width()
+    }
+    fn fill_color(&self) -> String {
+        hex(self.m().fill_color())
+    }
+    fn stroke_color(&self) -> String {
+        hex(self.m().style().stroke)
+    }
+    fn become_copy_of(&self, other: Borrow<'_>) -> Result<(), Diagnostic> {
+        self.m().become_copy_of(&of(&other));
+        Ok(())
+    }
+    fn text(&self) -> String {
+        self.m().text()
+    }
+    fn font_size(&self) -> f64 {
+        self.m().font_size()
+    }
+    fn add_updater(&self, f: u32, call_now: bool, real: bool) -> Result<(), Diagnostic> {
+        let cb = Callback(f);
+        let updater = move |_: &Mob, dt: f64| {
+            if !host::call_updater(cb.id(), dt) {
+                threw();
+            }
+        };
+        run(|| {
+            let clock = if real { aula_mobject::Clock::Real } else { aula_mobject::Clock::Move };
+            self.m().add_keyed_updater(f, call_now, clock, updater);
+            Ok(())
+        })
+    }
+    fn remove_updater(&self, f: u32) {
+        self.m().remove_updater(f);
+    }
+    fn clear_updaters(&self, recursive: bool) {
+        self.m().clear_updaters_of(recursive);
+    }
+    fn update(&self, dt: f64, recursive: bool) -> Result<(), Diagnostic> {
+        let dt = num(label!("update"), "dt", dt)?;
+        run(|| {
+            self.m().update_of(dt, recursive);
+            Ok(())
+        })
+    }
+    fn suspend_updating(&self, recursive: bool) {
+        self.m().suspend_updating_of(recursive);
+    }
+    fn resume_updating(&self, recursive: bool) -> Result<(), Diagnostic> {
+        run(|| {
+            self.m().resume_updating_of(recursive);
+            Ok(())
+        })
+    }
+    fn generate_target(&self) -> Handle {
+        wrap(self.m().generate_target())
+    }
+    fn target(&self) -> Option<Handle> {
+        self.m().target().map(wrap)
+    }
+    fn set_target(&self, t: Borrow<'_>) {
+        self.m().set_target(of(&t));
+    }
+    fn save_state(&self) {
+        self.m().save_state();
+    }
+    fn restore(&self) -> Result<(), Diagnostic> {
+        if self.m().restore() { Ok(()) } else { Err(no_saved_state(label!("restore"))) }
+    }
+    fn get_value(&self) -> Result<f64, Diagnostic> {
+        self.m().number_value().ok_or_else(|| not_a_number(label!("getValue")))
+    }
+    fn set_value(&self, v: f64) -> Result<(), Diagnostic> {
+        let l = label!("setValue");
+        let v = num(l, "number", v)?;
+        if self.m().set_value(v).map_err(font_error)? { Ok(()) } else { Err(not_a_number(l)) }
+    }
+    fn get_points(&self) -> Vec<(f64, f64)> {
+        self.m().points().into_iter().map(point).collect()
+    }
+    fn set_points(&self, points: Vec<(f64, f64)>) -> Result<(), Diagnostic> {
+        let l = label!("setPoints");
+        let ps = pts(l, "points", &points)?;
+        self.m().set_points(&ps).ok_or_else(|| {
+            crate::convert::err_code(
+                format!(
+                    "{l}: points must be one point or four points for each curve (a multiple of 4); got {}",
+                    ps.len()
+                ),
+                Some(
+                    "each curve is [anchor, handle, handle, anchor], as mob.getPoints() gives them",
+                ),
+                "mobject-bad-points",
+            )
+        })?;
+        aula_mobject::limits::curves(self.m(), self.m().class_name())
+            .map_err(crate::convert::breach)
+    }
+    fn set_points_smoothly(&self, points: Vec<(f64, f64)>) -> Result<(), Diagnostic> {
+        self.m().set_points_smoothly(&pts(label!("setPointsSmoothly"), "points", &points)?);
+        aula_mobject::limits::curves(self.m(), self.m().class_name())
+            .map_err(crate::convert::breach)
+    }
+    fn add_tip(&self, length: f64, width: f64, at_start: bool) -> Result<(), Diagnostic> {
+        let l = label!("addTip");
+        let (length, width) = (num(l, "tipLength", length)?, num(l, "tipWidth", width)?);
+        if self.m().add_tip(length, width, at_start) {
+            Ok(())
+        } else {
+            Err(crate::convert::err_code(
+                format!("{l}: the Mobject has no path of its own to put a tip on"),
+                None,
+                "mobject-no-tip-path",
+            ))
+        }
+    }
+}
+
+/// The error of `restore` without `save-state`.
+pub(crate) fn no_saved_state(l: &str) -> Diagnostic {
+    crate::convert::err_code(
+        format!("{l}: the Mobject has no saved state"),
+        Some("call mob.saveState() first, then change it, then restore it"),
+        "mobject-no-saved-state",
+    )
+}
+
+/// The error of a number method on a Mobject that is not a number.
+fn not_a_number(l: &str) -> Diagnostic {
+    crate::convert::err_code(
+        format!("{l}: the Mobject is not a DecimalNumber or an Integer"),
+        None,
+        "mobject-not-number",
+    )
+}
+
+/// A number (`m.DecimalNumber`, `m.Integer`).
+pub(crate) fn decimal_number(value: f64, o: NumberSettings) -> Result<Handle, Diagnostic> {
+    let l = "DecimalNumber";
+    let number = aula_mobject::numbers::Number {
+        value: num(l, "number", value)?,
+        num_decimal_places: o.num_decimal_places as usize,
+        include_sign: o.include_sign,
+        group_with_commas: o.group_with_commas,
+        unit: o.unit,
+        edge_to_fix: pt(l, "edgeToFix", o.edge_to_fix)?,
+    };
+    aula_mobject::numbers::decimal_number(
+        number,
+        num(l, "fontSize", o.font_size)?,
+        color(l, "color", &o.color)?,
+        &face_style(l, o.face)?,
+    )
+    .map(wrap)
+    .map_err(font_error)
+}
+
+/// A number line (`m.NumberLine`).
+pub(crate) fn number_line(o: NumberLineSettings) -> Result<Handle, Diagnostic> {
+    let l = "NumberLine";
+    let (min, max, step) = o.x_range;
+    let (min, max, step) =
+        (num(l, "xRange[0]", min)?, num(l, "xRange[1]", max)?, num(l, "xRange[2]", step)?);
+    if max <= min || step <= 0.0 {
+        return Err(crate::convert::err_code(
+            format!(
+                "{l}: xRange must be [min, max, step] with min < max and step > 0; got [{min}, {max}, {step}]"
+            ),
+            None,
+            "number-line-bad-range",
+        ));
+    }
+    let nums = |param: &str, xs: &[f64]| -> Result<Vec<f64>, Diagnostic> {
+        xs.iter().enumerate().map(|(i, x)| num(l, &format!("{param}[{i}]"), *x)).collect()
+    };
+    aula_mobject::graphing::number_line(&aula_mobject::graphing::NumberLineOpts {
+        x_range: [min, max, step],
+        length: o.length.map(|x| num(l, "length", x)).transpose()?,
+        unit_size: num(l, "unitSize", o.unit_size)?,
+        include_ticks: o.include_ticks,
+        tick_size: num(l, "tickSize", o.tick_size)?,
+        numbers_with_elongated_ticks: nums(
+            "numbersWithElongatedTicks",
+            &o.numbers_with_elongated_ticks,
+        )?,
+        longer_tick_multiple: num(l, "longerTickMultiple", o.longer_tick_multiple)?,
+        exclude_origin_tick: o.exclude_origin_tick,
+        rotation: num(l, "rotation", o.rotation)?,
+        stroke_width: num(l, "strokeWidth", o.stroke_width)?,
+        color: color(l, "color", &o.color)?,
+        include_tip: o.include_tip,
+        tip_width: num(l, "tipWidth", o.tip_width)?,
+        tip_height: num(l, "tipHeight", o.tip_height)?,
+        include_numbers: o.include_numbers,
+        font_size: num(l, "fontSize", o.font_size)?,
+        number_face: face_style(l, o.number_face)?,
+        label_direction: pt(l, "labelDirection", o.label_direction)?,
+        line_to_number_buff: num(l, "lineToNumberBuff", o.line_to_number_buff)?,
+        num_decimal_places: o.num_decimal_places as usize,
+        numbers_to_exclude: nums("numbersToExclude", &o.numbers_to_exclude)?,
+        numbers_to_include: o
+            .numbers_to_include
+            .map(|xs| nums("numbersToInclude", &xs))
+            .transpose()?,
+    })
+    .map(wrap)
+    .map_err(font_error)
+}
+
+/// Class names for `named` live as long as the instance (a few short strings).
+fn intern(name: String) -> &'static str {
+    thread_local! {
+        static NAMES: std::cell::RefCell<Vec<&'static str>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+    NAMES.with(|n| {
+        let mut n = n.borrow_mut();
+        if let Some(s) = n.iter().find(|s| **s == name) {
+            return *s;
+        }
+        let s: &'static str = Box::leak(name.into_boxed_str());
+        n.push(s);
+        s
+    })
+}
+
+/// A number that animations change and updaters read.
+pub struct TrackerRes(motion::ValueTracker);
+
+impl GuestTracker for TrackerRes {
+    fn new(value: f64) -> TrackerRes {
+        TrackerRes(motion::ValueTracker::new(value))
+    }
+    fn get_value(&self) -> f64 {
+        self.0.get_value()
+    }
+    fn set_value(&self, v: f64) -> Result<(), Diagnostic> {
+        self.0.set_value(num("ValueTracker.setValue", "value", v)?);
+        Ok(())
+    }
+    fn animate_to(&self, v: f64) -> Result<AnimHandle, Diagnostic> {
+        Ok(AnimationRes::handle(self.0.animate_to(num(
+            "ValueTracker.animate.setValue",
+            "value",
+            v,
+        )?)))
+    }
+    fn animate_by(&self, d: f64) -> Result<AnimHandle, Diagnostic> {
+        Ok(AnimationRes::handle(self.0.animate_by(num(
+            "ValueTracker.animate.incrementValue",
+            "delta",
+            d,
+        )?)))
+    }
+}

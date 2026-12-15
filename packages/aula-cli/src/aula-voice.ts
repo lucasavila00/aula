@@ -1,4 +1,4 @@
-// aula-voice for the CLI: the narrator of `aula-voice/node` (aula's engine, aula-tts, the
+// aula-voice for the CLI: the narrator of `aula-voice/node` (aula's engine, aula-voice-tts, the
 // model of the browser too) and its weight file, with the effects of the CLI: the files, the
 // download, and the line that names a download.
 
@@ -52,7 +52,7 @@ export function createNarrators(
   return narrators(capabilities, options(capabilities, fetch, cache, "aula-voice"));
 }
 
-/** aula-voice of `language` on aula-tts, with its weight file in the asset cache. */
+/** aula-voice of `language` on aula-voice-tts, with its weight file in the asset cache. */
 export function createAulaVoice(
   capabilities: Capabilities<FsCapability | LogCapability>,
   fetch: Fetch,

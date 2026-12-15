@@ -44,7 +44,7 @@ test("cliVersion reads the version of the package.json next to the root, else of
   await using published = await base(new Map([["package.json", JSON.stringify({ version: "1.2.3" })]]));
   expect(await cliVersion(capabilities, pathToFileURL(`${published.path}/src/`))).toBe("1.2.3");
   await using checkout = await base(new Map([["aula-cli/package.json", JSON.stringify({ version: "4.5.6" })]]));
-  expect(await cliVersion(capabilities, pathToFileURL(`${checkout.path}/@beff/aula-cli/`))).toBe("4.5.6");
+  expect(await cliVersion(capabilities, pathToFileURL(`${checkout.path}/aula-cli/`))).toBe("4.5.6");
 });
 
 test("a package.json with no string version throws naming it", async () => {

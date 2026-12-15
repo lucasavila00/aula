@@ -37,7 +37,7 @@ fn args() -> Args {
 }
 
 /// The frame rate of the engine.
-const FPS: f64 = aula_engine::chapter::FPS;
+const FPS: f64 = aula_stage::chapter::FPS;
 
 /// The median time of `runs` runs of `f`, and the allocations of the last one.
 fn timed<T>(runs: usize, mut f: impl FnMut() -> T) -> (Duration, Allocations, T) {

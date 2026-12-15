@@ -12,11 +12,11 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
-use aula_core::anim::{Anim, Stage, replacement_transform};
-use aula_core::shapes::{line, polyline};
-use aula_core::{Color, Mob};
-use aula_engine::{Chapter, Play};
+use aula_mobject::anim::{Anim, Stage, replacement_transform};
+use aula_mobject::shapes::{line, polyline};
+use aula_mobject::{Color, Mob};
 use aula_scene::{Recorder, Recording};
+use aula_stage::{Chapter, Play};
 
 static LIVE: AtomicUsize = AtomicUsize::new(0);
 static PEAK: AtomicUsize = AtomicUsize::new(0);
@@ -61,7 +61,7 @@ static ALLOCATOR: Counting = Counting;
 
 macro_rules! here {
     () => {
-        aula_engine::Place::new(file!(), line!(), column!())
+        aula_stage::Place::new(file!(), line!(), column!())
     };
 }
 

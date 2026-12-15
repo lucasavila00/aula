@@ -1,6 +1,6 @@
 // The readings of words (#1132): of `pronounce`, and of the project lexicon
 // (`theme.narration.lexicon`, issue #483), in the engine's form. The engine
-// (crates/aula-wasm/src/lexicon.rs) finds the words of the lexicon in each `say`.
+// (crates/aula-engine/src/lexicon.rs) finds the words of the lexicon in each `say`.
 import type { LexiconEntry, WordReading } from "./generated/interfaces/aula-engine-engine.js";
 
 /** The phonemes of a word for each provider of voices that reads phonemes: today only `aula`,
