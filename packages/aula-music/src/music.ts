@@ -1,7 +1,7 @@
 // The music bed: one looped take of each instrument of aula's stem library, under the narration.
 //
-// The stems are two tracks of aula-ost v0.2.0 (https://github.com/lucasavila00/aula-ost): WAV
-// files, mono 16-bit at the rate of the narration. A track has its own key, tempo and chord cycle,
+// The stems are the track of aula-ost v0.1.0 (`major-107`) and two tracks of aula-ost v0.2.0
+// (https://github.com/lucasavila00/aula-ost): WAV files, mono 16-bit at the rate of the narration. A track has its own key, tempo and chord cycle,
 // and its loops have one length; the takes of one track play together (#1379). aula pins each
 // file by name, size and SHA-256 (`MUSIC_LIBRARY`), and loads it from the host of the stems
 // (`MUSIC_HOST`, #956). To change the library, change this one object, and upload the new stems
@@ -323,6 +323,119 @@ export const MUSIC_LIBRARY: {
               path: "minor-94-bass-3.wav",
               bytes: 1_966_124,
               sha256: "129ad0144e844f76507c42472a34abd5479686057640ac7ff8606a0cffa6c435",
+            },
+          ],
+        },
+      ],
+    },
+    "major-107": {
+      loopSamples: 860_160,
+      instruments: [
+        {
+          name: "pulse",
+          gainDb: -14,
+          enterAt: 0.25,
+          takes: [
+            {
+              path: "pulse-0.wav",
+              bytes: 1_720_364,
+              sha256: "8d89078f818d6fceff387af13521e3bee6b21d0681fdb93a04949a390e5c256e",
+            },
+            {
+              path: "pulse-1.wav",
+              bytes: 1_720_364,
+              sha256: "29cf9dffa8c4c15be170cd532ef7e402d40312dc69613b273dbb3be50cccf722",
+            },
+            {
+              path: "pulse-2.wav",
+              bytes: 1_720_364,
+              sha256: "73a8f0fd86332efb9e7eb91043d9e1494c71d09d2bb54169d36f2774ac26b0cd",
+            },
+            {
+              path: "pulse-3.wav",
+              bytes: 1_720_364,
+              sha256: "2644db092ec09764b4f6dc5359893ec71b8810140990cb1d3ceb0c3f039961e1",
+            },
+          ],
+        },
+        {
+          name: "piano",
+          gainDb: -9,
+          enterAt: 0.5,
+          takes: [
+            {
+              path: "piano-0.wav",
+              bytes: 1_720_364,
+              sha256: "6fff0708ef9506e3fcb1577228e28d811abc58369d161eafbd578c0d13e5c2a1",
+            },
+            {
+              path: "piano-1.wav",
+              bytes: 1_720_364,
+              sha256: "d1c28d17025b68555da9ef1ad06ed32557d78fb774434bdedb0367170206a825",
+            },
+            {
+              path: "piano-2.wav",
+              bytes: 1_720_364,
+              sha256: "344cd18b342eb740f15230eff83a3b29dd32c96f86c30959f0040c7bf0d7f9d9",
+            },
+            {
+              path: "piano-3.wav",
+              bytes: 1_720_364,
+              sha256: "8749f0f0366e37a4f0be288581f57fa6b935c5485dedad6aff1b0c8824412c0c",
+            },
+          ],
+        },
+        {
+          name: "pad",
+          gainDb: -12,
+          enterAt: 0,
+          takes: [
+            {
+              path: "pad-0.wav",
+              bytes: 1_720_364,
+              sha256: "1d37f97e907e11f40fc8bd67f5d891346dc9f838c309b44cc66dbf08877e8336",
+            },
+            {
+              path: "pad-1.wav",
+              bytes: 1_720_364,
+              sha256: "5d46a16bd15ca2de76ef2ad1f97e56017608061696b7aa72286d69295c4e6dec",
+            },
+            {
+              path: "pad-2.wav",
+              bytes: 1_720_364,
+              sha256: "d321cd5fc3b36c9b9121d18808b3212fa5289e78a16a6669aced59eb699a4e52",
+            },
+            {
+              path: "pad-3.wav",
+              bytes: 1_720_364,
+              sha256: "22b7d6d4ceb358eebc06de42590df4eaa321be88fa21d8488830723f77f569e2",
+            },
+          ],
+        },
+        {
+          name: "bass",
+          gainDb: -12,
+          enterAt: 0,
+          takes: [
+            {
+              path: "bass-0.wav",
+              bytes: 1_720_364,
+              sha256: "fdfb20623627955a7f20735539b8ef2a18c61a3fd43c573506b0180a0b605550",
+            },
+            {
+              path: "bass-1.wav",
+              bytes: 1_720_364,
+              sha256: "0ccd9cacf0ba0a76df09bd70d26809a028c4a354f28f7c45a7a831a66720db46",
+            },
+            {
+              path: "bass-2.wav",
+              bytes: 1_720_364,
+              sha256: "32183dde8272bde6ad6bd29b8494bdfff5539a11b537c3eaf1b9b35c846f690a",
+            },
+            {
+              path: "bass-3.wav",
+              bytes: 1_720_364,
+              sha256: "81de70d7db3eff4a2e1b8bdd4d1b908271cbea5276d703d7553970e1857c1fe0",
             },
           ],
         },

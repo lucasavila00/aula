@@ -24,10 +24,10 @@ import type { FontFile } from "./video.ts";
 
 /** The tracks of aula's music: the ids of the tracks of the stem library (aula-ost), each
  * with its own key, tempo and chords. A bed is one take of each instrument of one track. */
-export const TRACKS = ["minor-94", "major-125"] as const;
+export const TRACKS = ["minor-94", "major-107", "major-125"] as const;
 
-/** A track of aula's music: `"minor-94"` (E minor, 93.75 BPM) or `"major-125"` (F major,
- * 125 BPM). */
+/** A track of aula's music: `"minor-94"` (E minor, 93.75 BPM), `"major-107"` (D major,
+ * 107.14 BPM) or `"major-125"` (F major, 125 BPM). */
 export type Track = (typeof TRACKS)[number];
 
 /** The track of a theme that gives none. */

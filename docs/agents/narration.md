@@ -268,12 +268,13 @@ AulaVideo({ title, music: { seed: "my-video" }, chapters }); // aula's music bed
 AulaVideo({ title, music: false, chapters }); // no music
 ```
 
-The music is not a setting of the video. aula has one library of music with two tracks, and each track has its own key, tempo and 4-chord cycle ([#1379](https://github.com/lucasavila00/aula/issues/1379)):
+The music is not a setting of the video. aula has one library of music with three tracks, and each track has its own key, tempo and 4-chord cycle ([#1379](https://github.com/lucasavila00/aula/issues/1379)):
 
 | Track | Key and chords | Tempo | Loop |
 | --- | --- | --- | --- |
 | `"major-125"` (the default) | F major, I–vi–IV–V (F, Dm, Bb, C) | 125 BPM | 16 bars, 30.72 s |
 | `"minor-94"` | E minor, i–VI–III–VII (Em, C, G, D) | 93.75 BPM | 16 bars, 40.96 s |
+| `"major-107"` | D major, I–V–vi–IV (D, A, Bm, G) | 107.14 BPM | 16 bars, 35.84 s |
 
 The theme picks the track: `theme.music.track` ([Themes](./kits.md#themes)), `"major-125"` in `m.theme`. A kit, a series or a video sets it in its theme part, as any field of a theme: `theme: { music: { track: "minor-94" } }`. A track that aula does not have is the error `track-unknown` at the call that gives it. The track is fixed when the video is built: the player has no setting for it, and `aula site` bundles only the 4 stems of the bed of each video.
 
