@@ -7,7 +7,8 @@ import { fileAsset, AulaError, runUserCode } from "aula-engine";
 import { AulaVideo, m, say, type Rule } from "../src/index.ts";
 
 test("m.theme gives every field of every group", () => {
-  expect(Object.keys(m.theme)).toEqual(["mode", "ruleSet", "picture", "narration", "captions", "page"]);
+  expect(Object.keys(m.theme)).toEqual(["mode", "ruleSet", "picture", "narration", "captions", "music", "page"]);
+  expect(m.theme.music).toEqual({ track: "major-125" });
   expect(m.theme.mode).toBe("viewer");
   // The core has no style rule (#1392): a kit gives them.
   expect(m.theme.ruleSet).toEqual([]);
@@ -201,6 +202,22 @@ test("a group, a field or a value that a theme does not have is an error at the 
   expect(() => videoWith({ picture: { background: undefined } })).toThrow("theme.picture.background must be a colour");
   // @ts-expect-error A page has no logo.
   expect(() => m.mergeTheme({ page: { logo: "x" } })).toThrow("m.mergeTheme: theme.page has no field logo");
+});
+
+test("the music track of a series wins over the kit, and a video's over the series; a track that aula does not have is track-unknown (#1379)", () => {
+  const kit: m.ThemePart = { music: { track: "minor-94" } };
+  expect(m.mergeTheme(m.theme, kit).music.track).toBe("minor-94");
+  expect(m.mergeTheme(m.theme, kit, { captions: { on: false } }).music.track).toBe("minor-94");
+  expect(m.mergeTheme(m.theme, kit, { music: { track: "major-125" } }).music.track).toBe("major-125");
+  expect(codeOf(() => videoWith({ music: { track: "lofi" } }))).toBe("track-unknown");
+  expect(() => videoWith({ music: { track: "lofi" } })).toThrow(
+    'AulaVideo: theme.music.track: "lofi" is not a track of aula\'s music',
+  );
+  const ran = runUserCode(() => videoWith({ music: { track: "lofi" } }));
+  expect(ran._tag === "Left" && ran.left instanceof AulaError ? ran.left.diagnostic.hint : null).toBe(
+    'give one of the tracks: "minor-94", "major-125"; or leave it out for "major-125"',
+  );
+  expect(() => videoWith({ music: { seed: "a" } })).toThrow("AulaVideo: theme.music has no field seed");
 });
 
 /** The code of the error of `run`, or undefined when it does not throw. */

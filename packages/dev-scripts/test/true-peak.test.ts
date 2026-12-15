@@ -1,5 +1,6 @@
 // The true peak of the whole audio of the long music fixture (`fixtures/pages/a-long-music-video`) (#824): every chapter, narrated by aula-voice,
-// drawn for its waits, and mixed by the engine with the music bed of the project (`exportAudio`,
+// drawn for its waits, and mixed by the engine with the music bed of the project's seed in each
+// track of the library (#1379) (`exportAudio`,
 // the audio that `aula export` encodes and that the web app plays). The true peak (ITU-R BS.1770,
 // 4× oversampling, loudness.ts) is -1 dBTP or lower.
 // It gets the weight file and the stems as the CLI does (assets.ts: the asset cache, downloaded on
@@ -11,7 +12,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { renderChapter } from "@beff/aula";
+import { renderChapter, TRACKS } from "@beff/aula";
 import { loadEngine, narrationScript } from "aula-engine";
 import { expect, test } from "vitest";
 
@@ -32,7 +33,7 @@ const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync
 const options = TEST_DOWNLOAD;
 
 test(
-  "the whole mixed audio of the long music fixture has a true peak of -1 dBTP or lower",
+  "the whole mixed audio of the long music fixture has a true peak of -1 dBTP or lower in each track",
   { timeout: 1_800_000 },
   async () => {
     await loadEngine();
@@ -50,14 +51,17 @@ test(
       if (!drawn.ok || !drawn.value) throw new Error(`chapter ${String(index)} did not draw`);
       chapters.push({ narrated, waits: drawn.value.waits, embeds: drawn.value.embeds });
     }
-    const bed = loadMusicBed(await musicStems(capabilities, options, pickBed(project.music.seed)), MUSIC_MIX);
-    const { samples, sampleRate } = exportAudio(bed, chapters);
-    const peak = truePeak(samples);
-    console.log(
-      `true-peak: ${String(chapters.length)} chapters, ${(samples.length / sampleRate).toFixed(1)} s, ` +
-        `${loudness(samples, sampleRate).toFixed(1)} LUFS, true peak ${peak.toFixed(2)} dBTP`,
-    );
-    expect(samples.length).toBeGreaterThan(60 * sampleRate);
-    expect(peak).toBeLessThanOrEqual(-1);
+    for (const track of TRACKS) {
+      const files = pickBed(track, project.music.seed);
+      const bed = loadMusicBed(track, await musicStems(capabilities, options, files), MUSIC_MIX);
+      const { samples, sampleRate } = exportAudio(bed, chapters);
+      const peak = truePeak(samples);
+      console.log(
+        `true-peak: ${track}: ${String(chapters.length)} chapters, ${(samples.length / sampleRate).toFixed(1)} s, ` +
+          `${loudness(samples, sampleRate).toFixed(1)} LUFS, true peak ${peak.toFixed(2)} dBTP`,
+      );
+      expect(samples.length).toBeGreaterThan(60 * sampleRate);
+      expect(peak).toBeLessThanOrEqual(-1);
+    }
   },
 );

@@ -1,6 +1,7 @@
 // The level of the music bed under the narration (#785, #818), measured on chapter 1 of the long music fixture (`fixtures/pages/a-long-music-video`):
-// the narration of aula-voice, and the bed of the pinned library (the release of aula-ost) with the
-// levels of crates/aula-stage/src/music.rs and packages/aula-music/src/music.ts.
+// the narration of aula-voice, and the bed of the fixture's seed in each track of the pinned
+// library (aula-ost, #1379) with the levels of crates/aula-stage/src/music.rs and
+// packages/aula-music/src/music.ts. Each track passes each check.
 // The chapter is measured three times, once for each set of the arc of the instruments (#1381):
 // as chapter 1 of 8 (the pad and the bass), as chapter 2 of 8 (the pad, the bass and the pulse)
 // and as chapter 4 of 8 (all four instruments).
@@ -24,6 +25,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
+import { TRACKS } from "@beff/aula";
 import { loadEngine, LEAD_MARGIN, narrationScript, TRAIL_MARGIN } from "aula-engine";
 import { expect, test } from "vitest";
 
@@ -77,7 +79,7 @@ test(
     const { narration, samples } = joinChapter(cues, speeches);
     const rate = narration.sampleRate;
 
-    const bed = loadMusicBed(await musicStems(capabilities, options, pickBed(project.music.seed)), MUSIC_MIX);
+    const { seed } = project.music;
     const timeline = { narration, waits: [], clips: [] };
 
     const spans = musicSpans(timeline).toSorted((a, b) => a.start - b.start);
@@ -93,10 +95,10 @@ test(
     const centers = [250, 315, 400, 500, 630, 800, 1000];
     const voiceBands = bandLevels(inside(samples, speech), rate, centers);
 
-    /** The levels of the bed when the chapter is chapter `index` of 8, which plays one set of the
+    /** The levels of `bed` when the chapter is chapter `index` of 8, which plays one set of the
      * arc: the LU under the narration under speech and with no duck, the gap of each band of the
      * voice, the swell after the heading, and the true peak of the mix. */
-    const levels = (index: number) => {
+    const levels = (bed: ReturnType<typeof loadMusicBed>, index: number) => {
       const music = bed.chapter(timeline, index, 8).subarray(0, samples.length);
       // The same chapter with no speech: the bed with no duck. The first 2 seconds are its crossfade in.
       const full = bed
@@ -121,48 +123,51 @@ test(
       return { under, pause, gapsUnder, gapsUp, swell: afterHeading - median, pauses: between.length, peak };
     };
 
-    const all = levels(4);
-    const pulse = levels(2);
-    const low = levels(1);
-    const sets: [string, ReturnType<typeof levels>][] = [
-      ["all four", all],
-      ["pad+bass+pulse", pulse],
-      ["pad+bass", low],
-    ];
     console.log(`music-level: narration ${voice.toFixed(1)} LUFS`);
-    for (const [name, set] of sets) {
-      console.log(
-        `music-level: ${name}: bed ${set.under.toFixed(1)} LU under in speech, ${set.pause.toFixed(1)} LU under with no duck, ` +
-          `true peak ${set.peak.toFixed(2)} dBTP`,
-      );
-      console.log(
-        `music-level: ${name}: bands ${centers.join(" ")} Hz: gap under speech ${dB(set.gapsUnder)}, with no duck ${dB(set.gapsUp)}`,
-      );
-      console.log(
-        `music-level: ${name}: swell after the heading ${set.swell.toFixed(1)} dB (median of ${String(set.pauses)} pauses)`,
-      );
-    }
+    for (const track of TRACKS) {
+      const bed = loadMusicBed(track, await musicStems(capabilities, options, pickBed(track, seed)), MUSIC_MIX);
+      const all = levels(bed, 4);
+      const pulse = levels(bed, 2);
+      const low = levels(bed, 1);
+      const sets: [string, ReturnType<typeof levels>][] = [
+        [`${track}: all four`, all],
+        [`${track}: pad+bass+pulse`, pulse],
+        [`${track}: pad+bass`, low],
+      ];
+      for (const [name, set] of sets) {
+        console.log(
+          `music-level: ${name}: bed ${set.under.toFixed(1)} LU under in speech, ${set.pause.toFixed(1)} LU under with no duck, ` +
+            `true peak ${set.peak.toFixed(2)} dBTP`,
+        );
+        console.log(
+          `music-level: ${name}: bands ${centers.join(" ")} Hz: gap under speech ${dB(set.gapsUnder)}, with no duck ${dB(set.gapsUp)}`,
+        );
+        console.log(
+          `music-level: ${name}: swell after the heading ${set.swell.toFixed(1)} dB (median of ${String(set.pauses)} pauses)`,
+        );
+      }
 
-    // The full bed, as before the arc.
-    expect(all.under).toBeGreaterThanOrEqual(33);
-    expect(all.under).toBeLessThanOrEqual(35);
-    expect(all.pause).toBeGreaterThanOrEqual(22);
-    expect(all.pause).toBeLessThanOrEqual(24);
-    // The arc: no set gets more gain, so the sets without an instrument are quieter.
-    expect(low.under - all.under).toBeGreaterThanOrEqual(0.5);
-    expect(low.under - all.under).toBeLessThanOrEqual(1.1);
-    expect(low.pause - all.pause).toBeGreaterThanOrEqual(1.0);
-    expect(low.pause - all.pause).toBeLessThanOrEqual(1.7);
-    expect(pulse.under - all.under).toBeGreaterThanOrEqual(0.3);
-    expect(pulse.under - all.under).toBeLessThanOrEqual(0.9);
-    expect(pulse.pause - all.pause).toBeGreaterThanOrEqual(0.6);
-    expect(pulse.pause - all.pause).toBeLessThanOrEqual(1.2);
-    for (const set of [all, pulse, low]) {
-      for (const gap of set.gapsUnder) expect(gap).toBeGreaterThanOrEqual(28);
-      for (const gap of set.gapsUp) expect(gap).toBeGreaterThanOrEqual(17);
-      expect(set.pauses).toBeGreaterThan(0);
-      expect(Math.abs(set.swell)).toBeLessThanOrEqual(1.5);
-      expect(set.peak).toBeLessThanOrEqual(-1);
+      // The full bed, as before the arc.
+      expect(all.under).toBeGreaterThanOrEqual(33);
+      expect(all.under).toBeLessThanOrEqual(35);
+      expect(all.pause).toBeGreaterThanOrEqual(22);
+      expect(all.pause).toBeLessThanOrEqual(24);
+      // The arc: no set gets more gain, so the sets without an instrument are quieter.
+      expect(low.under - all.under).toBeGreaterThanOrEqual(0.5);
+      expect(low.under - all.under).toBeLessThanOrEqual(1.1);
+      expect(low.pause - all.pause).toBeGreaterThanOrEqual(1.0);
+      expect(low.pause - all.pause).toBeLessThanOrEqual(1.7);
+      expect(pulse.under - all.under).toBeGreaterThanOrEqual(0.3);
+      expect(pulse.under - all.under).toBeLessThanOrEqual(0.9);
+      expect(pulse.pause - all.pause).toBeGreaterThanOrEqual(0.6);
+      expect(pulse.pause - all.pause).toBeLessThanOrEqual(1.2);
+      for (const set of [all, pulse, low]) {
+        for (const gap of set.gapsUnder) expect(gap).toBeGreaterThanOrEqual(28);
+        for (const gap of set.gapsUp) expect(gap).toBeGreaterThanOrEqual(17);
+        expect(set.pauses).toBeGreaterThan(0);
+        expect(Math.abs(set.swell)).toBeLessThanOrEqual(1.5);
+        expect(set.peak).toBeLessThanOrEqual(-1);
+      }
     }
   },
 );

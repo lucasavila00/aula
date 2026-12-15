@@ -7,9 +7,13 @@ import { hostedStems } from "../../src/build/stems.ts";
 
 const HOST = "https://stems.example/";
 
-/** A stem of the library: a WAV file, mono, 16-bit, with each sample `value`. */
+/** The loop length of the track of the stems. */
+const LOOP = MUSIC_LIBRARY.tracks["major-125"].loopSamples;
+
+/** A stem of the library (a name of the track `major-125`): a WAV file, mono, 16-bit, with each
+ * sample `value`. */
 function stem(name: string, value: number): { file: StemFile; bytes: Uint8Array<ArrayBuffer> } {
-  const samples = MUSIC_LIBRARY.loopSamples;
+  const samples = LOOP;
   const bytes = new Uint8Array(44 + samples * 2);
   const view = new DataView(bytes.buffer);
   const text = (at: number, s: string) => {
@@ -33,7 +37,12 @@ function stem(name: string, value: number): { file: StemFile; bytes: Uint8Array<
   return { file: { path: `${name}.wav`, bytes: bytes.length, sha256 }, bytes };
 }
 
-const STEMS = [stem("pulse-0", 1), stem("piano-0", 2), stem("pad-0", 3), stem("bass-0", 4)];
+const STEMS = [
+  stem("major-125-pulse-0", 1),
+  stem("major-125-piano-0", 2),
+  stem("major-125-pad-0", 3),
+  stem("major-125-bass-0", 4),
+];
 
 /** A host that answers each request only when the test calls `answer`, with `status`. */
 function heldHost(status: (url: string) => number) {
@@ -66,9 +75,7 @@ test("the build asks for all the stems of a bed at the same time, and gives them
   host.answer();
   const got = await loading;
   if (got._tag === "Left") throw new Error(got.left);
-  expect(got.right.map((samples) => [samples.length, samples[0]])).toEqual(
-    STEMS.map((_, i) => [MUSIC_LIBRARY.loopSamples, i + 1]),
-  );
+  expect(got.right.map((samples) => [samples.length, samples[0]])).toEqual(STEMS.map((_, i) => [LOOP, i + 1]));
   expect(counts).toEqual([1, 2, 3, 4]);
 });
 

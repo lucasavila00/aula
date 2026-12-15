@@ -273,7 +273,7 @@ Run `aula check` from the folder that the paths start from, such as the reposito
 
 ## Themes
 
-The theme is the house style of a video: what aula draws (`picture`), what the narrator speaks (`narration`), and the captions (`captions`) and the page (`page`) of the player. The content of a video (`id`, `title`, `storyboard`, `chapters`, `draft`, `music`) is not in it.
+The theme is the house style of a video: what aula draws (`picture`), what the narrator speaks (`narration`), the track of its music (`music`), and the captions (`captions`) and the page (`page`) of the player. The content of a video (`id`, `title`, `storyboard`, `chapters`, `draft`, `music`) is not in it.
 
 `m.theme` is the complete default theme. A kit exports a part of a theme (`m.ThemePart`: each group and each field is optional), and a video or a series gives a part as its `theme` (`AulaVideo({ theme })`, `AulaSeries({ theme })`, refer to [API](./api.md#a-series-aulaseries)). The theme of a video is `m.theme`, then the theme of the root's `aula.json` when a loader applies one, then the part of each series from the root down, then the part of the video: for each field, the nearest part that gives it wins. Three fields add up: the font files (`picture.fonts`; for one family, weight and style, the nearest file wins), the words of the lexicon (`narration.lexicon`; for one word, the nearest reading wins) and the rules (`ruleSet`; for one rule id, the nearest part's rule wins, and the rules keep the order in which their ids first appear).
 
@@ -385,6 +385,8 @@ An unknown group or field, or a value of the wrong kind, is an error at the call
 | `paragraphPauseSeconds` | 2.0 | The seconds from the last sound of a paragraph to the first sound of the next paragraph: 0 or more. |
 | `sentencePauseSeconds` | 1.0 | The seconds from the last sound of a sentence to the first sound of the next sentence of the paragraph: 0 or more. |
 | `lexicon` | no word | The readings of the words of the domain: refer to [Lexicon](#lexicon). |
+
+`music` has one field, `track`: the track of aula's music that the bed of the video plays, `"major-125"` (the default) or `"minor-94"` ([The music bed](./narration.md#the-music-bed)). The seed of `AulaVideo({ music })` picks the takes in it. A kit that wants a calmer sound gives `music: { track: "minor-94" }`. The track is fixed when the video is built: the player has no setting for it. A track that aula does not have is the error `track-unknown`.
 
 `captions` (`on`: `true`; `size`: `"medium"`, one of `"small"`, `"medium"` and `"large"`; `colors`: `"white-on-dark"` or `"yellow-on-dark"`, a short list of presets with good contrast) and `page` (`accent`: `{ light: "#0B57D0", dark: "#8AB4F8" }`, the brand colour of the site; `article`: `true`, the article page of the video, [A site](./web.md#a-site); `slides`: `true`, its slides page, [A site](./web.md#a-site)) are the defaults of the player. The player reads `captions`: each field is the video's value of a setting, which a viewer can change ([The settings](./web.md#the-settings)). The page takes `page.accent` in its mode, and the player box takes `picture.background` ([The colours of the page](./web.md#the-colours-of-the-page)). The exported MP4 uses none of them. Each colour of `page` is `"#RRGGBB"`, and needs a contrast of 4.5:1 on the page of its mode (white in the light mode, `#121417` in the dark mode) and on its chosen row: else the call that gives it is an error (`accent-contrast`). A light accent is for the dark mode, a dark accent for the light mode.
 

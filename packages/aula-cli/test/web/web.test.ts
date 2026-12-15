@@ -148,7 +148,7 @@ describe("aula web", () => {
 
       // The weight file and a stem of the pinned music library, from the asset cache, at
       // `/aula-assets/<sha256>/<file>`; no other path there.
-      const stem = MUSIC_LIBRARY.instruments[0]?.takes[0];
+      const stem = MUSIC_LIBRARY.tracks["major-125"].instruments[0]?.takes[0];
       if (!stem) throw new Error("no stem");
       const stemRes = await fetch(`${url}${assetUrl(LOCAL_ASSETS, stem)}`);
       expect(stemRes.status).toBe(200);

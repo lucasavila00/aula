@@ -115,6 +115,7 @@ function setup(options: {
     title: name,
     draft: false,
     music: name === "demo" && options.music ? { seed: options.music.seed } : false,
+    track: "major-125",
     narrator: "aula/aula",
     voice: "aula/aula",
     language: "en",
@@ -780,7 +781,7 @@ describe("the app's build", () => {
     });
     watch("demo");
     await Promise.all([built.idle(), settle()]);
-    const total = MUSIC_LIBRARY.instruments.length;
+    const total = MUSIC_LIBRARY.tracks["major-125"].instruments.length;
     const before = state("demo");
     expect(before.building).toBe(false);
     expect(before.stems).toEqual({ done: 0, total });
@@ -794,7 +795,7 @@ describe("the app's build", () => {
     // mixes of the other chapters.
     const loop = Int16Array.from({ length: 1000 }, (_, i) => ((i * 37) % 2000) - 1000);
     history.length = 0;
-    stems.resolve({ _tag: "Right", right: MUSIC_LIBRARY.instruments.map(() => loop) });
+    stems.resolve({ _tag: "Right", right: MUSIC_LIBRARY.tracks["major-125"].instruments.map(() => loop) });
     await settle();
     await built.idle();
     await settle();
@@ -822,7 +823,7 @@ describe("the app's build", () => {
     const { built, watch, state, events, drained } = setup({
       music: {
         seed: "my-video",
-        stems: Promise.resolve({ _tag: "Right", right: MUSIC_LIBRARY.instruments.map(() => loop) }),
+        stems: Promise.resolve({ _tag: "Right", right: MUSIC_LIBRARY.tracks["major-125"].instruments.map(() => loop) }),
       },
       rate: MUSIC_LIBRARY.sampleRate,
     });
@@ -835,7 +836,7 @@ describe("the app's build", () => {
     const states: BuildState[] = [];
     built.build.watch("demo", { changed: (changed) => states.push(changed) });
     await drained();
-    const total = MUSIC_LIBRARY.instruments.length;
+    const total = MUSIC_LIBRARY.tracks["major-125"].instruments.length;
     const loading = states.filter((changed) => changed.stems != null);
     expect(loading.length).toBeGreaterThan(0);
     expect(loading.map((changed) => changed.stems?.total)).toEqual(loading.map(() => total));

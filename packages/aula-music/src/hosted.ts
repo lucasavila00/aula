@@ -2,7 +2,7 @@
 // site bundles, and the stems of the music beds of its projects. `aula site --copy-assets` copies
 // them into the site (`SITE_ASSETS`).
 
-import { DEFAULT_VOICE, type Music, type NarrationLanguage, type Voice, voices } from "@beff/aula";
+import { DEFAULT_VOICE, type Music, type NarrationLanguage, type Track, type Voice, voices } from "@beff/aula";
 
 import { wrongArgument } from "aula-engine";
 import { assetPath, assetUrl, type PinnedFile, voiceFiles } from "aula-voice";
@@ -19,12 +19,13 @@ export const siteVoices = (bundled: BundledVoices): Voice[] =>
 
 /** The hosted files of `projects`, sorted by path, each one time: the files of aula-voice in the
  * language of each project, of each voice of `bundled`, and the stems of the bed of each project
- * with music. A voice that a project recommends (its theme's narrator) or uses and that the site
+ * with music (the 4 stems of its track that its seed picks). A voice that a project recommends (its theme's narrator) or uses and that the site
  * does not bundle throws: nothing adds it. Load the engine first (`pickBed`). */
 export function projectFiles(
   projects: readonly {
     readonly id: string;
     readonly music: Music;
+    readonly track: Track;
     readonly narrator: Voice;
     readonly voice: Voice;
     readonly language: NarrationLanguage;
@@ -52,7 +53,7 @@ export function projectFiles(
   }
   for (const project of projects) {
     if (project.music === false) continue;
-    for (const stem of pickBed(project.music.seed)) {
+    for (const stem of pickBed(project.track, project.music.seed)) {
       files.set(assetPath(stem), { ...stem, path: assetPath(stem), url: assetUrl(MUSIC_HOST, stem) });
     }
   }

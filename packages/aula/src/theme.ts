@@ -22,6 +22,17 @@ import { type Card, type Notice, noticeText, type Weight, weightNumber } from ".
 import type { Rule, RuleSet } from "./rules.ts";
 import type { FontFile } from "./video.ts";
 
+/** The tracks of aula's music (#1379): the ids of the tracks of the stem library (aula-ost), each
+ * with its own key, tempo and chords. A bed is one take of each instrument of one track. */
+export const TRACKS = ["minor-94", "major-125"] as const;
+
+/** A track of aula's music: `"minor-94"` (E minor, 93.75 BPM) or `"major-125"` (F major,
+ * 125 BPM). */
+export type Track = (typeof TRACKS)[number];
+
+/** The track of a theme that gives none. */
+export const DEFAULT_TRACK: Track = "major-125";
+
 /** A mode of the page (#1214): light or dark. */
 export type Mode = "light" | "dark";
 
@@ -144,6 +155,12 @@ export interface Theme {
   };
   /** The captions of the player: the default of each caption setting of a viewer. */
   captions: Captions;
+  /** The music bed of the video (#1379), when the video has music (`AulaVideo({ music })`). */
+  music: {
+    /** The track of the bed: one of `TRACKS`. The seed of the video picks the takes of the
+     * track. The track is fixed when the video is built: the player has no setting for it. */
+    track: Track;
+  };
   /** The page of the player. */
   page: {
     /** The brand colour of the site, "#RRGGBB" in each mode: the selected tab, the chosen row, the
@@ -174,8 +191,8 @@ export type ThemePart = {
 };
 
 /** The default theme: the mode of the viewer, light text on a dark frame with an amber accent,
- * the house font, the default card, the voice `"aula/aula"`, and the captions on,
- * white on dark. */
+ * the house font, the default card, the voice `"aula/aula"`, the captions on, white on dark, and
+ * the music track `"major-125"`. */
 export const theme: Theme = {
   mode: "viewer",
   ruleSet: [],
@@ -206,6 +223,7 @@ export const theme: Theme = {
     lexicon: {},
   },
   captions: { on: true, size: "medium", colors: "white-on-dark" },
+  music: { track: DEFAULT_TRACK },
   page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
 };
 
@@ -373,6 +391,21 @@ const narrator: FieldCheck = (at, value, call) => {
   );
 };
 
+const track: FieldCheck = (at, value, call) => {
+  if ((TRACKS as readonly unknown[]).includes(value)) return;
+  throw new AulaError(
+    {
+      severity: "error",
+      code: "track-unknown",
+      message: `${at}: ${JSON.stringify(value)} is not a track of aula's music`,
+      hint: `give one of the tracks: ${TRACKS.map((t) => JSON.stringify(t)).join(", ")}; or leave it out for "${DEFAULT_TRACK}"`,
+      stack: [],
+      related: [],
+    },
+    call,
+  );
+};
+
 const pause: FieldCheck = (at, value, call) => {
   if (typeof value === "number" && Number.isFinite(value) && value >= 0) return;
   throw new AulaError(
@@ -430,6 +463,7 @@ const checks = (mode: unknown): { readonly [G in Group]: { readonly [F in keyof 
     size: oneOf(["small", "medium", "large"]),
     colors: oneOf(["white-on-dark", "yellow-on-dark"]),
   },
+  music: { track },
   page: { accent: pageColor(mode), article: oneOf([true, false]), slides: oneOf([true, false]) },
 });
 

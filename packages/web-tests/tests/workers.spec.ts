@@ -110,7 +110,7 @@ test("the page keeps aula-voice's weight file and the stems in Cache Storage, an
     );
   await expect
     .poll(async () => (await keptStems()).length, { timeout: 120_000 })
-    .toBe(MUSIC_LIBRARY.instruments.length);
+    .toBe(MUSIC_LIBRARY.tracks["major-125"].instruments.length);
   expect(stems.toSorted()).toEqual((await keptStems()).toSorted());
   // The later visit speaks, so that it can play: a video plays only when all the stems of its bed
   // are loaded (ADR 06).
@@ -121,6 +121,6 @@ test("the page keeps aula-voice's weight file and the stems in Cache Storage, an
   await press(later.locator("main button.play"));
   await expect(later.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 120_000 });
   expect(asked).toEqual([weights]);
-  expect(stems).toHaveLength(MUSIC_LIBRARY.instruments.length);
+  expect(stems).toHaveLength(MUSIC_LIBRARY.tracks["major-125"].instruments.length);
   await expect(later.getByRole("alert")).toHaveCount(0);
 });

@@ -48,7 +48,7 @@ test("the series hook of each rule runs one time with the facts of every video",
       {
         id: "a",
         place: { file: "index.ts", line: 1, col: 1 },
-        music: { seed: "video-22", bed: bedName(pickBed("video-22")) },
+        music: { seed: "video-22", bed: bedName("major-125", pickBed("major-125", "video-22")) },
       },
       { id: "b", place: { file: "index.ts", line: 1, col: 1 }, music: undefined },
       { id: "c", place: { file: "index.ts", line: 1, col: 1 }, music: undefined },
