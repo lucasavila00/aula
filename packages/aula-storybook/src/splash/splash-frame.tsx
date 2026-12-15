@@ -1,8 +1,6 @@
 // One frozen state of the loading splash: the markup that the build writes into the page
 // (`splashMarkup`), painted by the code that paints it in the page (`paintSplash`, `endSplash`),
 // with no load, no timer and no network.
-import { useLayoutEffect, useRef } from "react";
-
 import MARK from "@beff/aula-core/mark.svg?raw";
 import { uiStrings } from "@beff/aula-video";
 
@@ -17,9 +15,9 @@ export interface SplashFrameProps {
 }
 
 export function SplashFrame({ language, state }: SplashFrameProps) {
-  const root = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const element = root.current;
+  // A plain ref callback (#1554): React calls it on each render of the frame, and it paints the
+  // frame again from nothing.
+  const paint = (element: HTMLDivElement | null | undefined): void => {
     if (!element) return;
     const strings = uiStrings(language);
     element.innerHTML = splashMarkup(language, MARK);
@@ -38,6 +36,6 @@ export function SplashFrame({ language, state }: SplashFrameProps) {
     if (state !== "start") element.setAttribute("data-live", "");
     paintSplash(element, SPLASH_STATES[state], strings);
     if (state === "done") endSplash(element);
-  }, [language, state]);
-  return <div id="splash" ref={root} />;
+  };
+  return <div id="splash" ref={paint} />;
 }

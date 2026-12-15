@@ -116,7 +116,7 @@ export default AulaChapter({
     // Above the gap in the green audio, where no plug and no tick stands.
     const gap = m.Line([SAYS[1].x0, LINE_Y + 0.4], [SAYS[1].x0 + LONGER - 0.05, LINE_Y + 0.4]);
     const bracket = m.Brace(gap, m.UP).setColor(ERROR);
-    const waitName = label("wait", ERROR, 20).nextTo(bracket, m.UP, { buff: 0.06 });
+    const waitName = label("wait", ERROR).nextTo(bracket, m.UP, { buff: 0.06 });
     const lanes = [lane(LANE_Y + LANE_GAP), lane(LANE_Y), lane(LANE_Y - LANE_GAP)] as const;
     const [top, mid, bottom] = lanes;
     const laneGroup = (l: (typeof lanes)[number]): m.Mobject => m.VGroup(l.renderer.group, l.png.group, ...l.frames);

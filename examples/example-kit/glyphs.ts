@@ -18,7 +18,7 @@ const FIGURE: FigureOptions = {
   color: VIOLET,
   scale: 1.0,
   label: null,
-  size: 17.0,
+  size: 28.0,
   fill: 0.85,
 };
 

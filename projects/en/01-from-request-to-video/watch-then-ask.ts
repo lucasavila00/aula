@@ -13,7 +13,9 @@ const SKILL = "packages/aula-method/skills/aula-video/SKILL.md";
 const NARRATION = "docs/agents/narration.md";
 
 /** The lane under the chain, above the browser, where the agent and the request travel. */
-const LANE_Y = 1.17;
+const LANE_Y = 1.02;
+/** The height of the chain at the top: its lifted checks stay under the docked heading. */
+const TOP_Y = 1.9;
 /** The height of the person and the agent. */
 const ACTORS_Y = -0.5;
 const PERSON_X = -6.0;
@@ -30,14 +32,14 @@ export default AulaChapter({
     "the chain of four tiles at the top and the browser window below it: a change request travels back along the chain to the tile that it rejects, and the tiles after it fill again.",
   camera: "breathe",
   timeline: () => {
-    const top = chain({ center: [0, 2.15], scale: 0.7, made: 4, lifted: 4 });
+    const top = chain({ center: [0, TOP_Y], scale: 0.65, made: 4, lifted: 4 });
     const [, , storyboard, animation] = top.tiles;
     const [, , check2, check3] = top.checks;
     if (storyboard == null || animation == null || check2 == null || check3 == null) throw new Error("four tiles");
     const user = person([PERSON_X, ACTORS_Y], 1.2);
     const helper = agent([AGENT_X, ACTORS_Y], 0.6);
     const link = m.Line([AGENT_X - 0.55, ACTORS_Y], [AGENT_X - 0.95, ACTORS_Y]).setStroke(GREY, { width: 5 });
-    const win = browser([1.2, -0.5], 3.2);
+    const win = browser([1.2, -0.65], 3.2);
     const [wx0, wy] = win.bar.getStart();
     const [wx1] = win.bar.getEnd();
     /** The play bar from fraction `a` to fraction `b`, in a color. */
@@ -55,7 +57,7 @@ export default AulaChapter({
       .RoundedRectangle({ width: 0.45, height: 0.58, cornerRadius: 0.06 })
       .setStroke(GREY, { width: 3 })
       .setFill(GREY, { opacity: 0.3 })
-      .moveTo([END_X, 2.15]);
+      .moveTo([END_X, TOP_Y]);
     // The recap: the chain on the left half, the time line on the right half.
     const left = chain({ center: [-2.75, 0.9], scale: 0.65 });
     const clock = chapterTimeLine(2.4, 6.4, 0.9, {
@@ -109,7 +111,7 @@ export default AulaChapter({
       say`A request for a change goes back to the latest asset that is wrong.`,
       show`the teal line of words leaves the agent and runs along the chain from the right, and stops at the Storyboard tile``60%`(
         (s) => {
-          const path: m.Point[] = [[AGENT_X, LANE_Y], [END_X, LANE_Y], [END_X, 2.15], storyboard.center];
+          const path: m.Point[] = [[AGENT_X, LANE_Y], [END_X, LANE_Y], [END_X, TOP_Y], storyboard.center];
           for (const p of path) s.play(words.animate.moveTo(p), { rateFunc: m.linear });
           s.play(m.FadeOut(words));
         },

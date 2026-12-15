@@ -36,7 +36,6 @@ export default AulaChapter({
       headers: false,
       equityStyle: "hidden",
       shortfallName: "hole",
-      labelSize: 22,
     });
     const [left, right] = [sheet.x("a"), sheet.x("l")];
     const [colW, base] = [sheet.colW(), sheet.base()];
@@ -91,7 +90,7 @@ export default AulaChapter({
             .VGroup(...[0, 1, 2].map(() => kit.figure({ color: kit.LIAB, scale: 1.1 })))
             .arrange(m.DOWN, { buff: 0.45 })
             .moveTo([right + 3.4, base + 1.6]);
-          custLabel = m.Text("customers", { fontSize: 19, color: kit.LIAB }).nextTo(customers, m.RIGHT, { buff: 0.25 });
+          custLabel = m.Text("customers", { fontSize: 28, color: kit.LIAB }).nextTo(customers, m.RIGHT, { buff: 0.25 });
           s.play(reveal(sheet.block("deposits").submobjects[2]));
           ties = m.VGroup(
             ...customers.submobjects.map((item) =>
@@ -125,7 +124,7 @@ export default AulaChapter({
       show`a +15 chunk leaves a customer figure and travels to the bank``25%`((s) => {
         const first = customers.submobjects[0];
         plus = kit
-          .chip(15 * UNIT, kit.CASH, { width: 0.9, label: "+15", size: 20, opacity: 0.4 })
+          .chip(15 * UNIT, kit.CASH, { width: 0.9, label: "+15", size: 28, opacity: 0.4 })
           .moveTo(first.getCenter());
         const aboveCash: m.Point = [left, sheet.top("a") + 0.6];
         s.play(kit.travel(plus, [first.getCenter(), [right, sheet.top("l") + 0.9], aboveCash]));
@@ -168,7 +167,7 @@ export default AulaChapter({
           depY = (d0 + d1) / 2;
           fund = kit.pipe([5.9, depY], [right + w, depY], kit.LIAB, 16, 0.3);
           fundLabel = m
-            .Text("funding", { fontSize: 19, color: kit.LIAB })
+            .Text("funding", { fontSize: 28, color: kit.LIAB })
             .nextTo(fund, m.DOWN, { buff: 0.15 })
             .alignTo(fund, m.RIGHT);
           inflow = kit.Stream([fund.getStart(), fund.getEnd()], kit.LIAB, { dots: 7, period: 1.4 });
@@ -203,9 +202,8 @@ export default AulaChapter({
           interestLine = kit.flowPipe(back, kit.EQUITY, 4, 0.35);
           interest = kit.Stream(back, kit.EQUITY, { dots: 6, radius: 0.11, period: 1.2 });
           intLabel = m
-            .Text("interest", { fontSize: 19, color: kit.EQUITY })
-            .nextTo(interestLine, m.UP, { buff: 0.12 })
-            .shift(m.mul(m.RIGHT, 0.8));
+            .Text("interest", { fontSize: 28, color: kit.EQUITY })
+            .nextTo([payX, (cashTop + 0.75 + depY) / 2], m.RIGHT, { buff: 0.2 });
           s.play(
             m.FadeIn(interestLine),
             m.FadeIn(intLabel),
@@ -226,7 +224,7 @@ export default AulaChapter({
             .VGroup(...[0, 1, 2, 3].map(() => kit.chip(12 * UNIT, kit.CASH, { width: 0.6 })))
             .arrange(m.RIGHT, { buff: 0.2 })
             .moveTo([right + 2.6, qY]);
-          due = m.Text("payments due", { fontSize: 19, color: kit.CASH }).nextTo(queue, m.UP, { buff: 0.15 });
+          due = m.Text("payments due", { fontSize: 28, color: kit.CASH }).nextTo(queue, m.UP, { buff: 0.15 });
           queue.shift(m.mul(m.RIGHT, 5));
           s.play(
             m.FadeOut(fund),
@@ -341,13 +339,13 @@ export default AulaChapter({
           const inPipe = kit.flowPipe(inPath, kit.CASH, 10, 0.25);
           const outPipe = kit.flowPipe(outPath, kit.CASH, 10, 0.25);
           const inLabel = m
-            .Text("new deposits", { fontSize: 19, color: kit.CASH })
+            .Text("new deposits", { fontSize: 28, color: kit.CASH })
             .nextTo(inPath[0], m.UP, { buff: 0.15 })
             .shift(m.mul(m.LEFT, 0.9));
           const outLabel = m
-            .Text("payments", { fontSize: 19, color: kit.CASH })
+            .Text("payments", { fontSize: 28, color: kit.CASH })
             .nextTo(outPath[2], m.UP, { buff: 0.15 })
-            .shift(m.mul(m.RIGHT, 0.6));
+            .shift(m.mul(m.RIGHT, 0.9));
           const opts = { dots: 8 };
           const inStream = kit.Stream(inPath, kit.CASH, opts);
           const outStream = kit.Stream(outPath, kit.CASH, opts);

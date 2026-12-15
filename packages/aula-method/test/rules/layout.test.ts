@@ -52,7 +52,7 @@ const shown = (objects: () => m.Mobject[], options?: Parameters<typeof findings>
 const label = (text: string, fontSize: number): m.Mobject => m.Text(text, { fontSize });
 
 test("a clean frame has no finding", () => {
-  expect(shown(() => [m.Rectangle({ width: 9, height: 4 }), label("label", 21)])).toEqual([]);
+  expect(shown(() => [m.Rectangle({ width: 9, height: 4 }), label("label", 28)])).toEqual([]);
 });
 
 test("a tiny text and a text out of the safe area", () => {
@@ -60,13 +60,13 @@ test("a tiny text and a text out of the safe area", () => {
     shown(() => [
       m.Rectangle({ width: 9, height: 4 }),
       label("tiny", 10).moveTo([0, -1]),
-      label("edge", 21).moveTo([7, -1.5]),
+      label("edge", 28).moveTo([7, -1.5]),
     ]),
   ).toEqual(['warning layout-tiny: tiny text (10): "tiny"', 'warning layout-frame: out of the safe area: "edge"']);
 });
 
 test("a missing glyph is an error; the phonetic letters of the house font are not", () => {
-  expect(shown(() => [label("ʃˈɛlf ə→", 21).moveTo([0, 1]), label("ok 日本", 21).moveTo([0, -1])])).toEqual([
+  expect(shown(() => [label("ʃˈɛlf ə→", 28).moveTo([0, 1]), label("ok 日本", 28).moveTo([0, -1])])).toEqual([
     'error layout-glyph: no glyph for "日本" (a box is drawn): "ok 日本"',
   ]);
 });
@@ -75,10 +75,10 @@ test("two texts that overlap, and an arrow that crosses a text", () => {
   expect(
     shown(() => [
       m.Rectangle({ width: 9, height: 4 }),
-      label("cash", 21).moveTo([0, 1]),
-      label("debt", 21).moveTo([0.1, 1.05]),
+      label("cash", 28).moveTo([0, 1]),
+      label("debt", 28).moveTo([0.1, 1.05]),
       m.Arrow([-3, -1], [3, -1]),
-      label("bonds", 21).moveTo([0, -1]),
+      label("bonds", 28).moveTo([0, -1]),
     ]),
   ).toEqual([
     'warning layout-arrow: arrow crosses text: "bonds"',
@@ -87,9 +87,9 @@ test("two texts that overlap, and an arrow that crosses a text", () => {
 });
 
 const box = () => m.Rectangle({ width: 3.2, height: 2.2 }).setFill(m.WHITE, { opacity: 0.45 }).moveTo([0, 0.6]);
-const caption = (y: number) => label("601 bins · 20 Hz apart · 0–12 kHz", 16).moveTo([0, y]);
+const caption = (y: number) => label("601 bins · 20 Hz apart · 0–12 kHz", 28).moveTo([0, y]);
 const touching = () => {
-  const t = label("touch", 16);
+  const t = label("touch", 28);
   return t.moveTo([0, -0.5 - t.height / 2]);
 };
 
@@ -119,11 +119,11 @@ test("a label in the empty space of a code line does not overlap it; a label on 
   );
 });
 
-const dark = () => m.Text("dark", { fontSize: 21, color: m.BLACK });
+const dark = () => m.Text("dark", { fontSize: 28, color: m.BLACK });
 
 test("the contrast of a text on its backdrop", () => {
   expect(shown(() => [dark()])).toEqual(['warning layout-contrast: low contrast: "dark" has 1.0:1 on its background']);
-  expect(shown(() => [label("pale", 21).setOpacity(0.3)])).toEqual([
+  expect(shown(() => [label("pale", 28).setOpacity(0.3)])).toEqual([
     'warning layout-contrast: low contrast: "pale" has 2.5:1 on its background',
   ]);
   // Dark on a covering white box is 21:1; the same box at fill opacity 0.2 is not enough.
@@ -141,7 +141,7 @@ test("a text whose box leaves is checked again", () => {
   expect(
     findings((s) => {
       const white = m.Rectangle({ width: 4, height: 2 }).setFill(m.WHITE, { opacity: 1 });
-      s.play(m.FadeIn(white), m.FadeIn(m.Text("dark", { fontSize: 21, color: m.BLACK })));
+      s.play(m.FadeIn(white), m.FadeIn(m.Text("dark", { fontSize: 28, color: m.BLACK })));
       s.play(m.FadeOut(white));
     }, {}),
   ).toEqual(['warning layout-contrast: low contrast: "dark" has 1.0:1 on its background']);
@@ -150,7 +150,7 @@ test("a text whose box leaves is checked again", () => {
 test("a text that leaves in the move that shows it", () => {
   expect(
     findings((s) => {
-      const note = label("cash", 21);
+      const note = label("cash", 28);
       s.play(m.FadeIn(note));
       s.play(m.FadeOut(note));
     }, {}),
@@ -158,7 +158,7 @@ test("a text that leaves in the move that shows it", () => {
   // The text is quoted as written, with its spaces (#1400).
   expect(
     findings((s) => {
-      const note = label("cash note", 21);
+      const note = label("cash note", 28);
       s.play(m.FadeIn(note));
       s.play(m.FadeOut(note));
     }, {}),
@@ -167,13 +167,13 @@ test("a text that leaves in the move that shows it", () => {
 
 test("a finding quotes a text as written, with its spaces (#1400)", () => {
   const written = "rows never change; old rows stay";
-  expect(shown(() => [label(written, 21).moveTo([0, -2.5])])).toContain(
+  expect(shown(() => [label(written, 28).moveTo([0, -2.5])])).toContain(
     `warning caption-overlap: in the caption band: "${written}"`,
   );
-  expect(shown(() => [m.Text(written, { fontSize: 21, color: m.BLACK })])).toContain(
+  expect(shown(() => [m.Text(written, { fontSize: 28, color: m.BLACK })])).toContain(
     `warning layout-contrast: low contrast: "${written}" has 1.0:1 on its background`,
   );
-  expect(shown(() => [box(), label(written, 16).moveTo([0, -0.55])])).toContain(
+  expect(shown(() => [box(), label(written, 28).moveTo([0, -0.55])])).toContain(
     `warning layout-shape: text overlaps shape: "${written}"`,
   );
 });
@@ -181,7 +181,7 @@ test("a finding quotes a text as written, with its spaces (#1400)", () => {
 test("two animations of one play that change one object; two members of one group are not one object", () => {
   expect(
     findings((s) => {
-      const text = label("label", 21);
+      const text = label("label", 28);
       const group = m.VGroup(m.Rectangle({ width: 2, height: 1 }), text);
       s.add(group);
       s.play(group.animate.scale(0.5), text.animate.setColor(m.WHITE));
@@ -200,7 +200,7 @@ const safeRight = m.FRAME_WIDTH / 2 - 0.27;
 
 /** A label whose right edge is `past` units past the right edge of the safe area, at height `y`. */
 function atEdge(past: number, y: number): m.Mobject {
-  const t = label("edge", 24);
+  const t = label("edge", 28);
   return t.moveTo([safeRight + past - t.width / 2, y]);
 }
 
@@ -217,7 +217,7 @@ test("content out of the safe area is a finding in every camera mode, and the mo
 });
 
 const at = (bottom: number) => {
-  const t = label("note", 24);
+  const t = label("note", 28);
   return t.moveTo([0, bottom + t.height / 2]);
 };
 
@@ -229,7 +229,7 @@ test("a text in the caption band; a shape there is no finding (#1356)", () => {
   expect(shown(() => [atEdge(0.02, -2.5)])).toEqual(['warning layout-frame: out of the safe area: "edge"']);
 });
 
-const low = () => label("too low", 20).moveTo([3, -3.6]);
+const low = () => label("too low", 28).moveTo([3, -3.6]);
 
 test("content in the notice band, or nearer to it than the margin, is notice-overlap and not also caption-overlap", () => {
   const notice = { notice: "Confidential — do not share" };
@@ -239,8 +239,8 @@ test("content in the notice band, or nearer to it than the margin, is notice-ove
   expect(
     shown(
       () => [
-        label("example values", 20).toEdge(m.DOWN, { buff: 0.3 }),
-        label("schematic", 20).toCorner(m.DR, { buff: 0.3 }),
+        label("example values", 28).toEdge(m.DOWN, { buff: 0.3 }),
+        label("schematic", 28).toCorner(m.DR, { buff: 0.3 }),
       ],
       {
         picture: notice,
@@ -253,7 +253,7 @@ test("content in the notice band, or nearer to it than the margin, is notice-ove
 });
 
 const over: m.Card = (s) => {
-  s.play(m.FadeIn(m.Text("over the notice", { fontSize: 16 }).toEdge(m.LEFT, { buff: 0.35 }).setY(-3.8)));
+  s.play(m.FadeIn(m.Text("over the notice", { fontSize: 28 }).toEdge(m.LEFT, { buff: 0.35 }).setY(-3.8)));
 };
 
 test("a text over the notice of a card is an overlap that names it", () => {
@@ -263,5 +263,5 @@ test("a text over the notice of a card is an overlap that names it", () => {
 });
 
 test("a video whose theme has no rule has no finding of the layout", () => {
-  expect(shown(() => [label("tiny", 10), label("ok 日本", 21).moveTo([7, 0])], { ruleSet: [] })).toEqual([]);
+  expect(shown(() => [label("tiny", 10), label("ok 日本", 28).moveTo([7, 0])], { ruleSet: [] })).toEqual([]);
 });

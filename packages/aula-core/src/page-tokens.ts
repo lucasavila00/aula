@@ -34,11 +34,19 @@ export const PAGE_TOKENS = {
   },
 } as const;
 
+/** The declarations of `PAGE_TOKENS[mode]`, for one rule. */
+const declarations = (mode: keyof typeof PAGE_TOKENS): string =>
+  Object.entries(PAGE_TOKENS[mode])
+    .map(([token, colour]) => `${token}:${colour}`)
+    .join(";");
+
 /** `PAGE_TOKENS[mode]` as the rules of `:root` (light) or of `:root[data-mode="dark"]`. */
 const tokenRule = (mode: keyof typeof PAGE_TOKENS): string =>
-  `:root${mode === "dark" ? '[data-mode="dark"]' : ""}{${Object.entries(PAGE_TOKENS[mode])
-    .map(([token, colour]) => `${token}:${colour}`)
-    .join(";")}}`;
+  `:root${mode === "dark" ? '[data-mode="dark"]' : ""}{${declarations(mode)}}`;
 
 /** The page tokens as CSS, for a `<style>` in the head (before the splash's, in the player). */
 export const PAGE_STYLE = `${tokenRule("light")}\n${tokenRule("dark")}`;
+
+/** The page tokens as CSS for a page with no mode switch (the homepage, #1533): the mode is the
+ * one of the system (`prefers-color-scheme`), not `data-mode`. */
+export const PAGE_STYLE_MEDIA = `:root{color-scheme:light dark;${declarations("light")}}\n@media (prefers-color-scheme:dark){:root{${declarations("dark")}}}`;

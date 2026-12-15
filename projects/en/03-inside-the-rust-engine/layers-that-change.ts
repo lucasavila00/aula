@@ -77,7 +77,7 @@ export default AulaChapter({
         .moveTo([col(i), STRIP_Y]),
     );
     const frames = Array.from({ length: 8 }, (_, i) => (i === 0 ? null : contents(i, first(i))));
-    const names = LANE_NAMES.map((n, k) => label(n, INK, 18).moveTo([-6.1, LANES[k] ?? 0]));
+    const names = LANE_NAMES.map((n, k) => label(n, INK).moveTo([-6.1, LANES[k] ?? 0]));
     const lines = LANES.map((y) => m.Line([col(0) - 0.6, y], [col(7) + 0.6, y]).setStroke(FAINT, { width: 2 }));
     const boxDots = [dot(0, 1), dot(0, 3)];
     const letterDots = [1, 2, 3, 4].map((k) => dot(k, 1));
@@ -123,8 +123,8 @@ export default AulaChapter({
         [-2.3, -1.35],
       ])
       .setStroke(GREY, { width: 2.5 });
-    const pathName = label("path", INK, 18).moveTo([-1.1, -1.78]);
-    const fillName = label("fill", INK, 18).moveTo([1.1, -1.78]);
+    const pathName = label("path", INK).moveTo([-1.1, -1.78]);
+    const fillName = label("fill", INK).moveTo([1.1, -1.78]);
 
     return [
       paragraph`the recorder is the frame sink: on every frame it reads each leaf and keeps its look only when it changes.`(

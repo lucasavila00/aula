@@ -1,7 +1,5 @@
 // The player's markup (`markup` of aula-app's src/markup.ts) with no video: its control bar, with
 // aula's mark at its right (#1532), in the language of a root. No load, no timer, no network.
-import { useLayoutEffect, useRef } from "react";
-
 import { uiStrings } from "@beff/aula-video";
 
 import { markup } from "../../../aula-app/src/markup.ts";
@@ -12,9 +10,10 @@ export interface PlayerFrameProps {
 }
 
 export function PlayerFrame({ language }: PlayerFrameProps) {
-  const root = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (root.current) root.current.innerHTML = markup(uiStrings(language));
-  }, [language]);
-  return <div ref={root} />;
+  // A plain ref callback (#1554): React calls it on each render of the frame, and it writes the
+  // markup again from nothing.
+  const paint = (element: HTMLDivElement | null | undefined): void => {
+    if (element) element.innerHTML = markup(uiStrings(language));
+  };
+  return <div ref={paint} />;
 }

@@ -17,8 +17,8 @@ import type { Slides } from "./slides.ts";
 import type { Stills } from "./stills.ts";
 import type { FocusTarget, UiEvent, UiState } from "./ui/state.ts";
 
-/** The targets of the focus that are in the side column: React moves the focus there after it
- * shows the new state. */
+/** The targets of the focus that are in the side column: the shell moves the focus there after
+ * React shows the new state (`focusSide` of view.ts). */
 export type SideFocus = Extract<FocusTarget, "playlist" | "current video" | `tab:${string}`>;
 
 /** True when the focus target `target` is in the side column. */
@@ -53,8 +53,6 @@ export interface SideState {
   current: { chapter: number; block: number; word: number };
   /** The chapter that the loading indicator waits for: its row has a ring. Null: none. */
   busy: number | null | undefined;
-  /** The last request to move the focus into the side column: a new `id` is a new request. */
-  focus: { target: SideFocus; id: number } | null | undefined;
 }
 
 export const SIDE_START: SideState = {
@@ -69,7 +67,6 @@ export const SIDE_START: SideState = {
   notice: null,
   current: { chapter: -1, block: -1, word: -1 },
   busy: null,
-  focus: null,
 };
 
 /** All the caption blocks of `transcript`, in order: a block of a chapter with no times is null.
@@ -101,9 +98,6 @@ export interface Shell {
   /** The voice that speaks the video, for the build tag of the Info dialog: null before its
    * first build. */
   playingVoice: Readable<Voice | null | undefined>;
-  /** The last request to move the focus in the player (a menu item, the current voice of its
-   * dialog, the context menu, or the settings button): a new `id` is a new request. */
-  playerFocus: Readable<{ target: FocusTarget; id: number } | null | undefined>;
   side: Readable<SideState>;
   /** The UI state of the controls (src/ui/): the one store of it, which the island writes. The side
    * column reads the tab, the playlist box and the number of videos; the settings menu and its

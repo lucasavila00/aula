@@ -7,15 +7,16 @@
 // component selects the fields that it shows (`useSelector`).
 //
 // In the player, the panel is the one box with its own scroll. It scrolls itself (never the page)
-// to keep the current chapter, block or video in view. The list of the article is a part of the
-// page, but in the two columns of the wide layout (`ArticleChapters`). Each element has its look in Tailwind classes, from the
-// tokens of the page (`@theme` of app.css); the class names without a utility (`side`, `row`,
-// `playlist`…) name the parts for the tests.
+// to keep the current chapter, block or video in view (`useReveal` of dom-effects.ts). The list of
+// the article is a part of the page, but in the two columns of the wide layout (`ArticleChapters`).
+// Each element has its look in Tailwind classes, from the tokens of the page (`@theme` of
+// app.css); the class names without a utility (`side`, `row`, `playlist`…) name the parts for the
+// tests.
 
 import { Link, useMatches, useRouter, useRouterState } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
-import { Fragment, type KeyboardEvent, type ReactNode, type Ref, useLayoutEffect, useRef } from "react";
+import { Fragment, type KeyboardEvent, type ReactNode, type Ref, useRef } from "react";
 
 import {
   chapterLabel,
@@ -30,23 +31,14 @@ import {
   VIEWS,
 } from "@beff/aula-video";
 
-import type { Shell, SideFocus } from "../shell.ts";
+import type { Shell } from "../shell.ts";
 import type { Transcribed } from "../player.ts";
 import { clock } from "../timeline.ts";
 import { diagnosticText } from "../build/protocol.ts";
 import { isTabKey, type ListPanel, TABS } from "../ui/state.ts";
 import { useShell } from "./context.ts";
+import { useReveal } from "./dom-effects.ts";
 import type { ViewData } from "./router.ts";
-
-/** Scrolls `box` (a panel or the list of the playlist box: a box with its own scroll) to show
- * `row`. The page never scrolls for it. A box that does not show does not scroll. */
-function reveal(box: HTMLElement | null | undefined, row: HTMLElement | null | undefined): void {
-  if (!row || !box || box.scrollHeight <= box.clientHeight) return;
-  const shown = box.getBoundingClientRect();
-  const at = row.getBoundingClientRect();
-  if (at.top < shown.top) box.scrollTop -= shown.top - at.top;
-  else if (at.bottom > shown.bottom) box.scrollTop += at.bottom - shown.bottom;
-}
 
 /** The view of the URL, its video and its data: the route that matches last has them (router.ts). */
 function shownView(leaf: { params: object; loaderData?: ViewData | undefined | null } | undefined | null): {
@@ -275,19 +267,7 @@ function ViewSwitch(props: { video: Video }) {
 
 /** The playlist box (#1260): its header opens and closes the list of videos, in the box, under it,
  * with its own scroll. A list of one video has no box. */
-function Playlist({
-  view,
-  meta,
-  headerRef,
-  listRef,
-  currentRef,
-}: {
-  view: ViewName;
-  meta: string;
-  headerRef: Ref<HTMLButtonElement>;
-  listRef: { current: HTMLElement | null | undefined };
-  currentRef: { current: HTMLElement | null | undefined };
-}) {
+function Playlist({ view, meta }: { view: ViewName; meta: string }) {
   const shell = useShell();
   const { site, videos, chosen } = useSelector(
     shell.side,
@@ -299,10 +279,10 @@ function Playlist({
     (ui) => ({ playlist: ui.playlist, manyVideos: ui.manyVideos }),
     { compare: shallow },
   );
+  const listRef = useRef<HTMLElement>(null);
+  const currentRef = useRef<HTMLElement>(null);
   // The list opens on the current video.
-  useLayoutEffect(() => {
-    if (playlist) reveal(listRef.current, currentRef.current);
-  }, [playlist, listRef, currentRef]);
+  useReveal(listRef, currentRef, playlist);
   const listed = videos ?? [];
   return (
     <div
@@ -311,7 +291,6 @@ function Playlist({
     >
       <button
         type="button"
-        ref={headerRef}
         className="series group flex min-h-control w-full cursor-pointer items-center gap-aula-2 px-aula-3 py-aula-2 text-left text-page-fg focus-visible:-outline-offset-2 hover:bg-page-hover"
         aria-expanded={playlist}
         aria-controls="panel-videos"
@@ -330,9 +309,7 @@ function Playlist({
         </svg>
       </button>
       <section
-        ref={(element) => {
-          listRef.current = element;
-        }}
+        ref={listRef}
         className="playlist-list max-h-(--aula-playlist-height) overflow-y-auto overscroll-contain border-t border-page-line py-aula-1 focus-visible:-outline-offset-2"
         id="panel-videos"
         aria-label={shell.strings.side.videos}
@@ -508,9 +485,7 @@ function Transcript(props: { hidden: boolean }) {
   );
   // The panel follows the block at the position, and shows it at once when its tab is selected.
   const { hidden } = props;
-  useLayoutEffect(() => {
-    if (!hidden && block >= 0) reveal(panel.current, cue.current);
-  }, [block, hidden]);
+  useReveal(panel, cue, hidden || block < 0 ? null : block);
   const keys = chapterKeys(transcript);
   const starts = blockStarts(transcript);
   return (
@@ -547,17 +522,15 @@ const tabNames = (strings: Shell["strings"]): Record<ListPanel, string> => ({
 });
 
 /** The tab list of the video (the WAI-ARIA tabs pattern, with automatic activation) and the panel
- * of each tab: Chapters and Transcript. `tabRefs` gets the button of each tab. */
-function Tabs({ tabRefs }: { tabRefs: Record<ListPanel, Ref<HTMLButtonElement>> }) {
+ * of each tab: Chapters and Transcript. */
+function Tabs() {
   const shell = useShell();
   const tab = useSelector(shell.ui, (ui) => ui.tab);
   const chapter = useSelector(shell.side, (side) => side.current.chapter);
   const chapters = useRef<HTMLDivElement>(null);
   const row = useRef<HTMLButtonElement>(null);
   // The panel follows the chapter at the position, and shows it at once when its tab is selected.
-  useLayoutEffect(() => {
-    if (tab === "chapters" && chapter >= 0) reveal(chapters.current, row.current);
-  }, [chapter, tab]);
+  useReveal(chapters, row, tab !== "chapters" || chapter < 0 ? null : chapter);
   const key = (event: KeyboardEvent, at: ListPanel): void => {
     const { key: pressed } = event;
     if (!isTabKey(pressed)) return;
@@ -575,7 +548,6 @@ function Tabs({ tabRefs }: { tabRefs: Record<ListPanel, Ref<HTMLButtonElement>> 
         {TABS.map((id) => (
           <button
             key={id}
-            ref={tabRefs[id]}
             type="button"
             role="tab"
             id={`tab-${id}`}
@@ -700,12 +672,11 @@ function Errors() {
 /** The side column of the view of the URL. */
 export function Side() {
   const shell = useShell();
-  const { videos, chosen, focus, chapters, notice } = useSelector(
+  const { videos, chosen, chapters, notice } = useSelector(
     shell.side,
     (side) => ({
       videos: side.videos,
       chosen: side.chosen,
-      focus: side.focus,
       chapters: side.chapters,
       notice: side.notice,
     }),
@@ -713,30 +684,10 @@ export function Side() {
   );
   const shown = shownView(useMatches({ select: (matches) => matches.at(-1) }));
   const { view } = shown.data;
-  // The elements that the focus can go to (`SideFocus`).
-  const headerRef = useRef<HTMLButtonElement>(null);
-  const listRef = useRef<HTMLElement>(null);
-  const currentRef = useRef<HTMLElement>(null);
-  const chaptersTabRef = useRef<HTMLButtonElement>(null);
-  const transcriptTabRef = useRef<HTMLButtonElement>(null);
   const listed = videos ?? [];
   const index = listed.findIndex((video) => video.id === chosen);
   const video = listed[index];
   const { title, meta } = titleOf(listed, index, (place, total) => fill(shell.strings.title.place, { place, total }));
-  // The focus goes where the UI state asks, after the new state shows: the header of the playlist
-  // box, its current video (else its list), or a tab.
-  useLayoutEffect(() => {
-    if (focus == null) return;
-    const targets: Record<SideFocus, HTMLElement | null | undefined> = {
-      playlist: headerRef.current,
-      "current video": currentRef.current ?? listRef.current,
-      "tab:chapters": chaptersTabRef.current,
-      "tab:transcript": transcriptTabRef.current,
-    };
-    const element = targets[focus.target];
-    if (!element) throw new Error(`the page has no element for the focus target ${focus.target}`);
-    element.focus();
-  }, [focus]);
   const Title = view === "video" ? "h1" : "p";
   // The layouts of main (app.css): narrow, medium (`medium`), wide (`wide`: the side column at the
   // right, as high as the viewport) and short (`short`: a landscape phone, over the others). In
@@ -746,7 +697,7 @@ export function Side() {
     <aside
       className={`side mt-aula-2 flex shrink-0 grow flex-col pr-gutter-right pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:sticky wide:top-0 wide:col-start-2 wide:row-start-1 wide:m-0 wide:h-dvh wide:w-auto wide:overflow-hidden wide:border-l wide:border-page-line wide:pt-aula-2 wide:pr-wide-right wide:pb-aula-4 wide:pl-aula-2 short:static short:mx-auto short:mt-aula-2 short:mb-0 short:max-h-none short:w-(--aula-column) short:border-0 short:p-0 ${view === "video" ? "" : "max-wide:order-first max-wide:flex-none short:h-auto short:overflow-visible print:hidden!"}`}
     >
-      <Playlist view={view} meta={meta} headerRef={headerRef} listRef={listRef} currentRef={currentRef} />
+      <Playlist view={view} meta={meta} />
       <div className="title-block wide:px-aula-3">
         <Title className="video-title mt-aula-3 text-title leading-title font-semibold">{title}</Title>
         {notice == null ? null : <p className="notice m-0 text-note text-page-fg-2">{notice}</p>}
@@ -754,7 +705,7 @@ export function Side() {
       </div>
       <Errors />
       {shown.data.view === "video" ? (
-        <Tabs tabRefs={{ chapters: chaptersTabRef, transcript: transcriptTabRef }} />
+        <Tabs />
       ) : shown.data.view === "slides" ? (
         <SlideChapters video={shown.video ?? ""} titles={chapters.map((chapter) => chapter.title)} />
       ) : (

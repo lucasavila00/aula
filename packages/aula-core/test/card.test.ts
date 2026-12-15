@@ -28,10 +28,10 @@ const LONG = say`A buffer for each column set`;
 test("the card and the docked heading are where the engine put them", () => {
   const big = chapterCard("A bank in two columns", "01 / 01", theme);
   expect(big.submobjects[0]?.getY()).toBeCloseTo(0.2, 9);
-  expect(big.submobjects[1]?.getY()).toBeCloseTo(0.921, 2);
+  expect(big.submobjects[1]?.getY()).toBeCloseTo(0.967, 2);
   const small = dockedHeading("A bank in two columns", "01 / 01", theme).submobjects[0];
-  expect(small?.getX()).toBeCloseTo(-5.032, 1);
-  expect(small?.getY()).toBeCloseTo(3.531, 2);
+  expect(small?.getX()).toBeCloseTo(-4.744, 1);
+  expect(small?.getY()).toBeCloseTo(3.511, 2);
   // A heading wider than the card shrinks to it.
   expect(chapterCard("A".repeat(80), "", theme).submobjects[0]?.width).toBeCloseTo(12.5, 6);
 });

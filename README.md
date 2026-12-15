@@ -2,7 +2,11 @@
 
 # aula
 
-aula is the tool that a coding agent uses to make narrated explainer videos. You ask the agent for a video. The agent writes it with aula. You watch it in the browser.
+Narrated explainer videos, made by your coding agent. You ask the agent for a video. The agent writes it with aula. You watch it in the browser.
+
+[![The aula player on "From Request to Video": a picture of the chapter "Words and pictures together", the captions, and the chapters in the side column](./docs/player.png)](https://lucasavila00.github.io/aula/en/from-request-to-video/)
+
+Watch the videos made with aula at https://lucasavila00.github.io/aula/, in [English](https://lucasavila00.github.io/aula/en/), [Português](https://lucasavila00.github.io/aula/pt-br/) and [Español](https://lucasavila00.github.io/aula/es-419/).
 
 ## Install
 
@@ -37,12 +41,6 @@ When the video is ready, the agent gives you the address of `aula web`. Watch it
 | English              | Apache-2.0, free for any use | Phonon 31M, Apache-2.0, free for any use    |
 | Brazilian Portuguese | Apache-2.0, free for any use | Phonon 40M, CC BY-NC 4.0, non-commercial    |
 | Latin American Spanish | Apache-2.0, free for any use | Phonon 40M, CC BY-NC 4.0, non-commercial  |
-
-## Watch
-
-[![The aula player on "Inside the Rust Engine": the smooth ease curve, and the chapters in the side column](./docs/player.png)](https://lucasavila00.github.io/aula/en/inside-the-rust-engine/)
-
-Watch the videos made with aula: https://lucasavila00.github.io/aula/
 
 ## Documentation
 

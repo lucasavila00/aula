@@ -43,7 +43,15 @@ jobs:
         timeout-minutes: 3
         env:
           AULA_COMMIT_SHA: ${{ github.sha }}
-      - run: pnpm --filter aula-homepage build "$GITHUB_WORKSPACE/site"
+      # The pictures of the homepage are stills of the real videos, drawn here and not committed
+      # (#1533): the poster of each language, and the hero picture from the English video.
+      # build.ts of aula-homepage names the chapter and the move of each.
+      - run: |
+          pnpm aula preview projects/en "$RUNNER_TEMP/posters/en" words-and-pictures-together watch-then-ask --video from-request-to-video --no-guides
+          pnpm aula preview projects/pt-br "$RUNNER_TEMP/posters/pt-br" words-and-pictures-together --video from-request-to-video --no-guides
+          pnpm aula preview projects/es-419 "$RUNNER_TEMP/posters/es-419" words-and-pictures-together --video from-request-to-video --no-guides
+        timeout-minutes: 5
+      - run: pnpm --filter aula-homepage build "$GITHUB_WORKSPACE/site" "$RUNNER_TEMP/posters"
         timeout-minutes: 1
       - run: |
           pnpm aula site projects/en site/en

@@ -71,13 +71,14 @@ export const layoutBrief: Rule = {
 /** `layout-tiny`: a text smaller than `minFontSize` is not readable in the export. */
 export const layoutTiny: Rule<{ minFontSize: number }> = {
   id: "layout-tiny",
-  options: { minFontSize: 14 },
+  options: { minFontSize: 28 },
   create({ minFontSize }) {
     const report = once();
     return {
       play(stage, out) {
         for (const t of shownTexts(stage)) {
-          if (t.fontSize < minFontSize)
+          // The size comes back from the height, so a text made at the limit can be a hair below it.
+          if (t.fontSize < minFontSize - 1e-6)
             report(`tiny|${t.content}`, out, `tiny text (${t.fontSize.toFixed(0)}): ${quote(t.content)}`);
         }
       },

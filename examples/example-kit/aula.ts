@@ -23,7 +23,7 @@ export const FAINT = palette.FAINT;
 export const INK = palette.INK;
 
 /** The label size of the video. */
-const LABEL = 22;
+const LABEL = 28;
 
 /** A label in the house font. */
 export const label = (text: string, color: m.Color = INK, size = LABEL): m.Mobject =>
@@ -49,7 +49,7 @@ export const engineBox = (width = 2.6, height = 2.2): ReturnType<typeof box> =>
   box("engine", ENGINE, { width, height, fill: 0.16 });
 
 /** A small grey file-and-line tag, such as `chapter.ts:12`. */
-export function tag(text: string, size = 16): m.Mobject {
+export function tag(text: string, size = 28): m.Mobject {
   const words = label(text, INK, size);
   const frame = m
     .RoundedRectangle({ width: words.width + 0.24, height: words.height + 0.16, cornerRadius: 0.06 })
@@ -60,7 +60,7 @@ export function tag(text: string, size = 16): m.Mobject {
 }
 
 /** A code panel: a short excerpt of a real file. */
-export const code = (codeString: string, size = 20): m.CodeMobject =>
+export const code = (codeString: string, size = 28): m.CodeMobject =>
   m.Code({
     codeString,
     language: "typescript",

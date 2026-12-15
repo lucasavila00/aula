@@ -176,7 +176,7 @@ Each video has its own page, `<out>/<video>/index.html`, where `<video>` is the 
 
 `site` prints the output folder, the number of videos and files, and the size.
 
-The public website is made in this way: the Pages workflow runs `aula site projects/<lang> <out>/<lang>` for each language, after it builds the homepage into `<out>`.
+The public website is made in this way: the Pages workflow runs `aula site projects/<lang> <out>/<lang>` for each language, after it draws the pictures of the homepage with `aula preview --no-guides` and builds the homepage into `<out>`.
 
 ## timeline
 
@@ -506,7 +506,7 @@ The picture, after each animation of `check`:
 | `layout-overlap` | warning | Two texts overlap, or are too near. | Move one of the texts. |
 | `layout-shape` | warning | A text touches the edge of a box or a shape. | Move the text clear of the box, or fade the box first. |
 | `layout-arrow` | warning | An arrow crosses a text. | Move the arrow or the text. |
-| `layout-tiny` | warning | The font size is below 14. | Make the font size larger. |
+| `layout-tiny` | warning | The font size is below 28. | Make the font size larger. |
 | `layout-contrast` | warning | A text has a contrast below 4.5:1 on its background (WCAG 2.2). | Use a colour with a contrast of 4.5:1 or more on its background. |
 | `layout-glyph` | error | No font has a glyph for a character, so it shows as a box. | Use characters that the font has, or draw the symbol as a shape. |
 | `layout-brief` | warning | A text leaves in the move that shows it, so it is never on screen at the end of a move. | Keep the text until a later move, or do not show it. |

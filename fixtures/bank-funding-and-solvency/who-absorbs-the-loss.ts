@@ -107,8 +107,8 @@ export default AulaChapter({
       }),
       say`Depositors come first, then other debt, then bondholders, and`,
       show`the rungs take their names in the host's order, depositors at the bottom, rising up``25%`((s) => {
-        names = order.map(([n], i) => m.Text(n, { fontSize: 20, color: kit.INK }).moveTo(targets[i]));
-        tag = m.Text("Host's order", { fontSize: 19, color: kit.EQUITY }).nextTo(targets[0], m.UP, { buff: 0.3 });
+        names = order.map(([n], i) => m.Text(n, { fontSize: 28, color: kit.INK }).moveTo(targets[i]));
+        tag = m.Text("Host's order", { fontSize: 28, color: kit.EQUITY }).nextTo(targets[0], m.UP, { buff: 0.3 });
         s.play(m.FadeIn(names[3]), m.FadeIn(tag));
         s.play(m.FadeIn(names[2]));
         s.play(m.FadeIn(names[1]), m.FadeIn(names[0]));
@@ -133,14 +133,14 @@ export default AulaChapter({
       say`His example was`,
       say`General Motors after two thousand eight.`,
       show`the ladder is tagged General Motors, with its business block beside it``25%`((s) => {
-        const gm = m.Text("General Motors", { fontSize: 22, color: kit.INK, weight: m.BOLD }).moveTo(tag);
+        const gm = m.Text("General Motors", { fontSize: 28, color: kit.INK, weight: m.BOLD }).moveTo(tag);
         const business = m
           .Rectangle({ width: 1.7, height: 2.2 })
           .setStroke(kit.ASSET, { width: 4, opacity: 1 })
           .setFill(kit.ASSET, { opacity: 0.35 })
           .moveTo([-5.4, -1]);
-        businessLabel = m.Text("business", { fontSize: 20, color: kit.INK }).moveTo(business);
-        const oldLabel = m.Text("old shares", { fontSize: 20, color: kit.INK }).moveTo(targets[0]);
+        businessLabel = m.Text("business", { fontSize: 28, color: kit.INK }).moveTo(business);
+        const oldLabel = m.Text("old shares", { fontSize: 28, color: kit.INK }).moveTo(targets[0]);
         assets = sheet.block("assets");
         s.play(
           m.Transform(rungs[0], targets[0].copy()),
@@ -175,7 +175,7 @@ export default AulaChapter({
       say`That restructuring cancelled the old shares, and their holders`,
       show`the old shares rung empties to a red outline, left behind``25%`((s) => {
         const holder = kit.figure({ color: kit.INK, scale: 1.2 }).moveTo([3.8, 1.6]);
-        const holderLabel = m.Text("holder", { fontSize: 19, color: kit.INK }).nextTo(holder, m.RIGHT, { buff: 0.15 });
+        const holderLabel = m.Text("holder", { fontSize: 28, color: kit.INK }).nextTo(holder, m.RIGHT, { buff: 0.15 });
         link = m.Line(holder.getLeft(), targets[0].getRight()).setStroke(kit.INK, { width: 2, opacity: 1 });
         s.play(
           m.Transform(rungs[0], kit.erased(targets[0])),
@@ -209,9 +209,12 @@ export default AulaChapter({
           banks = spec.map(([x, h]) => bankBlock(h, x, FLOOR));
           [ubs, cs, buyer1, buyer2] = [banks[1], banks[2], banks[5], banks[6]];
           ground = m.Line([-6.4, FLOOR], [4.1, FLOOR]).setStroke(kit.DIM, { width: 2, opacity: 1 });
-          ubsLabel = m.Text("UBS", { fontSize: 19, color: kit.INK }).nextTo(ubs, m.DOWN, { buff: 0.12 });
-          csLabel = m.Text("Credit Suisse", { fontSize: 19, color: kit.INK }).nextTo(cs, m.DOWN, { buff: 0.12 });
-          buyersLabel = m.Text("buyers", { fontSize: 19, color: kit.INK }).moveTo([2.7, FLOOR - 0.3]);
+          ubsLabel = m.Text("UBS", { fontSize: 28, color: kit.INK }).nextTo(ubs, m.DOWN, { buff: 0.12 });
+          csLabel = m
+            .Text("Credit Suisse", { fontSize: 28, color: kit.INK })
+            .nextTo(cs, m.DOWN, { buff: 0.12 })
+            .alignTo(cs, m.LEFT);
+          buyersLabel = m.Text("buyers", { fontSize: 28, color: kit.INK }).moveTo([2.7, FLOOR - 0.3]);
           const copy = bankBlock(1.8, -0.6, 0.6);
           const leaving = s.getTopLevelMobjects().filter((mob) => mob !== running);
           s.play(
@@ -268,7 +271,7 @@ export default AulaChapter({
       say`it approved a takeover of the whole bank by UBS.`,
       show`the violet FINMA box pushes the whole Credit Suisse block into UBS; the merged block rises far past the level line``25%`(
         (s) => {
-          finma = kit.actor("FINMA", kit.VIOLET, null, 19).moveTo([-1.3, FLOOR + 1.5]);
+          finma = kit.actor("FINMA", kit.VIOLET, null, 28).moveTo([-1.3, FLOOR + 1.5]);
           s.play(m.FadeIn(finma), m.FadeOut(csLabel));
           merged = bankBlock(4, -4.2, FLOOR);
           const aboveUbs = m.add(ubs.getTop(), m.mul(m.UP, 0.9));
@@ -281,9 +284,10 @@ export default AulaChapter({
       say`The approval came with extraordinary public support and arrangements to`,
       show`a violet public pipe feeds cash into the merged block``25%`((s) => {
         pub = kit.pipe([-6, 2.5], m.add(merged.getLeft(), m.mul(m.UP, 1.4)), kit.VIOLET, 10, 0.4);
-        publicLabel = m.Text("public support", { fontSize: 18, color: kit.VIOLET }).nextTo(pub.getStart(), m.UP, {
-          buff: 0.12,
-        });
+        publicLabel = m
+          .Text("public support", { fontSize: 28, color: kit.VIOLET })
+          .nextTo(pub.getStart(), m.UP, { buff: 0.12 });
+        publicLabel.shift([pub.getStart()[0] - 0.2 - publicLabel.left(), 0]);
         publicFlow = kit.Stream([pub.getStart(), pub.getEnd()], kit.CASH, { dots: 4, period: 1 });
         s.play(m.FadeIn(pub), m.FadeIn(publicLabel));
         s.add(publicFlow);
@@ -292,10 +296,10 @@ export default AulaChapter({
       show`customer payment dots keep flowing out of the merged block without a break``25%`((s) => {
         const out = [
           m.add(m.add(merged.getTop(), m.mul(m.UP, 0.05)), m.mul(m.RIGHT, 0.2)),
-          m.add(m.add(merged.getTop(), m.mul(m.UP, 0.7)), m.mul(m.RIGHT, 1.4)),
+          m.add(m.add(merged.getTop(), m.mul(m.UP, 0.3)), m.mul(m.RIGHT, 1.6)),
         ];
         service = kit.Stream(out, kit.CASH, { dots: 5, period: 1.1 });
-        cust = m.Text("customers", { fontSize: 18, color: kit.CASH }).nextTo(out[1], m.RIGHT, { buff: 0.12 });
+        cust = m.Text("customers", { fontSize: 28, color: kit.CASH }).nextTo(out[1], m.RIGHT, { buff: 0.12 });
         s.play(m.FadeIn(cust));
         s.add(service);
       }),
@@ -345,13 +349,13 @@ export default AulaChapter({
           ];
           spots = rungTargets(claims, 0.9, -0.3, 2.8, 0.85);
           rects = ["equity", "AT1", "Tier 2", "deposits"].map((key) => csSheet.block(key).submobjects[0]);
-          rungNames = claims.map(([n], i) => m.Text(n, { fontSize: 21, color: kit.INK }).moveTo(spots[i]));
+          rungNames = claims.map(([n], i) => m.Text(n, { fontSize: 28, color: kit.INK }).moveTo(spots[i]));
           for (const key of ["AT1", "Tier 2", "deposits"]) {
             s.remove(csSheet.block(key).submobjects[2]);
           }
           s.play(rects.map((r, i) => m.Transform(r, spots[i])));
           const csTag = m
-            .Text("Credit Suisse", { fontSize: 22, color: kit.INK, weight: m.BOLD })
+            .Text("Credit Suisse", { fontSize: 28, color: kit.INK, weight: m.BOLD })
             .nextTo(spots[0], m.UP, { buff: 0.3 });
           sheetDoc = kit.document(kit.VIOLET, 0.5, 0.62).scale(0.9).nextTo(spots[1], m.LEFT, { buff: 0.12 });
           s.play(
@@ -365,8 +369,8 @@ export default AulaChapter({
       show`the FINMA box pushes into the AT1 rung, which empties to a red outline with a large 0, and the box leaves; a CHF 16 billion tag``25%`(
         (s) => {
           zero = m.Text("0", { fontSize: 34, color: kit.LOSS, weight: m.BOLD }).moveTo(spots[1]);
-          const at1Label = m.Text("AT1", { fontSize: 20, color: kit.LOSS }).nextTo(spots[1], m.RIGHT, { buff: 0.2 });
-          amount = m.Text("CHF 16 billion", { fontSize: 19, color: kit.LOSS }).nextTo(at1Label, m.RIGHT, { buff: 0.3 });
+          const at1Label = m.Text("AT1", { fontSize: 28, color: kit.LOSS }).nextTo(spots[1], m.RIGHT, { buff: 0.2 });
+          amount = m.Text("CHF 16 billion", { fontSize: 28, color: kit.LOSS }).nextTo(at1Label, m.RIGHT, { buff: 0.3 });
           const at1Spot = spots[1];
           s.play(finma.animate.nextTo(at1Spot, m.RIGHT, { buff: 0.05 }));
           s.play(
