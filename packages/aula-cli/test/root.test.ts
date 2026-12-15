@@ -123,8 +123,8 @@ test("a folder with no aula.json above it runs as before", async () => {
   ).resolves.toBeUndefined();
 });
 
-test("the pt-BR and es-419 roots pass, and a language other than en, pt-BR and es-419 is bad-aula-json naming aula.json", async () => {
-  // The declared pt-BR (#1429) and es-419 (#1418) roots themselves pass.
+test("the pt-BR and es roots pass, and a language other than en, pt-BR and es is bad-aula-json naming aula.json", async () => {
+  // The declared pt-BR (#1429) and es (#1418) roots themselves pass.
   for (const folder of ["fixtures/language-pt-br", "fixtures/language-es"]) {
     await expect(
       refuseNotRoot(capabilities, ROOT, "check", path.join(ROOT, folder), parseArgs("check", [folder])),
@@ -133,8 +133,7 @@ test("the pt-BR and es-419 roots pass, and a language other than en, pt-BR and e
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-root-lang-"));
   const base = temp.path;
   await mkdir(path.join(base, "vid"));
-  // A bare `"es"` is not a language of aula: Spanish is `"es-419"`, with no alias.
-  for (const language of [`"es"`, `"en-GB"`, `1`, `null`]) {
+  for (const language of [`"fr"`, `"en-GB"`, `1`, `null`]) {
     await writeFile(
       path.join(base, "aula.json"),
       `{"entry": "./index.ts", "theme": "./theme.ts", "language": ${language}}`,
@@ -143,12 +142,12 @@ test("the pt-BR and es-419 roots pass, and a language other than en, pt-BR and e
       expect.objectContaining({
         severity: "error",
         code: "bad-aula-json",
-        message: `aula.json: (language) expected one of "en", "es-419", "pt-BR"..., received: ${language}`,
+        message: `aula.json: (language) expected one of "en", "es", "pt-BR"..., received: ${language}`,
       }),
     ]);
   }
-  // And `"pt-BR"` and `"es-419"` themselves are accepted.
-  for (const language of [`"pt-BR"`, `"es-419"`]) {
+  // And `"pt-BR"` and `"es"` themselves are accepted.
+  for (const language of [`"pt-BR"`, `"es"`]) {
     await writeFile(
       path.join(base, "aula.json"),
       `{"entry": "./index.ts", "theme": "./theme.ts", "language": ${language}}`,

@@ -3,7 +3,6 @@
 // the types do not import the private package. Copies the engine wasm and G2P data.
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -19,7 +18,6 @@ const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 const ROOT = join(PACKAGE, "../..");
 const ENGINE = join(PACKAGE, "../aula-engine");
 const DIST = join(PACKAGE, "dist");
-const require = createRequire(import.meta.url);
 
 rmSync(DIST, { recursive: true, force: true });
 mkdirSync(DIST, { recursive: true });

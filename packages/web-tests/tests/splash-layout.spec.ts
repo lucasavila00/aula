@@ -16,7 +16,7 @@ const MARK = readFileSync(new URL("../../aula-engine/src/mark.svg", import.meta.
 
 test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
 
-const LANGUAGES = ["en", "pt-BR", "es-419"];
+const LANGUAGES = ["en", "pt-BR", "es"];
 const WIDTHS = [360, 1280];
 
 for (const language of LANGUAGES) {

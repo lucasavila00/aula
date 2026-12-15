@@ -10,7 +10,7 @@ const meta = {
   component: SplashFrame,
   args: { language: "pt-BR", state: "start" },
   argTypes: {
-    language: { control: "select", options: ["en", "pt-BR", "es-419"] },
+    language: { control: "select", options: ["en", "pt-BR", "es"] },
     state: { control: "select", options: STATE_NAMES },
   },
 } satisfies Meta<typeof SplashFrame>;

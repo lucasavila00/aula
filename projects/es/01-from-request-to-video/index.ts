@@ -9,7 +9,7 @@ import watchThenAsk from "./watch-then-ask.ts";
 
 export default AulaVideo({
   id: "from-request-to-video",
-  music: { seed: "from-request-to-video-es-419" },
+  music: { seed: "from-request-to-video-es" },
   title: say`De la petición al video`,
   // The readings of the English words of the method, as Spanish speakers say them.
   theme: m.mergeTheme(theme, {

@@ -24,7 +24,7 @@ pub enum Language {
     English,
     /// Brazilian Portuguese (`pt-BR`).
     Portuguese,
-    /// Latin American Spanish (`es-419`).
+    /// Spanish (`es`).
     Spanish,
 }
 

@@ -50,7 +50,7 @@ const capabilities = Capabilities.create<FsCapability>({
 const options = TEST_DOWNLOAD;
 const weights = path.join(ASSETS, AULA_VOICE_WEIGHTS.sha256, AULA_VOICE_WEIGHTS.path);
 
-/** One short text in Brazilian Portuguese (#1429) and one in Latin American Spanish (#1418,
+/** One short text in Brazilian Portuguese (#1429) and one in Spanish (#1418,
  * with `¿`), for the language cases below. The full pass of word times is the English one: the
  * equality of the CLI and browser clocks is generic machinery, and the forms of each language's
  * rules (numbers, amounts, file names) are pinned as tokens in `portuguese.test.ts` and
@@ -89,9 +89,9 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
   }
   expect(clocks).toMatchSnapshot();
 
-  // One short cue for each other language (pt-BR #1429, es-419 #1418): its CLI narrator and
+  // One short cue for each other language (pt-BR #1429, es #1418): its CLI narrator and
   // the browser's parts (its model and its phonemizer) give the same word times on the pipe of
-  // that language. The full text pass above is English; what differs in pt-BR and es-419 is the
+  // that language. The full text pass above is English; what differs in pt-BR and es is the
   // phonemizer and the model, and one cue through each proves that pipe end to end.
   for (const { language, weightFile, phonemizer, warm, text } of [
     {
@@ -102,7 +102,7 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
       text: "Por que o backend demora 50 ms para responder?",
     },
     {
-      language: "es-419" as const,
+      language: "es" as const,
       weightFile: AULA_VOICE_WEIGHTS_ES,
       phonemizer: spanishPhonemizer,
       warm: ["Calentar", "la", "voz."],

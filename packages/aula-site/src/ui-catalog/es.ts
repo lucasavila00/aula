@@ -1,11 +1,11 @@
-// The Latin American Spanish catalog of the web app's text (#1418), typed against the English
-// catalog (en.ts): a missing key is a compile error here. Neutral Latin American Spanish (`usted`
+// The Spanish catalog of the web app's text (#1418), typed against the English
+// catalog (en.ts): a missing key is a compile error here. Neutral Spanish (`usted`
 // is not used: the text speaks in the impersonal form or with `tú` where a verb needs a person).
 // The owner reviews this wording at the pull request that introduces it.
 
 import type { UiCatalog } from "./index.ts";
 
-/** The Latin American Spanish text of the web app. */
+/** The Spanish text of the web app. */
 export const SPANISH_CATALOG: UiCatalog = {
   controls: {
     hint: "Elige un video.",

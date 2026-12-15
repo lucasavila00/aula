@@ -80,7 +80,7 @@ test("a word of the project lexicon is read with its Spanish say", async () => {
   expect(await withLexicon("el Docker corre")).not.toBe(await phonemize("el Docker corre"));
 });
 
-test("an es-419 read leaves the British eSpeak voice as it was", async () => {
+test("an es read leaves the British eSpeak voice as it was", async () => {
   const vocab = new Set(KOKORO_VOCAB.keys());
   const word = "Kolmogorov"; // a name that the dictionaries do not have: eSpeak NG reads it
   await tokenBatches(KOKORO_VOCAB, phonemize, "cielo");

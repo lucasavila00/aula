@@ -82,6 +82,6 @@ export function voiceKey(voice: Voice, language: NarrationLanguage): string {
  * engine has the same constant. Phonon 40M pt (#1438) has the same cut, and its tokenizer gives a
  * pt-BR word no more tokens than the English one gives an English word (8 at the 99th percentile
  * of the training words in both, 10 against 12 at the 99.9th), so the constant holds for it.
- * Phonon 40M es (#1440) too: on the 146,397 words of aula-voice's es-419 texts, its tokenizer
+ * Phonon 40M es (#1440) too: on the 146,397 words of aula-voice's Spanish texts, its tokenizer
  * gives a word 7 tokens at the 99th percentile and 9 at the 99.9th. */
 export const CHUNK_WORDS = 22;

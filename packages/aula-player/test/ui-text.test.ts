@@ -1,6 +1,6 @@
 // The strings of the app (#1459): the English catalog (uiStrings of aula-video) is the
 // labels and notes of the settings tables, an unregistered language falls back to English, and
-// a pt-BR or es-419 root gets the player, settings and splash text of its language. The English UI itself is
+// a pt-BR or es root gets the player, settings and splash text of its language. The English UI itself is
 // pinned byte for byte by the suites of the player, the side column and the splash, which run
 // on the default (English) strings; catalog parity across languages is checked by the
 // catalog's own suite (aula-video, ui-catalog/catalog.test.ts).
@@ -38,10 +38,10 @@ test("the English strings are the labels and notes of MENU_ROWS and MENU_OPTIONS
   expect(ISOLATION_ERROR).toBe(english.app.isolationError);
 });
 
-test("an unregistered language falls back to English; pt-BR gets Portuguese and es-419 Spanish", () => {
+test("an unregistered language falls back to English; pt-BR gets Portuguese and es Spanish", () => {
   expect(uiStrings("de").language).toBe("en");
   expect(uiStrings("de").controls.settings).toBe("Settings");
-  expect(uiStrings("es-419").language).toBe("es-419");
+  expect(uiStrings("es").language).toBe("es");
   expect(uiStrings("en-US").language).toBe("en");
   expect(uiStrings("pt-BR").language).toBe("pt-BR");
   expect(uiStrings("pt-br").language).toBe("pt-BR");
@@ -66,14 +66,14 @@ test("a pt-BR root gets the Portuguese player, settings and splash text", () => 
   expect(splashScript("en")).toContain("The app did not load. Reload the page.");
 });
 
-test("an es-419 root gets the Spanish player, settings and splash text (#1418)", () => {
-  const strings = uiStrings("es-419");
+test("an es root gets the Spanish player, settings and splash text (#1418)", () => {
+  const strings = uiStrings("es");
   expect(strings.controls.settings).toBe("Configuración");
   expect(strings.menu.rows.captions).toBe("Subtítulos");
   expect(fill(strings.waits.voice, { name: "aula-voice", percent: 25 })).toBe("Cargando la voz aula-voice… 25%");
-  expect(splashMarkup("es-419", MARK)).toContain("Cargando aula…");
-  expect(splashMarkup("es-419", MARK)).not.toContain("Loading aula…");
-  expect(splashScript("es-419")).toContain("La aplicación no cargó. Recarga la página.");
+  expect(splashMarkup("es", MARK)).toContain("Cargando aula…");
+  expect(splashMarkup("es", MARK)).not.toContain("Loading aula…");
+  expect(splashScript("es")).toContain("La aplicación no cargó. Recarga la página.");
 });
 
 test("the English strings are the strings every page showed", () => {

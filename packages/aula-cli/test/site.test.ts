@@ -1031,7 +1031,7 @@ test("inside: a file named ..x is inside its folder, and .. is outside", () => {
   expect(within("/root/sub", "/root")).toBeNull();
 });
 
-test("a pt-BR and an es-419 page (#1459, #1418): the lang, the hosts language and the splash in their language; English titles unchanged", () => {
+test("a pt-BR and an es page (#1459, #1418): the lang, the hosts language and the splash in their language; English titles unchanged", () => {
   const hosts = JSON.stringify({
     voice: "https://voice.example/",
     music: "https://music.example/",
@@ -1073,14 +1073,14 @@ test("a pt-BR and an es-419 page (#1459, #1418): the lang, the hosts language an
   expect(page).not.toContain("The app did not load.");
   expect(page).toContain("Esta página não está isolada entre origens, então as vozes não podem funcionar.");
   expect(page).not.toContain("cross-origin isolated, so the voices");
-  // An es-419 page (#1418): its lang, its hosts language and its splash in Spanish.
-  const spanish = pageInLanguage(html, "es-419");
-  expect(spanish).toContain('<html lang="es-419"');
+  // An es page (#1418): its lang, its hosts language and its splash in Spanish.
+  const spanish = pageInLanguage(html, "es");
+  expect(spanish).toContain('<html lang="es"');
   expect(hostsOf(spanish)).toEqual({
     voice: "https://voice.example/",
     music: "https://music.example/",
     phonon: "https://phonon.example/",
-    language: "es-419",
+    language: "es",
   });
   expect(spanish).toContain("Cargando aula…");
   expect(spanish).toContain(">Aplicación<");

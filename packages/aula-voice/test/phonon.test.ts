@@ -101,7 +101,7 @@ test("a reference Left is the Phonon tryTime, with no Phonon sound", async () =>
 });
 
 /** The cases of #1541: the written text, and the words of the spoken step in each language. */
-const CASES: Record<"en" | "pt-BR" | "es-419", [string, string][]> = {
+const CASES: Record<"en" | "pt-BR" | "es", [string, string][]> = {
   en: [
     ["1,024", "one thousand twenty four"],
     ["3.5", "three point five"],
@@ -118,7 +118,7 @@ const CASES: Record<"en" | "pt-BR" | "es-419", [string, string][]> = {
     ["02/12/2026", "dois de dezembro de dois mil e vinte e seis"],
     ["1 h", "uma hora"],
   ],
-  "es-419": [
+  es: [
     ["1.024", "mil veinticuatro"],
     ["3,5", "tres coma cinco"],
     ["$ 20", "veinte pesos"],
@@ -130,7 +130,7 @@ const CASES: Record<"en" | "pt-BR" | "es-419", [string, string][]> = {
 
 test("Phonon and aula-voice say the same words for each case of #1541 (no digit gets to a voice)", async () => {
   await loadEngine();
-  for (const language of ["en", "pt-BR", "es-419"] as const) {
+  for (const language of ["en", "pt-BR", "es"] as const) {
     const phonemize = languagePipe(language).phonemizer(new Set(KOKORO_VOCAB.keys()), {});
     for (const [written, said] of CASES[language]) {
       const theme = { narration: { lexicon: {}, paragraphPauseSeconds: 1, sentencePauseSeconds: 0.5 } };

@@ -73,7 +73,7 @@ test("aula/aula speaking pt-BR has the pt-BR weights, its host and its own key",
   expect(voiceFiles("aula/aula", "en")[0]?.sha256).toBe(VOICES["aula/aula"].files[0]?.sha256);
 });
 
-test("the Spanish Phonon voices run Phonon 40M es, CC BY-NC 4.0, and speak only es-419 (#1440)", () => {
+test("the Spanish Phonon voices run Phonon 40M es, CC BY-NC 4.0, and speak only es (#1440)", () => {
   const spanish = voices.filter((voice) => VOICES[voice].language.startsWith("es-"));
   expect(spanish).toHaveLength(25);
   expect(spanish.filter((voice) => VOICES[voice].language === "es-MX")).toHaveLength(12);
@@ -86,7 +86,7 @@ test("the Spanish Phonon voices run Phonon 40M es, CC BY-NC 4.0, and speak only 
     expect(VOICES[voice].card.license).toBe("CC-BY-NC-4.0");
     expect(VOICES[voice].files[0]?.sha256).toBe("b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c");
     expect(nonCommercial(voice)).toBe(true);
-    expect(speaks(voice, "es-419")).toBe(true);
+    expect(speaks(voice, "es")).toBe(true);
     expect(speaks(voice, "en")).toBe(false);
     expect(speaks(voice, "pt-BR")).toBe(false);
   }
@@ -120,9 +120,9 @@ test("each language's pipe row is the one its weights, host and phonemizer come 
   expect(Object.keys(LANGUAGE_PIPES).toSorted()).toEqual(Object.keys(NARRATION_LANGUAGES).toSorted());
   expect(aulaVoiceOf("en")).toEqual({ file: AULA_VOICE_WEIGHTS, host: AULA_VOICE_HOST });
   expect(aulaVoiceOf("pt-BR")).toEqual({ file: AULA_VOICE_WEIGHTS_PT, host: AULA_VOICE_HOST_PT });
-  // es-419 speaks with its own model (#1418 section 4), never with the English one.
-  expect(aulaVoiceOf("es-419")).toEqual({ file: AULA_VOICE_WEIGHTS_ES, host: AULA_VOICE_HOST_ES });
-  expect(voiceFiles("aula/aula", "es-419")).not.toEqual(voiceFiles("aula/aula", "en"));
+  // es speaks with its own model (#1418 section 4), never with the English one.
+  expect(aulaVoiceOf("es")).toEqual({ file: AULA_VOICE_WEIGHTS_ES, host: AULA_VOICE_HOST_ES });
+  expect(voiceFiles("aula/aula", "es")).not.toEqual(voiceFiles("aula/aula", "en"));
   for (const language of Object.keys(LANGUAGE_PIPES).filter(isNarrationLanguage)) {
     expect(typeof LANGUAGE_PIPES[language].phonemizer(new Set(KOKORO_VOCAB.keys()), {})).toBe("function");
     expect(typeof LANGUAGE_PIPES[language].cue).toBe("function");

@@ -65,13 +65,13 @@ export interface DeclaredRoot {
 }
 
 /** The `bad-aula-json` error of an `aula.json` that is not
- * `{"entry": "<module>", "theme": "<module>", "language": "en" | "pt-BR" | "es-419"}`. */
+ * `{"entry": "<module>", "theme": "<module>", "language": "en" | "pt-BR" | "es"}`. */
 function badAULAJson(shown: string, reason: string): Problems {
   return new Problems([
     error(`${shown}: ${reason}`, {
       code: "bad-aula-json",
       location: { file: shown, line: 1, col: 0 },
-      hint: `aula.json has the fields {"entry": "./index.ts", "theme": "./theme.ts", "language": "en"}; "language" is "en", "pt-BR" or "es-419"`,
+      hint: `aula.json has the fields {"entry": "./index.ts", "theme": "./theme.ts", "language": "en"}; "language" is "en", "pt-BR" or "es"`,
     }),
   ]);
 }
@@ -90,7 +90,7 @@ function unresolvedTheme(shown: string, folderShown: string, specifier: string):
 
 /** The declared root of the `aula.json` at `file` in `folder`, named from `root` (the working
  * directory). Throws `bad-aula-json` when the file is not exactly the fields `entry` and
- * `theme` (both strings) and `language` (`"en"`, `"pt-BR"` or `"es-419"`), and `bad-entry` when a
+ * `theme` (both strings) and `language` (`"en"`, `"pt-BR"` or `"es"`), and `bad-entry` when a
  * `theme` specifier does not resolve. */
 async function declared(
   capabilities: Capabilities<FsCapability>,

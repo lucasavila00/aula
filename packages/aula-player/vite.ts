@@ -79,7 +79,7 @@ const HOSTS: Hosts = {
 
 /** The early download's weight file of each narration language whose pin differs from the default
  * language's, by tag (`LANGUAGE_PIPES` of `aula-voice`, with its hosts field from
- * `VOICE_HOST_FIELDS`): the rows `voiceScript` embeds as data. Today: the pt-BR and es-419 rows. */
+ * `VOICE_HOST_FIELDS`): the rows `voiceScript` embeds as data. Today: the pt-BR and es rows. */
 const VOICE_BY_LANGUAGE = Object.fromEntries(
   Object.keys(LANGUAGE_PIPES)
     .filter(isNarrationLanguage)

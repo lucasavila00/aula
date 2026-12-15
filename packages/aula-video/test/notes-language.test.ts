@@ -1,5 +1,5 @@
 // The notes of `aula check` in a language with no data for some note kinds (#1462): English
-// is not special. A pt-BR (or es-419) cue goes through the word notes and the provider notes
+// is not special. A pt-BR (or es) cue goes through the word notes and the provider notes
 // as an English cue does; where no ambiguous list and no dictionary to miss exist, one
 // missing-data note names what is missing instead of a silent empty list.
 import path from "node:path";
@@ -61,7 +61,7 @@ test("a language with no ambiguous list gets one missing-data note, in the shape
   expect(noteLine(wordNotes(script, null, unclear, "pt-BR")[0]!)).toBe(
     'note: "pt-BR": aula has no ambiguous list and no dictionary to miss for pt-BR, so a word whose reading the context decides gets no note here (3 uses, the first at the title)',
   );
-  expect(wordNotes(script, null, unclear, "es-419")[0]).toMatchObject({ word: "es-419", kind: "missing-data" });
+  expect(wordNotes(script, null, unclear, "es")[0]).toMatchObject({ word: "es", kind: "missing-data" });
   // Chapters in the scope only: the title card is chapter 0.
   expect(wordNotes(script, [1], unclear, "pt-BR")).toEqual([
     {
