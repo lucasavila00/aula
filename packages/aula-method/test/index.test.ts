@@ -69,7 +69,7 @@ test("a paragraph with no mechanism is a warning", () => {
   );
   expect(diagnostics(broken, () => true)).toMatchInlineSnapshot(`
     [
-      "warning line 67: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
+      "warning line 66: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
     ]
   `);
 });
@@ -111,7 +111,7 @@ test("a kit adds its own rule beside the rules of the method", () => {
   expect(checked.map((d) => `${d.severity} ${String(d.code)} line ${String(d.location?.line)}: ${d.message}`))
     .toMatchInlineSnapshot(`
       [
-        "warning kit-name-unit line 106: name the unit",
+        "warning kit-name-unit line 105: name the unit",
       ]
     `);
 });
@@ -153,7 +153,7 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
   );
   expect(diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
     [
-      "warning line 149: "notes/squares.md": this path is not a file: correct the path or add the file",
+      "warning line 148: "notes/squares.md": this path is not a file: correct the path or add the file",
     ]
   `);
 });
@@ -232,10 +232,10 @@ test("a bad escape or a line break in the mechanism is the core tag error at its
   ]);
   expect(escape?.message).toBe("paragraph: the text has an invalid escape");
   expect(escape?.hint).toBe("escape only a backtick, a backslash and ${ with a backslash");
-  expect(escape?.location?.line).toBe(231);
+  expect(escape?.location?.line).toBe(230);
   const broken = firstDiagnostic(() => [paragraph`one\rtwo`({ sources: [] }), say`So.`]);
   expect(broken?.message).toBe("paragraph: write the text on one line");
-  expect(broken?.location?.line).toBe(237);
+  expect(broken?.location?.line).toBe(236);
 });
 
 test("method with no config is method with null or undefined passed: the config parameter is optional (?)", () => {

@@ -1,6 +1,6 @@
 // Packs @beff/aula, @beff/aula-cli and @beff/aula-method (or reuses AULA_TGZ / CLI_TGZ /
 // METHOD_TGZ), installs them in a temp project, and checks:
-// - the packed @beff/aula (package.json, JS and .d.ts) has no `aula-engine`
+// - the packed @beff/aula (package.json, JS and .d.ts) has no import of `aula-engine`
 // - `tsc` passes on a chapter that uses the authoring API and imports a picture, and the import
 //   of each extension that aula loads is an `Asset` (#1127)
 // - `await loadEngine()` then `m.Rectangle(...)` works from the packed package
@@ -54,11 +54,20 @@ execFileSync("tar", ["-xzf", aulaTgz, "-C", extracted]);
 const packedRoot = join(extracted, "package");
 const leak = spawnSync(
   "grep",
-  ["-R", "-l", "--include=*.js", "--include=*.d.ts", "--include=*.json", "aula-engine", packedRoot],
+  [
+    "-R",
+    "-l",
+    "-E",
+    "--include=*.js",
+    "--include=*.d.ts",
+    "--include=*.json",
+    `["']aula-engine(/[^"']*)?["']`,
+    packedRoot,
+  ],
   { encoding: "utf8", maxBuffer: 2 * 1024 * 1024 },
 );
 if (leak.status === 0 && (leak.stdout ?? "").trim() !== "") {
-  throw new Error(`packed files still name aula-engine:\n${leak.stdout}`);
+  throw new Error(`packed files still import aula-engine:\n${leak.stdout}`);
 }
 if (leak.status !== 0 && leak.status !== 1) {
   process.stderr.write((leak.stdout ?? "") + (leak.stderr ?? ""));

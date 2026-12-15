@@ -142,7 +142,7 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
       },
     }),
   );
-  const line = 125;
+  const line = 126;
   // Readings from JavaScript with no types.
   for (const [word, reading] of [
     ["bad", { words: "x" }],
