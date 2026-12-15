@@ -14,16 +14,8 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { type StemFile } from "../src/music.ts";
-import {
-  DOWNLOAD_FIRST_WAIT,
-  DOWNLOAD_TRIES,
-  cachedAsset,
-  type DownloadTried,
-  type Fetch,
-  type FsCapability,
-  musicStemFiles,
-  narrators,
-} from "../src/node.ts";
+import { DOWNLOAD_FIRST_WAIT, DOWNLOAD_TRIES, cachedAsset, type DownloadTried, type Fetch, type FsCapability, narrators } from "../src/node.ts";
+import { musicStemFiles } from "../src/music-node.ts";
 
 const BYTES = new TextEncoder().encode("the bytes of a stem");
 const FILE: StemFile = {

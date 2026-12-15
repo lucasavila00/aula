@@ -1,5 +1,5 @@
 // The theme of the fixture project.
-import type { ThemePart } from "@beff/aula-core/text";
+import type { ThemePart } from "@beff/aula-core";
 
 export const theme: ThemePart = {
   picture: {

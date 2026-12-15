@@ -30,7 +30,8 @@ import { LEAD_MARGIN, narrationScript, TRAIL_MARGIN } from "@beff/aula-core/text
 import { expect, test } from "vitest";
 
 import { joinChapter, loadMusicBed, musicSpans, pickBed, type Speech } from "../../aula-narration/src/index.ts";
-import { aulaVoice, type FsCapability, musicStems } from "../../aula-narration/src/node.ts";
+import { aulaVoice, type FsCapability } from "../../aula-narration/src/node.ts";
+import { musicStems } from "../../aula-narration/src/music-node.ts";
 import { ASSETS, noDownload } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "../../aula-video/src/node.ts";

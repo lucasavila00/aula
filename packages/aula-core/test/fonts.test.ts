@@ -23,8 +23,10 @@ import {
   type Rule,
 } from "../src/index.ts";
 import type { Mobject } from "../src/engine.ts";
-import { type Host, v8Frames, withProjectFonts } from "../src/run.ts";
-import { estimateNarration, narrationScript, type ThemePart } from "../src/text.ts";
+import { type Host, v8Frames } from "../src/run.ts";
+import { withProjectFonts } from "../src/chapter-run.ts";
+import { estimateNarration, narrationScript } from "../src/text.ts";
+import { type ThemePart } from "../src/index.ts";
 import { resolvedVideo } from "../src/test-inputs.ts";
 
 const FONTS = new URL("../../../fixtures/video-fonts/fonts/", import.meta.url);

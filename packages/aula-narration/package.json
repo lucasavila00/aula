@@ -8,7 +8,8 @@
     "./node": "./src/node.ts",
     "./tts": "./src/aula-voice-tts.ts",
     "./cue-task": "./src/cue-task.ts",
-    "./narrator": "./src/narrator.ts"
+    "./narrator": "./src/narrator.ts",
+    "./music-node": "./src/music-node.ts"
   },
   "scripts": {
     "prepare": "beff -p beff.json",

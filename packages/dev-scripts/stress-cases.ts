@@ -11,14 +11,8 @@ import { AulaChapter, AulaVideo, embed, m, paragraph, readChapter, renderChapter
 import type { Asset, Host, ResolvedVideo, SayTimelineItem } from "@beff/aula-core";
 import { fileAsset } from "@beff/aula-core/asset";
 import { v8Frames } from "@beff/aula-core/run";
-import {
-  type ChapterText,
-  type Diagnostic,
-  type Narration,
-  type ThemePart,
-  chapterNarration,
-  narrationScript,
-} from "@beff/aula-core/text";
+import { type ChapterText, type Diagnostic, type Narration, chapterNarration, narrationScript } from "@beff/aula-core/text";
+import { type ThemePart } from "@beff/aula-core";
 import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 type TimelineItems = ReturnType<Parameters<typeof AulaChapter>[0]["timeline"]>;

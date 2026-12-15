@@ -3,7 +3,7 @@
 import { expect, test } from "vitest";
 
 import { AulaVideo, m, renderChapter, say } from "../src/index.ts";
-import { renderScene } from "../src/run.ts";
+import { renderScene } from "../src/chapter-run.ts";
 import { estimateNarration, narrationScript } from "../src/text.ts";
 import { resolvedVideo } from "../src/test-inputs.ts";
 

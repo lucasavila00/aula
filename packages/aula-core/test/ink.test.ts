@@ -3,7 +3,8 @@
 import { expect, test } from "vitest";
 
 import { AulaVideo, m, say } from "../src/index.ts";
-import { type Host, v8Frames, withProjectFonts } from "../src/run.ts";
+import { type Host, v8Frames } from "../src/run.ts";
+import { withProjectFonts } from "../src/chapter-run.ts";
 import { resolvedVideo } from "../src/test-inputs.ts";
 
 const INK = "#1E2630";

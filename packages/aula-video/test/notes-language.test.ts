@@ -6,7 +6,8 @@ import path from "node:path";
 
 import { AulaChapter, AulaVideo, m, paragraph, readChapter, resolveVideo, say, show } from "@beff/aula-core";
 import { v8Frames } from "@beff/aula-core/run";
-import { narrationScript, setNarrationLanguage, type ScriptCue, type ThemePart } from "@beff/aula-core/text";
+import { narrationScript, setNarrationLanguage, type ScriptCue } from "@beff/aula-core/text";
+import { type ThemePart } from "@beff/aula-core";
 import { EN } from "@beff/aula-core/test-inputs";
 import { oneNarrator } from "@beff/aula-narration";
 import { expect, test } from "vitest";

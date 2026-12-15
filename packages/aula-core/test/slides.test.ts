@@ -5,7 +5,7 @@
 import { expect, test } from "vitest";
 
 import { AulaChapter, AulaVideo, m, paragraph, say, show, type ThemePart } from "../src/index.ts";
-import { checkChapter } from "../src/run.ts";
+import { checkChapter } from "../src/chapter-run.ts";
 import { resolvedVideo } from "../src/test-inputs.ts";
 
 /** A project of two paragraphs: a dot appears, then (when `clears`) fades out in the last

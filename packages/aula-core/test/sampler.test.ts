@@ -2,7 +2,7 @@
 import { expect, test } from "vitest";
 
 import { m } from "../src/index.ts";
-import { renderScene } from "../src/run.ts";
+import { renderScene } from "../src/chapter-run.ts";
 import { loadSampler, OP, sceneInfo, type FrameCommands, type SceneSampler } from "../src/sampler.ts";
 
 interface Fill {

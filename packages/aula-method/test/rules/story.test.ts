@@ -17,7 +17,7 @@ import {
   type TimelineItem,
 } from "@beff/aula-core";
 import { v8Frames } from "@beff/aula-core/run";
-import type { ThemePart } from "@beff/aula-core/text";
+import type { ThemePart } from "@beff/aula-core";
 
 import { rules } from "../../src/rules/index.ts";
 import { embedNoSentence } from "../../src/rules/story.ts";

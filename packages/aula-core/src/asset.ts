@@ -19,7 +19,7 @@
 import { AulaError } from "./errors.ts";
 import type { Diagnostic, Location } from "./generated/interfaces/aula-engine-types.js";
 import type { MediaSource } from "./media.ts";
-import type { StackFrame as Frame } from "./engine.ts";
+import type { StackFrame as Frame } from "./run.ts";
 
 /** The key of the mark of an asset (`Symbol.for`): a loader makes the module of a file
  * (`assetModule`) apart from this module, with the same mark. */

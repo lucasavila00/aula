@@ -6,17 +6,8 @@ import { expect, test } from "vitest";
 import { AulaChapter, AulaVideo, m, paragraph, pronounce, readChapter, say, show } from "../src/index.ts";
 import type { Lexicon, SayTimelineItem, TimelineItem } from "../src/index.ts";
 import { v8Frames } from "../src/run.ts";
-import {
-  narrationScript,
-  phonemize,
-  phonemizeEs,
-  phonemizePtBr,
-  setNarrationLanguage,
-  unclearWords,
-  unclearWordsFrom,
-  words,
-  type ThemePart,
-} from "../src/text.ts";
+import { narrationScript, phonemize, phonemizeEs, phonemizePtBr, setNarrationLanguage, unclearWords, unclearWordsFrom, words } from "../src/text.ts";
+import { type ThemePart } from "../src/index.ts";
 import { resolvedVideo } from "../src/test-inputs.ts";
 
 const theme: ThemePart = {

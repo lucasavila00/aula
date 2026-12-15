@@ -3,7 +3,7 @@
 import { expect, test } from "vitest";
 
 import { m } from "../src/index.ts";
-import { renderScene } from "../src/run.ts";
+import { renderScene } from "../src/chapter-run.ts";
 
 /** Numbers rounded to 3 decimals, for snapshots. */
 function r<T>(v: T): T {

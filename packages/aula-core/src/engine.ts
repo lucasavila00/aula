@@ -53,6 +53,9 @@ import {
 } from "./utils.ts";
 import { register } from "./host.ts";
 import { texGlyphs } from "./tex.ts";
+import type { StackFrame } from "./run.ts";
+
+export type { StackFrame } from "./run.ts";
 
 // --- constants -------------------------------------------------------------------------
 
@@ -3846,14 +3849,6 @@ export function alwaysRedraw(func: () => Mobject): Mobject {
 
 const ITEM = Symbol("aula.item");
 
-/** One frame of a call stack: its function, and its file as the host names it, line and
- * column. */
-export interface StackFrame {
-  function: string;
-  file: string;
-  line: number;
-  col: number;
-}
 
 /** The data of a timeline item: its `call` is an Error made at the call that needs a place
  * (a timeline item, `AulaChapter`, `AulaVideo`); the host reads its frames when the chapter

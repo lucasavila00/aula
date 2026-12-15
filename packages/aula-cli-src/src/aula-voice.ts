@@ -6,22 +6,8 @@ import type { Capabilities } from "@beff/diy";
 import { DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula-core";
 import { fault } from "@beff/aula-core/errors";
 import { AULA_VOICE_WEIGHT_FILES, type PinnedFile, type StemFile, type TextCue } from "@beff/aula-narration";
-import {
-  type Narrator,
-  type Narrators,
-  narrators,
-  voiceFileChecks,
-  CUE_TASK,
-  aulaVoiceWeightFile,
-  cachedAsset,
-  type DownloadTried,
-  type Fetch,
-  type AulaVoiceOptions,
-  keepingCueTimes,
-  musicStemFiles,
-  musicStems,
-  pinnedFiles,
-} from "@beff/aula-narration/node";
+import { type Narrator, type Narrators, narrators, voiceFileChecks, CUE_TASK, aulaVoiceWeightFile, cachedAsset, type DownloadTried, type Fetch, type AulaVoiceOptions, keepingCueTimes, pinnedFiles } from "@beff/aula-narration/node";
+import { musicStemFiles, musicStems } from "@beff/aula-narration/music-node";
 import type * as cue from "@beff/aula-narration/cue-task";
 import { type PoolCapability, type TaskRef, taskGroup } from "@beff/aula-video/pool";
 

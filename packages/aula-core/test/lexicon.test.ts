@@ -8,7 +8,8 @@ import { checkLexicon, AulaChapter, AulaVideo, m, paragraph, pronounce, readChap
 import type { Lexicon, TimelineItem } from "../src/index.ts";
 import { v8Frames } from "../src/run.ts";
 import { theme as defaultTheme } from "../src/theme.ts";
-import { chapterNarration, narrationScript, phonemize, type ThemePart } from "../src/text.ts";
+import { chapterNarration, narrationScript, phonemize } from "../src/text.ts";
+import { type ThemePart } from "../src/index.ts";
 import { resolvedVideo } from "../src/test-inputs.ts";
 
 const theme: ThemePart = {

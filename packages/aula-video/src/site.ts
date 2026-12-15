@@ -4,14 +4,21 @@
 
 import type { Either } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
-import type { WorkspaceBundle } from "@beff/aula-bundle";
 
 import type { Video } from "./video-types.ts";
 
-/** The workspace of a site: the canonical `WorkspaceBundle`, the site's title, the list of its
- * videos (so the page lists them before the engine loads) and the path of each static media file
- * (`media/<path>`). */
-export interface SiteBundle extends WorkspaceBundle {
+/** The workspace of a site: the fields of the canonical `WorkspaceBundle` (aula-project), the
+ * site's title, the list of its videos (so the page lists them before the engine loads) and the
+ * path of each static media file (`media/<path>`). */
+export interface SiteBundle {
+  /** The workspace folder or zip name. */
+  name: string;
+  /** Bundled ESM module of the workspace index. */
+  code: string;
+  /** Source map JSON of `code`. */
+  map: string;
+  /** When true, `draft: true` projects stay in the list (`--include-drafts`). */
+  includeDrafts?: boolean | null | undefined;
   title: string;
   videos: Video[];
   media: string[];

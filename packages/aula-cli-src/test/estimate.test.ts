@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 
 import { AulaChapter, AulaVideo, m, paragraph, readChapter, say, show } from "@beff/aula-core";
-import { estimateNarration, narrationScript, type ThemePart } from "@beff/aula-core/text";
+import { estimateNarration, narrationScript } from "@beff/aula-core/text";
+import { type ThemePart } from "@beff/aula-core";
 import { resolvedVideo } from "@beff/aula-core/test-inputs";
 
 const theme: ThemePart = {

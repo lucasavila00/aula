@@ -7,13 +7,8 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { AulaChapter, AulaVideo, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula-core";
-import {
-  estimateNarration,
-  type Narration,
-  narrationScript,
-  paragraphFrames,
-  type ThemePart,
-} from "@beff/aula-core/text";
+import { estimateNarration, type Narration, narrationScript, paragraphFrames } from "@beff/aula-core/text";
+import { type ThemePart } from "@beff/aula-core";
 
 import { render } from "../src/generated/aula-render.js";
 import type { LogCapability } from "../src/capabilities.ts";

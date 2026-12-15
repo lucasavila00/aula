@@ -2,7 +2,6 @@
 // timeline items, narration estimate, and the one diagnostic text format.
 import { engine } from "./load.ts";
 import { type Lexicon, lexiconEntries } from "./lexicon.ts";
-import type { Theme } from "./theme.ts";
 import { type NarrationLanguage } from "./voices.ts";
 import type { Diagnostic, Location, ChapterText } from "./generated/interfaces/aula-engine-types.js";
 import type {
@@ -46,7 +45,6 @@ export type {
   UnclearKind,
   UnclearWord,
 } from "./generated/interfaces/aula-engine-engine.js";
-export type { Theme, ThemePart } from "./theme.ts";
 export type { Lexicon } from "./lexicon.ts";
 
 // The engine's margins of a speech (`engine.constants()`), as values here, so a voice paces its
@@ -85,7 +83,13 @@ export function setNarrationLanguage(language: NarrationLanguage): void {
 export function narrationScript(
   project: {
     readonly titleParts: readonly SayPart[];
-    readonly theme: { readonly narration: Theme["narration"] };
+    readonly theme: {
+      readonly narration: {
+        readonly lexicon: Lexicon;
+        readonly paragraphPauseSeconds: number;
+        readonly sentencePauseSeconds: number;
+      };
+    };
     readonly language: NarrationLanguage;
   },
   texts: readonly ChapterText[],

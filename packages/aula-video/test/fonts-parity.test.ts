@@ -20,7 +20,8 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { checkChapter, checkFonts, m, type ResolvedVideo, renderChapter } from "@beff/aula-core";
-import { type Host, loadTex, withProjectFonts } from "@beff/aula-core/run";
+import { type Host, loadTex } from "@beff/aula-core/run";
+import { withProjectFonts } from "@beff/aula-core/chapter-run";
 import { fileAsset } from "@beff/aula-core/asset";
 import { estimateNarration, type Narration, narrationScript } from "@beff/aula-core/text";
 import { expect, test } from "vitest";

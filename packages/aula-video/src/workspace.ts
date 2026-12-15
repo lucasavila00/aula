@@ -7,19 +7,8 @@ import { printErrors } from "@beff/client";
 
 import * as Engine from "@beff/aula-core";
 import { type Either, fault } from "@beff/aula-core/errors";
-import {
-  chapterNames,
-  definedAt,
-  diagnosticOf,
-  type Host,
-  importUserModule,
-  initG2p,
-  loadEngine,
-  propertyOf,
-  runUserCode,
-  withProjectFonts,
-  error,
-} from "@beff/aula-core/run";
+import { chapterNames, definedAt, diagnosticOf, type Host, importUserModule, initG2p, loadEngine, propertyOf, runUserCode, error } from "@beff/aula-core/run";
+import { withProjectFonts } from "@beff/aula-core/chapter-run";
 import {
   type ChapterText,
   type Diagnostic,

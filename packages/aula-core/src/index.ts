@@ -39,7 +39,7 @@ export type {
   SeriesSection,
   VideoInputs,
 } from "./video.ts";
-export { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, renderChapter, renderScene } from "./run.ts";
+export { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, renderChapter, renderScene } from "./chapter-run.ts";
 export { loadEngine } from "./load.ts";
 export type { Asset } from "./asset.ts";
 export {
@@ -95,7 +95,8 @@ export type {
   TimedParagraph,
 } from "./generated/interfaces/aula-engine-engine.js";
 export { seriesFindings } from "./rules.ts";
-export type { ChapterResult, Host, ReadOptions, RenderOptions, StackFrame } from "./run.ts";
+export type { ChapterResult, Host, StackFrame } from "./run.ts";
+export type { ReadOptions, RenderOptions } from "./chapter-run.ts";
 export type { Lexicon, ProviderPhonemes, Reading } from "./lexicon.ts";
 export { checkThemePart } from "./theme.ts";
 export type { Captions, ColorPair, ColorPart, Mode, Theme, ThemePart } from "./theme.ts";

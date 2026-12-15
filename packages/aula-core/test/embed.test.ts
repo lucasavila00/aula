@@ -8,7 +8,7 @@ import { expect, test } from "vitest";
 import { fileAsset } from "../src/asset.ts";
 import { AulaChapter, AulaVideo, embed, paragraph, readChapter, say, show, type TimelineItem } from "../src/index.ts";
 import { type Host, v8Frames } from "../src/run.ts";
-import { type ThemePart } from "../src/text.ts";
+import { type ThemePart } from "../src/index.ts";
 import { resolvedVideo } from "../src/test-inputs.ts";
 
 const theme: ThemePart = {

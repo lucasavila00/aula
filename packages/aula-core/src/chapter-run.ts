@@ -1,0 +1,393 @@
+// Running a project's chapters on the engine, for the CLI's runner (in Node) and the web app's
+// in-browser build alike: reading one chapter and drawing it, with every failure turned into a
+// diagnostic at its chapter line (`run.ts` of aula-engine).
+import {
+  type AulaChapter,
+  type ChapterRun,
+  type ChapterSlot,
+  checkTimeline,
+  checkTitleCard,
+  drawTimeline,
+  drawScene,
+  drawTitle,
+  noticeBand,
+  openRun,
+  readTimeline,
+  type Scene,
+  type SceneRun,
+  weightNumber,
+  type Weight,
+} from "./engine.ts";
+import type { ResolvedVideo } from "./video.ts";
+import { type Theme, theme as defaultTheme } from "./theme.ts";
+import { AulaError } from "./errors.ts";
+import { engine, isComponentError } from "./load.ts";
+import { hasPending, takePending } from "./host.ts";
+import type { Diagnostic, Frame, Location, ChapterText, Narration } from "./text.ts";
+import { runUserCode } from "./user-code.ts";
+import { badReadings, lexiconEntries } from "./lexicon.ts";
+import type { NarrationLanguage } from "./voices.ts";
+import type { MediaSource } from "./media.ts";
+import type { FontDefaults, LoadedFont, RoleFont } from "./generated/interfaces/aula-engine-engine.js";
+import { assetName, type AssetPlace, isDiagnostic as isUnresolved, ownModule, resolveAsset } from "./asset.ts";
+import {
+  type ChapterResult,
+  definedAt,
+  diagnosticOf,
+  error,
+  type Host,
+  isError,
+  NODE,
+  type StackFrame,
+} from "./run.ts";
+
+
+/** Sets the language of the narration in the engine from `project` (#1429), before its chapter
+ * runs: the text rules under a `say` follow it. */
+const setLanguage = (project: { readonly language: NarrationLanguage }): void => {
+  engine.setNarrationLanguage(project.language);
+};
+
+// The frames of this module are never the line of a use of a file.
+ownModule(new Error("chapter-run.ts"));
+
+/** Runs one pass of a chapter (`renderChapter`, `readChapter`, `checkChapter`); a throw is a
+ * diagnostic at the line of the chapter file `file`. At its end, also after an error, the
+ * engine frees the chapter and the objects of the pass (`closeRun`). */
+function attempt<T extends { diagnostics: Diagnostic[] }>(file: string, host: Host, f: () => T): ChapterResult<T> {
+  using pass = openRun();
+  const run = runUserCode(f);
+  if (run._tag === "Left") return { ok: false, diagnostics: [diagnosticOf(run.left, file, host)] };
+  return { ok: !run.right.diagnostics.some(isError), diagnostics: run.right.diagnostics, value: run.right };
+}
+
+/** Chapter `index` (from 1) of `project`. */
+function chapterOf(project: Pick<ResolvedVideo, "title" | "chapters">, index: number): AulaChapter | Diagnostic {
+  return (
+    project.chapters[index - 1] ??
+    error(`the video has chapters 1 to ${String(project.chapters.length)}; there is no chapter ${String(index)}`, {
+      code: "no-chapter",
+    })
+  );
+}
+
+/** How aula reads a chapter. */
+export interface ReadOptions {
+  /** How aula reads the stack frames and names their files (default: V8 frames, each file
+   * named by its path). */
+  host?: Host | undefined | null;
+}
+
+/** The place of the define call of `definition` as diagnostics name it. */
+function placeOf(definition: { readonly call: Error }, host: Host): Location {
+  const frame = definedAt(definition, host);
+  return { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
+}
+
+/** Where the files of a run of `project` are used: for chapter `index` (0 is the title card,
+ * which runs with the project file) the places that the errors name. */
+function assetPlace(
+  project: Pick<ResolvedVideo, "call">,
+  host: Host,
+  index: number,
+  chapterFrame: StackFrame,
+): AssetPlace {
+  return {
+    host,
+    related: index === 0 ? [{ label: "title card of", location: placeOf(project, host) }] : [],
+    fallback: chapterFrame,
+  };
+}
+
+/** The most bytes of one font file. */
+const MAX_FONT_BYTES = 10 * 1024 * 1024;
+
+/** The parts of a project that its fonts come from. */
+type FontProject = Pick<ResolvedVideo, "theme" | "call" | "language">;
+
+/** The font files of `project` in the engine's form, read with the host, and the problem of
+ * each file that cannot be read, at the line that gave its path (`font-file`). A file that cannot
+ * be read goes to the engine with its problem, so a text in its family names the file. */
+function fontFiles(project: FontProject, host: Host): { files: LoadedFont[]; problems: Diagnostic[] } {
+  const place = assetPlace(project, host, -1, definedAt(project, host));
+  const problems: Diagnostic[] = [];
+  const files = project.theme.picture.fonts.map((font): LoadedFont => {
+    const found = resolveAsset(place, font.file, project.call, "fonts");
+    const written = assetName(host, font.file);
+    const fail = (d: Diagnostic): LoadedFont["bytes"] => {
+      problems.push({
+        ...d,
+        code: "font-file",
+        hint: `give each face of a family one TTF or OTF file: fonts: [{ family, file, weight, style }]. ${d.hint ?? ""}`.trim(),
+      });
+      // The engine names the file before the problem.
+      const problem = d.message.replace(/^fonts: /, "").replace(JSON.stringify(written), "");
+      return { tag: "err", val: problem.replace(/\s+/g, " ").trim() };
+    };
+    let bytes: LoadedFont["bytes"];
+    if (isUnresolved(found)) {
+      bytes = fail(found);
+    } else if (found.size > MAX_FONT_BYTES) {
+      bytes = fail(
+        found.fail(
+          "font-file",
+          `fonts: ${JSON.stringify(found.path)} is larger than ${String(MAX_FONT_BYTES / 1024 / 1024)} MB`,
+        ),
+      );
+    } else {
+      bytes = { tag: "ok", val: found.read() };
+    }
+    return {
+      family: font.family,
+      ...(font.weight == null ? {} : { weight: weightNumber("AulaVideo", font.weight) }),
+      italic: font.style === "italic",
+      path: isUnresolved(found) ? written : found.path,
+      bytes,
+    };
+  });
+  return { files, problems };
+}
+
+/** A role in the engine's form: its family and its weight. */
+const roleFont = (family: string, weight: Weight): RoleFont => ({ family, weight: weightNumber("theme", weight) });
+
+/** The family and the weight of each role in the engine's form, from `theme`. */
+function roleFonts({ picture }: Theme): FontDefaults {
+  return {
+    body: roleFont(picture.bodyFont, picture.bodyWeight),
+    heading: roleFont(picture.headingFont, picture.headingWeight),
+    mono: roleFont(picture.monoFont, picture.monoWeight),
+  };
+}
+
+/** Sets the fonts of `project` in the engine: its font files and the theme's font and weight of
+ * each role, the theme's ink, and the notice band of a theme with a notice. Gives the problems of the files and of the roles. */
+function setFonts(project: FontProject, host: Host): { engine: string[]; files: Diagnostic[] } {
+  const { files, problems } = fontFiles(project, host);
+  const said = new Set(
+    files.flatMap((f) => (f.bytes.tag === "err" ? [`${JSON.stringify(f.path)} ${f.bytes.val}`] : [])),
+  );
+  const found = engine.setFonts(files, roleFonts(project.theme));
+  engine.setInk(project.theme.picture.ink);
+  engine.setNoticeBand(noticeBand(project.theme));
+  return { engine: found.filter((p) => !said.has(p)), files: problems };
+}
+
+/** The fonts of a run with no project: the roles of the default theme, with no font file. */
+const NO_FONTS: FontDefaults = roleFonts(defaultTheme);
+
+/** Clears the fonts, the ink and the notice band of the engine at the end of the scope (`using`), also after an
+ * error. */
+const clearedFonts = (): Disposable => ({
+  [Symbol.dispose]: () => {
+    engine.setFonts([], NO_FONTS);
+    engine.setInk(defaultTheme.picture.ink);
+    engine.setNoticeBand(0);
+  },
+});
+
+/** The problems of the fonts of `project`: it sets them in the engine, and clears them after. */
+function fontProblems(project: FontProject, host: Host): { engine: string[]; files: Diagnostic[] } {
+  using cleared = clearedFonts();
+  return setFonts(project, host);
+}
+
+/** Runs `f` with the fonts of `project` set in the engine, and clears them after it: a run
+ * depends only on its own project. A text made outside the run (at the top of a module) has the
+ * fonts of no project; the chapter refuses it when the project has fonts. */
+function withFonts<T>(project: FontProject, host: Host, f: () => T): T {
+  using cleared = clearedFonts();
+  setFonts(project, host);
+  return f();
+}
+
+/** Runs `f` with the fonts of `project` set in the engine, as a chapter run does, and clears
+ * them after it. Tests use it to make objects with the fonts of a project outside a chapter. */
+export const withProjectFonts = withFonts;
+
+/** The problems of the font files of the theme (`theme.picture.fonts`) and of its role fonts
+ * (`headingFont`, `bodyFont` and `monoFont`), at the `AulaVideo` call: a file that is missing, too large
+ * or not a font, two files for one face, and a theme family that is not given. `aula check`
+ * gives them once for the project. A text in a family or a weight that has no file is an error
+ * at the text. */
+export function checkFonts(project: FontProject, options: ReadOptions): Diagnostic[] {
+  const host = options.host ?? NODE;
+  const location = placeOf(project, host);
+  const problems = fontProblems(project, host);
+  return [
+    ...problems.files,
+    ...problems.engine.map((problem) =>
+      error(`fonts: ${problem}`, {
+        location,
+        hint: "give each face of a family one TTF or OTF file: fonts: [{ family, path, weight, style }]",
+        code: "font-file",
+      }),
+    ),
+  ];
+}
+
+/** The slot of a run of `project`: chapter `index` (from 1), or the title card (0) with the
+ * project file as its file. Every run of a project has its slot from here, so `m.Image`, `embed`
+ * and the fonts find their files by one rule in each chapter and on the title card. */
+export function projectSlot(
+  project: Pick<ResolvedVideo, "chapters" | "theme" | "call">,
+  index: number,
+  host: Host,
+): ChapterSlot {
+  const chapter = index === 0 ? undefined : project.chapters[index - 1];
+  const frame = definedAt(chapter ?? project, host);
+  const place = assetPlace(project, host, index, frame);
+  return {
+    number: index,
+    count: project.chapters.length,
+    source: frame.file,
+    file: host.name(frame.file) ?? frame.file,
+    frames: (e) => host.frames(e),
+    lexicon: chapter == null ? [] : lexiconEntries(project.theme.narration.lexicon),
+    asset: (file, used, use) => resolveAsset(place, file, used, use),
+    assetName: (file) => assetName(host, file),
+  };
+}
+
+/** Draws `draw` as a Manim construct. `s.play` and `s.wait` run from t = 0 at 60 frames a
+ * second, on a black background. There is no project, no narration and no heading. The host
+ * reads the files of `m.Image` (by default, the file system of Node). */
+export function renderScene(draw: (s: Scene) => void, options: ReadOptions): SceneRun {
+  const host = options.host ?? NODE;
+  const place: AssetPlace = { host, related: [], fallback: undefined };
+  return drawScene(draw, {
+    number: 0,
+    count: 1,
+    source: "scene",
+    file: "scene",
+    frames: (e) => host.frames(e),
+    lexicon: [],
+    asset: (file, used, use) => resolveAsset(place, file, used, use),
+    assetName: (file) => assetName(host, file),
+  });
+}
+
+/** Reads chapter `index` (from 1) of `project`: its text and its text problems, with no move
+ * run. The paragraph checks run only when the chapter is checked (`checkChapter`). */
+export function readChapter(
+  project: Pick<ResolvedVideo, "title" | "chapters" | "theme" | "call" | "language">,
+  index: number,
+  options: ReadOptions,
+): ChapterResult<ChapterText> {
+  setLanguage(project);
+  const host = options.host ?? NODE;
+  const chapter = chapterOf(project, index);
+  if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
+  const slot = projectSlot(project, index, host);
+  const run = withFonts(project, host, () => attempt(slot.source, host, () => readTimeline(chapter, slot)));
+  return { ok: run.ok, diagnostics: run.diagnostics, value: run.value?.text };
+}
+
+/** Checks chapter `index` (0 is the title card) of `project`, as `aula check` does: it runs
+ * the moves in list order with no clock and no narration, and gives the text problems, the
+ * engine's checks of the picture after each animation, the kit findings and the paragraph
+ * checks. With sync by construction, no check depends on the length of a `say`. */
+export function checkChapter(
+  project: Pick<ResolvedVideo, "title" | "chapters" | "theme" | "call" | "language">,
+  index: number,
+  options: ReadOptions,
+): ChapterResult<{ diagnostics: Diagnostic[] }> {
+  setLanguage(project);
+  const host = options.host ?? NODE;
+  const { theme } = project;
+  if (index === 0) {
+    const slot = projectSlot(project, 0, host);
+    const at = placeOf(project, host);
+    return withFonts(project, host, () =>
+      attempt(slot.source, host, () => checkTitleCard(project.title, theme, slot, at)),
+    );
+  }
+  const chapter = chapterOf(project, index);
+  if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
+  const slot = projectSlot(project, index, host);
+  return withFonts(project, host, () =>
+    attempt(slot.source, host, () => checkTimeline(chapter, theme, slot, (p) => host.exists(p))),
+  );
+}
+
+/** The problems of the lexicon of the theme (`theme.narration.lexicon`), at the `AulaVideo`
+ * call: a reading with the wrong shape (a key that is not `say` or `phonemes`, a provider in
+ * `phonemes` that does not read phonemes, no `say` and no phonemes), a key that is not one word,
+ * an empty `say`, and a phoneme that is not in Kokoro's token table. `aula check` gives them
+ * once for the project. A chapter leaves out an entry with a problem. */
+export function checkLexicon(
+  project: Pick<ResolvedVideo, "theme" | "call" | "language">,
+  options: ReadOptions,
+): Diagnostic[] {
+  setLanguage(project);
+  const host = options.host ?? NODE;
+  const frame = definedAt(project, host);
+  const location = { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
+  const { lexicon } = project.theme.narration;
+  const shapes = badReadings(lexicon).map(({ message, hint }) =>
+    error(message, { code: "lexicon-shape", location, hint }),
+  );
+  return [...shapes, ...engine.checkLexicon(location, lexiconEntries(lexicon))];
+}
+
+/** The problems of the `pronounce` words of the project title (``AulaVideo({ id: "video", title: say`…` })``),
+ * at the line of its `say`: the problems that a `say` item with the same text gives (the written
+ * part is not one word, a phoneme is not in Kokoro's token table, the reading has no
+ * phonemes). `aula check` gives them once for the project. A plain string has none. */
+export function checkTitle(
+  project: Pick<ResolvedVideo, "titleParts" | "titleCall" | "call" | "language">,
+  options: ReadOptions,
+): Diagnostic[] {
+  setLanguage(project);
+  const host = options.host ?? NODE;
+  const at = definedAt(project, host);
+  const frame = host.frames(project.titleCall).find((f) => f.file === at.file) ?? at;
+  const location = { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
+  return engine.checkTitle(location, [...project.titleParts]);
+}
+
+/** How aula draws a chapter against a narration. */
+export interface RenderOptions extends ReadOptions {
+  /** The narration of this chapter: a cue for its heading and for each paragraph. */
+  narration: Narration;
+  /** Draw no frames: only the clock (the waits and the narration on the clock of the
+   * picture). */
+  lint?: boolean | undefined | null;
+  /** Leave out the linear keys of the scene that the sampler interpolates to within a small
+   * error (default `true`). Only the test of that rule turns it off. */
+  prune?: boolean | undefined | null;
+  /** Record every look and every key, and no description of an animation (default `false`).
+   * Only the tests that compare the frames against this recording turn it on. */
+  oracle?: boolean | undefined | null;
+}
+
+/** Draws chapter `index` (0 is the title card) of `project` on its narration: its scene, its
+ * length in frames, the waits of the narration and the warnings at the moves that the
+ * narration waits for. */
+export function renderChapter(
+  project: Pick<ResolvedVideo, "title" | "chapters" | "theme" | "call" | "language">,
+  index: number,
+  options: RenderOptions,
+): ChapterResult<ChapterRun> {
+  setLanguage(project);
+  const host = options.host ?? NODE;
+  const drawing = {
+    narration: options.narration,
+    lint: options.lint ?? false,
+    prune: options.prune ?? true,
+    oracle: options.oracle ?? false,
+    count: project.chapters.length + 1,
+  };
+  const { theme } = project;
+  if (index === 0) {
+    const slot = projectSlot(project, 0, host);
+    const at = placeOf(project, host);
+    return withFonts(project, host, () =>
+      attempt(slot.source, host, () => drawTitle(project.title, theme, slot, at, drawing)),
+    );
+  }
+  const chapter = chapterOf(project, index);
+  if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
+  const slot = projectSlot(project, index, host);
+  return withFonts(project, host, () => attempt(slot.source, host, () => drawTimeline(chapter, theme, slot, drawing)));
+}

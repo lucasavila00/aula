@@ -19,7 +19,8 @@ import {
 import type { Card, Lexicon } from "../src/index.ts";
 import { diagnosticOf, v8Frames } from "../src/run.ts";
 import { runUserCode } from "../src/user-code.ts";
-import { chapterNarration, check, narrationScript, phonemize, scriptMarkdown, type ThemePart } from "../src/text.ts";
+import { chapterNarration, check, narrationScript, phonemize, scriptMarkdown } from "../src/text.ts";
+import { type ThemePart } from "../src/index.ts";
 import { resolvedVideo } from "../src/test-inputs.ts";
 
 const theme: ThemePart = {

@@ -18,13 +18,8 @@ import {
 } from "../src/index.ts";
 import { v8Frames } from "../src/run.ts";
 import { theme as defaultTheme } from "../src/theme.ts";
-import {
-  estimateNarration,
-  narrationScript,
-  phonemize,
-  timeline as engineTimeline,
-  type ThemePart,
-} from "../src/text.ts";
+import { estimateNarration, narrationScript, phonemize, timeline as engineTimeline } from "../src/text.ts";
+import { type ThemePart } from "../src/index.ts";
 import { resolvedVideo } from "../src/test-inputs.ts";
 
 const theme: ThemePart = {

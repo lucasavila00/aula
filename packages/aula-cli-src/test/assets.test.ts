@@ -29,7 +29,8 @@ import {
   show,
 } from "@beff/aula-core";
 import { fileAsset } from "@beff/aula-core/asset";
-import { type Host, loadTex, v8Frames, withProjectFonts } from "@beff/aula-core/run";
+import { type Host, loadTex, v8Frames } from "@beff/aula-core/run";
+import { withProjectFonts } from "@beff/aula-core/chapter-run";
 import { sceneInfo } from "@beff/aula-core/sampler";
 import { type Diagnostic, estimateNarration, narrationScript } from "@beff/aula-core/text";
 import { texts } from "@beff/aula-video";
