@@ -55,7 +55,7 @@ export interface AulaVideoFields {
   /** A project that is not complete. `aula check`, `aula web` and `aula site` skip it unless
    * you pass `--include-drafts`. The default is false. */
   draft?: boolean | null | undefined;
-  /** Whether `aula check` reports each warning of the video as an error (#1409): a finding of a
+  /** Whether `aula check` reports each warning of the video as an error: a finding of a
    * rule of the theme or of a kit (`s.warn`) prints as `error[<code>]`, counts as an error and
    * makes the exit code 1. The nearest value applies: the video's, else the nearest series above
    * it. The default is false. A note (a word whose reading is not clear) is not a warning and
@@ -105,7 +105,7 @@ export interface AulaVideo extends Required<Omit<AulaVideoFields, "theme" | "tit
   readonly titleParts: readonly SayPart[];
   /** The call of the title's `say` (its line). */
   readonly titleCall: Error;
-  /** The warnings-are-errors mode that the video gives itself (#1409), `undefined` for none. */
+  /** The warnings-are-errors mode that the video gives itself, `undefined` for none. */
   readonly warningsAreErrors: boolean | null | undefined;
   /** The kind of the value: aula recognizes a video only by this tag (`isAulaVideo`). */
   readonly _tag: "AulaVideo";
@@ -218,7 +218,7 @@ export interface AulaSeriesFields {
    * `aula.json`, else from `m.theme` (`resolveVideos`); the font
    * files, the words of the lexicon and the rules (`ruleSet`) add up. */
   theme?: ThemePart | null | undefined;
-  /** Whether `aula check` reports each warning of its videos as an error (#1409). The nearest
+  /** Whether `aula check` reports each warning of its videos as an error. The nearest
    * value applies: a video's own, else the nearest series above it that gives one. A series root
    * writes it one time for all its videos. The default is false. */
   warningsAreErrors?: boolean | null | undefined;
@@ -282,12 +282,12 @@ export interface SeriesSection {
   title: string;
 }
 
-/** The inputs of a run beside what the authors wrote (#1461): `resolveVideos` derives every
+/** The inputs of a run beside what the authors wrote: `resolveVideos` derives every
  * video from them and the entry module's video or series. */
 export interface VideoInputs {
-  /** The theme part of the root's `aula.json` (#1433), `{}` with no `aula.json`. */
+  /** The theme part of the root's `aula.json`, `{}` with no `aula.json`. */
   readonly rootTheme: ThemePart;
-  /** The language of the root (#1429, #1449). */
+  /** The language of the root. */
   readonly language: NarrationLanguage;
   /** The voice that speaks a video that recommends `recommended` (its theme's narrator) in
    * `language`: the viewer's pick in the player, `--voice` in the CLI, else `recommended`. */
@@ -305,13 +305,13 @@ export interface ResolvedVideo extends Omit<AulaVideo, "_tag" | "theme" | "warni
   readonly _tag: "ResolvedVideo";
   /** The complete theme: `m.theme`, then the root's theme, then the part of each series above the
    * video from the root down, then its own part, then the notice of the run. Its narrator is the
-   * voice that speaks, and a non-commercial voice puts its notice first (#1438). */
+   * voice that speaks, and a non-commercial voice puts its notice first. */
   readonly theme: Theme;
   /** The voice that the video's theme recommends: the narrator before the run's voice. */
   readonly recommended: Voice;
-  /** The language of the narration (#1429): the root's. */
+  /** The language of the narration: the root's. */
   readonly language: NarrationLanguage;
-  /** The warnings-are-errors mode (#1409): the video's own value, else the nearest series above
+  /** The warnings-are-errors mode: the video's own value, else the nearest series above
    * it that gives one, else false. */
   readonly warningsAreErrors: boolean;
   /** The nested series that hold the video, from the root down (the root is not one). */

@@ -8,6 +8,7 @@
 //   `src/index.ts` does.
 // - Each name that a declaration of the package shows (a type, a class, a key) can be imported:
 //   it is an export, or it has the name and the type of an export (#1585).
+// - No comment of a declaration of @beff/aula has an issue number or names a private package.
 // - `tsc --noEmit` passes on fixtures/kit-logo (a `AulaSeries` index, a kit that imports
 //   `type FontFile`) and on example-kit, with `@beff/aula` and `@beff/aula-method` from the
 //   tarballs, not the sources (example-kit imports `rules` from `@beff/aula-method`).
@@ -16,7 +17,16 @@
 //   Mobject or of a scene is a type error.
 // It needs no network: the tarballs are unpacked into a temporary node_modules.
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempDisposableSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempDisposableSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -195,6 +205,30 @@ for (const name of jsNames) {
 }
 for (const [name, value] of dts) {
   if (value && !jsNames.has(name)) problems.push(`dist/index.d.ts declares the value ${name}, dist/index.js has none`);
+}
+
+// The comments of the declarations are the hover texts of the user: no issue number (`#1409`) and
+// no name of a private package of the workspace.
+const privateNames = readdirSync(join(ROOT, "packages"))
+  .map((folder) => join(ROOT, "packages", folder, "package.json"))
+  .filter((file) => existsSync(file))
+  .map((file) => Object(JSON.parse(readFileSync(file, "utf8"))))
+  .filter((p) => Reflect.get(p, "private") === true)
+  .map((p) => String(Reflect.get(p, "name")));
+const privateName = new RegExp(`(?<![\\w-])(${privateNames.join("|")})(?![\\w-])`);
+const dist = join(modules, "@beff/aula/dist");
+for (const file of readdirSync(dist, { recursive: true, encoding: "utf8" })) {
+  if (!file.endsWith(".d.ts")) continue;
+  const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.Standard);
+  scanner.setText(readFileSync(join(dist, file), "utf8"));
+  for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
+    if (token !== ts.SyntaxKind.SingleLineCommentTrivia && token !== ts.SyntaxKind.MultiLineCommentTrivia) continue;
+    const comment = scanner.getTokenText();
+    const issue = /#\d+\b/.exec(comment)?.[0];
+    if (issue != null) problems.push(`dist/${file} has an issue number in a comment: ${issue}`);
+    const name = privateName.exec(comment)?.[0];
+    if (name != null) problems.push(`dist/${file} names the private package ${name} in a comment`);
+  }
 }
 
 writeFileSync(

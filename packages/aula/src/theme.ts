@@ -22,7 +22,7 @@ import { type Card, type Notice, noticeText, type Weight, weightNumber } from ".
 import type { Rule, RuleSet } from "./rules.ts";
 import type { FontFile } from "./video.ts";
 
-/** The tracks of aula's music (#1379): the ids of the tracks of the stem library (aula-ost), each
+/** The tracks of aula's music: the ids of the tracks of the stem library (aula-ost), each
  * with its own key, tempo and chords. A bed is one take of each instrument of one track. */
 export const TRACKS = ["minor-94", "major-125"] as const;
 
@@ -33,10 +33,10 @@ export type Track = (typeof TRACKS)[number];
 /** The track of a theme that gives none. */
 export const DEFAULT_TRACK: Track = "major-125";
 
-/** A mode of the page (#1214): light or dark. */
+/** A mode of the page: light or dark. */
 export type Mode = "light" | "dark";
 
-/** A colour of the page in both modes (#1214): the colour in the light mode and in the dark mode. */
+/** A colour of the page in both modes: the colour in the light mode and in the dark mode. */
 export interface ColorPair {
   light: Color;
   dark: Color;
@@ -51,7 +51,7 @@ export type ColorPart = Color | { readonly light?: Color | null | undefined; rea
  * (`narration`), and the captions (`captions`) and the page (`page`) of the player. `m.theme` is
  * the complete default; a kit, a series and a video each give a part (`ThemePart`). The card reads
  * the complete theme of the video (`Heading.theme`). The page shows in the viewer's mode, so each
- * colour of `page` is a pair (#1214); the picture keeps its colours in both modes. */
+ * colour of `page` is a pair; the picture keeps its colours in both modes. */
 /** The captions group of a theme: the defaults of the captions of the player. */
 export interface Captions {
   /** Whether the player shows the captions. */
@@ -69,7 +69,7 @@ export interface Theme {
    * wins over the viewer's, and the player has no Appearance setting. The picture does not change
    * with the mode. */
   mode: "viewer" | Mode;
-  /** The style rules of `aula check` (#1392): each rule reads the facts of the video and reports
+  /** The style rules of `aula check`: each rule reads the facts of the video and reports
    * its findings. `m.theme` has none: the core holds no style rule. A base theme gives them, as
    * `method()` of `@beff/aula-method` does. A part that gives `ruleSet` adds its rules to the
    * rules of the parts before it; for one rule id, the nearest part wins. */
@@ -155,7 +155,7 @@ export interface Theme {
   };
   /** The captions of the player: the default of each caption setting of a viewer. */
   captions: Captions;
-  /** The music bed of the video (#1379), when the video has music (`AulaVideo({ music })`). */
+  /** The music bed of the video, when the video has music (`AulaVideo({ music })`). */
   music: {
     /** The track of the bed: one of `TRACKS`. The seed of the video picks the takes of the
      * track. The track is fixed when the video is built: the player has no setting for it. */
@@ -167,10 +167,10 @@ export interface Theme {
      * times of the transcript and the focus ring. It needs 4.5:1 on the page of its mode
      * (`accent-contrast`). */
     accent: ColorPair;
-    /** Whether the video has an article (#1260, #1261): a page with all its text, beside the
+    /** Whether the video has an article: a page with all its text, beside the
      * player. `aula site` writes it, and the view switch of the player links to it. */
     article: boolean;
-    /** Whether the video has slides (#1260, #1262): a page with one slide for the title, one
+    /** Whether the video has slides: a page with one slide for the title, one
      * for each chapter and one for each paragraph, beside the player. `aula site` writes it,
      * and the view switch links to it. With it off, `aula check` gives no `slide-empty`. */
     slides: boolean;
@@ -241,7 +241,7 @@ const color: FieldCheck = (at, value) => {
   if (typeof value !== "string") fault(`${at} must be a colour string`, 'a colour such as "#0F1318"');
 };
 
-/** The background of the page in each mode: `--aula-page-bg` of `PAGE_TOKENS` (#1270). */
+/** The background of the page in each mode: `--aula-page-bg` of `PAGE_TOKENS`. */
 const PAGE_BACKGROUND: ColorPair = {
   light: PAGE_TOKENS.light["--aula-page-bg"],
   dark: PAGE_TOKENS.dark["--aula-page-bg"],
@@ -600,8 +600,8 @@ export function mergeTheme(...parts: readonly ThemePart[]): ThemePart {
   return mode == null ? withRules : { mode, ...withRules };
 }
 
-/** `complete`, the theme of a video that its narrator speaks: with a non-commercial voice (#1438),
- * its notice is `VOICE_NOTICE`, then the notice of the video when it has one (#1460). Only
+/** `complete`, the theme of a video that its narrator speaks: with a non-commercial voice,
+ * its notice is `VOICE_NOTICE`, then the notice of the video when it has one. Only
  * `resolveVideos` calls it, on every complete theme, so no theme part, `false` included, and no
  * `--notice` removes or moves it. */
 export function withVoiceNotice(complete: Theme): Theme {

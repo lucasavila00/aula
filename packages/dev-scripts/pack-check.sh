@@ -15,7 +15,8 @@
 #   an empty folder without the workspace, and `aula --help` in a new folder;
 # - consumer-pack-check.ts: no aula-engine import in the files, the authoring API type-checks and runs,
 #   and `aula check` works, also under version skew;
-# - types-pack-check.ts: the types of the tarball match its JS.
+# - types-pack-check.ts: the types of the tarball match its JS, and their comments have no issue
+#   number and name no private package.
 # `aula timeline` narrates with aula-voice: the CLI downloads the model on first use.
 # `grep -q` stops reading early and fails a pipe under pipefail, so the checks send grep to
 # /dev/null.

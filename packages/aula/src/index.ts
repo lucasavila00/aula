@@ -14,6 +14,8 @@
 // checkChapter and renderChapter run a chapter, as the CLI and the web app do; renderScene runs a
 // Manim construct, with no narration. For a kit's Vitest, `./vitest` is the setup module that loads
 // the engine, and `./node` has the Vite plugin of the imported files (`aulaFiles`).
+/** The Manim-style API of aula: mobjects, animations, rate functions, colours, vectors, the
+ * theme and the chapter card (`m.Circle`, `m.FadeIn`, `m.theme`). */
 export * as m from "./manim.ts";
 export {
   AulaChapter,

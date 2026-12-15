@@ -10,7 +10,7 @@ export interface ProviderPhonemes {
   readonly aula: string;
 }
 
-/** How the voices read a word (#1132): `say` is text that every provider reads (for the voices
+/** How the voices read a word: `say` is text that every provider reads (for the voices
  * of `aula` it goes through aula's lexicon and misaki), and `phonemes` has the phonemes of each
  * provider that reads phonemes. A provider says its phonemes, else the `say`, else the word as
  * written. Give a `say`, `phonemes` or both: `{ say: "M object", phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } }`. */

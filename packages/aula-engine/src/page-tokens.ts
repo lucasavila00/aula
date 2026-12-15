@@ -47,6 +47,6 @@ const tokenRule = (mode: keyof typeof PAGE_TOKENS): string =>
 /** The page tokens as CSS, for a `<style>` in the head (before the splash's, in the player). */
 export const PAGE_STYLE = `${tokenRule("light")}\n${tokenRule("dark")}`;
 
-/** The page tokens as CSS for a page with no mode switch (the homepage, #1533): the mode is the
+/** The page tokens as CSS for a page with no mode switch (the homepage): the mode is the
  * one of the system (`prefers-color-scheme`), not `data-mode`. */
 export const PAGE_STYLE_MEDIA = `:root{color-scheme:light dark;${declarations("light")}}\n@media (prefers-color-scheme:dark){:root{${declarations("dark")}}}`;
