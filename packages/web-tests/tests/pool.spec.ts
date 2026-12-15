@@ -63,7 +63,7 @@ interface Hashed {
 
 /** The worker of the pool of the app that `aula web` serves: the entry chunk in its build's folder. */
 function appWorker(): string {
-  const dist = fileURLToPath(new URL("../../@beff/aula-cli/web/site/", import.meta.url));
+  const dist = fileURLToPath(new URL("../../aula-cli/web/site/", import.meta.url));
   const html = readFileSync(join(dist, "index.html"), "utf8");
   const id = /src="\.?\/?assets\/([\da-f]{8})\/index\.js"/.exec(html)?.[1];
   if (id == null) throw new Error("index.html has no entry script in assets/<id>/");
