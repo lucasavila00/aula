@@ -4,6 +4,15 @@
   "type": "module",
   "description": "The aula method: one way to make a narrated explainer video with aula. the skills aula-video-research and aula-video and METHOD.md have the assets of a video and the check of each one, RULES.md the rules for scripts, storyboards and pictures, REVIEW.md the review rubric, `paragraph` the paragraph of the method, and `rules` the rules that a program can check, for the `ruleSet` of a theme.",
   "license": "MIT",
+  "keywords": [
+    "manim",
+    "video",
+    "animation",
+    "narration",
+    "explainer",
+    "text-to-speech",
+    "agent-skills"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/lucasavila00/aula.git",

@@ -7,7 +7,8 @@
 # - no manifest has development dependencies or scripts, or names a private package;
 # - no tarball has tests or TypeScript sources (only declarations), each tarball has its
 #   CHANGELOG.md, and no file breaks the size rule (pack-sizes-check.ts);
-# - the license files and fields: the engine has eSpeak NG (GPL-3.0-or-later);
+# - the license files and fields: the engine has eSpeak NG (GPL-3.0-or-later) and the texts of
+#   misaki and spaCy, each tarball has LICENSE, and each manifest has keywords;
 # - the CLI from its tarball runs `aula check` and `aula timeline` on an example with its kit, in
 #   an empty folder without the workspace, and `aula --help` in a new folder;
 # - consumer-pack-check.ts: no aula-engine import in the files, the authoring API type-checks and runs,
@@ -63,6 +64,19 @@ for package in aula aula-cli; do
   [ "$(license "$package")" = "MIT AND GPL-3.0-or-later" ]
 done
 [ "$(license aula-method)" = "MIT" ]
+# The license texts of misaki (Apache-2.0) and spaCy (MIT), whose data the engine ships
+# (gb_gold.bin, gb_silver.bin, tagger.bin).
+for package in aula aula-cli; do
+  for file in misaki-LICENSE.txt spacy-LICENSE.txt spacy-en_core_web_sm-LICENSE.txt; do
+    tar -tzf "$out/$package.tgz" | grep -x "package/dist/licenses/$file" > /dev/null
+  done
+done
+# Each tarball has the MIT text of aula's own code at its root, and each manifest has keywords.
+for package in aula aula-cli aula-method; do
+  tar -tzf "$out/$package.tgz" | grep -x 'package/LICENSE' > /dev/null
+  tar -xOzf "$out/$package.tgz" package/package.json |
+    node -e 'const k = JSON.parse(require("fs").readFileSync(0, "utf8")).keywords; if (!Array.isArray(k) || k.length === 0) process.exit(1)'
+done
 
 # The CLI from its tarball, in an empty folder: an example with its kit. The kit is a plain
 # folder here: its workspace dependency comes from the install.

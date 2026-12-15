@@ -65,6 +65,9 @@ const ROOT = join(PACKAGE, "../..");
 const LICENSES: Record<string, string> = {
   "aula-voice-g2p-NOTICE.txt": "crates/aula-voice-g2p/NOTICE",
   "espeak-ng-COPYING.txt": "crates/aula-voice-g2p/espeak/COPYING",
+  "misaki-LICENSE.txt": "crates/aula-voice-g2p/LICENSE-misaki",
+  "spacy-LICENSE.txt": "crates/aula-voice-g2p/LICENSE-spacy",
+  "spacy-en_core_web_sm-LICENSE.txt": "crates/aula-voice-g2p/LICENSE-en_core_web_sm",
   "fonts-OFL-NunitoSans.txt": "crates/aula-mobject/fonts/OFL.txt",
   "fonts-OFL-JetBrainsMono.txt": "crates/aula-mobject/fonts/OFL-JetBrainsMono.txt",
   "fonts-OFL-NotoSans.txt": "crates/aula-mobject/fonts/OFL-NotoSans.txt",
@@ -98,6 +101,7 @@ const published = {
   type: field("type"),
   description: field("description"),
   license: field("license"),
+  keywords: field("keywords"),
   repository: field("repository"),
   bin: { aula: "dist/src/cli.js" },
   files: field("files"),

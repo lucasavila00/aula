@@ -4,6 +4,15 @@
   "type": "module",
   "description": "The aula command: runs chapter modules on the inlined engine, checks and lints them, writes PNG pictures for review, makes websites, and serves the web player with narration. The published package is one esbuild bundle of its sources (`pnpm build`), with the private packages inlined.",
   "license": "MIT AND GPL-3.0-or-later",
+  "keywords": [
+    "manim",
+    "video",
+    "animation",
+    "narration",
+    "explainer",
+    "text-to-speech",
+    "cli"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/lucasavila00/aula.git",
