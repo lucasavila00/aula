@@ -141,14 +141,14 @@ export const COMMANDS = {
     options: ["--video", "--include-drafts", "--srt", "--notice", "--resolution", "--fps", "--voice"],
     summary: "The video file to send to a person, never a check: narrated in this run.",
     description:
-      "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions as a subtitle track. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline, preview or web. It needs one video: on a series, give --video <id>.",
+      "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions as a subtitle track. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline, preview or web. A person who cannot open the address of aula web (Claude chat, a cloud session) watches this file. It needs one video: on a series, give --video <id>.",
   },
   web: {
     arguments: [],
     options: ["--include-drafts", "--port", "--host"],
     summary: "The web app of the videos: the page narrates in the browser.",
     description:
-      "The web app of the videos, in the order of the series. The page narrates in the browser. When a file changes, it builds the video again.",
+      "The web app of the videos, in the order of the series. The page narrates in the browser. When a file changes, it builds the video again. Its address opens only on this machine: for a person in Claude chat or a cloud session, use export.",
   },
   site: {
     arguments: [{ name: "<out>", about: "the folder of the website" }],
