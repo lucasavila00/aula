@@ -34,7 +34,7 @@ const speak = (words: readonly string[]): Speech => {
 };
 
 /** Fake stems: one loop of 1 s for each instrument, each a different constant. */
-const stems = MUSIC_LIBRARY.instruments.map((_, i) => new Int16Array(RATE).fill(1000 * (i + 1)));
+const stems = MUSIC_LIBRARY.tracks["major-125"].instruments.map((_, i) => new Int16Array(RATE).fill(1000 * (i + 1)));
 
 /** The build of fixtures/two-columns with music, and each cue that the narrator was asked for. */
 async function build() {

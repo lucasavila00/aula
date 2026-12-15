@@ -643,14 +643,14 @@ test(
     const lines: string[] = [];
     await site(capabilities(lines), { folder: root, out, base: "/videos/", copyAssets: true });
     await loadEngine();
-    const files = [AULA_VOICE_WEIGHTS, ...pickBed("a"), ...pickBed("b")].map(assetPath);
+    const files = [AULA_VOICE_WEIGHTS, ...pickBed("major-125", "a"), ...pickBed("major-125", "b")].map(assetPath);
     const kept = (await fs.readdir(path.join(out, SITE_ASSETS), { recursive: true })).filter((name) =>
       statSync(path.join(out, SITE_ASSETS, name)).isFile(),
     );
     expect(kept.toSorted()).toEqual([...new Set(files)].toSorted());
     for (const file of files) expect(await fs.readFile(path.join(out, SITE_ASSETS, file), "utf8")).toBe(file);
     // The draft's bed is not in the site.
-    for (const stem of pickBed("d").filter((file) => !files.includes(assetPath(file))))
+    for (const stem of pickBed("major-125", "d").filter((file) => !files.includes(assetPath(file))))
       expect(existsSync(path.join(out, SITE_ASSETS, assetPath(stem)))).toBe(false);
     for (const page of ["index.html", "a/index.html"]) {
       expect(hostsOf(await fs.readFile(path.join(out, page), "utf8"))).toEqual({

@@ -516,7 +516,7 @@ test("a click on another video starts its sound without waiting for the rest of 
   const stemsHeld = holding();
   const holdStem = async (route: Route): Promise<void> => {
     askedStems.push(route.request().url());
-    if (askedStems.length === MUSIC_LIBRARY.instruments.length) allAsked.release();
+    if (askedStems.length === MUSIC_LIBRARY.tracks["major-125"].instruments.length) allAsked.release();
     await stemsHeld.released;
     await route.fallback();
   };
@@ -528,8 +528,8 @@ test("a click on another video starts its sound without waiting for the rest of 
     await videos().filter({ hasText: VIDEO.title }).click();
     // Every stem is asked for while no answer has gone out: the gate above releases none.
     await allAsked.released;
-    expect(askedStems).toHaveLength(MUSIC_LIBRARY.instruments.length);
-    expect(new Set(askedStems).size).toBe(MUSIC_LIBRARY.instruments.length);
+    expect(askedStems).toHaveLength(MUSIC_LIBRARY.tracks["major-125"].instruments.length);
+    expect(new Set(askedStems).size).toBe(MUSIC_LIBRARY.tracks["major-125"].instruments.length);
     // The player waits for the stems: it is starting, not playing, and the build is running.
     // Held as they are, the stems hold both states, so the snapshot is stable until released.
     const heldState = await page.evaluate(
@@ -569,7 +569,7 @@ test("a click on another video starts its sound without waiting for the rest of 
     expect(allowance.left).toBe(0);
     expect(atSound.sounds).toBeGreaterThan(0);
     expect(atSound.build).toBe("running");
-    const line = `Click on "${VIDEO.title}": ${String(MUSIC_LIBRARY.instruments.length)} stems asked before any was answered (${String(kept.gone)} kept copies evicted first); the sound started with data-build=${atSound.build} while later speeches were held.`;
+    const line = `Click on "${VIDEO.title}": ${String(MUSIC_LIBRARY.tracks["major-125"].instruments.length)} stems asked before any was answered (${String(kept.gone)} kept copies evicted first); the sound started with data-build=${atSound.build} while later speeches were held.`;
     console.log(line);
     test.info().annotations.push({ type: "click to sound", description: line });
     allowance.release();

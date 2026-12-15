@@ -40,5 +40,7 @@ test("with the hosts of aula blocked, the page loads the voice and the music fro
   await expect(page.getByRole("alert")).toBeHidden();
   expect(blocked).toEqual([]);
   expect(fromSite).toContain(assetPath(AULA_VOICE_WEIGHTS));
-  expect(fromSite.filter((file) => file.endsWith(".wav"))).toHaveLength(MUSIC_LIBRARY.instruments.length);
+  expect(fromSite.filter((file) => file.endsWith(".wav"))).toHaveLength(
+    MUSIC_LIBRARY.tracks["major-125"].instruments.length,
+  );
 });

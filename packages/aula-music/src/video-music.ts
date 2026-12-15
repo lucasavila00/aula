@@ -6,13 +6,18 @@ import { definedAt, type Host, type Diagnostic } from "aula-engine";
 import { bedName, pickBed } from "./music.ts";
 
 /** The facts of `video` for the series hook: its id, the line of its `AulaVideo` call, and its
- * music (the seed, and the bed that the seed picks). Load the engine first. */
+ * music (the seed, and the bed that the seed picks in the track of its theme: the name starts with
+ * the track, so two videos get the same bed only in one track). Load the engine first. */
 function factsOf(video: ResolvedVideo, host: Host): VideoFacts {
   const frame = definedAt(video, host);
+  const { track } = video.theme.music;
   return {
     id: video.id,
     place: { file: frame.file, line: frame.line, col: frame.col },
-    music: video.music === false ? undefined : { seed: video.music.seed, bed: bedName(pickBed(video.music.seed)) },
+    music:
+      video.music === false
+        ? undefined
+        : { seed: video.music.seed, bed: bedName(track, pickBed(track, video.music.seed)) },
   };
 }
 

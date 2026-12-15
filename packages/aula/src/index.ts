@@ -105,5 +105,5 @@ export { seriesFindings } from "./rules.ts";
 export type { ChapterResult, Host, StackFrame } from "aula-engine";
 export type { ReadOptions, RenderOptions } from "./chapter-run.ts";
 export type { Lexicon, ProviderPhonemes, Reading } from "aula-engine";
-export { checkThemePart } from "./theme.ts";
-export type { Captions, ColorPair, ColorPart, Mode, Theme, ThemePart } from "./theme.ts";
+export { checkThemePart, DEFAULT_TRACK, TRACKS } from "./theme.ts";
+export type { Captions, ColorPair, ColorPart, Mode, Theme, ThemePart, Track } from "./theme.ts";

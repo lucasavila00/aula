@@ -54,7 +54,7 @@ const speak = (words: readonly string[]): Speech => {
 };
 
 /** Fake stems: one loop of 1 s for each instrument of the library. */
-const stems = MUSIC_LIBRARY.instruments.map((_, i) =>
+const stems = MUSIC_LIBRARY.tracks["major-125"].instruments.map((_, i) =>
   Int16Array.from({ length: RATE }, (__, n) => Math.round((noise(String(i), n) - 0.5) * 20_000)),
 );
 
@@ -112,15 +112,15 @@ function exportedAudio(project: Parameters<typeof localProject>[0]): Float32Arra
     if (!drawn.ok || !drawn.value) throw new Error(`chapter ${String(index)} did not draw`);
     return { narrated, waits: drawn.value.waits, embeds: drawn.value.embeds };
   });
-  return exportAudio(loadMusicBed(stems, MUSIC_MIX), chapters).chapters;
+  return exportAudio(loadMusicBed("major-125", stems, MUSIC_MIX), chapters).chapters;
 }
 
 /** The instruments that play in chapter `index` of `count`, in the order of the library: the arc
  * of `enterAt`. A video of one chapter plays them all. */
 const setOf = (index: number, count: number): string =>
   count === 1
-    ? MUSIC_LIBRARY.instruments.map(({ name }) => name).join("+")
-    : MUSIC_LIBRARY.instruments
+    ? MUSIC_LIBRARY.tracks["major-125"].instruments.map(({ name }) => name).join("+")
+    : MUSIC_LIBRARY.tracks["major-125"].instruments
         .filter(({ enterAt }) => index >= enterAt * (count - 1))
         .map(({ name }) => name)
         .join("+");

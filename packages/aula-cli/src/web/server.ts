@@ -86,7 +86,9 @@ const OTHER_WEIGHT_FILES: readonly PinnedFile[] = Object.keys(LANGUAGE_PIPES)
 
 /** The stem file of the pinned library at `path` from the server's root, if there is one. */
 const stemAt = (path: string): StemFile | undefined | null =>
-  MUSIC_LIBRARY.instruments.flatMap((i) => i.takes).find((file) => assetUrl(ASSETS, file) === path);
+  Object.values(MUSIC_LIBRARY.tracks)
+    .flatMap((track) => track.instruments.flatMap((i) => i.takes))
+    .find((file) => assetUrl(ASSETS, file) === path);
 
 /** The pinned file of a voice that is not aula-voice at `path` from the server's root, if there
  * is one: each voice of the table, so the page can run each voice (#934). */

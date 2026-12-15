@@ -100,7 +100,7 @@ import {
   type ScriptCue,
   type MixSound,
 } from "aula-engine";
-import { DEFAULT_VOICE, type Music, type NarrationLanguage, type Voice } from "@beff/aula";
+import { DEFAULT_VOICE, type Music, type NarrationLanguage, type Track, type Voice } from "@beff/aula";
 import {
   type ChapterTimeline,
   type ChapterMixer,
@@ -283,6 +283,9 @@ const MIX_STEP = 4;
 /** The music bed of a build: the project has no music, its stems are still loading, or the
  * bed is loaded. (One absent value cannot say all three: no music mixes at once, a loading
  * bed waits, and the state shows the stems only while they load.) */
+/** The key of the bed of `seed` in `track`: a build keeps one bed, and loads another for another key. */
+const bedKey = (track: Track, seed: string): string => JSON.stringify([track, seed]);
+
 type BedState = { _tag: "none" } | { _tag: "loading" } | { _tag: "ready"; bed: LoadedBed };
 
 /** True when `a` and `b` are the same music bed state (the same loaded bed, when ready). */
@@ -361,9 +364,10 @@ class Build {
   watcher: BuildWatcher | null | undefined = null;
   /** The last loop: it rejects with an error that stopped it. */
   done: Promise<void> = Promise.resolve();
-  /** The music bed of the project's seed, once its stems are loaded: its stems, and the mix that
+  /** The music bed of the project's track and seed (`key`, `bedKey`), once its stems are loaded:
+   * its stems, and the mix that
    * made it. */
-  bed: { seed: string; stems: readonly Int16Array[]; mix: MusicMix; bed: LoadedBed } | null | undefined = null;
+  bed: { key: string; stems: readonly Int16Array[]; mix: MusicMix; bed: LoadedBed } | null | undefined = null;
   /** True while `scored` mixes the chapters: the build works (`BuildState.building`), as the
    * sound of a drawn chapter comes after its mix. */
   mixing = false;
@@ -371,7 +375,7 @@ class Build {
   left = false;
   /** The mixes in progress (`scored`): resolved when none runs. */
   scoring: Promise<void> = Promise.resolve();
-  /** The seed whose stems are loading. */
+  /** The bed (`bedKey`) whose stems are loading. */
   loading: string | null | undefined = null;
   /** How many stems of the bed are loaded, while they load. */
   stems = { done: 0, total: 0 };
@@ -388,7 +392,8 @@ class Build {
     const music = this.music();
     if (music === false) return { _tag: "none" };
     const bed = this.bed;
-    return bed?.seed === music.seed ? { _tag: "ready", bed: bed.bed } : { _tag: "loading" };
+    const key = this.project ? bedKey(this.project.track, music.seed) : null;
+    return bed?.key === key ? { _tag: "ready", bed: bed.bed } : { _tag: "loading" };
   }
 
   /** Drops the drawing of chapter `index`, and frees its mixer. */
@@ -1064,7 +1069,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     // on while they load: the drawings and the speeches do not need them. Until they are loaded,
     // the state says how many are (`stems`), and the player holds playback in its own `loading`
     // state.
-    if (project.music !== false) score(build, project.music.seed);
+    if (project.music !== false) score(build, project.track, project.music.seed);
     send(build, { type: "loaded" });
     build.changed();
   };
@@ -1134,37 +1139,38 @@ export function localVideos(capabilities: BuildCapabilities): {
     send(build, { type: "stepped", facts: build.facts() });
   };
 
-  /** Loads all the stems of the bed of `seed` for `build`, one time, while the narration runs:
+  /** Loads all the stems of the bed of `seed` in `track` for `build`, one time, while the narration runs:
    * the music is one download at the start. The player does not start before they are loaded
    * (`stems`). When they are loaded, each drawing gets its mixer with the music. */
-  const score = (build: Build, seed: string): void => {
+  const score = (build: Build, track: Track, seed: string): void => {
     const { bed } = build;
-    if (bed?.seed === seed) {
+    const key = bedKey(track, seed);
+    if (bed?.key === key) {
       // Another mix: the same stems make the bed again.
       if (JSON.stringify(bed.mix) !== JSON.stringify(build.mix)) {
-        build.bed = { seed, stems: bed.stems, mix: build.mix, bed: loadMusicBed(bed.stems, build.mix) };
+        build.bed = { key, stems: bed.stems, mix: build.mix, bed: loadMusicBed(track, bed.stems, build.mix) };
         void build.scored();
       }
       return;
     }
-    if (build.loading === seed || build.musicError) return;
-    build.loading = seed;
-    const files = pickBed(seed);
+    if (build.loading === key || build.musicError) return;
+    build.loading = key;
+    const files = pickBed(track, seed);
     build.stems = { done: 0, total: files.length };
     void capabilities.music
       .stems(files, (done) => {
         build.stems = { done, total: files.length };
-        if (build.loading === seed) build.changed();
+        if (build.loading === key) build.changed();
       })
       .then(async (stems) => {
-        if (build.loading !== seed) return;
+        if (build.loading !== key) return;
         build.loading = null;
         if (stems._tag === "Left") {
           build.musicError = error(`The music could not load: ${stems.left}`, { code: "music-load" });
           build.changed();
           return;
         }
-        build.bed = { seed, stems: stems.right, mix: build.mix, bed: loadMusicBed(stems.right, build.mix) };
+        build.bed = { key, stems: stems.right, mix: build.mix, bed: loadMusicBed(track, stems.right, build.mix) };
         // The build of a video that the page left (a click on another video) mixes nothing more:
         // its drawings go, and its mixes would delay the build of the new video.
         await build.scored();
