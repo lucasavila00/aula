@@ -44,6 +44,7 @@ async function checkNotes(
   const ok = await check(
     capabilities,
     ROOT,
+    ROOT,
     inputs === EN ? resolvedVideo(project) : resolveVideo(project, inputs),
     only,
     json,

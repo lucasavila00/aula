@@ -109,7 +109,7 @@ export function noticeOption(values: ReadonlyMap<string, number | string>): stri
 
 /** Runs project command `command` on `project`, which the CLI entry loaded, with the arguments
  * `rest`; resolves true when it found no error. `web` is cli.ts's. `cwd` is the
- * working directory of the command line: paths are relative to it. */
+ * working directory of the command line: paths are relative to it. `folder` is the root. */
 export async function run(
   capabilities: Capabilities<
     | ClockCapability
@@ -122,6 +122,7 @@ export async function run(
     | SpawnCapability
   >,
   cwd: string,
+  folder: string,
   command: string,
   project: ResolvedVideo,
   rest: readonly string[],
@@ -132,16 +133,24 @@ export async function run(
   switch (command) {
     case "preview":
       // `preview` has no voice (#1384): it times the cues with aula-voice's durations only.
-      return commands.preview(capabilities, cwd, project, path.resolve(cwd, first), more, flags.has("--no-guides"));
+      return commands.preview(
+        capabilities,
+        cwd,
+        folder,
+        project,
+        path.resolve(cwd, first),
+        more,
+        flags.has("--no-guides"),
+      );
     case "export": {
       const file = fileArgument(cwd, first, { extensions: [".mp4"], what: "video" });
       const srt = values.get("--srt");
       const captions = srt == null ? undefined : fileArgument(cwd, String(srt), { extensions: [".srt"], what: "SRT" });
-      return commands.exportVideo(capabilities, cwd, project, file, captions, exportFormat(values));
+      return commands.exportVideo(capabilities, cwd, folder, project, file, captions, exportFormat(values));
     }
     case "timeline":
       // `timeline` has no voice (#1384): it times the cues with aula-voice's durations only.
-      return commands.timeline(capabilities, cwd, project, rest, flags.has("--json"));
+      return commands.timeline(capabilities, cwd, folder, project, rest, flags.has("--json"));
     default:
       throw new Error(`aula ${command} is not a command of one video`);
   }

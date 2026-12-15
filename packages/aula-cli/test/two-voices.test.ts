@@ -113,16 +113,16 @@ test("check, timeline and preview of voice-phonon ask only for aula-voice and ne
   await using work = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-predictor-only-"));
 
   const checked = counting();
-  expect(await check(capabilities(checked, [], work.path), ROOT, phonon, [], true)).toBe(true);
+  expect(await check(capabilities(checked, [], work.path), ROOT, ROOT, phonon, [], true)).toBe(true);
   expectPredictorOnly(checked);
 
   const timed = counting();
-  expect(await timeline(capabilities(timed, [], work.path), ROOT, phonon, [], true)).toBe(true);
+  expect(await timeline(capabilities(timed, [], work.path), ROOT, ROOT, phonon, [], true)).toBe(true);
   expectPredictorOnly(timed);
 
   const previewed = counting();
   expect(
-    await preview(capabilities(previewed, [], work.path), ROOT, phonon, path.join(work.path, "out"), [], false),
+    await preview(capabilities(previewed, [], work.path), ROOT, ROOT, phonon, path.join(work.path, "out"), [], false),
   ).toBe(true);
   expectPredictorOnly(previewed);
 });
@@ -139,14 +139,14 @@ test("check and timeline give the same result with a Phonon narrator in the them
 
   const checkWith = async (project: ResolvedVideo): Promise<string> => {
     const out: string[] = [];
-    await check(capabilities(counting(), out, work.path), ROOT, project, [], true);
+    await check(capabilities(counting(), out, work.path), ROOT, ROOT, project, [], true);
     return out.join("");
   };
   expect(await checkWith(noPhonon)).toBe(await checkWith(phonon));
 
   const timelineWith = async (project: ResolvedVideo): Promise<string> => {
     const out: string[] = [];
-    await timeline(capabilities(counting(), out, work.path), ROOT, project, [], true);
+    await timeline(capabilities(counting(), out, work.path), ROOT, ROOT, project, [], true);
     return out.join("");
   };
   expect(await timelineWith(noPhonon)).toBe(await timelineWith(phonon));

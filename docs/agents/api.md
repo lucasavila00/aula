@@ -218,7 +218,7 @@ const picture = m.Image(photo, { height: 3 });
 - An asset is a value: a helper, a card or a kit takes it, and the file stays the file of the import. `m.Image`, `embed` and `fonts` take only an asset. A string is an error with the fix (`asset-path`).
 - The file has one name: its real path from the root of the run, after the links are resolved. A kit that is a link to a folder in the root (a `file:` or workspace package: `node_modules/logo-kit` is a link to `logo-kit/`) has the path of that folder, for example `logo-kit/brand/logo.svg`. A package whose real folder is outside the root has the name `node_modules/<name>/<path>`. `aula check`, `preview`, `export` and `web` read the file from the disk. `aula site` carries each imported file, one time, at the same name, and no other file.
 - A kit ships its files in its package and imports them. A video replaces a kit file with its own import: the kit takes an optional asset. Refer to [Files of a kit](./kits.md#files-of-a-kit).
-- The `sources` of a [`paragraph`](./chapters.md) are not files of the video: they start at the working directory, and no command loads them.
+- The `sources` of a [`paragraph`](./chapters.md) are not files of the video: they start at the root, and no command loads them.
 
 `aula check` reports a problem of the content of a file at the line of the call that uses it (`m.Image`, `embed`, or `AulaVideo` for a font). A problem on the title card adds `title card of` with the line of `AulaVideo`. A frame in a package has the name of its file: `logo-kit/card.ts` for a kit in the root, `node_modules/<name>/<path>` for a package outside it.
 

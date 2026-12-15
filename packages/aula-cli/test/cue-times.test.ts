@@ -76,7 +76,7 @@ async function timelineIn(folder: string): Promise<{ text: string; timed: string
       narrator: narrators(folder, [], timed),
     }),
   );
-  await timeline(capabilities, ROOT, resolvedVideo(project), CHAPTERS, false);
+  await timeline(capabilities, ROOT, ROOT, resolvedVideo(project), CHAPTERS, false);
   return { text: out.join(""), timed };
 }
 

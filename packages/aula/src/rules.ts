@@ -77,7 +77,7 @@ export interface Stage {
 export interface ChapterFacts extends RawChapterText {
   number: number;
   count: number;
-  /** True when `path`, from the working directory (as the paths in diagnostics are), is a file
+  /** True when `path`, from the root (the folder of `aula.json` in the CLI), is a file
    * (`Host.exists`). */
   exists(path: string): boolean;
 }

@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { AulaVideo, AulaChapter, say } from "@beff/aula";
@@ -240,6 +240,22 @@ describe("aula CLI", () => {
     expect(chapterNames(project)).toEqual(["title", "who-absorbs-the-loss"]);
     expect(header(project)).toBe("# Démo: Two Columns\n");
   });
+
+  test(
+    "--root from another folder: the sources of a paragraph are paths from the root, not from the working directory",
+    { timeout: 60_000 },
+    () => {
+      // The sources of the bank fixture are paths from fixtures/; the command runs in the repository root.
+      const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
+      const argv = ["check", "a-bank-in-two-columns", "--video", "bank-funding-and-solvency", "--json"];
+      const ran = spawnSync("node", [cli, ...argv, "--root", "fixtures"], {
+        cwd: fileURLToPath(new URL("../../..", import.meta.url)),
+        encoding: "utf8",
+      });
+      expect(ran.stdout).toContain('"findings"');
+      expect(ran.stdout).not.toContain("method-missing-source");
+    },
+  );
 
   test(
     "a closed output pipe does not stop a command: it runs to the end, with no error",

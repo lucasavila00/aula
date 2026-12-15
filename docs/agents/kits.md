@@ -244,7 +244,7 @@ The framework package `@beff/aula-method` has one set of editorial rules, with t
 /** The notes of one paragraph. */
 export interface ParagraphNotes {
   /** The sources that support it. A source with no space and no `://`, and with a `/` or a
-   * `.`, is a path from the working directory, and it must be a file. */
+   * `.`, is a path from the root, and it must be a file. */
   sources: readonly string[];
   /** What the viewer must understand, in one sentence. */
   mechanism: string;
@@ -262,14 +262,12 @@ A chapter writes ``paragraph`mechanism`({ sources })`` in place of the core `par
 
 ### Check the sources
 
-The `paragraph` hook of a rule gets `chapter.exists(path)`: true when `path`, from the working directory, is a file. The CLI reads the file system. The web app has no files, so it gives true. The rules of the method use it: each path in a paragraph's `sources` must be a file. A source is a path when it has no space and no `://`, and it has a `/` or a `.`. So URLs and free text are not checked. `aula check` reports a missing path at the line of the paragraph:
+The `paragraph` hook of a rule gets `chapter.exists(path)`: true when `path`, from the root, is a file. The CLI reads the file system. The web app has no files, so it gives true. The rules of the method use it: each path in a paragraph's `sources` must be a file. A source is a path when it has no space and no `://`, and it has a `/` or a `.`. So URLs and free text are not checked. `aula check` reports a missing path at the line of the paragraph:
 
 ```text
 warning[method-missing-source]: "notes/court.md": this path is not a file: correct the path or add the file
   --> projects/bank/the-court.ts:56:7
 ```
-
-Run `aula check` from the folder that the paths start from.
 
 ## Themes
 

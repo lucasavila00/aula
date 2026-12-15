@@ -32,7 +32,7 @@ export interface Host {
   /** The name of a frame's file in diagnostics (a path from the workspace root), or undefined
    * for a frame that is not a workspace file. */
   name(file: string): string | undefined | null;
-  /** True when `path`, from the working directory (as the paths in diagnostics are), is a
+  /** True when `path`, from the root (the folder of `aula.json` in the CLI), is a
    * file. The rules of the theme get it (`ChapterFacts.exists`). The CLI reads the file
    * system; the web app has no files, and gives true. */
   exists(path: string): boolean;

@@ -258,8 +258,9 @@ async function main(argv: readonly string[]): Promise<number> {
     return (await tokens(capabilities, read, readLines())) ? 0 : 1;
   }
   // The commands of one video: the video of the root, or `--video <id>` of its series.
-  const picked = await pickVideo(args, command, rootOf(cwd, args));
-  return (await run(capabilities, cwd, command, picked, args.positional, args.flags, args.values)) ? 0 : 1;
+  const root = rootOf(cwd, args);
+  const picked = await pickVideo(args, command, root);
+  return (await run(capabilities, cwd, root, command, picked, args.positional, args.flags, args.values)) ? 0 : 1;
 }
 
 /** The one video of a command: the video of the root `root`, or `--video <id>` of its series,

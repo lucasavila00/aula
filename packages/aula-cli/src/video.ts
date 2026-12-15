@@ -2,6 +2,8 @@
 // remaps `@beff/aula` to this CLI's public entries. The CLI entry loads it one time, and the
 // commands take the resolved video (`ResolvedVideo`, #1461).
 
+import path from "node:path";
+
 import type { Capabilities } from "@beff/diy";
 
 import type { ResolvedVideo } from "@beff/aula";
@@ -22,6 +24,12 @@ const SELF = new URL(import.meta.url).pathname;
  * project. */
 export function host(capabilities: Capabilities<FsCapability>, root: string): Host {
   return nodeHost(capabilities, root, [SELF]);
+}
+
+/** The host of a run on the root `folder` (absolute), named from `root` (the working directory) as
+ * `host`: `exists` reads a path, such as a source of a paragraph, from the root (#1589). */
+export function rootHost(capabilities: Capabilities<FsCapability>, root: string, folder: string): Host {
+  return { ...host(capabilities, root), exists: (file) => capabilities.fs.existsSync(path.resolve(folder, file)) };
 }
 
 /** Imports the entry module of `folder` (an absolute path), and with it every chapter module,
