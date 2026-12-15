@@ -178,7 +178,8 @@ export interface Theme {
 }
 
 /** The groups of a theme. */
-type Group = Exclude<keyof Theme, "mode" | "ruleSet">;
+/** The groups of fields of a theme. */
+export type ThemeGroup = Exclude<keyof Theme, "mode" | "ruleSet">;
 
 /** A part of a theme: each group and each field is optional, and each colour is a `ColorPart`. A
  * kit exports one, and a series and a video give one (`AulaSeries({ theme })`,
@@ -187,7 +188,9 @@ export type ThemePart = {
   readonly mode?: Theme["mode"] | null | undefined;
   readonly ruleSet?: RuleSet | null | undefined;
 } & {
-  readonly [G in Group]?: { readonly [F in keyof Theme[G]]?: Theme[G][F] extends ColorPair ? ColorPart : Theme[G][F] };
+  readonly [G in ThemeGroup]?: {
+    readonly [F in keyof Theme[G]]?: Theme[G][F] extends ColorPair ? ColorPart : Theme[G][F];
+  };
 };
 
 /** The default theme: the mode of the viewer, light text on a dark frame with an amber accent,
@@ -436,7 +439,7 @@ const oneOf =
 
 /** The check of each field of each group, in a part of the mode `mode`: the groups and the fields
  * of a theme are the keys of this table. */
-const checks = (mode: unknown): { readonly [G in Group]: { readonly [F in keyof Theme[G]]-?: FieldCheck } } => ({
+const checks = (mode: unknown): { readonly [G in ThemeGroup]: { readonly [F in keyof Theme[G]]-?: FieldCheck } } => ({
   picture: {
     background: color,
     ink: hexColor,

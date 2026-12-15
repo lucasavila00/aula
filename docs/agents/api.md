@@ -705,6 +705,7 @@ The API of `m`, of the mobjects and of the scene `s` is Manim CE's API. A chapte
 | `FRAME_WIDTH`, `FRAME_HEIGHT` | Manim's `config.frame_width` and `config.frame_height`. aula has no `config`. |
 | `easeInSine`, `easeOutSine`, `easeInOutSine`, `easeInQuad`, `easeOutQuad`, `easeInOutQuad`, `easeInCubic`, `easeOutCubic`, `easeInOutCubic`, `easeInQuart`, `easeOutQuart`, `easeInOutQuart`, `easeInQuint`, `easeOutQuint`, `easeInOutQuint`, `easeInExpo`, `easeOutExpo`, `easeInOutExpo`, `easeInCirc`, `easeOutCirc`, `easeInOutCirc`, `easeInBack`, `easeOutBack`, `easeInOutBack`, `easeInElastic`, `easeOutElastic`, `easeInOutElastic`, `easeInBounce`, `easeOutBounce`, `easeInOutBounce` | Manim's `rate_functions.ease_in_sine` and the other ease functions, which `from manim import *` does not import. |
 | `add`, `sub`, `mul`, `norm` | NumPy's `+`, `-`, `*` and `np.linalg.norm` on points: JavaScript has no operators on arrays. |
+| `METHOD_SELF`, `METHOD_FUNC` | The keys of a bound method (`m.BoundMethod`) for Python's `method.__self__` and `method.__func__`: a JavaScript function has no such attributes. They are types only. |
 | `Image` | The picture of an image file or an SVG file ([Images](#images)). Manim's `ImageMobject` is out of scope. |
 | `PlotMobject` | The class of what `plot` makes (Manim's `ParametricFunction` with `underlying_function`). |
 | `Mobject.getPoints` | Manim's `points` attribute: the points are in the engine, so a method reads them. |
