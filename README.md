@@ -30,6 +30,8 @@ Use the aula-video skill.
 
 When the video is ready, the agent gives you the address of `aula web`. Watch it there, and ask for changes in plain words. [Ask for a video](https://lucasavila00.github.io/aula/docs/ask/) has the other ways to ask.
 
+In Claude chat, the agent cannot give you an address: you get a video file, with captions, and no player.
+
 ## Languages and licenses
 
 **English is free for any use, commercial too.** aula is MIT, and every English voice (`aula/aula` and the 25 Phonon 31M voices) is Apache-2.0. A video in English has no limit.
