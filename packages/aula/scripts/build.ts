@@ -92,7 +92,25 @@ const reference = '/// <reference path="./files.d.ts" />\n';
 const types = readFileSync(join(DIST, "index.d.ts"), "utf8");
 if (!types.startsWith(reference)) writeFileSync(join(DIST, "index.d.ts"), reference + types);
 
-cpSync(join(ENGINE, "src/generated"), join(DIST, "generated"), { recursive: true });
+// The files that the engine loads next to the bundle (its wasm, the G2P data). The JS glue of the
+// engine is inlined in the bundle, so it does not ship on its own.
+const LOADED = /\.(wasm|bin)$/;
+mkdirSync(join(DIST, "generated"));
+for (const name of readdirSync(join(ENGINE, "src/generated"))) {
+  if (LOADED.test(name)) cpSync(join(ENGINE, "src/generated", name), join(DIST, "generated", name));
+}
+// The source maps keep the code of aula, not the generated glue of the engine (megabytes of
+// machine-made JS that no one reads).
+for (const file of readdirSync(DIST)) {
+  if (!file.endsWith(".js.map")) continue;
+  const map: unknown = JSON.parse(readFileSync(join(DIST, file), "utf8"));
+  if (typeof map !== "object" || map == null) throw new Error(`${file} is not an object`);
+  const sources: unknown = Reflect.get(map, "sources");
+  const contents: unknown = Reflect.get(map, "sourcesContent");
+  if (!Array.isArray(sources) || !Array.isArray(contents)) continue;
+  const kept = contents.map((content: unknown, i) => (/\/generated\//.test(String(sources[i])) ? null : content));
+  writeFileSync(join(DIST, file), JSON.stringify({ ...map, sourcesContent: kept }));
+}
 
 const LICENSES: Record<string, string> = {
   "aula-voice-g2p-NOTICE.txt": "crates/aula-voice-g2p/NOTICE",

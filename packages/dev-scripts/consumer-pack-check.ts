@@ -1,6 +1,9 @@
 // Packs @beff/aula, @beff/aula-cli and @beff/aula-method (or reuses AULA_TGZ / CLI_TGZ /
 // METHOD_TGZ), installs them in a temp project, and checks:
 // - the packed @beff/aula (package.json, JS and .d.ts) has no import of `aula-engine`
+// - each file of a `generated/` folder in the two tarballs is loaded by a shipped file, no source
+//   map has the generated glue in `sourcesContent`, and no wasm file has a `name` section or a
+//   path of the build machine (#1594, #1595)
 // - `tsc` passes on a chapter that uses the authoring API and imports a picture, and the import
 //   of each extension that aula loads is an `Asset` (#1127)
 // - `await loadEngine()` then `m.Rectangle(...)` works from the packed package
@@ -14,9 +17,9 @@
 // It checks no list of export names: the package can add or remove exports on v0.
 // types-pack-check.ts checks that the types of the tarball match its JS.
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempDisposableSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { ASSET_EXTENSIONS } from "aula-engine";
@@ -73,6 +76,76 @@ if (leak.status !== 0 && leak.status !== 1) {
   process.stderr.write((leak.stdout ?? "") + (leak.stderr ?? ""));
   throw new Error("grep failed while scanning the packed package");
 }
+/** The names of the custom sections of the core wasm module `bytes`. */
+function customSections(bytes: Uint8Array): string[] {
+  const names: string[] = [];
+  const leb = (at: number): [number, number] => {
+    let value = 0;
+    let shift = 0;
+    for (;;) {
+      const byte = bytes[at++] ?? 0;
+      value += (byte & 0x7f) * 2 ** shift;
+      shift += 7;
+      if ((byte & 0x80) === 0) return [value, at];
+    }
+  };
+  let at = 8;
+  while (at < bytes.length) {
+    const id = bytes[at] ?? 0;
+    const [size, body] = leb(at + 1);
+    if (id === 0) {
+      const [length, name] = leb(body);
+      names.push(Buffer.from(bytes.subarray(name, name + length)).toString("utf8"));
+    }
+    at = body + size;
+  }
+  return names;
+}
+
+/** Checks what the package build ships in the tarball `tgz` (#1594, #1595). */
+function checkShipped(tgz: string): void {
+  const dir = join(temp, `shipped-${basename(tgz)}`);
+  mkdirSync(dir);
+  execFileSync("tar", ["-xzf", tgz, "-C", dir]);
+  const files = readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name));
+  const loaders = files
+    .filter((file) => /\.(js|json)$/.test(file))
+    .map((file) => readFileSync(file, "utf8"))
+    .join("\n");
+  for (const file of files) {
+    const path = relative(dir, file);
+    if (/(^|\/)generated\//.test(path)) {
+      const name = basename(file).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      if (!new RegExp(`generated/${name}["'\`]`).test(loaders))
+        throw new Error(`${basename(tgz)}: no shipped file loads ${path}`);
+    }
+    if (path.endsWith(".map")) {
+      const map: unknown = JSON.parse(readFileSync(file, "utf8"));
+      const sources: unknown = typeof map === "object" && map != null ? Reflect.get(map, "sources") : null;
+      const contents: unknown = typeof map === "object" && map != null ? Reflect.get(map, "sourcesContent") : null;
+      if (Array.isArray(sources) && Array.isArray(contents)) {
+        sources.forEach((source: unknown, i) => {
+          if (/\/generated\//.test(String(source)) && contents[i] != null)
+            throw new Error(`${basename(tgz)}: ${path} has the content of ${String(source)}`);
+        });
+      }
+    }
+    // The wasm of aula's build; phonon-tts (a dependency of the web app) builds its own.
+    if (path.endsWith(".wasm") && !basename(path).startsWith("phonon_tts")) {
+      const bytes = readFileSync(file);
+      if (customSections(bytes).includes("name")) throw new Error(`${basename(tgz)}: ${path} has a name section`);
+      const text = bytes.toString("latin1");
+      for (const machinePath of ["/home/", ".cargo/registry"]) {
+        if (text.includes(machinePath)) throw new Error(`${basename(tgz)}: ${path} has the path ${machinePath}`);
+      }
+    }
+  }
+}
+checkShipped(aulaTgz);
+checkShipped(cliTgz);
+
 const install = join(temp, "app");
 mkdirSync(install);
 writeFileSync(

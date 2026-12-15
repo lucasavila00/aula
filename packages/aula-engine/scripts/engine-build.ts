@@ -13,7 +13,7 @@
 // components.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempDisposableSync, rmSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -50,9 +50,50 @@ const COMPONENTS: Component[] = [
   },
 ];
 
+// No path of the build machine in the shipped wasm (the panic locations): the crates of the
+// registry and of the checkout under short names. Cargo adds these flags of `--config` to those of
+// .cargo/config.toml.
+const CARGO_HOME = process.env["CARGO_HOME"] ?? join(homedir(), ".cargo");
+const REMAP = [`--remap-path-prefix=${CARGO_HOME}=/cargo`, `--remap-path-prefix=${ROOT.replace(/\/$/, "")}=/aula`];
+const WASM_FLAGS = `target.wasm32-unknown-unknown.rustflags=${JSON.stringify(REMAP)}`;
+
+/** The core wasm module `bytes` with no `name` custom section: the names show only in a JS stack
+ * of a wasm trap, and they are about a tenth of the file. */
+function stripNames(bytes: Uint8Array): Uint8Array {
+  const leb = (at: number): [number, number] => {
+    let value = 0;
+    let shift = 0;
+    for (;;) {
+      const byte = bytes[at++];
+      if (byte == null) throw new Error("wasm ends in a LEB128 number");
+      value += (byte & 0x7f) * 2 ** shift;
+      shift += 7;
+      if ((byte & 0x80) === 0) return [value, at];
+    }
+  };
+  const kept: Uint8Array[] = [bytes.subarray(0, 8)];
+  let at = 8;
+  while (at < bytes.length) {
+    const [size, body] = leb(at + 1);
+    const end = body + size;
+    let named = false;
+    if (bytes[at] === 0) {
+      const [length, name] = leb(body);
+      named = Buffer.from(bytes.subarray(name, name + length)).toString("utf8") === "name";
+    }
+    if (!named) kept.push(bytes.subarray(at, end));
+    at = end;
+  }
+  return Buffer.concat(kept);
+}
+
 /** Runs cargo in the checkout, or fails with `what`. */
 function cargo(args: string[], what: string): void {
-  const run = spawnSync("cargo", args, { cwd: ROOT, stdio: "inherit", env: { ...process.env, ...CARGO_ENV } });
+  const run = spawnSync("cargo", ["--config", WASM_FLAGS, ...args], {
+    cwd: ROOT,
+    stdio: "inherit",
+    env: { ...process.env, ...CARGO_ENV },
+  });
   if (run.status !== 0) throw new Error(`cargo could not ${what} (see the errors above)`);
 }
 
@@ -112,7 +153,7 @@ async function build(component: Component): Promise<void> {
         .replace(/^"use components";\r?\n/, "");
       writeFileSync(path, text);
     } else {
-      writeFileSync(path, bytes);
+      writeFileSync(path, name.endsWith(".wasm") ? stripNames(bytes) : bytes);
     }
   }
   if (component.crate === "aula-engine") {
@@ -137,7 +178,7 @@ function buildSampler(): void {
   ];
   cargo(args, "build crates/aula-sampler");
   const wasm = join(ROOT, "target/wasm32-unknown-unknown/release/aula_sampler.wasm");
-  copyFileSync(wasm, join(ROOT, COMPONENT_OUTPUTS.engine, "sampler.wasm"));
+  writeFileSync(join(ROOT, COMPONENT_OUTPUTS.engine, "sampler.wasm"), stripNames(readFileSync(wasm)));
 }
 
 for (const component of COMPONENTS) await build(component);
