@@ -201,7 +201,7 @@ To update, after an intended change: push the branch, then run `pnpm golden:upda
 
 ### The pre-push hook
 
-`pnpm install` sets `core.hooksPath` to `.githooks`, unless another tool set it. The hook runs `pnpm check:static` (`packages/dev-scripts/check-static.ts`). It skips the types, the lint and knip when the engine components are missing.
+`pnpm install` sets `core.hooksPath` to `.githooks`, also when another tool set it. The hook runs `pnpm check:static` (`packages/dev-scripts/check-static.ts`). It skips the types, the lint and knip when the engine components are missing.
 
 ## Benchmarks
 
