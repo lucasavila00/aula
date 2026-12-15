@@ -61,7 +61,7 @@ export async function inStep<T>(name: string, run: () => T | Promise<T>): Promis
 }
 
 /** `running` as an Either, at once: `Left` with its error. For work that starts before the caller
- * knows if it needs the result (the clock of the cues during the order pass, #1167): the failure
+ * knows if it needs the result (the clock of the cues during the order pass): the failure
  * has a handler from the start, so a result that the caller drops is never an unhandled
  * rejection. A caller that reads the result throws the `Left` again. */
 export function settled<T>(running: Promise<T>): Promise<Either<unknown, T>> {

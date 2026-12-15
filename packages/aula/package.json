@@ -2,7 +2,7 @@
   "name": "@beff/aula",
   "version": "0.33.0",
   "type": "module",
-  "description": "The aula engine for narrated explainer videos: the Manim CE API, AulaChapter, its rows over a Rust WebAssembly component. Chapters and kits import it; the aula command is @beff/aula-cli.",
+  "description": "Write narrated explainer videos in TypeScript with a Manim-style API; the aula command is in @beff/aula-cli.",
   "license": "MIT AND GPL-3.0-or-later",
   "keywords": [
     "manim",

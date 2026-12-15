@@ -4,7 +4,7 @@
 import { diagnosticOf, error, type Host } from "./run.ts";
 import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
 
-/** The findings with each warning as an error (#1409): the warnings-are-errors mode of `aula
+/** The findings with each warning as an error: the warnings-are-errors mode of `aula
  * check`, applied only where `check` reports its findings. An error is unchanged, and a finding
  * that a rule or a kit never gave (an off rule) is not here to change. Notes are not findings
  * and are not touched. */

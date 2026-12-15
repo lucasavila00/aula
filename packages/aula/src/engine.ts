@@ -320,7 +320,7 @@ const SEED = 0x6d2b79f5;
 /** The state of `random`. Each chapter run sets it to `SEED` (`freshSeed`). */
 let seed = SEED;
 /** Starts `random` again from `SEED`: a run of a chapter or of the title card calls it before
- * it runs user code, so `shuffle` gives the same order in each run (#406). */
+ * it runs user code, so `shuffle` gives the same order in each run. */
 function freshSeed(): void {
   seed = SEED;
 }
@@ -547,7 +547,7 @@ let redrawing: Mobject[] | undefined | null;
  * each wrapper that `make` made: it leaves `wrappers`, and its handle is dropped. A chapter
  * runs in one JS job, and a `WeakRef` keeps its target alive to the end of the job, so without
  * this each frame of a redraw keeps its objects (and the arguments of their handles, such as the
- * points of a path) to the end of the chapter (#885). */
+ * points of a path) to the end of the chapter. */
 function redraw(make: () => Mobject): void {
   const outer = redrawing;
   const made: Mobject[] = [];
@@ -4140,9 +4140,9 @@ export interface Pronounce {
 }
 
 /** ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``: one word that the screen,
- * the word times and `aula timeline` show as `written`, and that the voices say with `reading`
- * (#1132): `say` is text for every provider, and `phonemes` has the phonemes of each provider
- * that reads phonemes (`{ say: "M object", phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } }`). A provider
+ * the word times and `aula timeline` show as `written`, and that the voices say with `reading`:
+ * `say` is text for every provider, and `phonemes` has the phonemes of each provider that reads
+ * phonemes (`{ say: "M object", phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } }`). A provider
  * says its phonemes, else the `say`, else the word as written. The written part is one word, and
  * its word time covers all of the reading. Use it only for a word whose reading changes with the
  * context. It goes in a `say`: a `say` item, the `title` of `AulaVideo` or the `heading` of
@@ -4746,7 +4746,7 @@ function paragraphFacts(
  * place `at`. Gives the scene: its warnings are the card's findings. The notice of the theme
  * (`theme.picture.notice`) is on the stage before the card, in the notice band, and is chrome
  * with what the card names and the notice besides: every frame draws it, also without the
- * chrome (#1344). */
+ * chrome. */
 function playCard(
   handle: RawChapter,
   slot: ChapterSlot,
@@ -4892,8 +4892,7 @@ export interface ChapterRun {
   frames: number;
   chapterSeconds: number;
   /** Each wait of the narration: `samples` of silence before audio sample `sample`, while a
-   * move that is longer than its `say` ends. The audio of the chapter has them
-   * (`aula-voice`'s `withWaits`). */
+   * move that is longer than its `say` ends. The audio of the chapter has them. */
   waits: NarrationWait[];
   /** Each clip of an `embed` that plays, in order: its file, and the audio sample where it
    * starts on the clock of the picture, in its wait (so inside the audio with the waits). */
@@ -4905,12 +4904,12 @@ export interface ChapterRun {
   /** The narration on the clock of the picture: each cue and word after a wait comes later by
    * the wait. */
   narration: Narration;
-  /** The pace of the chapter on the narrator's clock (#811): undefined for the title card and
+  /** The pace of the chapter on the narrator's clock: undefined for the title card and
    * for a narration that the narrator did not count (an estimate). */
   pace: Pace | undefined | null;
 }
 
-/** The engine's findings, without `slide-empty` (#1262) when the theme turns the slides off
+/** The engine's findings, without `slide-empty` when the theme turns the slides off
  * (`page.slides: false`): the engine does not know the theme, so it gives the finding and
  * this drops it. */
 const reportOf = (handle: RawChapter, slides: boolean): Diagnostic[] =>
