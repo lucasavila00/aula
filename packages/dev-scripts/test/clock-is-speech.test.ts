@@ -53,7 +53,6 @@ test("the clock of each cue of fixtures/ is the clock of its speech", { timeout:
     ROOT,
     path.join(ROOT, "fixtures"),
     [],
-    [],
     undefined,
   );
   const found = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos;

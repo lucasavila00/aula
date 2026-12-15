@@ -436,7 +436,6 @@ test("each chapter of the fixtures draws the frames of the oracle", { timeout: 9
     ROOT,
     path.join(ROOT, "fixtures"),
     [],
-    [],
     undefined,
   );
   const projects = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos;

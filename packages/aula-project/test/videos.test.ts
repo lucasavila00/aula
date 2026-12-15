@@ -7,6 +7,7 @@ import type { Voice } from "@beff/aula";
 import type { BuildState, MusicCapability, Place, VoiceCapability } from "aula-site";
 import { readyEnd, readyParts } from "../src/ready.ts";
 import {
+  FAILED_SECONDS,
   KEEP_SECONDS,
   localVideos,
   type NowCapability,
@@ -73,6 +74,8 @@ const clockOf = (words: readonly string[], rate: number, clocks: Readonly<Record
  * held text waits until the test releases it. */
 function setup(options: {
   fail?: number | null | undefined;
+  /** The chapter of "demo" whose text does not read: it has no cues. */
+  unread?: number | null | undefined;
   wait?: number | null | undefined;
   /** The seed of the music of "demo", and the stems that the music capability gives. */
   music?:
@@ -100,6 +103,12 @@ function setup(options: {
   /** Each chapter's picture: a test edits it. */
   const pictures: string[] = [];
   const script: ScriptCue[][] = (options.video?.script ?? SCRIPT).map((c) => [...c]);
+  /** The cues of each chapter of `cues`, or the diagnostics of the chapter of "demo" that does not
+   * read (`unread`). */
+  const chaptersOf = (name: string, cues: ScriptCue[][]): Either<Diagnostic[], ScriptCue[]>[] =>
+    cues.map((c, index) =>
+      name === "demo" && index === options.unread ? { _tag: "Left", left: [broke(index)] } : { _tag: "Right", right: [...c] },
+    );
   const project = (name: string, cues: () => ScriptCue[][], section?: string | null | undefined): LocalVideo => ({
     id: name,
     file: `${name}/index.ts`,
@@ -121,12 +130,12 @@ function setup(options: {
     names: cues().map((_, i) => (i === 0 ? "title" : `0${String(i)}-chapter`)),
     script: () => {
       if (name === "demo") events.push("script");
-      return { _tag: "Right", right: { script: cues().map((c) => [...c]) } };
+      return chaptersOf(name, cues());
     },
-    texts: () => ({ _tag: "Right", right: [] }),
+    texts: () => [],
     readScript: () => {
       if (name === "demo") events.push("read script");
-      return Promise.resolve({ _tag: "Right", right: { script: cues().map((c) => [...c]) } });
+      return Promise.resolve(chaptersOf(name, cues()));
     },
     readChapter: (index) => {
       if (name === "demo") events.push(`read chapter ${String(index)}`);
@@ -654,14 +663,33 @@ describe("the app's build", () => {
     expect(loads.count).toBe(1);
   });
 
-  test("a failing chapter ends the build with its diagnostics", async () => {
+  test("a chapter that fails to draw keeps its diagnostics, has a fixed length, and the build makes the others", async () => {
     const { watch, state } = setup({ fail: 1 });
     watch("demo");
     await settle();
     const done = state("demo");
     expect(done.building).toBe(false);
-    expect(done.chapters[2]).toBeUndefined();
-    expect(done.errors).toEqual([broke(1)]);
+    expect(done.errors).toEqual([]);
+    expect(done.failed).toEqual([[], [broke(1)], [], []]);
+    expect(done.chapters[1]).toBeUndefined();
+    expect(done.chapters[0]).toBeDefined();
+    expect(done.chapters[2]).toBeDefined();
+    expect((done.timeline[2]?.start ?? 0) - (done.timeline[1]?.start ?? 0)).toBe(FAILED_SECONDS);
+  });
+
+  test("a chapter whose text does not read has no cues, and the others keep their cues and are drawn", async () => {
+    const { watch, state, asked, rendered } = setup({ unread: 2 });
+    watch("demo");
+    await settle();
+    const done = state("demo");
+    expect(done.building).toBe(false);
+    expect(done.errors).toEqual([]);
+    expect(done.failed).toEqual([[], [], [broke(2)], []]);
+    expect(asked).not.toContain("Two.");
+    expect(asked).toEqual(expect.arrayContaining(["Title.", "One.", "A one.", "Three.", "B two."]));
+    expect(rendered.map(([index]) => index)).toEqual(expect.arrayContaining([0, 1, 3]));
+    expect(rendered.map(([index]) => index)).not.toContain(2);
+    expect(done.chapters[3]?.cues).toHaveLength(3);
   });
 
   test("an unknown project name is a build error, not a crash", async () => {

@@ -26,7 +26,7 @@ import { loadTex, type Diagnostic, type Narration, renderDiagnostic, type Script
 import { plainFrames } from "../aula-player/src/crash.ts";
 import { declaredRoot } from "aula-project/node";
 import { type FsCapability, assetCache } from "aula-voice/node";
-import { loadVideos, workspaceHost } from "aula-project";
+import { everyChapter, loadVideos, workspaceHost } from "aula-project";
 import { createAulaVoice } from "../aula-cli/src/aula-voice.ts";
 import { loadVideo } from "../aula-cli/src/video.ts";
 import { joinChapter } from "aula-voice";
@@ -190,13 +190,13 @@ async function sceneBuild(
   const [project] = loaded.right.projects;
   if (project == null) throw new Error(`${folder} has no index.ts`);
   start = performance.now();
-  const script = project.script();
+  const script = everyChapter(project.script());
   if (script._tag === "Left") throw failure(script.left);
   const read = since(start);
   log.out("\n== Narration of every chapter, as the app narrates it (not timed)");
   const metas: Narration[] = [];
   for (let index = 0; index < project.chapters; index++) {
-    const cues = script.right.script[index] ?? [];
+    const cues = script.right[index] ?? [];
     const speeches = [];
     for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
     metas.push(joinChapter(cues, speeches).narration);
@@ -226,7 +226,7 @@ async function sceneBuild(
       "renderChapter, every chapter": render,
     },
     cpu: cpuOf(profile),
-    script: script.right.script,
+    script: script.right,
   };
 }
 
@@ -265,7 +265,7 @@ const declared = await declaredRoot(benchCaps, root, projectFolder);
 const at =
   declared == null || declared.folder === projectFolder
     ? [project]
-    : [declared.folder, "--video", (await loadVideo(benchCaps, root, projectFolder, [])).id];
+    : [declared.folder, "--video", (await loadVideo(benchCaps, root, projectFolder)).id];
 
 const check = await aula(["check", ...at], null);
 const built = await sceneBuild(project);

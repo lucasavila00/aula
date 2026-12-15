@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -6,7 +5,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
-import { importUserModule, diagnosticsOf } from "aula-engine";
 import { predictAulaVoice, speakAulaVoice, speechNarrator, oneNarrator } from "aula-voice";
 import type { Narrator } from "aula-voice";
 import { Capabilities } from "@beff/diy";
@@ -24,7 +22,6 @@ import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs, testPhonemize } from "./fixtures/capabilities.ts";
 import { check, preview, timeline } from "../src/commands.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
-import { host, loadVideo } from "../src/video.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -51,7 +48,7 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
   return { ok, out };
 }
 
-test("check of a chapter by name: it prints the findings of that chapter, and only the counts of the chapter that does not load", async () => {
+test("check of a chapter by name: it prints the findings of that chapter, and does not run the chapter that does not load", async () => {
   expect(await checkUnloaded(["good"])).toMatchSnapshot();
 });
 
@@ -129,9 +126,8 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   expect(await preview(capabilities, ROOT, resolvedVideo(unloaded), outDir, ["good"], false)).toBe(true);
   expect(timed).toEqual(["Good.", "A square appears."]);
   // It writes only pictures, and ends with the count line of `check`.
-  expect(out.slice(-3)).toEqual([
+  expect(out.slice(-2)).toEqual([
     path.join(outDir, "good", "motion", "sheet-00.png"),
-    "other chapters: 1 errors, 0 warnings",
     "unloaded: 0 errors, 1 warnings, 0 open moves",
   ]);
 
@@ -147,7 +143,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   expect(timelineTimed).toEqual(["Good.", "A square appears."]);
   expect(timelineOut.join("")).toContain("## good");
   expect(timelineOut.join("")).toMatch(
-    /other chapters: 1 errors, 0 warnings\nunloaded: 0 errors, 1 warnings, 0 open moves\n$/,
+    /\nunloaded: 0 errors, 1 warnings, 0 open moves\n$/,
   );
 });
 
@@ -164,7 +160,7 @@ test("timeline of the whole video prints the chapter that does not load with its
   const broken = text.slice(text.indexOf("## broken"));
   expect(broken.split("\n").slice(0, 3)).toEqual([
     "## broken",
-    "              error[type-error]: m.Nothing is not a function",
+    "              error[type-error]: video unloaded, chapter broken: m.Nothing is not a function",
     "                --> packages/aula-cli/test/fixtures/unloaded/broken.ts:10:11",
   ]);
   // With an error, nothing is timed: the items of the good chapter have no second, and there is no pace.
@@ -248,44 +244,38 @@ test("parallel previews of separate chapters on one project succeed while a thir
   expect(existsSync(path.join(outDir, "alpha", "moves.md"))).toBe(false);
 });
 
-test("when a module-level error in another chapter stops loading the project, the diagnostic names that chapter", async () => {
-  await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-load-other-"));
-  const work = workFolder.path;
-  await fs.writeFile(
-    path.join(work, "good.ts"),
-    `export default { id: "good-chapter", heading: "Good chapter", metaphor: "a box", timeline: () => [] };\n`,
+test("check of a chapter by name does not call the timeline of another chapter", async () => {
+  let called = 0;
+  const named = AulaChapter({
+    id: "named",
+    heading: say`Named`,
+    metaphor: "a square",
+    camera: "off",
+    timeline: () => [paragraph({}, {}), say`A square appears.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))],
+  });
+  const other = AulaChapter({
+    id: "other",
+    heading: say`Other`,
+    metaphor: "a draft",
+    camera: "off",
+    timeline: () => {
+      called++;
+      throw new ReferenceError("halfEditedSymbol is not defined");
+    },
+  });
+  const project = resolvedVideo(
+    AulaVideo({ id: "lazy", music: false, title: say`Lazy`, theme, chapters: [named, other] }),
   );
-  // The load error path reads the id of each chapter module from its source.
-  await fs.writeFile(
-    path.join(work, "editing.ts"),
-    `throw new ReferenceError("wipSymbol is not defined");\nexport default { id: "cafe-resume", heading: "Café résumé!", metaphor: "a box", timeline: () => [] };\n`,
-  );
-  await fs.writeFile(
-    path.join(work, "index.ts"),
-    `import good from "./good.ts";\nimport editing from "./editing.ts";\nexport default { chapters: [good, editing] };\n`,
-  );
-  const capabilities = Capabilities.create<FsCapability>({ fs: testFs });
-  const h = host(capabilities, work);
-
-  const other = await importUserModule(() => loadVideo(capabilities, work, work, ["good-chapter"]));
-  const otherDiag = other._tag === "Left" ? diagnosticsOf(other.left, h)[0] : undefined;
-  expect(otherDiag?.message).toBe("stopped by an error in cafe-resume: wipSymbol is not defined");
-  expect(otherDiag?.location?.file).toBe("editing.ts");
-
-  const own = await importUserModule(() => loadVideo(capabilities, work, work, ["cafe-resume"]));
-  const ownDiag = own._tag === "Left" ? diagnosticsOf(own.left, h)[0] : undefined;
-  expect(ownDiag?.message).toBe("wipSymbol is not defined");
-
-  // Plain Node TypeScript syntax error in another chapter module via `cli.ts`.
-  await fs.writeFile(
-    path.join(work, "editing.ts"),
-    `const broken = ;\nexport default { id: "cafe-resume", heading: "Café résumé!", metaphor: "a box", timeline: () => [] };\n`,
-  );
-  const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
-  const ran = spawnSync("node", [cli, "check", work, "good-chapter"], { cwd: work, encoding: "utf8" });
-  expect(ran.status).toBe(1);
-  expect(ran.stderr).toContain("error[syntax-error]: stopped by an error in cafe-resume: syntax error:");
-  expect(ran.stderr).toContain("--> editing.ts:1");
+  const out: string[] = [];
+  const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    clock: stillClock,
+    fs: testFs,
+    narrator: oneNarrator(realPipelineNarrator([])),
+    log: collectingLog(out, out),
+  });
+  expect(await check(capabilities, ROOT, project, ["named"], false)).toBe(true);
+  expect(called).toBe(0);
+  expect(out.at(-1)).toBe("lazy: 0 errors, 0 warnings, 0 open moves");
 });
 
 test("timeline on a chapter with an unpronounceable paragraph prints the error under its item, with no seconds", async () => {

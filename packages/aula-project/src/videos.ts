@@ -197,6 +197,10 @@ export const KEEP_SECONDS = 180;
  * position: a short seek back plays at once. */
 const BEHIND_SECONDS = 30;
 
+/** The length of a chapter that fails (`BuildState.failed`): the player shows its diagnostics
+ * there. */
+export const FAILED_SECONDS = 5;
+
 /** A chapter as the window of the build sees it, in seconds of the video: its start, its end and
  * the start and the end of each cue. A chapter that is not drawn has the places of the estimate
  * (`estimateNarration`), from its start. */
@@ -346,6 +350,14 @@ class Build {
   lengths: (number | undefined | null)[] = [];
   /** Timing warnings recorded per chapter in the latest project load. */
   warnings: Diagnostic[][] = [];
+  /** The diagnostics of each chapter that fails to read or to draw (`BuildState.failed`): empty
+   * for a chapter that does not fail. */
+  failed: Diagnostic[][] = [];
+
+  /** True when chapter `index` fails to read or to draw. */
+  fails(index: number): boolean {
+    return (this.failed[index]?.length ?? 0) > 0;
+  }
   /** The published drawing of each chapter (only the chapters of the kept part have one). */
   drawings: (Drawing | undefined | null)[] = [];
   /** The chapters that this pass drew (cleared when a chapter is dropped outside the window). */
@@ -535,7 +547,7 @@ class Build {
     const ends = [0];
     this.script.forEach((_, i) => {
       const drawing = this.drawings[i];
-      const known = drawing?.chapter.length ?? this.lengths[i];
+      const known = this.fails(i) ? Math.round(FAILED_SECONDS * rate) : (drawing?.chapter.length ?? this.lengths[i]);
       const estimate = this.estimates[i];
       const length =
         known != null ? known : estimate ? Math.round((estimate.endFrame * rate) / estimate.sampleRate) : 0;
@@ -595,7 +607,7 @@ class Build {
     const rate = measured ? spent / spoken : 0;
     return windowChapters(spans, chapter, at).flatMap((index) => {
       const span = spans[index];
-      if (!span || this.playable(index)) return [];
+      if (!span || this.playable(index) || this.fails(index)) return [];
       let unmade = 0;
       (this.script[index] ?? []).forEach((cue, i) => {
         const place = span.cues[i];
@@ -630,7 +642,7 @@ class Build {
     // pass (an edit draws it again).
     const drawable = [...window, ...[...kept].filter((index) => !window.includes(index) && this.drawings[index])];
     for (const chapter of drawable) {
-      if (!this.drawn[chapter] && this.clocked(chapter)) return { kind: "draw", chapter };
+      if (!this.drawn[chapter] && !this.fails(chapter) && this.clocked(chapter)) return { kind: "draw", chapter };
     }
     if (this.speaking.size >= this.limit()) return null;
     for (const [chapter, index] of this.work()) {
@@ -675,7 +687,14 @@ class Build {
     const keys = (this.script[index] ?? []).map((cue) => keyOf(cue, this.voice, this.language()));
     const narration = this.narration(index);
     const drawn = project.render(index, narration);
-    if (drawn._tag === "Left") return drawn;
+    if (drawn._tag === "Left") {
+      // The chapter fails: the player shows its diagnostics there, and the build makes the others.
+      this.drawn[index] = true;
+      this.failed[index] = drawn.left;
+      this.drop(index);
+      this.changed();
+      return drawn;
+    }
     const { scene, waits, embeds, background, warnings } = drawn.right;
     this.drawn[index] = true;
     // Same delay rule as the engine's `Chapter::narration()` / export's `Drawn.narration`.
@@ -878,6 +897,7 @@ class Build {
       speed: this.speed,
       theme: this.theme,
       warnings: this.warnings.flat(),
+      failed: this.failed,
       texts: this.texts,
       paragraphs: this.paragraphs,
       chapters: this.drawings.map((drawing) => drawing?.chapter),
@@ -978,7 +998,9 @@ export function localVideos(capabilities: BuildCapabilities): {
   /** The project and the script of `build`, from the files now. A Left has the diagnostics of the
    * workspace's code: the player shows them until an edit. Null when an edit or a halt came during
    * the load. */
-  const read = async (build: Build): Promise<Either<Diagnostic[], [LocalVideo, ScriptCue[][]]> | null | undefined> => {
+  const read = async (
+    build: Build,
+  ): Promise<Either<Diagnostic[], [LocalVideo, Either<Diagnostic[], ScriptCue[]>[]]> | null | undefined> => {
     const fresh = (): boolean => build.loop.kind === "loading" && !build.loop.stale;
     const projects = await (loaded ?? loadVideos());
     if (!fresh()) return null;
@@ -1003,8 +1025,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     const pauses = tuning.pauses;
     const script = await (project.readScript?.(pauses) ?? project.script(pauses));
     if (!fresh()) return null;
-    if (script._tag === "Left") return script;
-    return { _tag: "Right", right: [project, script.right.script] };
+    return { _tag: "Right", right: [project, script] };
   };
 
   /** The effect of `loading`: loads the project and the script, and keeps them. */
@@ -1019,7 +1040,9 @@ export function localVideos(capabilities: BuildCapabilities): {
       send(build, { type: "failed", errors: result.left });
       return;
     }
-    const [project, script] = result.right;
+    const [project, chapters] = result.right;
+    // A chapter that fails has no cues: the build keeps its diagnostics and makes the others.
+    const script = chapters.map((chapter) => (chapter._tag === "Right" ? chapter.right : []));
     build.project = project;
     build.theme = playerTheme(project);
     const { voice } = project;
@@ -1038,17 +1061,20 @@ export function localVideos(capabilities: BuildCapabilities): {
     build.estimates = script.map((cues) => estimateNarration(cues, project.language));
     build.texts = script.map((cues) => captionTexts(cues));
     // The paragraphs of the article (#1283), from the same chapter texts as the script, with the
-    // one helper that `index.md` uses. A script that loaded has its texts (the script reads the
-    // same chapters); a Left here has none to show.
-    const texts = project.texts();
-    build.paragraphs =
-      texts._tag === "Right" ? [[], ...texts.right.map((chapter) => chapter.paragraphs.map(paragraphText))] : [];
+    // one helper that `index.md` uses. A chapter that fails has none to show.
+    build.paragraphs = [
+      [],
+      ...project
+        .texts()
+        .map((chapter) => (chapter._tag === "Right" ? chapter.right.paragraphs.map(paragraphText) : [])),
+    ];
     if (build.drawings.length !== script.length) {
       build.free();
       build.drawings = Array.from({ length: script.length }, () => undefined);
       build.lengths = Array.from({ length: script.length }, () => undefined);
     }
     build.warnings = Array.from({ length: script.length }, () => []);
+    build.failed = chapters.map((chapter) => (chapter._tag === "Left" ? chapter.left : []));
     build.drawn = Array.from({ length: script.length }, () => false);
     build.prune();
     // A drawing whose cues changed: it plays its old speech, so it is not ready. In the window, it
@@ -1082,11 +1108,8 @@ export function localVideos(capabilities: BuildCapabilities): {
       await project.readChapter?.(made.chapter);
       // An edit or a halt during the read: the drawing is not made.
       if (build.loop.kind === "working") {
-        const drawn = build.draw(project, made.chapter);
-        if (drawn._tag === "Left") {
-          send(build, { type: "failed", errors: drawn.left });
-          return;
-        }
+        // A drawing that fails keeps its diagnostics in its chapter (`Build.draw`): the loop goes on.
+        build.draw(project, made.chapter);
       }
       send(build, { type: "stepped", facts: build.facts() });
       return;

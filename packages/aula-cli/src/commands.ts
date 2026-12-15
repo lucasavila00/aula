@@ -57,7 +57,6 @@ import {
   noteLine,
   notesLine,
   notesOf,
-  othersLine,
   type Overlay,
   overlayPlan,
   pictureGroups,
@@ -189,8 +188,7 @@ const onDisk = (capabilities: Capabilities<FsCapability>, root: string, groups: 
     }),
   }));
 
-/** Prints the findings and the line of a checked project, with one line for the findings of the
- * other chapters when there are some. */
+/** Prints the findings and the count line of a checked project. */
 async function printChecked(
   capabilities: Capabilities<FsCapability | LogCapability>,
   root: string,
@@ -201,14 +199,8 @@ async function printChecked(
   printCounts(capabilities, { name: project.id, ...checked, openMoves: checked.open });
 }
 
-/** Prints the line of the counts of the other chapters when they have findings, then the count
- * line. */
-function printCounts(
-  capabilities: Capabilities<LogCapability>,
-  counts: Parameters<typeof countLine>[0] & Parameters<typeof othersLine>[0],
-): void {
-  const others = othersLine(counts);
-  if (others != null) capabilities.log.out(others);
+/** Prints the count line. */
+function printCounts(capabilities: Capabilities<LogCapability>, counts: Parameters<typeof countLine>[0]): void {
   capabilities.log.out(countLine(counts));
 }
 
@@ -245,8 +237,8 @@ export async function check(
   const findings = findingsOf(model);
   const notes = notesOf(model);
   if (json) {
-    const { name, errors, warnings, openMoves, others } = model;
-    capabilities.log.out(JSON.stringify({ name, errors, warnings, openMoves, others, findings, notes }, null, 2));
+    const { name, errors, warnings, openMoves } = model;
+    capabilities.log.out(JSON.stringify({ name, errors, warnings, openMoves, findings, notes }, null, 2));
     return errors === 0;
   }
   await printDiagnostics(capabilities, root, findings, (text) => capabilities.log.out(text));
@@ -341,7 +333,7 @@ export async function checkRoot(
   includeDrafts: boolean,
   videoId?: string | null | undefined,
 ): Promise<boolean> {
-  const root = await loadIndex(capabilities, cwd, folder, only);
+  const root = await loadIndex(capabilities, cwd, folder);
   // `check` has no voice and no notice (#1384): each video as its root gives it (#1461).
   const resolved = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos.map((video) => ({
     label: video.id,

@@ -249,26 +249,24 @@ async function main(argv: readonly string[]): Promise<number> {
       return (await tokens(capabilities, tokensFor(language, {}), readLines())) ? 0 : 1;
     }
     if (folder != null) await refuseNotRoot(capabilities, cwd, command, resolve(cwd, folder), args);
-    const video = folder == null ? undefined : await pickVideo(args, command, resolve(cwd, folder), []);
+    const video = folder == null ? undefined : await pickVideo(args, command, resolve(cwd, folder));
     const read = tokensFor(video?.language ?? DEFAULT_NARRATION_LANGUAGE, video?.theme.narration.lexicon ?? {});
     return (await tokens(capabilities, read, readLines())) ? 0 : 1;
   }
   // The commands of one video: the video of the folder, or `--video <id>` of its series.
   const { folder: root, rest: after } = folderArgs(cwd, args);
   await refuseNotRoot(capabilities, cwd, command, root, args);
-  const only = command === "preview" ? after.slice(1) : command === "timeline" ? after : [];
-  const picked = await pickVideo(args, command, root, only);
+  const picked = await pickVideo(args, command, root);
   return (await run(capabilities, cwd, command, picked, after, args.flags, args.values)) ? 0 : 1;
 }
 
 /** The one video of a command: the video of the folder `root`, or `--video <id>` of its series,
- * resolved for the run's `--voice` and `--notice` (#1461). `only` are the chapter ids whose code
- * loads. */
-async function pickVideo(args: Args, command: string, root: string, only: readonly string[]): Promise<ResolvedVideo> {
+ * resolved for the run's `--voice` and `--notice` (#1461). */
+async function pickVideo(args: Args, command: string, root: string): Promise<ResolvedVideo> {
   const { isAulaSeries, recommendedVoice, resolveVideos } = await import("@beff/aula");
   const { oneVideo } = await import("aula-project");
   const { inputsOf } = await import("aula-project/node");
-  const loaded = await loadIndex(capabilities, cwd, root, only);
+  const loaded = await loadIndex(capabilities, cwd, root);
   const given = voiceOption(args.values);
   const voice = given == null ? recommendedVoice : () => given;
   const { videos } = resolveVideos(loaded.entry, inputsOf(loaded, voice, noticeOption(args.values)));

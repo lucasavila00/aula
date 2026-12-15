@@ -44,7 +44,7 @@ import type { Voice } from "@beff/aula";
 import { HOSTS_ID, SITE_ASSETS } from "aula-voice";
 import { type BundledVoices, projectFiles, siteVoices } from "aula-music";
 import { printErrors } from "@beff/client";
-import { type Hosts, Parsers, type WorkspaceBundle, listedVideo, type LocalVideo } from "aula-project";
+import { everyChapter, type Hosts, Parsers, type WorkspaceBundle, listedVideo, type LocalVideo } from "aula-project";
 import {
   escapeHtml,
   llmsTxt,
@@ -64,6 +64,7 @@ import type { HostedFilesCapability, LogCapability } from "./capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { nodeTree } from "./bundler.ts";
 import { PACKAGE, packageFile, sharedFiles } from "./package.ts";
+import { printDiagnostics } from "./problems.ts";
 import { resolveRootProjects } from "./workspace-load.ts";
 
 /** The options of `aula site`: absolute folders, the base path (null: none), whether draft
@@ -260,9 +261,10 @@ const rootOf = (view: ViewName): string => "../".repeat(pageOf("video", view).sp
 
 /** The text of the first paragraph of `project`, or null when it has none. */
 function firstParagraph(project: LocalVideo): string | null | undefined {
-  const script = project.script();
-  if (script._tag === "Left") return null;
-  for (const cue of script.right.script.flat()) if (cue.kind === "paragraph") return cue.text;
+  for (const chapter of project.script()) {
+    if (chapter._tag === "Left") continue;
+    for (const cue of chapter.right) if (cue.kind === "paragraph") return cue.text;
+  }
   return null;
 }
 
@@ -285,7 +287,7 @@ async function walk(capabilities: Capabilities<FsCapability>, folder: string, fr
 
 /** `<video>/index.md` of `project`: all its text as Markdown (`videoMarkdown` of aula-video). */
 function markdownOf(project: LocalVideo): string {
-  const texts = project.texts();
+  const texts = everyChapter(project.texts());
   if (texts._tag === "Left") throw new Problems(texts.left);
   return videoMarkdown(project.title, texts.right, project.notice);
 }
@@ -450,7 +452,8 @@ export function within(outer: string, inner: string): string | null | undefined 
 /** True when `inner` is `outer` or a file or folder inside it (a file named `..x` is inside). */
 export const inside = (outer: string, inner: string): boolean => within(outer, inner) != null;
 
-/** `aula site`: writes the files of the site of the folder (`siteFiles`) into `out`. */
+/** `aula site`: writes the files of the site of the folder (`siteFiles`) into `out`. A video with
+ * a chapter that fails is left out, with its diagnostics on stderr, and the result is false. */
 export async function site(
   capabilities: Capabilities<FsCapability | HostedFilesCapability | LogCapability>,
   options: SiteOptions,
@@ -467,8 +470,18 @@ export async function site(
       "give an output folder that is outside the root folder",
     );
   }
-  const resolved = await resolveRootProjects(capabilities, folder, includeDrafts);
-  if (resolved.projects.length === 0) return true;
+  const all = await resolveRootProjects(capabilities, folder, includeDrafts);
+  if (all.projects.length === 0) return true;
+  // A video with a chapter that fails is left out: its diagnostics print, and the site has the
+  // other videos.
+  const failed = all.projects.flatMap((project) => {
+    const script = everyChapter(project.script());
+    return script._tag === "Left" ? [{ id: project.id, diagnostics: script.left }] : [];
+  });
+  for (const { diagnostics } of failed) {
+    await printDiagnostics(capabilities, folder, diagnostics, (line) => capabilities.log.err(line.trimEnd()));
+  }
+  const resolved = { ...all, projects: all.projects.filter((project) => !failed.some((f) => f.id === project.id)) };
   const files = await siteFiles(
     capabilities,
     folder,
@@ -510,5 +523,5 @@ export async function site(
   capabilities.log.out(
     `${out}: ${String(resolved.projects.length)} videos, ${String(copied.length)} files, ${String(Math.ceil(bytes / 1024))} kB`,
   );
-  return true;
+  return failed.length === 0;
 }

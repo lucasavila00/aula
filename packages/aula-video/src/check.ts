@@ -205,8 +205,6 @@ export function narrationAt(narrations: ReadonlyMap<number, Narration>, index: n
 export interface Checked {
   /** The findings of the checked chapters. */
   findings: Diagnostic[];
-  /** The number of errors and warnings of the other chapters, when chapters are named. */
-  others: { errors: number; warnings: number };
   errors: number;
   warnings: number;
   /** The number of open moves (``show`note``25%` `` with no move function) of the checked chapters. */
@@ -220,8 +218,8 @@ export interface Checked {
   unloaded: ReadonlySet<number>;
 }
 
-/** The narration script takes a text for each chapter: a chapter that did not load counts as
- * empty, so each chapter keeps its index. */
+/** The narration script takes a text for each chapter: a chapter that did not load or is not
+ * checked counts as empty, so each chapter keeps its index. */
 const EMPTY: ChapterText = {
   heading: "",
   headingSpoken: "",
@@ -244,17 +242,15 @@ export interface CheckedAndTimed<T> {
   timed: T | null | undefined;
 }
 
-/** `check` on one project: reads every chapter (its text and text problems) and checks the text
- * of each chapter that loaded. With no error in chapters `only` (all when null), it gives
+/** `check` on one project: reads chapters `only` (all when null; their text and text problems)
+ * and checks the text of each that loaded: the code of the other chapters does not run. With no error in chapters `only` (all when null), it gives
  * the narration script to `time` (the clock of the cues) and, while the clock runs, runs their
  * moves in order with no clock (`checkChapter`), with the engine's checks and the rules of the
  * theme: their play, paragraph and chapter hooks run then, one time. The order pass needs no narration, and it calls `pause` before each
  * chapter, so the cues go to the narrator during it. With an error, the result of the clock is
  * dropped (a failed clock too: the error of the order pass is the one to report), and `timed` is
  * null. It counts the open moves of chapters `only`. A chapter that does not load is an error
- * finding and is not run. The findings and the counts are those of chapters `only`: the other
- * chapters give only their counts, so the check of one chapter does not report the half-written
- * code of another. */
+ * finding and is not run. The findings and the counts are those of chapters `only`. */
 export async function checkTimed<T>(
   project: ResolvedVideo,
   host: Host,
@@ -263,30 +259,30 @@ export async function checkTimed<T>(
   time: (cues: ScriptCue[][]) => Promise<T>,
 ): Promise<CheckedAndTimed<T>> {
   setNarrationLanguage(project.language);
-  const reads: ReturnType<typeof readChapter>[] = [];
+  const inScope = (index: number): boolean => only == null || only.includes(index);
+  // Only the chapters `only` are read: the code of another chapter does not run.
+  const reads = new Map<number, ReturnType<typeof readChapter>>();
   for (let index = 1; index <= project.chapters.length; index++) {
+    if (!inScope(index)) continue;
     await pause();
-    reads.push(readChapter(project, index, { host }));
+    reads.set(index, readChapter(project, index, { host }));
   }
   const unloaded = new Map<number, Diagnostic[]>();
-  reads.forEach((r, i) => {
-    if (r.value == null) unloaded.set(i + 1, r.diagnostics);
-  });
-  const all = reads.map((r) => r.value ?? EMPTY);
+  for (const [index, r] of reads) if (r.value == null) unloaded.set(index, r.diagnostics);
+  const all = project.chapters.map((_, i) => reads.get(i + 1)?.value ?? EMPTY);
   // The diagnostics of each chapter that loaded: its read, then the problems of its text. Call
   // `textProblems` once per chapter: the order pass keeps that list and does not call it again.
   const own = new Map<number, Diagnostic[]>();
   const textRules = new Map<number, Diagnostic[]>();
-  reads.forEach((r, i) => {
+  for (const [index, r] of reads) {
     if (r.value != null) {
       const checked = textProblems(r.value);
-      textRules.set(i + 1, checked);
-      own.set(i + 1, [...r.diagnostics, ...checked]);
+      textRules.set(index, checked);
+      own.set(index, [...r.diagnostics, ...checked]);
     }
-  });
+  }
   const cues = narrationScript(project, all);
   const targets = (only ?? chapterNames(project).map((_, i) => i)).filter((i) => !unloaded.has(i));
-  const inScope = (index: number): boolean => only == null || only.includes(index);
   let timing: Promise<Either<unknown, T>> | undefined | null;
   if (![...own].some(([index, d]) => inScope(index) && d.some(isError))) {
     // The narrator never gets a text with an error of the read (a paragraph that is too long).
@@ -307,12 +303,9 @@ export async function checkTimed<T>(
     ...checkTitle(project, { host }),
   ];
   const reported = [...video, ...byChapter.flatMap(([index, d]) => (inScope(index) ? d : []))];
-  const elsewhere = byChapter.flatMap(([index, d]) => (inScope(index) ? [] : d));
   const errors = reported.filter(isError).length;
-  const otherErrors = elsewhere.filter(isError).length;
   const checked: Checked = {
     findings: reported,
-    others: { errors: otherErrors, warnings: elsewhere.length - otherErrors },
     errors,
     warnings: reported.length - errors,
     open: openCount(all, targets),

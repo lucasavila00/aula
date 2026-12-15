@@ -22,7 +22,7 @@ import { narrationScript, phonemize, type ScriptCue, words } from "aula-engine";
 import { plainFrames } from "../../aula-player/src/crash.ts";
 import { checkProject } from "../../aula-video/src/check.ts";
 import { wordNotes } from "../../aula-video/src/notes.ts";
-import { loadVideos, workspaceHost } from "aula-project";
+import { everyChapter, loadVideos, workspaceHost } from "aula-project";
 import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../../aula-cli/src/video.ts";
 import { recommendedVoice } from "@beff/aula";
@@ -33,7 +33,7 @@ const FIXTURE = "fixtures/video-lexicon";
 /** The cues of the CLI's script. */
 async function cli(): Promise<ScriptCue[][]> {
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-  const project = await loadVideo(capabilities, ROOT, path.join(ROOT, FIXTURE), []);
+  const project = await loadVideo(capabilities, ROOT, path.join(ROOT, FIXTURE));
   const checked = await checkProject(project, host(capabilities, ROOT), null, () => Promise.resolve());
   expect(checked.findings).toEqual([]);
   return narrationScript(project, checked.texts);
@@ -83,9 +83,9 @@ async function browser(): Promise<ScriptCue[][]> {
   if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
   const [project] = loaded.right.projects;
   if (project == null) throw new Error(`${FIXTURE} has no index.ts`);
-  const script = project.script();
+  const script = everyChapter(project.script());
   if (script._tag === "Left") throw new Error(script.left.map((d) => d.message).join("\n"));
-  return script.right.script;
+  return script.right;
 }
 
 /** The spoken text of each cue. */

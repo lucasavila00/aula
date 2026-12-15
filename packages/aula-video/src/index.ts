@@ -17,7 +17,6 @@ export {
   formatDuration,
   formatTimeline,
   notesOf,
-  othersLine,
   timelineJson,
   warningsAsErrors,
 } from "./timeline-text.ts";

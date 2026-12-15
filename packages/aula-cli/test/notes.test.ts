@@ -89,7 +89,6 @@ test("check --json prints one JSON object with the counts, the findings and the 
     errors: 0,
     warnings: 0,
     openMoves: 0,
-    others: { errors: 0, warnings: 0 },
     findings: [],
     notes: [
       { word: "vello", kind: "unknown", reading: "vˈɛlQ", uses: 3, place: null },

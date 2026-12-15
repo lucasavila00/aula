@@ -527,6 +527,39 @@ test("draft: true videos stay out of the site list", async () => {
   expect(existsSync(path.join(out, "wip"))).toBe(false);
 });
 
+test("a video with a chapter that throws is left out: the site has the others, prints the error, and fails", async () => {
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
+  await using outFolder = await temp();
+  const out = outFolder.path;
+  const errs: string[] = [];
+  const broken = [
+    'import { AulaChapter, AulaVideo, say } from "@beff/aula";',
+    "const chapter = AulaChapter({",
+    '  id: "setup", heading: say`Setup`, metaphor: "a draft", camera: "off",',
+    '  timeline: () => { throw new ReferenceError("halfEditedSymbol is not defined"); },',
+    "});",
+    'export default AulaVideo({ id: "broken", music: false, title: say`Broken`, chapters: [chapter] });',
+    "",
+  ].join("\n");
+  await write(root, {
+    "index.ts": series("s", "T", ["01-good", "02-broken"], ""),
+    "01-good/index.ts": chapterProject("good"),
+    "02-broken/index.ts": broken,
+  });
+  const caps = Capabilities.create<FsCapability | HostedFilesCapability | LogCapability>({
+    fs: testFs,
+    hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(file.path))),
+    log: lineLog([], errs),
+  });
+  expect(await site(caps, { folder: root, out, base: null })).toBe(false);
+  expect(errs.join("\n")).toContain("video broken, chapter setup: halfEditedSymbol is not defined");
+  const { videos } = await bundleJson(out);
+  expect(videos.map((video) => video.id)).toEqual(["good"]);
+  expect(existsSync(path.join(out, "good", "index.md"))).toBe(true);
+  expect(existsSync(path.join(out, "broken"))).toBe(false);
+});
+
 test("only drafts: skip lines and no site files, --include-drafts keeps them", async () => {
   await using rootFolder = await temp();
   const root = rootFolder.path;
@@ -856,7 +889,7 @@ test(
         return disk.media?.(file);
       },
     };
-    const kitLogo = await loadIndex(capabilities([]), (url) => import(url), folder, folder, [], [], undefined);
+    const kitLogo = await loadIndex(capabilities([]), (url) => import(url), folder, folder, [], undefined);
     for (const video of resolveVideos(kitLogo.entry, inputsOf(kitLogo, recommendedVoice, undefined)).videos) {
       narrationScript(video, texts(video, reading)).forEach((cues, index) => {
         const drawn = renderChapter(video, index, { host: reading, narration: estimateNarration(cues, "en") });

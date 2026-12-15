@@ -215,17 +215,14 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     if (loaded._tag === "Left") return null;
     const project = loaded.right.find((one) => one.id === name);
     if (project == null) throw new Error(`the stills of the video ${name}, which the workspace does not have`);
-    const texts = project.texts();
-    if (texts._tag === "Left") return null;
-    const text = texts.right[chapter];
-    if (text == null || text.paragraphs.length === 0) return null;
-    const script = await (project.readScript?.() ?? project.script());
-    if (script._tag === "Left") return null;
+    const read = project.texts()[chapter];
+    if (read == null || read._tag === "Left") return null;
+    const text = read.right;
+    if (text.paragraphs.length === 0) return null;
+    const script = (await (project.readScript?.() ?? project.script()))[chapter + 1];
+    if (script == null || script._tag === "Left") return null;
     await project.readChapter?.(chapter + 1);
-    const drawn = project.render(
-      chapter + 1,
-      estimateNarration(script.right.script[chapter + 1] ?? [], project.language),
-    );
+    const drawn = project.render(chapter + 1, estimateNarration(script.right, project.language));
     if (drawn._tag === "Left") return null;
     const { scene, narration, frames, moves } = drawn.right;
     // A paragraph past the narrated ones (no `say` item) shows the still of the last narrated one.
@@ -245,20 +242,19 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     if (loaded._tag === "Left") return null;
     const project = loaded.right.find((one) => one.id === name);
     if (project == null) throw new Error(`the slides of the video ${name}, which the workspace does not have`);
-    const script = await (project.readScript?.() ?? project.script());
-    if (script._tag === "Left") return null;
+    const script = (await (project.readScript?.() ?? project.script()))[chapter];
+    if (script == null || script._tag === "Left") return null;
     await project.readChapter?.(chapter);
-    const drawn = project.render(chapter, estimateNarration(script.right.script[chapter] ?? [], project.language));
+    const drawn = project.render(chapter, estimateNarration(script.right, project.language));
     if (drawn._tag === "Left") return null;
     const { scene, narration, frames, moves } = drawn.right;
     const cardFrame = (end: number): number => Math.min(Math.max(Math.floor(0.6 * end), 0), Math.max(frames - 1, 0));
     if (chapter === 0) {
       return { scene, cardFrame: cardFrame(frames), frames: [], windows: [], alts: [], embeds: [], texts: [] };
     }
-    const texts = project.texts();
-    if (texts._tag === "Left") return null;
-    const text = texts.right[chapter - 1];
-    if (text == null) return null;
+    const read = project.texts()[chapter - 1];
+    if (read == null || read._tag === "Left") return null;
+    const text = read.right;
     const byCue = paragraphStillFrames(narration, text, frames, moves).map((still) => still.frame);
     const headingEnd = narration.cues[0]?.endFrame ?? 0;
     return {
@@ -319,6 +315,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       timeline: state.timeline,
       duration: state.duration,
       errors: shown(state.errors),
+      failed: state.failed.map((diagnostics) => shown(diagnostics)),
       stems: state.stems,
       voice: state.voice,
       speed: state.speed,

@@ -49,5 +49,6 @@ export {
   loadVideos,
   oneVideo,
   workspaceHost,
+  everyChapter,
 } from "./workspace.ts";
 export type { LoadedWorkspace, LocalVideo, ModulesLike } from "./workspace.ts";

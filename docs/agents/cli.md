@@ -65,9 +65,9 @@ The core has no style rule: the engine reports only its errors (the codes of the
 
 When the folder lists more than one video and no `--video` picks one, `check` prints progress on stderr: one line `checking N/M <id>` before each video, in the same count for drafts that it skips. Each result prints as its video finishes, headed on stderr by a line `checked N/M <id>, <time>` with that video's time (a skipped draft prints `skipped N/M <id>, <time>` and its skip line at once, before any video still running). At the end it prints a short summary on stderr: how many videos passed, failed and were skipped, and the total time. A single-video run does not print those lines. Progress, the per-video lines and the summary stay on stderr so `--json` on stdout stays valid. The videos run at the same time, up to the CPU count.
 
-- With chapter ids, it runs the code of only those chapters. The text rules always run on the whole video. It prints only the findings of those chapters, and only their errors change the result. When the other chapters have findings, one line gives their count: `other chapters: N errors, M warnings`.
+- With chapter ids, it reads and runs the code of only those chapters: the `timeline` of another chapter is not called, so a half-written chapter does not stop the check of another. It prints only the findings of those chapters, and only their errors change the result.
 - **Sources**: a rule can ask if a path, from the working directory, is a file. The rules of `@beff/aula-method` report each path in the `sources` of a paragraph that is not a file. Run `check` from the folder that the paths start from. Refer to [Kits](./kits.md#check-the-sources).
-- A chapter that does not load is an error finding, with its load error. `check` still checks the other chapters.
+- A chapter whose code throws is an error finding, with its error. Its message starts with `video <id>, chapter <id>: ` (the title card is chapter `title`). `check` still checks the other chapters.
 - **Narration waits, slow moves, long paragraphs, fast chapters and held pictures**: when the order pass has no error, `check` times the moves, and the rules of the method warn. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
 - **Clips**: `check` reads the header of the file of each [`embed`](./chapters.md#clips-between-says) (its format, its codec and its length), and reports at the line of the `embed` a file in a format that aula does not play (`asset-kind`), above 50 MB or with no length (`asset-file`). An import of a file that is not there stops at the line of the import (`import-missing`, refer to [Files](./api.md#files)). The rules of the method warn when the `say` above an `embed` does not end a sentence.
 - **Pictures**: `check` reads each file of an [`m.Image`](./api.md#images) and reports at the line of the call, with the codes of [Files](./api.md#files), a file in a format that aula does not draw, a picture that depends on the viewer (an animated WebP, an EXIF rotation, an SVG with text or a script), above 10 MB or above 36 million pixels.
@@ -89,7 +89,7 @@ Style rules belong to the kit: the rules of its theme, and `s.warn` in a compone
 
 `check` prints the findings in the order of [`timeline`](#timeline), then one line for the project, the count line: `<name>: N errors, M warnings, T open moves`. With chapters, N and M count only the findings of those chapters. `timeline` and `preview` end with the same line. `check` and `timeline` read one model of the video, so the first line of a finding (`warning[<code>]: …`) is the same in the two commands: search for it in the output of `timeline` to see its item.
 
-With the warnings-are-errors mode (#1409: `warningsAreErrors: true` on the video, or on the nearest series above it; refer to [API](./api.md#a-series-aulaseries)), `check` reports each warning as an error instead: it prints as `error[<code>]: …`, N counts it (and the `other chapters:` line counts the warnings of the other chapters as errors), `check --json` gives `severity: "error"`, and the exit code is 1 when there is one. A rule that is off gives no finding, so it gives no error either; a note is not a warning and does not change. The mode is a field of the video, not a flag, so a local `check` and CI see the same errors. `timeline`, `preview` and `export` do not take it: there the warnings stay warnings, with the same count line as before.
+With the warnings-are-errors mode (#1409: `warningsAreErrors: true` on the video, or on the nearest series above it; refer to [API](./api.md#a-series-aulaseries)), `check` reports each warning as an error instead: it prints as `error[<code>]: …`, N counts it, `check --json` gives `severity: "error"`, and the exit code is 1 when there is one. A rule that is off gives no finding, so it gives no error either; a note is not a warning and does not change. The mode is a field of the video, not a flag, so a local `check` and CI see the same errors. `timeline`, `preview` and `export` do not take it: there the warnings stay warnings, with the same count line as before.
 
 After the findings, `check` prints a note for each word of the narration whose reading is not clear: a word that no dictionary has, and a word whose reading the context decides. A note is one line, and it is not a finding: it does not change N, M or the exit code. With chapters, the notes are those of the narration of those chapters. `timeline` prints each note under the item of its first use. `preview` and `export` do not print the notes. Refer to [Narration](./narration.md#words-whose-reading-is-not-clear).
 
@@ -98,7 +98,7 @@ note: "Lottie": no dictionary has it, and eSpeak NG says /lˈɒti/ (2 uses, the 
 1 note: a note is not an error. Give each word its reading with pronounce or in the video lexicon
 ```
 
-`check --json` prints one JSON object in place of the text, for a program or an agent: `name`, `errors`, `warnings`, `openMoves`, `others` (the counts of the other chapters), `findings` (the diagnostics) and `notes`. Each finding has a stable `code` (for example `show-no-timing` or `method-no-mechanism`): assert on `code`, never on `message` — the text of a message can change in any release. A kit's own findings use the `code` that the kit gives. Each note has `word`, `kind` (`"unknown"`, `"ambiguous"`, `"provider"` or `"missing-data"`), `reading` (phonemes for an unknown word, words for an ambiguous word, the provider with no reading for a provider note, and the missing data for a missing-data note, whose `word` is the language and whose `uses` are its cues), `uses` and `place` (`file:line` of the first use, or `null` for the title). The exit code is the same as without `--json`.
+`check --json` prints one JSON object in place of the text, for a program or an agent: `name`, `errors`, `warnings`, `openMoves`, `findings` (the diagnostics) and `notes`. Each finding has a stable `code` (for example `show-no-timing` or `method-no-mechanism`): assert on `code`, never on `message` — the text of a message can change in any release. A kit's own findings use the `code` that the kit gives. Each note has `word`, `kind` (`"unknown"`, `"ambiguous"`, `"provider"` or `"missing-data"`), `reading` (phonemes for an unknown word, words for an ambiguous word, the provider with no reading for a provider note, and the missing data for a missing-data note, whose `word` is the language and whose `uses` are its cues), `uses` and `place` (`file:line` of the first use, or `null` for the title). The exit code is the same as without `--json`.
 
 ## preview
 
@@ -106,7 +106,7 @@ note: "Lottie": no dictionary has it, and eSpeak NG says /lˈɒti/ (2 uses, the 
 
 The pictures are PNG files of the frames of the scene, at the frames that the engine gives. aula needs no video tool.
 
-- With chapters, it times and draws only those chapters. An error in another chapter, also a chapter whose `timeline` does not load, does not stop it. When a syntax or import error in another chapter module stops Node from loading `index.ts`, the diagnostic says `stopped by an error in <chapter>: …`.
+- With chapters, it reads, times and draws only those chapters: the `timeline` of another chapter is not called. A syntax or import error in a module stops Node from loading `index.ts`: that is Node's own error, at its line.
 - With no chapter, it draws all the chapters of the video.
 - `<chapter>:<line>` draws only the paragraph that holds line `<line>` of the chapter module: the frames from the start of that paragraph to the start of the next one. This is the cheapest picture of one move.
 - It deletes the old contents of each chapter folder that it writes. It writes only PNG files.
@@ -187,6 +187,8 @@ Each video has its own page, `<out>/<video>/index.html`, where `<video>` is the 
 
 `site` prints the output folder, the number of videos and files, and the size.
 
+A video with a chapter that fails (its code throws, or its text is longer than the narrator reads) is left out of the site: of the list of videos, of its pages and of its `index.md`. `site` writes the other videos, prints the diagnostics of the failed chapters, and exits with 1.
+
 The public website is made in this way: the Pages workflow runs `aula site projects/<lang> <out>/<lang>` for each language, after it draws the pictures of the homepage with `aula preview --no-guides` and builds the homepage into `<out>`.
 
 ## timeline
@@ -200,7 +202,7 @@ It runs the passes of `check` one time on the chapters (all, or the given ones):
 3. Each item of the chapter: each `paragraph` with its notes (`mechanism:`, `sources:`), each `say`, each move (`show`, or `open` when it has no function) and each [`embed`](./chapters.md#clips-between-says), with its line, its second and its text or note. The seconds are on the narrator's clock, with the narration waits, as in `preview`.
 4. Under each item, its findings, and the notes of the words whose first use is in its paragraph.
 5. The [pace report](#the-pace-report) of each chapter and of the video.
-6. The line that counts the notes, the line `other chapters: …` when you give chapters and the other chapters have findings, and the count line of `check`.
+6. The line that counts the notes, and the count line of `check`.
 
 ```text
 ## a-bank-in-two-columns
@@ -239,7 +241,6 @@ interface VideoTimeline {
   errors: number;
   warnings: number;
   openMoves: number;
-  others: { errors: number; warnings: number }; // the chapters that are not in the scope
   findings: Diagnostic[]; // the findings of the video: no chapter owns them
   notes: WordNote[];
   chapters: ChapterTimeline[];

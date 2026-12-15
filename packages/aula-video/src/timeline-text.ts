@@ -94,8 +94,6 @@ export function formatTimeline(model: VideoTimeline): string {
   out += "\n";
   const notes = notesOf(model);
   if (notes.length > 0) out += `${notesLine(notes)}\n`;
-  const others = othersLine(model);
-  if (others != null) out += `${others}\n`;
   return `${out}${countLine(model)}\n`;
 }
 
@@ -113,7 +111,7 @@ export function findingsOf(model: VideoTimeline): Diagnostic[] {
 /** The model with each warning as an error (#1409), for `aula check` when the video's resolved
  * `warningsAreErrors` is true: every finding of the model (the video's, each chapter's and each
  * item's, from the order pass and from the timed runs alike, rules and `s.warn` alike) becomes an
- * error, the counts move with them (the warnings of the other chapters too), and the notes are
+ * error, the counts move with them, and the notes are
  * unchanged. `timeline` does not take this form, so only `check` changes: its text, its JSON and
  * its exit code. Applied after every pass has run, so no pass is cut short by a warning. */
 export function warningsAsErrors(model: VideoTimeline): VideoTimeline {
@@ -121,7 +119,6 @@ export function warningsAsErrors(model: VideoTimeline): VideoTimeline {
     ...model,
     errors: model.errors + model.warnings,
     warnings: 0,
-    others: { errors: model.others.errors + model.others.warnings, warnings: 0 },
     findings: asErrors(model.findings),
     chapters: model.chapters.map((chapter) => ({
       ...chapter,
@@ -139,12 +136,6 @@ export function notesOf(model: VideoTimeline): WordNote[] {
 /** The last line of `check`, `timeline` and `preview`: the counts of the video. */
 export function countLine(model: Pick<VideoTimeline, "name" | "errors" | "warnings" | "openMoves">): string {
   return `${model.name}: ${String(model.errors)} errors, ${String(model.warnings)} warnings, ${String(model.openMoves)} open moves`;
-}
-
-/** The line of the counts of the chapters out of the scope, when they have findings. */
-export function othersLine(model: Pick<VideoTimeline, "others">): string | undefined | null {
-  const { errors, warnings } = model.others;
-  return errors + warnings > 0 ? `other chapters: ${String(errors)} errors, ${String(warnings)} warnings` : undefined;
 }
 
 /** A place of a pace: `file:line`, or nothing. */

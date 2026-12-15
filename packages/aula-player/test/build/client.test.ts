@@ -44,6 +44,7 @@ function setup() {
       speeches: [],
       texts: [],
       paragraphs: [],
+      failed: [],
     };
     const data: FromBuild = { kind: "state", watch: 1, state, count: 1, chapters };
     for (const listener of listeners) listener({ data });

@@ -149,7 +149,6 @@ test.each(FIXTURES)(
       ROOT,
       path.join(ROOT, folder),
       [],
-      [],
       undefined,
     );
     const project = { ...loaded, music: { seed: "parity" } };

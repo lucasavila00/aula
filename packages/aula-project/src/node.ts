@@ -214,86 +214,6 @@ export function host(capabilities: Capabilities<FsCapability>, root: string, glu
   };
 }
 
-/** The chapter files that `projectFile` (`index.ts`) lists in `chapters: [ … ]`, with each
- * chapter's name, the `id` of its module (none when it cannot be read). */
-function listedChapters(
-  capabilities: Capabilities<FsCapability>,
-  folder: string,
-  projectFile: string,
-): { file: string; name: string }[] {
-  const source = capabilities.fs.readFileSync(projectFile, "utf8");
-  const imports = new Map<string, string>();
-  for (const match of source.matchAll(/^\s*import\s+([A-Za-z_$][\w$]*)\s+from\s+["'](\.[^"']+)["']/gm)) {
-    if (match[1] != null && match[2] != null) {
-      imports.set(match[1], path.resolve(folder, match[2]));
-    }
-  }
-  const list = /chapters\s*:\s*\[([^\]]*)\]/s.exec(source)?.[1];
-  if (list == null) return [];
-  const ids = list
-    .replace(/\/\/.*$/gm, "")
-    .split(",")
-    .map((part) => part.trim())
-    .filter((part) => /^[A-Za-z_$][\w$]*$/.test(part));
-  return ids.flatMap((id) => {
-    const chapterFile = imports.get(id);
-    if (chapterFile == null) return [];
-    const body = capabilities.fs.existsSync(chapterFile) ? capabilities.fs.readFileSync(chapterFile, "utf8") : "";
-    const found = /\bid\s*:\s*(?:"([^"]+)"|'([^']+)')/.exec(body);
-    const given = found?.[1] ?? found?.[2];
-    if (given == null) return [];
-    return [{ file: chapterFile, name: given }];
-  });
-}
-
-/** When `only` names chapters and `thrown` failed in another chapter module of `projectFile`,
- * returns the diagnostic naming that chapter (`stopped by an error in <id>: …`). */
-function stoppedByOtherChapter(
-  capabilities: Capabilities<FsCapability>,
-  root: string,
-  folder: string,
-  projectFile: string,
-  only: readonly string[],
-  glue: readonly string[],
-  thrown: unknown,
-): Problems | undefined | null {
-  if (only.length === 0) return undefined;
-  const chapters = listedChapters(capabilities, folder, projectFile);
-  if (chapters.length === 0) return undefined;
-  const wanted = only.map((arg) => arg.split(":")[0] ?? arg);
-  const isWanted = (entry: { name: string }): boolean => wanted.includes(entry.name);
-  const diagnostics = diagnosticsOf(thrown, host(capabilities, root, glue));
-  const [first] = diagnostics;
-  if (first == null) return undefined;
-  const files = [
-    ...(first.location == null ? [] : [path.resolve(root, first.location.file)]),
-    ...(thrown instanceof Error ? v8Frames(thrown).map((frame) => frame.file) : []),
-  ];
-  const byFile = new Map(chapters.map((entry) => [entry.file, entry]));
-  const hit = files.map((candidate) => byFile.get(candidate)).find((entry) => entry != null);
-  if (hit == null || isWanted(hit)) return undefined;
-  return new Problems(
-    diagnostics.map((d, i) => (i === 0 ? { ...d, message: `stopped by an error in ${hit.name}: ${d.message}` } : d)),
-  );
-}
-
-/** The failure of the entry or theme module `declared` names, with its first diagnostic
- * prefixed by what the `aula.json` declares (the code and place of the failure stay). */
-function declaresError(
-  root: string,
-  declared: DeclaredRoot,
-  kind: "entry" | "theme",
-  thrown: unknown,
-  theHost: Host,
-): Problems {
-  const diagnostics = diagnosticsOf(thrown, theHost);
-  const [first, ...rest] = diagnostics;
-  if (first == null) return new Problems(diagnostics);
-  const shown = path.relative(root, declared.file) || declared.file;
-  const written = kind === "entry" ? declared.entryWritten : declared.themeWritten;
-  return new Problems([{ ...first, message: `${shown} declares ${kind} "${written}": ${first.message}` }, ...rest]);
-}
-
 /** The entry module's video or series, as its author wrote it, and the inputs of its root
  * (#1461): the theme part of the root's `aula.json` and its language. A folder with no
  * `aula.json` has no root theme and is English. `resolveVideos` derives the videos from them. */
@@ -318,15 +238,12 @@ export function inputsOf(
  * part of that file (a relative path, or a package specifier resolved from its folder, #1444)
  * and its language come with it (`LoadedEntry`, #1433, #1429); otherwise it is the folder's
  * `index.ts`, English with no root theme. A missing module or a wrong export throws Problems (naming the `aula.json` in the
- * first case); when `only` names chapters and another chapter module fails during import,
- * throws Problems naming that chapter; any other import error goes up as it is, and the
- * caller reports it at its line. It loads the engine first: the code calls it. */
+ * first case); an import error goes up as it is, and the caller reports it at its line. It loads the engine first: the code calls it. */
 export async function loadIndex(
   capabilities: Capabilities<FsCapability>,
   load: LoadModule,
   root: string,
   folder: string,
-  only: readonly string[],
   glue: readonly string[],
   resolveSpecifier?: ResolveSpecifier | null | undefined,
 ): Promise<LoadedEntry> {
@@ -342,11 +259,7 @@ export async function loadIndex(
   await initG2p();
   await loadTex();
   const loaded = await importUserModule(() => load(pathToFileURL(file).href));
-  if (loaded._tag === "Left") {
-    const stopped = stoppedByOtherChapter(capabilities, root, folder, file, only, glue, loaded.left);
-    if (stopped != null) throw stopped;
-    throw atRoot ? declaresError(root, declared, "entry", loaded.left, host(capabilities, root, glue)) : loaded.left;
-  }
+  if (loaded._tag === "Left") throw loaded.left;
   const module: unknown = loaded.right;
   const exported: unknown = propertyOf(module, "default");
   if (!isAulaVideo(exported) && !isAulaSeries(exported)) {
@@ -370,9 +283,7 @@ export async function loadIndex(
   if (!atRoot) return { entry: exported, rootTheme: {}, language: DEFAULT_NARRATION_LANGUAGE };
   if (!capabilities.fs.existsSync(declared.theme)) throw missingModuleError(root, declared, "theme");
   const themeLoaded = await importUserModule(() => load(pathToFileURL(declared.theme).href));
-  if (themeLoaded._tag === "Left") {
-    throw declaresError(root, declared, "theme", themeLoaded.left, host(capabilities, root, glue));
-  }
+  if (themeLoaded._tag === "Left") throw themeLoaded.left;
   const part = await themePartOf(
     {
       file: shown(declared.file),
@@ -391,11 +302,10 @@ export async function loadVideo(
   load: LoadModule,
   root: string,
   folder: string,
-  only: readonly string[],
   glue: readonly string[],
   resolveSpecifier?: ResolveSpecifier | null | undefined,
 ): Promise<ResolvedVideo> {
-  const loaded = await loadIndex(capabilities, load, root, folder, only, glue, resolveSpecifier);
+  const loaded = await loadIndex(capabilities, load, root, folder, glue, resolveSpecifier);
   const { entry } = loaded;
   if (isAulaVideo(entry)) return resolveVideo(entry, inputsOf(loaded, recommendedVoice, undefined));
   const declared = await declaredRoot(capabilities, root, folder, resolveSpecifier);

@@ -631,7 +631,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       }),
     );
     // The embed rows of fixtures/embed-clip, with short says and no animation.
-    const example = await loadVideo(capabilities, ROOT, EMBED_ITEMS, []);
+    const example = await loadVideo(capabilities, ROOT, EMBED_ITEMS);
     const file = path.join(temp, "out", "embed.mp4");
     expect(await exportVideo(capabilities, ROOT, example, file, undefined, VIDEO)).toBe(true);
     // Without --srt, export writes the MP4 and nothing else.
@@ -675,7 +675,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     );
     // The video has no notice in its theme: the run's notice (`--notice`) is an input of the
     // resolve (#1461), the notice of this file.
-    const loaded = await loadIndex(capabilities, ROOT, EMBED_ITEMS, []);
+    const loaded = await loadIndex(capabilities, ROOT, EMBED_ITEMS);
     const notice = "Internal — do not distribute";
     if (!isAulaVideo(loaded.entry)) throw new Error("not one video");
     const example = resolveVideo(loaded.entry, inputsOf(loaded, recommendedVoice, notice));
@@ -719,7 +719,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       }),
     );
     // The clip is a WAV sound at 48 kHz: a tone at 16 kHz with the amplitude 0.5, for 1 second.
-    const example = await loadVideo(capabilities, ROOT, path.join(ROOT, "fixtures/embed-top-band"), []);
+    const example = await loadVideo(capabilities, ROOT, path.join(ROOT, "fixtures/embed-top-band"));
     const file = path.join(temp, "embed.mp4");
     expect(await exportVideo(capabilities, ROOT, example, file, undefined, VIDEO)).toBe(true);
     const rate = 48_000;

@@ -39,7 +39,7 @@ test(
   { timeout: 120_000 },
   async () => {
     // The host of Node.
-    const series = await loadIndex(capabilities, ROOT, path.join(ROOT, FIXTURES), []);
+    const series = await loadIndex(capabilities, ROOT, path.join(ROOT, FIXTURES));
     const project = resolveVideos(series.entry, inputsOf(series, recommendedVoice, undefined)).videos.find(
       (video) => video.id === VIDEO,
     );

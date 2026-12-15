@@ -258,13 +258,12 @@ test(
     const { projects } = await resolveRootProjects(capabilities, bank, false);
     const project = projects.find((one) => one.id === "bank-funding-and-solvency");
     if (project == null) throw new Error("the bank project did not load");
-    const texts = project.texts();
-    if (texts._tag === "Left") throw new Error("the bank texts did not read");
-    const text = texts.right[0];
-    if (text == null) throw new Error("the bank chapter did not read");
-    const script = project.script();
-    if (script._tag === "Left") throw new Error("the bank script did not read");
-    const run = project.render(1, estimateNarration(script.right.script[1] ?? [], "en"));
+    const read = project.texts()[0];
+    if (read == null || read._tag === "Left") throw new Error("the bank chapter did not read");
+    const text = read.right;
+    const script = project.script()[1];
+    if (script == null || script._tag === "Left") throw new Error("the bank script did not read");
+    const run = project.render(1, estimateNarration(script.right, "en"));
     if (run._tag === "Left") throw new Error("the bank chapter did not draw");
     const cues = paragraphFrames(run.right.narration, text);
     // Paragraph 1 has three moves; the next move is the fourth, the first of paragraph 2.

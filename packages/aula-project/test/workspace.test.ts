@@ -1,6 +1,24 @@
+import { existsSync, readFileSync, statSync } from "node:fs";
+import * as fs from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+
+import { Capabilities } from "@beff/diy";
+import { estimateNarration, initG2p, loadEngine } from "aula-engine";
+import type { FsCapability } from "aula-voice/node";
 import { describe, expect, test } from "vitest";
 
-import { AulaVideo, AulaSeries, say, recommendedVoice } from "@beff/aula";
+import {
+  AulaChapter,
+  AulaVideo,
+  AulaSeries,
+  m,
+  paragraph,
+  resolveVideo,
+  say,
+  show,
+  recommendedVoice,
+} from "@beff/aula";
+import { host } from "../src/node.ts";
 import { PROVIDED_IMPORTS, type WorkspaceBundle } from "../src/bundle.ts";
 
 import {
@@ -8,6 +26,7 @@ import {
   draftSkipMessage,
   listedProjects,
   loadBuiltVideos,
+  localProject,
   loadVideos,
   type LocalVideo,
   oneVideo,
@@ -260,8 +279,8 @@ const listed = (name: string, draft: boolean): LocalVideo => ({
   chapters: 1,
   titles: [name],
   names: ["title"],
-  script: () => ({ _tag: "Right", right: { script: [] } }),
-  texts: () => ({ _tag: "Right", right: [] }),
+  script: () => [],
+  texts: () => [],
   render: () => ({ _tag: "Left", left: [] }),
 });
 
@@ -309,5 +328,49 @@ describe("oneVideo", () => {
     expect(oneVideo([videos[0] ?? { id: "", draft: false }], { ...options, series: false, video: undefined })).toBe(
       videos[0],
     );
+  });
+});
+
+describe("localProject", () => {
+  test("a chapter that throws gives its diagnostics; the other chapters keep their cues and are drawn", async () => {
+    await loadEngine();
+    await initG2p();
+    const good = AulaChapter({
+      id: "good",
+      heading: say`Good`,
+      metaphor: "a square",
+      camera: "off",
+      timeline: () => [paragraph({}, {}), say`A square appears.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))],
+    });
+    const broken = AulaChapter({
+      id: "broken",
+      heading: say`Broken`,
+      metaphor: "a draft",
+      camera: "off",
+      timeline: () => {
+        throw new ReferenceError("halfEditedSymbol is not defined");
+      },
+    });
+    const video = resolveVideo(AulaVideo({ id: "w", music: false, title: say`W`, chapters: [good, broken] }), {
+      rootTheme: {},
+      language: "en",
+      voice: recommendedVoice,
+      notice: undefined,
+    });
+    const root = fileURLToPath(new URL("../../..", import.meta.url));
+    const files = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+    const project = localProject(video, host(files, root, []));
+
+    const texts = project.texts();
+    expect(texts.map((text) => text._tag)).toEqual(["Right", "Left"]);
+    const script = project.script();
+    expect(script.map((chapter) => chapter._tag)).toEqual(["Right", "Right", "Left"]);
+    const failed = script[2];
+    if (failed?._tag !== "Left") throw new Error("the broken chapter did not fail");
+    expect(failed.left[0]?.message).toBe("video w, chapter broken: halfEditedSymbol is not defined");
+    const cues = script[1];
+    if (cues?._tag !== "Right") throw new Error("the good chapter has no cues");
+    expect(cues.right.map((cue) => cue.text)).toEqual(["Good.", "A square appears."]);
+    expect(project.render(1, estimateNarration(cues.right, "en"))._tag).toBe("Right");
   });
 });
