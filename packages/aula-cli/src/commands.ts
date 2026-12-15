@@ -686,7 +686,7 @@ async function videoAudio(
     return { narrated: chapter, waits: d.waits, embeds: d.embeds };
   });
   if (project.music === false) return exportAudio(null, chapters);
-  const { track } = project.theme.music;
+  const { track } = project.music;
   const files = pickBed(track, project.music.seed);
   const bed = loadMusicBed(track, await capabilities.music(files), MUSIC_MIX);
   capabilities.log.out(`Music: ${bedName(track, files)} (seed ${JSON.stringify(project.music.seed)})`);

@@ -121,9 +121,9 @@ const project = (id: string, lib: string, title: string): string =>
 const emptyProject = (id: string, title: string, draft: boolean): string =>
   `import { AulaVideo, say } from "@beff/aula";\nexport default AulaVideo({ id: ${JSON.stringify(id)}, music: false, title: say\`${title}\`,${draft ? " draft: true," : ""} chapters: [] });\n`;
 
-/** A project with the music bed of `seed`. */
+/** A project with the music bed of `seed`, in the track `major-125`. */
 const music = (id: string, seed: string): string =>
-  `import { AulaVideo, say } from "@beff/aula";\nexport default AulaVideo({ id: ${JSON.stringify(id)}, music: { seed: ${JSON.stringify(seed)} }, title: say\`T\`, chapters: [] });\n`;
+  `import { AulaVideo, say } from "@beff/aula";\nexport default AulaVideo({ id: ${JSON.stringify(id)}, music: { seed: ${JSON.stringify(seed)} }, theme: { music: { track: "major-125" } }, title: say\`T\`, chapters: [] });\n`;
 
 /** A one-chapter, one-paragraph project module: with no theme, or with `page.article: false`
  * when `article` is given as false (and `page.slides: false` when `slides` is given as false). */

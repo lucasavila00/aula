@@ -81,10 +81,9 @@ export interface LocalVideo {
   /** True when `AulaVideo({ draft: true })`: a WIP project. Listings omit it unless
    * `--include-drafts`. */
   draft: boolean;
-  /** The music of `AulaVideo({ music })`: false, or the seed of its bed. */
-  music: Engine.Music;
-  /** The track of the bed of its music (`theme.music.track`, #1379), fixed for the build. */
-  track: Engine.Track;
+  /** The music of `AulaVideo({ music })`: false, or the seed of its bed and the track of its
+   * theme (`theme.music.track`, #1379), fixed for the build. */
+  music: Engine.ResolvedMusic;
   /** The voice that the theme of the video recommends: the voice of "Use recommended". */
   narrator: Engine.Voice;
   /** The voice that speaks the video (#1461): the run's voice that the video was resolved for. */
@@ -431,7 +430,6 @@ export function localProject(definition: Engine.ResolvedVideo, host: Host): Loca
     title: definition.title,
     draft: definition.draft ?? false,
     music: definition.music,
-    track: definition.theme.music.track,
     narrator: definition.recommended,
     voice: definition.theme.narration.narrator,
     language: definition.language,

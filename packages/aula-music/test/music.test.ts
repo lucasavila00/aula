@@ -115,12 +115,14 @@ test("the stems of a bed load from their WAV files, with the loop length of thei
     `${String(LOOP - 1)} samples, not ${String(LOOP)}`,
   );
   expect(() => stemSamples(new Uint8Array(10), name)).toThrow("not a WAV file");
-  const [minor] = pickBed("minor-94", "x");
-  const minorLoop = MUSIC_LIBRARY.tracks["minor-94"].loopSamples;
-  expect(minorLoop).not.toBe(LOOP);
-  expect(() => stemSamples(wavFile(samples, RATE, 1), minor?.path ?? "")).toThrow(
-    `${String(LOOP)} samples, not ${String(minorLoop)}`,
-  );
+  for (const track of TRACKS.filter((t) => t !== "major-125")) {
+    const [other] = pickBed(track, "x");
+    const otherLoop = MUSIC_LIBRARY.tracks[track].loopSamples;
+    expect(otherLoop).not.toBe(LOOP);
+    expect(() => stemSamples(wavFile(samples, RATE, 1), other?.path ?? "")).toThrow(
+      `${String(LOOP)} samples, not ${String(otherLoop)}`,
+    );
+  }
   expect(() => stemSamples(wavFile(samples, RATE, 1), "x.wav")).toThrow("no track of the library has it");
 });
 
@@ -133,11 +135,11 @@ test("a seed picks one take of each instrument of the track, the same each time"
     expect(pickBed(track, "my-video")).toEqual(files);
     expect(bedName(track, files)).toMatch(new RegExp(`^${track}: pulse-\\d piano-\\d pad-\\d bass-\\d$`));
   }
-  // The tracks have no stem in common.
-  const [minor, major] = TRACKS.map((track) =>
-    MUSIC_LIBRARY.tracks[track].instruments.flatMap((i) => i.takes.map((file) => file.sha256)),
-  );
-  expect(minor?.filter((sha) => major?.includes(sha))).toEqual([]);
+  // The tracks have no stem in common, by content or by name.
+  const files = TRACKS.flatMap((track) => MUSIC_LIBRARY.tracks[track].instruments.flatMap((i) => i.takes));
+  expect(files).toHaveLength(TRACKS.length * 16);
+  expect(new Set(files.map((file) => file.sha256)).size).toBe(files.length);
+  expect(new Set(files.map((file) => file.path)).size).toBe(files.length);
 });
 
 test("the speech of each cue is a span, the first cue is a card, and a wait cuts a span", () => {

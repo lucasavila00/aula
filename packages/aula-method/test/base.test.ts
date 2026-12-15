@@ -27,10 +27,15 @@ test("method() with no config gives the same ruleSet as rules, in the same order
   for (const [i, rule] of (part.ruleSet ?? []).entries()) expect(rule).toBe(rules[i]);
 });
 
-test("method() gives every field of m.theme but picture.fonts, picture.notice and narration.lexicon, with the same values", () => {
+test("method() gives every field of m.theme but picture.fonts, picture.notice, narration.lexicon and the music track, with the same values", () => {
   const part = method();
   expect(part.mode).toBe(m.theme.mode);
-  expect(Object.keys(part).toSorted()).toEqual(Object.keys(m.theme).toSorted());
+  // The music track has no default: each root gives its own (#1629).
+  expect(Object.keys(part).toSorted()).toEqual(
+    Object.keys(m.theme)
+      .filter((group) => group !== "music")
+      .toSorted(),
+  );
   expect(Object.keys(part.picture ?? {}).toSorted()).toEqual(
     Object.keys(m.theme.picture)
       .filter((field) => field !== "fonts" && field !== "notice")

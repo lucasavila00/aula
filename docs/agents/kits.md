@@ -92,9 +92,10 @@ The root theme is the default export of the theme module that `aula.json` names:
 
 ```ts
 // theme.ts
+import { m } from "@beff/aula";
 import { method } from "@beff/aula-method";
 
-export default method();
+export default m.mergeTheme(method(), { music: { track: "major-125" } });
 ```
 
 - `theme` can be a package specifier, such as `"my-kit/theme"`. The kit exports a theme part as the default export of that subpath. A specifier that does not resolve is `bad-entry`.
