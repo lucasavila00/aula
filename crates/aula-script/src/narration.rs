@@ -2,8 +2,10 @@
 //! and paragraphs), the narration of a chapter from what the narrator spoke, and its estimate
 //! from the script when it is not narrated.
 
-use aula_stage::ChapterText;
 use aula_stage::narration::{Cue, Narration, Sentence, Word};
+
+use crate::pace::{LEAD_MARGIN, TRAIL_MARGIN};
+use aula_stage::{ChapterText, Clock};
 
 /// What a cue of the narration script is: it sets the pauses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,20 +57,6 @@ pub const HEADING_PAUSE: f64 = CARD_DOCKED + 0.5;
 /// cue of a chapter is at least this. It is at the end of the chapter, so a chapter starts at
 /// once when the viewer picks it.
 pub const CHAPTER_GAP: f64 = 2.0;
-
-/// Seconds of the voice's audio that each sentence keeps before its first sound (the first 10 ms
-/// frame above -40 dBFS), so that a soft onset (/h/, /f/, /s/, a breath) is not cut (#1075).
-/// Where the audio is shorter, silence fills it. So each speech starts with exactly this before
-/// its first sound.
-pub const LEAD_MARGIN: f64 = 0.15;
-/// Seconds of the voice's audio that each sentence keeps after its last sound, so that the decay
-/// of the last sound is not cut (#1075). Each speech ends with exactly this after its last sound.
-pub const TRAIL_MARGIN: f64 = 0.2;
-
-/// The samples of `seconds` at `sample_rate`, as the narrator counts them (`Math.round`).
-fn samples_of(seconds: f64, sample_rate: f64) -> i64 {
-    (seconds * sample_rate).round() as i64
-}
 
 /// The pauses of the theme of a project (`paragraphPauseSeconds` and `sentencePauseSeconds` of
 /// `theme.narration`), in seconds from the last sound to the next first sound.
@@ -168,22 +156,25 @@ pub fn script(
     chapters
 }
 
-/// What the narrator spoke for one cue: the length of the speech and the start of each word.
-#[derive(Clone, Debug)]
+/// What the narrator spoke for one cue: the length of the speech and the start of each word, in
+/// samples from the start of the speech.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Spoken {
     /// Audio samples of the speech: [`LEAD_MARGIN`] before its first sound and [`TRAIL_MARGIN`]
     /// after its last sound.
     pub samples: i64,
-    /// Seconds from the start of the speech to the start of each word of the cue
-    /// ([`Line::words`]), in order. None in an estimate: it has no word times.
-    pub starts: Option<Vec<f64>>,
+    /// The start of each word of the cue ([`Line::words`]), in order. None in an estimate: it has
+    /// no word times.
+    pub words: Option<Vec<i64>>,
+    /// The start of the samples of each sentence of the cue ([`Line::sentences`]), in order:
+    /// before the first sound of the sentence, with its [`LEAD_MARGIN`]. None in an estimate: its
+    /// first sentence starts with its speech.
+    pub sentences: Option<Vec<i64>>,
+    /// The first sound of each sentence, in order ([`crate::pace`]). None in an estimate.
+    pub sounds: Option<Vec<i64>>,
     /// The number of words that the narrator spoke, after its text normalization (a number is
     /// its words: "1,024" is four). None when the narrator did not count them (an estimate).
-    pub words: Option<usize>,
-    /// Seconds from the start of the speech to the start of the samples of each sentence of the
-    /// cue ([`Line::sentences`]), in order: before the first sound of the sentence, with its
-    /// [`LEAD_MARGIN`]. None in an estimate: its first sentence starts with its speech.
-    pub sentences: Option<Vec<f64>>,
+    pub spoken: Option<usize>,
 }
 
 /// The narration of a chapter from its script `lines` and the speech of each line (`spoken[i]`
@@ -199,9 +190,10 @@ pub struct Spoken {
 /// The caller puts the samples of each speech at its `speech_start_frame`. A speech with
 /// another number of starts than its words is an error.
 pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<Narration, String> {
+    let clock = Clock { rate: sample_rate, fps: aula_stage::chapter::FPS };
     // The margins of a speech, in samples: none when it has no sentence starts.
     let margins = |speech: &Spoken| match speech.sentences {
-        Some(_) => (samples_of(LEAD_MARGIN, sample_rate), samples_of(TRAIL_MARGIN, sample_rate)),
+        Some(_) => (clock.samples(LEAD_MARGIN), clock.samples(TRAIL_MARGIN)),
         None => (0, 0),
     };
     // The end of the samples of the speech before, and the sample where the next first sound
@@ -215,7 +207,7 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<
         let at = speech_start;
         let end = speech_start + speech.samples;
         let mut words = Vec::new();
-        if let Some(starts) = &speech.starts {
+        if let Some(starts) = &speech.words {
             let written = aula_stage::words(&line.text);
             if starts.len() != line.words.len() || written.len() != line.words.len() {
                 return Err(format!(
@@ -230,7 +222,7 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<
                 .zip(starts)
                 .map(|(text, start)| Word {
                     text: (*text).to_string(),
-                    start_frame: speech_start + (start * sample_rate).round() as i64,
+                    start_frame: speech_start + start,
                 })
                 .collect();
         }
@@ -247,10 +239,7 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<
                 .sentences
                 .iter()
                 .zip(starts)
-                .map(|(&word, start)| Sentence {
-                    word,
-                    start_frame: speech_start + (start * sample_rate).round() as i64,
-                })
+                .map(|(&word, start)| Sentence { word, start_frame: speech_start + start })
                 .collect(),
             None => line
                 .sentences
@@ -261,14 +250,14 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<
         };
         cues.push(Cue {
             text: line.text.clone(),
-            spoken: speech.words,
+            spoken: speech.spoken,
             start_frame: at,
             speech_start_frame: speech_start,
             end_frame: end,
             words,
             sentences,
         });
-        before = Some((end, end - trail + (line.pause * sample_rate).floor() as i64));
+        before = Some((end, end - trail + clock.samples(line.pause)));
         last_lead = lead;
     }
     let end_frame = before.map_or(0, |(end, sound)| end.max(sound - last_lead));
@@ -299,10 +288,12 @@ pub fn estimate_with(lines: &[Line], chars_per_second: f64) -> Narration {
             let pauses = line.sentences.len().saturating_sub(1) as f64 * line.sentence_pause;
             let seconds = line.text.chars().count() as f64 / chars_per_second + pauses;
             Spoken {
-                samples: (seconds * ESTIMATE_RATE).round() as i64,
+                samples: Clock { rate: ESTIMATE_RATE, fps: aula_stage::chapter::FPS }
+                    .samples(seconds),
                 words: None,
-                starts: None,
                 sentences: None,
+                sounds: None,
+                spoken: None,
             }
         })
         .collect();
@@ -442,15 +433,17 @@ mod tests {
         let spoken = [
             Spoken {
                 samples: 1000,
-                words: None,
-                starts: Some(vec![0.0]),
-                sentences: Some(vec![0.0]),
+                spoken: None,
+                words: Some(vec![0]),
+                sentences: Some(vec![0]),
+                sounds: None,
             },
             Spoken {
                 samples: 2000,
-                words: None,
-                starts: Some(vec![0.0, 0.5]),
-                sentences: Some(vec![0.0]),
+                spoken: None,
+                words: Some(vec![0, 500]),
+                sentences: Some(vec![0]),
+                sounds: None,
             },
         ];
         let n = narration(&lines, &spoken, 1000.0).unwrap();
@@ -477,9 +470,10 @@ mod tests {
         // Speeches of 150 + 500 + 200 samples at 1000 a second: the sound is samples 150 to 650.
         let spoken = || Spoken {
             samples: 850,
-            words: None,
-            starts: Some(vec![0.15, 0.4]),
-            sentences: Some(vec![0.0]),
+            spoken: None,
+            words: Some(vec![150, 400]),
+            sentences: Some(vec![0]),
+            sounds: None,
         };
         for (pause, heard) in [(2.0, 2.0), (1.0, 1.0), (0.35, 0.35), (0.25, 0.35), (0.0, 0.35)] {
             let mut first = line("A line.", Kind::Paragraph);
@@ -502,15 +496,17 @@ mod tests {
         let spoken = [
             Spoken {
                 samples: 1000,
-                words: None,
-                starts: Some(vec![0.15]),
-                sentences: Some(vec![0.0]),
+                spoken: None,
+                words: Some(vec![150]),
+                sentences: Some(vec![0]),
+                sounds: None,
             },
             Spoken {
                 samples: 3000,
-                words: None,
-                starts: Some(vec![0.15, 0.4, 1.65, 1.8, 2.0]),
-                sentences: Some(vec![0.0, 1.5]),
+                spoken: None,
+                words: Some(vec![150, 400, 1650, 1800, 2000]),
+                sentences: Some(vec![0, 1500]),
+                sounds: None,
             },
         ];
         let n = narration(&lines, &spoken, 1000.0).unwrap();
@@ -525,7 +521,7 @@ mod tests {
         assert_eq!(first, [(0, e.cues[1].speech_start_frame)]);
         // Another number of sentence starts is an error.
         let mut wrong = spoken.clone();
-        wrong[1].sentences = Some(vec![0.0]);
+        wrong[1].sentences = Some(vec![0]);
         assert_eq!(
             narration(&lines, &wrong, 1000.0).unwrap_err(),
             "the narrator gave 1 sentence starts for the 2 sentences of \"It runs. Then it stops.\""
@@ -535,12 +531,13 @@ mod tests {
     #[test]
     fn a_speech_with_another_number_of_starts_is_an_error() {
         let lines = [line("A line.", Kind::Paragraph)];
-        for starts in [vec![0.0], vec![0.0, 0.5, 0.7], vec![]] {
+        for starts in [vec![0], vec![0, 500, 700], vec![]] {
             let spoken = [Spoken {
                 samples: 2000,
-                words: None,
-                starts: Some(starts.clone()),
+                spoken: None,
+                words: Some(starts.clone()),
                 sentences: None,
+                sounds: None,
             }];
             let error = narration(&lines, &spoken, 1000.0).unwrap_err();
             assert_eq!(
@@ -581,17 +578,29 @@ mod tests {
         // The word time of the heading is on its written word.
         let heading = narration(
             std::slice::from_ref(&chapters[1][0]),
-            &[Spoken { samples: 900, words: None, starts: Some(vec![0.25]), sentences: None }],
+            &[Spoken {
+                samples: 900,
+                words: Some(vec![250]),
+                sentences: None,
+                sounds: None,
+                spoken: None,
+            }],
             1000.0,
         )
         .unwrap();
         assert_eq!(heading.cues[0].text, "Files.");
         assert_eq!(heading.cues[0].words[0].text, "Files.");
         let cue = chapters[1][1].clone();
-        let starts = (0..cue.words.len()).map(|i| i as f64).collect();
+        let starts = (0..cue.words.len() as i64).map(|i| i * 1000).collect();
         let n = narration(
             std::slice::from_ref(&cue),
-            &[Spoken { samples: 20000, words: None, starts: Some(starts), sentences: None }],
+            &[Spoken {
+                samples: 20000,
+                words: Some(starts),
+                sentences: None,
+                sounds: None,
+                spoken: None,
+            }],
             1000.0,
         )
         .unwrap();
@@ -680,9 +689,10 @@ mod tests {
             std::slice::from_ref(title),
             &[Spoken {
                 samples: 3000,
-                words: None,
-                starts: Some(vec![0.0, 1.0, 2.0]),
+                spoken: None,
+                words: Some(vec![0, 1000, 2000]),
                 sentences: None,
+                sounds: None,
             }],
             1000.0,
         )

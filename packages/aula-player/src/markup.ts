@@ -33,7 +33,7 @@ export function markup(strings: UiStrings): string {
         </div>
         <div class="stage">
           <p class="hint">${controls.hint}</p>
-          <p class="caption" data-size="medium" data-colors="white-on-dark" hidden aria-live="polite"></p>
+          <p class="caption-text" aria-live="polite"></p>
           <div class="waits">
             <p class="busy" role="status" aria-live="polite"></p>
             <button class="voice-cancel" hidden>${controls.cancel}</button>

@@ -36,7 +36,7 @@ test("the clock of a paragraph gives the start of each say from the narrator's w
   if (timed._tag === "Left" || timed.right.words == null) throw new Error("no word times");
   const { samples, sampleRate, words: times } = timed.right;
   // The hold is both says: from the first word to the end of the speech.
-  const seconds = samples / sampleRate - (times[0]?.start ?? 0);
+  const seconds = (samples - (times[0] ?? 0)) / sampleRate;
   expect(seconds).toBeGreaterThan(14);
 
   const out: string[] = [];

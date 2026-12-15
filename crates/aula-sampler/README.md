@@ -12,6 +12,9 @@ The exports, in the order of use:
 - `stage(len) -> ptr`: the place in memory where the caller writes the `len` bytes of a scene.
 - `load() -> handle`: the sampler of the staged scene. A negative handle is an error: the
   bytes at `error_ptr()` (`error_len()` of them, UTF-8) say why.
+- `frame_at(handle, seconds) -> k`: the frame of the scene at `seconds` of the chapter
+  (`Clock`, nearest, ties to even), at most its last frame. The player gives seconds; only
+  this converts them.
 - `frame(handle, k) -> words`: samples frame `k`. `frame_without_chrome(handle, k)` samples
   it without the chrome (the stills of an article, #1284). Its commands are `words` `u32` at
   `commands_ptr(handle)`; the outlines between keys are `geometry_len(handle)` words at

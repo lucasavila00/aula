@@ -52,7 +52,7 @@ const open = async (target: Page): Promise<void> => {
     const held = asked++ === 0 ? null : gate;
     if (held) await held.released;
     if (failure != null) return { error: failure };
-    const times = words.map((word, i) => ({ text: word, start: i * 0.3, end: i * 0.3 + 0.25 }));
+    const times = words.map((_, i) => Math.round(24_000 * 0.3 * i));
     return { words: times, samples: Math.round(24_000 * 0.3 * Math.max(1, words.length)) };
   });
   await fakeNarrator(target, controlledNarrator, 0);

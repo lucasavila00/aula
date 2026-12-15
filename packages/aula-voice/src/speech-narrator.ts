@@ -1,5 +1,5 @@
 // The one narrator path of every voice (#1009): a voice gives only the speech of a cue (each
-// voice paces it with `pacedSpeech` of pace.ts), its check for `aula check` (`tryTime`) and its
+// voice paces it with the engine's `paceSpeech`), its check for `aula check` (`tryTime`) and its
 // predicted clock (`predict`, #1362: the duration predictor alone, with no speech). The clock of a
 // cue (`time`) is read from its speech, so a cue costs the same for its clock and for its speech:
 // the narrator keeps its last speeches, and the speech after the clock of a cue is not made again.
@@ -22,8 +22,15 @@ import type { Speech } from "./tokens.ts";
 const KEPT = 16;
 
 /** The clock of `speech`: its length and its word times, without its samples. */
-export function timingOf({ samples, sampleRate, words, spoken, sentences }: Speech): Timing {
-  return { samples: samples.length, sampleRate, words, sentences, ...(spoken == null ? {} : { spoken }) };
+export function timingOf({ samples, sampleRate, words, spoken, sentences, sounds }: Speech): Timing {
+  return {
+    samples: samples.length,
+    sampleRate,
+    words,
+    sentences,
+    ...(sounds == null ? {} : { sounds }),
+    ...(spoken == null ? {} : { spoken }),
+  };
 }
 
 /** Throws the error `speak` / `time` give for a cue with no phonemes or no spoken sound. */

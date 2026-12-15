@@ -7,7 +7,8 @@ export function fastNarrators(speakMs: number): void {
   /** The speech of the words `given`: silence with even word times. */
   // oxlint-disable-next-line unicorn/consistent-function-scoping -- an init script runs in the page, with only its own scope
   const speech = (given: string[]) => {
-    const words = given.map((text, i) => ({ text, start: i * 0.3, end: i * 0.3 + 0.25 }));
+    // The sample where each word starts, at 24 kHz.
+    const words = given.map((_, i) => Math.round(24_000 * 0.3 * i));
     return { words, samples: new Float32Array(Math.round(24_000 * 0.3 * Math.max(1, words.length))) };
   };
   window.aulaNarrator = (port) => {

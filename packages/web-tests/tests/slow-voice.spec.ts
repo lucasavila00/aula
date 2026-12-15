@@ -57,11 +57,7 @@ test("a voice that is too slow on this device: the notice at a hold for its spee
         "message",
         ({ data: { id, words: given, voice } }: MessageEvent<{ id: number; words: string[]; voice: string }>) => {
           const rate = 24_000;
-          const words = given.map((text, i) => ({
-            text,
-            start: i * narrator.word,
-            end: (i + 1) * narrator.word,
-          }));
+          const words = given.map((_, i) => Math.round(rate * i * narrator.word));
           const length = narrator.word * Math.max(1, given.length);
           const samples = new Float32Array(Math.round(rate * length));
           for (let i = 0; i < samples.length; i++) samples[i] = 0.1 * Math.sin((2 * Math.PI * 220 * i) / rate);

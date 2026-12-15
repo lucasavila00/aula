@@ -14,16 +14,6 @@ import type {
   UnclearWord,
 } from "./generated/interfaces/aula-engine-engine.js";
 
-// The engine's margins of a speech (`engine.constants()`), as values here, so a voice paces its
-// speech without the engine. `constants.test.ts` checks that they are the engine's.
-/** Seconds of a voice's audio that each sentence of a speech keeps before its first sound (the
- * first 10 ms frame above -40 dBFS), so a soft onset is not cut. Silence fills it where
- * the audio is shorter. */
-export const LEAD_MARGIN = 0.15;
-/** Seconds of a voice's audio that each sentence of a speech keeps after its last sound, so the
- * decay of the last sound is not cut. */
-export const TRAIL_MARGIN = 0.2;
-
 /** `# <title>` and each chapter's Markdown, with the chapter line of each heading and paragraph:
  * for people to read. */
 export function scriptMarkdown(title: string, texts: readonly ChapterText[]): string {
@@ -107,6 +97,12 @@ export function timeline(
  * drawing's (`ChapterRun.moves`). */
 export function paragraphFrames(narration: Narration, text: ChapterText): number[] {
   return [...engine.paragraphFrames(narration, text)];
+}
+
+/** The frame where each cue of `narration` ends, in order: scene frames from the chapter start,
+ * on the engine's frame grid. */
+export function cueEndFrames(narration: Narration): number[] {
+  return [...engine.cueEndFrames(narration)];
 }
 
 /** The pace of a video from the pace of its chapters (`ChapterRun.pace`): the sums, and the
@@ -194,3 +190,25 @@ export function unclearWordsFrom(
 export const renderDiagnostic = (
   ...args: Parameters<typeof engine.renderDiagnostic>
 ): ReturnType<typeof engine.renderDiagnostic> => engine.renderDiagnostic(...args);
+
+/** The predicted clock of a cue from the sound of each of its sentences, with no audio
+ * (crates/aula-script/src/pace.rs): the margins and the pauses of the engine. */
+export const paceCue = (...args: Parameters<typeof engine.paceCue>): ReturnType<typeof engine.paceCue> =>
+  engine.paceCue(...args);
+
+/** The speech of a cue from the audio of each sentence as the voice gave it (and the start of each
+ * of its words in it): the engine finds the sound, keeps the margins, fades them and puts the
+ * pauses. A sentence with no sound throws. */
+export const paceSpeech = (...args: Parameters<typeof engine.paceSpeech>): ReturnType<typeof engine.paceSpeech> =>
+  engine.paceSpeech(...args);
+
+/** The timeline of a video (crates/aula-stage/src/timeline.rs): the start of each chapter on the
+ * frame grid, the scene frame of each video frame, and the cues and the clips in video time. */
+export const videoTimeline = (
+  ...args: Parameters<typeof engine.videoTimeline>
+): ReturnType<typeof engine.videoTimeline> => engine.videoTimeline(...args);
+
+/** The sample of the player's sound (at `soundRate`, at `speed`) where a chapter that starts at
+ * sample `start` of a video at `sampleRate` starts. */
+export const soundStart = (...args: Parameters<typeof engine.soundStart>): ReturnType<typeof engine.soundStart> =>
+  engine.soundStart(...args);

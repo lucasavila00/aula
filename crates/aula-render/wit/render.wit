@@ -4,6 +4,9 @@
 package aula:render;
 
 interface render {
+  /// Draw commands over a frame: `u32` words, a number as the bits of an `f32`.
+  record overlay { commands: list<u32>, geometry: list<u32> }
+
   /// A drawn picture, kept in the renderer: a contact sheet tiles it with no PNG decode.
   resource picture {
     /// The picture as a PNG file.
@@ -28,7 +31,9 @@ interface render {
     still: func(frame: u32, guides: bool, notice-band: f64) -> picture;
     /// The RGBA pixels of frame `frame` at `width`×`height` (`width * height * 4` bytes, opaque):
     /// the picture is scaled to `height` from the top left corner, and cut at the right edge.
-    rgba: func(frame: u32, width: u32, height: u32) -> list<u8>;
+    /// `over` is drawn over it: commands of the engine in the format of the sampler's, each
+    /// with path id 0 (an outline of its `geometry`), such as a caption (`caption` of the engine).
+    rgba: func(frame: u32, width: u32, height: u32, over: option<overlay>) -> list<u8>;
   }
 
   /// A review still and its name.

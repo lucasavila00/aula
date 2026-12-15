@@ -133,9 +133,11 @@ async function narrated(
   return { chapters: result, mostBusy: mostBusy() };
 }
 
-/** The bytes of the samples of each chapter. */
+/** The bytes of the samples of each speech of each chapter. */
 const bytesOf = (chapters: readonly NarratedChapter[]): Buffer[] =>
-  chapters.map((c) => Buffer.from(c.samples.buffer, c.samples.byteOffset, c.samples.byteLength));
+  chapters.flatMap((c) =>
+    c.speeches.map(({ samples }) => Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength)),
+  );
 
 test(
   "the cues of a video give the same bytes with 1 and 4 workers, and 4 workers run cues at the same time",

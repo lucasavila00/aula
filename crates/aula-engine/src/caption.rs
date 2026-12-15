@@ -1,0 +1,636 @@
+//! The captions of a video, laid out once here for the player, the export and the SRT file.
+//!
+//! The blocks: the written words of each cue of a chapter, in blocks that end at the end of a
+//! sentence (the sentence rule of `aula_script::sentences`: "e.g." does not end one, "…" does),
+//! or before a word that would not fit on two lines. A block is one or two lines
+//! ([`break_lines`]). The times are on the video timeline: a block from the start of its first
+//! word to the start of the word after its last (the end of the cue for the last). An estimate
+//! has no word times: the speech of a cue is shared by its words.
+//!
+//! The picture: one caption block as the draw commands of a frame, in the pixels of the scene
+//! (854×480): the engine's text and rounded rectangle, recorded and sampled as a scene is. The
+//! player paints them with Canvas 2D after the frame, and the export with vello_cpu. The size
+//! scales the box and its lines; it does not break them again.
+//!
+//! The look: the house font; the size small 15, medium 18 or large 24 pixels; the line height
+//! 1.35; the lines centred; the box black at the opacity 0xc7 / 255, with the padding 4 by 12 and
+//! the radius 6, its bottom edge 8 % of the height (16 pixels at least) above the bottom of the
+//! frame, inside the caption band (`CAPTION_BAND`). White text or yellow text; with a mark, the
+//! other words are dimmer.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::ops::Range;
+use std::rc::Rc;
+
+use aula_mobject::color::{BLACK, Color};
+use aula_mobject::shapes::rounded_rectangle;
+use aula_mobject::text::{
+    EM_PER_SIZE, FaceStyle, FontError, HOUSE, TextStyle, shape_text, text_styled, text_width,
+};
+use aula_mobject::{PIXEL_HEIGHT, SCALE};
+use aula_scene::{Recording, Sampler};
+use aula_stage::Clock;
+use aula_stage::narration::Narration;
+use aula_stage::timeline::{Time, VideoChapter};
+
+/// The widest line of a caption block, in ems of the house font: about 42 characters.
+pub(crate) const LINE_EMS: f64 = 21.0;
+
+/// One caption block: its start and end on the video timeline, the video frames of its chapter
+/// that show it (`from..to`, indices of `VideoChapter::frames`), its one or two lines, and each
+/// written word with the start of its speech (none in an estimate).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Block {
+    pub(crate) start: Time,
+    pub(crate) end: Time,
+    pub(crate) from: u32,
+    pub(crate) to: u32,
+    pub(crate) lines: Vec<String>,
+    pub(crate) words: Vec<(String, Option<Time>)>,
+}
+
+/// The house font.
+fn house() -> FaceStyle {
+    FaceStyle { font: Some(HOUSE.to_string()), ..Default::default() }
+}
+
+/// The width in ems of the house font of the words `from..to` of a cue on one line, each line
+/// shaped once.
+struct Widths<'a> {
+    words: &'a [&'a str],
+    face: FaceStyle,
+    known: HashMap<(usize, usize), f64>,
+}
+
+impl Widths<'_> {
+    fn fits(&mut self, from: usize, to: usize) -> Result<bool, FontError> {
+        if let Some(w) = self.known.get(&(from, to)) {
+            return Ok(*w <= LINE_EMS);
+        }
+        let w = text_width(&self.words[from..to].join(" "), &self.face)?;
+        self.known.insert((from, to), w);
+        Ok(w <= LINE_EMS)
+    }
+    /// True when the words `from..to` fit on one line, or on two: on two when the longest first
+    /// line that fits leaves a second line that fits.
+    fn fit_two(&mut self, from: usize, to: usize) -> Result<bool, FontError> {
+        if self.fits(from, to)? {
+            return Ok(true);
+        }
+        let mut at = from + 1;
+        while at + 1 < to && self.fits(from, at + 1)? {
+            at += 1;
+        }
+        Ok(at < to && self.fits(from, at)? && self.fits(at, to)?)
+    }
+}
+
+/// The marks that can close a clause after its mark.
+const CLOSING: &[char] = &['"', '”', '’', '\'', ')', ']', '»'];
+
+/// True when `word` is a soft break for a length split: `,`, `;` or `:`, with closing marks.
+fn soft_break(word: &str) -> bool {
+    word.trim_end_matches(CLOSING).ends_with([',', ';', ':'])
+}
+
+/// The words `from..to` as one or two lines: the last soft break (`,`, `;`, `:`) where both
+/// lines fit, else the first place where both fit, else as many words as fit on the first line.
+/// The only line-break rule of the captions.
+fn break_lines(w: &mut Widths, from: usize, to: usize) -> Result<Vec<String>, FontError> {
+    let words = w.words;
+    if from == to {
+        return Ok(Vec::new());
+    }
+    if w.fits(from, to)? {
+        return Ok(vec![words[from..to].join(" ")]);
+    }
+    let (mut soft, mut any) = (None, None);
+    for i in from + 1..to {
+        if !w.fits(from, i)? || !w.fits(i, to)? {
+            continue;
+        }
+        if soft_break(words[i - 1]) {
+            soft = Some(i);
+        } else if any.is_none() {
+            any = Some(i);
+        }
+    }
+    let at = match soft.or(any) {
+        Some(at) => at,
+        None => {
+            let mut i = from + 1;
+            while i < to && w.fits(from, i + 1)? {
+                i += 1;
+            }
+            i
+        }
+    };
+    Ok(vec![words[from..at].join(" "), words[at..to].join(" ")])
+}
+
+/// The words of one cue in caption blocks: a block ends at a sentence end, and before a word
+/// that would not fit on two lines (at the last soft break when there is one).
+fn group(w: &mut Widths) -> Result<Vec<std::ops::Range<usize>>, FontError> {
+    let words = w.words;
+    let starts = aula_script::sentences::sentence_starts(words);
+    let mut blocks = Vec::new();
+    let mut from = 0;
+    for i in 0..words.len() {
+        if i > from && starts.contains(&i) {
+            blocks.push(from..i);
+            from = i;
+        } else if i > from && !w.fit_two(from, i + 1)? {
+            let soft = (from..i).rev().find(|&k| soft_break(words[k]));
+            match soft {
+                Some(k) if k + 1 < i => {
+                    blocks.push(from..k + 1);
+                    from = k + 1;
+                    if !w.fit_two(from, i + 1)? {
+                        blocks.push(from..i);
+                        from = i;
+                    }
+                }
+                _ => {
+                    blocks.push(from..i);
+                    from = i;
+                }
+            }
+        }
+    }
+    if from < words.len() {
+        blocks.push(from..words.len());
+    }
+    Ok(blocks)
+}
+
+/// The blocks of the words of one cue and their lines: the words of each block, and its one or
+/// two lines.
+type Layout = Rc<Vec<(Range<usize>, Vec<String>)>>;
+
+thread_local! {
+    /// The layout of each cue text, for the fonts of `fonts_id`: the video timeline is made again
+    /// on each change of the build, and the text of most cues has not changed.
+    static LAYOUTS: RefCell<(u64, HashMap<String, Layout>)> = RefCell::new((0, HashMap::new()));
+}
+
+/// The blocks of the words of the cue text `text` and their lines (`group`, `break_lines`), laid
+/// out once for each text and fonts.
+fn layout(text: &str, words: &[&str], face: &FaceStyle) -> Result<Layout, FontError> {
+    let fonts = aula_mobject::fonts::fonts_id();
+    let known = LAYOUTS.with(|cell| {
+        let mut cache = cell.borrow_mut();
+        if cache.0 != fonts {
+            *cache = (fonts, HashMap::new());
+        }
+        cache.1.get(text).cloned()
+    });
+    if let Some(found) = known {
+        return Ok(found);
+    }
+    let mut widths = Widths { words, face: face.clone(), known: HashMap::new() };
+    let mut laid = Vec::new();
+    for range in group(&mut widths)? {
+        let lines = break_lines(&mut widths, range.start, range.end)?;
+        laid.push((range, lines));
+    }
+    let laid = Rc::new(laid);
+    LAYOUTS.with(|cell| cell.borrow_mut().1.insert(text.to_string(), laid.clone()));
+    Ok(laid)
+}
+
+/// The caption blocks of one chapter of the video timeline: `narration` is its narration on the
+/// clock of its picture (or its estimate), later by the start of the chapter on `clock`, the
+/// clock of the video.
+pub(crate) fn blocks(
+    narration: &Narration,
+    chapter: &VideoChapter,
+    clock: &Clock,
+) -> Result<Vec<Block>, FontError> {
+    let own = Clock { rate: narration.sample_rate, fps: clock.fps };
+    let time = |sample: i64| {
+        let sample = chapter.start.sample + clock.of(&own, sample);
+        Time { sample, seconds: clock.seconds(sample) }
+    };
+    let (first, last) = (clock.frame(chapter.start.sample), chapter.frames.len() as i64);
+    let frame = |t: Time| (clock.frame(t.sample) - first).clamp(0, last) as u32;
+    let face = house();
+    let mut out: Vec<Block> = Vec::new();
+    for cue in &narration.cues {
+        let words = aula_stage::words(&cue.text);
+        let n = words.len() as i64;
+        // The start of each word: its time, or in an estimate the speech shared by the words.
+        let timed = cue.words.len() == words.len();
+        let at = |k: usize| match cue.words.get(k) {
+            Some(word) if timed => word.start_frame,
+            _ if k as i64 >= n => cue.end_frame,
+            _ => cue.speech_start_frame + (cue.end_frame - cue.speech_start_frame) * k as i64 / n,
+        };
+        for (range, lines) in layout(&cue.text, &words, &face)?.iter() {
+            let (start, end) = (time(at(range.start)), time(at(range.end)));
+            out.push(Block {
+                start,
+                end,
+                from: frame(start),
+                to: frame(end),
+                lines: lines.clone(),
+                words: range
+                    .clone()
+                    .map(|k| (words[k].to_string(), timed.then(|| time(at(k)))))
+                    .collect(),
+            });
+        }
+    }
+    // An earlier block ends where the next starts when they would overlap.
+    for i in 1..out.len() {
+        let (next, to) = (out[i].start, out[i].from);
+        let current = &mut out[i - 1];
+        if current.end.sample > next.sample {
+            current.end = if current.start.sample > next.sample { current.start } else { next };
+            current.to = to.max(current.from);
+        }
+    }
+    Ok(out)
+}
+
+/// `HH:MM:SS,mmm`, down to the millisecond.
+fn srt_time(seconds: f64) -> String {
+    let ms = (seconds * 1000.0).floor().max(0.0) as u64;
+    let (h, m, s) = (ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60);
+    format!("{h:02}:{m:02}:{s:02},{:03}", ms % 1000)
+}
+
+/// The SRT file of `blocks` (UTF-8, with no BOM): empty for no blocks.
+pub(crate) fn srt(blocks: &[Block]) -> String {
+    let mut out = String::new();
+    for (i, block) in blocks.iter().enumerate() {
+        if i > 0 {
+            out.push('\n');
+        }
+        let (from, to) = (srt_time(block.start.seconds), srt_time(block.end.seconds));
+        out.push_str(&format!("{}\n{from} --> {to}\n{}\n", i + 1, block.lines.join("\n")));
+    }
+    if !out.is_empty() {
+        out.push('\n');
+    }
+    out
+}
+
+/// The ISO 639-2 code of the language of the BCP 47 tag `tag` (three letters, as the subtitle
+/// track of an MP4 needs; the bibliographic code that ffmpeg writes, `fre`, `ger`, `chi`), or
+/// none for a language that is not in the table.
+pub(crate) fn iso639(tag: &str) -> Option<&'static str> {
+    let primary = tag.split('-').next().unwrap_or("").to_ascii_lowercase();
+    Some(match primary.as_str() {
+        "de" => "ger",
+        "en" => "eng",
+        "es" => "spa",
+        "fr" => "fre",
+        "hi" => "hin",
+        "it" => "ita",
+        "ja" => "jpn",
+        "pt" => "por",
+        "zh" => "chi",
+        _ => return None,
+    })
+}
+
+/// The size of a caption.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Size {
+    Small,
+    Medium,
+    Large,
+}
+
+/// The colours of a caption.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Colors {
+    WhiteOnDark,
+    YellowOnDark,
+}
+
+/// The draw commands of a caption, and the outlines that they name (path id 0), as the
+/// sampler's: `u32` words, a number as the bits of an `f32`.
+#[derive(Debug, Default, PartialEq)]
+pub(crate) struct Commands {
+    pub(crate) commands: Vec<u32>,
+    pub(crate) geometry: Vec<u32>,
+}
+
+const LINE_HEIGHT: f64 = 1.35;
+/// The padding of the box, across and up, in pixels.
+const PADDING: (f64, f64) = (12.0, 4.0);
+/// The radius of the corners of the box, in pixels.
+const RADIUS: f64 = 6.0;
+const BOX_OPACITY: f64 = 0xc7 as f64 / 255.0;
+/// The pixels of the scene in one unit of the frame, as the recorder puts a point.
+const PIXELS: f64 = SCALE;
+
+/// The text and the dim words of `colors`.
+fn inks(colors: Colors) -> (Color, Color) {
+    match colors {
+        Colors::WhiteOnDark => (Color::hex("#ffffff"), Color::hex("#b8bcc4")),
+        Colors::YellowOnDark => (Color::hex("#ffe14d"), Color::hex("#b8a64a")),
+    }
+}
+
+/// The caption block of `lines` (as [`blocks`] breaks them) over the frame, in `size` and
+/// `colors`. With `mark`, the word of that index (in the order of the words of the lines) is in
+/// the colour of the text and the other words are dimmer.
+pub(crate) fn picture(
+    lines: &[String],
+    size: Size,
+    colors: Colors,
+    mark: Option<u32>,
+) -> Result<Commands, FontError> {
+    let lines: Vec<&str> = lines.iter().map(|l| l.trim()).filter(|l| !l.is_empty()).collect();
+    if lines.is_empty() {
+        return Ok(Commands::default());
+    }
+    let px = match size {
+        Size::Small => 15.0,
+        Size::Medium => 18.0,
+        Size::Large => 24.0,
+    };
+    // In units of the frame, y up.
+    let em = px / PIXELS;
+    let face = house();
+    let shaped = lines.iter().map(|l| shape_text(l, &face)).collect::<Result<Vec<_>, _>>()?;
+    let widest = shaped.iter().map(|s| s.width).fold(0.0, f64::max) * em;
+    let (above, below) =
+        shaped.iter().fold((0.0, 0.0), |(a, b): (f64, f64), s| (a.max(s.height), b.max(s.depth)));
+    let line_height = LINE_HEIGHT * em;
+    let (w, h) = (
+        widest + 2.0 * PADDING.0 / PIXELS,
+        lines.len() as f64 * line_height + 2.0 * PADDING.1 / PIXELS,
+    );
+    let height = f64::from(PIXEL_HEIGHT);
+    let bottom = ((0.08 * height).max(16.0) - height / 2.0) / PIXELS;
+    let backdrop = rounded_rectangle(w, h, RADIUS / PIXELS)
+        .set_fill(BLACK, BOX_OPACITY)
+        .set_stroke_parts(None, Some(0.0), Some(0.0))
+        .move_to([0.0, bottom + h / 2.0]);
+    let (ink, dim) = inks(colors);
+    let mut mobs = vec![backdrop];
+    let mut index = 0;
+    for (row, (line, s)) in lines.iter().zip(&shaped).enumerate() {
+        let words: Vec<(usize, &str)> = line
+            .char_indices()
+            .filter(|&(i, c)| !c.is_whitespace() && (i == 0 || line[..i].ends_with(' ')))
+            .map(|(i, _)| (i, &line[i..]))
+            .collect();
+        let count = words.len() as u32;
+        let marked = mark.and_then(|m| m.checked_sub(index)).filter(|&m| m < count);
+        let t2c = marked
+            .map(|m| {
+                let (at, rest) = words[m as usize];
+                let chars = |end: usize| line[..end].chars().count();
+                let end = at + rest.find(' ').unwrap_or(rest.len());
+                vec![(format!("[{}:{}]", chars(at), chars(end)), ink)]
+            })
+            .unwrap_or_default();
+        let base = if mark.is_some() { dim } else { ink };
+        let style = TextStyle { t2c, ..TextStyle::of(face.clone()) };
+        let text = text_styled(line, em / EM_PER_SIZE, base, &style)?;
+        // The ink of the lines is centred in each line, on one baseline for the lines.
+        let centre = bottom + h - PADDING.1 / PIXELS - (row as f64 + 0.5) * line_height;
+        let baseline = centre - (above - below) / 2.0 * em;
+        mobs.push(text.move_to([0.0, baseline + (s.height - s.depth) / 2.0 * em]));
+        index += count;
+    }
+    let mut recording = Recording::oracle();
+    recording.frame(&mobs);
+    let scene = recording.scene_bytes([0.0, 0.0, 0.0]);
+    let frame = Sampler::new(scene).expect("a recorded scene").owned_text_frame(0);
+    let (commands, geometry) = aula_scene::overlay(&frame);
+    Ok(Commands { commands, geometry })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use aula_scene::sample::op;
+
+    fn lines(texts: &[&str]) -> Vec<String> {
+        texts.iter().map(|t| t.to_string()).collect()
+    }
+
+    fn float(w: u32) -> f64 {
+        f64::from(f32::from_bits(w))
+    }
+
+    /// The FILLs of `c`: the outline word, the transform and the colour with its opacity.
+    fn fills(c: &Commands) -> Vec<(usize, [f64; 6], [f64; 4])> {
+        let mut out = Vec::new();
+        let mut i = 0;
+        while i < c.commands.len() {
+            let f = &c.commands[i..];
+            assert_eq!(f[1], 0, "every outline is in the geometry of the overlay");
+            if f[0] == op::FILL {
+                let n = |k: usize| float(f[k]);
+                out.push((
+                    f[2] as usize,
+                    [n(3), n(4), n(5), n(6), n(7), n(8)],
+                    [n(9), n(10), n(11), n(12)],
+                ));
+            }
+            i += if f[0] == op::FILL { 13 } else { 15 };
+        }
+        out
+    }
+
+    /// The x and y of the points of the outline at `at`, under the transform `m`.
+    fn points(c: &Commands, at: usize, m: [f64; 6]) -> Vec<(f64, f64)> {
+        let g = &c.geometry;
+        let mut out = Vec::new();
+        let mut i = at + 1;
+        for _ in 0..g[at] {
+            let n = g[i] as usize;
+            out.extend((0..n).map(|k| {
+                let (x, y) = (float(g[i + 2 + 2 * k]), float(g[i + 3 + 2 * k]));
+                (m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5])
+            }));
+            i += 2 + 2 * n;
+        }
+        out
+    }
+
+    /// The left, top, right and bottom of the points of the FILL `f`.
+    fn bounds(c: &Commands, f: &(usize, [f64; 6], [f64; 4])) -> [f64; 4] {
+        points(c, f.0, f.1)
+            .iter()
+            .fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |[l, t, r, b], &(x, y)| {
+                [l.min(x), t.min(y), r.max(x), b.max(y)]
+            })
+    }
+
+    fn near(a: f64, b: f64) -> bool {
+        (a - b).abs() < 0.05
+    }
+
+    #[test]
+    fn one_rounded_box_centred_above_the_bottom_with_the_lines_in_it() {
+        let c = picture(
+            &lines(&["A square", "with sides of one."]),
+            Size::Medium,
+            Colors::WhiteOnDark,
+            None,
+        )
+        .unwrap();
+        let f = fills(&c);
+        // The box, then a fill for each glyph.
+        assert_eq!(f.len(), 1 + "Asquarewithsidesofone.".len());
+        assert!(near(f[0].2[3], 0xc7 as f64 / 255.0) && f[0].2[..3] == [0.0; 3]);
+        let [left, top, right, bottom] = bounds(&c, &f[0]);
+        // Centred, its bottom 8 % of 480 above the bottom, two line boxes and the padding high.
+        assert!(near(left + right, 854.0), "{left} {right}");
+        assert!(near(bottom, 480.0 - 38.4), "{bottom}");
+        assert!(near(bottom - top, 2.0 * 1.35 * 18.0 + 8.0), "{top} {bottom}");
+        for glyph in &f[1..] {
+            let [l, t, r, b] = bounds(&c, glyph);
+            assert!(l > left && r < right && t > top && b < bottom);
+            assert_eq!(glyph.2, [1.0, 1.0, 1.0, 1.0]);
+        }
+        // The two lines on two baselines, a line height apart: "A" and "w" sit on them.
+        let (a, w) = (bounds(&c, &f[1]), bounds(&c, &f[8]));
+        assert!(near(w[3] - a[3], 1.35 * 18.0), "{a:?} {w:?}");
+    }
+
+    #[test]
+    fn the_size_the_colours_and_the_mark_of_the_spoken_word() {
+        let height = |size| {
+            let c = picture(&lines(&["One line."]), size, Colors::WhiteOnDark, None).unwrap();
+            let [_, top, _, bottom] = bounds(&c, &fills(&c)[0]);
+            bottom - top
+        };
+        assert!(near(height(Size::Small), 1.35 * 15.0 + 8.0));
+        assert!(near(height(Size::Large), 1.35 * 24.0 + 8.0));
+        let c = picture(&lines(&["One two three."]), Size::Medium, Colors::YellowOnDark, Some(1))
+            .unwrap();
+        let colors: Vec<[f64; 3]> =
+            fills(&c)[1..].iter().map(|(_, _, c)| [c[0], c[1], c[2]]).collect();
+        let is = |a: [f64; 3], b: Color| {
+            a.iter().zip([b.r, b.g, b.b]).all(|(x, y)| (x - y).abs() < 1e-3)
+        };
+        let (ink, dim) = inks(Colors::YellowOnDark);
+        // "One" dim, "two" in the ink, "three." dim.
+        assert!(colors[..3].iter().all(|&c| is(c, dim)));
+        assert!(colors[3..6].iter().all(|&c| is(c, ink)));
+        assert!(colors[6..].iter().all(|&c| is(c, dim)));
+        // No text, no commands.
+        assert_eq!(
+            picture(&[], Size::Medium, Colors::WhiteOnDark, None).unwrap(),
+            Commands::default()
+        );
+    }
+
+    /// The narration of the cues (text, word starts, end) at 10 samples a second.
+    fn narration(cues: &[(&str, &[i64], i64)]) -> Narration {
+        use aula_stage::narration::{Cue, Word};
+        Narration {
+            sample_rate: 10.0,
+            end_frame: cues.last().map_or(0, |c| c.2),
+            cues: cues
+                .iter()
+                .map(|(text, starts, end)| Cue {
+                    text: text.to_string(),
+                    start_frame: starts.first().copied().unwrap_or(0),
+                    speech_start_frame: starts.first().copied().unwrap_or(0),
+                    end_frame: *end,
+                    words: aula_stage::words(text)
+                        .iter()
+                        .zip(*starts)
+                        .map(|(w, s)| Word { text: w.to_string(), start_frame: *s })
+                        .collect(),
+                    spoken: None,
+                    sentences: Vec::new(),
+                })
+                .collect(),
+        }
+    }
+
+    /// A chapter of a video at 10 samples and 10 frames a second that starts at `start`.
+    fn chapter(start: i64, frames: usize) -> (VideoChapter, Clock) {
+        let clock = Clock { rate: 10.0, fps: 10.0 };
+        let time = |sample| Time { sample, seconds: clock.seconds(sample) };
+        let chapter = VideoChapter {
+            start: time(start),
+            end: time(start + frames as i64),
+            frames: (0..frames as i64).collect(),
+            cues: vec![],
+            clips: vec![],
+        };
+        (chapter, clock)
+    }
+
+    #[test]
+    fn a_block_ends_at_the_end_of_a_sentence_of_the_engine_rule() {
+        // "e.g." before a small letter does not end a sentence; "…" does.
+        let n = narration(&[("Some, e.g. the ones. Wait… Now.", &[0, 10, 20, 30, 40, 50], 70)]);
+        let (c, clock) = chapter(100, 70);
+        let blocks = blocks(&n, &c, &clock).unwrap();
+        let texts: Vec<Vec<String>> = blocks.iter().map(|b| b.lines.clone()).collect();
+        assert_eq!(texts, [vec!["Some, e.g. the ones."], vec!["Wait…"], vec!["Now."]]);
+        // On the video timeline, later by the start of the chapter; the frames of the chapter.
+        assert_eq!((blocks[0].start.sample, blocks[0].end.sample), (100, 140));
+        assert_eq!((blocks[0].from, blocks[0].to), (0, 40));
+        assert_eq!((blocks[2].start.seconds, blocks[2].end.seconds), (15.0, 17.0));
+        assert_eq!(blocks[1].words[0].0, "Wait…");
+        assert_eq!(blocks[1].words[0].1.map(|t| t.sample), Some(140));
+        // An estimate has no word times: the same lines, the speech shared by the words.
+        let estimate = narration(&[("Some, e.g. the ones. Wait… Now.", &[], 60)]);
+        let alone = super::blocks(&estimate, &c, &clock).unwrap();
+        assert_eq!(alone.iter().map(|b| b.lines.clone()).collect::<Vec<_>>(), texts);
+        assert_eq!((alone[1].start.sample, alone[1].end.sample), (140, 150));
+        assert_eq!(alone[1].words[0].1, None);
+    }
+
+    #[test]
+    fn a_long_sentence_is_in_blocks_of_two_lines_that_fit_and_break_at_a_comma() {
+        let text = "The first part of this sentence is long, and the second part of it is long too, and then it goes on with more words for a third line";
+        let starts: Vec<i64> = (0..aula_stage::words(text).len() as i64).collect();
+        let (c, clock) = chapter(0, 40);
+        let blocks = blocks(&narration(&[(text, &starts, 40)]), &c, &clock).unwrap();
+        for b in &blocks {
+            assert!(b.lines.len() <= 2, "{:?}", b.lines);
+            for line in &b.lines {
+                assert!(shape_text(line, &house()).unwrap().width <= LINE_EMS, "{line}");
+            }
+        }
+        assert!(blocks[0].lines[0].ends_with(','), "{:?}", blocks[0].lines);
+    }
+
+    #[test]
+    fn the_box_of_two_long_lines_at_the_large_size_is_in_the_caption_band_and_the_frame() {
+        // Two lines as wide as a line can be: the large size scales them, and breaks nothing.
+        let mut line: Vec<&str> = Vec::new();
+        loop {
+            line.push("mmmmmmmmmm");
+            if shape_text(&line.join(" "), &house()).unwrap().width > LINE_EMS {
+                line.pop();
+                break;
+            }
+        }
+        let two = vec![line.join(" "), line.join(" ")];
+        let c = picture(&two, Size::Large, Colors::WhiteOnDark, None).unwrap();
+        let f = fills(&c);
+        let [left, top, right, bottom] = bounds(&c, &f[0]);
+        let band = 480.0 - aula_mobject::CAPTION_BAND * PIXELS;
+        assert!(top >= band && bottom <= 480.0, "{top} {bottom}");
+        assert!(left >= 0.0 && right <= 854.0);
+        let baselines: std::collections::BTreeSet<i64> =
+            f[1..].iter().map(|g| bounds(&c, g)[3].round() as i64).collect();
+        assert_eq!(baselines.len(), 2, "two lines, not more");
+    }
+
+    #[test]
+    fn the_srt_file() {
+        let (c, clock) = chapter(10, 20);
+        let blocks = blocks(&narration(&[("One, two.", &[0, 5], 20)]), &c, &clock).unwrap();
+        assert_eq!(srt(&blocks), "1\n00:00:01,000 --> 00:00:03,000\nOne, two.\n\n");
+        assert_eq!(srt(&[]), "");
+        assert_eq!(srt_time(3725.5), "01:02:05,500");
+        assert_eq!((iso639("pt-BR"), iso639("en"), iso639("xx")), (Some("por"), Some("eng"), None));
+    }
+}

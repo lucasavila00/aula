@@ -12,10 +12,12 @@ import {
   type Host,
   isError,
   timeline as engineTimeline,
+  engine,
   videoPace,
+  videoTimeline as chapterVideo,
   type ChapterText,
   type Location,
-  type Narration,
+  type DrawnTimeline,
   type Pace,
   type ScriptCue,
   type TimelineEntry as EngineItem,
@@ -92,9 +94,8 @@ export interface VideoTimeline {
 
 /** One chapter run on the predicted clock, with no frames. */
 interface ClockRun {
-  /** The narration on the clock of the picture, or undefined when the run failed. */
-  narration: Narration | undefined | null;
-  moves: readonly number[];
+  /** The timeline of the run, or undefined when the run failed. */
+  timeline: DrawnTimeline | undefined | null;
   pace: Pace | undefined | null;
   errors: Diagnostic[];
   warnings: Diagnostic[];
@@ -147,8 +148,7 @@ function clockRuns(
     const run = renderChapter(project, index, { host, narration: narrationAt(narrations, index), lint: true });
     const value = run.ok ? run.value : undefined;
     runs.set(index, {
-      narration: value?.narration,
-      moves: value?.moves ?? [],
+      timeline: value?.timeline,
       pace: value?.pace,
       errors: run.diagnostics.filter(isError),
       warnings: run.diagnostics.filter((d) => !isError(d)),
@@ -267,14 +267,15 @@ export async function videoTimeline(
     const read = checked.texts[index - 1];
     const text = read != null && !checked.unloaded.has(index) ? read : undefined;
     const run = timed?.runs.get(index);
-    const items = text == null ? [] : engineTimeline(run?.narration, text, run?.moves ?? []);
+    const drawn = run?.timeline;
+    const items = text == null ? [] : engineTimeline(drawn?.narration, text, [...(drawn?.moves ?? [])]);
     const chapter: ChapterTimeline = {
       name: names[index] ?? "",
       heading: text?.heading ?? "",
       file: text?.place?.file ?? "",
       metaphor: text?.metaphor ?? "",
       camera: project.chapters[index - 1]?.camera ?? "off",
-      seconds: run?.narration == null ? null : run.narration.endFrame / run.narration.sampleRate,
+      seconds: drawn == null ? null : chapterVideo([{ tag: "drawn", val: drawn }], engine.fps()).end.seconds,
       findings: [],
       notes: [],
       items: items.map(timelineItem),

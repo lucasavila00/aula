@@ -6,6 +6,7 @@
 //! checked, and every rule that a chapter breaks is an error with its diagnostic. The crates below
 //! know nothing of WebAssembly or of JavaScript.
 
+mod caption;
 mod chapter;
 mod convert;
 mod lexicon;
@@ -425,6 +426,84 @@ impl Guest for Component {
     }
     fn set_notice_band(height: f64) {
         aula_mobject::set_notice_band(height);
+    }
+    fn caption_picture(
+        lines: Vec<String>,
+        size: bindings::exports::aula::engine::engine::CaptionSize,
+        colors: bindings::exports::aula::engine::engine::CaptionColors,
+        mark: Option<u32>,
+    ) -> Result<bindings::exports::aula::engine::engine::Overlay, Diagnostic> {
+        use bindings::exports::aula::engine::engine::{CaptionColors, CaptionSize};
+        let size = match size {
+            CaptionSize::Small => caption::Size::Small,
+            CaptionSize::Medium => caption::Size::Medium,
+            CaptionSize::Large => caption::Size::Large,
+        };
+        let colors = match colors {
+            CaptionColors::WhiteOnDark => caption::Colors::WhiteOnDark,
+            CaptionColors::YellowOnDark => caption::Colors::YellowOnDark,
+        };
+        let drawn = caption::picture(&lines, size, colors, mark).map_err(caption_error)?;
+        Ok(bindings::exports::aula::engine::engine::Overlay {
+            commands: drawn.commands,
+            geometry: drawn.geometry,
+        })
+    }
+    fn srt_text(blocks: Vec<bindings::exports::aula::engine::engine::CaptionBlock>) -> String {
+        caption::srt(&blocks.into_iter().map(convert::caption_block).collect::<Vec<_>>())
+    }
+    fn subtitle_language(tag: String) -> Result<String, Diagnostic> {
+        caption::iso639(&tag).map(str::to_string).ok_or_else(|| {
+            convert::err_code(
+                format!("no ISO 639-2 code for the language tag {tag:?}"),
+                None,
+                "subtitle-language",
+            )
+        })
+    }
+    fn pace_cue(
+        sentences: Vec<bindings::exports::aula::engine::engine::SentenceSound>,
+        sentence_pause: f64,
+        sample_rate: f64,
+    ) -> bindings::exports::aula::engine::engine::SpokenCue {
+        text::pace_cue(sentences, sentence_pause, sample_rate)
+    }
+    fn pace_speech(
+        audio: Vec<Vec<f32>>,
+        texts: Vec<String>,
+        words: Option<Vec<Vec<u32>>>,
+        sentence_pause: f64,
+        sample_rate: f64,
+    ) -> Result<bindings::exports::aula::engine::engine::PacedSpeech, Diagnostic> {
+        text::pace_speech(audio, texts, words, sentence_pause, sample_rate)
+    }
+    fn video_timeline(
+        chapters: Vec<bindings::exports::aula::engine::engine::ChapterSource>,
+        fps: f64,
+    ) -> Result<bindings::exports::aula::engine::engine::TimedVideo, Diagnostic> {
+        let chapters: Vec<_> = chapters.into_iter().map(convert::timed).collect();
+        let video = aula_stage::timeline::video(&chapters, fps);
+        let captions = chapters
+            .iter()
+            .zip(&video.chapters)
+            .map(|(c, v)| caption::blocks(c.narration(), v, &video.clock))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(caption_error)?;
+        Ok(convert::video_record(video, captions))
+    }
+    fn motion_frames(from: u32, to: u32) -> Vec<(u32, f64)> {
+        aula_stage::timeline::motion_frames(i64::from(from), i64::from(to))
+            .into_iter()
+            .map(|(f, s)| (f as u32, s))
+            .collect()
+    }
+    fn sound_start(start: u32, sample_rate: f64, sound_rate: u32, speed: f64) -> u32 {
+        aula_stage::timeline::sound_start(
+            i64::from(start),
+            sample_rate,
+            f64::from(sound_rate),
+            speed,
+        ) as u32
     }
     fn shape_text(
         content: String,
@@ -1077,6 +1156,9 @@ impl Guest for Component {
     ) -> Vec<u32> {
         text::paragraph_frames(narration, t)
     }
+    fn cue_end_frames(narration: bindings::exports::aula::engine::engine::Narration) -> Vec<u32> {
+        text::cue_end_frames(narration)
+    }
     fn estimate_narration(
         cues: Vec<bindings::exports::aula::engine::engine::ScriptCue>,
     ) -> bindings::exports::aula::engine::engine::Narration {
@@ -1194,4 +1276,9 @@ impl Guest for Component {
 /// The Mobject that `call-redraw` handed back (an empty group when it threw).
 pub(crate) fn redrawn() -> Mob {
     REDRAWN.with(|r| r.borrow_mut().take()).unwrap_or_else(|| Mob::group([]))
+}
+
+/// The diagnostic of a font error of the captions.
+fn caption_error(e: aula_mobject::text::FontError) -> Diagnostic {
+    convert::err_code(format!("caption: {e}"), Some(&e.hint()), e.code())
 }

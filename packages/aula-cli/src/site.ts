@@ -42,6 +42,7 @@
 // The page loads the narrator's weight file and the stems from their hosts (#956); with
 // `--copy-assets` (#958) and in `aula web`, from the site's `aula-assets/` (`siteHosts`).
 
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -330,8 +331,39 @@ async function posterOf(capabilities: Capabilities<NarratorCapability>, project:
   const narration = narrationAt(narrations, index);
   const drawn = project.render(index, narration);
   if (drawn._tag === "Left") throw new Problems(drawn.left);
-  const frame = posterFrame(index, narration, drawn.right.frames);
+  const frame = posterFrame(index, drawn.right.timeline);
   return posterPng(drawn.right.scene, frame, POSTER.width, POSTER.height);
+}
+
+/** The key of the posters of a build: a hash of its code (the videos, the kits and `aula.json`) and
+ * of the bytes of its media files, the inputs of a poster. */
+async function posterKey(
+  capabilities: Capabilities<FsCapability>,
+  code: string,
+  media: readonly string[],
+): Promise<string> {
+  const hash = createHash("sha256").update(code);
+  for (const file of media) hash.update(file).update(await capabilities.fs.readFile(file));
+  return hash.digest("hex");
+}
+
+/** The posters of the last two builds, by the key of their build (`posterKey`): `aula site` and
+ * `aula web` of one root, and `aula web` before and after an edit, share them. */
+const posterBuilds = new Map<string, Map<string, Promise<Uint8Array>>>();
+
+/** The posters of the build `key`: a poster is drawn (`draw`) at its first read. */
+function posterCache(key: string): (id: string, draw: () => Promise<Uint8Array>) => Promise<Uint8Array> {
+  const own = posterBuilds.get(key) ?? new Map<string, Promise<Uint8Array>>();
+  posterBuilds.delete(key);
+  posterBuilds.set(key, own);
+  for (const older of [...posterBuilds.keys()].slice(0, -2)) posterBuilds.delete(older);
+  return (id, draw) => {
+    const found = own.get(id);
+    if (found != null) return found;
+    const made = draw();
+    own.set(id, made);
+    return made;
+  };
 }
 
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm
@@ -410,11 +442,19 @@ export async function siteFiles(
       );
     }
   }
+  // The posters of the same code and media files are the same bytes: a run draws each one time,
+  // also when `aula site` and `aula web` make the files of one root (#1642).
+  const drawn = posterCache(
+    await posterKey(
+      capabilities,
+      bundle.code,
+      media.map((file) => tree.diskPath(file)),
+    ),
+  );
   for (const project of projects) {
     const description = firstParagraph(project);
-    // The poster (#1642): drawn one time, at the first read of its bytes.
-    let poster: Promise<Uint8Array> | null | undefined;
-    files.set(`${project.id}/${POSTER.file}`, () => (poster ??= posterOf(capabilities, project)));
+    // The poster (#1642): drawn at the first read of its bytes.
+    files.set(`${project.id}/${POSTER.file}`, () => drawn(project.id, () => posterOf(capabilities, project)));
     // Each view that its theme leaves on: the same app page at its path.
     const on = viewsOf(project.page);
     for (const view of VIEWS) {

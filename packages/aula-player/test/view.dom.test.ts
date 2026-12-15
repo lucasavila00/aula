@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test } from "vitest";
 
-import type { Subtitle } from "aula-voice";
+import { type CaptionBlock, captionAt } from "aula-engine";
 import { library, series as seriesOf, seriesListing, video } from "./fixtures/listing.ts";
 import { openPage, shown, type TestPage } from "./fixtures/page.ts";
 import type { Wait } from "../src/playback.ts";
@@ -284,45 +284,51 @@ test("new starts and a new length keep the buttons of the chapters: the focused 
   expect(document.activeElement).toBe(row);
 });
 
+/** The time of video second `seconds` (at a rate of 1000). */
+const videoTime = (seconds: number) => ({ sample: seconds * 1000, seconds });
+
+/** A caption block from `start` to `end` with `lines`, and the start of each word. */
+const block = (start: number, end: number, lines: string[], starts: number[]): CaptionBlock => {
+  const words = lines.join(" ").split(" ");
+  return {
+    start: videoTime(start),
+    end: videoTime(end),
+    from: start * 60,
+    to: end * 60,
+    lines,
+    words: words.map((text, i) => ({ text, start: videoTime(starts[i] ?? start) })),
+  };
+};
+
 /** Three caption blocks in video seconds, with the start of each word. */
-const BLOCKS: Subtitle[] = [
-  {
-    start: 0,
-    end: 1.5,
-    text: "The title.",
-    words: [
-      { text: "The", start: 0 },
-      { text: "title.", start: 0.5 },
-    ],
-  },
-  {
-    start: 2,
-    end: 4,
-    text: "First line\nsecond line.",
-    words: [
-      { text: "First", start: 2 },
-      { text: "line", start: 2.5 },
-      { text: "second", start: 3 },
-      { text: "line.", start: 3.5 },
-    ],
-  },
-  { start: 64, end: 66, text: "Later.", words: [{ text: "Later.", start: 64 }] },
+const BLOCKS: CaptionBlock[] = [
+  block(0, 1.5, ["The title."], [0, 0.5]),
+  block(2, 4, ["First line", "second line."], [2, 2.5, 3, 3.5]),
+  block(64, 66, ["Later."], [64]),
 ];
 
 /** The text of each element with `aria-current="true"` in `root`. */
 const marked = (root: ParentNode, selector: string): string[] =>
   [...root.querySelectorAll(`${selector}[aria-current="true"]`)].map((element) => element.textContent);
 
-/** A drawn chapter of the transcript that starts at `start`, with `blocks`, and their text. */
-const timed = (title: string, start: number, blocks: Subtitle[]): Transcribed => ({
+/** A drawn chapter of the transcript that starts at `start`, with `blocks`. */
+const timed = (title: string, start: number, blocks: CaptionBlock[]): Transcribed => ({
   title,
   start,
-  texts: blocks.map((b) => ({ text: b.text, words: b.words.map((w) => w.text) })),
   blocks,
+  timed: true,
 });
 
 /** The transcript of two drawn chapters: the first two blocks, then the last one. */
 const TRANSCRIPT: Transcribed[] = [timed("Title", 0, BLOCKS.slice(0, 2)), timed("Six", 60, BLOCKS.slice(2))];
+
+/** The moment at `now` of a video of 70 s, with the caption there as the player finds it
+ * (`captionAt`) in the drawn chapters of `transcript`. */
+const playing = (now: number, transcript: readonly Transcribed[]): Moment => {
+  const chapter = transcript.findIndex((c) => c.timed && captionAt(c.blocks, now) != null);
+  const at = chapter < 0 ? null : captionAt(transcript[chapter]?.blocks ?? [], now);
+  return moment({ now, duration: 70, caption: at && { chapter, ...at } });
+};
 
 test("the transcript is text: for each drawn chapter its title as a heading, then a paragraph for each caption block that starts with its time; the block at the position is the current one", () => {
   shown(() => {
@@ -343,21 +349,21 @@ test("the transcript is text: for each drawn chapter its title as a heading, the
   // The words are text, not buttons: the time is the one button of a block.
   expect(text.querySelectorAll("button")).toHaveLength(3);
   shown(() => {
-    page.render(moment({ now: 3, duration: 70 }));
+    page.render(playing(3, TRANSCRIPT));
   });
   expect(marked(text, "p")).toEqual(["0:02First line second line."]);
   // Between two blocks no caption shows, and no block is current.
   shown(() => {
-    page.render(moment({ now: 1.8, duration: 70 }));
+    page.render(playing(1.8, TRANSCRIPT));
   });
   expect(marked(text, "p")).toEqual([]);
   shown(() => {
-    page.render(moment({ now: 65, duration: 70 }));
+    page.render(playing(65, TRANSCRIPT));
   });
   expect(marked(text, "p")).toEqual(["1:04Later."]);
   // The same chapters again keep their text and the current block.
   shown(() => {
-    page.transcript(TRANSCRIPT.map((c) => ({ ...c, blocks: c.blocks?.map((b) => ({ ...b, words: [...b.words] })) })));
+    page.transcript(TRANSCRIPT.map((c) => ({ ...c, blocks: c.blocks.map((b) => ({ ...b, words: [...b.words] })) })));
   });
   expect(marked(text, "p")).toEqual(["1:04Later."]);
   shown(() => {
@@ -374,25 +380,25 @@ test("the transcript marks the word at the position: the last one that starts at
   });
   const text = transcriptText();
   shown(() => {
-    page.render(moment({ now: 2, duration: 70 }));
+    page.render(playing(2, TRANSCRIPT));
   });
   expect(marked(text, ".word")).toEqual(["First"]);
   shown(() => {
-    page.render(moment({ now: 3.2, duration: 70 }));
+    page.render(playing(3.2, TRANSCRIPT));
   });
   expect(marked(text, ".word")).toEqual(["second"]);
   shown(() => {
-    page.render(moment({ now: 3.9, duration: 70 }));
+    page.render(playing(3.9, TRANSCRIPT));
   });
   expect(marked(text, ".word")).toEqual(["line."]);
   // The next block: only its word is marked.
   shown(() => {
-    page.render(moment({ now: 0.7, duration: 70 }));
+    page.render(playing(0.7, TRANSCRIPT));
   });
   expect(marked(text, ".word")).toEqual(["title."]);
   // Between two blocks no word is marked.
   shown(() => {
-    page.render(moment({ now: 1.8, duration: 70 }));
+    page.render(playing(1.8, TRANSCRIPT));
   });
   expect(marked(text, ".word")).toEqual([]);
   const words = [...text.querySelectorAll<HTMLElement>(".word")];
@@ -426,7 +432,7 @@ test("a new chapter keeps the rows of the drawn chapters: the focused button kee
   });
   const text = transcriptText();
   shown(() => {
-    page.render(moment({ now: 65, duration: 70 }));
+    page.render(playing(65, [six]));
   });
   const button = text.querySelector<HTMLElement>("button.at");
   shown(() => {
@@ -441,28 +447,28 @@ test("a new chapter keeps the rows of the drawn chapters: the focused button kee
   expect([...text.querySelectorAll("h3")].map((heading) => heading.textContent)).toEqual(["Title", "Six"]);
   expect(text.querySelectorAll("button.at")[2]).toBe(button);
   shown(() => {
-    page.render(moment({ now: 3.2, duration: 70 }));
+    page.render(playing(3.2, TRANSCRIPT));
   });
   expect(marked(text, "p")).toEqual(["0:02First line second line."]);
   expect(marked(text, ".word")).toEqual(["second"]);
   shown(() => {
-    page.render(moment({ now: 65, duration: 70 }));
+    page.render(playing(65, TRANSCRIPT));
   });
   expect(marked(text, ".word")).toEqual(["Later."]);
 });
 
 /** `b` one second later. */
-const later = (b: Subtitle): Subtitle => ({
+const later = (b: CaptionBlock): CaptionBlock => ({
   ...b,
-  start: b.start + 1,
-  end: b.end + 1,
-  words: b.words.map((w) => ({ ...w, start: w.start + 1 })),
+  start: videoTime(b.start.seconds + 1),
+  end: videoTime(b.end.seconds + 1),
+  words: b.words.map((w) => ({ ...w, start: videoTime((w.start?.seconds ?? 0) + 1) })),
 });
 
 test("a chapter with no times shows its text in grey rows with no time, no marks and no control; its times come into the same rows", () => {
   const clicked: number[] = [];
   page.onChapter = (start) => clicked.push(start);
-  const untimed = TRANSCRIPT.map((c) => ({ ...c, blocks: null }));
+  const untimed = TRANSCRIPT.map((c) => ({ ...c, timed: false }));
   shown(() => {
     page.transcript(untimed);
   });
@@ -483,7 +489,7 @@ test("a chapter with no times shows its text in grey rows with no time, no marks
     "untimed no time | Later.",
   ]);
   shown(() => {
-    page.render(moment({ now: 3.2, duration: 70 }));
+    page.render(moment({ now: 3.2, duration: 70, caption: null }));
   });
   expect(marked(text, "p")).toEqual([]);
   expect(marked(text, ".word")).toEqual([]);
@@ -508,7 +514,7 @@ test("a chapter with no times shows its text in grey rows with no time, no marks
   expect([...text.querySelectorAll(".word")].every((word, i) => word === words[i])).toBe(true);
   expect(lines()).toEqual(["# Title", "0:00 | The title.", "0:02 | First line second line.", "# Six", "1:04 | Later."]);
   shown(() => {
-    page.render(moment({ now: 3.2, duration: 70 }));
+    page.render(playing(3.2, TRANSCRIPT));
   });
   expect(marked(text, ".word")).toEqual(["second"]);
   // New times of the same text: the same rows, and the focused button keeps the focus.
@@ -520,61 +526,31 @@ test("a chapter with no times shows its text in grey rows with no time, no marks
   const [title, six] = TRANSCRIPT;
   if (!title || !six) throw new Error("view.dom.test: the transcript has two chapters");
   shown(() => {
-    page.transcript([{ ...title, blocks: title.blocks?.map(later) }, six]);
+    page.transcript([{ ...title, blocks: title.blocks.map(later) }, six]);
   });
   expect(document.activeElement).toBe(button);
   expect(rows().every((row, i) => row === before[i])).toBe(true);
   expect(lines()[2]).toBe("0:03 | First line second line.");
   // The build drops the drawing: the rows stay, grey again.
   shown(() => {
-    page.transcript([title, { ...six, blocks: null }]);
+    page.transcript([title, { ...six, timed: false }]);
   });
   expect(rows().every((row, i) => row === before[i])).toBe(true);
   expect(lines().at(-1)).toBe("untimed no time | Later.");
   expect(clicked).toEqual([]);
 });
 
-/** A click on the item `id` of the settings menu. */
-const pick = (id: string): void => document.querySelector<HTMLElement>(`[data-item="${id}"]`)?.click();
-
 /** A moment at `now` of a video of 70 s whose caption is the second block. */
-const secondBlockAt = (now: number): Moment => moment({ now, duration: 70, caption: BLOCKS[1]?.text });
 
-test("the captions on the video: plain text by default; with the Highlight spoken word setting on, a span for each word, and the word at the position marked", () => {
+test("the live region of the caption says the text of the caption block, with its line break", () => {
   shown(() => {
     page.transcript(TRANSCRIPT);
   });
-  const line = page.captionLine;
-  const at = secondBlockAt;
   shown(() => {
-    page.render(at(2.6));
+    page.render(playing(2.6, TRANSCRIPT));
   });
-  expect(line.textContent).toBe("First line\nsecond line.");
-  expect(line.querySelectorAll(".word")).toHaveLength(0);
-  pick("words:on");
-  shown(() => {
-    page.render(at(2.6));
-  });
-  expect([...line.querySelectorAll(".word")].map((word) => word.textContent)).toEqual([
-    "First",
-    "line",
-    "second",
-    "line.",
-  ]);
-  // The line keeps its line break.
-  expect(line.textContent).toBe("First line\nsecond line.");
-  expect(marked(line, ".word")).toEqual(["line"]);
-  shown(() => {
-    page.render(at(3.6));
-  });
-  expect(marked(line, ".word")).toEqual(["line."]);
-  // The video's value (off): the plain text, with no spans.
-  pick("reset:words");
-  shown(() => {
-    page.render(at(3.6));
-  });
-  expect(line.querySelectorAll(".word")).toHaveLength(0);
-  expect(line.textContent).toBe("First line\nsecond line.");
+  expect(page.captionText.textContent).toBe("First line\nsecond line.");
+  expect(page.captionText.querySelectorAll(".word")).toHaveLength(0);
 });
 
 test("a clip of a video with a notice (#1319) stops above the notice band: its picture is in a box of 95% of the height of the picture", () => {
@@ -621,7 +597,7 @@ test("clear empties the stage, the chapters and the indicator of the video befor
   shown(() => {
     page.clear();
   });
-  expect([...page.stage.children]).toEqual([page.canvas, page.captionLine, page.waits]);
+  expect([...page.stage.children]).toEqual([page.canvas, page.captionText, page.waits]);
   expect(page.canvas.hidden).toBe(true);
   expect(page.canvas.hasAttribute("data-index")).toBe(false);
   expect(chapterList().children).toHaveLength(0);

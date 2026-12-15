@@ -43,7 +43,7 @@ const VIDEO = "Bank Funding and Solvency";
 function gatedNarrator(): void {
   window.aulaNarrator = (port) => {
     port.addEventListener("message", ({ data: { id, words } }: MessageEvent<{ id: number; words: string[] }>) => {
-      const times = words.map((text, i) => ({ text, start: i * 0.3, end: i * 0.3 + 0.25 }));
+      const times = words.map((_, i) => Math.round(24_000 * 0.3 * i));
       const samples = Math.round(24_000 * 0.3 * Math.max(1, words.length));
       void window.speechGate().then(() => {
         const sound = new Float32Array(samples);

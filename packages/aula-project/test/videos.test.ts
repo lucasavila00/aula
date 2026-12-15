@@ -1,5 +1,14 @@
 import { Capabilities } from "@beff/diy";
-import { type Either, type ScriptCue, type Diagnostic, estimateNarration, type PlayedEmbed, music } from "aula-engine";
+import {
+  type ChapterClip,
+  type Diagnostic,
+  type DrawnTimeline,
+  type Either,
+  estimateNarration,
+  music,
+  type Narration,
+  type ScriptCue,
+} from "aula-engine";
 import { MUSIC_LIBRARY } from "aula-music";
 import { describe, expect, test } from "vitest";
 
@@ -79,7 +88,35 @@ const CLOCK: Readonly<Record<string, number>> = {
 const clockOf = (words: readonly string[], rate: number, clocks: Readonly<Record<string, number>>) => ({
   samples: ((clocks[words.join(" ")] ?? 10) * rate) / 10,
   sampleRate: rate,
-  words: words.map((text, i) => ({ text, start: i / 10, end: (i + 1) / 10 })),
+  words: words.map((_, i) => (i * rate) / 10),
+});
+
+/** The timeline of a chapter drawn on `narration`, as the engine makes it, with a wait of `wait`
+ * samples at its start (before its first cue) and the clips `clips`: the fake drawing of the
+ * tests. */
+const drawnTimeline = (narration: Narration, wait: number, clips: ChapterClip[]): DrawnTimeline => ({
+  sampleRate: narration.sampleRate,
+  samples: narration.endFrame + wait,
+  frames: 0,
+  narration: {
+    ...narration,
+    endFrame: narration.endFrame + wait,
+    cues: narration.cues.map((c) => ({
+      ...c,
+      startFrame: c.startFrame + wait,
+      speechStartFrame: c.speechStartFrame + wait,
+      endFrame: c.endFrame + wait,
+      words: c.words.map((w) => ({ ...w, startFrame: w.startFrame + wait })),
+      sentences: c.sentences.map((x) => ({ ...x, startFrame: x.startFrame + wait })),
+    })),
+  },
+  cues: narration.cues.map((c) => {
+    const samples = c.endFrame - c.speechStartFrame;
+    const at = c.speechStartFrame + wait;
+    return { at, samples, pieces: [{ from: 0, at, samples }] };
+  }),
+  clips,
+  moves: new Uint32Array(),
 });
 
 /** A build over two fake projects ("demo", and "other" in the section "Extras") and a fake
@@ -165,16 +202,30 @@ function setup(options: {
       if (options.wait == null || index !== 0)
         return {
           _tag: "Right",
-          right: { scene, frames: 0, moves: [], narration, waits: [], embeds: [], background: "#000000", warnings: [] },
+          right: { scene, timeline: drawnTimeline(narration, 0, []), background: "#000000", warnings: [] },
         };
       const warning: Diagnostic = { ...broke(index), severity: "warning", message: "the narration waits" };
-      const embeds: PlayedEmbed[] = [
-        { path: "01-demo/clips/a.mp4", image: "01-demo/clips/a.png", kind: "sound", start: 0, frames: 120 },
+      // A sound clip of 120 frames (2 s) in the wait.
+      const clips: ChapterClip[] = [
+        {
+          path: "01-demo/clips/a.mp4",
+          image: "01-demo/clips/a.png",
+          kind: "sound",
+          at: 0,
+          samples: 2 * narration.sampleRate,
+          frame: 0,
+          frames: 120,
+          seconds: 2,
+        },
       ];
-      const waits = [{ sample: 0, samples: options.wait }];
       return {
         _tag: "Right",
-        right: { scene, frames: 0, moves: [], narration, waits, embeds, background: "#000000", warnings: [warning] },
+        right: {
+          scene,
+          timeline: drawnTimeline(narration, options.wait, clips),
+          background: "#000000",
+          warnings: [warning],
+        },
       };
     },
   });
@@ -307,14 +358,26 @@ const settle = async (): Promise<void> => {
   for (let i = 0; i < 500; i++) await Promise.resolve();
 };
 
-/** The places of the cues of chapter `index` of `state`: [at, length]. */
-const places = (state: BuildState, index: number): [number, number][] =>
-  state.chapters[index]?.cues.map((c) => [c.at, c.length]) ?? [];
+/** The places of the cues of drawn chapter `index` of `state` in the video timeline: [at, length],
+ * in samples from the start of the chapter. */
+const places = (state: BuildState, index: number): [number, number][] => {
+  const chapter = state.video.chapters[index];
+  if (!state.chapters[index] || !chapter) return [];
+  return chapter.cues.map((c) => [c.start.sample - chapter.start.sample, c.end.sample - c.start.sample]);
+};
+
+/** The samples of chapter `index` of `state`, with its waits. */
+const lengthOf = (state: BuildState, index: number): number => {
+  const chapter = state.video.chapters[index];
+  return chapter ? chapter.end.sample - chapter.start.sample : NaN;
+};
 
 /** A sample of 0.1 in the engine's mix: at the gain of the mix. */
 const mixed = (): number => {
-  using mixer = music.ChapterMix.silent(1, 24_000);
-  return mixer.mix([{ at: 0, samples: new Float32Array([0.1]) }], 1)[0] ?? 0;
+  const one = { text: "", startFrame: 0, speechStartFrame: 0, endFrame: 1, words: [], sentences: [] };
+  const timeline = drawnTimeline({ sampleRate: 24_000, endFrame: 1, cues: [one] }, 0, []);
+  using mixer = music.ChapterMix.silent(timeline, 24_000);
+  return mixer.mix([Float32Array.of(0.1)], 1)[0] ?? 0;
 };
 
 /** For each cue of chapter `index` of `state`: true when its place in the audio of the chapter
@@ -325,11 +388,11 @@ const heard = (state: BuildState, index: number): boolean[] => {
   if (!chapter?.sound) return [];
   const { sound } = chapter;
   const speech = mixed();
-  return chapter.cues.map((one) => {
-    const part = sound.subarray(one.at, one.at + one.length);
+  return places(state, index).map(([at, length]) => {
+    const part = sound.subarray(at, at + length);
     if (part.every((x) => x === speech)) return true;
     if (part.every((x) => x === 0)) return false;
-    throw new Error(`cue at ${String(one.at)} is not its speech nor silence`);
+    throw new Error(`cue at ${String(at)} is not its speech nor silence`);
   });
 };
 
@@ -449,7 +512,9 @@ describe("the app's build", () => {
     watch("demo");
     await settle();
     const title = state("demo").chapters[0];
-    expect(title).toMatchObject({ rate: 10, length: 20, cues: [{ at: 0, length: 20, spoken: true, sentences: 1 }] });
+    expect(title).toMatchObject({ cues: [{ spoken: true, sentences: 1 }] });
+    expect(lengthOf(state("demo"), 0)).toBe(20);
+    expect(places(state("demo"), 0)).toEqual([[0, 20]]);
     expect(new TextDecoder().decode(title?.scene)).toBe("scene ");
     // Chapter 1 waits for the clock of its last cue.
     expect(state("demo").chapters[1]).toBeUndefined();
@@ -581,7 +646,7 @@ describe("the app's build", () => {
     expect(asked).toEqual(["A three."]);
     expect(after.chapters.map((c, i) => c === before[i])).toEqual([true, false, true, true]);
     // The audio of the chapter is mixed again: the speech of the new cue is at its place.
-    expect(after.chapters[1]?.cues.map((c) => [c.at, c.length])).toEqual([
+    expect(places(after, 1)).toEqual([
       [0, 10],
       [10, 20],
       [30, 10],
@@ -818,7 +883,7 @@ describe("the app's build", () => {
     after.chapters.forEach((chapter, i) => {
       if (!chapter?.sound) return;
       // 2 seconds more than the chapter, for the crossfade, except in the last one.
-      expect(chapter.sound.length).toBe(chapter.length + (i === count - 1 ? 0 : 2 * rate));
+      expect(chapter.sound.length).toBe(lengthOf(after, i) + (i === count - 1 ? 0 : 2 * rate));
       // Music in the pauses: the audio is not only the speech.
       expect(chapter.sound.some((x) => x !== 0 && x !== Math.fround(0.1))).toBe(true);
     });
@@ -867,10 +932,10 @@ describe("the app's build", () => {
     await Promise.all([built.idle(), settle()]);
     expect(state("demo").stems).toBeNull();
     expect(events.filter((e) => e.startsWith("music"))).toEqual([]);
-    for (const chapter of state("demo").chapters) {
-      if (!chapter) continue;
-      expect(chapter.sound?.length).toBe(chapter.length);
-    }
+    state("demo").chapters.forEach((chapter, i) => {
+      if (!chapter) return;
+      expect(chapter.sound?.length).toBe(lengthOf(state("demo"), i));
+    });
   });
 
   test("an empty list is a build error for any chosen name", async () => {
@@ -1100,7 +1165,7 @@ function clocksOf(script: ScriptCue[][]): Record<string, number> {
 /** The seconds after video second `at` that play at once in the player: the ready rule of the
  * seek bar (`readyParts`) on the state that the page gets. */
 const readyAt = (state: BuildState, at: number): number =>
-  readyEnd(readyParts(state.timeline, state.chapters, state.duration, false), at) - at;
+  readyEnd(readyParts(state.video, state.chapters, false), at) - at;
 
 /** The chapter of a cue text of `longVideo`. */
 const chapterOf = (text: string): number => Number(/^C(\d+) /.exec(text)?.[1] ?? NaN);
@@ -1513,18 +1578,17 @@ test("a narration wait of a drawing moves the cue after it, makes the chapter lo
   const { watch, state } = setup({ wait: 30 });
   watch("demo");
   await settle();
-  const title = state("demo").chapters[0];
-  expect(title?.length).toBe(50);
-  expect(title?.cues.map((c) => [c.at, c.length])).toEqual([[30, 20]]);
+  expect(lengthOf(state("demo"), 0)).toBe(50);
+  expect(places(state("demo"), 0)).toEqual([[30, 20]]);
   expect(state("demo").timeline[1]?.start).toBe(5);
-  expect(title?.embeds).toEqual([
+  expect(state("demo").chapters[0]?.background).toBe("#000000");
+  expect(state("demo").video.chapters[0]?.clips).toEqual([
     {
       path: "01-demo/clips/a.mp4",
       image: "01-demo/clips/a.png",
       kind: "sound",
-      background: "#000000",
-      at: 0,
-      seconds: 2,
+      start: { sample: 0, seconds: 0 },
+      end: { sample: 20, seconds: 2 },
     },
   ]);
   expect(state("demo").warnings.map((d) => d.message)).toEqual(["the narration waits"]);

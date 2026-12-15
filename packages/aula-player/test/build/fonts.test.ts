@@ -83,7 +83,7 @@ const clock = (words: readonly string[]): Timing => ({
   samples: words.length * RATE * 0.25,
   sampleRate: RATE,
   sentences: null,
-  words: words.map((text, i) => ({ text, start: i * 0.25, end: (i + 1) * 0.25 })),
+  words: words.map((_, i) => i * RATE * 0.25),
 });
 
 /** A narrator on `port` that gives a silent speech on `clock` for each cue. */

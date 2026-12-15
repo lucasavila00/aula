@@ -176,7 +176,7 @@ const signed = (x: number): string => `${x >= 0 ? "+" : ""}${x.toFixed(2)}`;
  * (the share `noticeShare` of the height), at the size and rate of `format` (the default
  * format, `VIDEO`). The file has `notice`, the notice of the video, in its `comment`
  * and `copyright` tags. Checks that the video is as long as the narration (`seconds`), within
- * one frame at the rate of `format`. */
+ * one frame at the rate of `format`. With `track` false, the file has no subtitle track. */
 export async function assemble(
   capabilities: Capabilities<FsCapability | LogCapability | SpawnCapability>,
   options: {
@@ -192,6 +192,7 @@ export async function assemble(
     notice?: string | undefined | null;
     noticeShare?: number | null | undefined;
     format?: VideoFormat | null | undefined;
+    track: boolean;
   },
 ): Promise<void> {
   const format = options.format ?? VIDEO;
@@ -209,16 +210,18 @@ export async function assemble(
     placed.length === 0
       ? ["-c:v", "copy"]
       : ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p"];
-  const subtitles = [
-    "-map",
-    "2:s:0",
-    "-c:s",
-    "mov_text",
-    "-metadata:s:s:0",
-    `language=${options.language}`,
-    "-disposition:s:0",
-    "default",
-  ];
+  const subtitles = options.track
+    ? [
+        "-map",
+        "2:s:0",
+        "-c:s",
+        "mov_text",
+        "-metadata:s:s:0",
+        `language=${options.language}`,
+        "-disposition:s:0",
+        "default",
+      ]
+    : [];
   const codecs = [...video, ...AUDIO, "-movflags", "+faststart"];
   const tags =
     options.notice == null

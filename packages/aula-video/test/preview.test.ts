@@ -2,7 +2,7 @@
 
 import { expect, test } from "vitest";
 
-import { type ChapterText, FPS, type Narration } from "aula-engine";
+import { type ChapterText, type DrawnTimeline, FPS, type Narration } from "aula-engine";
 
 import { picturePages, posterChapter, posterFrame, type TileGroup } from "../src/preview.ts";
 
@@ -78,14 +78,23 @@ test("the poster is in the first chapter with no open move, else in the title ca
 });
 
 test("the poster frame is the last frame of a chapter, and the end of the heading cue in the title card (#1642)", () => {
-  // The frames of a cue count the samples of its sound: 1 s of sound at 24 kHz.
+  // 1 s of sound at 24 kHz: the heading cue ends at frame FPS of the engine's grid.
   const narration: Narration = {
     sampleRate: 24_000,
     endFrame: 48_000,
     cues: [{ text: "T.", startFrame: 0, speechStartFrame: 0, endFrame: 24_000, words: [], sentences: [] }],
   };
-  expect(posterFrame(1, narration, 100)).toBe(99);
-  expect(posterFrame(0, narration, 100)).toBe(FPS);
-  expect(posterFrame(0, narration, 10)).toBe(9);
-  expect(posterFrame(1, narration, 0)).toBe(0);
+  const timeline = (frames: number): DrawnTimeline => ({
+    sampleRate: 24_000,
+    samples: 48_000,
+    frames,
+    narration,
+    cues: [],
+    clips: [],
+    moves: new Uint32Array(),
+  });
+  expect(posterFrame(1, timeline(100))).toBe(99);
+  expect(posterFrame(0, timeline(100))).toBe(FPS);
+  expect(posterFrame(0, timeline(10))).toBe(9);
+  expect(posterFrame(1, timeline(0))).toBe(0);
 });

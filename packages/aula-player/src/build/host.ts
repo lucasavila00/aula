@@ -231,7 +231,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       estimateNarration(script.right.script[chapter + 1] ?? [], project.language),
     );
     if (drawn._tag === "Left") return null;
-    const { scene, narration, frames, moves } = drawn.right;
+    const { scene, timeline } = drawn.right;
+    const { narration, frames } = timeline;
+    const moves = [...timeline.moves];
     // A paragraph past the narrated ones (no `say` item) shows the still of the last narrated one.
     const byCue = paragraphStillFrames(narration, text, frames, moves).map((still) => still.frame);
     return {
@@ -254,7 +256,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     await project.readChapter?.(chapter);
     const drawn = project.render(chapter, estimateNarration(script.right.script[chapter] ?? [], project.language));
     if (drawn._tag === "Left") return null;
-    const { scene, narration, frames, moves } = drawn.right;
+    const { scene, timeline } = drawn.right;
+    const { narration, frames } = timeline;
+    const moves = [...timeline.moves];
     const cardFrame = (end: number): number => Math.min(Math.max(Math.floor(0.6 * end), 0), Math.max(frames - 1, 0));
     if (chapter === 0) {
       return { scene, cardFrame: cardFrame(frames), frames: [], windows: [], alts: [], embeds: [], texts: [] };
@@ -320,15 +324,16 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     const texts = {
       building: state.building,
       place: state.place,
+      video: state.video,
       timeline: state.timeline,
       duration: state.duration,
+      soundStarts: state.soundStarts,
       errors: shown(state.errors),
       stems: state.stems,
       voice: state.voice,
       speed: state.speed,
       theme: state.theme,
       speeches: state.speeches,
-      texts: state.texts,
       paragraphs: state.paragraphs,
       pace: state.pace,
     };

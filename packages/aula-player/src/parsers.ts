@@ -14,21 +14,15 @@ import parse from "../generated/parser.js";
  * (src/settings.ts). */
 export type NarratorSetting = { _tag: "recommended" } | { _tag: "picked"; narrator: string };
 
-/** The size of the captions: a value of the captions of a theme. */
-export type CaptionSize = Captions["size"];
-
-/** The kept captions: shown or not, and their size. */
+/** The kept captions: shown or not, and their size (a value of the captions of a theme). */
 export interface KeptCaptions {
   on: Captions["on"];
-  size: CaptionSize;
+  size: Captions["size"];
 }
 
-/** The colours of the captions (#1159): a preset of the colour of the text and of the box. */
-export type CaptionColors = Captions["colors"];
-
-/** The kept colours of the captions. */
+/** The kept colours of the captions (#1159): a preset of the colour of the text and of the box. */
 export interface KeptCaptionColors {
-  colors: CaptionColors;
+  colors: Captions["colors"];
 }
 
 /** The kept mark of the spoken word in the captions on the video (#1198): on or off. */

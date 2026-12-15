@@ -13,13 +13,12 @@
 // 1. The speech of each cue. The build keeps its samples and its clock.
 // 2. The drawing, when every cue of the chapter has its clock. It makes the narration of the
 //    chapter from the clocks (`timeChapter`) and draws the chapter on it. The drawing gives the
-//    scene, the waits (a move that is longer than its `say`) and the warnings, and the place of
-//    each cue sound in the chapter (`placeCues`). The sound of each cue goes in at its place, with
-//    the waits inside it (`cueSamples`).
+//    scene, the warnings, and the timeline of the chapter (`DrawnTimeline`): its length with
+//    every wait, the place of each cue sound (its pieces between the waits) and of each clip.
 //
 // The audio of a chapter is one buffer, mixed by the engine (`chapterMixer` of
-// aula-voice, the mixer of `aula export` too): the music of the chapter and the sound
-// of each spoken cue at its place. After the build draws a chapter, it makes its mixer (`scored`):
+// aula-music, the mixer of `aula export` too): the music of the chapter and the speech
+// of each spoken cue, which the engine places by the pieces of its cue. After the build draws a chapter, it makes its mixer (`scored`):
 // the mixer keeps the music, which needs only the timeline. Its first mix resamples the whole
 // chapter at the rate of the player, so it goes in steps of `MIX_STEP` seconds, and the worker
 // takes the messages of the page between two steps. Each time a cue of the chapter is spoken,
@@ -73,8 +72,9 @@
 //
 // The build does not measure the chapters outside the window: a chapter has the length of the
 // engine's estimate from the text (`estimateNarration`) until it is drawn. A drawn chapter keeps
-// its exact length, even after its drawing is dropped. The build adds the lengths of the chapters
-// as whole samples, and divides by the rate one time for each start.
+// its timeline, even after its drawing is dropped. The engine makes the video timeline from them
+// with `videoTimeline` (the start and the end of each chapter, cue and clip), and the build
+// publishes it as `BuildState.video`.
 //
 // A seek does not wait for a speech in progress that it made useless: the loop goes on at once
 // (the drawing of the new chapter runs while the narrator ends that speech), and the build keeps
@@ -92,39 +92,27 @@ import type { Capabilities, Capability } from "@beff/diy";
 import {
   type Either,
   fault,
-  FPS,
+  engine,
   error,
   type Diagnostic,
+  type DrawnTimeline,
   estimateNarration,
   type Narration,
   type ScriptCue,
-  type MixSound,
+  soundStart,
+  videoTimeline,
 } from "aula-engine";
 import { DEFAULT_VOICE, type NarrationLanguage, type ResolvedMusic, type Track, type Voice } from "@beff/aula";
 import {
-  type ChapterTimeline,
   type ChapterMixer,
   chapterMixer,
-  chapterTimeline,
   loadMusicBed,
   type LoadedBed,
   MUSIC_MIX,
   type MusicMix,
   pickBed,
 } from "aula-music";
-import {
-  type CuePlace,
-  type CaptionText,
-  captionTexts,
-  cueSamples,
-  delayNarration,
-  placeCues,
-  type Speech,
-  subtitlesOf,
-  timeChapter,
-  type Timing,
-  voiceKey,
-} from "aula-voice";
+import { type Speech, timeChapter, type Timing, voiceKey } from "aula-voice";
 
 import { building, errorsOf, type Facts, IDLE, type Loop, type LoopEvent, next } from "./build-loop.ts";
 
@@ -139,6 +127,7 @@ import {
   type Listing,
   type MusicCapability,
   type Place,
+  type PlayedVideo,
   type PlayerTheme,
   type Tuning,
   type VoiceCapability,
@@ -252,17 +241,14 @@ interface Kept {
   timing: Timing;
   /** Its speech. The build keeps it for the open video and voice, also outside the kept part. */
   speech: Speech;
-  /** Its sound at each place where it was published, by the waits inside it (as JSON): so a new
-   * drawing with the same place gives the same samples. */
-  sounds: Map<string, Float32Array<ArrayBuffer>>;
 }
 
 /** One drawing of a chapter. */
 interface Drawing {
-  /** Hash of what it was made from: the keys of its cues, the narration, the scene, the waits,
-   * the embeds, the background and the music. */
+  /** Hash of what it was made from: the keys of its cues, the timeline, the scene, the background
+   * and the music. */
   made: string;
-  /** What its audio is made from: the keys of its cues, the narration, the waits, the clips, the
+  /** What its audio is made from: the keys of its cues, the timeline but its picture frames, the
    * music and its place in the video. A new drawing with the same audio (a new picture alone)
    * keeps the mixer and the audio. */
   heard: string;
@@ -270,9 +256,8 @@ interface Drawing {
   keys: string[];
   /** The sentences of each cue (at least 1). */
   sentences: number[];
-  places: CuePlace[];
-  /** What the music of the chapter is made from. */
-  timeline: ChapterTimeline;
+  /** The timeline of the chapter: the mixer places the speeches and the music by it. */
+  timeline: DrawnTimeline;
   /** The mixer of the chapter, in the engine: none while the stems of the music load, and none
    * when it is stale. */
   mixer?: ChapterMixer | undefined | null;
@@ -358,14 +343,14 @@ class Build {
   script: ScriptCue[][] = [];
   /** The engine's estimate of each chapter, from its text. */
   estimates: Narration[] = [];
-  /** The caption blocks of each chapter, from its text (`BuildState.texts`). */
-  texts: CaptionText[][] = [];
   /** The text of each paragraph of each chapter, by index, the title card first with none
    * (`BuildState.paragraphs`, #1283). */
   paragraphs: string[][] = [];
-  /** Known sample rate and chapter lengths (in samples) kept across drawing drops. */
-  knownRate: number | undefined | null = undefined;
-  lengths: (number | undefined | null)[] = [];
+  /** The timeline of each chapter that was drawn, kept across drawing drops: the video timeline
+   * reads it in place of the estimate. */
+  timelines: (DrawnTimeline | undefined | null)[] = [];
+  /** The video timeline of `timelines` and `estimates` (`played`): null after a change of them. */
+  timed: PlayedVideo | null | undefined = null;
   /** Timing warnings recorded per chapter in the latest project load. */
   warnings: Diagnostic[][] = [];
   /** The published drawing of each chapter (only the chapters of the kept part have one). */
@@ -464,51 +449,57 @@ class Build {
     this.watcher?.changed(this.state());
   }
 
-  /** The chapter of the position, and the position in seconds of the build's timeline. */
-  position(starts: readonly number[]): { chapter: number; at: number } {
-    const chapter = Math.min(Math.max(this.place.chapter, 0), Math.max(0, this.script.length - 1));
-    const start = starts[chapter] ?? 0;
-    const length = Math.max(0, (starts[chapter + 1] ?? start) - start);
-    return { chapter, at: start + Math.min(Math.max(this.place.seconds, 0), length) };
+  /** The video timeline (`videoTimeline` of the engine) of the drawn chapters and of the estimates
+   * of the others, with no frames of the scenes: the build and the player read no frame. Before
+   * the script loads it has no chapters, and the engine may not be loaded yet. */
+  played(): PlayedVideo {
+    if (this.estimates.length === 0) return { sampleRate: 1, end: { sample: 0, seconds: 0 }, chapters: [] };
+    if (this.timed == null) {
+      const { sampleRate, end, chapters } = videoTimeline(
+        this.estimates.map((estimate, index) => {
+          const timeline = this.timelines[index];
+          return timeline ? { tag: "drawn", val: timeline } : { tag: "estimate", val: estimate };
+        }),
+        engine.fps(),
+      );
+      this.timed = {
+        sampleRate,
+        end,
+        chapters: chapters.map(({ frames: _frames, ...chapter }) => chapter),
+      };
+    }
+    return this.timed;
   }
 
-  /** Each chapter as the window sees it (`WindowSpan`). */
-  spans(starts: readonly number[]): WindowSpan[] {
-    return this.script.map((_, index) => {
-      const start = starts[index] ?? 0;
-      const end = starts[index + 1] ?? start;
-      const drawing = this.drawings[index];
-      if (drawing && !drawing.stale) {
-        const { rate } = drawing.chapter;
-        const cues = drawing.chapter.cues.map((cue) => ({
-          start: start + cue.at / rate,
-          end: start + (cue.at + cue.length) / rate,
-        }));
-        return { start, end, cues };
-      }
-      const estimate = this.estimates[index];
-      const rate = estimate?.sampleRate ?? 1;
-      const cues = (estimate?.cues ?? []).map((cue) => ({
-        start: start + cue.startFrame / rate,
-        end: start + cue.endFrame / rate,
-      }));
-      return { start, end, cues };
-    });
+  /** The chapter of the position, and the position in seconds of the build's timeline. */
+  position(): { chapter: number; at: number } {
+    const chapter = Math.min(Math.max(this.place.chapter, 0), Math.max(0, this.script.length - 1));
+    const span = this.played().chapters[chapter];
+    if (!span) return { chapter, at: 0 };
+    const at = span.start.seconds + Math.max(this.place.seconds, 0);
+    return { chapter, at: Math.min(at, span.end.seconds) };
+  }
+
+  /** Each chapter as the window sees it (`WindowSpan`), from the video timeline. */
+  spans(): WindowSpan[] {
+    return this.played().chapters.map(({ start, end, cues }) => ({
+      start: start.seconds,
+      end: end.seconds,
+      cues: cues.map((cue) => ({ start: cue.start.seconds, end: cue.end.seconds })),
+    }));
   }
 
   /** The chapters of the window (`windowChapters`). */
   window(): number[] {
-    const starts = this.seconds();
-    const { chapter, at } = this.position(starts);
-    return this.script.length === 0 ? [] : windowChapters(this.spans(starts), chapter, at);
+    const { chapter, at } = this.position();
+    return this.script.length === 0 ? [] : windowChapters(this.spans(), chapter, at);
   }
 
   /** The chapters of the kept part: the window, and each chapter with a part from `BEHIND_SECONDS`
    * before the position to `KEEP_SECONDS` after it. */
   keptPart(): Set<number> {
-    const starts = this.seconds();
-    const { chapter, at } = this.position(starts);
-    const spans = this.spans(starts);
+    const { chapter, at } = this.position();
+    const spans = this.spans();
     const kept = new Set(this.script.length === 0 ? [] : windowChapters(spans, chapter, at));
     spans.forEach((span, index) => {
       if (span.end > at - BEHIND_SECONDS && span.start < at + KEEP_SECONDS) kept.add(index);
@@ -525,53 +516,20 @@ class Build {
     );
   }
 
-  /** Drops the drawing of each chapter outside the kept part, and the sounds of its cues: the
-   * speeches and the clocks stay. Returns true when a drawing was dropped. */
+  /** Drops the drawing of each chapter outside the kept part: the speeches and the clocks stay.
+   * Returns true when a drawing was dropped. */
   prune(): boolean {
     const keep = this.keptPart();
-    const keys = this.keptKeys();
     let dropped = false;
-    this.script.forEach((cues, index) => {
+    this.script.forEach((_, index) => {
       if (keep.has(index)) return;
       if (this.drawings[index] != null) {
         this.drop(index);
         dropped = true;
       }
       this.drawn[index] = false;
-      for (const cue of cues) {
-        const key = keyOf(cue, this.voice, this.language());
-        const kept = this.kept.get(key);
-        if (!kept || keys.has(key)) continue;
-        kept.sounds.clear();
-      }
     });
     return dropped;
-  }
-
-  /** The rate of the timeline: the rate of the drawings, or of the estimate before the first
-   * drawing. */
-  rate(): number {
-    return this.knownRate ?? this.drawings.find((d) => d != null)?.chapter.rate ?? this.estimates[0]?.sampleRate ?? 1;
-  }
-
-  /** The start of each chapter and the end of the video, in samples at `rate`. */
-  samples(rate: number): number[] {
-    const ends = [0];
-    this.script.forEach((_, i) => {
-      const drawing = this.drawings[i];
-      const known = drawing?.chapter.length ?? this.lengths[i];
-      const estimate = this.estimates[i];
-      const length =
-        known != null ? known : estimate ? Math.round((estimate.endFrame * rate) / estimate.sampleRate) : 0;
-      ends.push((ends[i] ?? 0) + length);
-    });
-    return ends;
-  }
-
-  /** The start of each chapter and the end of the video, in seconds. */
-  seconds(): number[] {
-    const rate = this.rate();
-    return this.samples(rate).map((sample) => sample / rate);
   }
 
   /** True when cue `cue` has a speech, or one in progress. */
@@ -589,9 +547,8 @@ class Build {
    * end of its chapter, then the earlier cues of that chapter, then each cue of the next chapters
    * of the window, in order. */
   work(): [number, number][] {
-    const starts = this.seconds();
-    const { chapter, at } = this.position(starts);
-    const spans = this.spans(starts);
+    const { chapter, at } = this.position();
+    const spans = this.spans();
     const cues: [number, number][] = [];
     for (const index of this.script.length === 0 ? [] : windowChapters(spans, chapter, at)) {
       const all = (this.script[index] ?? []).map((_, cue): [number, number] => [index, cue]);
@@ -611,9 +568,8 @@ class Build {
    * at the speed, less the lead `FILL_SECONDS`. Each due is needed now while the player does not
    * play, and before the first speech of the voice (no measure). */
   dues(): Due[] {
-    const starts = this.seconds();
-    const { chapter, at } = this.position(starts);
-    const spans = this.spans(starts);
+    const { chapter, at } = this.position();
+    const spans = this.spans();
     const { spent, spoken } = this.totals;
     const measured = this.playing && spoken > 0;
     const rate = measured ? spent / spoken : 0;
@@ -669,19 +625,6 @@ class Build {
     return { step: this.next() != null, speaking: this.speaking.size > 0 };
   }
 
-  /** The sound of the cue `key` at `place`, or undefined when it is not spoken. */
-  sound(key: string, place: CuePlace): Float32Array<ArrayBuffer> | undefined | null {
-    const kept = this.kept.get(key);
-    if (!kept) return undefined;
-    const waits = JSON.stringify(place.waits);
-    let samples = kept.sounds.get(waits);
-    if (!samples) {
-      samples = cueSamples(kept.speech, place);
-      kept.sounds.set(waits, samples);
-    }
-    return samples;
-  }
-
   /** The narration of chapter `index` on the kept clocks of its cues. */
   narration(index: number): Narration {
     const cues = this.script[index] ?? [];
@@ -700,43 +643,32 @@ class Build {
     const narration = this.narration(index);
     const drawn = project.render(index, narration);
     if (drawn._tag === "Left") return drawn;
-    const { scene, waits, embeds, background, warnings } = drawn.right;
+    const { scene, timeline, background, warnings } = drawn.right;
     this.drawn[index] = true;
-    // Same delay rule as the engine's `Chapter::narration()` / export's `Drawn.narration`.
-    const delayed = delayNarration(narration, waits);
-    const length = delayed.endFrame;
-    this.knownRate = narration.sampleRate;
-    this.lengths[index] = length;
     this.warnings[index] = warnings;
-    const made = hashParts([JSON.stringify([keys, narration, waits, embeds, background, this.music()]), scene]);
+    // The picture frames and the moves change the picture alone, not the audio.
+    const { frames: _frames, moves: _moves, ...audible } = timeline;
+    const heardOf = JSON.stringify(audible);
+    if (JSON.stringify(this.timelines[index]) !== JSON.stringify(timeline)) {
+      this.timelines[index] = timeline;
+      this.timed = null;
+    }
+    const made = hashParts([JSON.stringify([keys, timeline, background, this.music()]), scene]);
     const published = this.drawings[index];
     if (published?.made === made && !published.stale) return { _tag: "Right", right: undefined };
-    const places = placeCues(narration, waits);
-    const timeline = chapterTimeline(narration, waits, embeds);
     const chapter: BuiltChapter = {
       scene,
-      rate: narration.sampleRate,
       soundRate: this.soundRate ?? 0,
-      length,
       cues: [],
       sound: undefined,
-      embeds: embeds.map(({ path, image, kind, start, frames }) => ({
-        // The paths are from the root of the workspace already (`resolveAsset`).
-        path,
-        ...(image == null ? {} : { image }),
-        kind,
-        background,
-        at: start,
-        seconds: frames / FPS,
-      })),
-      captions: subtitlesOf(delayed),
+      background,
       stale: false,
     };
     const count = this.script.length;
-    const heard = JSON.stringify([keys, narration, waits, timeline.clips, this.music(), index, count]);
+    const heard = JSON.stringify([keys, heardOf, this.music(), index, count]);
     const old = this.drawings[index];
     const sentences = (this.script[index] ?? []).map((cue) => Math.max(1, cue.sentences.length));
-    const drawing: Drawing = { made, heard, chapter, keys, sentences, places, timeline, stale: false };
+    const drawing: Drawing = { made, heard, chapter, keys, sentences, timeline, stale: false };
     if (old?.heard === heard && old.mixer) {
       drawing.mixer = old.mixer;
       drawing.chapter = { ...chapter, cues: old.chapter.cues, sound: old.chapter.sound };
@@ -755,28 +687,21 @@ class Build {
    * has a mixer. The same cues spoken: the same audio. A mixer with no sound (after a change of the
    * speed) waits for `scored`: it mixes the chapter in steps. */
   mixed(drawing: Drawing): Drawing {
-    const { cues, spoken } = this.spokenOf(drawing);
+    const { cues, speeches } = this.spokenOf(drawing);
     const old = drawing.chapter;
     if (old.sound && old.cues.length === cues.length && old.cues.every((cue, i) => cue.spoken === cues[i]?.spoken))
       return drawing;
     if (!old.sound && drawing.mixer) return drawing;
-    const sound = drawing.mixer?.mix(spoken, this.speed);
+    const sound = drawing.mixer?.mix(speeches, this.speed);
     return { ...drawing, chapter: { ...drawing.chapter, cues, sound, soundRate: this.soundRate ?? 0 } };
   }
 
-  /** The cues of `drawing` now, and the sounds of its spoken cues. */
-  spokenOf(drawing: Drawing): { cues: BuiltChapter["cues"]; spoken: MixSound[] } {
-    const sounds = drawing.places.map((place, i) => ({
-      at: place.at,
-      samples: this.sound(drawing.keys[i] ?? "", place),
-    }));
-    const cues = drawing.places.map((place, i) => ({
-      at: place.at,
-      length: place.length,
-      spoken: sounds[i]?.samples != null,
-      sentences: drawing.sentences[i] ?? 1,
-    }));
-    return { cues, spoken: sounds.flatMap(({ at, samples }) => (samples ? [{ at, samples }] : [])) };
+  /** The cues of `drawing` now, and the speech of each of its cues (undefined: not spoken): the
+   * mixer places each one by the pieces of its cue. */
+  spokenOf(drawing: Drawing): { cues: BuiltChapter["cues"]; speeches: Parameters<ChapterMixer["mix"]>[0][number][] } {
+    const speeches = drawing.keys.map((key) => this.kept.get(key)?.speech.samples);
+    const cues = speeches.map((speech, i) => ({ spoken: speech != null, sentences: drawing.sentences[i] ?? 1 }));
+    return { cues, speeches };
   }
 
   /** Gives each drawing with no sound its audio at the speed: a new drawing gets its mixer, with
@@ -816,9 +741,9 @@ class Build {
         const mixer =
           kept ??
           chapterMixer(bed._tag === "ready" ? bed.bed : null, drawing.timeline, index, this.script.length, rate);
-        const { cues, spoken } = this.spokenOf(drawing);
+        const { cues, speeches } = this.spokenOf(drawing);
         const speed = this.speed;
-        mixer.start(spoken, speed);
+        mixer.start(speeches, speed);
         for (;;) {
           const asked = left;
           const made = mixer.step(asked);
@@ -889,20 +814,23 @@ class Build {
   }
 
   state(): BuildState {
-    const starts = this.seconds();
-    const duration = starts.pop() ?? 0;
+    const video = this.played();
+    const { soundRate, speed } = this;
     return {
       building: building(this.loop) || this.mixing,
       place: { ...this.place },
-      timeline: this.script.map((_, i) => ({ title: this.titles[i] ?? "", start: starts[i] ?? 0 })),
-      duration,
+      video,
+      timeline: video.chapters.map(({ start }, i) => ({ title: this.titles[i] ?? "", start: start.seconds })),
+      duration: video.end.seconds,
+      soundStarts: video.chapters.map(({ start }) =>
+        soundRate == null ? 0 : soundStart(start.sample, video.sampleRate, soundRate, speed),
+      ),
       errors: this.musicError ? [...errorsOf(this.loop), this.musicError] : errorsOf(this.loop),
       stems: this.musicBed()._tag === "loading" ? { ...this.stems } : null,
       voice: this.voice,
       speed: this.speed,
       theme: this.theme,
       warnings: this.warnings.flat(),
-      texts: this.texts,
       paragraphs: this.paragraphs,
       chapters: this.drawings.map((drawing) => drawing?.chapter),
       speeches: this.script.map((cues, index) => {
@@ -1066,7 +994,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     build.titles = project.titles;
     build.script = script;
     build.estimates = script.map((cues) => estimateNarration(cues, project.language));
-    build.texts = script.map((cues) => captionTexts(cues));
+    build.timed = null;
     // The paragraphs of the article (#1283), from the same chapter texts as the script, with the
     // one helper that `index.md` uses. A script that loaded has its texts (the script reads the
     // same chapters); a Left here has none to show.
@@ -1076,8 +1004,13 @@ export function localVideos(capabilities: BuildCapabilities): {
     if (build.drawings.length !== script.length) {
       build.free();
       build.drawings = Array.from({ length: script.length }, () => undefined);
-      build.lengths = Array.from({ length: script.length }, () => undefined);
+      build.timelines = Array.from({ length: script.length }, () => undefined);
     }
+    // A kept timeline whose chapter has other cues now: the chapter has its estimate until it is
+    // drawn again.
+    build.timelines = build.timelines.map((timeline, index) =>
+      timeline?.cues.length === script[index]?.length ? timeline : undefined,
+    );
     build.warnings = Array.from({ length: script.length }, () => []);
     build.drawn = Array.from({ length: script.length }, () => false);
     build.prune();
@@ -1162,7 +1095,7 @@ export function localVideos(capabilities: BuildCapabilities): {
             words: speech.words,
             sentences: speech.sentences,
           };
-          build.kept.set(key, { timing, sounds: new Map(), speech });
+          build.kept.set(key, { timing, speech });
           // The player counts the cues of the chapter that have their speech (`speeches`).
           if (current === build) build.spoken(key);
         }),

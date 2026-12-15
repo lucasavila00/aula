@@ -16,7 +16,8 @@ import { isVoice, type Mode, speaks, type NarrationLanguage, type Theme, type Vo
 import { MUSIC_MIX, type MusicMix } from "aula-music";
 import { uiStrings, type Pauses } from "aula-site";
 
-import { type CaptionColors, type CaptionSize, type KeptCaptions, Parsers } from "./parsers.ts";
+import type { CaptionColors, CaptionSize } from "aula-engine";
+import { type KeptCaptions, Parsers } from "./parsers.ts";
 
 /** The browser's storage of the settings: the page's `localStorage`. */
 export type SettingStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;

@@ -26,10 +26,9 @@
 // app mix with these functions only, so they give the same samples.
 
 import type { Track } from "@beff/aula";
-import { FPS, type MixSound, music, type MusicChapter, type Narration, type NarrationWait } from "aula-engine";
+import { type DrawnTimeline, music } from "aula-engine";
 
 import type { AssetFile } from "aula-voice";
-import { placeCues } from "aula-voice";
 
 /** A file of the stem library: its name in the release, its size and its SHA-256. */
 export type StemFile = AssetFile;
@@ -519,65 +518,39 @@ export function stemSamples(bytes: Uint8Array, name: string): Int16Array {
 export interface LoadedBed {
   /** The music of chapter `index` of `count` (0 is the title card): the samples of the chapter,
    * and 2 seconds more (the crossfade into the next chapter) when it is not the last. */
-  chapter(timeline: ChapterTimeline, index: number, count: number): Float32Array<ArrayBuffer>;
+  chapter(timeline: DrawnTimeline, index: number, count: number): Float32Array<ArrayBuffer>;
   /** The mixer of chapter `index` of `count`, with its music, which gives the audio at `rate`
    * samples per second. */
-  mixer(timeline: ChapterTimeline, index: number, count: number, rate: number): ChapterMixer;
+  mixer(timeline: DrawnTimeline, index: number, count: number, rate: number): ChapterMixer;
 }
 
 /** The mixer of one chapter, in the engine: it keeps the music of the chapter.
  * `[Symbol.dispose]` frees the music in the engine (`using`): the mixer does not mix after this. */
 export interface ChapterMixer extends Disposable {
-  /** The audio of the chapter: its music (or silence) with each of `sounds` added at its place.
-   * At another `speed` (the player's speed, #1151; the export is at 1) the sounds are stretched
+  /** The audio of the chapter: its music (or silence) with the speech of each spoken cue
+   * (`speeches[i]` of cue `i`; null: not spoken) placed by the pieces of its timeline. At another
+   * `speed` (the player's speed, #1151; the export is at 1) the sounds are stretched
    * to `1 / speed` of their length with the same pitch, and the music plays at 1× under them: it
    * is the music of the chapter's timeline divided by `speed` (#1247). It has the samples of the
    * chapter (divided by `speed`), and 2 seconds more when its music has a tail. */
-  mix(sounds: readonly MixSound[], speed: number): Float32Array<ArrayBuffer>;
-  /** `mix` in steps: `start` takes the sounds and the speed, each `step` resamples and stretches
+  mix(speeches: readonly Speeches[number][], speed: number): Float32Array<ArrayBuffer>;
+  /** `mix` in steps: `start` takes the speeches and the speed, each `step` resamples and stretches
    * up to `samples` samples of the audio and gives how many (fewer when the mix is done), and
    * `finish` gives the audio. A new `start` drops a mix that is not finished. */
-  start(sounds: readonly MixSound[], speed: number): void;
+  start(speeches: readonly Speeches[number][], speed: number): void;
   step(samples: number): number;
   finish(): Float32Array<ArrayBuffer>;
 }
 
-/** The timeline of a chapter that the bed needs: the narration before the waits, the waits of
- * its drawing, and its clips (`embed` items) on the clock of the picture. */
-export interface ChapterTimeline {
-  narration: Narration;
-  waits: readonly NarrationWait[];
-  /** Each clip: its first sample and its length in samples, after the waits. */
-  clips: readonly { at: number; samples: number }[];
-}
-
-/** The timeline of a chapter from its drawing: the narration before the waits, the waits, and
- * the clips of its `embed` items (`start` sample, `frames` at `FPS`). */
-export function chapterTimeline(
-  narration: Narration,
-  waits: readonly NarrationWait[],
-  embeds: readonly { start: number; frames: number }[],
-): ChapterTimeline {
-  return {
-    narration,
-    waits,
-    clips: embeds.map(({ start, frames }) => ({
-      at: start,
-      samples: Math.round((frames * narration.sampleRate) / FPS),
-    })),
-  };
-}
-
-/** The samples of a chapter, with its waits. */
-export const chapterLength = (timeline: ChapterTimeline): number =>
-  timeline.narration.endFrame + timeline.waits.reduce((sum, w) => sum + w.samples, 0);
+/** The speech of each cue of a chapter, for the mixer: null for a cue that is not spoken. */
+type Speeches = Parameters<ReturnType<typeof music.ChapterMix.silent>["mix"]>[0];
 
 /** The engine's mixer as a `ChapterMixer`. */
 function mixerOf(mixer: ReturnType<typeof music.ChapterMix.silent>): ChapterMixer {
   return {
-    mix: (sounds, speed) => new Float32Array(mixer.mix([...sounds], speed)),
-    start: (sounds, speed) => {
-      mixer.start([...sounds], speed);
+    mix: (speeches, speed) => new Float32Array(mixer.mix([...speeches], speed)),
+    start: (speeches, speed) => {
+      mixer.start([...speeches], speed);
     },
     step: (samples) => mixer.step(samples),
     finish: () => new Float32Array(mixer.finish()),
@@ -593,14 +566,12 @@ function mixerOf(mixer: ReturnType<typeof music.ChapterMix.silent>): ChapterMixe
  * sounds that it mixes are at the rate of the narration. Load the engine first. */
 export function chapterMixer(
   bed: LoadedBed | null | undefined,
-  timeline: ChapterTimeline,
+  timeline: DrawnTimeline,
   index: number,
   count: number,
   rate: number,
 ): ChapterMixer {
-  return bed
-    ? bed.mixer(timeline, index, count, rate)
-    : mixerOf(music.ChapterMix.silent(chapterLength(timeline), rate));
+  return bed ? bed.mixer(timeline, index, count, rate) : mixerOf(music.ChapterMix.silent(timeline, rate));
 }
 
 /** The audio of a video: the audio of each chapter (`mix` of its mixer) after the one before it,
@@ -609,17 +580,6 @@ export function chapterMixer(
 export function joinChapters(parts: readonly { samples: Float32Array; length: number }[]): Float32Array<ArrayBuffer> {
   return new Float32Array(music.join(parts.map(({ samples, length }) => ({ samples, length }))));
 }
-
-/** The engine's timeline of chapter `index` of `count`: its place in the video gives the
- * instruments of the arc (0 is the title card), and whether it fades in (the first) or fades out
- * (the last). */
-const chapterOf = (timeline: ChapterTimeline, index: number, count: number): MusicChapter => ({
-  sampleRate: timeline.narration.sampleRate,
-  length: chapterLength(timeline),
-  index,
-  count,
-  spans: musicSpans(timeline),
-});
 
 /** The bed of the stems `stems` of the track `track` (one take of each instrument, in the order
  * of the track), in the engine, with the levels of the track and the mix `mix`. Load the engine
@@ -644,29 +604,7 @@ export function loadMusicBed(track: Track, stems: readonly Int16Array[], mix: Mu
     rest,
   );
   return {
-    chapter: (timeline, index, count) => new Float32Array(bed.chapter(chapterOf(timeline, index, count))),
-    mixer: (timeline, index, count, rate) => mixerOf(bed.mixer(chapterOf(timeline, index, count), rate)),
+    chapter: (timeline, index, count) => new Float32Array(bed.chapter(timeline, index, count)),
+    mixer: (timeline, index, count, rate) => mixerOf(bed.mixer(timeline, index, count, rate)),
   };
-}
-
-/** The spans of a chapter for the bed, on the clock of the picture: the speech of each cue, with
- * the waits inside it cut out (the first cue of a chapter, the title or the heading, is a card),
- * and each clip. */
-export function musicSpans(timeline: ChapterTimeline): { start: number; end: number; kind: "card" | "speech" }[] {
-  const out: { start: number; end: number; kind: "card" | "speech" }[] = [];
-  placeCues(timeline.narration, timeline.waits).forEach((place, i) => {
-    const kind = i === 0 ? "card" : "speech";
-    // A wait's `sample` is on the clock of the speech alone: each wait before it moves it later.
-    let from = place.at;
-    let shift = 0;
-    for (const wait of place.waits) {
-      const at = place.at + wait.sample + shift;
-      if (at > from) out.push({ start: from, end: at, kind });
-      from = at + wait.samples;
-      shift += wait.samples;
-    }
-    if (place.at + place.length > from) out.push({ start: from, end: place.at + place.length, kind });
-  });
-  for (const clip of timeline.clips) out.push({ start: clip.at, end: clip.at + clip.samples, kind: "speech" });
-  return out;
 }

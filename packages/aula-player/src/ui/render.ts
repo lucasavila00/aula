@@ -3,7 +3,7 @@
 // text through `Writes`, so a write that changes nothing costs nothing. It writes ARIA with
 // `setAttribute`. The settings menu, the dialog of the voices and the Info dialog are React
 // (src/pages/settings.tsx, #1281), in a portal in the player box: this file keeps the bar, the
-// captions button, the caption line, the banner, the toast, the context menu and the controls
+// captions button, the banner, the toast, the context menu and the controls
 // over the picture.
 
 import { NARRATORS } from "@beff/aula";
@@ -45,8 +45,6 @@ export interface UiDom {
   fullscreen: HTMLButtonElement;
   /** The settings button. Its menu is React (src/pages/settings.tsx). */
   settings: HTMLButtonElement;
-  /** The caption line on the stage. */
-  captionLine: HTMLElement;
   /** The player's own context menu, and its one item: "Info". */
   context: HTMLElement;
   contextInfo: HTMLButtonElement;
@@ -86,7 +84,6 @@ export function uiDom(root: ParentNode): UiDom {
     volume: find(player, ".controls .volume", HTMLInputElement),
     fullscreen: find(player, ".controls .fullscreen", HTMLButtonElement),
     settings: find(player, ".controls .settings-button", HTMLButtonElement),
-    captionLine: find(player, ".stage .caption", HTMLElement),
     context,
     contextInfo: find(context, "[role=menuitem]", HTMLButtonElement),
     banner: {
@@ -154,10 +151,8 @@ export function render(dom: UiDom, state: UiState, writes: Writes, strings: UiSt
   const colors = pageColors(state);
   writes.style(root, "--aula-accent", colors?.accent ?? "");
   writes.style(dom.player, "--aula-stage", colors?.stage ?? "");
-  const { on, size } = setting(state, "captions");
+  const { on } = setting(state, "captions");
   writes.attribute(dom.captions, "aria-pressed", String(on));
-  writes.attribute(dom.captionLine, "data-size", size);
-  writes.attribute(dom.captionLine, "data-colors", setting(state, "captionColors"));
   writes.attribute(dom.mute, "aria-pressed", String(state.muted));
   writes.value(dom.volume, String(state.volume));
   // The context menu at the point of the click; app.css keeps it in the player.

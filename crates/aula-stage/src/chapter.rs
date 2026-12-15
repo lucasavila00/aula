@@ -89,11 +89,12 @@ use aula_diagnostic::Diagnostic;
 
 use aula_mobject::anim::fade_out;
 use aula_mobject::motion::TrackerTape;
-use aula_mobject::{Anim, Clock, Color, Mob, Stage};
+use aula_mobject::{Anim, Clock as UpdaterClock, Color, Mob, Stage};
 
 use crate::camera::CameraMode;
+use crate::clock::Clock;
 use crate::facts::{ShownText, StageFacts};
-use crate::narration::{Cue, Narration, frame_at, sample_at, wait_sample};
+use crate::narration::{Cue, Narration, sample_at, wait_sample};
 use crate::pace::Pace;
 use crate::text::{
     ChapterText, EMBED_TAIL, Embed, EmbedKind, Move, ParagraphText, Place, Say, SayPart,
@@ -507,8 +508,7 @@ pub struct Chapter {
     /// The objects on screen.
     pub(crate) stage: Stage,
     pub(crate) cues: Vec<Cue>,
-    pub(crate) rate: f64,
-    pub(crate) fps: f64,
+    pub(crate) clock: Clock,
     pub(crate) chapter_frames: i64,
     /// Index of this chapter in the project.
     pub(crate) chapter: usize,
@@ -592,10 +592,6 @@ fn step(k: i64, fps: f64) -> f64 {
     (k + 1) as f64 * frame - k as f64 * frame
 }
 
-fn round(x: f64) -> i64 {
-    x.round_ties_even() as i64
-}
-
 /// The first two animations (counted from 1) whose objects share a member, as a group and
 /// one of its members do. Each frame sets them in order, so the later one wins for the
 /// shared members (as in Manim).
@@ -622,8 +618,7 @@ impl Chapter {
             stage: Stage::default(),
             updaters: vec![],
             cues: vec![],
-            rate: 1.0,
-            fps: 1.0,
+            clock: Clock { rate: 1.0, fps: 1.0 },
             chapter_frames: 0,
             chapter,
             chapter_count,
@@ -667,7 +662,13 @@ impl Chapter {
     /// black. [`Chapter::finish`] does not pad and does not require a paragraph.
     pub fn scene(sink: Option<Box<dyn FrameSink>>) -> Chapter {
         let black = Color::hex("#000000");
-        Chapter { fps: FPS, lint: false, sink, scene: true, ..Chapter::blank(0, 1, black) }
+        Chapter {
+            clock: Clock { rate: 1.0, fps: FPS },
+            lint: false,
+            sink,
+            scene: true,
+            ..Chapter::blank(0, 1, black)
+        }
     }
 
     /// The render pass of chapter `chapter` of `chapter_count` (0 is the title card) against
@@ -680,14 +681,12 @@ impl Chapter {
         options: Options,
         sink: Option<Box<dyn FrameSink>>,
     ) -> Chapter {
-        let rate = narration.sample_rate;
-        let fps = FPS;
+        let clock = Clock { rate: narration.sample_rate, fps: FPS };
         Chapter {
             narration: narration.clone(),
             cues: narration.cues.clone(),
-            rate,
-            fps,
-            chapter_frames: frame_at(narration.end_frame, rate, fps),
+            clock,
+            chapter_frames: clock.frame(narration.end_frame),
             lint: options.lint,
             sink,
             ..Chapter::blank(chapter, chapter_count, background)
@@ -725,8 +724,7 @@ impl Chapter {
     /// Each wait of the narration (the render pass): the audio sample where the narration
     /// waits for a move, and the samples that it waits.
     pub fn waits(&self) -> Vec<(i64, i64)> {
-        let samples = |frames: i64| (frames as f64 * self.rate / self.fps).round() as i64;
-        self.waits.iter().map(|w| (w.at, samples(w.frames))).collect()
+        self.waits.iter().map(|w| (w.at, self.clock.sample(w.frames))).collect()
     }
 
     /// The clips that played (the render pass), in order.
@@ -874,7 +872,7 @@ impl Chapter {
                 .at(place)
                 .hint("give the seconds that each move starts before its words, as 0.1, or 0 for no lead"));
         }
-        self.lead = round(lead * self.fps);
+        self.lead = self.clock.frames(lead);
         if let Some(before) = self.written.paragraphs.last().filter(|p| p.says.is_empty()) {
             let at = before.place.clone().unwrap_or_default();
             return Err(Diagnostic::error("the paragraph before has no say")
@@ -995,7 +993,7 @@ impl Chapter {
         if self.last_move.is_some()
             && let Some(last) = self.timed.last_mut()
         {
-            last.narration_waits += frames as f64 / self.fps;
+            last.narration_waits += self.clock.frame_seconds(frames);
         }
     }
 
@@ -1089,7 +1087,7 @@ impl Chapter {
                 .related("its embed", before)
                 .hint("a say has one embed: put the second one after another say"));
         }
-        let frames = (seconds * FPS - 1e-9).ceil().max(0.0) as i64;
+        let frames = Clock { rate: 1.0, fps: FPS }.cover(seconds);
         let embed = Embed {
             place: place.clone(),
             note: note.to_string(),
@@ -1167,8 +1165,10 @@ impl Chapter {
             return Ok(());
         }
         let frames = match (self.pass, length) {
-            (Pass::Render, Length::Share(share)) => round(share * self.say_frames as f64),
-            (Pass::Render, Length::Seconds(seconds)) => round(seconds * self.fps),
+            (Pass::Render, Length::Share(share)) => {
+                (share * self.say_frames as f64).round_ties_even() as i64
+            }
+            (Pass::Render, Length::Seconds(seconds)) => self.clock.frames(seconds),
             _ => 0,
         };
         self.last_move = Some(place.clone());
@@ -1194,7 +1194,7 @@ impl Chapter {
     /// play), or [`Part::Free`] outside a move. In the render pass, the part gets its frames on
     /// the tape: the most that the split can give it (`tape`).
     fn next_part(&mut self, manim: f64, play: bool) -> Part {
-        let least = round(MIN_PART * self.fps);
+        let least = self.clock.frames(MIN_PART);
         let render = self.pass == Pass::Render;
         let Some(moving) = self.moving.as_mut() else { return Part::Free };
         // Start recording tracker writes once the first part begins (before that, both clocks
@@ -1224,7 +1224,7 @@ impl Chapter {
     /// `to`, with `texts` on screen at its end: a text that is gone, changed or fainter starts
     /// to leave at `from`, and a new text is fully shown at `to`.
     fn track_texts(&mut self, texts: Vec<ShownText>, from: i64, to: i64, shown_by: usize) {
-        let fps = self.fps;
+        let clock = self.clock;
         let mut left = vec![];
         self.on_screen.retain_mut(|t| match texts.iter().find(|s| s.id == t.id) {
             Some(s) if s.content == t.content && s.opacity >= t.opacity - 0.01 => {
@@ -1252,7 +1252,7 @@ impl Chapter {
                 m.texts.push(TimedText {
                     words: crate::text::words(&content).len(),
                     content,
-                    seconds: frames as f64 / fps,
+                    seconds: clock.frame_seconds(frames),
                 });
             }
         }
@@ -1269,7 +1269,7 @@ impl Chapter {
         if let Some(trackers) = moving.trackers.as_mut() {
             trackers.finish();
         }
-        let least = round(MIN_PART * self.fps);
+        let least = self.clock.frames(MIN_PART);
         let manims: Vec<f64> = moving.parts.iter().map(|p| p.manim).collect();
         let tapes: Vec<i64> = moving.parts.iter().map(|p| p.tape).collect();
         let finals = split(moving.frames, &manims, &tapes, least);
@@ -1282,7 +1282,7 @@ impl Chapter {
         })?;
         self.timed.push(TimedMove {
             place: moving.place.clone(),
-            seconds: finals.iter().sum::<i64>() as f64 / self.fps,
+            seconds: self.clock.frame_seconds(finals.iter().sum::<i64>()),
             manim: moving.manim,
             at_floor: !moving.parts.iter().zip(&finals).any(|(p, &f)| p.play && f > least),
             narration_waits: 0.0,
@@ -1314,9 +1314,9 @@ impl Chapter {
             let Some((_, real)) = moving.real.iter().rev().find(|(from, _)| *from <= shown) else {
                 continue;
             };
-            let dt = step(o - moving.start, self.fps);
+            let dt = step(o - moving.start, self.clock.fps);
             for m in real {
-                m.update_clock(dt, false, Some(Clock::Real));
+                m.update_clock(dt, false, Some(UpdaterClock::Real));
             }
             if drawing && let Some(sink) = self.sink.as_mut() {
                 let leaves: Vec<Mob> = real.iter().flat_map(Mob::family).collect();
@@ -1358,24 +1358,24 @@ impl Chapter {
     // --- frames ---------------------------------------------------------------
 
     pub(crate) fn frame_of(&self, sample: i64) -> i64 {
-        frame_at(sample, self.rate, self.fps)
+        self.clock.frame(sample)
     }
 
     /// Chapter-relative seconds of an audio sample, on the frame grid.
     pub(crate) fn seconds(&self, sample: i64) -> f64 {
-        self.frame_of(sample) as f64 / self.fps
+        self.clock.frame_seconds(self.frame_of(sample))
     }
 
     /// Seconds since the chapter start. In a move, the move clock: the start of the move plus
     /// the Manim seconds played.
     pub fn time(&self) -> f64 {
         let played = self.moving.as_ref().map_or(0.0, |m| m.seconds);
-        self.frame as f64 / self.fps + played
+        self.clock.frame_seconds(self.frame) + played
     }
 
     /// The chapter's length in seconds: the narration and its waits.
     pub fn chapter_seconds(&self) -> f64 {
-        (self.chapter_frames + self.delay) as f64 / self.fps
+        self.clock.frame_seconds(self.chapter_frames + self.delay)
     }
 
     /// Frames handed to the sink so far.
@@ -1438,7 +1438,7 @@ impl Chapter {
     fn advance(&mut self, k: i64, frames: i64, tape: bool) {
         let drawing = !self.lint && self.sink.is_some();
         let Some(moving) = self.moving.as_mut().filter(|_| tape) else {
-            let dt = step(k, self.fps);
+            let dt = step(k, self.clock.fps);
             self.stage.update(dt);
             self.update_self(dt);
             if drawing && let Some(sink) = self.sink.as_mut() {
@@ -1451,7 +1451,7 @@ impl Chapter {
         let manim = moving.parts.last().map_or(0.0, |p| p.manim);
         let dt = manim * ((k + 1) as f64 / frames as f64 - k as f64 / frames as f64);
         moving.seconds += dt;
-        self.stage.update_clock(dt, Some(Clock::Move));
+        self.stage.update_clock(dt, Some(UpdaterClock::Move));
         self.update_self(dt);
         let real = self.stage.on_real_clock();
         let Some(moving) = self.moving.as_mut() else { return };
@@ -1496,7 +1496,7 @@ impl Chapter {
     /// [`Chapter::hold`] outside a move, without moving the chapter line (the engine's own
     /// waits).
     fn wait(&mut self, seconds: f64) {
-        self.wait_frames(round(seconds * self.fps));
+        self.wait_frames(self.clock.frames(seconds));
     }
 
     /// Holds the picture for `frames` frames (none when 0 or less). Only the render pass has
@@ -1673,7 +1673,7 @@ impl Chapter {
                 self.settle(anims);
                 // The updaters see the end of the play once. In a move, the updaters on the
                 // real clock do not run: they run after the move, as in the render pass.
-                let clock = self.moving.as_ref().map(|_| Clock::Move);
+                let clock = self.moving.as_ref().map(|_| UpdaterClock::Move);
                 self.stage.update_clock(0.0, clock);
                 self.update_self(0.0);
                 self.note_shown();
@@ -1692,16 +1692,16 @@ impl Chapter {
                     .iter()
                     .map(|&s| {
                         let share = if longest > 0.0 { s / longest } else { 1.0 };
-                        round(share * frames as f64).max(1)
+                        ((share * frames as f64).round_ties_even() as i64).max(1)
                     })
                     .collect()
             }
-            None => seconds.iter().map(|&s| round(s * self.fps).max(1)).collect(),
+            None => seconds.iter().map(|&s| self.clock.frames(s).max(1)).collect(),
         };
         let frames = match part {
             Some(frames) => frames.max(1),
             None => lengths.iter().copied().max().unwrap_or_else(|| {
-                round(run_time.unwrap_or(aula_mobject::anim::RUN_TIME) * self.fps).max(1)
+                self.clock.frames(run_time.unwrap_or(aula_mobject::anim::RUN_TIME)).max(1)
             }),
         };
         for a in &anims {
@@ -1779,10 +1779,10 @@ impl Chapter {
                 let Some(cue) = self.cues.get(i + 1) else { return TimedParagraph::default() };
                 TimedParagraph {
                     spoken_words: cue.spoken,
-                    seconds: (cue.end_frame - cue.speech_start_frame) as f64 / self.rate,
+                    seconds: self.clock.seconds(cue.end_frame - cue.speech_start_frame),
                     word_times: !cue.words.is_empty(),
                     says: (0..=p.says.len())
-                        .map(|k| sample_at(cue, p.first_word(k)) as f64 / self.rate)
+                        .map(|k| self.clock.seconds(sample_at(cue, p.first_word(k))))
                         .collect(),
                 }
             })
@@ -1940,7 +1940,7 @@ impl Chapter {
                 // The texts on screen at the end stay to the chapter end.
                 self.track_texts(vec![], self.frame, self.frame, 0);
                 self.pace = self.measure_pace();
-                let keys = crate::camera::keys(self.camera, self.frame, self.fps);
+                let keys = crate::camera::keys(self.camera, self.frame, self.clock.fps);
                 if !self.lint
                     && !keys.is_empty()
                     && let Some(sink) = self.sink.as_mut()

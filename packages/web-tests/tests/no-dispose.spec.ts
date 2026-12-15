@@ -43,7 +43,7 @@ const workerWithoutSymbols = async (route: Route): Promise<void> => {
 
 const open = async (page: Page): Promise<void> => {
   await page.exposeFunction("narrate", (words: string[]) => {
-    const times = words.map((word, i) => ({ text: word, start: i * 0.3, end: i * 0.3 + 0.25 }));
+    const times = words.map((_, i) => Math.round(24_000 * 0.3 * i));
     return { words: times, samples: Math.round(24_000 * 0.3 * Math.max(1, words.length)) };
   });
   await fakeNarrator(page, controlledNarrator, 0);

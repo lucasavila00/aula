@@ -89,8 +89,8 @@ test(
     const speech = await narrators(capabilities, options)
       .of(PHONON_TEST_VOICE, "en")
       .speak(words, { plain: words, sentences, sentencePause: 1 });
-    expect(speech.words.map((word) => word.text)).toEqual(words);
-    const off = speech.words.map((word, i) => Math.abs(word.start - (ALIGNED[i] ?? 0)));
+    expect(speech.words).toHaveLength(words.length);
+    const off = speech.words.map((word, i) => Math.abs(word / speech.sampleRate - (ALIGNED[i] ?? 0)));
     expect(Math.max(...off)).toBeLessThan(0.12);
   },
 );
@@ -111,11 +111,12 @@ test(
       sampleRate: 24_000,
       words: speech.words,
       sentences: speech.sentences,
+      sounds: speech.sounds,
     });
     // Each word has a start, in order, inside the speech.
-    const starts = speech.words.map((word) => word.start);
+    const starts = speech.words;
     expect(starts).toEqual(starts.toSorted((a, b) => a - b));
-    expect(starts.at(-1)).toBeLessThan(speech.samples.length / 24_000);
+    expect(starts.at(-1)).toBeLessThan(speech.samples.length);
   },
 );
 

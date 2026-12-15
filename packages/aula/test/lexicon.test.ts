@@ -71,8 +71,8 @@ test("a word of the lexicon keeps its word time, and its time covers all of the 
   const c = cue(one`So (aula's) Mobject is here.`, LEXICON);
   // The narrator's words: one for each written word, also with spaces in the phonemes.
   expect(c.words).toEqual(["So", "([aula's](/ˈWləz/))", `[Mobject](/${phonemize("M object", {})}/)`, "is", "here."]);
-  const starts = Float64Array.from(c.words, (_, i) => i * 0.5);
-  const narration = chapterNarration([c], [{ samples: 3000, starts }], 1000);
+  const words = Uint32Array.from(c.words, (_, i) => i * 500);
+  const narration = chapterNarration([c], [{ samples: 3000, words }], 1000);
   expect(narration.cues[0]?.words.map((w) => [w.text, w.startFrame])).toEqual([
     ["So", 0],
     ["(aula's)", 500],
@@ -227,8 +227,8 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
   expect(phonemize(heading.words.join(" "), {})).toBe(phonemize("What aula's Mobject draws.", LEXICON));
   expect(first.words).toContain("[aula](/ˈWlə/),");
   // The word times of the heading are on its written words, from the start of the chapter.
-  const starts = Float64Array.from(heading.words, (_, i) => i * 0.5);
-  const narration = chapterNarration([heading], [{ samples: 2000, starts }], 1000);
+  const words = Uint32Array.from(heading.words, (_, i) => i * 500);
+  const narration = chapterNarration([heading], [{ samples: 2000, words }], 1000);
   expect(narration.cues[0]?.text).toBe("What aula's Mobject draws.");
   expect(narration.cues[0]?.words.map((w) => [w.text, w.startFrame])).toEqual([
     ["What", 0],

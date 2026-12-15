@@ -45,7 +45,7 @@ function firstError(timeline: () => TimelineItem[], seconds: number) {
   const cues = narrationScript(project, [read.value])[1] ?? [];
   const spoken = cues.map((cue) => ({
     samples: seconds * 1000,
-    starts: Float64Array.from(cue.words, (_, i) => (i * seconds) / Math.max(cue.words.length, 1)),
+    words: Uint32Array.from(cue.words, (_, i) => Math.round((i * seconds * 1000) / Math.max(cue.words.length, 1))),
   }));
   const run = renderChapter(project, 1, { narration: chapterNarration(cues, spoken, 1000) });
   return described(run.diagnostics.find((d) => d.severity === "error"));

@@ -7,7 +7,9 @@
     // The Manim comparison starts uv; it is not an npm package.
     "uv",
     // The cargo commands of the scripts use sccache when it is installed (cargo-env.ts).
-    "sccache"
+    "sccache",
+    // The engine build asks rustc for its sysroot, to remap the paths of the standard library.
+    "rustc"
   ],
   // What Git ignores too (.gitignore): Claude Code's checkouts and the web app build of an older
   // layout. Knip reads .gitignore by default; listing them keeps them out even without it.

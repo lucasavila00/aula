@@ -16,7 +16,7 @@ import { renderChapter, TRACKS } from "@beff/aula";
 import { loadEngine, narrationScript } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { joinChapter, type Speech } from "aula-voice";
+import { narratedChapter, type Speech } from "aula-voice";
 import { loadMusicBed, pickBed, MUSIC_MIX } from "aula-music";
 import { aulaVoice, type FsCapability } from "aula-voice/node";
 import { musicStems } from "aula-music/node";
@@ -54,10 +54,10 @@ test(
     for (const [index, cues] of script.entries()) {
       const speeches: Speech[] = [];
       for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
-      const narrated = joinChapter(cues, speeches);
+      const narrated = narratedChapter(cues, speeches);
       const drawn = renderChapter(project, index, { host: hosted, narration: narrated.narration });
       if (!drawn.ok || !drawn.value) throw new Error(`chapter ${String(index)} did not draw`);
-      chapters.push({ narrated, waits: drawn.value.waits, embeds: drawn.value.embeds });
+      chapters.push({ timeline: drawn.value.timeline, speeches });
     }
     for (const track of TRACKS) {
       const files = pickBed(track, project.music.seed);

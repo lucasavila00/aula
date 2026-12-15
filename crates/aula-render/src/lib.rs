@@ -25,7 +25,7 @@ mod bindings {
 }
 
 use bindings::exports::aula::render::render::{
-    Guest, GuestPicture, GuestPlayer, Picture, PictureBorrow, Tile,
+    Guest, GuestPicture, GuestPlayer, Overlay, Picture, PictureBorrow, Tile,
 };
 use vello_cpu::Pixmap;
 
@@ -97,9 +97,10 @@ impl GuestPlayer for PlayerResource {
         Picture::new(PictureResource(self.0.borrow_mut().still(frame, guides, notice_band)))
     }
 
-    fn rgba(&self, frame: u32, width: u32, height: u32) -> Vec<u8> {
+    fn rgba(&self, frame: u32, width: u32, height: u32, over: Option<Overlay>) -> Vec<u8> {
         let size = |n: u32| u16::try_from(n).unwrap_or(u16::MAX);
-        self.0.borrow_mut().rgba(frame, size(width), size(height)).to_vec()
+        let over = over.as_ref().map(|o| (o.commands.as_slice(), o.geometry.as_slice()));
+        self.0.borrow_mut().rgba(frame, size(width), size(height), over).to_vec()
     }
 }
 

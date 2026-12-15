@@ -34,8 +34,10 @@ function setup() {
     const state = {
       building: true,
       place: { chapter: 0, seconds: 0 },
+      video: { sampleRate: 10, end: { sample: 0, seconds: 0 }, chapters: [] },
       timeline: [],
       duration: 0,
+      soundStarts: [],
       errors: [],
       stems: null,
       voice: "aula/aula" as const,
@@ -61,12 +63,9 @@ const message = (
 ): ChapterMessage => ({
   scene,
   sound,
-  rate: 10,
   soundRate: 10,
-  length: 2,
-  cues: [{ at: 0, length: 2, spoken: sound != null, sentences: 1 }],
-  embeds: [],
-  captions: [],
+  cues: [{ spoken: sound != null, sentences: 1 }],
+  background: "#000000",
   stale: false,
 });
 

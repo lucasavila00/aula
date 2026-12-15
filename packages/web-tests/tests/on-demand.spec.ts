@@ -22,7 +22,7 @@ test("the build makes about 180 s after the position, stops while the position d
     const seconds = 0.3 * Math.max(1, words.length);
     asked.push(seconds);
     await new Promise((resolve) => setTimeout(resolve, 50));
-    const times = words.map((word, i) => ({ text: word, start: i * 0.3, end: i * 0.3 + 0.25 }));
+    const times = words.map((_, i) => Math.round(24_000 * 0.3 * i));
     return { words: times, samples: Math.round(24_000 * seconds) };
   });
   await fakeNarrator(page, controlledNarrator, 0);

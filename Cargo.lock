@@ -125,6 +125,7 @@ version = "0.1.0"
 dependencies = [
  "aula-mobject",
  "aula-scene",
+ "aula-stage",
  "aula-texture",
 ]
 

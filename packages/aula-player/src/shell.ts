@@ -9,7 +9,6 @@
 import type { Readable } from "@tanstack/store";
 
 import type { Voice } from "@beff/aula";
-import type { Subtitle } from "aula-voice";
 import type { Listing, TimelineChapter, UiStrings } from "aula-site";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
@@ -69,13 +68,6 @@ export const SIDE_START: SideState = {
   current: { chapter: -1, block: -1, word: -1 },
   busy: null,
 };
-
-/** All the caption blocks of `transcript`, in order: a block of a chapter with no times is null.
- * The index of a block here is its index in `SideState.current`. */
-export const transcriptBlocks = (transcript: readonly Transcribed[]): (Subtitle | null | undefined)[] =>
-  transcript.flatMap((chapter): (Subtitle | null | undefined)[] => [
-    ...(chapter.blocks ?? chapter.texts.map(() => null)),
-  ]);
 
 /** The build tag of the Info dialog (build-tag.ts): the aula and aula-voice versions this page
  * was built with, and the commit of a Pages build ("" outside one). */

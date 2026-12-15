@@ -220,7 +220,7 @@ describe("buildHost", () => {
     // A speech frees one worker: one more request.
     const [first] = requests;
     if (!first) throw new Error("no request");
-    const words = first.words.map((text, i) => ({ text, start: i * 0.1, end: (i + 1) * 0.1 }));
+    const words = first.words.map((_, i) => i * 2400);
     const answer: NarratorAnswer = {
       kind: "speech",
       id: first.id,

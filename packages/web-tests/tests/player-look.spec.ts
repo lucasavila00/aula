@@ -11,9 +11,9 @@ import { press } from "../controls.ts";
 //   icons, the seek track, the chapter gaps and the focus ring 3:1 or more. The control bar is on
 //   its scrim over the picture, whose colours come from the theme (#1157): its colours are checked
 //   over a white and over a black picture;
-// - the place and the colour of the captions (#1159): by default 8 % of the picture above its
-//   bottom edge, and above the bar while the controls show; the settings menu moves them to the
-//   top and makes them yellow;
+// - the place and the colour of the captions (#1159), drawn on the picture by the render worker:
+//   by default 8 % of the picture above its bottom edge, and above the bar while the controls
+//   show; the settings menu makes them yellow;
 // - its cost while it plays, from the performance metrics of Chromium (the DevTools protocol): 2
 //   layouts a second or fewer while it plays, none while it is paused, and none when the settings
 //   menu opens or closes.
@@ -342,50 +342,147 @@ test("the player does 2 layouts a second or fewer while it plays, none while it 
   expect(closed.count - opened.count).toBe(0);
 });
 
-/** The caption line while it shows (null while it is hidden): the half of the picture that it is
- * in, whether its place is 8 % of the picture or more above the picture's bottom edge, whether it
- * is above the seek bar, and the colour of its text. */
-const captionLook = (
-  target: Page,
-): Promise<{ half: "upper" | "lower"; raised: boolean; aboveBar: boolean; color: string } | null | undefined> =>
-  target.evaluate(() => {
-    const caption = document.querySelector<HTMLElement>(".stage .caption");
-    const stage = document.querySelector(".stage");
-    const track = document.querySelector(".controls .track");
-    if (!caption || !stage || !track || caption.hidden) return null;
-    const box = caption.getBoundingClientRect();
-    const picture = stage.getBoundingClientRect();
-    return {
-      half: box.top + box.height / 2 > picture.top + picture.height / 2 ? "lower" : "upper",
-      // Its place with no controls: the transform that lifts it above the bar is not in it.
-      raised: Number.parseFloat(getComputedStyle(caption).bottom) >= 0.08 * picture.height - 1,
-      aboveBar: box.bottom <= track.getBoundingClientRect().top + 1,
-      color: getComputedStyle(caption).color,
-    };
-  });
+/** The stage of `target` as the browser presents it: captures until two in a row are the same
+ * bytes (the render worker draws the picture and the caption on the canvas). */
+async function settled(target: Page): Promise<Buffer> {
+  const stage = target.locator("main .stage");
+  let previous = await stage.screenshot();
+  for (;;) {
+    const shot = await stage.screenshot();
+    if (shot.equals(previous)) return shot;
+    previous = shot;
+  }
+}
 
-test("the captions are 8 % of the picture above its bottom edge and white by default; the settings menu makes them yellow", async () => {
+/** The caption that the render worker draws on the picture: the box of the pixels where `on`
+ * differs from `off` (the stage with the captions on and off), in CSS pixels of the stage, as the
+ * half of the picture that it is in, whether its bottom edge is 8 % of the picture or more above
+ * the picture's bottom edge, whether it is above the seek bar, and the most common bright colour
+ * of its pixels (its text). The row of the buttons under the seek bar is not compared: the
+ * captions button shows its state. Null when no pixel differs. */
+async function captionLook(
+  target: Page,
+  on: Buffer,
+  off: Buffer,
+): Promise<
+  { half: "upper" | "lower"; raised: boolean; aboveBar: boolean; color: string; height: number } | null | undefined
+> {
+  const stage = await target.locator("main .stage").boundingBox();
+  const track = await target.locator(".controls .track").boundingBox();
+  if (!stage || !track) return null;
+  const drawn = await target.evaluate(
+    async ([a, b, buttons]) => {
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
+      const pixels = async (base64: string): Promise<ImageData> => {
+        const img = new Image();
+        await new Promise((resolve, reject) => {
+          img.addEventListener("load", () => resolve(true), { once: true });
+          img.addEventListener("error", () => reject(new Error("the screenshot did not decode")), { once: true });
+          img.src = `data:image/png;base64,${base64}`;
+        });
+        const copy = document.createElement("canvas");
+        copy.width = img.naturalWidth;
+        copy.height = img.naturalHeight;
+        const context = copy.getContext("2d");
+        if (!context) throw new Error("no Canvas 2D");
+        context.drawImage(img, 0, 0);
+        return context.getImageData(0, 0, copy.width, copy.height);
+      };
+      const [x, y] = await Promise.all([pixels(a), pixels(b)]);
+      let top = Infinity;
+      let bottom = -Infinity;
+      const counts = new Map<string, number>();
+      for (let k = 0; k < x.data.length; k += 4) {
+        const rgb = [x.data[k] ?? 0, x.data[k + 1] ?? 0, x.data[k + 2] ?? 0];
+        if (rgb.every((c, i) => Math.abs(c - (y.data[k + i] ?? 0)) <= 8)) continue;
+        const row = Math.floor(k / 4 / x.width);
+        if (row >= buttons * x.height) break;
+        top = Math.min(top, row);
+        bottom = Math.max(bottom, row + 1);
+        if (Math.max(...rgb) > 200) {
+          const key = `rgb(${rgb.join(", ")})`;
+          counts.set(key, (counts.get(key) ?? 0) + 1);
+        }
+      }
+      const color = [...counts].toSorted((p, q) => q[1] - p[1])[0]?.[0] ?? "";
+      return top < bottom ? { top, bottom, height: x.height, color } : null;
+    },
+    [on.toString("base64"), off.toString("base64"), (track.y + track.height - stage.y) / stage.height] as const,
+  );
+  if (!drawn) return null;
+  const scale = stage.height / drawn.height;
+  const top = stage.y + drawn.top * scale;
+  const bottom = stage.y + drawn.bottom * scale;
+  return {
+    half: (top + bottom) / 2 > stage.y + stage.height / 2 ? "lower" : "upper",
+    raised: bottom <= stage.y + 0.92 * stage.height + 1,
+    aboveBar: bottom <= track.y + 1,
+    color: drawn.color,
+    // The share of the height of the picture.
+    height: (bottom - top) / stage.height,
+  };
+}
+
+test("the captions are drawn on the picture 8 % of it above its bottom edge, above the bar while the controls show, and white by default; the settings menu makes them yellow", async () => {
   test.setTimeout(3 * 60_000);
   const main = page.locator("main");
-  // Chapter 1, with its words: a caption shows.
+  // Chapter 1, with its words: a caption shows; the pause keeps it, and shows the controls.
   await chaptersTab(page);
   await main.locator(".chapters button").nth(1).click();
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  // The open menu keeps the controls on the picture. The caption rows are in its Advanced submenu.
-  await press(page.getByRole("button", { name: "Settings" }));
-  await page.getByRole("menu", { name: "Settings" }).getByRole("menuitem", { name: "Advanced" }).click();
-  const menu = page.getByRole("menu", { name: "Advanced" });
-  await expect(menu).toBeVisible();
+  const text = page.locator("main .caption-text");
+  await expect(text).toHaveText(/\S/u, { timeout: 60_000 });
+  await press(page.getByRole("button", { name: "Pause" }));
+  await expect(main).toHaveAttribute("data-playback", "paused");
+  await expect(text).toHaveText(/\S/u);
+  await expect(main.locator(".player")).toHaveAttribute("data-controls", "shown");
+  const captions = page.locator(".controls .captions");
+  await captions.click();
+  await expect(captions).toHaveAttribute("aria-pressed", "false");
+  await expect(text).toHaveText("");
+  const off = await settled(page);
+  await captions.click();
+  await expect(captions).toHaveAttribute("aria-pressed", "true");
   const poll = { timeout: 30_000 };
   await test.step("the default: low on the picture, raised from its edge, above the bar, white", async () => {
     await expect
-      .poll(() => captionLook(page), poll)
-      .toEqual({ half: "lower", raised: true, aboveBar: true, color: "rgb(255, 255, 255)" });
+      .poll(async () => captionLook(page, await settled(page), off), poll)
+      .toMatchObject({ half: "lower", raised: true, aboveBar: true, color: "rgb(255, 255, 255)" });
   });
   await test.step("Caption colours: Yellow on dark makes it yellow; there is no Caption position row (#1356)", async () => {
+    // The caption rows are in the Advanced submenu of the settings menu.
+    await press(page.getByRole("button", { name: "Settings" }));
+    await page.getByRole("menu", { name: "Settings" }).getByRole("menuitem", { name: "Advanced" }).click();
+    const menu = page.getByRole("menu", { name: "Advanced" });
+    await expect(menu).toBeVisible();
     await expect(menu.getByRole("menuitem", { name: /^Caption position/ })).toHaveCount(0);
     await menu.getByRole("menuitem", { name: /^Caption colours/ }).click();
     await page.getByRole("menuitemradio", { name: "Yellow on dark" }).click();
-    await expect.poll(async () => (await captionLook(page))?.color, poll).toBe("rgb(255, 225, 77)");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect
+      .poll(async () => (await captionLook(page, await settled(page), off))?.color, poll)
+      .toBe("rgb(255, 225, 77)");
+  });
+  await test.step("a narrow player at the large size: the engine's lines, scaled, with no new break", async () => {
+    await page.setViewportSize({ width: 420, height: 800 });
+    await press(page.getByRole("button", { name: "Settings" }));
+    await page.locator("[data-open=captions]").click();
+    await page.locator('[data-item="size:large"]').click();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await captions.click();
+    await expect(text).toHaveText("");
+    const narrowOff = await settled(page);
+    await captions.click();
+    await expect(text).toHaveText(/\S/u);
+    // Two lines at most of 24 pixels of the 480 of the picture: 2 × 1.35 × 24 + the padding of 8.
+    await expect
+      .poll(async () => (await captionLook(page, await settled(page), narrowOff))?.height, poll)
+      .toBeLessThanOrEqual((2 * 1.35 * 24 + 8) / 480 + 0.01);
+    await expect
+      .poll(async () => (await captionLook(page, await settled(page), narrowOff))?.height, poll)
+      .toBeGreaterThan(0);
   });
 });

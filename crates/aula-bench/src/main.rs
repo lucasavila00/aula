@@ -82,11 +82,11 @@ fn main() {
     });
     // The draw of every 10th frame at the size of a video.
     let mut player = aula_render::Player::load(scene.clone()).expect("a scene");
-    player.rgba(0, 1280, 720);
+    player.rgba(0, 1280, 720, None);
     let drawn: Vec<u32> = (1..frames).step_by(10).collect();
     let (draw_time, draw_used, ()) = timed(runs.min(3), || {
         for &k in &drawn {
-            player.rgba(k, 1280, 720);
+            player.rgba(k, 1280, 720, None);
         }
     });
     println!("chapter of {paragraphs} paragraphs, {frames} frames, median of {runs} runs\n");

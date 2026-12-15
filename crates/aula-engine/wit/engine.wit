@@ -408,6 +408,24 @@ interface engine {
     missing: list<string>,
   }
   shape-text: func(content: string, face: face-style) -> result<shaped-text, diagnostic>;
+  /// The size of a caption (`theme.captions.size`, or the viewer's).
+  enum caption-size { small, medium, large }
+  /// The colours of a caption (`theme.captions.colors`, or the viewer's).
+  enum caption-colors { white-on-dark, yellow-on-dark }
+  /// Draw commands over a frame, in the format of the sampler's (`u32` words, a number as the
+  /// bits of an `f32`), each with path id 0: an outline of `geometry` at that word.
+  record overlay { commands: list<u32>, geometry: list<u32> }
+  /// The caption block of `lines` (the lines of a `caption-block`) as the player and the export
+  /// draw it over the frame, in the pixels of the scene: one rounded box in the caption band and
+  /// its lines, centred, in the house font, in `size` and `colors`. The size scales the lines; it
+  /// does not break them again. With `mark`, the word of that index is in the colour of the text
+  /// and the others are dimmer (the spoken word).
+  caption-picture: func(lines: list<string>, size: caption-size, colors: caption-colors, mark: option<u32>) -> result<overlay, diagnostic>;
+  /// The SRT file of `blocks` (UTF-8, with no BOM).
+  srt-text: func(blocks: list<caption-block>) -> string;
+  /// The ISO 639-2 code of the language of the BCP 47 tag `tag`, for the subtitle track of an
+  /// MP4: `en-GB` is `eng`. A language with no code is an error.
+  subtitle-language: func(tag: string) -> result<string, diagnostic>;
   text: func(content: string, settings: text-settings) -> result<mobject, diagnostic>;
   /// A picture of a file of the project (Manim's `ImageMobject`), 2 units high and centred.
   /// `path` is the name of the file in messages, `mime` the media type of `bytes` (`image/png`,
@@ -617,10 +635,6 @@ interface engine {
     /// The width of a frame in pixels.
     pixel-width: u32,
     white: color, black: color, yellow: color,
-    /// Seconds of a voice's audio that each sentence of a speech keeps before its first sound.
-    lead-margin: f64,
-    /// Seconds of a voice's audio that each sentence of a speech keeps after its last sound.
-    trail-margin: f64,
   }
   constants: func() -> engine-constants;
 
@@ -653,10 +667,6 @@ interface engine {
     end-frame: u32,
     cues: list<narration-cue>,
   }
-
-  /// One wait of the narration: before audio sample `sample`, `samples` of silence, while a
-  /// move that is longer than its say ends.
-  record narration-wait { sample: u32, samples: u32 }
 
   /// A stretch of a chapter (`pace`): its length in seconds, where it starts (seconds from the
   /// start of its chapter, on the clock of the picture), and its item: for a silence, the heading
@@ -693,9 +703,56 @@ interface engine {
   /// What the host read in the header of the file of an `embed`: what it is, and its length in
   /// seconds.
   record clip-file { kind: embed-kind, seconds: f64 }
-  /// A clip that played (render pass): its file, and the audio sample where it starts on the
-  /// clock of the picture, in the silence of its wait. `frames` is its length in frames.
-  record played-embed { path: string, image: option<string>, kind: embed-kind, start: u32, frames: u32 }
+  /// A time of a chapter or of a video: its audio sample, and its seconds. Rust makes `seconds`.
+  record time { sample: u32, seconds: f64 }
+  /// A piece of the speech of a cue: `samples` samples from sample `from` of the speech go at
+  /// sample `at` of the chapter.
+  record piece { %from: u32, at: u32, samples: u32 }
+  /// The place of the speech of one cue in its chapter: from sample `at`, `samples` long (the
+  /// waits inside it included), in pieces. A wait at the first sample of a speech is before it,
+  /// and a wait at or after its end is after it.
+  record cue-place { at: u32, samples: u32, pieces: list<piece> }
+  /// A clip that plays in a chapter: its file, the sample and the frame of the chapter where it
+  /// starts, and the samples, the frames (rounded up) and the seconds that it covers.
+  record chapter-clip { path: string, image: option<string>, kind: embed-kind, at: u32, samples: u32, frame: u32, frames: u32, seconds: f64 }
+  /// The timeline of a drawn chapter (crates/aula-stage/src/timeline.rs): its length in samples
+  /// (the narration and every wait) and in frames, the narration on the clock of the picture, the
+  /// place of each cue, the clips and the frame where each move started.
+  record drawn-timeline {
+    sample-rate: f64,
+    samples: u32,
+    frames: u32,
+    narration: narration,
+    cues: list<cue-place>,
+    clips: list<chapter-clip>,
+    moves: list<u32>,
+  }
+  /// A chapter of a video: drawn, or the estimate of its narration.
+  variant chapter-source { drawn(drawn-timeline), estimate(narration) }
+  /// The speech of one cue in the video: from its first to its last sample.
+  record video-cue { start: time, end: time }
+  /// A clip in the video.
+  record video-clip { path: string, image: option<string>, kind: embed-kind, start: time, end: time }
+  /// A written word of a caption block, and the start of its speech (none in an estimate: it
+  /// has no word times).
+  record caption-word { text: string, start: option<time> }
+  /// A caption block: its start and end, the video frames of its chapter that show it
+  /// (`from` to `to`, indices of `video-chapter.frames`), its one or two lines that fit the
+  /// caption box in the house font, and its words. A block ends at the end of a sentence or
+  /// before a word that would not fit.
+  record caption-block { start: time, end: time, %from: u32, to: u32, lines: list<string>, words: list<caption-word> }
+  /// One chapter of the video: where it starts and ends, the frame of its scene for each video
+  /// frame (empty for an estimate), its cues, its clips and its caption blocks.
+  record video-chapter {
+    start: time,
+    end: time,
+    frames: list<u32>,
+    cues: list<video-cue>,
+    clips: list<video-clip>,
+    captions: list<caption-block>,
+  }
+  /// The timeline of a video: the rate of its samples, its end and its chapters.
+  record timed-video { sample-rate: f64, end: time, chapters: list<video-chapter> }
 
   /// The reading of one word (#1132). `say`: the words that every provider of voices says.
   /// `phonemes`: the phonemes of Kokoro's token table that the voices of `aula` say (Phonon
@@ -825,19 +882,11 @@ interface engine {
     /// In a move, the ids of the objects on the real clock on the stage and of their members:
     /// the move does not read or change them. Empty outside a move.
     closed: func() -> list<u32>;
-    /// Each wait of the narration (render pass, after `finish`).
-    waits: func() -> list<narration-wait>;
-    /// Each clip that played, in order (render pass, after `finish`).
-    played: func() -> list<played-embed>;
-    /// The frame where each move (each `show` and `open`) started, in order, from the chapter
-    /// start (render pass, after `finish`).
-    move-starts: func() -> list<u32>;
+    /// The timeline of the chapter (render pass, after `finish`).
+    timeline: func() -> drawn-timeline;
     /// The pace of the chapter on the narrator's clock (render pass, after `finish`): none for
     /// the title card and for a narration that the narrator did not count (an estimate).
     pace: func() -> option<pace>;
-    /// The narration on the clock of the picture: each cue and word after a wait comes later
-    /// by the wait (render pass, after `finish`).
-    narration: func() -> narration;
     /// The scene of the render pass (crates/aula-scene): one little-endian buffer that the
     /// sampler reads in place, in the web app and in the renderer.
     scene-bytes: func() -> list<u8>;
@@ -845,8 +894,6 @@ interface engine {
     /// points, fill, stroke and whether the path is closed. Empty unless this chapter
     /// came from `scene`.
     trace: func() -> string;
-    frames: func() -> u32;
-    chapter-seconds: func() -> f64;
     /// The chapter number (0 is the title card) and the number of chapters with the title card.
     position: func() -> tuple<u32, u32>;
   }
@@ -884,14 +931,37 @@ interface engine {
   /// two sentences (`paragraphPauseSeconds` and `sentencePauseSeconds` of the theme of the
   /// project).
   narration-script: func(title: list<say-part>, lexicon: list<lexicon-entry>, texts: list<chapter-text>, paragraph-pause: f64, sentence-pause: f64) -> result<list<list<script-cue>>, diagnostic>;
-  /// What the narrator spoke for one cue: the samples of the speech, and the start of each word
-  /// of the cue's `words` in seconds from the start of the speech, as many as the words (none
-  /// for a clock with no word times: an estimate), and the number of words that the narrator
-  /// spoke after its text normalization ("1,024" is four words; none in an estimate).
-  /// `sentences` is the start of the samples of each sentence of the cue (`sentences` of its
-  /// script cue) in seconds from the start of the speech, before the first sound of the
-  /// sentence (none in an estimate).
-  record spoken-cue { samples: u32, starts: option<list<f64>>, words: option<u32>, sentences: option<list<f64>> }
+  /// The clock of the speech of one cue, in samples from its start: its length, the start of
+  /// each word of the cue's `words` (none for a clock with no word times: an estimate), the start
+  /// of the samples of each sentence (before its first sound, with its margin), the first sound
+  /// of each sentence, and the number of words that the narrator spoke after its text
+  /// normalization ("1,024" is four words; none in an estimate).
+  record spoken-cue { samples: u32, words: option<list<u32>>, sentences: option<list<u32>>, sounds: option<list<u32>>, spoken: option<u32> }
+  /// The sound of one sentence in its audio: samples `start` to `end`, and the start of each of
+  /// its words, when the voice gave them.
+  record sentence-sound { start: u32, end: u32, words: option<list<u32>> }
+  /// The samples of the speech of a cue, and its clock.
+  record paced-speech { samples: list<f32>, clock: spoken-cue }
+  /// The predicted clock of a cue from the sound of each of its sentences (no audio): each
+  /// sentence keeps its margins around its sound, with `sentence-pause` seconds between two sounds
+  /// (crates/aula-script/src/pace.rs).
+  pace-cue: func(sentences: list<sentence-sound>, sentence-pause: f64, sample-rate: f64) -> spoken-cue;
+  /// The speech of a cue from the audio of each sentence as the voice gave it (of the text
+  /// `texts[k]`), and the start of each of its words in it: the engine finds the sound, keeps the
+  /// margins, fades them and puts `sentence-pause` seconds between two sounds. A sentence with no
+  /// sound is an error that names it.
+  pace-speech: func(audio: list<list<f32>>, texts: list<string>, words: option<list<list<u32>>>, sentence-pause: f64, sample-rate: f64) -> result<paced-speech, diagnostic>;
+  /// The timeline of a video of `chapters` at `fps` video frames a second
+  /// (crates/aula-stage/src/timeline.rs): each chapter starts at the sum of the samples before it,
+  /// at the rate of the first drawn chapter, and has the video frames from the frame of its start
+  /// to the frame of the next start. A font error of the captions is an error.
+  video-timeline: func(chapters: list<chapter-source>, fps: f64) -> result<timed-video, diagnostic>;
+  /// The motion stills of the scene frames `from` to `to` of a chapter: one each half second, at
+  /// the first frame of that half second, with its second.
+  motion-frames: func(%from: u32, to: u32) -> list<tuple<u32, f64>>;
+  /// The sample of the player's sound (at `sound-rate`, played at `speed`) where a chapter that
+  /// starts at sample `start` of a video at `sample-rate` starts.
+  sound-start: func(start: u32, sample-rate: f64, sound-rate: u32, speed: f64) -> u32;
   /// The narration of a chapter from its script cues and the speech of its first cues
   /// (`spoken[i]` speaks `cues[i]`; fewer make a prefix), at `sample-rate`: each cue is its
   /// speech and its pause. The caller puts the samples of each speech at its
@@ -931,6 +1001,9 @@ interface engine {
   /// last narrated one: scene frames from the chapter start, on the engine's frame grid. The
   /// frame where each move starts is the drawing's (`move-starts` of the chapter).
   paragraph-frames: func(narration: narration, text: chapter-text) -> list<u32>;
+  /// The frame where each cue of a narration ends, in order: scene frames from the chapter
+  /// start, on the engine's frame grid.
+  cue-end-frames: func(narration: narration) -> list<u32>;
   /// The pace of a video from the pace of its chapters: the sums, and the longest stretch of
   /// each kind (the first of equal ones), with the time and the item in its chapter.
   video-pace: func(chapters: list<pace>) -> pace;
@@ -1050,21 +1123,13 @@ interface tts {
 /// roots: the same bits on every machine.
 interface music {
   use types.{diagnostic};
+  use engine.{drawn-timeline};
 
   /// One stem: one take of one instrument. `samples` is the loop, mono 16-bit, at the rate of
   /// the bed. `gain-db` is its level in the library, and `duck-db` its duck under speech.
   /// `enter` is where the instrument enters in the arc of the chapters: the position of the
   /// video, from 0 to 1, from which it plays (0 plays in every chapter).
   record music-stem { samples: list<s16>, gain-db: f64, duck-db: f64, enter: f64 }
-  /// What a span of a chapter is: the speech of the title or of a heading (`card`), or the
-  /// speech of a paragraph or a clip (`speech`).
-  enum music-span-kind { card, speech }
-  /// One span of a chapter, in samples from the chapter start: `start` up to `end`.
-  record music-span { start: u32, end: u32, kind: music-span-kind }
-  /// The timeline of one chapter: its rate, its samples with the waits, its place in the video
-  /// (`index` of `count` chapters: 0 is the first, the title card, and `count - 1` the last), and
-  /// its spans.
-  record music-chapter { sample-rate: f64, length: u32, index: u32, count: u32, spans: list<music-span> }
   /// The mix of a bed (#1115): the level of every stem in decibels, the duck of every stem under a
   /// card with no speech near it in decibels, and the times of the duck in seconds: the shortest
   /// pause in which the duck ends (`hold`), the start before the speech (`duck-lead`), the full
@@ -1078,35 +1143,34 @@ interface music {
     load: static func(stems: list<music-stem>, sample-rate: f64, mix: bed-mix) -> result<music-bed, diagnostic>;
     /// The music of one chapter: its length in samples, and 1 second more (the crossfade into
     /// the next chapter) when it is not the last chapter.
-    chapter: func(chapter: music-chapter) -> result<list<f32>, diagnostic>;
-    /// The mixer of one chapter with the music of this bed (crates/aula-stage/src/mix.rs). It
-    /// gives the audio at `rate` samples per second. An error when it cannot resample to `rate`.
-    mixer: func(chapter: music-chapter, rate: u32) -> result<chapter-mix, diagnostic>;
+    chapter: func(chapter: drawn-timeline, index: u32, count: u32) -> result<list<f32>, diagnostic>;
+    /// The mixer of chapter `index` of `count` (0 is the title card) with the music of this bed
+    /// (crates/aula-stage/src/mix.rs). It gives the audio at `rate` samples per second. An error
+    /// when it cannot resample to `rate`.
+    mixer: func(chapter: drawn-timeline, index: u32, count: u32, rate: u32) -> result<chapter-mix, diagnostic>;
   }
 
-  /// The sound of one cue: its first sample in the chapter, and its samples.
-  record mix-sound { at: u32, samples: list<f32> }
   /// One chapter of a video: its audio (with its tail) and its length without the tail.
   record mix-part { samples: list<f32>, length: u32 }
 
   /// The mixer of one chapter (crates/aula-stage/src/mix.rs): it keeps the music of the chapter,
   /// and adds the sounds of the cues to it. The CLI and the web app mix with it.
   resource chapter-mix {
-    /// The mixer of a chapter of `length` samples with no music, which gives the audio at `rate`
-    /// samples per second. An error when it cannot resample to `rate`.
-    silent: static func(length: u32, rate: u32) -> result<chapter-mix, diagnostic>;
-    /// The audio of the chapter at the mixer's rate: its music (or silence), with each sound
-    /// added at its place, stretched to `speed` with the same pitch (crates/aula-stage/src/
-    /// stretch.rs: 1 / speed as long; speed 1 is the audio as it is). `at` and the samples of a
-    /// sound are at the rate of the narration. At speed 1 it is 2 seconds longer than the chapter
-    /// when the music has a tail. An error when a sound ends after the chapter, or when the speed
+    /// The mixer of a chapter with no music, which gives the audio at `rate` samples per second.
+    /// An error when it cannot resample to `rate`.
+    silent: static func(chapter: drawn-timeline, rate: u32) -> result<chapter-mix, diagnostic>;
+    /// The audio of the chapter at the mixer's rate: its music (or silence), with the speech of
+    /// each spoken cue (`speeches[i]` of cue `i`, at the rate of the narration; none: not
+    /// spoken) placed by its pieces, stretched to `speed` with the same pitch
+    /// (crates/aula-stage/src/stretch.rs: 1 / speed as long; speed 1 is the audio as it is). At speed 1 it is 2 seconds longer than the chapter
+    /// when the music has a tail. An error when a speech does not have the samples of its place, or when the speed
     /// is not above 0.
-    mix: func(sounds: list<mix-sound>, speed: f64) -> result<list<f32>, diagnostic>;
-    /// The mix of `mix` in steps: `start` takes the sounds and the speed, each `step` resamples
+    mix: func(speeches: list<option<list<f32>>>, speed: f64) -> result<list<f32>, diagnostic>;
+    /// The mix of `mix` in steps: `start` takes the speeches and the speed, each `step` resamples
     /// and stretches up to `samples` output samples and gives how many (fewer when the mix is
     /// done), and `finish` gives the audio. A started mix that a new `start` replaces is dropped.
     /// The web app's worker takes its messages between two steps.
-    start: func(sounds: list<mix-sound>, speed: f64) -> result<_, diagnostic>;
+    start: func(speeches: list<option<list<f32>>>, speed: f64) -> result<_, diagnostic>;
     step: func(samples: u32) -> result<u32, diagnostic>;
     finish: func() -> result<list<f32>, diagnostic>;
   }
