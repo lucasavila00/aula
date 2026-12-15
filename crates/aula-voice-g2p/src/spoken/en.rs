@@ -118,8 +118,16 @@ impl Rules for English {
         unit("µs", "microsecond", "microseconds", true),
     ];
 
-    /// misaki's currencies (`currency_units`): pence for one and for more.
+    /// misaki's currencies (`currency_units`): pence for one and for more. `US$` comes before `$`.
     const MONEY: &'static [Money] = &[
+        Money {
+            sign: "US$",
+            one: "US dollar",
+            more: "US dollars",
+            gender: M,
+            cent_one: "cent",
+            cent_more: "cents",
+        },
         Money {
             sign: "$",
             one: "dollar",
@@ -536,7 +544,9 @@ mod tests {
             ("$10-$20", "ten dollars-twenty dollars"),
             ("~$5", "~five dollars"),
             ("$5!", "five dollars!"),
-            ("US$5", "US five dollars"),
+            ("US$5", "five US dollars"),
+            ("US$ 5", "five US dollars"),
+            ("US$1", "one US dollar"),
             (".mp4", "dot mp four"),
             ("²", "two"),
             ("Node.js.", "Node dot js."),
