@@ -14,12 +14,21 @@ import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
 import { music } from "@beff/aula-core/run";
-import { batchesOf, britishPhonemizer, KOKORO_VOCAB, MAX_TOKENS, speakAulaVoice, tokenize } from "@beff/aula-narration";
-import { aulaVoiceWeightFile, cachedAsset, type FsCapability } from "@beff/aula-narration/node";
+import {
+  AULA_VOICE_RELEASE,
+  batchesOf,
+  britishPhonemizer,
+  KOKORO_VOCAB,
+  MAX_TOKENS,
+  speakAulaVoice,
+  tokenize,
+} from "@beff/aula-narration";
+import { aulaVoiceWeightFile, type FsCapability, pinnedFiles } from "@beff/aula-narration/node";
 import * as ort from "onnxruntime-web";
 import { expect, test } from "vitest";
 
-import { ASSETS, AULA_VOICE_ONNX, noDownload } from "../../dev-scripts/assets.ts";
+import { TEST_DOWNLOAD } from "../../dev-scripts/assets.ts";
+import { AULA_VOICE_ONNX, releaseFile } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
 import { fit } from "../src/residual.ts";
 
@@ -44,17 +53,7 @@ test(
   "the narration goes from the model to the mixer with only the cut, the fades and the gain",
   { timeout: 120_000 },
   async () => {
-    const avw = await aulaVoiceWeightFile(
-      capabilities,
-      {
-        fetch: noDownload,
-        sleep: () => Promise.resolve(),
-        cache: ASSETS,
-        downloadTried: () => undefined,
-        downloading: () => undefined,
-      },
-      "en",
-    );
+    const avw = await aulaVoiceWeightFile(capabilities, TEST_DOWNLOAD, "en");
     const model = load(avw);
     const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()), {});
     const batches = await batchesOf(phonemize, TEXT, MAX_TOKENS);
@@ -63,13 +62,12 @@ test(
 
     // (a) The reference: ONNX Runtime Web.
     ort.env.wasm.numThreads = 1;
-    const session = await ort.InferenceSession.create(
-      new Uint8Array(await fs.readFile(cachedAsset(ASSETS, AULA_VOICE_ONNX))),
-      {
-        executionProviders: ["wasm"],
-        graphOptimizationLevel: "all",
-      },
-    );
+    const [onnx] = await pinnedFiles(capabilities, TEST_DOWNLOAD, [releaseFile(AULA_VOICE_ONNX, AULA_VOICE_RELEASE)]);
+    if (!onnx) throw new Error("no ONNX export");
+    const session = await ort.InferenceSession.create(onnx, {
+      executionProviders: ["wasm"],
+      graphOptimizationLevel: "all",
+    });
     const result = await session.run({
       input_ids: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
       voice: new ort.Tensor("int64", BigInt64Array.of(0n), [1]),

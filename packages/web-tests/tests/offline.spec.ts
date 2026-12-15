@@ -8,8 +8,7 @@ import { press, twiceSpeed } from "../controls.ts";
 
 // A site that `aula site --copy-assets` made of a project with music (sites.ts, #958). The test
 // blocks the hosts of aula: the page loads aula-voice's weight file and the stems of the bed from
-// the site, and plays the video to its end with the real narrator. This test uses Playwright's own
-// `test`, which does not serve the hosts (test.ts).
+// the site, and plays the video to its end with the real narrator.
 
 test("with the hosts of aula blocked, the page loads the voice and the music from the site and plays the video", async ({
   context,

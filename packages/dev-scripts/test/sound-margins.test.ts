@@ -8,8 +8,8 @@
 // for the first word of a later sentence (#1084) comes before the margin of that sentence, so the
 // silence never splits a soft onset from its word.
 //
-// It reads the models from the models folder and never downloads (fetch-assets.ts puts them
-// there). It runs the models. `pnpm test` runs it with the narration tests.
+// It gets the models as the CLI does (assets.ts: the asset cache, downloaded on first use). It
+// runs the models. `pnpm test` runs it with the narration tests.
 
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -33,16 +33,10 @@ import { aulaVoiceModel } from "../../aula-narration/src/aula-voice-tts.ts";
 import { type FsCapability, narratorParts, narrators } from "../../aula-narration/src/node.ts";
 import { soundSpan } from "../../aula-narration/src/pace.ts";
 import { phononLanguage, phononModel } from "../../aula-narration/src/phonon.ts";
-import { ASSETS, noDownload, PHONON_TEST_VOICE } from "../assets.ts";
+import { TEST_DOWNLOAD, PHONON_TEST_VOICE } from "../assets.ts";
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-const options = {
-  fetch: noDownload,
-  sleep: () => Promise.resolve(),
-  cache: ASSETS,
-  downloading: () => undefined,
-  downloadTried: () => undefined,
-};
+const options = TEST_DOWNLOAD;
 
 /** Sentences with soft onsets and soft ends. */
 const SENTENCES = ["He has a plan.", "Five steps follow.", "Shapes move.", "All of it.", "So the model learns."];

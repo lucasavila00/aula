@@ -1,5 +1,5 @@
-import { chaptersTab, test, videosTab } from "../test.ts";
-import { expect } from "@playwright/test";
+import { chaptersTab, videosTab } from "../test.ts";
+import { expect, test } from "@playwright/test";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
