@@ -1,4 +1,4 @@
-// `aula web <folder>`: the site of the projects of the entry module of a folder, served on a listen host (default 127.0.0.1). The server serves the
+// `aula web`: the site of the projects of the entry module of the root, served on a listen host (default 127.0.0.1). The server serves the
 // files of `siteFiles` (site.ts), the same files that `aula site` writes (ADR 04), from memory. It
 // makes them again after each change of the watched files. The browser runs the prebuilt bundle
 // on the engine and narrates with aula-voice.
@@ -283,7 +283,7 @@ export async function serve(
   };
   /** The list of videos of the last build that had no diagnostics. */
   let listed: Listed[] = [];
-  /** The files of the site (`siteFiles`), as `aula site <folder>` makes them, with the hosts of
+  /** The files of the site (`siteFiles`), as `aula site` makes them, with the hosts of
    * the page at the site's `aula-assets/`. Its media files are inputs of the bundle: `resolve`
    * watches them. After a change of `paths` (null at the start), it prints what changed. */
   const make = async (paths: readonly string[] | null | undefined): Promise<SiteFiles> => {

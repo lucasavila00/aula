@@ -4,7 +4,7 @@
 
 ## Code
 
-- A root is a folder with an `aula.json` ([Arguments](docs/agents/cli.md#arguments)). Each command takes the path of the root: the folder of a video or of a series. No file lists the videos, and `package.json` has no aula configuration. A video imports only its own files and packages. Do not add a second shape.
+- A root is a folder with an `aula.json` ([Arguments](docs/agents/cli.md#arguments)). No file lists the videos, and `package.json` has no aula configuration. A video imports only its own files and packages. Do not add a second shape.
 - The JS packages have layers: shells (the CLI and the app) do only I/O, core packages have all the logic, and userspace builds on the core. Imports go down only. [Packages](docs/agents/development.md#packages) has the role, the layer and the allowed imports of each package, and `packages/dev-scripts/test/boundary.test.ts` checks them. Put new logic in a core package, not in a shell.
 - Keep the engine domain-agnostic. Domain components, palettes and checks belong in userspace kits. The generic presentation of every video (the chapter card, the docked heading, the theme) belongs in `m`, the TypeScript standard library of `@beff/aula` (`m.card`, `m.theme`). The engine gives it only small hooks. Refer to [The layers](docs/agents/development.md#the-layers-engine-m-and-kits). `kit` is only an example of one: add to it only what the videos and fixtures need.
 - Fix defects in the engine first. When a review finds a defect, ask if the engine could prevent it with a better API, a safer default or an automatic check.
@@ -19,17 +19,17 @@
 
 ## Videos and fixtures
 
-- `projects/` has only the real videos: full videos made with the skill, that a person watches. It has one root per language, each its own workspace package: `projects/en/`, `projects/pt-br/` and `projects/es/`. The public website is a homepage (`packages/aula-homepage`) at the site root and `aula site projects/<lang>` of each root under `/<lang>/`: each site shows the videos that `projects/<lang>/index.ts` lists.
+- `projects/` has only the real videos: full videos made with the skill, that a person watches. It has one root per language, each its own workspace package: `projects/en/`, `projects/pt-br/` and `projects/es/`. The public website is a homepage (`packages/aula-homepage`) at the site root and the `aula site` of each root under `/<lang>/`: each site shows the videos that `projects/<lang>/index.ts` lists.
 - `fixtures/` has the small fixture videos that the tests, the docs and the bench use, in `fixtures/<name>/`. The public website does not show them.
-- Tests never read `projects/`: no test, bench or script reads a real video's folder, text, audio or scene. They read `fixtures/` only (the boundary test may name `projects/` as a workspace folder). What `projects/` still needs checked stays the `aula check projects/<lang>` step of CI.
+- Tests never read `projects/`: no test, bench or script reads a real video's folder, text, audio or scene. They read `fixtures/` only (the boundary test may name `projects/` as a workspace folder). What `projects/` still needs checked stays the `aula check` step of CI.
 - A new real video is a new folder in `projects/<lang>/` with its `id`, and a new line in the `videos` of `projects/<lang>/index.ts`: the place in `videos` is its place in the list of the site of that language ([The order of the videos](docs/agents/web.md#the-order-of-the-videos)). A new test fixture is a new folder in `fixtures/`, and a new line in the `videos` of `fixtures/index.ts`.
 - Do not add a draft or a fixture to `projects/`. For work that is not complete in a series, use `AulaVideo({ draft: true })`. `aula check`, `aula web` and `aula site` skip it unless you pass `--include-drafts`. A draft is hidden, not removed: its code stays in the site ([Draft videos](docs/agents/web.md#draft-videos)).
-- Both use the kit (`examples/example-kit/`, `example-kit`). Run the commands from the repository root with the path of the root: `pnpm aula check projects/en` (one check per root: `projects/pt-br`, `projects/es`), `pnpm aula check fixtures` (one video with `--video <id>`; each skips `draft: true` unless you pass `--include-drafts`), `pnpm aula web fixtures`.
+- Both use the kit (`examples/example-kit/`, `example-kit`). Run `pnpm aula check` in the root (`projects/<lang>` or `fixtures`; one video with `--video <id>`).
 - The first-level folder says what its code is for. JS and TS live only in four folders: `packages/` (aula's code, tooling included: every rule), `examples/` (example code for users, such as the kit), `fixtures/` (the test fixture videos) and `projects/` (the real videos). The boundary test fails on code anywhere else. A new package of aula goes in `packages/`; a new example goes in `examples/`.
 
 ## Work
 
-- Check a change to one chapter with `aula check <folder> <chapter>` and `aula preview` stills. Build a whole video only when someone will watch it, or when an engine change affects every chapter.
+- Check a change to one chapter with `aula check <chapter>` and `aula preview` stills. Build a whole video only when someone will watch it, or when an engine change affects every chapter.
 - Do not write wait or poll loops. Run a command in the foreground, or in the background and wait for its completion notice.
 - Push and let CI run the test suites. Run tests locally to debug a failure.
 - The pre-push hook (`.githooks/pre-push`, installed by `pnpm install`) runs the static checks of CI's lint job (`pnpm check:static`) before each push. Never push with `--no-verify`: fix the error. If the hook does not run (another tool set `core.hooksPath`; `pnpm install` prints a message then), run `pnpm check:static` by hand before each push.

@@ -17,19 +17,19 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 // The web app in Chromium, Firefox and WebKit (the engine of Safari). `aula web` and `aula site`
 // serve the same files (ADR 04): shared.spec.ts runs on `aula web` (the node group); the files of
 // the site are checked by site.test.ts of @beff/aula-cli and isolation.spec.ts plays its videos.
-// - "node": `aula web fixtures`. shared.spec.ts, and what only `aula web` does: the files of its
+// - "node": `aula web` in fixtures. shared.spec.ts, and what only `aula web` does: the files of its
 //   asset cache (node.spec.ts: the page narrates with the real aula-voice worker, with the weight
 //   file from the server; voices.spec.ts and settings-menu.spec.ts; pool.spec.ts;
 //   responsive.spec.ts: the layout of the page on a phone, a tablet and a desktop).
 //   The HTTP answers of `aula web` (its routes, headers and files) need no browser: web.test.ts of
 //   @beff/aula-cli checks them.
-// - "edit": the same server as "node" (`aula web fixtures`, its port), after the node project of
+// - "edit": the same server as "node" (`aula web` in fixtures, its port), after the node project of
 //   its browser. Its tests (edit.spec.ts) write broken chapter and kit files into fixtures/ while
 //   that server serves them (#1304), so nothing may read it while a file is broken. The other
 //   groups read built sites, not those files, so they can run next to it.
 // - "pages": the site of fixtures/pages/. Its tests put a fake narrator in
 //   place of the narrator worker (aula-voice), so CI downloads no model.
-// - "site": the site of the fixtures, made by `aula site fixtures`.
+// - "site": the site of the fixtures, made by `aula site` in fixtures.
 //   playback.spec.ts plays one example on it through each path of the player, with a fake
 //   narrator that the test controls; isolation.spec.ts (on its own server, with no isolation
 //   headers) the service worker of a static host and the error screen of a page that is not
@@ -137,8 +137,8 @@ export default defineConfig({
   ),
   webServer: [
     {
-      command: `pnpm aula web fixtures --port ${String(node)}`,
-      cwd: "../..",
+      command: `pnpm aula web --port ${String(node)}`,
+      cwd: "../../fixtures",
       url: `http://127.0.0.1:${String(node)}/`,
       reuseExistingServer: false,
       stdout: "pipe",

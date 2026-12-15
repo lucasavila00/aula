@@ -272,32 +272,24 @@ async function gatedCheck(
 
 const checkArgs = (argv: string[]) => checkOptions("/work", parseArgs("check", argv));
 
-test("check options: required folder, chapters, --video, --json, --include-drafts; . is the current folder", () => {
-  expect(() => checkArgs([])).toThrow("missing <folder>");
-  expect(checkArgs(["."])).toEqual({ root: "/work", only: [], json: false, includeDrafts: false, video: undefined });
-  expect(checkArgs(["fixtures", "--json", "--include-drafts"])).toEqual({
+test("check options: the root, chapters, --video, --json, --include-drafts, --root", () => {
+  expect(checkArgs([])).toEqual({ root: "/work", only: [], json: false, includeDrafts: false, video: undefined });
+  expect(checkArgs(["--root", "fixtures", "--json", "--include-drafts"])).toEqual({
     root: "/work/fixtures",
     only: [],
     json: true,
     includeDrafts: true,
     video: undefined,
   });
-  expect(checkArgs(["fixtures/first-video", "double-the-side"])).toEqual({
-    root: "/work/fixtures/first-video",
-    only: ["double-the-side"],
-    json: false,
-    includeDrafts: false,
-    video: undefined,
-  });
-  expect(checkArgs(["playlist", "one", "--video", "intro"])).toEqual({
-    root: "/work/playlist",
+  expect(checkArgs(["one", "--video", "intro"])).toEqual({
+    root: "/work",
     only: ["one"],
     json: false,
     includeDrafts: false,
     video: "intro",
   });
   // The help shows --video, in the usage of #1426.
-  expect(usageLine("check")).toBe("aula check <folder> [<chapter> ...] [--video <id>] [--include-drafts] [--json]");
+  expect(usageLine("check")).toBe("aula check [<chapter> ...] [--video <id>] [--include-drafts] [--json]");
   expect(commandHelp("check").split("\n")[0]).toBe(usageLine("check"));
 });
 

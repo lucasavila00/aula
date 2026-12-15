@@ -4,7 +4,7 @@ import { kit } from "example-kit";
 import { paragraph } from "@beff/aula-method";
 
 /** The sources of the chapter: the notes of the project. */
-const NOTES = "fixtures/bank-funding-and-solvency/notes.md";
+const NOTES = "bank-funding-and-solvency/notes.md";
 
 const fadedShift = (mo: m.Mobject, v: m.Point) => mo.animate.shift(v).setOpacity(0);
 

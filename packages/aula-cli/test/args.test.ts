@@ -1,5 +1,5 @@
 // The table of the commands (args.ts): for each command of the table, its help, and each
-// argument error in its one form. No test needs the folder of a video. The command table of
+// argument error in its one form. No test needs a root. The command table of
 // docs/agents/cli.md has the usage line of each command, so the docs and the CLI agree.
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -134,16 +134,26 @@ describe("aula", () => {
 
   test("a value: a missing value and a port that is not a number", () => {
     const hint = "run `aula web --help`";
-    expectFails(["web", "a", "--port"], "missing <port> after --port", hint);
-    expectFails(["web", "a", "--port", "x"], "--port x is not a number", hint);
-    expect(parseArgs("web", ["a", "--port", "8080", "--host", "0.0.0.0"])).toEqual({
-      positional: ["a"],
+    expectFails(["web", "--port"], "missing <port> after --port", hint);
+    expectFails(["web", "--port", "x"], "--port x is not a number", hint);
+    expect(parseArgs("web", ["--port", "8080", "--host", "0.0.0.0"])).toEqual({
+      positional: [],
       values: new Map<string, number | string>([
         ["--port", 8080],
         ["--host", "0.0.0.0"],
       ]),
       flags: new Set(),
     });
+  });
+
+  test("no command takes a folder: --root <folder> names the root", () => {
+    for (const command of commandNames()) {
+      expect(usageLine(command)).not.toContain("<folder>");
+      expect(commandHelp(command)).toContain("  --root <folder>");
+      expect(parseArgs(command, [...required(command), "--root", "fixtures"]).values.get("--root")).toBe("fixtures");
+    }
+    expectFails(["web", "fixtures"], "unexpected argument fixtures", "run `aula web --help`");
+    expect(commandList()).not.toContain("--root");
   });
 
   test("tokens --language takes en, pt-BR or es, in one list", () => {
@@ -157,14 +167,14 @@ describe("aula", () => {
   test("export --resolution and --fps take only their choices, as numbers", () => {
     const hint = "run `aula export --help`";
     expectFails(
-      ["export", "a", "b.mp4", "--resolution", "999"],
+      ["export", "b.mp4", "--resolution", "999"],
       "--resolution 999 must be one of 720, 1080, 1440, 2160",
       hint,
     );
-    expectFails(["export", "a", "b.mp4", "--fps", "24"], "--fps 24 must be one of 30, 60", hint);
-    expectFails(["export", "a", "b.mp4", "--resolution", "x"], "--resolution x is not a number", hint);
-    expect(parseArgs("export", ["a", "b.mp4", "--resolution", "1080", "--fps", "30"])).toEqual({
-      positional: ["a", "b.mp4"],
+    expectFails(["export", "b.mp4", "--fps", "24"], "--fps 24 must be one of 30, 60", hint);
+    expectFails(["export", "b.mp4", "--resolution", "x"], "--resolution x is not a number", hint);
+    expect(parseArgs("export", ["b.mp4", "--resolution", "1080", "--fps", "30"])).toEqual({
+      positional: ["b.mp4"],
       values: new Map<string, number | string>([
         ["--resolution", 1080],
         ["--fps", 30],

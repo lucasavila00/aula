@@ -32,7 +32,7 @@ import { declaredRoot, missingModuleError } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import type { BundledVoices } from "aula-music";
 import { bundleFrames, original, registerSourceMap } from "aula-video";
-import { error, Problems, type Host, type MediaSource } from "aula-engine";
+import { Problems, type Host, type MediaSource } from "aula-engine";
 import { lazyTex } from "aula-engine/node";
 
 import { recommendedVoice } from "@beff/aula";
@@ -159,9 +159,6 @@ export async function resolveRootProjects(
 }> {
   const declared = await declaredRoot(capabilities, root, root);
   if (declared == null) throw new Problems([noAulaJson(root)]);
-  if (declared.folder !== path.resolve(root)) {
-    throw new Problems([error(`${root} is not the root that ${declared.file} declares`, { code: "not-root" })]);
-  }
   if (!capabilities.fs.existsSync(declared.entry)) throw missingModuleError(root, declared, "entry");
   if (!capabilities.fs.existsSync(declared.theme)) throw missingModuleError(root, declared, "theme");
   const tree = nodeTree(capabilities, root);

@@ -15,22 +15,22 @@ export function tokensFor(language: NarrationLanguage, lexicon: Lexicon): (text:
   return textTokens(lexicon, language);
 }
 
-/** The language of `aula tokens` with no folder: `--language <tag>`, which it needs. No language is
+/** The language of `aula tokens` with no --video: `--language <tag>`, which it needs. No language is
  * the default. */
 export function requiredLanguage(language: string | number | undefined | null): NarrationLanguage {
   if (isNarrationLanguage(language)) return language;
   throw wrongArgument(
-    `aula tokens needs --language <language> (${Object.keys(NARRATION_LANGUAGES).join(", ")}) or the folder of a video`,
+    `aula tokens needs --language <language> (${Object.keys(NARRATION_LANGUAGES).join(", ")}) or --video <id>`,
     "run `aula tokens --help`",
   );
 }
 
-/** `--language <tag>` reads no video: a folder with that flag is an argument error, for every tag
+/** `--language <tag>` reads no video: `--video` with that flag is an argument error, for every tag
  * the flag takes. The message names the tag as given. */
-export function refuseLanguageFolder(
-  folder: string | undefined | null,
+export function refuseLanguageVideo(
+  video: string | number | undefined | null,
   language: string | number | undefined | null,
 ): void {
-  if (language != null && folder != null)
-    throw wrongArgument(`aula tokens --language ${String(language)} takes no folder`, "run `aula tokens --help`");
+  if (language != null && video != null)
+    throw wrongArgument(`aula tokens --language ${String(language)} takes no --video`, "run `aula tokens --help`");
 }

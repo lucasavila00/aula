@@ -4,11 +4,11 @@ import { paragraph } from "@beff/aula-method";
 
 import { FAINT, GREY, INK, PIC, RENDER as BLUE, arrow, frameBox, label, pixelGrid, stripFrame } from "./parts.ts";
 
-const RENDER = "crates/aula-render/src/lib.rs";
-const PLAYER = "crates/aula-render/src/player.rs";
-const SHEET = "crates/aula-render/src/sheet.rs";
-const RENDER_WIT = "crates/aula-render/wit/render.wit";
-const SAMPLER = "crates/aula-scene/src/sample.rs";
+const RENDER = "../../crates/aula-render/src/lib.rs";
+const PLAYER = "../../crates/aula-render/src/player.rs";
+const SHEET = "../../crates/aula-render/src/sheet.rs";
+const RENDER_WIT = "../../crates/aula-render/wit/render.wit";
+const SAMPLER = "../../crates/aula-scene/src/sample.rs";
 
 /** The colour of a background pixel. */
 const BACK = "#232B35";

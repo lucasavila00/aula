@@ -64,10 +64,11 @@ const DEFAULT_PROJECT = "fixtures/bank-funding-and-solvency";
 
 const since = (start: number): number => (performance.now() - start) / 1000;
 
-/** Runs `aula <args>` to the end and prints its output. With `profile`, each Node process writes
+/** Runs `aula <args>` in the root folder `cwd` to the end and prints its output. With `profile`, each Node process writes
  * a CPU profile into that folder. Returns the seconds, each stdout line with its time, and the
  * CLI's pid. */
 async function aula(
+  cwd: string,
   args: string[],
   profile: string | null | undefined,
 ): Promise<{ seconds: number; lines: [string, number][]; pid: number }> {
@@ -78,7 +79,7 @@ async function aula(
     env["NODE_OPTIONS"] = `${env["NODE_OPTIONS"] ?? ""} --cpu-prof --cpu-prof-dir=${profile}`.trim();
   }
   const start = performance.now();
-  const child = spawn(process.execPath, [CLI, ...args], { cwd: root, env, stdio: ["ignore", "pipe", "inherit"] });
+  const child = spawn(process.execPath, [CLI, ...args], { cwd, env, stdio: ["ignore", "pipe", "inherit"] });
   const lines: [string, number][] = [];
   for await (const line of readline.createInterface({ input: child.stdout })) {
     log.out(line);
@@ -142,7 +143,7 @@ function previewSteps(run: { seconds: number; lines: [string, number][] }): Reco
   return { "start and check": checked, "scene build and PNG files": run.seconds - checked };
 }
 
-/** The scene build of the watch path, in this process as the page of `aula web <parent folder>`
+/** The scene build of the watch path, in this process as the page of `aula web` in the parent folder
  * runs it, with the one project `folder` in the listing: the project load (esbuild bundles), the script, then `renderChapter` for every chapter on its narration (made
  * first, outside the timing), with a CPU profile of the renders. Also the script's cues. */
 async function sceneBuild(
@@ -261,12 +262,13 @@ const project = process.argv[2] || DEFAULT_PROJECT;
 await fs.rm(out, { recursive: true, force: true });
 await fs.mkdir(profiles, { recursive: true });
 
-// The spawned commands run on the root its `aula.json` declares, with `--video` for the video
-// whose `AulaVideo` call is in the folder given, as `aula` requires (#1427).
+// The spawned commands run in the root, the parent folder of the video (as in `sceneBuild`), with
+// `--video` for the video whose `AulaVideo` call is in the folder given.
 const benchCaps = Capabilities.create<FsCapability>({ fs: effects.fs });
 const projectFolder = path.resolve(root, project);
-const declared = await declaredRoot(benchCaps, root, projectFolder);
-if (declared == null) throw new Error(`no aula.json in ${project} or above it`);
+const rootFolder = path.dirname(projectFolder);
+const declared = await declaredRoot(benchCaps, root, rootFolder);
+if (declared == null) throw new Error(`no aula.json in ${path.relative(root, rootFolder)}`);
 const videoId = async (): Promise<string> => {
   const { entry } = await loadEntry(benchCaps, root, declared.folder);
   const videos = (one: AulaVideo | AulaSeries): AulaVideo[] => (isAulaVideo(one) ? [one] : one.videos.flatMap(videos));
@@ -276,9 +278,9 @@ const videoId = async (): Promise<string> => {
   if (found == null) throw new Error(`${project} has no AulaVideo of ${path.relative(root, declared.file)}`);
   return found.id;
 };
-const at = declared.folder === projectFolder ? [project] : [declared.folder, "--video", await videoId()];
+const at = ["--video", await videoId()];
 
-const check = await aula(["check", ...at], null);
+const check = await aula(rootFolder, ["check", ...at], null);
 const built = await sceneBuild(project);
 const chapter = firstChapter(built.script, built.names);
 const previews: { target: string; seconds: number; steps: Record<string, number>; cpu: Roles }[] = [];
@@ -287,7 +289,7 @@ for (const [what, target] of [
   ["line", `${chapter.name}:${String(chapter.line)}`],
 ]) {
   const folder = path.join(profiles, `preview-${what ?? ""}`);
-  const run = await aula(["preview", ...at, path.join(out, `preview-${what ?? ""}`), target ?? ""], folder);
+  const run = await aula(rootFolder, ["preview", path.join(out, `preview-${what ?? ""}`), target ?? "", ...at], folder);
   previews.push({
     target: target ?? "",
     seconds: run.seconds,

@@ -13,7 +13,7 @@ import { fakeNarrator, narratorSwap } from "../narrator-swap.ts";
 import { indicatorOnStage } from "../on-stage.ts";
 import { press } from "../controls.ts";
 
-// The pages fixture site (`aula site fixtures/pages/`, see sites.ts), served as static files.
+// The pages fixture site (`aula site` in fixtures/pages, see sites.ts), served as static files.
 // The page lists the fixture videos of `fixtures/pages/` from the prebuilt site bundle
 // (`bundle-<build id>.json`) that the command wrote, and opens one: it narrates and plays it.
 // The page

@@ -1,8 +1,7 @@
-// The `not-root` refusal (#1427): a folder that an `aula.json` does not declare as its root
-// is refused before anything runs, with the command that selects its video on the declared
-// root (`--video <id>`); the root itself runs, and a folder with no `aula.json` above it is
-// `no-aula-json`. `fixtures/aula.json` and `fixtures/pages/aula.json` declare their folders.
-import { mkdir, writeFile } from "node:fs/promises";
+// The root of a command (#1589): the current folder, or `--root <folder>`. Only the `aula.json`
+// of that folder counts: a folder with none is `no-aula-json`, with no search of its parents.
+// `fixtures/aula.json` declares its folder.
+import { writeFile } from "node:fs/promises";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -13,111 +12,40 @@ import { expect, test } from "vitest";
 
 import { Problems } from "aula-engine";
 import { attempt } from "aula-project";
+import { declaredRoot } from "aula-project/node";
 
-import { parseArgs, type CommandName } from "../src/args.ts";
+import { parseArgs } from "../src/args.ts";
 import type { FsCapability } from "aula-voice/node";
 import { testFs } from "./fixtures/capabilities.ts";
-import { refuseNotRoot } from "../src/run.ts";
+import { rootOf } from "../src/run.ts";
 import { loadEntry } from "../src/video.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const capabilities = Capabilities.create<FsCapability>({ fs: testFs });
 
-/** The diagnostic `refuseNotRoot` throws for `command` on `folder` (from `cwd`), parsed from
- * `argv`. */
-async function refused(cwd: string, command: CommandName, folder: string, argv: readonly string[]) {
-  const result = await attempt(
-    refuseNotRoot(capabilities, cwd, command, path.resolve(cwd, folder), parseArgs(command, [...argv])),
-  );
-  if (result._tag === "Right") throw new Error("refuseNotRoot did not throw");
+/** The diagnostics that reading the `aula.json` of `folder` throws. */
+async function refused(folder: string) {
+  const result = await attempt(declaredRoot(capabilities, folder, folder));
+  if (result._tag === "Right") throw new Error("declaredRoot did not throw");
   if (!(result.left instanceof Problems)) throw result.left;
   return result.left.diagnostics;
 }
 
-test("a video folder under a declared root is refused with the plan's message, before anything runs", async () => {
-  expect(await refused(ROOT, "check", "fixtures/first-video", ["fixtures/first-video"])).toEqual([
-    expect.objectContaining({
-      severity: "error",
-      code: "not-root",
-      message:
-        "fixtures/first-video is not the root that fixtures/aula.json declares: run aula check fixtures --video first-video",
-    }),
-  ]);
+test("the root is the current folder, or the folder of --root from it", () => {
+  expect(rootOf("/work/fixtures", parseArgs("check", []))).toBe("/work/fixtures");
+  expect(rootOf("/work", parseArgs("check", ["--root", "fixtures"]))).toBe("/work/fixtures");
+  expect(rootOf("/work", parseArgs("preview", ["out", "--root", "/abs"]))).toBe("/abs");
 });
 
-test("the command line's --video is kept, and chapters stay after it", async () => {
-  const [diagnostic] = await refused(ROOT, "timeline", "fixtures/first-video", [
-    "fixtures/first-video",
-    "double-the-side",
-    "--video",
-    "first-video",
-  ]);
-  expect(diagnostic?.message).toBe(
-    "fixtures/first-video is not the root that fixtures/aula.json declares: run aula timeline fixtures --video first-video double-the-side",
-  );
+test("a video folder under a root is no-aula-json: no search of the parent folders", async () => {
+  await expect(loadEntry(capabilities, ROOT, path.join(ROOT, "fixtures/first-video"))).rejects.toMatchObject({
+    diagnostics: [{ code: "no-aula-json", message: "no aula.json in fixtures/first-video" }],
+  });
 });
 
-test("preview keeps its output folder before --video, and its chapters after", async () => {
-  const [diagnostic] = await refused(ROOT, "preview", "fixtures/first-video", [
-    "fixtures/first-video",
-    "out",
-    "double-the-side",
-  ]);
-  expect(diagnostic?.message).toBe(
-    "fixtures/first-video is not the root that fixtures/aula.json declares: run aula preview fixtures out --video first-video double-the-side",
-  );
-});
-
-test("a series that is not the root gives no --video: its videos are not one", async () => {
-  const [diagnostic] = await refused(ROOT, "check", "fixtures/short", ["fixtures/short"]);
-  expect(diagnostic?.message).toBe(
-    "fixtures/short is not the root that fixtures/aula.json declares: run aula check fixtures",
-  );
-});
-
-test("the declared roots themselves pass, each one", async () => {
-  await expect(
-    refuseNotRoot(capabilities, ROOT, "check", path.join(ROOT, "fixtures"), parseArgs("check", ["fixtures"])),
-  ).resolves.toBeUndefined();
-  await expect(
-    refuseNotRoot(
-      capabilities,
-      ROOT,
-      "check",
-      path.join(ROOT, "fixtures/pages"),
-      parseArgs("check", ["fixtures/pages"]),
-    ),
-  ).resolves.toBeUndefined();
-  // The nested series with its own aula.json is its own root (the nearest file wins).
-  await expect(
-    refuseNotRoot(capabilities, ROOT, "check", path.join(ROOT, "fixtures/kit-logo"), parseArgs("check", ["x"])),
-  ).resolves.toBeUndefined();
-  // fixtures/series is its own root too (the web tests build its site by spawning `aula site`).
-  await expect(
-    refuseNotRoot(capabilities, ROOT, "check", path.join(ROOT, "fixtures/series"), parseArgs("check", ["x"])),
-  ).resolves.toBeUndefined();
-});
-
-test("a video folder under fixtures/series is refused toward fixtures/series, its nearest root", async () => {
-  const [diagnostic] = await refused(ROOT, "check", "fixtures/series/01-start-here", ["fixtures/series/01-start-here"]);
-  expect(diagnostic?.message).toBe(
-    "fixtures/series/01-start-here is not the root that fixtures/series/aula.json declares: run aula check fixtures/series --video start-here",
-  );
-});
-
-test("a folder under fixtures/kit-logo is refused toward kit-logo, its nearest root", async () => {
-  const [diagnostic] = await refused(ROOT, "check", "fixtures/kit-logo/talk", ["fixtures/kit-logo/talk"]);
-  expect(diagnostic?.message).toBe(
-    "fixtures/kit-logo/talk is not the root that fixtures/kit-logo/aula.json declares: run aula check fixtures/kit-logo --video talk",
-  );
-});
-
-test("a folder with no aula.json above it is no-aula-json, with the aula.json to create", async () => {
+test("a folder with no aula.json is no-aula-json, with the aula.json to create", async () => {
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-no-root-"));
   await writeFile(path.join(temp.path, "index.ts"), "export default 1;\n");
-  await expect(
-    refuseNotRoot(capabilities, temp.path, "check", temp.path, parseArgs("check", ["."])),
-  ).resolves.toBeUndefined();
   await expect(loadEntry(capabilities, temp.path, temp.path)).rejects.toMatchObject({
     diagnostics: [
       {
@@ -132,19 +60,16 @@ test("a folder with no aula.json above it is no-aula-json, with the aula.json to
 test("the pt-BR and es roots pass, and a language other than en, pt-BR and es is bad-aula-json naming aula.json", async () => {
   // The declared pt-BR (#1429) and es (#1418) roots themselves pass.
   for (const folder of ["fixtures/language-pt-br", "fixtures/language-es"]) {
-    await expect(
-      refuseNotRoot(capabilities, ROOT, "check", path.join(ROOT, folder), parseArgs("check", [folder])),
-    ).resolves.toBeUndefined();
+    expect((await declaredRoot(capabilities, ROOT, path.join(ROOT, folder)))?.folder).toBe(path.join(ROOT, folder));
   }
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-root-lang-"));
   const base = temp.path;
-  await mkdir(path.join(base, "vid"));
   for (const language of [`"fr"`, `"en-GB"`, `1`, `null`]) {
     await writeFile(
       path.join(base, "aula.json"),
       `{"entry": "./index.ts", "theme": "./theme.ts", "language": ${language}}`,
     );
-    expect(await refused(base, "check", "vid", ["vid"])).toEqual([
+    expect(await refused(base)).toEqual([
       expect.objectContaining({
         severity: "error",
         code: "bad-aula-json",
@@ -158,7 +83,7 @@ test("the pt-BR and es roots pass, and a language other than en, pt-BR and es is
       path.join(base, "aula.json"),
       `{"entry": "./index.ts", "theme": "./theme.ts", "language": ${language}}`,
     );
-    await expect(refuseNotRoot(capabilities, base, "check", base, parseArgs("check", ["."]))).resolves.toBeUndefined();
+    expect((await declaredRoot(capabilities, base, base))?.folder).toBe(base);
   }
 });
 
@@ -169,8 +94,7 @@ test("a malformed aula.json stops the command with bad-aula-json", async () => {
     path.join(base, "aula.json"),
     `{"entry": "./index.ts", "theme": "./theme.ts", "language": "en", "extra": 1}`,
   );
-  await mkdir(path.join(base, "vid"));
-  expect(await refused(base, "check", "vid", ["vid"])).toEqual([
+  expect(await refused(base)).toEqual([
     expect.objectContaining({
       severity: "error",
       code: "bad-aula-json",

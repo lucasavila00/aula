@@ -4,9 +4,9 @@ import { paragraph } from "@beff/aula-method";
 
 import { FAINT, GREY, INK, PIC, VALUE, label } from "./parts.ts";
 
-const RECORDER = "crates/aula-scene/src/record.rs";
-const SCENE_LIB = "crates/aula-scene/src/lib.rs";
-const TEXT = "crates/aula-mobject/src/text.rs";
+const RECORDER = "../../crates/aula-scene/src/record.rs";
+const SCENE_LIB = "../../crates/aula-scene/src/lib.rs";
+const TEXT = "../../crates/aula-mobject/src/text.rs";
 
 /** The x of frame `i` of the film strip, and of its column in the lanes. */
 const col = (i: number): number => -4.4 + i * 1.35;

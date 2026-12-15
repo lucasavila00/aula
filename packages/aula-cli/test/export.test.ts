@@ -409,9 +409,10 @@ test.skipIf(!media && process.env["CI"] == null)(
         render: testRender(2),
       }),
     );
-    // The command line: `aula export . out/export.mp4 --srt other/captions.srt`.
+    // The command line: `aula export out/export.mp4 --srt other/captions.srt`.
     const ok = await runCommand(
       capabilities,
+      temp,
       temp,
       "export",
       project,
@@ -547,6 +548,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       const ok = await runCommand(
         capabilities,
         temp,
+        temp,
         "export",
         shortProject,
         [path.join("out", name)],
@@ -638,7 +640,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     // The embed rows of fixtures/embed-clip, with short says and no animation.
     const example = await loadVideo(capabilities, ROOT, EMBED_ITEMS);
     const file = path.join(temp, "out", "embed.mp4");
-    expect(await exportVideo(capabilities, ROOT, example, file, undefined, VIDEO)).toBe(true);
+    expect(await exportVideo(capabilities, ROOT, ROOT, example, file, undefined, VIDEO)).toBe(true);
     // Without --srt, export writes the MP4 and nothing else.
     expect(await fs.readdir(path.join(temp, "out"))).toEqual(["embed.mp4"]);
     const line = out.find((l) => l.startsWith("video "));
@@ -685,7 +687,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     if (!isAulaVideo(loaded.entry)) throw new Error("not one video");
     const example = resolveVideo(loaded.entry, inputsOf(loaded, recommendedVoice, notice));
     const file = path.join(temp, "notice.mp4");
-    expect(await exportVideo(capabilities, ROOT, example, file, undefined, VIDEO)).toBe(true);
+    expect(await exportVideo(capabilities, ROOT, ROOT, example, file, undefined, VIDEO)).toBe(true);
     const probe = await run(
       capabilities,
       "ffprobe",
@@ -726,7 +728,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     // The clip is a WAV sound at 48 kHz: a tone at 16 kHz with the amplitude 0.5, for 1 second.
     const example = videoOf(await loadEntry(capabilities, ROOT, path.join(ROOT, "fixtures")), "embed-top-band");
     const file = path.join(temp, "embed.mp4");
-    expect(await exportVideo(capabilities, ROOT, example, file, undefined, VIDEO)).toBe(true);
+    expect(await exportVideo(capabilities, ROOT, ROOT, example, file, undefined, VIDEO)).toBe(true);
     const rate = 48_000;
     const audio = await decoded(capabilities, file, rate, path.join(temp, "decoded.f32"));
     // The loudest 50 ms of the tone in the track: within 1 dB of the clip.
@@ -774,6 +776,7 @@ test("export stops at check on an open move", async () => {
   const ok = await exportVideo(
     capabilities,
     ROOT,
+    ROOT,
     resolvedVideo(AulaVideo({ id: "open", music: false, title: say`Open`, theme, chapters: [open] })),
     "x.mp4",
     undefined,
@@ -819,6 +822,7 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
   });
   const ok = await exportVideo(
     capabilities,
+    ROOT,
     ROOT,
     resolvedVideo(
       AulaVideo({
@@ -870,7 +874,16 @@ test("an --srt path that does not end in .srt is an error before the narration",
   await using cwdFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-srt-test-"));
   const cwd = cwdFolder.path;
   await expect(
-    runCommand(capabilities, cwd, "export", project, ["export.mp4"], new Set(), new Map([["--srt", "captions.txt"]])),
+    runCommand(
+      capabilities,
+      cwd,
+      cwd,
+      "export",
+      project,
+      ["export.mp4"],
+      new Set(),
+      new Map([["--srt", "captions.txt"]]),
+    ),
   ).rejects.toThrow("the SRT path must end with .srt");
   // An empty --notice is an error too: no option removes the notice of a video. The CLI reads it
   // before it resolves the video (#1461).

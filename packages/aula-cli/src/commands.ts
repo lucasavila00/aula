@@ -91,7 +91,7 @@ import { Parsers } from "./parsers.ts";
 import { printDiagnostics } from "./problems.ts";
 
 import { tempFolder } from "./temp.ts";
-import { host, loadEntry } from "./video.ts";
+import { host, loadEntry, rootHost } from "./video.ts";
 
 /** The capabilities of the commands that draw frames. */
 type Draw = ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability;
@@ -137,12 +137,13 @@ interface Drawn {
 async function drawChapter(
   capabilities: Capabilities<FsCapability>,
   root: string,
+  folder: string,
   project: ResolvedVideo,
   index: number,
   narration: Narration,
   scene: string,
 ): Promise<Drawn> {
-  const built = renderChapter(project, index, { host: host(capabilities, root), narration });
+  const built = renderChapter(project, index, { host: rootHost(capabilities, root, folder), narration });
   if (!built.ok || built.value == null) {
     return { ok: false, findings: built.diagnostics, frames: 0, waits: [], embeds: [], moves: [], narration };
   }
@@ -198,10 +199,17 @@ function printCounts(capabilities: Capabilities<LogCapability>, counts: Paramete
 function modelOf(
   capabilities: Capabilities<ClockCapability | FsCapability | NarratorCapability>,
   root: string,
+  folder: string,
   project: ResolvedVideo,
   given: readonly string[],
 ): Promise<VideoTimeline> {
-  return videoTimeline(capabilities.narrator, project, host(capabilities, root), given, capabilities.clock.pause);
+  return videoTimeline(
+    capabilities.narrator,
+    project,
+    rootHost(capabilities, root, folder),
+    given,
+    capabilities.clock.pause,
+  );
 }
 
 /** `aula check`: every check, with no frames, on `project` (on its chapters `only`, when given):
@@ -216,6 +224,7 @@ function modelOf(
 export async function check(
   capabilities: Capabilities<ClockCapability | FsCapability | LogCapability | NarratorCapability>,
   root: string,
+  folder: string,
   project: ResolvedVideo,
   only: readonly string[],
   json: boolean,
@@ -223,7 +232,7 @@ export async function check(
   const model = await checkModel(
     capabilities.narrator,
     project,
-    host(capabilities, root),
+    rootHost(capabilities, root, folder),
     only,
     capabilities.clock.pause,
   );
@@ -274,6 +283,7 @@ interface CheckSlot {
 async function checkCaptured(
   capabilities: Capabilities<ClockCapability | FsCapability | NarratorCapability>,
   cwd: string,
+  folder: string,
   project: ResolvedVideo,
   only: readonly string[],
   json: boolean,
@@ -290,7 +300,7 @@ async function checkCaptured(
       },
     }),
   );
-  return { ok: await check(nested, cwd, project, only, json), lines, skipped: false };
+  return { ok: await check(nested, cwd, folder, project, only, json), lines, skipped: false };
 }
 
 /** A video of a series whose check stopped with `error` (a cue that failed): a failed check, with
@@ -303,9 +313,9 @@ async function failedCheck(capabilities: Capabilities<FsCapability>, cwd: string
   return { ok: false, lines: (text.length > 0 ? text.join("\n") : error.message).split("\n"), skipped: false };
 }
 
-/** `aula check <folder>`: checks the videos of the entry module of `folder` (a video, or a series in
+/** `aula check`: checks the videos of the entry module of the root `folder` (a video, or a series in
  * the order of its `videos`), skips drafts unless `includeDrafts`, prints each result, and is
- * false when any fail. Chapters need one video: the folder gives one, or `videoId` (`--video <id>`)
+ * false when any fail. Chapters need one video: the root gives one, or `videoId` (`--video <id>`)
  * picks one of its series, as `oneVideo` picks it for `timeline`, `preview` and `export`; the
  * picked video is the one `resolveVideos` derived from the series module, so the theme parts and
  * `warningsAreErrors` of the series apply to it. With no `videoId`, it checks every video of a
@@ -388,7 +398,7 @@ export async function checkRoot(
 
   const checkOne = async (project: ResolvedVideo): Promise<CheckSlot> => {
     const narrator = Capabilities.create<NarratorCapability>({ narrator: capabilities.cueGroup() });
-    const checking = checkCaptured(Capabilities.extend(capabilities, narrator), cwd, project, only, json);
+    const checking = checkCaptured(Capabilities.extend(capabilities, narrator), cwd, folder, project, only, json);
     // One video: its error goes up as it is.
     if (!progress) return await checking;
     // A failure of the pool itself goes up (`attempt`).
@@ -416,7 +426,7 @@ export async function checkRoot(
   // warnings-are-errors mode (#1409), its warnings become errors here too, as in `check`.
   const built = seriesChecks(
     projects.map((each) => each.video),
-    host(capabilities, cwd),
+    rootHost(capabilities, cwd, folder),
   );
   const series = projects.some((each) => each.video.warningsAreErrors) ? asErrors(built) : built;
   if (series.length > 0) await printDiagnostics(capabilities, cwd, series, (text) => capabilities.log.out(text));
@@ -437,17 +447,18 @@ export async function checkRoot(
 export async function timeline(
   capabilities: Capabilities<ClockCapability | FsCapability | LogCapability | NarratorCapability>,
   root: string,
+  folder: string,
   project: ResolvedVideo,
   given: readonly string[],
   json: boolean,
 ): Promise<boolean> {
-  const model = await modelOf(capabilities, root, project, given);
+  const model = await modelOf(capabilities, root, folder, project, given);
   capabilities.log.write(json ? timelineJson(model) : formatTimeline(model));
   return model.errors === 0;
 }
 
 /** `aula preview`: checks the chapters (all, or the given ones) with the order pass, then draws
- * them on the narrator's clock into `<folder>/<chapter>/` (or `<chapter>-L<line>/`, the frames of
+ * them on the narrator's clock into `<out>/<chapter>/` (or `<chapter>-L<line>/`, the frames of
  * that paragraph): one still for each move, motion stills every 0.5 seconds, and contact sheets.
  * The pictures are the frames of the scene that the engine gives. It writes only PNG files. It
  * prints the errors that stop it, or the paths of the contact sheets; then the count line, as
@@ -457,8 +468,9 @@ export async function timeline(
 export async function preview(
   capabilities: Capabilities<Draw>,
   root: string,
-  project: ResolvedVideo,
   folder: string,
+  project: ResolvedVideo,
+  out: string,
   given: readonly string[],
   noGuides: boolean,
 ): Promise<boolean> {
@@ -468,12 +480,12 @@ export async function preview(
   // The cues go to the narrator during the order pass.
   const { checked, timed: n } = await checkTimed(
     project,
-    host(capabilities, root),
+    rootHost(capabilities, root, folder),
     only,
     capabilities.clock.pause,
     async (cues) =>
       clock(
-        await projectNarrator(capabilities.narrator, project, DEFAULT_VOICE, host(capabilities, root)),
+        await projectNarrator(capabilities.narrator, project, DEFAULT_VOICE, rootHost(capabilities, root, folder)),
         cues,
         only,
         names,
@@ -489,7 +501,7 @@ export async function preview(
   const all = checked.texts;
   const jobs = previewJobs(targets, all).map((job) => ({
     ...job,
-    out: path.join(folder, job.base),
+    out: path.join(out, job.base),
     written: [] as string[],
   }));
   return withWork(capabilities, async (work) => {
@@ -498,7 +510,7 @@ export async function preview(
     for (const job of jobs) await capabilities.fs.rm(job.out, { recursive: true, force: true });
     await parallel(jobs, capabilities.env.parallelism, async (job) => {
       const scene = path.join(work, `${job.base}.scene`);
-      const drawn = await drawChapter(capabilities, root, project, job.index, narrationAt(n, job.index), scene);
+      const drawn = await drawChapter(capabilities, root, folder, project, job.index, narrationAt(n, job.index), scene);
       if (!drawn.ok) {
         stopped.push(...drawn.findings);
         return;
@@ -547,6 +559,7 @@ export async function preview(
 export async function exportVideo(
   capabilities: Capabilities<Draw | MusicCapability | NarratorCapability | SpawnCapability>,
   root: string,
+  folder: string,
   project: ResolvedVideo,
   file: string,
   srt: string | null | undefined,
@@ -558,11 +571,11 @@ export async function exportVideo(
   const language = iso639Code(project.language);
   // The checks of `aula check` first: an error means no output (ADR 10). Warnings print, and do
   // not stop it.
-  if (!(await check(capabilities, root, project, [], false))) {
+  if (!(await check(capabilities, root, folder, project, [], false))) {
     capabilities.log.out(`export ${project.id}: stopped at check: fix the errors above`);
     return false;
   }
-  const checked = await exportCheck(project, host(capabilities, root), capabilities.clock.pause);
+  const checked = await exportCheck(project, rootHost(capabilities, root, folder), capabilities.clock.pause);
   if (checked.errors > 0) {
     // After `check`, the errors left are the open moves.
     await printDiagnostics(capabilities, root, checked.findings.filter(isError), (text) => capabilities.log.out(text));
@@ -575,7 +588,7 @@ export async function exportVideo(
   return withWork(capabilities, async (work) => {
     const audio = path.join(work, "narration.wav");
     const cues = narrationScript(project, checked.texts);
-    const narrator = await projectNarrator(capabilities.narrator, project, voice, host(capabilities, root));
+    const narrator = await projectNarrator(capabilities.narrator, project, voice, rootHost(capabilities, root, folder));
     const narrated = await narrate(capabilities, narrator, cues);
     const scenes = names.map((name) => path.join(work, `${name}.scene`));
     const drawn: Drawn[] = [];
@@ -587,7 +600,7 @@ export async function exportVideo(
       async (index) => {
         const narration = narrated[index]?.narration;
         if (narration == null) throw new Error(`no narration of chapter ${String(index)}`);
-        const chapter = await drawChapter(capabilities, root, project, index, narration, scenes[index] ?? "");
+        const chapter = await drawChapter(capabilities, root, folder, project, index, narration, scenes[index] ?? "");
         drawn[index] = chapter;
         if (!chapter.ok) problems.push(...chapter.findings);
         done += 1;

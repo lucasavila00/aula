@@ -8,10 +8,10 @@ import { agent, browser, chain, colors, finding, person, request } from "./objec
 
 const { arrow } = kit.aula;
 
-const README = "README.md";
-const WHAT = "docs/humans/what-is-aula.md";
-const METHOD = "packages/aula-method/METHOD.md";
-const SKILL = "packages/aula-method/skills/aula-video/SKILL.md";
+const README = "../../README.md";
+const WHAT = "../../docs/humans/what-is-aula.md";
+const METHOD = "../../packages/aula-method/METHOD.md";
+const SKILL = "../../packages/aula-method/skills/aula-video/SKILL.md";
 
 export default AulaChapter({
   id: "a-request-becomes-a-video",

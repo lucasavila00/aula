@@ -1,5 +1,4 @@
-// The `aula.json` of a root (#1427, #1435, #1433): the lookup (nearest file wins, the `.git`
-// stop), its two fields (`entry` and `theme`, paths relative to the file), and the load of a
+// The `aula.json` of a root (#1427, #1435, #1433): the lookup (the folder given only, #1589), its two fields (`entry` and `theme`, paths relative to the file), and the load of a
 // root folder through them (`loadEntry`: the entry module by its declared name, the theme
 // module laid under the entry's theme parts). The `theme` field also takes a package
 // specifier (#1444), resolved through the resolver the test injects. Each test builds its
@@ -40,7 +39,7 @@ async function base(files: ReadonlyMap<string, string>, dirs: readonly string[])
 /** The `aula.json` of the `{"entry": "./main.ts", "theme": "./theme.ts", "language": "en"}` shape. */
 const AULA_JSON = `{"entry": "./main.ts", "theme": "./theme.ts", "language": "en"}`;
 
-test("found at the folder given, and at a parent: the folder is the root, entry and theme resolve from it", async () => {
+test("found at the folder given, never at a parent: the folder is the root, entry and theme resolve from it", async () => {
   await using temp = await base(new Map([["aula.json", AULA_JSON]]), []);
   const repo = temp.path;
   expect(await declaredRoot(capabilities, repo, repo)).toEqual({
@@ -53,34 +52,7 @@ test("found at the folder given, and at a parent: the folder is the root, entry 
     themeSpecifier: undefined,
     language: "en",
   });
-  expect((await declaredRoot(capabilities, repo, path.join(repo, "videos/intro")))?.folder).toBe(repo);
-});
-
-test("the nearest aula.json wins", async () => {
-  await using temp = await base(
-    new Map([
-      ["aula.json", AULA_JSON],
-      ["grp/aula.json", AULA_JSON],
-    ]),
-    [],
-  );
-  const repo = temp.path;
-  expect((await declaredRoot(capabilities, repo, path.join(repo, "grp/v")))?.folder).toBe(path.join(repo, "grp"));
-});
-
-test("the walk stops after the first folder with a .git, and at the filesystem root", async () => {
-  await using temp = await base(new Map([["aula.json", AULA_JSON]]), ["repo/.git", "repo/sub/deep"]);
-  // The aula.json above the .git folder is never consulted.
-  expect(await declaredRoot(capabilities, temp.path, path.join(temp.path, "repo/sub/deep"))).toBeNull();
-  // Nothing anywhere: the walk ends at the filesystem root.
-  await using empty = await base(new Map(), ["x/y"]);
-  expect(await declaredRoot(capabilities, empty.path, path.join(empty.path, "x/y"))).toBeNull();
-});
-
-test("an aula.json in the folder with the .git is read before the walk stops there", async () => {
-  await using temp = await base(new Map([["repo/aula.json", AULA_JSON]]), ["repo/.git"]);
-  const repo = path.join(temp.path, "repo");
-  expect((await declaredRoot(capabilities, temp.path, repo))?.folder).toBe(repo);
+  expect(await declaredRoot(capabilities, repo, path.join(repo, "videos/intro"))).toBeNull();
 });
 
 test("entry and theme resolve from the folder of the file, in subfolders and above it", async () => {
@@ -92,10 +64,10 @@ test("entry and theme resolve from the folder of the file, in subfolders and abo
     [],
   );
   const repo = temp.path;
-  const atRoot = await declaredRoot(capabilities, repo, path.join(repo, "other"));
+  const atRoot = await declaredRoot(capabilities, repo, repo);
   expect(atRoot?.entry).toBe(path.join(repo, "src/main.ts"));
   expect(atRoot?.entryWritten).toBe("src/main.ts");
-  const nested = await declaredRoot(capabilities, repo, path.join(repo, "grp/v"));
+  const nested = await declaredRoot(capabilities, repo, path.join(repo, "grp"));
   expect(nested?.theme).toBe(path.join(repo, "theme.ts"));
   expect(nested?.themeWritten).toBe("../theme.ts");
 });
@@ -103,8 +75,8 @@ test("entry and theme resolve from the folder of the file, in subfolders and abo
 test("a trailing slash or a . segment of the folder given resolves the same", async () => {
   await using temp = await base(new Map([["aula.json", AULA_JSON]]), []);
   const repo = temp.path;
-  expect((await declaredRoot(capabilities, repo, `${repo}/./videos/`))?.folder).toBe(repo);
-  expect((await declaredRoot(capabilities, repo, path.join(repo, "videos/../intro")))?.folder).toBe(repo);
+  expect((await declaredRoot(capabilities, repo, `${repo}/./`))?.folder).toBe(repo);
+  expect((await declaredRoot(capabilities, repo, `${repo}/videos/..`))?.folder).toBe(repo);
 });
 
 test("a theme specifier resolves through the injected resolver, from the folder of aula.json (#1444)", async () => {
@@ -146,7 +118,7 @@ test("relative theme values are never treated as specifiers (#1444)", async () =
     throw new Error("a relative theme must not be resolved as a specifier");
   };
   expect((await declaredRoot(capabilities, repo, repo, resolver))?.theme).toBe(path.join(repo, "theme.ts"));
-  expect((await declaredRoot(capabilities, repo, path.join(repo, "grp/v"), resolver))?.theme).toBe(
+  expect((await declaredRoot(capabilities, repo, path.join(repo, "grp"), resolver))?.theme).toBe(
     path.join(repo, "theme.ts"),
   );
   expect(calls).toEqual([]);
@@ -252,7 +224,7 @@ test("a theme package that gives no target is bad-entry, naming the specifier", 
 /** The `bad-aula-json` diagnostics of the `aula.json` of `text` in a temporary base. */
 async function badOf(text: string) {
   await using temp = await base(new Map([["aula.json", text]]), []);
-  const result = await attempt(declaredRoot(capabilities, temp.path, path.join(temp.path, "v")));
+  const result = await attempt(declaredRoot(capabilities, temp.path, temp.path));
   if (result._tag === "Right") throw new Error("declaredRoot did not throw");
   if (!(result.left instanceof Problems)) throw result.left;
   return result.left.diagnostics;

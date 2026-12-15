@@ -4,8 +4,8 @@ import { paragraph } from "@beff/aula-method";
 
 import { GREY, INK, VALUE, code, label, picture } from "./parts.ts";
 
-const ANIM = "crates/aula-mobject/src/anim.rs";
-const RATE = "crates/aula-mobject/src/rate.rs";
+const ANIM = "../../crates/aula-mobject/src/anim.rs";
+const RATE = "../../crates/aula-mobject/src/rate.rs";
 
 /** The Animation trait of crates/aula-mobject/src/anim.rs, without its other methods and comments, and
  * with the `&mut self` and `stage: &mut Stage` parameters of each call cut to an ellipsis. */

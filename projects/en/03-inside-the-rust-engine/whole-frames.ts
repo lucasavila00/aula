@@ -4,9 +4,9 @@ import { paragraph } from "@beff/aula-method";
 
 import { AUDIO, GREY, PIC, VALUE, frameGrid, label, wordTick } from "./parts.ts";
 
-const CHAPTER = "crates/aula-stage/src/chapter.rs";
-const NARRATION = "crates/aula-stage/src/narration.rs";
-const RECORDER = "crates/aula-scene/src/record.rs";
+const CHAPTER = "../../crates/aula-stage/src/chapter.rs";
+const NARRATION = "../../crates/aula-stage/src/narration.rs";
+const RECORDER = "../../crates/aula-scene/src/record.rs";
 
 export default AulaChapter({
   id: "whole-frames",

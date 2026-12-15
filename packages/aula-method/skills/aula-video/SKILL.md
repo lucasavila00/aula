@@ -7,7 +7,7 @@ description: Make or change a narrated explainer video with aula - a new video f
 
 **Goal**: the video says and shows what the sources support and what the person asks, and each part that the person did not reject stays as it is. When there is a project skill, read it first. [METHOD.md](../../METHOD.md) (`node_modules/@beff/aula-method/METHOD.md` in a project) has how to make each asset and its check, the commands and the effort levels. [RULES.md](../../RULES.md) has the rules of each asset. [REVIEW.md](../../REVIEW.md) has the text review and the picture review.
 
-If the repository has no `package.json` with the aula packages, set it up first (refer to [Set up a repository](../../METHOD.md#set-up-a-repository)). `aula check <root>` tells where the video is: the count line gives the errors and the open moves.
+If the repository has no `package.json` with the aula packages, set it up first (refer to [Set up a repository](../../METHOD.md#set-up-a-repository)). `aula check` tells where the video is: the count line gives the errors and the open moves.
 
 ## The assets
 
@@ -20,7 +20,7 @@ A video is a chain of four assets, each made from the one before it:
 | Storyboard | the `storyboard` header, each `metaphor` and `camera`, the note and the timing of each `show` |
 | Animation | the function of each `show`, and the kit functions of the recurring objects |
 
-The look (the theme, the voice, the music and the title, in the video module) is outside the chain. The theme of the method is `method()` of `@beff/aula-method`, exported by the root's `theme.ts` (named by its `aula.json`): it gives the style values and the rules of the method. Give the root one when a new series or video has none. Run `aula check` on the root folder — the one its `aula.json` declares, when there is one: on a video folder it refuses with `error[not-root]` and names the root command. A project can give `warningsAreErrors: true` at its series root (or on a video), so `aula check` reports each warning as an error and the exit "the count line has no warnings" is enforced.
+The look (the theme, the voice, the music and the title, in the video module) is outside the chain. The theme of the method is `method()` of `@beff/aula-method`, exported by the root's `theme.ts` (named by its `aula.json`): it gives the style values and the rules of the method. Give the root one when a new series or video has none. A project can give `warningsAreErrors: true` at its series root (or on a video), so `aula check` reports each warning as an error and the exit "the count line has no warnings" is enforced.
 
 **The rule**: make the earliest asset that is missing or rejected, in the smallest part that holds the problem, and each asset after it in that part. Keep each asset before it. An asset is made from the one before it, so a new one makes the later ones out of date. A new video has every asset missing, and a video with open moves has its animation missing there.
 
@@ -70,5 +70,5 @@ A kept script keeps each spoken word. A new storyboard can split a `say` at a wo
 - The video does what the person asked: each item of the request, checked against the person's words, is done or listed as open.
 - Each kept asset is the same as in git before the change. For a kept script: the joined `say` texts of each paragraph.
 - Each asset that was made passed its check, or its open findings are listed for the person.
-- `aula check <root>` has no error and no open move (and, with `warningsAreErrors` enabled, no warning).
+- `aula check` has no error and no open move (and, with `warningsAreErrors` enabled, no warning).
 - The person has the `aula web` address (refer to [Watch](../../METHOD.md#watch)), and, after a research, the source files and the gaps.

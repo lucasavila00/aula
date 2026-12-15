@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { AulaVideo, AulaChapter, say } from "@beff/aula";
@@ -133,50 +133,48 @@ describe("aula CLI", () => {
     `);
   });
 
-  test("aula site: the folders, the base path and --copy-assets", () => {
-    expect(options(["videos", "out"])).toEqual({
-      folder: "/work/videos",
+  test("aula site: the root, the output folder, the base path and --copy-assets", () => {
+    expect(options(["out"])).toEqual({
+      folder: "/work",
       out: "/work/out",
       base: null,
       includeDrafts: false,
       copyAssets: false,
     });
-    expect(options(["/a/b", "out", "--base", "/aula/", "--include-drafts", "--copy-assets"])).toEqual({
+    expect(options(["out", "--root", "/a/b", "--base", "/aula/", "--include-drafts", "--copy-assets"])).toEqual({
       folder: "/a/b",
       out: "/work/out",
       base: "/aula/",
       includeDrafts: true,
       copyAssets: true,
     });
-    expect(() => options(["videos"])).toThrow("missing <out>");
-    expect(() => options(["a", "b", "c"])).toThrow("unexpected argument c");
-    expect(() => options(["a", "b", "--base", "aula"])).toThrow("--base aula must start and end with /");
-    expect(() => options(["a", "b", "--port", "1"])).toThrow("aula site takes no --port");
+    expect(() => options([])).toThrow("missing <out>");
+    expect(() => options(["a", "b"])).toThrow("unexpected argument b");
+    expect(() => options(["a", "--base", "aula"])).toThrow("--base aula must start and end with /");
+    expect(() => options(["a", "--port", "1"])).toThrow("aula site takes no --port");
   });
 
-  test("aula web: required folder, port and host (127.0.0.1 by default); . is the current folder", () => {
-    expect(() => web([])).toThrow("missing <folder>");
-    expect(web(["."])).toEqual({ root: "/work", port: 0, host: "127.0.0.1", includeDrafts: false });
-    expect(web(["fixtures", "--port", "8080"])).toEqual({
+  test("aula web: the root, port and host (127.0.0.1 by default)", () => {
+    expect(web([])).toEqual({ root: "/work", port: 0, host: "127.0.0.1", includeDrafts: false });
+    expect(web(["--root", "fixtures", "--port", "8080"])).toEqual({
       root: "/work/fixtures",
       port: 8080,
       host: "127.0.0.1",
       includeDrafts: false,
     });
-    expect(web(["fixtures", "--host", "0.0.0.0", "--port", "4173", "--include-drafts"])).toEqual({
-      root: "/work/fixtures",
+    expect(web(["--host", "0.0.0.0", "--port", "4173", "--include-drafts"])).toEqual({
+      root: "/work",
       port: 4173,
       host: "0.0.0.0",
       includeDrafts: true,
     });
-    expect(() => web(["a", "b"])).toThrow("unexpected argument b");
-    expect(() => web(["fixtures", "--title", "x"])).toThrow("unknown option --title");
+    expect(() => web(["a"])).toThrow("unexpected argument a");
+    expect(() => web(["--title", "x"])).toThrow("unknown option --title");
   });
 
-  test(". works as the folder for check and web", () => {
-    expect(check(["."])).toEqual({ root: "/work", only: [], json: false, includeDrafts: false });
-    expect(web(["."])).toEqual({ root: "/work", port: 0, host: "127.0.0.1", includeDrafts: false });
-    expect(check([".", "01-a"])).toEqual({
+  test("check: the root, and the chapters", () => {
+    expect(check([])).toEqual({ root: "/work", only: [], json: false, includeDrafts: false });
+    expect(check(["01-a"])).toEqual({
       root: "/work",
       only: ["01-a"],
       json: false,
@@ -244,13 +242,29 @@ describe("aula CLI", () => {
   });
 
   test(
+    "--root from another folder: the sources of a paragraph are paths from the root, not from the working directory",
+    { timeout: 60_000 },
+    () => {
+      // The sources of the bank fixture are paths from fixtures/; the command runs in the repository root.
+      const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
+      const argv = ["check", "a-bank-in-two-columns", "--video", "bank-funding-and-solvency", "--json"];
+      const ran = spawnSync("node", [cli, ...argv, "--root", "fixtures"], {
+        cwd: fileURLToPath(new URL("../../..", import.meta.url)),
+        encoding: "utf8",
+      });
+      expect(ran.stdout).toContain('"findings"');
+      expect(ran.stdout).not.toContain("method-missing-source");
+    },
+  );
+
+  test(
     "a closed output pipe does not stop a command: it runs to the end, with no error",
     { timeout: 60_000 },
     async () => {
-      // As `aula timeline fixtures --video first-video | head -0`: the reader closes stdout before the first line.
+      // As `aula timeline --video first-video | head -0` in fixtures: the reader closes stdout before the first line.
       const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
-      const child = spawn("node", [cli, "timeline", "fixtures", "--video", "first-video"], {
-        cwd: fileURLToPath(new URL("../../..", import.meta.url)),
+      const child = spawn("node", [cli, "timeline", "--video", "first-video"], {
+        cwd: fileURLToPath(new URL("../../../fixtures", import.meta.url)),
         stdio: ["ignore", "pipe", "pipe"],
       });
       child.stdout.destroy();

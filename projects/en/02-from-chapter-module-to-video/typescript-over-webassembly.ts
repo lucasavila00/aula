@@ -6,13 +6,13 @@ import { kit } from "example-kit";
 
 const { CODE, ENGINE, ERROR, GREY, HOST, INK, arrow, box, code, label, timelineColumn, tag } = kit.aula;
 
-const BUILD = "packages/aula-engine/scripts/engine-build.ts";
-const WIT = "crates/aula-engine/wit/engine.wit";
-const ENGINE_TS = "packages/aula/src/engine.ts";
-const GEOMETRY_TS = "packages/aula/src/geometry.ts";
-const HOST_TS = "packages/aula-engine/src/host.ts";
-const RUN = "packages/aula-engine/src/run.ts";
-const DEVELOPMENT = "docs/agents/development.md";
+const BUILD = "../../packages/aula-engine/scripts/engine-build.ts";
+const WIT = "../../crates/aula-engine/wit/engine.wit";
+const ENGINE_TS = "../../packages/aula/src/engine.ts";
+const GEOMETRY_TS = "../../packages/aula/src/geometry.ts";
+const HOST_TS = "../../packages/aula-engine/src/host.ts";
+const RUN = "../../packages/aula-engine/src/run.ts";
+const DEVELOPMENT = "../../docs/agents/development.md";
 
 /** The x of the wall between the TypeScript side and the engine side. */
 const WALL_X = 1;
@@ -107,7 +107,7 @@ export default AulaChapter({
       ),
 
       paragraph`each m call is a thin wrapper that fills in Manim's defaults and calls the engine, which returns a handle.`(
-        { sources: [GEOMETRY_TS, "docs/agents/api.md"] },
+        { sources: [GEOMETRY_TS, "../../docs/agents/api.md"] },
       ),
       say`The TypeScript layer gives the engine Manim's names and defaults.`,
       show`a short code panel appears in the TypeScript box: the m.Circle function and the engine.circle call inside it``25%`(

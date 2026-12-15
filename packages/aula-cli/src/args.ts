@@ -8,7 +8,7 @@ import { wrongArgument } from "aula-engine";
 
 /** An argument of a command, in its place on the command line. */
 interface Argument {
-  /** The name in the usage line, such as `<folder>` or `<chapter>[:<line>]`. */
+  /** The name in the usage line, such as `<out>` or `<chapter>[:<line>]`. */
   name: string;
   /** `required` (the default), `optional` (one, or none) or `repeated` (any number, last). */
   kind?: "optional" | "repeated" | null | undefined;
@@ -26,6 +26,7 @@ interface Option {
 }
 
 export const OPTIONS = {
+  "--root": { value: "<folder>", about: "read the aula.json of this folder (default: the current folder)" },
   "--video": {
     value: "<id>",
     about: "the video of a series, by the id of AulaVideo({ id })",
@@ -79,12 +80,16 @@ export const OPTIONS = {
     // The declared narration languages, from the one registry (`NARRATION_LANGUAGES` of
     // `aula-engine`): a new language joins the flag by its row.
     choices: Object.keys(NARRATION_LANGUAGES),
-    about: "the language of the phonemes, needed with no folder: en (British English), pt-BR or es",
+    about: "the language of the phonemes, needed with no --video: en (British English), pt-BR or es",
   },
 } as const satisfies Readonly<Record<`--${string}`, Option>>;
 
 /** The name of an option. */
 export type OptionName = keyof typeof OPTIONS;
+
+/** The options that every command takes. Only the help of each command lists them, not its
+ * usage line. */
+const EVERY_COMMAND: readonly OptionName[] = ["--root"];
 
 /** A command: its arguments and options in the order of its usage line, a one-line summary for
  * the list of the commands, and the description of its help. */
@@ -94,11 +99,6 @@ interface Command {
   summary: string;
   description: string;
 }
-
-const FOLDER: Argument = {
-  name: "<folder>",
-  about: "the folder of an aula.json; . is the current folder",
-};
 
 const ONE_VIDEO =
   "It needs one video: on a series, give --video <id>. <chapter>[:<line>] limits it to a chapter, or to the paragraph that holds that line of the chapter module.";
@@ -113,7 +113,6 @@ const CHAPTER_LINE: Argument = {
 export const COMMANDS = {
   check: {
     arguments: [
-      FOLDER,
       {
         name: "<chapter>",
         kind: "repeated",
@@ -121,49 +120,49 @@ export const COMMANDS = {
       },
     ],
     options: ["--video", "--include-drafts", "--json"],
-    summary: "The gate: every check that draws no frames, on each video of the folder.",
+    summary: "The gate: every check that draws no frames, on each video.",
     description:
-      "The gate: every check that draws no frames, on each video of the folder in order. It prints only the findings, a note for each word whose reading is not clear, and the count line. A series prints its progress and a short summary on stderr, and checks its videos at the same time. With --video <id>, it checks only that video, loaded from the series module the folder gives, so the base and warningsAreErrors of the series apply, and chapters are allowed with it; with no --video, it checks every video of a series, and takes no chapters.",
+      "The gate: every check that draws no frames, on each video in order. It prints only the findings, a note for each word whose reading is not clear, and the count line. A series prints its progress and a short summary on stderr, and checks its videos at the same time. With --video <id>, it checks only that video, loaded from its series, so the base and warningsAreErrors of the series apply, and chapters are allowed with it; with no --video, a series is checked every video, with no chapters.",
   },
   timeline: {
-    arguments: [FOLDER, CHAPTER_LINE],
+    arguments: [CHAPTER_LINE],
     options: ["--video", "--include-drafts", "--json"],
     summary: "The video as text, for the agent: each item with its line and second, and the findings of check.",
     description: `The video as text, for the agent: the metaphor and camera mode of each chapter, each paragraph, say, move and embed with its line, second and note, each finding of check under its item, the notes, the pace, and the count line of check. ${ONE_VIDEO}`,
   },
   preview: {
-    arguments: [FOLDER, { name: "<out>", about: "the folder of the pictures" }, CHAPTER_LINE],
+    arguments: [{ name: "<out>", about: "the folder of the pictures" }, CHAPTER_LINE],
     options: ["--video", "--include-drafts", "--no-guides"],
     summary: "The pictures: PNG stills of each move, motion stills and contact sheets.",
     description: `The pictures: PNG stills of each move, motion stills and contact sheets of each chapter. It prints the errors that stop it or the paths of the sheets, then the count line (run timeline to see the findings). ${ONE_VIDEO}`,
   },
   export: {
-    arguments: [FOLDER, { name: "<file.mp4>", about: "the video file to write" }],
+    arguments: [{ name: "<file.mp4>", about: "the video file to write" }],
     options: ["--video", "--include-drafts", "--srt", "--notice", "--resolution", "--fps", "--voice"],
     summary: "The video file to send to a person, never a check: narrated in this run.",
     description:
       "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions as a subtitle track. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline, preview or web. It needs one video: on a series, give --video <id>.",
   },
   web: {
-    arguments: [FOLDER],
+    arguments: [],
     options: ["--include-drafts", "--port", "--host"],
-    summary: "The web app of the videos of the folder: the page narrates in the browser.",
+    summary: "The web app of the videos: the page narrates in the browser.",
     description:
-      "The web app of the videos of the folder, in the order of the series. The page narrates in the browser. When a file changes, it builds the video again.",
+      "The web app of the videos, in the order of the series. The page narrates in the browser. When a file changes, it builds the video again.",
   },
   site: {
-    arguments: [FOLDER, { name: "<out>", about: "the folder of the website" }],
+    arguments: [{ name: "<out>", about: "the folder of the website" }],
     options: ["--include-drafts", "--base", "--copy-assets"],
-    summary: "A website of the videos of the folder, as plain files for any static host.",
+    summary: "A website of the videos, as plain files for any static host.",
     description:
-      "A website of the videos of the folder (as aula web): the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. The title is the title of the entry module.",
+      "A website of the videos (as aula web): the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. The title is the title of the entry module.",
   },
   tokens: {
-    arguments: [{ name: "<folder>", kind: "optional", about: "a video: read the texts with its lexicon" }],
+    arguments: [],
     options: ["--video", "--include-drafts", "--language"],
     summary: "Kokoro v1.0's token ids of texts: for training data, and to test a reading.",
     description:
-      'Kokoro v1.0\'s token ids of texts, for training data: it reads JSON lines {"id"?, "text"} on stdin, and writes {"id"?, "batches": [{"phonemes", "ids"}]} on stdout, one batch for each model run. With no folder, give --language. With a folder, it reads the texts in the language and with the lexicon of the video: the phonemes that the narrator reads, to test a reading.',
+      'Kokoro v1.0\'s token ids of texts, for training data: it reads JSON lines {"id"?, "text"} on stdin, and writes {"id"?, "batches": [{"phonemes", "ids"}]} on stdout, one batch for each model run. With no --video, give --language. With --video, it reads the texts in the language and with the lexicon of the video: the phonemes that the narrator reads, to test a reading.',
   },
 } as const satisfies Readonly<Record<string, Command>>;
 
@@ -193,14 +192,14 @@ function optionText(name: OptionName): string {
   return option.value == null ? `[${name}]` : `[${name} ${option.value}]`;
 }
 
-/** The text of an argument in a usage line: `<folder>`, `[<folder>]`, `[<chapter> ...]`. */
+/** The text of an argument in a usage line: `<out>`, `[<out>]`, `[<chapter> ...]`. */
 function argumentText(argument: Argument): string {
   if (argument.kind === "optional") return `[${argument.name}]`;
   if (argument.kind === "repeated") return `[${argument.name} ...]`;
   return argument.name;
 }
 
-/** The usage line of `command`: `aula check <folder> [<chapter> ...] [--json] …`. */
+/** The usage line of `command`: `aula check [<chapter> ...] [--json] …`. */
 export function usageLine(command: CommandName): string {
   const { arguments: args, options } = COMMANDS[command];
   return ["aula", command, ...args.map(argumentText), ...options.map(optionText)].join(" ");
@@ -236,14 +235,14 @@ const EXIT = "Errors make the exit code 1. Warnings do not change it.";
 /** The help of `command` (`aula <command> --help`): its usage line, its description, its
  * arguments and its options. */
 export function commandHelp(command: CommandName): string {
-  const { arguments: args, options, description } = COMMANDS[command];
+  const { arguments: args, description } = COMMANDS[command];
+  const options = [...COMMANDS[command].options, ...EVERY_COMMAND];
   return [
     usageLine(command),
     "",
     ...wrap(description, WIDTH, ""),
     "",
-    "Arguments:",
-    ...columns(args.map((argument) => [argument.name, argument.about])),
+    ...(args.length === 0 ? [] : ["Arguments:", ...columns(args.map((argument) => [argument.name, argument.about]))]),
     "Options:",
     ...columns(
       options.map((name): [string, string] => {
@@ -294,7 +293,8 @@ export function parseArgs(command: CommandName, argv: readonly string[]): Args {
       continue;
     }
     if (!isOption(arg)) throw argumentError(command, `unknown option ${arg}`);
-    if (!row.options.includes(arg)) throw argumentError(command, `aula ${command} takes no ${arg}`);
+    if (!row.options.includes(arg) && !EVERY_COMMAND.includes(arg))
+      throw argumentError(command, `aula ${command} takes no ${arg}`);
     if (args.flags.has(arg) || args.values.has(arg)) throw argumentError(command, `${arg} is given two times`);
     const option: Option = OPTIONS[arg];
     if (option.value == null) {

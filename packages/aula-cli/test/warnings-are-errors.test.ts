@@ -55,7 +55,7 @@ async function runCheck(
       }),
     }),
   });
-  const ok = await check(capabilities, ROOT, project, only, json);
+  const ok = await check(capabilities, ROOT, ROOT, project, only, json);
   return { ok, out };
 }
 
@@ -76,7 +76,7 @@ async function runTimeline(project: ResolvedVideo): Promise<{ ok: boolean; text:
       }),
     }),
   });
-  const ok = await timeline(capabilities, ROOT, project, [], false);
+  const ok = await timeline(capabilities, ROOT, ROOT, project, [], false);
   return { ok, text: out.join("") };
 }
 

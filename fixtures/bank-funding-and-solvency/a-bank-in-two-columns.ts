@@ -4,7 +4,7 @@ import { kit } from "example-kit";
 import { paragraph } from "@beff/aula-method";
 
 /** The sources of the chapter: the notes of the project. */
-const NOTES = "fixtures/bank-funding-and-solvency/notes.md";
+const NOTES = "bank-funding-and-solvency/notes.md";
 
 // Every balance sheet obeys the accounting rule: cash out removes an equal liability,
 // cash in adds one, and equity (derived by `BalanceSheet`) moves only with losses.

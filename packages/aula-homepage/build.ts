@@ -7,7 +7,7 @@
 // - the favicon and the mark of the header, from aula's mark (`aula-engine/mark.svg`, #1532);
 // - the colours, from the page tokens of the app (`aula-engine`);
 // - the pictures, from the real videos: the second argument is the folder where
-//   `aula preview projects/<lang> <posters>/<lang> <chapter> --video <video> --no-guides` wrote
+//   `aula preview <posters>/<lang> <chapter> --video <video> --no-guides` in projects/<lang> wrote
 //   its stills. A picture is the still of one move of its chapter, by the number of the move in
 //   the chapter (`still`, from 1): a still is named by the line of its move, and the lines differ
 //   between the languages, but the moves of a translated chapter are the same.
@@ -64,7 +64,7 @@ function stillOf(lang: string, chapter: string, still: number): string {
   const name = names[still - 1];
   if (name == null) {
     throw new Error(
-      `no still ${still} in ${stills} (it has ${names.length}): run \`pnpm aula preview projects/${lang} ${join(postersFolder, lang)} ${chapter} --video ${VIDEO} --no-guides\` first`,
+      `no still ${still} in ${stills} (it has ${names.length}): run \`cd projects/${lang} && pnpm aula preview ${join(postersFolder, lang)} ${chapter} --video ${VIDEO} --no-guides\` first`,
     );
   }
   return join(stills, name);

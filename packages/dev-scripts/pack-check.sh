@@ -104,8 +104,9 @@ cp -r fixtures/first-video examples/example-kit "$install/"
   printf 'const theme = {};\nexport default theme;\n' > first-video/theme.ts
   (cd example-kit && npm pkg delete dependencies)
   npm install "$out/aula.tgz" "$out/aula-cli.tgz" "$out/aula-method.tgz" ./example-kit
-  npx aula check first-video
-  npx aula timeline first-video
+  cd first-video
+  npx aula check
+  npx aula timeline
 )
 rm -rf "$install"
 

@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-// `aula`: storyboard-first narrated aula videos. Every command takes a folder argument (the
-// root), and reads the entry module that its `aula.json` names: a video or a series (`tokens` takes it only to read the
-// texts with the lexicon of the video). Pass `.` for the current folder. This entry point builds the capabilities once
-// and runs one command.
+// `aula`: storyboard-first narrated aula videos. Every command reads the entry module that the
+// `aula.json` of the root (the current folder, or `--root`) names: a video or a series (`tokens`
+// reads it only with `--video`). This entry point builds the capabilities once and runs one command.
 
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, statSync, watch } from "node:fs";
@@ -11,7 +10,7 @@ import net from "node:net";
 import { Worker } from "node:worker_threads";
 import * as fs from "node:fs/promises";
 import os from "node:os";
-import { join, relative, resolve, sep } from "node:path";
+import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 
@@ -60,7 +59,7 @@ if (os.getPriority(0) < LOW_PRIORITY) os.setPriority(0, LOW_PRIORITY);
 const { createRender } = await import("./render.ts");
 const { aulaVoiceWeights, hostedFileBytes, musicStemBytes, musicStemSamples, pooledNarrators } =
   await import("./aula-voice.ts");
-const { refuseLanguageFolder, requiredLanguage, tokensFor } = await import("./tokens.ts");
+const { refuseLanguageVideo, requiredLanguage, tokensFor } = await import("./tokens.ts");
 
 // A closed output pipe (`aula preview … | head -1`) does not stop the work: the command
 // finishes and writes its files. Its later output goes nowhere.
@@ -68,7 +67,7 @@ process.stdout.on("error", (e: NodeJS.ErrnoException) => {
   if (e.code !== "EPIPE") throw e;
 });
 
-// The interface is made only when `tokens` reads it: made before the folder is loaded, the
+// The interface is made only when `tokens` reads it: made before the root is loaded, the
 // piped stdin would run out and close before a line is read.
 function readLines(): ReturnType<typeof createInterface> {
   return createInterface({ input: process.stdin, crlfDelay: Infinity });
@@ -106,8 +105,7 @@ const { diagnosticsOf } = await import("aula-engine");
 const { printDiagnostics } = await import("./problems.ts");
 const { host, loadEntry } = await import("./video.ts");
 const { commandLine } = await import("./args.ts");
-const { checkOptions, folderArgs, noticeOption, refuseNotRoot, run, siteOptions, voiceOption, webOptions } =
-  await import("./run.ts");
+const { checkOptions, noticeOption, rootOf, run, siteOptions, voiceOption, webOptions } = await import("./run.ts");
 
 // The worker pool of this process: up to one worker thread for each core, started by need, each
 // one only when the free memory holds it now.
@@ -195,7 +193,6 @@ async function main(argv: readonly string[]): Promise<number> {
   if (NARRATES.has(command)) narrator.warm();
   if (command === "web") {
     const options = webOptions(cwd, args);
-    await refuseNotRoot(capabilities, cwd, command, options.root, args);
     const { serve } = await import("./web/server.ts");
     const stop = new AbortController();
     for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => stop.abort());
@@ -223,7 +220,6 @@ async function main(argv: readonly string[]): Promise<number> {
     const { site } = await import("./site.ts");
     const hosted = Capabilities.create<HostedFilesCapability>({ hostedFiles: hostedFileBytes(base, fetch, cache) });
     const options = siteOptions(cwd, args);
-    await refuseNotRoot(capabilities, cwd, command, options.folder, args);
     // The checks of `aula check` on the videos of the site first: an error means no site (ADR 10).
     const { checkRoot } = await import("./commands.ts");
     if (!(await checkRoot(capabilities, cwd, options.folder, [], false, options.includeDrafts ?? false))) return 1;
@@ -232,7 +228,6 @@ async function main(argv: readonly string[]): Promise<number> {
   if (command === "check") {
     const { checkRoot } = await import("./commands.ts");
     const options = checkOptions(cwd, args);
-    await refuseNotRoot(capabilities, cwd, command, options.root, args);
     return (await checkRoot(
       capabilities,
       cwd,
@@ -247,26 +242,23 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   if (command === "tokens") {
     const { tokens } = await import("./commands.ts");
-    // With a folder, the texts are read with the lexicon of its video, in its language: a test of a
-    // reading. With no folder, --language gives the language, with no lexicon.
-    const [folder] = args.positional;
+    // With --video, the texts are read with the lexicon of that video, in its language: a test of a
+    // reading. With no --video, --language gives the language, with no lexicon.
     const given = args.values.get("--language");
-    refuseLanguageFolder(folder, given);
-    if (folder == null)
+    refuseLanguageVideo(args.values.get("--video"), given);
+    if (!args.values.has("--video"))
       return (await tokens(capabilities, tokensFor(requiredLanguage(given), {}), readLines())) ? 0 : 1;
-    await refuseNotRoot(capabilities, cwd, command, resolve(cwd, folder), args);
-    const video = await pickVideo(args, command, resolve(cwd, folder));
+    const video = await pickVideo(args, command, rootOf(cwd, args));
     const read = tokensFor(video.language, video.theme.narration.lexicon);
     return (await tokens(capabilities, read, readLines())) ? 0 : 1;
   }
-  // The commands of one video: the video of the folder, or `--video <id>` of its series.
-  const { folder: root, rest: after } = folderArgs(cwd, args);
-  await refuseNotRoot(capabilities, cwd, command, root, args);
+  // The commands of one video: the video of the root, or `--video <id>` of its series.
+  const root = rootOf(cwd, args);
   const picked = await pickVideo(args, command, root);
-  return (await run(capabilities, cwd, command, picked, after, args.flags, args.values)) ? 0 : 1;
+  return (await run(capabilities, cwd, root, command, picked, args.positional, args.flags, args.values)) ? 0 : 1;
 }
 
-/** The one video of a command: the video of the folder `root`, or `--video <id>` of its series,
+/** The one video of a command: the video of the root `root`, or `--video <id>` of its series,
  * resolved for the run's `--voice` and `--notice` (#1461). */
 async function pickVideo(args: Args, command: string, root: string): Promise<ResolvedVideo> {
   const { isAulaSeries, recommendedVoice, resolveVideos } = await import("@beff/aula");

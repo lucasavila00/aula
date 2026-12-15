@@ -5,8 +5,8 @@ import { FIXTURES } from "../fixtures.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
-// The output that `aula web` and `aula site` share (ADR 04), in a browser: this file runs on `aula
-// web fixtures` (the node group) and on the site that `aula site fixtures` made, on a static server
+// The output that `aula web` and `aula site` share (ADR 04), in a browser: this file runs on `aula web`
+// in fixtures (the node group) and on the site that `aula site` in fixtures made, on a static server
 // with no fallback to a page (the site group). The list, the media files in the page, and the
 // isolation of the page. The HTTP answers and the files (the paths, the titles, the Open Graph
 // tags, the site bundle, `media/`, the 404 of an unknown path, the splash, the headers) need no

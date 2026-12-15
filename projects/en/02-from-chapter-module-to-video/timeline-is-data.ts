@@ -6,9 +6,9 @@ import { kit } from "example-kit";
 
 const { GREY, HOST, INK, arrow, box, engineBox, label, timelineColumn, tag } = kit.aula;
 
-const ENGINE = "packages/aula/src/engine.ts";
-const CHAPTERS = "docs/agents/chapters.md";
-const PROJECT = "packages/aula-project/src/node.ts";
+const ENGINE = "../../packages/aula/src/engine.ts";
+const CHAPTERS = "../../docs/agents/chapters.md";
+const PROJECT = "../../packages/aula-project/src/node.ts";
 
 /** The AulaChapter call of fixtures/first-video-draft/double-the-side.ts, shortened. Its line
  * numbers start at the line of the call. */
@@ -139,7 +139,7 @@ export default AulaChapter({
 
     return [
       paragraph`a chapter module goes in and a narrated video comes out.`({
-        sources: [CHAPTERS, ENGINE, "projects/en/03-inside-the-rust-engine/index.ts"],
+        sources: [CHAPTERS, ENGINE, "03-inside-the-rust-engine/index.ts"],
       }),
       say`An aula chapter is one TypeScript module.`,
       show`a code panel fades in at the left: a short AulaChapter excerpt with a heading, a metaphor and a timeline function``25%`(
@@ -161,7 +161,7 @@ export default AulaChapter({
 
       paragraph`the command line tool takes one project folder and imports its index module, and with it every chapter module.`(
         {
-          sources: [PROJECT, "docs/agents/getting-started.md"],
+          sources: [PROJECT, "../../docs/agents/getting-started.md"],
         },
       ),
       say`A project module lists its chapters in order.`,
@@ -224,7 +224,7 @@ export default AulaChapter({
       ),
 
       paragraph`timeline returns an ordered list of items, and a say item holds the next words.`({
-        sources: [CHAPTERS, ENGINE, "fixtures/first-video/double-the-side.ts"],
+        sources: [CHAPTERS, ENGINE, "../../fixtures/first-video/double-the-side.ts"],
       }),
       say`The timeline function returns the items, in time order.`,
       show`the code panel gives way to a larger excerpt of its timeline at the left; at the right, the timeline column builds from the top: a grey paragraph bar, then teal say tiles and amber show tiles in the order of the code lines``25%`(
@@ -248,7 +248,7 @@ export default AulaChapter({
         s.play(m.LaggedStart(...words.map((w) => m.Create(w)), { lagRatio: 0.3 }));
       }),
       paragraph`a show item holds a note, and can carry a move function.`({
-        sources: [CHAPTERS, ENGINE, "fixtures/first-video/double-the-side.ts"],
+        sources: [CHAPTERS, ENGINE, "../../fixtures/first-video/double-the-side.ts"],
       }),
       say`A show item holds a note, and can hold a function that changes the picture.`,
       show`each amber show tile gets an empty socket at its right; an amber plug slides into the first socket, and the first show line of the timeline excerpt gets a function``40%`(
@@ -265,7 +265,7 @@ export default AulaChapter({
       ),
 
       paragraph`a show with no function is an open move, and the picture holds still until someone writes it.`({
-        sources: [CHAPTERS, ENGINE, "fixtures/first-video/double-the-side.ts"],
+        sources: [CHAPTERS, ENGINE, "../../fixtures/first-video/double-the-side.ts"],
       }),
       say`A show with no function is an open move. Until someone writes it, the picture holds still.`,
       show`the name open move appears under the last show tile, whose socket is empty``25%`((s) => {

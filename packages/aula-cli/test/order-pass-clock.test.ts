@@ -75,6 +75,7 @@ test("check: the first cue reaches the narrator before the order pass ends", asy
     await check(
       capabilities(events, out, (words) => Promise.resolve(timing(words))),
       ROOT,
+      ROOT,
       resolvedVideo(notes),
       [],
       false,
@@ -102,9 +103,9 @@ for (const [command, run] of [
     for (const [name, answer] of Object.entries(answers)) {
       const events: string[] = [];
       const out: string[] = [];
-      expect(await run(capabilities(events, out, answer), ROOT, resolvedVideo(errors), ["updater-throws"], false)).toBe(
-        false,
-      );
+      expect(
+        await run(capabilities(events, out, answer), ROOT, ROOT, resolvedVideo(errors), ["updater-throws"], false),
+      ).toBe(false);
       // The narrator got cues before the order pass found the error.
       expect(events).toContain("cue");
       outputs.set(name, out.join("\n"));

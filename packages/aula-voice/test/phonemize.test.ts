@@ -289,7 +289,7 @@ test("two lexicons keep separate cache entries for the same text", async () => {
   expect(await plain(text)).toBe(await plain(text));
 });
 
-test("the tokens of a text with the video lexicon are the reading of the narrator (aula tokens <folder>)", async () => {
+test("the tokens of a text with the video lexicon are the reading of the narrator (aula tokens --video <id>)", async () => {
   const lexicon = { aula: { say: "ow la" } };
   const read = async (text: string, withLexicon: boolean): Promise<string[]> =>
     (await textTokens(withLexicon ? lexicon : {}, "en")(text)).map((batch) => batch.phonemes);

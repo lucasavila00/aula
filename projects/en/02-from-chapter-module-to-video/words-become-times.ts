@@ -6,19 +6,19 @@ import { kit } from "example-kit";
 
 const { AUDIO, CODE, ENGINE, GREY, HOST, INK, TEXT, arrow, box, code, label, tick, timeLine } = kit.aula;
 
-const SCRIPT = "packages/aula-voice/src/script.ts";
-const AULA_VOICE = "packages/aula-voice/src/aula-voice.ts";
-const FRONT_END = "packages/aula-voice/src/phonemize.ts";
-const ALIGN = "packages/aula-voice/src/align.ts";
-const TOKENS = "packages/aula-voice/src/tokens.ts";
-const TTS = "packages/aula-voice/src/aula-voice-tts.ts";
-const G2P = "crates/aula-voice-g2p/src/lib.rs";
-const NARRATION = "docs/agents/narration.md";
-const REPRODUCIBLE = "packages/aula-cli/test/reproducibility.test.ts";
-const CLI_AULA_VOICE = "packages/aula-cli/src/aula-voice.ts";
-const NARRATOR = "packages/aula-voice/src/narrator.ts";
-const TEXT_TS = "packages/aula-engine/src/text.ts";
-const DEVELOPMENT = "docs/agents/development.md";
+const SCRIPT = "../../packages/aula-voice/src/script.ts";
+const AULA_VOICE = "../../packages/aula-voice/src/aula-voice.ts";
+const FRONT_END = "../../packages/aula-voice/src/phonemize.ts";
+const ALIGN = "../../packages/aula-voice/src/align.ts";
+const TOKENS = "../../packages/aula-voice/src/tokens.ts";
+const TTS = "../../packages/aula-voice/src/aula-voice-tts.ts";
+const G2P = "../../crates/aula-voice-g2p/src/lib.rs";
+const NARRATION = "../../docs/agents/narration.md";
+const REPRODUCIBLE = "../../packages/aula-cli/test/reproducibility.test.ts";
+const CLI_AULA_VOICE = "../../packages/aula-cli/src/aula-voice.ts";
+const NARRATOR = "../../packages/aula-voice/src/narrator.ts";
+const TEXT_TS = "../../packages/aula-engine/src/text.ts";
+const DEVELOPMENT = "../../docs/agents/development.md";
 
 /** The time line: its height, and its ends. */
 const LINE_Y = -1.75;

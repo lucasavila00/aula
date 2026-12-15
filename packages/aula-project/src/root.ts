@@ -1,14 +1,9 @@
-// The root a folder belongs to, as its `aula.json` declares (#1427, #1435, #1433): the lookup
-// walks from the folder given up its parents and stops at
-// the first folder with an `aula.json` (the nearest file wins), after checking that folder
-// for one, at the first folder with a `.git` (a file or a folder), or at the filesystem root.
-// The folder of `aula.json` is the root; the file names its entry module and its theme module,
+// The root of a folder, as its `aula.json` declares (#1427, #1435, #1433, #1589): only the
+// `aula.json` of that folder counts, with no search of its parents. The folder of `aula.json` is the root; the file names its entry module and its theme module,
 // paths relative to it. The `theme` field also takes a package specifier (#1444): a value that
 // does not start with `./` or `../` is resolved like an import from the folder of the file, by
 // the resolver the host of Node gives (`ResolveSpecifier`; `./node` provides one), never a path
-// of this module. The caller refuses a folder that is not that root, so a command
-// pointed at a video folder cannot silently run without the root's settings. With no
-// `aula.json` found, the caller throws `no-aula-json`.
+// of this module. With no `aula.json` in the folder, the caller throws `no-aula-json`.
 
 import path from "node:path";
 
@@ -153,10 +148,8 @@ export function missingModuleError(root: string, found: DeclaredRoot, kind: "ent
   ]);
 }
 
-/** The root that an `aula.json` declares for `folder` (absolute), or null when the lookup finds
- * none: from `folder` up, the first `aula.json` wins (checked before the `.git` stop of the
- * same folder), and the walk stops after the first folder with a `.git` or at the filesystem
- * root. `root` is the working directory: the paths of its errors are named from it. Throws
+/** The root that the `aula.json` of `folder` (absolute) declares, or null when the folder has
+ * none. `root` is the working directory: the paths of its errors are named from it. Throws
  * `bad-aula-json` for a malformed file and `bad-entry` for a `theme` specifier that
  * `resolveSpecifier` (the host resolver of `./node` by default there) cannot resolve. */
 export async function declaredRoot(
@@ -165,12 +158,8 @@ export async function declaredRoot(
   folder: string,
   resolveSpecifier?: ResolveSpecifier | null | undefined,
 ): Promise<DeclaredRoot | null | undefined> {
-  for (let dir = path.resolve(folder); ;) {
-    const file = path.join(dir, "aula.json");
-    if (capabilities.fs.existsSync(file)) return await declared(capabilities, root, dir, file, resolveSpecifier);
-    if (capabilities.fs.existsSync(path.join(dir, ".git"))) return null;
-    const parent = path.dirname(dir);
-    if (parent === dir) return null;
-    dir = parent;
-  }
+  const dir = path.resolve(folder);
+  const file = path.join(dir, "aula.json");
+  if (!capabilities.fs.existsSync(file)) return null;
+  return await declared(capabilities, root, dir, file, resolveSpecifier);
 }

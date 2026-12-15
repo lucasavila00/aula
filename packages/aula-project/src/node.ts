@@ -237,7 +237,7 @@ export function inputsOf(
  * `load`, and with it every module that it imports (#1435). Its default export is a video or a
  * series. The theme part of that file (a relative path, or a package specifier resolved from
  * its folder, #1444) and its language come with it (`LoadedEntry`, #1433, #1429). A folder with
- * no `aula.json` is `no-aula-json`, a folder under another root is `not-root`; a missing module
+ * no `aula.json` is `no-aula-json`; a missing module
  * or a wrong export throws Problems naming the `aula.json`. An import error goes up as it is,
  * and the caller reports it at its line. It loads the engine first: the code calls it. */
 export async function loadEntry(
@@ -251,11 +251,6 @@ export async function loadEntry(
   const shown = (at: string): string => path.relative(root, at) || ".";
   const declared = await declaredRoot(capabilities, root, folder, resolveSpecifier);
   if (declared == null) throw new Problems([noAulaJson(shown(folder))]);
-  if (declared.folder !== path.resolve(folder)) {
-    throw new Problems([
-      error(`${shown(folder)} is not the root that ${shown(declared.file)} declares`, { code: "not-root" }),
-    ]);
-  }
   const file = declared.entry;
   if (!capabilities.fs.existsSync(file)) throw missingModuleError(root, declared, "entry");
   await loadEngine();

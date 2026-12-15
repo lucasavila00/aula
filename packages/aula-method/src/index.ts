@@ -28,7 +28,7 @@ export { method, type MethodConfig, type MethodRuleId, type MethodRuleSetting, t
 /** The notes of one paragraph. */
 export interface ParagraphNotes {
   /** The sources that support it. A source with no space and no `://`, and with a `/` or a
-   * `.`, is a path from the working directory, and it must be a file
+   * `.`, is a path from the root, and it must be a file
    * (`method-missing-source`). */
   sources: readonly string[];
   /** What the viewer must understand, in one sentence (`method-no-mechanism`). */

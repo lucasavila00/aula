@@ -189,7 +189,7 @@ export interface Hooks {
   timedMove?(move: TimedMove, report: Report): void;
   /** The narrator's clock: one call for each chapter. */
   timedChapter?(chapter: TimedChapter, report: Report): void;
-  /** `aula check <folder>`: one call with the videos of the folder. */
+  /** `aula check`: one call with the videos of the root. */
   series?(videos: readonly VideoFacts[], report: Report): void;
 }
 
@@ -244,7 +244,7 @@ The framework package `@beff/aula-method` has one set of editorial rules, with t
 /** The notes of one paragraph. */
 export interface ParagraphNotes {
   /** The sources that support it. A source with no space and no `://`, and with a `/` or a
-   * `.`, is a path from the working directory, and it must be a file. */
+   * `.`, is a path from the root, and it must be a file. */
   sources: readonly string[];
   /** What the viewer must understand, in one sentence. */
   mechanism: string;
@@ -262,14 +262,12 @@ A chapter writes ``paragraph`mechanism`({ sources })`` in place of the core `par
 
 ### Check the sources
 
-The `paragraph` hook of a rule gets `chapter.exists(path)`: true when `path`, from the working directory, is a file. The CLI reads the file system. The web app has no files, so it gives true. The rules of the method use it: each path in a paragraph's `sources` must be a file. A source is a path when it has no space and no `://`, and it has a `/` or a `.`. So URLs and free text are not checked. `aula check` reports a missing path at the line of the paragraph:
+The `paragraph` hook of a rule gets `chapter.exists(path)`: true when `path`, from the root, is a file. The CLI reads the file system. The web app has no files, so it gives true. The rules of the method use it: each path in a paragraph's `sources` must be a file. A source is a path when it has no space and no `://`, and it has a `/` or a `.`. So URLs and free text are not checked. `aula check` reports a missing path at the line of the paragraph:
 
 ```text
 warning[method-missing-source]: "notes/court.md": this path is not a file: correct the path or add the file
   --> projects/bank/the-court.ts:56:7
 ```
-
-Run `aula check` from the folder that the paths start from, such as the repository root.
 
 ## Themes
 
@@ -304,8 +302,6 @@ There are two contracts:
 
 - **The core (`m.theme`) is fixed.** It gives each field that needs a value to draw or to narrate, and these values do not change in a later release for a change of style (a defect can still change one). A video that uses only the core looks and sounds the same after each update. `m.theme.ruleSet` is empty: the core holds no style rule. `export default {}` in a `theme.ts` is a theme with nothing in it: the video uses only the core.
 - **The theme of the method is a contract that changes.** `method()` of `@beff/aula-method` gives each field of `m.theme` that has a value again (all but the three content fields `picture.fonts`, `picture.notice` and `narration.lexicon`), with the same values as the core today, written in the method on purpose, and the rules of the method. When the method changes its style (other pauses, another palette, a new rule), only the method changes.
-
-Run the commands on the root whose theme (its `theme.ts`, or the kit theme its specifier names) gives the theme: when an `aula.json` declares that root, a command on the video folder refuses (`error[not-root]`) instead of running without the series settings, and `--video <id>` on the root selects the video (refer to [CLI](./cli.md#arguments)).
 
 ### `method(config)`
 

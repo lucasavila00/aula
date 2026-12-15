@@ -359,11 +359,12 @@ for (const folder of folders) {
 log.out("== Pages build and `aula site`");
 const site = path.join(out, "site");
 await fs.rm(site, { recursive: true, force: true });
-for (const args of [
-  ["--filter", "aula-player", "build"],
-  ["aula", "site", ...folders.map((f) => path.dirname(f)).filter((f, i, all) => all.indexOf(f) === i), site],
-]) {
-  const run = spawnSync("pnpm", args, { cwd: root, stdio: ["ignore", "ignore", "inherit"] });
+// `aula site` runs in the root of the videos: the parent folder of the first one.
+for (const [args, cwd] of [
+  [["--filter", "aula-player", "build"], root],
+  [["aula", "site", site], path.join(root, path.dirname(folders[0] ?? "fixtures/x"))],
+] as const) {
+  const run = spawnSync("pnpm", args, { cwd, stdio: ["ignore", "ignore", "inherit"] });
   if (run.status !== 0) throw new Error(`pnpm ${args.join(" ")} failed`);
 }
 await using server = await serve(site);

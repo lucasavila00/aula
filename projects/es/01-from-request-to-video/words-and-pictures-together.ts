@@ -9,10 +9,10 @@ import { agent, browser, chain, colors, sourceStack } from "./objects.ts";
 const { timelineColumn } = kit.aula;
 const { TEXT, GREY, INK, AUDIO } = colors;
 
-const CHAPTERS = "docs/agents/chapters.md";
-const METHOD = "packages/aula-method/METHOD.md";
-const RULES = "packages/aula-method/RULES.md";
-const REVIEW = "packages/aula-method/REVIEW.md";
+const CHAPTERS = "../../docs/agents/chapters.md";
+const METHOD = "../../packages/aula-method/METHOD.md";
+const RULES = "../../packages/aula-method/RULES.md";
+const REVIEW = "../../packages/aula-method/REVIEW.md";
 
 export default AulaChapter({
   id: "words-and-pictures-together",
