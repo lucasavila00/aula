@@ -11,6 +11,7 @@
 // worker samples and paints it off the page's thread.
 
 import { createStore } from "@tanstack/store";
+import { flushSync } from "react-dom";
 
 import { sceneInfo } from "@beff/aula-core/sampler";
 
@@ -42,6 +43,40 @@ import { browserEdge, type Outside } from "./ui/edge.ts";
 import { find, listen, uiDom } from "./ui/render.ts";
 import { type FocusTarget, level, setting, start as startState, type UiEvent } from "./ui/state.ts";
 import { createUi, type Ui } from "./ui/ui.ts";
+
+/** Focuses `element`, the element of the focus target `target`; none is an error. */
+function focusOn(element: HTMLElement | null | undefined, target: FocusTarget): void {
+  if (element == null) throw new Error(`the page has no element for the focus target ${target}`);
+  element.focus();
+}
+
+/** Moves the focus in the player box `player` to `target` (#1554): the settings button, an item
+ * of the menu, the current voice of the dialog of the voices, or the first item of the context
+ * menu. The UI state asks for it right after it sets the new state, in the event that changed it:
+ * `flushSync` commits React's render of that state first (the menu or the dialog that shows, which
+ * `useDialog` of pages/dom-effects.ts opens), so the element is in the DOM. */
+export function focusPlayer(player: HTMLElement, target: FocusTarget): void {
+  flushSync(() => undefined);
+  if (target === "settings") focusOn(player.querySelector<HTMLElement>(".settings-button"), target);
+  else if (target === "current voice")
+    focusOn(player.querySelector<HTMLElement>('.voices-list [aria-current="true"]'), target);
+  else if (target === "context") focusOn(player.querySelector<HTMLElement>(".context-menu [role=menuitem]"), target);
+  else focusOn(player.querySelector<HTMLElement>(`[data-item="${target}"]`), target);
+}
+
+/** Moves the focus in the side column of `main` to `target` (#1554), as `focusPlayer` does in the
+ * player: the header of the playlist box, its current video (else its list), or a tab. */
+export function focusSide(main: HTMLElement, target: SideFocus): void {
+  flushSync(() => undefined);
+  if (target === "playlist") focusOn(main.querySelector<HTMLElement>(".side .series"), target);
+  else if (target === "current video")
+    focusOn(
+      main.querySelector<HTMLElement>(".side .playlist-list [aria-current]") ??
+        main.querySelector<HTMLElement>(".side .playlist-list"),
+      target,
+    );
+  else focusOn(main.querySelector<HTMLElement>(`.side [data-tab="${target.slice("tab:".length)}"]`), target);
+}
 
 /** Seconds that a playing clip can differ from the player's clock before the page seeks it. */
 const DRIFT = 0.25;
@@ -209,11 +244,6 @@ export class Page implements View {
   /** The voice that speaks the video, in the build tag of the Info dialog (pages/settings.tsx):
    * null before its first build. */
   readonly voiceInUse = createStore<Voice | null | undefined>(null);
-  /** The last request to move the focus in the player: React puts it after the new state shows
-   * (pages/settings.tsx), as it does the targets of the side column. */
-  readonly playerFocus = createStore<{ target: FocusTarget; id: number } | null | undefined>(null);
-  /** The number of the last request to move the focus in the player. */
-  private playerFocusId = 0;
   /** The chapters of the transcript, and all their caption blocks in video seconds, in order (null
    * for a block with no times). */
   private transcribed: readonly Transcribed[] = [];
@@ -224,8 +254,6 @@ export class Page implements View {
    * nothing again. */
   private shownParagraphs: readonly string[][] = [];
   private blocks: readonly (Subtitle | null | undefined)[] = [];
-  /** The number of the last request to move the focus into the side column. */
-  private focusId = 0;
   /** The block at the position on the last frame, or -1, and its word at the position, or -1. */
   private block = -1;
   private word = -1;
@@ -329,7 +357,6 @@ export class Page implements View {
       main: this.main,
       player: this.box,
       playingVoice: this.voiceInUse,
-      playerFocus: this.playerFocus,
       side: this.side,
       strings: this.strings,
       ui: this.ui.store,
@@ -407,13 +434,10 @@ export class Page implements View {
         player.seek(Math.min(Math.max(player.position() + seconds, 0), Number(this.seekBar.max)));
       },
       sideFocus: (target: SideFocus) => {
-        this.focusId += 1;
-        this.publish({ focus: { target, id: this.focusId } });
+        focusSide(this.main, target);
       },
       playerFocus: (target: FocusTarget) => {
-        this.playerFocusId += 1;
-        const id = this.playerFocusId;
-        this.playerFocus.setState(() => ({ target, id }));
+        focusPlayer(this.box, target);
       },
     });
     this.ui = createUi(dom, edge, startState(language), this.strings);

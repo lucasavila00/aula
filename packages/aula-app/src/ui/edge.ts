@@ -64,7 +64,8 @@ export type FullscreenDocument = Pick<Document, "fullscreenElement" | "exitFulls
 /** The edge of the page on `dom`, with what the app gives (`outside`). The page gives the output of
  * the sound (`volume`), its timers (`after`), and the focus in the side column (`sideFocus`) and
  * in the player (`playerFocus`): React renders both (src/pages/side.tsx, src/pages/settings.tsx),
- * and moves the focus there after it shows the new state. */
+ * and the page moves the focus there after React commits the new state (`focusSide` and
+ * `focusPlayer` of view.ts). */
 export function browserEdge(
   document: FullscreenDocument,
   dom: UiDom,

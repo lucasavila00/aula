@@ -18,7 +18,7 @@
 import { useParams, useRouter } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
-import { Suspense, use, useCallback, useState } from "react";
+import { Suspense, use, useRef, useState } from "react";
 
 import { useShell } from "./context.ts";
 
@@ -51,17 +51,17 @@ export function Article() {
   if (!ready && !late) setLate(true);
   // The view shows its content: the loading splash goes. A section of the URL that showed late
   // (a cold link) gets its scroll here: the router tried before the text was there. The hash is
-  // read when the article attaches: the article does not follow it.
-  const shows = useCallback(
-    (article: HTMLElement | null | undefined) => {
-      if (article == null) return;
-      shell.settled();
-      if (!late) return;
-      const id = router.state.location.hash;
-      if (id !== "") article.ownerDocument.getElementById(id)?.scrollIntoView();
-    },
-    [shell, router, late],
-  );
+  // read when the article attaches: the article does not follow it. A plain ref callback (#1554):
+  // React calls it again on each render, and it does its work one time for each article element.
+  const attached = useRef<HTMLElement>(null);
+  const shows = (article: HTMLElement | null | undefined): void => {
+    if (article == null || attached.current === article) return;
+    attached.current = article;
+    shell.settled();
+    if (!late) return;
+    const id = router.state.location.hash;
+    if (id !== "") article.ownerDocument.getElementById(id)?.scrollIntoView();
+  };
   if (!ready || video == null) return null;
   const title = chapters[0]?.title ?? "";
   return (

@@ -13,13 +13,13 @@ import { ShellContext } from "../../src/pages/context.ts";
 import { PlayerDialogs } from "../../src/pages/settings.tsx";
 import { readSettings, SETTINGS, type SettingStore, type VideoTheme } from "../../src/settings.ts";
 import { videoSlides } from "../../src/slides.ts";
-import { Page } from "../../src/view.ts";
+import { focusPlayer, Page } from "../../src/view.ts";
 import type { LockWindow } from "../../src/fill-screen.ts";
 import { uiStrings } from "@beff/aula-video";
 import { SIDE_START, type Shell } from "../../src/shell.ts";
 import { browserEdge, type FullscreenDocument, type Outside } from "../../src/ui/edge.ts";
 import { listen, uiDom } from "../../src/ui/render.ts";
-import { AWAKE_MS, type FocusTarget, setting, start, TURN_MS, type UiEvent, voiceChoice } from "../../src/ui/state.ts";
+import { AWAKE_MS, setting, start, TURN_MS, type UiEvent, voiceChoice } from "../../src/ui/state.ts";
 import { createUi, type Ui } from "../../src/ui/ui.ts";
 import type { Router } from "../../src/route.ts";
 
@@ -168,8 +168,6 @@ const open = (fake: Fake, full: Element | null | undefined): Ui => {
   unmountDialogs();
   document.body.innerHTML = markup(ENGLISH);
   const dom = uiDom(document.body);
-  const playerFocus = createStore<{ target: FocusTarget; id: number } | null | undefined>(null);
-  let playerFocusId = 0;
   // happy-dom has no full screen API.
   Object.defineProperty(dom.player, "requestFullscreen", {
     configurable: true,
@@ -195,10 +193,9 @@ const open = (fake: Fake, full: Element | null | undefined): Ui => {
     sideFocus: (target) => {
       fake.focused.push(target);
     },
+    // The page's own focus in the player: React commits the new state, then the element gets it.
     playerFocus: (target) => {
-      playerFocusId += 1;
-      const id = playerFocusId;
-      playerFocus.setState(() => ({ target, id }));
+      focusPlayer(dom.player, target);
     },
   });
   const ui = createUi(dom, edge, start("en"), ENGLISH);
@@ -217,7 +214,6 @@ const open = (fake: Fake, full: Element | null | undefined): Ui => {
     strings: uiStrings("en"),
     buildTag: { tag: "test-tag", commit: "" },
     playingVoice: createStore<Voice | null | undefined>(null),
-    playerFocus,
     side: createStore(SIDE_START),
     ui: ui.store,
     send,

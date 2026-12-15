@@ -6,12 +6,11 @@
 // `UiEvent`s the hand-written rendering sent (`menu click`, `menu key`, `field input`, `field change`,
 // `voice click`, `dialog closed`, `info closed`). The rows, notes, options and resets come from
 // the tables of settings.ts (`MENU_ROWS`, `MENU_OPTIONS`): no row list, option list, id or label
-// is copied here. The focus requests of the state (`playerFocus` of the shell, as the side
-// column's in side.tsx) move the focus after this render, when the panel or dialog that shows
-// is in the DOM.
+// is copied here. The shell moves the focus that the state asks for (`focusPlayer` of view.ts),
+// after React commits the render that shows the panel or the dialog.
 
 import { useSelector } from "@tanstack/react-store";
-import { type ReactNode, useCallback, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 
 import {
@@ -49,6 +48,7 @@ import {
   type UiState,
 } from "../ui/state.ts";
 import { useShell } from "./context.ts";
+import { useDialog } from "./dom-effects.ts";
 import { type Pauses, fill, type UiStrings } from "@beff/aula-video";
 
 /** A row whose submenu is a group of options. */
@@ -588,17 +588,6 @@ function VoiceRow({
   );
 }
 
-/** Keeps a native `dialog`, open and closed with `open` (modal: the rest of the page is inert
- * while it shows). */
-function useDialog(ref: { current: HTMLDialogElement | null | undefined }, open: boolean): void {
-  useLayoutEffect(() => {
-    const dialog = ref.current;
-    if (dialog == null) return;
-    if (open && !dialog.open) dialog.showModal();
-    else if (!open && dialog.open) dialog.close();
-  }, [open, ref]);
-}
-
 /** The React props of a native `dialog` that call `closed` when the browser closes it (Escape,
  * or a programmatic close from the state, which the state then ignores) and on a click on the
  * dialog itself (its backdrop). */
@@ -764,9 +753,9 @@ function InfoDialog({
   );
 }
 
-/** The settings menu and its dialogs, in the player box. The focus goes where the UI state asks,
- * after the render that shows it (the dialog's own effect opens it first): the settings button,
- * a menu item, the current voice of the dialog, or the Info item of the context menu. */
+/** The settings menu and its dialogs, in the player box. The shell moves the focus where the UI
+ * state asks (`focusPlayer` of view.ts), after the commit that shows it (the dialog's
+ * `useDialog` opens it first). */
 export function PlayerDialogs() {
   const shell = useShell();
   const state = useSelector(shell.ui, (ui) => ui, {
@@ -778,7 +767,6 @@ export function PlayerDialogs() {
       before.info === after.info &&
       before.look === after.look,
   });
-  const focus = useSelector(shell.playerFocus, (value) => value);
   const voice = useSelector(shell.playingVoice, (value) => value);
   const send = useCallback(
     (event: UiEvent): void => {
@@ -786,21 +774,6 @@ export function PlayerDialogs() {
     },
     [shell],
   );
-  useLayoutEffect(() => {
-    if (focus == null) return;
-    const { target } = focus;
-    /** The element of the focus `target`, if the player has it. */
-    function targetElement(): HTMLElement | null | undefined {
-      if (target === "settings") return shell.player.querySelector<HTMLElement>(".settings-button");
-      if (target === "current voice")
-        return shell.player.querySelector<HTMLElement>('.voices-list [aria-current="true"]');
-      if (target === "context") return shell.player.querySelector<HTMLElement>(".context-menu [role=menuitem]");
-      return shell.player.querySelector<HTMLElement>(`[data-item="${target}"]`);
-    }
-    const element = targetElement();
-    if (element == null) throw new Error(`the page has no element for the focus target ${target}`);
-    element.focus();
-  }, [focus, shell.player]);
   return createPortal(
     <>
       <SettingsMenu state={state} send={send} strings={shell.strings} />
