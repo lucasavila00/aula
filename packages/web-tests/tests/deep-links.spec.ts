@@ -1,9 +1,9 @@
 import type { Page, Route } from "@playwright/test";
 
-import { test, videosTab } from "../test.ts";
-import { expect } from "@playwright/test";
+import { videosTab } from "../test.ts";
+import { expect, test } from "@playwright/test";
 import { fastNarrators } from "../fast-narrator.ts";
-import { HOSTED_WEIGHTS } from "../hosts.ts";
+import { isSiteWeights } from "../hosts.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { press } from "../controls.ts";
 
@@ -112,7 +112,7 @@ test("a move between the videos and the views keeps the page: no load, the same 
     if (request.resourceType() === "document") documents.push(request.url());
     const url = request.url();
     const pathname = new URL(url).pathname;
-    if (url === HOSTED_WEIGHTS || pathname.endsWith(".wasm") || pathname.endsWith("article.json")) files.push(url);
+    if (isSiteWeights(url) || pathname.endsWith(".wasm") || pathname.endsWith("article.json")) files.push(url);
   });
   const closed: string[] = [];
   const workers = page.workers();

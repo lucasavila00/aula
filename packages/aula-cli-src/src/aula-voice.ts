@@ -6,7 +6,7 @@ import type { Capabilities } from "@beff/diy";
 import { DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula-core";
 import { fault } from "@beff/aula-core/errors";
 import { AULA_VOICE_WEIGHT_FILES, type PinnedFile, type StemFile, type TextCue } from "@beff/aula-narration";
-import { type Narrator, type Narrators, narrators, voiceFileChecks, CUE_TASK, aulaVoiceWeightFile, cachedAsset, type DownloadTried, type Fetch, type AulaVoiceOptions, keepingCueTimes, pinnedFiles } from "@beff/aula-narration/node";
+import { type Narrator, type Narrators, narrators, voiceFileChecks, CUE_TASK, aulaVoiceWeightFile, cachedAsset, type Fetch, type AulaVoiceOptions, keepingCueTimes, pinnedFiles } from "@beff/aula-narration/node";
 import { musicStemFiles, musicStems } from "@beff/aula-narration/music-node";
 import type * as cue from "@beff/aula-narration/cue-task";
 import { type PoolCapability, type TaskRef, taskGroup } from "@beff/aula-video/pool";
@@ -14,23 +14,6 @@ import { type PoolCapability, type TaskRef, taskGroup } from "@beff/aula-video/p
 import type { CueTimesCapability, LogCapability } from "./capabilities.ts";
 import type { FsCapability } from "@beff/aula-video/node";
 import { nodeTask } from "./pool-node.ts";
-
-/** Waits `ms` milliseconds: the backoff between tries of a download. */
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** The line of one try of a download of `what`: the try that failed, and whether another follows,
- * or the try that succeeded after a failure (`Downloaded … on try N`, so a recovered run shows
- * the retry worked). The final Left of a failed download is a different text, reported later where
- * the file was asked for; the two are never the same string twice in a row. */
-export function downloadTriedLine(tried: DownloadTried, what: string): string {
-  if (tried.kind === "downloaded")
-    return `Downloaded ${tried.file} of ${what} on try ${String(tried.attempt)} of ${String(tried.tries)}`;
-  const next = tried.retrying ? "trying again" : "giving up";
-  return (
-    `${tried.file} of ${what}: try ${String(tried.attempt)} of ${String(tried.tries)} ` +
-    `failed (${tried.reason}); ${next}`
-  );
-}
 
 /** The options of the CLI: the files in the asset cache `cache`, and a line for each download of
  * `what`. */
@@ -42,13 +25,9 @@ function options(
 ): AulaVoiceOptions {
   return {
     fetch,
-    sleep,
     cache,
     downloading: (file) => {
       capabilities.log.err(`Downloading ${file} of ${what}`);
-    },
-    downloadTried: (tried) => {
-      capabilities.log.err(downloadTriedLine(tried, what));
     },
   };
 }

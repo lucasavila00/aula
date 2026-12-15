@@ -33,9 +33,7 @@ test("a stem downloads from the host of the stems one time, and then comes from 
   const options = {
     fetch: fetcher(BYTES, urls),
     cache,
-    sleep: () => Promise.resolve(),
     downloading: () => undefined,
-    downloadTried: () => undefined,
   };
   expect(await musicStemFiles(capabilities, options, [FILE])).toEqual([BYTES]);
   expect(await musicStemFiles(capabilities, options, [FILE])).toEqual([BYTES]);
@@ -56,9 +54,7 @@ test("a stem with the wrong SHA-256 is an error, and is not kept", async () => {
   const options = {
     fetch: fetcher(wrong, []),
     cache,
-    sleep: () => Promise.resolve(),
     downloading: () => undefined,
-    downloadTried: () => undefined,
   };
   await expect(musicStemFiles(capabilities, options, [FILE])).rejects.toThrow("has the wrong SHA-256");
   expect(existsSync(cachedAsset(cache, FILE))).toBe(false);
@@ -74,9 +70,7 @@ test("a compressed download is checked by its SHA-256, not by its Content-Length
   const options = {
     fetch,
     cache,
-    sleep: () => Promise.resolve(),
     downloading: () => undefined,
-    downloadTried: () => undefined,
   };
   expect(await musicStemFiles(capabilities, options, [FILE])).toEqual([BYTES]);
 });
@@ -91,9 +85,7 @@ test("a stem that cannot be moved in place is an error, and leaves no temporary 
   const options = {
     fetch: fetcher(BYTES, []),
     cache,
-    sleep: () => Promise.resolve(),
     downloading: () => undefined,
-    downloadTried: () => undefined,
   };
   await expect(musicStemFiles(failing, options, [FILE])).rejects.toThrow("the disk is full");
   expect(await fs.readdir(path.dirname(cachedAsset(cache, FILE)))).toEqual([]);

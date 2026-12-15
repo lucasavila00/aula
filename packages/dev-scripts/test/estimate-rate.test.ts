@@ -13,8 +13,8 @@
 // each cue (`LEAD_MARGIN` and `TRAIL_MARGIN`). The estimate has no margins: it is compared with
 // the clock without them.
 //
-// It reads the weight file from the models folder and never downloads (fetch-assets.ts puts the
-// release files there). `pnpm test` runs it with the narration tests, after fetch-assets.ts.
+// It gets the weight file as the CLI does (assets.ts: the asset cache, downloaded on first use).
+// `pnpm test` runs it with the narration tests.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -26,20 +26,14 @@ import { estimateNarration, LEAD_MARGIN, narrationScript, TRAIL_MARGIN } from "@
 import { expect, test } from "vitest";
 
 import { aulaVoice, type FsCapability } from "../../aula-narration/src/node.ts";
-import { ASSETS, noDownload } from "../assets.ts";
+import { TEST_DOWNLOAD } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "../../aula-video/src/node.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-const options = {
-  fetch: noDownload,
-  sleep: () => Promise.resolve(),
-  cache: ASSETS,
-  downloading: () => undefined,
-  downloadTried: () => undefined,
-};
+const options = TEST_DOWNLOAD;
 
 // The one folder: the bank fixture, whose paragraphs are written as a real video's are (the
 // simpler sentences of the other fixtures speak faster characters a second, and would measure

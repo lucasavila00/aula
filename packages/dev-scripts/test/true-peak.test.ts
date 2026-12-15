@@ -2,9 +2,8 @@
 // drawn for its waits, and mixed by the engine with the music bed of the project (`exportAudio`,
 // the audio that `aula export` encodes and that the web app plays). The true peak (ITU-R BS.1770,
 // 4× oversampling, loudness.ts) is -1 dBTP or lower.
-// It reads the weight file and the stems from the models folder and never downloads
-// (fetch-assets.ts puts the release files there). It runs the model. `pnpm test` runs it with
-// the narration tests, after fetch-assets.ts.
+// It gets the weight file and the stems as the CLI does (assets.ts: the asset cache, downloaded on
+// first use). It runs the model. `pnpm test` runs it with the narration tests.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -20,7 +19,7 @@ import { expect, test } from "vitest";
 import { joinChapter, loadMusicBed, pickBed, type Speech } from "../../aula-narration/src/index.ts";
 import { aulaVoice, type FsCapability } from "../../aula-narration/src/node.ts";
 import { musicStems } from "../../aula-narration/src/music-node.ts";
-import { ASSETS, noDownload } from "../assets.ts";
+import { TEST_DOWNLOAD } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { exportAudio } from "../../aula-video/src/export.ts";
 import { host, loadVideo } from "../../aula-video/src/node.ts";
@@ -31,13 +30,7 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PROJECT = path.join(ROOT, "fixtures/pages/a-long-music-video");
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-const options = {
-  fetch: noDownload,
-  sleep: () => Promise.resolve(),
-  cache: ASSETS,
-  downloading: () => undefined,
-  downloadTried: () => undefined,
-};
+const options = TEST_DOWNLOAD;
 
 test(
   "the whole mixed audio of the long music fixture has a true peak of -1 dBTP or lower",

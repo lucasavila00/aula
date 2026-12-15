@@ -9,8 +9,8 @@
 //   does not compare the wall clock of the two runs: in `pnpm test vitest` other test files share
 //   the cores, and the workers run at nice 10 (#1221), so their time depends on the other files;
 // - a cue that fails stops the narration with its error, and no worker is left after close.
-// It reads the weight file from the models folder and never downloads (fetch-assets.ts puts the
-// release files there). It runs the model. `pnpm test` runs it with the narration tests.
+// It gets the weight file as the CLI does (assets.ts: the asset cache, downloaded on first use).
+// It runs the model. `pnpm test` runs it with the narration tests.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -36,7 +36,7 @@ import type {
   TimerCapability,
 } from "../../aula-cli-src/src/capabilities.ts";
 import { nodePool, POOL_WORKER } from "../../aula-cli-src/src/pool-node.ts";
-import { ASSETS, noDownload } from "../assets.ts";
+import { ASSETS, TEST_DOWNLOAD } from "../assets.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/bank-funding-and-solvency");
@@ -98,7 +98,7 @@ const voiceOn = (pool: Pool) =>
       files,
       Capabilities.create<CueTimesCapability | PoolCapability>({ pool, cueTimes: timeEachCue }),
     ),
-    noDownload,
+    TEST_DOWNLOAD.fetch,
     ASSETS,
   ).of("aula/aula", "en");
 
@@ -137,17 +137,7 @@ test(
     expect(chapters.flat().length).toBe(8);
     // The model files are in the models folder before the pools start (the main process makes the
     // weight file once).
-    const here = aulaVoice(
-      files,
-      {
-        fetch: noDownload,
-        sleep: () => Promise.resolve(),
-        cache: ASSETS,
-        downloading: () => undefined,
-        downloadTried: () => undefined,
-      },
-      "en",
-    );
+    const here = aulaVoice(files, TEST_DOWNLOAD, "en");
     const one = await narrated(chapters, 1);
     const four = await narrated(chapters, 4);
     const inProcess = await narrateScript(

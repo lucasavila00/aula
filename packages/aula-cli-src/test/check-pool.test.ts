@@ -5,8 +5,8 @@
 // - On a real pool of 1 and of 4 workers, two times each, the stdout lines are the same, and the
 //   same as the one-video checks (the order is the completion order, not the series order).
 // - A cue that fails fails only its video: the other video prints its normal result.
-// It reads aula-voice's files from the asset cache and never downloads (fetch-assets.ts puts them
-// there). The real pool runs the model. `pnpm test` runs it with the narration tests.
+// It gets aula-voice's files as the CLI does: from the asset cache, downloaded there on first use.
+// The real pool runs the model. `pnpm test` runs it with the narration tests.
 
 import os from "node:os";
 import path from "node:path";
@@ -44,16 +44,6 @@ const SERIES = path.join(ROOT, "fixtures/series");
 const VIDEOS = ["01-start-here", "02-next-steps", "03-wip"].map((folder) => path.join(SERIES, folder));
 const ASSETS = assetCache(process.env, os.homedir());
 
-/** The narrator's `fetch`: a file that is not in the asset cache is an error that names it. The
- * same as `noDownload` of packages/dev-scripts/assets.ts, which a shell package cannot import. */
-const noDownload = (url: string): Promise<Response> =>
-  Promise.reject(
-    new Error(
-      `${url.split("/").at(-1) ?? url} is not in ${ASSETS} with its pinned SHA-256. ` +
-        "The tests do not download: run `node packages/dev-scripts/fetch-assets.ts` (`pnpm test` runs it first).",
-    ),
-  );
-
 const files = Capabilities.create<FsCapability>({ fs: testFs });
 
 /** `aula check <folder>` on `pool`, with the narrators of the CLI: its stdout, stderr and result. */
@@ -72,7 +62,7 @@ async function checkOn(
       Capabilities.extend(files, log),
       Capabilities.create<CueTimesCapability | PoolCapability>({ pool, cueTimes: timeEachCue }),
     ),
-    noDownload,
+    fetch,
     ASSETS,
   );
   const capabilities = Capabilities.extend(

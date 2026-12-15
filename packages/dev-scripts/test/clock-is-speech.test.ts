@@ -9,9 +9,8 @@
 // the clocks (`timeChapter`) must be the narration of the joined speeches (`joinChapter`). Each
 // other language (pt-BR #1429, es-419 #1418) gets one short cue on its own narrator: the full
 // pass is English, and what differs is the phonemizer and the model of the language.
-// It reads the weight file from the models folder and never downloads (fetch-assets.ts puts the
-// release files there). It runs the model. `pnpm test` runs it with the narration tests, after
-// fetch-assets.ts.
+// It gets the weight file as the CLI does (assets.ts: the asset cache, downloaded on first use).
+// It runs the model. `pnpm test` runs it with the narration tests.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -25,7 +24,7 @@ import { expect, test } from "vitest";
 
 import { joinChapter, type Speech, timeChapter, type Timing } from "../../aula-narration/src/index.ts";
 import { aulaVoice, type FsCapability } from "../../aula-narration/src/node.ts";
-import { ASSETS, noDownload } from "../assets.ts";
+import { TEST_DOWNLOAD } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, inputsOf, loadIndex } from "../../aula-video/src/node.ts";
 
@@ -33,13 +32,7 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 /** The download and the files of the model, as the CLI gives them. */
-const options = {
-  fetch: noDownload,
-  sleep: () => Promise.resolve(),
-  cache: ASSETS,
-  downloading: () => undefined,
-  downloadTried: () => undefined,
-};
+const options = TEST_DOWNLOAD;
 
 /** The clock of a speech: its length, its rate, its word times, the starts of its sentences and its
  * spoken words. */

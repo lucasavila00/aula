@@ -1,11 +1,11 @@
-import { test, videosTab } from "../test.ts";
-import { expect } from "@playwright/test";
+import { videosTab } from "../test.ts";
+import { expect, test } from "@playwright/test";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { press, twiceSpeed } from "../controls.ts";
 
 // A site that `aula site` made of fixtures/ (see sites.ts), served as static files, with the real
-// narrator: the weight file comes from its host. shared.spec.ts tests what the site shares with
+// narrator: the weight file comes from the site's copy (`--copy-assets`). shared.spec.ts tests what the site shares with
 // `aula web fixtures`.
 
 /** The name of a video's button: its number, then its title. */

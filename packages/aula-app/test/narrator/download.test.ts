@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 
 import type { PinnedFile } from "@beff/aula-narration";
 
-import { phononFiles, readWithProgress } from "../../src/narrator/download.ts";
+import { namedByUrl, phononFiles, readWithProgress } from "../../src/narrator/download.ts";
 
 /** A response that sends `chunks`, with `headers`. */
 function sent(chunks: number[][], headers: Record<string, string>): Response {
@@ -113,11 +113,11 @@ test("a Phonon file downloads one time, is checked, and reports its progress", a
   expect(progress.at(-1)).toEqual(["abc/voice.bin", 3]);
 });
 
-test("a Phonon file that the host does not have: the error names the file and the HTTP status, and a later ask tries again", async () => {
+test("a Phonon file that the host does not have: the error names the file's URL and the HTTP status, and a later ask tries again", async () => {
   const file = pinned("abc/voice.bin", [1]);
   const { files, asked } = host(new Map());
-  await expect(files(file)).rejects.toThrow(/^abc\/voice\.bin: HTTP 404$/);
-  await expect(files(file)).rejects.toThrow("abc/voice.bin: HTTP 404");
+  await expect(files(file)).rejects.toThrow(/^https:\/\/host\.test\/abc\/voice\.bin: HTTP 404$/);
+  await expect(files(file)).rejects.toThrow("https://host.test/abc/voice.bin: HTTP 404");
   expect(asked).toHaveLength(2);
 });
 
@@ -127,4 +127,21 @@ test("a Phonon file with other bytes: the error names the file and its SHA-256",
   await expect(files(file)).rejects.toThrow(
     /^abc\/voice\.bin: https:\/\/host\.test\/abc\/voice\.bin: the file has the SHA-256 /,
   );
+});
+
+test("a download that fails in the network or in its body rejects with the file's URL and the cause, with no retry (#1530)", async () => {
+  await expect(
+    namedByUrl("https://host.test/abc/voice.bin", Promise.reject(new TypeError("Failed to fetch"))),
+  ).rejects.toThrow("https://host.test/abc/voice.bin: Failed to fetch");
+  const cut = new ReadableStream<Uint8Array>({
+    start: (controller) => {
+      controller.enqueue(new Uint8Array([1]));
+      controller.error(new TypeError("network error"));
+    },
+  });
+  const { files, asked } = host(new Map([["https://host.test/abc/voice.bin", () => new Response(cut)]]));
+  await expect(files(pinned("abc/voice.bin", [1, 2]))).rejects.toThrow(
+    "https://host.test/abc/voice.bin: network error",
+  );
+  expect(asked).toHaveLength(1);
 });

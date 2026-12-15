@@ -4,9 +4,9 @@ import type { Browser, Page, Request, Route } from "@playwright/test";
 
 import { ASSET_CACHE } from "../../aula-app/src/asset-cache.ts";
 import { MUSIC_LIBRARY } from "../../aula-narration/src/music.ts";
-import { chaptersTab, test, videosTab } from "../test.ts";
-import { expect } from "@playwright/test";
-import { HOSTED_WEIGHTS, newHostedPage } from "../hosts.ts";
+import { chaptersTab, videosTab } from "../test.ts";
+import { expect, test } from "@playwright/test";
+import { isSiteWeights } from "../hosts.ts";
 import { PAGES_SITE } from "../sites.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator, narratorSwap } from "../narrator-swap.ts";
@@ -115,7 +115,7 @@ const SEEK_VIDEO = "A Long Music Video";
 const LATE_VIDEO = "A Late Video Arrives Slowly";
 
 test.beforeAll(async ({ browser }) => {
-  page = await newHostedPage(browser);
+  page = await browser.newPage();
   page.on("request", (request) => {
     siteRequests.push(new URL(request.url()).pathname);
   });
@@ -942,7 +942,7 @@ const oldPage = (): string => builtPage().replace(`./assets/${buildId()}/index.j
 /** A new page with an idle narrator. It counts its document requests, and the answers to the
  * inline script's fetch of the page (`checks`). */
 async function countingPage(browser: Browser): Promise<{ other: Page; documents: Request[]; checks: string[] }> {
-  const other = await newHostedPage(browser);
+  const other = await browser.newPage();
   await fakeNarrator(other, idleNarrators, 0);
   const documents: Request[] = [];
   const checks: string[] = [];
@@ -1017,7 +1017,7 @@ test("one held load: the splash paints before any script, the voice downloads fr
   for (const entry of ["pool-worker.js", "build-task.js", "aula.js", "aula-method.js"])
     expect(existsSync(join(assets, entry)), entry).toBe(false);
 
-  await using other = await newHostedPage(browser);
+  await using other = await browser.newPage();
   // The real narrator: the workers of the pool, by name.
   await other.addInitScript(() => {
     const names: string[] = [];
@@ -1037,7 +1037,7 @@ test("one held load: the splash paints before any script, the voice downloads fr
   });
   const weights: string[] = [];
   other.on("request", (request) => {
-    if (request.url() === HOSTED_WEIGHTS) weights.push(request.url());
+    if (isSiteWeights(request.url())) weights.push(request.url());
   });
   const started = other.waitForEvent("worker", (worker) => worker.url().includes("/pool-worker.js"));
   // Held: the entry script and the wasm files. Only the inline script of the HTML can ask for the
@@ -1172,7 +1172,7 @@ test("the MD segment of the view switch opens the Markdown of the video as text 
 });
 
 test("a script that does not load: the splash says so, with no page behind it", async ({ browser }) => {
-  await using other = await newHostedPage(browser);
+  await using other = await browser.newPage();
   await other.route("**/assets/**/*.js", (route) => route.abort());
   await other.goto("/");
   await expect(other.locator("#splash")).toBeVisible();

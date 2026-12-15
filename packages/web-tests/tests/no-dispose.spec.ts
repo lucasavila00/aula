@@ -1,8 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 
-import { test, videosTab } from "../test.ts";
-import { expect } from "@playwright/test";
-import { newHostedPage } from "../hosts.ts";
+import { videosTab } from "../test.ts";
+import { expect, test } from "@playwright/test";
 import { controlledNarrator } from "../controlled-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
@@ -55,7 +54,7 @@ const open = async (page: Page): Promise<void> => {
 
 test("with no Symbol.dispose, as in Safari, the page builds a video", async ({ browser, browserName }) => {
   test.skip(browserName !== "webkit", "the simulation of Safari runs in WebKit (Safari's engine) only");
-  await using page = await newHostedPage(browser);
+  await using page = await browser.newPage();
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await open(page);

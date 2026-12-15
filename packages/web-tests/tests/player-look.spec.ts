@@ -1,9 +1,8 @@
 import type { Page } from "@playwright/test";
 
-import { chaptersTab, test, videosTab } from "../test.ts";
-import { expect } from "@playwright/test";
+import { chaptersTab, videosTab } from "../test.ts";
+import { expect, test } from "@playwright/test";
 import { fastNarrators } from "../fast-narrator.ts";
-import { newHostedPage } from "../hosts.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { press } from "../controls.ts";
 
@@ -34,7 +33,7 @@ test.describe.configure({ mode: "serial" });
 let page: Page;
 
 test.beforeAll(async ({ browser }) => {
-  page = await newHostedPage(browser);
+  page = await browser.newPage();
   await open(page);
 });
 

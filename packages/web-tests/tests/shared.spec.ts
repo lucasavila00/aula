@@ -1,5 +1,5 @@
-import { test, videosTab } from "../test.ts";
-import { expect } from "@playwright/test";
+import { videosTab } from "../test.ts";
+import { expect, test } from "@playwright/test";
 import { clickBrowser } from "../click-browser.ts";
 import { FIXTURES } from "../fixtures.ts";
 import { idleNarrators } from "../idle-narrator.ts";

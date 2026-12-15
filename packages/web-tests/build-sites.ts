@@ -1,7 +1,10 @@
 // `pnpm --filter web-tests sites`: builds the 4 static sites of the web tests (sites.ts) with
 // `aula site`, all at the same time. The `test` script runs it before `playwright test`, and CI
 // runs it in its own step. The servers of playwright.config.ts only serve the folders.
-// A failed build stops with its error and its exit code.
+// Each site is built with `--copy-assets`: it serves the voice, Phonon and music files from its own
+// `aula-assets/`, which `aula site` fills from the asset cache with the product's download. So the
+// web tests never download from the internet (#1530). A failed build stops with its error and its
+// exit code.
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -12,9 +15,9 @@ const CLI = fileURLToPath(new URL("../aula-cli-src/src/cli.ts", import.meta.url)
 
 /** The arguments of `aula site` for each site. */
 const BUILDS: readonly (readonly string[])[] = [
-  ["fixtures/pages", PAGES_SITE],
-  ["fixtures", FIXTURES_SITE],
-  ["fixtures/series", BASE_SITE, "--base", BASE_PATH],
+  ["fixtures/pages", PAGES_SITE, "--copy-assets"],
+  ["fixtures", FIXTURES_SITE, "--copy-assets"],
+  ["fixtures/series", BASE_SITE, "--base", BASE_PATH, "--copy-assets"],
   ["packages/aula-cli-src/test/fixtures/offline-site", OFFLINE_SITE, "--copy-assets"],
 ];
 
