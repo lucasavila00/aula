@@ -66,6 +66,8 @@ for package in aula aula-cli; do
 done
 [ "$(license aula-method)" = "MIT" ]
 tar -tzf "$out/aula-cli.tgz" | grep -x 'package/dist/web/site/third-party-licenses.md' > /dev/null
+# The page's notices of the engine are the files of dist/licenses/ (web/shared.json).
+grep -F '"web/site/third-party-licenses/espeak-ng-COPYING.txt": "licenses/espeak-ng-COPYING.txt"' <(tar -xOzf "$out/aula-cli.tgz" package/dist/web/shared.json) > /dev/null
 # Public @beff/aula does not name the private core.
 if tar -xOzf "$out/aula.tgz" package/package.json | grep aula-engine; then exit 1; fi
 

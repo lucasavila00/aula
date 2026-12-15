@@ -14,6 +14,7 @@ import { packageFile, sharedFiles } from "../../src/package.ts";
 import { shareCopies } from "../../scripts/share.ts";
 
 const FILES: Record<string, string> = {
+  "licenses/espeak-ng-COPYING.txt": "the notice",
   "src/cli.js": "the CLI",
   "src/generated/aula.core.wasm": "the engine",
   "src/generated/tagger.bin": "the tagger",
@@ -21,6 +22,7 @@ const FILES: Record<string, string> = {
   "web/site/assets/aula.core-Bt1.wasm": "the engine",
   "web/site/assets/tagger-Ed1.bin": "the tagger",
   "web/site/assets/run-Cx.js": "the site's run",
+  "web/site/third-party-licenses/espeak-ng-COPYING.txt": "the notice",
 };
 
 test("each file of the web build reads the same bytes after the package keeps one copy of each", async () => {
