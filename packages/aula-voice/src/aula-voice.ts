@@ -159,22 +159,22 @@ export const AULA_VOICE_WEIGHTS_PT: ModelFile = {
 export const AULA_VOICE_HOST_PT = "https://aula.lucasavila.com/aula-voice/models/aula-voice-pt-br/";
 
 /** The release of aula-voice for Latin American Spanish (#1418): the v0.2.13 student with no
- * change, trained from zero on Kokoro `ef_dora` (28.36 h) at step 10,000 (run es-419-smoke). Its
+ * change, trained from zero on Kokoro `ef_dora` (28.36 h) at step 90,000 (run es-419-smoke). Its
  * `config.json` has `"language": "es-419"` in `student_config`, a setting the engine does not use
  * (`NOT_USED` of crates/aula-voice-tts/src/config.rs). */
-export const AULA_VOICE_RELEASE_ES = "v0.0.1-es-419";
+export const AULA_VOICE_RELEASE_ES = "v0.0.2-es-419";
 
 /** The raw model of the es-419 release, beside the English one (`AULA_VOICE_FILES`). */
 export const AULA_VOICE_FILES_ES = {
   model: {
     path: "model.safetensors",
     bytes: 34_108_276,
-    sha256: "47eeb5daa35961eb8fd022fa8d8d46b33398d987eabcaa977fad6f34285f4378",
+    sha256: "b758896613bca8f22508a0262f34a3979497d194b847a90a4573dd3bf678ea50",
   },
   config: {
     path: "config.json",
     bytes: 2313,
-    sha256: "1538bcc531e148c9d9a75a9bba71f16757bb57c52b05b86e925e9efa35494715",
+    sha256: "7e121a941ae926d01a15c9e46bfd4feb977f2dbc27e0c6510e196f816738a77a",
   },
 } as const satisfies Record<string, ModelFile>;
 
@@ -184,10 +184,10 @@ export const AULA_VOICE_FILES_ES = {
 export const AULA_VOICE_WEIGHTS_ES: ModelFile = {
   path: "aula-voice.avw",
   bytes: 34_099_104,
-  sha256: "dd1f10372983691abb9130da8e862efe86fe6f75ea759b2ceea2698d6315fb75",
+  sha256: "61bb1e4db2a17cd1305a54ffdb28a9072b01a56fd05e1bce720b2461b141b2e4",
 };
 
-/** The host of the es-419 weight file: the asset host (`aula.lucasavila.com`), which holds the file of the release `models-avw-dd1f1037`. */
+/** The host of the es-419 weight file: the asset host (`aula.lucasavila.com`), which holds the file of the release `models-avw-61bb1e4d`. */
 export const AULA_VOICE_HOST_ES = "https://aula.lucasavila.com/aula-voice/models/aula-voice-es-419/";
 
 /** One narration language's pipeline data (#1429, #1418): its aula-voice weight file and host,
