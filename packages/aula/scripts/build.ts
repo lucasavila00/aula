@@ -37,7 +37,6 @@ const entries = {
   await using bundle = await rolldown({
     input: entries,
     platform: "node",
-    external: ["mathjax-full", /^mathjax-full\//],
   });
   await bundle.write({
     dir: DIST,
@@ -117,14 +116,6 @@ const pkg = {
   repository: Reflect.get(pkgRaw, "repository"),
   engines: Reflect.get(pkgRaw, "engines"),
 };
-/** The version of `mathjax-full` that aula-engine depends on. */
-function coreMathjaxVersion(): string {
-  const corePkg: unknown = require(join(ENGINE, "package.json"));
-  if (typeof corePkg !== "object" || corePkg == null) throw new Error("aula-engine package.json missing");
-  const deps = Reflect.get(corePkg, "dependencies");
-  if (typeof deps !== "object" || deps == null) throw new Error("aula-engine has no dependencies");
-  return stringProp(deps, "mathjax-full");
-}
 const published = {
   name: pkg.name,
   version: pkg.version,
@@ -138,9 +129,6 @@ const published = {
     "./node": { types: "./dist/node.d.ts", default: "./dist/node.js" },
   },
   engines: pkg.engines,
-  dependencies: {
-    "mathjax-full": coreMathjaxVersion(),
-  },
   publishConfig: { access: "public" },
 };
 writeFileSync(join(PACKAGE, "package.publish.json"), JSON.stringify(published, null, 2) + "\n");
