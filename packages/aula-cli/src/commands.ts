@@ -27,6 +27,7 @@ import {
   type ResolvedVideo,
   nonCommercial,
   VOICE_NOTICE,
+  type Captions,
 } from "@beff/aula";
 import {
   chapterNames,
@@ -41,7 +42,15 @@ import {
   diagnosticsOf,
 } from "aula-engine";
 import { bedName, loadMusicBed, pickBed, seriesChecks, MUSIC_MIX } from "aula-music";
-import { iso639Code, type NarratedChapter, srtText, type TokenBatch, wav, projectNarrator } from "aula-voice";
+import {
+  iso639Code,
+  type NarratedChapter,
+  srtText,
+  type Subtitle,
+  type TokenBatch,
+  wav,
+  projectNarrator,
+} from "aula-voice";
 import {
   checkTimed,
   clipPlan,
@@ -85,8 +94,8 @@ import type {
   SpawnCapability,
 } from "./capabilities.ts";
 
-import { captionsAss } from "./captions.ts";
-import { assemble, ffmpeg, hasAudio, needsSubtitlesFilter, type Placed, type VideoFormat } from "./media.ts";
+import { captionStyle, captionsList } from "./captions.ts";
+import { assemble, ffmpeg, hasAudio, type Placed, type VideoFormat } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import { Parsers } from "./parsers.ts";
 import { printDiagnostics } from "./problems.ts";
@@ -589,7 +598,6 @@ export async function exportVideo(
   }
   // Before the narration, which takes minutes.
   await ffmpeg(capabilities, ["-version"]);
-  if (burn) await needsSubtitlesFilter(capabilities);
 
   return withWork(capabilities, async (work) => {
     const audio = path.join(work, "narration.wav");
@@ -664,7 +672,9 @@ export async function exportVideo(
       placed,
       background,
       captions: text,
-      burned: burn ? captionsAss(subtitles, project.theme.captions, format) : null,
+      drawn: burn
+        ? await drawCaptions(capabilities, work, subtitles, project.theme.captions, format, plan.seconds)
+        : null,
       language,
       notice: noticeText(project.theme.picture.notice),
       noticeShare: noticeBand(project.theme) / m.FRAME_HEIGHT,
@@ -678,6 +688,32 @@ export async function exportVideo(
     }
     return true;
   });
+}
+
+/** Draws each caption block of `subtitles` as the player shows it (`render.captions`, in
+ * parallel), into `<work>/captions/`, and writes the ffconcat list that shows each at its
+ * times in the video of `seconds`; returns the path of the list. */
+async function drawCaptions(
+  capabilities: Capabilities<EnvCapability | FsCapability | RenderCapability>,
+  work: string,
+  subtitles: readonly Subtitle[],
+  captions: Captions,
+  format: VideoFormat,
+  seconds: number,
+): Promise<string> {
+  const folder = path.join(work, "captions");
+  await capabilities.fs.mkdir(folder, { recursive: true });
+  const blank = path.join(folder, "blank.png");
+  const files = subtitles.map((_, i) => path.join(folder, `${String(i)}.png`));
+  const all = [{ text: "", out: blank }, ...subtitles.map((sub, i) => ({ text: sub.text, out: files[i] ?? blank }))];
+  const style = captionStyle(captions, format);
+  const chunks = Array.from({ length: Math.ceil(all.length / 32) }, (_, i) => all.slice(i * 32, i * 32 + 32));
+  await parallel(chunks, capabilities.env.parallelism, (chunk) =>
+    capabilities.render.captions({ captions: chunk, width: format.width, height: format.height, style }),
+  );
+  const list = path.join(work, "captions.ffconcat");
+  await capabilities.fs.writeFile(list, captionsList(subtitles, files, blank, seconds), "utf8");
+  return list;
 }
 
 /** The audio of a video (`exportAudio`): each chapter's narration with its waits and the music

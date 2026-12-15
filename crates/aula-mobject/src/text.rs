@@ -269,6 +269,14 @@ pub fn shape_text(content: &str, face: &FaceStyle) -> Result<ShapedText, FontErr
     Ok(ShapedText { glyphs, width, height, depth, missing })
 }
 
+/// The ascender and the descender (below the baseline, positive) of the face that `face` asks
+/// the resolver for, in ems: the content box of a line of CSS text.
+pub fn line_metrics(face: &FaceStyle) -> Result<(f64, f64), FontError> {
+    let font = face.choose()?.face();
+    let em = f64::from(font.units_per_em());
+    Ok((f64::from(font.ascender()) / em, -f64::from(font.descender()) / em))
+}
+
 /// The byte ranges of `content` that a Manim `t2c` key selects: each occurrence of the key,
 /// or for `"[start:end]"` the characters from `start` to `end` (negative from the end,
 /// either one may be left out), whitespace included (Manim's `_find_indexes`).

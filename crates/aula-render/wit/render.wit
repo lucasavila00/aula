@@ -42,6 +42,16 @@ interface render {
   /// or `held` as it is when there is neither. The notice band of the video (`notice-band` scene
   /// units at the bottom edge, 0 for none) stays as `held` has it, and the picture fits above it.
   embed-still: func(held: borrow<picture>, picture: option<list<u8>>, lines: list<string>, notice-band: f64) -> result<picture, string>;
+
+  /// The look of a caption of `aula export`, in pixels of the frame: the font size, the line
+  /// height, the padding of the box, its corner radius, the gap from its bottom edge to the bottom
+  /// of the frame, and the colours of the text and of the box (`0xRRGGBBAA`).
+  record caption-style { size: f64, line-height: f64, padding-x: f64, padding-y: f64, radius: f64, bottom: f64, color: u32, background: u32 }
+
+  /// The caption `text` (lines joined with a newline) as the player shows it, on a transparent
+  /// `width`×`height` picture: one rounded box, its lines centred, in the house font. An empty
+  /// text is the transparent picture alone.
+  caption: func(text: string, width: u32, height: u32, style: caption-style) -> result<picture, string>;
 }
 
 world aula-render {

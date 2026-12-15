@@ -96,6 +96,7 @@ function capabilities(state: ReturnType<typeof counting>, out: string[], temp: s
     render: {
       pictures: ({ out: folder, page }) => Promise.resolve(path.join(folder, page.folder, page.sheet)),
       clip: () => Promise.resolve(),
+      captions: () => Promise.resolve(),
     },
   });
 }

@@ -62,6 +62,29 @@ export interface Clip {
   fps: number;
 }
 
+/** The look of a caption of `aula export`, in pixels of the frame (`captionStyle`): the font
+ * size, the line height, the padding of the box, its corner radius, the gap from its bottom edge
+ * to the bottom of the frame, and the colours of the text and of the box (`0xRRGGBBAA`). */
+export interface CaptionStyle {
+  size: number;
+  lineHeight: number;
+  paddingX: number;
+  paddingY: number;
+  radius: number;
+  bottom: number;
+  color: number;
+  background: number;
+}
+
+/** Captions of `aula export` to draw: each text (lines joined with a newline; empty for the
+ * transparent picture) to the PNG file `out`, on a picture of `width`×`height`. */
+export interface CaptionPictures {
+  captions: readonly { text: string; out: string }[];
+  width: number;
+  height: number;
+  style: CaptionStyle;
+}
+
 /** The renderer (crates/aula-render, a WebAssembly component): the frames of a scene as PNG
  * files, or as a video. */
 export interface RenderLike {
@@ -72,6 +95,8 @@ export interface RenderLike {
   /** Writes the frames of one chapter as an H.264 MP4 file with no audio, at the size and rate
    * of its job (`ffmpeg`). */
   clip(job: Clip): Promise<void>;
+  /** Writes each caption of `job` as a PNG file with a transparent background. */
+  captions(job: CaptionPictures): Promise<void>;
 }
 export type RenderCapability = Capability<"render", RenderLike>;
 

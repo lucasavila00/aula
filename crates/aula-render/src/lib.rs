@@ -6,6 +6,7 @@
 //! app draws the same commands with Canvas 2D in the browser and does not load the renderer, so
 //! the browser does not download it.
 
+mod caption;
 mod embed;
 mod encode;
 mod picture;
@@ -25,7 +26,7 @@ mod bindings {
 }
 
 use bindings::exports::aula::render::render::{
-    Guest, GuestPicture, GuestPlayer, Picture, PictureBorrow, Tile,
+    CaptionStyle, Guest, GuestPicture, GuestPlayer, Picture, PictureBorrow, Tile,
 };
 use vello_cpu::Pixmap;
 
@@ -64,6 +65,27 @@ impl Guest for Component {
             notice_band,
         )?;
         Ok(Picture::new(PictureResource(still)))
+    }
+
+    fn caption(
+        text: String,
+        width: u32,
+        height: u32,
+        style: CaptionStyle,
+    ) -> Result<Picture, String> {
+        let size = |n: u32| u16::try_from(n).map_err(|_| format!("a caption of {width}×{height}"));
+        let style = caption::Style {
+            size: style.size,
+            line_height: style.line_height,
+            padding_x: style.padding_x,
+            padding_y: style.padding_y,
+            radius: style.radius,
+            bottom: style.bottom,
+            color: style.color,
+            background: style.background,
+        };
+        let picture = caption::caption(&text, size(width)?, size(height)?, &style)?;
+        Ok(Picture::new(PictureResource(picture)))
     }
 }
 

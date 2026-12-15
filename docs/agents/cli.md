@@ -73,10 +73,10 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 
 ## export
 
-- Export only after the person approved the video in `aula web`. Where the person cannot open `aula web` (Claude chat, a cloud session), the MP4 is the watch gate: export after each change.
+- Export only after the person approved the video in `aula web`.
 - It runs `check` first. An error or an open move stops it.
 - It narrates the video in the run, with `--voice` or the narrator of the theme.
-- It draws the captions in the picture, in the style of `theme.captions` (ffmpeg needs libass). `--captions track` gives a clean picture and a soft subtitle track. `--srt` also writes them to a file.
+- It draws the captions in the picture, as the player shows them, with the size and colours of `theme.captions`. `--captions track` gives a clean picture and a soft subtitle track. `--srt` also writes them to a file.
 - `--notice <text>` replaces the [notice](./kits.md#the-notice) of the theme in this file. No option removes a notice.
 - It needs `ffmpeg` on the `PATH`.
 

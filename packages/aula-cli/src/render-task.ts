@@ -9,7 +9,7 @@ import type { Writable } from "node:stream";
 
 import type { Capabilities } from "@beff/diy";
 
-import type { Clip, FfmpegCapability, Pictures } from "./capabilities.ts";
+import type { CaptionPictures, Clip, FfmpegCapability, Pictures } from "./capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { render } from "./generated/aula-render.js";
 
@@ -101,5 +101,18 @@ export async function clip(capabilities: RenderCapabilities, job: Clip): Promise
     });
   } catch (e) {
     throw payload(e);
+  }
+}
+
+/** Writes each caption of `job` as a PNG file: the caption line of the player on a transparent
+ * picture (`render.caption`). */
+export async function captions(capabilities: FileCapabilities, job: CaptionPictures): Promise<void> {
+  for (const { text, out } of job.captions) {
+    try {
+      using picture = render.caption(text, job.width, job.height, job.style);
+      await capabilities.fs.writeFile(out, picture.png());
+    } catch (e) {
+      throw payload(e);
+    }
   }
 }
