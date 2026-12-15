@@ -1653,7 +1653,8 @@ export function ConvexHull(
 
 // --- shape matchers --------------------------------------------------------------------
 
-type Buff = number | readonly [number, number];
+/** A margin: one number, or `[x, y]`. */
+export type Buff = number | readonly [number, number];
 function boundsOf(ms: readonly Mobject[]): [Point, Point] {
   const all = ms.map((m) => m.bounds()).filter((b) => b != null);
   if (all.length === 0) return [ORIGIN, ORIGIN];

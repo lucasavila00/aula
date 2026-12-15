@@ -1,9 +1,8 @@
 // Bundles the public entries of @beff/aula (`.` and `./node`) with aula-engine inlined (Rolldown),
-// and emits rolled-up types that do not import the private package. Copies the engine wasm and
-// G2P data.
+// and emits one .d.ts for each module, with the declarations of aula-engine in dist/engine/, so
+// the types do not import the private package. Copies the engine wasm and G2P data.
 import { execFileSync } from "node:child_process";
-import process from "node:process";
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -47,51 +46,31 @@ const entries = {
   });
 }
 
-const dtsBin = require.resolve("dts-bundle-generator/dist/bin/dts-bundle-generator.js");
-// The plugin of the imported files: its types are its own (no type of the engine).
-execFileSync(
-  process.execPath,
-  [
-    dtsBin,
-    join(PACKAGE, "src/node.ts"),
-    "-o",
-    join(DIST, "node.d.ts"),
-    "--no-check",
-    "--project",
-    join(PACKAGE, "tsconfig.types.json"),
-  ],
-  { cwd: PACKAGE, stdio: "inherit" },
-);
-execFileSync(
-  process.execPath,
-  [
-    dtsBin,
-    // The same entry as the JS bundle, so the two export the same names. tsconfig.types.json
-    // maps aula-engine to its built .d.ts files, so the types inline it.
-    join(PACKAGE, "src/index.ts"),
-    "-o",
-    join(DIST, "index.d.ts"),
-    "--no-check",
-    // Several core .d.ts files declare the same type names (Point in the WIT
-    // files and in pointcloud, PathFunc in engine and utils, Mobject as both the
-    // WIT class and the Manim type, …). With this on, dts-bundle-generator
-    // renames the colliding nodes and warns that they will not be exported.
-    // Public names users need are already on `m` and in src/index.ts.
-    "--export-referenced-types",
-    "false",
-    "--project",
-    join(PACKAGE, "tsconfig.types.json"),
-  ],
-  { cwd: PACKAGE, stdio: "inherit" },
-);
-// The modules of the imported files (`import logo from "./logo.svg"`): the rolled-up types do not
-// keep the reference of src/index.ts, so the index of dist references its copy.
+// One .d.ts for each module of src/ (tsc, with the `@internal` declarations stripped), and the
+// declarations of aula-engine in dist/engine/, which the "aula-engine" imports name.
+execFileSync("pnpm", ["exec", "tsc", "-p", "tsconfig.build.json"], { cwd: PACKAGE, stdio: "inherit" });
+cpSync(join(ENGINE, "dist"), join(DIST, "engine"), {
+  recursive: true,
+  filter: (from) => statSync(from).isDirectory() || from.endsWith(".d.ts"),
+});
+for (const file of readdirSync(DIST)) {
+  if (!file.endsWith(".d.ts")) continue;
+  const body = readFileSync(join(DIST, file), "utf8");
+  writeFileSync(
+    join(DIST, file),
+    body
+      .replaceAll('from "aula-engine"', 'from "./engine/index.js"')
+      // tsc names the reference of src/index.ts from dist/: the copy is next to it.
+      .replace('/// <reference path="../src/files.d.ts"', '/// <reference path="./files.d.ts"'),
+  );
+}
+// The modules of the imported files (`import logo from "./logo.svg"`), which src/index.ts references.
 cpSync(join(PACKAGE, "src/files.d.ts"), join(DIST, "files.d.ts"));
-const reference = '/// <reference path="./files.d.ts" />\n';
-const types = readFileSync(join(DIST, "index.d.ts"), "utf8");
-if (!types.startsWith(reference)) writeFileSync(join(DIST, "index.d.ts"), reference + types);
 
-cpSync(join(ENGINE, "src/generated"), join(DIST, "generated"), { recursive: true });
+cpSync(join(ENGINE, "src/generated"), join(DIST, "generated"), {
+  recursive: true,
+  filter: (from) => !from.endsWith(".d.ts"),
+});
 
 const LICENSES: Record<string, string> = {
   "aula-voice-g2p-NOTICE.txt": "crates/aula-voice-g2p/NOTICE",

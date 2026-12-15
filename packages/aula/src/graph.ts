@@ -489,6 +489,7 @@ export class GraphMobject extends Mobject {
 
   /** Sets up a new graph: the defaults, the vertices, the layout and the edges (Manim
    * `GenericGraph.__init__`). */
+  /** @internal */
   constructor(
     handle: RawMobject,
     vertices: readonly Vertex[],

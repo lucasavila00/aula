@@ -32,6 +32,7 @@ export class ParagraphMobject extends Mobject {
   /** The alignment of each line: `"left"`, `"center"`, `"right"` or undefined. */
   readonly linesAlignments: (string | undefined | null)[];
 
+  /** @internal */
   constructor(handle: RawMobject, alignments: (string | undefined | null)[]) {
     super(handle);
     this.linesAlignments = alignments;
@@ -257,6 +258,7 @@ export function Title(...args: (string | TitleOptions)[]): TitleMobject {
 export class TitleMobject extends MathTexMobject {
   readonly #underlined: boolean;
 
+  /** @internal */
   constructor(handle: RawMobject, texStrings: readonly string[], texString: string, underlined: boolean) {
     super(handle, texStrings, texString);
     this.#underlined = underlined;

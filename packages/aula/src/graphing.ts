@@ -223,6 +223,7 @@ export class NumberLineMobject extends LineMobject {
   readonly #s: LineSettings;
   #labels: Mobject | undefined | null;
 
+  /** @internal */
   constructor(handle: RawMobject, settings: LineSettings) {
     super(handle);
     this.#s = settings;
@@ -570,6 +571,7 @@ export class PlotMobject extends Mobject {
   readonly tMin: number;
   readonly tMax: number;
 
+  /** @internal */
   constructor(
     handle: RawMobject,
     f: (x: number) => number,
@@ -612,6 +614,7 @@ export abstract class CoordinateSystem extends Mobject {
   /** The labels of `addCoordinates` (Manim `coordinate_labels`). */
   coordinateLabels: Mobject | undefined | null;
 
+  /** @internal */
   constructor(handle: RawMobject, opts: CoordinateSystemOptions) {
     super(handle);
     this.xRange = fullRange(opts.xRange ?? [-7, 7, 1]);
@@ -1351,6 +1354,7 @@ export class AxesMobject extends CoordinateSystem {
   /** The y axis (Manim `y_axis`). */
   yAxis: NumberLineMobject;
 
+  /** @internal */
   constructor(handle: RawMobject, axes: [NumberLineMobject, NumberLineMobject], opts: CoordinateSystemOptions) {
     super(handle, opts);
     [this.xAxis, this.yAxis] = axes;
@@ -1733,6 +1737,7 @@ function fraction(x: number, max: number): [number, number] {
 export class PolarPlaneMobject extends AxesMobject {
   readonly #p: PolarSettings;
 
+  /** @internal */
   constructor(
     handle: RawMobject,
     axes: [NumberLineMobject, NumberLineMobject],

@@ -2,11 +2,22 @@
 // Manim-style API, like Vitest's `vi`. Classes, animations, constants, rate functions, vector
 // helpers, the scene of a move (`m.Scene`), and the types (`m.Mobject`,
 // `m.Point`, …).
+import { callableMobject, type Mobject as MobjectClass } from "./engine.ts";
+
 export type { Card, Heading, Notice } from "./engine.ts";
 export type { Color, Location } from "aula-engine";
 // The chapter card, the docked heading and the theme: the defaults of every project.
 export { card, chapterCard, dockedHeading, NUMBER_GAP } from "./card.ts";
-export { type ColorPair, type ColorPart, mergeTheme, type Mode, theme, type Theme, type ThemePart } from "./theme.ts";
+export {
+  type ColorPair,
+  type ColorPart,
+  mergeTheme,
+  type Mode,
+  theme,
+  type Theme,
+  type ThemeGroup,
+  type ThemePart,
+} from "./theme.ts";
 export type {
   AboutOptions,
   StyleSettings,
@@ -40,6 +51,12 @@ export type {
   Weight,
   Slant,
   TrackerBuilder,
+  BuilderMethods,
+  Chaining,
+  FaceOptions,
+  TrackerMethods,
+  METHOD_FUNC,
+  METHOD_SELF,
 } from "./engine.ts";
 export type { TextRole } from "aula-engine";
 export {
@@ -110,9 +127,10 @@ export {
   norm,
   sub,
   Animation,
-  Mobject,
   ValueTracker,
+  ValueTrackerObject,
   MathTex,
+  MathTexMobject,
   Code,
   CubicBezier,
   DecimalNumber,
@@ -126,10 +144,16 @@ export {
   alwaysRedraw,
   Scene,
 } from "./engine.ts";
+/** One node of the picture tree (Manim `Mobject`). */
+export type Mobject = MobjectClass;
+/** `m.Mobject(opts)` makes an empty Mobject, as Manim's `Mobject()`. `instanceof m.Mobject`
+ * is true for every node. */
+export const Mobject = callableMobject;
 
 // Manim CE's geometry (geometry.ts).
 export type {
   AddTipOptions,
+  Buff,
   AngleMobject,
   AngleOptions,
   AnnularSectorOptions,
@@ -249,7 +273,7 @@ export {
   rgbToHex,
   rgbaToColor,
 } from "./colors.ts";
-export type { ParsableManimColor } from "./colors.ts";
+export type { HSVObject, ManimColorObject, ParsableManimColor, RandomColorGeneratorObject, Rgba } from "./colors.ts";
 export * from "./rates.ts";
 export * from "./utils.ts";
 export * from "./braces.ts";

@@ -289,6 +289,7 @@ export class OrderRules {
   readonly #handle: RawChapter;
   readonly #plays: boolean;
 
+  /** @internal */
   constructor(ruleSet: RuleSet, handle: RawChapter, place: Location | undefined | null) {
     this.#run = new Run(ruleSet, place);
     this.#handle = handle;
