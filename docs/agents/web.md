@@ -134,6 +134,8 @@ The root is the folder argument. Point `aula web` and `aula site` at the folder 
 
 A draft is a video that is not complete: `AulaVideo({ draft: true, … })`. `aula check`, `aula web` and `aula site` skip each draft of the root `index.ts` unless you pass `--include-drafts`. For each draft that they skip, they print one line: `skipping <id> because it is a draft (pass --include-drafts to check it)`. If the page still has a draft's id selected (a stale tab or an old choice), it shows "This video is not in the list" and keeps running. Fixtures named `*-draft` (animatics in the docs) are finished fixtures. They are not drafts. They have no `draft: true`.
 
+`draft: true` hides a video. It does not keep it private. `aula site` gives a draft no row in the list and no page, but the files of the site still contain its code, with its narration and storyboard. The bundle is made from the root's entry module (the module that [`aula.json`](./cli.md#arguments) names), and that module imports the draft. To keep a video out of a site, remove its import from the root's entry module.
+
 The page accepts some TypeScript that Node does not run. `aula check` and CI are the authority on what a chapter can contain.
 
 ## Edits
