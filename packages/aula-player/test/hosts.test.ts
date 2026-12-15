@@ -66,15 +66,15 @@ test("the hosts are parsed with `Parsers.Hosts`: a missing, wrong-typed or wrong
     `the page's hosts (#${HOSTS_ID}): (voicePt) Failed to decode one of (expected nullish value | expected string), received: 5`,
   );
   expect(() => pageHosts(page(at, JSON.stringify({ voice: "a/", music: "b/", phonon: "c/", language: 7 })))).toThrow(
-    `the page's hosts (#${HOSTS_ID}): (language) expected one of "en", "es-419", "pt-BR"..., received: 7`,
+    `the page's hosts (#${HOSTS_ID}): (language) expected one of "en", "es", "pt-BR"..., received: 7`,
   );
   // The language of the root is required declared data: a page without it — or with it null, which
   // for an optional family would mean absent — does not parse.
   expect(() => pageHosts(page(at, JSON.stringify({ voice: "a/", music: "b/", phonon: "c/" })))).toThrow(
-    `the page's hosts (#${HOSTS_ID}): (language) expected one of "en", "es-419", "pt-BR"..., received: undefined`,
+    `the page's hosts (#${HOSTS_ID}): (language) expected one of "en", "es", "pt-BR"..., received: undefined`,
   );
   expect(() => pageHosts(page(at, JSON.stringify({ voice: "a/", music: "b/", phonon: "c/", language: null })))).toThrow(
-    `the page's hosts (#${HOSTS_ID}): (language) expected one of "en", "es-419", "pt-BR"..., received: null`,
+    `the page's hosts (#${HOSTS_ID}): (language) expected one of "en", "es", "pt-BR"..., received: null`,
   );
   // The hosts are not an object at all.
   expect(() => pageHosts(page(at, "[]"))).toThrow(`the page's hosts (#${HOSTS_ID}): expected object, received: Array`);

@@ -11,7 +11,7 @@ import theme from "../theme.ts";
 test("¿ and ¡ stay with the first word of their sentence", () => {
   const project = resolveVideo(video, {
     rootTheme: theme,
-    language: "es-419",
+    language: "es",
     voice: recommendedVoice,
     notice: undefined,
   });

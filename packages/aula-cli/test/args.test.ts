@@ -138,13 +138,11 @@ describe("aula", () => {
     });
   });
 
-  test("tokens --language takes pt-BR or es-419", () => {
+  test("tokens --language takes pt-BR or es", () => {
     const hint = "run `aula tokens --help`";
-    expectFails(["tokens", "--language", "en-GB"], "--language en-GB must be one of pt-BR, es-419", hint);
-    // A bare `es` is not accepted: Spanish is `es-419`, with no alias.
-    expectFails(["tokens", "--language", "es"], "--language es must be one of pt-BR, es-419", hint);
+    expectFails(["tokens", "--language", "en-GB"], "--language en-GB must be one of pt-BR, es", hint);
     expect(parseArgs("tokens", ["--language", "pt-BR"]).values.get("--language")).toBe("pt-BR");
-    expect(parseArgs("tokens", ["--language", "es-419"]).values.get("--language")).toBe("es-419");
+    expect(parseArgs("tokens", ["--language", "es"]).values.get("--language")).toBe("es");
   });
 
   test("export --resolution and --fps take only their choices, as numbers", () => {

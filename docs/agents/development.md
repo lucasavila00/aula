@@ -56,7 +56,7 @@ The first-level folder says what its JS and TS code is for. Code lives only in t
 | `packages/tts-tests` | The tests of the narrator engine (private): `crates/aula-voice-tts` through the `tts` export of the component. Random weights in CI (determinism, faults, golden hashes, parity with a copy of ONNX Runtime's arithmetic), and scripts that compare it with ONNX Runtime Web on the model files. |
 | `examples/example-kit` | `example-kit`: an example userspace kit (private), with only the generic parts of the videos and fixtures. |
 | `packages/dev-scripts` | The scripts and the repository-wide tests of this repository (private). |
-| `projects/en`, `projects/pt-br`, `projects/es-419` | The real videos (private), one root per language, each its own workspace package (`aula-videos-<lang>`): `index.ts` is the series of the site of that language (`aula site projects/<lang>`, at `/<lang>/` of the public website): it lists each video in order. |
+| `projects/en`, `projects/pt-br`, `projects/es` | The real videos (private), one root per language, each its own workspace package (`aula-videos-<lang>`): `index.ts` is the series of the site of that language (`aula site projects/<lang>`, at `/<lang>/` of the public website): it lists each video in order. |
 | `fixtures` | The fixture videos (private). `index.ts` lists every fixture; `series/` and `kit-logo/` are nested series in it, each its own root with its own `aula.json`. `skills/example-video/SKILL.md` is the model of a project skill. Refer to [Fixtures](./fixtures.md). |
 | `crates/` | The Rust crates: the engine and its narrator engine, the textures of the pictures (`aula-texture`, which the renderer and the sampler module share), the shared float kernels (`aula-kernels`: the matrix product, the voice layer norm, GELU, and little-endian `f32` loads), the engine component (`aula-engine`, the WIT package `aula:engine`) and the renderer component (`aula-render`, the WIT package `aula:render`). The engine component imports eSpeak NG (`aula:espeak/espeak`), and the build plugs the eSpeak NG component into it (`packages/aula-engine/scripts/engine-build.ts`), so the built engine imports only `host`. `.cargo/config.toml` turns on WebAssembly SIMD for both components. |
 
@@ -332,7 +332,7 @@ pnpm check                 # pnpm check:static, then pnpm test
 pnpm knip                  # unused files, exports, types and dependencies of the TypeScript packages
 cargo shear                # unused dependencies of the Rust crates
 pnpm aula check projects/en --video <id> # one video of a language root, with its sources
-pnpm aula check projects/en              # each video that is not a draft; one check per root: projects/en, projects/pt-br, projects/es-419 (CI also runs aula check fixtures)
+pnpm aula check projects/en              # each video that is not a draft; one check per root: projects/en, projects/pt-br, projects/es (CI also runs aula check fixtures)
 pnpm test:web              # Playwright, against the videos and fixtures
 pnpm golden:update         # the golden frames, after a change of a frame on purpose (see below)
 ```

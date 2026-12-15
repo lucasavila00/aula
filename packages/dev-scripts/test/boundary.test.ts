@@ -40,7 +40,7 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   "examples/example-kit": "userspace",
   "projects/en": "userspace",
   "projects/pt-br": "userspace",
-  "projects/es-419": "userspace",
+  "projects/es": "userspace",
   fixtures: "userspace",
   "packages/dev-scripts": "tooling",
   "packages/web-tests": "tooling",

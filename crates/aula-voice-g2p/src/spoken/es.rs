@@ -1,11 +1,11 @@
-//! The Latin American Spanish rules of the spoken step, with their own number words: `1.024` is
+//! The Spanish rules of the spoken step, with their own number words: `1.024` is
 //! "mil veinticuatro", `3,5` is "tres coma cinco", and a number takes the gender of the noun after
 //! it ("una hora", "un kilómetro"); alone, one is "uno".
 
 use super::pt::{date_words, ends_in_scale_noun, localized_number, localized_number_len};
 use super::{Gender, Money, Rules, Unit};
 
-/// The rules of Latin American Spanish.
+/// The rules of Spanish.
 pub(crate) struct Spanish;
 
 const M: Gender = Gender::Masculine;
@@ -411,7 +411,7 @@ mod tests {
 
     #[test]
     fn the_cases_of_the_issue_are_said_as_words() {
-        // The es-419 column of the table of #1541.
+        // The es column of the table of #1541.
         for (text, words) in [
             ("1.024", "mil veinticuatro"),
             ("1.000.000", "un millón"),

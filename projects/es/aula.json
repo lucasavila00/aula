@@ -1,5 +1,5 @@
 {
   "entry": "./index.ts",
   "theme": "./theme.ts",
-  "language": "es-419"
+  "language": "es"
 }

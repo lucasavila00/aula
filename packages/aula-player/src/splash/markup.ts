@@ -24,7 +24,7 @@ import { uiStrings } from "aula-site";
 
 /** The inside of `#splash`, in the language `language` of its root (#1459): the build writes the
  * English one into the page it makes, and `aula site`/`aula web` rewrite it for a `"pt-BR"` or
- * `"es-419"` root (the same rewrite that sets `<html lang>` and the hosts language, site.ts of
+ * `"es"` root (the same rewrite that sets `<html lang>` and the hosts language, site.ts of
  * the CLI). `mark` is the source of aula's mark (`aula-engine/mark.svg`, #1532), which goes
  * before the wordmark. */
 export function splashMarkup(language: string, mark: string): string {

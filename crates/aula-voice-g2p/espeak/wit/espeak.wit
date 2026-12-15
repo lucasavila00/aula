@@ -12,7 +12,7 @@ interface espeak {
   /// before the call returns, so `text-to-phonemes` stays `gmw/en`.
   text-to-phonemes-pt-br: func(text: string, phoneme-mode: s32) -> string;
 
-  /// The same call with the Latin American Spanish voice `es-419`. The British voice is restored
+  /// The same call with the eSpeak voice `es-419` (not our language id `es`). The British voice is restored
   /// before the call returns, so `text-to-phonemes` stays `gmw/en`. (The export has no `-419`
   /// segment: a WIT identifier segment cannot start with a digit.)
   text-to-phonemes-es419: func(text: string, phoneme-mode: s32) -> string;
