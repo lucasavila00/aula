@@ -518,9 +518,9 @@ pub(crate) fn paragraph_frames(n: Narration, t: ChapterText) -> Vec<u32> {
 const PT_CHARS_PER_SECOND: f64 = 15.7;
 
 /// Characters a second of the es-419 aula-voice on the paragraphs of `fixtures/language-es/`
-/// (#1418): 670 characters over 41.97 s of sound (48.07 s measured, less 4 s of pauses between
+/// (#1418): 670 characters over 42.89 s of sound (48.99 s measured, less 4 s of pauses between
 /// sentences and 2.1 s of margins), measured the same way as `PT_CHARS_PER_SECOND`.
-const ES_CHARS_PER_SECOND: f64 = 16.0;
+const ES_CHARS_PER_SECOND: f64 = 15.6;
 
 pub(crate) fn estimate_narration(cues: Vec<ScriptCue>) -> Narration {
     let lines: Vec<narration::Line> = cues.into_iter().map(line).collect();
