@@ -93,6 +93,12 @@ export function exportFormat(values: ReadonlyMap<string, number | string>): Vide
   return videoFormat(typeof resolution === "number" ? resolution : 720, typeof fps === "number" ? fps : 60);
 }
 
+/** The value of `--captions` (`parseArgs` checks it against its choices): `picture` without it. */
+function captionsMode(values: ReadonlyMap<string, number | string>): commands.CaptionsMode {
+  const given = values.get("--captions");
+  return given === "track" || given === "srt" || given === "off" ? given : "picture";
+}
+
 /** The text of `--notice`, or undefined without it: one line that is not empty. */
 export function noticeOption(values: ReadonlyMap<string, number | string>): string | undefined | null {
   const given = values.get("--notice");
@@ -144,10 +150,7 @@ export async function run(
       );
     case "export": {
       const file = fileArgument(cwd, first, { extensions: [".mp4"], what: "video" });
-      const srt = values.get("--srt");
-      const captions = srt == null ? undefined : fileArgument(cwd, String(srt), { extensions: [".srt"], what: "SRT" });
-      const mode = values.get("--captions") === "track" ? "track" : "picture";
-      return commands.exportVideo(capabilities, cwd, folder, project, file, captions, exportFormat(values), mode);
+      return commands.exportVideo(capabilities, cwd, folder, project, file, exportFormat(values), captionsMode(values));
     }
     case "timeline":
       // `timeline` has no voice (#1384): it times the cues with aula-voice's durations only.

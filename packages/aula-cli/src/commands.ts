@@ -560,11 +560,11 @@ export async function preview(
  * then stops on an open move, narrates the script with
  * the narrator, draws every chapter on the narration, in parallel, at the size and rate of
  * `format` (by default `VIDEO`: 1280×720 at 60 fps), puts the waits of the narration into its
- * audio, and writes `file`: one H.264 and AAC MP4 file with the captions drawn in the picture
- * (`captions` `"picture"`, in the style of `theme.captions`), or, with `"track"` or with
- * `theme.captions.on` false, a clean picture and the captions as a `mov_text` subtitle track in
- * the language of the video (`project.language`). With `srt`, it also writes the same
- * captions to that path as an SRT file. It keeps no narration. The voice is the narrator of the
+ * audio, and writes `file`: one H.264 and AAC MP4 file. Its captions (`captions`): `"picture"`
+ * draws them in the picture, in the style of `theme.captions` (with `theme.captions.on` false,
+ * as `"track"`); `"track"` gives a clean picture and a `mov_text` subtitle track in the language
+ * of the video (`project.language`); `"srt"` a clean picture and an SRT file next to `file`
+ * (its name with `.srt` in place of `.mp4`); `"off"` none. It keeps no narration. The voice is the narrator of the
  * resolved theme, the run's `--voice` when given, and the notice is the resolved notice (with
  * `--notice`, and the voice notice first for a non-commercial voice, #1461). The file has the
  * notice in its `comment` and `copyright` tags. */
@@ -574,11 +574,11 @@ export async function exportVideo(
   folder: string,
   project: ResolvedVideo,
   file: string,
-  srt: string | null | undefined,
   format: VideoFormat,
-  captions: "picture" | "track",
+  captions: CaptionsMode,
 ): Promise<boolean> {
   const burn = captions === "picture" && project.theme.captions.on;
+  const srt = captions === "srt" ? file.replace(/\.mp4$/, ".srt") : null;
   const voice = project.theme.narration.narrator;
   if (nonCommercial(voice)) capabilities.log.out(VOICE_NOTICE);
   const names = chapterNames(project);
@@ -672,6 +672,7 @@ export async function exportVideo(
       placed,
       background,
       captions: text,
+      track: captions === "track" || (captions === "picture" && !burn),
       drawn: burn
         ? await drawCaptions(capabilities, work, subtitles, project.theme.captions, format, plan.seconds)
         : null,
@@ -689,6 +690,10 @@ export async function exportVideo(
     return true;
   });
 }
+
+/** The captions of `aula export` (`--captions`): drawn in the picture, a subtitle track, an SRT
+ * file next to the MP4, or none. */
+export type CaptionsMode = "picture" | "track" | "srt" | "off";
 
 /** Draws each caption block of `subtitles` as the player shows it (`render.captions`, in
  * parallel), into `<work>/captions/`, and writes the ffconcat list that shows each at its

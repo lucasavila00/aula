@@ -183,7 +183,8 @@ const signed = (x: number): string => `${x >= 0 ? "+" : ""}${x.toFixed(2)}`;
  * and `copyright` tags. Checks that the video is as long as the narration (`seconds`), within
  * one frame at the rate of `format`. With `drawn` (the ffconcat list of the caption pictures,
  * `captionsList`), the captions go over the picture, after the clips, and the file has no
- * subtitle track: the video is encoded again. */
+ * subtitle track: the video is encoded again. `track` false leaves the track out too (by
+ * default the file has it when the captions are not drawn). */
 export async function assemble(
   capabilities: Capabilities<FsCapability | LogCapability | SpawnCapability>,
   options: {
@@ -200,6 +201,7 @@ export async function assemble(
     noticeShare?: number | null | undefined;
     format?: VideoFormat | null | undefined;
     drawn?: string | null | undefined;
+    track?: boolean | null | undefined;
   },
 ): Promise<void> {
   const format = options.format ?? VIDEO;
@@ -241,19 +243,18 @@ export async function assemble(
     placed.length === 0 && drawn == null
       ? ["-c:v", "copy"]
       : ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p"];
-  const subtitles =
-    drawn != null
-      ? []
-      : [
-          "-map",
-          "2:s:0",
-          "-c:s",
-          "mov_text",
-          "-metadata:s:s:0",
-          `language=${options.language}`,
-          "-disposition:s:0",
-          "default",
-        ];
+  const subtitles = !(options.track ?? drawn == null)
+    ? []
+    : [
+        "-map",
+        "2:s:0",
+        "-c:s",
+        "mov_text",
+        "-metadata:s:s:0",
+        `language=${options.language}`,
+        "-disposition:s:0",
+        "default",
+      ];
   const codecs = [...video, ...AUDIO, "-movflags", "+faststart"];
   const tags =
     options.notice == null

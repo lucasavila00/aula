@@ -6,7 +6,7 @@ import { COMMANDS, parseArgs } from "../src/args.ts";
 
 test("options of one video: --video and --include-drafts", () => {
   for (const command of ["preview", "export", "timeline"] as const) {
-    // timeline also prints its model as JSON; export also writes an SRT file (--srt).
+    // timeline also prints its model as JSON; export also picks its captions (--captions).
     expect(COMMANDS[command].options).toEqual(expect.arrayContaining(["--video", "--include-drafts"]));
   }
   // Only `export` takes the voice of the run (#1384): `check`, `timeline` and `preview` time the
@@ -37,7 +37,11 @@ test("--no-guides is an option of preview only (#1308)", () => {
   expect(() => parseArgs("export", ["out.mp4", "--no-guides"])).toThrow("aula export takes no --no-guides");
 });
 
-test("--srt is an option of export only", () => {
-  expect(parseArgs("export", ["out.mp4", "--srt", "out.srt"]).values.get("--srt")).toBe("out.srt");
-  expect(() => parseArgs("preview", ["out", "--srt", "out.srt"])).toThrow("aula preview takes no --srt");
+test("--captions is an option of export only; there is no --srt", () => {
+  expect(parseArgs("export", ["out.mp4", "--captions", "srt"]).values.get("--captions")).toBe("srt");
+  expect(() => parseArgs("export", ["out.mp4", "--captions", "soft"])).toThrow(
+    "--captions soft must be one of picture, track, srt, off",
+  );
+  expect(() => parseArgs("preview", ["out", "--captions", "off"])).toThrow("aula preview takes no --captions");
+  expect(() => parseArgs("export", ["out.mp4", "--srt", "out.srt"])).toThrow("unknown option --srt");
 });
