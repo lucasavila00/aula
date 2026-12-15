@@ -1,5 +1,5 @@
 import type { Voice } from "@beff/aula";
-import type { Measure, Pace, TimelineChapter } from "aula-site";
+import type { Measure, VoicePace, TimelineChapter } from "aula-site";
 import { describe, expect, test } from "vitest";
 
 import { type Event, type Facts, IDLE, next, position, type Progress, type State, type Wait } from "../src/playback.ts";
@@ -39,7 +39,7 @@ class World {
   stems: Progress | null | undefined = null;
   clock = true;
   voice: Voice | null | undefined = "phonon/zoey";
-  pace: Pace | null | undefined = { workers: 1, cues: measures(2) };
+  pace: VoicePace | null | undefined = { workers: 1, cues: measures(2) };
   speed = 1;
 
   facts(): Facts {

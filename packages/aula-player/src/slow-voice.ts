@@ -19,7 +19,7 @@
 // not from the voice). A break also moves `floor`: only the measures after it count.
 
 import type { Voice } from "@beff/aula";
-import type { Pace, TimelineChapter } from "aula-site";
+import type { VoicePace, TimelineChapter } from "aula-site";
 import { MEASURES } from "aula-project";
 import { VOICES } from "aula-voice";
 
@@ -68,20 +68,20 @@ export interface Known {
   duration: number;
   ready(from: number): number;
   voice: Voice | null | undefined;
-  pace: Pace | null | undefined;
+  pace: VoicePace | null | undefined;
 }
 
 export type Seen =
   /** One call of `next`: the state before, the event, the state after. */
   | { type: "step"; before: State; event: Event; after: State; known: Known }
   /** The page became visible or hidden. */
-  | { type: "visible"; visible: boolean; pace: Pace | null | undefined };
+  | { type: "visible"; visible: boolean; pace: VoicePace | null | undefined };
 
 /** The events that start a new run while play goes on. */
 const RESTARTS: ReadonlySet<Event["type"]> = new Set(["choose", "seek", "chapter", "voice", "speed"]);
 
 /** The id of the newest measure of `pace`: 0 with none. */
-const newest = (pace: Pace | null | undefined): number => Math.max(0, ...(pace?.cues ?? []).map((cue) => cue.id));
+const newest = (pace: VoicePace | null | undefined): number => Math.max(0, ...(pace?.cues ?? []).map((cue) => cue.id));
 
 /** The length of chapter `index` on the timeline. */
 const lengthOf = (chapters: readonly TimelineChapter[], duration: number, index: number): number =>

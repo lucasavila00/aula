@@ -105,7 +105,7 @@ export interface Measure {
 
 /** How fast the voice of the video speaks on this device (#1394): its workers, and the last
  * measures of its cues (`Measure`), for the notice of a slow voice only. Empty for aula-voice. */
-export interface Pace {
+export interface VoicePace {
   workers: number;
   cues: Measure[];
 }
@@ -158,9 +158,9 @@ export interface BuildState {
    * chapter waits for every one, and the player names this wait: the speech, not the drawing. Null
    * for a drawn chapter. */
   speeches: ({ done: number; total: number } | null | undefined)[];
-  /** How fast the voice speaks on this device (`Pace`): the player tells the viewer when it is too
+  /** How fast the voice speaks on this device (`VoicePace`): the player tells the viewer when it is too
    * slow (#1394). */
-  pace: Pace;
+  pace: VoicePace;
 }
 
 /** The pauses of the narration (`theme.narration`): the seconds between two paragraphs and between

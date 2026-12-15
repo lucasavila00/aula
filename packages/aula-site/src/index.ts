@@ -23,7 +23,7 @@ export type {
   BuildLike,
   BuildState,
   Measure,
-  Pace,
+  VoicePace,
   BuildWatcher,
   BuiltChapter,
   Cue,

@@ -115,7 +115,15 @@ import { FPS } from "aula-engine";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
-import type { BuildCapability, BuildState, BuiltChapter, Pace, Place, TimelineChapter, UiStrings } from "aula-site";
+import type {
+  BuildCapability,
+  BuildState,
+  BuiltChapter,
+  VoicePace,
+  Place,
+  TimelineChapter,
+  UiStrings,
+} from "aula-site";
 import type { CaptionText, Subtitle } from "aula-voice";
 import { NOT_LISTED_CODE, readyEnd, readyParts, type Span } from "aula-project";
 
@@ -317,7 +325,7 @@ interface Video {
    * `refresh` makes them again after each change of those. */
   parts: Span[];
   /** The build's `pace`: how fast the voice speaks on this device; null before its first state. */
-  pace: Pace | null | undefined;
+  pace: VoicePace | null | undefined;
 }
 
 /** Makes the ready parts of `current` again, after a change of its timeline, its drawn chapters,
