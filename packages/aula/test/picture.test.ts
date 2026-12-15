@@ -317,25 +317,25 @@ describe("aula check", () => {
 
   test("an SVG that resvg cannot read, or that draws nothing, is an error at the call", () => {
     const [broken] = check("broken.svg");
-    expect(broken).toMatch(/^error 247: Image: "broken\.svg" does not parse as SVG: /);
+    expect(broken).toMatch(/^error 253: Image: "broken\.svg" does not parse as SVG: /);
     const [empty] = check("empty.svg");
-    expect(empty).toMatch(/^error 247: Image: "empty\.svg" draws nothing: /);
+    expect(empty).toMatch(/^error 253: Image: "empty\.svg" draws nothing: /);
   });
 
   test("a missing file, a file that is not a picture and a file that is too large are errors at the call", () => {
     expect(check("pictures/missing.png")).toMatchInlineSnapshot(`
       [
-        "error 247: m.Image: no file "pictures/missing.png"",
+        "error 253: m.Image: no file "pictures/missing.png"",
       ]
     `);
     expect(check("notes.txt")).toMatchInlineSnapshot(`
       [
-        "error 247: m.Image: "notes.txt" is not a picture: PNG, JPEG, WebP, GIF or SVG",
+        "error 253: m.Image: "notes.txt" is not a picture: PNG, JPEG, WebP, GIF or SVG",
       ]
     `);
     expect(check("huge.png")).toMatchInlineSnapshot(`
       [
-        "error 247: m.Image: "huge.png" is 10.0 MB, and the limit is 10.0 MB",
+        "error 253: m.Image: "huge.png" is 10.0 MB, and the limit is 10.0 MB",
       ]
     `);
   });

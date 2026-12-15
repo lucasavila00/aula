@@ -219,7 +219,7 @@ test("aula check: a bad pronounce of the title is an error at the line of its sa
       chapters: [],
     }),
   );
-  const line = 209;
+  const line = 218;
   expect(checkTitle(project, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual(
     [
       'pronounce: the written part must be one word: "lead pipes"',
@@ -242,7 +242,7 @@ test("aula check: a bad pronounce of a heading is an error at the line of its sa
     camera: "off",
     timeline,
   });
-  const line = 231;
+  const line = 240;
   const project = resolvedVideo(
     AulaVideo({ id: "pipes", music: false, title: say`Pipes`, theme, chapters: [chapter] }),
   );
@@ -257,13 +257,13 @@ test("aula check: a bad pronounce of a heading is an error at the line of its sa
 
 test("aula check: an empty or unpronounceable title, heading or paragraph is an error at its line", () => {
   const emptyTitle = resolvedVideo(AulaVideo({ id: "video", music: false, title: say``, chapters: [] }));
-  const emptyTitleLine = 250;
+  const emptyTitleLine = 259;
   expect(checkTitle(emptyTitle, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual([
     ["AulaVideo: empty title", "spoken-titles.test.ts", emptyTitleLine],
   ]);
 
   const dotsTitle = resolvedVideo(AulaVideo({ id: "video", music: false, title: say`...`, chapters: [] }));
-  const dotsTitleLine = 256;
+  const dotsTitleLine = 265;
   expect(checkTitle(dotsTitle, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual([
     ['AulaVideo: title "..." has no spoken words', "spoken-titles.test.ts", dotsTitleLine],
   ]);
@@ -275,8 +275,8 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
     camera: "off",
     timeline: () => [paragraph({}, {}), say`...`, show`hold``25%`],
   });
-  const headingLine = 264;
-  const paragraphLine = 267;
+  const headingLine = 273;
+  const paragraphLine = 276;
   const read = readChapter(
     resolvedVideo(AulaVideo({ id: "pipes", music: false, title: say`Pipes`, theme, chapters: [badChapter] })),
     1,
@@ -305,12 +305,12 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
 test("a plain string title or heading is an error at the line of its call, with the fix", () => {
   // @ts-expect-error A title is a say.
   const title = diagnosticOfCall(() => AulaVideo({ id: "video", music: false, title: "Pipes", chapters: [] }));
-  const titleLine = 298;
+  const titleLine = 307;
   const heading = diagnosticOfCall(() =>
     // @ts-expect-error A heading is a say.
     AulaChapter({ id: "summary", heading: "Summary", metaphor: "a sheet", camera: "off", timeline }),
   );
-  const headingLine = 302;
+  const headingLine = 311;
   expect([title, heading].map((d) => [d.code, d.message, d.hint, d.location?.file, d.location?.line])).toEqual([
     [
       "api-error",
