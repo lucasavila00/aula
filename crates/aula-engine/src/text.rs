@@ -47,7 +47,7 @@ impl crate::lexicon::FrontEnd {
         Ok(match self {
             FrontEnd::Portuguese => phonemize_pt_text(text),
             FrontEnd::Spanish => phonemize_es_text(text),
-            FrontEnd::British => phonemize(&crate::lexicon::apply(text))?,
+            FrontEnd::British => phonemize(&crate::lexicon::say(text, self))?,
         })
     }
 
@@ -56,25 +56,20 @@ impl crate::lexicon::FrontEnd {
     pub(crate) fn alone(self, word: &str) -> Result<String, Diagnostic> {
         use crate::lexicon::FrontEnd;
         Ok(match self {
-            FrontEnd::Portuguese => phonemize_pt_text(&crate::lexicon::apply_pt(word)),
-            FrontEnd::Spanish => phonemize_es_text(&crate::lexicon::apply_es(word)),
-            FrontEnd::British => phonemize(&crate::lexicon::apply(word))?,
+            FrontEnd::Portuguese => phonemize_pt_text(word),
+            FrontEnd::Spanish => phonemize_es_text(word),
+            FrontEnd::British => phonemize(&crate::lexicon::say(word, self))?,
         })
     }
 
-    /// The text that a voice that reads text speaks for each word, with the lexicon rules of
-    /// this front end said as words.
+    /// The text that a voice that reads text speaks for each word: the words of the spoken step
+    /// of this front end's language (#1541).
     pub(crate) fn plain(self, words: &[String]) -> Vec<String> {
-        use crate::lexicon::FrontEnd;
-        match self {
-            FrontEnd::Portuguese => crate::lexicon::plain_pt(words),
-            FrontEnd::Spanish => crate::lexicon::plain_es(words),
-            FrontEnd::British => crate::lexicon::plain(words),
-        }
+        crate::lexicon::plain(words, self)
     }
 
     /// Each sentence of `words` longer than the limit, counted in each word's `plain` text with
-    /// the lexicon rules of this front end already said as words in it (the conversion is this
+    /// the spoken step of this front end already said as words in it (the conversion is this
     /// front end's, as [`FrontEnd::plain`] gives it for a cue).
     pub(crate) fn too_long(
         self,
@@ -82,16 +77,11 @@ impl crate::lexicon::FrontEnd {
         plain: &[String],
     ) -> Vec<crate::sentences::LongSentence> {
         use crate::lexicon::FrontEnd;
+        let plain = self.plain(plain);
         match self {
-            FrontEnd::Portuguese => {
-                let plain = crate::lexicon::plain_pt(plain);
-                crate::sentences::too_long_pt(words, &plain, &mut Espeak)
-            }
-            FrontEnd::Spanish => {
-                let plain = crate::lexicon::plain_es(plain);
-                crate::sentences::too_long_es(words, &plain, &mut Espeak)
-            }
-            FrontEnd::British => crate::sentences::too_long(words, plain),
+            FrontEnd::Portuguese => crate::sentences::too_long_pt(words, &plain, &mut Espeak),
+            FrontEnd::Spanish => crate::sentences::too_long_es(words, &plain, &mut Espeak),
+            FrontEnd::British => crate::sentences::too_long(words, &plain),
         }
     }
 
@@ -225,7 +215,7 @@ fn tokens_over_limit(spoken: &str) -> Option<usize> {
     if !front_end().has_tagger_limit() {
         return None;
     }
-    let spoken = crate::lexicon::apply(spoken);
+    let spoken = crate::lexicon::say(spoken, crate::lexicon::FrontEnd::British);
     let tokens = with_g2p(|g2p| g2p.token_count(&spoken)).ok()?.ok()?;
     (tokens > aula_voice_g2p::MAX_TOKENS).then_some(tokens)
 }
@@ -638,16 +628,16 @@ fn inline_parts(t: &str) -> Option<(&str, &str, &str)> {
     Some((&t[..open], &t[start..end], &t[end + 2..]))
 }
 
-/// Kokoro's phonemes of `text` with no tagger: the lexicon rules `apply` first, then eSpeak NG
-/// through misaki's `EspeakG2P` (`g2p`). A word with an inline form (a `pronounce` word, or a
+/// Kokoro's phonemes of `text` with no tagger: the spoken step of `front_end` first
+/// (`lexicon::say`), then eSpeak NG through misaki's `EspeakG2P` (`g2p`). A word with an inline form (a `pronounce` word, or a
 /// word of the project lexicon) keeps its phonemes: the marks around it go to eSpeak NG, its
 /// phonemes go as they are.
 fn phonemize_localized_text(
     text: &str,
-    apply: fn(&str) -> String,
+    front_end: crate::lexicon::FrontEnd,
     g2p: fn(&str, &mut dyn aula_voice_g2p::Espeak) -> String,
 ) -> String {
-    let text = apply(text);
+    let text = crate::lexicon::say(text, front_end);
     let mut out: Vec<String> = Vec::new();
     let mut run: Vec<&str> = Vec::new();
     for t in aula_stage::words(&text) {
@@ -688,20 +678,22 @@ fn phonemize_localized_text(
     out.join(" ")
 }
 
-/// Kokoro's Portuguese phonemes of `text`: aula's Portuguese lexicon rules first
-/// (`lexicon::apply_pt`), then eSpeak NG `pt-br` through misaki's `EspeakG2P`. No English tagger.
+/// Kokoro's Portuguese phonemes of `text`: the Portuguese spoken step first (`lexicon::say`),
+/// then eSpeak NG `pt-br` through misaki's `EspeakG2P`. No English tagger.
 pub(crate) fn phonemize_pt_text(text: &str) -> String {
-    phonemize_localized_text(text, crate::lexicon::apply_pt, aula_voice_g2p::espeak::espeak_g2p)
+    use crate::lexicon::FrontEnd;
+    phonemize_localized_text(text, FrontEnd::Portuguese, aula_voice_g2p::espeak::espeak_g2p)
 }
 
-/// Kokoro's Spanish phonemes of `text`: aula's Spanish lexicon rules first
-/// (`lexicon::apply_es`), then eSpeak NG `es-419` through misaki's `EspeakG2P`. No English tagger.
+/// Kokoro's Spanish phonemes of `text`: the Spanish spoken step first (`lexicon::say`), then
+/// eSpeak NG `es-419` through misaki's `EspeakG2P`. No English tagger.
 pub(crate) fn phonemize_es_text(text: &str) -> String {
-    phonemize_localized_text(text, crate::lexicon::apply_es, aula_voice_g2p::espeak::espeak_g2p_es)
+    use crate::lexicon::FrontEnd;
+    phonemize_localized_text(text, FrontEnd::Spanish, aula_voice_g2p::espeak::espeak_g2p_es)
 }
 
-/// The phonemes of English text as misaki reads it. The `phonemize` export puts aula's
-/// pronunciation lexicon (`lexicon.rs`) before it.
+/// The phonemes of English text as misaki reads it. The `phonemize` export puts the spoken step
+/// and aula's pronunciation lexicon (`lexicon::say`) before it.
 pub(crate) fn phonemize(text: &str) -> Result<String, Diagnostic> {
     Ok(phonemize_with_unknowns(text)?.0)
 }
@@ -749,7 +741,7 @@ pub(crate) fn unclear_words(given: &[String]) -> Result<Vec<UnclearWord>, Diagno
         return Ok(Vec::new());
     }
     let parts = if front_end().has_dictionary_misses() {
-        phonemize_with_unknowns(&crate::lexicon::apply(spoken.as_str()))?.1
+        phonemize_with_unknowns(&crate::lexicon::say(&spoken, crate::lexicon::FrontEnd::British))?.1
     } else {
         Vec::new()
     };
