@@ -108,6 +108,9 @@ export interface UiState {
    * dialog shows the voices of this language, and a picked voice of another language does not
    * speak it. */
   language: NarrationLanguage;
+  /** The voices that the site bundles (`aula site --copy-assets`, #1560): the dialog of the voices
+   * lists only these. Null: every voice. */
+  bundled?: readonly Voice[] | null | undefined;
   /** The sound is muted. */
   muted: boolean;
   /** The value of the volume slider, from 0 to 1. */
@@ -482,7 +485,7 @@ export interface Step {
 
 /** The state before the app reads the kept settings: each setting at the video's value, which is
  * its default, the menu closed, the sound on at full volume, and no voice to pick. */
-export function start(language: NarrationLanguage): UiState {
+export function start(language: NarrationLanguage, bundled?: readonly Voice[] | null | undefined): UiState {
   return {
     menu: { open: false },
     settings: {
@@ -497,6 +500,7 @@ export function start(language: NarrationLanguage): UiState {
     },
     videoValues: videoValues(null, SETTINGS.mode.default),
     language,
+    bundled,
     muted: false,
     volume: 1,
     dialog: false,

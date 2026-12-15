@@ -26,8 +26,10 @@
 //   `import logo from "./logo.svg"`), the inputs of the bundle with an extension of
 //   `ASSET_EXTENSIONS`, never `.ts` sources or other files. Each file has one name (#1072), so
 //   `media` is a sorted list with no duplicates, and each file is written one time.
-// - `aula-assets/<sha256>/<file>`, only with `--copy-assets`: the files of the voices and the stems
-//   of the music beds of the projects (`projectFiles`), from the CLI's asset cache.
+// - `aula-assets/<sha256>/<file>`, only with `--copy-assets`: the files of the aula voice and of
+//   the voices of `bundle.voices` of `aula.json` (#1560), and the stems of the music beds of the
+//   projects (`projectFiles`), from the CLI's asset cache. A voice that a video recommends or
+//   uses and that the site does not bundle stops the command.
 //
 // The page loads the narrator's weight file and the stems from their hosts (#956); with
 // `--copy-assets` (#958) and in `aula web`, from the site's `aula-assets/` (`siteHosts`).
@@ -38,8 +40,9 @@ import { fileURLToPath } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import { type Either, fault, type Diagnostic, isAssetFile, loadEngine, Problems, wrongArgument } from "aula-engine";
+import type { Voice } from "@beff/aula";
 import { HOSTS_ID, SITE_ASSETS } from "aula-voice";
-import { projectFiles } from "aula-music";
+import { type BundledVoices, projectFiles, siteVoices } from "aula-music";
 import { printErrors } from "@beff/client";
 import { type Hosts, Parsers, type WorkspaceBundle, listedVideo, type LocalVideo } from "aula-project";
 import {
@@ -80,7 +83,13 @@ export type SiteFiles = ReadonlyMap<string, () => Promise<Uint8Array>>;
  * of its code. */
 export type Resolved = Either<
   Diagnostic[],
-  { title: string; projects: LocalVideo[]; bundle: WorkspaceBundle; inputs: readonly string[] }
+  {
+    title: string;
+    projects: LocalVideo[];
+    bundle: WorkspaceBundle;
+    inputs: readonly string[];
+    bundled: BundledVoices;
+  }
 >;
 
 /** How `siteFiles` makes a site: its base path (null: none), where the page loads the hosted files
@@ -160,8 +169,9 @@ function hostsOf(html: string): Hosts {
 
 /** `html` with each host of the page at `SITE_ASSETS`: the page loads the hosted files from the
  * site (`--copy-assets`, and `aula web`, which serves them from the CLI's asset cache). Each host
- * is relative, so it follows the page's `<base href>`. */
-function siteHosts(html: string): string {
+ * is relative, so it follows the page's `<base href>`. With `voices` (`--copy-assets`, #1560), the
+ * voices that the site bundles: the dialog of the voices lists only these. */
+function siteHosts(html: string, voices: readonly Voice[] | null | undefined): string {
   const hosts = hostsOf(html);
   const local = JSON.stringify({
     voice: SITE_ASSETS,
@@ -170,6 +180,7 @@ function siteHosts(html: string): string {
     music: SITE_ASSETS,
     phonon: SITE_ASSETS,
     language: hosts.language,
+    ...(voices == null ? {} : { voices }),
   });
   return html.replace(HOSTS, (_, open: string, _json: string, close: string) => `${open}${local}${close}`);
 }
@@ -319,7 +330,9 @@ export async function siteFiles(
   // has no project to read it from: the built page stands as the template declares it.
   const language = resolved._tag === "Right" ? resolved.right.projects[0]?.language : undefined;
   const withLang = language == null ? index : pageInLanguage(index, language);
-  const built = options.hosts === "site" ? siteHosts(withLang) : withLang;
+  // With `--copy-assets`, the voices of the site (#1560): a site with errors has no bundle.
+  const bundled = options.copyAssets && resolved._tag === "Right" ? siteVoices(resolved.right.bundled) : null;
+  const built = options.hosts === "site" ? siteHosts(withLang, bundled) : withLang;
   // A site with errors has no title: the page shows the errors.
   const title = resolved._tag === "Right" ? resolved.right.title : "aula";
   files.set("index.html", text(pageHtml(built, title, options.base)));
@@ -331,6 +344,9 @@ export async function siteFiles(
     return files;
   }
   const { projects, bundle, inputs } = resolved.right;
+  // A voice of a video that the site does not bundle stops the command before any file is made.
+  if (options.copyAssets) await loadEngine();
+  const hosted = options.copyAssets ? projectFiles(projects, resolved.right.bundled) : [];
   const tree = nodeTree(capabilities, folder);
   // The imported files of the scenes, by their paths in the bundle: a file of a package out of the
   // folder is `node_modules/<name>/…`. Each file has one name, so the site writes it one time
@@ -381,15 +397,12 @@ export async function siteFiles(
   // A file of a package out of the folder (`node_modules/<name>/…`) is read where the tree finds
   // the package.
   for (const file of media) files.set(`media/${file}`, read(tree.diskPath(file)));
-  if (options.copyAssets) {
-    // The hosted files of the projects, from the asset cache (`pickBed` runs in the engine).
-    await loadEngine();
-    for (const file of projectFiles(projects)) {
-      files.set(`${SITE_ASSETS}${file.path}`, async () => {
-        const [bytes] = await capabilities.hostedFiles([file]);
-        return bytes ?? fault(`no bytes of ${file.path}`);
-      });
-    }
+  // The hosted files of the projects, from the asset cache (`pickBed` runs in the engine).
+  for (const file of hosted) {
+    files.set(`${SITE_ASSETS}${file.path}`, async () => {
+      const [bytes] = await capabilities.hostedFiles([file]);
+      return bytes ?? fault(`no bytes of ${file.path}`);
+    });
   }
   return files;
 }

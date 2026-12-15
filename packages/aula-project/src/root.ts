@@ -16,11 +16,11 @@ import path from "node:path";
 import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
 
-import type { NarrationLanguage } from "@beff/aula";
+import { type NarrationLanguage, voices } from "@beff/aula";
 import type { FsCapability } from "aula-voice/node";
 
 import { Problems, error } from "aula-engine";
-import { Parsers } from "./parsers.ts";
+import { type AulaJsonBundle, Parsers } from "./parsers.ts";
 import { attempt } from "./pool.ts";
 
 /** Resolves a package specifier of a `theme` field (#1444) like an import from `folder` (the
@@ -59,6 +59,9 @@ export interface DeclaredRoot {
   /** The language of the narration: the required `language` field of `aula.json` (#1429,
    * #1449, #1418). Every video of the root has this language. */
   language: NarrationLanguage;
+  /** What `aula site --copy-assets` bundles (#1560): the `bundle` field of `aula.json`, or null
+   * when it has none. */
+  bundle: AulaJsonBundle | null | undefined;
 }
 
 /** The `bad-aula-json` error of an `aula.json` that is not
@@ -102,7 +105,12 @@ async function declared(
   const json = await attempt(Promise.resolve().then(() => JSON.parse(read.right) as unknown));
   if (json._tag === "Left") throw badAULAJson(shown, "invalid JSON");
   const parsed = Parsers.AulaJson.safeParse(json.right, { disallowExtraProperties: true });
-  if (!parsed.success) throw badAULAJson(shown, printErrors(parsed.errors));
+  if (!parsed.success) {
+    // A wrong id of `bundle.voices` (#1560): the error lists every known id, not the first few.
+    const badVoice = parsed.errors.some((one) => one.path[0] === "bundle" && one.path[1] === "voices");
+    const known = badVoice ? `; bundle.voices is "all" or a list of these voice ids: ${voices.join(", ")}` : "";
+    throw badAULAJson(shown, printErrors(parsed.errors) + known);
+  }
   const themeWritten = parsed.data.theme;
   const themeSpecifier = isThemeSpecifier(themeWritten) ? themeWritten : undefined;
   let theme: string;
@@ -129,6 +137,7 @@ async function declared(
     themeWritten,
     themeSpecifier,
     language: parsed.data.language,
+    bundle: parsed.data.bundle,
   };
 }
 

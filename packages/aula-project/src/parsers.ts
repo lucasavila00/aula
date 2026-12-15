@@ -3,6 +3,8 @@
 // package.json files of the tree, the hosts of a
 // built page, and the site bundle of an older run.
 
+import type { Voice } from "@beff/aula";
+
 import parse from "../generated/parser.js";
 
 /** The part of a package.json that aula reads: how a package names its module and its
@@ -25,7 +27,8 @@ export type PackageExports = string | null | PackageExports[] | { [key: string]:
 /** The hosts of a built page (`Hosts` of aula-voice, as the page build writes
  * them): the base URL of each family of hosted files, the pt-BR and es-419 voice hosts when the
  * build has them, and the language of the root — required declared data (#1459): the CLI always writes it
- * from `aula.json`, whose `language` is required, so a page whose hosts lack it does not parse. */
+ * from `aula.json`, whose `language` is required, so a page whose hosts lack it does not parse.
+ * `voices`: the voices that a site of `aula site --copy-assets` bundles (#1560); absent: every voice. */
 export interface Hosts {
   voice: string;
   voicePt?: string | null | undefined;
@@ -33,6 +36,7 @@ export interface Hosts {
   music: string;
   phonon: string;
   language: "en" | "pt-BR" | "es-419";
+  voices?: Voice[] | null | undefined;
 }
 
 /** One video of an older run's site bundle, as `olderVideos` of the CLI reads it: its id,
@@ -54,6 +58,14 @@ export interface AulaJson {
   entry: string;
   theme: string;
   language: "en" | "pt-BR" | "es-419";
+  bundle?: AulaJsonBundle | null | undefined;
+}
+
+/** What `aula site --copy-assets` bundles into a site (#1560), the `bundle` field of `aula.json`:
+ * `voices` is `"all"` or the ids of the voices it bundles, besides the aula voice. It has no
+ * effect without `--copy-assets`. */
+export interface AulaJsonBundle {
+  voices: "all" | Voice[];
 }
 
 /** The `aula.json` a bundle was built from, as its synthetic entry exports it

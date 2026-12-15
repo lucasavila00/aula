@@ -52,6 +52,9 @@ export interface Services {
    * element (`Parsers.Hosts` rejects a page without it): the text of the whole app is resolved
    * from it (uiStrings, with fallback to English for a tag with no catalog). */
   language: NarrationLanguage;
+  /** The voices that the site bundles (`aula site --copy-assets`, #1560), from the page's hosts
+   * element: the dialog of the voices lists only these. Absent: every voice. */
+  voices?: readonly Voice[] | null | undefined;
   /** The page will not be cross-origin isolated and will not load again to become so (#1315,
    * src/isolation/register.ts): the app shows the error screen and plays no video. */
   isolationFailed: boolean;
@@ -170,6 +173,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     () => services.renderer(),
     strings,
     services.language,
+    services.voices,
   );
   page.showView(place.view);
   /** The voice of the video that plays, for the bug report: null before its first build. */
