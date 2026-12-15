@@ -4,7 +4,7 @@ The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `aul
 
 ## Arguments
 
-- The root is the current folder. Its `aula.json` names the entry module, the theme module and the narration language: `{ "entry": "./video.ts", "theme": "./theme.ts", "language": "en" }`. The language is `en`, `pt-BR` or `es`. The optional `bundle` field is for [`site`](#site). A missing or unknown field is `bad-aula-json`. The theme can be a package specifier, such as `"my-kit/theme"` ([Kits](./kits.md#the-theme-of-the-root-and-the-two-contracts)).
+- The root is the current folder. Its `aula.json` names the entry module, the theme module and the narration language: `{ "entry": "./video.ts", "theme": "./theme.ts", "language": "en" }`. The language is `en`, `pt-BR` or `es`. The optional `bundle` field is for [`site`](#site). The optional `"warningsAreErrors": true` makes each warning of each video an error ([Exit codes](#exit-codes)). A missing or unknown field is `bad-aula-json`. The theme can be a package specifier, such as `"my-kit/theme"` ([Kits](./kits.md#the-theme-of-the-root-and-the-two-contracts)).
 - `--root <folder>` reads the `aula.json` of `<folder>` in place of the current folder.
 - A chapter name is the `id` of `AulaChapter({ id })`. `title` is not a chapter.
 - On a series, `timeline`, `preview` and `export` need `--video <id>`.
@@ -38,7 +38,7 @@ Do not use `export` for your own checks. It is the slowest command, and it shows
 
 - Exit code 1: an error, or a command that cannot run.
 - A warning does not change the exit code.
-- Exception: with `warningsAreErrors: true` on the video or its series, `check`, `export` and `site` report each warning as an error.
+- Exception: with `"warningsAreErrors": true` in `aula.json`, `check`, `export` and `site` report each warning as an error.
 - A note (a word with an unclear reading) is not a finding. It does not change the exit code.
 - A root where each video is a draft exits with 0.
 
