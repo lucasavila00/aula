@@ -73,10 +73,12 @@ test("the article of a video opens cold from its folder and from its index.html,
   // The engine was asked for, and still waits. Only the routes of the last load are released:
   // the ones of the loads before it went away with their navigation.
   await expect.poll(() => held.length).toBeGreaterThan(0);
-  // Let it load: the article shows, at the section of the cold link.
+  // Let it load: the article shows, at the section of the cold link. This is a whole cold start
+  // (the engine downloads and compiles, the build runs, beside the 32 MB voice download), so it
+  // has the cold start's time, as the player above.
   release = true;
   await Promise.all(held.splice(0).map(async (route) => route.continue()));
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Start Here");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Start Here", { timeout: 60_000 });
   await expect(page.locator("#splash")).toBeHidden();
   await expect(page).toHaveTitle("Start Here · Article");
   await expect(views(page).getByRole("link", { name: "Article" })).toHaveAttribute("aria-current", "page");
