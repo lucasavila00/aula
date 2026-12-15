@@ -313,7 +313,7 @@ For the video, the numbers are the sums of the chapters, and the longest stretch
 It reads JSON lines on stdin and writes one JSON line on stdout for each:
 
 ```sh
-echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
+echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens --language en
 # {"id":"a","batches":[{"phonemes":"ɪt kˈɒsts fˈaɪv dˈɒləz.","ids":[...]}]}
 ```
 
@@ -323,7 +323,7 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
 
 `aula tokens <folder> [--video <id>] [--include-drafts]` reads the texts with the lexicon of the video of the folder: it gives the phonemes that the narrator reads in that video. Use it to test a reading (refer to [Test a reading](./narration.md#test-a-reading)).
 
-`aula tokens --language pt-BR` is the Brazilian Portuguese path ([#1422](https://github.com/lucasavila00/aula/issues/1422)). The phonemes are eSpeak NG `pt-br` through misaki 0.9.4 `EspeakG2P`, in the engine (no Python), with the version left unset, so a nasal vowel stays, with the [Portuguese rules](./narration.md#the-portuguese-and-spanish-rules) of the spoken step. The batches and the token table are the same as the British path. The flag takes no folder. `--language en` is the British path above. With no `--language`, the command is the British path too — except with a folder whose root declares `"language": "pt-BR"` or `"es"` in its `aula.json`: then `aula tokens <folder>` reads that language with the lexicon of its video, as the British path reads English with its folder's lexicon (#1429). `aula tokens --language es` is the Spanish path (#1418): eSpeak NG `es-419` through misaki 0.9.4 `EspeakG2P`, with the [Spanish rules](./narration.md#the-portuguese-and-spanish-rules) of the spoken step, and the same batches and token table.
+With no folder, `--language <language>` is needed: `en`, `pt-BR` or `es`. No language is the default, and the flag takes no folder. `en` is the British path above. `pt-BR` is eSpeak NG `pt-br` through misaki 0.9.4 `EspeakG2P`, in the engine (no Python), with the version left unset, so a nasal vowel stays ([#1422](https://github.com/lucasavila00/aula/issues/1422)). `es` is eSpeak NG `es-419` through misaki 0.9.4 `EspeakG2P` (#1418). Both use the [Portuguese and Spanish rules](./narration.md#the-portuguese-and-spanish-rules) of the spoken step, and the same batches and token table. With a folder, the command reads the language of the root's `aula.json`, with the lexicon of its video (#1429).
 
 ## Files
 

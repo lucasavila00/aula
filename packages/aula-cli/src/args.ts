@@ -79,8 +79,7 @@ export const OPTIONS = {
     // The declared narration languages, from the one registry (`NARRATION_LANGUAGES` of
     // `aula-engine`): a new language joins the flag by its row.
     choices: Object.keys(NARRATION_LANGUAGES),
-    about:
-      "the language of the phonemes, with no folder: en is British English, pt-BR is eSpeak NG pt-br and es is eSpeak NG es-419, each through misaki 0.9.4 (default: en)",
+    about: "the language of the phonemes, needed with no folder: en (British English), pt-BR or es",
   },
 } as const satisfies Readonly<Record<`--${string}`, Option>>;
 
@@ -164,7 +163,7 @@ export const COMMANDS = {
     options: ["--video", "--include-drafts", "--language"],
     summary: "Kokoro v1.0's token ids of texts: for training data, and to test a reading.",
     description:
-      'Kokoro v1.0\'s token ids of texts, for training data: it reads JSON lines {"id"?, "text"} on stdin, and writes {"id"?, "batches": [{"phonemes", "ids"}]} on stdout, one batch for each model run. With a folder, it reads the texts with the lexicon of the video: the phonemes that the narrator reads, to test a reading.',
+      'Kokoro v1.0\'s token ids of texts, for training data: it reads JSON lines {"id"?, "text"} on stdin, and writes {"id"?, "batches": [{"phonemes", "ids"}]} on stdout, one batch for each model run. With no folder, give --language. With a folder, it reads the texts in the language and with the lexicon of the video: the phonemes that the narrator reads, to test a reading.',
   },
 } as const satisfies Readonly<Record<string, Command>>;
 

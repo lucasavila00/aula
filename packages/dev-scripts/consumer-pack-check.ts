@@ -17,7 +17,7 @@
 // - the plugin `aulaFiles()` of `@beff/aula/node` makes the module of an imported file: its
 //   default export is an Asset (#1127)
 // - `npx aula tokens .` reads a text with the lexicon of the video (a test of a reading), and
-//   `npx aula tokens` without it
+//   `npx aula tokens --language en` without it
 // - `npx aula check --json` on that chapter gives findings, also with an older @beff/aula version,
 //   and the imported picture has no error
 // It checks no list of export names: the package can add or remove exports on v0.
@@ -358,7 +358,7 @@ function tokensOf(args: string[], text: string): string {
 }
 // A test of a reading: with the folder, the lexicon of the video reads "aula" as "ow la".
 const read = tokensOf(["."], "aula");
-if (read !== tokensOf([], "ow la") || read === tokensOf([], "aula"))
+if (read !== tokensOf(["--language", "en"], "ow la") || read === tokensOf(["--language", "en"], "aula"))
   throw new Error(`aula tokens . read "aula" as ${JSON.stringify(read)}, not with the lexicon of the video`);
 
 const check = spawnSync("npx", ["aula", "check", ".", "--json"], {

@@ -2,4 +2,4 @@
 "@beff/aula-cli": patch
 ---
 
-Clearer help: `aula tokens --language en` is accepted, the options of every usage line are in one order, and the help of `export`, `check` and `tokens` and the package description are fixed.
+`aula tokens` with no folder needs `--language en`, `pt-BR` or `es`: no language is the default. The options of every usage line are in one order, and the help of `export` and `check` and the package description are fixed.

@@ -146,7 +146,7 @@ describe("aula", () => {
     });
   });
 
-  test("tokens --language takes en, pt-BR or es", () => {
+  test("tokens --language takes en, pt-BR or es, in one list", () => {
     const hint = "run `aula tokens --help`";
     expectFails(["tokens", "--language", "en-GB"], "--language en-GB must be one of en, pt-BR, es", hint);
     expect(parseArgs("tokens", ["--language", "en"]).values.get("--language")).toBe("en");
