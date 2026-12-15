@@ -56,7 +56,7 @@ import type {
 } from "../capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { exists } from "../video.ts";
-import { type Resolved, type SiteFiles, siteFiles, within } from "../site.ts";
+import { type Resolved, type SiteFiles, siteAssetPath, siteFiles, within } from "../site.ts";
 
 import { resolveRootProjects } from "../workspace-load.ts";
 import { watcher } from "./reload.ts";
@@ -94,7 +94,7 @@ const stemAt = (path: string): StemFile | undefined | null =>
 const voiceFileAt = (path: string): PinnedFile | undefined | null =>
   Object.values(VOICES)
     .flatMap((voice) => (voice.provider === "aula" ? [] : voice.files))
-    .find((file) => `${ASSETS}${file.path}` === path);
+    .find((file) => `/${siteAssetPath(file)}` === path);
 
 /** The change events: the open `GET /changes` streams, and the folders watched on disk. */
 interface Changes {
@@ -400,7 +400,7 @@ async function answer(
     return;
   }
   for (const file of OTHER_WEIGHT_FILES) {
-    if (path !== assetUrl(ASSETS, file)) continue;
+    if (path !== `/${siteAssetPath(file)}`) continue;
     const [bytes] = await capabilities.hostedFiles([file]);
     send(request, response, bytes ?? new Uint8Array(), "application/octet-stream", 200);
     return;

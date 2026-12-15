@@ -9,7 +9,7 @@ import { Capabilities } from "@beff/diy";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { PROVIDED_IMPORTS } from "aula-project";
-import { AULA_VOICE_WEIGHTS, assetUrl, HOSTS_ID, SITE_ASSETS, VOICES } from "aula-voice";
+import { AULA_VOICE_WEIGHTS, assetPath, assetUrl, aulaVoiceOf, HOSTS_ID, SITE_ASSETS, VOICES } from "aula-voice";
 import { MUSIC_LIBRARY } from "aula-music";
 import { assetCache } from "aula-voice/node";
 import { appPages, type SiteBundleJson, VIEWS } from "aula-site";
@@ -163,6 +163,13 @@ describe("aula web", () => {
       const weightsRes = await fetch(`${url}${assetUrl(LOCAL_ASSETS, AULA_VOICE_WEIGHTS)}`);
       expect([...new Uint8Array(await weightsRes.arrayBuffer())]).toEqual([1, 2]);
       expect((await fetch(`${url}${LOCAL_ASSETS}${"0".repeat(64)}/${stem.path}`)).status).toBe(404);
+      // The pt-BR and es weight files (#1645), at the URL the page asks for.
+      for (const language of ["pt-BR", "es"] as const) {
+        const { file } = aulaVoiceOf(language);
+        const res = await fetch(`${url}${assetUrl(LOCAL_ASSETS, file)}`);
+        expect(res.status).toBe(200);
+        expect(await res.text()).toBe(`voice ${assetPath(file)}`);
+      }
       // A file of another voice (#934): each voice of the table.
       const [weights] = VOICES["phonon/maeve"].files;
       if (!weights) throw new Error("no file");
