@@ -109,6 +109,11 @@ test("a voice that is too slow on this device: the notice at a hold for its spee
   await expect(notice).toBeVisible({ timeout: 150_000 });
   await expect(notice).toHaveText(/Zoey is too slow on this device\. aula-voice plays without pauses\./);
   await expect(page.locator("main .player .recommend")).toHaveAttribute("data-kind", "slow");
+  // The notice shows at the first frame of the hold, and the indicator after its delay (`DELAY` of
+  // playback.ts): wait for a frame of the hold with both.
+  await page.waitForFunction(() => window.speakHolds.some((hold) => hold.banner === "slow"), undefined, {
+    timeout: 30_000,
+  });
   const holds = await page.evaluate(() => window.speakHolds);
   // The first hold is for chapter 1, after the title card: no notice there.
   expect(holds.length).toBeGreaterThan(0);
