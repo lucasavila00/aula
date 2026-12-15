@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // `aula`: storyboard-first narrated aula videos. Every command takes a folder argument (the
-// root), and reads its `index.ts`: a video or a series (`tokens` takes it only to read the
+// root), and reads the entry module that its `aula.json` names: a video or a series (`tokens` takes it only to read the
 // texts with the lexicon of the video). Pass `.` for the current folder. This entry point builds the capabilities once
 // and runs one command.
 
@@ -105,7 +105,7 @@ const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability 
 
 const { diagnosticsOf } = await import("aula-engine");
 const { printDiagnostics } = await import("./problems.ts");
-const { host, loadIndex } = await import("./video.ts");
+const { host, loadEntry } = await import("./video.ts");
 const { commandLine } = await import("./args.ts");
 const { checkOptions, folderArgs, noticeOption, refuseNotRoot, run, siteOptions, voiceOption, webOptions } =
   await import("./run.ts");
@@ -277,14 +277,14 @@ async function pickVideo(args: Args, command: string, root: string): Promise<Res
   const { isAulaSeries, recommendedVoice, resolveVideos } = await import("@beff/aula");
   const { oneVideo } = await import("aula-project");
   const { inputsOf } = await import("aula-project/node");
-  const loaded = await loadIndex(capabilities, cwd, root);
+  const loaded = await loadEntry(capabilities, cwd, root);
   const given = voiceOption(args.values);
   const voice = given == null ? recommendedVoice : () => given;
   const { videos } = resolveVideos(loaded.entry, inputsOf(loaded, voice, noticeOption(args.values)));
   const video = args.values.get("--video");
   return oneVideo(videos, {
     command,
-    folder: relative(cwd, root) || ".",
+    entry: relative(cwd, loaded.file),
     series: isAulaSeries(loaded.entry),
     video: video == null ? undefined : String(video),
     includeDrafts: args.flags.has("--include-drafts"),

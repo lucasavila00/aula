@@ -221,7 +221,7 @@ export const accounting: Rule = {
   }),
 };
 
-// index.ts (the root theme is the method, in theme.ts)
+// video.ts (the root theme is the method, in theme.ts)
 AulaVideo({ /* … */ theme: { ...theme, ruleSet: [accounting] } });
 ```
 
@@ -282,7 +282,7 @@ The theme is the house style of a video: what aula draws (`picture`), what the n
 The theme of a root is not a field of `AulaVideo` or `AulaSeries`: it is the default export of the theme module its `aula.json` names (#1433), a `m.ThemePart` laid over `m.theme` and under the `theme` parts. A root gives it one time for all its videos, in files beside its entry module:
 
 ```json
-{ "entry": "./index.ts", "theme": "./theme.ts", "language": "en" }
+{ "entry": "./video.ts", "theme": "./theme.ts", "language": "en" }
 ```
 
 ```ts
@@ -295,7 +295,7 @@ export default method();
 The theme module may also be a package (#1444): a `theme` value that does not start with `./` or `../` is a package specifier, resolved like an import from the folder of `aula.json` (the `exports` field included), so several roots can share one kit's theme with no forwarding `theme.ts` in each:
 
 ```json
-{ "entry": "./index.ts", "theme": "my-kit/theme", "language": "en" }
+{ "entry": "./video.ts", "theme": "my-kit/theme", "language": "en" }
 ```
 
 The kit exposes its theme as the default export of that subpath (for example `"exports": { "./theme": "./theme.ts" }`, its default export a `m.ThemePart`, as `method()` gives). A specifier that does not resolve, or whose default export is not a theme part, is a `bad-entry` error naming the specifier. A value that starts with `./` or `../` stays a path, as above.
@@ -304,8 +304,6 @@ There are two contracts:
 
 - **The core (`m.theme`) is fixed.** It gives each field that needs a value to draw or to narrate, and these values do not change in a later release for a change of style (a defect can still change one). A video that uses only the core looks and sounds the same after each update. `m.theme.ruleSet` is empty: the core holds no style rule. `export default {}` in a `theme.ts` is a theme with nothing in it: the video uses only the core.
 - **The theme of the method is a contract that changes.** `method()` of `@beff/aula-method` gives each field of `m.theme` that has a value again (all but the three content fields `picture.fonts`, `picture.notice` and `narration.lexicon`), with the same values as the core today, written in the method on purpose, and the rules of the method. When the method changes its style (other pauses, another palette, a new rule), only the method changes.
-
-With no `aula.json` above a folder, no root theme applies: the theme of a video is `m.theme`, then the `theme` parts of its series and its own, and nothing warns for the missing root theme.
 
 Run the commands on the root whose theme (its `theme.ts`, or the kit theme its specifier names) gives the theme: when an `aula.json` declares that root, a command on the video folder refuses (`error[not-root]`) instead of running without the series settings, and `--video <id>` on the root selects the video (refer to [CLI](./cli.md#arguments)).
 
@@ -464,7 +462,7 @@ export const theme: m.ThemePart = { picture: { bodyFont: "Logo Mono", fonts, car
 ```
 
 - The series of the two videos gives the part of the kit: `theme: m.mergeTheme(exampleKit.theme, logoKit.theme)`.
-- A video replaces a file of the kit with a value: the kit takes an optional asset, and the video imports its own, `import logo from "./brand/logo.svg"` and `theme: { picture: { card: makeCard({ logo }) } }` in its `index.ts`.
+- A video replaces a file of the kit with a value: the kit takes an optional asset, and the video imports its own, `import logo from "./brand/logo.svg"` and `theme: { picture: { card: makeCard({ logo }) } }` in its video module.
 - `aula site` carries each imported file of a kit one time, at the name of the file (refer to [Files](./api.md#files)). A kit in the root folder (a `file:` package that `node_modules` links to) has its real path, `logo-kit/brand/logo.svg`. A kit outside the root has `node_modules/<name>/<path>`. `aula web` serves the files at the same names.
 - A kit on npm lists its asset folders in `files` of its `package.json` (`"files": ["card.ts", "brand", "fonts"]`), so the files are in the package.
 

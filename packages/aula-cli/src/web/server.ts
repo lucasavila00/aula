@@ -1,5 +1,4 @@
-// `aula web <folder>`: the site of the projects of a folder (each subfolder with `index.ts`, and the
-// folder itself if it has one), served on a listen host (default 127.0.0.1). The server serves the
+// `aula web <folder>`: the site of the projects of the entry module of a folder, served on a listen host (default 127.0.0.1). The server serves the
 // files of `siteFiles` (site.ts), the same files that `aula site` writes (ADR 04), from memory. It
 // makes them again after each change of the watched files. The browser runs the prebuilt bundle
 // on the engine and narrates with aula-voice.
@@ -18,7 +17,7 @@
 //   seconds (reload.ts).
 // - After each change, it prints on stdout what it saw, one line for each fact (#1230): a video
 //   added or removed, a new order or new titles in the list of videos, the changed files of each
-//   video (relative to the folder of its `index.ts`), and each changed file in no video folder.
+//   video (relative to the folder of its video module), and each changed file in no video folder.
 // - Each answer has `Cache-Control: no-cache`, because the files change, and the headers of
 //   cross-origin isolation, which a static host cannot send.
 //
@@ -173,7 +172,6 @@ async function watchWorkspaceFolders(
     const stat = await capabilities.fs.stat(sub);
     if (!stat.isDirectory()) continue;
     watching.folder(sub);
-    if (capabilities.fs.existsSync(join(sub, "index.ts"))) continue;
     const inner = await capabilities.fs.readdir(sub, { withFileTypes: true });
     for (const child of inner) {
       if (child.name.startsWith(".") || child.name === "node_modules") continue;

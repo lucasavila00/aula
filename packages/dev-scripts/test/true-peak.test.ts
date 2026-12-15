@@ -37,7 +37,15 @@ test(
   { timeout: 1_800_000 },
   async () => {
     await loadEngine();
-    const project = await loadVideo(capabilities, (url) => import(url), ROOT, PROJECT, [], undefined);
+    const project = await loadVideo(
+      capabilities,
+      (url) => import(url),
+      ROOT,
+      path.dirname(PROJECT),
+      [],
+      undefined,
+      path.basename(PROJECT),
+    );
     if (project.music === false) throw new Error("the long music fixture has no music");
     const hosted = host(capabilities, ROOT, []);
     const script = narrationScript(project, texts(project, hosted));

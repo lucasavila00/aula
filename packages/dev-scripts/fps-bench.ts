@@ -81,10 +81,13 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
   const at = (file: string): string => path.join(parent, file);
   const files = {
     name: () => Promise.resolve(path.basename(parent)),
-    // The root `index.ts` of the parent folder: the one video.
+    // The `aula.json` of the parent folder, with this one video as its entry.
     read: async (file: string) =>
-      file === "index.ts"
-        ? `export { default } from "./${path.basename(folder)}/index.ts";\n`
+      file === "aula.json"
+        ? JSON.stringify({
+            ...JSON.parse(await fs.readFile(at(file), "utf8")),
+            entry: `./${path.basename(folder)}/index.ts`,
+          })
         : existsSync(at(file))
           ? fs.readFile(at(file), "utf8")
           : null,
@@ -118,7 +121,7 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
   await loadTex();
   if (loaded._tag === "Left") throw failure(loaded.left);
   const [project] = loaded.right.projects;
-  if (project == null) throw new Error(`${folder} has no index.ts`);
+  if (project == null) throw new Error(`${folder} has no video`);
   const script = project.script();
   if (script._tag === "Left") throw failure(script.left);
   log.out(`== Narration of ${folder} (not timed)`);

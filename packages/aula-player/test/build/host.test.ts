@@ -11,6 +11,20 @@ import type { NarratorAnswer } from "../../src/narrator/protocol.ts";
 import type { SlideChapterBytes } from "../../src/render/protocol.ts";
 import type { FilesAnswer, FromBuild, ToBuild } from "../../src/build/protocol.ts";
 
+/** The exports of the synthetic entry of a bundle besides its default: the `aula.json` of the
+ * root and its theme. */
+const ROOT_EXPORTS = {
+  __aulaJson: {
+    file: "aula.json",
+    entry: "./video.ts",
+    theme: "./theme.ts",
+    entryPath: "video.ts",
+    themePath: "theme.ts",
+    language: "en",
+  },
+  __aulaTheme: {},
+};
+
 const BUNDLE: WorkspaceBundle = {
   name: "site",
   code: `import { AulaVideo, say } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ id: "demo", music: false, title: say\`Demo\`, chapters: [] });\n`,
@@ -40,7 +54,10 @@ describe("buildHost", () => {
         load: () =>
           Promise.resolve({
             url: "blob:prebuilt",
-            exports: { default: AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [] }) },
+            exports: {
+              ...ROOT_EXPORTS,
+              default: AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [] }),
+            },
           }),
       },
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
@@ -110,7 +127,10 @@ describe("buildHost", () => {
         load: () =>
           Promise.resolve({
             url: "blob:prebuilt",
-            exports: { default: AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [] }) },
+            exports: {
+              ...ROOT_EXPORTS,
+              default: AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [] }),
+            },
           }),
       },
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
@@ -166,7 +186,9 @@ describe("buildHost", () => {
           });
         }
       },
-      modules: { load: () => Promise.resolve({ url: "blob:prebuilt", exports: { default: project } }) },
+      modules: {
+        load: () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
+      },
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: narrator.port1,
@@ -226,7 +248,9 @@ describe("buildHost", () => {
           });
         }
       },
-      modules: { load: () => Promise.resolve({ url: "blob:prebuilt", exports: { default: project } }) },
+      modules: {
+        load: () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
+      },
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: new MessageChannel().port1,
@@ -279,7 +303,9 @@ describe("buildHost", () => {
       sendSlides: (message) => {
         sent.push(message);
       },
-      modules: { load: () => Promise.resolve({ url: "blob:prebuilt", exports: { default: project } }) },
+      modules: {
+        load: () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
+      },
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: new MessageChannel().port1,
