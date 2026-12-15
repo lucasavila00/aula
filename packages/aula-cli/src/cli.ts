@@ -250,8 +250,8 @@ async function main(argv: readonly string[]): Promise<number> {
     const { tokens } = await import("./commands.ts");
     // With a folder, the texts are read with the lexicon of its video, in its language: a test of a
     // reading. --language takes no folder: the phonemes are the language's own, not the lexicon's.
-    // The flag's choices are the declared languages other than the default (args.ts), so a given
-    // tag is one of them; the guard is the registry lookup, not a branch on a tag.
+    // The flag's choices are the declared languages (args.ts), so a given tag is one of them; the
+    // guard is the registry lookup, not a branch on a tag.
     const [folder] = args.positional;
     const given = args.values.get("--language");
     refuseLanguageFolder(folder, given);

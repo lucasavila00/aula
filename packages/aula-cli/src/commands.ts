@@ -308,8 +308,8 @@ async function failedCheck(capabilities: Capabilities<FsCapability>, cwd: string
  * false when any fail. Chapters need one video: the folder gives one, or `videoId` (`--video <id>`)
  * picks one of its series, as `oneVideo` picks it for `timeline`, `preview` and `export`; the
  * picked video is the one `resolveVideos` derived from the series module, so the theme parts and
- * `warningsAreErrors` of the series apply to it. With no `videoId`, a series is checked every video
- * with no chapters. A series of more than one video prints progress
+ * `warningsAreErrors` of the series apply to it. With no `videoId`, it checks every video of a
+ * series, and takes no chapters. A series of more than one video prints progress
  * and a short summary on stderr. All the videos run `check` in this process at the same time, and
  * each cue is one task of the pool: the queue of the pool is the only limit (ADR 02, rule 3).
  * Each video has its own cue group (`cueGroup`), so in a series a cue that fails fails only its
