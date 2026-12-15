@@ -43,7 +43,7 @@ import type { Capabilities } from "@beff/diy";
 
 import { type Either, fault, type Diagnostic, isAssetFile, loadEngine, Problems, wrongArgument } from "aula-engine";
 import type { Voice } from "@beff/aula";
-import { HOSTS_ID, SITE_ASSETS } from "aula-voice";
+import { HOSTS_ID, type PinnedFile, SITE_ASSETS } from "aula-voice";
 import { type BundledVoices, projectFiles, siteVoices } from "aula-music";
 import { printErrors } from "@beff/client";
 import { type Hosts, Parsers, type WorkspaceBundle, listedVideo, type LocalVideo } from "aula-project";
@@ -171,6 +171,10 @@ function hostsOf(html: string): Hosts {
   if (!parsed.success) return fault(`the hosts of the site page: ${printErrors(parsed.errors)}`);
   return parsed.data;
 }
+
+/** The path of the hosted file `file` in the site, from its root: `aula-assets/<sha256>/<file>`.
+ * `aula site --copy-assets` writes it there and `aula web` serves it there (#1645). */
+export const siteAssetPath = (file: PinnedFile): string => `${SITE_ASSETS}${file.path}`;
 
 /** `html` with each host of the page at `SITE_ASSETS`: the page loads the hosted files from the
  * site (`--copy-assets`, and `aula web`, which serves them from the CLI's asset cache). Each host
@@ -405,7 +409,7 @@ export async function siteFiles(
   for (const file of media) files.set(`media/${file}`, read(tree.diskPath(file)));
   // The hosted files of the projects, from the asset cache (`pickBed` runs in the engine).
   for (const file of hosted) {
-    files.set(`${SITE_ASSETS}${file.path}`, async () => {
+    files.set(siteAssetPath(file), async () => {
       const [bytes] = await capabilities.hostedFiles([file]);
       return bytes ?? fault(`no bytes of ${file.path}`);
     });
