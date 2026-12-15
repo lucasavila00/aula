@@ -294,7 +294,7 @@ interface Video {
   /** The diagnostics that the page shows (`view.fail`): the build's errors, or those of the failed
    * chapter at the position; empty when it shows none, and null after a new state of the build
    * (`update` shows them again). */
-  shown: readonly ShownDiagnostic[] | null;
+  shown: readonly ShownDiagnostic[] | null | undefined;
   /** The build's errors (`BuildState.errors`). */
   errors: readonly ShownDiagnostic[];
   /** The diagnostics of each chapter that fails (`BuildState.failed`), by index. */

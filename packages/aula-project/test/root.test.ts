@@ -410,14 +410,7 @@ test("a missing theme file is bad-entry, naming aula.json", async () => {
   );
   const repo = temp.path;
   const result = await attempt(
-    loadIndex(
-      capabilities,
-      loaderOf(new Map<string, unknown>([["main.ts", aVideo("v")]])),
-      repo,
-      repo,
-      [],
-      undefined,
-    ),
+    loadIndex(capabilities, loaderOf(new Map<string, unknown>([["main.ts", aVideo("v")]])), repo, repo, [], undefined),
   );
   if (result._tag === "Right") throw new Error("loadIndex did not throw");
   if (!(result.left instanceof Problems)) throw result.left;

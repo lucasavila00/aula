@@ -299,7 +299,9 @@ export function readChapter(
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
-  const run = withFonts(project, host, () => attempt(slot.source, host, whereOf(project, chapter.id), () => readTimeline(chapter, slot)));
+  const run = withFonts(project, host, () =>
+    attempt(slot.source, host, whereOf(project, chapter.id), () => readTimeline(chapter, slot)),
+  );
   return { ok: run.ok, diagnostics: run.diagnostics, value: run.value?.text };
 }
 
@@ -326,7 +328,9 @@ export function checkChapter(
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
   return withFonts(project, host, () =>
-    attempt(slot.source, host, whereOf(project, chapter.id), () => checkTimeline(chapter, theme, slot, (p) => host.exists(p))),
+    attempt(slot.source, host, whereOf(project, chapter.id), () =>
+      checkTimeline(chapter, theme, slot, (p) => host.exists(p)),
+    ),
   );
 }
 
@@ -409,5 +413,7 @@ export function renderChapter(
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
-  return withFonts(project, host, () => attempt(slot.source, host, whereOf(project, chapter.id), () => drawTimeline(chapter, theme, slot, drawing)));
+  return withFonts(project, host, () =>
+    attempt(slot.source, host, whereOf(project, chapter.id), () => drawTimeline(chapter, theme, slot, drawing)),
+  );
 }

@@ -1058,7 +1058,10 @@ describe("the player", () => {
   test("the error of a failed chapter shows only while the position is in it, and the build does not stop there", () => {
     const { player, publish, timeline, errors, fails } = setup();
     player.choose("a", false);
-    const failed = { ...timeline([2, 2, 2], [done(2, 0), null, done(2, 0)], false, null, 1), failed: [[], [failure("video a, chapter b: boom")], []] };
+    const failed = {
+      ...timeline([2, 2, 2], [done(2, 0), null, done(2, 0)], false, null, 1),
+      failed: [[], [failure("video a, chapter b: boom")], []],
+    };
     publish(failed);
     player.tick();
     expect(errors).toEqual([]);

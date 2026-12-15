@@ -142,9 +142,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   expect(await timeline(timelineCaps, ROOT, resolvedVideo(unloaded), ["good"], false)).toBe(true);
   expect(timelineTimed).toEqual(["Good.", "A square appears."]);
   expect(timelineOut.join("")).toContain("## good");
-  expect(timelineOut.join("")).toMatch(
-    /\nunloaded: 0 errors, 1 warnings, 0 open moves\n$/,
-  );
+  expect(timelineOut.join("")).toMatch(/\nunloaded: 0 errors, 1 warnings, 0 open moves\n$/);
 });
 
 test("timeline of the whole video prints the chapter that does not load with its error, and no items", async () => {

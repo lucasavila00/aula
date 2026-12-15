@@ -430,14 +430,7 @@ function betweenTapeFrames(oracle: Uint8Array): Set<number> {
 
 test("each chapter of the fixtures draws the frames of the oracle", { timeout: 900_000 }, async () => {
   // The videos of fixtures/index.ts, drafts too.
-  const root = await loadIndex(
-    capabilities,
-    (url) => import(url),
-    ROOT,
-    path.join(ROOT, "fixtures"),
-    [],
-    undefined,
-  );
+  const root = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
   const projects = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos;
   expect(projects.length).toBeGreaterThan(0);
   const sampler = await loadSampler();

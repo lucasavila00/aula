@@ -33,7 +33,6 @@ import {
   v8Frames,
   error,
   type Diagnostic,
-  diagnosticsOf,
   Problems,
   wrongArgument,
 } from "aula-engine";

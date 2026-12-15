@@ -340,7 +340,11 @@ describe("localProject", () => {
       heading: say`Good`,
       metaphor: "a square",
       camera: "off",
-      timeline: () => [paragraph({}, {}), say`A square appears.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))],
+      timeline: () => [
+        paragraph({}, {}),
+        say`A square appears.`,
+        show`square``25%`((s) => s.play(m.FadeIn(m.Square()))),
+      ],
     });
     const broken = AulaChapter({
       id: "broken",

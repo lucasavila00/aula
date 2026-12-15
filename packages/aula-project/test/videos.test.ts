@@ -107,7 +107,9 @@ function setup(options: {
    * read (`unread`). */
   const chaptersOf = (name: string, cues: ScriptCue[][]): Either<Diagnostic[], ScriptCue[]>[] =>
     cues.map((c, index) =>
-      name === "demo" && index === options.unread ? { _tag: "Left", left: [broke(index)] } : { _tag: "Right", right: [...c] },
+      name === "demo" && index === options.unread
+        ? { _tag: "Left", left: [broke(index)] }
+        : { _tag: "Right", right: [...c] },
     );
   const project = (name: string, cues: () => ScriptCue[][], section?: string | null | undefined): LocalVideo => ({
     id: name,
