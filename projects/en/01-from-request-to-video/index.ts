@@ -18,7 +18,7 @@ Recurring objects:
 - The person: a small white figure (a circle head over a rounded body) at the left of the frame. The agent: a small white rounded square with two dot eyes. A second agent (the reviewer) is the same figure. Both act: they carry, push and drop objects.
 - The request: a short teal line of words that travels from the person to the agent.
 - The chain: four rounded tiles in a row from left to right, joined by grey arrows, each with its name above it: Sources (a stack of grey pages), Script (teal lines), Storyboard (teal lines in small frames), Animation (an amber plug). An outline tile is missing; a filled tile is made.
-- The check: a short grey bar across the arrow after a tile. It lifts when its tile passes. A finding is a red dot that rolls back into the tile that it rejects.
+- The check: a short grey bar across the arrow after a tile. It lifts when its tile passes. A finding is a red dot with a dark cross that rolls back into the tile that it rejects.
 - The source stack: grey pages; a thin grey thread joins a paragraph to its page.
 - The timeline column: a chapter as a vertical stack of tiles, in time order. A paragraph is a thin grey bar, a say is a teal tile with short teal word lines, a show is an amber tile with a socket at its right. An amber plug in the socket is its animation; an empty socket has none yet.
 - The video frame: a 16:9 rectangle with a grey play bar, inside a blue browser window.

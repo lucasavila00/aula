@@ -30,7 +30,7 @@ Objetos recurrentes:
 - La persona: una figura blanca pequeña (una cabeza circular sobre un cuerpo redondeado) a la izquierda del cuadro. El agente: un cuadrado blanco redondeado y pequeño con dos puntos por ojos. Un segundo agente (el revisor) es la misma figura. Ambos actúan: llevan, empujan y sueltan objetos.
 - La petición: una línea corta verde azulada de palabras que viaja de la persona al agente.
 - La cadena: cuatro fichas redondeadas en fila de izquierda a derecha, unidas por flechas grises, cada una con su nombre encima: Fuentes (una pila de páginas grises), Guion (líneas verde azuladas), Guion gráfico (líneas verde azuladas en cuadros pequeños), Animación (un enchufe ámbar). Una ficha de contorno falta; una ficha llena está hecha.
-- La verificación: una barra gris corta sobre la flecha después de una ficha. Se levanta cuando su ficha pasa. Un hallazgo es un punto rojo que rueda de vuelta a la ficha que rechaza.
+- La verificación: una barra gris corta sobre la flecha después de una ficha. Se levanta cuando su ficha pasa. Un hallazgo es un punto rojo con una cruz oscura que rueda de vuelta a la ficha que rechaza.
 - La pila de fuentes: páginas grises; un hilo gris fino une un párrafo a su página.
 - La columna de tiempo: un capítulo como una pila vertical de fichas, en orden de tiempo. Un párrafo es una barra gris fina, un say es una ficha verde azulada con líneas cortas de palabras, un show es una ficha ámbar con una ranura a su derecha. Un enchufe ámbar en la ranura es su animación; una ranura vacía aún no la tiene.
 - El marco de video: un rectángulo 16:9 con una barra gris de reproducción, dentro de una ventana azul de navegador.
