@@ -1,4 +1,4 @@
-error[thrown]: the updater broke
+error[thrown]: video errors, chapter updater-throws: the updater broke
   --> packages/aula-cli/test/fixtures/errors/updater-throws.ts:15:17
    |
 15 |           throw new Error("the updater broke");

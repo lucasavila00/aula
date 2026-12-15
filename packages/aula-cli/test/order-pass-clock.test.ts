@@ -110,7 +110,7 @@ for (const [command, run] of [
       outputs.set(name, out.join("\n"));
     }
     const output = outputs.get("answers") ?? "";
-    expect(output).toContain("error[thrown]: the updater broke");
+    expect(output).toContain("error[thrown]: video errors, chapter updater-throws: the updater broke");
     expect(outputs.get("never answers")).toBe(output);
     expect(outputs.get("fails")).toBe(output);
   });

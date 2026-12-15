@@ -169,7 +169,7 @@ test("a rate function that throws or returns no number fails the render with its
   );
   expect(throws.errors).toMatchInlineSnapshot(`
     [
-      "no rate",
+      "video frames, chapter title: no rate",
     ]
   `);
   const nan = frames(
@@ -180,7 +180,7 @@ test("a rate function that throws or returns no number fails the render with its
   );
   expect(nan.errors).toMatchInlineSnapshot(`
     [
-      "rateFunc: returned NaN for t = 0",
+      "video frames, chapter title: rateFunc: returned NaN for t = 0",
     ]
   `);
 });
