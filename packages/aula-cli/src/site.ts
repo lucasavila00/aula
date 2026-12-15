@@ -303,9 +303,10 @@ async function pageFiles(capabilities: Capabilities<FsCapability>): Promise<{ fi
   const elsewhere = Object.keys(shared)
     .filter((file) => file.startsWith(own))
     .map((file) => file.slice(own.length));
-  return [...(await walk(capabilities, PAGE_FOLDER, "")), ...elsewhere]
-    .toSorted()
-    .map((file) => ({ file, from: packageFile(shared, own + file, PACKAGE) }));
+  return [...(await walk(capabilities, PAGE_FOLDER, "")), ...elsewhere].toSorted().map((file) => ({
+    file,
+    from: packageFile(shared, own + file, PACKAGE, (specifier) => new URL(import.meta.resolve(specifier))),
+  }));
 }
 
 /** A file of a site made of `content`. */

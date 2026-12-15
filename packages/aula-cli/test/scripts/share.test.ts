@@ -21,27 +21,41 @@ const FILES: Record<string, string> = {
   "web/site/assets/aula.core-Bt1.wasm": "the engine",
   "web/site/assets/tagger-Ed1.bin": "the tagger",
   "web/site/assets/run-Cx.js": "the site's run",
+  "web/site/assets/voice_bg-Dk.wasm": "the voice",
 };
+
+/** The files of a dependency, by the specifier that it exports each at. */
+const DEPENDENCY_FILES: Record<string, string> = { "voice/wasm/voice_bg.wasm": "the voice" };
 
 test("each file of the web build reads the same bytes after the package keeps one copy of each", async () => {
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-share-"));
+  await using dependency = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-share-dependency-"));
   for (const [file, text] of Object.entries(FILES)) {
     await fs.mkdir(path.dirname(path.join(folder.path, file)), { recursive: true });
     await fs.writeFile(path.join(folder.path, file), text);
   }
-  shareCopies(folder.path);
+  const dependencies: Record<string, string> = {};
+  for (const [i, [specifier, text]] of Object.entries(DEPENDENCY_FILES).entries()) {
+    dependencies[specifier] = path.join(dependency.path, String(i));
+    await fs.writeFile(path.join(dependency.path, String(i)), text);
+  }
+  shareCopies(folder.path, dependencies);
 
   const root = pathToFileURL(`${folder.path}/`);
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
   const shared = await sharedFiles(capabilities, root);
+  expect(shared["web/site/assets/voice_bg-Dk.wasm"]).toBe("node_modules/voice/wasm/voice_bg.wasm");
+  const resolve = (specifier: string): URL => pathToFileURL(dependencies[specifier] ?? "");
   const read = Object.fromEntries(
-    Object.keys(FILES).map((file) => [file, readFileSync(packageFile(shared, file, root), "utf8")]),
+    Object.keys(FILES).map((file) => [file, readFileSync(packageFile(shared, file, root, resolve), "utf8")]),
   );
   expect(read).toEqual(FILES);
   const left = (await fs.readdir(folder.path, { recursive: true, withFileTypes: true }))
     .filter((entry) => entry.isFile() && entry.name !== "shared.json")
     .map((entry) => readFileSync(path.join(entry.parentPath, entry.name), "utf8"));
-  expect(left.toSorted()).toEqual([...new Set(Object.values(FILES))].toSorted());
+  const shipped = new Set(Object.values(FILES));
+  shipped.delete("the voice");
+  expect(left.toSorted()).toEqual([...shipped].toSorted());
 });
 
 test("a checkout has no list, and each file is in its place", async () => {
@@ -49,5 +63,7 @@ test("a checkout has no list, and each file is in its place", async () => {
   const root = pathToFileURL(`${folder.path}/`);
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
   const shared = await sharedFiles(capabilities, root);
-  expect(packageFile(shared, "web/site/assets/run-Cx.js", root).href).toBe(`${root.href}web/site/assets/run-Cx.js`);
+  expect(packageFile(shared, "web/site/assets/run-Cx.js", root, (specifier) => new URL(specifier)).href).toBe(
+    `${root.href}web/site/assets/run-Cx.js`,
+  );
 });
