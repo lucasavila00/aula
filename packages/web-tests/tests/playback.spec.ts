@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { chaptersTab, videosTab } from "../test.ts";
+import { chaptersTab, videosTab, waitForPage } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { controlledNarrator } from "../controlled-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
@@ -96,10 +96,11 @@ const sounds = (): Promise<number> => page.evaluate(() => window.sounds.length);
 
 /** Waits until a sound after the first `count` sounds plays: its start time has come. */
 const soundPlays = async (count: number): Promise<void> => {
-  await page.waitForFunction(
+  await waitForPage(
+    page,
     (n) => window.sounds.length > n && window.performance.now() >= (window.sounds[n] ?? Infinity),
     count,
-    { timeout: 60_000, polling: 50 },
+    { timeout: 60_000 },
   );
 };
 
@@ -230,14 +231,9 @@ test("a slow network: every file comes 300 ms late; the video plays, and the ind
   const button = slow.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO });
   await expect(button).toBeVisible({ timeout: 60_000 });
   await button.click();
-  await slow.waitForFunction(
-    () => window.sounds.length > 0 && window.performance.now() >= (window.sounds[0] ?? 0),
-    null,
-    {
-      timeout: 60_000,
-      polling: 50,
-    },
-  );
+  await waitForPage(slow, () => window.sounds.length > 0 && window.performance.now() >= (window.sounds[0] ?? 0), null, {
+    timeout: 60_000,
+  });
   await expect(slow.locator("main")).toHaveAttribute("data-playback", "playing");
   await expect(slow.locator("main .player .busy")).toBeEmpty({ timeout: 2_000 });
   await expect(slow.locator('main .chapters button[aria-busy="true"]')).toHaveCount(0);

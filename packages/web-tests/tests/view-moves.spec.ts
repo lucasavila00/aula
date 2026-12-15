@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { videosTab } from "../test.ts";
+import { videosTab, waitForPage } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
@@ -42,7 +42,8 @@ async function paints(page: Page): Promise<number> {
  * textures again and paints between them, which takes longer than a screenshot, so a picture
  * of the stage settles only then. */
 async function settled(page: Page): Promise<void> {
-  await page.waitForFunction(
+  await waitForPage(
+    page,
     () => {
       const canvas = document.querySelector<HTMLCanvasElement>(".stage > canvas.frame");
       const stage = document.querySelector<HTMLElement>("main .stage");
@@ -54,7 +55,7 @@ async function settled(page: Page): Promise<void> {
       );
     },
     undefined,
-    { polling: "raf" },
+    {},
   );
 }
 

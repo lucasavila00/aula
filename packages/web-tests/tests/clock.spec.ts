@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { chaptersTab, videosTab } from "../test.ts";
+import { chaptersTab, videosTab, waitForPage } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { narratorSwap } from "../narrator-swap.ts";
 import { press } from "../controls.ts";
@@ -226,10 +226,14 @@ function faults(page: Page, from: number, to: number) {
 /** Waits until the recording has the sound to audio time `to`: the tap posts its blocks in
  * batches. */
 async function heard(page: Page, to: number): Promise<void> {
-  await page.waitForFunction((until) => {
-    const last = window.played.at(-1);
-    return last != null && last.time + last.samples.length / window.playedRate >= until;
-  }, to);
+  await waitForPage(
+    page,
+    (until) => {
+      const last = window.played.at(-1);
+      return last != null && last.time + last.samples.length / window.playedRate >= until;
+    },
+    to,
+  );
 }
 
 /** Waits until the recording has `seconds` of sound after now. */

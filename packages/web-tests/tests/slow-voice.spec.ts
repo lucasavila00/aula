@@ -1,4 +1,4 @@
-import { videosTab } from "../test.ts";
+import { videosTab, waitForPage } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { press } from "../controls.ts";
 import { narratorSwap } from "../narrator-swap.ts";
@@ -111,7 +111,7 @@ test("a voice that is too slow on this device: the notice at a hold for its spee
   await expect(page.locator("main .player .recommend")).toHaveAttribute("data-kind", "slow");
   // The notice shows at the first frame of the hold, and the indicator after its delay (`DELAY` of
   // playback.ts): wait for a frame of the hold with both.
-  await page.waitForFunction(() => window.speakHolds.some((hold) => hold.banner === "slow"), undefined, {
+  await waitForPage(page, () => window.speakHolds.some((hold) => hold.banner === "slow"), undefined, {
     timeout: 30_000,
   });
   const holds = await page.evaluate(() => window.speakHolds);
