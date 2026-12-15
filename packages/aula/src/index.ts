@@ -10,8 +10,8 @@
 //
 // Checks and renders are the `aula` command (`aula check`, `aula preview`, …). readChapter,
 // checkChapter and renderChapter run a chapter, as the CLI and the web app do; renderScene runs a
-// Manim construct, with no narration. A kit's Vitest setup file awaits `loadEngine` before a test
-// constructs a Mobject; `./node` has the Vite plugin of the imported files (`aulaFiles`).
+// Manim construct, with no narration. For a kit's Vitest, `./vitest` is the setup module that loads
+// the engine, and `./node` has the Vite plugin of the imported files (`aulaFiles`).
 export * as m from "./manim.ts";
 export {
   AulaChapter,
@@ -55,7 +55,6 @@ export {
   renderScene,
   withProjectFonts,
 } from "./chapter-run.ts";
-export { loadEngine } from "./load.ts";
 export type { Asset } from "aula-engine";
 export {
   DEFAULT_NARRATION_LANGUAGE,

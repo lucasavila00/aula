@@ -1,7 +1,7 @@
 // LaTeX to glyph paths for m.MathTex and m.Tex. MathJax lives in `tex-mathjax.ts` and is loaded
 // with a dynamic `import()` (`loadTex`), as esbuild-wasm is loaded only for `.zip` bundles: a
 // cold visit with no math does not pay for it (#626). Callers await `loadTex` before the sync
-// chapter code that may construct formulas; `loadEngine` of @beff/aula awaits it.
+// chapter code that may construct formulas; `@beff/aula/vitest` awaits it for a kit's tests.
 import { fault } from "./errors.ts";
 import type { Glyph } from "./generated/interfaces/aula-engine-engine.js";
 
@@ -32,7 +32,7 @@ export function texGlyphs(
   fontSize: number,
 ): Glyph[][] {
   if (impl == null) {
-    fault("MathJax is not loaded", "await loadEngine() before the first MathTex or Tex");
+    fault("MathJax is not loaded", 'in a Vitest test, add "@beff/aula/vitest" to setupFiles');
   }
   return impl.texGlyphs(name, parts, separators, fontSize);
 }

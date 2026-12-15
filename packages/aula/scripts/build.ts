@@ -1,4 +1,4 @@
-// Bundles the public entries of @beff/aula (`.` and `./node`) with aula-engine inlined (Rolldown),
+// Bundles the public entries of @beff/aula (`.`, `./node` and `./vitest`) with aula-engine inlined (Rolldown),
 // and emits rolled-up types that do not import the private package. Copies the engine wasm and
 // G2P data.
 import { execFileSync } from "node:child_process";
@@ -31,6 +31,7 @@ cpSync(join(ENGINE, "src/generated"), join(ENGINE, "dist/generated"), { recursiv
 const entries = {
   index: join(PACKAGE, "src/index.ts"),
   node: join(PACKAGE, "src/node.ts"),
+  vitest: join(PACKAGE, "src/vitest.ts"),
 };
 
 {
@@ -86,6 +87,8 @@ execFileSync(
 );
 // The modules of the imported files (`import logo from "./logo.svg"`): the rolled-up types do not
 // keep the reference of src/index.ts, so the index of dist references its copy.
+// The setup module exports no name.
+writeFileSync(join(DIST, "vitest.d.ts"), "export {};\n");
 cpSync(join(PACKAGE, "src/files.d.ts"), join(DIST, "files.d.ts"));
 const reference = '/// <reference path="./files.d.ts" />\n';
 const types = readFileSync(join(DIST, "index.d.ts"), "utf8");
@@ -128,6 +131,7 @@ const published = {
   exports: {
     ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
     "./node": { types: "./dist/node.d.ts", default: "./dist/node.js" },
+    "./vitest": { types: "./dist/vitest.d.ts", default: "./dist/vitest.js" },
   },
   engines: pkg.engines,
   publishConfig: { access: "public" },
