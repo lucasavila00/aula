@@ -60,8 +60,7 @@ if (os.getPriority(0) < LOW_PRIORITY) os.setPriority(0, LOW_PRIORITY);
 const { createRender } = await import("./render.ts");
 const { aulaVoiceWeights, hostedFileBytes, musicStemBytes, musicStemSamples, pooledNarrators } =
   await import("./aula-voice.ts");
-const { refuseLanguageFolder, tokensFor } = await import("./tokens.ts");
-const { DEFAULT_NARRATION_LANGUAGE, isNarrationLanguage } = await import("aula-engine");
+const { refuseLanguageFolder, requiredLanguage, tokensFor } = await import("./tokens.ts");
 
 // A closed output pipe (`aula preview … | head -1`) does not stop the work: the command
 // finishes and writes its files. Its later output goes nowhere.
@@ -249,19 +248,15 @@ async function main(argv: readonly string[]): Promise<number> {
   if (command === "tokens") {
     const { tokens } = await import("./commands.ts");
     // With a folder, the texts are read with the lexicon of its video, in its language: a test of a
-    // reading. --language takes no folder: the phonemes are the language's own, not the lexicon's.
-    // The flag's choices are the declared languages other than the default (args.ts), so a given
-    // tag is one of them; the guard is the registry lookup, not a branch on a tag.
+    // reading. With no folder, --language gives the language, with no lexicon.
     const [folder] = args.positional;
     const given = args.values.get("--language");
     refuseLanguageFolder(folder, given);
-    if (given != null) {
-      const language = isNarrationLanguage(given) ? given : DEFAULT_NARRATION_LANGUAGE;
-      return (await tokens(capabilities, tokensFor(language, {}), readLines())) ? 0 : 1;
-    }
-    if (folder != null) await refuseNotRoot(capabilities, cwd, command, resolve(cwd, folder), args);
-    const video = folder == null ? undefined : await pickVideo(args, command, resolve(cwd, folder));
-    const read = tokensFor(video?.language ?? DEFAULT_NARRATION_LANGUAGE, video?.theme.narration.lexicon ?? {});
+    if (folder == null)
+      return (await tokens(capabilities, tokensFor(requiredLanguage(given), {}), readLines())) ? 0 : 1;
+    await refuseNotRoot(capabilities, cwd, command, resolve(cwd, folder), args);
+    const video = await pickVideo(args, command, resolve(cwd, folder));
+    const read = tokensFor(video.language, video.theme.narration.lexicon);
     return (await tokens(capabilities, read, readLines())) ? 0 : 1;
   }
   // The commands of one video: the video of the folder, or `--video <id>` of its series.

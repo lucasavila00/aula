@@ -108,6 +108,14 @@ describe("aula", () => {
     for (const name of commandNames()) expect(commandList()).toContain(`${usageLine(name)}\n`);
   });
 
+  test("every usage line gives its options in the order of OPTIONS", () => {
+    const order = Object.keys(OPTIONS);
+    for (const name of commandNames()) {
+      const options: readonly string[] = COMMANDS[name].options;
+      expect(options).toEqual(order.filter((option) => options.includes(option)));
+    }
+  });
+
   test("--version and -V ask for the version", () => {
     expect(commandLine(["--version"])).toEqual({ kind: "version" });
     expect(commandLine(["-V"])).toEqual({ kind: "version" });
@@ -138,9 +146,10 @@ describe("aula", () => {
     });
   });
 
-  test("tokens --language takes pt-BR or es", () => {
+  test("tokens --language takes en, pt-BR or es, in one list", () => {
     const hint = "run `aula tokens --help`";
-    expectFails(["tokens", "--language", "en-GB"], "--language en-GB must be one of pt-BR, es", hint);
+    expectFails(["tokens", "--language", "en-GB"], "--language en-GB must be one of en, pt-BR, es", hint);
+    expect(parseArgs("tokens", ["--language", "en"]).values.get("--language")).toBe("en");
     expect(parseArgs("tokens", ["--language", "pt-BR"]).values.get("--language")).toBe("pt-BR");
     expect(parseArgs("tokens", ["--language", "es"]).values.get("--language")).toBe("es");
   });

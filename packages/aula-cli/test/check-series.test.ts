@@ -297,7 +297,7 @@ test("check options: required folder, chapters, --video, --json, --include-draft
     video: "intro",
   });
   // The help shows --video, in the usage of #1426.
-  expect(usageLine("check")).toBe("aula check <folder> [<chapter> ...] [--video <id>] [--json] [--include-drafts]");
+  expect(usageLine("check")).toBe("aula check <folder> [<chapter> ...] [--video <id>] [--include-drafts] [--json]");
   expect(commandHelp("check").split("\n")[0]).toBe(usageLine("check"));
 });
 
