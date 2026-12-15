@@ -29,12 +29,12 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential python3-dev libcairo2-dev libpango1.0-dev pkg-config ffmpeg \
             texlive-latex-base texlive-latex-extra texlive-fonts-recommended texlive-science dvisvgm
-          # Manim CE and its packages at the versions of packages/aula-cli-src/manim/uv.lock.
-          UV_PROJECT_ENVIRONMENT=/tmp/aula-manim uv sync --frozen --project packages/aula-cli-src/manim
+          # Manim CE and its packages at the versions of packages/aula-cli/manim/uv.lock.
+          UV_PROJECT_ENVIRONMENT=/tmp/aula-manim uv sync --frozen --project packages/aula-cli/manim
       - name: Compare m to Manim CE
         # The test's own limit is 10 minutes (manim-parity.test.ts).
         timeout-minutes: 10
-        run: pnpm exec vitest run packages/aula-cli-src/test/manim-parity.test.ts
+        run: pnpm exec vitest run packages/aula-cli/test/manim-parity.test.ts
         env:
           AULA_MANIM_PARITY: "1"
           AULA_MANIM_PYTHON: /tmp/aula-manim/bin/python

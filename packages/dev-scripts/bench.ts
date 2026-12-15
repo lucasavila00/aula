@@ -22,23 +22,22 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 
-import { loadTex } from "../aula-core/src/run.ts";
-import { type Diagnostic, type Narration, renderDiagnostic } from "../aula-core/src/text.ts";
-import { plainFrames } from "../aula-app/src/crash.ts";
-import { declaredRoot, type FsCapability } from "../aula-video/src/node.ts";
-import { loadVideos, workspaceHost } from "../aula-video/src/workspace.ts";
-import { createAulaVoice } from "../aula-cli-src/src/aula-voice.ts";
-import { loadVideo } from "../aula-cli-src/src/video.ts";
-import { joinChapter, type ScriptCue } from "../aula-narration/src/index.ts";
-import { assetCache } from "../aula-narration/src/node.ts";
-import { recommendedVoice } from "@beff/aula-core";
+import { loadTex, type Diagnostic, type Narration, renderDiagnostic, type ScriptCue } from "aula-engine";
+import { plainFrames } from "../aula-player/src/crash.ts";
+import { declaredRoot } from "aula-project/node";
+import { type FsCapability, assetCache } from "aula-voice/node";
+import { loadVideos, workspaceHost } from "aula-project";
+import { createAulaVoice } from "../aula-cli/src/aula-voice.ts";
+import { loadVideo } from "../aula-cli/src/video.ts";
+import { joinChapter } from "aula-voice";
+import { recommendedVoice } from "@beff/aula";
 
 /** The error of diagnostics of the project's code: their text. */
 const failure = (diagnostics: readonly Diagnostic[]): Error =>
   new Error(diagnostics.map((d) => renderDiagnostic(d)).join("\n"));
 
 const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
-const CLI = path.join(root, "packages/aula-cli-src/src/cli.ts");
+const CLI = path.join(root, "packages/aula-cli/src/cli.ts");
 const out = path.join(root, ".cache/bench");
 const profiles = path.join(out, "profiles");
 const log = { out: console.log, write: (text: string) => process.stdout.write(text), err: console.error };

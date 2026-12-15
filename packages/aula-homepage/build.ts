@@ -4,8 +4,8 @@
 //
 // Nothing of the page is a committed copy (#1533). Each form is derived here from its one source,
 // and index.html holds a comment in the place of each:
-// - the favicon and the mark of the header, from aula's mark (`@beff/aula-core/mark.svg`, #1532);
-// - the colours, from the page tokens of the app (`@beff/aula-core/page-tokens`);
+// - the favicon and the mark of the header, from aula's mark (`aula-engine/mark.svg`, #1532);
+// - the colours, from the page tokens of the app (`aula-engine`);
 // - the pictures, from the real videos: the second argument is the folder where
 //   `aula preview projects/<lang> <posters>/<lang> <chapter> --video <video> --no-guides` wrote
 //   its stills. A picture is the still of one move of its chapter, by the number of the move in
@@ -15,8 +15,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFi
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { faviconLink, inlineMark } from "@beff/aula-core/mark";
-import { PAGE_STYLE_MEDIA } from "@beff/aula-core/page-tokens";
+import { faviconLink, inlineMark, PAGE_STYLE_MEDIA } from "aula-engine";
 
 /** The video that the pictures come from: the first video of each language. */
 const VIDEO = "from-request-to-video";
@@ -41,7 +40,7 @@ const base = process.env.INIT_CWD ?? process.cwd();
 const folder = resolve(base, out);
 const postersFolder = resolve(base, posters);
 
-const mark = readFileSync(fileURLToPath(import.meta.resolve("@beff/aula-core/mark.svg")), "utf8");
+const mark = readFileSync(fileURLToPath(import.meta.resolve("aula-engine/mark.svg")), "utf8");
 const page = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const forms: [place: string, form: string][] = [
   ["<!-- aula:favicon -->", faviconLink(mark)],

@@ -2,13 +2,11 @@
 // views made from it. A command names a chapter by its chapter id. The title card is the first
 // scene of the video. It is not a chapter and it has no chapter id.
 
-import { readChapter, type ResolvedVideo } from "@beff/aula-core";
-import { TITLE, type Host } from "@beff/aula-core/run";
-import { paragraphAt, type ChapterText } from "@beff/aula-core/text";
-import { Problems, wrongArgument } from "./diagnostics.ts";
+import { readChapter, type ResolvedVideo } from "@beff/aula";
+import { TITLE, type Host, paragraphAt, type ChapterText, Problems, wrongArgument } from "aula-engine";
 
 /** Rejects the CLI value `title`: the title card is not a chapter and has no chapter id. */
-export function rejectTitleChapter(name: string): void {
+function rejectTitleChapter(name: string): void {
   if (name !== TITLE) return;
   throw wrongArgument(
     "title is not a chapter: give a chapter id such as double-the-side",
@@ -33,18 +31,6 @@ export function chapterIndex(names: readonly string[], name: string): number {
 export function header(project: ResolvedVideo): string {
   const body = (project.storyboard ?? "").trim();
   return body === "" ? `# ${project.title}\n` : `# ${project.title}\n\n${body}\n`;
-}
-
-/** `file:line` of a place. */
-export function placeText(place: { file: string; line: number }): string {
-  return `${place.file}:${String(place.line)}`;
-}
-
-/** The text of chapter `index` (from 1). Throws Problems. */
-export function chapterText(project: ResolvedVideo, host: Host, index: number): ChapterText {
-  const result = readChapter(project, index, { host });
-  if (!result.ok || !result.value) throw new Problems(result.diagnostics);
-  return result.value;
 }
 
 /** The local cue (1 is the first paragraph) of the paragraph of chapter `name` that holds its line

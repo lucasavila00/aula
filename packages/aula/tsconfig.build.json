@@ -8,6 +8,6 @@
     "outDir": "dist-types",
     "rewriteRelativeImportExtensions": true
   },
-  "include": ["src/*.ts", "../aula-core/src/*.ts"],
+  "include": ["src/*.ts"],
   "exclude": ["node_modules", "dist"]
 }

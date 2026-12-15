@@ -2,8 +2,8 @@
 // finding: it does not change the result of the check. The author gives each word its reading
 // with `pronounce` or in the video lexicon, and then the word has no note.
 
-import { NARRATION_LANGUAGES, type NarrationLanguage, type NarrationLanguageInfo } from "@beff/aula-core";
-import { unclearWords, type ScriptCue, type UnclearKind, type UnclearWord } from "@beff/aula-core/text";
+import { NARRATION_LANGUAGES, type NarrationLanguage, type NarrationLanguageInfo } from "@beff/aula";
+import { unclearWords, type ScriptCue, type UnclearKind, type UnclearWord } from "aula-engine";
 
 /** One word of the narration whose reading is not clear. */
 export interface WordNote {
@@ -34,10 +34,7 @@ export type ScriptUnclear = readonly (readonly (readonly UnclearWord[])[])[];
 /** The unclear words of every cue in `script` for chapters `only` (all when null). One pass over
  * the script: the caller passes the result to `wordNotes` so the notes do not call `unclearWords`
  * again. */
-export function scriptUnclear(
-  script: readonly ScriptCue[][],
-  only: readonly number[] | null | undefined,
-): UnclearWord[][][] {
+function scriptUnclear(script: readonly ScriptCue[][], only: readonly number[] | null | undefined): UnclearWord[][][] {
   return script.map((cues, index) => {
     if (only != null && !only.includes(index)) return cues.map(() => []);
     return cues.map((cue) => unclearWords(cue.words));

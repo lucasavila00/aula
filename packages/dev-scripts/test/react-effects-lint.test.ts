@@ -19,9 +19,9 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 /** The files that the test lints, each in a place with its own setting of the rules. */
 const FILES = [
-  "packages/aula-app/src/pages/effects.tsx",
-  "packages/aula-core/src/effects.ts",
-  "packages/aula-cli-src/src/effects-task.ts",
+  "packages/aula-player/src/pages/effects.tsx",
+  "packages/aula/src/effects.ts",
+  "packages/aula-cli/src/effects-task.ts",
   "examples/example-kit/effects.ts",
   "fixtures/some-video/effects.ts",
   "projects/en/some-video/effects.ts",
@@ -29,7 +29,7 @@ const FILES = [
 ];
 
 /** The one file that may import an effect hook. */
-const DOM_EFFECTS = "packages/aula-app/src/pages/dom-effects.ts";
+const DOM_EFFECTS = "packages/aula-player/src/pages/dom-effects.ts";
 
 const SOURCE = `import { useEffect, useInsertionEffect, useLayoutEffect } from "react";
 import * as React from "react";

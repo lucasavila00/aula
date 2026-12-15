@@ -1,0 +1,419 @@
+// The build in its worker of the pool (build-task.ts starts it): the video build of
+// aula-video (`localVideos`) over the page's workspace and the narrator, with its state
+// posted to the page.
+//
+// `aula site` and `aula web` supply a prebuilt `WorkspaceBundle`: the build worker loads the
+// engine and runs the bundle. The browser never bundles code.
+//
+// The page gets a state after each change of the build, with only what changed: the animation of
+// a chapter goes to the page one time, and each audio of a chapter (the engine's mix) one time.
+// The samples of an audio and the bytes of a scene are copied and transferred, so the page does not
+// copy them on its thread.
+//
+// The article asks for the stills of its paragraphs (#1265), one chapter at a time: the build draws
+// that chapter of the videos of its last load on the estimated clock of its script (the clock of
+// the script before the narrator speaks), and gives the scene and the frame of each paragraph's
+// still. The render task paints them (render-task.ts). So the page has one engine.
+
+import { Capabilities } from "@beff/diy";
+import {
+  type Either,
+  initG2p,
+  loadEngine,
+  loadTex,
+  type MediaSource,
+  type Diagnostic,
+  estimateNarration,
+} from "aula-engine";
+import {
+  type ImportMap,
+  type WorkspaceBundle,
+  listedProjects,
+  type LocalVideo,
+  loadBuiltVideos,
+  localVideos,
+  type ModulesLike,
+  type NowCapability,
+  type WorkspaceCapability,
+  workspaceHost,
+} from "aula-project";
+import {
+  type BuildState,
+  type BuiltChapter,
+  type MusicCapability,
+  type MusicLike,
+  paragraphText,
+  type Pauses,
+  type VoiceCapability,
+} from "aula-site";
+import { effectiveVoice, type VoiceChoice } from "aula-voice";
+import { paragraphStillFrames, paragraphWindow } from "aula-video";
+
+import { plainFrames } from "../crash.ts";
+import { type NarratorWorkers, portNarrator } from "../narrator/port.ts";
+import {
+  type ChapterMessage,
+  type ChapterStills,
+  type FilesAnswer,
+  type FilesQuestion,
+  type FromBuild,
+  shown,
+  type ToBuild,
+} from "./protocol.ts";
+import type { SlideChapterBytes } from "../render/protocol.ts";
+
+/** A chapter's slides as the build worker draws them (#1262), in this worker only: its scene
+ * and its paragraphs' text scenes go straight to the render worker (`sendSlides`, #1324); the
+ * page gets only the metadata (`ChapterSlidesMeta` of protocol.ts). */
+interface DrawnSlides {
+  scene: Uint8Array<ArrayBuffer>;
+  cardFrame: number;
+  frames: number[];
+  windows: [number, number][];
+  alts: string[];
+  embeds: boolean[];
+  texts: (Uint8Array<ArrayBuffer> | null | undefined)[];
+}
+
+/** What the build task (build-task.ts) gives. */
+export interface BuildHostEnv {
+  /** Posts a message to the page. */
+  post(message: FromBuild, transfer: Transferable[]): void;
+  /** Sends a chapter's slides straight to the render worker (#1324), over the port between
+   * the two workers, with the scene and text buffers transferred. */
+  sendSlides(message: SlideChapterBytes, transfer: Transferable[]): void;
+  /** Loads the bundles as modules. */
+  modules: ModulesLike;
+  /** The URLs of the packages that the page provides (`@beff/aula`, `@beff/aula-method`). */
+  player: ImportMap;
+  /** The stems of the music beds: from the server (`aula web`) or the site's folder (`aula site`). */
+  music: MusicLike;
+  /** The port to the page's narrator (narrator/port.ts). */
+  narrator: MessagePort;
+  /** The player's setting of the voice. */
+  voices: VoiceChoice;
+  /** The workers of the page that speak the cues of each family of voices. */
+  workers: NarratorWorkers;
+  /** The time now, in milliseconds (`performance.now`): the build measures its requests with it. */
+  now: () => number;
+}
+
+/** The build over the page's workspace: give it each message of the page. */
+export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
+  /** The player's setting of the voice now: a `voices` message changes it, and the build loads
+   * again, so each video is resolved for the voice that speaks it (#1461). */
+  let voices = env.voices;
+  let asked = 0;
+  let trees = 0;
+  const answers = new Map<number, (answer: FilesAnswer) => void>();
+  const filesOf = (tree: number) => {
+    const ask = (question: FilesQuestion): Promise<FilesAnswer> => {
+      const id = asked++;
+      const { promise, resolve } = Promise.withResolvers<FilesAnswer>();
+      answers.set(id, resolve);
+      env.post({ kind: "files", id, tree, question }, []);
+      return promise;
+    };
+    return {
+      bundle: async (): Promise<Either<Diagnostic[], WorkspaceBundle> | null | undefined> => {
+        const answer = await ask({ kind: "bundle" });
+        if (answer.kind !== "bundle") throw new Error(`the page answered ${answer.kind} to a question of the bundle`);
+        return answer.result;
+      },
+      bytes: async (path: string): Promise<Uint8Array | null | undefined> => {
+        const answer = await ask({ kind: "bytes", path });
+        if (answer.kind !== "bytes")
+          throw new Error(`the page answered ${answer.kind} to a read of the bytes of ${path}`);
+        return answer.bytes;
+      },
+    };
+  };
+  /** The videos of the last load: the stills read them. */
+  let last: Promise<Either<Diagnostic[], LocalVideo[]>> | null | undefined = null;
+  const projects = (): Promise<Either<Diagnostic[], LocalVideo[]>> => {
+    last = load();
+    return last;
+  };
+  const load = async (): Promise<Either<Diagnostic[], LocalVideo[]>> => {
+    const files = filesOf(trees++);
+    // The clips of the `embed` items and the pictures of `m.Image`: the engine reads their headers
+    // at once, so the build reads the files first. Each load reads them again.
+    const clips = new Map<string, Uint8Array | null | undefined>();
+    const wanted = new Set<string>();
+    const media = (path: string): MediaSource | undefined | null => {
+      const found = clips.get(path);
+      if (found == null) wanted.add(path);
+      return found ? { size: found.length, read: () => found } : undefined;
+    };
+    // Fetch any prebuilt bundle in parallel with loading the engine WASM. Loading the engine
+    // before returning a Left guarantees `renderDiagnostic` in `shown` always has the engine ready.
+    const [prebuilt] = await Promise.all([
+      files.bundle(),
+      loadEngine().then(async () => {
+        await initG2p();
+        env.post({ kind: "stage", stage: "engine" }, []);
+      }),
+    ]);
+    // No files: no videos.
+    if (prebuilt == null) {
+      env.post({ kind: "stage", stage: "project" }, []);
+      return { _tag: "Right", right: [] };
+    }
+    if (prebuilt._tag === "Left") {
+      env.post({ kind: "stage", stage: "project" }, []);
+      return prebuilt;
+    }
+    const includeDrafts = prebuilt.right.includeDrafts === true;
+    const loaded = await loadBuiltVideos(
+      prebuilt.right,
+      workspaceHost(plainFrames, media),
+      env.modules,
+      env.player,
+      (recommended, language) => effectiveVoice(recommended, voices, language),
+    );
+    env.post({ kind: "stage", stage: "project" }, []);
+    if (loaded._tag === "Left") return loaded;
+    const listed = listedProjects(loaded.right.projects, { includeDrafts });
+    // A project reads its clips when it is built, not when the workspace is listed. The script
+    // comes first, so the first request to the narrator goes at once: `readScript` runs it, reads
+    // the clips that the `embed` items asked for, and runs it again only while a clip is missing.
+    // A chapter reads its pictures (`m.Image`: a move makes them) just before it is drawn
+    // (`readChapter` runs its moves with no clock). A path that was read is not asked for again.
+    // MathJax is loaded once before that sync chapter code (`loadTex`): a cold visit never
+    // downloads it (#626).
+    const read = async <T>(run: () => T): Promise<T> => {
+      for (;;) {
+        wanted.clear();
+        const result = run();
+        const missing = [...wanted].filter((path) => !clips.has(path));
+        if (missing.length === 0) return result;
+        await Promise.all(missing.map(async (path) => clips.set(path, await files.bytes(path))));
+      }
+    };
+    const right = listed.map((project) => {
+      const walked = new Set<number>();
+      return {
+        ...project,
+        readScript: async (pauses?: Pauses | null | undefined) => {
+          await loadTex();
+          return read(() => project.script(pauses));
+        },
+        readChapter: async (index: number): Promise<void> => {
+          if (walked.has(index)) return;
+          await loadTex();
+          await read(() => project.walk?.(index));
+          walked.add(index);
+        },
+      };
+    });
+    return { _tag: "Right", right };
+  };
+  /** The stills of chapter `chapter` of the video `name` (#1265), from the videos of the last load
+   * (or a load, before the first). */
+  const stills = async (name: string, chapter: number): Promise<ChapterStills | null | undefined> => {
+    const loaded = await (last ?? projects());
+    if (loaded._tag === "Left") return null;
+    const project = loaded.right.find((one) => one.id === name);
+    if (project == null) throw new Error(`the stills of the video ${name}, which the workspace does not have`);
+    const texts = project.texts();
+    if (texts._tag === "Left") return null;
+    const text = texts.right[chapter];
+    if (text == null || text.paragraphs.length === 0) return null;
+    const script = await (project.readScript?.() ?? project.script());
+    if (script._tag === "Left") return null;
+    await project.readChapter?.(chapter + 1);
+    const drawn = project.render(
+      chapter + 1,
+      estimateNarration(script.right.script[chapter + 1] ?? [], project.language),
+    );
+    if (drawn._tag === "Left") return null;
+    const { scene, narration, frames, moves } = drawn.right;
+    // A paragraph past the narrated ones (no `say` item) shows the still of the last narrated one.
+    const byCue = paragraphStillFrames(narration, text, frames, moves).map((still) => still.frame);
+    return {
+      scene,
+      frames: text.paragraphs.map((_, at) => byCue[Math.min(at, byCue.length - 1)] ?? 0),
+      alts: text.paragraphs.map((paragraph) => paragraph.moves.map((move) => move.note).join(" ")),
+    };
+  };
+  /** The slides of timeline chapter `chapter` of the video `name` (#1262), from the videos of
+   * the last load: like the stills, and for each paragraph its window, whether it has an
+   * `embed`, and its text scene (the engine shapes its words, centred for the band). The title card
+   * (chapter 0) has only its card frame, at 60 % of its frames, as its still. */
+  const slides = async (name: string, chapter: number): Promise<DrawnSlides | null | undefined> => {
+    const loaded = await (last ?? projects());
+    if (loaded._tag === "Left") return null;
+    const project = loaded.right.find((one) => one.id === name);
+    if (project == null) throw new Error(`the slides of the video ${name}, which the workspace does not have`);
+    const script = await (project.readScript?.() ?? project.script());
+    if (script._tag === "Left") return null;
+    await project.readChapter?.(chapter);
+    const drawn = project.render(chapter, estimateNarration(script.right.script[chapter] ?? [], project.language));
+    if (drawn._tag === "Left") return null;
+    const { scene, narration, frames, moves } = drawn.right;
+    const cardFrame = (end: number): number => Math.min(Math.max(Math.floor(0.6 * end), 0), Math.max(frames - 1, 0));
+    if (chapter === 0) {
+      return { scene, cardFrame: cardFrame(frames), frames: [], windows: [], alts: [], embeds: [], texts: [] };
+    }
+    const texts = project.texts();
+    if (texts._tag === "Left") return null;
+    const text = texts.right[chapter - 1];
+    if (text == null) return null;
+    const byCue = paragraphStillFrames(narration, text, frames, moves).map((still) => still.frame);
+    const headingEnd = narration.cues[0]?.endFrame ?? 0;
+    return {
+      scene,
+      cardFrame: cardFrame(headingEnd),
+      frames: text.paragraphs.map((_, at) => byCue[Math.min(at, byCue.length - 1)] ?? 0),
+      windows: text.paragraphs.map((_, at) => paragraphWindow(narration, text, at + 1, frames, moves)),
+      alts: text.paragraphs.map((paragraph) => paragraph.moves.map((move) => move.note).join(" ")),
+      embeds: text.paragraphs.map((paragraph) => paragraph.embeds.length > 0),
+      texts: text.paragraphs.map((paragraph) => {
+        const made = project.slideText?.(paragraphText(paragraph));
+        return made == null ? null : new Uint8Array(made);
+      }),
+    };
+  };
+  const built = localVideos(
+    Capabilities.create<MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
+      music: env.music,
+      now: env.now,
+      voice: portNarrator(env.narrator, env.workers),
+      workspace: { projects },
+    }),
+  );
+
+  /** The chapters that the page has of the current watch. */
+  let sent: (BuiltChapter | undefined | null)[] = [];
+  const post = (watch: number, { chapters, ...state }: BuildState): void => {
+    const changed: [number, ChapterMessage | undefined | null][] = [];
+    const transfer: Transferable[] = [];
+    chapters.forEach((chapter, index) => {
+      const old = sent[index];
+      if (chapter === old) return;
+      if (!chapter) {
+        changed.push([index, undefined]);
+        return;
+      }
+      const { scene, sound, ...rest } = chapter;
+      // A chapter with only a new audio has the same scene.
+      let bytes: ChapterMessage["scene"] = null;
+      if (!old || scene !== old.scene) {
+        bytes = scene.slice();
+        transfer.push(bytes.buffer);
+      }
+      let samples: ChapterMessage["sound"] = undefined;
+      if (sound && old && sound === old.sound) samples = "kept";
+      else if (sound) {
+        samples = sound.slice();
+        transfer.push(samples.buffer);
+      }
+      changed.push([index, { ...rest, scene: bytes, sound: samples }]);
+    });
+    sent = chapters;
+    // `state` is already without `chapters` (destructured above). Omit `warnings` too: the page
+    // does not show them; `aula check` and `aula preview` print them.
+    const texts = {
+      building: state.building,
+      place: state.place,
+      timeline: state.timeline,
+      duration: state.duration,
+      errors: shown(state.errors),
+      stems: state.stems,
+      voice: state.voice,
+      speed: state.speed,
+      theme: state.theme,
+      speeches: state.speeches,
+      texts: state.texts,
+      paragraphs: state.paragraphs,
+    };
+    env.post({ kind: "state", watch, state: texts, count: chapters.length, chapters: changed }, transfer);
+  };
+
+  return (message) => {
+    switch (message.kind) {
+      case "list":
+        void built.build.list().then((videos) => {
+          const listed = videos._tag === "Left" ? { _tag: "Left" as const, left: shown(videos.left) } : videos;
+          env.post({ kind: "listed", id: message.id, videos: listed }, []);
+        });
+        return;
+      case "watch":
+        sent = [];
+        built.build.watch(message.name, {
+          changed: (state) => {
+            post(message.watch, state);
+          },
+        });
+        return;
+      case "seek":
+        built.build.seek(message.name, message.place);
+        return;
+      case "playing":
+        built.build.playing(message.playing);
+        return;
+      case "refresh":
+        built.refresh(message.place);
+        return;
+      case "voices":
+        voices = message.voices;
+        built.refresh(message.place);
+        return;
+      case "rate":
+        built.rate(message.rate);
+        return;
+      case "speed":
+        built.speed(message.speed);
+        return;
+      case "tune":
+        built.tune(message.tuning, message.place);
+        return;
+      case "stills":
+        void stills(message.name, message.chapter).then((found) => {
+          env.post({ kind: "stilled", id: message.id, stills: found }, found == null ? [] : [found.scene.buffer]);
+        });
+        return;
+      case "slides":
+        void slides(message.name, message.chapter).then((found) => {
+          if (found == null) {
+            env.post({ kind: "slided", id: message.id, slides: null }, []);
+            return;
+          }
+          // The bytes go straight to the render worker first (#1324), under the page's key;
+          // the page then gets only what it shows. Each paragraph's text scene is named from
+          // the chapter key and its place, the same name in both messages.
+          const textKey = (paragraph: number): string => `${message.key}#${String(paragraph)}`;
+          const texts = found.texts.flatMap((text, paragraph) =>
+            text == null ? [] : [{ textKey: textKey(paragraph), text }],
+          );
+          env.sendSlides({ kind: "chapter", key: message.key, scene: found.scene, texts }, [
+            found.scene.buffer,
+            ...texts.map((text) => text.text.buffer),
+          ]);
+          env.post(
+            {
+              kind: "slided",
+              id: message.id,
+              slides: {
+                key: message.key,
+                cardFrame: found.cardFrame,
+                frames: found.frames,
+                windows: found.windows,
+                alts: found.alts,
+                embeds: found.embeds,
+                textKeys: found.texts.map((text, paragraph) => (text == null ? null : textKey(paragraph))),
+              },
+            },
+            [],
+          );
+        });
+        return;
+      case "files": {
+        const answer = answers.get(message.id);
+        answers.delete(message.id);
+        answer?.(message.answer);
+        return;
+      }
+    }
+  };
+}

@@ -9,10 +9,10 @@
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
-    "@beff/aula-narration": "workspace:*",
+    "aula-voice": "workspace:*",
     "@beff/client": "^1.0.1",
     "@beff/diy": "^0.0.36",
-    "@beff/aula-core": "workspace:*"
+    "aula-engine": "workspace:*"
   },
   "devDependencies": {
     "onnxruntime-web": "^1.31.1"

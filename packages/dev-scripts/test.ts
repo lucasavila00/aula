@@ -10,7 +10,7 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { cargoEnv } from "../aula-core/scripts/cargo-env.ts";
+import { cargoEnv } from "../aula-engine/scripts/cargo-env.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 // `cargo test --workspace` runs every crate's parallel suite and aula-bench's serial

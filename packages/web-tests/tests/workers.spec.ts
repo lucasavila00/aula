@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { SITE_WEIGHTS } from "../hosts.ts";
-import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
+import { AULA_VOICE_WEIGHTS } from "aula-voice";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { profileContext } from "../profile.ts";

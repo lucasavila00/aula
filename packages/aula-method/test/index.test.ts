@@ -12,12 +12,11 @@ import {
   type OpenMove,
   type TimelineItem,
   type Rule,
-} from "@beff/aula-core";
-import { v8Frames } from "@beff/aula-core/run";
-import { estimateNarration, narrationScript } from "@beff/aula-core/text";
+} from "@beff/aula";
+import { v8Frames, estimateNarration, narrationScript } from "aula-engine";
 
 import { method, paragraph, rules } from "../src/index.ts";
-import { resolvedVideo } from "@beff/aula-core/test-inputs";
+import { resolvedVideo } from "./test-inputs.ts";
 
 const theme: m.ThemePart = {
   ruleSet: rules,

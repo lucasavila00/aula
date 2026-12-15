@@ -19,23 +19,23 @@ import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { narrationScript, type ScriptCue } from "@beff/aula-core/text";
+import { narrationScript, type ScriptCue } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { narrateScript, type NarratedChapter } from "../../aula-narration/src/index.ts";
-import { aulaVoice, type FsCapability, timeEachCue } from "../../aula-narration/src/node.ts";
+import { narrateScript, type NarratedChapter } from "aula-voice";
+import { aulaVoice, type FsCapability, timeEachCue } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
-import { host, loadVideo } from "../../aula-video/src/node.ts";
-import type { Pool, PoolCapability } from "../../aula-video/src/pool.ts";
-import { pooledNarrators } from "../../aula-cli-src/src/aula-voice.ts";
+import { host, loadVideo } from "aula-project/node";
+import type { Pool, PoolCapability } from "aula-project";
+import { pooledNarrators } from "../../aula-cli/src/aula-voice.ts";
 import type {
   CueTimesCapability,
   FreeMemoryCapability,
   LogCapability,
   ThreadCapability,
   TimerCapability,
-} from "../../aula-cli-src/src/capabilities.ts";
-import { nodePool, POOL_WORKER } from "../../aula-cli-src/src/pool-node.ts";
+} from "../../aula-cli/src/capabilities.ts";
+import { nodePool, POOL_WORKER } from "../../aula-cli/src/pool-node.ts";
 import { ASSETS, TEST_DOWNLOAD } from "../assets.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));

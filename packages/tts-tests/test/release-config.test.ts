@@ -9,8 +9,8 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
-import { AULA_VOICE_FILES, AULA_VOICE_RELEASE } from "@beff/aula-narration";
-import { type FsCapability, pinnedFiles } from "@beff/aula-narration/node";
+import { AULA_VOICE_FILES, AULA_VOICE_RELEASE } from "aula-voice";
+import { type FsCapability, pinnedFiles } from "aula-voice/node";
 import { expect, test } from "vitest";
 
 import { TEST_DOWNLOAD } from "../../dev-scripts/assets.ts";

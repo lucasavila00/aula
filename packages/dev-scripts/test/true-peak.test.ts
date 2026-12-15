@@ -11,19 +11,19 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { renderChapter } from "@beff/aula-core";
-import { loadEngine } from "@beff/aula-core/run";
-import { narrationScript } from "@beff/aula-core/text";
+import { renderChapter } from "@beff/aula";
+import { loadEngine, narrationScript } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { joinChapter, loadMusicBed, pickBed, type Speech } from "../../aula-narration/src/index.ts";
-import { aulaVoice, type FsCapability, musicStems } from "../../aula-narration/src/node.ts";
+import { joinChapter, type Speech } from "aula-voice";
+import { loadMusicBed, pickBed, MUSIC_MIX } from "aula-music";
+import { aulaVoice, type FsCapability } from "aula-voice/node";
+import { musicStems } from "aula-music/node";
 import { TEST_DOWNLOAD } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { exportAudio } from "../../aula-video/src/export.ts";
-import { host, loadVideo } from "../../aula-video/src/node.ts";
+import { host, loadVideo } from "aula-project/node";
 import { loudness, truePeak } from "../loudness.ts";
-import { MUSIC_MIX } from "../../aula-narration/src/music.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PROJECT = path.join(ROOT, "fixtures/pages/a-long-music-video");

@@ -13,14 +13,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { renderChapter } from "@beff/aula-core";
-import { initG2p, loadEngine, loadTex } from "@beff/aula-core/run";
-import { loadSampler, sceneInfo } from "@beff/aula-core/sampler";
-import { estimateNarration, narrationScript } from "@beff/aula-core/text";
+import { renderChapter } from "@beff/aula";
+import { initG2p, loadEngine, loadTex, loadSampler, sceneInfo, estimateNarration, narrationScript } from "aula-engine";
 
-import type { FsCapability } from "../aula-narration/src/node.ts";
+import type { FsCapability } from "aula-voice/node";
 import { texts } from "../aula-video/src/chapters.ts";
-import { host, loadVideo } from "../aula-video/src/node.ts";
+import { host, loadVideo } from "aula-project/node";
 
 /** The frames that both sides sample of a scene of `frames` frames: about 40, and the last. */
 function sampledFrames(frames: number): number[] {

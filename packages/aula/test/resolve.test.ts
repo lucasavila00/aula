@@ -1,0 +1,18 @@
+// A video is derived from what its author wrote and the inputs of the run (#1461): each input,
+// changed alone, changes the resolved video.
+import { expect, test } from "vitest";
+
+import { AulaVideo, resolveVideo, say } from "../src/index.ts";
+import { EN } from "./test-inputs.ts";
+
+test("each input changes the resolved video", () => {
+  const video = AulaVideo({ id: "v", title: say`V`, music: false, chapters: [] });
+  const base = resolveVideo(video, EN);
+  expect(resolveVideo(video, { ...EN, rootTheme: { picture: { ink: "#123456" } } }).theme.picture.ink).toBe("#123456");
+  expect(base.theme.picture.ink).not.toBe("#123456");
+  expect(resolveVideo(video, { ...EN, language: "pt-BR" }).language).toBe("pt-BR");
+  expect(resolveVideo(video, { ...EN, voice: () => "phonon/maeve" }).theme.narration.narrator).toBe("phonon/maeve");
+  expect(base.theme.narration.narrator).toBe("aula/aula");
+  expect(resolveVideo(video, { ...EN, notice: "Draft" }).theme.picture.notice).toBe("Draft");
+  expect(base.theme.picture.notice).toBe(false);
+});

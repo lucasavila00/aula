@@ -17,7 +17,7 @@ use crate::chapter::Chapter;
 use crate::text::Place;
 
 /// The height in pixels of the frames of `aula export` (`VIDEO` in
-/// `packages/aula-cli-src/src/media.ts`): the size of a picture in the export plans for it.
+/// `packages/aula-cli/src/media.ts`): the size of a picture in the export plans for it.
 pub const EXPORT_HEIGHT: u32 = 720;
 
 /// A text narrower than this (in scene units) is an empty text: it is not a fact.

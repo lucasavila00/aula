@@ -192,7 +192,7 @@ jobs:
           key: playwright-transform-${{ hashFiles('packages/web-tests/**/*.ts', 'pnpm-lock.yaml') }}
           restore-keys: playwright-transform-
       # The 4 static sites of the tests, built at the same time (packages/web-tests/build-sites.ts).
-      # The setup built the page (the prepare script of aula-web-pages), so this job does not run
+      # The setup built the page (the prepare script of aula-player), so this job does not run
       # `pnpm test:web`, which builds it again.
       - run: pnpm --filter web-tests sites
         timeout-minutes: 2

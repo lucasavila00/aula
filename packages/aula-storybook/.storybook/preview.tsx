@@ -1,14 +1,14 @@
 // What every story has: the page of the app. The head of the app's page has the page tokens
-// (`PAGE_STYLE`) and the splash's style inline, then the app's stylesheet (aula-app/vite.ts); a
+// (`PAGE_STYLE`) and the splash's style inline, then the app's stylesheet (aula-player/vite.ts); a
 // story gets the same three, in the same order. The toolbar's mode is the `data-mode` of the
 // root, as the app's inline script and its settings set it (light or dark). The viewports are the
 // widths that the app is checked at: a phone of 360px and a desktop.
 import type { Preview } from "@storybook/react-vite";
 
-import { PAGE_STYLE } from "@beff/aula-core/page-tokens";
-import { SPLASH_STYLE } from "../../aula-app/src/splash/markup.ts";
+import { PAGE_STYLE } from "aula-engine";
+import { SPLASH_STYLE } from "../../aula-player/src/splash/markup.ts";
 // oxlint-disable-next-line import/no-unassigned-import -- the stylesheet is imported for its effect
-import "../../aula-app/src/app.css";
+import "../../aula-player/src/app.css";
 
 for (const [id, css] of [
   ["aula-page-style", PAGE_STYLE],

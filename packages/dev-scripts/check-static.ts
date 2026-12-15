@@ -12,8 +12,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 
-import { cargoEnv } from "../aula-core/scripts/cargo-env.ts";
-import { COMPONENT_OUTPUTS } from "../aula-core/scripts/components.ts";
+import { cargoEnv } from "../aula-engine/scripts/cargo-env.ts";
+import { COMPONENT_OUTPUTS } from "../aula-engine/scripts/components.ts";
 
 type Command = { command: string; args: string[]; cwd: string; env?: Record<string, string> | null | undefined };
 type Check = { name: string; fix: string; commands: Command[]; components?: true | null | undefined };

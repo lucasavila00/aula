@@ -7,10 +7,9 @@
     "declaration": true,
     "skipLibCheck": true,
     "paths": {
-      "@beff/aula-core": ["../aula-core/dist/index.d.ts"],
-      "@beff/aula-core/*": ["../aula-core/dist/*.d.ts"]
+      "aula-engine": ["../aula-engine/dist/index.d.ts"]
     }
   },
-  "files": ["src/index.ts", "src/vite.ts"],
-  "include": ["../aula-core/dist/**/*.d.ts"]
+  "files": ["src/index.ts", "src/node.ts"],
+  "include": ["../aula-engine/dist/**/*.d.ts"]
 }

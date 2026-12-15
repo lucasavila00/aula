@@ -14,7 +14,7 @@
 - Tests live in the package's `test/` folder, mirroring `src/` (`src/render/x.ts` is tested by `test/render/x.test.ts`), never in `src/`. Fixtures and fakes that only tests use live in `test/` too.
 - A value that must be closed (a folder, a bundler, a mixer) has `[Symbol.dispose]` or `[Symbol.asyncDispose]`. Close it with `using` or `await using`, not with `try` / `finally`: an error then also closes it. In a test, make a temporary folder with `fs.mkdtempDisposable`.
 - Beff validates data that aula did not write (JSON files, OPFS, HTTP from other servers). Data that aula writes in the same run is read as its type.
-- Keep inference imports lazy (`packages/aula-narration/src/node.ts`).
+- Keep inference imports lazy (`packages/aula-voice/src/node.ts`).
 - Hard-wire good defaults. Do not add settings, flags or version fields unless something must vary.
 
 ## Videos and fixtures

@@ -1,13 +1,14 @@
 {
   "include": [
     "packages/aula/**/*.ts",
-    "packages/aula-bundle/**/*.ts",
-    "packages/aula-cli-src/**/*.ts",
-    "packages/aula-narration/**/*.ts",
+    "packages/aula-project/**/*.ts",
+    "packages/aula-cli/**/*.ts",
+    "packages/aula-voice/**/*.ts",
     "packages/aula-video/**/*.ts",
-    "packages/aula-app/**/*.ts",
-    "packages/web-tests/**/*.ts",
-    "packages/aula-web-pages/**/*.ts"
+    "packages/aula-music/**/*.ts",
+    "packages/aula-site/**/*.ts",
+    "packages/aula-player/**/*.ts",
+    "packages/web-tests/**/*.ts"
   ],
   "ignore": [
     "**/node_modules/**",

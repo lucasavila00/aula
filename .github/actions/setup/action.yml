@@ -17,12 +17,12 @@ runs:
       with:
         node-version: "24"
         cache: pnpm
-    # The folders and the key of the components cache come from packages/aula-core/scripts/components.ts,
+    # The folders and the key of the components cache come from packages/aula-engine/scripts/components.ts,
     # the list that the engine build writes to: the cache cannot keep a folder that the build does
     # not write.
     - id: components-cache
       shell: bash
-      run: node packages/aula-core/scripts/components-cache.ts
+      run: node packages/aula-engine/scripts/components-cache.ts
     - id: components
       uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
@@ -31,11 +31,11 @@ runs:
     - if: inputs.rust == 'true' || steps.components.outputs.cache-hit != 'true'
       uses: ./.github/actions/rust
     # The same as `pnpm install`, but the engine build runs only without cached components. The
-    # prepare script of @beff/aula-core is the engine build, so the last line skips it. Then the
+    # prepare script of aula-engine is the engine build, so the last line skips it. Then the
     # components must be in their folders: a wrong path fails the job.
     - shell: bash
       run: |
         pnpm install --frozen-lockfile --ignore-scripts
         if [ "${{ steps.components.outputs.cache-hit }}" != "true" ]; then pnpm build:engine; fi
-        pnpm -r --filter '!@beff/aula' --filter '!@beff/aula-core' run prepare
-        node packages/aula-core/scripts/components-cache.ts --check
+        pnpm -r --filter '!@beff/aula' --filter '!aula-engine' run prepare
+        node packages/aula-engine/scripts/components-cache.ts --check

@@ -54,7 +54,7 @@ function weightRequests(page: Page): string[] {
 const FETCHES = "aula-test-weight-fetches";
 
 /** Counts the calls of `fetch` for the weight file in each load of `page`, and gives the count.
- * The page asks the network for the file only with `fetch` (src/narrator/early.ts of aula-app). A
+ * The page asks the network for the file only with `fetch` (src/narrator/early.ts of aula-player). A
  * test with the isolation worker cannot count the requests with `page.on("request")`: in WebKit,
  * once the worker controls the page, Playwright sometimes gives no request event for the file, also
  * when the page fetches it (#973). `sessionStorage` keeps the count over the second load, in the

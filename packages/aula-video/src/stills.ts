@@ -1,15 +1,15 @@
 // Review stills: one at each move (named by its chapter line), at the frames that the engine
 // gives.
 
-import { FPS } from "@beff/aula-core/run";
 import {
+  FPS,
   paragraphFrames,
   type ChapterText,
   type Embed,
   type Location,
   type Narration,
   type PlayedEmbed,
-} from "@beff/aula-core/text";
+} from "aula-engine";
 
 /** One review still. */
 export interface Still {
@@ -28,7 +28,7 @@ export interface Still {
 }
 
 /** The length of a clip of `frames` frames, as the script and the timeline print it. */
-export const clipLength = (frames: number): string => `${(frames / FPS).toFixed(1)} s`;
+const clipLength = (frames: number): string => `${(frames / FPS).toFixed(1)} s`;
 
 /** The stills of a chapter with narration `narration`, text `text` (null for the title card)
  * and `frames` frames of its scene. `starts` is the frame where each move started in the drawing

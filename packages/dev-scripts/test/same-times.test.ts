@@ -24,10 +24,10 @@ import {
   spanishPhonemizer,
   speakAulaVoice,
   timingOf,
-} from "../../aula-narration/src/index.ts";
-import { words as wordsOf } from "../../aula-core/src/text.ts";
-import { aulaVoiceModel } from "../../aula-narration/src/aula-voice-tts.ts";
-import { aulaVoice, type FsCapability } from "../../aula-narration/src/node.ts";
+  aulaVoiceModel,
+} from "aula-voice";
+import { words as wordsOf } from "aula-engine";
+import { aulaVoice, type FsCapability } from "aula-voice/node";
 import { ASSETS, TEST_DOWNLOAD } from "../assets.ts";
 
 /** Texts as the script has them: a title, a heading, and paragraphs with
@@ -54,7 +54,7 @@ const weights = path.join(ASSETS, AULA_VOICE_WEIGHTS.sha256, AULA_VOICE_WEIGHTS.
  * with `¿`), for the language cases below. The full pass of word times is the English one: the
  * equality of the CLI and browser clocks is generic machinery, and the forms of each language's
  * rules (numbers, amounts, file names) are pinned as tokens in `portuguese.test.ts` and
- * `spanish.test.ts` of aula-narration, with no model run. */
+ * `spanish.test.ts` of aula-voice, with no model run. */
 
 test("aula-voice gives the same word times in the CLI and in the browser", { timeout: 600_000 }, async () => {
   const cli = aulaVoice(capabilities, options, "en");

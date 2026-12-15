@@ -6,9 +6,11 @@
 // predicted clock (`predictedClock`, #1362, #1384): aula-voice's duration predictor alone, whatever
 // the voice of the run. No sound is made and no other voice runs.
 
-import { DEFAULT_VOICE, renderChapter, type AulaChapter, type ResolvedVideo, type Voice } from "@beff/aula-core";
-import { chapterNames, type Host, isError } from "@beff/aula-core/run";
+import { DEFAULT_VOICE, renderChapter, type AulaChapter, type ResolvedVideo, type Voice } from "@beff/aula";
 import {
+  chapterNames,
+  type Host,
+  isError,
   timeline as engineTimeline,
   videoPace,
   type ChapterText,
@@ -18,14 +20,14 @@ import {
   type ScriptCue,
   type TimelineEntry as EngineItem,
   type Diagnostic,
-} from "@beff/aula-core/text";
-import type { Narrators } from "@beff/aula-narration";
+} from "aula-engine";
+import type { Narrators } from "aula-voice";
 import { paragraphCue } from "./chapters.ts";
 import { checkTimed, type Clocked, clockPredicted, narrationAt, type Pause } from "./check.ts";
 import { chapterTargets, targetChapters } from "./preview.ts";
 
 import { providerNotes, type ScriptUnclear, type WordNote, wordNotes } from "./notes.ts";
-import { projectNarrator } from "./voice.ts";
+import { projectNarrator } from "aula-voice";
 
 /** One item of the timeline of a chapter: a paragraph, a `say`, a move (`show`, or `open` when it
  * has no function) or an `embed`, with the findings and the unclear words that it owns. */

@@ -47,7 +47,7 @@ mkdirSync(methodFolder, { recursive: true });
 execFileSync("tar", ["-xzf", methodTgz, "-C", methodFolder]);
 cpSync(join(methodFolder, "package"), join(modules, "@beff/aula-method"), { recursive: true });
 const mathjax = realpathSync(
-  dirname(createRequire(join(ROOT, "packages/aula-core/package.json")).resolve("mathjax-full/package.json")),
+  dirname(createRequire(join(ROOT, "packages/aula-engine/package.json")).resolve("mathjax-full/package.json")),
 );
 symlinkSync(mathjax, join(modules, "mathjax-full"));
 const noModules = (from: string): boolean => !from.includes("node_modules");

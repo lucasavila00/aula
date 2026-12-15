@@ -16,23 +16,23 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
-import { initG2p } from "@beff/aula-core/run";
-import { LEAD_MARGIN, TRAIL_MARGIN } from "@beff/aula-core/text";
+import { initG2p, LEAD_MARGIN, TRAIL_MARGIN } from "aula-engine";
 import { expect, test } from "vitest";
 
 import {
   type AulaVoiceModel,
   joinChapter,
-  type ScriptCue,
   speakAulaVoice,
   VOICES,
   withWaits,
-} from "../../aula-narration/src/index.ts";
-import { phonemize } from "../../aula-narration/src/narrator.ts";
-import { aulaVoiceModel } from "../../aula-narration/src/aula-voice-tts.ts";
-import { type FsCapability, narratorParts, narrators } from "../../aula-narration/src/node.ts";
-import { soundSpan } from "../../aula-narration/src/pace.ts";
-import { phononLanguage, phononModel } from "../../aula-narration/src/phonon.ts";
+  phonemize,
+  aulaVoiceModel,
+  soundSpan,
+  phononLanguage,
+  phononModel,
+} from "aula-voice";
+import type { ScriptCue } from "aula-engine";
+import { type FsCapability, narratorParts, narrators } from "aula-voice/node";
 import { TEST_DOWNLOAD, PHONON_TEST_VOICE } from "../assets.ts";
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });

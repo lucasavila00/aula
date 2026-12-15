@@ -1,0 +1,100 @@
+// The temporary folders of the commands: an error that stops a command removes its folder.
+import { existsSync } from "node:fs";
+import * as fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
+import { Capabilities } from "@beff/diy";
+import { expect, test } from "vitest";
+
+import type {
+  ClockCapability,
+  EnvCapability,
+  LogCapability,
+  NarratorCapability,
+  RenderCapability,
+} from "../src/capabilities.ts";
+import type { FsCapability } from "aula-voice/node";
+import { stillClock } from "./fixtures/clock.ts";
+import { silentLog, testFs } from "./fixtures/capabilities.ts";
+import { preview } from "../src/commands.ts";
+import { theme } from "./fixtures/errors/theme.ts";
+import { tempFolder } from "../src/temp.ts";
+import { resolveRootProjects } from "../src/workspace-load.ts";
+import { oneNarrator } from "aula-voice";
+import { resolvedVideo } from "./test-inputs.ts";
+
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+
+test("an error in the scope of a temporary folder removes the folder", async () => {
+  await using parent = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-"));
+  const capabilities = Capabilities.create<FsCapability>({ fs: testFs });
+  let made = "";
+  const fail = async (): Promise<void> => {
+    await using work = await tempFolder(capabilities, path.join(parent.path, "work-"));
+    made = work.path;
+    await fs.writeFile(path.join(work.path, "a.txt"), "a");
+    throw new Error("stopped");
+  };
+  await expect(fail()).rejects.toThrow("stopped");
+  expect(made).not.toBe("");
+  expect(existsSync(made)).toBe(false);
+});
+
+test("a preview that a render error stops removes its work folder", async () => {
+  await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-preview-"));
+  await using out = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-out-"));
+  const chapter = AulaChapter({
+    id: "square",
+    heading: say`Square`,
+    metaphor: "a square",
+    camera: "off",
+    timeline: () => [paragraph({}, {}), say`A square appears.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))],
+  });
+  const project = resolvedVideo(AulaVideo({ id: "temp", music: false, title: say`Temp`, theme, chapters: [chapter] }));
+  const capabilities = Capabilities.create<
+    ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability
+  >({
+    clock: stillClock,
+    env: { variables: {}, temp: temp.path, parallelism: 1 },
+    fs: testFs,
+    log: silentLog,
+    narrator: oneNarrator({
+      speak: () => Promise.reject(new Error("preview does not speak")),
+      time: () => Promise.reject(new Error("preview does not time the sound")),
+      tryTime: () => Promise.reject(new Error("preview does not time the sound")),
+      predict: async (_capabilities, words) => ({
+        _tag: "Right" as const,
+        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
+      }),
+    }),
+    render: {
+      pictures: () => Promise.reject(new Error("the renderer stopped")),
+      clip: () => Promise.resolve(),
+    },
+  });
+  await expect(preview(capabilities, ROOT, project, out.path, [], false)).rejects.toThrow("the renderer stopped");
+  expect(await fs.readdir(temp.path)).toEqual([]);
+});
+
+test("a project that does not load removes the folder of its loader", async () => {
+  await using root = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-root-"));
+  await fs.writeFile(path.join(root.path, "index.ts"), 'throw new Error("the project stopped");\n');
+  const removed: string[] = [];
+  const capabilities = Capabilities.create<FsCapability | LogCapability>({
+    fs: {
+      ...testFs,
+      rm: (folder, options) => {
+        removed.push(String(folder));
+        return fs.rm(folder, options);
+      },
+    },
+    log: silentLog,
+  });
+  await expect(resolveRootProjects(capabilities, root.path, false)).rejects.toThrow("the project stopped");
+  const loader = removed.filter((folder) => path.basename(folder).startsWith("aula-workspace-"));
+  expect(loader).toHaveLength(1);
+  expect(loader.filter((folder) => existsSync(folder))).toEqual([]);
+});

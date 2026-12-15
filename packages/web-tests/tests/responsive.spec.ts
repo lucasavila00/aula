@@ -9,7 +9,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // the layout of a real browser is here (ADR 05): the four layouts at their sizes, the controls over
 // the picture, the place of the settings menu and of the voice dialog, and the safe areas. The rules
 // of the controls (when they show, the taps, the keys, the tabs, the orientation lock) have tests
-// with no browser (src/ui/ of aula-app). One test for each viewport, on one page load, with a step
+// with no browser (src/ui/ of aula-player). One test for each viewport, on one page load, with a step
 // for each check (#1035). The video does not play: a paused player always shows its controls.
 // - 390 × 844, the narrow layout, with touch; then turned to 844 × 390, the short layout;
 // - 768 × 1024, the medium layout (a tablet), with touch;

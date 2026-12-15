@@ -18,14 +18,14 @@ import { Capabilities } from "@beff/diy";
 import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
-import { narrationScript, phonemize, type ScriptCue, words } from "../../aula-core/src/text.ts";
-import { plainFrames } from "../../aula-app/src/crash.ts";
+import { narrationScript, phonemize, type ScriptCue, words } from "aula-engine";
+import { plainFrames } from "../../aula-player/src/crash.ts";
 import { checkProject } from "../../aula-video/src/check.ts";
 import { wordNotes } from "../../aula-video/src/notes.ts";
-import { loadVideos, workspaceHost } from "../../aula-video/src/workspace.ts";
-import type { FsCapability } from "../../aula-video/src/node.ts";
-import { host, loadVideo } from "../../aula-cli-src/src/video.ts";
-import { recommendedVoice } from "@beff/aula-core";
+import { loadVideos, workspaceHost } from "aula-project";
+import type { FsCapability } from "aula-voice/node";
+import { host, loadVideo } from "../../aula-cli/src/video.ts";
+import { recommendedVoice } from "@beff/aula";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
 const FIXTURE = "fixtures/video-lexicon";

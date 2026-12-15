@@ -11,8 +11,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./vitest": "./src/vitest.ts",
-    "./vite": "./src/vite.ts"
+    "./node": "./src/node.ts"
   },
   "files": [
     "dist",
@@ -26,13 +25,9 @@
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
       },
-      "./vitest": {
-        "types": "./dist/vitest.d.ts",
-        "default": "./dist/vitest.js"
-      },
-      "./vite": {
-        "types": "./dist/vite.d.ts",
-        "default": "./dist/vite.js"
+      "./node": {
+        "types": "./dist/node.d.ts",
+        "default": "./dist/node.js"
       }
     }
   },
@@ -46,10 +41,10 @@
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "devDependencies": {
-    "@beff/aula-core": "workspace:*",
     "rolldown": "^1.4.0",
     "typescript": "5.9.3",
-    "dts-bundle-generator": "^9.5.1"
+    "dts-bundle-generator": "^9.5.1",
+    "aula-engine": "workspace:*"
   },
   "dependencies": {
     "mathjax-full": "3.2.2"

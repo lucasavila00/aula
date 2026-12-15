@@ -5,9 +5,8 @@
 // it serves them from its own `aula-assets/`. Both fill the asset cache with the product's
 // download, and the page loads each file with its own code.
 
-import { assetPath, SITE_ASSETS } from "../aula-narration/src/assets.ts";
-import { AULA_VOICE_HOST, AULA_VOICE_WEIGHTS } from "../aula-narration/src/aula-voice.ts";
-import { MUSIC_HOST } from "../aula-narration/src/music.ts";
+import { assetPath, SITE_ASSETS, AULA_VOICE_HOST, AULA_VOICE_WEIGHTS } from "aula-voice";
+import { MUSIC_HOST } from "aula-music";
 
 /** The end of the path of aula-voice's weight file on a site or on `aula web`:
  * `aula-assets/<sha256>/aula-voice.avw`. */

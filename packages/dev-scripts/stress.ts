@@ -13,8 +13,8 @@ import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { engineMemoryBytes, initG2p, loadEngine, loadTex } from "@beff/aula-core/run";
-import { render } from "../aula-cli-src/src/generated/aula-render.js";
+import { engineMemoryBytes, initG2p, loadEngine, loadTex } from "aula-engine";
+import { render } from "../aula-cli/src/generated/aula-render.js";
 import { type Built, CASES, type StressCase, baseline, caseNamed, draw } from "./stress-cases.ts";
 import {
   BUDGET,

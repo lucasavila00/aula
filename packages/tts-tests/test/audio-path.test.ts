@@ -13,7 +13,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
-import { music } from "@beff/aula-core/run";
+import { music } from "aula-engine";
 import {
   AULA_VOICE_RELEASE,
   batchesOf,
@@ -22,8 +22,8 @@ import {
   MAX_TOKENS,
   speakAulaVoice,
   tokenize,
-} from "@beff/aula-narration";
-import { aulaVoiceWeightFile, type FsCapability, pinnedFiles } from "@beff/aula-narration/node";
+} from "aula-voice";
+import { aulaVoiceWeightFile, type FsCapability, pinnedFiles } from "aula-voice/node";
 import * as ort from "onnxruntime-web";
 import { expect, test } from "vitest";
 

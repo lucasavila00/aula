@@ -1,11 +1,11 @@
 // Packs @beff/aula, @beff/aula-cli and @beff/aula-method (or reuses AULA_TGZ / CLI_TGZ /
 // METHOD_TGZ), installs them in a temp project, and checks:
-// - the packed @beff/aula (package.json, JS and .d.ts) has no `@beff/aula-core`
+// - the packed @beff/aula (package.json, JS and .d.ts) has no `aula-engine`
 // - `tsc` passes on a chapter that uses the authoring API and imports a picture, and the import
 //   of each extension that aula loads is an `Asset` (#1127)
 // - `await loadEngine()` then `m.Rectangle(...)` works from the packed package
-// - `import("@beff/aula/vitest")` then `m.Rectangle(...)` works (same engine singleton)
-// - the plugin `aulaFiles()` of `@beff/aula/vite` makes the module of an imported file: its
+// - `await loadEngine()` of `@beff/aula` then `m.Rectangle(...)` works (same engine singleton)
+// - the plugin `aulaFiles()` of `@beff/aula/node` makes the module of an imported file: its
 //   default export is an Asset (#1127)
 // - `npx aula tokens .` reads a text with the lexicon of the video (a test of a reading), and
 //   `npx aula tokens` without it
@@ -19,7 +19,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { ASSET_EXTENSIONS } from "../aula-core/src/asset.ts";
+import { ASSET_EXTENSIONS } from "aula-engine";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 using tempFolder = mkdtempDisposableSync(join(tmpdir(), "aula-consumer-"));
@@ -39,7 +39,7 @@ const cliTgz = process.env.CLI_TGZ ?? join(temp, "aula-cli.tgz");
 const methodTgz = process.env.METHOD_TGZ ?? join(temp, "aula-method.tgz");
 if (process.env.AULA_TGZ == null || process.env.CLI_TGZ == null) {
   run("pnpm", ["--filter", "@beff/aula", "build"], ROOT);
-  run("pnpm", ["--filter", "aula-cli-src", "build"], ROOT);
+  run("pnpm", ["--filter", "@beff/aula-cli", "build"], ROOT);
   run("pnpm", ["pack", "--out", aulaTgz], join(ROOT, "packages/aula"));
   run("pnpm", ["pack", "--out", cliTgz], join(ROOT, "packages/aula-cli"));
 }
@@ -54,11 +54,11 @@ execFileSync("tar", ["-xzf", aulaTgz, "-C", extracted]);
 const packedRoot = join(extracted, "package");
 const leak = spawnSync(
   "grep",
-  ["-R", "-l", "--include=*.js", "--include=*.d.ts", "--include=*.json", "@beff/aula-core", packedRoot],
+  ["-R", "-l", "--include=*.js", "--include=*.d.ts", "--include=*.json", "aula-engine", packedRoot],
   { encoding: "utf8", maxBuffer: 2 * 1024 * 1024 },
 );
 if (leak.status === 0 && (leak.stdout ?? "").trim() !== "") {
-  throw new Error(`packed files still name @beff/aula-core:\n${leak.stdout}`);
+  throw new Error(`packed files still name aula-engine:\n${leak.stdout}`);
 }
 if (leak.status !== 0 && leak.status !== 1) {
   process.stderr.write((leak.stdout ?? "") + (leak.stderr ?? ""));
@@ -142,7 +142,7 @@ writeFileSync(
   join(install, "file-types.ts"),
   [
     'import type { Asset } from "@beff/aula";',
-    'import { aulaFiles } from "@beff/aula/vite";',
+    'import { aulaFiles } from "@beff/aula/node";',
     'export const plugin: { name: string; enforce?: "pre" | "post" } = aulaFiles();',
     ...ASSET_EXTENSIONS.map((extension, i) => `import file${String(i)} from "./missing/file.${extension}";`),
     `export const files: Asset[] = [${ASSET_EXTENSIONS.map((_, i) => `file${String(i)}`).join(", ")}];`,
@@ -163,7 +163,7 @@ process.exit(1);
 );
 writeFileSync(
   join(install, "assert-vite-plugin.mjs"),
-  `import { aulaFiles } from "@beff/aula/vite";
+  `import { aulaFiles } from "@beff/aula/node";
 const source = aulaFiles().load("/kit/brand/logo.svg");
 const made = (await import("data:text/javascript," + encodeURIComponent(source))).default;
 if (made.file !== "/kit/brand/logo.svg" || made[Symbol.for("aula.asset")] !== true) {
@@ -174,11 +174,11 @@ process.exit(1);
 );
 writeFileSync(
   join(install, "assert-vitest-setup.mjs"),
-  `import "@beff/aula/vitest";
-import { m } from "@beff/aula";
+  `import { loadEngine, m } from "@beff/aula";
+await loadEngine();
 const box = m.Rectangle({ width: 1.0, height: 1.0 });
 if (typeof box.width !== "number") {
-console.error("m.Rectangle after @beff/aula/vitest did not give a Mobject");
+console.error("m.Rectangle after loadEngine() did not give a Mobject");
 process.exit(1);
 }
 `,

@@ -1,0 +1,55 @@
+// The lines of a download (aula-voice.ts): one `Downloading …` line, and no retry (#1530). A
+// failed download is the error that names the file and its URL. The fake fetch answers at once:
+// no network.
+import { createHash } from "node:crypto";
+import * as fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
+import { Capabilities } from "@beff/diy";
+import type { StemFile } from "aula-music";
+import { expect, test } from "vitest";
+
+import type { LogCapability } from "../src/capabilities.ts";
+import type { FsCapability } from "aula-voice/node";
+import { collectingLog, testFs } from "./fixtures/capabilities.ts";
+import { musicStemBytes } from "../src/aula-voice.ts";
+
+const BYTES = new TextEncoder().encode("the bytes of a stem");
+const FILE: StemFile = {
+  path: "pulse-0.wav",
+  bytes: BYTES.length,
+  sha256: createHash("sha256").update(BYTES).digest("hex"),
+};
+const URL_OF_FILE = `https://aula.lucasavila.com/aula-ost/stems/${FILE.sha256}/pulse-0.wav`;
+
+test("an HTTP 404 logs the start line, asks once, and fails with the file and its URL", async () => {
+  await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-log-"));
+  const errLines: string[] = [];
+  const capabilities = Capabilities.create<FsCapability | LogCapability>({
+    fs: testFs,
+    log: collectingLog([], errLines),
+  });
+  let calls = 0;
+  const fetch = (): Promise<Response> => {
+    calls++;
+    return Promise.resolve(new Response("not here", { status: 404 }));
+  };
+  await expect(musicStemBytes(capabilities, fetch, cacheFolder.path)([FILE])).rejects.toThrow(
+    `cannot download pulse-0.wav from ${URL_OF_FILE}: HTTP 404`,
+  );
+  expect(calls).toBe(1);
+  expect(errLines).toEqual(["Downloading pulse-0.wav of aula-ost"]);
+});
+
+test("a download that succeeds logs only the start line", async () => {
+  await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-log-"));
+  const errLines: string[] = [];
+  const capabilities = Capabilities.create<FsCapability | LogCapability>({
+    fs: testFs,
+    log: collectingLog([], errLines),
+  });
+  const fetch = (): Promise<Response> => Promise.resolve(new Response(BYTES));
+  expect(await musicStemBytes(capabilities, fetch, cacheFolder.path)([FILE])).toEqual([BYTES]);
+  expect(errLines).toEqual(["Downloading pulse-0.wav of aula-ost"]);
+});

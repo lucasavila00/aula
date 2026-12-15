@@ -1,4 +1,4 @@
-// The sites that the web tests serve, each made by `aula site` (packages/aula-cli-src/src/site.ts)
+// The sites that the web tests serve, each made by `aula site` (packages/aula-cli/src/site.ts)
 // into a folder of this package, which Git ignores.
 import { fileURLToPath } from "node:url";
 
@@ -18,7 +18,7 @@ export const BASE_SITE = here("site/base");
 export const BASE_PATH = "/videos/";
 
 /** A project with a music bed, with the files of aula's hosts in the site: `aula site
- * packages/aula-cli-src/test/fixtures/offline-site --copy-assets` (#958). */
+ * packages/aula-cli/test/fixtures/offline-site --copy-assets` (#958). */
 export const OFFLINE_SITE = here("site/offline");
 
 /** The site of the fixtures served with no isolation headers, as a static host serves it

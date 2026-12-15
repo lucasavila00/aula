@@ -13,7 +13,7 @@ The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `aul
 
 A wrong chapter name gives a message that lists the chapter names that you can use. Messages name files by their paths from the working directory.
 
-The CLI reads the arguments of each command from one table in the code (`packages/aula-cli-src/src/args.ts`), so each argument error has one form, with the hint ``run `aula <command> --help` ``:
+The CLI reads the arguments of each command from one table in the code (`packages/aula-cli/src/args.ts`), so each argument error has one form, with the hint ``run `aula <command> --help` ``:
 
 | Error | Example |
 | --- | --- |
@@ -296,7 +296,7 @@ For the video, the numbers are the sums of the chapters, and the longest stretch
 
 ## tokens
 
-`tokens` gives Kokoro v1.0's token ids of texts: the British English phonemes of misaki's G2P (in the engine, with eSpeak NG for the words that its dictionaries do not have, and with aula's [pronunciation lexicon](./narration.md#pronunciation)), batches of at most 510 phonemes, and Kokoro's token table (`packages/aula-narration/src/tokens.ts`). It runs no model. It is for training data that must match the narration of the aula-voice narrator ([aula-voice](https://github.com/lucasavila00/aula-voice), [#434](https://github.com/lucasavila00/aula/issues/434)). Kokoro is not a narrator of aula, but its token table stays: the aula-voice narrator uses it. The token table is in the code (`packages/aula-narration/src/vocab.ts`), so the command downloads nothing.
+`tokens` gives Kokoro v1.0's token ids of texts: the British English phonemes of misaki's G2P (in the engine, with eSpeak NG for the words that its dictionaries do not have, and with aula's [pronunciation lexicon](./narration.md#pronunciation)), batches of at most 510 phonemes, and Kokoro's token table (`packages/aula-voice/src/tokens.ts`). It runs no model. It is for training data that must match the narration of the aula-voice narrator ([aula-voice](https://github.com/lucasavila00/aula-voice), [#434](https://github.com/lucasavila00/aula/issues/434)). Kokoro is not a narrator of aula, but its token table stays: the aula-voice narrator uses it. The token table is in the code (`packages/aula-voice/src/vocab.ts`), so the command downloads nothing.
 
 It reads JSON lines on stdin and writes one JSON line on stdout for each:
 
@@ -352,7 +352,7 @@ The diagnostic:
 
 ```text
 error[before-first-paragraph]: say: called before the first paragraph()
- --> packages/aula-cli-src/test/fixtures/errors/say-first.ts:6:23
+ --> packages/aula-cli/test/fixtures/errors/say-first.ts:6:23
   |
 6 |   timeline: () => [say`Words before the paragraph.`],
   |                       ^

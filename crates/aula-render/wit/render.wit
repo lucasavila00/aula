@@ -1,4 +1,4 @@
-// The renderer of aula as a WebAssembly component. The CLI (packages/aula-cli-src/src/render-task.ts)
+// The renderer of aula as a WebAssembly component. The CLI (packages/aula-cli/src/render-task.ts)
 // reads the scene files of the engine and writes the PNG files that it returns, or sends the raw
 // frames of a video to ffmpeg.
 package aula:render;

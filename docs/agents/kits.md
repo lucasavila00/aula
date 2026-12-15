@@ -508,24 +508,31 @@ aula calls the card after the header of each chapter, and on the title card, onl
 
 ## Tests
 
-Kit tests use [Vitest](https://vitest.dev). Point Vitest at `@beff/aula/vitest` so the engine is loaded once before any test constructs a Mobject (`m.Rectangle`, a kit component, …), and give it the plugin `aulaFiles()` of `@beff/aula/vite` so an imported file (`import logo from "./brand/logo.svg"`) is an `Asset`, as in `aula check`:
+Kit tests use [Vitest](https://vitest.dev). Give Vitest a setup file that loads the engine once before any test constructs a Mobject (`m.Rectangle`, a kit component, …), and the plugin `aulaFiles()` of `@beff/aula/node` so an imported file (`import logo from "./brand/logo.svg"`) is an `Asset`, as in `aula check`:
+
+```ts
+// test/setup.ts
+import { loadEngine } from "@beff/aula";
+
+await loadEngine();
+```
 
 ```ts
 // vitest.config.ts
-import { aulaFiles } from "@beff/aula/vite";
+import { aulaFiles } from "@beff/aula/node";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [aulaFiles()],
   test: {
-    setupFiles: ["@beff/aula/vitest"],
+    setupFiles: ["./test/setup.ts"],
   },
 });
 ```
 
 ### Why a setup file
 
-An import of `@beff/aula` does no async work: chapters and kits stay sync. The Rust WebAssembly engine loads with `loadEngine()`, once per process. Mobject constructors (`m.Rectangle`, …) call into that engine synchronously, so they cannot await the load themselves. The engine has no teardown (it is a process singleton), so there is no `await using` handle to close. A Vitest setup file is the place that awaits the load. `@beff/aula/vitest` is that file. For a custom setup, call `await loadEngine()` from `@beff/aula` yourself.
+An import of `@beff/aula` does no async work: chapters and kits stay sync. The Rust WebAssembly engine loads with `loadEngine()`, once per process. Mobject constructors (`m.Rectangle`, …) call into that engine synchronously, so they cannot await the load themselves. The engine has no teardown (it is a process singleton), so there is no `await using` handle to close. A Vitest setup file is the place that awaits the load.
 
 A component needs no chapter:
 
@@ -557,7 +564,7 @@ test("a sheet follows its recap panel", () => {
 });
 ```
 
-To test a rule, run `aula check --json` on a small fixture video in the kit. That is the same command that CI runs: it prints `errors`, `warnings` and `findings` (the diagnostics, with `file:line` and a stable `code`). Drawing a chapter runs only the hooks of the clock (`timedMove`, `timedChapter`), on purpose: a render must not depend on the picture rules. Assert on `code`, never on `message`: the text of a message can change in any release. A kit gives each of its own findings a `code`. Those tests do not need `@beff/aula/vitest`: the CLI loads the engine.
+To test a rule, run `aula check --json` on a small fixture video in the kit. That is the same command that CI runs: it prints `errors`, `warnings` and `findings` (the diagnostics, with `file:line` and a stable `code`). Drawing a chapter runs only the hooks of the clock (`timedMove`, `timedChapter`), on purpose: a render must not depend on the picture rules. Assert on `code`, never on `message`: the text of a message can change in any release. A kit gives each of its own findings a `code`. Those tests do not need the setup file: the CLI loads the engine.
 
 ```ts
 import { execFileSync } from "node:child_process";

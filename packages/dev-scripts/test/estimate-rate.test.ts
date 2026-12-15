@@ -1,13 +1,13 @@
 // The engine's estimate of a narration (`estimateNarration`) speaks a fixed number of characters a
 // second, with the set pause between two sentences. The web app shows it as the length of a
-// chapter only before the narrator loads (packages/aula-video/src/videos.ts), so it must stay
+// chapter only before the narrator loads (packages/aula-project/src/videos.ts), so it must stay
 // near the narrator's real clock. The narrator changes with each release of aula-voice, and this
 // test checks the rate again on each run: it times each paragraph of
 // `fixtures/bank-funding-and-solvency` (the fixture written as a real video's paragraphs are) with
 // the pinned narrator (`time`, the clock of the cue), and fails when the estimate of all the
 // paragraphs is more than 2 % from the narrator's clock. The full pass is English: the estimate's formula is
 // generic, and the rate of each other language (pt-BR, es-419) is pinned as a constant in
-// `estimate.test.ts` of aula-cli-src, with no model run. When it fails, set `CHARS_PER_SECOND`
+// `estimate.test.ts` of @beff/aula-cli, with no model run. When it fails, set `CHARS_PER_SECOND`
 // (crates/aula-video/src/narration.rs) to the rate of the sound that it prints: the characters
 // over the seconds of the clock without the pauses between sentences and without the two margins of
 // each cue (`LEAD_MARGIN` and `TRAIL_MARGIN`). The estimate has no margins: it is compared with
@@ -22,13 +22,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { estimateNarration, LEAD_MARGIN, narrationScript, TRAIL_MARGIN } from "@beff/aula-core/text";
+import { estimateNarration, LEAD_MARGIN, narrationScript, TRAIL_MARGIN } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { aulaVoice, type FsCapability } from "../../aula-narration/src/node.ts";
+import { aulaVoice, type FsCapability } from "aula-voice/node";
 import { TEST_DOWNLOAD } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
-import { host, loadVideo } from "../../aula-video/src/node.ts";
+import { host, loadVideo } from "aula-project/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -81,6 +81,6 @@ test(
     expect(Math.abs(estimated / (measured - margins) - 1)).toBeLessThanOrEqual(0.02);
     // The pt-BR rate (`PT_CHARS_PER_SECOND`, #1429) and the es-419 rate
     // (`ES_CHARS_PER_SECOND`, #1418) are constants of the estimate's branch per language: they
-    // are pinned in `estimate.test.ts` of aula-cli-src, with no model run.
+    // are pinned in `estimate.test.ts` of @beff/aula-cli, with no model run.
   },
 );

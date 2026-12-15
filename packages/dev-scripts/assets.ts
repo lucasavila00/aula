@@ -6,7 +6,7 @@
 
 import os from "node:os";
 
-import { assetCache, type AulaVoiceOptions } from "../aula-narration/src/node.ts";
+import { assetCache, type AulaVoiceOptions } from "aula-voice/node";
 
 /** aula's asset cache: the CLI and the tests keep the pinned files here. */
 export const ASSETS = assetCache(process.env, os.homedir());

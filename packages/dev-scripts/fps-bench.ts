@@ -1,7 +1,7 @@
 // `pnpm bench:fps [<folder>...]`: what the frame rate of the engine costs, on the built engine
 // (default: the fixture videos `fixtures/bank-funding-and-solvency`, `fixtures/image-scene` and
 // `fixtures/two-columns`). The rate is the one in the built engine (`FPS` in
-// crates/aula-engine/src/chapter.rs and packages/aula-core/src/run.ts). To measure another rate, change
+// crates/aula-engine/src/chapter.rs and packages/aula-engine/src/run.ts). To measure another rate, change
 // both, run `pnpm build:engine`, and run this command again. It measures:
 // - in Node, for each project: the size of the scene of each chapter (raw and gzip), its keys and
 //   its holds, and the time of `renderChapter` for every chapter (the median of 3 passes). The
@@ -27,15 +27,13 @@ import { gzipSync } from "node:zlib";
 
 import { chromium } from "@playwright/test";
 
-import { loadTex } from "../aula-core/src/run.ts";
-import { sceneLayers } from "../aula-core/src/sampler.ts";
-import { type Diagnostic, type Narration, renderDiagnostic } from "../aula-core/src/text.ts";
-import { plainFrames } from "../aula-app/src/crash.ts";
-import { loadVideos, workspaceHost } from "../aula-video/src/workspace.ts";
-import { createAulaVoice } from "../aula-cli-src/src/aula-voice.ts";
-import { joinChapter } from "../aula-narration/src/index.ts";
-import { assetCache } from "../aula-narration/src/node.ts";
-import { recommendedVoice } from "@beff/aula-core";
+import { loadTex, sceneLayers, type Diagnostic, type Narration, renderDiagnostic } from "aula-engine";
+import { plainFrames } from "../aula-player/src/crash.ts";
+import { loadVideos, workspaceHost } from "aula-project";
+import { createAulaVoice } from "../aula-cli/src/aula-voice.ts";
+import { joinChapter } from "aula-voice";
+import { assetCache } from "aula-voice/node";
+import { recommendedVoice } from "@beff/aula";
 
 const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
 const out = path.join(root, ".cache/fps-bench");
@@ -358,7 +356,7 @@ log.out("== Pages build and `aula site`");
 const site = path.join(out, "site");
 await fs.rm(site, { recursive: true, force: true });
 for (const args of [
-  ["--filter", "aula-web-pages", "build"],
+  ["--filter", "aula-player", "build"],
   ["aula", "site", ...folders.map((f) => path.dirname(f)).filter((f, i, all) => all.indexOf(f) === i), site],
 ]) {
   const run = spawnSync("pnpm", args, { cwd: root, stdio: ["ignore", "ignore", "inherit"] });

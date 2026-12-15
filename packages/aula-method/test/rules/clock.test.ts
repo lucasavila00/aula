@@ -16,12 +16,12 @@ import {
   type TimelineItem,
   type TimedChapter,
   type TimedParagraph,
-} from "@beff/aula-core";
-import { chapterNarration, narrationScript, type ScriptCue } from "@beff/aula-core/text";
+} from "@beff/aula";
+import { chapterNarration, narrationScript, type ScriptCue } from "aula-engine";
 
 import { rules } from "../../src/rules/index.ts";
 import { fastChapter, heldPictureSpeech, longParagraph } from "../../src/rules/clock.ts";
-import { resolvedVideo } from "@beff/aula-core/test-inputs";
+import { resolvedVideo } from "../test-inputs.ts";
 
 const theme: m.ThemePart = {
   ruleSet: rules,

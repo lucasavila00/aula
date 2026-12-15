@@ -11,14 +11,14 @@ import { fileURLToPath } from "node:url";
 import { BASE_PATH, BASE_SITE, FIXTURES_SITE, OFFLINE_SITE, PAGES_SITE } from "./sites.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const CLI = fileURLToPath(new URL("../aula-cli-src/src/cli.ts", import.meta.url));
+const CLI = fileURLToPath(new URL("../@beff/aula-cli/src/cli.ts", import.meta.url));
 
 /** The arguments of `aula site` for each site. */
 const BUILDS: readonly (readonly string[])[] = [
   ["fixtures/pages", PAGES_SITE, "--copy-assets"],
   ["fixtures", FIXTURES_SITE, "--copy-assets"],
   ["fixtures/series", BASE_SITE, "--base", BASE_PATH, "--copy-assets"],
-  ["packages/aula-cli-src/test/fixtures/offline-site", OFFLINE_SITE, "--copy-assets"],
+  ["packages/aula-cli/test/fixtures/offline-site", OFFLINE_SITE, "--copy-assets"],
 ];
 
 /** Runs `aula site <args>`; resolves to null when it succeeds, else to the reason. */

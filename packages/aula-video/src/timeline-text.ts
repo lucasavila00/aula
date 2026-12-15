@@ -1,8 +1,7 @@
 // The text of the model of a video (`VideoTimeline`): `aula timeline`, and the lists of findings
 // and notes and the count line of `aula check`. Pure functions: the callers print.
 
-import { renderDiagnostic, type Location, type Pace, type PaceStretch, type Diagnostic } from "@beff/aula-core/text";
-import { asErrors } from "./diagnostics.ts";
+import { renderDiagnostic, type Location, type Pace, type PaceStretch, type Diagnostic, asErrors } from "aula-engine";
 
 import { noteLine, notesLine, type WordNote } from "./notes.ts";
 import type { ChapterTimeline, ChapterItem, VideoTimeline } from "./video-timeline.ts";
@@ -159,7 +158,7 @@ function stretchText(stretch: PaceStretch | undefined | null): string {
 }
 
 /** The pace report of a chapter or of the video, as `aula timeline` prints it. */
-export function formatPace(pace: Pace | null | undefined): string {
+function formatPace(pace: Pace | null | undefined): string {
   if (pace == null) return "Pace: none (the narrator did not count the words)\n";
   const p = pace.longestParagraph;
   const lines = [

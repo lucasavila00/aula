@@ -64,7 +64,7 @@
 // `aula/no-re-export` (#1468, ported from q's `no-re-export`): a module that re-exports what
 // another module defines hides where a name comes from, and gives one name two import paths.
 // Only a package's public entry may re-export: the files named by the `exports` of its
-// `package.json`, and `packages/aula-core/src/manim.ts`, the module of the `m` namespace
+// `package.json`, and `packages/aula/src/manim.ts`, the module of the `m` namespace
 // (`@beff/aula`'s `m`). The rule derives the entries from each `package.json` at lint time
 // (a test may pass fake manifests as the `manifests` option instead); no list is hand-kept.
 // Everywhere else a re-export is reported: `export … from`, `export * from`, re-exporting an
@@ -260,30 +260,30 @@ const NO_REACT_PROP_DEFAULT =
   "Avoid default values in React component props. Make callers pass the prop explicitly instead.";
 
 /** The files whose parameters keep their defaults, paths from the workspace root: the `m`
- * surface rooted in `packages/aula-core/src/manim.ts` (the Manim CE API, written as Manim
+ * surface rooted in `packages/aula/src/manim.ts` (the Manim CE API, written as Manim
  * writes it), including `engine.ts` with the restored public defaults (`paragraph`,
  * `alignOnBorder`). The rule does not check a listed file at all -- not even its private
  * helpers (the accepted tradeoff of an explicit list, instead of deriving the surface). */
 const PUBLIC_DEFAULT_FILES: readonly string[] = [
-  "packages/aula-core/src/animations.ts",
-  "packages/aula-core/src/braces.ts",
-  "packages/aula-core/src/card.ts",
-  "packages/aula-core/src/colors-palette.ts",
-  "packages/aula-core/src/colors.ts",
-  "packages/aula-core/src/engine.ts",
-  "packages/aula-core/src/geometry.ts",
-  "packages/aula-core/src/graph.ts",
-  "packages/aula-core/src/graphing.ts",
-  "packages/aula-core/src/logo.ts",
-  "packages/aula-core/src/manim.ts",
-  "packages/aula-core/src/mobjects.ts",
-  "packages/aula-core/src/pointcloud.ts",
-  "packages/aula-core/src/rates.ts",
-  "packages/aula-core/src/tables.ts",
-  "packages/aula-core/src/text-layouts.ts",
-  "packages/aula-core/src/theme.ts",
-  "packages/aula-core/src/utils.ts",
-  "packages/aula-core/src/vector-field.ts",
+  "packages/aula/src/animations.ts",
+  "packages/aula/src/braces.ts",
+  "packages/aula/src/card.ts",
+  "packages/aula/src/colors-palette.ts",
+  "packages/aula/src/colors.ts",
+  "packages/aula/src/engine.ts",
+  "packages/aula/src/geometry.ts",
+  "packages/aula/src/graph.ts",
+  "packages/aula/src/graphing.ts",
+  "packages/aula/src/logo.ts",
+  "packages/aula/src/manim.ts",
+  "packages/aula/src/mobjects.ts",
+  "packages/aula/src/pointcloud.ts",
+  "packages/aula/src/rates.ts",
+  "packages/aula/src/tables.ts",
+  "packages/aula/src/text-layouts.ts",
+  "packages/aula/src/theme.ts",
+  "packages/aula/src/utils.ts",
+  "packages/aula/src/vector-field.ts",
 ];
 
 /** True when `value` is a node-shaped object (a pattern's `value` is a node, a literal's is not). */
@@ -304,7 +304,7 @@ const BARREL =
   "Do not create barrel files. Import from the source module directly instead of forwarding through an index file.";
 
 /** The module of the `m` namespace (`@beff/aula`'s `m`), always a public entry (#1468). */
-const MANIM_ENTRY = "packages/aula-core/src/manim.ts";
+const MANIM_ENTRY = "packages/aula/src/manim.ts";
 
 /** Every string target of an `exports` field: a plain target, an array of targets, a subpath
  * map and conditional targets (`{ ".": { "types": …, "import": … } }`) all flatten to their
