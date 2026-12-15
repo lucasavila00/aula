@@ -26,7 +26,7 @@ const DIST = join(PACKAGE, "dist");
 const AULA = join(PACKAGE, "../aula/src");
 
 rmSync(DIST, { recursive: true, force: true });
-await esbuild.build({
+const { metafile } = await esbuild.build({
   absWorkingDir: PACKAGE,
   entryPoints: [
     "src/cli.ts",
@@ -47,6 +47,7 @@ await esbuild.build({
   target: "node24",
   external: ["esbuild-wasm", "phonon-tts"],
   logLevel: "warning",
+  metafile: true,
 });
 await esbuild.stop();
 
@@ -66,12 +67,36 @@ const ROOT = join(PACKAGE, "../..");
 const LICENSES: Record<string, string> = {
   "aula-voice-g2p-NOTICE.txt": "crates/aula-voice-g2p/NOTICE",
   "espeak-ng-COPYING.txt": "crates/aula-voice-g2p/espeak/COPYING",
+  "skia-pathops-NOTICE.txt": "crates/aula-mobject/NOTICE-skia",
   "fonts-OFL-NunitoSans.txt": "crates/aula-mobject/fonts/OFL.txt",
   "fonts-OFL-JetBrainsMono.txt": "crates/aula-mobject/fonts/OFL-JetBrainsMono.txt",
   "fonts-OFL-NotoSans.txt": "crates/aula-mobject/fonts/OFL-NotoSans.txt",
 };
 for (const [name, from] of Object.entries(LICENSES)) {
   cpSync(join(ROOT, from), join(DIST, "licenses", name));
+}
+// The license file of each package that the bundle inlines (#1603): the file in the package's
+// folder, and its name in dist/licenses/ (packages with the same text share one file). The
+// bundle's inputs (the metafile) give the packages: one with no row here stops the build.
+// @beff/client and @beff/diy are by aula's author, as aula is.
+const OWN = new Set(["@beff/client", "@beff/diy"]);
+const PACKAGE_LICENSES: Record<string, { file: string; as: string }> = {
+  "mathjax-full": { file: "LICENSE", as: "mathjax-LICENSE.txt" },
+  mhchemparser: { file: "LICENSE.txt", as: "mhchemparser-LICENSE.txt" },
+  "@jridgewell/resolve-uri": { file: "LICENSE", as: "jridgewell-resolve-uri-LICENSE.txt" },
+  "@jridgewell/sourcemap-codec": { file: "LICENSE", as: "jridgewell-sourcemap-codec-trace-mapping-LICENSE.txt" },
+  "@jridgewell/trace-mapping": { file: "LICENSE", as: "jridgewell-sourcemap-codec-trace-mapping-LICENSE.txt" },
+};
+const inlined = new Map<string, string>();
+for (const input of Object.keys(metafile.inputs)) {
+  const match = /^(.*\/node_modules\/)((?:@[^/]+\/)?[^/]+)\//.exec(input);
+  if (match?.[1] != null && match[2] != null) inlined.set(match[2], join(PACKAGE, match[1], match[2]));
+}
+for (const [name, folder] of inlined) {
+  if (OWN.has(name)) continue;
+  const license = PACKAGE_LICENSES[name];
+  if (license == null) throw new Error(`the bundle inlines ${name}, which has no row in PACKAGE_LICENSES of bundle.ts`);
+  cpSync(join(folder, license.file), join(DIST, "licenses", license.as));
 }
 
 // Engine wasm / G2P for the public entries and the inlined core (load.ts URLs next to the chunk).
@@ -81,24 +106,17 @@ for (const name of readdirSync(ENGINE_GENERATED)) {
   if (/\.(wasm|bin)$/.test(name)) cpSync(join(ENGINE_GENERATED, name), join(DIST, "src/generated", name));
 }
 
-// Each file one time: the page reads the engine's files from src/generated/, and the files of the
-// dependencies (the wasm of phonon-tts) from the installed dependency. A file of a dependency is
-// shared only when the dependency exports it (each file, when it has no `exports`), so that the
-// CLI resolves it by its specifier.
+// Each file one time: the page reads the engine's files from src/generated/, the notices from
+// licenses/, and the files of the dependencies (the wasm and the notices of phonon-tts) from the
+// installed dependency, next to its package.json.
 const DEPENDENCIES: Record<string, string> = {};
-const json = (file: string): unknown => JSON.parse(readFileSync(file, "utf8"));
-const runtime: unknown = Reflect.get(Object(json(join(PACKAGE, "package.json"))), "dependencies");
+const runtime: unknown = Reflect.get(
+  Object(JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8"))),
+  "dependencies",
+);
 for (const name of Object.keys(Object(runtime))) {
-  const manifest = fileURLToPath(import.meta.resolve(`${name}/package.json`));
-  const folder = dirname(manifest);
-  const exports: unknown = Reflect.get(Object(json(manifest)), "exports");
-  const specifiers =
-    exports == null
-      ? files(folder).map((file) => `${name}/${relative(folder, file).split(sep).join("/")}`)
-      : Object.keys(Object(exports))
-          .filter((key) => key.startsWith("./") && !key.includes("*"))
-          .map((key) => `${name}/${key.slice(2)}`);
-  for (const specifier of specifiers) DEPENDENCIES[specifier] = fileURLToPath(import.meta.resolve(specifier));
+  const folder = dirname(fileURLToPath(import.meta.resolve(`${name}/package.json`)));
+  for (const file of files(folder)) DEPENDENCIES[`${name}/${relative(folder, file).split(sep).join("/")}`] = file;
 }
 shareCopies(DIST, DEPENDENCIES);
 

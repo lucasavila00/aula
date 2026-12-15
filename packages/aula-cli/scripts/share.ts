@@ -1,10 +1,10 @@
 // The npm package ships each file one time (#956, #1602). The engine's files (its wasm, the G2P
-// data) are in src/generated/ for the CLI, the build of the web app (web/site/) has copies of them
-// under other names, and it has copies of files of the package's dependencies (the wasm of
-// phonon-tts). `shareCopies` removes each file of web/ that has the same bytes as a file of a
+// data) are in src/generated/ for the CLI and the license notices in licenses/, the build of the
+// web app (web/site/) has copies of them under other names, and it has copies of files of the
+// package's dependencies (the wasm of phonon-tts). `shareCopies` removes each file of web/ that has the same bytes as a file of a
 // dependency or a file before it, and writes the list of removed files in `web/shared.json`: the
 // path of each one, to the path of the copy that stays. A copy in a dependency is
-// `node_modules/<specifier>`, the specifier that the dependency exports it at. `siteFiles`
+// `node_modules/<name>/<path>`: the name of the dependency and the path in its folder. `siteFiles`
 // (src/site.ts) reads a removed file from that copy (`packageFile` in src/package.ts).
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -22,10 +22,10 @@ export function files(folder: string): string[] {
 
 const sha256 = (file: string): string => createHash("sha256").update(readFileSync(file)).digest("hex");
 
-/** Removes from `root/web/` each file with the same bytes as a file of `dependencies` (each
- * specifier that a dependency exports, to its file), of `root/src/` or an earlier file of
- * `root/web/`, and writes `root/web/shared.json`. Returns its content: the path of each removed
- * file, to the path of the copy that stays (both from `root`, with `/`; `node_modules/<specifier>`
+/** Removes from `root/web/` each file with the same bytes as a file of `dependencies` (the name
+ * of a dependency and the path of a file in its folder, to the file), of `root/licenses/`, of `root/src/` or an
+ * earlier file of `root/web/`, and writes `root/web/shared.json`. Returns its content: the path of each removed
+ * file, to the path of the copy that stays (both from `root`, with `/`; `node_modules/<name>/<path>`
  * for a file of a dependency). */
 export function shareCopies(root: string, dependencies: Readonly<Record<string, string>>): Record<string, string> {
   const path = (file: string): string => relative(root, file).split(sep).join("/");
@@ -35,7 +35,7 @@ export function shareCopies(root: string, dependencies: Readonly<Record<string, 
     if (!first.has(hash)) first.set(hash, DEPENDENCY + specifier);
   }
   const shared: Record<string, string> = {};
-  for (const folder of ["src", "web"]) {
+  for (const folder of ["licenses", "src", "web"]) {
     for (const file of files(join(root, folder))) {
       const hash = sha256(file);
       const kept = first.get(hash);

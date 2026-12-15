@@ -14,6 +14,7 @@ import { packageFile, sharedFiles } from "../../src/package.ts";
 import { shareCopies } from "../../scripts/share.ts";
 
 const FILES: Record<string, string> = {
+  "licenses/espeak-ng-COPYING.txt": "the notice",
   "src/cli.js": "the CLI",
   "src/generated/aula.core.wasm": "the engine",
   "src/generated/tagger.bin": "the tagger",
@@ -22,9 +23,10 @@ const FILES: Record<string, string> = {
   "web/site/assets/tagger-Ed1.bin": "the tagger",
   "web/site/assets/run-Cx.js": "the site's run",
   "web/site/assets/voice_bg-Dk.wasm": "the voice",
+  "web/site/third-party-licenses/espeak-ng-COPYING.txt": "the notice",
 };
 
-/** The files of a dependency, by the specifier that it exports each at. */
+/** The files of a dependency, by its name and the path of each in its folder. */
 const DEPENDENCY_FILES: Record<string, string> = { "voice/wasm/voice_bg.wasm": "the voice" };
 
 test("each file of the web build reads the same bytes after the package keeps one copy of each", async () => {
@@ -35,9 +37,10 @@ test("each file of the web build reads the same bytes after the package keeps on
     await fs.writeFile(path.join(folder.path, file), text);
   }
   const dependencies: Record<string, string> = {};
-  for (const [i, [specifier, text]] of Object.entries(DEPENDENCY_FILES).entries()) {
-    dependencies[specifier] = path.join(dependency.path, String(i));
-    await fs.writeFile(path.join(dependency.path, String(i)), text);
+  for (const [file, text] of Object.entries(DEPENDENCY_FILES)) {
+    dependencies[file] = path.join(dependency.path, file);
+    await fs.mkdir(path.dirname(dependencies[file]), { recursive: true });
+    await fs.writeFile(dependencies[file], text);
   }
   shareCopies(folder.path, dependencies);
 
@@ -45,7 +48,7 @@ test("each file of the web build reads the same bytes after the package keeps on
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
   const shared = await sharedFiles(capabilities, root);
   expect(shared["web/site/assets/voice_bg-Dk.wasm"]).toBe("node_modules/voice/wasm/voice_bg.wasm");
-  const resolve = (specifier: string): URL => pathToFileURL(dependencies[specifier] ?? "");
+  const resolve = (specifier: string): URL => pathToFileURL(path.join(dependency.path, specifier));
   const read = Object.fromEntries(
     Object.keys(FILES).map((file) => [file, readFileSync(packageFile(shared, file, root, resolve), "utf8")]),
   );
