@@ -806,6 +806,11 @@ export class Page implements View {
     this.publish({ transcript: chapters, current: { chapter: this.current, block: -1, word: -1 } });
   }
 
+  /** `voice` is too slow on this device (#1394): the banner shows the notice (ui/state.ts). */
+  slow(voice: Voice): void {
+    this.send({ type: "slow voice", voice });
+  }
+
   /** The text of each paragraph of each chapter (#1283): the article of the chosen video reads
    * it from the side state, as the transcript panel reads `transcript`. The same paragraphs
    * again publish nothing. */

@@ -7,6 +7,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, statSync, watch } from "node:fs";
 import module from "node:module";
+import net from "node:net";
 import { Worker } from "node:worker_threads";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -151,6 +152,13 @@ const cueTimes = Capabilities.create<CueTimesCapability>({
           await cliVersion(base, PACKAGE),
         ),
 });
+// The downloads of the asset cache connect to one address of the host, in the order of the
+// system's resolver (which puts IPv4 first on a host with no global IPv6 address). Node's default
+// tries each address of the host for 250 ms (happy eyeballs), on a timer of this event loop: while
+// `check` keeps the loop busy for more than 250 ms at a time, each attempt "times out" though its
+// connection is made, and the download fails with ETIMEDOUT (the cold web caches of CI, where IPv6
+// is unreachable).
+net.setDefaultAutoSelectFamily(false);
 const narrator = pooledNarrators(Capabilities.extend(Capabilities.extend(base, pool), cueTimes), fetch, cache);
 const capabilities = Capabilities.extend(
   base,

@@ -31,6 +31,12 @@ export interface Speech {
    * (a fake of the tests): then a wait goes at its word, and at the start of the speech for the
    * first word. */
   sentences: number[] | null | undefined;
+  /** How long the narrator took to make this speech, on the clock of its worker, in seconds
+   * (#1394). Absent for the first speech of a narrator (it loads the model), for a kept speech that
+   * is given again, and with no clock (the CLI). A Phonon speech has the measure of its reference
+   * too: the work and the length of the aula-voice speech of the same cue, made in the same call
+   * (absent when the reference was a kept speech). */
+  work?: { seconds: number; reference?: { work: number; seconds: number } | null | undefined } | null | undefined;
 }
 
 /** Phonemes of English text, as Kokoro's British voices read it. `many` batches independent

@@ -13,6 +13,9 @@
 // - `time` is `speak` with no samples, as for each voice (`speechNarrator`).
 // - The predicted clock (`predict`, #1362) is the clock of the reference, aula-voice: Phonon does
 //   not run for it.
+// - The work of a cue (`Speech.work`, #1394): the seconds of the whole call, and the measure of the
+//   reference speech that the call made (its work and its length): the cost of the same cue with
+//   aula-voice, on the same worker at the same time. A reference that was a kept speech has none.
 
 import { tts, fault, inStep } from "aula-engine";
 import type * as Raw from "phonon-tts/raw";
@@ -149,12 +152,14 @@ export function phononNarrator(
   voice: PinnedFile,
   model: PhononModel,
   reference: () => Narrator,
+  now?: (() => number) | null | undefined,
 ): Narrator {
   const sound = async (text: string): Promise<Float32Array> => model.sound(await model.voice(voice, name), text, name);
   const base = speechNarrator(
     async (words, text) => ({ _tag: "Right" as const, right: await speech(words, text, sound, reference()) }),
     // The predicted clock is aula-voice's, whatever the voice (#1362): Phonon does not run.
     (storage, words, text) => reference().predict(storage, words, text),
+    now,
   );
   return {
     ...base,
@@ -202,7 +207,14 @@ async function speech(
   // The start of each sentence is the start of its first sound in both speeches.
   const anchors = ranges.slice(1).map(([first], k): [number, number] => [marks[first] ?? 0, starts[k + 1] ?? 0]);
   const warped = tts.warp(said.samples, samples, Uint32Array.from(marks), anchors);
+  // The measure of the reference speech that this call made (`speechNarrator` adds the work of the
+  // whole call).
+  const work =
+    said.work == null
+      ? null
+      : { seconds: 0, reference: { work: said.work.seconds, seconds: said.samples.length / said.sampleRate } };
   return {
+    ...(work == null ? {} : { work }),
     samples,
     sampleRate: RATE,
     sentences: begins.map((begin) => begin / RATE),

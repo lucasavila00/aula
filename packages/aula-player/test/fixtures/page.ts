@@ -46,6 +46,7 @@ export const fakePlayer: Player = {
   expect: () => undefined,
   speed: () => undefined,
   tick: () => null,
+  visible: () => undefined,
 };
 
 /** What the app gives the page, with no voice. */

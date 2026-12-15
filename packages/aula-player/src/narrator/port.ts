@@ -72,6 +72,7 @@ export function portNarrator(port: MessagePort, workers: NarratorWorkers): Voice
         sampleRate: answer.sampleRate,
         words: answer.words,
         sentences: answer.sentences,
+        ...(answer.work == null ? {} : { work: answer.work }),
       };
     },
   };

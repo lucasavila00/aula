@@ -107,6 +107,8 @@ export function start(early: readonly MessageEvent[]): void {
                   () => import("phonon-tts/raw-threads"),
                 )
               : oneThreadRuntime(compiled(PHONON_WASM.one)),
+          // The clock of the work of each speech (`Speech.work`, #1394).
+          now: () => performance.now(),
         };
         return Capabilities.create<NarratorCapability>({ narrator: narratorsOf(parts) });
       },

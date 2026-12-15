@@ -25,3 +25,5 @@ The web player plays a video while the build makes it. The narrator can be slowe
 ## Consequences
 
 The player and the build use one ready rule (`readyParts`). A new wait rule in the player must also be a rule of the build, or the player can wait for work that the build does not do.
+
+`BuildState.pace` (the last measures of the work of the voice, #1394) is a measure for the notice of a slow voice only. The deadlines of the build still read `totals`.

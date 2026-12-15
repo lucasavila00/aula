@@ -496,6 +496,8 @@ test("a click on another video starts its sound without waiting for the rest of 
   //   WebKit in this file's sequence it is present but empty at this point, though the stems
   //   still come from the network — the eviction deletes nothing and the route below is the
   //   proof on its own; the count kept is logged, never asserted.
+  //   The page keeps the stems that it decoded (#1101), but since the load of "/" above it has
+  //   decoded only the bed of the first video, which has no take of this video's bed.
   // - The sound does not wait for the rest of the build. The fake narrator answers the first 3
   //   speeches of this video (its title and the first speeches after it fill the buffer playback
   //   starts with) and holds each speech after them, so the build cannot be done while the gate

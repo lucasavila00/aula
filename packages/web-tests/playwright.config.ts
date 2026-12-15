@@ -82,6 +82,7 @@ const GROUPS = [
       "smooth.spec.ts",
       "render-budget.spec.ts",
       "hold.spec.ts",
+      "slow-voice.spec.ts",
       "clock.spec.ts",
       "player-look.spec.ts",
       "on-demand.spec.ts",

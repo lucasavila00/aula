@@ -132,6 +132,11 @@ export interface UiState {
   /** The videos where the viewer chose a voice since the page loaded: in the banner, in the dialog
    * of the voices, or with the "Cancel" of a load. Their banner does not show. */
   answered: readonly string[];
+  /** The voice of the notice of a slow voice (#1394): it shows while this is the voice that plays;
+   * null when it hides. */
+  slow: Voice | null | undefined;
+  /** The voices that got the notice of a slow voice since the page loaded: one time for each. */
+  told: readonly Voice[];
   /** The pick of a voice whose files download (`prepare`): its id, the voice that loads, and the
    * choice that it gives when its files are here. */
   picking: { id: number; voice: Voice; picked: Choice<Voice> } | null | undefined;
@@ -376,9 +381,12 @@ export type UiEvent =
   | { type: "info closed" }
   /** "Cancel" of the load of a voice. */
   | { type: "cancel click" }
-  /** "Use <recommended>" and "Keep <picked>" of the banner. */
-  | { type: "use recommended click" }
-  | { type: "keep click" }
+  /** The two buttons of the banner: "Use <recommended>" and "Keep <picked>" (#1038), or "Use
+   * aula-voice" and "Keep <voice>" of the notice of a slow voice (#1394). */
+  | { type: "banner use click" }
+  | { type: "banner keep click" }
+  /** The player found that `voice` is too slow on this device (slow-voice.ts, #1394). */
+  | { type: "slow voice"; voice: Voice }
   // The app.
   /** The browser's mode (`prefers-color-scheme`), at the start and at each change. */
   | { type: "scheme"; mode: Mode }
@@ -509,6 +517,8 @@ export function start(language: NarrationLanguage, bundled?: readonly Voice[] | 
     video: null,
     look: null,
     answered: [],
+    slow: null,
+    told: [],
     picking: null,
     toast: null,
     ids: 0,
@@ -583,19 +593,32 @@ export const tuning = (state: UiState): Tuning => {
   return { pauses: pauses._tag === "video" ? null : pauses.value, mix: setting(state, "mix") };
 };
 
-/** The banner of a picked voice that is not the voice that the video recommends (#1038): the two
- * voices, or null when it hides. It shows until the viewer chooses a voice for the video. */
-export function banner({
-  video,
-  answered,
-  settings,
-}: UiState): { recommended: Voice; picked: Voice } | null | undefined {
+/** The voice that plays: the viewer's pick, else the video's. */
+const playingVoice = (state: UiState): Voice =>
+  effectiveVoice(state.videoValues.narrator, voiceChoice(state), state.language);
+
+/** What the banner shows, or null when it hides: the notice of a slow voice (#1394) while its voice
+ * plays and no pick is in progress, else the banner of a picked voice that is not the voice that
+ * the video recommends (#1038), until the viewer chooses a voice for the video. */
+export function banner(
+  state: UiState,
+): { kind: "slow"; voice: Voice } | { kind: "recommend"; recommended: Voice; picked: Voice } | null | undefined {
+  if (state.slow != null && state.picking == null && state.slow === playingVoice(state))
+    return { kind: "slow", voice: state.slow };
+  const { video, answered, settings } = state;
   if (video == null || video.theme == null || answered.includes(video.name)) return null;
   const recommended = video.theme.narrator;
   const { narrator } = settings;
   if (narrator._tag === "video" || narrator.value === recommended) return null;
-  return { recommended, picked: narrator.value };
+  return { kind: "recommend", recommended, picked: narrator.value };
 }
+
+/** The player found that `voice` is too slow (#1394): the notice shows, one time for each voice in
+ * a page load, and only for the voice that plays. */
+const slowVoice = (state: UiState, voice: Voice): UiState =>
+  state.told.includes(voice) || voice !== playingVoice(state)
+    ? state
+    : { ...state, slow: voice, told: [...state.told, voice] };
 
 /** True when the row `item` of the menu shows: the Narrator row always, the Appearance row when
  * the video does not force a mode. */
@@ -1140,10 +1163,15 @@ export function reduce(state: UiState, event: UiEvent): Step {
       const picked = pick(answer({ ...state, dialog: false }), event.picked == null ? VIDEO : viewer(event.picked));
       return { state: picked.state, effects: [{ kind: "focus", target: "settings" }, ...picked.effects] };
     }
-    case "use recommended click":
+    case "banner use click":
+      // The pick of aula-voice in the dialog: the setting is kept, and the build speaks again from
+      // the place that plays.
+      if (banner(state)?.kind === "slow") return pick(answer({ ...state, slow: null }), viewer("aula/aula"));
       return pick(answer(state), VIDEO);
-    case "keep click":
-      return same(answer(state));
+    case "banner keep click":
+      return same(answer(banner(state)?.kind === "slow" ? { ...state, slow: null } : state));
+    case "slow voice":
+      return same(slowVoice(state, event.voice));
     case "cancel click":
       return cancel(state);
     case "kept":
