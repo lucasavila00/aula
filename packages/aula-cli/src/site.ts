@@ -3,7 +3,8 @@
 // have the same pages, the same site bundle and the same media files, by construction.
 //
 // The map:
-// - `index.html` and `assets/`: the web app (packages/aula-player, built into web/site/).
+// - `index.html`, `assets/` and `third-party-licenses.md`: the web app (packages/aula-player, built
+//   into web/site/), with the license texts of the packages that its build inlines (#1603).
 //   `index.html` has the site's title (the title of the root `index.ts`), and `<base>` with a base
 //   path.
 // - `<video>/<path>index.html` for each view of each video that its theme leaves on (`VIEWS` of
@@ -113,6 +114,7 @@ const PAGE_FOLDER = fileURLToPath(PAGE);
 const WRITTEN = [
   "index.html",
   "isolation.js",
+  "third-party-licenses.md",
   "assets",
   "bundle.json",
   "llms.txt",

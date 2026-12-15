@@ -7,7 +7,9 @@
 # - the CLI manifest has no development dependencies and names no private package;
 # - no tarball has tests or TypeScript sources (only declarations), each tarball has its
 #   CHANGELOG.md, and no file breaks the size rule (pack-sizes-check.ts);
-# - the license files and fields: the engine has eSpeak NG (GPL-3.0-or-later);
+# - the license files and fields: the engine has eSpeak NG (GPL-3.0-or-later) and Skia PathOps,
+#   and the CLI has the page's third-party licenses; the CLI build itself stops when it inlines a
+#   package with no license file (scripts/bundle.ts of aula-cli, from esbuild's metafile);
 # - the manifest of @beff/aula does not name aula-engine;
 # - the CLI from its tarball runs `aula check` and `aula timeline` on an example with its kit, in
 #   an empty folder without the workspace, and `aula --help` in a new folder;
@@ -59,9 +61,11 @@ node packages/dev-scripts/pack-sizes-check.ts "$out/aula.tgz" "$out/aula-cli.tgz
 license() { tar -xOzf "$out/$1.tgz" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).license'; }
 for package in aula aula-cli; do
   tar -tzf "$out/$package.tgz" | grep -x 'package/dist/licenses/espeak-ng-COPYING.txt' > /dev/null
+  tar -tzf "$out/$package.tgz" | grep -x 'package/dist/licenses/skia-pathops-NOTICE.txt' > /dev/null
   [ "$(license "$package")" = "MIT AND GPL-3.0-or-later" ]
 done
 [ "$(license aula-method)" = "MIT" ]
+tar -tzf "$out/aula-cli.tgz" | grep -x 'package/dist/web/site/third-party-licenses.md' > /dev/null
 # Public @beff/aula does not name the private core.
 if tar -xOzf "$out/aula.tgz" package/package.json | grep aula-engine; then exit 1; fi
 

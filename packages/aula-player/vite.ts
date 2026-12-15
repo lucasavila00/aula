@@ -262,6 +262,9 @@ export function appBuild(options: { root: string; outDir: string }): UserConfig 
       // lowered to the supported browsers (#1051).
       target: [...BROWSER_TARGETS],
       chunkSizeWarningLimit: 4096,
+      // The license texts of the packages that the build inlines (MathJax, React, …): `aula site`
+      // copies them into each site with the page (#1603).
+      license: { fileName: "third-party-licenses.md" },
       modulePreload: {
         polyfill: false,
         // `pool-worker.js` is an entry chunk that runs in a Web Worker (no `document`): keep
