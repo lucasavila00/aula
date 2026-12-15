@@ -48,10 +48,8 @@
     "postpack": "node ../dev-scripts/postpack.ts",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
-  "dependencies": {
-    "@beff/aula": "workspace:*"
-  },
   "devDependencies": {
+    "@beff/aula": "workspace:*",
     "aula-engine": "workspace:*"
   }
 }

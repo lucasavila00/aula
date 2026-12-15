@@ -6,6 +6,8 @@
 //   map has the generated glue in `sourcesContent`, and no wasm file has a `name` section or a
 //   path of the build machine (#1594, #1595)
 // - each runtime dependency of the packed @beff/aula is imported by a file of its dist
+// - the packed @beff/aula-method has @beff/aula as a peer dependency, not a dependency, so a
+//   project has one engine (#1614)
 // - no file of the two tarballs has the same bytes as a file of an installed dependency (#1602)
 // - `tsc` passes on a chapter that uses the authoring API and imports a picture, and the import
 //   of each extension that aula loads is an `Asset` (#1127)
@@ -89,6 +91,22 @@ for (const name of typeof declared === "object" && declared != null ? Object.key
   if (!dist.some((body) => quoted.some((specifier) => body.includes(specifier)))) {
     throw new Error(`@beff/aula declares the dependency ${name}, but no file of its dist imports it`);
   }
+}
+// The packed @beff/aula-method takes the project's @beff/aula: a dependency would install a second
+// engine next to it (#1614).
+const methodFolder = join(temp, "packed-method");
+mkdirSync(methodFolder);
+execFileSync("tar", ["-xzf", methodTgz, "-C", methodFolder]);
+const methodJson: unknown = JSON.parse(readFileSync(join(methodFolder, "package/package.json"), "utf8"));
+const methodField = (key: string): unknown =>
+  typeof methodJson === "object" && methodJson != null ? Reflect.get(methodJson, key) : null;
+const methodDeps = methodField("dependencies");
+if (typeof methodDeps === "object" && methodDeps != null && Reflect.has(methodDeps, "@beff/aula")) {
+  throw new Error("@beff/aula-method declares @beff/aula as a dependency: it must be a peer dependency");
+}
+const methodPeers = methodField("peerDependencies");
+if (typeof methodPeers !== "object" || methodPeers == null || !Reflect.has(methodPeers, "@beff/aula")) {
+  throw new Error("@beff/aula-method does not declare @beff/aula as a peer dependency");
 }
 /** The names of the custom sections of the core wasm module `bytes`. */
 function customSections(bytes: Uint8Array): string[] {
