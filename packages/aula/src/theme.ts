@@ -30,9 +30,6 @@ export const TRACKS = ["minor-94", "major-107", "major-125"] as const;
  * 107.14 BPM) or `"major-125"` (F major, 125 BPM). */
 export type Track = (typeof TRACKS)[number];
 
-/** The track of a theme that gives none. */
-export const DEFAULT_TRACK: Track = "major-125";
-
 /** A mode of the page: light or dark. */
 export type Mode = "light" | "dark";
 
@@ -155,11 +152,13 @@ export interface Theme {
   };
   /** The captions of the player: the default of each caption setting of a viewer. */
   captions: Captions;
-  /** The music bed of the video, when the video has music (`AulaVideo({ music })`). */
+  /** The music bed of the video (`AulaVideo({ music })`). */
   music: {
-    /** The track of the bed: one of `TRACKS`. The seed of the video picks the takes of the
-     * track. The track is fixed when the video is built: the player has no setting for it. */
-    track: Track;
+    /** The track of the bed: one of `TRACKS`. A video with music needs one: `m.theme` gives
+     * none, and a video with music whose theme gives none is the error `track-missing`. The seed of the video picks the
+     * takes of the track. The track is fixed when the video is built: the player has no setting
+     * for it. */
+    track?: Track | null | undefined;
   };
   /** The page of the player. */
   page: {
@@ -189,13 +188,13 @@ export type ThemePart = {
   readonly ruleSet?: RuleSet | null | undefined;
 } & {
   readonly [G in ThemeGroup]?: {
-    readonly [F in keyof Theme[G]]?: Theme[G][F] extends ColorPair ? ColorPart : Theme[G][F];
+    readonly [F in keyof Theme[G]]?: Theme[G][F] extends ColorPair ? ColorPart : NonNullable<Theme[G][F]>;
   };
 };
 
 /** The default theme: the mode of the viewer, light text on a dark frame with an amber accent,
- * the house font, the default card, the voice `"aula/aula"`, the captions on, white on dark, and
- * the music track `"major-125"`. */
+ * the house font, the default card, the voice `"aula/aula"`, and the captions on, white on dark.
+ * It gives no music track: each root gives its own (`theme.music.track`). */
 export const theme: Theme = {
   mode: "viewer",
   ruleSet: [],
@@ -226,7 +225,7 @@ export const theme: Theme = {
     lexicon: {},
   },
   captions: { on: true, size: "medium", colors: "white-on-dark" },
-  music: { track: DEFAULT_TRACK },
+  music: {},
   page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
 };
 
@@ -394,6 +393,28 @@ const narrator: FieldCheck = (at, value, call) => {
   );
 };
 
+/** The tracks, for a hint: `"minor-94", "major-107", "major-125"`. */
+const trackList = TRACKS.map((t) => JSON.stringify(t)).join(", ");
+
+/** The music track of `complete`, the theme of a video with music: it throws `track-missing` at
+ * `call` when the theme gives none. aula has no default track, so the music of a video never
+ * changes with a new default. */
+export function trackOf(complete: Theme, call: Error): Track {
+  const { track: given } = complete.music;
+  if (given != null) return given;
+  throw new AulaError(
+    {
+      severity: "error",
+      code: "track-missing",
+      message: "AulaVideo: the video has music, and its theme gives no music track (theme.music.track)",
+      hint: `give music: { track } in the theme of the root, a series or the video, one of the tracks: ${trackList}`,
+      stack: [],
+      related: [],
+    },
+    call,
+  );
+}
+
 const track: FieldCheck = (at, value, call) => {
   if ((TRACKS as readonly unknown[]).includes(value)) return;
   throw new AulaError(
@@ -401,7 +422,7 @@ const track: FieldCheck = (at, value, call) => {
       severity: "error",
       code: "track-unknown",
       message: `${at}: ${JSON.stringify(value)} is not a track of aula's music`,
-      hint: `give one of the tracks: ${TRACKS.map((t) => JSON.stringify(t)).join(", ")}; or leave it out for "${DEFAULT_TRACK}"`,
+      hint: `give one of the tracks: ${trackList}`,
       stack: [],
       related: [],
     },
@@ -569,7 +590,7 @@ const modesOf = (value: ColorPart, mode: Theme["mode"] | undefined | null): Part
  * kit and no series: `theme: m.mergeTheme(kit.theme, { narration: { narrator: "phonon/maeve" } })`. */
 export function mergeTheme(base: Theme, ...parts: readonly ThemePart[]): Theme;
 export function mergeTheme(...parts: readonly ThemePart[]): ThemePart;
-export function mergeTheme(...parts: readonly ThemePart[]): ThemePart {
+export function mergeTheme(...parts: readonly (Theme | ThemePart)[]): Theme | ThemePart {
   const call = new Error("m.mergeTheme");
   const merged: Record<string, Record<string, unknown>> = {};
   let mode: Theme["mode"] | undefined | null;

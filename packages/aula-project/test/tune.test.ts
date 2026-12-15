@@ -47,7 +47,7 @@ async function build() {
     undefined,
     "two-columns",
   );
-  const local = localProject({ ...loaded, music: { seed: "tune" } }, host(capabilities, ROOT, []));
+  const local = localProject({ ...loaded, music: { seed: "tune", track: "major-125" } }, host(capabilities, ROOT, []));
   /** The pause between the sentences of each cue that the narrator was asked for. */
   const asked: { sentencePause: number }[] = [];
   const built = localVideos(

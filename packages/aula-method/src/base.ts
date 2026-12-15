@@ -233,7 +233,6 @@ export function method(config?: MethodConfig | null | undefined): ThemePart {
     },
     narration: { narrator: "aula/aula", paragraphPauseSeconds: 2.0, sentencePauseSeconds: 1.0 },
     captions: { on: true, size: "medium", colors: "white-on-dark" },
-    music: { track: "major-125" },
     page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
   };
 }

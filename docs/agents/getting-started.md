@@ -34,12 +34,13 @@ double-the-side.ts
 { "entry": "./video.ts", "theme": "./theme.ts", "language": "en" }
 ```
 
-`theme.ts` gives the theme of the method, with its rules:
+`theme.ts` gives the theme of the method, with its rules, and the music track:
 
 ```ts
+import { m } from "@beff/aula";
 import { method } from "@beff/aula-method";
 
-export default method();
+export default m.mergeTheme(method(), { music: { track: "major-125" } });
 ```
 
 `video.ts` exports the video. An `id` has lowercase letters, digits and `-`. The video imports only its own files and packages.

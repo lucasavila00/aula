@@ -4,11 +4,13 @@
 import { expect, test } from "vitest";
 
 import { fileAsset, AulaError, runUserCode } from "aula-engine";
-import { AulaVideo, m, say, type Rule } from "../src/index.ts";
+import { AulaVideo, m, resolveVideo, say, type Rule } from "../src/index.ts";
+import { EN } from "./test-inputs.ts";
 
 test("m.theme gives every field of every group", () => {
   expect(Object.keys(m.theme)).toEqual(["mode", "ruleSet", "picture", "narration", "captions", "music", "page"]);
-  expect(m.theme.music).toEqual({ track: "major-125" });
+  // aula has no default track (#1629).
+  expect(m.theme.music).toEqual({});
   expect(m.theme.mode).toBe("viewer");
   // The core has no style rule (#1392): a kit gives them.
   expect(m.theme.ruleSet).toEqual([]);
@@ -215,9 +217,23 @@ test("the music track of a series wins over the kit, and a video's over the seri
   );
   const ran = runUserCode(() => videoWith({ music: { track: "lofi" } }));
   expect(ran._tag === "Left" && ran.left instanceof AulaError ? ran.left.diagnostic.hint : null).toBe(
-    'give one of the tracks: "minor-94", "major-107", "major-125"; or leave it out for "major-125"',
+    'give one of the tracks: "minor-94", "major-107", "major-125"',
   );
   expect(() => videoWith({ music: { seed: "a" } })).toThrow("AulaVideo: theme.music has no field seed");
+});
+
+test("a video with music needs a track: no theme gives one by default (#1629)", () => {
+  const video = AulaVideo({ id: "v", title: say`V`, music: { seed: "v" }, chapters: [] });
+  expect(codeOf(() => resolveVideo(video, EN))).toBe("track-missing");
+  const ran = runUserCode(() => resolveVideo(video, EN));
+  expect(ran._tag === "Left" && ran.left instanceof AulaError ? ran.left.diagnostic.hint : null).toBe(
+    'give music: { track } in the theme of the root, a series or the video, one of the tracks: "minor-94", "major-107", "major-125"',
+  );
+  const rootTheme: m.ThemePart = { music: { track: "major-107" } };
+  expect(resolveVideo(video, { ...EN, rootTheme }).music).toEqual({ seed: "v", track: "major-107" });
+  // A video with no music needs no track.
+  const silent = AulaVideo({ id: "s", title: say`S`, music: false, chapters: [] });
+  expect(resolveVideo(silent, EN).music).toBe(false);
 });
 
 /** The code of the error of `run`, or undefined when it does not throw. */

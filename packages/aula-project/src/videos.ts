@@ -100,7 +100,7 @@ import {
   type ScriptCue,
   type MixSound,
 } from "aula-engine";
-import { DEFAULT_VOICE, type Music, type NarrationLanguage, type Track, type Voice } from "@beff/aula";
+import { DEFAULT_VOICE, type NarrationLanguage, type ResolvedMusic, type Track, type Voice } from "@beff/aula";
 import {
   type ChapterTimeline,
   type ChapterMixer,
@@ -395,7 +395,7 @@ class Build {
   musicError: Diagnostic | null | undefined = null;
 
   /** The music of the loaded project: false before it loads. */
-  music(): Music {
+  music(): ResolvedMusic {
     return this.project?.music ?? false;
   }
 
@@ -404,7 +404,7 @@ class Build {
     const music = this.music();
     if (music === false) return { _tag: "none" };
     const bed = this.bed;
-    const key = this.project ? bedKey(this.project.track, music.seed) : null;
+    const key = bedKey(music.track, music.seed);
     return bed?.key === key ? { _tag: "ready", bed: bed.bed } : { _tag: "loading" };
   }
 
@@ -1087,7 +1087,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     // on while they load: the drawings and the speeches do not need them. Until they are loaded,
     // the state says how many are (`stems`), and the player holds playback in its own `loading`
     // state.
-    if (project.music !== false) score(build, project.track, project.music.seed);
+    if (project.music !== false) score(build, project.music.track, project.music.seed);
     send(build, { type: "loaded" });
     build.changed();
   };

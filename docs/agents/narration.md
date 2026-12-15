@@ -155,7 +155,7 @@ AulaVideo({ title, music: false, chapters }); // no music
 ```
 
 - The seed picks one take of each instrument. Give each video its own seed, such as its folder name. With the method rules, `aula check` warns on the same seed (`music-same-seed`) or the same bed (`music-same-bed`).
-- `theme.music.track` picks the track: `"major-125"` (default), `"major-107"` or `"minor-94"`. Another value is `track-unknown`.
+- `theme.music.track` is required for a video with music: `"major-107"`, `"major-125"` or `"minor-94"`. None is `track-missing`; another value is `track-unknown`.
 - A video has no other music settings. The levels, ducks and arc are aula's: `MUSIC_LIBRARY` and `MUSIC_MIX` of `packages/aula-music/src/music.ts`. The engine mixes (`crates/aula-stage/src/mix.rs`, `music.rs`).
 - The instruments enter across the chapters (an arc): pad and bass always, the pulse from 0.25, the piano from 0.5 of the video.
 - The music ducks under speech and rises in pauses of 4 s or more.

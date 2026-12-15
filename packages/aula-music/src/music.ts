@@ -8,7 +8,7 @@
 // to the host (aula-ost's README).
 //
 // A project turns the bed on with `AulaVideo({ music: { seed } })`, and its theme picks the track
-// (`theme.music.track`, `"major-125"` by default). The seed picks one take of each instrument of
+// (`theme.music.track`, which has no default). The seed picks one take of each instrument of
 // the track with a fixed hash (`pickBed`, in the engine). The seed has no other meaning.
 //
 // The instruments follow an arc across the chapters: each one enters at its place of the video

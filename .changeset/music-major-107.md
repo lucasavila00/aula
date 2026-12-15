@@ -1,6 +1,7 @@
 ---
 "@beff/aula": minor
 "@beff/aula-cli": minor
+"@beff/aula-method": minor
 ---
 
-The music has a third track, `"major-107"`: the D major track of aula-ost v0.1.0 (D A Bm G, 107.14 BPM), the music of aula before `"major-125"` and `"minor-94"`. A theme picks it with `theme: { music: { track: "major-107" } }`. `"major-125"` stays the default.
+`theme.music.track` is required for a video with music (#1629): there is no default track, and a video with music and no track is the error `track-missing`. The tracks are `"major-107"`, `"major-125"` and `"minor-94"`. `"major-107"` is aula's original music (D major, D A Bm G, 107 BPM), the only music of aula 0.33.0 and older; `"major-125"` and `"minor-94"` are new in this release. When you upgrade, set the track that your videos should keep in the root's theme: `m.mergeTheme(method(), { music: { track: "major-107" } })` keeps the music of aula 0.33.0.

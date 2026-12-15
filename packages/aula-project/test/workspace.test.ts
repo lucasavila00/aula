@@ -282,7 +282,6 @@ const listed = (name: string, draft: boolean): LocalVideo => ({
   file: `${name}/index.ts`,
   sections: [],
   music: false,
-  track: "major-125",
   narrator: "aula/aula",
   voice: "aula/aula",
   language: "en",
