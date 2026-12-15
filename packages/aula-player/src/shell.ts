@@ -9,7 +9,7 @@
 import type { Readable } from "@tanstack/store";
 
 import type { Voice } from "@beff/aula";
-import type { Subtitle } from "aula-voice";
+import type { CaptionBlock as Subtitle } from "aula-engine";
 import type { TimelineChapter, Video, UiStrings } from "aula-site";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";

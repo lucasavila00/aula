@@ -415,11 +415,36 @@ interface engine {
   /// Draw commands over a frame, in the format of the sampler's (`u32` words, a number as the
   /// bits of an `f32`), each with path id 0: an outline of `geometry` at that word.
   record overlay { commands: list<u32>, geometry: list<u32> }
-  /// The caption block `text` (lines joined with a newline) as the player and the export draw it
-  /// over the frame, in the pixels of the scene: one rounded box in the caption band and its
-  /// words, centred, in the house font, in `size` and `colors`. With `mark`, the word of that
-  /// index is in the colour of the text and the others are dimmer (the spoken word).
-  caption: func(text: string, size: caption-size, colors: caption-colors, mark: option<u32>) -> result<overlay, diagnostic>;
+  /// The caption block of `lines` (as `chapter-captions` breaks them) as the player and the
+  /// export draw it over the frame, in the pixels of the scene: one rounded box in the caption
+  /// band and its words, centred, in the house font, in `size` and `colors`. The size scales the
+  /// lines; it does not break them again. With `mark`, the word of that index is in the colour of
+  /// the text and the others are dimmer (the spoken word).
+  caption: func(lines: list<string>, size: caption-size, colors: caption-colors, mark: option<u32>) -> result<overlay, diagnostic>;
+  /// A written word of a caption block, and the start of its speech in seconds.
+  record caption-word { text: string, start: f64 }
+  /// A caption block: its start and end in seconds, its one or two lines, and its words.
+  record caption-block { start: f64, end: f64, lines: list<string>, words: list<caption-word> }
+  /// A caption block from the text alone, before any speech: its lines and its words.
+  record caption-text { lines: list<string>, words: list<string> }
+  /// The caption blocks of the narration of a chapter, its waits in it (`delay-narration`), in
+  /// seconds of the chapter: blocks that end at the end of a sentence or before a word that
+  /// would not fit, in one or two lines that fit the caption box in the house font.
+  chapter-captions: func(narration: narration) -> result<list<caption-block>, diagnostic>;
+  /// The caption blocks of a video from the narrations of its chapters (their waits in them), in
+  /// seconds of the video: chapter i starts where the chapters before it end.
+  video-captions: func(narrations: list<narration>) -> result<list<caption-block>, diagnostic>;
+  /// The caption blocks of the cues of a chapter from their texts alone: the lines and the words
+  /// that `chapter-captions` gives for a narration of the same cues.
+  caption-texts: func(cues: list<string>) -> result<list<caption-text>, diagnostic>;
+  /// The SRT file of `blocks` (UTF-8, with no BOM).
+  srt-text: func(blocks: list<caption-block>) -> string;
+  /// The ISO 639-2 code of the language of the BCP 47 tag `tag`, for the subtitle track of an
+  /// MP4: `en-GB` is `eng`. A language with no code is an error.
+  subtitle-language: func(tag: string) -> result<string, diagnostic>;
+  /// The narration with the silence of `waits` in it: each time at or after a wait comes later by
+  /// its samples (the narration of a drawn chapter).
+  delay-narration: func(narration: narration, waits: list<narration-wait>) -> narration;
   text: func(content: string, settings: text-settings) -> result<mobject, diagnostic>;
   /// A picture of a file of the project (Manim's `ImageMobject`), 2 units high and centred.
   /// `path` is the name of the file in messages, `mime` the media type of `bytes` (`image/png`,

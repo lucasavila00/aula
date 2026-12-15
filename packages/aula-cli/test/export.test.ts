@@ -17,9 +17,9 @@ import {
   recommendedVoice,
   resolveVideo,
 } from "@beff/aula";
-import { AulaError, music } from "aula-engine";
+import { AulaError, music, subtitleLanguage } from "aula-engine";
 import { attempt } from "aula-project";
-import { iso639Code, type Speech, oneNarrator, type Narrator } from "aula-voice";
+import { type Speech, oneNarrator, type Narrator } from "aula-voice";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
@@ -138,16 +138,6 @@ test("the export format: the default is 1280x720 at 60 fps; --resolution gives t
   });
 });
 
-test("the narration language maps to its ISO 639-2 code; an unknown language is an error", () => {
-  expect(iso639Code("en")).toBe("eng");
-  expect(iso639Code("en")).toBe("eng");
-  expect(iso639Code("pt-BR")).toBe("por");
-  expect(iso639Code("pt")).toBe("por");
-  expect(iso639Code("es")).toBe("spa");
-  expect(() => iso639Code("xx-YY")).toThrow('No ISO 639-2 code for the language tag "xx-YY"');
-  expect(() => iso639Code("")).toThrow("No ISO 639-2 code");
-});
-
 /** The milliseconds of an SRT time stamp (`00:00:01,250`). */
 function milliseconds(stamp: string): number {
   const [hours = 0, minutes = 0, seconds = 0, ms = 0] = stamp.split(/[:,]/).map(Number);
@@ -249,7 +239,7 @@ function startOf(audio: Float32Array, reference: Float32Array): number {
 const SUBTITLES = {
   codec_type: "subtitle",
   codec_name: "mov_text",
-  tags: { language: iso639Code("en") },
+  tags: { language: subtitleLanguage("en") },
   disposition: { default: 1 },
 };
 

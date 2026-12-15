@@ -40,17 +40,13 @@ import {
   isError,
   wrongArgument,
   diagnosticsOf,
+  chapterCaptions,
+  srtText,
+  subtitleLanguage,
+  videoCaptions,
 } from "aula-engine";
 import { bedName, loadMusicBed, pickBed, seriesChecks, MUSIC_MIX } from "aula-music";
-import {
-  iso639Code,
-  type NarratedChapter,
-  srtText,
-  subtitlesOf,
-  type TokenBatch,
-  wav,
-  projectNarrator,
-} from "aula-voice";
+import { type NarratedChapter, type TokenBatch, wav, projectNarrator } from "aula-voice";
 import {
   checkTimed,
   clipPlan,
@@ -73,7 +69,6 @@ import {
   pictureStills,
   previewJobs,
   chapterTargets,
-  scriptSubtitles,
   targetChapters,
   type TileGroup,
   timelineJson,
@@ -581,7 +576,7 @@ export async function exportVideo(
   const voice = project.theme.narration.narrator;
   if (nonCommercial(voice)) capabilities.log.out(VOICE_NOTICE);
   const names = chapterNames(project);
-  const language = iso639Code(project.language);
+  const language = subtitleLanguage(project.language);
   // The checks of `aula check` first: an error means no output (ADR 10). Warnings print, and do
   // not stop it.
   if (!(await check(capabilities, root, folder, project, [], false))) {
@@ -642,16 +637,16 @@ export async function exportVideo(
         const clip = plan.clips[index] ?? { from: 0, frames: 0 };
         // The captions of the chapter, drawn over its frames: the engine lays out each block.
         const narration = drawn[index]?.narration;
-        const chapterCaptions =
+        const drawnCaptions =
           burn && narration != null
-            ? subtitlesOf(narration).map(({ start, end, text }) => ({
+            ? chapterCaptions(narration).map(({ start, end, lines }) => ({
                 start,
                 end,
-                over: caption(text, project.theme.captions),
+                over: caption(lines, project.theme.captions),
               }))
             : [];
         await capabilities.render.clip({
-          captions: chapterCaptions,
+          captions: drawnCaptions,
           scene: scenes[index] ?? "",
           out: clips[index] ?? "",
           width: format.width,
@@ -671,8 +666,7 @@ export async function exportVideo(
       ),
     );
     const { background } = project.theme.picture;
-    const subtitles = scriptSubtitles(drawn.map((d) => d.narration));
-    const text = srtText(subtitles);
+    const text = srtText(videoCaptions(drawn.map((d) => d.narration)));
     await assemble(capabilities, {
       work,
       clips,

@@ -4,7 +4,7 @@
 export { chapterIndex, header, openCount, paragraphCue, texts } from "./chapters.ts";
 export { chapterIndexes, checkTimed, clock, narrationAt } from "./check.ts";
 export type { Checked } from "./check.ts";
-export { clipPlan, exportAudio, exportCheck, overlayPlan, scriptSubtitles } from "./export.ts";
+export { clipPlan, exportAudio, exportCheck, overlayPlan } from "./export.ts";
 export type { Overlay } from "./export.ts";
 export { bundleFrames, original, registerSourceMap } from "./frames.ts";
 export { noteLine, notesLine } from "./notes.ts";

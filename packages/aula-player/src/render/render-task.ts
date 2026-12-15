@@ -135,16 +135,16 @@ function commandsOf(overlay: CaptionOverlay): FrameCommands {
 
 /** Sets the caption of `message`: the engine lays out a new one (it loads on the first). */
 async function setCaption(message: Extract<ToRender, { kind: "caption" }>): Promise<void> {
-  const { text, size, colors, mark } = message;
-  const key = JSON.stringify([text, size, colors, mark]);
+  const { lines, size, colors, mark } = message;
+  const key = JSON.stringify([lines, size, colors, mark]);
   if (key !== overKey) {
     overKey = key;
-    if (text == null || text === "") over = null;
+    if (lines.length === 0) over = null;
     else {
       await loadEngine();
       // A later message changed the caption while the engine loaded.
       if (overKey !== key) return;
-      over = commandsOf(caption(text, { size, colors }, mark));
+      over = commandsOf(caption(lines, { size, colors }, mark));
     }
   }
   lift = message.lift;

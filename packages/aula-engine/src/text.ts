@@ -5,9 +5,12 @@ import { type Lexicon, lexiconEntries } from "./lexicon.ts";
 import { type NarrationLanguage } from "./voices.ts";
 import type { ChapterText } from "./generated/interfaces/aula-engine-types.js";
 import type {
+  CaptionBlock,
   CaptionColors,
   CaptionSize,
+  CaptionText,
   Narration,
+  NarrationWait,
   Overlay,
   Pace,
   SayPart,
@@ -201,14 +204,46 @@ export const renderDiagnostic = (
 /** The draw commands of a caption over the frame (crates/aula-engine/src/caption.rs). */
 export type CaptionOverlay = Overlay;
 
-/** The caption block `text` (lines joined with a newline) as the player and the export draw it
- * over the frame: the engine's draw commands, in the pixels of the scene, in the size and the
- * colours of `captions` (`theme.captions`, or the viewer's), with the word of index `mark` as
+/** The caption block of `lines` (as `chapterCaptions` breaks them) as the player and the export
+ * draw it over the frame: the engine's draw commands, in the pixels of the scene, in the size and
+ * the colours of `captions` (`theme.captions`, or the viewer's), with the word of index `mark` as
  * the spoken word. The engine does the whole layout and look. */
 export function caption(
-  text: string,
+  lines: readonly string[],
   captions: { size: CaptionSize; colors: CaptionColors },
   mark?: number | null | undefined,
 ): CaptionOverlay {
-  return engine.caption(text, captions.size, captions.colors, mark == null ? undefined : mark);
+  return engine.caption([...lines], captions.size, captions.colors, mark == null ? undefined : mark);
+}
+
+/** The caption blocks of the narration of a chapter (its waits in it, `delayNarration`), in
+ * seconds of the chapter (crates/aula-engine/src/caption.rs). */
+export function chapterCaptions(narration: Narration): CaptionBlock[] {
+  return engine.chapterCaptions(narration);
+}
+
+/** The caption blocks of a video from the narrations of its chapters (their waits in them), in
+ * seconds of the video. */
+export function videoCaptions(narrations: readonly Narration[]): CaptionBlock[] {
+  return engine.videoCaptions([...narrations]);
+}
+
+/** The caption blocks of the cues of a chapter from their texts alone, before any speech. */
+export function captionTexts(cues: readonly { text: string }[]): CaptionText[] {
+  return engine.captionTexts(cues.map((cue) => cue.text));
+}
+
+/** The SRT file of `blocks`. */
+export function srtText(blocks: readonly CaptionBlock[]): string {
+  return engine.srtText([...blocks]);
+}
+
+/** The ISO 639-2 code of the BCP 47 tag `tag`, for the subtitle track of an MP4. */
+export function subtitleLanguage(tag: string): string {
+  return engine.subtitleLanguage(tag);
+}
+
+/** The narration with the silence of `waits` in it (the narration of a drawn chapter). */
+export function delayNarration(narration: Narration, waits: readonly NarrationWait[]): Narration {
+  return engine.delayNarration(narration, [...waits]);
 }

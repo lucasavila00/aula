@@ -124,7 +124,7 @@ import type {
   TimelineChapter,
   UiStrings,
 } from "aula-site";
-import type { CaptionText, Subtitle } from "aula-voice";
+import type { CaptionBlock as Subtitle, CaptionText } from "aula-engine";
 import { NOT_LISTED_CODE, readyEnd, readyParts, type Span } from "aula-project";
 
 import type { AudioCapability } from "./capabilities.ts";
@@ -258,10 +258,11 @@ interface Loaded {
   fps: number;
 }
 
-/** The caption text of chapter-local second `seconds`, or null. */
+/** The caption text of chapter-local second `seconds` (its lines joined with a newline), or
+ * null. */
 const captionAt = (chapter: Loaded, seconds: number): string | null | undefined => {
   const hit = chapter.source.captions.find((c) => c.start <= seconds && seconds < c.end);
-  return hit?.text;
+  return hit?.lines.join("\n");
 };
 
 /** True when the timed `captions` have the text and the words of `texts`. */
@@ -269,7 +270,7 @@ const sameText = (captions: readonly Subtitle[], texts: readonly CaptionText[]):
   captions.length === texts.length &&
   captions.every(
     (c, i) =>
-      c.text === texts[i]?.text &&
+      c.lines.join("\n") === texts[i]?.lines.join("\n") &&
       c.words.length === texts[i].words.length &&
       c.words.every((w, j) => w.text === texts[i]?.words[j]),
   );

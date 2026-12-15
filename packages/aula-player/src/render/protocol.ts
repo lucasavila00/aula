@@ -20,13 +20,13 @@ export type ToRender =
   /** Shows frame `frame` of chapter `index` with the camera at frame `camera` (#1247: `frame /
    * speed`), or no picture (null). */
   | { kind: "show"; index: number | null | undefined; frame: number; camera: number }
-  /** The caption over the frame: the caption block `text` (none: no caption), in `size` and
+  /** The caption over the frame: the lines of a caption block (none: no caption), in `size` and
    * `colors`, with the word of index `mark` as the spoken word (none: no mark). The engine lays
    * it out (`caption` of aula-engine), and the worker paints it after each frame, higher by
    * `lift` (a share of the height of the canvas) while the controls cover the bottom. */
   | {
       kind: "caption";
-      text: string | null | undefined;
+      lines: readonly string[];
       size: CaptionSize;
       colors: CaptionColors;
       mark: number | null | undefined;

@@ -10,7 +10,7 @@ import {
   type Place,
   uiStrings,
 } from "aula-site";
-import type { CaptionText, Subtitle } from "aula-voice";
+import type { CaptionBlock as Subtitle, CaptionText } from "aula-engine";
 import { NOT_LISTED_CODE } from "aula-project";
 import type { AudioCapability } from "../src/capabilities.ts";
 import { type Clip, createPlayer, type Moment, type View } from "../src/player.ts";
@@ -353,10 +353,10 @@ function setup() {
         chapters.flatMap(({ title, start, texts, blocks }) => [
           `# ${title} @${String(start)}`,
           ...(blocks == null
-            ? texts.map((t) => `untimed ${t.text}`)
+            ? texts.map((t) => `untimed ${t.lines.join("\n")}`)
             : blocks.map(
                 (b) =>
-                  `${String(b.start)}-${String(b.end)} ${b.text} @${b.words.map((w) => String(w.start)).join(",")}`,
+                  `${String(b.start)}-${String(b.end)} ${b.lines.join("\n")} @${b.words.map((w) => String(w.start)).join(",")}`,
               )),
         ]),
       );
@@ -423,7 +423,7 @@ const captioned = (text: string): Part => ({
     {
       start: 0,
       end: 1.5,
-      text: `${text} one`,
+      lines: [`${text} one`],
       words: [
         { text, start: 0 },
         { text: "one", start: 1 },
@@ -432,7 +432,7 @@ const captioned = (text: string): Part => ({
     {
       start: 2,
       end: 4,
-      text: `${text} two`,
+      lines: [`${text} two`],
       words: [
         { text, start: 2 },
         { text: "two", start: 3 },
@@ -443,8 +443,8 @@ const captioned = (text: string): Part => ({
 
 /** The text of the blocks of `captioned(text)`. */
 const texts = (text: string): CaptionText[] => [
-  { text: `${text} one`, words: [text, "one"] },
-  { text: `${text} two`, words: [text, "two"] },
+  { lines: [`${text} one`], words: [text, "one"] },
+  { lines: [`${text} two`], words: [text, "two"] },
 ];
 
 describe("the player", () => {

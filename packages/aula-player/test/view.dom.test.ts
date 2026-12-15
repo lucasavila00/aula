@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test } from "vitest";
 
-import type { Subtitle } from "aula-voice";
+import type { CaptionBlock as Subtitle } from "aula-engine";
 import type { Video } from "aula-site";
 import { openPage, shown, type TestPage } from "./fixtures/page.ts";
 import type { Wait } from "../src/playback.ts";
@@ -289,7 +289,7 @@ const BLOCKS: Subtitle[] = [
   {
     start: 0,
     end: 1.5,
-    text: "The title.",
+    lines: ["The title."],
     words: [
       { text: "The", start: 0 },
       { text: "title.", start: 0.5 },
@@ -298,7 +298,7 @@ const BLOCKS: Subtitle[] = [
   {
     start: 2,
     end: 4,
-    text: "First line\nsecond line.",
+    lines: ["First line", "second line."],
     words: [
       { text: "First", start: 2 },
       { text: "line", start: 2.5 },
@@ -306,7 +306,7 @@ const BLOCKS: Subtitle[] = [
       { text: "line.", start: 3.5 },
     ],
   },
-  { start: 64, end: 66, text: "Later.", words: [{ text: "Later.", start: 64 }] },
+  { start: 64, end: 66, lines: ["Later."], words: [{ text: "Later.", start: 64 }] },
 ];
 
 /** The text of each element with `aria-current="true"` in `root`. */
@@ -317,7 +317,7 @@ const marked = (root: ParentNode, selector: string): string[] =>
 const timed = (title: string, start: number, blocks: Subtitle[]): Transcribed => ({
   title,
   start,
-  texts: blocks.map((b) => ({ text: b.text, words: b.words.map((w) => w.text) })),
+  texts: blocks.map((b) => ({ lines: b.lines, words: b.words.map((w) => w.text) })),
   blocks,
 });
 
@@ -535,7 +535,7 @@ test("a chapter with no times shows its text in grey rows with no time, no marks
 });
 
 /** A moment at `now` of a video of 70 s whose caption is the second block. */
-const secondBlockAt = (now: number): Moment => moment({ now, duration: 70, caption: BLOCKS[1]?.text });
+const secondBlockAt = (now: number): Moment => moment({ now, duration: 70, caption: BLOCKS[1]?.lines.join("\n") });
 
 test("the live region of the caption says the text of the caption block, with its line break", () => {
   shown(() => {

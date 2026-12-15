@@ -358,7 +358,9 @@ async function captionLook(
   target: Page,
   on: Buffer,
   off: Buffer,
-): Promise<{ half: "upper" | "lower"; raised: boolean; aboveBar: boolean; color: string } | null | undefined> {
+): Promise<
+  { half: "upper" | "lower"; raised: boolean; aboveBar: boolean; color: string; height: number } | null | undefined
+> {
   const stage = await target.locator("main .stage").boundingBox();
   const track = await target.locator(".controls .track").boundingBox();
   if (!stage || !track) return null;
@@ -410,6 +412,8 @@ async function captionLook(
     raised: bottom <= stage.y + 0.92 * stage.height + 1,
     aboveBar: bottom <= track.y + 1,
     color: drawn.color,
+    // The share of the height of the picture.
+    height: (bottom - top) / stage.height,
   };
 }
 
@@ -437,7 +441,7 @@ test("the captions are drawn on the picture 8 % of it above its bottom edge, abo
   await test.step("the default: low on the picture, raised from its edge, above the bar, white", async () => {
     await expect
       .poll(async () => captionLook(page, await settled(page), off), poll)
-      .toEqual({ half: "lower", raised: true, aboveBar: true, color: "rgb(255, 255, 255)" });
+      .toMatchObject({ half: "lower", raised: true, aboveBar: true, color: "rgb(255, 255, 255)" });
   });
   await test.step("Caption colours: Yellow on dark makes it yellow; there is no Caption position row (#1356)", async () => {
     // The caption rows are in the Advanced submenu of the settings menu.
@@ -453,5 +457,26 @@ test("the captions are drawn on the picture 8 % of it above its bottom edge, abo
     await expect
       .poll(async () => (await captionLook(page, await settled(page), off))?.color, poll)
       .toBe("rgb(255, 225, 77)");
+  });
+  await test.step("a narrow player at the large size: the engine's lines, scaled, with no new break", async () => {
+    await page.setViewportSize({ width: 420, height: 800 });
+    await press(page.getByRole("button", { name: "Settings" }));
+    await page.locator("[data-open=captions]").click();
+    await page.locator('[data-item="size:large"]').click();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await captions.click();
+    await expect(text).toHaveText("");
+    const narrowOff = await settled(page);
+    await captions.click();
+    await expect(text).toHaveText(/\S/u);
+    // Two lines at most of 24 pixels of the 480 of the picture: 2 × 1.35 × 24 + the padding of 8.
+    await expect
+      .poll(async () => (await captionLook(page, await settled(page), narrowOff))?.height, poll)
+      .toBeLessThanOrEqual((2 * 1.35 * 24 + 8) / 480 + 0.01);
+    await expect
+      .poll(async () => (await captionLook(page, await settled(page), narrowOff))?.height, poll)
+      .toBeGreaterThan(0);
   });
 });

@@ -3,10 +3,10 @@
 
 import type { Capability } from "@beff/diy";
 
-import type { Either, Diagnostic, ScriptCue } from "aula-engine";
+import type { CaptionBlock, CaptionText, Either, Diagnostic, ScriptCue } from "aula-engine";
 import type { NarrationLanguage, SeriesSection, Theme, Voice } from "@beff/aula";
 import type { ViewName } from "./views.ts";
-import type { CaptionText, Speech, Subtitle } from "aula-voice";
+import type { Speech } from "aula-voice";
 import type { MusicMix, StemFile } from "aula-music";
 
 /** One video the page lists: a project. */
@@ -86,7 +86,7 @@ export interface BuiltChapter {
   sound: Float32Array<ArrayBuffer> | undefined | null;
   embeds: BuiltEmbed[];
   /** Caption blocks for this chapter, on the picture clock (waits included). */
-  captions: Subtitle[];
+  captions: CaptionBlock[];
   /** True for a drawing on the clocks of a voice that no longer speaks the video: after a change
    * of voice, the build keeps it for its picture, with no sound, until it draws the chapter again
    * with the new voice. The player shows it and waits. */

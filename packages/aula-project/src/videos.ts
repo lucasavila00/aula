@@ -95,6 +95,10 @@ import {
   FPS,
   error,
   type Diagnostic,
+  type CaptionText,
+  captionTexts,
+  chapterCaptions,
+  delayNarration,
   estimateNarration,
   type Narration,
   type ScriptCue,
@@ -112,19 +116,7 @@ import {
   type MusicMix,
   pickBed,
 } from "aula-music";
-import {
-  type CuePlace,
-  type CaptionText,
-  captionTexts,
-  cueSamples,
-  delayNarration,
-  placeCues,
-  type Speech,
-  subtitlesOf,
-  timeChapter,
-  type Timing,
-  voiceKey,
-} from "aula-voice";
+import { type CuePlace, cueSamples, placeCues, type Speech, timeChapter, type Timing, voiceKey } from "aula-voice";
 
 import { building, errorsOf, type Facts, IDLE, type Loop, type LoopEvent, next } from "./build-loop.ts";
 
@@ -722,7 +714,7 @@ class Build {
         at: start,
         seconds: frames / FPS,
       })),
-      captions: subtitlesOf(delayed),
+      captions: chapterCaptions(delayed),
       stale: false,
     };
     const count = this.script.length;

@@ -455,7 +455,7 @@ function TranscriptChapter({
 function chapterKeys(transcript: readonly Transcribed[]): string[] {
   const seen = new Map<string, number>();
   return transcript.map((chapter) => {
-    const text = [chapter.title, ...chapter.texts.map((one) => one.text)].join("\n");
+    const text = [chapter.title, ...chapter.texts.flatMap((one) => one.lines)].join("\n");
     const count = seen.get(text) ?? 0;
     seen.set(text, count + 1);
     return `${String(count)}\n${text}`;

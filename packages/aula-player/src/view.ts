@@ -29,7 +29,7 @@ import {
   type UiStrings,
 } from "aula-site";
 import { readyEnd, type Span } from "aula-project";
-import type { Subtitle } from "aula-voice";
+import type { CaptionBlock as Subtitle } from "aula-engine";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
 import type { Wait } from "./playback.ts";
@@ -143,7 +143,7 @@ export function placeState(moment: Pick<Moment, "ready" | "making">, at: number,
 const sameBlock = (b: Subtitle, old: Subtitle | undefined | null): boolean =>
   b.start === old?.start &&
   b.end === old.end &&
-  b.text === old.text &&
+  b.lines.join("\n") === old.lines.join("\n") &&
   b.words.every((w, j) => w.start === old.words[j]?.start);
 
 /** True when `chapter` has the title and the text of the blocks of `old`; the times may differ. */
@@ -152,7 +152,7 @@ const sameText = (chapter: Transcribed, old: Transcribed | undefined | null): bo
   chapter.texts.length === old.texts.length &&
   chapter.texts.every(
     (t, j) =>
-      t.text === old.texts[j]?.text &&
+      t.lines.join("\n") === old.texts[j]?.lines.join("\n") &&
       t.words.length === old.texts[j].words.length &&
       t.words.every((w, k) => w === old.texts[j]?.words[k]),
   );
@@ -883,7 +883,7 @@ export class Page implements View {
     const text = on ? (this.captionNow ?? "") : "";
     this.writes.text(this.captionText, text);
     const block = this.blocks[this.block];
-    const marked = setting(this.ui.state, "captionWords") && text !== "" && block?.text === text;
+    const marked = setting(this.ui.state, "captionWords") && text !== "" && block?.lines.join("\n") === text;
     const mark = marked && this.word >= 0 ? this.word : null;
     const colors = setting(this.ui.state, "captionColors");
     const shown = controlsShown(this.ui.state);
@@ -896,7 +896,8 @@ export class Page implements View {
       const seek = this.seekBar.getBoundingClientRect();
       if (stage.height > 0) lift = Math.max(0, stage.bottom - seek.top) / stage.height;
     }
-    this.post({ kind: "caption", text, size, colors, mark, lift });
+    // The lines of the block, as the engine broke them.
+    this.post({ kind: "caption", lines: text === "" ? [] : text.split("\n"), size, colors, mark, lift });
   }
 
   /** The active caption text for this frame, or null. */

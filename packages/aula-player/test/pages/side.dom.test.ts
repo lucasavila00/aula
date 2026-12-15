@@ -434,7 +434,7 @@ test("the Transcript panel follows the block at the position (useReveal, #1554),
   const blocks = Array.from({ length: 8 }, (_, index) => ({
     start: index * 10,
     end: index * 10 + 5,
-    text: `Block ${String(index)}.`,
+    lines: [`Block ${String(index)}.`],
     words: [{ text: `Block ${String(index)}.`, start: index * 10 }],
   }));
   shown(() => {
@@ -443,7 +443,7 @@ test("the Transcript panel follows the block at the position (useReveal, #1554),
       {
         title: "Title",
         start: 0,
-        texts: blocks.map((block) => ({ text: block.text, words: [block.text] })),
+        texts: blocks.map((block) => ({ lines: block.lines, words: block.lines })),
         blocks,
       },
     ]);

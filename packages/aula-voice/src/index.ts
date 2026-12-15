@@ -48,8 +48,6 @@ export {
 } from "./script.ts";
 export type { CuePlace, NarratedChapter } from "./script.ts";
 export { speechNarrator, timingOf } from "./speech-narrator.ts";
-export { captionTexts, delayNarration, iso639Code, srtText, subtitlesOf } from "./srt.ts";
-export type { CaptionText, Subtitle } from "./srt.ts";
 export { batchesOf, tokenize } from "./tokens.ts";
 export type { Speech, TokenBatch } from "./tokens.ts";
 export { KOKORO_PHONEMES, KOKORO_VOCAB, TOKEN_TABLE } from "./vocab.ts";

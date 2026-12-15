@@ -12,7 +12,7 @@ import {
   type PlayedEmbed,
 } from "aula-engine";
 import { chapterLength, chapterMixer, chapterTimeline, joinChapters, type LoadedBed } from "aula-music";
-import { type NarratedChapter, subtitlesOf, type Subtitle, withWaits } from "aula-voice";
+import { type NarratedChapter, withWaits } from "aula-voice";
 import { openMoves } from "./chapters.ts";
 import { checkProject, type Checked, type Pause } from "./check.ts";
 
@@ -81,25 +81,6 @@ export function clipPlan(narrations: readonly Narration[], fps: number): { clips
     return { from: first / fps - (starts[index] ?? 0), frames: (firsts[index + 1] ?? first) - first };
   });
   return { clips, seconds: starts.at(-1) ?? 0 };
-}
-
-/** Subtitle blocks of the whole video: chapter `i` starts where the chapters before it end
- * (same starts as `clipPlan`). */
-export function scriptSubtitles(narrations: readonly Narration[]): Subtitle[] {
-  let offset = 0;
-  const out: Subtitle[] = [];
-  for (const narration of narrations) {
-    for (const sub of subtitlesOf(narration)) {
-      out.push({
-        start: offset + sub.start,
-        end: offset + sub.end,
-        text: sub.text,
-        words: sub.words.map((w) => ({ text: w.text, start: offset + w.start })),
-      });
-    }
-    offset += narration.endFrame / narration.sampleRate;
-  }
-  return out;
 }
 
 /** One clip of an `embed` in the whole video. */
