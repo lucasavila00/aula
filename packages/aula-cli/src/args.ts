@@ -3,7 +3,7 @@
 // so no command parses its own arguments. Each argument error has one form and one hint
 // (`run \`aula <command> --help\``). This module does no I/O: cli.ts prints what it returns.
 
-import { DEFAULT_NARRATION_LANGUAGE, NARRATION_LANGUAGES } from "@beff/aula";
+import { NARRATION_LANGUAGES } from "@beff/aula";
 import { wrongArgument } from "aula-engine";
 
 /** An argument of a command, in its place on the command line. */
@@ -27,12 +27,24 @@ interface Option {
 
 export const OPTIONS = {
   "--root": { value: "<folder>", about: "read the aula.json of this folder (default: the current folder)" },
-  "--json": { about: "print the result as one JSON object" },
   "--video": {
     value: "<id>",
     about: "the video of a series, by the id of AulaVideo({ id })",
   },
+  "--include-drafts": {
+    about:
+      "keep the videos with draft: true (default: skip them; site only hides them, so remove its import from the entry module of aula.json to leave a video out)",
+  },
+  "--json": { about: "print the result as one JSON object" },
+  "--no-guides": {
+    about: "leave out the dashed guide of the safe area from the stills (default: draw it)",
+  },
   "--srt": { value: "<file.srt>", about: "also write the captions to this SRT file" },
+  "--notice": {
+    value: "<text>",
+    about:
+      "the text of the notice of this file, in place of theme.picture.notice of the video (default: the notice of the theme)",
+  },
   "--resolution": {
     value: "<720|1080|1440|2160>",
     number: true,
@@ -44,15 +56,6 @@ export const OPTIONS = {
     number: true,
     choices: ["30", "60"],
     about: "the frame rate of the exported video (default: 60)",
-  },
-  "--notice": {
-    value: "<text>",
-    about:
-      "the text of the notice of this file, in place of theme.picture.notice of the video (default: the notice of the theme)",
-  },
-  "--include-drafts": {
-    about:
-      "keep the videos with draft: true (default: skip them; site only hides them, so remove its import from the entry module of aula.json to leave a video out)",
   },
   "--voice": {
     value: "<voice>",
@@ -72,16 +75,12 @@ export const OPTIONS = {
     about:
       "put the voice files and the music stems that the videos use in the site, so it needs no host of aula (default: the page loads them from aula's hosts)",
   },
-  "--no-guides": {
-    about: "leave out the dashed guide of the safe area from the stills (default: draw it)",
-  },
   "--language": {
     value: "<language>",
-    // The declared narration languages other than the default one, from the one registry
-    // (`NARRATION_LANGUAGES` of `aula-engine`): a new language joins the flag by its row.
-    choices: Object.keys(NARRATION_LANGUAGES).filter((language) => language !== DEFAULT_NARRATION_LANGUAGE),
-    about:
-      "the language of the phonemes: pt-BR is eSpeak NG pt-br and es is eSpeak NG es-419, each through misaki 0.9.4 EspeakG2P, and it takes no --video (default: British English)",
+    // The declared narration languages, from the one registry (`NARRATION_LANGUAGES` of
+    // `aula-engine`): a new language joins the flag by its row.
+    choices: Object.keys(NARRATION_LANGUAGES),
+    about: "the language of the phonemes, needed with no --video: en (British English), pt-BR or es",
   },
 } as const satisfies Readonly<Record<`--${string}`, Option>>;
 
@@ -120,14 +119,14 @@ export const COMMANDS = {
         about: "a chapter id, such as double-the-side: only the findings of these chapters (title is not a chapter)",
       },
     ],
-    options: ["--video", "--json", "--include-drafts"],
+    options: ["--video", "--include-drafts", "--json"],
     summary: "The gate: every check that draws no frames, on each video.",
     description:
       "The gate: every check that draws no frames, on each video in order. It prints only the findings, a note for each word whose reading is not clear, and the count line. A series prints its progress and a short summary on stderr, and checks its videos at the same time. With --video <id>, it checks only that video, loaded from its series, so the base and warningsAreErrors of the series apply, and chapters are allowed with it; with no --video, a series is checked every video, with no chapters.",
   },
   timeline: {
     arguments: [CHAPTER_LINE],
-    options: ["--json", "--video", "--include-drafts"],
+    options: ["--video", "--include-drafts", "--json"],
     summary: "The video as text, for the agent: each item with its line and second, and the findings of check.",
     description: `The video as text, for the agent: the metaphor and camera mode of each chapter, each paragraph, say, move and embed with its line, second and note, each finding of check under its item, the notes, the pace, and the count line of check. ${ONE_VIDEO}`,
   },
@@ -139,31 +138,31 @@ export const COMMANDS = {
   },
   export: {
     arguments: [{ name: "<file.mp4>", about: "the video file to write" }],
-    options: ["--srt", "--notice", "--resolution", "--fps", "--video", "--include-drafts", "--voice"],
+    options: ["--video", "--include-drafts", "--srt", "--notice", "--resolution", "--fps", "--voice"],
     summary: "The video file to send to a person, never a check: narrated in this run.",
     description:
-      "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, its width × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions as a subtitle track. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline, preview or web. It needs one video: on a series, give --video <id>.",
+      "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions as a subtitle track. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline, preview or web. It needs one video: on a series, give --video <id>.",
   },
   web: {
     arguments: [],
-    options: ["--port", "--host", "--include-drafts"],
+    options: ["--include-drafts", "--port", "--host"],
     summary: "The web app of the videos: the page narrates in the browser.",
     description:
       "The web app of the videos, in the order of the series. The page narrates in the browser. When a file changes, it builds the video again.",
   },
   site: {
     arguments: [{ name: "<out>", about: "the folder of the website" }],
-    options: ["--base", "--include-drafts", "--copy-assets"],
+    options: ["--include-drafts", "--base", "--copy-assets"],
     summary: "A website of the videos, as plain files for any static host.",
     description:
       "A website of the videos (as aula web): the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. The title is the title of the entry module.",
   },
   tokens: {
     arguments: [],
-    options: ["--language", "--video", "--include-drafts"],
+    options: ["--video", "--include-drafts", "--language"],
     summary: "Kokoro v1.0's token ids of texts: for training data, and to test a reading.",
     description:
-      'Kokoro v1.0\'s token ids of texts, for training data: it reads JSON lines {"id"?, "text"} on stdin, and writes {"id"?, "batches": [{"phonemes", "ids"}]} on stdout, one batch for each model run. With --video, it reads the texts with the lexicon of the video: the phonemes that the narrator reads, to test a reading. --language pt-BR uses eSpeak NG pt-br and --language es uses eSpeak NG es-419, each through misaki 0.9.4 EspeakG2P, and it takes no --video.',
+      'Kokoro v1.0\'s token ids of texts, for training data: it reads JSON lines {"id"?, "text"} on stdin, and writes {"id"?, "batches": [{"phonemes", "ids"}]} on stdout, one batch for each model run. With no --video, give --language. With --video, it reads the texts in the language and with the lexicon of the video: the phonemes that the narrator reads, to test a reading.',
   },
 } as const satisfies Readonly<Record<string, Command>>;
 

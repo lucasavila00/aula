@@ -32,7 +32,8 @@ import { declaredRoot, missingModuleError } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import type { BundledVoices } from "aula-music";
 import { bundleFrames, original, registerSourceMap } from "aula-video";
-import { Problems, type Host, loadTex, type MediaSource } from "aula-engine";
+import { Problems, type Host, type MediaSource } from "aula-engine";
+import { lazyTex } from "aula-engine/node";
 
 import { recommendedVoice } from "@beff/aula";
 
@@ -123,9 +124,9 @@ async function loadWorkspaceProjects(
       return { url, exports: (await import(url)) as unknown };
     },
   };
-  // The text of a chapter runs its code, which can make a formula (`MathTex`, `Tex`): MathJax
-  // loads before it, as in the app's build.
-  await loadTex();
+  // The text of a chapter runs its code, which can make a formula (`MathTex`, `Tex`): the first
+  // one loads MathJax.
+  lazyTex();
   // `web` and `site` list and render each video for the voice that it recommends: the viewer's
   // pick resolves again in the browser (#1461).
   const loaded = await loadBuiltVideos(

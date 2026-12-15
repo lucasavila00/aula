@@ -26,15 +26,7 @@ import { type SiteBundle, type SiteBundleJson, uiStrings, contentType } from "au
 import { texts } from "aula-video";
 import { inputsOf, loadEntry } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
-import {
-  ASSET_EXTENSIONS,
-  faviconHref,
-  type Host,
-  loadEngine,
-  loadTex,
-  estimateNarration,
-  narrationScript,
-} from "aula-engine";
+import { ASSET_EXTENSIONS, faviconHref, type Host, loadEngine, estimateNarration, narrationScript } from "aula-engine";
 import { recommendedVoice, renderChapter, resolveVideos, voices } from "@beff/aula";
 import type { HostedFilesCapability, LogCapability } from "../src/capabilities.ts";
 
@@ -923,7 +915,6 @@ test(
     }
 
     // `aula check` in the folder: the host of Node names each file that the videos read.
-    await loadTex();
     const disk = host(capabilities([]), folder);
     const asked = new Set<string>();
     const reading: Host = {

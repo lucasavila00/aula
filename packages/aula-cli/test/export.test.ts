@@ -115,7 +115,7 @@ test("a missing ffmpeg is one clear error", async () => {
   await expect(ffmpeg(empty, ["-version"])).rejects.toThrow("ffmpeg is not on the PATH");
 });
 
-test("the export format: the default is 1280x720 at 60 fps; --resolution gives the height (width × 16 / 9)", () => {
+test("the export format: the default is 1280x720 at 60 fps; --resolution gives the height (the width is the height × 16 / 9)", () => {
   expect(VIDEO).toEqual({ width: 1280, height: 720, fps: 60 });
   expect(videoFormat(720, 60)).toEqual(VIDEO);
   expect(exportFormat(new Map())).toEqual(VIDEO);

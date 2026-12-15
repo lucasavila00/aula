@@ -27,7 +27,8 @@ import { gzipSync } from "node:zlib";
 
 import { chromium } from "@playwright/test";
 
-import { loadTex, sceneLayers, type Diagnostic, type Narration, renderDiagnostic } from "aula-engine";
+import { sceneLayers, type Diagnostic, type Narration, renderDiagnostic } from "aula-engine";
+import { lazyTex } from "aula-engine/node";
 import { plainFrames } from "../aula-player/src/crash.ts";
 import { loadVideos, workspaceHost } from "aula-project";
 import { createAulaVoice } from "../aula-cli/src/aula-voice.ts";
@@ -118,7 +119,7 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
   };
   const loaded = await loadVideos(files, workspaceHost(plainFrames), loader, esbuild, player, recommendedVoice);
   await esbuild.stop();
-  await loadTex();
+  lazyTex();
   if (loaded._tag === "Left") throw failure(loaded.left);
   const [project] = loaded.right.projects;
   if (project == null) throw new Error(`${folder} has no video`);

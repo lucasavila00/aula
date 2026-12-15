@@ -7,12 +7,22 @@
 import type { Lexicon, NarrationLanguage } from "@beff/aula";
 import { textTokens } from "aula-voice/node";
 import type { TokenBatch } from "aula-voice";
-import { wrongArgument } from "aula-engine";
+import { isNarrationLanguage, NARRATION_LANGUAGES, wrongArgument } from "aula-engine";
 
 /** The token ids of each model run of a text in `language`, with the video lexicon `lexicon`
  * (an empty one for the training data): the phonemizer of the language, then Kokoro's token table. */
 export function tokensFor(language: NarrationLanguage, lexicon: Lexicon): (text: string) => Promise<TokenBatch[]> {
   return textTokens(lexicon, language);
+}
+
+/** The language of `aula tokens` with no --video: `--language <tag>`, which it needs. No language is
+ * the default. */
+export function requiredLanguage(language: string | number | undefined | null): NarrationLanguage {
+  if (isNarrationLanguage(language)) return language;
+  throw wrongArgument(
+    `aula tokens needs --language <language> (${Object.keys(NARRATION_LANGUAGES).join(", ")}) or --video <id>`,
+    "run `aula tokens --help`",
+  );
 }
 
 /** `--language <tag>` reads no video: `--video` with that flag is an argument error, for every tag

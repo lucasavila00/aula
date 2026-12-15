@@ -519,7 +519,7 @@ export default defineConfig({
 });
 ```
 
-- `@beff/aula/vitest` loads the engine and MathJax before each test file. Mobject constructors (`m.Rectangle`, `m.MathTex`, a kit component, …) are sync, so they cannot load them. A test calls no load function.
+- `@beff/aula/vitest` loads the engine before each test file. Mobject constructors (`m.Rectangle`, `m.MathTex`, a kit component, …) are sync, so they cannot load it. MathJax loads at the first formula. A test calls no load function.
 - `aulaFiles()` makes an imported file (`import logo from "./brand/logo.svg"`) an `Asset`, as in `aula check`.
 
 Refer to [ADR 11](../adr/11-vitest-setup-entry.md) for why the load is a setup module.

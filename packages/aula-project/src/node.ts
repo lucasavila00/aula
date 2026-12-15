@@ -28,7 +28,6 @@ import {
   importUserModule,
   initG2p,
   loadEngine,
-  loadTex,
   propertyOf,
   v8Frames,
   error,
@@ -36,6 +35,7 @@ import {
   Problems,
   wrongArgument,
 } from "aula-engine";
+import { lazyTex } from "aula-engine/node";
 import { printErrors } from "@beff/client";
 import { ENTRY_HINT, exportTarget, noAulaJson } from "./bundle.ts";
 import { Parsers } from "./parsers.ts";
@@ -255,7 +255,7 @@ export async function loadEntry(
   if (!capabilities.fs.existsSync(file)) throw missingModuleError(root, declared, "entry");
   await loadEngine();
   await initG2p();
-  await loadTex();
+  lazyTex();
   const loaded = await importUserModule(() => load(pathToFileURL(file).href));
   if (loaded._tag === "Left") throw loaded.left;
   const exported: unknown = propertyOf(loaded.right, "default");

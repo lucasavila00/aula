@@ -31,13 +31,13 @@ Each command reads the video's modules. A result goes to the path that the comma
 
 | Command | Description |
 | --- | --- |
-| [`aula check [<chapter> ...] [--video <id>] [--json] [--include-drafts]`](#check) | The gate: every check that draws no frames, on every video, or on the one video `--video` names. Only the findings, the notes and the count line. CI runs it. |
-| [`aula timeline [<chapter>[:<line>] ...] [--json] [--video <id>] [--include-drafts]`](#timeline) | The video as text, for the agent: each item with its line and its second, the findings of `check` under their items, the notes, the [pace](#the-pace-report) and the count line. |
+| [`aula check [<chapter> ...] [--video <id>] [--include-drafts] [--json]`](#check) | The gate: every check that draws no frames, on every video, or on the one video `--video` names. Only the findings, the notes and the count line. CI runs it. |
+| [`aula timeline [<chapter>[:<line>] ...] [--video <id>] [--include-drafts] [--json]`](#timeline) | The video as text, for the agent: each item with its line and its second, the findings of `check` under their items, the notes, the [pace](#the-pace-report) and the count line. |
 | [`aula preview <out> [<chapter>[:<line>] ...] [--video <id>] [--include-drafts] [--no-guides]`](#preview) | The pictures: PNG stills, motion stills and contact sheets. |
-| [`aula export <file.mp4> [--srt <file.srt>] [--notice <text>] [--resolution <720|1080|1440|2160>] [--fps <30|60>] [--video <id>] [--include-drafts] [--voice <voice>]`](#export) | The video file to send to a person, never a check: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps by default, with the captions as a subtitle track. It plays in browsers, chat apps and video players. |
-| [`aula web [--port <port>] [--host <host>] [--include-drafts]`](./web.md) | The web app for a video or a series. Do not point it at a monorepo root that also holds kits. `--host` defaults to `127.0.0.1`. Use `0.0.0.0` to listen on all interfaces. After each change of the files, it prints one line for each fact that it saw: a video added or removed, a new order or new titles in the list, the changed files of each video, and each changed file that no video folder holds. |
-| [`aula site <out> [--base <path>] [--include-drafts] [--copy-assets]`](#site) | A website of the videos, as plain files for any static host. |
-| [`aula tokens [--language <language>] [--video <id>] [--include-drafts]`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator, and with `--video`, to test a reading with the lexicon of the video. |
+| [`aula export <file.mp4> [--video <id>] [--include-drafts] [--srt <file.srt>] [--notice <text>] [--resolution <720|1080|1440|2160>] [--fps <30|60>] [--voice <voice>]`](#export) | The video file to send to a person, never a check: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps by default, with the captions as a subtitle track. It plays in browsers, chat apps and video players. |
+| [`aula web [--include-drafts] [--port <port>] [--host <host>]`](./web.md) | The web app for a video or a series. Do not point it at a monorepo root that also holds kits. `--host` defaults to `127.0.0.1`. Use `0.0.0.0` to listen on all interfaces. After each change of the files, it prints one line for each fact that it saw: a video added or removed, a new order or new titles in the list, the changed files of each video, and each changed file that no video folder holds. |
+| [`aula site <out> [--include-drafts] [--base <path>] [--copy-assets]`](#site) | A website of the videos, as plain files for any static host. |
+| [`aula tokens [--video <id>] [--include-drafts] [--language <language>]`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator, and with `--video`, to test a reading with the lexicon of the video. |
 
 `check`, `timeline` and `preview` do not narrate and make no audio. They time the moves only on the predicted clock (#1362, #1384: aula-voice's duration predictor alone, with no sound head and with no other voice), whatever the narrator of the theme, so their result does not change with the voice of a run, and a check of a whole series is fast. The predicted clock is close to the clock of the sound, so a timing finding near a limit can move by the difference between the two clocks. `export` narrates in its run, and `aula web` in the browser. aula keeps no narration sound on disk. Refer to [Narration](./narration.md#word-timings).
 
@@ -312,7 +312,7 @@ For the video, the numbers are the sums of the chapters, and the longest stretch
 It reads JSON lines on stdin and writes one JSON line on stdout for each:
 
 ```sh
-echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
+echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens --language en
 # {"id":"a","batches":[{"phonemes":"ɪt kˈɒsts fˈaɪv dˈɒləz.","ids":[...]}]}
 ```
 
@@ -322,7 +322,7 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
 
 `aula tokens --video <id>` reads the texts with the lexicon of that video: it gives the phonemes that the narrator reads in that video. Use it to test a reading (refer to [Test a reading](./narration.md#test-a-reading)).
 
-`aula tokens --language pt-BR` is the Brazilian Portuguese path ([#1422](https://github.com/lucasavila00/aula/issues/1422)). The phonemes are eSpeak NG `pt-br` through misaki 0.9.4 `EspeakG2P`, in the engine (no Python), with the version left unset, so a nasal vowel stays, with the [Portuguese rules](./narration.md#the-portuguese-and-spanish-rules) of the spoken step. The batches and the token table are the same as the British path. The flag takes no `--video`. With `--video` on a root whose `aula.json` declares `"language": "pt-BR"` or `"es"`, `aula tokens` reads that language (#1429). `aula tokens --language es` is the Spanish path (#1418): eSpeak NG `es-419` through misaki 0.9.4 `EspeakG2P`, with the [Spanish rules](./narration.md#the-portuguese-and-spanish-rules) of the spoken step, and the same batches and token table.
+With no `--video`, `--language <language>` is needed: `en`, `pt-BR` or `es`. No language is the default, and the flag takes no `--video`. `en` is the British path above. `pt-BR` is eSpeak NG `pt-br` through misaki 0.9.4 `EspeakG2P`, in the engine (no Python), with the version left unset, so a nasal vowel stays ([#1422](https://github.com/lucasavila00/aula/issues/1422)). `es` is eSpeak NG `es-419` through misaki 0.9.4 `EspeakG2P` (#1418). Both use the [Portuguese and Spanish rules](./narration.md#the-portuguese-and-spanish-rules) of the spoken step, and the same batches and token table. With `--video`, the command reads the language of the root's `aula.json`, with the lexicon of the video (#1429).
 
 ## Files
 

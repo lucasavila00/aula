@@ -36,6 +36,9 @@ const { metafile } = await esbuild.build({
     "src/render-task.ts",
     { in: join(PACKAGE, "../aula-voice/src/cue-task.ts"), out: "cue-task" },
     { in: join(AULA, "index.ts"), out: "aula" },
+    // MathJax, at a fixed name next to the chunks: the first formula loads it with `require`
+    // (`lazyTex` of aula-engine).
+    { in: join(PACKAGE, "../aula-engine/src/tex-mathjax.ts"), out: "tex-mathjax" },
   ],
   outdir: join(DIST, "src"),
   bundle: true,
