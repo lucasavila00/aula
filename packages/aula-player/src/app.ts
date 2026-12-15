@@ -377,6 +377,12 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   document.addEventListener("click", () => {
     player.unlock();
   });
+  // A page that is hidden or shown again ends the run of the notice of a slow voice (#1394): the
+  // state of the document at the start first.
+  player.visible(document.visibilityState === "visible");
+  document.addEventListener("visibilitychange", () => {
+    player.visible(document.visibilityState === "visible");
+  });
   // Left, Right, Home and End walk the slides while they show (slides.ts).
   document.addEventListener("keydown", (event) => {
     slides.key(event);

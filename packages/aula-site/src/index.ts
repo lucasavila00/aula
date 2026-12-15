@@ -22,6 +22,8 @@ export type {
   BuildCapability,
   BuildLike,
   BuildState,
+  Measure,
+  Pace,
   BuildWatcher,
   BuiltChapter,
   Cue,

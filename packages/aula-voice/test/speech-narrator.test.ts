@@ -62,3 +62,34 @@ test("a Left no-phonemes is thrown with its message by speak", async () => {
     'Nothing to say: "" has no phonemes',
   );
 });
+
+/** The words and the text of a cue of two words: `word`, then "you.". */
+const cue = (word: string) => [[word, "you."], { plain: [word, "you."], sentences: [0], sentencePause: 0 }] as const;
+
+test("with a clock: the first speech has no work, the second has the seconds of its make, and the same cue again has none (#1394)", async () => {
+  let clock = 0;
+  const narrator = speechNarrator(
+    async () => {
+      clock += 1500;
+      return { _tag: "Right" as const, right: speech };
+    },
+    async () => ({ _tag: "Right" as const, right: timingOf(speech) }),
+    () => clock,
+  );
+  const first = await narrator.speak(...cue("Hi"));
+  expect(first.work).toBeUndefined();
+  const second = await narrator.speak(...cue("Hello"));
+  expect(second.work).toEqual({ seconds: 1.5 });
+  const again = await narrator.speak(...cue("Hello"));
+  expect(again.work).toBeUndefined();
+});
+
+test("with no clock, no speech has work", async () => {
+  const narrator = speechNarrator(
+    async () => ({ _tag: "Right" as const, right: speech }),
+    async () => ({ _tag: "Right" as const, right: timingOf(speech) }),
+  );
+  await narrator.speak(["Hi", "you."], { plain: ["Hi", "you."], sentences: [0], sentencePause: 0 });
+  const second = await narrator.speak(["Yo", "you."], { plain: ["Yo", "you."], sentences: [0], sentencePause: 0 });
+  expect(second.work).toBeUndefined();
+});

@@ -50,7 +50,8 @@ export interface UiDom {
   /** The player's own context menu, and its one item: "Info". */
   context: HTMLElement;
   contextInfo: HTMLButtonElement;
-  /** The banner of a picked voice that is not the voice that the video recommends (#1038). */
+  /** The banner of a picked voice that is not the voice that the video recommends (#1038), and the
+   * notice of a slow voice (#1394). */
   banner: { box: HTMLElement; text: HTMLElement; use: HTMLButtonElement; keep: HTMLButtonElement };
   /** The toast of a voice that did not load, and the "Cancel" of the load of a voice. */
   toast: HTMLElement;
@@ -99,17 +100,28 @@ export function uiDom(root: ParentNode): UiDom {
   };
 }
 
-/** The banner that shows, as "<recommended> <picked>": the text changes only when the banner does,
+/** The banner that shows, as its kind and its voices: the text changes only when the banner does,
  * so that a screen reader reads it one time. */
 const bannered = new WeakMap<HTMLElement, string>();
 
-/** The banner with the names of both voices; null hides it. */
+/** The banner: the notice of a slow voice (#1394), or the banner of a picked voice that is not the
+ * voice that the video recommends (#1038), with the names of both voices; null hides it. */
 function paintBanner(writes: Writes, dom: UiDom["banner"], shown: ReturnType<typeof banner>, strings: UiStrings): void {
   writes.hidden(dom.box, shown == null);
   if (shown == null) return;
-  const key = `${shown.recommended} ${shown.picked}`;
+  writes.attribute(dom.box, "data-kind", shown.kind);
+  writes.attribute(dom.box, "aria-label", shown.kind === "slow" ? strings.slow.label : null);
+  const key = shown.kind === "slow" ? `slow ${shown.voice}` : `recommend ${shown.recommended} ${shown.picked}`;
   if (bannered.get(dom.box) === key) return;
   bannered.set(dom.box, key);
+  if (shown.kind === "slow") {
+    const aula = NARRATORS["aula/aula"].name;
+    const name = NARRATORS[shown.voice].name;
+    dom.text.replaceChildren(fill(strings.slow.text, { name, aula }));
+    writes.text(dom.use, fill(strings.banner.use, { name: aula }));
+    writes.text(dom.keep, fill(strings.banner.keep, { name }));
+    return;
+  }
   const recommended = NARRATORS[shown.recommended].name;
   const picked = NARRATORS[shown.picked].name;
   const name = (word: string): HTMLElement => {
@@ -233,10 +245,10 @@ export function listen(dom: UiDom, send: (event: UiEvent) => void, now: () => nu
     send({ type: "context closed" });
   });
   dom.banner.use.addEventListener("click", () => {
-    send({ type: "use recommended click" });
+    send({ type: "banner use click" });
   });
   dom.banner.keep.addEventListener("click", () => {
-    send({ type: "keep click" });
+    send({ type: "banner keep click" });
   });
   dom.cancel.addEventListener("click", () => {
     send({ type: "cancel click" });
