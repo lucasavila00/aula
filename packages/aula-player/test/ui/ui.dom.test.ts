@@ -164,7 +164,7 @@ const mountDialogs = (shell: Shell): void => {
 
 /** A UI on a new page with `fake`, as the app makes it: it reads the kept settings one time. The
  * edge is the browser's on happy-dom, with the fakes. `full` is the element in full screen. */
-const open = (fake: Fake, full: Element | null | undefined): Ui => {
+const open = (fake: Fake, full: Element | null | undefined, bundled?: readonly Voice[] | null | undefined): Ui => {
   unmountDialogs();
   document.body.innerHTML = markup(ENGLISH);
   const dom = uiDom(document.body);
@@ -198,7 +198,7 @@ const open = (fake: Fake, full: Element | null | undefined): Ui => {
       focusPlayer(dom.player, target);
     },
   });
-  const ui = createUi(dom, edge, start("en"), ENGLISH);
+  const ui = createUi(dom, edge, start("en", bundled), ENGLISH);
   // Each event shows its new state at once, as the hand-written render did: React shows the menu
   // and its dialogs from the same store, in a flush.
   const send = (event: UiEvent): void => {
@@ -800,6 +800,21 @@ test("the Narrator row closes the menu and opens the dialog of the voices, with 
   expect(document.body.querySelector("dialog")?.open).toBe(true);
   expect(settingsButton().getAttribute("aria-expanded")).toBe("false");
   expect(document.activeElement?.getAttribute("aria-label")).toBe("Hugh (male)");
+});
+
+/** The voice of each row of the dialog of the voices ("" is "Use recommended"). */
+const rows = (): (string | null | undefined)[] =>
+  [...document.body.querySelectorAll(".voices-list [data-voice]")].map((row) => row.getAttribute("data-voice"));
+
+test("a site of aula site --copy-assets lists only the voices it bundles in the dialog (#1560); another site lists every voice", () => {
+  open(fakeEdge(memory()), null, ["aula/aula", "phonon/hugh"]);
+  settingsButton().click();
+  menuItem("narrator").click();
+  expect(rows()).toEqual(["", "aula/aula", "phonon/hugh"]);
+  open(fakeEdge(memory()), null);
+  settingsButton().click();
+  menuItem("narrator").click();
+  expect(rows()).toContain("phonon/maeve");
 });
 
 test("the dialog of the voices stays open when its opening moves the focus into it at once, as a browser does (focusin during showModal)", () => {

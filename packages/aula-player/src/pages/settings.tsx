@@ -622,7 +622,8 @@ function VoicesDialog({
   // language, and the Phonon voices of that language.
   const groups = voiceGroups(state.language, strings);
   for (const [index, group] of groups.entries()) {
-    const shown = allVoices.filter(group.include);
+    // A site of `aula site --copy-assets` lists only the voices it bundles (#1560).
+    const shown = allVoices.filter((voice) => group.include(voice) && (state.bundled?.includes(voice) ?? true));
     if (shown.length === 0) continue;
     // Female voices first, as the demo of Phonon lists them.
     const sorted = [

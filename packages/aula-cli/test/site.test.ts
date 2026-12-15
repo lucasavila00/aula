@@ -34,7 +34,7 @@ import {
   estimateNarration,
   narrationScript,
 } from "aula-engine";
-import { recommendedVoice, renderChapter, resolveVideos } from "@beff/aula";
+import { recommendedVoice, renderChapter, resolveVideos, voices } from "@beff/aula";
 import type { HostedFilesCapability, LogCapability } from "../src/capabilities.ts";
 
 import { lineLog, testFs } from "./fixtures/capabilities.ts";
@@ -660,6 +660,7 @@ test(
         music: SITE_ASSETS,
         phonon: SITE_ASSETS,
         language: "en",
+        voices: ["aula/aula"],
       });
     }
     expect(lines.at(-1)).toMatch(new RegExp(`: 3 videos, ${String(new Set(files).size)} files, `));
@@ -678,12 +679,19 @@ test(
   },
 );
 
-test("--copy-assets copies the Phonon files of the narrator that a series gives to its videos", async () => {
+/** The `aula.json` of a root whose entry is `index.ts`, with the `bundle` field `bundle`. */
+const aulaJson = (bundle: unknown): Record<string, string> => ({
+  "aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", bundle }),
+  "theme.ts": "export default {};\n",
+});
+
+test("--copy-assets copies the Phonon files of the voices of bundle.voices, and the dialog lists only those (#1560)", async () => {
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await using outFolder = await temp();
   const out = outFolder.path;
   await write(root, {
+    ...aulaJson({ voices: ["phonon/maeve", "phonon/hugh"] }),
     "index.ts": series("s", "T", ["a", "b"], ' theme: { narration: { narrator: "phonon/hugh" } },'),
     "a/index.ts": emptyProject("a", "A", false).replace(
       "title:",
@@ -697,6 +705,40 @@ test("--copy-assets copies the Phonon files of the narrator that a series gives 
     ...[...VOICES["phonon/maeve"].files, ...VOICES["phonon/hugh"].files].map((file) => file.path),
   ];
   for (const file of files) expect(existsSync(path.join(out, SITE_ASSETS, file))).toBe(true);
+  expect(hostsOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toMatchObject({
+    voices: voices.filter((voice) => ["aula/aula", "phonon/maeve", "phonon/hugh"].includes(voice)),
+  });
+  // `"all"` bundles every voice.
+  await write(root, aulaJson({ voices: "all" }));
+  await site(capabilities([]), { folder: root, out, base: null, copyAssets: true });
+  expect(existsSync(path.join(out, SITE_ASSETS, VOICES["phonon/freya"].files[0]?.path ?? ""))).toBe(true);
+});
+
+test("--copy-assets stops at a voice of a video that bundle.voices does not have; with no --copy-assets, bundle does nothing (#1560)", async () => {
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
+  await using outFolder = await temp();
+  const out = outFolder.path;
+  await write(root, {
+    ...aulaJson({ voices: ["phonon/maeve"] }),
+    "index.ts": series("s", "T", ["intro"], ""),
+    "intro/index.ts": emptyProject("intro", "A", false).replace(
+      "title:",
+      'theme: { narration: { narrator: "phonon/hugh" } }, title:',
+    ),
+  });
+  await expect(site(capabilities([]), { folder: root, out, base: null, copyAssets: true })).rejects.toThrow(
+    'video "intro" recommends "phonon/hugh", but --copy-assets bundles only the voices in bundle.voices of aula.json, and "phonon/hugh" is not there',
+  );
+  expect(existsSync(path.join(out, "index.html"))).toBe(false);
+  // A root with no bundle field bundles only the aula voice.
+  await write(root, { "aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }) });
+  await expect(site(capabilities([]), { folder: root, out, base: null, copyAssets: true })).rejects.toThrow(
+    /video "intro" recommends "phonon\/hugh"/,
+  );
+  await site(capabilities([]), { folder: root, out, base: null });
+  expect(existsSync(path.join(out, SITE_ASSETS))).toBe(false);
+  expect(hostsOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).not.toHaveProperty("voices");
 });
 
 test("a folder with no index.ts, a missing folder and an output inside the folder stop the command", async () => {

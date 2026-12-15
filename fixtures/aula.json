@@ -1,5 +1,10 @@
 {
   "entry": "./index.ts",
   "theme": "./theme.ts",
-  "language": "en"
+  "language": "en",
+  "bundle": {
+    "voices": [
+      "phonon/maeve"
+    ]
+  }
 }
