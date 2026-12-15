@@ -56,19 +56,40 @@ fn word_count_espeak(
         .sum()
 }
 
-/// Each sentence that is longer than [`CHUNK_WORDS`]: its first word and its number of words.
-/// `words` are the written words of the cue and `plain` the text of each for a text voice.
-pub(crate) fn too_long(words: &[&str], plain: &[String]) -> Vec<(usize, usize)> {
+/// A sentence that is longer than [`CHUNK_WORDS`]: its first word, its number of spoken words,
+/// and the index and the count of each of its written words that counts as more than one word.
+#[derive(Debug, PartialEq)]
+pub(crate) struct LongSentence {
+    pub(crate) start: usize,
+    pub(crate) count: usize,
+    pub(crate) multi: Vec<(usize, usize)>,
+}
+
+/// Each sentence of `words` that is longer than [`CHUNK_WORDS`], with `count` the number of
+/// spoken words of the written word at an index.
+fn long_sentences(
+    words: &[&str],
+    plain_len: usize,
+    mut count: impl FnMut(usize) -> usize,
+) -> Vec<LongSentence> {
     let starts = aula_script::sentences::sentence_starts(words);
     let mut out = Vec::new();
     for (k, &start) in starts.iter().enumerate() {
-        let end = starts.get(k + 1).copied().unwrap_or(words.len()).min(plain.len());
-        let count: usize = plain[start.min(end)..end].iter().map(|p| word_count(p)).sum();
-        if count > CHUNK_WORDS {
-            out.push((start, count));
+        let end = starts.get(k + 1).copied().unwrap_or(words.len()).min(plain_len);
+        let counts: Vec<(usize, usize)> = (start.min(end)..end).map(|i| (i, count(i))).collect();
+        let total: usize = counts.iter().map(|&(_, c)| c).sum();
+        if total > CHUNK_WORDS {
+            let multi = counts.into_iter().filter(|&(_, c)| c > 1).collect();
+            out.push(LongSentence { start, count: total, multi });
         }
     }
     out
+}
+
+/// Each sentence that is longer than [`CHUNK_WORDS`] ([`LongSentence`]). `words` are the written
+/// words of the cue and `plain` the text of each for a text voice.
+pub(crate) fn too_long(words: &[&str], plain: &[String]) -> Vec<LongSentence> {
+    long_sentences(words, plain.len(), |i| word_count(&plain[i]))
 }
 
 /// [`too_long`] for a cue whose narrator has no tagger: each number counts as the words eSpeak
@@ -79,18 +100,8 @@ fn too_long_espeak(
     plain: &[String],
     espeak: &mut dyn aula_voice_g2p::Espeak,
     g2p: fn(&str, &mut dyn aula_voice_g2p::Espeak) -> String,
-) -> Vec<(usize, usize)> {
-    let starts = aula_script::sentences::sentence_starts(words);
-    let mut out = Vec::new();
-    for (k, &start) in starts.iter().enumerate() {
-        let end = starts.get(k + 1).copied().unwrap_or(words.len()).min(plain.len());
-        let count: usize =
-            plain[start.min(end)..end].iter().map(|p| word_count_espeak(p, espeak, g2p)).sum();
-        if count > CHUNK_WORDS {
-            out.push((start, count));
-        }
-    }
-    out
+) -> Vec<LongSentence> {
+    long_sentences(words, plain.len(), |i| word_count_espeak(&plain[i], espeak, g2p))
 }
 
 /// [`too_long_espeak`] for a `pt-BR` cue.
@@ -98,7 +109,7 @@ pub(crate) fn too_long_pt(
     words: &[&str],
     plain: &[String],
     espeak: &mut dyn aula_voice_g2p::Espeak,
-) -> Vec<(usize, usize)> {
+) -> Vec<LongSentence> {
     too_long_espeak(words, plain, espeak, aula_voice_g2p::espeak::espeak_g2p)
 }
 
@@ -107,13 +118,13 @@ pub(crate) fn too_long_es(
     words: &[&str],
     plain: &[String],
     espeak: &mut dyn aula_voice_g2p::Espeak,
-) -> Vec<(usize, usize)> {
+) -> Vec<LongSentence> {
     too_long_espeak(words, plain, espeak, aula_voice_g2p::espeak::espeak_g2p_es)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{CHUNK_WORDS, too_long, word_count};
+    use super::{CHUNK_WORDS, LongSentence, too_long, word_count};
 
     #[test]
     fn a_number_counts_as_its_words() {
@@ -130,6 +141,25 @@ mod tests {
         let text = format!("{at_limit} Short. {over}");
         let words: Vec<&str> = text.split_whitespace().collect();
         let plain: Vec<String> = words.iter().map(|w| w.to_string()).collect();
-        assert_eq!(too_long(&words, &plain), [(CHUNK_WORDS + 1, CHUNK_WORDS + 1)]);
+        assert_eq!(
+            too_long(&words, &plain),
+            [LongSentence { start: CHUNK_WORDS + 1, count: CHUNK_WORDS + 1, multi: vec![] }]
+        );
+    }
+
+    #[test]
+    fn a_long_sentence_names_each_word_that_counts_as_more_than_one() {
+        let text = vec!["Word"; CHUNK_WORDS - 4].join(" ") + " CPM 250,000.";
+        let words: Vec<&str> = text.split_whitespace().collect();
+        let mut plain: Vec<String> = words.iter().map(|w| w.to_string()).collect();
+        plain[CHUNK_WORDS - 4] = "C P M".to_string();
+        assert_eq!(
+            too_long(&words, &plain),
+            [LongSentence {
+                start: 0,
+                count: CHUNK_WORDS - 4 + 3 + 5,
+                multi: vec![(CHUNK_WORDS - 4, 3), (CHUNK_WORDS - 3, 5)],
+            }]
+        );
     }
 }

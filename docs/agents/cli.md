@@ -443,7 +443,7 @@ This is the one list of the codes of aula. `check --json` and `timeline --json` 
 | `limit-shapes` | error | A move shows more than 20,000 shapes at one time. | Draw many small marks as one object: one path (`m.VMobject().setPointsAsCorners(points)`), or one path with many parts. |
 | `limit-recording` | error | The recording of the chapter is above 1 GiB. | Use fewer objects or points, or a shorter move. |
 | `limit-narration-text` | error | A title, a heading or a paragraph is above the token limit of the narrator. | Make the title or the heading shorter, or split the paragraph. |
-| `sentence-too-long` | error | A sentence has more than 22 words. | Split it into shorter sentences ([Narration](./narration.md)). |
+| `sentence-too-long` | error | A sentence has more than 22 spoken words: the words after the lexicon and `pronounce`, with each number as its words. | Split it into shorter sentences ([Narration](./narration.md)). |
 
 **The slides** (after each paragraph)
 
