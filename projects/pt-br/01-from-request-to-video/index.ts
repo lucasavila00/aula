@@ -30,7 +30,7 @@ Objetos recorrentes:
 - A pessoa: uma pequena figura branca (uma cabeça redonda sobre um corpo arredondado) à esquerda do quadro. O agente: um pequeno quadrado branco de cantos arredondados, com dois pontos como olhos. Um segundo agente (o revisor) é a mesma figura. Os dois agem: carregam, empurram e largam objetos.
 - O pedido: uma linha curta de palavras em verde-azulado que vai da pessoa ao agente.
 - A cadeia: quatro blocos arredondados em fileira, da esquerda para a direita, ligados por setas cinza, cada um com seu nome acima: Fontes (uma pilha de páginas cinza), Roteiro (linhas verde-azuladas), Storyboard (linhas verde-azuladas em quadros pequenos), Animação (um plugue âmbar). Um bloco só de contorno ainda falta; um bloco preenchido está feito.
-- A verificação: uma barra cinza curta atravessando a seta depois de um bloco. Ela sobe quando o bloco passa. Um problema é um ponto vermelho que rola de volta para o bloco que ele rejeita.
+- A verificação: uma barra cinza curta atravessando a seta depois de um bloco. Ela sobe quando o bloco passa. Um problema é um ponto vermelho com uma cruz escura que rola de volta para o bloco que ele rejeita.
 - A pilha de fontes: páginas cinza; um fio cinza fino liga um parágrafo à sua página.
 - A coluna da linha do tempo: um capítulo como uma pilha vertical de blocos, em ordem cronológica. Um parágrafo é uma barra cinza fina, um say é um bloco verde-azulado com linhas curtas de palavras, um show é um bloco âmbar com um encaixe à direita. Um plugue âmbar no encaixe é a sua animação; um encaixe vazio ainda não tem uma.
 - O quadro de vídeo: um retângulo 16:9 com uma barra de reprodução cinza, dentro de uma janela azul de navegador.
