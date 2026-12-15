@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "@playwright/test";
 import { fastNarrators } from "../fast-narrator.ts";
+import { waitForPage } from "../test.ts";
 
 // The textures of the pictures (#896): the render worker plans each texture from the scene for the
 // backing size of the canvas (its CSS size times the device pixel ratio) and makes it with the
@@ -49,7 +50,8 @@ test("a smaller window makes no texture, and a larger one makes the textures tha
   await page.setViewportSize({ width: 700, height: 500 });
   // The worker gets the new size, and paints with smaller levels: it has the size of the stage
   // and no texture waits to be made (`data-textures-ready`, view.ts of aula-player).
-  await page.waitForFunction(
+  await waitForPage(
+    page,
     () => {
       const canvas = document.querySelector<HTMLCanvasElement>(".stage > canvas.frame");
       const stage = document.querySelector<HTMLElement>("main .stage");
@@ -61,7 +63,7 @@ test("a smaller window makes no texture, and a larger one makes the textures tha
       );
     },
     undefined,
-    { polling: "raf" },
+    {},
   );
   expect(await made(page)).toBe(first);
   await page.setViewportSize({ width: 1600, height: 1000 });

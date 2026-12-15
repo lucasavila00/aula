@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import { fastNarrators } from "../fast-narrator.ts";
 import { BASE_PATH } from "../sites.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { waitForPage } from "../test.ts";
 
 // The URL of each video (#904), on the site of fixtures/series that `aula site --base` made,
 // served under a base path (sites.ts). The site is one app (#1281): a click in the list puts the
@@ -208,7 +209,8 @@ test("a video whose theme turns the article off has a switch with Video and Slid
 
 /** Waits until the slide `id` is settled (painted live on the canvas). */
 const settled = async (page: Page, id: string): Promise<void> => {
-  await page.waitForFunction(
+  await waitForPage(
+    page,
     (want) => document.querySelector("section.slides")?.getAttribute("data-settled") === want,
     id,
   );
@@ -554,10 +556,12 @@ test("toggling the views away and back while its chapter is still drawing (#1386
   // worker ahead of the new page's canvas and took the app to the error screen ("the slide
   // canvas is not given yet", then "PoolFailure: the worker pool is closed" as the crash
   // stopped the pool).
-  await page.waitForFunction(
+  await waitForPage(
+    page,
     () =>
       document.querySelector("section.slides") != null &&
       document.querySelector(".slides-frame")?.getAttribute("aria-busy") === "true",
+    undefined,
   );
   const clickView = async (ending: string): Promise<void> => {
     await page.evaluate((hrefEnding) => {

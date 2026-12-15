@@ -4,7 +4,7 @@ import type { Browser, Page, Request, Route } from "@playwright/test";
 
 import { ASSET_CACHE } from "../../aula-player/src/asset-cache.ts";
 import { MUSIC_LIBRARY } from "aula-music";
-import { chaptersTab, videosTab } from "../test.ts";
+import { chaptersTab, videosTab, waitForPage } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { isSiteWeights } from "../hosts.ts";
 import { PAGES_SITE } from "../sites.ts";
@@ -387,7 +387,7 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
     await expect(page.locator("nav ol button[aria-current=true]")).toContainText(SEEK_VIDEO, { timeout: 60_000 });
     await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
     // The title plays: its sound started.
-    await page.waitForFunction(() => window.soundStarts.length > 0, null, { timeout: 60_000 });
+    await waitForPage(page, () => window.soundStarts.length > 0, null, { timeout: 60_000 });
     // The seek comes while the build waits for a speech: the narrator holds the next speeches. So
     // the build is not done at the seek.
     gate = holding();
