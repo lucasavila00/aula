@@ -220,14 +220,14 @@ export default AulaVideo({
 
 ### Test a reading
 
-`aula tokens <folder>` gives the phonemes that the narrator reads for a text, with the lexicon of the video of the folder (on a series, give `--video <id>`). Give it a word or a sentence as a JSON line on stdin:
+`aula tokens --video <id>` gives the phonemes that the narrator reads for a text, with the lexicon of that video. Give it a word or a sentence as a JSON line on stdin:
 
 ```sh
-echo '{"text": "I like aula."}' | pnpm aula tokens fixtures/video-lexicon
+echo '{"text": "I like aula."}' | pnpm aula tokens --video video-lexicon
 # {"batches":[{"phonemes":"ˌI lˈIk ˈWlə.","ids":[...]}]}
 ```
 
-The `phonemes` are the reading of the narrator, with the video lexicon, aula's lexicon and misaki: compare them with the reading that you want, and change the lexicon or `pronounce` until they are correct. With no folder, the command does not use a video lexicon (refer to [`aula tokens`](./cli.md#tokens)). A `pronounce` in a `say` is not in the text: test its reading as a lexicon entry, or as the text of its `say` reading. To find the words to test, read the notes of `aula check` ([Words whose reading is not clear](#words-whose-reading-is-not-clear)).
+The `phonemes` are the reading of the narrator, with the video lexicon, aula's lexicon and misaki: compare them with the reading that you want, and change the lexicon or `pronounce` until they are correct. With no `--video`, the command does not use a video lexicon (refer to [`aula tokens`](./cli.md#tokens)). A `pronounce` in a `say` is not in the text: test its reading as a lexicon entry, or as the text of its `say` reading. To find the words to test, read the notes of `aula check` ([Words whose reading is not clear](#words-whose-reading-is-not-clear)).
 
 ### Words whose reading is not clear
 

@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vitest";
@@ -19,11 +20,11 @@ function isCheckJson(value: unknown): value is CheckJson {
   });
 }
 
-/** Runs `aula check --json` on a fixture folder of this kit, as kit authors do. */
+/** Runs `aula check --json` in a fixture root of this kit, as kit authors do. */
 function check(folder: string): CheckJson {
-  const run = spawnSync("npx", ["aula", "check", folder, "--json"], {
+  const run = spawnSync("npx", ["aula", "check", "--json"], {
     encoding: "utf8",
-    cwd: PACKAGE,
+    cwd: path.join(PACKAGE, folder),
   });
   // `aula check` exits with 1 when the project has an error; the JSON is still on stdout.
   const parsed: unknown = JSON.parse(run.stdout);

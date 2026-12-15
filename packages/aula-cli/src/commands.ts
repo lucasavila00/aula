@@ -303,9 +303,9 @@ async function failedCheck(capabilities: Capabilities<FsCapability>, cwd: string
   return { ok: false, lines: (text.length > 0 ? text.join("\n") : error.message).split("\n"), skipped: false };
 }
 
-/** `aula check <folder>`: checks the videos of the entry module of `folder` (a video, or a series in
+/** `aula check`: checks the videos of the entry module of the root `folder` (a video, or a series in
  * the order of its `videos`), skips drafts unless `includeDrafts`, prints each result, and is
- * false when any fail. Chapters need one video: the folder gives one, or `videoId` (`--video <id>`)
+ * false when any fail. Chapters need one video: the root gives one, or `videoId` (`--video <id>`)
  * picks one of its series, as `oneVideo` picks it for `timeline`, `preview` and `export`; the
  * picked video is the one `resolveVideos` derived from the series module, so the theme parts and
  * `warningsAreErrors` of the series apply to it. With no `videoId`, a series is checked every video

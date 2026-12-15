@@ -35,7 +35,7 @@ aula runs these tools. It does not install them:
 
 ## Lay out the videos
 
-A root is a folder with an `aula.json` ([Arguments](./cli.md#arguments)). Pass `.` for the current folder. No file lists the videos, and `package.json` has no aula configuration. A simple layout keeps the video folders next to `package.json`:
+A root is a folder with an `aula.json` ([Arguments](./cli.md#arguments)). No file lists the videos, and `package.json` has no aula configuration. A simple layout keeps the video folders next to `package.json`:
 
 ```text
 package.json                    the dependencies: aula and the kit
@@ -45,8 +45,6 @@ first-video/
   video.ts                      the video module: AulaVideo
   double-the-side.ts            one chapter module
 ```
-
-Run each command as `pnpm aula <command> <folder>`, such as `pnpm aula check first-video` or `pnpm aula check .` from inside the video folder — unless an `aula.json` above declares a root: then the command runs on that root, with `--video <id>` for one video. In this repository, the folder [`fixtures`](../../fixtures) has this layout and declares itself the root: run the commands of this page from the repository root on `fixtures` (`pnpm aula check fixtures`, `pnpm aula check fixtures --video first-video`, `pnpm aula web fixtures`). A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
 
 ## Make a first video
 
@@ -100,13 +98,13 @@ Refer to [Chapters](./chapters.md) for each call, and to [RULES.md](../../packag
 ## Check the script
 
 ```bash
-pnpm aula check first-video-draft
+pnpm aula check
 ```
 
 `check` is the gate: it runs every check that draws no frames, and times the moves on the narrator's clock. An open move runs as a hold, so it is not a problem. `check` prints each problem as a diagnostic, then the number of open moves. The first run that times a video downloads the model (aula-voice, about 34 MB). Refer to [CLI](./cli.md#check).
 
 ```bash
-pnpm aula timeline first-video-draft
+pnpm aula timeline
 ```
 
 `timeline` is the view of the agent: it prints the video as text, each paragraph with its notes, and each `say` and move with its line and its second, with each finding of `check` under its item. It uses the same clock as `check`, and plays no sound. Refer to [CLI](./cli.md#timeline).
@@ -114,10 +112,10 @@ pnpm aula timeline first-video-draft
 ## Play it in the web player
 
 ```bash
-pnpm aula web first-video-draft
+pnpm aula web
 ```
 
-`web` is for the person only: it prints the address of a local page, where the person reads and listens to the script. Give the person this address, not `timeline` output. Do not use `web` to check the work: read `timeline`. Pass the folder of a video or of a series (`.` from inside it): that path is the root. Refer to [API](./api.md#a-series-aulaseries). An open move holds the picture. Refer to [The order of the videos](./web.md#the-order-of-the-videos).
+`web` is for the person only: it prints the address of a local page, where the person reads and listens to the script. Give the person this address, not `timeline` output. Do not use `web` to check the work: read `timeline`. An open move holds the picture. Refer to [The order of the videos](./web.md#the-order-of-the-videos).
 
 ## Animate the moves
 
@@ -125,25 +123,25 @@ Give each `show` its move: ``` show`note``25%`((s) => { … }) ```. A move takes
 
 ```bash
 pnpm exec tsc --noEmit
-pnpm aula check first-video double-the-side
-pnpm aula preview first-video /tmp/preview double-the-side
+pnpm aula check double-the-side
+pnpm aula preview /tmp/preview double-the-side
 ```
 
 `preview` runs the order pass of `check` first, and stops on an error. It writes only PNG pictures of the chapter into `/tmp/preview/double-the-side/`: one still for each move, one frame each 0.5 seconds, and contact sheets. `double-the-side:22` draws only the paragraph that holds line 22. Refer to [CLI](./cli.md#preview).
 
 ## Give the video to the person
 
-Start `pnpm aula web first-video` and give the person its address. The person watches the video there and asks for changes. When the person likes the video, the work is done.
+Start `pnpm aula web` and give the person its address. The person watches the video there and asks for changes. When the person likes the video, the work is done.
 
 To send the video, export it as one MP4 file, after the person approved it in `aula web`. `export` is only for sharing: it is not a check. To check the work, use `aula timeline`, `aula check` and `aula preview`; the person watches in `aula web` (refer to [CLI](./cli.md#what-to-use-for-each-check)). The MP4 file plays in browsers, chat apps and video players:
 
 ```bash
-pnpm aula export first-video out/first-video.mp4
+pnpm aula export out/first-video.mp4
 ```
 
 `export` runs `check` first and stops on an error or an open move. It narrates the video in its run. Refer to [CLI](./cli.md#export).
 
-To host the videos, make a website of the folder of a video or of a series: `pnpm aula site first-video site-out`. It writes the videos with their packages, and the web app that plays them, as plain files for any static host. Refer to [CLI](./cli.md#site).
+To host the videos, make a website: `pnpm aula site site-out`. It writes the videos with their packages, and the web app that plays them, as plain files for any static host. Refer to [CLI](./cli.md#site).
 
 ## A project skill
 

@@ -1,7 +1,7 @@
 name: Pages
 
 # The GitHub Pages site: the homepage at the root, and one site of the real videos for each language,
-# made by `aula site projects/<lang>` (the command that a user runs for a site of their own
+# made by `aula site` in projects/<lang> (the command that a user runs for a site of their own
 # videos), published on each push to main. It runs fully in the
 # browser: see docs/agents/web.md.
 on:
@@ -47,16 +47,16 @@ jobs:
       # (#1533): the poster of each language, and the hero picture from the English video.
       # build.ts of aula-homepage names the chapter and the move of each.
       - run: |
-          pnpm aula preview projects/en "$RUNNER_TEMP/posters/en" words-and-pictures-together watch-then-ask --video from-request-to-video --no-guides
-          pnpm aula preview projects/pt-br "$RUNNER_TEMP/posters/pt-br" words-and-pictures-together --video from-request-to-video --no-guides
-          pnpm aula preview projects/es "$RUNNER_TEMP/posters/es" words-and-pictures-together --video from-request-to-video --no-guides
+          (cd projects/en && pnpm aula preview "$RUNNER_TEMP/posters/en" words-and-pictures-together watch-then-ask --video from-request-to-video --no-guides)
+          (cd projects/pt-br && pnpm aula preview "$RUNNER_TEMP/posters/pt-br" words-and-pictures-together --video from-request-to-video --no-guides)
+          (cd projects/es && pnpm aula preview "$RUNNER_TEMP/posters/es" words-and-pictures-together --video from-request-to-video --no-guides)
         timeout-minutes: 5
       - run: pnpm --filter aula-homepage build "$GITHUB_WORKSPACE/site" "$RUNNER_TEMP/posters"
         timeout-minutes: 1
       - run: |
-          pnpm aula site projects/en site/en
-          pnpm aula site projects/pt-br site/pt-br
-          pnpm aula site projects/es site/es
+          (cd projects/en && pnpm aula site ../../site/en)
+          (cd projects/pt-br && pnpm aula site ../../site/pt-br)
+          (cd projects/es && pnpm aula site ../../site/es)
         timeout-minutes: 6
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:

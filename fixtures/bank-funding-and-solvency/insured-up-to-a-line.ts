@@ -4,7 +4,7 @@ import { kit } from "example-kit";
 import { paragraph } from "@beff/aula-method";
 
 /** The sources of the chapter: the notes of the project. */
-const NOTES = "fixtures/bank-funding-and-solvency/notes.md";
+const NOTES = "bank-funding-and-solvency/notes.md";
 
 // Deposit insurance as slots with a cap line: money below the line is insured (teal),
 // money above it is not (red). Then SVB: its uninsured depositors run, regulators

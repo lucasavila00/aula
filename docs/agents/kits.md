@@ -189,7 +189,7 @@ export interface Hooks {
   timedMove?(move: TimedMove, report: Report): void;
   /** The narrator's clock: one call for each chapter. */
   timedChapter?(chapter: TimedChapter, report: Report): void;
-  /** `aula check <folder>`: one call with the videos of the folder. */
+  /** `aula check`: one call with the videos of the root. */
   series?(videos: readonly VideoFacts[], report: Report): void;
 }
 
@@ -269,7 +269,7 @@ warning[method-missing-source]: "notes/court.md": this path is not a file: corre
   --> projects/bank/the-court.ts:56:7
 ```
 
-Run `aula check` from the folder that the paths start from, such as the repository root.
+Run `aula check` from the folder that the paths start from.
 
 ## Themes
 
@@ -304,8 +304,6 @@ There are two contracts:
 
 - **The core (`m.theme`) is fixed.** It gives each field that needs a value to draw or to narrate, and these values do not change in a later release for a change of style (a defect can still change one). A video that uses only the core looks and sounds the same after each update. `m.theme.ruleSet` is empty: the core holds no style rule. `export default {}` in a `theme.ts` is a theme with nothing in it: the video uses only the core.
 - **The theme of the method is a contract that changes.** `method()` of `@beff/aula-method` gives each field of `m.theme` that has a value again (all but the three content fields `picture.fonts`, `picture.notice` and `narration.lexicon`), with the same values as the core today, written in the method on purpose, and the rules of the method. When the method changes its style (other pauses, another palette, a new rule), only the method changes.
-
-Run the commands on the root whose theme (its `theme.ts`, or the kit theme its specifier names) gives the theme: when an `aula.json` declares that root, a command on the video folder refuses (`error[not-root]`) instead of running without the series settings, and `--video <id>` on the root selects the video (refer to [CLI](./cli.md#arguments)).
 
 ### `method(config)`
 

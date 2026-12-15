@@ -2,16 +2,16 @@
 
 This page is the technical reference. For how the person watches the video, refer to [Watch the video](../humans/watch.md).
 
-The web app builds and plays the videos of a folder in the browser: the video or the [series](#the-order-of-the-videos) of its entry module. It has two builds of the same app:
+The web app builds and plays the videos of a root in the browser: the video or the [series](#the-order-of-the-videos) of its entry module. It has two builds of the same app:
 
-- **`aula web <folder>`** serves it for a folder on your computer. The folder is the root. Pass `.` for the current folder. The server bundles the videos in Node and serves media files, file-change events, and the narrator model file. The page narrates in the browser.
+- **`aula web`** serves it for a root on your computer. The server bundles the videos in Node and serves media files, file-change events, and the narrator model file. The page narrates in the browser.
 - **A site** (`aula site`, [a site](#a-site)) runs fully in the browser, on any static host. It serves the files that `aula site` wrote. The public website (https://lucasavila00.github.io/aula/) is the homepage at its root and, under `/<lang>/`, the site of the real videos of each language of this repository.
 
 
 ```bash
-pnpm aula web .
-pnpm aula web fixtures --port 8080
-pnpm aula web fixtures --host 0.0.0.0 --port 4173
+pnpm aula web
+pnpm aula web --port 8080
+pnpm aula web --host 0.0.0.0 --port 4173
 ```
 
 - `--port <port>` sets the port. The default is a free port.
@@ -128,7 +128,7 @@ BASICS
 - **Numbers.** The number of a video is its place in the whole list. It continues across the sections. Do not write a number in the title: the page adds it.
 - **Ids in the list.** The list shows the id of each video under its title, in small text. The id is the description of the button (`aria-describedby`); the name of the button is its number and its title.
 
-The root is the folder argument. Point `aula web` and `aula site` at the folder of a video or of a series. A change to a series file shows without a restart, as other edits do.
+A change to a series file shows without a restart, as other edits do.
 
 ## Draft videos
 
@@ -226,7 +226,7 @@ A narrator can use WebAssembly threads only in a cross-origin isolated page (`cr
 
 ## A site
 
-`aula site <folder> <out>` makes a website of a video or a series, as plain files, for any static host ([`site`](./cli.md#site)). The public website is a homepage at the site root (`packages/aula-homepage`, one static page) and one site per language under it: on each push to `main`, the Pages workflow draws the pictures of the homepage (stills of the first video of each language, `aula preview --no-guides`), builds the homepage into `site/`, then runs `aula site projects/<lang> site/<lang>` for `en`, `pt-br` and `es`. Each root narrates in one language (`language` of its `aula.json`), and each site is under its own subpath with its own `llms.txt` (no `--base`: the URLs are relative). A video is at `/<lang>/<video>/`. Each site lists the videos of its entry module, in the [order of its `videos`](#the-order-of-the-videos). A new real video is on its site after it is added there. A root is its own workspace package (`aula-videos-<lang>`), because packages above the folder are out of reach for `aula site`. The fixtures of `fixtures/` are not on the page.
+`aula site <out>` makes a website of a video or a series, as plain files, for any static host ([`site`](./cli.md#site)). The public website is a homepage at the site root (`packages/aula-homepage`, one static page) and one site per language under it: on each push to `main`, the Pages workflow draws the pictures of the homepage (stills of the first video of each language, `aula preview --no-guides`), builds the homepage into `site/`, then runs `aula site` in `projects/<lang>` for `en`, `pt-br` and `es`. Each root narrates in one language (`language` of its `aula.json`), and each site is under its own subpath with its own `llms.txt` (no `--base`: the URLs are relative). A video is at `/<lang>/<video>/`. Each site lists the videos of its entry module, in the [order of its `videos`](#the-order-of-the-videos). A new real video is on its site after it is added there. A root is its own workspace package (`aula-videos-<lang>`), because packages above the folder are out of reach for `aula site`. The fixtures of `fixtures/` are not on the page.
 
 Only the output folder as a whole is the output. Its files and names can change (for example #956 moved the narrator weight file and the stems to their hosts). Deploy or host that folder; do not depend on a particular file name inside it. The page title is the title of the entry module. With `--base`, the command sets the `<base>` of the page. No raw `.ts` source tree is copied.
 

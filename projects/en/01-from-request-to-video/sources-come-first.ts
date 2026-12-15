@@ -6,11 +6,11 @@ import { agent, chain, colors, person, sourceStack, thread } from "./objects.ts"
 
 const { TEXT, GREY } = colors;
 
-const ASK = "docs/humans/ask-for-a-video.md";
-const SETUP = "docs/humans/set-up.md";
-const METHOD = "packages/aula-method/METHOD.md";
-const RULES = "packages/aula-method/RULES.md";
-const RESEARCH = "packages/aula-method/skills/aula-video-research/SKILL.md";
+const ASK = "../../docs/humans/ask-for-a-video.md";
+const SETUP = "../../docs/humans/set-up.md";
+const METHOD = "../../packages/aula-method/METHOD.md";
+const RULES = "../../packages/aula-method/RULES.md";
+const RESEARCH = "../../packages/aula-method/skills/aula-video-research/SKILL.md";
 
 const frameOf = (p: m.Mobject): m.Mobject => p.submobjects[0] ?? p;
 const rulesOf = (p: m.Mobject): m.Mobject[] => p.submobjects.slice(1);

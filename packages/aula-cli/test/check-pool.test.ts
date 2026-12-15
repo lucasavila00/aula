@@ -46,7 +46,7 @@ const ASSETS = assetCache(process.env, os.homedir());
 
 const files = Capabilities.create<FsCapability>({ fs: testFs });
 
-/** `aula check <folder>` on `pool` (with `--video <video>` when given), with the narrators of the
+/** `aula check` on `pool` (with `--video <video>` when given), with the narrators of the
  * CLI: its stdout, stderr and result. */
 async function checkOn(
   pool: Pool,

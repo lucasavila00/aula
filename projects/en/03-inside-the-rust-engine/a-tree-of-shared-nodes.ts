@@ -4,11 +4,11 @@ import { paragraph } from "@beff/aula-method";
 
 import { FAINT, GREY, INK, blankNode, code, edge, label, picture, stripFrame, treeNode } from "./parts.ts";
 
-const CORE = "crates/aula-mobject/src/lib.rs";
-const MOBJECT = "crates/aula-mobject/src/mobject.rs";
-const TEXT = "crates/aula-mobject/src/text.rs";
-const ANIM = "crates/aula-mobject/src/anim.rs";
-const SIBLING = "projects/en/02-from-chapter-module-to-video/index.ts";
+const CORE = "../../crates/aula-mobject/src/lib.rs";
+const MOBJECT = "../../crates/aula-mobject/src/mobject.rs";
+const TEXT = "../../crates/aula-mobject/src/text.rs";
+const ANIM = "../../crates/aula-mobject/src/anim.rs";
+const SIBLING = "02-from-chapter-module-to-video/index.ts";
 
 /** The struct line of crates/aula-mobject/src/mobject.rs. */
 const MOB = "pub struct Mob(Rc<Shared>);";

@@ -6,7 +6,7 @@ import { press, twiceSpeed } from "../controls.ts";
 
 // A site that `aula site` made of fixtures/ (see sites.ts), served as static files, with the real
 // narrator: the weight file comes from the site's copy (`--copy-assets`). shared.spec.ts tests what the site shares with
-// `aula web fixtures`.
+// `aula web` in fixtures.
 
 /** The name of a video's button: its number, then its title. */
 const numbered = (name: string): RegExp => new RegExp(`^\\d+\\. ${name}$`);

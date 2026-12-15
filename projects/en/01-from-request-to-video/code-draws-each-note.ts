@@ -8,10 +8,10 @@ import { agent, aulaBox, browser, colors, finding } from "./objects.ts";
 const { arrow, label, timelineColumn } = kit.aula;
 const { ENGINE, GREY, INK } = colors;
 
-const CHAPTERS = "docs/agents/chapters.md";
-const METHOD = "packages/aula-method/METHOD.md";
-const RULES = "packages/aula-method/RULES.md";
-const REVIEW = "packages/aula-method/REVIEW.md";
+const CHAPTERS = "../../docs/agents/chapters.md";
+const METHOD = "../../packages/aula-method/METHOD.md";
+const RULES = "../../packages/aula-method/RULES.md";
+const REVIEW = "../../packages/aula-method/REVIEW.md";
 
 /** The items of every column: a paragraph, a say, a show, a say and a show. */
 const KINDS = ["paragraph", "say", "show", "say", "show"] as const;

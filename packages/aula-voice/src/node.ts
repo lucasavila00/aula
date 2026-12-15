@@ -189,7 +189,7 @@ export function hostedFile(
 /** The token path with no model (`tokenBatches`): the token ids of each model run of a text, with
  * Kokoro v1.0's token table and misaki (in the engine). With the video lexicon `lexicon`
  * (`theme.narration.lexicon`), the phonemes are the ones that the narrator reads in that video:
- * `aula tokens <folder>` tests a reading with it (#1131). */
+ * `aula tokens --video <id>` tests a reading with it (#1131). */
 export function textTokens(lexicon: Lexicon, language: NarrationLanguage): (text: string) => Promise<TokenBatch[]> {
   const phonemize = languagePipe(language).phonemizer(new Set(KOKORO_VOCAB.keys()), lexicon);
   return (text) => tokenBatches(KOKORO_VOCAB, phonemize, text);

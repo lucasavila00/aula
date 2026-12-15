@@ -77,7 +77,7 @@ const THIS = "packages/aula-cli/test/assets.test.ts";
 const CLI = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
 
 /** The video `id` of the series of an example folder, with the fields that its series gives, as
- * `aula check <folder> --video <id>` loads it. */
+ * `aula check --video <id>` loads it. */
 async function fixtureVideo(folder: string, id: string): Promise<ResolvedVideo> {
   const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder), [], undefined);
   return videoOf(root, id);
@@ -258,23 +258,23 @@ const isDiagnostics = (value: unknown): value is Diagnostic[] =>
   Array.isArray(value) &&
   value.every((d: unknown) => typeof d === "object" && d != null && "message" in d && "severity" in d);
 
-/** `aula check <folder> --json`, run in `cwd`: the exit code and the findings. */
-function check(cwd: string, folder: string): { status: number | null | undefined; findings: Diagnostic[] } {
-  const ran = spawnSync("node", [CLI, "check", folder, "--json"], { cwd, encoding: "utf8" });
+/** `aula check --json`, run in the root `cwd`: the exit code and the findings. */
+function check(cwd: string): { status: number | null | undefined; findings: Diagnostic[] } {
+  const ran = spawnSync("node", [CLI, "check", "--json"], { cwd, encoding: "utf8" });
   const out: unknown = JSON.parse(ran.stdout);
   const findings: unknown = typeof out === "object" && out != null ? Reflect.get(out, "findings") : undefined;
   if (!isDiagnostics(findings)) throw new Error(`no findings: ${ran.stdout}${ran.stderr}`);
   return { status: ran.status, findings };
 }
 
-/** `aula check <folder>`, run in `cwd`: the exit code and what it prints. A module that cannot be
+/** `aula check`, run in the root `cwd`: the exit code and what it prints. A module that cannot be
  * imported stops the command before its checks, with the error of the import. */
-function checkText(cwd: string, folder: string): { status: number | null | undefined; out: string } {
-  const ran = spawnSync("node", [CLI, "check", folder], { cwd, encoding: "utf8" });
+function checkText(cwd: string): { status: number | null | undefined; out: string } {
+  const ran = spawnSync("node", [CLI, "check"], { cwd, encoding: "utf8" });
   return { status: ran.status, out: ran.stdout + ran.stderr };
 }
 
-/** Runs `run` on the fixture folder `name` with the kit of kit-src/ installed in its node_modules. */
+/** Runs `run` on the fixture folder `name` (absolute) with the kit of kit-src/ installed in its node_modules. */
 function withKit<T>(name: string, run: (folder: string) => T): T {
   const folder = path.join(ROOT, FIXTURES, name);
   const kit = path.join(folder, "node_modules", "asset-error-kit");
@@ -289,7 +289,7 @@ function withKit<T>(name: string, run: (folder: string) => T): T {
   };
   writeFileSync(path.join(kit, "package.json"), JSON.stringify(manifest));
   try {
-    return run(path.join(FIXTURES, name));
+    return run(folder);
   } finally {
     rmSync(path.join(folder, "node_modules"), { recursive: true, force: true });
   }
@@ -297,7 +297,7 @@ function withKit<T>(name: string, run: (folder: string) => T): T {
 
 describe("aula check of a card on the title card", () => {
   test("the card of #922 passes aula check: the hooks of Node import its file", { timeout: 60_000 }, () => {
-    const ran = spawnSync("node", [CLI, "check", `${FIXTURES}/title-logo`], { cwd: ROOT, encoding: "utf8" });
+    const ran = spawnSync("node", [CLI, "check"], { cwd: path.join(ROOT, FIXTURES, "title-logo"), encoding: "utf8" });
     expect(ran.stdout + ran.stderr).toContain("0 errors");
     expect(ran.status).toBe(0);
   });
@@ -306,7 +306,7 @@ describe("aula check of a card on the title card", () => {
     "a kit in node_modules that imports a file that it does not have: the error is at its line, named node_modules/<name>/…",
     { timeout: 60_000 },
     () => {
-      const { status, out } = withKit("kit-missing", (folder) => checkText(ROOT, folder));
+      const { status, out } = withKit("kit-missing", (folder) => checkText(folder));
       expect(status).toBe(1);
       expect(out).toContain('error[import-missing]: no file "./brand/missing.svg"');
       expect(out).toContain("--> node_modules/asset-error-kit/missing.js:3:");
@@ -314,7 +314,7 @@ describe("aula check of a card on the title card", () => {
   );
 
   test("a card that throws on the title card has a place", { timeout: 60_000 }, () => {
-    const { status, findings } = withKit("kit-throws", (folder) => check(ROOT, folder));
+    const { status, findings } = withKit("kit-throws", (folder) => check(folder));
     expect(status).toBe(1);
     expect(findings[0]).toMatchObject({
       message: expect.stringMatching(/^video [^,]+, chapter title: the card failed$/),
@@ -335,7 +335,7 @@ async function checkFolder(files: Record<string, string>): Promise<{ status: num
     await fs.mkdir(path.dirname(path.join(temp.path, name)), { recursive: true });
     await fs.writeFile(path.join(temp.path, name), text);
   }
-  return checkText(temp.path, "video");
+  return checkText(path.join(temp.path, "video"));
 }
 
 /** The index of a video that imports `specifier` on line 2, at column 18. */
@@ -352,7 +352,7 @@ describe("the import of a file in Node", () => {
       const { status, out } = await checkFolder({ "video/index.ts": importing("./pictures/gone.png") });
       expect(status).toBe(1);
       expect(out).toContain('error[import-missing]: no file "./pictures/gone.png"');
-      expect(out).toContain("--> video/index.ts:2:18");
+      expect(out).toContain("--> index.ts:2:18");
       expect(out).toContain("hint: add the file, or correct the path");
     },
   );
@@ -367,7 +367,7 @@ describe("the import of a file in Node", () => {
       });
       expect(status).toBe(1);
       expect(out).toContain('error[import-kind]: "./notes.txt" is not a module or a file that aula loads');
-      expect(out).toContain("--> video/index.ts:2:18");
+      expect(out).toContain("--> index.ts:2:18");
       expect(out).toContain("png, jpg");
     },
   );

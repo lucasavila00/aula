@@ -400,7 +400,7 @@ test(
   },
 );
 
-// The files that `aula site fixtures` writes, which a static host serves (ADR 04). A path that is
+// The files that `aula site` in fixtures writes, which a static host serves (ADR 04). A path that is
 // not a file of the site is 404 by the rule of the host: aula's part is the set of files. web.test.ts
 // checks the same site on `aula web`.
 test(
@@ -593,7 +593,7 @@ test("aula site runs aula check first: a check error means no site and exit 1", 
   ].join("\n");
   await write(root, { ...ROOT_FILES, "index.ts": strict });
   const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
-  const ran = spawnSync("node", [cli, "site", root, out], { cwd: root, encoding: "utf8" });
+  const ran = spawnSync("node", [cli, "site", out], { cwd: root, encoding: "utf8" });
   expect(ran.status).toBe(1);
   expect(ran.stdout).toContain("error[strict-warning]: a warning that is an error here");
   expect(existsSync(out)).toBe(false);

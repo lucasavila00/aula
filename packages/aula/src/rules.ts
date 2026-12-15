@@ -128,7 +128,7 @@ export interface Hooks {
   timedMove?: ((move: TimedMove, report: Report) => void) | null | undefined;
   /** The narrator's clock: one call for each chapter (not the title card). */
   timedChapter?: ((chapter: TimedChapter, report: Report) => void) | null | undefined;
-  /** One call for the videos of a checked folder (`aula check <folder>`). */
+  /** `aula check`: one call with the videos of the root. */
   series?: ((videos: readonly VideoFacts[], report: Report) => void) | null | undefined;
 }
 

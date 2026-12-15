@@ -4,12 +4,12 @@ import { paragraph } from "@beff/aula-method";
 
 import { BG, ENGINE, GREY, INK, RED, RENDER, arrow, code, frameBox, label } from "./parts.ts";
 
-const ENGINE_WIT = "crates/aula-engine/wit/engine.wit";
-const RENDER_WIT = "crates/aula-render/wit/render.wit";
-const WASM = "crates/aula-engine/src/lib.rs";
-const DEVELOPMENT = "docs/agents/development.md";
-const COMPOSE = "crates/aula-compose/src/main.rs";
-const ENGINE_BUILD = "packages/aula-engine/scripts/engine-build.ts";
+const ENGINE_WIT = "../../crates/aula-engine/wit/engine.wit";
+const RENDER_WIT = "../../crates/aula-render/wit/render.wit";
+const WASM = "../../crates/aula-engine/src/lib.rs";
+const DEVELOPMENT = "../../docs/agents/development.md";
+const COMPOSE = "../../crates/aula-compose/src/main.rs";
+const ENGINE_BUILD = "../../packages/aula-engine/scripts/engine-build.ts";
 
 /** The imports of the world of crates/aula-engine/wit/engine.wit. */
 const ENGINE_IMPORTS = ["import host;", "import aula:espeak/espeak;"].join("\n");

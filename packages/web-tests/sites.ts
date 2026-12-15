@@ -4,21 +4,21 @@ import { fileURLToPath } from "node:url";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
-/** The pages fixture videos: `aula site fixtures/pages/`. */
+/** The pages fixture videos: `aula site` in fixtures/pages. */
 export const PAGES_SITE = here("site/pages");
 
-/** The fixture videos, as fixtures/index.ts lists them: `aula site fixtures/`. */
+/** The fixture videos, as fixtures/index.ts lists them: `aula site` in fixtures. */
 export const FIXTURES_SITE = here("site/fixtures");
 
-/** The series of two videos, as a host serves it under a base path: `aula site fixtures/series
- * --base /videos/`. */
+/** The series of two videos, as a host serves it under a base path: `aula site --base /videos/` in
+ * fixtures/series. */
 export const BASE_SITE = here("site/base");
 
 /** The base path of `BASE_SITE` on its server. */
 export const BASE_PATH = "/videos/";
 
-/** A project with a music bed, with the files of aula's hosts in the site: `aula site
- * packages/aula-cli/test/fixtures/offline-site --copy-assets` (#958). */
+/** A project with a music bed, with the files of aula's hosts in the site: `aula site --copy-assets`
+ * in packages/aula-cli/test/fixtures/offline-site (#958). */
 export const OFFLINE_SITE = here("site/offline");
 
 /** The site of the fixtures served with no isolation headers, as a static host serves it

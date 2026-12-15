@@ -409,7 +409,7 @@ test.skipIf(!media && process.env["CI"] == null)(
         render: testRender(2),
       }),
     );
-    // The command line: `aula export . out/export.mp4 --srt other/captions.srt`.
+    // The command line: `aula export out/export.mp4 --srt other/captions.srt`.
     const ok = await runCommand(
       capabilities,
       temp,

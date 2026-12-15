@@ -15,12 +15,12 @@ export function tokensFor(language: NarrationLanguage, lexicon: Lexicon): (text:
   return textTokens(lexicon, language);
 }
 
-/** `--language <tag>` reads no video: a folder with that flag is an argument error, for every tag
+/** `--language <tag>` reads no video: `--video` with that flag is an argument error, for every tag
  * the flag takes. The message names the tag as given. */
-export function refuseLanguageFolder(
-  folder: string | undefined | null,
+export function refuseLanguageVideo(
+  video: string | number | undefined | null,
   language: string | number | undefined | null,
 ): void {
-  if (language != null && folder != null)
-    throw wrongArgument(`aula tokens --language ${String(language)} takes no folder`, "run `aula tokens --help`");
+  if (language != null && video != null)
+    throw wrongArgument(`aula tokens --language ${String(language)} takes no --video`, "run `aula tokens --help`");
 }

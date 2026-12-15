@@ -6,15 +6,15 @@ import { kit } from "example-kit";
 
 const { CODE, ERROR, GREY, HOST, INK, box, label, timelineColumn, segment, tick, timeLine } = kit.aula;
 
-const RUN = "packages/aula-engine/src/run.ts";
-const ENGINE = "packages/aula/src/engine.ts";
-const CHAPTERS = "docs/agents/chapters.md";
-const CLI = "docs/agents/cli.md";
-const COMMANDS = "packages/aula-video/src/check.ts";
-const RENDER = "packages/aula-cli/src/render.ts";
-const RENDER_TASK = "packages/aula-cli/src/render-task.ts";
-const CLOCK = "crates/aula-stage/src/chapter.rs";
-const SCENE = "crates/aula-scene/src/lib.rs";
+const RUN = "../../packages/aula-engine/src/run.ts";
+const ENGINE = "../../packages/aula/src/engine.ts";
+const CHAPTERS = "../../docs/agents/chapters.md";
+const CLI = "../../docs/agents/cli.md";
+const COMMANDS = "../../packages/aula-video/src/check.ts";
+const RENDER = "../../packages/aula-cli/src/render.ts";
+const RENDER_TASK = "../../packages/aula-cli/src/render-task.ts";
+const CLOCK = "../../crates/aula-stage/src/chapter.rs";
+const SCENE = "../../crates/aula-scene/src/lib.rs";
 
 /** The height of the time line. */
 const LINE_Y = -1.15;
@@ -176,7 +176,7 @@ export default AulaChapter({
 
       paragraph`a move takes a share of its say, usually a quarter: its plays share that time in proportion to their run times, and the picture holds until the next say.`(
         {
-          sources: [ENGINE, CLOCK, "docs/agents/development.md"],
+          sources: [ENGINE, CLOCK, "../../docs/agents/development.md"],
         },
       ),
       say`A move takes a share of its say, usually a quarter. Each call to play in it gets a slice of that time, in proportion to its run time. Then the picture holds until the next say.`,
@@ -189,7 +189,7 @@ export default AulaChapter({
       ),
 
       paragraph`the engine records the whole chapter as one scene: its layers and their keys, in one binary file.`({
-        sources: [ENGINE, CLOCK, SCENE, "docs/agents/development.md"],
+        sources: [ENGINE, CLOCK, SCENE, "../../docs/agents/development.md"],
       }),
       say`The engine records the whole chapter as one scene, in one binary file.`,
       show`one file block labelled scene grows out of the time line, from left to right, as the line is played, while the second move's bar grows a quarter of its say and its grey hold line runs to the end of the audio``50%`(
@@ -253,7 +253,7 @@ export default AulaChapter({
       }),
 
       paragraph`a second WebAssembly component, the renderer, draws the frames of the scene as PNG images.`({
-        sources: [RENDER, RENDER_TASK, SCENE, COMMANDS, "packages/aula-video/src/stills.ts"],
+        sources: [RENDER, RENDER_TASK, SCENE, COMMANDS, "../../packages/aula-video/src/stills.ts"],
       }),
       say`Preview draws the frames with a second WebAssembly component, the renderer. The renderer makes each frame a PNG image.`,
       show`the red marks, the timeline and the time line leave; the scene file block enters a grey renderer box, and a row of faint frame outlines, one for each frame of the scene, appears beside it toward a grey PNG files box``25%`(
@@ -273,7 +273,7 @@ export default AulaChapter({
         },
       ),
       paragraph`each chapter draws in its own Node child process, which saves each image as a file.`({
-        sources: [RENDER, RENDER_TASK, SCENE, COMMANDS, "packages/aula-video/src/stills.ts"],
+        sources: [RENDER, RENDER_TASK, SCENE, COMMANDS, "../../packages/aula-video/src/stills.ts"],
       }),
       say`Each chapter draws in its own Node child process. That process saves each image as a file.`,
       show`the renderer and PNG files pair copies into three parallel lanes, one for each chapter, inside three blue process outlines``25%`(
@@ -287,7 +287,7 @@ export default AulaChapter({
       ),
 
       paragraph`preview draws only the frames that a review needs: one at each move, and one each half second.`({
-        sources: [RENDER, RENDER_TASK, COMMANDS, "packages/aula-video/src/stills.ts"],
+        sources: [RENDER, RENDER_TASK, COMMANDS, "../../packages/aula-video/src/stills.ts"],
       }),
       say`Preview draws only the frames that a review needs, one at each move and one each half second.`,
       show`in each lane only the frame at a move and the frames each half second fill white; the other outlines fade, never drawn``50%`(
@@ -301,7 +301,7 @@ export default AulaChapter({
       ),
 
       paragraph`the renderer tiles the stills and the motion frames into contact sheets for the review.`({
-        sources: [RENDER_TASK, CLI, "packages/aula-method/REVIEW.md"],
+        sources: [RENDER_TASK, CLI, "../../packages/aula-method/REVIEW.md"],
       }),
       say`The renderer then tiles these pictures into contact sheets for the reviewer.`,
       show`the other lanes leave; the kept frames of the middle chapter gather into that chapter's own two grid sheets, stills and motion, under a blue review label``25%`(

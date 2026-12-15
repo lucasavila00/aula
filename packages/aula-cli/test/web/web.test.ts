@@ -323,7 +323,7 @@ describe("aula web", () => {
   }, 30_000);
 });
 
-/** The example projects: `aula web fixtures`. */
+/** The example projects: `aula web` in fixtures. */
 const FIXTURES = fileURLToPath(new URL("../../../../fixtures", import.meta.url));
 /** The built page of the CLI's npm package (aula-player builds it). */
 const PAGE_ASSETS = fileURLToPath(new URL("../../web/site/assets/", import.meta.url));
@@ -335,15 +335,15 @@ const HOSTS = new RegExp(`<script id="${HOSTS_ID}"[^>]*>[^<]*</script>`);
 /** The path of `file` (a path of a site) as a URL path. */
 const urlOf = (file: string): string => `/${file.split("/").map(encodeURIComponent).join("/")}`;
 
-// `aula web fixtures`, as a browser or `curl` gets it (ADR 04): the routes, the headers, and the
-// files, which are the files of `aula site fixtures`. The files of the asset cache are real.
-describe("aula web fixtures", () => {
+// `aula web` in fixtures, as a browser or `curl` gets it (ADR 04): the routes, the headers, and the
+// files, which are the files of `aula site` in fixtures. The files of the asset cache are real.
+describe("aula web in fixtures", () => {
   const lines: string[] = [];
   const stop = new AbortController();
   let running: Promise<void> | undefined | null;
   let url = "";
   let written: fs.DisposableTempDir | undefined | null;
-  /** The folder of `aula site fixtures`. */
+  /** The folder of `aula site` in fixtures. */
   /** The HTTP status of each route, one request at a time (a POST sends a text to speak). */
   const statuses = async (
     routes: readonly string[],
@@ -382,7 +382,7 @@ describe("aula web fixtures", () => {
     );
     written = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-fixtures-"));
     if (!(await site(capabilities, { folder: FIXTURES, out: written.path, base: null }))) {
-      throw new Error(`aula site fixtures failed: ${lines.join("\n")}`);
+      throw new Error(`aula site in fixtures failed: ${lines.join("\n")}`);
     }
     running = serve(capabilities, { root: FIXTURES, port: 0, stop: stop.signal });
     const start = lines.length;

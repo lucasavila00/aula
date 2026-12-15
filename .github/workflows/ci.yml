@@ -128,11 +128,17 @@ jobs:
         timeout-minutes: 2
       # Every chapter of every published project and fixture runs, with every check and no frames.
       # `aula check` on a series skips draft: true; check a draft with --include-drafts.
-      - run: |
-          pnpm aula check projects/en
-          pnpm aula check projects/pt-br
-          pnpm aula check projects/es
-          pnpm aula check fixtures
+      - run: pnpm aula check
+        working-directory: projects/en
+        timeout-minutes: 3
+      - run: pnpm aula check
+        working-directory: projects/pt-br
+        timeout-minutes: 3
+      - run: pnpm aula check
+        working-directory: projects/es
+        timeout-minutes: 3
+      - run: pnpm aula check
+        working-directory: fixtures
         timeout-minutes: 3
       # The three npm packages as npm gets them: build, pack, and check the tarballs, the install
       # of the CLI in an empty folder with `aula check` and `aula timeline`, the consumer check and

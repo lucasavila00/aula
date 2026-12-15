@@ -5,11 +5,8 @@ import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import type { AulaSeries, AulaVideo, ResolvedVideo, Voice } from "@beff/aula";
-import { isAulaVideo } from "@beff/aula";
-import { attempt } from "aula-project";
-import { declaredRoot } from "aula-project/node";
-import { definedAt, error, NODE, Problems, wrongArgument } from "aula-engine";
+import type { ResolvedVideo, Voice } from "@beff/aula";
+import { wrongArgument } from "aula-engine";
 import { voiceArgument } from "aula-voice";
 import type {
   ClockCapability,
@@ -21,75 +18,14 @@ import type {
   SpawnCapability,
 } from "./capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import { argumentAt, type Args, type CommandName } from "./args.ts";
+import { argumentAt, type Args } from "./args.ts";
 import * as commands from "./commands.ts";
-import { loadEntry } from "./video.ts";
 import { videoFormat, type VideoFormat } from "./media.ts";
 
-/** The project folder (absolute, from `cwd`) of a command of one video, and the arguments after
- * it. `parseArgs` (args.ts) checked their number. */
-export function folderArgs(cwd: string, args: Args): { folder: string; rest: string[] } {
-  return { folder: path.resolve(cwd, argumentAt(args, 0)), rest: args.positional.slice(1) };
-}
-
-/** The videos of `entry`, a video or a series, in order. */
-const videosOf = (entry: AulaVideo | AulaSeries): AulaVideo[] =>
-  isAulaVideo(entry) ? [entry] : entry.videos.flatMap(videosOf);
-
-/** The id of the one video of the root `root` whose `AulaVideo` call is in `folder` (none when
- * the folder has more than one, or the entry module does not load): the id a `not-root`
- * suggestion selects with `--video`. */
-async function videoIdOf(
-  capabilities: Capabilities<FsCapability>,
-  cwd: string,
-  root: string,
-  folder: string,
-): Promise<string | undefined | null> {
-  const loaded = await attempt(loadEntry(capabilities, cwd, root));
-  if (loaded._tag === "Left") return undefined;
-  const inside = (file: string): boolean => !path.relative(folder, file).startsWith("..");
-  const found = videosOf(loaded.right.entry).filter((video) => inside(definedAt(video, NODE).file));
-  return found.length === 1 ? found[0]?.id : undefined;
-}
-
-/** Refuses a folder that an `aula.json` does not declare as its root (#1427): throws
- * `not-root`, naming the declared root and the command that selects the given folder's video
- * there with `--video <id>`. The id is the command line's `--video` when given, else the id of
- * the video of `folder` when it gives one; the arguments after the folder stay in place (the
- * output of `preview`, `export` and `site` first), and every option is dropped. With no
- * `aula.json`, or when `folder` is the declared root, it returns and the command runs on the
- * folder given. A malformed `aula.json` throws `bad-aula-json` (the core lookup). */
-export async function refuseNotRoot(
-  capabilities: Capabilities<FsCapability>,
-  cwd: string,
-  command: CommandName,
-  folder: string,
-  args: Args,
-): Promise<void> {
-  const declared = await declaredRoot(capabilities, cwd, folder);
-  if (declared == null || declared.folder === path.resolve(folder)) return;
-  const shown = (where: string): string => path.relative(cwd, where) || ".";
-  const given = args.values.get("--video");
-  const id =
-    given != null
-      ? String(given)
-      : command === "web" || command === "site"
-        ? undefined
-        : await videoIdOf(capabilities, cwd, declared.folder, folder);
-  const [first, ...more] = args.positional.slice(1);
-  const afterOutput = command === "preview" || command === "export" || command === "site";
-  const suggestion = [
-    shown(declared.folder),
-    ...(afterOutput && first != null ? [first] : []),
-    ...(id == null ? [] : ["--video", id]),
-    ...(afterOutput ? more : args.positional.slice(1)),
-  ];
-  throw new Problems([
-    error(
-      `${shown(folder)} is not the root that ${shown(declared.file)} declares: run aula ${command} ${suggestion.join(" ")}`,
-      { code: "not-root" },
-    ),
-  ]);
+/** The root of a command (absolute): the current folder `cwd`, or the folder of `--root`. */
+export function rootOf(cwd: string, args: Args): string {
+  const given = args.values.get("--root");
+  return path.resolve(cwd, given == null ? "." : String(given));
 }
 
 /** The voice of the run (`--voice <voice>`), when the command line gives one: `voice-unknown`
@@ -99,8 +35,8 @@ export function voiceOption(values: ReadonlyMap<string, number | string>): Voice
   return value == null ? undefined : voiceArgument(String(value));
 }
 
-/** The options of `check`: the required folder whose projects it checks (absolute), the
- * chapter ids (only when the folder gives one project, or with `--video`), `--json`,
+/** The options of `check`: the root (absolute), the chapter ids (only when the root gives one
+ * video, or with `--video`), `--json`,
  * `--include-drafts` and `--video <id>` (the one video of a series that it checks).
  * `check` has no voice (#1384): it times the cues with aula-voice's durations only. */
 export function checkOptions(
@@ -109,8 +45,8 @@ export function checkOptions(
 ): { root: string; only: string[]; json: boolean; includeDrafts: boolean; video: string | undefined | null } {
   const video = args.values.get("--video");
   return {
-    root: path.resolve(cwd, argumentAt(args, 0)),
-    only: args.positional.slice(1),
+    root: rootOf(cwd, args),
+    only: args.positional,
     json: args.flags.has("--json"),
     includeDrafts: args.flags.has("--include-drafts"),
     video: video == null ? undefined : String(video),
@@ -172,7 +108,7 @@ export function noticeOption(values: ReadonlyMap<string, number | string>): stri
 }
 
 /** Runs project command `command` on `project`, which the CLI entry loaded, with the arguments
- * `rest` after its folder; resolves true when it found no error. `web` is cli.ts's. `cwd` is the
+ * `rest`; resolves true when it found no error. `web` is cli.ts's. `cwd` is the
  * working directory of the command line: paths are relative to it. */
 export async function run(
   capabilities: Capabilities<
@@ -211,7 +147,7 @@ export async function run(
   }
 }
 
-/** The options of `web`: the required folder whose projects it shows (absolute), the
+/** The options of `web`: the root (absolute), the
  * port, the listen host (default `127.0.0.1`), and `--include-drafts`. */
 export function webOptions(
   cwd: string,
@@ -220,14 +156,14 @@ export function webOptions(
   const port = args.values.get("--port");
   const host = args.values.get("--host");
   return {
-    root: path.resolve(cwd, argumentAt(args, 0)),
+    root: rootOf(cwd, args),
     port: typeof port === "number" ? port : 0,
     host: typeof host === "string" ? host : "127.0.0.1",
     includeDrafts: args.flags.has("--include-drafts"),
   };
 }
 
-/** The options of `site`: the folder and the output folder (absolute), the base path (null: the
+/** The options of `site`: the root and the output folder (absolute), the base path (null: the
  * site works at any path), `--include-drafts` and `--copy-assets`. */
 export function siteOptions(
   cwd: string,
@@ -243,8 +179,8 @@ export function siteOptions(
   if (typeof base === "string" && !(base.startsWith("/") && base.endsWith("/")))
     throw wrongArgument(`--base ${base} must start and end with /`, "for example --base /aula/");
   return {
-    folder: path.resolve(cwd, argumentAt(args, 0)),
-    out: path.resolve(cwd, argumentAt(args, 1)),
+    folder: rootOf(cwd, args),
+    out: path.resolve(cwd, argumentAt(args, 0)),
     base: typeof base === "string" ? base : null,
     includeDrafts: args.flags.has("--include-drafts"),
     copyAssets: args.flags.has("--copy-assets"),

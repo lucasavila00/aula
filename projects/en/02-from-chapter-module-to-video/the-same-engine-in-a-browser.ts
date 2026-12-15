@@ -7,16 +7,16 @@ import { kit } from "example-kit";
 const { ENGINE, TEXT, FAINT, GREY, HOST, arrow, box, engineBox, label, timelineColumn, segment, tick, timeLine } =
   kit.aula;
 
-const SERVER = "packages/aula-cli/src/web/server.ts";
-const WEB = "docs/agents/web.md";
-const BUNDLE = "packages/aula-project/src/bundle.ts";
-const WORKSPACE = "packages/aula-project/src/workspace.ts";
-const VIDEOS = "packages/aula-project/src/videos.ts";
-const NARRATOR = "packages/aula-voice/src/narrator.ts";
-const PLAYER = "packages/aula-player/src/player.ts";
-const RENDER_TASK = "packages/aula-player/src/render/render-task.ts";
-const PAGES = "packages/aula-player/src/main.ts";
-const PAGES_BUNDLE = "packages/aula-player/src/site-bundle.ts";
+const SERVER = "../../packages/aula-cli/src/web/server.ts";
+const WEB = "../../docs/agents/web.md";
+const BUNDLE = "../../packages/aula-project/src/bundle.ts";
+const WORKSPACE = "../../packages/aula-project/src/workspace.ts";
+const VIDEOS = "../../packages/aula-project/src/videos.ts";
+const NARRATOR = "../../packages/aula-voice/src/narrator.ts";
+const PLAYER = "../../packages/aula-player/src/player.ts";
+const RENDER_TASK = "../../packages/aula-player/src/render/render-task.ts";
+const PAGES = "../../packages/aula-player/src/main.ts";
+const PAGES_BUNDLE = "../../packages/aula-player/src/site-bundle.ts";
 
 /** A blue host box with no name, centred at `center`. */
 const hostBox = (width: number, height: number, center: m.Point): m.Mobject =>
@@ -231,7 +231,7 @@ export default AulaChapter({
 
       paragraph`the page narrates one cue at a time in the browser, and draws a chapter when all of its cues are narrated.`(
         {
-          sources: [VIDEOS, NARRATOR, PLAYER, WEB, "packages/aula-player/src/view.ts"],
+          sources: [VIDEOS, NARRATOR, PLAYER, WEB, "../../packages/aula-player/src/view.ts"],
         },
       ),
       say`The page narrates one cue at a time. It draws each chapter after its last cue.`,
@@ -246,7 +246,7 @@ export default AulaChapter({
       ),
 
       paragraph`a render worker paints the scene of each built chapter with Canvas 2D, in time with its audio.`({
-        sources: [VIDEOS, RENDER_TASK, PLAYER, WEB, "packages/aula-player/src/view.ts"],
+        sources: [VIDEOS, RENDER_TASK, PLAYER, WEB, "../../packages/aula-player/src/view.ts"],
       }),
       say`A render worker paints each built chapter with Canvas 2D, in time with its audio.`,
       show`a white play head moves along the green segments and stops at the edge of the first segment that is not yet green``25%`(

@@ -31,11 +31,11 @@ const SLID: [number, number] = [3.2, 4.2];
 const LONG: [number, number] = [-3.0, 1.3];
 const WAIT = 1.2;
 
-const CHAPTERS = "docs/agents/chapters.md";
-const METHOD = "packages/aula-method/METHOD.md";
-const RULES = "packages/aula-method/RULES.md";
-const NARRATION = "docs/agents/narration.md";
-const WATCH = "docs/humans/watch.md";
+const CHAPTERS = "../../docs/agents/chapters.md";
+const METHOD = "../../packages/aula-method/METHOD.md";
+const RULES = "../../packages/aula-method/RULES.md";
+const NARRATION = "../../docs/agents/narration.md";
+const WATCH = "../../docs/humans/watch.md";
 
 export default AulaChapter({
   id: "the-voice-is-the-clock",

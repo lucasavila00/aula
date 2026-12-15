@@ -6,11 +6,11 @@ import { kit } from "example-kit";
 
 const { AUDIO, HOST, TEXT, arrow, box, engineBox, label, timelineColumn, tag } = kit.aula;
 
-const RUN = "packages/aula-engine/src/run.ts";
-const ENGINE = "packages/aula/src/engine.ts";
-const CHAPTERS = "docs/agents/chapters.md";
-const COMMANDS = "packages/aula-cli/src/commands.ts";
-const TEXTS = "packages/aula-video/src/chapters.ts";
+const RUN = "../../packages/aula-engine/src/run.ts";
+const ENGINE = "../../packages/aula/src/engine.ts";
+const CHAPTERS = "../../docs/agents/chapters.md";
+const COMMANDS = "../../packages/aula-cli/src/commands.ts";
+const TEXTS = "../../packages/aula-video/src/chapters.ts";
 
 /** Where the engine box stands. */
 const CORE: m.Point = [-2.0, 1.4];
@@ -138,7 +138,7 @@ export default AulaChapter({
       ),
 
       paragraph`the engine returns the chapter text, and each paragraph, say and move keeps its place.`({
-        sources: [ENGINE, "packages/aula-engine/src/text.ts", "crates/aula-engine/wit/engine.wit"],
+        sources: [ENGINE, "../../packages/aula-engine/src/text.ts", "../../crates/aula-engine/wit/engine.wit"],
       }),
       say`The engine gives back the chapter text, which holds each paragraph with its words and its notes.`,
       show`a stack of teal paragraph blocks slides out of the bottom of the engine box``40%`((s) => {
@@ -151,7 +151,7 @@ export default AulaChapter({
       }),
 
       paragraph`the script, the timeline, the text rules of check and the narration read only the text.`({
-        sources: [COMMANDS, TEXTS, "docs/agents/cli.md"],
+        sources: [COMMANDS, TEXTS, "../../docs/agents/cli.md"],
       }),
       say`The script and timeline commands print this text.`,
       show`two arrows lead from the teal stack to two blue terminal boxes, script and timeline``25%`((s) => {

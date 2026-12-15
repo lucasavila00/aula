@@ -14,8 +14,8 @@
 //   packed package, and `@beff/aula` exports no load function
 // - the plugin `aulaFiles()` of `@beff/aula/node` makes the module of an imported file: its
 //   default export is an Asset (#1127)
-// - `npx aula tokens .` reads a text with the lexicon of the video (a test of a reading), and
-//   `npx aula tokens` without it
+// - `npx aula tokens --video consumer` reads a text with the lexicon of the video (a test of a
+//   reading), and `npx aula tokens` without it
 // - `npx aula check --json` on that chapter gives findings, also with an older @beff/aula version,
 //   and the imported picture has no error
 // It checks no list of export names: the package can add or remove exports on v0.
@@ -172,7 +172,7 @@ writeFileSync(
       private: true,
       type: "module",
       dependencies: {},
-      scripts: { check: "aula check ." },
+      scripts: { check: "aula check" },
     },
     null,
     2,
@@ -338,12 +338,14 @@ function tokensOf(args: string[], text: string): string {
   if (phonemes.length === 0) throw new Error(`aula tokens gave no phonemes: ${r.stdout ?? ""}`);
   return phonemes.join(" ");
 }
-// A test of a reading: with the folder, the lexicon of the video reads "aula" as "ow la".
-const read = tokensOf(["."], "aula");
+// A test of a reading: with --video, the lexicon of the video reads "aula" as "ow la".
+const read = tokensOf(["--video", "consumer"], "aula");
 if (read !== tokensOf([], "ow la") || read === tokensOf([], "aula"))
-  throw new Error(`aula tokens . read "aula" as ${JSON.stringify(read)}, not with the lexicon of the video`);
+  throw new Error(
+    `aula tokens --video consumer read "aula" as ${JSON.stringify(read)}, not with the lexicon of the video`,
+  );
 
-const check = spawnSync("npx", ["aula", "check", ".", "--json"], {
+const check = spawnSync("npx", ["aula", "check", "--json"], {
   cwd: install,
   encoding: "utf8",
   env: process.env,
@@ -367,7 +369,7 @@ writeFileSync(
   join(install, "node_modules/@beff/aula/package.json"),
   JSON.stringify({ ...installedRaw, version: "0.0.0-old" }, null, 2) + "\n",
 );
-const skewed = spawnSync("npx", ["aula", "check", ".", "--json"], {
+const skewed = spawnSync("npx", ["aula", "check", "--json"], {
   cwd: install,
   encoding: "utf8",
   env: process.env,
