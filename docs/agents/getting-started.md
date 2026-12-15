@@ -35,24 +35,23 @@ aula runs these tools. It does not install them:
 
 ## Lay out the videos
 
-A video is a folder with `index.ts`. The root of a command is its folder argument, and nothing else: the folder of a video, or of a series of videos (`AulaSeries`). Pass `.` for the current folder. No file lists the videos, and `package.json` has no aula configuration. A simple layout keeps the video folders next to `package.json`:
+A root is a folder with an `aula.json` that names its entry module: a video, or a series of videos (`AulaSeries`). Pass `.` for the current folder. No file lists the videos, and `package.json` has no aula configuration. A simple layout keeps the video folders next to `package.json`:
 
 ```text
 package.json                    the dependencies: aula and the kit
 tsconfig.json
 first-video/
-  index.ts                      the video module: AulaVideo
+  aula.json                     {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}
+  theme.ts
+  video.ts                      the video module: AulaVideo
   double-the-side.ts            one chapter module
-first-video-draft/
-  index.ts
-  double-the-side.ts
 ```
 
 Run each command as `pnpm aula <command> <folder>`, such as `pnpm aula check first-video` or `pnpm aula check .` from inside the video folder — unless an `aula.json` above declares a root: then the command runs on that root, with `--video <id>` for one video. In this repository, the folder [`fixtures`](../../fixtures) has this layout and declares itself the root: run the commands of this page from the repository root on `fixtures` (`pnpm aula check fixtures`, `pnpm aula check fixtures --video first-video`, `pnpm aula web fixtures`). A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
 
 ## Make a first video
 
-A video is one folder. The default export of its `index.ts` is an `AulaVideo`: an `id` (the name of the video in its URL and in the commands: lowercase letters, digits and `-`), a title, the music (`{ seed }` for aula's music bed, or `false` for none: refer to [Narration](./narration.md#the-music-bed)), a theme (optional), a storyboard header, a lexicon (optional: the words with one reading in all of the video, refer to [Narration](./narration.md#the-video-lexicon)) and the chapters in order. The folder also has the chapter modules (one module for each chapter, with any file name) and the other files of the video, such as its notes and pictures.
+A video is one folder. The default export of its entry module is an `AulaVideo`: an `id` (the name of the video in its URL and in the commands: lowercase letters, digits and `-`), a title, the music (`{ seed }` for aula's music bed, or `false` for none: refer to [Narration](./narration.md#the-music-bed)), a theme (optional), a storyboard header, a lexicon (optional: the words with one reading in all of the video, refer to [Narration](./narration.md#the-video-lexicon)) and the chapters in order. The folder also has the chapter modules (one module for each chapter, with any file name) and the other files of the video, such as its notes and pictures.
 
 ```ts
 import { AulaVideo, say } from "@beff/aula";
@@ -119,7 +118,7 @@ pnpm aula timeline first-video-draft
 pnpm aula web first-video-draft
 ```
 
-`web` is for the person only: it prints the address of a local page, where the person reads and listens to the script. Give the person this address, not `timeline` output. Do not use `web` to check the work: read `timeline`. Pass the folder of a video or of a series (`.` from inside it): that path is the root. For a set of videos, add an `index.ts` with `AulaSeries({ id, title, videos })` that imports each video: the page lists the videos in the order of `videos` and numbers them. Refer to [API](./api.md#a-series-aulaseries). An open move holds the picture. Refer to [The order of the videos](./web.md#the-order-of-the-videos).
+`web` is for the person only: it prints the address of a local page, where the person reads and listens to the script. Give the person this address, not `timeline` output. Do not use `web` to check the work: read `timeline`. Pass the folder of a video or of a series (`.` from inside it): that path is the root. For a set of videos, the entry module is `AulaSeries({ id, title, videos })`, which imports each video: the page lists the videos in the order of `videos` and numbers them. Refer to [API](./api.md#a-series-aulaseries). An open move holds the picture. Refer to [The order of the videos](./web.md#the-order-of-the-videos).
 
 ## Animate the moves
 

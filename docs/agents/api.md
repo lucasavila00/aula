@@ -495,7 +495,7 @@ const dim = listing.codeLines.submobjects.filter((line) => line !== body).map((l
 
 ## The video: `AulaVideo`
 
-The `index.ts` of a video folder has `export default AulaVideo({ … })` (refer to [Getting started](./getting-started.md#make-a-first-video)). Its fields:
+A video module has `export default AulaVideo({ … })` (refer to [Getting started](./getting-started.md#make-a-first-video)). Its fields:
 
 | Field | What it gives |
 | --- | --- |
@@ -574,12 +574,12 @@ A text keeps the fonts that were set when it was made. The fonts of the video ar
 
 ## A series: `AulaSeries`
 
-A group of videos is a series, with one house style. Its `index.ts` has `export default AulaSeries({ … })`. It lists everything it plays: it imports each video and each nested series, and puts them in `videos`, in order. A series in a series is a section with a heading in the web app. Refer to [Web app](./web.md#the-order-of-the-videos).
+A group of videos is a series, with one house style. Its module has `export default AulaSeries({ … })`. It lists everything it plays: it imports each video and each nested series, and puts them in `videos`, in order. A series in a series is a section with a heading in the web app. Refer to [Web app](./web.md#the-order-of-the-videos).
 
 ```ts
 import { AulaSeries } from "@beff/aula";
-import startHere from "./start-here/index.ts";
-import nextSteps from "./next-steps/index.ts";
+import startHere from "./start-here/video.ts";
+import nextSteps from "./next-steps/video.ts";
 
 export default AulaSeries({
   id: "course",
@@ -603,7 +603,7 @@ A series has no other field. The theme of a video is `m.theme`, then the theme o
 
 `AulaVideo`, `AulaSeries` and `AulaChapter` are plain functions. Call them with no `new`. Each checks its fields and returns a plain object with a tag: `_tag` is `"AulaVideo"`, `"AulaSeries"` or `"AulaChapter"`. The object has no class, no method and no symbol key. The same name is the type of that object.
 
-aula recognizes a value only by its tag. `isAulaVideo`, `isAulaSeries` and `isAulaChapter` of `@beff/aula` check the tag and nothing else. So a copy of a value (a spread) is still the same kind of value. An entry of `videos` that is not a video or a series is an error at its index: `AulaSeries: videos[2] is not an AulaVideo or an AulaSeries`. An entry of `chapters` that is not a chapter is an error at its index: `AulaVideo: chapters[1] is not an AulaChapter`. An `index.ts` whose default export is neither is an error: `the default export of index.ts is not an AulaVideo or an AulaSeries`.
+aula recognizes a value only by its tag. `isAulaVideo`, `isAulaSeries` and `isAulaChapter` of `@beff/aula` check the tag and nothing else. So a copy of a value (a spread) is still the same kind of value. An entry of `videos` that is not a video or a series is an error at its index: `AulaSeries: videos[2] is not an AulaVideo or an AulaSeries`. An entry of `chapters` that is not a chapter is an error at its index: `AulaVideo: chapters[1] is not an AulaChapter`. An entry module whose default export is neither is an error (`not-entry`).
 
 ## What `m` has
 

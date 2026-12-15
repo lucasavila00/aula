@@ -44,7 +44,15 @@ const [outArg] = process.argv.slice(2);
   const hashes: Record<string, Record<string, string>> = {};
   await fs.mkdir(outArg, { recursive: true });
   for (const folder of folders) {
-    const project = await loadVideo(capabilities, (url) => import(url), ROOT, folder, [], undefined);
+    const project = await loadVideo(
+      capabilities,
+      (url) => import(url),
+      ROOT,
+      path.dirname(folder),
+      [],
+      undefined,
+      path.basename(folder),
+    );
     const h = host(capabilities, ROOT, []);
     const script = narrationScript(project, texts(project, h));
     for (const [index, cues] of script.entries()) {

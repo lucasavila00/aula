@@ -24,16 +24,17 @@ import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check, preview, timeline } from "../src/commands.ts";
-import { loadVideo } from "../src/video.ts";
+import { loadEntry } from "../src/video.ts";
+import { videoOf } from "./root-video.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-/** The project of `fixtures/voice-phonon/` (its theme narrator is `phonon/maeve`), loaded as the
- * CLI loads a folder: this shell package may not import the userspace example (boundary.test.ts),
- * so the folder goes through `loadVideo` and no import names it. */
+/** The video `voice-phonon` of the root `fixtures/` (its theme narrator is `phonon/maeve`), loaded
+ * as the CLI loads a root: this shell package may not import the userspace example
+ * (boundary.test.ts), so the root goes through `loadEntry` and no import names it. */
 async function voicePhonon(): Promise<ResolvedVideo> {
   const caps = Capabilities.create<FsCapability>({ fs: testFs });
-  const project = await loadVideo(caps, ROOT, path.join(ROOT, "fixtures", "voice-phonon"));
+  const project = videoOf(await loadEntry(caps, ROOT, path.join(ROOT, "fixtures")), "voice-phonon");
   expect(project.theme.narration.narrator).toBe("phonon/maeve");
   return project;
 }

@@ -2,9 +2,9 @@
 
 This page is the technical reference. For how the person watches the video, refer to [Watch the video](../humans/watch.md).
 
-The web app builds and plays the videos of a folder in the browser: the video or the [series](#the-order-of-the-videos) of its `index.ts`. It has two builds of the same app:
+The web app builds and plays the videos of a folder in the browser: the video or the [series](#the-order-of-the-videos) of its entry module. It has two builds of the same app:
 
-- **`aula web <folder>`** serves it for a folder on your computer. The folder is the root. Pass `.` for the current folder. That folder must have an `index.ts`: a video or a series. The server bundles the videos in Node and serves media files, file-change events, and the narrator model file. The page narrates in the browser.
+- **`aula web <folder>`** serves it for a folder on your computer. The folder is the root. Pass `.` for the current folder. The server bundles the videos in Node and serves media files, file-change events, and the narrator model file. The page narrates in the browser.
 - **A site** (`aula site`, [a site](#a-site)) runs fully in the browser, on any static host. It serves the files that `aula site` wrote. The public website (https://lucasavila00.github.io/aula/) is the homepage at its root and, under `/<lang>/`, the site of the real videos of each language of this repository.
 
 
@@ -29,7 +29,7 @@ The web app supports one list of browsers: Chrome and Edge 132, Firefox 134, Saf
 
 ## The page
 
-The page lists the videos of the root: the video itself when its `index.ts` is an `AulaVideo`, else each video of the series and of its sections, in the [order of its `videos`](#the-order-of-the-videos). A package that a video imports, such as its kit, is in the `node_modules` folder of the root or of the video. Packages above the folder are out of reach: the page reads only the files of the folder. An open move (a `show` with no move function) holds the picture.
+The page lists the videos of the root: the video itself when its entry module is an `AulaVideo`, else each video of the series and of its sections, in the [order of its `videos`](#the-order-of-the-videos). A package that a video imports, such as its kit, is in the `node_modules` folder of the root or of the video. Packages above the folder are out of reach: the page reads only the files of the folder. An open move (a `show` with no move function) holds the picture.
 
 The page is the same in `aula web` and on a site ([#1039](https://github.com/lucasavila00/aula/issues/1039)). It is one app ([#1281](https://github.com/lucasavila00/aula/issues/1281)): a move between the videos and the views changes the URL and does not load the page, so the engine and the narrator start one time for each load. The player (`src/view.ts`, the `.player` box) is one island of TypeScript: it mounts one time and another view hides and pauses it. React renders the rest: the side column (`src/pages/side.tsx`, the same components in each view) and the article, beside the player in `main`. The island keeps what the side column shows in a store (`src/shell.ts`). It has no header ([#1204](https://github.com/lucasavila00/aula/issues/1204)). Each layout has the same four parts, in this order ([#1202](https://github.com/lucasavila00/aula/issues/1202)): the player, the title block, the tab bar of the video (**Chapters**, **Transcript**) and the panel of the selected tab. The side column has one part for each level ([#1260](https://github.com/lucasavila00/aula/issues/1260), [#1393](https://github.com/lucasavila00/aula/issues/1393)): the playlist box (the series) first, then the title block of the video (its title as the `h1`, "3. From Request to Video", then the view switch), the errors, then the tab bar and the panel (the parts of the video). In the narrow, medium and short layouts the side column follows the player, so the playlist box comes directly after the player. The playlist box is a bordered box with rounded corners. Its header is a button (`aria-expanded`, 44 px high, 40 px in the wide layout): the name of the series in bold, then the sections and "Video 3 of 21", muted, and a chevron. A click opens the list of videos in the box, under the header, with its own scroll, at the current video, and the focus goes to the current video. A second click closes it, and the focus goes back to the header. The tabs stay. Every row of the list has the same columns for the number and the title, in any section. A list of one video has no playlist box. The panel is the one part with its own scroll: it fills the height that is left, 240 px or more, so the page scrolls only when the viewport is too short for that. Only the layout changes with the width of the viewport. The narrowest supported width is 360 px.
 
@@ -101,14 +101,14 @@ One click builds and plays the video in the page:
 
 ## The order of the videos
 
-The `index.ts` of the folder gives the videos and their order. A series lists everything it plays: it imports each video and each nested series, and puts them in `videos`. The page makes the numbers.
+The entry module gives the videos and their order. A series lists everything it plays: it imports each video and each nested series, and puts them in `videos`. The page makes the numbers.
 
 ```ts
-// course/index.ts
+// course/series.ts
 import { AulaSeries } from "@beff/aula";
-import startHere from "./start-here/index.ts";
-import basics from "./basics/index.ts"; // AulaSeries({ id: "basics", title: "Basics", videos: [rows, moves] })
-import extras from "./extras/index.ts";
+import startHere from "./start-here/video.ts";
+import basics from "./basics/series.ts"; // AulaSeries({ id: "basics", title: "Basics", videos: [rows, moves] })
+import extras from "./extras/series.ts";
 
 export default AulaSeries({ id: "course", title: "A Course", videos: [startHere, basics, extras] });
 ```
@@ -132,7 +132,7 @@ The root is the folder argument. Point `aula web` and `aula site` at the folder 
 
 ## Draft videos
 
-A draft is a video that is not complete: `AulaVideo({ draft: true, … })`. `aula check`, `aula web` and `aula site` skip each draft of the root `index.ts` unless you pass `--include-drafts`. For each draft that they skip, they print one line: `skipping <id> because it is a draft (pass --include-drafts to check it)`. If the page still has a draft's id selected (a stale tab or an old choice), it shows "This video is not in the list" and keeps running. Fixtures named `*-draft` (animatics in the docs) are finished fixtures. They are not drafts. They have no `draft: true`.
+A draft is a video that is not complete: `AulaVideo({ draft: true, … })`. `aula check`, `aula web` and `aula site` skip each draft of the root unless you pass `--include-drafts`. For each draft that they skip, they print one line: `skipping <id> because it is a draft (pass --include-drafts to check it)`. If the page still has a draft's id selected (a stale tab or an old choice), it shows "This video is not in the list" and keeps running. Fixtures named `*-draft` (animatics in the docs) are finished fixtures. They are not drafts. They have no `draft: true`.
 
 `draft: true` hides a video. It does not keep it private. `aula site` gives a draft no row in the list and no page, but the files of the site still contain its code, with its narration and storyboard. The bundle is made from the root's entry module (the module that [`aula.json`](./cli.md#arguments) names), and that module imports the draft. To keep a video out of a site, remove its import from the root's entry module.
 
@@ -226,9 +226,9 @@ A narrator can use WebAssembly threads only in a cross-origin isolated page (`cr
 
 ## A site
 
-`aula site <folder> <out>` makes a website of a video or a series, as plain files, for any static host ([`site`](./cli.md#site)). The public website is a homepage at the site root (`packages/aula-homepage`, one static page) and one site per language under it: on each push to `main`, the Pages workflow draws the pictures of the homepage (stills of the first video of each language, `aula preview --no-guides`), builds the homepage into `site/`, then runs `aula site projects/<lang> site/<lang>` for `en`, `pt-br` and `es-419`. Each root narrates in one language (`language` of its `aula.json`), and each site is under its own subpath with its own `llms.txt` (no `--base`: the URLs are relative). A video is at `/<lang>/<video>/`. Each site lists the videos of `projects/<lang>/index.ts`, in the [order of its `videos`](#the-order-of-the-videos). A new real video is on its site after it is added to the `index.ts` of its language. A root is its own workspace package (`aula-videos-<lang>`), because packages above the folder are out of reach for `aula site`. The fixtures of `fixtures/` are not on the page.
+`aula site <folder> <out>` makes a website of a video or a series, as plain files, for any static host ([`site`](./cli.md#site)). The public website is a homepage at the site root (`packages/aula-homepage`, one static page) and one site per language under it: on each push to `main`, the Pages workflow draws the pictures of the homepage (stills of the first video of each language, `aula preview --no-guides`), builds the homepage into `site/`, then runs `aula site projects/<lang> site/<lang>` for `en`, `pt-br` and `es-419`. Each root narrates in one language (`language` of its `aula.json`), and each site is under its own subpath with its own `llms.txt` (no `--base`: the URLs are relative). A video is at `/<lang>/<video>/`. Each site lists the videos of its entry module, in the [order of its `videos`](#the-order-of-the-videos). A new real video is on its site after it is added there. A root is its own workspace package (`aula-videos-<lang>`), because packages above the folder are out of reach for `aula site`. The fixtures of `fixtures/` are not on the page.
 
-Only the output folder as a whole is the output. Its files and names can change (for example #956 moved the narrator weight file and the stems to their hosts). Deploy or host that folder; do not depend on a particular file name inside it. The page title is the title of the root `index.ts`. With `--base`, the command sets the `<base>` of the page. No raw `.ts` source tree is copied.
+Only the output folder as a whole is the output. Its files and names can change (for example #956 moved the narrator weight file and the stems to their hosts). Deploy or host that folder; do not depend on a particular file name inside it. The page title is the title of the entry module. With `--base`, the command sets the `<base>` of the page. No raw `.ts` source tree is copied.
 
 The browser bundles no code. `aula site` bundles the workspace once in Node with the same helper as `aula web` and builds the same video list for the same folder (`site.test.ts` checks it for `fixtures/series/`). The page opens the site at start, renders the sidebar, and chooses the first video, paused at 0:00.
 

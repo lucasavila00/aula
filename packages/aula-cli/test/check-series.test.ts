@@ -1,4 +1,4 @@
-// `aula check` on a folder: its `index.ts` is one video or a series, in the order of `videos`.
+// `aula check` on a root: its entry module is one video or a series, in the order of `videos`.
 // Drafts are skipped with the shared message unless `--include-drafts`; only-drafts exits 0 (#660).
 // A series prints progress and a short summary on stderr (#677). Each result prints as its video
 // finishes, with its time on stderr; a draft's skip line prints at once (#1367). With
@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { noIndexMessage, draftSkipMessage } from "aula-project";
+import { draftSkipMessage } from "aula-project";
 import type {
   ClockCapability,
   CueGroupCapability,
@@ -29,7 +29,7 @@ import { oneNarrator } from "aula-voice";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const SERIES = path.join(ROOT, "fixtures/series");
-const DRAFT = path.join(SERIES, "03-wip");
+const DRAFT = path.join(ROOT, "packages/aula-cli/test/fixtures/draft");
 const FAILING = path.join(ROOT, "packages/aula-cli/test/fixtures/check-series");
 // The shape of #1426 (in the method package, so its series root can give the theme of the
 // method in its theme.ts, #1433): the root gives the theme; neither video gives one.
@@ -645,32 +645,41 @@ test("a series: a fast failure prints before a slow pass; the result stays false
   expect(err.at(-1)).toBe("1 passed, 1 failed, 1 skipped, 5.0 s");
 });
 
-test("a folder with no index.ts is an error that names it", async () => {
+test("a folder with no aula.json is no-aula-json, with the aula.json to create", async () => {
   await using rootFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-empty-"));
   const root = rootFolder.path;
-  await fs.mkdir(path.join(root, "video"));
-  await fs.writeFile(path.join(root, "video", "index.ts"), "export default 1;\n");
-  const message = noIndexMessage(path.relative(ROOT, root));
+  await fs.writeFile(path.join(root, "index.ts"), "export default 1;\n");
+  const shown = path.relative(ROOT, root);
   await expect(
     withCaps(
       (capabilities) => checkRoot(capabilities, ROOT, root, [], true, false, undefined),
       () => 0,
       4,
     ),
-  ).rejects.toThrow(message);
+  ).rejects.toMatchObject({
+    diagnostics: [
+      {
+        code: "no-aula-json",
+        message: `no aula.json in ${shown}`,
+        hint: expect.stringContaining(`create ${shown}/aula.json: {"entry": "./video.ts"`),
+      },
+    ],
+  });
   await expect(
     withCaps(
       (capabilities) => resolveRootProjects(capabilities, root, false),
       () => 0,
       4,
     ),
-  ).rejects.toThrow(noIndexMessage(root));
+  ).rejects.toThrow(`no aula.json in ${root}`);
 });
 
-test("an index.ts that exports something else is an error that names the file", async () => {
+test("an entry module that exports something else is not-entry, naming the file and its aula.json", async () => {
   await using rootFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-other-"));
   const root = rootFolder.path;
-  await fs.writeFile(path.join(root, "index.ts"), "export default 1;\n");
+  await fs.writeFile(path.join(root, "aula.json"), '{"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}');
+  await fs.writeFile(path.join(root, "theme.ts"), "export default {};\n");
+  await fs.writeFile(path.join(root, "video.ts"), "export default 1;\n");
   await expect(
     withCaps(
       (capabilities) => checkRoot(capabilities, ROOT, root, [], true, false, undefined),
@@ -678,6 +687,6 @@ test("an index.ts that exports something else is an error that names the file", 
       4,
     ),
   ).rejects.toThrow(
-    `the default export of ${path.relative(ROOT, path.join(root, "index.ts"))} is not an AulaVideo or an AulaSeries`,
+    `the default export of ${path.relative(ROOT, path.join(root, "video.ts"))} is not an AulaVideo or an AulaSeries, as ${path.relative(ROOT, path.join(root, "aula.json"))} declares it as entry`,
   );
 });

@@ -114,7 +114,15 @@ test(
   "fixtures/video-fonts: aula check passes, and with no fonts each chapter draws another scene",
   { timeout: 120_000 },
   async () => {
-    const project = await loadVideo(capabilities, (url) => import(url), ROOT, FIXTURE, [], undefined);
+    const project = await loadVideo(
+      capabilities,
+      (url) => import(url),
+      ROOT,
+      path.dirname(FIXTURE),
+      [],
+      undefined,
+      path.basename(FIXTURE),
+    );
     const disk = host(capabilities, ROOT, []);
 
     // aula check: the fonts, then each chapter (0 is the title card).
@@ -139,7 +147,15 @@ test(
 );
 
 test("fixtures/video-fonts: no kind of text has a glyph of a built-in face", { timeout: 120_000 }, async () => {
-  const project = await loadVideo(capabilities, (url) => import(url), ROOT, FIXTURE, [], undefined);
+  const project = await loadVideo(
+    capabilities,
+    (url) => import(url),
+    ROOT,
+    path.dirname(FIXTURE),
+    [],
+    undefined,
+    path.basename(FIXTURE),
+  );
   const disk = host(capabilities, ROOT, []);
   const everyKind = await loadEveryKind();
   await loadTex();

@@ -1,4 +1,4 @@
-// The video and the series (#1003): `AulaVideo`, one project in the `index.ts` of its folder, and
+// The video and the series (#1003): `AulaVideo`, one project, and
 // `AulaSeries`, a group of videos and series. Both keep only what their author wrote (#1461).
 // Everything else is derived in one place, `resolveVideos`, from them and the inputs of the run
 // (`VideoInputs`: the root's theme and language, the voice that speaks, `--notice`). The theme of
@@ -135,7 +135,7 @@ function checkWarningsAreErrors(name: "AulaVideo" | "AulaSeries", value: unknown
 }
 
 /** `export default AulaVideo({ id, title, storyboard, theme, draft, warningsAreErrors, music, chapters })`:
- * one project, in the `index.ts` of its folder. Makes no engine call. */
+ * one project. Makes no engine call. */
 export function AulaVideo<S extends string>(fields: AulaVideoFieldsOf<S>): AulaVideo {
   const call = new Error("AulaVideo");
   checkId("AulaVideo", fields.id, call);
@@ -235,8 +235,8 @@ export interface AulaSeries extends Readonly<AulaSeriesFields> {
 /** The fields that a series has. */
 const SERIES_KEYS: readonly (keyof AulaSeriesFields)[] = ["id", "title", "videos", "theme", "warningsAreErrors"];
 
-/** `export default AulaSeries({ id, title, videos, theme, warningsAreErrors })`: a group of videos, in the
- * `index.ts` of its folder. Each entry of `videos` is a video or a nested series. The series
+/** `export default AulaSeries({ id, title, videos, theme, warningsAreErrors })`: a group of videos.
+ * Each entry of `videos` is a video or a nested series. The series
  * gives its videos its part of a theme (`resolveVideos`). Makes no engine call. */
 export function AulaSeries(fields: AulaSeriesFields): AulaSeries {
   const call = new Error("AulaSeries");
@@ -262,7 +262,7 @@ export function AulaSeries(fields: AulaSeriesFields): AulaSeries {
     if (isAulaSeries(entry)) return { id: entry.id, title: entry.title };
     return fault(
       `AulaSeries: videos[${String(i)}] is not an AulaVideo or an AulaSeries`,
-      "import the default export of the index.ts of the video or of the series",
+      "import the default export of the module of the video or of the series",
     );
   });
   checkUnique("AulaSeries", "series", series, call);

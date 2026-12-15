@@ -7,7 +7,7 @@ description: Make or change a narrated explainer video with aula - a new video f
 
 **Goal**: the video says and shows what the sources support and what the person asks, and each part that the person did not reject stays as it is. When there is a project skill, read it first. [METHOD.md](../../METHOD.md) (`node_modules/@beff/aula-method/METHOD.md` in a project) has how to make each asset and its check, the commands and the effort levels. [RULES.md](../../RULES.md) has the rules of each asset. [REVIEW.md](../../REVIEW.md) has the text review and the picture review.
 
-If the repository has no `package.json` with the aula packages, set it up first (refer to [Set up a repository](../../METHOD.md#set-up-a-repository)). `aula check <root>` tells where the video is: `<root> has no index.ts` means a new video, and the count line gives the errors and the open moves.
+If the repository has no `package.json` with the aula packages, set it up first (refer to [Set up a repository](../../METHOD.md#set-up-a-repository)). `aula check <root>` tells where the video is: `error[no-aula-json]` means a new repository: set it up; and the count line gives the errors and the open moves.
 
 ## The assets
 

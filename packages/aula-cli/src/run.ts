@@ -5,11 +5,11 @@ import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import type { ResolvedVideo, Voice } from "@beff/aula";
+import type { AulaSeries, AulaVideo, ResolvedVideo, Voice } from "@beff/aula";
 import { isAulaVideo } from "@beff/aula";
 import { attempt } from "aula-project";
 import { declaredRoot } from "aula-project/node";
-import { error, Problems, wrongArgument } from "aula-engine";
+import { definedAt, error, NODE, Problems, wrongArgument } from "aula-engine";
 import { voiceArgument } from "aula-voice";
 import type {
   ClockCapability,
@@ -23,7 +23,7 @@ import type {
 import type { FsCapability } from "aula-voice/node";
 import { argumentAt, type Args, type CommandName } from "./args.ts";
 import * as commands from "./commands.ts";
-import { loadIndex } from "./video.ts";
+import { loadEntry } from "./video.ts";
 import { videoFormat, type VideoFormat } from "./media.ts";
 
 /** The project folder (absolute, from `cwd`) of a command of one video, and the arguments after
@@ -32,15 +32,24 @@ export function folderArgs(cwd: string, args: Args): { folder: string; rest: str
   return { folder: path.resolve(cwd, argumentAt(args, 0)), rest: args.positional.slice(1) };
 }
 
-/** The id of the video of `folder` when it gives one (a series, or a folder whose `index.ts`
- * does not load, gives none): the id a `not-root` suggestion selects with `--video`. */
+/** The videos of `entry`, a video or a series, in order. */
+const videosOf = (entry: AulaVideo | AulaSeries): AulaVideo[] =>
+  isAulaVideo(entry) ? [entry] : entry.videos.flatMap(videosOf);
+
+/** The id of the one video of the root `root` whose `AulaVideo` call is in `folder` (none when
+ * the folder has more than one, or the entry module does not load): the id a `not-root`
+ * suggestion selects with `--video`. */
 async function videoIdOf(
   capabilities: Capabilities<FsCapability>,
   cwd: string,
+  root: string,
   folder: string,
 ): Promise<string | undefined | null> {
-  const entry = await attempt(loadIndex(capabilities, cwd, folder));
-  return entry._tag === "Right" && isAulaVideo(entry.right.entry) ? entry.right.entry.id : undefined;
+  const loaded = await attempt(loadEntry(capabilities, cwd, root));
+  if (loaded._tag === "Left") return undefined;
+  const inside = (file: string): boolean => !path.relative(folder, file).startsWith("..");
+  const found = videosOf(loaded.right.entry).filter((video) => inside(definedAt(video, NODE).file));
+  return found.length === 1 ? found[0]?.id : undefined;
 }
 
 /** Refuses a folder that an `aula.json` does not declare as its root (#1427): throws
@@ -66,7 +75,7 @@ export async function refuseNotRoot(
       ? String(given)
       : command === "web" || command === "site"
         ? undefined
-        : await videoIdOf(capabilities, cwd, folder);
+        : await videoIdOf(capabilities, cwd, declared.folder, folder);
   const [first, ...more] = args.positional.slice(1);
   const afterOutput = command === "preview" || command === "export" || command === "site";
   const suggestion = [

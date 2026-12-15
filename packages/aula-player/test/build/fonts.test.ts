@@ -16,7 +16,7 @@ import { expect, test } from "vitest";
 
 import { renderChapter } from "@beff/aula";
 import { narrationScript, type ScriptCue } from "aula-engine";
-import { bundleWorkspace, type Tree, type WorkspaceBundle, INDEX } from "aula-project";
+import { bundleWorkspace, declaredEntryTree, ROOT_ENTRY, type Tree, type WorkspaceBundle } from "aula-project";
 import { timeChapter, type Timing } from "aula-voice";
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
@@ -43,10 +43,11 @@ function diskPath(file: string): string {
 
 const isFile = (full: string): boolean => existsSync(full) && statSync(full).isFile();
 
-/** The files of the example on the disk, by paths from the workspace root. */
-const tree: Tree = {
+/** The files of the example on the disk, by paths from the workspace root, with the theme of
+ * its root (`fixtures/theme.ts`) as `theme.ts`, as the root's `aula.json` declares it. */
+const files: Tree = {
   read: async (file) => {
-    const full = diskPath(file);
+    const full = file === "theme.ts" ? path.join(ROOT, "fixtures/theme.ts") : diskPath(file);
     return isFile(full) ? fs.readFile(full, "utf8") : null;
   },
   list: async (folder) => {
@@ -56,6 +57,16 @@ const tree: Tree = {
     return entries.filter((e) => e.isDirectory()).map((e) => e.name);
   },
 };
+
+/** The tree of the example with the entry module of its root: the video, and the root's theme. */
+const tree = declaredEntryTree(files, {
+  file: "aula.json",
+  entryWritten: "./index.ts",
+  themeWritten: "./theme.ts",
+  entryPath: "index.ts",
+  themePath: "theme.ts",
+  language: "en",
+});
 
 /** The page's answer to a question of the build worker: the prebuilt bundle of the example (as
  * `aula web` serves it), or the bytes of a file from the disk. */
@@ -109,7 +120,7 @@ test(
     const { promise: listed, resolve: list } = Promise.withResolvers<Extract<FromBuild, { kind: "listed" }>>();
     const channel = new MessageChannel();
     fakeNarrator(channel.port2);
-    const bundled = await bundleWorkspace(esbuild, tree, NAME, INDEX);
+    const bundled = await bundleWorkspace(esbuild, tree, NAME, ROOT_ENTRY);
     if (bundled._tag === "Left") throw new Error(bundled.left.map((d) => d.message).join("\n"));
     const bundle = bundled.right.bundle;
 
@@ -188,9 +199,10 @@ test(
       capabilities,
       (url) => import(/* @vite-ignore */ url),
       ROOT,
-      FIXTURE,
+      path.dirname(FIXTURE),
       [],
       undefined,
+      path.basename(FIXTURE),
     );
     const disk = host(capabilities, ROOT, []);
     const script = narrationScript(project, texts(project, disk));
