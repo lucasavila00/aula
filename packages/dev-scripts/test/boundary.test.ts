@@ -241,17 +241,30 @@ function pascal(kebab: string): string {
     .join("");
 }
 
+/** The names of the classes that `text` declares. */
+function classesOf(text: string): string[] {
+  return [...text.matchAll(/^\s*(?:export\s+)?class\s+([A-Z][A-Za-z0-9]*)/gm)].flatMap((c) => c[1] ?? []);
+}
+
 test("no hand-written type mirrors a WIT type", () => {
   const wit = readFileSync(WIT, "utf8");
   const names = new Set(
     [...wit.matchAll(/^\s*(?:record|variant|enum|flags|resource)\s+([a-z0-9-]+)/gm)].map((m) => pascal(m[1] ?? "")),
   );
   const bad: string[] = [];
-  for (const file of sources("packages").filter((f) => f.endsWith(".ts"))) {
+  const files = sources("packages").filter((f) => f.endsWith(".ts"));
+  const allClasses = new Set(files.flatMap((file) => classesOf(readFileSync(path.join(ROOT, file), "utf8"))));
+  for (const file of files) {
     const text = readFileSync(path.join(ROOT, file), "utf8");
-    // A type that names a hand-written class of the same file (`type Mobject = MobjectClass;`) wraps
-    // the engine handle; it does not mirror the WIT type.
-    const classes = new Set([...text.matchAll(/^\s*(?:export\s+)?class\s+([A-Z][A-Za-z0-9]*)/gm)].map((c) => c[1]));
+    // A type that names a hand-written class (`type Mobject = MobjectClass;`, of the same file or
+    // imported under another name: `type Mobject as MobjectClass`) wraps the engine handle; it
+    // does not mirror the WIT type.
+    const classes = new Set([
+      ...classesOf(text),
+      ...[...text.matchAll(/\b([A-Z][A-Za-z0-9]*) as ([A-Z][A-Za-z0-9]*)\b/g)]
+        .filter((i) => allClasses.has(i[1] ?? ""))
+        .map((i) => i[2]),
+    ]);
     for (const m of text.matchAll(
       /^\s*(?:export\s+)?(?:declare\s+)?(?:type\s+([A-Z][A-Za-z0-9]*)\s*(?:<[^>]*>)?\s*=\s*([A-Za-z0-9]+;)?|interface\s+([A-Z][A-Za-z0-9]*)\b)/gm,
     )) {

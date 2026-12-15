@@ -1,7 +1,7 @@
 // Manim CE's helper functions and constants, for points with two numbers: `bezier`, `paths`,
 // `simple_functions`, the 2D part of `space_ops`, and the constants of `constants.py` that
 // engine.ts does not have.
-import { PI, RIGHT, TAU } from "./engine.ts";
+import { type PathFunc, PI, RIGHT, TAU } from "./engine.ts";
 import type { Point } from "aula-engine";
 import { fault, engine } from "aula-engine";
 
@@ -313,9 +313,6 @@ export function pointLiesOnBezier(point: Point, controlPoints: readonly Point[],
 }
 
 // --- paths -----------------------------------------------------------------------------
-
-/** How points move from `startPoints` to `endPoints` at `alpha` (Manim's path functions). */
-export type PathFunc = (startPoints: readonly Point[], endPoints: readonly Point[], alpha: number) => Point[];
 
 /** Points move on straight lines. */
 export function straightPath(): PathFunc {

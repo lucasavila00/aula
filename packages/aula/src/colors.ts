@@ -10,7 +10,8 @@ import { fault } from "aula-engine";
 /** Red, green and blue from 0 to 1. */
 type Rgb = readonly [number, number, number];
 /** Red, green, blue and alpha from 0 to 1. */
-type Rgba = readonly [number, number, number, number];
+/** `[r, g, b, a]`, each from 0 to 1. */
+export type Rgba = readonly [number, number, number, number];
 
 /** What `ManimColor` parses (Manim `ParsableManimColor`): `"#RRGGBB"`, `"#RGB"`, `"#RRGGBBAA"`,
  * `"0xRRGGBB"`, a palette name such as `"blue_c"`, an integer `0xRRGGBB`, `[r, g, b]` or
