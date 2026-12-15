@@ -80,6 +80,7 @@ export class VectorFieldMobject extends Mobject {
   #c: Coloring;
 
   /** Sets the field and its colours (Manim `VectorField.__init__`). */
+  /** @internal */
   constructor(handle: RawMobject, func: VectorFunction, opts: VectorFieldOptions) {
     super(handle);
     const {
@@ -213,7 +214,12 @@ export const VectorField = Object.assign(
   function VectorField(func: VectorFunction, opts: VectorFieldOptions = {}): VectorFieldMobject {
     return new VectorFieldMobject(engine.vGroup([]), func, opts);
   },
-  { shiftFunc, scaleFunc },
+  {
+    /** `func` moved by `shiftVector` (Manim `shift_func`). */
+    shiftFunc: (func: VectorFunction, shiftVector: Point): VectorFunction => shiftFunc(func, shiftVector),
+    /** `func` with its points scaled by `scalar` (Manim `scale_func`). */
+    scaleFunc: (func: VectorFunction, scalar: number): VectorFunction => scaleFunc(func, scalar),
+  },
 );
 
 /** `[min, max]` or `[min, max, step]` of a field (the step defaults to 0.5). */

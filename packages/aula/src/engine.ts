@@ -630,11 +630,14 @@ function bound(self: Mobject, key: string, f: (...args: never[]) => unknown): Bo
  * is the first child of `group`. As in Manim, `mob[i]`, `length` and `for (const m of mob)` use
  * `split()`: the node itself when it has points of its own, then its children. Methods that
  * change it return it, so they chain. */
-class MobjectClass {
+export class Mobject {
+  /** @internal */
   readonly [RAW]: RawMobject;
-  /** The id of the node. */
+  /** The id of the node.
+   * @internal */
   readonly [ID]: number;
-  /** The run that made it (`REDRAWN` after `alwaysRedraw` freed it). */
+  /** The run that made it (`REDRAWN` after `alwaysRedraw` freed it).
+   * @internal */
   [RUN]: number;
   /** Item `i` of `split()` (Manim `mob[i]`); negative counts from the end. */
   readonly [index: number]: Mobject;
@@ -650,6 +653,7 @@ class MobjectClass {
   /** Manim's `close_new_points`. Only Manim's OpenGL renderer reads it. */
   closeNewPoints = false;
 
+  /** @internal */
   constructor(handle: RawMobject) {
     this[RAW] = handle;
     this[RUN] = run;
@@ -1492,15 +1496,15 @@ class MobjectClass {
     return this;
   }
   /** `arrange` (Manim's older name `arrange_submobjects`). */
-  arrangeSubmobjects(...args: Parameters<MobjectClass["arrange"]>): this {
+  arrangeSubmobjects(...args: Parameters<Mobject["arrange"]>): this {
     return this.arrange(...args);
   }
   /** `sort` (Manim's older name `sort_submobjects`). */
-  sortSubmobjects(...args: Parameters<MobjectClass["sort"]>): this {
+  sortSubmobjects(...args: Parameters<Mobject["sort"]>): this {
     return this.sort(...args);
   }
   /** `shuffle` (Manim's older name `shuffle_submobjects`). */
-  shuffleSubmobjects(...args: Parameters<MobjectClass["shuffle"]>): this {
+  shuffleSubmobjects(...args: Parameters<Mobject["shuffle"]>): this {
     return this.shuffle(...args);
   }
 
@@ -2576,6 +2580,7 @@ function familiesZipped(list: readonly Mobject[]): Mobject[][] {
  *   s.play(new Spin(square, { runTime: 2 }));
  */
 export class Animation {
+  /** @internal */
   readonly [ANIMATION]: RawAnimation;
   /** The animated mobject (Manim `mobject`), or undefined (`Wait`, a group). */
   mobject: Mobject | undefined | null;
@@ -2782,13 +2787,10 @@ export interface MobjectOptions {
   zIndex?: number | null | undefined;
 }
 
-/** One node of the picture tree (Manim `Mobject`). */
-export type Mobject = MobjectClass;
-
 /** `m.Mobject(opts)` makes an empty Mobject, as Manim's `Mobject()`. `instanceof m.Mobject`
  * is true for every node. */
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the Proxy adds the call of Manim's `Mobject()` to the class
-export const Mobject = new Proxy(MobjectClass, {
+export const callableMobject = new Proxy(Mobject, {
   apply(target, _this, args: [(MobjectOptions | null | undefined)?]) {
     const o = args[0] ?? {};
     const mob = new target(engine.vGroup([]));
@@ -2798,9 +2800,7 @@ export const Mobject = new Proxy(MobjectClass, {
     if (o.zIndex != null) mob.setZIndex(o.zIndex);
     return mob;
   },
-}) as typeof MobjectClass & ((opts?: MobjectOptions | null | undefined) => Mobject);
-// Manim's class name, for `printFamily` and the messages.
-Object.defineProperty(MobjectClass, "name", { value: "Mobject" });
+}) as typeof Mobject & ((opts?: MobjectOptions | null | undefined) => Mobject);
 
 /** The options of an engine animation that are not Manim's keyword arguments of its call. */
 export interface EngineDefaults {
@@ -2847,11 +2847,12 @@ export function engineAnimation<T extends Animation>(
 export type PathFunc = (startPoints: Point[], endPoints: Point[], alpha: number) => Point[];
 
 /** The Mobject methods that return the Mobject (they chain on `.animate`). */
-type Chaining = {
+export type Chaining = {
   [K in Exclude<keyof Mobject, "animate" | "always">]: Mobject[K] extends (...args: never[]) => Mobject ? K : never;
 }[Exclude<keyof Mobject, "animate" | "always">];
 
-type BuilderMethods = {
+/** The chaining Mobject methods of `mob.animate`: each returns the builder. */
+export type BuilderMethods = {
   [K in Chaining]: (...args: Parameters<Mobject[K]>) => AnimationBuilder;
 };
 
@@ -2960,7 +2961,7 @@ export function animations(label: string, items: readonly Animations[]): RawAnim
 /** The shape functions that Circumscribe draws as a circle: geometry.ts adds `m.Circle`. */
 export const circleFrames = new WeakSet<object>();
 /** The animations of `tracker.animate`. */
-interface TrackerMethods {
+export interface TrackerMethods {
   setValue(value: number): Animation;
   incrementValue(delta: number): Animation;
 }
@@ -2970,7 +2971,7 @@ interface TrackerMethods {
 export type TrackerBuilder = TrackerMethods & ((opts: AnimationOptions) => TrackerMethods);
 
 /** A number that animations change and updaters read. */
-class Tracker {
+export class ValueTrackerObject {
   readonly #raw: RawTracker;
 
   constructor(value = 0) {
@@ -2990,8 +2991,8 @@ class Tracker {
   /** Sets the value between the values of two trackers at `alpha` (Manim `interpolate`).
    * `pathFunc` maps `[a, 0]`, `[b, 0]` and `alpha` to the point whose x is the value. */
   interpolate(
-    mobject1: Tracker,
-    mobject2: Tracker,
+    mobject1: ValueTrackerObject,
+    mobject2: ValueTrackerObject,
     alpha: number,
     pathFunc: (a: Point, b: Point, alpha: number) => Point = lerp,
   ): this {
@@ -3015,10 +3016,10 @@ class Tracker {
 }
 
 /** A ValueTracker. */
-export type ValueTracker = Tracker;
+export type ValueTracker = ValueTrackerObject;
 /** `ValueTracker(value)` (Manim; called without `new`). */
 export function ValueTracker(value = 0): ValueTracker {
-  return new Tracker(value);
+  return new ValueTrackerObject(value);
 }
 
 // --- shapes ----------------------------------------------------------------------------
@@ -3493,6 +3494,7 @@ export class MathTexMobject extends Mobject {
   /** The whole LaTeX (Manim `tex_string`). */
   readonly texString: string;
 
+  /** @internal */
   constructor(handle: RawMobject, texStrings: readonly string[], texString: string) {
     super(handle);
     this.#texStrings = texStrings;
@@ -3853,12 +3855,13 @@ export function alwaysRedraw(func: () => Mobject): Mobject {
 
 // --- chapters --------------------------------------------------------------------------
 
-const ITEM = Symbol("aula.item");
+/** The key of the data of a timeline item. Only aula reads it. */
+export const ITEM = Symbol("aula.item");
 
 /** The data of a timeline item: its `call` is an Error made at the call that needs a place
  * (a timeline item, `AulaChapter`, `AulaVideo`); the host reads its frames when the chapter
  * runs (`ChapterSlot.frames`). */
-type TimelineItemData =
+export type TimelineItemData =
   | {
       readonly kind: "paragraph";
       readonly call: Error;
@@ -4121,7 +4124,8 @@ export function paragraph(notes: Notes = {}, options: ParagraphOptions = {}): Ti
   return item("paragraph", (call) => ({ kind: "paragraph", call, notes, lead }));
 }
 
-const PRONOUNCE = Symbol("aula.pronounce");
+/** The mark of a value that `pronounce` made. */
+export const PRONOUNCE = Symbol("aula.pronounce");
 
 /** What `pronounce` returns: one written word and its reading. Only a `say` takes it: a `say`
  * item, or a `say` that is the `title` of `AulaVideo` or the `heading` of `AulaChapter`. */
@@ -4192,7 +4196,8 @@ export function tagText(name: string, strings: TemplateStringsArray, ...values: 
     .join("");
 }
 
-const SAY = Symbol("aula.say");
+/** The mark of a value that `say` made. */
+export const SAY = Symbol("aula.say");
 
 /** What ``say`…` `` returns: an item of the narration, or the `title` of `AulaVideo` or the
  * `heading` of `AulaChapter`. */
@@ -4349,6 +4354,7 @@ export class Scene {
   /** The rules of the order pass: their `play` hooks after each animation. */
   readonly #rules: OrderRules | undefined | null;
 
+  /** @internal */
   constructor(
     handle: RawChapter,
     slot: ChapterSlot,

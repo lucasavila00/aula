@@ -123,7 +123,8 @@ function assetPlace(
 const MAX_FONT_BYTES = 10 * 1024 * 1024;
 
 /** The parts of a project that its fonts come from. */
-type FontProject = Pick<ResolvedVideo, "theme" | "call" | "language">;
+/** The fields of a video that its fonts come from. */
+export type FontProject = Pick<ResolvedVideo, "theme" | "call" | "language">;
 
 /** The font files of `project` in the engine's form, read with the host, and the problem of
  * each file that cannot be read, at the line that gave its path (`font-file`). A file that cannot
@@ -212,18 +213,15 @@ function fontProblems(project: FontProject, host: Host): { engine: string[]; fil
   return setFonts(project, host);
 }
 
-/** Runs `f` with the fonts of `project` set in the engine, and clears them after it: a run
- * depends only on its own project. A text made outside the run (at the top of a module) has the
- * fonts of no project; the chapter refuses it when the project has fonts. */
-function withFonts<T>(project: FontProject, host: Host, f: () => T): T {
+/** Runs `f` with the fonts of `project` set in the engine, and clears them after it, as a chapter
+ * run does: a run depends only on its own project. A text made outside the run (at the top of a
+ * module) has the fonts of no project; the chapter refuses it when the project has fonts. Tests
+ * use it to make objects with the fonts of a project outside a chapter. */
+export function withProjectFonts<T>(project: FontProject, host: Host, f: () => T): T {
   using cleared = clearedFonts();
   setFonts(project, host);
   return f();
 }
-
-/** Runs `f` with the fonts of `project` set in the engine, as a chapter run does, and clears
- * them after it. Tests use it to make objects with the fonts of a project outside a chapter. */
-export const withProjectFonts = withFonts;
 
 /** The problems of the font files of the theme (`theme.picture.fonts`) and of its role fonts
  * (`headingFont`, `bodyFont` and `monoFont`), at the `AulaVideo` call: a file that is missing, too large
@@ -299,7 +297,7 @@ export function readChapter(
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
-  const run = withFonts(project, host, () =>
+  const run = withProjectFonts(project, host, () =>
     attempt(slot.source, host, whereOf(project, chapter.id), () => readTimeline(chapter, slot)),
   );
   return { ok: run.ok, diagnostics: run.diagnostics, value: run.value?.text };
@@ -320,14 +318,14 @@ export function checkChapter(
   if (index === 0) {
     const slot = projectSlot(project, 0, host);
     const at = placeOf(project, host);
-    return withFonts(project, host, () =>
+    return withProjectFonts(project, host, () =>
       attempt(slot.source, host, whereOf(project, "title"), () => checkTitleCard(project.title, theme, slot, at)),
     );
   }
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
-  return withFonts(project, host, () =>
+  return withProjectFonts(project, host, () =>
     attempt(slot.source, host, whereOf(project, chapter.id), () =>
       checkTimeline(chapter, theme, slot, (p) => host.exists(p)),
     ),
@@ -406,14 +404,14 @@ export function renderChapter(
   if (index === 0) {
     const slot = projectSlot(project, 0, host);
     const at = placeOf(project, host);
-    return withFonts(project, host, () =>
+    return withProjectFonts(project, host, () =>
       attempt(slot.source, host, whereOf(project, "title"), () => drawTitle(project.title, theme, slot, at, drawing)),
     );
   }
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
-  return withFonts(project, host, () =>
+  return withProjectFonts(project, host, () =>
     attempt(slot.source, host, whereOf(project, chapter.id), () => drawTimeline(chapter, theme, slot, drawing)),
   );
 }

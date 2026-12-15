@@ -36,10 +36,12 @@ export type {
   LoadedFont,
   Narration,
   NarrationCue,
+  NarrationSentence,
   NarrationWait,
   NarrationWord,
   NumberSettings,
   Pace,
+  PaceParagraph,
   PaceStretch,
   PictureFact,
   PlayedEmbed,
@@ -57,9 +59,11 @@ export type {
   TextSlant,
   TimedMove,
   TimedParagraph,
+  TimedText,
   TimelineEntry,
   UnclearKind,
   UnclearWord,
+  WordReading,
 } from "./generated/interfaces/aula-engine-engine.js";
 export type { MixSound, MusicChapter } from "./generated/interfaces/aula-engine-music.js";
 export type {
@@ -70,8 +74,14 @@ export type {
   EmbedKind,
   Frame,
   Location,
+  Move,
+  Note,
   ParagraphText,
   Point,
+  Providers,
+  Related,
+  Say,
+  Severity,
 } from "./generated/interfaces/aula-engine-types.js";
 export { hasPending, register, takePending } from "./host.ts";
 export { READING_FORM, badReadings, lexiconEntries, rawReading, readingProblem } from "./lexicon.ts";
