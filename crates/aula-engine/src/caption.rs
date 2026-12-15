@@ -42,20 +42,26 @@ fn house() -> FaceStyle {
     FaceStyle { font: Some(HOUSE.to_string()), ..Default::default() }
 }
 
-/// Measures words in ems of the house font.
+/// Measures words in ems of the house font, each word once.
 struct Measure {
     face: FaceStyle,
     space: f64,
+    widths: std::cell::RefCell<std::collections::HashMap<String, f64>>,
 }
 
 impl Measure {
     fn new() -> Result<Self, FontError> {
         let face = house();
         let space = shape_text("a a", &face)?.width - 2.0 * shape_text("a", &face)?.width;
-        Ok(Measure { face, space })
+        Ok(Measure { face, space, widths: Default::default() })
     }
     fn word(&self, word: &str) -> Result<f64, FontError> {
-        Ok(shape_text(word, &self.face)?.width)
+        if let Some(width) = self.widths.borrow().get(word) {
+            return Ok(*width);
+        }
+        let width = shape_text(word, &self.face)?.width;
+        self.widths.borrow_mut().insert(word.to_string(), width);
+        Ok(width)
     }
     /// The width of `words` on one line, with a space between two.
     fn line(&self, words: &[&str]) -> Result<f64, FontError> {
