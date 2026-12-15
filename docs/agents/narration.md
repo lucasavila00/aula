@@ -1,6 +1,6 @@
 # Narration
 
-The narration is the clock of the chapters. The design is in [ADR 03: Voices](../adr/03-voices.md).
+The narration is the clock of the chapters. The design is in [ADR 03: Voices](../adr/03-voices.md). The engine has the one clock and the one timeline of a video ([ADR 13](../adr/13-one-clock-and-one-timeline.md)).
 
 ## Voices
 

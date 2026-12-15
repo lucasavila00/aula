@@ -314,8 +314,11 @@ pub fn sound_start(start: i64, rate: f64, sound_rate: f64, speed: f64) -> i64 {
 /// first frame of that half second, with its second.
 pub fn motion_frames(from: i64, to: i64) -> Vec<(i64, f64)> {
     let clock = Clock { rate: 2.0, fps: FPS };
-    let first = (from as f64 / FPS * 2.0).ceil() as i64;
-    (first..).map(|k| (clock.frame(k), clock.seconds(k))).take_while(|&(f, _)| f < to).collect()
+    (0..)
+        .map(|k| (clock.frame(k), clock.seconds(k)))
+        .skip_while(|&(f, _)| f < from)
+        .take_while(|&(f, _)| f < to)
+        .collect()
 }
 
 #[cfg(test)]
