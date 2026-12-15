@@ -143,7 +143,15 @@ test.each(FIXTURES)(
   "%s: the web app and aula export give the same samples for each chapter",
   { timeout: 120_000 },
   async (folder, want) => {
-    const loaded = await loadVideo(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder), [], undefined);
+    const loaded = await loadVideo(
+      capabilities,
+      (url) => import(url),
+      ROOT,
+      path.dirname(path.join(ROOT, folder)),
+      [],
+      undefined,
+      path.basename(path.join(ROOT, folder)),
+    );
     const project = { ...loaded, music: { seed: "parity" } };
     const web = await webAudio(project);
     const exported = exportedAudio(project);

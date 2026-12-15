@@ -206,7 +206,15 @@ test("the fixture videos play the same from the pruned scene as from the full on
   expect(folders.length).toBe(2);
   const rows: string[] = [];
   for (const folder of folders) {
-    const project = await loadVideo(capabilities, (url) => import(url), ROOT, folder, [], undefined);
+    const project = await loadVideo(
+      capabilities,
+      (url) => import(url),
+      ROOT,
+      path.dirname(folder),
+      [],
+      undefined,
+      path.basename(folder),
+    );
     const h = host(capabilities, ROOT, []);
     const script = narrationScript(project, texts(project, h));
     const total = { full: 0, pruned: 0, fullGzip: 0, prunedGzip: 0, fullKeys: 0, prunedKeys: 0, worst: 0 };

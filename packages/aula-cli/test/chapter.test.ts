@@ -9,7 +9,8 @@ import { sceneInfo, sceneLayers } from "aula-engine";
 import type { ChapterText, Narration } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 import { testFs } from "./fixtures/capabilities.ts";
-import { host, loadVideo } from "../src/video.ts";
+import { host, loadEntry } from "../src/video.ts";
+import { videoOf } from "./root-video.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = 24_000;
@@ -36,7 +37,7 @@ function narrate(text: ChapterText): Narration {
 // The two-columns example chapter runs in Node on the WebAssembly engine, as `aula web` builds it.
 test("the two-columns chapter compiles to a scene against a fake narration", async () => {
   const capabilities = Capabilities.create<FsCapability>({ fs: testFs });
-  const project = await loadVideo(capabilities, ROOT, path.join(ROOT, "fixtures/two-columns"));
+  const project = videoOf(await loadEntry(capabilities, ROOT, path.join(ROOT, "fixtures")), "two-columns");
   const h = host(capabilities, ROOT);
 
   const text = readChapter(project, 1, { host: h });
@@ -49,8 +50,9 @@ test("the two-columns chapter compiles to a scene against a fake narration", asy
   // The fake narrator starts the first paragraph right after the heading, before the chapter
   // card ends, so the narration waits for the card before the first word.
   // The fake narrator gives no count of its spoken words, so there is no density warning.
+  // The root's theme (the method) times the fake narration too: it may warn, never fail.
   const linted = renderChapter(project, 1, { host: h, narration: meta, lint: true });
-  expect(linted.diagnostics).toEqual([]);
+  expect(linted.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   expect(linted.value?.waits.length).toBe(1);
   const first = linted.value?.narration.cues[1]?.speechStartFrame ?? 0;
   expect(first).toBeGreaterThan(meta.cues[1]?.speechStartFrame ?? 0);

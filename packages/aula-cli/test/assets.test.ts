@@ -23,8 +23,6 @@ import {
   renderChapter,
   type TimelineItem,
   say,
-  recommendedVoice,
-  resolveVideos,
   type ResolvedVideo,
   show,
   withProjectFonts,
@@ -40,7 +38,8 @@ import {
   narrationScript,
 } from "aula-engine";
 import { texts } from "aula-video";
-import { inputsOf, loadIndex, loadVideo as loadNodeProject } from "aula-project/node";
+import { loadEntry } from "aula-project/node";
+import { videoOf } from "./root-video.ts";
 import { beforeAll, describe, expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
@@ -77,19 +76,11 @@ const THIS = "packages/aula-cli/test/assets.test.ts";
 /** The CLI, run from its sources. */
 const CLI = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
 
-/** The project of an example folder, as `aula check` loads it. */
-const example = (folder: string): Promise<ResolvedVideo> =>
-  loadNodeProject(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder), [], undefined);
-
 /** The video `id` of the series of an example folder, with the fields that its series gives, as
  * `aula check <folder> --video <id>` loads it. */
 async function fixtureVideo(folder: string, id: string): Promise<ResolvedVideo> {
-  const root = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder), [], undefined);
-  const found = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos.find(
-    (each) => each.id === id,
-  );
-  if (found == null) throw new Error(`${folder} has no video ${id}`);
-  return found;
+  const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder), [], undefined);
+  return videoOf(root, id);
 }
 
 /** The SHA-256 of each picture in the scene of chapter `index` of `project`, drawn on an estimated
@@ -332,10 +323,15 @@ describe("aula check of a card on the title card", () => {
   });
 });
 
-/** `aula check` of the folder `video` of a new temporary folder that has the files `files`. */
+/** `aula check` of the root `video` (its `aula.json` names `video/index.ts`) of a new temporary
+ * folder that has the files `files`. */
 async function checkFolder(files: Record<string, string>): Promise<{ status: number | null | undefined; out: string }> {
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-imports-"));
-  for (const [name, text] of Object.entries(files)) {
+  const root = {
+    "video/aula.json": '{"entry": "./index.ts", "theme": "./theme.ts", "language": "en"}',
+    "video/theme.ts": "export default {};\n",
+  };
+  for (const [name, text] of Object.entries({ ...root, ...files })) {
     await fs.mkdir(path.dirname(path.join(temp.path, name)), { recursive: true });
     await fs.writeFile(path.join(temp.path, name), text);
   }
@@ -389,7 +385,7 @@ const glyphs = (project: ResolvedVideo, family: string): number[][] =>
 describe("fonts", () => {
   test("a font that a kit imports draws the text in its family", async () => {
     const talk = await fixtureVideo("fixtures/kit-logo", "talk");
-    const fonts = await example("fixtures/video-fonts");
+    const fonts = await fixtureVideo("fixtures", "video-fonts");
     // The kit's file is a copy of the mono file of fixtures/video-fonts.
     expect(fileSha("fixtures/kit-logo/logo-kit/fonts/NotoSansMono-Regular.ttf")).toEqual(
       fileSha("fixtures/video-fonts/fonts/NotoSansMono-Regular.ttf"),

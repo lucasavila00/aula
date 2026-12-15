@@ -33,7 +33,7 @@ const FIXTURE = "fixtures/video-lexicon";
 /** The cues of the CLI's script. */
 async function cli(): Promise<ScriptCue[][]> {
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-  const project = await loadVideo(capabilities, ROOT, path.join(ROOT, FIXTURE));
+  const project = await loadVideo(capabilities, ROOT, path.join(ROOT, path.dirname(FIXTURE)), path.basename(FIXTURE));
   const checked = await checkProject(project, host(capabilities, ROOT), null, () => Promise.resolve());
   expect(checked.findings).toEqual([]);
   return narrationScript(project, checked.texts);
@@ -49,10 +49,13 @@ async function browser(): Promise<ScriptCue[][]> {
   const at = (file: string): string => path.join(parent, file);
   const files = {
     name: () => Promise.resolve(path.basename(parent)),
-    // The root `index.ts` of the parent folder: the one video.
+    // The `aula.json` of the parent folder, with this one video as its entry.
     read: async (file: string) =>
-      file === "index.ts"
-        ? `export { default } from "./${path.basename(FIXTURE)}/index.ts";\n`
+      file === "aula.json"
+        ? JSON.stringify({
+            ...JSON.parse(await fs.readFile(at(file), "utf8")),
+            entry: `./${path.basename(FIXTURE)}/index.ts`,
+          })
         : existsSync(at(file))
           ? fs.readFile(at(file), "utf8")
           : null,
@@ -82,7 +85,7 @@ async function browser(): Promise<ScriptCue[][]> {
   const loaded = await loadVideos(files, workspaceHost(plainFrames), loader, esbuild, player, recommendedVoice);
   if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
   const [project] = loaded.right.projects;
-  if (project == null) throw new Error(`${FIXTURE} has no index.ts`);
+  if (project == null) throw new Error(`${FIXTURE} has no video`);
   const script = project.script();
   if (script._tag === "Left") throw new Error(script.left.map((d) => d.message).join("\n"));
   return script.right.script;

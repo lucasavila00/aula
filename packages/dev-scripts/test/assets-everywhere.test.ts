@@ -17,13 +17,13 @@ import { expect, test } from "vitest";
 
 import { m, recommendedVoice, renderChapter, resolveVideos } from "@beff/aula";
 import { sceneInfo, estimateNarration, narrationScript } from "aula-engine";
-import { bundleWorkspace, INDEX, loadBuiltVideos, workspaceHost } from "aula-project";
+import { bundleWorkspace, declaredEntryTree, loadBuiltVideos, ROOT_ENTRY, workspaceHost } from "aula-project";
 import { plainFrames } from "../../aula-player/src/crash.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { createNodeBundler, nodeTree } from "../../aula-cli/src/bundler.ts";
 import type { FsCapability } from "aula-voice/node";
 import { render } from "../../aula-cli/src/generated/aula-render.js";
-import { host, loadIndex } from "../../aula-cli/src/video.ts";
+import { host, loadEntry } from "../../aula-cli/src/video.ts";
 import { inputsOf } from "aula-project/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
@@ -39,7 +39,7 @@ test(
   { timeout: 120_000 },
   async () => {
     // The host of Node.
-    const series = await loadIndex(capabilities, ROOT, path.join(ROOT, FIXTURES));
+    const series = await loadEntry(capabilities, ROOT, path.join(ROOT, FIXTURES));
     const project = resolveVideos(series.entry, inputsOf(series, recommendedVoice, undefined)).videos.find(
       (video) => video.id === VIDEO,
     );
@@ -73,7 +73,16 @@ test(
     // `aula web`: the bundle of the series folder, made on the disk.
     const tree = nodeTree(capabilities, path.join(ROOT, FIXTURES));
     await using bundler = createNodeBundler(() => import("esbuild-wasm"));
-    const bundled = await bundleWorkspace(bundler, tree, FIXTURES, INDEX);
+    // Its entry module as its aula.json declares it (`./index.ts`, `./theme.ts`).
+    const declared = {
+      file: "aula.json",
+      entryWritten: "./index.ts",
+      themeWritten: "./theme.ts",
+      entryPath: "index.ts",
+      themePath: "theme.ts",
+      language: "en",
+    } as const;
+    const bundled = await bundleWorkspace(bundler, declaredEntryTree(tree, declared), FIXTURES, ROOT_ENTRY);
     if (bundled._tag === "Left") throw new Error(bundled.left.map((d) => d.message).join("\n"));
 
     // The web app loads the bundle, and reads the files that the server reads (`/media/…`).

@@ -1,4 +1,4 @@
-// The videos of a tree of files, as the web app runs them: the `index.ts` of its root, a video
+// The videos of a tree of files, as the web app runs them: the entry module of its root, a video
 // (`AulaVideo`) or a series (`AulaSeries`), in the order of `videos`. Each load bundles the
 // modules afresh from the files (aula-project), imports the bundle with the caller's
 // `ModulesLike`, and runs the chapters on the engine with the same functions as the CLI.
@@ -35,10 +35,9 @@ import {
   type Bundler,
   bundleWorkspace,
   type ImportMap,
-  INDEX,
+  ENTRY_HINT,
   linkBundle,
-  NOT_INDEX_HINT,
-  notIndexMessage,
+  noAulaJson,
   type Tree,
   type WorkspaceBundle,
 } from "./bundle.ts";
@@ -74,7 +73,7 @@ export interface LocalVideo {
   /** The id of the video (`AulaVideo({ id })`): its URL. */
   id: string;
   /** The file of its `AulaVideo` call, as the host names it (in a workspace: its path from the
-   * root, such as `01-intro/index.ts`). `aula web` finds the video of a changed file with it. */
+   * root, such as `01-intro/video.ts`). `aula web` finds the video of a changed file with it. */
   file: string;
   /** The nested series that hold it, from the root down: the headings of its sections. */
   sections: readonly Engine.SeriesSection[];
@@ -196,19 +195,44 @@ export interface DeclaredModules {
   language: Engine.NarrationLanguage;
 }
 
-/** The declared modules of a bundled module's exports (`__aulaJson`), or undefined when the
- * bundle has none (built without an `aula.json`). A bundle may be prebuilt or served, so a
- * record that is there but does not parse throws naming `__aulaJson` and each failure: a
- * missing field is never read as another value or another language. */
-export function declaredModulesOf(exports: unknown): DeclaredModules | undefined | null {
+/** The declared modules of a bundled module's exports (`__aulaJson`). A bundle may be prebuilt
+ * or served, so a record that is missing or does not parse throws naming `__aulaJson` and each
+ * failure: a missing field is never read as another value or another language. */
+export function declaredModulesOf(exports: unknown): DeclaredModules {
   const value: unknown = propertyOf(exports, "__aulaJson");
-  if (value == null) return undefined;
   const parsed = Parsers.BundledAulaJson.safeParse(value);
   if (!parsed.success) {
     return fault(`the bundle's __aulaJson does not have its format: ${printErrors(parsed.errors)}`, "report it");
   }
   const { entry, theme, ...rest } = parsed.data;
   return { ...rest, entryWritten: entry, themeWritten: theme };
+}
+
+/** The synthetic entry module of the bundle of a root (#1435). */
+export const ROOT_ENTRY = "aula-entry.ts";
+
+/** True when the `theme` value `written` is a package specifier (#1444): it does not start
+ * with `./` or `../`, so it is resolved like an import, never as a path. */
+export function isThemeSpecifier(written: string): boolean {
+  return !written.startsWith("./") && !written.startsWith("../");
+}
+
+/** `tree` with a synthetic entry module (`ROOT_ENTRY`) that re-exports the entry module that
+ * `declared` names and also exports its theme module (#1435, #1433), so the bundle carries both
+ * and `loadBuiltVideos` applies the theme under the entry's parts. The synthetic entry stands
+ * at the root of the tree, so a `theme` package specifier (#1444) imports as written and the
+ * bundler resolves it from the root folder, as Node does. */
+export function declaredEntryTree(tree: Tree, declared: DeclaredModules): Tree {
+  const theme = isThemeSpecifier(declared.themeWritten) ? declared.themeWritten : `./${declared.themePath}`;
+  const { entryWritten, themeWritten, ...rest } = declared;
+  const text = [
+    `import theme from ${JSON.stringify(theme)};`,
+    `export { default } from ${JSON.stringify(`./${declared.entryPath}`)};`,
+    `export const __aulaJson = ${JSON.stringify({ ...rest, entry: entryWritten, theme: themeWritten })};`,
+    `export const __aulaTheme = theme;`,
+    "",
+  ].join("\n");
+  return { ...tree, read: (file: string) => (file === ROOT_ENTRY ? Promise.resolve(text) : tree.read(file)) };
 }
 
 /** The theme part of a theme module's default export (#1433), validated as a part of a theme.
@@ -258,58 +282,49 @@ export async function loadBuiltVideos(
   engineLoaded?.();
   const code = linkBundle(bundled.code, player);
   const loaded = await importUserModule(() => modules.load({ code, map: bundled.map }));
-  if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(loaded.left, INDEX, host)] };
+  if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(loaded.left, ROOT_ENTRY, host)] };
   const exported = propertyOf(loaded.right.exports, "default");
   const declared = declaredModulesOf(loaded.right.exports);
+  const at = declared.entryPath;
   if (!Engine.isAulaVideo(exported) && !Engine.isAulaSeries(exported)) {
     return {
       _tag: "Left",
       left: [
-        declared == null
-          ? error(notIndexMessage(INDEX), {
-              code: "not-index",
-              location: { file: INDEX, line: 1, col: 0 },
-              hint: NOT_INDEX_HINT,
-            })
-          : error(
-              `the default export of ${declared.entryPath} is not an AulaVideo or an AulaSeries, as ${declared.file} declares it as entry`,
-              {
-                code: "not-entry",
-                location: { file: declared.entryPath, line: 1, col: 0 },
-                hint: NOT_INDEX_HINT,
-              },
-            ),
+        error(
+          `the default export of ${at} is not an AulaVideo or an AulaSeries, as ${declared.file} declares it as entry`,
+          { code: "not-entry", location: { file: at, line: 1, col: 0 }, hint: ENTRY_HINT },
+        ),
       ],
     };
   }
-  // The theme part and the language of the root's aula.json, when the bundle was built with one
-  // (#1433, #1429), as `loadIndex` gives them for a folder load; English with no root theme
-  // otherwise.
-  let rootTheme: Engine.ThemePart = {};
-  const themeExport: unknown = propertyOf(loaded.right.exports, "__aulaTheme");
-  if (declared != null && themeExport != null) {
-    const part = await attempt(
-      themePartOf({ file: declared.file, written: declared.themeWritten, module: declared.themePath }, themeExport),
-    );
-    if (part._tag === "Left") {
-      return {
-        _tag: "Left",
-        left: part.left instanceof Problems ? part.left.diagnostics : [diagnosticOf(part.left, INDEX, host)],
-      };
-    }
-    rootTheme = part.right;
+  // The theme part and the language of the root's aula.json (#1433, #1429), as `loadEntry`
+  // gives them for a folder load.
+  const part = await attempt(
+    themePartOf(
+      { file: declared.file, written: declared.themeWritten, module: declared.themePath },
+      propertyOf(loaded.right.exports, "__aulaTheme"),
+    ),
+  );
+  if (part._tag === "Left") {
+    return {
+      _tag: "Left",
+      left: part.left instanceof Problems ? part.left.diagnostics : [diagnosticOf(part.left, at, host)],
+    };
   }
-  const language = declared == null ? Engine.DEFAULT_NARRATION_LANGUAGE : declared.language;
-  const inputs = { rootTheme, language, voice, notice: undefined };
+  const inputs = { rootTheme: part.right, language: declared.language, voice, notice: undefined };
   const listed = runUserCode(() => Engine.resolveVideos(exported, inputs));
-  if (listed._tag === "Left") return { _tag: "Left", left: [diagnosticOf(listed.left, INDEX, host)] };
+  if (listed._tag === "Left") return { _tag: "Left", left: [diagnosticOf(listed.left, at, host)] };
   const tree = listed.right;
   const projects = tree.videos.map((video) => localProject(video, host));
   return { _tag: "Right", right: { title: tree.title, projects } };
 }
 
-/** Bundles `files` with `bundler` into a `WorkspaceBundle` and loads its projects on the engine,
- * running `loadEngine` in parallel with bundling. `engineLoaded` is called when the engine is
+/** A path of `aula.json` (`./video.ts`) as a path from the root of the tree (`video.ts`). */
+const relative = (written: string): string => written.replace(/^\.\//, "");
+
+/** Bundles `files` with `bundler` into a `WorkspaceBundle` from the entry module that its
+ * `aula.json` names, and loads its projects on the engine, running `loadEngine` in parallel
+ * with bundling. A tree with no `aula.json` is `no-aula-json`. `engineLoaded` is called when the engine is
  * loaded, before the projects run. */
 export async function loadVideos(
   files: WorkspaceFiles,
@@ -321,8 +336,27 @@ export async function loadVideos(
   engineLoaded?: (() => void) | null | undefined,
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
   const root = await files.name();
+  const text = await files.read("aula.json");
+  if (text == null) return { _tag: "Left", left: [noAulaJson(root)] };
+  const json = await attempt(Promise.resolve().then(() => JSON.parse(text) as unknown));
+  const parsed =
+    json._tag === "Right" ? Parsers.AulaJson.safeParse(json.right, { disallowExtraProperties: true }) : null;
+  if (parsed?.success !== true) {
+    const reason = parsed == null ? "invalid JSON" : printErrors(parsed.errors);
+    const location = { file: "aula.json", line: 1, col: 0 };
+    return { _tag: "Left", left: [error(`aula.json: ${reason}`, { code: "bad-aula-json", location })] };
+  }
+  const { entry, theme, language } = parsed.data;
+  const declared: DeclaredModules = {
+    file: "aula.json",
+    entryWritten: entry,
+    themeWritten: theme,
+    entryPath: relative(entry),
+    themePath: isThemeSpecifier(theme) ? theme : relative(theme),
+    language,
+  };
   const [bundled] = await Promise.all([
-    bundleWorkspace(bundler, files, root, INDEX),
+    bundleWorkspace(bundler, declaredEntryTree(files, declared), root, ROOT_ENTRY),
     loadEngine().then(async () => {
       await initG2p();
       engineLoaded?.();
@@ -472,19 +506,19 @@ export function localProject(definition: Engine.ResolvedVideo, host: Host): Loca
 }
 
 /** The video of a command that needs one (`preview`, `export`, `timeline`) from the
- * videos of the `index.ts` of `folder`, in order, with their drafts: `video` (`--video <id>`)
+ * videos of the entry module `entry` (its path as shown), in order, with their drafts: `video` (`--video <id>`)
  * names it. A video alone needs no `--video`; a series does. A draft needs `includeDrafts`. */
 export function oneVideo<T extends { id: string; draft: boolean | null | undefined }>(
   videos: readonly T[],
   options: {
     command: string;
-    folder: string;
+    entry: string;
     series: boolean;
     video: string | undefined | null;
     includeDrafts: boolean;
   },
 ): T {
-  const { command, folder, series, video, includeDrafts } = options;
+  const { command, entry, series, video, includeDrafts } = options;
   const listed = videos.filter((each) => includeDrafts || !each.draft);
   const ids = `the ids of the videos: ${listed.map((each) => each.id).join(", ") || "none"}`;
   if (video == null) {
@@ -495,10 +529,10 @@ export function oneVideo<T extends { id: string; draft: boolean | null | undefin
       }
       return only;
     }
-    throw wrongArgument(`aula ${command} needs one video: ${folder}/${INDEX} is a series; give --video <id>`, ids);
+    throw wrongArgument(`aula ${command} needs one video: ${entry} is a series; give --video <id>`, ids);
   }
   const found = videos.find((each) => each.id === video);
-  if (found == null) throw wrongArgument(`aula ${command}: ${folder}/${INDEX} has no video ${video}`, ids);
+  if (found == null) throw wrongArgument(`aula ${command}: ${entry} has no video ${video}`, ids);
   if (found.draft && !includeDrafts) {
     throw wrongArgument(`aula ${command}: ${video} is a draft`, "pass --include-drafts to run a draft");
   }
