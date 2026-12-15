@@ -1,4 +1,4 @@
-// The loading splash in Spanish (Latin America): one story for each state, in order. The state control steps
+// The loading splash in Spanish: one story for each state, in order. The state control steps
 // through them by hand; the toolbar sets the mode and the viewport.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
@@ -6,11 +6,11 @@ import { SplashFrame } from "./splash-frame.tsx";
 import { STATE_NAMES } from "./states.ts";
 
 const meta = {
-  title: "Splash/Spanish (Latin America)",
+  title: "Splash/Spanish",
   component: SplashFrame,
-  args: { language: "es-419", state: "start" },
+  args: { language: "es", state: "start" },
   argTypes: {
-    language: { control: "select", options: ["en", "pt-BR", "es-419"] },
+    language: { control: "select", options: ["en", "pt-BR", "es"] },
     state: { control: "select", options: STATE_NAMES },
   },
 } satisfies Meta<typeof SplashFrame>;

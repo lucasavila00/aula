@@ -155,10 +155,10 @@ test("the title and the headings: the video lexicon decides their words too", ()
 });
 
 test("a localized cue takes the same path, with its own data (#1462)", () => {
-  // pt-BR and es-419 have no ambiguous list (the list is English) and no dictionary in their
+  // pt-BR and es have no ambiguous list (the list is English) and no dictionary in their
   // pipe for a word to miss: eSpeak NG reads each word by its rules. So the English list does
   // not read their words — no `GB`/`sin`/`3:00` notes — and `unclearWords` finds none.
-  for (const language of ["pt-BR", "es-419"] as const) {
+  for (const language of ["pt-BR", "es"] as const) {
     setNarrationLanguage(language);
     try {
       expect(lines("Em GB, sin, às 3:00.")).toEqual([]);

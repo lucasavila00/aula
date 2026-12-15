@@ -1,7 +1,7 @@
 {
-  "name": "aula-videos-es-419",
+  "name": "aula-videos-es",
   "private": true,
-  "description": "The real videos of aula in es-419: index.ts lists every video. The Pages build ships them under /es-419/. The kit is its own package, in ../../examples/example-kit.",
+  "description": "The real videos of aula in es: index.ts lists every video. The Pages build ships them under /es/. The kit is its own package, in ../../examples/example-kit.",
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"

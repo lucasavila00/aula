@@ -3,7 +3,7 @@
 // as phonemizer-fork's EspeakWrapper.text_to_phonemes does (UTF-8 text, the clauses joined by a
 // space), with the British English voice `gmw/en`, loaded on the first call.
 // `text-to-phonemes-pt-br` uses the voice `pt-br` for that call and restores `gmw/en`;
-// `text-to-phonemes-es419` does the same with the voice `es-419`.
+// `text-to-phonemes-es419` does the same with the eSpeak voice `es-419` (not our language id `es`).
 
 #include <stdint.h>
 #include <stdlib.h>

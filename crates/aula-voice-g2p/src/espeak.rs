@@ -22,7 +22,7 @@ pub trait Espeak {
         String::new()
     }
 
-    /// The raw eSpeak NG output for `text`, Latin American voice `es-419`. The wasm impl calls
+    /// The raw eSpeak NG output for `text`, the eSpeak voice `es-419` (not our language id `es`). The wasm impl calls
     /// the `text-to-phonemes-es419` export. English tests never call this.
     fn text_to_phonemes_es_419(&mut self, text: &str) -> String {
         let _ = text;
@@ -297,7 +297,7 @@ pub fn espeak_g2p(text: &str, espeak: &mut dyn Espeak) -> String {
 }
 
 /// Kokoro's Spanish front end: misaki 0.9.4 `EspeakG2P("es-419")`, version left unset.
-/// `espeak` must be the `es-419` voice: Latin American Spanish, with no `/θ/` (`c` before `e`/`i`
+/// `espeak` must be the eSpeak voice `es-419` (not our language id `es`): no `/θ/` (`c` before `e`/`i`
 /// and `z` are `/s/`) and `/ʝ/` for `ll`.
 pub fn espeak_g2p_es(text: &str, espeak: &mut dyn Espeak) -> String {
     espeak_g2p_with(text, |piece| espeak.text_to_phonemes_es_419(piece))

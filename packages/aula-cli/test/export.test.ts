@@ -39,7 +39,8 @@ import { exportVideo } from "../src/commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { missingGlyph } from "./fixtures/rules.ts";
 import { ffmpeg, ffmpegFed, VIDEO, videoFormat } from "../src/media.ts";
-import { loadIndex, loadVideo } from "../src/video.ts";
+import { loadEntry, loadVideo } from "../src/video.ts";
+import { videoOf } from "./root-video.ts";
 import { inputsOf } from "aula-project/node";
 import { run } from "../src/process.ts";
 import { testRender } from "./fixtures/test-pool.ts";
@@ -142,7 +143,7 @@ test("the narration language maps to its ISO 639-2 code; an unknown language is 
   expect(iso639Code("en")).toBe("eng");
   expect(iso639Code("pt-BR")).toBe("por");
   expect(iso639Code("pt")).toBe("por");
-  expect(iso639Code("es-419")).toBe("spa");
+  expect(iso639Code("es")).toBe("spa");
   expect(() => iso639Code("xx-YY")).toThrow('No ISO 639-2 code for the language tag "xx-YY"');
   expect(() => iso639Code("")).toThrow("No ISO 639-2 code");
 });
@@ -679,7 +680,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     );
     // The video has no notice in its theme: the run's notice (`--notice`) is an input of the
     // resolve (#1461), the notice of this file.
-    const loaded = await loadIndex(capabilities, ROOT, EMBED_ITEMS);
+    const loaded = await loadEntry(capabilities, ROOT, EMBED_ITEMS);
     const notice = "Internal — do not distribute";
     if (!isAulaVideo(loaded.entry)) throw new Error("not one video");
     const example = resolveVideo(loaded.entry, inputsOf(loaded, recommendedVoice, notice));
@@ -723,7 +724,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       }),
     );
     // The clip is a WAV sound at 48 kHz: a tone at 16 kHz with the amplitude 0.5, for 1 second.
-    const example = await loadVideo(capabilities, ROOT, path.join(ROOT, "fixtures/embed-top-band"));
+    const example = videoOf(await loadEntry(capabilities, ROOT, path.join(ROOT, "fixtures")), "embed-top-band");
     const file = path.join(temp, "embed.mp4");
     expect(await exportVideo(capabilities, ROOT, example, file, undefined, VIDEO)).toBe(true);
     const rate = 48_000;

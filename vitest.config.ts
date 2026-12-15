@@ -69,10 +69,20 @@ export default defineConfig({
         extends: true,
         test: {
           name: "node",
-          include: ["packages/*/**/*.test.ts", "examples/**/*.test.ts", "projects/**/*.test.ts", "fixtures/**/*.test.ts"],
+          include: ["packages/*/**/*.test.ts", "projects/**/*.test.ts", "fixtures/**/*.test.ts"],
           exclude: [...EXCLUDE, DOM_TESTS, ...NARRATION_TESTS],
           // The engine loads on its first use (`loadEngine()`), not at its import.
           setupFiles: ["packages/dev-scripts/engine-setup.ts"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          // The example kit, with the setup module of a user's kit (docs/agents/kits.md, "Tests").
+          name: "kit",
+          root: "examples/example-kit",
+          include: ["test/**/*.test.ts"],
+          setupFiles: ["@beff/aula/vitest"],
         },
       },
       {

@@ -2,7 +2,7 @@
 
 The engine of [aula](https://github.com/lucasavila00/aula): narrated explainer videos from chapter modules. Chapters and kits import it: `import { m, AulaChapter } from "@beff/aula"`. Everything Manim is `m.<ManimName>` (`m.Circle`, `m.FadeIn`, `m.UP`, the type `m.Mobject`), over a Rust WebAssembly component that records each chapter as a scene of its own.
 
-A kit's Vitest setup file loads that component (`await loadEngine()`) before its tests construct Mobjects, and `@beff/aula/node` has the Vite plugin of the imported files (`aulaFiles`). See [Kit tests](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md#tests).
+For a kit's Vitest, `@beff/aula/vitest` is the setup module and `@beff/aula/node` has the plugin of the imported files (`aulaFiles`). See [Kit tests](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md#tests).
 
 The `aula` command is in [`@beff/aula-cli`](https://www.npmjs.com/package/@beff/aula-cli). Read the [documentation](https://github.com/lucasavila00/aula#documentation) before you write a chapter. The production steps and the rules for scripts and pictures are in [`@beff/aula-method`](https://www.npmjs.com/package/@beff/aula-method).
 

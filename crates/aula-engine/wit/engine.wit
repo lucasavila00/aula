@@ -958,7 +958,7 @@ interface engine {
   /// then aula's Spanish lexicon rules (crates/aula-engine/src/lexicon.rs), then misaki 0.9.4
   /// `EspeakG2P("es-419")`, version left unset, on eSpeak NG. No English tagger.
   phonemize-es: func(text: string, lexicon: list<lexicon-entry>) -> string;
-  /// Sets the language of the narration (`"en-GB"`, `"pt-BR"` or `"es-419"`): the text rules that read
+  /// Sets the language of the narration (`"en-GB"`, `"pt-BR"` or `"es"`): the text rules that read
   /// a `say` (the lexicon of its language, the plain text of a text voice, the estimate's rate,
   /// the sentence limit's word count) follow it. The host sets it before the rules of a project,
   /// as `set-ink` and `set-notice-band` do. The phonemize functions above do not read it: each

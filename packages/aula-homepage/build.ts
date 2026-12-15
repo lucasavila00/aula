@@ -28,7 +28,7 @@ const PICTURES: readonly { file: string; lang: string; chapter: string; still: n
   { file: "hero.png", lang: "en", chapter: "watch-then-ask", still: 6 },
   { file: "poster-en.png", lang: "en", ...POSTER },
   { file: "poster-pt-br.png", lang: "pt-br", ...POSTER },
-  { file: "poster-es-419.png", lang: "es-419", ...POSTER },
+  { file: "poster-es.png", lang: "es", ...POSTER },
 ];
 
 const [out, posters] = process.argv.slice(2);

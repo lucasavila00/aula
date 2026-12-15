@@ -25,7 +25,7 @@ export interface PackageJson {
 export type PackageExports = string | null | PackageExports[] | { [key: string]: PackageExports } | undefined;
 
 /** The hosts of a built page (`Hosts` of aula-voice, as the page build writes
- * them): the base URL of each family of hosted files, the pt-BR and es-419 voice hosts when the
+ * them): the base URL of each family of hosted files, the pt-BR and es voice hosts when the
  * build has them, and the language of the root — required declared data (#1459): the CLI always writes it
  * from `aula.json`, whose `language` is required, so a page whose hosts lack it does not parse.
  * `voices`: the voices that a site of `aula site --copy-assets` bundles (#1560); absent: every voice. */
@@ -35,7 +35,7 @@ export interface Hosts {
   voiceEs?: string | null | undefined;
   music: string;
   phonon: string;
-  language: "en" | "pt-BR" | "es-419";
+  language: "en" | "pt-BR" | "es";
   voices?: Voice[] | null | undefined;
 }
 
@@ -53,11 +53,11 @@ export type OlderSiteBundle = { videos: OlderVideo[] } | { right: { videos: Olde
 /** The `aula.json` beside a root folder (#1435, #1433): its fields, the entry module and the
  * theme module, paths relative to the file; `theme` also takes a package specifier (#1444),
  * resolved like an import from the folder of the file; and the language of the narration
- * (#1429, #1449, #1418: required, `"en"`, `"pt-BR"` or `"es-419"`). */
+ * (#1429, #1449, #1418: required, `"en"`, `"pt-BR"` or `"es"`). */
 export interface AulaJson {
   entry: string;
   theme: string;
-  language: "en" | "pt-BR" | "es-419";
+  language: "en" | "pt-BR" | "es";
   bundle?: AulaJsonBundle | null | undefined;
 }
 
@@ -69,7 +69,7 @@ export interface AulaJsonBundle {
 }
 
 /** The `aula.json` a bundle was built from, as its synthetic entry exports it
- * (`__aulaJson`, workspace-load.ts): the file's display path, the `entry` and `theme` fields as
+ * (`__aulaJson`, `declaredEntryTree`): the file's display path, the `entry` and `theme` fields as
  * written, the display paths of both modules, and the language. A bundle may also be prebuilt
  * or served, so its record is parsed here, not read by hand. */
 export interface BundledAulaJson {
@@ -78,7 +78,7 @@ export interface BundledAulaJson {
   theme: string;
   entryPath: string;
   themePath: string;
-  language: "en" | "pt-BR" | "es-419";
+  language: "en" | "pt-BR" | "es";
 }
 
 export const Parsers = parse.buildParsers<{

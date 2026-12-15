@@ -109,7 +109,7 @@ export default AulaChapter({
       .setStroke(GREY, { width: 2.5 })
       .setFill(GREY, { opacity: 0.25 })
       .moveTo([5.2, 2.4]);
-    const pkg = m.VGroup(pkgFrame, label("index.ts").moveTo([5.2, 2.4]));
+    const pkg = m.VGroup(pkgFrame, label("aula.json").moveTo([5.2, 2.4]));
     const pkgArrow = arrow([5.2, 2.0], [project.frame.right() + 0.05, 0.8]);
     const node = box("Node", HOST, { width: 1.8, height: 1.3, fill: 0.35 });
     node.frame.moveTo([-3.6, -0.15]);
@@ -190,8 +190,8 @@ export default AulaChapter({
           );
         },
       ),
-      say`A project is one folder, with its project module in the file index dot t s.`,
-      show`a small index.ts tile appears at the upper right and points an arrow at the project box``25%`((s) => {
+      say`A project is one folder, and an aula dot json names its project module.`,
+      show`a small aula.json tile appears at the upper right and points an arrow at the project box``25%`((s) => {
         s.play(m.FadeIn(pkg, { shift: m.mul(m.DOWN, 0.2) }));
         s.play(m.GrowArrow(pkgArrow));
       }),

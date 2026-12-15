@@ -9,7 +9,7 @@ import { Capabilities } from "@beff/diy";
 import { Window } from "happy-dom";
 import { afterAll, expect, test } from "vitest";
 
-import { noIndexMessage, PROVIDED_IMPORTS, draftSkipMessage } from "aula-project";
+import { PROVIDED_IMPORTS, draftSkipMessage } from "aula-project";
 import {
   AULA_VOICE_HOST,
   AULA_VOICE_HOST_ES,
@@ -24,7 +24,7 @@ import {
 import { MUSIC_HOST, pickBed } from "aula-music";
 import { type SiteBundle, type SiteBundleJson, uiStrings, contentType } from "aula-site";
 import { texts } from "aula-video";
-import { inputsOf, loadIndex } from "aula-project/node";
+import { inputsOf, loadEntry } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import {
   ASSET_EXTENSIONS,
@@ -77,6 +77,16 @@ async function weightFiles(out: string): Promise<string[]> {
 async function temp(): Promise<fs.DisposableTempDir> {
   return fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-site-"));
 }
+
+/** The `aula.json` of a root whose entry is `index.ts`, and its theme module, with the `bundle`
+ * field `bundle`. */
+const aulaJson = (bundle: unknown): Record<string, string> => ({
+  "aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", bundle }),
+  "theme.ts": "export default {};\n",
+});
+
+/** The `aula.json` of a root whose entry is `index.ts`, and its theme module. */
+const ROOT_FILES = aulaJson(undefined);
 
 async function write(root: string, files: Record<string, string>): Promise<void> {
   for (const [file, text] of Object.entries(files)) {
@@ -341,7 +351,7 @@ test(
   async () => {
     await using rootFolder = await temp();
     const root = rootFolder.path;
-    await write(root, { "index.ts": chapterProject("solo") });
+    await write(root, { ...ROOT_FILES, "index.ts": chapterProject("solo") });
     await using outFolder = await temp();
     const out = outFolder.path;
     expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
@@ -361,7 +371,7 @@ test(
 test("page.article: false gives neither an article nor stills, but its slides stay", { timeout: 60_000 }, async () => {
   await using rootFolder = await temp();
   const root = rootFolder.path;
-  await write(root, { "index.ts": chapterProject("solo", false) });
+  await write(root, { ...ROOT_FILES, "index.ts": chapterProject("solo", false) });
   await using outFolder = await temp();
   const out = outFolder.path;
   expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
@@ -375,12 +385,12 @@ test(
   async () => {
     await using rootFolder = await temp();
     const root = rootFolder.path;
-    await write(root, { "index.ts": chapterProject("solo") });
+    await write(root, { ...ROOT_FILES, "index.ts": chapterProject("solo") });
     await using outFolder = await temp();
     const out = outFolder.path;
     expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
     expect(existsSync(path.join(out, "solo", "slides", "index.html"))).toBe(true);
-    await write(root, { "index.ts": chapterProject("solo", undefined, false) });
+    await write(root, { ...ROOT_FILES, "index.ts": chapterProject("solo", undefined, false) });
     expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
     expect(existsSync(path.join(out, "solo", "slides"))).toBe(false);
     expect(existsSync(path.join(out, "solo", "article", "index.html"))).toBe(true);
@@ -451,6 +461,8 @@ test("nested sections, the order of the code, nested package overrides, and the 
   const out = outFolder.path;
   await write(root, {
     // The order of the code: 10-last first. 99-unlisted has index.ts, but no series imports it.
+    "videos/aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }),
+    "videos/theme.ts": "export default {};\n",
     "videos/index.ts": series("videos", "My videos", ["10-last", "02-basics", "01-intro"], ""),
     "videos/node_modules/lib/package.json": JSON.stringify({ name: "lib", main: "main.js" }),
     "videos/node_modules/lib/main.js": "export const twice = (x) => 2 * x;\n",
@@ -501,6 +513,7 @@ test("two videos with one id are an error that names both titles", async () => {
   const root = rootFolder.path;
   await using outFolder = await temp();
   await write(root, {
+    ...ROOT_FILES,
     "index.ts": series("s", "S", ["a", "b"], ""),
     "a/index.ts": emptyProject("same", "Alpha", false),
     "b/index.ts": emptyProject("same", "Beta", false),
@@ -517,6 +530,7 @@ test("draft: true videos stay out of the site list", async () => {
   const out = outFolder.path;
   const lines: string[] = [];
   await write(root, {
+    ...ROOT_FILES,
     "index.ts": series("s", "T", ["01-done", "02-wip"], ""),
     "01-done/index.ts": emptyProject("done", "Done", false),
     "02-wip/index.ts": emptyProject("wip", "WIP", true),
@@ -544,6 +558,7 @@ test("a video with a chapter that throws: no site is written, the error prints, 
     "",
   ].join("\n");
   await write(root, {
+    ...ROOT_FILES,
     "index.ts": series("s", "T", ["01-good", "02-broken"], ""),
     "01-good/index.ts": chapterProject("good"),
     "02-broken/index.ts": broken,
@@ -576,7 +591,7 @@ test("aula site runs aula check first: a check error means no site and exit 1", 
     'export default AulaVideo({ id: "strict", music: false, title: say`Strict`, warningsAreErrors: true, chapters: [chapter] });',
     "",
   ].join("\n");
-  await write(root, { "index.ts": strict });
+  await write(root, { ...ROOT_FILES, "index.ts": strict });
   const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
   const ran = spawnSync("node", [cli, "site", root, out], { cwd: root, encoding: "utf8" });
   expect(ran.status).toBe(1);
@@ -590,7 +605,7 @@ test("only drafts: skip lines and no site files, --include-drafts keeps them", a
   await using outFolder = await temp();
   const out = outFolder.path;
   const lines: string[] = [];
-  await write(root, { "index.ts": emptyProject("wip", "WIP", true) });
+  await write(root, { ...ROOT_FILES, "index.ts": emptyProject("wip", "WIP", true) });
   expect(await site(capabilities(lines), { folder: root, out, base: null })).toBe(true);
   expect(lines).toEqual([draftSkipMessage("wip")]);
   expect(existsSync(path.join(out, "bundle.json"))).toBe(false);
@@ -609,6 +624,7 @@ test("a second run replaces the files of the first", async () => {
   await using outFolder = await temp();
   const out = outFolder.path;
   await write(root, {
+    ...ROOT_FILES,
     "index.ts": series("s", "T", ["a", "b"], ""),
     "a/index.ts": emptyProject("a", "A", false),
     "b/index.ts": `import old from "./pictures/old.png";\nexport const picture = old;\n${emptyProject("b", "B", false)}`,
@@ -617,7 +633,7 @@ test("a second run replaces the files of the first", async () => {
   await site(capabilities([]), { folder: root, out, base: null });
   expect((await bundleJson(out)).media).toEqual(["b/pictures/old.png"]);
   await fs.rm(path.join(root, "b"), { recursive: true });
-  await write(root, { "index.ts": series("s", "T", ["a"], "") });
+  await write(root, { ...ROOT_FILES, "index.ts": series("s", "T", ["a"], "") });
   await site(capabilities([]), { folder: root, out, base: null });
   const parsed = await bundleJson(out);
   expect(parsed.videos).toEqual([{ id: "a", title: "A", sections: [], views: ["video", "article", "slides"] }]);
@@ -635,7 +651,7 @@ test("the site bundle is named from the entry chunk, the same on each run, and o
   const root = rootFolder.path;
   await using outFolder = await temp();
   const out = outFolder.path;
-  await write(root, { "index.ts": emptyProject("a", "A", false) });
+  await write(root, { ...ROOT_FILES, "index.ts": emptyProject("a", "A", false) });
   await write(out, {
     "bundle.json": JSON.stringify({ videos: [{ id: "old-one" }] }),
     "bundle-deadbeef.json": JSON.stringify({ _tag: "Right", right: { videos: [{ id: "old-two" }] } }),
@@ -657,7 +673,7 @@ test("an older site bundle that gives no videos is an error naming it, before th
   const root = rootFolder.path;
   await using outFolder = await temp();
   const out = outFolder.path;
-  await write(root, { "index.ts": emptyProject("a", "A", false) });
+  await write(root, { ...ROOT_FILES, "index.ts": emptyProject("a", "A", false) });
   await write(out, {
     "bundle.json": JSON.stringify({ _tag: "Left", left: [] }),
     "old-one/index.html": "old page",
@@ -673,7 +689,7 @@ test("a run removes the weight files and the stems of an older version, and writ
   const root = rootFolder.path;
   await using outFolder = await temp();
   const out = outFolder.path;
-  await write(root, { "index.ts": emptyProject("a", "A", false) });
+  await write(root, { ...ROOT_FILES, "index.ts": emptyProject("a", "A", false) });
   await fs.writeFile(path.join(out, "aula-voice.avw"), "stale");
   await fs.writeFile(path.join(out, "aula-voice-deadbeefcafe.avw"), "stale-hash");
   await write(out, { "music/v0.1.0/pulse-0.wav": "stale stem" });
@@ -691,6 +707,7 @@ test(
     await using outFolder = await temp();
     const out = outFolder.path;
     await write(root, {
+      ...ROOT_FILES,
       "index.ts": series("s", "T", ["a", "b", "c", "d"], ""),
       "a/index.ts": music("a", "a"),
       "b/index.ts": music("b", "b"),
@@ -735,12 +752,6 @@ test(
     });
   },
 );
-
-/** The `aula.json` of a root whose entry is `index.ts`, with the `bundle` field `bundle`. */
-const aulaJson = (bundle: unknown): Record<string, string> => ({
-  "aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", bundle }),
-  "theme.ts": "export default {};\n",
-});
 
 test("--copy-assets copies the Phonon files of the voices of bundle.voices, and the dialog lists only those (#1560)", async () => {
   await using rootFolder = await temp();
@@ -798,14 +809,14 @@ test("--copy-assets stops at a voice of a video that bundle.voices does not have
   expect(hostsOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).not.toHaveProperty("voices");
 });
 
-test("a folder with no index.ts, a missing folder and an output inside the folder stop the command", async () => {
+test("a folder with no aula.json, a missing folder and an output inside the folder stop the command", async () => {
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await write(root, { "notes.md": "# Notes\n", "a/index.ts": emptyProject("a", "A", false) });
   await using outFolder = await temp();
   const out = outFolder.path;
   const options = { base: null };
-  await expect(site(capabilities([]), { ...options, folder: root, out })).rejects.toThrow(noIndexMessage(root));
+  await expect(site(capabilities([]), { ...options, folder: root, out })).rejects.toThrow(`no aula.json in ${root}`);
   await expect(site(capabilities([]), { ...options, folder: path.join(root, "none"), out })).rejects.toThrowError(
     /is not a folder/,
   );
@@ -840,6 +851,7 @@ test("a site with music beds has no stems: the page loads them from their host",
   await using outFolder = await temp();
   const out = outFolder.path;
   await write(root, {
+    ...ROOT_FILES,
     "index.ts": series("s", "Music", ["01-a", "02-b"], ""),
     "01-a/index.ts": music("a", "video-22"),
     "02-b/index.ts": music("b", "video-23"),
@@ -851,9 +863,17 @@ test("a site with music beds has no stems: the page loads them from their host",
 const PROJECT_FONTS = fileURLToPath(new URL("../../../fixtures/video-fonts", import.meta.url));
 
 test("the site of fixtures/video-fonts has its four font files in media/", async () => {
+  // A root of the one video: its files and the packages of fixtures/, linked.
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
+  await write(root, ROOT_FILES);
+  for (const name of await fs.readdir(PROJECT_FONTS)) {
+    await fs.symlink(path.join(PROJECT_FONTS, name), path.join(root, name));
+  }
+  await fs.symlink(path.join(PROJECT_FONTS, "../node_modules"), path.join(root, "node_modules"));
   await using outFolder = await temp();
   const out = outFolder.path;
-  expect(await site(capabilities([]), { folder: PROJECT_FONTS, out, base: null })).toBe(true);
+  expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
   const fonts = [
     "fonts/NotoSansMono-Regular.ttf",
     "fonts/NotoSerif-Bold.ttf",
@@ -913,7 +933,7 @@ test(
         return disk.media?.(file);
       },
     };
-    const kitLogo = await loadIndex(capabilities([]), (url) => import(url), folder, folder, [], undefined);
+    const kitLogo = await loadEntry(capabilities([]), (url) => import(url), folder, folder, [], undefined);
     for (const video of resolveVideos(kitLogo.entry, inputsOf(kitLogo, recommendedVoice, undefined)).videos) {
       narrationScript(video, texts(video, reading)).forEach((cues, index) => {
         const drawn = renderChapter(video, index, { host: reading, narration: estimateNarration(cues, "en") });
@@ -950,6 +970,7 @@ test("a linked kit that 2 videos use: each file of the kit has one path in media
     "kit/brand/logo.svg": '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
     "one/index.ts": kitVideo("one"),
     "two/index.ts": kitVideo("two"),
+    ...ROOT_FILES,
     "index.ts": `import { AulaSeries } from "@beff/aula";\nimport one from "./one/index.ts";\nimport two from "./two/index.ts";\nexport default AulaSeries({ id: "kits", title: "Kits", videos: [one, two] });\n`,
   });
   await fs.mkdir(path.join(root, "node_modules"));
@@ -969,10 +990,11 @@ test("a root that exports a video and a root that is a series of that video give
   const video = `import { AulaVideo, say } from "@beff/aula";\nimport a from "./pictures/a.svg";\nexport const picture = a;\nexport default AulaVideo({ id: "solo", music: false, title: say\`Solo\`, chapters: [] });\n`;
   const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
   await using videoRoot = await temp();
-  await write(videoRoot.path, { "index.ts": video, "pictures/a.svg": picture });
+  await write(videoRoot.path, { ...ROOT_FILES, "index.ts": video, "pictures/a.svg": picture });
   await using seriesRoot = await temp();
   await write(seriesRoot.path, {
     "video.ts": video,
+    ...ROOT_FILES,
     "index.ts": `import { AulaSeries } from "@beff/aula";\nimport solo from "./video.ts";\nexport default AulaSeries({ id: "solos", title: "Solo", videos: [solo] });\n`,
     "pictures/a.svg": picture,
   });
@@ -1031,7 +1053,7 @@ test("inside: a file named ..x is inside its folder, and .. is outside", () => {
   expect(within("/root/sub", "/root")).toBeNull();
 });
 
-test("a pt-BR and an es-419 page (#1459, #1418): the lang, the hosts language and the splash in their language; English titles unchanged", () => {
+test("a pt-BR and an es page (#1459, #1418): the lang, the hosts language and the splash in their language; English titles unchanged", () => {
   const hosts = JSON.stringify({
     voice: "https://voice.example/",
     music: "https://music.example/",
@@ -1073,14 +1095,14 @@ test("a pt-BR and an es-419 page (#1459, #1418): the lang, the hosts language an
   expect(page).not.toContain("The app did not load.");
   expect(page).toContain("Esta página não está isolada entre origens, então as vozes não podem funcionar.");
   expect(page).not.toContain("cross-origin isolated, so the voices");
-  // An es-419 page (#1418): its lang, its hosts language and its splash in Spanish.
-  const spanish = pageInLanguage(html, "es-419");
-  expect(spanish).toContain('<html lang="es-419"');
+  // An es page (#1418): its lang, its hosts language and its splash in Spanish.
+  const spanish = pageInLanguage(html, "es");
+  expect(spanish).toContain('<html lang="es"');
   expect(hostsOf(spanish)).toEqual({
     voice: "https://voice.example/",
     music: "https://music.example/",
     phonon: "https://phonon.example/",
-    language: "es-419",
+    language: "es",
   });
   expect(spanish).toContain("Cargando aula…");
   expect(spanish).toContain(">Aplicación<");

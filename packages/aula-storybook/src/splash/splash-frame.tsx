@@ -9,7 +9,7 @@ import { endSplash, paintSplash } from "../../../aula-player/src/splash/splash.t
 import { SPLASH_STATES, type SplashStateName } from "./states.ts";
 
 export interface SplashFrameProps {
-  /** The language of the root: `en`, `pt-BR` or `es-419`. */
+  /** The language of the root: `en`, `pt-BR` or `es`. */
   language: string;
   state: SplashStateName;
 }

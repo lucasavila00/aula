@@ -72,7 +72,7 @@ const unloaded = new Proxy({} as Engine, {
   get: (_, name): never =>
     fault(
       `the aula engine is not loaded (engine.${String(name)})`,
-      "await loadEngine() before the first call to the engine",
+      'in a Vitest test, add "@beff/aula/vitest" to setupFiles',
     ),
 });
 

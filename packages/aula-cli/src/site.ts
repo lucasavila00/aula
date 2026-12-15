@@ -4,7 +4,7 @@
 //
 // The map:
 // - `index.html` and `assets/`: the web app (packages/aula-player, built into web/site/).
-//   `index.html` has the site's title (the title of the root `index.ts`), and `<base>` with a base
+//   `index.html` has the site's title (the title of the entry module), and `<base>` with a base
 //   path.
 // - `<video>/<path>index.html` for each view of each video that its theme leaves on (`VIEWS` of
 //   aula-video, the one list of the views and their paths; #904, #1261, #1281): the same app
@@ -463,7 +463,7 @@ export async function site(
   const includeDrafts = includeDraftsValue ?? false;
   const copyAssets = copyAssetsValue ?? false;
   if (!capabilities.fs.existsSync(folder) || !(await capabilities.fs.stat(folder)).isDirectory()) {
-    throw wrongArgument(`${folder} is not a folder`, "give the folder of an index.ts");
+    throw wrongArgument(`${folder} is not a folder`, "give the folder of an aula.json");
   }
   if (inside(folder, out) || inside(out, folder)) {
     throw wrongArgument(

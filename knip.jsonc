@@ -48,7 +48,9 @@
         "test/check-video/playlist/theme.ts",
         "test/check-video/strict-playlist/index.ts",
         "test/check-video/strict-playlist/theme.ts",
-        "test/check-video/intro/index.ts"
+        "test/check-video/intro/index.ts",
+        // The theme modules that the aula.json of a fixture root names.
+        "test/check-video/*/root-theme.ts"
       ]
     },
     "packages/aula": {
@@ -94,7 +96,11 @@
         // The site of the web tests' offline.spec.ts: `aula site` builds it by its folder path.
         "test/fixtures/offline-site/index.ts",
         // The embed-items fixture: export.test.ts encodes the folder by its path.
-        "test/fixtures/embed-items/index.ts"
+        "test/fixtures/embed-items/index.ts",
+        // The draft fixture: check-series.test.ts checks the folder by its path.
+        "test/fixtures/draft/index.ts",
+        // The theme modules that the aula.json of a fixture root names.
+        "test/fixtures/**/root-theme.ts"
       ],
       // @beff/client: the generated Beff validators (generated/, ignored by Git) import it.
       // phonon-tts: the bundle in dist/ (built, ignored by Git) imports it.

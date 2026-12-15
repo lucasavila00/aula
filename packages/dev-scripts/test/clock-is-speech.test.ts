@@ -7,7 +7,7 @@
 // The test runs the narrator of the CLI (the same engine and phonemizer as the browser:
 // same-times.test.ts) on each cue of each project of fixtures/. For each chapter, the narration on
 // the clocks (`timeChapter`) must be the narration of the joined speeches (`joinChapter`). Each
-// other language (pt-BR #1429, es-419 #1418) gets one short cue on its own narrator: the full
+// other language (pt-BR #1429, es #1418) gets one short cue on its own narrator: the full
 // pass is English, and what differs is the phonemizer and the model of the language.
 // It gets the weight file as the CLI does (assets.ts: the asset cache, downloaded on first use).
 // It runs the model. `pnpm test` runs it with the narration tests.
@@ -26,7 +26,7 @@ import { joinChapter, type Speech, timeChapter, type Timing } from "aula-voice";
 import { aulaVoice, type FsCapability } from "aula-voice/node";
 import { TEST_DOWNLOAD } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
-import { host, inputsOf, loadIndex } from "aula-project/node";
+import { host, inputsOf, loadEntry } from "aula-project/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -47,7 +47,7 @@ const clockOf = (speech: Speech): Timing => ({
 test("the clock of each cue of fixtures/ is the clock of its speech", { timeout: 1_200_000 }, async () => {
   const narrator = aulaVoice(capabilities, options, "en");
   // The videos of fixtures/index.ts, drafts too.
-  const root = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
+  const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
   const found = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos;
   expect(found.length).toBeGreaterThan(5);
   let cues = 0;
@@ -76,7 +76,7 @@ test("the clock of each cue of fixtures/ is the clock of its speech", { timeout:
   }
   console.log(`clock-is-speech: ${String(cues)} cues of ${String(found.length)} projects`);
 
-  // One short cue for each other language (pt-BR #1429, es-419 #1418, with `¿` and `¡`): the
+  // One short cue for each other language (pt-BR #1429, es #1418, with `¿` and `¡`): the
   // narrator's clock of the language is its speech's clock, on the phonemizer and the model of
   // that language. The full pass above is English; the chapter equality and a fresh narrator's
   // samples are generic (same-times.test.ts runs two model instances of English against each
@@ -84,7 +84,7 @@ test("the clock of each cue of fixtures/ is the clock of its speech", { timeout:
   for (const { language, text } of [
     { language: "pt-BR" as const, text: "Por que o backend demora 50 ms para responder?" },
     {
-      language: "es-419" as const,
+      language: "es" as const,
       text: "¿Por qué el backend tarda 50 ms en responder? ¡La lluvia cae sobre el cerro!",
     },
   ]) {

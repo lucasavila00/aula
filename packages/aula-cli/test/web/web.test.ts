@@ -48,6 +48,12 @@ async function bundleFileIn(folder: string): Promise<string> {
   return name;
 }
 
+/** Writes the `aula.json` of the root `root`, whose entry module is `entry`, and its theme module. */
+async function writeRoot(root: string, entry: string): Promise<void> {
+  await fs.writeFile(path.join(root, "aula.json"), JSON.stringify({ entry, theme: "./theme.ts", language: "en" }));
+  await fs.writeFile(path.join(root, "theme.ts"), "export default {};\n");
+}
+
 describe("aula web", () => {
   test("a URL path is the path of a file of the site: a folder is its index.html", () => {
     expect(sitePath("/")).toBe("index.html");
@@ -75,6 +81,7 @@ describe("aula web", () => {
     );
     // The imported picture is a media file of the site.
     await fs.writeFile(path.join(root, "01-demo", "pictures", "a.png"), "png-bytes");
+    await writeRoot(root, "./index.ts");
     await fs.writeFile(
       path.join(root, "index.ts"),
       'import { AulaSeries } from "@beff/aula";\nimport demo from "./01-demo/index.ts";\nexport default AulaSeries({ id: "site", title: "Site", videos: [demo] });\n',
@@ -177,6 +184,7 @@ describe("aula web", () => {
       path.join(root, "01-demo", "index.ts"),
       'import { AulaVideo, say } from "@beff/aula";\nexport default AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [] });\n',
     );
+    await writeRoot(root, "./01-demo/index.ts");
 
     const lines: string[] = [];
     const stop = new AbortController();
@@ -234,6 +242,7 @@ describe("aula web", () => {
     await video("01-one", "one");
     await video("02-two", "two");
     await series(["01-one", "02-two"]);
+    await writeRoot(root, "./index.ts");
 
     const lines: string[] = [];
     let timers: AbortController[] = [];

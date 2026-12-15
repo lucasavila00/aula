@@ -6,7 +6,7 @@
 // `fixtures/bank-funding-and-solvency` (the fixture written as a real video's paragraphs are) with
 // the pinned narrator (`time`, the clock of the cue), and fails when the estimate of all the
 // paragraphs is more than 2 % from the narrator's clock. The full pass is English: the estimate's formula is
-// generic, and the rate of each other language (pt-BR, es-419) is pinned as a constant in
+// generic, and the rate of each other language (pt-BR, es) is pinned as a constant in
 // `estimate.test.ts` of @beff/aula-cli, with no model run. When it fails, set `CHARS_PER_SECOND`
 // (crates/aula-script/src/narration.rs) to the rate of the sound that it prints: the characters
 // over the seconds of the clock without the pauses between sentences and without the two margins of
@@ -55,7 +55,15 @@ test(
     let margins = 0;
     let estimated = 0;
     for (const folder of found) {
-      const project = await loadVideo(capabilities, (url) => import(url), ROOT, folder, [], undefined);
+      const project = await loadVideo(
+        capabilities,
+        (url) => import(url),
+        ROOT,
+        path.dirname(folder),
+        [],
+        undefined,
+        path.basename(folder),
+      );
       const script = narrationScript(project, texts(project, host(capabilities, ROOT, [])));
       for (const cue of script.flat()) {
         if (cue.kind !== "paragraph") continue;
@@ -79,7 +87,7 @@ test(
     expect(paragraphs).toBeGreaterThan(20);
     // The estimate has no margins: it is the sound and the pauses between sentences of each cue.
     expect(Math.abs(estimated / (measured - margins) - 1)).toBeLessThanOrEqual(0.02);
-    // The pt-BR rate (`PT_CHARS_PER_SECOND`, #1429) and the es-419 rate
+    // The pt-BR rate (`PT_CHARS_PER_SECOND`, #1429) and the es rate
     // (`ES_CHARS_PER_SECOND`, #1418) are constants of the estimate's branch per language: they
     // are pinned in `estimate.test.ts` of @beff/aula-cli, with no model run.
   },

@@ -41,6 +41,19 @@ const workspace = (files: Record<string, string>): WorkspaceFiles => ({
   list: () => Promise.resolve([]),
 });
 
+/** The record of the root's `aula.json` that a bundle exports (`__aulaJson`). */
+const record = {
+  file: "aula.json",
+  entry: "./main.ts",
+  theme: "./theme.ts",
+  entryPath: "main.ts",
+  themePath: "theme.ts",
+  language: "en",
+};
+
+/** The exports of a bundle of a root whose entry module exports `value`. */
+const rooted = (value: unknown) => ({ default: value, __aulaJson: record, __aulaTheme: {} });
+
 /** A step that the test must not reach. */
 const unreached = (): never => {
   throw new Error("the load went past the list of the projects");
@@ -50,24 +63,35 @@ const unreached = (): never => {
 const unanswered = (): Promise<never> => new Promise(() => undefined);
 
 describe("loadVideos", () => {
-  test("a folder with no index.ts is an error that names it", async () => {
-    await expect(
-      loadVideos(
-        workspace({ "intro/index.ts": "" }),
-        workspaceHost(() => []),
-        { load: unreached },
-        { build: unreached },
-        {},
-        recommendedVoice,
-      ),
-    ).rejects.toThrow("no index.ts in course: export default AulaVideo(...) or AulaSeries(...)");
+  test("a folder with no aula.json is no-aula-json, with the aula.json to create", async () => {
+    const loaded = await loadVideos(
+      workspace({ "index.ts": "" }),
+      workspaceHost(() => []),
+      { load: unreached },
+      { build: unreached },
+      {},
+      recommendedVoice,
+    );
+    expect(loaded).toMatchObject({
+      _tag: "Left",
+      left: [
+        {
+          code: "no-aula-json",
+          message: "no aula.json in course",
+          hint: expect.stringContaining('create course/aula.json: {"entry": "./video.ts"'),
+        },
+      ],
+    });
   });
 
   test("it tells when the engine is loaded, while the bundle is still in progress", async () => {
     const loaded = Promise.withResolvers<void>();
     // A bundler that never answers: the load stays at the bundle, after the engine's load.
     void loadVideos(
-      workspace({ "index.ts": "" }),
+      workspace({
+        "aula.json": JSON.stringify({ entry: "./video.ts", theme: "./theme.ts", language: "en" }),
+        "video.ts": "",
+      }),
       workspaceHost(() => []),
       { load: unreached },
       { build: unanswered },
@@ -98,8 +122,8 @@ describe("loadBuiltVideos", () => {
           seen.push(code);
           return Promise.resolve({
             url: "blob:test",
-            exports: {
-              default: AulaSeries({
+            exports: rooted(
+              AulaSeries({
                 id: "course",
                 title: "Course",
                 videos: [
@@ -110,7 +134,7 @@ describe("loadBuiltVideos", () => {
                   }),
                 ],
               }),
-            },
+            ),
           });
         },
       },
@@ -145,7 +169,7 @@ describe("loadBuiltVideos", () => {
         load: () =>
           Promise.resolve({
             url: "blob:test",
-            exports: { default: AulaVideo({ id: "wip", music: false, title: say`WIP`, draft: true, chapters: [] }) },
+            exports: rooted(AulaVideo({ id: "wip", music: false, title: say`WIP`, draft: true, chapters: [] })),
           }),
       },
       PROVIDED_IMPORTS,
@@ -156,7 +180,7 @@ describe("loadBuiltVideos", () => {
     expect(loaded.right.projects[0]?.draft).toBe(true);
   });
 
-  test("an index.ts that exports something else is a diagnostic that names the file", async () => {
+  test("an entry module that exports something else is not-entry, naming the file and aula.json", async () => {
     const bundle: WorkspaceBundle = {
       name: "course",
       code: "",
@@ -165,7 +189,7 @@ describe("loadBuiltVideos", () => {
     const loaded = await loadBuiltVideos(
       bundle,
       workspaceHost(() => []),
-      { load: () => Promise.resolve({ url: "blob:test", exports: { default: [] } }) },
+      { load: () => Promise.resolve({ url: "blob:test", exports: rooted([]) }) },
       PROVIDED_IMPORTS,
       recommendedVoice,
     );
@@ -173,7 +197,9 @@ describe("loadBuiltVideos", () => {
       _tag: "Left",
       left: [
         {
-          message: "the default export of index.ts is not an AulaVideo or an AulaSeries",
+          code: "not-entry",
+          message:
+            "the default export of main.ts is not an AulaVideo or an AulaSeries, as aula.json declares it as entry",
           hint: "write `export default AulaVideo({ id, title, music, chapters })` or `export default AulaSeries({ id, title, videos })`",
         },
       ],
@@ -182,17 +208,8 @@ describe("loadBuiltVideos", () => {
 });
 
 describe("declaredModulesOf", () => {
-  const record = {
-    file: "aula.json",
-    entry: "./main.ts",
-    theme: "./theme.ts",
-    entryPath: "main.ts",
-    themePath: "theme.ts",
-    language: "en",
-  };
-
-  test("none without __aulaJson, and the record as written with one", () => {
-    expect(declaredModulesOf({ default: [] })).toBeUndefined();
+  test("a bundle with no __aulaJson throws, and the record is read as written", () => {
+    expect(() => declaredModulesOf({ default: [] })).toThrow("the bundle's __aulaJson does not have its format:");
     expect(declaredModulesOf({ __aulaJson: record })).toEqual({
       file: "aula.json",
       entryWritten: "./main.ts",
@@ -222,10 +239,10 @@ describe("declaredModulesOf", () => {
       "(file) expected string, received: undefined",
     );
     expect(() => declaredModulesOf({ __aulaJson: { entry: "./main.ts" } })).toThrow(
-      '(language) expected one of "en", "es-419", "pt-BR"..., received: undefined',
+      '(language) expected one of "en", "es", "pt-BR"..., received: undefined',
     );
     expect(() => declaredModulesOf({ __aulaJson: { ...record, language: "en-GB" } })).toThrow(
-      '(language) expected one of "en", "es-419", "pt-BR"..., received: "en-GB"',
+      '(language) expected one of "en", "es", "pt-BR"..., received: "en-GB"',
     );
     expect(() => declaredModulesOf({ __aulaJson: "aula.json" })).toThrow(
       'the bundle\'s __aulaJson does not have its format: expected object, received: "aula.json"',
@@ -307,10 +324,10 @@ describe("oneVideo", () => {
     { id: "intro", draft: false },
     { id: "wip", draft: true },
   ];
-  const options = { command: "export", folder: "course", includeDrafts: false };
+  const options = { command: "export", entry: "course/main.ts", includeDrafts: false };
   test("a series needs --video, and the error names the videos", () => {
     expect(() => oneVideo(videos, { ...options, series: true, video: undefined })).toThrow(
-      "aula export needs one video: course/index.ts is a series; give --video <id>",
+      "aula export needs one video: course/main.ts is a series; give --video <id>",
     );
   });
   test("--video picks the video by its id", () => {
@@ -318,7 +335,7 @@ describe("oneVideo", () => {
   });
   test("a name that the series does not have is an error", () => {
     expect(() => oneVideo(videos, { ...options, series: true, video: "nope" })).toThrow(
-      "aula export: course/index.ts has no video nope",
+      "aula export: course/main.ts has no video nope",
     );
   });
   test("a draft needs --include-drafts", () => {

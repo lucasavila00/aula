@@ -16,7 +16,7 @@ fn texts(t: Vec<ChapterText>) -> Vec<aula_stage::ChapterText> {
 }
 
 thread_local! {
-    /// The language of the narration now (`"en-GB"`, `"pt-BR"` or `"es-419"`), set by the host with
+    /// The language of the narration now (`"en-GB"`, `"pt-BR"` or `"es"`), set by the host with
     /// `set-narration-language` before the text rules of a project, as `set-ink` does. The rules
     /// that read a `say` follow it: the lexicon of the language, the plain text of a text voice,
     /// the word count of a sentence and the estimate's rate. Empty is English.
@@ -33,7 +33,7 @@ pub(crate) fn front_end() -> crate::lexicon::FrontEnd {
     use crate::lexicon::FrontEnd;
     LANGUAGE.with(|l| match l.borrow().as_str() {
         "pt-BR" => FrontEnd::Portuguese,
-        "es-419" => FrontEnd::Spanish,
+        "es" => FrontEnd::Spanish,
         _ => FrontEnd::British,
     })
 }
@@ -114,7 +114,7 @@ impl crate::lexicon::FrontEnd {
     }
 
     /// True when this front end's G2P pass names the texts that went to eSpeak NG (a dictionary
-    /// miss): the British pass does; a localized pipe (pt-BR, es-419) has no dictionary in it.
+    /// miss): the British pass does; a localized pipe (pt-BR, es) has no dictionary in it.
     pub(crate) fn has_dictionary_misses(self) -> bool {
         matches!(self, crate::lexicon::FrontEnd::British)
     }
@@ -211,7 +211,7 @@ pub(crate) fn narration_limit(
 /// [`aula_voice_g2p::MAX_TOKENS`]. None when it fits, or when the G2P data is not loaded.
 fn tokens_over_limit(spoken: &str) -> Option<usize> {
     // The limit is the English tagger's workspace (`aula_voice_g2p::MAX_TOKENS`): eSpeak NG has no
-    // such limit, so a pt-BR or an es-419 text has no tagger limit.
+    // such limit, so a pt-BR or an es text has no tagger limit.
     if !front_end().has_tagger_limit() {
         return None;
     }
@@ -517,7 +517,7 @@ pub(crate) fn paragraph_frames(n: Narration, t: ChapterText) -> Vec<u32> {
 /// rate, `packages/dev-scripts/test/estimate-rate.test.ts`).
 const PT_CHARS_PER_SECOND: f64 = 15.7;
 
-/// Characters a second of the es-419 aula-voice on the paragraphs of `fixtures/language-es/`
+/// Characters a second of the Spanish aula-voice on the paragraphs of `fixtures/language-es/`
 /// (#1418): 670 characters over 42.89 s of sound (48.99 s measured, less 4 s of pauses between
 /// sentences and 2.1 s of margins), measured the same way as `PT_CHARS_PER_SECOND`.
 const ES_CHARS_PER_SECOND: f64 = 15.6;
@@ -730,7 +730,7 @@ fn alone_reading(word: &str) -> Result<String, Diagnostic> {
 ///   NG reads (`=`, `≤`) is not a word.
 ///
 /// Every language takes this path (#1462). English supplies the dictionary-miss parts of its
-/// G2P pass. A localized language (pt-BR, es-419) has no dictionary in its pipe: eSpeak NG
+/// G2P pass. A localized language (pt-BR, es) has no dictionary in its pipe: eSpeak NG
 /// reads each word by its rules (#1416, decision 5), so it supplies no such parts, and it has
 /// no ambiguous list, so the common loop finds none. That missing data is named to the author
 /// by the check's missing-data note, not by a silent empty list here alone.
@@ -892,7 +892,7 @@ mod tests {
         // The tag registry: exact tags, and the empty reset is British.
         set_language("pt-BR");
         assert!(matches!(front_end(), FrontEnd::Portuguese));
-        set_language("es-419");
+        set_language("es");
         assert!(matches!(front_end(), FrontEnd::Spanish));
         set_language("");
         assert!(matches!(front_end(), FrontEnd::British));

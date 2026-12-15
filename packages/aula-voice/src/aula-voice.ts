@@ -158,13 +158,13 @@ export const AULA_VOICE_WEIGHTS_PT: ModelFile = {
 /** The host of the pt-BR weight file: the asset host (`aula.lucasavila.com`). */
 export const AULA_VOICE_HOST_PT = "https://aula.lucasavila.com/aula-voice/models/aula-voice-pt-br/";
 
-/** The release of aula-voice for Latin American Spanish (#1418): the v0.2.13 student with no
- * change, trained from zero on Kokoro `ef_dora` (28.36 h) at step 90,000 (run es-419-smoke). Its
- * `config.json` has `"language": "es-419"` in `student_config`, a setting the engine does not use
+/** The release of aula-voice for Spanish (#1418): the v0.2.13 student with no
+ * change, trained from zero on Kokoro `ef_dora` (28.36 h) at step 90,000. Its
+ * `config.json` has a `language` in `student_config`, a setting the engine does not use
  * (`NOT_USED` of crates/aula-voice-tts/src/config.rs). */
 export const AULA_VOICE_RELEASE_ES = "v0.0.2-es-419";
 
-/** The raw model of the es-419 release, beside the English one (`AULA_VOICE_FILES`). */
+/** The raw model of the Spanish release, beside the English one (`AULA_VOICE_FILES`). */
 export const AULA_VOICE_FILES_ES = {
   model: {
     path: "model.safetensors",
@@ -178,8 +178,8 @@ export const AULA_VOICE_FILES_ES = {
   },
 } as const satisfies Record<string, ModelFile>;
 
-/** The engine's weight file of the es-419 model (`studentWeightFile` of avw.ts), beside
- * `AULA_VOICE_WEIGHTS`: tts-tests/test/release.test.ts makes it from the es-419 raw files and
+/** The engine's weight file of the Spanish model (`studentWeightFile` of avw.ts), beside
+ * `AULA_VOICE_WEIGHTS`: tts-tests/test/release.test.ts makes it from the Spanish raw files and
  * checks it against the release's ONNX export. */
 export const AULA_VOICE_WEIGHTS_ES: ModelFile = {
   path: "aula-voice.avw",
@@ -187,7 +187,7 @@ export const AULA_VOICE_WEIGHTS_ES: ModelFile = {
   sha256: "61bb1e4db2a17cd1305a54ffdb28a9072b01a56fd05e1bce720b2461b141b2e4",
 };
 
-/** The host of the es-419 weight file: the asset host (`aula.lucasavila.com`), which holds the file of the release `models-avw-61bb1e4d`. */
+/** The host of the Spanish weight file: the asset host (`aula.lucasavila.com`), which holds the file of the release `models-avw-61bb1e4d`. */
 export const AULA_VOICE_HOST_ES = "https://aula.lucasavila.com/aula-voice/models/aula-voice-es-419/";
 
 /** One narration language's pipeline data (#1429, #1418): its aula-voice weight file and host,
@@ -221,7 +221,7 @@ export const LANGUAGE_PIPES: Readonly<Record<NarrationLanguage, LanguagePipe>> =
       alonePhonemes: words.map((word) => phonemizePtBr(word, {})),
     }),
   },
-  "es-419": {
+  es: {
     aulaVoice: { file: AULA_VOICE_WEIGHTS_ES, host: AULA_VOICE_HOST_ES },
     phonemizer: spanishPhonemizer,
     cue: (words) => ({
@@ -259,7 +259,7 @@ const VOICE = 0;
 
 // The language of the narrator's speech is not a constant here (#1429): it is the `language`
 // of the root's `aula.json`, resolved onto the video (`AulaVideo.language` of aula-engine:
-// `"en"`, `"pt-BR"` or `"es-419"`). `aula export` writes it (mapped to ISO
+// `"en"`, `"pt-BR"` or `"es"`). `aula export` writes it (mapped to ISO
 // 639-2) on the subtitle track of the MP4, and the narrator of a video speaks with the model
 // and the phonemizer of its language (`AulaVoiceParts.language`).
 
@@ -279,7 +279,7 @@ export interface AulaVoiceModel {
 }
 
 /** What the pipeline needs: the model and the phonemizer (misaki for English, eSpeak NG pt-br
- * for `"pt-BR"`, eSpeak NG es-419 for `"es-419"`), of one language. `language` is the language of the speech: the cue phonemes
+ * for `"pt-BR"`, eSpeak NG es-419 for `"es"`), of one language. `language` is the language of the speech: the cue phonemes
  * of `aula check` are built with the phonemizer of `language`, for every language (#1462). */
 export interface AulaVoiceParts {
   model: AulaVoiceModel;
@@ -289,7 +289,7 @@ export interface AulaVoiceParts {
 
 /** The G2P of `words` in `language`, as one value for the notes of `aula check`: one pass for
  * the cue, one alone pass per word, with that language's own phonemes (#1462). English also
- * gives the words that went to eSpeak NG (`unknowns`); a localized pipe (pt-BR, es-419) has no
+ * gives the words that went to eSpeak NG (`unknowns`); a localized pipe (pt-BR, es) has no
  * dictionary in it — eSpeak NG reads each word by its rules — so it gives no such parts: the
  * notes name that missing data instead of guessing it. The alone phonemes are there for every
  * language, from its own pipe. */

@@ -1,5 +1,5 @@
 // The root a folder belongs to, as its `aula.json` declares (#1427, #1435, #1433): the lookup
-// walks from the folder given up its parents — never to a parent `index.ts` — and stops at
+// walks from the folder given up its parents and stops at
 // the first folder with an `aula.json` (the nearest file wins), after checking that folder
 // for one, at the first folder with a `.git` (a file or a folder), or at the filesystem root.
 // The folder of `aula.json` is the root; the file names its entry module and its theme module,
@@ -8,8 +8,7 @@
 // the resolver the host of Node gives (`ResolveSpecifier`; `./node` provides one), never a path
 // of this module. The caller refuses a folder that is not that root, so a command
 // pointed at a video folder cannot silently run without the root's settings. With no
-// `aula.json` found, there is no declared root, no entry or theme module applies, and the
-// folder given stands with the `index.ts` convention.
+// `aula.json` found, the caller throws `no-aula-json`.
 
 import path from "node:path";
 
@@ -22,6 +21,7 @@ import type { FsCapability } from "aula-voice/node";
 import { Problems, error } from "aula-engine";
 import { type AulaJsonBundle, Parsers } from "./parsers.ts";
 import { attempt } from "./pool.ts";
+import { isThemeSpecifier } from "./workspace.ts";
 
 /** Resolves a package specifier of a `theme` field (#1444) like an import from `folder` (the
  * folder of `aula.json`): the absolute path of its module, or undefined when it does not
@@ -30,12 +30,6 @@ export type ResolveSpecifier = (
   folder: string,
   specifier: string,
 ) => string | undefined | Promise<string | undefined | null> | null;
-
-/** True when the `theme` value `written` is a package specifier (#1444): it does not start
- * with `./` or `../`, so it is resolved like an import, never as a path. */
-function isThemeSpecifier(written: string): boolean {
-  return !written.startsWith("./") && !written.startsWith("../");
-}
 
 /** The `aula.json` that governs a folder: the file, its folder (the declared root), and the
  * entry and theme modules it declares (absolute paths, with the paths as written). */
@@ -65,13 +59,13 @@ export interface DeclaredRoot {
 }
 
 /** The `bad-aula-json` error of an `aula.json` that is not
- * `{"entry": "<module>", "theme": "<module>", "language": "en" | "pt-BR" | "es-419"}`. */
+ * `{"entry": "<module>", "theme": "<module>", "language": "en" | "pt-BR" | "es"}`. */
 function badAULAJson(shown: string, reason: string): Problems {
   return new Problems([
     error(`${shown}: ${reason}`, {
       code: "bad-aula-json",
       location: { file: shown, line: 1, col: 0 },
-      hint: `aula.json has the fields {"entry": "./index.ts", "theme": "./theme.ts", "language": "en"}; "language" is "en", "pt-BR" or "es-419"`,
+      hint: `aula.json has the fields {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}; "language" is "en", "pt-BR" or "es"`,
     }),
   ]);
 }
@@ -90,7 +84,7 @@ function unresolvedTheme(shown: string, folderShown: string, specifier: string):
 
 /** The declared root of the `aula.json` at `file` in `folder`, named from `root` (the working
  * directory). Throws `bad-aula-json` when the file is not exactly the fields `entry` and
- * `theme` (both strings) and `language` (`"en"`, `"pt-BR"` or `"es-419"`), and `bad-entry` when a
+ * `theme` (both strings) and `language` (`"en"`, `"pt-BR"` or `"es"`), and `bad-entry` when a
  * `theme` specifier does not resolve. */
 async function declared(
   capabilities: Capabilities<FsCapability>,

@@ -5,9 +5,7 @@ import {
   type Bundle,
   bundle,
   bundleWorkspace,
-  INDEX,
   linkBundle,
-  noIndexMessage,
   PROVIDED_IMPORTS,
   resolvePackage,
   type Tree,
@@ -194,7 +192,7 @@ describe("a package that is a link (#1072)", () => {
       real: (folder) => Promise.resolve(folder === "node_modules/kit" ? "kit" : null),
     };
     expect(await resolvePackage(t, "kit", "index.ts")).toBe("kit/index.ts");
-    const out = await bundleWorkspace(esbuild, t, "root", INDEX);
+    const out = await bundleWorkspace(esbuild, t, "root", "index.ts");
     if (out._tag !== "Right") throw new Error("the bundle failed");
     expect(out.right.inputs.toSorted()).toEqual(["index.ts", "kit/index.ts"]);
   });
@@ -202,7 +200,7 @@ describe("a package that is a link (#1072)", () => {
   test("a package with no real folder in the root keeps node_modules/<name>/<path>", async () => {
     const t: Tree = { ...tree(linked, {}), real: () => Promise.resolve(null) };
     expect(await resolvePackage(t, "kit", "index.ts")).toBe("node_modules/kit/index.ts");
-    const out = await bundleWorkspace(esbuild, t, "root", INDEX);
+    const out = await bundleWorkspace(esbuild, t, "root", "index.ts");
     if (out._tag !== "Right") throw new Error("the bundle failed");
     expect(out.right.inputs.toSorted()).toEqual(["index.ts", "node_modules/kit/index.ts"]);
   });
@@ -270,10 +268,10 @@ describe("the import of a file (#1127)", () => {
 });
 
 describe("bundleWorkspace & linkBundle", () => {
-  test("a folder with no index.ts is an error that names it, also when a subfolder has one", async () => {
-    await expect(bundleWorkspace(esbuild, tree({ "a/index.ts": "" }, { "": ["a"] }), "repo", INDEX)).rejects.toThrow(
-      noIndexMessage("repo"),
-    );
+  test("a tree with no entry module is an error that names it", async () => {
+    await expect(
+      bundleWorkspace(esbuild, tree({ "a/video.ts": "" }, { "": ["a"] }), "repo", "video.ts"),
+    ).rejects.toThrow("no video.ts in repo");
   });
 
   test("produces a canonical WorkspaceBundle with placeholder externals and links to concrete URLs without touching user strings", async () => {
@@ -288,7 +286,7 @@ describe("bundleWorkspace & linkBundle", () => {
       },
       {},
     );
-    const out = await bundleWorkspace(esbuild, t, "course", INDEX);
+    const out = await bundleWorkspace(esbuild, t, "course", "index.ts");
     expect(out._tag).toBe("Right");
     if (out._tag !== "Right") return;
     expect(out.right.bundle.name).toBe("course");

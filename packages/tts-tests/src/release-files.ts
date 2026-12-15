@@ -22,7 +22,7 @@ export const AULA_VOICE_ONNX_PT: ModelFile = {
   sha256: "979c10773352395359ddaa0206ca4dc132913b30f7bd0e9f3cb30180797a054a",
 };
 
-/** The es-419 release's ONNX export (#1418, `AULA_VOICE_RELEASE_ES`). */
+/** The Spanish release's ONNX export (#1418, `AULA_VOICE_RELEASE_ES`). */
 export const AULA_VOICE_ONNX_ES: ModelFile = {
   path: "model.onnx",
   bytes: 34_576_910,

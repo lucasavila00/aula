@@ -5,7 +5,7 @@ description: Make a new video or fixture of the aula repository, or continue, ch
 
 This skill wraps the skill `aula-video` of `@beff/aula-method` (`packages/aula-method/skills/aula-video/SKILL.md`): for a new video, and for a change, the rest or the polish of a video that exists. This file adds only the rules of this repository.
 
-- Videos: a real video is `projects/<lang>/<slug>/` (`projects/en/`, `projects/pt-br/`, `projects/es-419/`). A fixture is `fixtures/<slug>/`. Each has the video module `index.ts`. List a video only in the `videos` of the `index.ts` of its series, `projects/<lang>/index.ts` or `fixtures/index.ts`.
+- Videos: a real video is `projects/<lang>/<slug>/` (`projects/en/`, `projects/pt-br/`, `projects/es/`). A fixture is `fixtures/<slug>/`. Each has the video module `index.ts`. List a video only in the `videos` of the `index.ts` of its series, `projects/<lang>/index.ts` or `fixtures/index.ts`.
 - Kit: `examples/example-kit/` (the package `example-kit`). A video module gives its `theme` to `AulaVideo`. It keeps only generic parts. Add a component to the kit only when two videos use it. A part that only one video uses stays in the folder of that video.
 - Rules: the aula method's RULES.md, and the video's own `GUIDE.md` when the video has one (`fixtures/bank-funding-and-solvency/GUIDE.md`). A video with no guide gives its colours in its storyboard header.
 - Bank video: its theme adds its own rule (`fixtures/bank-funding-and-solvency/accounting.ts`, the accounting rule) to the rules of the method.

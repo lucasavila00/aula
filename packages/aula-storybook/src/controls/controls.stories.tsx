@@ -8,7 +8,7 @@ const meta = {
   title: "Player/Control bar",
   component: PlayerFrame,
   args: { language: "en" },
-  argTypes: { language: { control: "select", options: ["en", "pt-BR", "es-419"] } },
+  argTypes: { language: { control: "select", options: ["en", "pt-BR", "es"] } },
 } satisfies Meta<typeof PlayerFrame>;
 
 export default meta;
@@ -17,4 +17,4 @@ type Story = StoryObj<typeof meta>;
 
 export const English: Story = { args: { language: "en" } };
 export const BrazilianPortuguese: Story = { args: { language: "pt-BR" } };
-export const LatinAmericanSpanish: Story = { args: { language: "es-419" } };
+export const Spanish: Story = { args: { language: "es" } };

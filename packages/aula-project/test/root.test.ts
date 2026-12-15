@@ -1,6 +1,6 @@
 // The `aula.json` of a root (#1427, #1435, #1433): the lookup (nearest file wins, the `.git`
 // stop), its two fields (`entry` and `theme`, paths relative to the file), and the load of a
-// root folder through them (`loadIndex`: the entry module by its declared name, the theme
+// root folder through them (`loadEntry`: the entry module by its declared name, the theme
 // module laid under the entry's theme parts). The `theme` field also takes a package
 // specifier (#1444), resolved through the resolver the test injects. Each test builds its
 // folders in a temporary folder, with the file capability of Node; the load of a module is a
@@ -16,7 +16,7 @@ import { expect, test } from "vitest";
 import { AulaSeries, AulaVideo, recommendedVoice, resolveVideos, say, voices } from "@beff/aula";
 
 import { Problems } from "aula-engine";
-import { declaredRoot, inputsOf, loadIndex, type LoadModule } from "../src/node.ts";
+import { declaredRoot, inputsOf, loadEntry, type LoadModule } from "../src/node.ts";
 import type { FsCapability } from "aula-voice/node";
 import { attempt } from "../src/pool.ts";
 
@@ -272,13 +272,13 @@ test("a malformed aula.json is bad-aula-json, with the error of its format, befo
   );
   // The language is required (#1449).
   expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts"}`)).toBe(
-    'aula.json: (language) expected one of "en", "es-419", "pt-BR"..., received: undefined',
+    'aula.json: (language) expected one of "en", "es", "pt-BR"..., received: undefined',
   );
-  expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts", "language": "es"}`)).toBe(
-    'aula.json: (language) expected one of "en", "es-419", "pt-BR"..., received: "es"',
+  expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts", "language": "fr"}`)).toBe(
+    'aula.json: (language) expected one of "en", "es", "pt-BR"..., received: "fr"',
   );
   expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts", "language": null}`)).toBe(
-    'aula.json: (language) expected one of "en", "es-419", "pt-BR"..., received: null',
+    'aula.json: (language) expected one of "en", "es", "pt-BR"..., received: null',
   );
   expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts", "language": "en", "extra": 1}`)).toBe(
     'aula.json: (extra) extra property. Allowed: "bundle", "entry", "language", "theme", received: 1',
@@ -331,7 +331,7 @@ const aVideo = (id: string) => AulaVideo({ id, title: say`V`, music: false, chap
 /** The fake resolver of the specifier tests (#1444): `my-kit/theme` from its folder. */
 const kitThemeFile = (folder: string): string => path.join(folder, "node_modules/my-kit/theme.ts");
 
-test("loadIndex loads the entry by its declared name (not index.ts) and applies the root theme under the series part", async () => {
+test("loadEntry loads the entry by its declared name (main.ts) and applies the root theme under the series part", async () => {
   await using temp = await base(
     new Map([
       ["aula.json", AULA_JSON],
@@ -347,7 +347,7 @@ test("loadIndex loads the entry by its declared name (not index.ts) and applies 
     theme: { picture: { background: "#202020", accent: "#FF0000" } },
     videos: [aVideo("v")],
   });
-  const loaded = await loadIndex(
+  const loaded = await loadEntry(
     capabilities,
     loaderOf(
       new Map<string, unknown>([
@@ -365,19 +365,22 @@ test("loadIndex loads the entry by its declared name (not index.ts) and applies 
   expect(first?.theme.picture).toMatchObject({ background: "#202020", ink: "#111111", accent: "#FF0000" });
 });
 
-test("loadIndex with no aula.json keeps the index.ts convention and no root theme", async () => {
+test("loadEntry with no aula.json is no-aula-json, with the aula.json to create", async () => {
   await using temp = await base(new Map([["index.ts", ""]]), []);
   const repo = temp.path;
-  const loaded = await loadIndex(
-    capabilities,
-    loaderOf(new Map<string, unknown>([["index.ts", aVideo("v")]])),
-    repo,
-    repo,
-    [],
-    undefined,
+  const result = await attempt(
+    loadEntry(capabilities, loaderOf(new Map<string, unknown>([["index.ts", aVideo("v")]])), repo, repo, [], undefined),
   );
-  expect(loaded.rootTheme).toEqual({});
-  expect(loaded.language).toBe("en");
+  if (result._tag === "Right") throw new Error("loadEntry did not throw");
+  if (!(result.left instanceof Problems)) throw result.left;
+  expect(result.left.diagnostics).toEqual([
+    expect.objectContaining({
+      severity: "error",
+      code: "no-aula-json",
+      message: "no aula.json in .",
+      hint: expect.stringContaining('create ./aula.json: {"entry": "./video.ts"'),
+    }),
+  ]);
 });
 
 test("a missing entry file is bad-entry, naming aula.json", async () => {
@@ -387,9 +390,9 @@ test("a missing entry file is bad-entry, naming aula.json", async () => {
   );
   const repo = temp.path;
   const result = await attempt(
-    loadIndex(capabilities, loaderOf(new Map<string, unknown>()), repo, repo, [], undefined),
+    loadEntry(capabilities, loaderOf(new Map<string, unknown>()), repo, repo, [], undefined),
   );
-  if (result._tag === "Right") throw new Error("loadIndex did not throw");
+  if (result._tag === "Right") throw new Error("loadEntry did not throw");
   if (!(result.left instanceof Problems)) throw result.left;
   expect(result.left.diagnostics).toEqual([
     expect.objectContaining({
@@ -410,9 +413,9 @@ test("a missing theme file is bad-entry, naming aula.json", async () => {
   );
   const repo = temp.path;
   const result = await attempt(
-    loadIndex(capabilities, loaderOf(new Map<string, unknown>([["main.ts", aVideo("v")]])), repo, repo, [], undefined),
+    loadEntry(capabilities, loaderOf(new Map<string, unknown>([["main.ts", aVideo("v")]])), repo, repo, [], undefined),
   );
-  if (result._tag === "Right") throw new Error("loadIndex did not throw");
+  if (result._tag === "Right") throw new Error("loadEntry did not throw");
   if (!(result.left instanceof Problems)) throw result.left;
   expect(result.left.diagnostics).toEqual([
     expect.objectContaining({
@@ -422,7 +425,7 @@ test("a missing theme file is bad-entry, naming aula.json", async () => {
   ]);
 });
 
-test("loadIndex loads a theme specifier through the injected resolver and applies it (#1444)", async () => {
+test("loadEntry loads a theme specifier through the injected resolver and applies it (#1444)", async () => {
   await using temp = await base(
     new Map<string, string>([
       ["aula.json", `{"entry": "./main.ts", "theme": "my-kit/theme", "language": "en"}`],
@@ -437,7 +440,7 @@ test("loadIndex loads a theme specifier through the injected resolver and applie
     title: "S",
     videos: [aVideo("v")],
   });
-  const loaded = await loadIndex(
+  const loaded = await loadEntry(
     capabilities,
     loaderOf(
       new Map<string, unknown>([
@@ -466,7 +469,7 @@ test("a theme specifier module that is not a theme part is bad-entry, naming the
   const repo = temp.path;
   const attemptLoad = (theme: unknown) =>
     attempt(
-      loadIndex(
+      loadEntry(
         capabilities,
         loaderOf(
           new Map<string, unknown>([
@@ -481,7 +484,7 @@ test("a theme specifier module that is not a theme part is bad-entry, naming the
       ),
     );
   const notAPart = await attemptLoad(42);
-  if (notAPart._tag === "Right") throw new Error("loadIndex did not throw");
+  if (notAPart._tag === "Right") throw new Error("loadEntry did not throw");
   if (!(notAPart.left instanceof Problems)) throw notAPart.left;
   expect(notAPart.left.diagnostics).toEqual([
     expect.objectContaining({
@@ -490,7 +493,7 @@ test("a theme specifier module that is not a theme part is bad-entry, naming the
     }),
   ]);
   const badField = await attemptLoad({ picture: { ink: 0 } });
-  if (badField._tag === "Right") throw new Error("loadIndex did not throw");
+  if (badField._tag === "Right") throw new Error("loadEntry did not throw");
   if (!(badField.left instanceof Problems)) throw badField.left;
   expect(badField.left.diagnostics).toEqual([
     expect.objectContaining({
@@ -511,9 +514,9 @@ test("an entry whose default export is not a video or series is not-entry, namin
   );
   const repo = temp.path;
   const result = await attempt(
-    loadIndex(capabilities, loaderOf(new Map<string, unknown>([["main.ts", 42]])), repo, repo, [], undefined),
+    loadEntry(capabilities, loaderOf(new Map<string, unknown>([["main.ts", 42]])), repo, repo, [], undefined),
   );
-  if (result._tag === "Right") throw new Error("loadIndex did not throw");
+  if (result._tag === "Right") throw new Error("loadEntry did not throw");
   if (!(result.left instanceof Problems)) throw result.left;
   expect(result.left.diagnostics).toEqual([
     expect.objectContaining({
@@ -534,7 +537,7 @@ test("a theme module that is not a theme part is bad-entry, naming aula.json", a
   );
   const repo = temp.path;
   const notAPart = await attempt(
-    loadIndex(
+    loadEntry(
       capabilities,
       loaderOf(
         new Map<string, unknown>([
@@ -548,7 +551,7 @@ test("a theme module that is not a theme part is bad-entry, naming aula.json", a
       undefined,
     ),
   );
-  if (notAPart._tag === "Right") throw new Error("loadIndex did not throw");
+  if (notAPart._tag === "Right") throw new Error("loadEntry did not throw");
   if (!(notAPart.left instanceof Problems)) throw notAPart.left;
   expect(notAPart.left.diagnostics).toEqual([
     expect.objectContaining({
@@ -558,7 +561,7 @@ test("a theme module that is not a theme part is bad-entry, naming aula.json", a
   ]);
 
   const badField = await attempt(
-    loadIndex(
+    loadEntry(
       capabilities,
       loaderOf(
         new Map<string, unknown>([
@@ -572,7 +575,7 @@ test("a theme module that is not a theme part is bad-entry, naming aula.json", a
       undefined,
     ),
   );
-  if (badField._tag === "Right") throw new Error("loadIndex did not throw");
+  if (badField._tag === "Right") throw new Error("loadEntry did not throw");
   if (!(badField.left instanceof Problems)) throw badField.left;
   expect(badField.left.diagnostics).toEqual([
     expect.objectContaining({
@@ -593,7 +596,7 @@ test("an entry module that fails to load throws its error as it is", async () =>
   );
   const repo = temp.path;
   const result = await attempt(
-    loadIndex(
+    loadEntry(
       capabilities,
       loaderOf(new Map<string, unknown>([["main.ts", new Error("kaboom")]])),
       repo,
@@ -602,7 +605,7 @@ test("an entry module that fails to load throws its error as it is", async () =>
       undefined,
     ),
   );
-  if (result._tag === "Right") throw new Error("loadIndex did not throw");
+  if (result._tag === "Right") throw new Error("loadEntry did not throw");
   expect(result.left).toBeInstanceOf(Error);
   expect(result.left).not.toBeInstanceOf(Problems);
   expect(result.left instanceof Error ? result.left.message : "").toBe("kaboom");
