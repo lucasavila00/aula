@@ -35,14 +35,13 @@ aula runs these tools. It does not install them:
 
 ## Lay out the videos
 
-A root is a folder with an `aula.json` that names its entry module: a video, or a series of videos (`AulaSeries`). Pass `.` for the current folder. No file lists the videos, and `package.json` has no aula configuration. A simple layout keeps the video folders next to `package.json`:
+A root is a folder with an `aula.json` ([Arguments](./cli.md#arguments)). Pass `.` for the current folder. No file lists the videos, and `package.json` has no aula configuration. A simple layout keeps the video folders next to `package.json`:
 
 ```text
 package.json                    the dependencies: aula and the kit
 tsconfig.json
 first-video/
-  aula.json                     {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}
-  theme.ts
+  aula.json                     names video.ts and theme.ts
   video.ts                      the video module: AulaVideo
   double-the-side.ts            one chapter module
 ```
@@ -118,7 +117,7 @@ pnpm aula timeline first-video-draft
 pnpm aula web first-video-draft
 ```
 
-`web` is for the person only: it prints the address of a local page, where the person reads and listens to the script. Give the person this address, not `timeline` output. Do not use `web` to check the work: read `timeline`. Pass the folder of a video or of a series (`.` from inside it): that path is the root. For a set of videos, the entry module is `AulaSeries({ id, title, videos })`, which imports each video: the page lists the videos in the order of `videos` and numbers them. Refer to [API](./api.md#a-series-aulaseries). An open move holds the picture. Refer to [The order of the videos](./web.md#the-order-of-the-videos).
+`web` is for the person only: it prints the address of a local page, where the person reads and listens to the script. Give the person this address, not `timeline` output. Do not use `web` to check the work: read `timeline`. Pass the folder of a video or of a series (`.` from inside it): that path is the root. Refer to [API](./api.md#a-series-aulaseries). An open move holds the picture. Refer to [The order of the videos](./web.md#the-order-of-the-videos).
 
 ## Animate the moves
 

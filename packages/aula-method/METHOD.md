@@ -267,7 +267,6 @@ A repository has these files:
 | `package.json` | The dependencies: the aula packages and the kit. It has no aula configuration. |
 | `tsconfig.json` | The TypeScript settings. Relative imports end in `.ts`. |
 | The kit | A package that exports `theme` (type `m.ThemePart`: its colours, fonts, card and lexicon), and the parts that two or more videos use. Refer to [Kits](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md). |
-| `aula.json` | Names the entry module and the theme module. |
 | The video module | In the video folder `<slug>/`, with `theme` from the kit. |
 | The series module | In a set of videos (a course): the series, with the theme of the method one time for all its videos, in the root's `theme.ts` (named by its `aula.json`; each root with no series gives it itself the same way). The order of its `videos` is the order of the list. The web app numbers the videos: do not write a number in the `title`. Refer to [The order of the videos](https://github.com/lucasavila00/aula/blob/main/docs/agents/web.md#the-order-of-the-videos). |
 | `<slug>/<chapter>.ts` | One chapter module for each chapter. |

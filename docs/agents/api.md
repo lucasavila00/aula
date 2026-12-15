@@ -603,7 +603,7 @@ A series has no other field. The theme of a video is `m.theme`, then the theme o
 
 `AulaVideo`, `AulaSeries` and `AulaChapter` are plain functions. Call them with no `new`. Each checks its fields and returns a plain object with a tag: `_tag` is `"AulaVideo"`, `"AulaSeries"` or `"AulaChapter"`. The object has no class, no method and no symbol key. The same name is the type of that object.
 
-aula recognizes a value only by its tag. `isAulaVideo`, `isAulaSeries` and `isAulaChapter` of `@beff/aula` check the tag and nothing else. So a copy of a value (a spread) is still the same kind of value. An entry of `videos` that is not a video or a series is an error at its index: `AulaSeries: videos[2] is not an AulaVideo or an AulaSeries`. An entry of `chapters` that is not a chapter is an error at its index: `AulaVideo: chapters[1] is not an AulaChapter`. An entry module whose default export is neither is an error (`not-entry`).
+aula recognizes a value only by its tag. `isAulaVideo`, `isAulaSeries` and `isAulaChapter` of `@beff/aula` check the tag and nothing else. So a copy of a value (a spread) is still the same kind of value. An entry of `videos` that is not a video or a series is an error at its index: `AulaSeries: videos[2] is not an AulaVideo or an AulaSeries`. An entry of `chapters` that is not a chapter is an error at its index: `AulaVideo: chapters[1] is not an AulaChapter`.
 
 ## What `m` has
 
