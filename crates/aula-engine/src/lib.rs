@@ -427,7 +427,7 @@ impl Guest for Component {
     fn set_notice_band(height: f64) {
         aula_mobject::set_notice_band(height);
     }
-    fn caption(
+    fn caption_picture(
         lines: Vec<String>,
         size: bindings::exports::aula::engine::engine::CaptionSize,
         colors: bindings::exports::aula::engine::engine::CaptionColors,
@@ -443,48 +443,14 @@ impl Guest for Component {
             CaptionColors::WhiteOnDark => caption::Colors::WhiteOnDark,
             CaptionColors::YellowOnDark => caption::Colors::YellowOnDark,
         };
-        let drawn = caption::caption(&lines, size, colors, mark).map_err(caption_error)?;
+        let drawn = caption::picture(&lines, size, colors, mark).map_err(caption_error)?;
         Ok(bindings::exports::aula::engine::engine::Overlay {
             commands: drawn.commands,
             geometry: drawn.geometry,
         })
     }
-    fn chapter_captions(
-        narration: bindings::exports::aula::engine::engine::Narration,
-    ) -> Result<Vec<bindings::exports::aula::engine::engine::CaptionBlock>, Diagnostic> {
-        let blocks = caption::chapter(&convert::narration(narration)).map_err(caption_error)?;
-        Ok(blocks.into_iter().map(caption_block).collect())
-    }
-    fn video_captions(
-        narrations: Vec<bindings::exports::aula::engine::engine::Narration>,
-    ) -> Result<Vec<bindings::exports::aula::engine::engine::CaptionBlock>, Diagnostic> {
-        let narrations: Vec<_> = narrations.into_iter().map(convert::narration).collect();
-        let blocks = caption::video(&narrations).map_err(caption_error)?;
-        Ok(blocks.into_iter().map(caption_block).collect())
-    }
-    fn caption_texts(
-        cues: Vec<String>,
-    ) -> Result<Vec<bindings::exports::aula::engine::engine::CaptionText>, Diagnostic> {
-        let blocks = caption::texts(&cues).map_err(caption_error)?;
-        Ok(blocks
-            .into_iter()
-            .map(|(lines, words)| bindings::exports::aula::engine::engine::CaptionText {
-                lines,
-                words,
-            })
-            .collect())
-    }
     fn srt_text(blocks: Vec<bindings::exports::aula::engine::engine::CaptionBlock>) -> String {
-        let blocks: Vec<caption::Block> = blocks
-            .into_iter()
-            .map(|b| caption::Block {
-                start: b.start,
-                end: b.end,
-                lines: b.lines,
-                words: b.words.into_iter().map(|w| (w.text, w.start)).collect(),
-            })
-            .collect();
-        caption::srt(&blocks)
+        caption::srt(&blocks.into_iter().map(convert::caption_block).collect::<Vec<_>>())
     }
     fn subtitle_language(tag: String) -> Result<String, Diagnostic> {
         caption::iso639(&tag).map(str::to_string).ok_or_else(|| {
@@ -514,9 +480,16 @@ impl Guest for Component {
     fn video_timeline(
         chapters: Vec<bindings::exports::aula::engine::engine::ChapterSource>,
         fps: f64,
-    ) -> bindings::exports::aula::engine::engine::TimedVideo {
+    ) -> Result<bindings::exports::aula::engine::engine::TimedVideo, Diagnostic> {
         let chapters: Vec<_> = chapters.into_iter().map(convert::timed).collect();
-        convert::video_record(aula_stage::timeline::video(&chapters, fps))
+        let video = aula_stage::timeline::video(&chapters, fps);
+        let captions = chapters
+            .iter()
+            .zip(&video.chapters)
+            .map(|(c, v)| caption::blocks(c.narration(), v, &video.clock))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(caption_error)?;
+        Ok(convert::video_record(video, captions))
     }
     fn motion_frames(from: u32, to: u32) -> Vec<(u32, f64)> {
         aula_stage::timeline::motion_frames(i64::from(from), i64::from(to))
@@ -1305,15 +1278,4 @@ pub(crate) fn redrawn() -> Mob {
 /// The diagnostic of a font error of the captions.
 fn caption_error(e: aula_mobject::text::FontError) -> Diagnostic {
     convert::err_code(format!("caption: {e}"), Some(&e.hint()), e.code())
-}
-
-/// The WIT form of a caption block.
-fn caption_block(b: caption::Block) -> bindings::exports::aula::engine::engine::CaptionBlock {
-    use bindings::exports::aula::engine::engine::{CaptionBlock, CaptionWord};
-    CaptionBlock {
-        start: b.start,
-        end: b.end,
-        lines: b.lines,
-        words: b.words.into_iter().map(|(text, start)| CaptionWord { text, start }).collect(),
-    }
 }

@@ -242,10 +242,6 @@ pub fn video(chapters: &[Timed], fps: f64) -> Video {
         .unwrap_or(1.0);
     let clock = Clock { rate, fps };
     let time = |sample: i64| Time { sample, seconds: clock.seconds(sample) };
-    // A sample of a chapter at its own rate, at the rate of the video.
-    let to_video = |own: &Clock, sample: i64| {
-        if own.rate == rate { sample } else { clock.samples(own.seconds(sample)) }
-    };
     let mut start = 0;
     let mut out = vec![];
     for chapter in chapters {
@@ -257,7 +253,7 @@ pub fn video(chapters: &[Timed], fps: f64) -> Video {
             Timed::Drawn(t) => t.samples,
             Timed::Estimate(n) => n.end_frame,
         };
-        let end = start + to_video(&own, length);
+        let end = start + clock.of(&own, length);
         let (first, next) = (clock.frame(start), clock.frame(end));
         let (frames, cues, clips) = match chapter {
             Timed::Drawn(t) => {
@@ -289,8 +285,8 @@ pub fn video(chapters: &[Timed], fps: f64) -> Video {
                     .iter()
                     .map(|c| {
                         (
-                            time(start + to_video(&own, c.speech_start_frame)),
-                            time(start + to_video(&own, c.end_frame)),
+                            time(start + clock.of(&own, c.speech_start_frame)),
+                            time(start + clock.of(&own, c.end_frame)),
                         )
                     })
                     .collect();

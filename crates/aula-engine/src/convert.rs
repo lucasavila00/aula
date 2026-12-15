@@ -505,14 +505,18 @@ pub(crate) fn time(x: tl::Time) -> w::Time {
 }
 
 /// The WIT form of a video timeline.
-pub(crate) fn video_record(x: tl::Video) -> w::TimedVideo {
+pub(crate) fn video_record(
+    x: tl::Video,
+    captions: Vec<Vec<crate::caption::Block>>,
+) -> w::TimedVideo {
     w::TimedVideo {
         sample_rate: x.clock.rate,
         end: time(x.end),
         chapters: x
             .chapters
             .into_iter()
-            .map(|c| w::VideoChapter {
+            .zip(captions)
+            .map(|(c, captions)| w::VideoChapter {
                 start: time(c.start),
                 end: time(c.end),
                 frames: c.frames.into_iter().map(|f| f as u32).collect(),
@@ -532,8 +536,38 @@ pub(crate) fn video_record(x: tl::Video) -> w::TimedVideo {
                         end: time(v.end),
                     })
                     .collect(),
+                captions: captions.into_iter().map(caption_record).collect(),
             })
             .collect(),
+    }
+}
+
+/// The WIT form of a caption block.
+fn caption_record(b: crate::caption::Block) -> w::CaptionBlock {
+    w::CaptionBlock {
+        start: time(b.start),
+        end: time(b.end),
+        from: b.from,
+        to: b.to,
+        lines: b.lines,
+        words: b
+            .words
+            .into_iter()
+            .map(|(text, start)| w::CaptionWord { text, start: start.map(time) })
+            .collect(),
+    }
+}
+
+/// The engine's form of a WIT caption block.
+pub(crate) fn caption_block(b: w::CaptionBlock) -> crate::caption::Block {
+    let at = |t: w::Time| tl::Time { sample: i64::from(t.sample), seconds: t.seconds };
+    crate::caption::Block {
+        start: at(b.start),
+        end: at(b.end),
+        from: b.from,
+        to: b.to,
+        lines: b.lines,
+        words: b.words.into_iter().map(|w| (w.text, w.start.map(at))).collect(),
     }
 }
 

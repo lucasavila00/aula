@@ -415,28 +415,12 @@ interface engine {
   /// Draw commands over a frame, in the format of the sampler's (`u32` words, a number as the
   /// bits of an `f32`), each with path id 0: an outline of `geometry` at that word.
   record overlay { commands: list<u32>, geometry: list<u32> }
-  /// The caption block of `lines` (as `chapter-captions` breaks them) as the player and the
-  /// export draw it over the frame, in the pixels of the scene: one rounded box in the caption
-  /// band and its words, centred, in the house font, in `size` and `colors`. The size scales the
-  /// lines; it does not break them again. With `mark`, the word of that index is in the colour of
-  /// the text and the others are dimmer (the spoken word).
-  caption: func(lines: list<string>, size: caption-size, colors: caption-colors, mark: option<u32>) -> result<overlay, diagnostic>;
-  /// A written word of a caption block, and the start of its speech in seconds.
-  record caption-word { text: string, start: f64 }
-  /// A caption block: its start and end in seconds, its one or two lines, and its words.
-  record caption-block { start: f64, end: f64, lines: list<string>, words: list<caption-word> }
-  /// A caption block from the text alone, before any speech: its lines and its words.
-  record caption-text { lines: list<string>, words: list<string> }
-  /// The caption blocks of the narration of a chapter, its waits in it (`delay-narration`), in
-  /// seconds of the chapter: blocks that end at the end of a sentence or before a word that
-  /// would not fit, in one or two lines that fit the caption box in the house font.
-  chapter-captions: func(narration: narration) -> result<list<caption-block>, diagnostic>;
-  /// The caption blocks of a video from the narrations of its chapters (their waits in them), in
-  /// seconds of the video: chapter i starts where the chapters before it end.
-  video-captions: func(narrations: list<narration>) -> result<list<caption-block>, diagnostic>;
-  /// The caption blocks of the cues of a chapter from their texts alone: the lines and the words
-  /// that `chapter-captions` gives for a narration of the same cues.
-  caption-texts: func(cues: list<string>) -> result<list<caption-text>, diagnostic>;
+  /// The caption block of `lines` (the lines of a `caption-block`) as the player and the export
+  /// draw it over the frame, in the pixels of the scene: one rounded box in the caption band and
+  /// its lines, centred, in the house font, in `size` and `colors`. The size scales the lines; it
+  /// does not break them again. With `mark`, the word of that index is in the colour of the text
+  /// and the others are dimmer (the spoken word).
+  caption-picture: func(lines: list<string>, size: caption-size, colors: caption-colors, mark: option<u32>) -> result<overlay, diagnostic>;
   /// The SRT file of `blocks` (UTF-8, with no BOM).
   srt-text: func(blocks: list<caption-block>) -> string;
   /// The ISO 639-2 code of the language of the BCP 47 tag `tag`, for the subtitle track of an
@@ -749,14 +733,23 @@ interface engine {
   record video-cue { start: time, end: time }
   /// A clip in the video.
   record video-clip { path: string, image: option<string>, kind: embed-kind, start: time, end: time }
+  /// A written word of a caption block, and the start of its speech (none in an estimate: it
+  /// has no word times).
+  record caption-word { text: string, start: option<time> }
+  /// A caption block: its start and end, the video frames of its chapter that show it
+  /// (`from` to `to`, indices of `video-chapter.frames`), its one or two lines that fit the
+  /// caption box in the house font, and its words. A block ends at the end of a sentence or
+  /// before a word that would not fit.
+  record caption-block { start: time, end: time, %from: u32, to: u32, lines: list<string>, words: list<caption-word> }
   /// One chapter of the video: where it starts and ends, the frame of its scene for each video
-  /// frame (empty for an estimate), its cues and its clips.
+  /// frame (empty for an estimate), its cues, its clips and its caption blocks.
   record video-chapter {
     start: time,
     end: time,
     frames: list<u32>,
     cues: list<video-cue>,
     clips: list<video-clip>,
+    captions: list<caption-block>,
   }
   /// The timeline of a video: the rate of its samples, its end and its chapters.
   record timed-video { sample-rate: f64, end: time, chapters: list<video-chapter> }
@@ -961,8 +954,8 @@ interface engine {
   /// The timeline of a video of `chapters` at `fps` video frames a second
   /// (crates/aula-stage/src/timeline.rs): each chapter starts at the sum of the samples before it,
   /// at the rate of the first drawn chapter, and has the video frames from the frame of its start
-  /// to the frame of the next start.
-  video-timeline: func(chapters: list<chapter-source>, fps: f64) -> timed-video;
+  /// to the frame of the next start. A font error of the captions is an error.
+  video-timeline: func(chapters: list<chapter-source>, fps: f64) -> result<timed-video, diagnostic>;
   /// The motion stills of the scene frames `from` to `to` of a chapter: one each half second, at
   /// the first frame of that half second, with its second.
   motion-frames: func(%from: u32, to: u32) -> list<tuple<u32, f64>>;

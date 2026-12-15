@@ -47,6 +47,11 @@ impl Clock {
     pub fn cover(&self, seconds: f64) -> i64 {
         (seconds * self.fps - 1e-9).ceil().max(0.0) as i64
     }
+
+    /// Sample `sample` of `other` (another rate) on this clock: the same sample at the same rate.
+    pub fn of(&self, other: &Clock, sample: i64) -> i64 {
+        if other.rate == self.rate { sample } else { self.samples(other.seconds(sample)) }
+    }
 }
 
 #[cfg(test)]

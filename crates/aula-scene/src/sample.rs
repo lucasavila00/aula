@@ -248,6 +248,58 @@ fn geometry_words(scene: &SceneView, seg: &SegmentRef) -> u32 {
     }
 }
 
+/// Appends the commands of `text` (after its clear) to `commands`, under the transform `m`. An
+/// outline of the scene of `text` (a path id that is not 0) is copied into `geometry` and drawn
+/// with id 0: a painter resolves an id in one scene only, and the geometry of a frame is its own.
+/// A picture command of `text` does not draw: a text scene has no picture.
+fn copy_frame(text: &OwnedFrame, m: Affine, commands: &mut Vec<u32>, geometry: &mut Vec<u32>) {
+    if text.commands.len() <= 4 || text.words.is_empty() {
+        return;
+    }
+    let geo_base = geometry.len() as u32;
+    geometry.extend_from_slice(&text.geometry);
+    let mut i = 4;
+    while i < text.commands.len() {
+        let op = text.commands[i];
+        let size = match op {
+            op::FILL => 13,
+            op::STROKE => 15,
+            op::PICTURE => 9,
+            _ => return,
+        };
+        if i + size > text.commands.len() {
+            return;
+        }
+        if op != op::PICTURE && f32::from_bits(text.commands[i + 12]) > 0.0 {
+            let (id, at) = (text.commands[i + 1], text.commands[i + 2]);
+            let (id, at) = if id == 0 {
+                (0, at + geo_base)
+            } else {
+                // The outline of the text scene at word `text_at` of its words.
+                let text_at = text.outlines[(id - 1) as usize];
+                let len = outline_len(&text.words, text_at) as usize;
+                let at = geometry.len() as u32;
+                geometry.extend_from_slice(&text.words[text_at as usize..text_at as usize + len]);
+                (0, at)
+            };
+            let t: Affine =
+                std::array::from_fn(|k| f64::from(f32::from_bits(text.commands[i + 3 + k])));
+            commands.extend([op, id, at]);
+            push_transform(commands, mul(m, t));
+            commands.extend_from_slice(&text.commands[i + 9..i + size]);
+        }
+        i += size;
+    }
+}
+
+/// The frame `frame` of a text scene ([`Sampler::owned_text_frame`]) as draw commands to paint
+/// over another frame: its commands with no clear, each outline in its own geometry (path id 0).
+pub fn overlay(frame: &OwnedFrame) -> (Vec<u32>, Vec<u32>) {
+    let (mut commands, mut geometry) = (Vec::new(), Vec::new());
+    copy_frame(frame, IDENTITY, &mut commands, &mut geometry);
+    (commands, geometry)
+}
+
 impl Sampler {
     /// The sampler of the scene buffer `bytes`, or why it is not a scene of this build. It sizes
     /// its buffers for the frame with the most commands and outlines between keys.
@@ -437,49 +489,9 @@ impl Sampler {
     }
 
     /// Appends the commands of `text` (after its clear) to this frame's commands, under the
-    /// transform `m`. An outline of the text scene (a path id that is not 0) is copied into
-    /// this frame's geometry and drawn with id 0: a painter resolves an id in one scene only,
-    /// and the geometry of the frame is its own. A picture command of the text scene does not
-    /// draw: a text scene has no picture.
+    /// transform `m` ([`copy_frame`]).
     fn append_text(&mut self, text: &OwnedFrame, m: Affine) {
-        if text.commands.len() <= 4 || text.words.is_empty() {
-            return;
-        }
-        let geo_base = self.geometry.len() as u32;
-        self.geometry.extend_from_slice(&text.geometry);
-        let mut i = 4;
-        while i < text.commands.len() {
-            let op = text.commands[i];
-            let size = match op {
-                op::FILL => 13,
-                op::STROKE => 15,
-                op::PICTURE => 9,
-                _ => return,
-            };
-            if i + size > text.commands.len() {
-                return;
-            }
-            if op != op::PICTURE && f32::from_bits(text.commands[i + 12]) > 0.0 {
-                let (id, at) = (text.commands[i + 1], text.commands[i + 2]);
-                let (id, at) = if id == 0 {
-                    (0, at + geo_base)
-                } else {
-                    // The outline of the text scene at word `text_at` of its words.
-                    let text_at = text.outlines[(id - 1) as usize];
-                    let len = outline_len(&text.words, text_at) as usize;
-                    let at = self.geometry.len() as u32;
-                    self.geometry
-                        .extend_from_slice(&text.words[text_at as usize..text_at as usize + len]);
-                    (0, at)
-                };
-                let t: Affine =
-                    std::array::from_fn(|k| f64::from(f32::from_bits(text.commands[i + 3 + k])));
-                self.commands.extend([op, id, at]);
-                push_transform(&mut self.commands, mul(m, t));
-                self.commands.extend_from_slice(&text.commands[i + 9..i + size]);
-            }
-            i += size;
-        }
+        copy_frame(text, m, &mut self.commands, &mut self.geometry);
     }
 
     /// The commands of output frame `k`, with the chrome when `chrome`.

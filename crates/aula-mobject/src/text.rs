@@ -25,7 +25,7 @@ use crate::path::{Path, Subpath, straight};
 
 /// Frame units per em, per point of font size. Manim's `T("H", 21)` is 0.2057 units
 /// tall; Nunito Sans caps are 705/1000 em.
-pub(crate) const EM_PER_SIZE: f64 = 0.2057 / 21.0 / 0.705;
+pub const EM_PER_SIZE: f64 = 0.2057 / 21.0 / 0.705;
 
 /// The characters of `content` that neither the face nor the fallback face of `chosen`
 /// draws: they would show as a missing-glyph box. Whitespace and control characters are not
@@ -64,7 +64,7 @@ pub(crate) fn glyph_style(color: Color) -> Style {
 /// `origin` on the baseline: for each glyph that is not whitespace, the byte index of its
 /// character in `line` and its outline.
 pub(crate) fn shape_line(chosen: Chosen, line: &str, em: f64, origin: P) -> Vec<(usize, Path)> {
-    shape_run(chosen, line, em, origin).0
+    shape_run(chosen, line, em, origin, true).0
 }
 
 /// A combining mark: it is drawn with the character before it.
@@ -105,13 +105,15 @@ fn pieces<'f>(
 }
 
 /// [`shape_line`] with the slant of `chosen` (the tangent of the shear of a faux italic about
-/// the baseline), and the advance of the pen. Each face is scaled by its own units per em; a
-/// piece in the fallback face is scaled to the x-height of the face.
+/// the baseline), and the advance of the pen; with no glyphs when not `outlines`. Each face is
+/// scaled by its own units per em; a piece in the fallback face is scaled to the x-height of the
+/// face.
 pub(crate) fn shape_run(
     chosen: Chosen,
     line: &str,
     em: f64,
     origin: P,
+    outlines: bool,
 ) -> (Vec<(usize, Path)>, f64) {
     let (face, fallback, slant) = (chosen.face(), chosen.fallback(), chosen.slant());
     let scale = em / face.units_per_em() as f64;
@@ -134,7 +136,7 @@ pub(crate) fn shape_run(
         for (info, pos) in shaped.glyph_infos().iter().zip(shaped.glyph_positions()) {
             let at = info.cluster as usize;
             let character = piece[at..].chars().next().unwrap_or(' ');
-            if !character.is_whitespace() {
+            if outlines && !character.is_whitespace() {
                 let mut outline = Outline {
                     scale,
                     slant,
@@ -243,7 +245,7 @@ pub struct ShapedText {
 pub fn shape_text(content: &str, face: &FaceStyle) -> Result<ShapedText, FontError> {
     let chosen = face.choose()?;
     let line = content.replace('\n', " ");
-    let (shaped, width) = shape_run(chosen, &line, 1.0, [0.0, 0.0]);
+    let (shaped, width) = shape_run(chosen, &line, 1.0, [0.0, 0.0], true);
     let mut missing = Vec::new();
     note_lacking(chosen, &line, &mut missing);
     let (mut height, mut depth) = (0.0f64, 0.0f64);
@@ -269,12 +271,10 @@ pub fn shape_text(content: &str, face: &FaceStyle) -> Result<ShapedText, FontErr
     Ok(ShapedText { glyphs, width, height, depth, missing })
 }
 
-/// The ascender and the descender (below the baseline, positive) of the face that `face` asks
-/// the resolver for, in ems: the content box of a line of CSS text.
-pub fn line_metrics(face: &FaceStyle) -> Result<(f64, f64), FontError> {
-    let font = face.choose()?.face();
-    let em = f64::from(font.units_per_em());
-    Ok((f64::from(font.ascender()) / em, -f64::from(font.descender()) / em))
+/// The advance of one line of `content` in the face that `face` asks the resolver for, in ems:
+/// the width of [`shape_text`], with no outlines.
+pub fn text_width(content: &str, face: &FaceStyle) -> Result<f64, FontError> {
+    Ok(shape_run(face.choose()?, &content.replace('\n', " "), 1.0, [0.0, 0.0], false).1)
 }
 
 /// The byte ranges of `content` that a Manim `t2c` key selects: each occurrence of the key,
@@ -439,7 +439,7 @@ pub fn text_styled(
             let run = &line[run_start..end];
             let chosen = choose(font, o.role, weight, slant)?;
             note_lacking(chosen, run, &mut missing);
-            let (shaped, advance) = shape_run(chosen, run, em, [pen, baseline]);
+            let (shaped, advance) = shape_run(chosen, run, em, [pen, baseline], true);
             for (at, path) in shaped {
                 let at = start + run_start + at;
                 let mob = Mob::new(Kind::Shape, path, glyph_style(keyed(&colours, at, color)));
