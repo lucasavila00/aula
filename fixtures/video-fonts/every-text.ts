@@ -11,11 +11,11 @@ export function everyKind() {
     text: m.Text("Café — “quoted” 3 × 4°…", { fontSize: 28 }),
     styled: m.Text("bold and italic", { fontSize: 28, t2w: { bold: m.BOLD }, t2s: { italic: m.ITALIC } }),
     markup: m.MarkupText("a <b>bold</b> and <i>slanted</i> word", { fontSize: 28 }),
-    paragraph: m.Paragraph("two lines", "of a paragraph", { fontSize: 24 }),
+    paragraph: m.Paragraph("two lines", "of a paragraph", { fontSize: 28 }),
     integer: m.Integer(42, { fontSize: 36 }),
     decimal: m.DecimalNumber(1.25, { numDecimalPlaces: 2, fontSize: 36 }),
     monoNumber: m.DecimalNumber(7, { numDecimalPlaces: 0, fontSize: 36, role: "mono" }),
-    code: m.Code({ codeString: "const café = 1; // ok", language: "ts" }),
+    code: m.Code({ codeString: "const café = 1; // ok", language: "ts", paragraphConfig: { fontSize: 28 } }),
     table: m.Table(
       [
         ["1", "2"],
@@ -28,7 +28,14 @@ export function everyKind() {
     mathText: m.MathTex("\\text{area} = \\pi r^2"),
     title: m.Title("A title"),
     list: m.BulletedList("one point", "another point"),
-    barChart: m.BarChart([1, 2], { barNames: ["left", "right"], yRange: [0, 2, 1] }),
+    barChart: m.BarChart([1, 2], {
+      barNames: ["left", "right"],
+      yRange: [0, 2, 1],
+      xLength: 3,
+      yLength: 2.4,
+      xAxisConfig: { fontSize: 28 },
+      yAxisConfig: { fontSize: 28 },
+    }),
     axisLabel: axes.getXAxisLabel("\\text{time}"),
     braceText: m.BraceText(square, "a side"),
     variable: m.Variable(3, "\\text{price}"),
@@ -42,35 +49,40 @@ export default AulaChapter({
   camera: "off",
   timeline: () => {
     const kinds = everyKind();
-    const { text, styled, markup, paragraph: lines, integer, decimal, monoNumber, code, table, numberLine } = kinds;
+    const { text, styled, markup, paragraph: lines, integer, decimal, monoNumber, title } = kinds;
     const top = m
       .VGroup(text, styled, markup, lines, m.VGroup(integer, decimal, monoNumber).arrange(m.RIGHT, { buff: 0.6 }))
       .arrange(m.DOWN, { buff: 0.25 })
+      .moveTo([0, 0.3]);
+
+    const { code, table, numberLine } = kinds;
+    const blocks = m.VGroup(code, table, numberLine).arrange(m.DOWN, { buff: 0.35 }).moveTo([0, 0.4]);
+
+    const { tex, mathText, list, axisLabel, braceText, variable, barChart } = kinds;
+    const formulas = m
+      .VGroup(tex, mathText, list, m.VGroup(braceText, variable, axisLabel).arrange(m.RIGHT, { buff: 0.6 }))
+      .arrange(m.DOWN, { buff: 0.3 })
       .scale(0.8)
-      .moveTo([-3.4, 1.3]);
-    code.scale(0.6).moveTo([3.4, 2.6]);
-    table.scale(0.45).moveTo([3.4, 1.4]);
-    numberLine.scale(0.7).moveTo([-3.4, -0.9]);
-    const { tex, mathText, title, list, barChart, axisLabel, braceText, variable } = kinds;
-    const right = m
-      .VGroup(tex, mathText, list, m.VGroup(braceText, variable).arrange(m.RIGHT, { buff: 0.5 }), axisLabel)
-      .arrange(m.DOWN, { buff: 0.25 })
-      .scale(0.55)
-      .moveTo([3.2, -0.7]);
-    barChart.scale(0.55).moveTo([-0.4, -1.7]);
+      .moveTo([-2.6, 0.3]);
+    barChart.moveTo([4.4, 0.3]);
+    const charts = m.VGroup(formulas, barChart);
 
     return [
       paragraph(),
       say`Every text of the page uses the family of the project.`,
-      show`a title, text lines and numbers fade in on the left``25%`((s) => {
+      show`a title, text lines and numbers fade in``25%`((s) => {
         s.play(m.FadeIn(title), m.FadeIn(top));
+        s.play(m.ChangeDecimalToValue(decimal, 2.5));
       }),
 
       paragraph(),
-      say`The code, the table, the formulas and the charts use it too.`,
-      show`code, a table, formulas, a list and charts fade in``50%`((s) => {
-        s.play(m.FadeIn(code), m.FadeIn(table), m.FadeIn(numberLine), m.FadeIn(right), m.FadeIn(barChart));
-        s.play(m.ChangeDecimalToValue(decimal, 2.5));
+      say`The code and the table use it too.`,
+      show`the text lines give way to code, a table and a number line``10%`((s) => {
+        s.play(m.FadeOut(top), m.FadeIn(blocks));
+      }),
+      say`So do the formulas and the charts.`,
+      show`they give way to formulas, a list, a brace and a bar chart``10%`((s) => {
+        s.play(m.FadeOut(blocks), m.FadeIn(charts));
       }),
     ];
   },

@@ -90,7 +90,7 @@ test('method({ rules }): "off" removes a rule, "warn"/"error" set the severity, 
   expect(fast.options).toEqual({ maxWordsAMinute: 165 });
   // A rule with no setting keeps its object, its severity and its options.
   expect(ruleOf(ruleSet, "layout-tiny")).toBe(rules.find((rule) => rule.id === "layout-tiny"));
-  expect(ruleOf(ruleSet, "layout-tiny").options).toEqual({ minFontSize: 14 });
+  expect(ruleOf(ruleSet, "layout-tiny").options).toEqual({ minFontSize: 28 });
 });
 
 test("method({ rules }) throws for a wrong id (naming the nearest), severity or option", () => {

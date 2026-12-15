@@ -20,7 +20,7 @@ export default AulaChapter({
     const Y = -0.6;
     const grid = frameGrid(-6, STEP, 21, Y);
     const x = grid.x;
-    const framesName = label("frames", GREY, 20).nextTo(grid.base, m.DOWN, { buff: 0.2 }).alignTo(grid.base, m.LEFT);
+    const framesName = label("frames", GREY).nextTo(grid.base, m.DOWN, { buff: 0.2 }).alignTo(grid.base, m.LEFT);
 
     // The narration strip and its word ticks, which fall between frame ticks.
     const STRIP_Y = 0.35;
@@ -38,7 +38,7 @@ export default AulaChapter({
     const stripRight = stripPart(x(SPLIT), 6 + (OFF[1] ?? 0));
     /** The strip as one piece, until the chapters split it. */
     const strip = stripPart(-6, 6);
-    const stripName = label("narration", AUDIO, 20).nextTo(strip, m.UP, { buff: 0.15 }).alignTo(strip, m.LEFT);
+    const stripName = label("narration", AUDIO).nextTo(strip, m.UP, { buff: 0.15 }).alignTo(strip, m.LEFT);
     /** Each word: its frame tick and its offset from it, in steps (under one half, so the tick is the nearest). */
     const WORDS: [number, number][] = [
       [1, 0.3],
@@ -64,9 +64,7 @@ export default AulaChapter({
     /** The first chapter's last tick: its end, after its tick at SPLIT goes with the second chapter. */
     const leftEnd = m.Line([x(SPLIT), Y], [x(SPLIT), Y + 0.3]).setStroke(GREY, { width: 2.5 });
     /** The "0" beside the first tick of each chapter (the second one after it drops). */
-    const zeros = [x(0), x(SPLIT)].map((at, k) =>
-      label("0", GREY, 20).moveTo([at + 0.15, Y + 0.5 - (k === 1 ? DROP : 0)]),
-    );
+    const zeros = [x(0), x(SPLIT)].map((at, k) => label("0", GREY).moveTo([at + 0.15, Y + 0.5 - (k === 1 ? DROP : 0)]));
     /** The end of each chapter's narration, a little off its frame tick (the second one after it drops). */
     const ends = [x(SPLIT), x(20)].map((at, k) =>
       m

@@ -15,7 +15,7 @@ Classes keep their Manim names. Snake_case names become camelCase.
 
 ```ts
 const circle = m.Circle({ radius: 1 }).setFill(m.YELLOW, { opacity: 0.5 });
-const label = m.Text("cash", { fontSize: 24, color: m.WHITE }).nextTo(circle, m.UP, { buff: 0.1 });
+const label = m.Text("cash", { fontSize: 28, color: m.WHITE }).nextTo(circle, m.UP, { buff: 0.1 });
 const arrow = m.Arrow([-2, 0], [2, 0], { buff: 0 });
 const group = m.VGroup(circle, label).toEdge(m.LEFT, { buff: m.MED_LARGE_BUFF });
 const animations = [m.FadeIn(group, { shift: m.UP }), m.GrowArrow(arrow)];

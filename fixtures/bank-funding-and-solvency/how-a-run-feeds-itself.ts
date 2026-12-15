@@ -51,8 +51,8 @@ const tie = (sheet: kit.BalanceSheet, key: string, who: m.Mobject) => {
 
 const rivalsBoxes = () =>
   m.VGroup(
-    kit.actor("Deutsche Bank", kit.VIOLET, 2.4, 18).moveTo([4.6, 0.7]),
-    kit.actor("SocGen", kit.VIOLET, 2.4, 18).moveTo([4.6, -0.05]),
+    kit.actor("Deutsche Bank", kit.VIOLET, 3.0, 28).moveTo([4.6, 0.7]),
+    kit.actor("SocGen", kit.VIOLET, 3.0, 28).moveTo([4.6, -0.05]),
   );
 
 const rivalPipes = (sheet: kit.BalanceSheet, boxes: m.Mobject[], width: number, pull: number) =>
@@ -108,12 +108,11 @@ export default AulaChapter({
       width: 2.2,
       gap: 0.4,
       headers: false,
-      labelSize: 22,
     });
     const [left, right] = [sheet.x("a"), sheet.x("l")];
     const w = sheet.colW() / 2;
     const cs = m
-      .Text("Credit Suisse", { fontSize: 22, color: kit.INK, weight: m.BOLD })
+      .Text("Credit Suisse", { fontSize: 28, color: kit.INK, weight: m.BOLD })
       .moveTo([left, sheet.top("a") + 0.4]);
     const gone: Keyed = [];
 
@@ -199,7 +198,7 @@ export default AulaChapter({
         (s) => {
           ropes = makeRopes(sheet);
           clients = m
-            .Text("wealthy clients", { fontSize: 19, color: kit.LIAB })
+            .Text("wealthy clients", { fontSize: 28, color: kit.LIAB })
             .moveTo([1.75, sheet.point("_d4", m.ORIGIN)[1] + 0.55]);
           s.play(
             people.map(([, f]) => m.FadeIn(f)),
@@ -280,7 +279,7 @@ export default AulaChapter({
       say`sell loans quickly, below their value.`,
       show`a loan block is pushed out to the market box; a smaller cash block comes back into the cash slice``25%`(
         (s) => {
-          market = kit.actor("market", kit.DIM, null, 19).moveTo([-6.1, -1.6]);
+          market = kit.actor("market", kit.DIM, null, 28).moveTo([-5.75, -1.6]);
           const liab3 = liab(["_r1", "_r2", "_d1", "_f1", "_f2"], []);
           const atMarket = m.add(market.getTop(), m.mul(m.UP, 0.15 + 5 * UNIT));
           sold = sheet.detach("_l2");
@@ -310,7 +309,7 @@ export default AulaChapter({
       ),
       say`That difference is a real loss, and`,
       show`the missing part of the loan block stays at the market as a red piece``25%`((s) => {
-        lossLabel = m.Text("loss", { fontSize: 19, color: kit.LOSS }).nextTo(red, m.UP, { buff: 0.1 });
+        lossLabel = m.Text("loss", { fontSize: 28, color: kit.LOSS }).nextTo(red, m.UP, { buff: 0.1 });
         s.play(m.FadeIn(lossLabel));
       }),
       say`it comes straight out of the cushion. A thinner cushion frightens more depositors, so`,
@@ -441,8 +440,8 @@ export default AulaChapter({
       say`For Credit Suisse, the host doubted that about fifty-four billion dollars of emergency liquidity could overcome the collapse in confidence.`,
       show`the Credit Suisse tag returns; the emergency pipe is tagged with the amount``25%`((s) => {
         const feedStart = feed.getStart();
-        amount = m.Text("$54 billion", { fontSize: 20, color: kit.VIOLET }).nextTo(feedStart, m.UP, { buff: 0.15 });
-        amount.shift([feedStart[0] - amount.left(), 0]);
+        amount = m.Text("$54 billion", { fontSize: 28, color: kit.VIOLET }).nextTo(feedStart, m.UP, { buff: 0.15 });
+        amount.shift([feedStart[0] + 0.4 - amount.left(), 0]);
         s.play(m.FadeIn(cs), m.FadeIn(amount));
       }),
 
@@ -500,7 +499,7 @@ export default AulaChapter({
       say`thirteen and a half percent.`,
       show`a 13.5% tag attaches beside the cushion``25%`((s) => {
         [eb, et] = sheet.span("equity");
-        ratio = m.Text("13.5%", { fontSize: 22, color: kit.EQUITY, weight: m.BOLD }).moveTo([right, et + 0.3]);
+        ratio = m.Text("13.5%", { fontSize: 28, color: kit.EQUITY, weight: m.BOLD }).moveTo([right, et + 0.3]);
         s.play(m.FadeIn(ratio));
       }),
       say`A ratio measures the cushion. It does not show`,

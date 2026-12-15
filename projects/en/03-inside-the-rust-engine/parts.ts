@@ -25,7 +25,7 @@ export const INK = kit.INK;
 export const BG = kit.BG;
 
 /** A label in the house font. */
-export const label = (text: string, color: m.Color = INK, size = 22): m.Mobject =>
+export const label = (text: string, color: m.Color = INK, size = 28): m.Mobject =>
   m.Text(text, { fontSize: size, color });
 
 /** An arrow in a colour. */
@@ -53,14 +53,14 @@ export function picture(center: m.Point, scale = 1): { group: m.Mobject; box: m.
 /** A node of the scene tree with no name: a small rounded box. */
 export const blankNode = (center: m.Point, width = 1.3): m.Mobject =>
   m
-    .RoundedRectangle({ width, height: 0.5, cornerRadius: 0.08 })
+    .RoundedRectangle({ width, height: 0.6, cornerRadius: 0.08 })
     .setStroke(GREY, { width: 2.5 })
     .setFill(FAINT, { opacity: 1 })
     .moveTo(center);
 
 /** A node of the scene tree: a small rounded box with its kind inside. */
 export function treeNode(kind: string, center: m.Point, width = 1.3): m.Mobject {
-  return m.VGroup(blankNode(center, width), label(kind, INK, 18).moveTo(center));
+  return m.VGroup(blankNode(center, width), label(kind, INK, 28).moveTo(center));
 }
 
 /** A grey line of the tree from the bottom of `parent` to the top of `child`. */
@@ -74,7 +74,7 @@ export function code(codeString: string, opts: { language?: string; size?: numbe
     ...(opts.language === undefined ? {} : { language: opts.language }),
     background: "rectangle",
     addLineNumbers: false,
-    paragraphConfig: { fontSize: opts.size ?? 20 },
+    paragraphConfig: { fontSize: opts.size ?? 28 },
   });
 }
 

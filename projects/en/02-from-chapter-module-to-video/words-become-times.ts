@@ -150,14 +150,14 @@ function lane(host: string, y: number): { frame: m.Mobject; name: m.Mobject; hos
     .moveTo([MODEL[0], y]);
   return {
     frame,
-    name: label("model", INK, 20).moveTo([MODEL[0], y]),
-    host: label(host, HOST, 20).nextTo(frame, m.LEFT, { buff: 0.2 }),
+    name: label("model").moveTo([MODEL[0], y]),
+    host: label(host, HOST).nextTo(frame, m.LEFT, { buff: 0.2 }),
   };
 }
 
 /** A grey block of one run of the narration: a body and a tab. */
 function folder(name: string, center: m.Point): { group: m.Mobject; frame: m.Mobject } {
-  const b = box(name, GREY, { width: 5.6, height: 2.2, fill: 0.14, size: 20 });
+  const b = box(name, GREY, { width: 5.6, height: 2.2, fill: 0.14 });
   b.group.moveTo(center);
   const tab = m
     .RoundedRectangle({ width: 1.3, height: 0.3, cornerRadius: 0.06 })
@@ -169,12 +169,7 @@ function folder(name: string, center: m.Point): { group: m.Mobject; frame: m.Mob
 
 /** The model call and the speak call of the narrator, as the CLI (packages/aula-narration/src/node.ts)
  * and the page's worker (packages/aula-narration/src/narrator.ts) make them, shortened. */
-const SPEAK_CALL = [
-  "const model = await aulaVoiceModel(",
-  "  await weights(),",
-  ");",
-  "return (words, text) => speakAulaVoice({ model, phonemize }, words, text);",
-].join("\n");
+const SPEAK_CALL = ["const model = await aulaVoiceModel(…);", "speakAulaVoice({ model, … }, words, text);"].join("\n");
 
 export default AulaChapter({
   id: "words-become-times",
@@ -185,15 +180,16 @@ export default AulaChapter({
   timeline: () => {
     const line = timeLine(LINE_X0, LINE_X1, LINE_Y);
     const cues = CUES.map((w, i) => cueBlock(PACKED[i] ?? 0, (PACKED[i] ?? 0) + w));
+    // The heading's name stands higher than its neighbours', so the three names do not meet.
     const names = ["title", "heading", "paragraph"].map((n, i) =>
-      label(n, INK, 17).moveTo([(PACKED[i] ?? 0) + (CUES[i] ?? 0) / 2, LINE_Y + 0.75]),
+      label(n).moveTo([(PACKED[i] ?? 0) + (CUES[i] ?? 0) / 2, LINE_Y + (i === 1 ? 1.2 : 0.75)]),
     );
-    const panel = code(SPEAK_CALL, 16);
-    const inferLines = m.VGroup(...panel.codeLines.submobjects.slice(0, 3));
+    const panel = code(SPEAK_CALL);
+    const inferLines = m.VGroup(...panel.codeLines.submobjects.slice(0, 1));
     const wave = waveform();
     const parts = [m.VGroup(...wave.words.slice(0, CUT)), m.VGroup(...wave.words.slice(CUT))];
     const ticks = wave.starts.map((x) => tick(x - WAVE_GAP / 2, LINE_Y, 0.4));
-    const frontEnd = box("front end", GREY, { width: 1.6, height: 0.7, fill: 0.16, size: 20 });
+    const frontEnd = box("front end", GREY, { width: 1.6, height: 0.7, fill: 0.16 });
     frontEnd.group.moveTo([5.0, ROW1]);
     const voice = box("model", GREY, { width: 1.6, height: 1.5, fill: 0.16 });
     voice.group.moveTo(MODEL);
@@ -250,7 +246,7 @@ export default AulaChapter({
         s.play(m.FadeIn(panel, { shift: m.DOWN }), ...names.map((n) => m.FadeOut(n)));
       }),
       say`The command line tool and the web app both run this pipeline, with the same model call.`,
-      show`the model call lines of the code panel are boxed in amber, and a blue box labelled web app slides in under the panel, with a copy of the same amber model call inside``35%`(
+      show`the model call line of the code panel is boxed in amber, and a blue box labelled web app slides in under the panel, with a copy of the same amber model call inside``35%`(
         (s) => {
           highlight = m.SurroundingRectangle(inferLines, { buff: 0.1 }).setStroke(CODE, { width: 3 });
           const call = inferLines.copy();
@@ -279,7 +275,7 @@ export default AulaChapter({
           s.play(m.FadeIn(frontEnd.group));
           s.play(spoken.animate.stretchToFitWidth(frontEnd.frame.width - 0.3).moveTo(frontEnd.frame.getCenter()));
           phonemes = strip(WORDS, STRIP_X0, ROW1);
-          phonemesName = label("phonemes", TEXT, 20).nextTo(phonemes, m.UP, { buff: 0.2 }).alignTo(phonemes, m.LEFT);
+          phonemesName = label("phonemes", TEXT).nextTo(phonemes, m.UP, { buff: 0.2 }).alignTo(phonemes, m.LEFT);
           s.play(m.ReplacementTransform(spoken, phonemes), m.FadeIn(phonemesName));
         },
       ),
@@ -293,7 +289,7 @@ export default AulaChapter({
         (s) => {
           cap = m.VGroup(
             m.Line([CAP_X, ROW1 + 0.5], [CAP_X, ROW2 - 0.45]).setStroke(INK, { width: 3 }),
-            label("max", INK, 22).moveTo([CAP_X, ROW1 + 0.75]),
+            label("max").moveTo([CAP_X, ROW1 + 0.75]),
           );
           s.play(m.Create(cap), m.FadeOut(frontEnd.group));
           const first = m.VGroup(...phonemes.submobjects.slice(0, CUT));

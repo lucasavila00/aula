@@ -16,7 +16,7 @@ export function houseArrow(start: m.Point, end: m.Point, color: m.Color, width: 
 }
 
 /** A labelled chip: an actor, a concept, a group of people. A node (arrows avoid it).
- * Usual values: size 20, fill 0.18 (fill opacity), pad 0.22. */
+ * Usual values: size 28, fill 0.18 (fill opacity), pad 0.22. */
 export function pill(text: string, color: m.Color, size: number, fill: number, pad: number): m.Mobject {
   const label = m.Text(text, { fontSize: size, color });
   const frame = m
@@ -39,7 +39,7 @@ export function card(width: number, height: number, color: m.Color, fill: number
     .setFill(color, { opacity: fill });
 }
 
-/** A card with centred INK text: a bank, an instrument. Usual values: 5.4 x 1.3, size 20.
+/** A card with centred INK text: a bank, an instrument. Usual values: 5.4 x 1.3, size 28.
  * The text shrinks to fit `width - 0.4`. */
 export function box(text: string, color: m.Color, width: number, height: number, size: number): m.Mobject {
   const frame = card(width, height, color, 0.08, 0.14);
@@ -62,7 +62,7 @@ export interface ChipOptions {
 const CHIP: ChipOptions = {
   width: 0.7,
   label: null,
-  size: 18.0,
+  size: 28.0,
   opacity: 0.5,
 };
 
@@ -104,7 +104,7 @@ const LADDER: LadderOptions = {
   width: 4.0,
   height: 0.75,
   buff: 0.08,
-  size: 21.0,
+  size: 28.0,
   labels: true,
 };
 

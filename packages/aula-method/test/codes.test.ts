@@ -14,9 +14,9 @@ const theme: m.ThemePart = {
     accent: "#FFFF00",
     docked: "#888888",
     headingSize: 52,
-    kickerSize: 20,
-    dockedSize: 24,
-    numberSize: 16,
+    kickerSize: 28,
+    dockedSize: 28,
+    numberSize: 28,
   },
 };
 

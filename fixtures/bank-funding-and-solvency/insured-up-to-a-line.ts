@@ -10,9 +10,9 @@ const NOTES = "fixtures/bank-funding-and-solvency/notes.md";
 // money above it is not (red). Then SVB: its uninsured depositors run, regulators
 // close it, and a one-off rescue covers every depositor of that one bank.
 
-const FLOOR = -1.65;
+const FLOOR = -1.2;
 const CAP = 250;
-const U = 0.0082;
+const U = 0.007;
 const UNIT = 0.06;
 
 const slot = (x: number, width: number) => kit.Slot(x, FLOOR, CAP, U, { width });
@@ -71,15 +71,15 @@ export default AulaChapter({
       say`covered American deposits up to`,
       show`an empty Bank A slot appears with its $250,000 cap line``25%`((s) => {
         slotA = slot(-2.6, 1.6);
-        aLabel = m.Text("Bank A", { fontSize: 19, color: kit.INK }).nextTo(slotA, m.DOWN, { buff: 0.12 });
+        aLabel = m.Text("Bank A", { fontSize: 28, color: kit.INK }).nextTo(slotA, m.DOWN, { buff: 0.12 });
         const capLabel = m
-          .Text("$250,000", { fontSize: 19, color: kit.EQUITY })
+          .Text("$250,000", { fontSize: 28, color: kit.EQUITY })
           .nextTo(slotA.capLine(), m.LEFT, { buff: 0.15 });
         s.play(m.Create(slotA), m.FadeIn(aLabel), m.FadeIn(capLabel));
       }),
       say`two hundred and fifty thousand dollars. The limit applied per depositor,`,
       show`a tall balance bar pours into a Bank A slot: below the cap line teal, above it red``25%`((s) => {
-        balance = kit.chip(450 * U, kit.LIAB, { width: 1 }).moveTo([-5.6, FLOOR + 225 * U]);
+        balance = kit.chip(450 * U, kit.LIAB, { width: 1 }).moveTo([-5.95, FLOOR + 225 * U]);
         s.play(m.FadeIn(balance));
         const filled = slotA.contents([[450, "new"]]);
         s.play(m.Transform(balance, filled));
@@ -87,16 +87,16 @@ export default AulaChapter({
       say`per insured bank, per`,
       show`a Bank B slot appears beside it with its own cap line at the same height``25%`((s) => {
         slotB = slot(0.9, 1.6);
-        bLabel = m.Text("Bank B", { fontSize: 19, color: kit.INK }).nextTo(slotB, m.DOWN, { buff: 0.12 });
+        bLabel = m.Text("Bank B", { fontSize: 28, color: kit.INK }).nextTo(slotB, m.DOWN, { buff: 0.12 });
         s.play(m.Create(slotB), m.FadeIn(bLabel));
       }),
       say`ownership category.`,
       show`in one quick motion, Bank A's slot divides into two side-by-side slots, each with its own full cap line``25%`(
         (s) => {
-          const [cat1, cat2] = [slot(-3.07, 0.78), slot(-2.13, 0.78)];
+          const [cat1, cat2] = [slot(-3.1, 0.7), slot(-1.9, 0.7)];
           const topY = FLOOR + CAP * U * 1.9 + 0.25;
-          c1Label = m.Text("cat. 1", { fontSize: 17, color: kit.DIM }).moveTo([-3.07, topY]);
-          c2Label = m.Text("cat. 2", { fontSize: 17, color: kit.DIM }).moveTo([-2.13, topY]);
+          c1Label = m.Text("cat. 1", { fontSize: 28, color: kit.DIM }).moveTo([-3.1, topY]);
+          c2Label = m.Text("cat. 2", { fontSize: 28, color: kit.DIM }).moveTo([-1.9, topY]);
           s.play(
             m.Transform(slotA, m.VGroup(cat1.mob(), cat2.mob())),
             m.Transform(balance, cat1.contents([[450, "new"]])),
@@ -121,7 +121,7 @@ export default AulaChapter({
         const slotC = slot(4.4, 1.6);
         fills = [slotB.contents([[550, "new"]]), slotC.contents([[600, "new"]])];
         // Above the red fill of the middle slot, so the label sits on the background.
-        const deps = m.Text("depositors", { fontSize: 19, color: kit.LIAB }).moveTo([0.9, 3.1]);
+        const deps = m.Text("depositors", { fontSize: 28, color: kit.LIAB }).moveTo([0.9, 3.1]);
         s.play(
           m.FadeOut(aLabel),
           m.FadeOut(bLabel),
@@ -145,7 +145,10 @@ export default AulaChapter({
       show`one large balance bar stands at the left, tagged "Host's bank", over one slot tagged $250,000``25%`((s) => {
         s.fadeAll();
         bar = kit.chip(5, kit.LIAB, { width: 0.9, opacity: 0.6 }).moveTo([-5.9, -0.4]);
-        tag = m.Text("Host's bank", { fontSize: 19, color: kit.LIAB }).nextTo(bar, m.UP, { buff: 0.15 });
+        tag = m
+          .Text("Host's bank", { fontSize: 28, color: kit.LIAB })
+          .nextTo(bar, m.UP, { buff: 0.15 })
+          .alignTo(bar, m.LEFT);
         const [gu, gcap] = [0.001, 250];
         xs = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => -4.3 + 1.1 * i);
         floors = [-1.7, 1.0];
@@ -153,7 +156,7 @@ export default AulaChapter({
         for (const sl of slots) {
           sl.capLine().setOpacity(0);
         }
-        cover = m.Text("$250,000", { fontSize: 20, color: kit.EQUITY, weight: m.BOLD }).nextTo(slots[0], m.RIGHT, {
+        cover = m.Text("$250,000", { fontSize: 28, color: kit.EQUITY, weight: m.BOLD }).nextTo(slots[0], m.RIGHT, {
           buff: 0.25,
         });
         s.play(m.FadeIn(bar), m.FadeIn(tag), m.Create(slots[0]), m.FadeIn(cover));
@@ -175,10 +178,8 @@ export default AulaChapter({
           s.play(
             slots.slice(1).map((sl) => m.Create(sl)),
             m.LaggedStart(...pieces.submobjects.map((p, i) => m.Transform(p, landed[i])), { lagRatio: 0.04 }),
-            m.Transform(
-              cover,
-              m.Text("$5 million", { fontSize: 20, color: kit.EQUITY, weight: m.BOLD }).moveTo([4.6, 2.35]),
-            ),
+            m.FadeOut(cover),
+            m.FadeIn(m.Text("$5 million", { fontSize: 28, color: kit.EQUITY, weight: m.BOLD }).moveTo([4.6, 2.35])),
             tag.animate.moveTo(tagSpot, { alignedEdge: m.LEFT }),
           );
         },
@@ -194,10 +195,7 @@ export default AulaChapter({
           })
           .setStroke(kit.DIM, { width: 1.5, opacity: 1 })
           .moveTo([(xs[0] + xs[9]) / 2, (floors[0] + floors[1] + 0.6) / 2]);
-        netLabel = m
-          .Text("network", { fontSize: 18, color: kit.DIM })
-          .nextTo(net, m.UP, { buff: 0.1 })
-          .alignTo(net, m.RIGHT);
+        netLabel = m.Text("network", { fontSize: 28, color: kit.DIM }).nextTo(net, m.UP, { buff: 0.1 });
         s.play(m.Create(net), m.FadeIn(netLabel));
       }),
 
@@ -249,7 +247,6 @@ export default AulaChapter({
               width: 2.2,
               gap: 0.4,
               headers: false,
-              labelSize: 22,
             },
           );
           [left, right] = [sheet.x("a"), sheet.x("l")];
@@ -259,7 +256,7 @@ export default AulaChapter({
             .setStroke(kit.FAINT, { width: 2, opacity: 1 })
             .moveTo([(left + right) / 2, -0.4]);
           svb = m
-            .Text("SVB", { fontSize: 22, color: kit.INK, weight: m.BOLD })
+            .Text("SVB", { fontSize: 28, color: kit.INK, weight: m.BOLD })
             .nextTo(frame, m.UP, { buff: 0.08 })
             .alignTo(frame, m.LEFT)
             .shift(m.mul(m.RIGHT, 0.2));
@@ -276,7 +273,7 @@ export default AulaChapter({
             return [key, f];
           });
           uninsured = m
-            .Text("uninsured", { fontSize: 19, color: kit.LOSS })
+            .Text("uninsured", { fontSize: 28, color: kit.LOSS })
             .nextTo(people[0][1], m.RIGHT, { buff: 0.2 });
           s.fadeAll();
           ties = people.map(([key, f]): [string, m.Mobject] => {
@@ -331,7 +328,7 @@ export default AulaChapter({
           .setStroke(kit.VIOLET, { width: 4, opacity: 1 })
           .setFill(kit.VIOLET, { opacity: 0.7 })
           .moveTo([(left + right) / 2, lidY]);
-        regulators = kit.actor("regulators", kit.VIOLET, null, 18).nextTo(lid, m.RIGHT, { buff: 0.15 });
+        regulators = kit.actor("regulators", kit.VIOLET, null, 28).nextTo(lid, m.RIGHT, { buff: 0.15 });
         s.play(m.FadeIn(regulators));
         s.play(m.GrowFromEdge(lid, m.RIGHT));
       }),
@@ -343,7 +340,7 @@ export default AulaChapter({
           m.Line(ax0, m.add(ax0, m.mul(m.RIGHT, 1.4))).setStroke(kit.DIM, { width: 2, opacity: 1 }),
           m.Line(ax0, m.add(ax0, m.mul(m.UP, 1.5))).setStroke(kit.DIM, { width: 2, opacity: 1 }),
         );
-        rates = m.Text("rates", { fontSize: 17, color: kit.LIAB }).nextTo(axes, m.DOWN, { buff: 0.12 });
+        rates = m.Text("rates", { fontSize: 28, color: kit.LIAB }).nextTo(axes, m.DOWN, { buff: 0.12 });
         const rate = m.ValueTracker(0.2);
         const tracked = rate;
         rateLine = m.alwaysRedraw(() =>
@@ -358,8 +355,8 @@ export default AulaChapter({
       say`failures by management and supervisors.`,
       show`the rate line retires; a violet management box inside the bank and a supervisors box outside it appear; nothing passes from either to the bank``25%`(
         (s) => {
-          mgmt = kit.actor("management", kit.VIOLET, null, 17).moveTo([left, frame.top() - 1]);
-          sups = kit.actor("supervisors", kit.VIOLET, null, 17).moveTo([4.6, 1.3]);
+          mgmt = kit.actor("management", kit.VIOLET, null, 28).moveTo([left, frame.top() - 1]);
+          sups = kit.actor("supervisors", kit.VIOLET, null, 28).moveTo([4.6, 1.3]);
           // The rate line has done its job: it leaves, so the two new boxes keep the labels on screen few.
           s.play(m.FadeOut(axes), m.FadeOut(rates), m.FadeOut(rateLine), m.FadeIn(mgmt), m.FadeIn(sups));
         },
@@ -403,7 +400,7 @@ export default AulaChapter({
       show`the barrier stops at the top of the deposits; the shareholders' cushion stays outside it, unchanged and unprotected``25%`(
         (s) => {
           // Above the equity slab, inside the SVB frame: beside it, the frame edge cut the word.
-          owners = m.Text("shareholders", { fontSize: 19, color: kit.EQUITY }).nextTo(sheet.block("equity"), m.UP, {
+          owners = m.Text("shareholders", { fontSize: 28, color: kit.EQUITY }).nextTo(sheet.block("equity"), m.UP, {
             buff: 0.15,
           });
           s.play(m.FadeIn(owners));
@@ -416,9 +413,9 @@ export default AulaChapter({
         const svbGroup = m.VGroup(sheet.mob(), frame, svb, barrier, capLine, owners);
         others = [2.6, 4.1, 5.6].map((x) => kit.Slot(x, -2.8, 250, 0.006, { width: 1 }));
         held = others.map((o, i) => o.contents([[[180, 200, 160][i], "new"]]));
-        const othersLabel = m.Text("other banks", { fontSize: 19, color: kit.INK }).moveTo([4.1, 0.35]);
+        const othersLabel = m.Text("other banks", { fontSize: 28, color: kit.INK }).moveTo([4.1, 0.35]);
         const cap3 = m
-          .Text("$250,000", { fontSize: 17, color: kit.EQUITY })
+          .Text("$250,000", { fontSize: 28, color: kit.EQUITY })
           .nextTo(others[0].capLine(), m.LEFT, { buff: 0.12 });
         s.play(svbGroup.animate.shift(m.mul(m.LEFT, 2.5)));
         s.play(

@@ -21,21 +21,15 @@ const MID_Y = -0.6;
 /** The height of the wall and of the two boxes. */
 const SIDE_H = 5.2;
 
-/** The Circle function of packages/aula-core/src/geometry.ts, without its style type, wrapped to fit one side. */
-const CIRCLE = [
-  "export function Circle(",
-  "  opts: { radius?: number } = {},",
-  "): CircleMobject {",
-  "  const { radius = 1, ...style } = opts;",
-  "  return styled(new CircleMobject(",
-  "    engine.circle(radius)),",
-  "    { color: RED, ...style });",
-  "}",
-].join("\n");
+/** The Circle function of packages/aula-core/src/geometry.ts, cut down to what the chapter says: its
+ * defaults and its engine call. */
+const CIRCLE = ["function Circle(opts) {", "  // radius 1, RED", "  engine.circle(radius);", "}"].join("\n");
+/** The line of the engine call in CIRCLE. */
+const CALL_LINE = 2;
 
 /** A small violet tag: a value that the engine gives back. */
 function handleTag(text: string): m.Mobject {
-  const words = label(text, INK, 18);
+  const words = label(text);
   const frame = m
     .RoundedRectangle({ width: words.width + 0.3, height: words.height + 0.2, cornerRadius: 0.06 })
     .setStroke(ENGINE, { width: 2.5 })
@@ -118,16 +112,15 @@ export default AulaChapter({
       say`The TypeScript layer gives the engine Manim's names and defaults.`,
       show`a short code panel appears in the TypeScript box: the m.Circle function and the engine.circle call inside it``25%`(
         (s) => {
-          panel = code(CIRCLE, 18);
-          if (panel.width > tsRight - tsLeft - 0.4) panel.scaleToFitWidth(tsRight - tsLeft - 0.4);
-          panel.moveTo([(tsLeft + tsRight) / 2, 0.25]);
+          panel = code(CIRCLE);
+          panel.moveTo([(tsLeft + tsRight) / 2, 0.3]);
           s.play(m.FadeOut(link), m.FadeIn(panel));
         },
       ),
       say`So m dot Circle fills in the radius and the colour, and calls the engine to make the circle.`,
       show`an arrow crosses the wall from the engine.circle line into the engine box, and a circle appears inside the engine box``25%`(
         (s) => {
-          const line = panel.codeLines.submobjects[5] ?? panel;
+          const line = panel.codeLines.submobjects[CALL_LINE] ?? panel;
           const y = line.getCenter()[1];
           circle = m
             .Circle({ radius: 0.6 })
@@ -157,19 +150,19 @@ export default AulaChapter({
       show`the code panel leaves; a teal say tile and an amber show tile cross the wall, each with a small grey file and line tag; the amber plug of the show tile stays in the TypeScript box``50%`(
         (s) => {
           s.play(...[panel, call, circle, handle, thread].map((x) => m.FadeOut(x)));
-          const column = timelineColumn(["say", "show"], { width: 1.6, top: [-4.4, 0.4] });
+          const column = timelineColumn(["say", "show"], { width: 1.2, top: [-4.4, 0.4] });
           const [sayTile, showTile] = column.tiles;
           if (sayTile === undefined || showTile === undefined) return;
           const sayGroup = m.VGroup(sayTile.body, ...(sayTile.words ? [sayTile.words] : []));
           showBody = showTile.body;
           // The move function stays on the TypeScript side, in its socket: only the tiles and their tags cross.
           kept = m.VGroup(...(showTile.socket ? [showTile.socket] : []), ...(showTile.plug ? [showTile.plug] : []));
-          const sayTag = tag("chapter.ts:12").nextTo(sayTile.body, m.RIGHT, { buff: 0.9 });
-          showTag = tag("chapter.ts:13").nextTo(showTile.body, m.RIGHT, { buff: 0.9 });
+          const sayTag = tag("chapter.ts:12").nextTo(sayTile.body, m.RIGHT, { buff: 0.7 });
+          showTag = tag("chapter.ts:13").nextTo(showTile.body, m.RIGHT, { buff: 0.7 });
           const crossing = m.VGroup(sayGroup, sayTag, showBody, showTag);
           tiles = crossing;
           s.play(m.FadeIn(crossing), m.FadeIn(kept));
-          s.play(crossing.animate.shift([7.0, 0]), kept.animate.shift([-0.5, 0]));
+          s.play(crossing.animate.shift([6.8, 0]), kept.animate.shift([-0.5, 0]));
         },
       ),
       say`So an engine error points at the item's line in the chapter.`,
@@ -189,16 +182,16 @@ export default AulaChapter({
           s.play(m.FadeOut(tiles), m.FadeOut(refusal));
           const cx = -2.2;
           const rows = [1, 2].map((n, i) => {
-            const y = 0.4 - i * 0.6;
+            const y = 0.4 - i * 0.7;
             const cell = m
-              .Rectangle({ width: 0.55, height: 0.6 })
+              .Rectangle({ width: 0.55, height: 0.7 })
               .setStroke(GREY, { width: 2 })
               .moveTo([cx - 1.2, y]);
             const slot = m
-              .Rectangle({ width: 2, height: 0.6 })
+              .Rectangle({ width: 2.2, height: 0.7 })
               .setStroke(GREY, { width: 2 })
-              .moveTo([cx + 0.075, y]);
-            const digit = label(String(n), INK, 22).moveTo(cell.getCenter());
+              .moveTo([cx + 0.175, y]);
+            const digit = label(String(n)).moveTo(cell.getCenter());
             return { cell, slot, digit };
           });
           const first = rows[0];
@@ -207,10 +200,12 @@ export default AulaChapter({
           slotRight = first.slot.right();
           table = m.VGroup(...rows.flatMap((r) => [r.cell, r.slot, r.digit]));
           blockFrame = m
-            .RoundedRectangle({ width: 1.8, height: 0.46, cornerRadius: 0.06 })
+            .RoundedRectangle({ width: 2.0, height: 0.6, cornerRadius: 0.06 })
             .setStroke(CODE, { width: 2.5 })
             .setFill(CODE, { opacity: 0.35 });
-          block = m.VGroup(blockFrame, label("updater", INK, 18)).moveTo([tsLeft + 1.3, -1.1]);
+          // The name sits a little high, clear of the bar that shows the function running.
+          const name = label("updater").moveTo(m.add(blockFrame.getCenter(), [0, 0.05]));
+          block = m.VGroup(blockFrame, name).moveTo([tsLeft + 1.3, -1.1]);
           // The parked move function becomes the updater block.
           s.play(m.FadeIn(table), m.ReplacementTransform(kept, block));
           s.play(block.animate.moveTo(first.slot.getCenter()));
@@ -230,7 +225,7 @@ export default AulaChapter({
             .Rectangle({ width: blockFrame.width - 0.2, height: 0.07 })
             .setStroke(CODE, { width: 0 })
             .setFill(CODE, { opacity: 1 })
-            .moveTo([blockFrame.getCenter()[0], blockFrame.bottom() + 0.08]);
+            .moveTo([blockFrame.getCenter()[0], blockFrame.bottom() + 0.07]);
           s.play(m.GrowFromEdge(run, m.LEFT));
           back = arrow([slotRight - 0.05, slotY - 0.14], [parked.left() - 0.1, slotY - 0.14], CODE);
           s.play(m.GrowArrow(back));

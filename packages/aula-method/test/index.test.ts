@@ -27,9 +27,9 @@ const theme: m.ThemePart = {
     accent: "#FFFF00",
     docked: "#888888",
     headingSize: 52,
-    kickerSize: 20,
-    dockedSize: 24,
-    numberSize: 16,
+    kickerSize: 28,
+    dockedSize: 28,
+    numberSize: 28,
   },
 };
 
@@ -134,9 +134,9 @@ const onScreen = (move: (s: m.Scene) => void) =>
 test("a text on screen may have more than three words", () => {
   const texts = onScreen((s) => {
     s.play(
-      m.FadeIn(m.Text("area 4", { fontSize: 24 }).moveTo([-4, 2])),
-      m.FadeIn(m.Text("one big square of four", { fontSize: 24 }).moveTo([-4, 0])),
-      m.FadeIn(m.Code({ codeString: "const side = two * one;" }).moveTo([3, 2])),
+      m.FadeIn(m.Text("area 4", { fontSize: 28 }).moveTo([-4, 2])),
+      m.FadeIn(m.Text("one big square of four", { fontSize: 28 }).moveTo([-4, 0])),
+      m.FadeIn(m.Code({ codeString: "const side = two * one;", paragraphConfig: { fontSize: 28 } }).moveTo([3, 2])),
       m.FadeIn(m.MathTex("a = s \\cdot s \\text{ for every square}").moveTo([3, -2])),
     );
   });
