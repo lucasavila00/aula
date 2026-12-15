@@ -18,6 +18,8 @@ export const COMPONENT_INPUTS = [
   ".cargo/config.toml",
   "packages/aula-engine/scripts/engine-build.ts",
   "packages/aula-engine/scripts/components.ts",
+  "packages/aula-engine/scripts/rust-licenses.ts",
+  "packages/aula-engine/licenses/**",
   "pnpm-lock.yaml",
 ] as const;
 

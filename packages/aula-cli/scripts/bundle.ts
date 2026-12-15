@@ -74,6 +74,8 @@ const LICENSES: Record<string, string> = {
   "fonts-OFL-NunitoSans.txt": "crates/aula-mobject/fonts/OFL.txt",
   "fonts-OFL-JetBrainsMono.txt": "crates/aula-mobject/fonts/OFL-JetBrainsMono.txt",
   "fonts-OFL-NotoSans.txt": "crates/aula-mobject/fonts/OFL-NotoSans.txt",
+  // The Rust crates of the engine and renderer wasm (packages/aula-engine/scripts/rust-licenses.ts).
+  "rust-crates-LICENSES.txt": "packages/aula-engine/src/generated/rust-crates-LICENSES.txt",
 };
 for (const [name, from] of Object.entries(LICENSES)) {
   cpSync(join(ROOT, from), join(DIST, "licenses", name));

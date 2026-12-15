@@ -218,7 +218,8 @@ function buildFolder(): Plugin {
 /** The notices of the third-party code and data in the wasm and data files that the page copies
  * (#1603), next to `third-party-licenses.md` (the packages that the build inlines), in
  * `third-party-licenses/`: the engine component (Skia PathOps, eSpeak NG and its data, the fonts),
- * the G2P data (misaki, spaCy) and the Phonon runtime's own third-party code. The same sources and
+ * the G2P data (misaki, spaCy), the Rust crates of the wasm and the Phonon runtime's own
+ * third-party code. The same sources and
  * names as `dist/licenses/` of the npm packages. */
 function thirdPartyNotices(): Plugin {
   const notices: Record<string, string> = {
@@ -232,6 +233,8 @@ function thirdPartyNotices(): Plugin {
     "fonts-OFL-JetBrainsMono.txt": here("../../crates/aula-mobject/fonts/OFL-JetBrainsMono.txt"),
     "fonts-OFL-NotoSans.txt": here("../../crates/aula-mobject/fonts/OFL-NotoSans.txt"),
     "phonon-tts-THIRD_PARTY_LICENSES.md": here("node_modules/phonon-tts/THIRD_PARTY_LICENSES.md"),
+    // The Rust crates of the engine and renderer wasm (aula-engine/scripts/rust-licenses.ts).
+    "rust-crates-LICENSES.txt": here("../aula-engine/src/generated/rust-crates-LICENSES.txt"),
   };
   return {
     name: "aula-third-party-notices",
