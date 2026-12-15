@@ -53,9 +53,7 @@
     },
     "packages/aula": {
       // Public shim entries (the JS bundle and the type rollup both read them), and the build scripts.
-      "entry": ["src/*.ts", "scripts/*.ts"],
-      // Listed for the published package: the Rolldown bundle keeps mathjax external.
-      "ignoreDependencies": ["mathjax-full"]
+      "entry": ["src/*.ts", "scripts/*.ts"]
     },
     "packages/aula-engine": {
       // The generated engine component imports it for the WIT interface `aula:engine/host`. The

@@ -9,10 +9,10 @@
 //   tarballs, not the sources (example-kit imports `rules` from `@beff/aula-method`).
 // It needs no network: the tarballs are unpacked into a temporary node_modules.
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempDisposableSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempDisposableSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -35,8 +35,8 @@ if (process.env.METHOD_TGZ == null) {
   execFileSync("pnpm", ["pack", "--out", methodTgz], { cwd: METHOD, stdio: ["ignore", "ignore", "inherit"] });
 }
 
-// A user project: the packed @beff/aula and @beff/aula-method and @beff/aula's one dependency
-// in node_modules, the example kits next to it.
+// A user project: the packed @beff/aula and @beff/aula-method in node_modules, the example kits
+// next to it.
 const app = join(temp, "app");
 const modules = join(app, "node_modules");
 mkdirSync(join(modules, "@beff"), { recursive: true });
@@ -46,10 +46,6 @@ const methodFolder = join(temp, "method");
 mkdirSync(methodFolder, { recursive: true });
 execFileSync("tar", ["-xzf", methodTgz, "-C", methodFolder]);
 cpSync(join(methodFolder, "package"), join(modules, "@beff/aula-method"), { recursive: true });
-const mathjax = realpathSync(
-  dirname(createRequire(join(ROOT, "packages/aula-engine/package.json")).resolve("mathjax-full/package.json")),
-);
-symlinkSync(mathjax, join(modules, "mathjax-full"));
 const noModules = (from: string): boolean => !from.includes("node_modules");
 cpSync(join(ROOT, "fixtures/kit-logo"), join(app, "kit-logo"), { recursive: true, filter: noModules });
 cpSync(join(ROOT, "examples/example-kit"), join(app, "example-kit"), { recursive: true, filter: noModules });

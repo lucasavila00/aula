@@ -45,8 +45,5 @@
     "typescript": "5.9.3",
     "dts-bundle-generator": "^9.5.1",
     "aula-engine": "workspace:*"
-  },
-  "dependencies": {
-    "mathjax-full": "3.2.2"
   }
 }
