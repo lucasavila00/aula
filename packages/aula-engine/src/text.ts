@@ -17,11 +17,11 @@ import type {
 // The engine's margins of a speech (`engine.constants()`), as values here, so a voice paces its
 // speech without the engine. `constants.test.ts` checks that they are the engine's.
 /** Seconds of a voice's audio that each sentence of a speech keeps before its first sound (the
- * first 10 ms frame above -40 dBFS), so a soft onset is not cut (#1075). Silence fills it where
+ * first 10 ms frame above -40 dBFS), so a soft onset is not cut. Silence fills it where
  * the audio is shorter. */
 export const LEAD_MARGIN = 0.15;
 /** Seconds of a voice's audio that each sentence of a speech keeps after its last sound, so the
- * decay of the last sound is not cut (#1075). */
+ * decay of the last sound is not cut. */
 export const TRAIL_MARGIN = 0.2;
 
 /** `# <title>` and each chapter's Markdown, with the chapter line of each heading and paragraph:
@@ -39,7 +39,7 @@ export function scriptMarkdown(title: string, texts: readonly ChapterText[]): st
  * `sentencePause`. The CLI and the browser make the script with this call. A `pronounce` word of
  * the title whose reading the narrator cannot read throws that error: no title part is spoken as
  * written or dropped. */
-/** Sets the language of the narration in the engine (#1429): the text rules that read a `say`
+/** Sets the language of the narration in the engine: the text rules that read a `say`
  * (the lexicon of its language, the plain text of a text voice, the word count of a sentence,
  * the estimate's rate) follow it. `narrationScript` and `estimateNarration` set it from their
  * project; the chapter runs of `run.ts` set it from theirs. */
@@ -116,7 +116,7 @@ export function videoPace(chapters: readonly Pace[]): Pace {
 }
 
 /** The narration of a chapter estimated from its script cues, at the rate of `language`:
- * characters a second of that language's aula-voice. */
+ * characters a second of that language's aula voice. */
 export function estimateNarration(cues: readonly ScriptCue[], language: NarrationLanguage): Narration {
   setNarrationLanguage(language);
   return engine.estimateNarration([...cues]);

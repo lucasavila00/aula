@@ -233,19 +233,19 @@ export class SceneSampler implements Disposable {
   }
 
   /** The commands of output frame `k` (60 a second), with the camera at output frame `camera`:
-   * `k` at 1×, `k / speed` in the player at a speed (#1247), so the camera keeps its 1× pace. */
+   * `k` at 1×, `k / speed` in the player at a speed, so the camera keeps its 1× pace. */
   frame(k: number, camera: number): FrameCommands {
     return this.#sample(k, camera, false);
   }
 
   /** Like `frame`, without the chrome (the card and the docked heading): the stills of an
-   * article (#1284) are the picture of a paragraph alone, so the web app paints them with
-   * this. The player keeps `frame`. The notice of a video with one shows (#1344). */
+   * article are the picture of a paragraph alone, so the web app paints them with
+   * this. The player keeps `frame`. The notice of a video with one shows. */
   frameWithoutChrome(k: number, camera: number): FrameCommands {
     return this.#sample(k, camera, true);
   }
 
-  /** A slide (#1262, #1311): like `frame` (with the chrome when `chrome`) scaled into the
+  /** A slide: like `frame` (with the chrome when `chrome`) scaled into the
    * frame's top part, a solid band across its bottom third, and frame 0 of the text scene
    * `text` in the band — the paragraph text with no shadow in the same frame, at the camera
    * taken farther from rest for the text ([`TEXT_DEPTH`] of the sampler: parallax). The text

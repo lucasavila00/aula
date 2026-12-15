@@ -55,7 +55,7 @@ const CORE: Readonly<Record<string, URL>> = {
   "aula.core8.wasm": new URL("./generated/aula.core8.wasm", import.meta.url),
 };
 
-/** The G2P's data files (#600): the prebuilt tables of crates/aula-voice-g2p, copied into
+/** The G2P's data files: the prebuilt tables of crates/aula-voice-g2p, copied into
  * `generated/` by `scripts/engine-build.ts`. Each URL is written out, so that a bundler
  * finds the file, as with the core wasm files. */
 const G2PDATA: Readonly<Record<string, URL>> = {
@@ -133,7 +133,7 @@ async function compileCoreModules(): Promise<Readonly<Record<string, unknown>>> 
 
 /** Compiles the core modules of the engine with no load (one time), and gives them as
  * `engineModules()` does: the page of the player compiles them for its pool workers, and does not
- * load the engine itself (#939). */
+ * load the engine itself. */
 export function compileEngineModules(): Promise<Readonly<Record<string, unknown>>> {
   compiling ??= compileCoreModules();
   return compiling;
@@ -199,8 +199,8 @@ export function loadEngine(): Promise<void> {
 
 /** The bytes of the wasm memories of the engine component now, all core instances together. A
  * wasm memory does not get smaller, so after a call this is the peak of that call and of the
- * calls before it. 0 before `loadEngine()`. For the stress bench (packages/dev-scripts/stress.ts):
- * it is not a part of `@beff/aula`. */
+ * calls before it. 0 before `loadEngine()`. For aula's own stress bench: it is not a part of
+ * `@beff/aula`. */
 export function engineMemoryBytes(): number {
   let sum = 0;
   for (const memory of memories) sum += memory.buffer.byteLength;
@@ -274,7 +274,7 @@ async function loadG2pIntoEngine(): Promise<void> {
 
 /** Downloads the G2P's data and gives it to the engine, on the first call only: every call
  * gives the same promise. Call it after `loadEngine()` where words are read (the narrator,
- * the checks): the data is not compiled into the engine any more (#600), so the engine's G2P
+ * the checks): the data is not compiled into the engine any more, so the engine's G2P
  * functions fail without it. */
 export function initG2p(): Promise<void> {
   data ??= loadG2pIntoEngine();

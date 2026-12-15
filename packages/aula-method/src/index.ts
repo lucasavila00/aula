@@ -1,7 +1,7 @@
 /** The aula method in code: ``paragraph`mechanism`({ sources })``, the paragraph item of the
  * method, `method(config?)`, the theme of the method, and `rules`, the rules of the method
  * for `aula check` (RULES.md tags each rule that a program checks with its code). A root gives
- * it as `export default method()` in its `theme.ts` (#1433); the core never imports this package. */
+ * it as `export default method()` in its `theme.ts`. */
 import { paragraph as coreParagraph, tagText, type TimelineItem } from "@beff/aula";
 
 export { rules } from "./rules/index.ts";
@@ -19,7 +19,7 @@ export {
   pictureTooLarge,
   sharedObjectPlay,
 } from "./rules/layout.ts";
-export { fastChapter, heldPictureSpeech, longParagraph, narrationWaits, slowMove } from "./rules/clock.ts";
+export { fastChapter, heldPictureSpeech, longParagraph, narrationWaits, slowMove, textBrief } from "./rules/clock.ts";
 export { methodMissingSource, methodNoMechanism } from "./rules/method.ts";
 export { musicSameBed, musicSameSeed } from "./rules/series.ts";
 export { embedNoSentence, heldPictureSays, noMetaphor, paragraphNoMove, sparsePictures } from "./rules/story.ts";

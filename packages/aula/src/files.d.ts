@@ -1,7 +1,6 @@
-// The modules of the files that a video or a kit imports (#1127): `import logo from
+// The modules of the files that a video or a kit imports: `import logo from
 // "./brand/logo.svg"` gives an `Asset`, the file that `m.Image`, `embed` and the fonts of a theme
-// take. One declaration for each extension of the files that a scene loads (`ASSET_EXTENSIONS`
-// of packages/aula-engine/src/asset.ts). The index of @beff/aula references this file, so a
+// take. One declaration for each extension of the files that a scene loads. The index of @beff/aula references this file, so a
 // project that imports @beff/aula has the declarations with no setting.
 
 declare module "*.mp4" {

@@ -2,12 +2,10 @@
 
 import type { NarratorInfo } from "./voices.ts";
 
-/** The voices of aula, by id `<provider>/<voice>` (#1040, #1071): `aula/aula` (the model
- * aula-voice, which learns from Kokoro's British voice bf_emma), then the English voices of the
- * catalogue of Phonon (#934), its Brazilian Portuguese voices (#1438) and its Spanish voices
- * (#1440), `phonon/<name>`. The
- * license of each is the license of its model: a `CC-BY-NC-4.0` voice (Phonon 40M) is
- * non-commercial. */
+/** The voices of aula, by id `<provider>/<voice>`: `aula/aula` (aula's own voice, which learns
+ * from Kokoro's British voice bf_emma), then the English voices of Phonon, its Brazilian
+ * Portuguese voices and its Spanish voices, `phonon/<name>`. The license of each is the license
+ * of its model: a `CC-BY-NC-4.0` voice (Phonon 40M) is non-commercial. */
 export const NARRATORS = {
   "aula/aula": {
     provider: "aula",
