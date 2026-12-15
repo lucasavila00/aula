@@ -89,22 +89,22 @@ test("a clip after a say is read with its length, and a sound with a picture or 
 test("a file that is missing, or that is not a clip, is an error at the embed line", () => {
   expect(diagnostics(clipRows("clips/missing.mp4"))).toMatchInlineSnapshot(`
     [
-      "error 56: embed: no file "clips/missing.mp4"",
+      "error 64: embed: no file "clips/missing.mp4"",
     ]
   `);
   expect(diagnostics(clipRows("notes.txt"))).toMatchInlineSnapshot(`
     [
-      "error 56: embed: "notes.txt" is not a clip: MP4 or WebM video, WAV or MP3 sound",
+      "error 64: embed: "notes.txt" is not a clip: MP4 or WebM video, WAV or MP3 sound",
     ]
   `);
   expect(diagnostics(clipRows("clips/demo.mp4", "samples/tone.png"))).toMatchInlineSnapshot(`
     [
-      "error 56: embed: "clips/demo.mp4" is a video, which has its own picture: leave out { image }",
+      "error 64: embed: "clips/demo.mp4" is a video, which has its own picture: leave out { image }",
     ]
   `);
   expect(diagnostics(clipRows("samples/tone.png"))).toMatchInlineSnapshot(`
     [
-      "error 56: embed: "samples/tone.png" is not a clip: MP4 or WebM video, WAV or MP3 sound",
+      "error 64: embed: "samples/tone.png" is not a clip: MP4 or WebM video, WAV or MP3 sound",
     ]
   `);
 });
@@ -113,7 +113,7 @@ test("an embed with no say before it, or a second embed after one say, is an err
   expect(diagnostics(() => [paragraph({}, {}), embed`a clip`(file("clips/demo.mp4")), say`Late.`]))
     .toMatchInlineSnapshot(`
     [
-      "error 105: embed: called before the first say of its paragraph",
+      "error 113: embed: called before the first say of its paragraph",
     ]
   `);
   expect(
@@ -125,7 +125,7 @@ test("an embed with no say before it, or a second embed after one say, is an err
     ]),
   ).toMatchInlineSnapshot(`
     [
-      "error 116: embed: the say above already has an embed",
+      "error 124: embed: the say above already has an embed",
     ]
   `);
   expect(
@@ -137,7 +137,7 @@ test("an embed with no say before it, or a second embed after one say, is an err
     ]),
   ).toMatchInlineSnapshot(`
     [
-      "error 128: show: the say above has an embed",
+      "error 136: show: the say above has an embed",
     ]
   `);
 });
