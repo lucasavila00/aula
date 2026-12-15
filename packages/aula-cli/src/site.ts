@@ -44,7 +44,7 @@ import type { Voice } from "@beff/aula";
 import { HOSTS_ID, SITE_ASSETS } from "aula-voice";
 import { type BundledVoices, projectFiles, siteVoices } from "aula-music";
 import { printErrors } from "@beff/client";
-import { everyChapter, type Hosts, Parsers, type WorkspaceBundle, listedVideo, type LocalVideo } from "aula-project";
+import { type Hosts, Parsers, type WorkspaceBundle, listedVideo, type LocalVideo } from "aula-project";
 import {
   escapeHtml,
   llmsTxt,
@@ -261,10 +261,9 @@ const rootOf = (view: ViewName): string => "../".repeat(pageOf("video", view).sp
 
 /** The text of the first paragraph of `project`, or null when it has none. */
 function firstParagraph(project: LocalVideo): string | null | undefined {
-  for (const chapter of project.script()) {
-    if (chapter._tag === "Left") continue;
-    for (const cue of chapter.right) if (cue.kind === "paragraph") return cue.text;
-  }
+  const script = project.script();
+  if (script._tag === "Left") return null;
+  for (const cue of script.right.script.flat()) if (cue.kind === "paragraph") return cue.text;
   return null;
 }
 
@@ -287,7 +286,7 @@ async function walk(capabilities: Capabilities<FsCapability>, folder: string, fr
 
 /** `<video>/index.md` of `project`: all its text as Markdown (`videoMarkdown` of aula-video). */
 function markdownOf(project: LocalVideo): string {
-  const texts = everyChapter(project.texts());
+  const texts = project.texts();
   if (texts._tag === "Left") throw new Problems(texts.left);
   return videoMarkdown(project.title, texts.right, project.notice);
 }
@@ -475,7 +474,7 @@ export async function site(
   // A video with a chapter that fails is left out: its diagnostics print, and the site has the
   // other videos.
   const failed = all.projects.flatMap((project) => {
-    const script = everyChapter(project.script());
+    const script = project.script();
     return script._tag === "Left" ? [{ id: project.id, diagnostics: script.left }] : [];
   });
   for (const { diagnostics } of failed) {

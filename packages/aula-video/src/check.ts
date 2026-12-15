@@ -284,7 +284,7 @@ export async function checkTimed<T>(
   const cues = narrationScript(project, all);
   const targets = (only ?? chapterNames(project).map((_, i) => i)).filter((i) => !unloaded.has(i));
   let timing: Promise<Either<unknown, T>> | undefined | null;
-  if (![...own].some(([index, d]) => inScope(index) && d.some(isError))) {
+  if (![...own.values()].some((d) => d.some(isError))) {
     // The narrator never gets a text with an error of the read (a paragraph that is too long).
     timing = settled(time(cues));
     for (const index of targets) {
@@ -302,7 +302,7 @@ export async function checkTimed<T>(
     ...checkLexicon(project, { host }),
     ...checkTitle(project, { host }),
   ];
-  const reported = [...video, ...byChapter.flatMap(([index, d]) => (inScope(index) ? d : []))];
+  const reported = [...video, ...byChapter.flatMap(([, d]) => d)];
   const errors = reported.filter(isError).length;
   const checked: Checked = {
     findings: reported,
@@ -311,7 +311,7 @@ export async function checkTimed<T>(
     open: openCount(all, targets),
     texts: all,
     video,
-    chapters: new Map(byChapter.filter(([index]) => inScope(index))),
+    chapters: new Map(byChapter),
     unloaded: new Set(unloaded.keys()),
   };
   if (timing == null || errors > 0) return { checked, cues, timed: null };

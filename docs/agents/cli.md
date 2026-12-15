@@ -187,7 +187,7 @@ Each video has its own page, `<out>/<video>/index.html`, where `<video>` is the 
 
 `site` prints the output folder, the number of videos and files, and the size.
 
-A video with a chapter that fails (its code throws, or its text is longer than the narrator reads) is left out of the site: of the list of videos, of its pages and of its `index.md`. `site` writes the other videos, prints the diagnostics of the failed chapters, and exits with 1.
+A video with a chapter that fails (its `timeline` throws, or its text is longer than the narrator reads) is left out of the site: of the list of videos, of its pages and of its `index.md`. `site` writes the other videos, prints the diagnostics of the failed chapters, and exits with 1.
 
 The public website is made in this way: the Pages workflow runs `aula site projects/<lang> <out>/<lang>` for each language, after it draws the pictures of the homepage with `aula preview --no-guides` and builds the homepage into `<out>`.
 

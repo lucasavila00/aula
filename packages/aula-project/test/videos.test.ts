@@ -73,8 +73,6 @@ const clockOf = (words: readonly string[], rate: number, clocks: Readonly<Record
  * held text waits until the test releases it. */
 function setup(options: {
   fail?: number | null | undefined;
-  /** The chapters of "demo" whose text does not read. */
-  unread?: readonly number[] | null | undefined;
   wait?: number | null | undefined;
   /** The seed of the music of "demo", and the stems that the music capability gives. */
   music?:
@@ -102,14 +100,6 @@ function setup(options: {
   /** Each chapter's picture: a test edits it. */
   const pictures: string[] = [];
   const script: ScriptCue[][] = (options.video?.script ?? SCRIPT).map((c) => [...c]);
-  /** The cues of each chapter of `cues`, or the diagnostics of the chapter of "demo" that does not
-   * read (`unread`). */
-  const chaptersOf = (name: string, cues: ScriptCue[][]): Either<Diagnostic[], ScriptCue[]>[] =>
-    cues.map((c, index) =>
-      name === "demo" && (options.unread ?? []).includes(index)
-        ? { _tag: "Left", left: [broke(index)] }
-        : { _tag: "Right", right: [...c] },
-    );
   const project = (name: string, cues: () => ScriptCue[][], section?: string | null | undefined): LocalVideo => ({
     id: name,
     file: `${name}/index.ts`,
@@ -131,12 +121,12 @@ function setup(options: {
     names: cues().map((_, i) => (i === 0 ? "title" : `0${String(i)}-chapter`)),
     script: () => {
       if (name === "demo") events.push("script");
-      return chaptersOf(name, cues());
+      return { _tag: "Right", right: { script: cues().map((c) => [...c]) } };
     },
-    texts: () => [],
+    texts: () => ({ _tag: "Right", right: [] }),
     readScript: () => {
       if (name === "demo") events.push("read script");
-      return Promise.resolve(chaptersOf(name, cues()));
+      return Promise.resolve({ _tag: "Right", right: { script: cues().map((c) => [...c]) } });
     },
     readChapter: (index) => {
       if (name === "demo") events.push(`read chapter ${String(index)}`);
@@ -672,20 +662,6 @@ describe("the app's build", () => {
     expect(done.building).toBe(false);
     expect(done.chapters[2]).toBeUndefined();
     expect(done.errors).toEqual([broke(1)]);
-  });
-
-  test("chapters whose text does not read: the video shows the errors of every one, and another video builds", async () => {
-    const { watch, state } = setup({ unread: [1, 3] });
-    watch("demo");
-    await settle();
-    const done = state("demo");
-    expect(done.building).toBe(false);
-    expect(done.errors).toEqual([broke(1), broke(3)]);
-    expect(done.chapters.every((chapter) => chapter == null)).toBe(true);
-    watch("other");
-    await settle();
-    expect(state("other").errors).toEqual([]);
-    expect(state("other").chapters[0]).toBeDefined();
   });
 
   test("an unknown project name is a build error, not a crash", async () => {

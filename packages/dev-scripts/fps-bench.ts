@@ -29,7 +29,7 @@ import { chromium } from "@playwright/test";
 
 import { loadTex, sceneLayers, type Diagnostic, type Narration, renderDiagnostic } from "aula-engine";
 import { plainFrames } from "../aula-player/src/crash.ts";
-import { everyChapter, loadVideos, workspaceHost } from "aula-project";
+import { loadVideos, workspaceHost } from "aula-project";
 import { createAulaVoice } from "../aula-cli/src/aula-voice.ts";
 import { joinChapter } from "aula-voice";
 import { assetCache } from "aula-voice/node";
@@ -119,11 +119,11 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
   if (loaded._tag === "Left") throw failure(loaded.left);
   const [project] = loaded.right.projects;
   if (project == null) throw new Error(`${folder} has no index.ts`);
-  const script = everyChapter(project.script());
+  const script = project.script();
   if (script._tag === "Left") throw failure(script.left);
   log.out(`== Narration of ${folder} (not timed)`);
   const narrations: Narration[] = [];
-  for (const chapter of script.right) {
+  for (const chapter of script.right.script) {
     const speeches = [];
     for (const cue of chapter) speeches.push(await narrator.speak(cue.words, cue));
     narrations.push(joinChapter(chapter, speeches).narration);

@@ -142,7 +142,7 @@ import {
   type VoiceCapability,
   paragraphText,
 } from "aula-site";
-import { everyChapter, type LocalVideo, listedVideo, playerTheme } from "./workspace.ts";
+import { type LocalVideo, listedVideo, playerTheme } from "./workspace.ts";
 
 /** The build error when the chosen name is not in the list (a draft that was skipped, a
  * rename, a removal, or an empty list). The player shows it and keeps the app running. */
@@ -976,7 +976,7 @@ export function localVideos(capabilities: BuildCapabilities): {
   };
 
   /** The project and the script of `build`, from the files now. A Left has the diagnostics of the
-   * workspace's code (of every chapter that fails): the player shows them until an edit. Null when an edit or a halt came during
+   * workspace's code: the player shows them until an edit. Null when an edit or a halt came during
    * the load. */
   const read = async (build: Build): Promise<Either<Diagnostic[], [LocalVideo, ScriptCue[][]]> | null | undefined> => {
     const fresh = (): boolean => build.loop.kind === "loading" && !build.loop.stale;
@@ -1001,10 +1001,10 @@ export function localVideos(capabilities: BuildCapabilities): {
       };
     }
     const pauses = tuning.pauses;
-    const script = everyChapter(await (project.readScript?.(pauses) ?? project.script(pauses)));
+    const script = await (project.readScript?.(pauses) ?? project.script(pauses));
     if (!fresh()) return null;
     if (script._tag === "Left") return script;
-    return { _tag: "Right", right: [project, script.right] };
+    return { _tag: "Right", right: [project, script.right.script] };
   };
 
   /** The effect of `loading`: loads the project and the script, and keeps them. */
@@ -1040,7 +1040,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     // The paragraphs of the article (#1283), from the same chapter texts as the script, with the
     // one helper that `index.md` uses. A script that loaded has its texts (the script reads the
     // same chapters); a Left here has none to show.
-    const texts = everyChapter(project.texts());
+    const texts = project.texts();
     build.paragraphs =
       texts._tag === "Right" ? [[], ...texts.right.map((chapter) => chapter.paragraphs.map(paragraphText))] : [];
     if (build.drawings.length !== script.length) {

@@ -112,7 +112,7 @@ export interface LocalVideo {
    * `embed` items, in the web build), which the engine cannot read at once. It runs `script` once
    * when no file is missing. A host with synchronous files has none: the build calls `script`. */
   readScript?:
-    | ((pauses?: Pauses | null | undefined) => Promise<Either<Diagnostic[], ScriptCue[]>[]>)
+    | ((pauses?: Pauses | null | undefined) => Promise<Either<Diagnostic[], { script: ScriptCue[][] }>>)
     | null
     | undefined;
   /** Reads the files that the moves of chapter `index` ask for (the pictures of `m.Image`: a move
@@ -123,12 +123,11 @@ export interface LocalVideo {
    * that they ask for. `readChapter` calls it. */
   walk?: ((index: number) => void) | null | undefined;
   /** The narration script of the engine, from the chapters' texts, with the pauses `pauses` (the
-   * pauses of the theme by default): the cues of each chapter (the title card first), or the
-   * diagnostics of a chapter that fails. A failed chapter has no cues. */
-  script(pauses?: Pauses | null | undefined): Either<Diagnostic[], ScriptCue[]>[];
-  /** The text of each chapter (chapter 1 first): its heading and its paragraphs, with their notes,
-   * or the diagnostics of a chapter that fails. */
-  texts(): Either<Diagnostic[], ChapterText>[];
+   * pauses of the theme by default); a Left has the diagnostics. */
+  script(pauses?: Pauses | null | undefined): Either<Diagnostic[], { script: ScriptCue[][] }>;
+  /** The text of each chapter (chapter 1 first): its heading and its paragraphs, with their notes;
+   * a Left has the diagnostics. */
+  texts(): Either<Diagnostic[], ChapterText[]>;
   /** Chapter `index` drawn against its narration; a Left has the diagnostics. */
   render(index: number, narration: Narration): Either<Diagnostic[], DrawnChapter>;
   /** The scene of a paragraph's slide text (#1262): its words, centred for the band, shaped with
@@ -371,33 +370,21 @@ export function draftSkipMessage(name: string): string {
   return `skipping ${name} because it is a draft (pass --include-drafts to check it)`;
 }
 
-/** The value of each chapter of `chapters`, or the diagnostics of every chapter that fails. */
-export function everyChapter<T>(chapters: readonly Either<Diagnostic[], T>[]): Either<Diagnostic[], T[]> {
-  const failed = chapters.flatMap((chapter) => (chapter._tag === "Left" ? chapter.left : []));
-  if (failed.length > 0) return { _tag: "Left", left: failed };
-  return { _tag: "Right", right: chapters.flatMap((chapter) => (chapter._tag === "Right" ? [chapter.right] : [])) };
-}
-
-/** The text of a chapter that fails: the narration script takes a text for each chapter, so each
- * chapter keeps its index. */
-const NO_TEXT: ChapterText = {
-  heading: "",
-  headingSpoken: "",
-  headingPlain: [],
-  headingReaders: [],
-  metaphor: "",
-  paragraphs: [],
-};
-
 /** One resolved video, run on the engine, on `host`. */
 export function localProject(definition: Engine.ResolvedVideo, host: Host): LocalVideo {
   const count = definition.chapters.length + 1;
-  /** The run of each chapter that the engine reads, or its diagnostics when it fails. */
-  const reads = (): Either<Diagnostic[], { value: ChapterText; diagnostics: Diagnostic[] }>[] =>
-    [...definition.chapters.keys()].map((i) => {
+  /** The run of each chapter that the engine reads, or the diagnostics of every chapter that it
+   * cannot read. */
+  const reads = (): Either<Diagnostic[], { value: ChapterText; diagnostics: Diagnostic[] }[]> => {
+    const runs: { value: ChapterText; diagnostics: Diagnostic[] }[] = [];
+    const failed: Diagnostic[] = [];
+    for (const i of definition.chapters.keys()) {
       const { value, diagnostics } = Engine.readChapter(definition, i + 1, { host });
-      return value == null ? { _tag: "Left", left: diagnostics } : { _tag: "Right", right: { value, diagnostics } };
-    });
+      if (value == null) failed.push(...diagnostics);
+      else runs.push({ value, diagnostics });
+    }
+    return failed.length > 0 ? { _tag: "Left", left: failed } : { _tag: "Right", right: runs };
+  };
   /** The one size and wrap of this video's slide text (#1349), computed on its first text
    * scene from all its paragraphs and kept for the rest. */
   let slideLayout: ReturnType<typeof slideTextFontSize> | undefined | null;
@@ -423,28 +410,29 @@ export function localProject(definition: Engine.ResolvedVideo, host: Host): Loca
     chapters: count,
     titles: [definition.title, ...definition.chapters.map((c) => c.heading)],
     names: chapterNames(definition),
-    texts: () => reads().map((read) => (read._tag === "Left" ? read : { _tag: "Right", right: read.right.value })),
+    texts: () => {
+      const read = reads();
+      return read._tag === "Left" ? read : { _tag: "Right", right: read.right.map((run) => run.value) };
+    },
     script: (pauses) => {
-      // A text that the narrator cannot read (`limit-narration-text`) fails its chapter here, at
-      // its place: the narrator would fail on it with no place.
+      // A text that the narrator cannot read (`limit-narration-text`) stops the script here,
+      // at its place: the narrator would fail on it with no place. The diagnostics are those of
+      // every chapter that fails.
       const limits = Engine.checkTitle(definition, { host }).filter(isNarrationLimit);
-      const read = reads().map((run): Either<Diagnostic[], ChapterText> => {
-        if (run._tag === "Left") return run;
-        const over = run.right.diagnostics.filter(isNarrationLimit);
-        return over.length > 0 ? { _tag: "Left", left: over } : { _tag: "Right", right: run.right.value };
-      });
+      const read = reads();
+      const over = [
+        ...limits,
+        ...(read._tag === "Left" ? read.left : read.right.flatMap((run) => run.diagnostics.filter(isNarrationLimit))),
+      ];
+      if (over.length > 0 || read._tag === "Left") return { _tag: "Left", left: over };
+      const chapters = read.right.map((run) => run.value);
       const { theme } = definition;
       const narration = pauses == null ? theme.narration : { ...theme.narration, ...pauses };
       const script = narrationScript(
         { titleParts: definition.titleParts, theme: { narration }, language: definition.language },
-        read.map((run) => (run._tag === "Right" ? run.right : NO_TEXT)),
+        chapters,
       );
-      const failed: (Diagnostic[] | undefined | null)[] = [limits.length > 0 ? limits : undefined];
-      for (const run of read) failed.push(run._tag === "Left" ? run.left : undefined);
-      return script.map((cues, index): Either<Diagnostic[], ScriptCue[]> => {
-        const diagnostics = failed[index];
-        return diagnostics == null ? { _tag: "Right", right: cues } : { _tag: "Left", left: diagnostics };
-      });
+      return { _tag: "Right", right: { script } };
     },
     walk: (index) => {
       Engine.checkChapter(definition, index, { host });
@@ -452,9 +440,9 @@ export function localProject(definition: Engine.ResolvedVideo, host: Host): Loca
     slideText: (text) =>
       withProjectFonts(definition, host, () => {
         if (slideLayout == null) {
-          const paragraphs = reads().flatMap((run) =>
-            run._tag === "Right" ? run.right.value.paragraphs.map(paragraphText) : [],
-          );
+          const read = reads();
+          const paragraphs =
+            read._tag === "Right" ? read.right.flatMap((run) => run.value.paragraphs.map(paragraphText)) : [text];
           slideLayout = slideTextFontSize(paragraphs, definition.theme);
         }
         return slideTextScene(text, definition.theme, slideLayout.fontSize, slideLayout.chars);

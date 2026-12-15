@@ -22,7 +22,7 @@ import { narrationScript, phonemize, type ScriptCue, words } from "aula-engine";
 import { plainFrames } from "../../aula-player/src/crash.ts";
 import { checkProject } from "../../aula-video/src/check.ts";
 import { wordNotes } from "../../aula-video/src/notes.ts";
-import { everyChapter, loadVideos, workspaceHost } from "aula-project";
+import { loadVideos, workspaceHost } from "aula-project";
 import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../../aula-cli/src/video.ts";
 import { recommendedVoice } from "@beff/aula";
@@ -83,9 +83,9 @@ async function browser(): Promise<ScriptCue[][]> {
   if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
   const [project] = loaded.right.projects;
   if (project == null) throw new Error(`${FIXTURE} has no index.ts`);
-  const script = everyChapter(project.script());
+  const script = project.script();
   if (script._tag === "Left") throw new Error(script.left.map((d) => d.message).join("\n"));
-  return script.right;
+  return script.right.script;
 }
 
 /** The spoken text of each cue. */
