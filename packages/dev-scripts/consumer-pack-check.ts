@@ -8,7 +8,8 @@
 // - each runtime dependency of the packed @beff/aula is imported by a file of its dist
 // - the packed @beff/aula-method has @beff/aula as a peer dependency, not a dependency, so a
 //   project has one engine (#1614)
-// - no file of the two tarballs has the same bytes as a file of an installed dependency (#1602)
+// - no file of the two tarballs has the same bytes as a file of an installed dependency (#1602),
+//   but a license notice (licenses/, third-party-licenses/): it belongs to its component
 // - `tsc` passes on a chapter that uses the authoring API and imports a picture, and the import
 //   of each extension that aula loads is an `Asset` (#1127)
 // - a Vitest test with the config of docs/agents/kits.md (`setupFiles: ["@beff/aula/vitest"]`,
@@ -26,7 +27,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, relative } from "node:path";
+import { basename, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { ASSET_EXTENSIONS } from "aula-engine";
@@ -316,7 +317,8 @@ function filesOf(folder: string): string[] {
 }
 const sha256 = (file: string): string => createHash("sha256").update(readFileSync(file)).digest("hex");
 /** No file of the installed package `name` has the same bytes as a file of a dependency that it
- * declares: the package reads such a file from the dependency (#1602). */
+ * declares: the package reads such a file from the dependency (#1602). A license notice that aula
+ * ships belongs to its component, so the same bytes in a dependency is a coincidence. */
 function checkNoDependencyCopy(name: string): void {
   const folder = join(install, "node_modules", name);
   const manifest: unknown = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
@@ -328,6 +330,7 @@ function checkNoDependencyCopy(name: string): void {
     for (const file of filesOf(root)) dependencyFiles.set(sha256(file), relative(install, file));
   }
   for (const file of filesOf(folder)) {
+    if (/(^|\/)(third-party-)?licenses\//.test(relative(folder, file).split(sep).join("/"))) continue;
     const same = dependencyFiles.get(sha256(file));
     if (same != null) throw new Error(`${name}: ${relative(folder, file)} has the same bytes as ${same}`);
   }
