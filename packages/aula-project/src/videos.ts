@@ -443,8 +443,10 @@ class Build {
   }
 
   /** The video timeline (`videoTimeline` of the engine) of the drawn chapters and of the estimates
-   * of the others, with no frames of the scenes: the build and the player read no frame. */
+   * of the others, with no frames of the scenes: the build and the player read no frame. Before
+   * the script loads it has no chapters, and the engine may not be loaded yet. */
   played(): PlayedVideo {
+    if (this.estimates.length === 0) return { sampleRate: 1, end: { sample: 0, seconds: 0 }, chapters: [] };
     if (this.timed == null) {
       const { sampleRate, end, chapters } = videoTimeline(
         this.estimates.map((estimate, index) => {
