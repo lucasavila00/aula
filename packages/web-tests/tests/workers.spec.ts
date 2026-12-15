@@ -3,7 +3,10 @@ import { join } from "node:path";
 
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { SITE_WEIGHTS } from "../hosts.ts";
+import { MUSIC_LIBRARY } from "aula-music";
 import { AULA_VOICE_WEIGHTS } from "aula-voice";
+import { press } from "../controls.ts";
+import { fastNarrators } from "../fast-narrator.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { profileContext } from "../profile.ts";
@@ -51,11 +54,12 @@ test("the worker of the pool reads a task posted when it starts", async ({ page 
   expect(answer).toBe("the player's pool has no task module none");
 });
 
-// The page downloads aula-voice's weight file from the site's copy (`aula site --copy-assets`), one
-// time, and checks its SHA-256. It keeps it in Cache Storage by its URL (#961).
-// A later visit takes the kept copy, with no request. The test runs in a browser profile on disk
-// (profile.ts), as a viewer's browser does, and opens it again for the later visit.
-test("the page keeps aula-voice's weight file in Cache Storage, and a later visit does not download it", async ({
+// The page downloads aula-voice's weight file and the stems of the first video's music from the
+// site's copy (`aula site --copy-assets`), one time, and checks their SHA-256. It keeps them in
+// Cache Storage by their URL (#961, #1101). A later visit takes the kept copies, with no request.
+// The test runs in a browser profile on disk (profile.ts), as a viewer's browser does, and opens
+// it again for the later visit.
+test("the page keeps aula-voice's weight file and the stems in Cache Storage, and a later visit does not download them", async ({
   playwright,
   browserName,
   baseURL,
@@ -65,16 +69,26 @@ test("the page keeps aula-voice's weight file in Cache Storage, and a later visi
   const weights = new URL(SITE_WEIGHTS, baseURL).href;
   await using profile = await profileContext(playwright, browserName, { baseURL, viewport, serviceWorkers: "block" });
   const asked: string[] = [];
-  const visit = async (context: BrowserContext): Promise<Page> => {
+  const stems: string[] = [];
+  const visit = async (context: BrowserContext, speaks: boolean): Promise<Page> => {
+    // A route sees the requests of the page's workers too: the stems load in the build's worker.
+    await context.route(
+      (url) => url.pathname.endsWith(".wav"),
+      async (route) => {
+        stems.push(route.request().url());
+        await route.fallback();
+      },
+    );
     const opened = await context.newPage();
-    await fakeNarrator(opened, idleNarrators, 0);
+    if (speaks) await fakeNarrator(opened, fastNarrators, 50);
+    else await fakeNarrator(opened, idleNarrators, 0);
     opened.on("request", (request) => {
       if (request.url() === weights) asked.push(request.url());
     });
     await opened.goto("/");
     return opened;
   };
-  const page = await visit(profile.context);
+  const page = await visit(profile.context, false);
   const kept = (): Promise<number> =>
     page.evaluate(async (url) => {
       const copy = await (await caches.open("aula-assets")).match(url);
@@ -89,10 +103,24 @@ test("the page keeps aula-voice's weight file in Cache Storage, and a later visi
   });
   await expect.poll(kept, { timeout: 120_000 }).toBe(AULA_VOICE_WEIGHTS.bytes);
   expect(asked).toEqual([weights]);
-  const later = await visit(await profile.reopen());
+  /** The URLs of the stems in Cache Storage. */
+  const keptStems = (): Promise<string[]> =>
+    page.evaluate(async () =>
+      (await (await caches.open("aula-assets")).keys()).map((key) => key.url).filter((url) => url.endsWith(".wav")),
+    );
+  await expect
+    .poll(async () => (await keptStems()).length, { timeout: 120_000 })
+    .toBe(MUSIC_LIBRARY.instruments.length);
+  expect(stems.toSorted()).toEqual((await keptStems()).toSorted());
+  // The later visit speaks, so that it can play: a video plays only when all the stems of its bed
+  // are loaded (ADR 06).
+  const later = await visit(await profile.reopen(), true);
   await expect(later.locator('#splash li[data-stage="voice"] .splash-detail')).toHaveText("Downloaded", {
     timeout: 120_000,
   });
+  await press(later.locator("main button.play"));
+  await expect(later.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 120_000 });
   expect(asked).toEqual([weights]);
+  expect(stems).toHaveLength(MUSIC_LIBRARY.instruments.length);
   await expect(later.getByRole("alert")).toHaveCount(0);
 });
