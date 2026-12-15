@@ -26,7 +26,7 @@ export const AULA_VOICE_ONNX_PT: ModelFile = {
 export const AULA_VOICE_ONNX_ES: ModelFile = {
   path: "model.onnx",
   bytes: 34_576_910,
-  sha256: "dd9d95a5f72a9a69f042f42eda23e647deedc2ae5eebdffad3f7c8db12742e5c",
+  sha256: "91b953558e87c7403bf311e4d0ec17c03b58eb3ec1ec782294866dc594a27d16",
 };
 
 /** `file` of the release `release` as a pinned file: its URL in the release, kept in the asset
