@@ -53,7 +53,7 @@ export default AulaLibrary({ id: "course", title: "A Course", series: [basics, e
 - The `id` of a video or a series is its URL. The ids of a root are one namespace: two with one id are an error. Titles can repeat.
 - The number of a video is its place in its series. Do not write a number in a title.
 - The player shows the series of its video. "Next" is the next video of the series, then the first video of the next series.
-- Each video has a poster, `<video>/poster.png`: the last frame of chapter 1.
+- Each video has a poster, `<video>/poster.png`: the last frame of its first chapter with no open move, else of the title card.
 
 ## Draft videos
 

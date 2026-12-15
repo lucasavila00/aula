@@ -10,7 +10,7 @@
 //   path.
 // - `<series>/index.html` for each series of a library (#1642): the same app page, with the
 //   title of the series. The app shows the page of the series there.
-// - `<video>/poster.png` for each video (#1642): the last frame of its chapter 1, 640×360
+// - `<video>/poster.png` for each video (#1642): the last frame of its first chapter with no open move, 640×360
 //   (`POSTER` of aula-video), drawn on the predicted clock as `aula preview` draws. `aula site`
 //   writes it, and `aula web` draws it at its first request. It is the `og:image` of the pages
 //   of the video.
@@ -314,20 +314,24 @@ function markdownOf(project: LocalVideo): string {
   return videoMarkdown(project.title, texts.right, project.notice);
 }
 
-/** `<video>/poster.png` of `project` (`POSTER` of aula-video): the last frame of its chapter 1,
+/** `<video>/poster.png` of `project` (`POSTER` of aula-video): the last frame of its first chapter with no open move (`posterChapter`, `posterFrame`),
  * drawn on the predicted clock of the aula voice, as `aula preview` draws. A chapter that does not
  * read or draw stops it with the diagnostics. */
 async function posterOf(capabilities: Capabilities<NarratorCapability>, project: LocalVideo): Promise<Uint8Array> {
-  const index = posterChapter(project.chapters - 1);
+  const texts = project.texts();
+  if (texts._tag === "Left") throw new Problems(texts.left);
+  const index = posterChapter(texts.right);
   const script = project.script();
   if (script._tag === "Left") throw new Problems(script.left);
   const voiceFiles = await capabilities.narrator.files(DEFAULT_VOICE, project.language);
   if (voiceFiles._tag === "Left") fault(`cannot download the voice ${DEFAULT_VOICE}: ${voiceFiles.left.url}`);
   const narrator = capabilities.narrator.of(DEFAULT_VOICE, project.language);
   const narrations = await clock(narrator, script.right.script, [index], project.names);
-  const drawn = project.render(index, narrationAt(narrations, index));
+  const narration = narrationAt(narrations, index);
+  const drawn = project.render(index, narration);
   if (drawn._tag === "Left") throw new Problems(drawn.left);
-  return posterPng(drawn.right.scene, posterFrame(drawn.right.frames), POSTER.width, POSTER.height);
+  const frame = posterFrame(index, narration, drawn.right.frames);
+  return posterPng(drawn.right.scene, frame, POSTER.width, POSTER.height);
 }
 
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm

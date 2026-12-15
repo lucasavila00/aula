@@ -4,7 +4,7 @@
 import type { ResolvedVideo } from "@beff/aula";
 import { chapterNames, FPS } from "aula-engine";
 import type { ChapterText, Narration, PlayedEmbed } from "aula-engine";
-import { chapterIndex, paragraphCue } from "./chapters.ts";
+import { chapterIndex, openMoves, paragraphCue } from "./chapters.ts";
 import { paragraphWindow, type Still, stillsOf } from "./stills.ts";
 
 /** One chapter that `preview` draws: the whole chapter, or the paragraph of a line. */
@@ -150,8 +150,21 @@ export function pictureGroups(window: readonly [number, number], stills: readonl
  * frame of the title card. The picture is drawn on the predicted clock, as `preview` draws. */
 export const POSTER = { file: "poster.png", width: 640, height: 360 } as const;
 
-/** The chapter of the poster of a video with `chapters` chapters (the title card not included). */
-export const posterChapter = (chapters: number): number => (chapters > 0 ? 1 : 0);
+/** The chapter of the poster of a video whose chapters (the title card not included) have the
+ * texts `chapters`: the first chapter with no open move. A chapter with an open move is not drawn
+ * yet (an animatic holds an empty picture), so a video with no such chapter has the title card. */
+export const posterChapter = (chapters: readonly ChapterText[]): number => {
+  const at = chapters.findIndex((text) => openMoves(text).length === 0);
+  return at === -1 ? 0 : at + 1;
+};
 
-/** The frame of the poster in a chapter of `frames` frames: its last frame. */
-export const posterFrame = (frames: number): number => Math.max(frames - 1, 0);
+/** The frame of the poster in the chapter `chapter` of `frames` frames, narrated as `narration`:
+ * the last frame of a chapter; in the title card, the end of its heading cue, when the title is
+ * big in the middle (it docks after). */
+export function posterFrame(chapter: number, narration: Narration, frames: number): number {
+  const last = Math.max(frames - 1, 0);
+  const heading = narration.cues[0];
+  // The frames of a cue count the samples of its sound.
+  const end = heading == null ? last : Math.floor((heading.endFrame / narration.sampleRate) * FPS);
+  return chapter === 0 ? Math.min(end, last) : last;
+}
