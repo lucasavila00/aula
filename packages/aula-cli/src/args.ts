@@ -49,7 +49,10 @@ export const OPTIONS = {
     about:
       "the text of the notice of this file, in place of theme.picture.notice of the video (default: the notice of the theme)",
   },
-  "--include-drafts": { about: "keep the videos with draft: true (default: skip them)" },
+  "--include-drafts": {
+    about:
+      "keep the videos with draft: true (default: skip them; site only hides them, so remove its import from the entry module of aula.json to leave a video out)",
+  },
   "--voice": {
     value: "<voice>",
     about:
