@@ -68,7 +68,7 @@ for (const chapter of errors.chapters) {
 // A project module with a wrong default export names the module.
 const broken = fileURLToPath(new URL("../broken", import.meta.url));
 // The CLI entry reports it as this does.
-const loaded = await importUserModule(() => loadVideo(capabilities, ROOT, broken, []));
+const loaded = await importUserModule(() => loadVideo(capabilities, ROOT, broken));
 out.push(loaded._tag === "Right" ? "loaded" : diagnosticsOf(loaded.left, h).map(renderDiagnostic).join("\n"));
 // The title's pronounce problems, as `aula check` gives them for the project.
 out.push(await text(checkTitle(resolvedVideo(badTitle), { host: h })));

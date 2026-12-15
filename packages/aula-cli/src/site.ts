@@ -64,6 +64,7 @@ import type { HostedFilesCapability, LogCapability } from "./capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { nodeTree } from "./bundler.ts";
 import { PACKAGE, packageFile, sharedFiles } from "./package.ts";
+import { printDiagnostics } from "./problems.ts";
 import { resolveRootProjects } from "./workspace-load.ts";
 
 /** The options of `aula site`: absolute folders, the base path (null: none), whether draft
@@ -450,7 +451,9 @@ export function within(outer: string, inner: string): string | null | undefined 
 /** True when `inner` is `outer` or a file or folder inside it (a file named `..x` is inside). */
 export const inside = (outer: string, inner: string): boolean => within(outer, inner) != null;
 
-/** `aula site`: writes the files of the site of the folder (`siteFiles`) into `out`. */
+/** `aula site`: writes the files of the site of the folder (`siteFiles`) into `out`. When a chapter
+ * of any video fails, it writes nothing: it prints the diagnostics of every failed chapter on
+ * stderr, and the result is false. */
 export async function site(
   capabilities: Capabilities<FsCapability | HostedFilesCapability | LogCapability>,
   options: SiteOptions,
@@ -469,6 +472,15 @@ export async function site(
   }
   const resolved = await resolveRootProjects(capabilities, folder, includeDrafts);
   if (resolved.projects.length === 0) return true;
+  // A build does not finish with a chapter that fails: no file is written.
+  const failed = resolved.projects.flatMap((project) => {
+    const script = project.script();
+    return script._tag === "Left" ? script.left : [];
+  });
+  if (failed.length > 0) {
+    await printDiagnostics(capabilities, folder, failed, (line) => capabilities.log.err(line.trimEnd()));
+    return false;
+  }
   const files = await siteFiles(
     capabilities,
     folder,

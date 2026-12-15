@@ -60,11 +60,25 @@ ownModule(new Error("chapter-run.ts"));
 /** Runs one pass of a chapter (`renderChapter`, `readChapter`, `checkChapter`); a throw is a
  * diagnostic at the line of the chapter file `file`. At its end, also after an error, the
  * engine frees the chapter and the objects of the pass (`closeRun`). */
-function attempt<T extends { diagnostics: Diagnostic[] }>(file: string, host: Host, f: () => T): ChapterResult<T> {
+function attempt<T extends { diagnostics: Diagnostic[] }>(
+  file: string,
+  host: Host,
+  where: string,
+  f: () => T,
+): ChapterResult<T> {
   using pass = openRun();
   const run = runUserCode(f);
-  if (run._tag === "Left") return { ok: false, diagnostics: [diagnosticOf(run.left, file, host)] };
+  if (run._tag === "Left") {
+    const thrown = diagnosticOf(run.left, file, host);
+    return { ok: false, diagnostics: [{ ...thrown, message: `${where}: ${thrown.message}` }] };
+  }
   return { ok: !run.right.diagnostics.some(isError), diagnostics: run.right.diagnostics, value: run.right };
+}
+
+/** The prefix of the diagnostic of an error that chapter `chapter` of `project` throws: the title
+ * card is chapter `title`. */
+function whereOf(project: Pick<ResolvedVideo, "id">, chapter: string): string {
+  return `video ${project.id}, chapter ${chapter}`;
 }
 
 /** Chapter `index` (from 1) of `project`. */
@@ -276,7 +290,7 @@ export function renderScene(draw: (s: Scene) => void, options: ReadOptions): Sce
 /** Reads chapter `index` (from 1) of `project`: its text and its text problems, with no move
  * run. The paragraph checks run only when the chapter is checked (`checkChapter`). */
 export function readChapter(
-  project: Pick<ResolvedVideo, "title" | "chapters" | "theme" | "call" | "language">,
+  project: Pick<ResolvedVideo, "id" | "title" | "chapters" | "theme" | "call" | "language">,
   index: number,
   options: ReadOptions,
 ): ChapterResult<ChapterText> {
@@ -285,7 +299,9 @@ export function readChapter(
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
-  const run = withFonts(project, host, () => attempt(slot.source, host, () => readTimeline(chapter, slot)));
+  const run = withFonts(project, host, () =>
+    attempt(slot.source, host, whereOf(project, chapter.id), () => readTimeline(chapter, slot)),
+  );
   return { ok: run.ok, diagnostics: run.diagnostics, value: run.value?.text };
 }
 
@@ -294,7 +310,7 @@ export function readChapter(
  * engine's checks of the picture after each animation, the kit findings and the paragraph
  * checks. With sync by construction, no check depends on the length of a `say`. */
 export function checkChapter(
-  project: Pick<ResolvedVideo, "title" | "chapters" | "theme" | "call" | "language">,
+  project: Pick<ResolvedVideo, "id" | "title" | "chapters" | "theme" | "call" | "language">,
   index: number,
   options: ReadOptions,
 ): ChapterResult<{ diagnostics: Diagnostic[] }> {
@@ -305,14 +321,16 @@ export function checkChapter(
     const slot = projectSlot(project, 0, host);
     const at = placeOf(project, host);
     return withFonts(project, host, () =>
-      attempt(slot.source, host, () => checkTitleCard(project.title, theme, slot, at)),
+      attempt(slot.source, host, whereOf(project, "title"), () => checkTitleCard(project.title, theme, slot, at)),
     );
   }
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
   return withFonts(project, host, () =>
-    attempt(slot.source, host, () => checkTimeline(chapter, theme, slot, (p) => host.exists(p))),
+    attempt(slot.source, host, whereOf(project, chapter.id), () =>
+      checkTimeline(chapter, theme, slot, (p) => host.exists(p)),
+    ),
   );
 }
 
@@ -371,7 +389,7 @@ export interface RenderOptions extends ReadOptions {
  * length in frames, the waits of the narration and the warnings at the moves that the
  * narration waits for. */
 export function renderChapter(
-  project: Pick<ResolvedVideo, "title" | "chapters" | "theme" | "call" | "language">,
+  project: Pick<ResolvedVideo, "id" | "title" | "chapters" | "theme" | "call" | "language">,
   index: number,
   options: RenderOptions,
 ): ChapterResult<ChapterRun> {
@@ -389,11 +407,13 @@ export function renderChapter(
     const slot = projectSlot(project, 0, host);
     const at = placeOf(project, host);
     return withFonts(project, host, () =>
-      attempt(slot.source, host, () => drawTitle(project.title, theme, slot, at, drawing)),
+      attempt(slot.source, host, whereOf(project, "title"), () => drawTitle(project.title, theme, slot, at, drawing)),
     );
   }
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
-  return withFonts(project, host, () => attempt(slot.source, host, () => drawTimeline(chapter, theme, slot, drawing)));
+  return withFonts(project, host, () =>
+    attempt(slot.source, host, whereOf(project, chapter.id), () => drawTimeline(chapter, theme, slot, drawing)),
+  );
 }

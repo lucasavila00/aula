@@ -80,14 +80,13 @@ async function runTimeline(project: ResolvedVideo): Promise<{ ok: boolean; text:
   return { ok, text: out.join("") };
 }
 
-/** The parsed JSON object of a `check --json` run (its only output): the counts and others as
- * they are, each finding as its `severity` and `code`, and the notes as they are. */
+/** The parsed JSON object of a `check --json` run (its only output): the counts as they
+ * are, each finding as its `severity` and `code`, and the notes as they are. */
 function jsonOf(out: string[]): {
   name: unknown;
   errors: unknown;
   warnings: unknown;
   openMoves: unknown;
-  others: unknown;
   findings: readonly { severity: unknown; code: unknown }[];
   notes: readonly unknown[];
 } {
@@ -102,7 +101,6 @@ function jsonOf(out: string[]): {
     errors: Reflect.get(parsed, "errors"),
     warnings: Reflect.get(parsed, "warnings"),
     openMoves: Reflect.get(parsed, "openMoves"),
-    others: Reflect.get(parsed, "others"),
     findings: findings.map((finding: unknown) => {
       if (typeof finding !== "object" || finding == null) throw new Error("a finding is not an object");
       return { severity: Reflect.get(finding, "severity"), code: Reflect.get(finding, "code") };
@@ -232,14 +230,13 @@ test("a warning of a rule of the theme becomes an error under the mode (#1409)",
 
 test("a warning of s.warn in a move becomes an error under the mode (#1409)", async () => {
   // The unloaded fixture's good chapter warns once with `s.warn` (#1367 fixture); its broken
-  // chapter is out of scope here, so it counts only in `others`.
+  // chapter is out of scope here, so it does not run.
   const strict = resolvedVideo({ ...unloaded, warningsAreErrors: true });
   const on = await runCheck(strict, ["good"], true);
   expect(on.ok).toBe(false);
   const parsed = jsonOf(on.out);
   expect(parsed.errors).toBe(1);
   expect(parsed.warnings).toBe(0);
-  expect(parsed.others).toEqual({ errors: 1, warnings: 0 });
   expect(parsed.findings).toEqual([expect.objectContaining({ severity: "error", code: "fixture-good-ran" })]);
 
   const off = await runCheck(resolvedVideo(unloaded), ["good"], true);

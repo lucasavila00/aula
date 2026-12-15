@@ -190,7 +190,6 @@ test(
       ROOT,
       FIXTURE,
       [],
-      [],
       undefined,
     );
     const disk = host(capabilities, ROOT, []);

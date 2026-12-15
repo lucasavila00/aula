@@ -180,13 +180,13 @@ describe("the font of a text", () => {
 
   test("a family or a weight that has no file is an error at the call", () => {
     expect(check(project(() => m.Text("Brand", { font: "Poppins" }), SERIF, theme))).toEqual([
-      'error unknown-font: Text: no font family "Poppins"',
+      'error unknown-font: video fonts, chapter fonts: Text: no font family "Poppins"',
     ]);
     expect(check(project(() => m.Text("Brand", { font: "Serif", weight: m.MEDIUM }), SERIF, theme))).toEqual([
-      'error missing-font-weight: Text: the font family "Serif" has no face of weight 500 (upright: 400, 700; italic: 400)',
+      'error missing-font-weight: video fonts, chapter fonts: Text: the font family "Serif" has no face of weight 500 (upright: 400, 700; italic: 400)',
     ]);
     expect(check(project(() => m.Text("Brand", { font: "Monospace", weight: m.BOLD }), SERIF, theme))).toEqual([
-      'error missing-font-weight: Text: the font family "JetBrains Mono" has no face of weight 700 (upright: 400; italic: none)',
+      'error missing-font-weight: video fonts, chapter fonts: Text: the font family "JetBrains Mono" has no face of weight 700 (upright: 400; italic: none)',
     ]);
     expect(() => m.Text("Brand", { weight: "HEAVIEST" })).toThrow('the weight "HEAVIEST" is not a Pango weight');
   });

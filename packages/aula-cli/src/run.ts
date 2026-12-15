@@ -39,7 +39,7 @@ async function videoIdOf(
   cwd: string,
   folder: string,
 ): Promise<string | undefined | null> {
-  const entry = await attempt(loadIndex(capabilities, cwd, folder, []));
+  const entry = await attempt(loadIndex(capabilities, cwd, folder));
   return entry._tag === "Right" && isAulaVideo(entry.right.entry) ? entry.right.entry.id : undefined;
 }
 

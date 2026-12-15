@@ -104,7 +104,7 @@ const voiceOn = (pool: Pool) =>
 
 /** The script of the example: the cues of each chapter. */
 async function script(): Promise<ScriptCue[][]> {
-  const project = await loadVideo(files, (url) => import(url), ROOT, FIXTURE, [], [], undefined);
+  const project = await loadVideo(files, (url) => import(url), ROOT, FIXTURE, [], undefined);
   return narrationScript(project, texts(project, host(files, ROOT, [])));
 }
 

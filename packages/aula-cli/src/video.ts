@@ -25,25 +25,22 @@ export function host(capabilities: Capabilities<FsCapability>, root: string): Ho
 }
 
 /** Imports the project module of `folder` (an absolute path), and with it every chapter module,
- * and resolves its video for the voice that it recommends. Throws Problems for a folder with no project module, a wrong export, or an import failure in
- * another chapter when `only` names chapters. */
+ * and resolves its video for the voice that it recommends. Throws Problems for a folder with no
+ * project module or a wrong export; an import error goes up as it is. */
 export function loadVideo(
   capabilities: Capabilities<FsCapability>,
   root: string,
   folder: string,
-  only: readonly string[],
 ): Promise<ResolvedVideo> {
-  return load(capabilities, loadUserModule(), root, folder, only, [SELF]);
+  return load(capabilities, loadUserModule(), root, folder, [SELF]);
 }
 
 /** Imports the `index.ts` of `folder` (an absolute path): a video or a series. Throws Problems for
- * a folder with no `index.ts`, a wrong export, or an import failure in another chapter when `only`
- * names chapters. */
+ * a folder with no `index.ts` or a wrong export; an import error goes up as it is. */
 export function loadIndex(
   capabilities: Capabilities<FsCapability>,
   root: string,
   folder: string,
-  only: readonly string[],
 ): Promise<LoadedEntry> {
-  return index(capabilities, loadUserModule(), root, folder, only, [SELF]);
+  return index(capabilities, loadUserModule(), root, folder, [SELF]);
 }

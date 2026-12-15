@@ -78,10 +78,10 @@ test("the tags take only a template", () => {
 
 test("a line break in the text is an error at the item", () => {
   expect(failure(() => [paragraph({}, {}), say`one\ntwo`])).toMatchInlineSnapshot(
-    `"timeline.test.ts:80: say: write the text on one line"`,
+    `"timeline.test.ts:80: video timeline, chapter timeline: say: write the text on one line"`,
   );
   expect(failure(() => [paragraph({}, {}), say`ok`, show`one\rtwo``25%`])).toMatchInlineSnapshot(
-    `"timeline.test.ts:83: show: write the text on one line"`,
+    `"timeline.test.ts:83: video timeline, chapter timeline: show: write the text on one line"`,
   );
 });
 
@@ -258,7 +258,9 @@ test("aula check: a written part that is not one word, or a phoneme not in the t
 test("a lead below 0 or not a number is an error at its paragraph", () => {
   for (const lead of [-0.1, Number.NaN, Number.POSITIVE_INFINITY]) {
     const first = () => failure(() => [paragraph({}, { lead }), say`A square.`, show`it holds``25%`]);
-    expect(first()).toMatch(/^timeline\.test\.ts:\d+: paragraph: lead must be a number of 0 or more$/);
+    expect(first()).toMatch(
+      /^timeline\.test\.ts:\d+: video timeline, chapter timeline: paragraph: lead must be a number of 0 or more$/,
+    );
   }
 });
 

@@ -65,7 +65,7 @@ test(
   { timeout: 1_200_000 },
   async () => {
     await loadEngine();
-    const project = await loadVideo(capabilities, (url) => import(url), ROOT, PROJECT, [], [], undefined);
+    const project = await loadVideo(capabilities, (url) => import(url), ROOT, PROJECT, [], undefined);
     if (project.music === false) throw new Error("the long music fixture has no music");
     const script = narrationScript(project, texts(project, host(capabilities, ROOT, [])));
     // Chapter 1: the first chapter after the title, with its heading card and its paragraphs.
