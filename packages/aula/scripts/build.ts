@@ -37,7 +37,6 @@ const entries = {
   await using bundle = await rolldown({
     input: entries,
     platform: "node",
-    external: ["mathjax-full", /^mathjax-full\//],
   });
   await bundle.write({
     dir: DIST,
@@ -101,6 +100,7 @@ const LICENSES: Record<string, string> = {
   "fonts-OFL-NunitoSans.txt": "crates/aula-mobject/fonts/OFL.txt",
   "fonts-OFL-JetBrainsMono.txt": "crates/aula-mobject/fonts/OFL-JetBrainsMono.txt",
   "fonts-OFL-NotoSans.txt": "crates/aula-mobject/fonts/OFL-NotoSans.txt",
+  "mathjax-LICENSE.txt": "packages/aula-engine/node_modules/mathjax-full/LICENSE",
 };
 for (const [name, from] of Object.entries(LICENSES)) {
   cpSync(join(ROOT, from), join(DIST, "licenses", name));

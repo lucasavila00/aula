@@ -55,7 +55,7 @@ export {
   renderScene,
   withProjectFonts,
 } from "./chapter-run.ts";
-export { loadEngine } from "aula-engine";
+export { loadEngine } from "./load.ts";
 export type { Asset } from "aula-engine";
 export {
   DEFAULT_NARRATION_LANGUAGE,

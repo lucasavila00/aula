@@ -1,9 +1,11 @@
 // Packs @beff/aula, @beff/aula-cli and @beff/aula-method (or reuses AULA_TGZ / CLI_TGZ /
 // METHOD_TGZ), installs them in a temp project, and checks:
-// - the packed @beff/aula (package.json, JS and .d.ts) has no import of `aula-engine`
+// - the packed @beff/aula (package.json, JS and .d.ts) has no import of `aula-engine`, nor of
+//   `mathjax-full`: it bundles the part of MathJax that it uses
 // - `tsc` passes on a chapter that uses the authoring API and imports a picture, and the import
 //   of each extension that aula loads is an `Asset` (#1127)
-// - `await loadEngine()` then `m.Rectangle(...)` works from the packed package
+// - `await loadEngine()` then `m.Rectangle(...)`, `m.MathTex("x^2")` and `m.Tex("hello")` work
+//   from the packed package, with no other call
 // - `await loadEngine()` of `@beff/aula` then `m.Rectangle(...)` works (same engine singleton)
 // - the plugin `aulaFiles()` of `@beff/aula/node` makes the module of an imported file: its
 //   default export is an Asset (#1127)
@@ -52,27 +54,23 @@ const extracted = join(temp, "packed");
 mkdirSync(extracted);
 execFileSync("tar", ["-xzf", aulaTgz, "-C", extracted]);
 const packedRoot = join(extracted, "package");
-const leak = spawnSync(
-  "grep",
-  [
-    "-R",
-    "-l",
-    "-E",
-    "--include=*.js",
-    "--include=*.d.ts",
-    "--include=*.json",
-    `["']aula-engine(/[^"']*)?["']`,
-    packedRoot,
-  ],
-  { encoding: "utf8", maxBuffer: 2 * 1024 * 1024 },
-);
-if (leak.status === 0 && (leak.stdout ?? "").trim() !== "") {
-  throw new Error(`packed files still import aula-engine:\n${leak.stdout}`);
+/** Fails if a file of the packed package with one of `includes` names `module` in quotes. */
+function noImportOf(module: string, includes: readonly string[]): void {
+  const leak = spawnSync(
+    "grep",
+    ["-R", "-l", "-E", ...includes.map((i) => `--include=${i}`), `["']${module}(/[^"']*)?["']`, packedRoot],
+    { encoding: "utf8", maxBuffer: 2 * 1024 * 1024 },
+  );
+  if (leak.status === 0 && (leak.stdout ?? "").trim() !== "") {
+    throw new Error(`packed files still import ${module}:\n${leak.stdout}`);
+  }
+  if (leak.status !== 0 && leak.status !== 1) {
+    process.stderr.write((leak.stdout ?? "") + (leak.stderr ?? ""));
+    throw new Error("grep failed while scanning the packed package");
+  }
 }
-if (leak.status !== 0 && leak.status !== 1) {
-  process.stderr.write((leak.stdout ?? "") + (leak.stderr ?? ""));
-  throw new Error("grep failed while scanning the packed package");
-}
+noImportOf("aula-engine", ["*.js", "*.d.ts", "*.json"]);
+noImportOf("mathjax-full", ["*.js", "*.d.ts"]);
 const install = join(temp, "app");
 mkdirSync(install);
 writeFileSync(
@@ -167,6 +165,12 @@ const box = m.Rectangle({ width: 1.0, height: 1.0 });
 if (typeof box.width !== "number") {
 console.error("m.Rectangle after loadEngine did not give a Mobject");
 process.exit(1);
+}
+for (const [name, formula] of [["MathTex", m.MathTex("x^2")], ["Tex", m.Tex("hello")]]) {
+if (!(formula.width > 0)) {
+console.error(\`m.\${name} after loadEngine did not give shapes\`);
+process.exit(1);
+}
 }
 `,
 );
