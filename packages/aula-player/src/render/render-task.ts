@@ -20,6 +20,7 @@
 import {
   caption,
   type CaptionOverlay,
+  FPS,
   type FrameCommands,
   loadEngine,
   loadSampler,
@@ -55,9 +56,13 @@ interface Loaded extends PaintedScene<Path2D, Image> {
 const chapters = new Map<number, Loaded>();
 let canvas: OffscreenCanvas | null | undefined = null;
 let context: OffscreenCanvasRenderingContext2D | null | undefined = null;
-/** What shows now, and what was painted last (so a frame is not painted two times). A frame is
- * painted again when its camera frame changes. */
-let wanted: { index: number | null | undefined; frame: number; camera: number } = { index: null, frame: 0, camera: 0 };
+/** What shows now (a chapter, its second and the second of its camera), and what was painted last
+ * (so a frame is not painted two times). A frame is painted again when its camera frame changes. */
+let wanted: { index: number | null | undefined; seconds: number; camera: number } = {
+  index: null,
+  seconds: 0,
+  camera: 0,
+};
 let painted:
   | { index: number | null | undefined; frame: number; camera: number; chapter: Loaded | null | undefined }
   | null
@@ -100,8 +105,10 @@ let tools: Tools<Path2D, Image> | null | undefined = null;
 function draw(): void {
   if (!context || !canvas || !tools) return;
   const chapter = wanted.index == null ? null : chapters.get(wanted.index);
-  const frame = chapter ? Math.min(Math.max(Math.round(wanted.frame), 0), chapter.last) : 0;
-  const camera = wanted.camera;
+  // The one conversion of the player from seconds to a frame of the scene, until the sampler gives
+  // the frame of a second (`frame_at` of crates/aula-sampler, #1644).
+  const frame = chapter ? Math.min(Math.max(Math.round(wanted.seconds * FPS), 0), chapter.last) : 0;
+  const camera = chapter ? Math.round(wanted.camera * FPS) : 0;
   if (painted && painted.chapter === chapter && painted.frame === frame && painted.camera === camera) return;
   painted = { index: wanted.index, frame, camera, chapter };
   if (!chapter) {
@@ -266,7 +273,7 @@ function apply(message: ToRender, module: SamplerModule): Promise<TextureMade | 
     case "show":
       // The page asks for one frame at a time, the last that it wants (client.ts): when the worker
       // is late, the frames between are skipped, and the picture follows the audio clock.
-      wanted = { index: message.index, frame: message.frame, camera: message.camera };
+      wanted = { index: message.index, seconds: message.seconds, camera: message.camera };
       draw();
       return null;
     case "texture":
@@ -275,7 +282,7 @@ function apply(message: ToRender, module: SamplerModule): Promise<TextureMade | 
       return setCaption(message).then(() => null);
     case "clear":
       for (const index of chapters.keys()) drop(index);
-      wanted = { index: null, frame: 0, camera: 0 };
+      wanted = { index: null, seconds: 0, camera: 0 };
       break;
   }
   // A change of the canvas or of the chapters: paint the wanted frame again.

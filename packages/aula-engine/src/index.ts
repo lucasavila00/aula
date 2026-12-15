@@ -29,6 +29,8 @@ export type {
   ArrowFact,
   CapStyle,
   CaptionBlock,
+  CaptionColors,
+  CaptionSize,
   CaptionText,
   CaptionWord,
   ChapterClip,

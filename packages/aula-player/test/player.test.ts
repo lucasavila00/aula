@@ -1,5 +1,4 @@
 import { Capabilities } from "@beff/diy";
-import type { Diagnostic } from "aula-engine";
 import { describe, expect, test } from "vitest";
 
 import {
@@ -10,7 +9,7 @@ import {
   type Place,
   uiStrings,
 } from "aula-site";
-import type { CaptionBlock as Subtitle, CaptionText } from "aula-engine";
+import type { CaptionBlock as Subtitle, CaptionText, Diagnostic } from "aula-engine";
 import { NOT_LISTED_CODE } from "aula-project";
 import type { AudioCapability } from "../src/capabilities.ts";
 import { type Clip, createPlayer, type Moment, type View } from "../src/player.ts";
@@ -118,12 +117,7 @@ function setup() {
     // A stand-in for the bytes of a scene: the player only compares and passes them.
     const scene = scenes.get(picture) ?? new Uint8Array(1);
     scenes.set(picture, scene);
-    const cues = part.cues.map((cue) => ({
-      at: Math.round(MIX * cue.at),
-      length: Math.round(MIX * cue.length),
-      spoken: cue.spoken,
-      sentences: cue.sentences ?? 1,
-    }));
+    const cues = part.cues.map((cue) => ({ spoken: cue.spoken, sentences: cue.sentences ?? 1 }));
     const heard = JSON.stringify([index, part.length, part.tail ?? 0, part.cues, part.music ?? 0]);
     // At the output rate (`MIX`), as in a browser: silence, and a level for each spoken cue from its version (an
     // edit makes another sound).
@@ -147,18 +141,10 @@ function setup() {
         : Float32Array.from({ length: Math.ceil(sound.length / speed) }, (_, i) => plain[Math.floor(i * speed)] ?? 0);
     const chapter: BuiltChapter = {
       scene,
-      rate: MIX,
       soundRate: MIX,
-      length: Math.round(MIX * part.length),
       cues,
       sound: part.audio === false || part.stale ? undefined : stretched,
-      embeds: (part.clips ?? []).map(({ at, seconds, path }) => ({
-        path,
-        kind: "video" as const,
-        background: "#000000",
-        at: Math.round(MIX * at),
-        seconds,
-      })),
+      background: "#000000",
       captions: part.captions ?? [],
       stale: part.stale ?? false,
     };
@@ -182,12 +168,35 @@ function setup() {
       at += length;
       return { title: `S${String(index)}`, start };
     });
+    // The video timeline of the engine, at the rate of the mix: the cues and the clips of each
+    // drawn chapter after its start.
+    const time = (seconds: number) => ({ sample: Math.round(MIX * seconds), seconds });
+    const video = {
+      sampleRate: MIX,
+      end: time(at),
+      chapters: chapters.map(({ start }, index) => {
+        const part = parts[index];
+        return {
+          start: time(start),
+          end: time(start + (lengths[index] ?? 0)),
+          cues: (part?.cues ?? []).map((cue) => ({ start: time(start + cue.at), end: time(start + cue.at + cue.length) })),
+          clips: (part?.clips ?? []).map(({ at: clip, seconds, path }) => ({
+            path,
+            kind: "video" as const,
+            start: time(start + clip),
+            end: time(start + clip + seconds),
+          })),
+        };
+      }),
+    };
     return {
       building,
       // The build is at the place that the player gave it last.
       place: seeks.at(-1) ?? { chapter: 0, seconds: 0 },
+      video,
       timeline: chapters,
       duration: at,
+      soundStarts: chapters.map(({ start }) => Math.round((MIX * start) / speed)),
       errors: [],
       voice: "aula/aula",
       speed,
@@ -316,7 +325,6 @@ function setup() {
   const view: View = {
     add: (index) => {
       loads.push(index);
-      return 600;
     },
     remove: (index) => {
       removed.push(index);
@@ -324,10 +332,11 @@ function setup() {
     embed: (clip) => {
       clips.push(clip);
     },
-    show: (index, frame, camera) => {
+    show: (index, seconds, camera) => {
       shown.push(index);
-      frames.push(frame);
-      cameras.push(camera);
+      // The frames of a scene at 60 a second, as the render worker finds them.
+      frames.push(seconds * 60);
+      cameras.push(camera * 60);
     },
     clear: () => undefined,
     chapters: (chapters, duration) => {

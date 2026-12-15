@@ -288,9 +288,9 @@ export class Page implements View {
   /** The textures that the render worker made for each loaded chapter, the ones it made again
    * too. */
   private textures = new Map<number, number>();
-  /** The chapter and the frame shown last. */
+  /** The chapter and the second shown last. */
   private shown: number | null | undefined = null;
-  private frame = -1;
+  private seconds = -1;
   private camera = -1;
 
   /** The name of the video chosen last: it stays highlighted when the list changes. */
@@ -551,7 +551,7 @@ export class Page implements View {
     this.renderer?.post(message);
   }
 
-  add(index: number, scene: Uint8Array): number {
+  add(index: number, scene: Uint8Array): void {
     const id = ++this.scenes;
     const info = sceneInfo(scene);
     // The picture takes the aspect ratio of the scene (app.css).
@@ -561,8 +561,7 @@ export class Page implements View {
     this.loaded.set(index, id);
     this.textures.delete(index);
     this.mark();
-    if (this.shown === index) this.frame = -1;
-    return info.frames;
+    if (this.shown === index) this.seconds = -1;
   }
 
   remove(index: number): void {
@@ -573,22 +572,22 @@ export class Page implements View {
     if (this.shown === index) this.shown = null;
   }
 
-  show(index: number | null | undefined, frame: number, camera: number): void {
+  show(index: number | null | undefined, seconds: number, camera: number): void {
     if (this.box.hidden) return;
     const shown = index != null && this.loaded.has(index) ? index : null;
-    // The frame of the scene (60 a second) nearest to the clock, as the export draws it, and the
-    // frame of the camera nearest to its time (#1247): the camera is drawn as at 1×.
-    const whole = shown == null ? 0 : Math.round(frame);
-    const view = shown == null ? 0 : Math.round(camera);
+    // The render worker finds the frame of the scene at the second, and the frame of the camera
+    // at its second (#1247): the camera is drawn as at 1×.
+    const at = shown == null ? 0 : seconds;
+    const view = shown == null ? 0 : camera;
     if (shown !== this.shown) {
       this.canvas.hidden = shown == null;
       if (shown == null) delete this.canvas.dataset["index"];
       else this.canvas.dataset["index"] = String(shown);
     }
-    if (shown !== this.shown || whole !== this.frame || view !== this.camera) {
-      this.post({ kind: "show", index: shown, frame: whole, camera: view });
+    if (shown !== this.shown || at !== this.seconds || view !== this.camera) {
+      this.post({ kind: "show", index: shown, seconds: at, camera: view });
       this.shown = shown;
-      this.frame = whole;
+      this.seconds = at;
       this.camera = view;
     }
     if (shown != null) this.onSettled();
@@ -758,7 +757,7 @@ export class Page implements View {
     this.loaded.clear();
     this.mark();
     this.shown = null;
-    this.frame = -1;
+    this.seconds = -1;
     this.canvas.hidden = true;
     delete this.canvas.dataset["index"];
     this.captionNow = null;

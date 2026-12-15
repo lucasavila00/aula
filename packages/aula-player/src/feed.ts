@@ -19,7 +19,7 @@
 // sends all the chapters of the new generation, and the processor cross-fades to it at its
 // position. A new generation is always safe; it costs a copy of the samples.
 
-import type { BuiltChapter, TimelineChapter } from "aula-site";
+import type { BuiltChapter } from "aula-site";
 
 import type { AudioLike } from "./capabilities.ts";
 import type { Patch } from "./worklet.ts";
@@ -50,12 +50,12 @@ function changed(old: Float32Array, now: Float32Array): { from: number; to: numb
 
 /** The feed of the processor. */
 export interface Feed {
-  /** Sends what changed: the audio of `loaded` (the build's chapters, by index) on `timeline`, at
-   * speed `speed` (the speed of the build's state), and the limit `limit` (video seconds). `from`
-   * is the position: a change between it and the limit that the processor has starts a new
-   * generation. */
+  /** Sends what changed: the audio of `loaded` (the build's chapters, by index), each from its
+   * sample `starts[index]` of the sound (`BuildState.soundStarts`), at speed `speed` (the speed of
+   * the build's state), and the limit `limit` (video seconds). `from` is the position: a change
+   * between it and the limit that the processor has starts a new generation. */
   sync(
-    timeline: readonly TimelineChapter[],
+    starts: readonly number[],
     loaded: readonly (BuiltChapter | undefined | null)[],
     speed: number,
     from: number,
@@ -85,7 +85,7 @@ export function feed(audio: AudioLike): Feed {
   let limit = 0;
   const total = (at: number): number => shifts.get(at) ?? 0;
   return {
-    sync: (timeline, loaded, speed, from, next) => {
+    sync: (starts, loaded, speed, from, next) => {
       const wanted = new Map<number, Wanted>();
       // The processor plays the samples as they are: the build mixed them at the rate of the sound.
       const rate = audio.rate();
@@ -97,7 +97,7 @@ export function feed(audio: AudioLike): Feed {
             `The sound of chapter ${String(index + 1)} has ${String(source.soundRate)} samples a second, and the player plays ${String(rate)}.`,
           );
         }
-        wanted.set(index, { source, samples, start: Math.round(((timeline[index]?.start ?? 0) * rate) / speed) });
+        wanted.set(index, { source, samples, start: starts[index] ?? 0 });
       }
       let renew = fresh || shift !== 0 || speed !== pace;
       const patches: { index: number; from: number }[] = [];

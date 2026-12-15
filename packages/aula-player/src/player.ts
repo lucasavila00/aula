@@ -12,8 +12,8 @@
 // the first sound of the chosen video, a wanted playback is `starting`; it is `playing` from the
 // first sound on.
 //
-// The build computes the timeline (the chapters with their start seconds, the video's
-// `duration`) and the errors, and decides what to make next; the player only plays, and reports
+// The build computes the timeline (the engine's video timeline: the start and the end of each
+// chapter, cue and clip, in samples and in seconds) and the errors, and decides what to make next; the player only plays, and reports
 // its place: after each seek, when the position goes into another chapter, and one time for each
 // second of play (`FOLLOW` of playback.ts). A paused player sends nothing. It watches the state of the build: the build gives the new state after
 // each change. The build draws each chapter on the narrator's clock, then speaks its cues one at a
@@ -32,7 +32,8 @@
 // to that offset.
 //
 // The picture of a drawn chapter shows at once, also when it is paused or when no sound is ready.
-// On every animation frame the view shows the frame of the scene of the chapter at the clock's time.
+// On every animation frame the view asks the render worker for the picture of the chapter at the
+// clock's time: the worker finds the frame of the scene.
 //
 // The ready parts of the video (`readyParts` of `aula-video`) are the drawn chapters with audio, less
 // the cues with no sound. Silence between cues is ready when its chapter is drawn. The player makes
@@ -111,7 +112,6 @@
 
 import type { Capabilities } from "@beff/diy";
 import type { Voice } from "@beff/aula";
-import { FPS } from "aula-engine";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
@@ -121,6 +121,7 @@ import type {
   BuiltChapter,
   VoicePace,
   Place,
+  PlayedVideo,
   TimelineChapter,
   UiStrings,
 } from "aula-site";
@@ -157,14 +158,14 @@ export type PlayerCapabilities = Capabilities<AudioCapability | BuildCapability 
 
 /** What the player shows: the pictures, the chapters and errors. */
 export interface View {
-  /** Adds chapter `index`'s scene (the bytes of aula-engine), hidden; its frame
-   * count. */
-  add(index: number, scene: Uint8Array): number;
+  /** Adds chapter `index`'s scene (the bytes of aula-engine), hidden. */
+  add(index: number, scene: Uint8Array): void;
   /** Removes chapter `index`'s scene, if loaded. */
   remove(index: number): void;
-  /** Shows frame `frame` of chapter `index` with the camera at frame `camera`, or no picture
-   * (null). At speed `k` the camera frame is `frame / k` (#1247): the camera keeps its 1× pace. */
-  show(index: number | null | undefined, frame: number, camera: number): void;
+  /** Shows chapter `index` at second `seconds` of the chapter with the camera at its second
+   * `camera`, or no picture (null). At speed `k` the camera second is `seconds / k` (#1247): the
+   * camera keeps its 1× pace. */
+  show(index: number | null | undefined, seconds: number, camera: number): void;
   /** Shows the clip of an `embed` item over the picture, or no clip (null). The player calls it at
    * each animation frame: the page follows the clip to `offset`. */
   embed(clip: Clip | null | undefined): void;
@@ -254,8 +255,6 @@ interface Making extends Span {
 interface Loaded {
   /** The build's chapter that it plays. */
   source: BuiltChapter;
-  frames: number;
-  fps: number;
 }
 
 /** The caption text of chapter-local second `seconds` (its lines joined with a newline), or
@@ -298,6 +297,10 @@ const transcriptOf = (current: Video): Transcribed[] =>
  * picture and its sounds. */
 interface Video {
   name: string;
+  /** The build's video timeline: the times of the chapters, of their cues and of their clips. */
+  video: PlayedVideo;
+  /** The build's `soundStarts`: the sample of the sound where each chapter starts. */
+  soundStarts: number[];
   chapters: TimelineChapter[];
   duration: number;
   loaded: (Loaded | undefined | null)[];
@@ -334,9 +337,8 @@ interface Video {
  * `speed`, no part is ready. */
 const refresh = (current: Video, speed: number): void => {
   current.parts = readyParts(
-    current.chapters,
+    current.video,
     current.loaded.map((loaded) => loaded?.source),
-    current.duration,
     current.expected != null || current.speed !== speed,
   );
 };
@@ -388,11 +390,11 @@ function needed(current: Video, from: number): Progress {
   const progress = { done: 0, total: 0 };
   for (let index = chapterAt(current.chapters, from); index < current.chapters.length; index++) {
     const loaded = current.loaded[index];
-    const start = current.chapters[index]?.start ?? 0;
-    if (!loaded || start >= to) break;
-    const { rate, cues } = loaded.source;
-    for (const cue of cues) {
-      if (start + (cue.at + cue.length) / rate <= from || start + cue.at / rate >= to) continue;
+    const chapter = current.video.chapters[index];
+    if (!loaded || !chapter || chapter.start.seconds >= to) break;
+    for (const [i, cue] of loaded.source.cues.entries()) {
+      const place = chapter.cues[i];
+      if (!place || place.end.seconds <= from || place.start.seconds >= to) continue;
       progress.total += cue.sentences;
       if (cue.spoken) progress.done += cue.sentences;
     }
@@ -491,7 +493,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
   const sync = (current: Video): void => {
     const from = position();
     sound.sync(
-      current.chapters,
+      current.soundStarts,
       current.loaded.map((loaded) => loaded?.source),
       current.speed ?? speed,
       from,
@@ -611,25 +613,24 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
       view.caption(null);
       return null;
     }
-    const seconds = now - (current.chapters[index]?.start ?? 0);
-    const { rate, embeds } = chapter.source;
-    const embed = embeds.find((e) => e.at / rate <= seconds && seconds < e.at / rate + e.seconds);
+    const timed = current.video.chapters[index];
+    const seconds = Math.max(now - (timed?.start.seconds ?? 0), 0);
+    const embed = timed?.clips.find((clip) => clip.start.seconds <= now && now < clip.end.seconds);
     view.embed(
       embed
         ? {
-            key: `${String(index)}:${String(embed.at)}:${embed.path}`,
+            key: `${String(index)}:${String(embed.start.sample)}:${embed.path}`,
             path: embed.path,
             ...(embed.image == null ? {} : { image: embed.image }),
             kind: embed.kind,
-            background: embed.background,
-            offset: seconds - embed.at / rate,
+            background: chapter.source.background,
+            offset: now - embed.start.seconds,
             playing: running,
             speed: clipRate,
           }
         : null,
     );
-    const frame = Math.min(Math.max(seconds * chapter.fps, 0), chapter.frames - 1);
-    view.show(index, frame, frame / clipRate);
+    view.show(index, seconds, seconds / clipRate);
     const text = captionAt(chapter, seconds);
     view.caption(text);
     return text;
@@ -645,9 +646,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
       }
       return;
     }
-    const old = current.loaded[index];
-    const frames = old?.source.scene === chapter.scene ? old.frames : view.add(index, chapter.scene);
-    current.loaded[index] = { source: chapter, frames, fps: FPS };
+    if (current.loaded[index]?.source.scene !== chapter.scene) view.add(index, chapter.scene);
+    current.loaded[index] = { source: chapter };
   };
 
   /** Throws when the build stopped (no errors, no files that load) with less than `BUFFER` seconds
@@ -675,6 +675,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     // The ticks of the seek bar are places on it: a new length moves them too.
     const lengthChanged = current.duration !== build.duration;
     current.duration = build.duration;
+    current.video = build.video;
+    current.soundStarts = build.soundStarts;
     current.stems = build.stems;
     current.voice = build.voice;
     current.speed = build.speed;
@@ -729,6 +731,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
       const pending = video?.expected;
       const current: Video = {
         name,
+        video: { sampleRate: 1, end: { sample: 0, seconds: 0 }, chapters: [] },
+        soundStarts: [],
         chapters: [],
         duration: 0,
         loaded: [],

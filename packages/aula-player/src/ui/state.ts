@@ -8,7 +8,8 @@ import type { InstrumentName, MusicMix } from "aula-music";
 import { VOICES, effectiveVoice, type VoiceChoice } from "aula-voice";
 import { type Pauses, type Tuning, fill, uiStrings } from "aula-site";
 
-import type { CaptionColors, CaptionSize, KeptCaptions } from "../parsers.ts";
+import type { CaptionColors, CaptionSize } from "aula-engine";
+import type { KeptCaptions } from "../parsers.ts";
 import {
   type Choice,
   type Choices,
