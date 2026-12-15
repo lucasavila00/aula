@@ -79,7 +79,7 @@ A word is a run with no space (`words` of `crates/aula-stage/src/text.rs`). The 
 
 ## Pronunciation
 
-The spoken step writes numbers, units, amounts, dates, times, powers, symbols and file names as words, before every voice. So no digit gets to a G2P or a voice. Captions show the written text.
+The spoken step writes numbers, units, amounts, dates, times, powers, symbols and file names as words, before every voice. So no digit gets to a G2P or a voice. Captions show the written text ([ADR 14](../adr/14-captions-from-the-engine.md)).
 
 aula's lexicon (`crates/aula-engine/src/lexicon.rs`) fixes words that misaki reads badly. Its readings use misaki's symbols, and each symbol must be in Kokoro's token table.
 
