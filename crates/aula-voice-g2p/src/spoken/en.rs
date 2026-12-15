@@ -532,6 +532,11 @@ mod tests {
         for (text, expected) in [
             ("package.json", "package dot json"),
             ("video.mp4", "video dot mp four"),
+            ("$5/month", "five dollars/month"),
+            ("$10-$20", "ten dollars-twenty dollars"),
+            ("~$5", "~five dollars"),
+            ("$5!", "five dollars!"),
+            ("US$5", "US five dollars"),
             (".mp4", "dot mp four"),
             ("²", "two"),
             ("Node.js.", "Node dot js."),

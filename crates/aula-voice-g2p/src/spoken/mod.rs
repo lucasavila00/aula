@@ -389,7 +389,15 @@ fn in_token<R: Rules>(t: &str) -> String {
         // A dot at the end is a full stop, not a part of the name.
         let run = rest[..end].trim_end_matches('.');
         let parts: Vec<&str> = run.split('.').collect();
-        if is_file_name(&parts) {
+        if let Some((money, n)) = joined_amount::<R>(&out, run) {
+            // An amount joined to other text (`$5/month`, `~$5`, `R$5/mês`).
+            out.truncate(out.len() - money.sign.len());
+            if out.ends_with(char::is_alphanumeric) {
+                out.push(' ');
+            }
+            out.push_str(&money_words::<R>(money, &run[..n]));
+            out.push_str(&numbers_in::<R>(&run[n..]));
+        } else if is_file_name(&parts) {
             let parts: Vec<String> = parts.iter().map(|p| numbers_in::<R>(p)).collect();
             out.push_str(&parts.join(&format!(" {} ", R::DOT)));
         } else {
@@ -399,6 +407,17 @@ fn in_token<R: Rules>(t: &str) -> String {
     }
     out.push_str(rest);
     out
+}
+
+/// The money whose sign ends `before` and the length of the number that starts `run`, when `run`
+/// starts with a number.
+fn joined_amount<R: Rules>(before: &str, run: &str) -> Option<(&'static Money, usize)> {
+    if !run.starts_with(|c: char| c.is_ascii_digit()) {
+        return None;
+    }
+    let money = R::MONEY.iter().find(|m| before.ends_with(m.sign))?;
+    let n = R::number_len(run);
+    (n > 0).then_some((money, n))
 }
 
 /// A run of letters, digits and dots with each number in it said as words, apart from the letters

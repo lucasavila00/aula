@@ -475,6 +475,8 @@ mod tests {
             ("$ 1,5 millones", "uno coma cinco millones de pesos"),
             ("1 km", "un kilómetro"),
             ("video.mp4", "video punto mp cuatro"),
+            ("US$5", "cinco dólares"),
+            ("$5/mes", "cinco pesos/mes"),
         ] {
             assert_eq!(say(text), words, "{text}");
         }

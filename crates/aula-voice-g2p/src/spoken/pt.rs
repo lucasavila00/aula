@@ -598,6 +598,8 @@ mod tests {
             ("v1.2", "v um ponto dois"),
             ("package.json", "package ponto json"),
             ("video.mp4", "video ponto mp quatro"),
+            ("R$5/mês", "cinco reais/mês"),
+            ("US$5", "cinco dólares"),
             ("3,14159", "três vírgula um quatro um cinco nove"),
             (".ts", "ponto ts"),
             ("a => b", "a seta b"),
