@@ -138,7 +138,7 @@ export default AulaChapter({
       ),
 
       paragraph`the engine returns the chapter text, and each paragraph, say and move keeps its place.`({
-        sources: [ENGINE, "packages/aula-core/src/text.ts", "crates/aula-wasm/wit/engine.wit"],
+        sources: [ENGINE, "packages/aula-core/src/text.ts", "crates/aula-engine/wit/engine.wit"],
       }),
       say`The engine gives back the chapter text, which holds each paragraph with its words and its notes.`,
       show`a stack of teal paragraph blocks slides out of the bottom of the engine box``40%`((s) => {

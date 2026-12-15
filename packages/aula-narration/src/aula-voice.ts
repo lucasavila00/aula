@@ -8,7 +8,7 @@
 // 2. Each sentence of the cue (`SentencePace.sentences`) is phonemized alone and cut into batches of at most
 //    `MAX_TOKENS`, at clauses first (`splitPhonemes`). No training clip is longer than 15 s, so a
 //    batch is about that long.
-// 3. One model call for each batch (aula's engine, aula-tts: `aula-voice-tts.ts`), with the pad
+// 3. One model call for each batch (aula's engine, aula-voice-tts: `aula-voice-tts.ts`), with the pad
 //    token 0 at both ends, gives its audio and the length of each token in frames of 300 samples.
 //    The calls of a sentence go one after the other, with their pads.
 // 4. The token lengths give each phoneme a start and an end: the frames of its own token. The model
@@ -123,7 +123,7 @@ export const aulaVoiceUrl = (file: ModelFile, release: string): string =>
 /** The release of aula-voice for Brazilian Portuguese (#1429): the v0.2.13 student with no change,
  * trained from zero on Kokoro `pf_dora` (25.37 h) at step 70,000. Its `config.json` has
  * `"language": "pt-BR"` in `student_config`, a setting the engine does not use (`NOT_USED` of
- * crates/aula-tts/src/config.rs): the weight file is already per-language. */
+ * crates/aula-voice-tts/src/config.rs): the weight file is already per-language. */
 export const AULA_VOICE_RELEASE_PT = "v0.0.1-pt-br";
 
 /** The raw model of the pt-BR release, beside the English one (`AULA_VOICE_FILES`). */
@@ -155,7 +155,7 @@ export const AULA_VOICE_HOST_PT = "https://aula.lucasavila.com/aula-voice/models
 /** The release of aula-voice for Latin American Spanish (#1418): the v0.2.13 student with no
  * change, trained from zero on Kokoro `ef_dora` (28.36 h) at step 10,000 (run es-419-smoke). Its
  * `config.json` has `"language": "es-419"` in `student_config`, a setting the engine does not use
- * (`NOT_USED` of crates/aula-tts/src/config.rs). */
+ * (`NOT_USED` of crates/aula-voice-tts/src/config.rs). */
 export const AULA_VOICE_RELEASE_ES = "v0.0.1-es-419";
 
 /** The raw model of the es-419 release, beside the English one (`AULA_VOICE_FILES`). */

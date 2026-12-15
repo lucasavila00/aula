@@ -285,8 +285,8 @@ mod tests {
     use super::*;
 
     fn scene() -> Vec<u8> {
-        use aula_core::Color;
-        use aula_core::shapes::rectangle;
+        use aula_mobject::Color;
+        use aula_mobject::shapes::rectangle;
         let mut r = aula_scene::Recording::default();
         let rect = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
         for _ in 0..3 {

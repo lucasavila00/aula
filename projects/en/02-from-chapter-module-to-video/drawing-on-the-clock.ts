@@ -13,7 +13,7 @@ const CLI = "docs/agents/cli.md";
 const COMMANDS = "packages/aula-video/src/check.ts";
 const RENDER = "packages/aula-cli-src/src/render.ts";
 const RENDER_TASK = "packages/aula-cli-src/src/render-task.ts";
-const CLOCK = "crates/aula-engine/src/chapter.rs";
+const CLOCK = "crates/aula-stage/src/chapter.rs";
 const SCENE = "crates/aula-scene/src/lib.rs";
 
 /** The height of the time line. */

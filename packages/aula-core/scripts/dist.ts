@@ -2,8 +2,8 @@
 // engine component (jco output: its `instantiate` function and its core wasm files), which tsc
 // does not emit. src/load.ts finds the wasm files next to it, in dist/generated. Also the
 // licenses of the third-party code and data in the component (dist/licenses/): eSpeak NG
-// (GPL-3.0-or-later), misaki and spaCy (crates/aula-g2p/NOTICE), Skia's PathOps
-// (crates/aula-core/NOTICE-skia, BSD-3-Clause), and the fonts (OFL).
+// (GPL-3.0-or-later), misaki and spaCy (crates/aula-voice-g2p/NOTICE), Skia's PathOps
+// (crates/aula-mobject/NOTICE-skia, BSD-3-Clause), and the fonts (OFL).
 import { cpSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,12 +13,12 @@ cpSync(join(PACKAGE, "src/generated"), join(PACKAGE, "dist/generated"), { recurs
 
 const ROOT = join(PACKAGE, "../..");
 const LICENSES: Record<string, string> = {
-  "aula-g2p-NOTICE.txt": "crates/aula-g2p/NOTICE",
-  "espeak-ng-COPYING.txt": "crates/aula-g2p/espeak/COPYING",
-  "skia-pathops-NOTICE.txt": "crates/aula-core/NOTICE-skia",
-  "fonts-OFL-NunitoSans.txt": "crates/aula-core/fonts/OFL.txt",
-  "fonts-OFL-JetBrainsMono.txt": "crates/aula-core/fonts/OFL-JetBrainsMono.txt",
-  "fonts-OFL-NotoSans.txt": "crates/aula-core/fonts/OFL-NotoSans.txt",
+  "aula-voice-g2p-NOTICE.txt": "crates/aula-voice-g2p/NOTICE",
+  "espeak-ng-COPYING.txt": "crates/aula-voice-g2p/espeak/COPYING",
+  "skia-pathops-NOTICE.txt": "crates/aula-mobject/NOTICE-skia",
+  "fonts-OFL-NunitoSans.txt": "crates/aula-mobject/fonts/OFL.txt",
+  "fonts-OFL-JetBrainsMono.txt": "crates/aula-mobject/fonts/OFL-JetBrainsMono.txt",
+  "fonts-OFL-NotoSans.txt": "crates/aula-mobject/fonts/OFL-NotoSans.txt",
 };
 for (const [name, from] of Object.entries(LICENSES)) {
   cpSync(join(ROOT, from), join(PACKAGE, "dist/licenses", name));

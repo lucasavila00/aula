@@ -1,4 +1,4 @@
-//! The one dense matrix product. `aula-tts` calls it for every linear layer, convolution, and
+//! The one dense matrix product. `aula-voice-tts` calls it for every linear layer, convolution, and
 //! attention score. The tagger calls this same function. Do not add a second product.
 //!
 //! It keeps two add orders. The duration model sums each K block from zero, then C = S0, then
@@ -60,7 +60,7 @@ pub fn write_blocks(k: usize, size: usize, out: &mut Vec<usize>) {
 }
 
 const R: usize = 4;
-/// Columns in one packed strip. Attention in `aula-tts` uses this same width.
+/// Columns in one packed strip. Attention in `aula-voice-tts` uses this same width.
 pub const STRIP: usize = 8;
 const L: usize = STRIP;
 

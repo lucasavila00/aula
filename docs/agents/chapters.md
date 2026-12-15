@@ -167,7 +167,7 @@ To choose a mode:
 - `"off"` for a picture that the viewer must read in detail (code, a table), or a chapter whose motion is its own (a flow that runs all the time).
 - Mix the modes from chapter to chapter. A chapter can change its mode with no other change.
 
-The camera is a part of the engine, not of a move: a move cannot read or change it. The values of each mode are in the `MODES` table of `crates/aula-engine/src/camera.rs`.
+The camera is a part of the engine, not of a move: a move cannot read or change it. The values of each mode are in the `MODES` table of `crates/aula-stage/src/camera.rs`.
 
 ### Safe area
 

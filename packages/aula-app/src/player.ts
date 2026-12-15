@@ -20,7 +20,7 @@
 // time. The player holds, for each drawn chapter, its picture and its audio.
 //
 // The audio of a chapter is one buffer that the engine mixed (the speech of the spoken cues and
-// the music, with every fade and duck: crates/aula-engine/src/mix.rs, the mixer of `aula export`
+// the music, with every fade and duck: crates/aula-stage/src/mix.rs, the mixer of `aula export`
 // too). The player does no mixing: it sends the audio of each chapter to one audio worklet
 // (worklet.ts, through feed.ts), which plays it at the chapter's start. The audio of a chapter
 // that is not the last is 1 second longer than the chapter (the crossfade of the music into the
@@ -90,7 +90,7 @@
 //
 // The speed (#1151): at speed `k` the video time goes `k` times faster than the real time. The
 // build mixes the sound of each chapter at the speed (the engine stretches the speech to `1 / k` of
-// its length with the same pitch, crates/aula-engine/src/stretch.rs, and adds music that plays at
+// its length with the same pitch, crates/aula-stage/src/stretch.rs, and adds music that plays at
 // 1×, #1247), and the worklet plays it with a clock that moves `k` video seconds in each second.
 // The picture, the caption, the seek bar and the clip read the position on that clock, so they
 // follow it. The camera reads the frame divided by `k` (#1247): it keeps its 1× pace in real time.

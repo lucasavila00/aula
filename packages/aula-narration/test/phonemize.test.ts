@@ -101,7 +101,7 @@ test("each word gets the time of its own sounds, also where the reading depends 
     `);
 });
 
-// aula's pronunciation lexicon (crates/aula-wasm/src/lexicon.rs, issues #438 and #460). The CLI and the
+// aula's pronunciation lexicon (crates/aula-engine/src/lexicon.rs, issues #438 and #460). The CLI and the
 // browser's narrator worker both use `britishPhonemizer` over this same engine, so these
 // readings are the readings of both.
 const LEXICON: Record<string, string> = {

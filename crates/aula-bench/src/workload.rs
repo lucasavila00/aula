@@ -10,14 +10,14 @@ use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
 
-use aula_core::anim::{animate, create, fade_in, fade_out, transform};
-use aula_core::color::{BLACK, WHITE};
-use aula_core::shapes::{circle, line, rectangle};
-use aula_core::text::text;
-use aula_core::{Color, Mob};
-use aula_engine::narration::{Cue, Word};
-use aula_engine::{Chapter, FrameSink, Header, Narration, Options};
+use aula_mobject::anim::{animate, create, fade_in, fade_out, transform};
+use aula_mobject::color::{BLACK, WHITE};
+use aula_mobject::shapes::{circle, line, rectangle};
+use aula_mobject::text::text;
+use aula_mobject::{Color, Mob};
 use aula_scene::{Recorder, Recording};
+use aula_stage::narration::{Cue, Word};
+use aula_stage::{Chapter, FrameSink, Header, Narration, Options};
 
 /// Audio samples a second of the workload's narration.
 const RATE: f64 = 24000.0;
@@ -27,7 +27,7 @@ const WORD: f64 = 0.35;
 /// The place of a call: this file and line.
 macro_rules! here {
     () => {
-        aula_engine::Place::new(file!(), line!(), column!())
+        aula_stage::Place::new(file!(), line!(), column!())
     };
 }
 
@@ -54,7 +54,7 @@ fn narration(paragraphs: usize, stretch: f64) -> Narration {
     let mut at = 2.5;
     for _ in 0..paragraphs {
         let text = SENTENCES.join(" ");
-        let words: Vec<Word> = aula_engine::words(&text)
+        let words: Vec<Word> = aula_stage::words(&text)
             .into_iter()
             .enumerate()
             .map(|(k, w)| Word { text: w.into(), start_frame: sample(at + 0.3 + k as f64 * WORD) })

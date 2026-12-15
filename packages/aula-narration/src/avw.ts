@@ -3,8 +3,8 @@
 // aula-voice releases the raw model: a safetensors file (tensors by their PyTorch names: the
 // student's state dict; each tensor is F32) and `config.json` (format "aula-voice-raw" 1:
 // the student's settings, `student_config`, and the token table's facts, `tokens`, with the vowel
-// ids). The engine (aula-tts) reads its own format, the weight file "AVW1"
-// (crates/aula-tts/src/weights.rs). This module makes that file. It is a port of aula-voice's
+// ids). The engine (aula-voice-tts) reads its own format, the weight file "AVW1"
+// (crates/aula-voice-tts/src/weights.rs). This module makes that file. It is a port of aula-voice's
 // `aula_voice/engine_weights.py` for the student (no longer in aula-voice), but it reads the raw
 // tensors, not the ONNX export. The header also keeps config.json's `student_config`: the engine
 // checks it against its constants when it loads the file (aula issue #792).
@@ -168,7 +168,7 @@ export function studentWeightFile(model: Uint8Array, config: Uint8Array): Uint8A
     throw new Error(`config.json is not valid: ${describeDecodeErrors(parsedConfig.errors)}`);
   }
   // The engine checks these settings against its constants when it loads the file
-  // (crates/aula-tts/src/config.rs), so the file keeps them in its header. The parser keeps the
+  // (crates/aula-voice-tts/src/config.rs), so the file keeps them in its header. The parser keeps the
   // whole object (and its key order), so the header bytes below are JSON.stringify of it as before.
   const settings = parsedConfig.data.student_config;
   const tensors = readSafetensors(model);

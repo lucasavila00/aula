@@ -566,7 +566,7 @@ export default AulaVideo({
 });
 ```
 
-One resolver (`crates/aula-core/src/fonts.rs`) gives the face of every text that the engine shapes or measures, in the web app, in `aula export` and in `aula check`: the `font` of the text, else the theme font of its role. No other code reads a built-in face. In `m.Tex` and `m.MathTex`, MathJax lays out the formula and draws the math with its TeX font (a text font has no math glyphs); the engine draws the text parts.
+One resolver (`crates/aula-mobject/src/fonts.rs`) gives the face of every text that the engine shapes or measures, in the web app, in `aula export` and in `aula check`: the `font` of the text, else the theme font of its role. No other code reads a built-in face. In `m.Tex` and `m.MathTex`, MathJax lays out the formula and draws the math with its TeX font (a text font has no math glyphs); the engine draws the text parts.
 
 A text keeps the fonts that were set when it was made. The fonts of the video are set only while a chapter runs, so make each text in the timeline of a chapter (or in a function that they call), not at the top of a module: a chapter of a video with fonts refuses a text made outside it (`text-outside-chapter`).
 

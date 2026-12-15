@@ -1,9 +1,9 @@
 // Builds the two WebAssembly components of a checkout: a Rust crate (wasm32-unknown-unknown)
 // -> a component (`jco new`) -> the components it imports plugged in (crates/aula-compose, as
 // `wac plug`) -> JS + core wasm in a `generated` folder (`jco transpile`).
-// - the engine: crates/aula-wasm -> packages/aula-core/src/generated, as an `instantiate` function
+// - the engine: crates/aula-engine -> packages/aula-core/src/generated, as an `instantiate` function
 //   that does nothing at import time: src/load.ts compiles its core wasm files and passes the
-//   host (src/host.ts) on the first `loadEngine()`. eSpeak NG (crates/aula-g2p/espeak/espeak.wasm,
+//   host (src/host.ts) on the first `loadEngine()`. eSpeak NG (crates/aula-voice-g2p/espeak/espeak.wasm,
 //   built by its own build.sh and committed) is plugged in;
 // - the renderer: crates/aula-render -> packages/aula-cli-src/src/generated.
 // It also builds the sampler of the scene (crates/aula-sampler) as a plain core module, with no
@@ -37,11 +37,11 @@ interface Component {
 
 const COMPONENTS: Component[] = [
   {
-    crate: "aula-wasm",
+    crate: "aula-engine",
     out: join(ROOT, COMPONENT_OUTPUTS.engine),
     name: "aula",
     lazy: true,
-    plugs: [join(ROOT, "crates/aula-g2p/espeak/espeak.wasm")],
+    plugs: [join(ROOT, "crates/aula-voice-g2p/espeak/espeak.wasm")],
   },
   {
     crate: "aula-render",
@@ -72,8 +72,8 @@ async function build(component: Component): Promise<void> {
   const { componentNew, transpile } = await import("@bytecodealliance/jco");
   // The G2P's data files (#600): `build.rs` copies them where the env says, and the copies
   // reach `generated/` with the components (below).
-  const dataDir = join(ROOT, "target", "aula-g2p-data");
-  if (component.crate === "aula-wasm") process.env.AULA_G2P_DATA_OUT = dataDir;
+  const dataDir = join(ROOT, "target", "aula-voice-g2p-data");
+  if (component.crate === "aula-engine") process.env.AULA_G2P_DATA_OUT = dataDir;
   cargo(
     [
       "rustc",
@@ -115,7 +115,7 @@ async function build(component: Component): Promise<void> {
       writeFileSync(path, bytes);
     }
   }
-  if (component.crate === "aula-wasm") {
+  if (component.crate === "aula-engine") {
     for (const name of ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin", "tagger.bin", "symbols.bin"]) {
       copyFileSync(join(dataDir, name), join(component.out, name));
     }

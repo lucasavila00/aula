@@ -9,7 +9,7 @@ import { press } from "../controls.ts";
 // the kept setting, and a video at 2×. A fake narrator speaks each word as a tone of 220 Hz (at
 // once, so the player never waits for it), and an audio worklet records what the page plays. At
 // 2× the time of the video goes 2 seconds for each second of the audio clock, and the tone keeps
-// its pitch: the engine stretches the sound with no change of pitch (crates/aula-engine/src/
+// its pitch: the engine stretches the sound with no change of pitch (crates/aula-stage/src/
 // stretch.rs). The video has no music, so the recording is the tone and silence.
 
 declare global {

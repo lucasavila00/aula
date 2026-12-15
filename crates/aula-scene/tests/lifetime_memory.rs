@@ -13,12 +13,12 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
-use aula_core::anim::{create, fade_in, fade_out, transform};
-use aula_core::shapes::rectangle;
-use aula_core::text::text;
-use aula_core::{Anim, Color};
-use aula_engine::{Chapter, Play};
+use aula_mobject::anim::{create, fade_in, fade_out, transform};
+use aula_mobject::shapes::rectangle;
+use aula_mobject::text::text;
+use aula_mobject::{Anim, Color};
 use aula_scene::{Recorder, Recording};
+use aula_stage::{Chapter, Play};
 
 static LIVE: AtomicUsize = AtomicUsize::new(0);
 static PEAK: AtomicUsize = AtomicUsize::new(0);
@@ -63,7 +63,7 @@ static ALLOCATOR: Counting = Counting;
 
 macro_rules! here {
     () => {
-        aula_engine::Place::new(file!(), line!(), column!())
+        aula_stage::Place::new(file!(), line!(), column!())
     };
 }
 

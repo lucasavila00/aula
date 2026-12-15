@@ -72,7 +72,7 @@ export interface WeightOptions {
 
 /** The `student_config` of a model that fits the engine: that of aula-voice v0.2.13's config.json
  * without `aperiodic_noise`, which the engine ignores (`STUDENT_CONFIG` of
- * crates/aula-tts/src/weights.rs). */
+ * crates/aula-voice-tts/src/weights.rs). */
 export const STUDENT_CONFIG: Readonly<Record<string, unknown>> = {
   acoustic_layers: 5,
   aperiodic_bias: -3.0,

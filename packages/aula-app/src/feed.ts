@@ -1,7 +1,7 @@
 // What the page sends to the processor of the sound (worklet.ts, #851): the audio of each chapter
 // of the build, and the limit (the end of the ready part).
 //
-// The audio of a chapter is the engine's mix (crates/aula-engine/src/mix.rs). When a cue is
+// The audio of a chapter is the engine's mix (crates/aula-stage/src/mix.rs). When a cue is
 // spoken, the build gives a new mix of its chapter: the same samples up to the place of the new
 // sound. The page sends only the samples from the first one that differs on. The processor never
 // plays a sample at or after the limit, and a new spoken cue is at or after the limit: so these

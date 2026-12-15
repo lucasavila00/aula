@@ -347,7 +347,7 @@ test("an embed item has its clip and the name of its still", () => {
   );
 });
 
-/** The pace of a chapter of 12 words in 12 s, as the engine gives it (crates/aula-engine/tests/pace.rs). */
+/** The pace of a chapter of 12 words in 12 s, as the engine gives it (crates/aula-stage/tests/pace.rs). */
 function chapterPace(file: string, words: number): Pace {
   return {
     seconds: 12,

@@ -1,4 +1,4 @@
-// aula-voice on aula-tts (the CLI's narrator) is reproducible: one sentence, narrated two times by
+// aula-voice on aula-voice-tts (the CLI's narrator) is reproducible: one sentence, narrated two times by
 // two fresh narrators, gives the same samples and the same word times. The model has no noise
 // input.
 // It reads the release files from the models folder and never downloads:

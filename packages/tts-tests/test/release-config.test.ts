@@ -1,5 +1,5 @@
 // The settings of the pinned release of aula-voice against the engine's constants (aula issue #792).
-// The engine (crates/aula-tts) has the model's settings as constants, and checks them against the
+// The engine (crates/aula-voice-tts) has the model's settings as constants, and checks them against the
 // `student_config` of the model's config.json when it loads a model. This test loads a weight file
 // with the pinned release's `student_config`, so CI fails at once when the pin of a new release and
 // a constant of the engine do not agree. It reads config.json from the models folder and checks its

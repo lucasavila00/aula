@@ -1,4 +1,4 @@
-// The narrator engine of the aula component (crates/aula-tts, the `tts` export of aula-wasm), for
+// The narrator engine of the aula component (crates/aula-voice-tts, the `tts` export of aula-engine), for
 // the tests and the scripts: a load from bytes, the options of one call with their defaults, and
 // the error message of a failed call. The engine must be loaded first (`loadEngine()`).
 import { tts } from "@beff/aula-core/run";
@@ -27,7 +27,7 @@ export function options(c: Call): Parameters<Model["speak"]>[1] {
 /** SHA-256 of the output of the optimized build on the fixed inputs of test/adversarial.test.ts.
  * Any change of an output byte changes them. If a change of the engine is meant to change the
  * output, check it against ONNX Runtime first (scripts/compare.ts), then write the new hashes here.
- * crates/aula-tts has the same hashes (its native build gives the same bytes). */
+ * crates/aula-voice-tts has the same hashes (its native build gives the same bytes). */
 export const GOLDEN: Readonly<{ durations: string; audio: string }> = {
   durations: "36adfec4f5d3dc52f8356928c2d2aa60d5043f79a92c86199853dfd0ba8684ed",
   audio: "5b992113dc40c00c5a0b426b0b43f61664c5ac144921e4216c1e50b0fa32c12e",

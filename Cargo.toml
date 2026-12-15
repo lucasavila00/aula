@@ -1,12 +1,12 @@
 # The Rust engine of aula: one workspace, one crate per responsibility.
-# Crates: aula-core (shapes, text, animations), aula-engine (narration clock,
-# audits, house theme), aula-diagnostic (the one error format), aula-scene (a chapter run -> the scene, and frame k ->
+# Crates: aula-mobject (shapes, text, animations), aula-stage (narration clock, camera,
+# audits), aula-script (script and storyboard check), aula-diagnostic (the one error format), aula-scene (a chapter run -> the scene, and frame k ->
 # draw commands), aula-sampler (the sampler as a small core wasm module for the web app),
 # aula-render (the renderer component: the frames of a scene with vello_cpu, contact sheets),
 # aula-texture (the textures of the pictures, which aula-render and aula-sampler share).
 # aula-highlight (syntax highlighting of m.Code), aula-kernels (the shared float kernels of the
-# narrator and the tagger), aula-tts (the narrator's inference engine: tokens -> audio),
-# aula-wasm (the engine component).
+# narrator and the tagger), aula-voice-g2p (text -> phonemes), aula-voice-tts (the narrator's
+# inference engine: tokens -> audio), aula-engine (the engine component).
 [workspace]
 resolver = "3"
 members = ["crates/*"]
@@ -20,17 +20,17 @@ license = "MIT"
 
 [workspace.dependencies]
 aula-bench = { path = "crates/aula-bench" }
-aula-core = { path = "crates/aula-core" }
+aula-mobject = { path = "crates/aula-mobject" }
 aula-diagnostic = { path = "crates/aula-diagnostic" }
-aula-engine = { path = "crates/aula-engine" }
-aula-g2p = { path = "crates/aula-g2p" }
+aula-stage = { path = "crates/aula-stage" }
+aula-voice-g2p = { path = "crates/aula-voice-g2p" }
 aula-highlight = { path = "crates/aula-highlight" }
 aula-kernels = { path = "crates/aula-kernels" }
-aula-video = { path = "crates/aula-video" }
+aula-script = { path = "crates/aula-script" }
 aula-render = { path = "crates/aula-render" }
 aula-scene = { path = "crates/aula-scene" }
 aula-texture = { path = "crates/aula-texture" }
-aula-tts = { path = "crates/aula-tts" }
+aula-voice-tts = { path = "crates/aula-voice-tts" }
 # SVG pictures (crates/aula-scene/src/svg.rs): no text, no raster images in the file.
 resvg = { version = "0.50", default-features = false }
 rustybuzz = "0.20"
@@ -66,17 +66,17 @@ opt-level = 3
 # The narrator's engine runs whole utterances in its tests: optimize it too.
 [profile.dev.package.aula-kernels]
 opt-level = 3
-[profile.dev.package.aula-tts]
+[profile.dev.package.aula-voice-tts]
 opt-level = 3
 # The G2P parity tests tag and read about 500 texts.
-[profile.dev.package.aula-g2p]
+[profile.dev.package.aula-voice-g2p]
 opt-level = 3
 # The scene tests run whole moves frame by frame: aula-scene's morph_memory test morphs 301
 # lines into a polyline of 600 points for 6 and 12 s at 60 frames a second. Unoptimized, it took
 # 6 to 10 minutes of CI.
-[profile.dev.package.aula-core]
+[profile.dev.package.aula-mobject]
 opt-level = 3
-[profile.dev.package.aula-engine]
+[profile.dev.package.aula-stage]
 opt-level = 3
 [profile.dev.package.aula-scene]
 opt-level = 3

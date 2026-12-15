@@ -1,6 +1,6 @@
 // The processor of the player's sound (#851): one AudioWorklet makes all the sound of the player.
 //
-// The page (player.ts, feed.ts) sends it the mixed audio of each chapter (crates/aula-engine/src/
+// The page (player.ts, feed.ts) sends it the mixed audio of each chapter (crates/aula-stage/src/
 // mix.rs) and the end of the ready part (the limit), and the commands of the transport (play and
 // pause). The processor reads the samples on the audio thread and writes them to the output.
 // Nothing schedules a start or a stop of a sound, so no race between the page and the audio
@@ -12,7 +12,7 @@
 // - The rate: the build mixes the sound at the rate of the audio context (webaudio.ts, #1110), so
 //   the processor writes the samples as they are. Audio at another rate is an error.
 // - The speed (#1151): at speed `k` the audio of each chapter is `1 / k` as long: the build
-//   stretched its speech with the same pitch (crates/aula-engine/src/stretch.rs) and added music
+//   stretched its speech with the same pitch (crates/aula-stage/src/stretch.rs) and added music
 //   that plays at 1× (#1247). The processor still writes
 //   one sample of the timeline for each output sample, and the position moves `k` video seconds in
 //   each second: a sample of the timeline is `k / rate` video seconds. A new speed is a new

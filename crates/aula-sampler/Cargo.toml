@@ -18,4 +18,4 @@ aula-texture.workspace = true
 workspace = true
 
 [dev-dependencies]
-aula-core.workspace = true
+aula-mobject.workspace = true

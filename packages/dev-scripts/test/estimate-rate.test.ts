@@ -8,7 +8,7 @@
 // paragraphs is more than 2 % from the narrator's clock. The full pass is English: the estimate's formula is
 // generic, and the rate of each other language (pt-BR, es-419) is pinned as a constant in
 // `estimate.test.ts` of aula-cli-src, with no model run. When it fails, set `CHARS_PER_SECOND`
-// (crates/aula-video/src/narration.rs) to the rate of the sound that it prints: the characters
+// (crates/aula-script/src/narration.rs) to the rate of the sound that it prints: the characters
 // over the seconds of the clock without the pauses between sentences and without the two margins of
 // each cue (`LEAD_MARGIN` and `TRAIL_MARGIN`). The estimate has no margins: it is compared with
 // the clock without them.

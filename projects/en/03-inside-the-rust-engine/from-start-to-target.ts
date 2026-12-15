@@ -4,10 +4,10 @@ import { paragraph } from "@beff/aula-method";
 
 import { GREY, INK, VALUE, code, label, picture } from "./parts.ts";
 
-const ANIM = "crates/aula-core/src/anim.rs";
-const RATE = "crates/aula-core/src/rate.rs";
+const ANIM = "crates/aula-mobject/src/anim.rs";
+const RATE = "crates/aula-mobject/src/rate.rs";
 
-/** The Animation trait of crates/aula-core/src/anim.rs, without its other methods and comments, and
+/** The Animation trait of crates/aula-mobject/src/anim.rs, without its other methods and comments, and
  * with the `&mut self` and `stage: &mut Stage` parameters of each call cut to an ellipsis. */
 const TRAIT = [
   "pub trait Animation {",
@@ -19,7 +19,7 @@ const TRAIT = [
 
 const sigmoid = (x: number): number => 1 / (1 + Math.exp(-x));
 
-/** Manim's smooth (crates/aula-core/src/rate.rs), to draw its curve. */
+/** Manim's smooth (crates/aula-mobject/src/rate.rs), to draw its curve. */
 function smooth(t: number): number {
   const error = sigmoid(-5);
   return Math.min(1, Math.max(0, (sigmoid(10 * (t - 0.5)) - error) / (1 - 2 * error)));

@@ -1,6 +1,6 @@
 // The checks of the conversion of the raw model. packages/tts-tests/test/release.test.ts checks its
 // output on the pinned release (in CI). The engine checks the settings of config.json when it loads
-// the file (crates/aula-tts/src/config.rs; packages/tts-tests/test/release-config.test.ts).
+// the file (crates/aula-voice-tts/src/config.rs; packages/tts-tests/test/release-config.test.ts).
 import { expect, test } from "vitest";
 
 import { studentWeightFile } from "../src/avw.ts";

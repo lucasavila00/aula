@@ -1,6 +1,6 @@
 // The level of the music bed under the narration (#785, #818), measured on chapter 1 of the long music fixture (`fixtures/pages/a-long-music-video`):
 // the narration of aula-voice, and the bed of the pinned library (the release of aula-ost) with the
-// levels of crates/aula-engine/src/music.rs and packages/aula-narration/src/music.ts.
+// levels of crates/aula-stage/src/music.rs and packages/aula-narration/src/music.ts.
 // The chapter is measured three times, once for each set of the arc of the instruments (#1381):
 // as chapter 1 of 8 (the pad and the bass), as chapter 2 of 8 (the pad, the bass and the pulse)
 // and as chapter 4 of 8 (all four instruments).

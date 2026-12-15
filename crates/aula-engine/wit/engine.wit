@@ -1,0 +1,1127 @@
+// The aula engine as a WebAssembly component: shapes, animations, the narration clock
+// (`chapter`), the scene recording and the pure text rules. The TypeScript layer
+// (packages/aula/engine/) gives these Manim CE's names, defaults and option objects;
+// here every argument is required. Every call that can fail returns `result<_, diagnostic>`.
+package aula:engine;
+
+interface types {
+  /// `[x, y]` in frame units (the frame is 14.2 x 8, y up).
+  type point = tuple<f64, f64>;
+  /// `"#RRGGBB"`.
+  type color = string;
+
+  /// A place in a file: `col` 0 means the whole line.
+  record location { file: string, line: u32, col: u32 }
+  /// A kit frame between the chapter line and the failure.
+  record frame { function: string, location: location }
+  /// Another place that matters.
+  record related { label: string, location: location }
+  enum severity { error, warning }
+  /// The one diagnostic format (crates/aula-diagnostic).
+  record diagnostic {
+    severity: severity,
+    /// Stable id for tests and for `aula check --json`. Assert on this, never on `message`.
+    code: option<string>,
+    message: string,
+    location: option<location>,
+    source: option<string>,
+    stack: list<frame>,
+    hint: option<string>,
+    related: list<related>,
+  }
+
+  /// One `say`: the next words of the narration. `text` is as written (the screen, the word
+  /// times, the script); `spoken` is what the narrator speaks: `text` with each `pronounce` word
+  /// in misaki's inline form `[word](/phonemes/)`.
+  /// `plain` is the text that a voice that reads text speaks for each word of `spoken` (#934):
+  /// the words of its `say`, else the written word. `readers` is, for each word of
+  /// `spoken`, the providers that have a reading for it (`pronounce` or the project lexicon).
+  record say { place: location, text: string, spoken: string, plain: list<string>, readers: list<providers> }
+  /// The providers of voices (#1071): `aula` reads phonemes, `phonon` reads text.
+  flags providers { aula, phonon }
+  /// One move: an open move (done false) or a move with a function (done true), after say number `say`.
+  record move { place: location, note: string, timing: string, done: bool, say: u32 }
+  /// What a prepared clip is: a video (with its sound), or a sound.
+  enum embed-kind { video, sound }
+  /// One `embed`, after say number `say`: a prepared clip that plays while the narration is
+  /// silent. `path` is as written, from the project folder; `image` stays on screen while a
+  /// sound plays. `frames` is the length of its file in frames (60 frames a second), rounded up.
+  record embed { place: location, note: string, path: string, image: option<string>, kind: embed-kind, frames: u32, say: u32 }
+  /// One note of a paragraph: a key and its values, which `timeline` prints.
+  record note { key: string, values: list<string> }
+  record paragraph-text {
+    place: option<location>,
+    /// The notes of the `paragraph` item, in order.
+    notes: list<note>,
+    says: list<say>,
+    moves: list<move>,
+    embeds: list<embed>,
+  }
+  /// What a chapter writes: its part of the script and of the storyboard.
+  record chapter-text {
+    place: option<location>,
+    /// The heading as written: the cards and the script show it.
+    heading: string,
+    /// The heading that the narrator speaks: `heading` with each `pronounce` word and each word
+    /// of the project lexicon in misaki's inline form `[word](/phonemes/)`.
+    heading-spoken: string,
+    /// The text that a voice that reads text speaks for each word of `heading-spoken`.
+    heading-plain: list<string>,
+    /// The providers that have a reading for each word of `heading-spoken`.
+    heading-readers: list<providers>,
+    metaphor: string,
+    paragraphs: list<paragraph-text>,
+  }
+}
+
+/// The JS side: callbacks by id, and the panic report.
+interface host {
+  use types.{point};
+
+  /// Each call runs the JS function `id`; false when it threw (the host keeps the error and
+  /// the export that ran it returns an error, and the JS side rethrows the callback's own error).
+  call-updater: func(id: u32, dt: f64) -> bool;
+  call-alpha: func(id: u32, alpha: f64) -> bool;
+  /// The JS make function of `always-redraw`: it hands its Mobject back through `redrawn`.
+  call-redraw: func(id: u32) -> bool;
+  /// None when it threw or did not return a point.
+  call-point: func(id: u32, p: point) -> option<point>;
+  /// A rate function `f(t)`: none when it threw or did not return a finite number.
+  call-rate: func(id: u32, t: f64) -> option<f64>;
+  /// A path function `f(starts, ends, t)` (Manim `path_func`): the points at progress `t`;
+  /// none when it threw or did not return the points.
+  call-path: func(id: u32, starts: list<point>, ends: list<point>, t: f64) -> option<list<point>>;
+  /// The engine no longer holds callback `id`.
+  drop-callback: func(id: u32);
+  /// A Rust panic (an engine bug): the message, before the trap.
+  report-panic: func(message: string);
+}
+
+interface engine {
+  use types.{point, color, diagnostic, location, note, chapter-text, embed-kind, providers};
+
+  /// A box (a rectangle) in scene units: its lower-left and upper-right corners.
+  record rect { low: point, high: point }
+  /// A text on the stage (#1392). `id` is the same for the same object in every play of the
+  /// chapter; `kind` is its Manim class (`Text`, `Paragraph`); `place` is the chapter line of the
+  /// call that first showed it; `box` is the box of its family; `chrome` is true for the card, the
+  /// docked heading and the notice. `text` is Manim's `Text.text` (no whitespace); `content`
+  /// is the text as written, with its whitespace (a finding quotes `content`: #1400); `lines` is one
+  /// box for each line of a paragraph (and of `m.Code`), else the one box of the text;
+  /// `font-size` is its size now; `opacity` is the largest drawn fill opacity of its letters;
+  /// `missing-glyphs` are the characters that no font of the video has. `contrast` is, for each
+  /// line, the contrast ratio (WCAG 2.2) of its drawn colour on its backdrop (the frame
+  /// background with each filled object that covers the line and is drawn before it): none over
+  /// a picture.
+  record text-fact { id: u32, kind: string, place: location, box: rect, chrome: bool, text: string, content: string, lines: list<rect>, font-size: f64, opacity: f64, missing-glyphs: list<string>, contrast: list<option<f64>> }
+  /// A painted region that is not a part of a text: a closed outline, a fill or a picture. `box`
+  /// is the box of its own path; `opacity` is the larger of its fill and stroke opacity;
+  /// `in-arrow` is true for a part of an arrow (its tip).
+  record region-fact { id: u32, kind: string, place: location, box: rect, chrome: bool, opacity: f64, in-arrow: bool }
+  /// An arrow: the start and the end of its shaft, and its stroke opacity.
+  record arrow-fact { id: u32, kind: string, place: location, box: rect, chrome: bool, start: point, end: point, opacity: f64 }
+  /// A picture (`m.Image`): its file, and the pixels of each side in the 720p export with the
+  /// most zoom of the camera mode.
+  record picture-fact { id: u32, kind: string, place: location, box: rect, chrome: bool, file: string, export-pixels: tuple<f64, f64> }
+  /// The stage at the end of one animation of the order pass (#1392): what a rule reads. `place`
+  /// is the chapter line of the call; `moves` the number of moves (`show` and `open`) so far;
+  /// `margin` the margin of the camera modes on each side, and `safe-area` the frame less it;
+  /// `notice-band` the band of the notice of the video at the bottom of the frame (none without
+  /// a notice); `caption-band` the bottom quarter of the frame, where captions show. `shared` is
+  /// the first two animations (counted from 1) of the play whose objects share a member.
+  record stage-facts { place: location, moves: u32, frame: rect, margin: point, safe-area: rect, notice-band: option<rect>, caption-band: rect, texts: list<text-fact>, regions: list<region-fact>, arrows: list<arrow-fact>, pictures: list<picture-fact>, shared: option<tuple<u32, u32>> }
+  /// One move on the narrator's clock (render pass): its `show` line, its seconds, the sum of
+  /// the Manim lengths of its parts, whether no play of it is above the least length of a part
+  /// (`at-floor`), and the seconds that the narration waits for it.
+  record timed-move { place: location, seconds: f64, manim: f64, at-floor: bool, narration-waits: f64 }
+  /// One paragraph on the narrator's clock (render pass): the words that the narrator spoke
+  /// (none in an estimate), the seconds of its speech, whether the narrator gave the time of
+  /// each word, and the second at which each `say` starts from the start of its cue, and last
+  /// the end of the speech.
+  record timed-paragraph { spoken-words: option<u32>, seconds: f64, word-times: bool, says: list<f64> }
+
+  /// The built-in rate functions (Manim `rate_functions`).
+  enum rate-name {
+    linear, smooth, rush-into, rush-from, slow-into, double-smooth, there-and-back,
+    there-and-back-with-pause,
+    ease-in-sine, ease-out-sine, ease-in-out-sine,
+    ease-in-quad, ease-out-quad, ease-in-out-quad,
+    ease-in-cubic, ease-out-cubic, ease-in-out-cubic,
+    ease-in-quart, ease-out-quart, ease-in-out-quart,
+    ease-in-quint, ease-out-quint, ease-in-out-quint,
+    ease-in-expo, ease-out-expo, ease-in-out-expo,
+    ease-in-circ, ease-out-circ, ease-in-out-circ,
+    ease-in-back, ease-out-back, ease-in-out-back,
+    ease-in-elastic, ease-out-elastic, ease-in-out-elastic,
+    ease-in-bounce, ease-out-bounce, ease-in-out-bounce,
+  }
+  /// A rate function: a built-in one, or JS function `custom` (called through `call-rate`).
+  variant rate { named(rate-name), custom(u32) }
+
+  /// Manim's `CapStyleType`: the ends of a stroke.
+  enum cap-style { auto, round, butt, square }
+  /// Manim's `LineJointType`: the corners of a stroke.
+  enum joint-type { auto, round, bevel, miter }
+
+  /// One node of the picture tree, shared: handles of one node point at the same node.
+  resource mobject {
+    children: func() -> list<mobject>;
+    add: func(m: borrow<mobject>) -> result<_, diagnostic>;
+    remove: func(m: borrow<mobject>) -> result<_, diagnostic>;
+    family: func() -> list<mobject>;
+    has-points: func() -> bool;
+    id: func() -> u32;
+    copy: func() -> mobject;
+    bounds: func() -> option<tuple<point, point>>;
+    critical: func(direction: point) -> result<point, diagnostic>;
+    center: func() -> point;
+    left-point: func() -> point;
+    right-point: func() -> point;
+    top-point: func() -> point;
+    bottom-point: func() -> point;
+    x: func() -> f64;
+    y: func() -> f64;
+    width: func() -> f64;
+    height: func() -> f64;
+    left: func() -> f64;
+    right: func() -> f64;
+    top: func() -> f64;
+    bottom: func() -> f64;
+    start: func() -> result<point, diagnostic>;
+    end: func() -> result<point, diagnostic>;
+    is-closed: func() -> bool;
+    bezier-tuples: func() -> list<tuple<point, point, point, point>>;
+    point-from-proportion: func(alpha: f64) -> result<point, diagnostic>;
+    apply-points: func(f: u32) -> result<_, diagnostic>;
+    shift: func(v: point) -> result<_, diagnostic>;
+    scale: func(k: f64) -> result<_, diagnostic>;
+    scale-about: func(k: f64, about: point) -> result<_, diagnostic>;
+    scale-about-edge: func(k: f64, edge: point) -> result<_, diagnostic>;
+    stretch: func(k: f64, dim: u32, edge: point) -> result<_, diagnostic>;
+    stretch-to-fit-height: func(height: f64, edge: point) -> result<_, diagnostic>;
+    stretch-to-fit-width: func(width: f64, edge: point) -> result<_, diagnostic>;
+    scale-to-fit-width: func(width: f64) -> result<_, diagnostic>;
+    scale-to-fit-height: func(height: f64) -> result<_, diagnostic>;
+    rotate: func(angle: f64) -> result<_, diagnostic>;
+    rotate-about: func(angle: f64, about: point) -> result<_, diagnostic>;
+    move-to: func(p: point) -> result<_, diagnostic>;
+    to-corner: func(direction: point, buff: f64) -> result<_, diagnostic>;
+    to-edge: func(direction: point, buff: f64) -> result<_, diagnostic>;
+    align-to: func(other: borrow<mobject>, direction: point) -> result<_, diagnostic>;
+    align-to-point: func(p: point, direction: point) -> result<_, diagnostic>;
+    replace: func(other: borrow<mobject>, dim: u32, stretch: bool) -> result<_, diagnostic>;
+    arrange: func(direction: point, buff: f64, center: bool, aligned-edge: point) -> result<_, diagnostic>;
+    /// The style setters change the family, or the node only (Manim's `family`).
+    set-fill: func(color: option<color>, opacity: option<f64>, family: bool) -> result<_, diagnostic>;
+    set-stroke: func(color: option<color>, width: option<f64>, opacity: option<f64>, family: bool) -> result<_, diagnostic>;
+    set-color: func(color: color, family: bool) -> result<_, diagnostic>;
+    set-opacity: func(opacity: f64, family: bool) -> result<_, diagnostic>;
+    fade: func(darkness: f64, family: bool) -> result<_, diagnostic>;
+    /// Manim `set_cap_style` (of the family, or of the node only).
+    set-cap-style: func(cap: cap-style, family: bool);
+    cap-style: func() -> cap-style;
+    /// Manim's `joint_type` (of the family, or of the node only).
+    set-joint-type: func(joint: joint-type, family: bool);
+    joint-type: func() -> joint-type;
+    /// Manim `set_z_index(z, family)`: the frame draws the members sorted by it.
+    set-z-index: func(z: f64, family: bool) -> result<_, diagnostic>;
+    z-index: func() -> f64;
+    /// Manim `pointwise_become_partial`: the own path becomes the part of `other`'s own path
+    /// from proportion `a` to `b`.
+    pointwise-become-partial: func(other: borrow<mobject>, a: f64, b: f64) -> result<_, diagnostic>;
+    fill-opacity: func() -> f64;
+    stroke-opacity: func() -> f64;
+    stroke-width: func() -> f64;
+    fill-color: func() -> color;
+    stroke-color: func() -> color;
+    become-copy-of: func(other: borrow<mobject>) -> result<_, diagnostic>;
+    text: func() -> string;
+    font-size: func() -> f64;
+    /// Runs JS function `f` (dt) on every frame; with `call-now`, once now with dt 0. With
+    /// `real`, on the real clock: in a move, it runs on the final frames of the move after the
+    /// move ends, with real seconds. Else on the clock of the move.
+    add-updater: func(f: u32, call-now: bool, real: bool) -> result<_, diagnostic>;
+    /// Removes the node's own updaters that `add-updater` added with JS function `f`.
+    remove-updater: func(f: u32);
+    /// The updaters of the family, or of the node only (Manim's `recursive`).
+    clear-updaters: func(recursive: bool);
+    update: func(dt: f64, recursive: bool) -> result<_, diagnostic>;
+    suspend-updating: func(recursive: bool);
+    resume-updating: func(recursive: bool) -> result<_, diagnostic>;
+    /// A copy kept as the node's target (Manim `generate_target`).
+    generate-target: func() -> mobject;
+    target: func() -> option<mobject>;
+    set-target: func(target: borrow<mobject>);
+    /// Keeps a copy of the node (Manim `save_state`).
+    save-state: func();
+    /// Becomes the copy that `save-state` kept.
+    restore: func() -> result<_, diagnostic>;
+    /// The value of a number (`decimal-number`).
+    get-value: func() -> result<f64, diagnostic>;
+    set-value: func(value: f64) -> result<_, diagnostic>;
+    /// The own control points, four for each curve (Manim `points`).
+    get-points: func() -> list<point>;
+    /// The own path from control points, four for each curve; the style stays.
+    set-points: func(points: list<point>) -> result<_, diagnostic>;
+    /// The own path becomes a smooth curve through the points; the style stays.
+    set-points-smoothly: func(points: list<point>) -> result<_, diagnostic>;
+    /// A tip at the end (an arrow) or at the start (Manim `add_tip`).
+    add-tip: func(tip-length: f64, tip-width: f64, at-start: bool) -> result<_, diagnostic>;
+  }
+
+  /// One animation, played once.
+  resource animation {
+    /// True once it was played or put in another animation.
+    used: func() -> bool;
+    set-rate-func: func(rate: rate) -> result<_, diagnostic>;
+    set-lag-ratio: func(lag-ratio: f64) -> result<_, diagnostic>;
+    set-shift: func(v: point) -> result<_, diagnostic>;
+    set-scale: func(k: f64) -> result<_, diagnostic>;
+    set-remover: func() -> result<_, diagnostic>;
+    set-path-arc: func(angle: f64) -> result<_, diagnostic>;
+    /// Manim's `path_func`: JS function `f` (called through `call-path`) places the points of
+    /// a morph.
+    set-path-func: func(f: u32) -> result<_, diagnostic>;
+    /// Manim's `suspend_mobject_updating`: false keeps the updaters of a morph running.
+    set-suspend-updating: func(suspend: bool) -> result<_, diagnostic>;
+    /// Manim's `run_time`, in seconds.
+    set-run-time: func(seconds: f64) -> result<_, diagnostic>;
+    /// Manim's `begin`, `interpolate(alpha)` (linear progress) and `finish`, on a stage of
+    /// its own: JS drives the animation (in an updater, or inside a driven animation).
+    begin: func() -> result<_, diagnostic>;
+    interpolate: func(alpha: f64) -> result<_, diagnostic>;
+    finish: func() -> result<_, diagnostic>;
+    /// The run time in seconds: the one that was set, or the default of the animation.
+    run-time: func() -> result<f64, diagnostic>;
+  }
+
+  resource tracker {
+    constructor(value: f64);
+    get-value: func() -> f64;
+    set-value: func(value: f64) -> result<_, diagnostic>;
+    animate-to: func(value: f64) -> result<animation, diagnostic>;
+    animate-by: func(delta: f64) -> result<animation, diagnostic>;
+  }
+
+  record arrow-options {
+    color: color,
+    stroke-width: f64,
+    buff: f64,
+    tip-length: f64,
+    max-tip-length-to-length-ratio: f64,
+    max-stroke-width-to-length-ratio: f64,
+  }
+
+  /// One glyph of a formula: SVG path data and the affine map `[a, b, c, d, e, f]` of
+  /// its points (the SVG `matrix(a b c d e f)`), to frame units.
+  record glyph { d: string, transform: tuple<f64, f64, f64, f64, f64, f64> }
+
+  // shapes
+  /// A formula (`name` is "MathTex" or "Tex"): one child per part, one filled glyph per
+  /// path, centred on the origin.
+  tex: func(name: string, parts: list<list<glyph>>, color: color) -> result<mobject, diagnostic>;
+  /// The slant of a text: `italic` needs an italic face of the family (the built-in
+  /// families draw a faux italic); `oblique` is a faux italic, a shear of the upright face.
+  enum text-slant { upright, italic, oblique }
+  /// The face that a text asks the font resolver for.
+  record face-style {
+    /// The family: "Nunito Sans" (the house font), "JetBrains Mono", "Monospace" (the family
+    /// of the mono role), or a family of the project fonts (`set-fonts`). None: the family of
+    /// `role`.
+    font: option<string>,
+    /// The role of the text: its family when `font` is none, and its weight when `weight` is
+    /// none.
+    role: text-role,
+    /// 1 to 1000: 400 is normal, 700 bold. The house font draws 600 and more with its
+    /// semibold face; another family needs a face of this exact weight. None: the weight of
+    /// the role.
+    weight: option<u16>,
+    slant: text-slant,
+  }
+  /// The options of `Text`. Each `t2*` key is a substring or a slice `"[start:end]"`.
+  record text-settings {
+    size: f64,
+    color: color,
+    face: face-style,
+    /// The distance between baselines, as a factor of the font's line height.
+    line-spacing: option<f64>,
+    t2c: list<tuple<string, color>>,
+    /// A weight, as the weight of `face`.
+    t2w: list<tuple<string, u16>>,
+    /// A slant, as the slant of `face`.
+    t2s: list<tuple<string, text-slant>>,
+  }
+  /// The role of a text: which family and weight it gets when it names none (`set-fonts`).
+  enum text-role { body, heading, mono }
+  /// The family and the weight of a role: a family of the project, a built-in family, or
+  /// "Monospace" (the mono role's family).
+  record role-font { family: string, weight: u16 }
+  /// The project's family and weight of each role.
+  record font-defaults {
+    body: role-font,
+    heading: role-font,
+    mono: role-font,
+  }
+  /// A font file of the video, read by the host: one face of a family, or the weights of a
+  /// variable file.
+  record loaded-font {
+    family: string,
+    /// 1 to 1000: 400 is normal, 700 bold. None: 400 for a static file, each weight of the
+    /// `wght` axis for a variable file.
+    weight: option<u16>,
+    italic: bool,
+    /// The path of the file, for messages.
+    path: string,
+    /// A TrueType or OpenType file, or why the host could not read it (the text of the
+    /// problem, after the path).
+    bytes: result<list<u8>, string>,
+  }
+  /// Sets the fonts of the project that runs, in place of the fonts set before: its font files
+  /// and the family and weight of each role. The problems of the files and of the roles, each
+  /// starting with the path of its file or the theme field: a file with a problem is left out.
+  set-fonts: func(files: list<loaded-font>, defaults: font-defaults) -> list<string>;
+  /// The identity of the fonts set now: 0 when no project fonts are set. A host keys what it
+  /// keeps of shaped text by it.
+  fonts-id: func() -> u64;
+  /// Sets the ink of the video that runs (its theme's `picture.ink`): the colour of a text and
+  /// a shape that gives none. The host sets it with the fonts and puts white back after the run.
+  set-ink: func(ink: color) -> result<_, diagnostic>;
+  /// The ink set now: white outside a run.
+  ink: func() -> color;
+  /// Sets the height of the notice band of the video that runs, in scene units: the part of the
+  /// frame at its bottom edge that holds the notice of the video (0: no notice). `to-edge` and
+  /// `to-corner` take its top as the bottom edge, and the layout checks keep the content above
+  /// it (`notice-overlap`). The host sets it with the fonts and puts 0 back after the run.
+  set-notice-band: func(height: f64);
+  /// Text shaped by the font resolver, for the text parts of a formula: the outline of each
+  /// glyph (an SVG path in ems, y up, the pen from the origin on the baseline), the advance,
+  /// the height and the depth in ems, and the characters that the face has no glyph for.
+  record shaped-text {
+    glyphs: list<string>,
+    width: f64,
+    height: f64,
+    depth: f64,
+    missing: list<string>,
+  }
+  shape-text: func(content: string, face: face-style) -> result<shaped-text, diagnostic>;
+  text: func(content: string, settings: text-settings) -> result<mobject, diagnostic>;
+  /// A picture of a file of the project (Manim's `ImageMobject`), 2 units high and centred.
+  /// `path` is the name of the file in messages, `mime` the media type of `bytes` (`image/png`,
+  /// `image/jpeg`, `image/webp`, `image/gif` or `image/svg+xml`), and `width` and `height` its
+  /// size in pixels, as the host read it from the file's header.
+  image: func(path: string, mime: string, width: u32, height: u32, bytes: list<u8>) -> result<mobject, diagnostic>;
+  /// The colour theme of `code` (Manim's `formatter_style`).
+  enum code-style { dark, light }
+  /// The background of `code`.
+  enum code-background { rectangle, window }
+  /// The settings of `code` (Manim's `Code`). A colour that is none is the style's.
+  record code-settings {
+    /// A language name or file extension; none for plain text.
+    language: option<string>,
+    formatter-style: code-style,
+    tab-width: u32,
+    add-line-numbers: bool,
+    line-numbers-from: s64,
+    background: code-background,
+    buff: f64,
+    fill-color: option<color>,
+    fill-opacity: f64,
+    stroke-color: option<color>,
+    stroke-width: f64,
+    corner-radius: f64,
+    font-size: f64,
+    line-spacing: f64,
+    /// The face of the code: the mono role unless it names another family or role.
+    face: face-style,
+  }
+  /// Highlighted source code: the children are the background, the line numbers (when
+  /// asked) and the code lines; each line's children are its glyphs. A language with no
+  /// grammar is an error.
+  code: func(code: string, settings: code-settings) -> result<mobject, diagnostic>;
+  /// A group of `children`. A group nested deeper than the limit of the engine is an error.
+  v-group: func(children: list<borrow<mobject>>) -> result<mobject, diagnostic>;
+  polygon: func(points: list<point>) -> result<mobject, diagnostic>;
+  polyline: func(points: list<point>) -> result<mobject, diagnostic>;
+  /// Manim CE's boolean operations, with Manim's points in Manim's order: Skia's PathOps
+  /// (`union` is its `Simplify` of all the shapes), then skia-pathops' contour directions and
+  /// start points. `shapes` has, for each shape, the points of each member of its family (4
+  /// for each cubic). The result is the points, 4 for each cubic.
+  path-boolean: func(op: boolean-op, shapes: list<list<list<point>>>) -> result<list<point>, diagnostic>;
+  enum boolean-op { union, intersection, difference, exclusion }
+  /// Smooth cubic handles through the anchors (Manim `get_smooth_cubic_bezier_handle_points`):
+  /// first handles and second handles, one of each for each curve. A closed list of anchors
+  /// gives a closed spline.
+  smooth-handles: func(anchors: list<point>) -> result<tuple<list<point>, list<point>>, diagnostic>;
+  /// The part of a cubic between `t0` and `t1` (de Casteljau). `curve` is four control points.
+  cubic-partial: func(curve: list<point>, t0: f64, t1: f64) -> result<list<point>, diagnostic>;
+  /// Control points with `n` more curves (Manim `insert_n_curves_to_point_list`). Four points
+  /// for each curve.
+  insert-curves: func(points: list<point>, n: u32) -> result<list<point>, diagnostic>;
+  /// A point cloud (Manim `PMobject`): a square of side `side` on each point. The frame draws
+  /// each square as Manim's camera draws a point: a block of whole pixels.
+  point-squares: func(points: list<point>, side: f64) -> result<mobject, diagnostic>;
+  rectangle: func(width: f64, height: f64) -> result<mobject, diagnostic>;
+  rounded-rectangle: func(width: f64, height: f64, radius: f64) -> result<mobject, diagnostic>;
+  square: func(side: f64) -> result<mobject, diagnostic>;
+  arc: func(radius: f64, start-angle: f64, angle: f64, num-components: u32) -> result<mobject, diagnostic>;
+  circle: func(radius: f64) -> result<mobject, diagnostic>;
+  dot: func(p: point, radius: f64, color: color) -> result<mobject, diagnostic>;
+  ellipse: func(width: f64, height: f64) -> result<mobject, diagnostic>;
+  annular-sector: func(inner: f64, outer: f64, angle: f64, start-angle: f64) -> result<mobject, diagnostic>;
+  regular-polygon: func(n: u32) -> result<mobject, diagnostic>;
+  triangle: func() -> mobject;
+  star: func(n: u32, outer-radius: f64) -> result<mobject, diagnostic>;
+  line: func(start: point, end: point, buff: f64, path-arc: f64) -> result<mobject, diagnostic>;
+  cubic-bezier: func(start: point, handle1: point, handle2: point, end: point) -> result<mobject, diagnostic>;
+  dashed: func(m: borrow<mobject>, num-dashes: u32, dashed-ratio: f64, dash-offset: f64, equal-lengths: bool) -> result<mobject, diagnostic>;
+  dashed-line: func(start: point, end: point, num-dashes: u32) -> result<mobject, diagnostic>;
+  arrow: func(start: point, end: point, options: arrow-options) -> result<mobject, diagnostic>;
+  double-arrow: func(start: point, end: point, options: arrow-options) -> result<mobject, diagnostic>;
+  vector: func(direction: point, options: arrow-options) -> result<mobject, diagnostic>;
+  background-rectangle: func(m: borrow<mobject>, color: color, fill-opacity: f64, buff: f64) -> result<mobject, diagnostic>;
+  surrounding-rectangle: func(m: borrow<mobject>, color: color, buff: f64) -> result<mobject, diagnostic>;
+  /// The format of `decimal-number` (Manim `DecimalNumber`'s keyword arguments).
+  record number-settings {
+    num-decimal-places: u32,
+    include-sign: bool,
+    group-with-commas: bool,
+    unit: option<string>,
+    edge-to-fix: point,
+    font-size: f64,
+    color: color,
+    /// The face of the number: the body role unless it names another family or role.
+    face: face-style,
+  }
+  /// A number in its face, one glyph child per character.
+  decimal-number: func(value: f64, settings: number-settings) -> result<mobject, diagnostic>;
+  /// The settings of `number-line` (Manim `NumberLine`'s keyword arguments).
+  record number-line-settings {
+    x-range: tuple<f64, f64, f64>,
+    length: option<f64>,
+    unit-size: f64,
+    include-ticks: bool,
+    tick-size: f64,
+    numbers-with-elongated-ticks: list<f64>,
+    longer-tick-multiple: f64,
+    exclude-origin-tick: bool,
+    rotation: f64,
+    stroke-width: f64,
+    color: color,
+    include-tip: bool,
+    tip-width: f64,
+    tip-height: f64,
+    include-numbers: bool,
+    font-size: f64,
+    /// The face of the numbers.
+    number-face: face-style,
+    label-direction: point,
+    line-to-number-buff: f64,
+    num-decimal-places: u32,
+    numbers-to-exclude: list<f64>,
+    numbers-to-include: option<list<f64>>,
+  }
+  /// A number line: its own path is the line, to the base of the tip; its children are the
+  /// tip (when asked), the ticks and the numbers.
+  number-line: func(settings: number-line-settings) -> result<mobject, diagnostic>;
+  /// Rebuilt by JS function `make` on every frame (and once now).
+  always-redraw: func(make: u32) -> result<mobject, diagnostic>;
+  /// The Mobject that a `call-redraw` made.
+  redrawn: func(m: borrow<mobject>);
+
+  // animations
+  animate-to: func(m: borrow<mobject>, target: borrow<mobject>) -> animation;
+  transform: func(m: borrow<mobject>, target: borrow<mobject>) -> animation;
+  transform-from-copy: func(source: borrow<mobject>, target: borrow<mobject>) -> animation;
+  /// Morphs `m` into its target; an error when it has none.
+  move-to-target: func(m: borrow<mobject>) -> result<animation, diagnostic>;
+  /// Morphs `m` back into its saved state; an error when it has none.
+  restore: func(m: borrow<mobject>) -> result<animation, diagnostic>;
+  replacement-transform: func(m: borrow<mobject>, target: borrow<mobject>) -> animation;
+  fade-in: func(m: borrow<mobject>) -> animation;
+  fade-out: func(m: borrow<mobject>) -> animation;
+  fade-out-to: func(m: borrow<mobject>, p: point) -> result<animation, diagnostic>;
+  /// `stretch` false fits `dim-to-match` (0 x, 1 y) and keeps the shape.
+  fade-transform: func(a: borrow<mobject>, b: borrow<mobject>, stretch: bool, dim-to-match: u32) -> result<animation, diagnostic>;
+  /// `fade-transform` member by member, as one animation.
+  fade-transform-pieces: func(a: borrow<mobject>, b: borrow<mobject>, stretch: bool, dim-to-match: u32) -> result<animation, diagnostic>;
+  create: func(m: borrow<mobject>) -> animation;
+  uncreate: func(m: borrow<mobject>) -> animation;
+  /// `reverse`: the last part first, and `m` is removed at the end.
+  write: func(m: borrow<mobject>, reverse: bool) -> animation;
+  /// Manim `Unwrite(m, reverse)`: `write` with the rate function backwards, then removed.
+  unwrite: func(m: borrow<mobject>, reverse: bool) -> animation;
+  /// `stroke-width` and `stroke-color`, when given, are the width and colour of every outline.
+  draw-border-then-fill: func(m: borrow<mobject>, stroke-width: option<f64>, stroke-color: option<color>) -> result<animation, diagnostic>;
+  /// `point-color`: the colour at the start of the growth.
+  grow-from-point: func(m: borrow<mobject>, p: point, point-color: option<color>) -> result<animation, diagnostic>;
+  grow-from-edge: func(m: borrow<mobject>, edge: point, point-color: option<color>) -> result<animation, diagnostic>;
+  grow-from-center: func(m: borrow<mobject>, point-color: option<color>) -> result<animation, diagnostic>;
+  grow-arrow: func(arrow: borrow<mobject>, point-color: option<color>) -> result<animation, diagnostic>;
+  indicate: func(m: borrow<mobject>, scale-factor: f64, color: color) -> result<animation, diagnostic>;
+  /// The shape of `circumscribe`.
+  enum circumscribe-frame { rectangle, circle }
+  /// Manim's arguments of `Circumscribe`.
+  record circumscribe-settings {
+    shape: circumscribe-frame,
+    fade-in: bool,
+    fade-out: bool,
+    time-width: f64,
+    buff: f64,
+    color: color,
+    stroke-width: f64,
+  }
+  circumscribe: func(m: borrow<mobject>, options: circumscribe-settings) -> result<animation, diagnostic>;
+  /// Manim's `Flash` at `p`.
+  record flash-settings {
+    line-length: f64,
+    num-lines: u32,
+    flash-radius: f64,
+    line-stroke-width: f64,
+    color: color,
+    time-width: f64,
+  }
+  flash: func(p: point, options: flash-settings) -> result<animation, diagnostic>;
+  rotate: func(m: borrow<mobject>, angle: f64, about: point) -> result<animation, diagnostic>;
+  /// Parts of `source` and `target` with the same key morph, in order; the others fade.
+  /// At the end `target` takes the place of `source`. One key for each child. `key-map`: a
+  /// source key and a target key whose parts fade-transform piece by piece.
+  /// What a matching transform does with the parts that have no match.
+  enum mismatches { fade, transform, fade-transform }
+  transform-matching: func(source: borrow<mobject>, target: borrow<mobject>, source-keys: list<string>, target-keys: list<string>, key-map: list<tuple<string, string>>, mismatches: mismatches) -> result<animation, diagnostic>;
+  /// Manim `TransformMatchingShapes`: members with points match by their shape.
+  /// `key-map`: a source key and a target key whose parts fade-transform piece by piece.
+  transform-matching-shapes: func(source: borrow<mobject>, target: borrow<mobject>, key-map: list<tuple<string, string>>, mismatches: mismatches) -> animation;
+  /// The value of built-in rate function `name` at `t` (Manim clamps `t` to 0..1; `there-and-back`
+  /// and `there-and-back-with-pause` are 0 outside it).
+  rate-at: func(name: rate-name, t: f64) -> f64;
+  /// An animation that JS drives: callbacks `begin`, `step` (the linear progress, every
+  /// frame) and `finish` (call-alpha; begin gets 0, finish 1). `m`, when given, is added to
+  /// the stage at the start, and removed at the end by `set-remover`. `run-time` is the
+  /// default run time.
+  driven: func(m: option<borrow<mobject>>, begin: u32, step: u32, finish: u32, run-time: f64) -> result<animation, diagnostic>;
+  animation-group: func(anims: list<borrow<animation>>) -> result<animation, diagnostic>;
+  lagged-start: func(anims: list<borrow<animation>>, lag-ratio: f64) -> result<animation, diagnostic>;
+  succession: func(anims: list<borrow<animation>>) -> result<animation, diagnostic>;
+  /// Manim `Wait()`: changes nothing for its run time.
+  wait: func() -> animation;
+
+  // constants
+  record engine-constants {
+    origin: point, up: point, down: point, left: point, right: point,
+    ul: point, ur: point, dl: point, dr: point,
+    frame-width: f64, frame-height: f64,
+    /// The width of a frame in pixels.
+    pixel-width: u32,
+    white: color, black: color, yellow: color,
+    /// Seconds of a voice's audio that each sentence of a speech keeps before its first sound.
+    lead-margin: f64,
+    /// Seconds of a voice's audio that each sentence of a speech keeps after its last sound.
+    trail-margin: f64,
+  }
+  constants: func() -> engine-constants;
+
+  /// One spoken word of a cue and the audio sample where it starts. Word i of a cue is word i
+  /// of its text (`words`).
+  record narration-word { text: string, start-frame: u32 }
+  /// Where one sentence of a cue starts: its first word (word i of the cue's text) and the audio
+  /// sample where the samples of the sentence start, before its first sound. A wait for that
+  /// word goes there.
+  record narration-sentence { word: u32, start-frame: u32 }
+  /// One cue of a narration (the title, a chapter heading or a paragraph), in audio samples:
+  /// where it starts (any silence before its speech included), where its speech starts and
+  /// ends, its words (none in an estimate), `spoken`, the number of words that the narrator
+  /// spoke after its text normalization (none in an estimate), and where each sentence starts
+  /// (an estimate has its first sentence only).
+  record narration-cue {
+    text: string,
+    start-frame: u32,
+    speech-start-frame: u32,
+    end-frame: u32,
+    words: list<narration-word>,
+    spoken: option<u32>,
+    sentences: list<narration-sentence>,
+  }
+  /// The narration of one chapter (`chapter-narration`), or its estimate from the script
+  /// (`estimate-narration`): its cues in audio samples from the chapter start, and the length of
+  /// its audio (`end-frame`, after the pause of the last cue). A prefix has only the first cues.
+  record narration {
+    sample-rate: f64,
+    end-frame: u32,
+    cues: list<narration-cue>,
+  }
+
+  /// One wait of the narration: before audio sample `sample`, `samples` of silence, while a
+  /// move that is longer than its say ends.
+  record narration-wait { sample: u32, samples: u32 }
+
+  /// A stretch of a chapter (`pace`): its length in seconds, where it starts (seconds from the
+  /// start of its chapter, on the clock of the picture), and its item: for a silence, the heading
+  /// or the paragraph before it, or the move that the narration waits for; for a still picture,
+  /// the move that starts it (the heading for the chapter start).
+  record pace-stretch { seconds: f64, at: f64, place: option<location> }
+  /// The paragraph that speaks the most words: the words that the narrator spoke, the seconds of
+  /// its speech, and its `paragraph` item.
+  record pace-paragraph { words: u32, seconds: f64, place: option<location> }
+  /// The pace of a chapter or of a video, on the narrator's clock (#811). `seconds` is the
+  /// length with the pauses and the waits; `words` the words that the narrator spoke;
+  /// `silence` the seconds with no speech (the pauses between cues and the waits for moves; the
+  /// clip of an embed is neither); `longest-still` the longest time with no move start (the
+  /// chapter start counts); `shots` the gaps between two move starts that follow each other,
+  /// and `shot-seconds` their sum; `waits` and `wait-seconds` the waits of the narration for a
+  /// move. The engine computes `words-a-minute`, `silence-share` (0 to 1) and `mean-shot` (none
+  /// with no shot) from them.
+  record pace {
+    seconds: f64,
+    words: u32,
+    words-a-minute: f64,
+    silence: f64,
+    silence-share: f64,
+    longest-paragraph: option<pace-paragraph>,
+    longest-silence: option<pace-stretch>,
+    longest-still: option<pace-stretch>,
+    shots: u32,
+    shot-seconds: f64,
+    mean-shot: option<f64>,
+    waits: u32,
+    wait-seconds: f64,
+  }
+
+  /// What the host read in the header of the file of an `embed`: what it is, and its length in
+  /// seconds.
+  record clip-file { kind: embed-kind, seconds: f64 }
+  /// A clip that played (render pass): its file, and the audio sample where it starts on the
+  /// clock of the picture, in the silence of its wait. `frames` is its length in frames.
+  record played-embed { path: string, image: option<string>, kind: embed-kind, start: u32, frames: u32 }
+
+  /// The reading of one word (#1132). `say`: the words that every provider of voices says.
+  /// `phonemes`: the phonemes of Kokoro's token table that the voices of `aula` say (Phonon
+  /// reads only text). A provider says its phonemes, else the `say`, else the word as written.
+  record word-reading { say: option<string>, phonemes: option<string> }
+  /// One part of a `say` text: plain text (no reading), or one written word and its reading
+  /// (`pronounce`).
+  record say-part { text: string, reading: option<word-reading> }
+  /// Why the reading of a word is not clear. `ambiguous`: the context decides its reading, and
+  /// aula's lexicon gives it one reading. `unknown`: no dictionary has it, so eSpeak NG guesses
+  /// its phonemes.
+  enum unclear-kind { ambiguous, unknown }
+  /// One use of a word whose reading is not clear: the written word with no marks around it,
+  /// and its reading now. The reading of an `ambiguous` word is in words ("gigabytes"). The
+  /// reading of an `unknown` word is the phonemes of the word alone.
+  record unclear-word { word: string, kind: unclear-kind, reading: string }
+  /// One G2P pass of a text: its phonemes, and the words that went to eSpeak NG, in text order.
+  record g2p-result { phonemes: string, unknowns: list<string> }
+  /// One entry of the project lexicon (`theme.narration.lexicon`): a written word and its
+  /// reading.
+  record lexicon-entry { word: string, reading: word-reading }
+
+  /// One narration chapter being built: the items of the chapter format.
+  resource chapter {
+    /// The text pass of chapter `chapter` of `count`: no move, no narration, no frames, no checks.
+    text-pass: static func(chapter: u32, count: u32) -> result<chapter, diagnostic>;
+    /// The order pass of chapter `chapter` of `count` (`aula check`): the moves with no clock
+    /// and no frames, and the checks of the picture after each animation. The picture is on
+    /// frames of colour `background` (the theme's `picture.background`).
+    order-pass: static func(chapter: u32, count: u32, background: color) -> result<chapter, diagnostic>;
+    /// The render pass of chapter `chapter` of `count` against the narration of this chapter, on
+    /// frames of colour `background`. The narration has a cue for the heading (or the title) and
+    /// for each paragraph. Each move runs once. The scene leaves out the linear keys that the
+    /// sampler interpolates to within a small error (`prune`); only a test of that rule turns it
+    /// off. With `oracle`, the recording takes no description of an animation: it keeps every
+    /// look and every key (only the tests that compare the frames against it use it).
+    render: static func(narration: narration, background: color, chapter: u32, count: u32, lint: bool, prune: bool, oracle: bool) -> result<chapter, diagnostic>;
+    /// A Manim construct: no narration, no heading, no docked label. The background is
+    /// black. `play` and `wait` run from t = 0 at 60 frames a second. `trace` is the
+    /// leaves of each frame. The scene keeps every key.
+    scene: static func() -> result<chapter, diagnostic>;
+    /// The chapter header: its heading, metaphor and camera mode, before the body. The heading is
+    /// the parts of a `say` (a plain string is one part), with the rules of `say`: its problems
+    /// are problems of the chapter at `place`, and each word of the project lexicon is a
+    /// `pronounce` word. `place` is the line of the heading's `say`, or of `AulaChapter` for a
+    /// plain string. `camera` is the name of the camera mode: none, or a name that is not a mode, is
+    /// a problem of the chapter.
+    header: func(place: location, heading: list<say-part>, metaphor: string, camera: option<string>) -> result<_, diagnostic>;
+    /// Starts a paragraph with its notes and its lead: each of its moves starts `lead` seconds
+    /// (0 or more) before the first word of its `say`, but never before the end of the move
+    /// before it or before the frame that the chapter reached (the card). 0 is no lead.
+    paragraph: func(place: location, notes: list<note>, lead: f64) -> result<_, diagnostic>;
+    /// A say: its parts in order. A written word that is not one word, or a phoneme that is not
+    /// in Kokoro's token table, is a problem of the chapter.
+    say: func(place: location, parts: list<say-part>) -> result<_, diagnostic>;
+    /// The project lexicon, before the first item. Each `say` after it speaks each word of the
+    /// lexicon as a `pronounce` word, unless the word is a `pronounce` word already. An entry
+    /// that `check-lexicon` refuses is left out.
+    lexicon: func(entries: list<lexicon-entry>);
+    /// A move: its note and its timing text, a share of its say (`25%`) or seconds (`3s`). No
+    /// timing is an error.
+    show: func(place: location, note: string, timing: option<string>) -> result<_, diagnostic>;
+    /// A prepared clip after the last `say`: the narration is silent for `frames` of the file
+    /// and 0.25 s more, then the next `say` starts. `file` is what the host read in the file's
+    /// header, or why it could not: an error at this item, and the chapter goes on.
+    embed: func(place: location, note: string, path: string, image: option<string>, file: result<clip-file, string>) -> result<_, diagnostic>;
+    /// An open move: its note and its timing text, as `show`.
+    open: func(place: location, note: string, timing: option<string>) -> result<_, diagnostic>;
+    play: func(place: location, anims: list<borrow<animation>>, run-time: option<f64>) -> result<_, diagnostic>;
+    add: func(m: borrow<mobject>) -> result<_, diagnostic>;
+    remove: func(m: borrow<mobject>) -> result<_, diagnostic>;
+    /// Moves the objects to the back of the stage, in their order (Manim `bring_to_back`).
+    bring-to-back: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
+    /// A hold of `seconds` (none: 1): in a move, one part of `seconds` Manim seconds.
+    wait: func(place: location, seconds: option<f64>) -> result<_, diagnostic>;
+    fade-all: func(place: location, keep: list<borrow<mobject>>) -> result<_, diagnostic>;
+    /// The objects on the stage, without the docked heading (Manim `Scene.mobjects`).
+    mobjects: func() -> result<list<mobject>, diagnostic>;
+    /// Removes every object except the docked heading, with no animation (Manim `clear`).
+    clear: func() -> result<_, diagnostic>;
+    add-foreground: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
+    remove-foreground: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
+    /// Manim `Scene.replace(old, new)`: an error when `old` is not on the stage.
+    replace: func(old: borrow<mobject>, new: borrow<mobject>) -> result<_, diagnostic>;
+    /// A scene updater: JS function `f` (dt), called through `call-updater` on every frame.
+    add-updater: func(f: u32) -> result<_, diagnostic>;
+    remove-updater: func(f: u32) -> result<_, diagnostic>;
+    time: func() -> result<f64, diagnostic>;
+    /// The hook of the chapter card (render pass): the seconds from the chapter start where the
+    /// speech of cue 0 (the heading, or the project title on the title card) starts and ends,
+    /// on the frame grid.
+    heading-cue: func() -> result<tuple<f64, f64>, diagnostic>;
+    /// The hook of the docked heading: the objects become the chrome (the card and the docked
+    /// heading). `fade-all`, `clear` and `mobjects` leave them, and the reading checks
+    /// skip them. Each call replaces the list.
+    chrome: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
+    /// The hook of the notice of the video: the objects become the notice. The host puts
+    /// them in the chrome list too; named apart, every frame draws them, also without the
+    /// chrome (#1344). Each call replaces the list.
+    notice: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
+    /// Pads to the chapter end and runs the final checks.
+    finish: func() -> result<_, diagnostic>;
+    /// Ends the run: the engine drops this chapter (its recording, its stage and its moves)
+    /// and frees the content of each object that the run made (the objects made since the last
+    /// `close`). The host calls it when it has read what it needs, also after an error. A later
+    /// use of an object of the run is an error of the host.
+    close: func();
+    text: func() -> chapter-text;
+    /// Text problems that did not stop the chapter.
+    problems: func() -> list<diagnostic>;
+    /// The engine errors that did not stop the chapter, after `finish` (`slide-empty`).
+    report: func() -> list<diagnostic>;
+    /// The facts of the stage now (order pass, after a `play` or a `fade-all`). `near` and
+    /// `text-pairs` query them until the next call.
+    stage: func() -> stage-facts;
+    /// The texts and the regions of the last `stage` whose box is nearer than `gap` to the box:
+    /// their indexes in its texts, then in its regions (region k is the number of texts plus
+    /// k), in order.
+    near: func(box: rect, gap: f64) -> list<u32>;
+    /// Each pair of texts (i, j), i < j, of the last `stage` with two lines nearer than `gap`,
+    /// one time, in order.
+    text-pairs: func(gap: f64) -> list<tuple<u32, u32>>;
+    /// Each move on the narrator's clock, in order (render pass, after `finish`).
+    timed-moves: func() -> list<timed-move>;
+    /// Each paragraph on the narrator's clock, in order (render pass, after `finish`).
+    timed-paragraphs: func() -> list<timed-paragraph>;
+    /// In a move, the ids of the objects on the real clock on the stage and of their members:
+    /// the move does not read or change them. Empty outside a move.
+    closed: func() -> list<u32>;
+    /// Each wait of the narration (render pass, after `finish`).
+    waits: func() -> list<narration-wait>;
+    /// Each clip that played, in order (render pass, after `finish`).
+    played: func() -> list<played-embed>;
+    /// The frame where each move (each `show` and `open`) started, in order, from the chapter
+    /// start (render pass, after `finish`).
+    move-starts: func() -> list<u32>;
+    /// The pace of the chapter on the narrator's clock (render pass, after `finish`): none for
+    /// the title card and for a narration that the narrator did not count (an estimate).
+    pace: func() -> option<pace>;
+    /// The narration on the clock of the picture: each cue and word after a wait comes later
+    /// by the wait (render pass, after `finish`).
+    narration: func() -> narration;
+    /// The scene of the render pass (crates/aula-scene): one little-endian buffer that the
+    /// sampler reads in place, in the web app and in the renderer.
+    scene-bytes: func() -> list<u8>;
+    /// The leaves of each frame (JSON text): one list per frame, in family order, of
+    /// points, fill, stroke and whether the path is closed. Empty unless this chapter
+    /// came from `scene`.
+    trace: func() -> string;
+    frames: func() -> u32;
+    chapter-seconds: func() -> f64;
+    /// The chapter number (0 is the title card) and the number of chapters with the title card.
+    position: func() -> tuple<u32, u32>;
+  }
+
+  // text rules (pure)
+  /// `# title`, then each chapter's script with its chapter lines: for people to read.
+  script-markdown: func(title: string, texts: list<chapter-text>) -> string;
+  /// What a cue of the narration script is: it sets the pauses.
+  enum cue-kind { title, heading, paragraph }
+  /// One cue of the narration script: its text as written, the words that the narrator speaks
+  /// (`words`: one for each word of the written text, with each `pronounce` word and each word
+  /// of the project lexicon in misaki's inline form), its kind, the chapter line (`file:line`)
+  /// of its heading or paragraph (none for the title), and the seconds of silence after it
+  /// (`pause`, from its last sound to the next first sound: the last cue of a chapter has the gap
+  /// between chapters, the video's last cue has none). No cue has silence before it: a chapter
+  /// starts with its first sound. The narrator speaks every cue at one speed, with no silence
+  /// before its first sound or after its last sound, and `sentence-pause` seconds of silence
+  /// from the last sound of each sentence to the first sound of the next.
+  ///
+  /// A voice that reads text (not phonemes, #934) speaks `plain`: for word i, the words of its
+  /// `phonon` reading, else the written word, after the rules of aula's lexicon (a unit, a
+  /// symbol, a file name). `sentences` is the first word of each sentence of the cue: such a
+  /// voice speaks each sentence in its own call. `readers` is, for word i, the providers that
+  /// have a reading for it (`pronounce` or the project lexicon): `aula check` names a word with
+  /// no reading for the provider of the voice of the run.
+  record script-cue { text: string, words: list<string>, kind: cue-kind, place: option<string>, pause: f64, plain: list<string>, readers: list<providers>, sentences: list<u32>, sentence-pause: f64 }
+  /// The narration script, one list of cues for each chapter: the title card (the title), then
+  /// each chapter (its heading and paragraphs). The title is the parts of a `say` (a plain
+  /// string is one part). Its words have each `pronounce` word and each word of the project
+  /// lexicon `lexicon` in misaki's inline form, as each `say` has (an entry that
+  /// `check-lexicon` refuses is left out). A `pronounce` whose reading the narrator cannot
+  /// read is the error of this call: no title part is spoken as written or dropped. The words
+  /// of each heading are the words of the `heading-spoken` of its chapter text.
+  /// `paragraph-pause` and `sentence-pause` are the seconds between two paragraphs and between
+  /// two sentences (`paragraphPauseSeconds` and `sentencePauseSeconds` of the theme of the
+  /// project).
+  narration-script: func(title: list<say-part>, lexicon: list<lexicon-entry>, texts: list<chapter-text>, paragraph-pause: f64, sentence-pause: f64) -> result<list<list<script-cue>>, diagnostic>;
+  /// What the narrator spoke for one cue: the samples of the speech, and the start of each word
+  /// of the cue's `words` in seconds from the start of the speech, as many as the words (none
+  /// for a clock with no word times: an estimate), and the number of words that the narrator
+  /// spoke after its text normalization ("1,024" is four words; none in an estimate).
+  /// `sentences` is the start of the samples of each sentence of the cue (`sentences` of its
+  /// script cue) in seconds from the start of the speech, before the first sound of the
+  /// sentence (none in an estimate).
+  record spoken-cue { samples: u32, starts: option<list<f64>>, words: option<u32>, sentences: option<list<f64>> }
+  /// The narration of a chapter from its script cues and the speech of its first cues
+  /// (`spoken[i]` speaks `cues[i]`; fewer make a prefix), at `sample-rate`: each cue is its
+  /// speech and its pause. The caller puts the samples of each speech at its
+  /// `speech-start-frame`. A speech with another number of starts than the words of its cue is
+  /// an error.
+  chapter-narration: func(cues: list<script-cue>, spoken: list<spoken-cue>, sample-rate: f64) -> result<narration, diagnostic>;
+  /// The engine errors on the text of a chapter: a heading or a paragraph with no spoken words.
+  check: func(text: chapter-text) -> list<diagnostic>;
+  /// The kind of an item of the timeline: a paragraph, a `say`, a move with its function, an
+  /// open move, or an `embed`.
+  enum item-kind { paragraph, say, show, open, embed }
+  /// The clip of an `embed` item: its file as written, and its length (`2.0 s`).
+  record item-clip { path: string, length: string }
+  /// One item of the timeline of a chapter.
+  record timeline-entry {
+    kind: item-kind,
+    /// The chapter line of the item (a paragraph can have none).
+    place: option<location>,
+    /// Seconds from the start of the chapter, on the frame grid of the picture; none when the
+    /// timeline has no narration.
+    seconds: option<f64>,
+    /// The words of a `say`, or the note of a move or an `embed`. Empty for a paragraph.
+    text: string,
+    /// The timing of a move as written (`25%`, `2s`). Empty for the other items.
+    timing: string,
+    /// The notes of a paragraph, in order. Empty for the other items.
+    notes: list<note>,
+    /// The clip of an `embed` item.
+    clip: option<item-clip>,
+  }
+  /// Each paragraph, say, move and embed of a chapter, in order, with its line and, with a
+  /// `narration`, its second. `starts` is the frame where each move started in the drawing
+  /// (`move-starts` of the chapter), in order; a move that is not in it gets the second of its
+  /// say. With no narration (an error stopped the clock), every item is there with no second.
+  timeline: func(narration: option<narration>, text: chapter-text, starts: list<u32>) -> list<timeline-entry>;
+  /// The frame where each paragraph of a chapter starts (its cue start), in order, up to the
+  /// last narrated one: scene frames from the chapter start, on the engine's frame grid. The
+  /// frame where each move starts is the drawing's (`move-starts` of the chapter).
+  paragraph-frames: func(narration: narration, text: chapter-text) -> list<u32>;
+  /// The pace of a video from the pace of its chapters: the sums, and the longest stretch of
+  /// each kind (the first of equal ones), with the time and the item in its chapter.
+  video-pace: func(chapters: list<pace>) -> pace;
+  /// The narration of a chapter estimated from its script cues.
+  estimate-narration: func(cues: list<script-cue>) -> narration;
+  /// The words of a narration text: its runs with no space, with misaki's inline form as a part
+  /// of one word. The engine's one word splitter (`narration-script` gives the words of each
+  /// cue); for a text that is not a cue of a script.
+  words: func(text: string) -> list<string>;
+  paragraph-at: func(text: chapter-text, line: u32) -> option<u32>;
+  render-diagnostic: func(d: diagnostic) -> string;
+  /// Frames per second of a chapter run and of its scene.
+  fps: func() -> f64;
+  /// The phonemes of English text as Kokoro's British voices read it: the project lexicon
+  /// `lexicon` (an entry that `check-lexicon` refuses is left out), then aula's pronunciation
+  /// lexicon (crates/aula-engine/src/lexicon.rs), then misaki 0.9.4's British G2P
+  /// (crates/aula-voice-g2p), with eSpeak NG for the words its dictionaries do not have. An error
+  /// where misaki raises one (for example a number of more than 4,300 digits).
+  phonemize: func(text: string, lexicon: list<lexicon-entry>) -> result<string, diagnostic>;
+  /// The phonemes of Brazilian Portuguese as Kokoro's `pt-br` voice reads it: the project
+  /// lexicon `lexicon`, then aula's Portuguese lexicon rules (crates/aula-engine/src/lexicon.rs),
+  /// then misaki 0.9.4 `EspeakG2P("pt-br")`, version left unset, on eSpeak NG. No English tagger.
+  phonemize-pt-br: func(text: string, lexicon: list<lexicon-entry>) -> string;
+  /// The phonemes of Spanish as Kokoro's `es-419` voice reads it: the project lexicon `lexicon`,
+  /// then aula's Spanish lexicon rules (crates/aula-engine/src/lexicon.rs), then misaki 0.9.4
+  /// `EspeakG2P("es-419")`, version left unset, on eSpeak NG. No English tagger.
+  phonemize-es: func(text: string, lexicon: list<lexicon-entry>) -> string;
+  /// Sets the language of the narration (`"en-GB"`, `"pt-BR"` or `"es-419"`): the text rules that read
+  /// a `say` (the lexicon of its language, the plain text of a text voice, the estimate's rate,
+  /// the sentence limit's word count) follow it. The host sets it before the rules of a project,
+  /// as `set-ink` and `set-notice-band` do. The phonemize functions above do not read it: each
+  /// is one language's own G2P.
+  set-narration-language: func(language: string);
+  /// The phonemes of many independent texts, in input order. Each string equals `phonemize` of
+  /// that text alone. The tagger batches its matrix products across the documents. The project
+  /// lexicon `lexicon` is applied as for `phonemize`.
+  phonemize-many: func(texts: list<string>, lexicon: list<lexicon-entry>) -> result<list<string>, diagnostic>;
+  /// One G2P pass: the phonemes of `text` and the words that went to eSpeak NG. The caller keeps
+  /// the value and passes it (no process-wide store). The project lexicon `lexicon` is applied
+  /// as for `phonemize`.
+  phonemize-with-unknowns: func(text: string, lexicon: list<lexicon-entry>) -> result<g2p-result, diagnostic>;
+  /// The G2P's data, as the host downloads it (#600): `gb_gold.bin`, `gb_silver.bin`,
+  /// `spacy_en.bin`, `tagger.bin` and `symbols.bin`, in that order. The engine builds misaki's
+  /// G2P from them and keeps it for the process. Without this call, the G2P functions fail.
+  load-g2p-data: func(
+    gold: list<u8>, silver: list<u8>, spacy: list<u8>, tagger: list<u8>, symbols: list<u8>,
+  ) -> result<_, diagnostic>;
+  /// The problems of a project lexicon, at `place` (the `AulaVideo` call): a key that is
+  /// not one word, an empty `say`, and phonemes with a symbol that is not in Kokoro's token
+  /// table, or a reading with no phonemes for `aula`.
+  check-lexicon: func(place: location, entries: list<lexicon-entry>) -> list<diagnostic>;
+  /// The problems of the `pronounce` words of the title, at `place` (the line of its `say`): the
+  /// problems that a `say` item with the same parts gives.
+  check-title: func(place: location, parts: list<say-part>) -> list<diagnostic>;
+  /// The words of one narration text whose reading is not clear, in the order of the text:
+  /// each use. `words` is the words of a script cue (`script-cue.words`). A word that
+  /// `pronounce` or the project lexicon decides is never in the list. `aula check` gives a note
+  /// for each word (issue #495).
+  unclear-words: func(words: list<string>) -> result<list<unclear-word>, diagnostic>;
+  /// Like `unclear-words`, but the caller already has the eSpeak fallback parts of the spoken cue
+  /// and the alone-phonemes of each word (same order as `words`). No new G2P pass.
+  unclear-words-from: func(
+    words: list<string>,
+    unknowns: list<string>,
+    alone-phonemes: list<string>,
+  ) -> result<list<unclear-word>, diagnostic>;
+  /// `phonemize` without aula's lexicon: misaki alone. Only the parity tests with Python
+  /// misaki use it.
+  misaki: func(text: string) -> result<string, diagnostic>;
+}
+
+/// The narrator's inference engine (crates/aula-voice-tts): tokens -> audio, for the aula-voice model.
+/// One thread; the same bytes on every run and on every machine.
+interface tts {
+  use types.{diagnostic};
+
+  /// The options of one call. The model always speaks at its normal speed: no option changes it.
+  record speak-options {
+    /// Default: 0.
+    voice: option<u32>,
+    /// The frames of each token, in place of the predicted durations.
+    durations: option<list<u32>>,
+  }
+  /// The audio (24,000 samples a second) and the frames of each token.
+  record tts-output { audio: list<f32>, durations: list<u32> }
+  /// The encoder output [tokens, 192] and the duration logits of each token (for the parity tests).
+  record encoding { encoder: list<f32>, logits: list<f32> }
+
+  /// One model, loaded from its weight file.
+  resource tts-model {
+    /// Reads a weight file (an `.avw` file of aula-voice). A bad file is an error.
+    load: static func(weights: list<u8>) -> result<tts-model, diagnostic>;
+    /// Samples per frame.
+    hop: func() -> u32;
+    /// True when the calls follow ONNX Runtime's order of operations (the parity build).
+    parity: func() -> bool;
+    /// The parity tests switch between the two builds.
+    set-parity: func(parity: bool);
+    /// Bytes of the weights and the work space.
+    memory-bytes: func() -> u64;
+    speak: func(tokens: list<u32>, options: speak-options) -> result<tts-output, diagnostic>;
+    /// The durations only (no audio).
+    durations: func(tokens: list<u32>, options: speak-options) -> result<list<u32>, diagnostic>;
+    encode: func(tokens: list<u32>, options: speak-options) -> result<encoding, diagnostic>;
+  }
+
+  /// The time warp of two sounds of one text, 24,000 samples a second (#934): for each mark (a
+  /// sample of `reference`), its sample in `target`, on the DTW path of their log-mel features.
+  /// The path goes through each anchor (a reference sample and its target sample, in order), and
+  /// each piece between two anchors is aligned alone. A voice with no durations gets its word
+  /// times here, with aula-voice's speech of the same text as the reference.
+  warp: func(reference: list<f32>, target: list<f32>, marks: list<u32>, anchors: list<tuple<u32, u32>>) -> result<list<u32>, diagnostic>;
+}
+
+/// The music bed (crates/aula-stage/src/music.rs): looped stems under the narration, with
+/// levels from the narration timeline. Only additions, multiplications, divisions and square
+/// roots: the same bits on every machine.
+interface music {
+  use types.{diagnostic};
+
+  /// One stem: one take of one instrument. `samples` is the loop, mono 16-bit, at the rate of
+  /// the bed. `gain-db` is its level in the library, and `duck-db` its duck under speech.
+  /// `enter` is where the instrument enters in the arc of the chapters: the position of the
+  /// video, from 0 to 1, from which it plays (0 plays in every chapter).
+  record music-stem { samples: list<s16>, gain-db: f64, duck-db: f64, enter: f64 }
+  /// What a span of a chapter is: the speech of the title or of a heading (`card`), or the
+  /// speech of a paragraph or a clip (`speech`).
+  enum music-span-kind { card, speech }
+  /// One span of a chapter, in samples from the chapter start: `start` up to `end`.
+  record music-span { start: u32, end: u32, kind: music-span-kind }
+  /// The timeline of one chapter: its rate, its samples with the waits, its place in the video
+  /// (`index` of `count` chapters: 0 is the first, the title card, and `count - 1` the last), and
+  /// its spans.
+  record music-chapter { sample-rate: f64, length: u32, index: u32, count: u32, spans: list<music-span> }
+  /// The mix of a bed (#1115): the level of every stem in decibels, the duck of every stem under a
+  /// card with no speech near it in decibels, and the times of the duck in seconds: the shortest
+  /// pause in which the duck ends (`hold`), the start before the speech (`duck-lead`), the full
+  /// duck after the speech (`release-delay`) and the end (`duck-release`).
+  record bed-mix { level-db: f64, card-duck-db: f64, hold-seconds: f64, duck-lead-seconds: f64, release-delay-seconds: f64, duck-release-seconds: f64 }
+
+  /// The stems of one bed.
+  resource music-bed {
+    /// A bed of `stems` at `sample-rate`, with the mix `mix`. An error when there is no stem, when
+    /// a stem is empty, or when the loops have different lengths.
+    load: static func(stems: list<music-stem>, sample-rate: f64, mix: bed-mix) -> result<music-bed, diagnostic>;
+    /// The music of one chapter: its length in samples, and 1 second more (the crossfade into
+    /// the next chapter) when it is not the last chapter.
+    chapter: func(chapter: music-chapter) -> result<list<f32>, diagnostic>;
+    /// The mixer of one chapter with the music of this bed (crates/aula-stage/src/mix.rs). It
+    /// gives the audio at `rate` samples per second. An error when it cannot resample to `rate`.
+    mixer: func(chapter: music-chapter, rate: u32) -> result<chapter-mix, diagnostic>;
+  }
+
+  /// The sound of one cue: its first sample in the chapter, and its samples.
+  record mix-sound { at: u32, samples: list<f32> }
+  /// One chapter of a video: its audio (with its tail) and its length without the tail.
+  record mix-part { samples: list<f32>, length: u32 }
+
+  /// The mixer of one chapter (crates/aula-stage/src/mix.rs): it keeps the music of the chapter,
+  /// and adds the sounds of the cues to it. The CLI and the web app mix with it.
+  resource chapter-mix {
+    /// The mixer of a chapter of `length` samples with no music, which gives the audio at `rate`
+    /// samples per second. An error when it cannot resample to `rate`.
+    silent: static func(length: u32, rate: u32) -> result<chapter-mix, diagnostic>;
+    /// The audio of the chapter at the mixer's rate: its music (or silence), with each sound
+    /// added at its place, stretched to `speed` with the same pitch (crates/aula-stage/src/
+    /// stretch.rs: 1 / speed as long; speed 1 is the audio as it is). `at` and the samples of a
+    /// sound are at the rate of the narration. At speed 1 it is 2 seconds longer than the chapter
+    /// when the music has a tail. An error when a sound ends after the chapter, or when the speed
+    /// is not above 0.
+    mix: func(sounds: list<mix-sound>, speed: f64) -> result<list<f32>, diagnostic>;
+    /// The mix of `mix` in steps: `start` takes the sounds and the speed, each `step` resamples
+    /// and stretches up to `samples` output samples and gives how many (fewer when the mix is
+    /// done), and `finish` gives the audio. A started mix that a new `start` replaces is dropped.
+    /// The web app's worker takes its messages between two steps.
+    start: func(sounds: list<mix-sound>, speed: f64) -> result<_, diagnostic>;
+    step: func(samples: u32) -> result<u32, diagnostic>;
+    finish: func() -> result<list<f32>, diagnostic>;
+  }
+
+  /// The audio of a video: each chapter after the one before it, with the tail of each chapter
+  /// added to the start of the next. It has the sum of the lengths.
+  join: func(parts: list<mix-part>) -> list<f32>;
+
+  /// The take of each instrument for `seed` (`takes[i]` takes of instrument i): a fixed hash,
+  /// lowbias32 over the UTF-8 bytes of the seed.
+  pick: func(seed: string, takes: list<u32>) -> list<u32>;
+}
+
+world aula {
+  import host;
+  /// eSpeak NG (crates/aula-voice-g2p/espeak): packages/aula-core/scripts/engine-build.ts plugs the
+  /// eSpeak NG component in, so the built engine does not import it.
+  import aula:espeak/espeak;
+  export engine;
+  export tts;
+  export music;
+}

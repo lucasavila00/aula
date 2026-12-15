@@ -8,7 +8,7 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
-aula-core.workspace = true
+aula-mobject.workspace = true
 aula-scene = { workspace = true, features = ["svg"] }
 gif = { version = "0.14", default-features = false, features = ["std"] }
 image-webp = "0.2"

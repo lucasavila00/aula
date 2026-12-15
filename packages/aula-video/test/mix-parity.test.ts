@@ -1,5 +1,5 @@
 // The web app and `aula export` give the same samples for each chapter (#796). Both mix with the
-// engine's mixer (crates/aula-engine/src/mix.rs), on two different paths:
+// engine's mixer (crates/aula-stage/src/mix.rs), on two different paths:
 //
 // - The web app (`localVideos`) draws a chapter on the clocks of its cues, and mixes the chapter
 //   again each time the narrator speaks one cue (`placeCues` and `cueSamples`).

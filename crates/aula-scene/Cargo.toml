@@ -12,8 +12,8 @@ license.workspace = true
 svg = ["dep:resvg"]
 
 [dependencies]
-aula-core.workspace = true
-aula-engine.workspace = true
+aula-mobject.workspace = true
+aula-stage.workspace = true
 resvg = { workspace = true, optional = true }
 
 [lints]

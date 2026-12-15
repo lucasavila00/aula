@@ -4,19 +4,19 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use aula_core::Color;
-use aula_core::anim::{animate, fade_in};
-use aula_core::color::{BLACK, WHITE};
-use aula_core::shapes::rectangle;
-use aula_engine::narration::{Cue, Word};
-use aula_engine::{Chapter, Header, Narration, Options};
+use aula_mobject::Color;
+use aula_mobject::anim::{animate, fade_in};
+use aula_mobject::color::{BLACK, WHITE};
+use aula_mobject::shapes::rectangle;
 use aula_scene::scene::Scene;
 use aula_scene::{Recorder, Recording};
+use aula_stage::narration::{Cue, Word};
+use aula_stage::{Chapter, Header, Narration, Options};
 
 /// The place of the call: this test file and line.
 macro_rules! here {
     () => {
-        aula_engine::Place::new(file!(), line!(), column!())
+        aula_stage::Place::new(file!(), line!(), column!())
     };
 }
 
@@ -24,7 +24,7 @@ macro_rules! here {
 fn narration() -> Narration {
     let text = "A line ends there. It then restarts.";
     let starts = [52000, 62000, 82000, 102000, 142000, 152000, 172000];
-    let words = aula_engine::words(text)
+    let words = aula_stage::words(text)
         .into_iter()
         .zip(starts)
         .map(|(text, start_frame)| Word { text: text.into(), start_frame })
@@ -62,7 +62,7 @@ fn chapter_with(camera: &str, late: bool) -> Scene {
     let mut s = Chapter::new(&narration(), 1, 2, BLACK, Options { lint: false }, Some(sink));
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera });
     let heading = rectangle(3.0, 0.4).set_fill(WHITE, 1.0).shift([-5.0, 3.4]);
-    let heading = if late { aula_core::Mob::group([heading]) } else { heading };
+    let heading = if late { aula_mobject::Mob::group([heading]) } else { heading };
     s.set_chrome(vec![heading.clone()]);
     if late {
         heading.add(&rectangle(0.6, 0.3).set_fill(WHITE, 1.0).shift([-2.8, 3.4]));

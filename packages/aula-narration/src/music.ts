@@ -18,7 +18,7 @@
 // The engine makes the music of each chapter from the chapter's timeline: it knows where the
 // narration speaks, so the music is low under the speech and up in the long pauses.
 //
-// The engine also mixes (crates/aula-engine/src/mix.rs): `chapterMixer` keeps the music of a
+// The engine also mixes (crates/aula-stage/src/mix.rs): `chapterMixer` keeps the music of a
 // chapter (or silence, with no music), and its `mix` adds the sound of each cue. `joinChapters`
 // puts the chapters one after the other, each tail on the next chapter. `aula export` and the web
 // app mix with these functions only, so they give the same samples.
@@ -52,7 +52,7 @@ export interface Instrument {
  * duck in seconds: the shortest pause between two spans in which the duck ends (`holdSeconds`),
  * the start before the speech (`duckLeadSeconds`), the full duck after it
  * (`releaseDelaySeconds`), and the end (`duckReleaseSeconds`). The engine makes the ramps
- * (crates/aula-engine/src/music.rs). */
+ * (crates/aula-stage/src/music.rs). */
 export interface MusicMix {
   levelDb: number;
   ducksDb: Record<InstrumentName, number>;

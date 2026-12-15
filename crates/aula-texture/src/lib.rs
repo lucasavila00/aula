@@ -36,7 +36,7 @@ pub use plan::{Plan, pick, plan};
 pub use source::Source;
 
 /// The most pixels on a side of a texture.
-pub const MAX_SIDE: u32 = aula_core::limits::PICTURE_SIDE;
+pub const MAX_SIDE: u32 = aula_mobject::limits::PICTURE_SIDE;
 
 /// The texture of one picture: its levels, from the planned size down to 1×1 pixel.
 #[derive(Clone, Debug)]

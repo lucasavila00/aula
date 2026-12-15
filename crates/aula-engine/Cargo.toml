@@ -1,15 +1,26 @@
 [package]
 name = "aula-engine"
-description = "The narration clock and the layout audits of the aula videos."
+description = "The aula engine as a WebAssembly component (WIT in wit/engine.wit): shapes, animations, the narration clock, the scene, the text rules and the narrator's inference engine."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
+[lib]
+crate-type = ["rlib"]
+
 [dependencies]
-aula-core.workspace = true
+aula-mobject.workspace = true
+aula-stage.workspace = true
+aula-voice-g2p.workspace = true
+aula-highlight.workspace = true
 aula-diagnostic.workspace = true
+aula-scene = { workspace = true, features = ["svg"] }
+aula-script.workspace = true
+aula-voice-tts.workspace = true
+serde_json.workspace = true
+wit-bindgen = "0.46"
 
 [lints]
 workspace = true
