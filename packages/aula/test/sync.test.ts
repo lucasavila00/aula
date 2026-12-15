@@ -13,9 +13,10 @@ import {
   say,
   show,
 } from "../src/index.ts";
-import type { TimelineItem } from "../src/engine.ts";
+import type { ChapterRun, TimelineItem } from "../src/engine.ts";
 import type { Rule } from "../src/rules.ts";
 import {
+  type Narration,
   type TimedMove,
   KIND,
   LAYER,
@@ -48,7 +49,7 @@ const theme: m.ThemePart = {
 function narrate(cues: readonly ScriptCue[]) {
   const spoken = cues.map((cue) => ({
     samples: cue.words.length * 300,
-    starts: Float64Array.from(cue.words, (_, i) => i * 0.3),
+    words: Uint32Array.from(cue.words, (_, i) => i * 300),
   }));
   return chapterNarration(cues, spoken, 1000);
 }
@@ -92,6 +93,16 @@ function partEnds(scene: Uint8Array): number[] {
 
 /** The ends of the parts of a move with two plays on its say (20 words, 6 s on the fake
  * narration), the second of its start, and the draw. `item` makes the show of the move. */
+/** The samples that the narration of `run` waits right before word `text` of its second cue: how
+ * much later the word comes, less how much later the word before it comes. */
+function waitedAt(run: ChapterRun | undefined | null, narration: Narration, text: string): number {
+  const words = narration.cues[1]?.words ?? [];
+  const delayed = run?.timeline.narration.cues[1]?.words ?? [];
+  const i = words.findIndex((w) => w.text === text);
+  const shift = (k: number): number => (delayed[k]?.startFrame ?? 0) - (words[k]?.startFrame ?? 0);
+  return shift(i) - (i > 0 ? shift(i - 1) : 0);
+}
+
 function twoPlays(item: (move: (s: m.Scene) => void) => TimelineItem, runTime?: number | null | undefined) {
   let start = 0;
   const move = (s: m.Scene) => {
@@ -111,8 +122,7 @@ function twoPlays(item: (move: (s: m.Scene) => void) => TimelineItem, runTime?: 
 
 test("a move takes its share of its say, its parts split it, and the picture holds to the next say", () => {
   const { run, narration, ends, start, say: length } = twoPlays((move) => show`a square, then a circle``25%`(move));
-  const they = narration.cues[1]?.words.find((w) => w.text === "They")?.startFrame ?? 0;
-  expect(run.value?.waits.filter((w) => w.sample === they)).toEqual([]);
+  expect(waitedAt(run.value, narration, "They")).toBe(0);
   expect(run.diagnostics).toEqual([]);
   // A quarter of 6 s is 1.5 s, in two equal parts.
   expect(Math.abs((ends[1] ?? 0) - start - length / 4)).toBeLessThan(0.1);
@@ -189,8 +199,7 @@ test("a move longer than its say makes the narration wait, and its clock gives t
     }),
     say`Then it stays.`,
   ]);
-  const then = narration.cues[1]?.words.find((w) => w.text === "Then")?.startFrame ?? 0;
-  expect(run.value?.waits.filter((w) => w.sample === then).length).toBe(1);
+  expect(waitedAt(run.value, narration, "Then")).toBeGreaterThan(0);
   // The core has no style rule: no finding. The wait is a fact of the move (narration-waits of
   // @beff/aula-method reads it).
   expect(run.diagnostics).toEqual([]);

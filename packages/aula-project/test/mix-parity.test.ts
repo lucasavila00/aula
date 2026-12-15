@@ -2,9 +2,9 @@
 // engine's mixer (crates/aula-stage/src/mix.rs), on two different paths:
 //
 // - The web app (`localVideos`) draws a chapter on the clocks of its cues, and mixes the chapter
-//   again each time the narrator speaks one cue (`placeCues` and `cueSamples`).
-// - `aula export` (`exportAudio`) joins the speeches of a chapter (`joinChapter`), draws on that
-//   narration, and mixes the whole narration of the chapter with its waits (`withWaits`).
+//   again each time the narrator speaks one cue, with the speeches that it has.
+// - `aula export` (`exportAudio`) narrates a chapter from all its speeches (`narratedChapter`),
+//   draws on that narration, and mixes all the speeches on the timeline of the drawing.
 //
 // The test runs both on fixtures of this repository, with the music on, a fake narrator and fake
 // stems, and compares the audio of each chapter, bit for bit. The chapters of the fixtures are
@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { renderChapter } from "@beff/aula";
 import { narrationScript } from "aula-engine";
-import { joinChapter, type Speech } from "aula-voice";
+import { narratedChapter, type Speech } from "aula-voice";
 import { loadMusicBed, MUSIC_LIBRARY, MUSIC_MIX } from "aula-music";
 import { expect, test } from "vitest";
 
@@ -49,7 +49,7 @@ const speak = (words: readonly string[]): Speech => {
     samples: Float32Array.from({ length: each * words.length }, (_, n) => noise(text, n) - 0.5),
     sampleRate: RATE,
     sentences: null,
-    words: words.map((word, i) => ({ text: word, start: (i * each) / RATE, end: ((i + 1) * each) / RATE })),
+    words: words.map((_, i) => i * each),
   };
 };
 
@@ -104,13 +104,13 @@ function exportedAudio(project: Parameters<typeof localProject>[0]): Float32Arra
   const hosted = host(capabilities, ROOT, []);
   const script = narrationScript(project, texts(project, hosted));
   const chapters = script.map((cues, index) => {
-    const narrated = joinChapter(
+    const narrated = narratedChapter(
       cues,
       cues.map((cue) => speak(cue.words)),
     );
     const drawn = renderChapter(project, index, { host: hosted, narration: narrated.narration });
     if (!drawn.ok || !drawn.value) throw new Error(`chapter ${String(index)} did not draw`);
-    return { narrated, waits: drawn.value.waits, embeds: drawn.value.embeds };
+    return { timeline: drawn.value.timeline, speeches: narrated.speeches };
   });
   return exportAudio(loadMusicBed("major-125", stems, MUSIC_MIX), chapters).chapters;
 }

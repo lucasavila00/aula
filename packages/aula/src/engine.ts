@@ -30,8 +30,8 @@ import {
   type Rate as RawRate,
   type RateName,
   type Chapter as RawChapter,
+  type DrawnTimeline,
   type Narration,
-  type NarrationWait,
   type Pace,
   type Tracker as RawTracker,
   type NumberSettings,
@@ -40,7 +40,6 @@ import {
   type LexiconEntry,
   type SayPart,
   type ClipFile,
-  type PlayedEmbed,
   type Result,
   type TextRole,
   type TextSlant,
@@ -4889,21 +4888,10 @@ export interface ChapterRun {
   diagnostics: Diagnostic[];
   /** The scene (crates/aula-scene): the bytes that the sampler reads. */
   scene: Uint8Array;
-  frames: number;
-  chapterSeconds: number;
-  /** Each wait of the narration: `samples` of silence before audio sample `sample`, while a
-   * move that is longer than its `say` ends. The audio of the chapter has them. */
-  waits: NarrationWait[];
-  /** Each clip of an `embed` that plays, in order: its file, and the audio sample where it
-   * starts on the clock of the picture, in its wait (so inside the audio with the waits). */
-  embeds: PlayedEmbed[];
-  /** The frame where each move (each `show` and `open`) starts, in timeline order, from the chapter
-   * start: the first word of its `say`, less the lead of its paragraph, or later when the
-   * move before it or the card ends later. */
-  moves: number[];
-  /** The narration on the clock of the picture: each cue and word after a wait comes later by
-   * the wait. */
-  narration: Narration;
+  /** The timeline of the chapter (crates/aula-stage/src/timeline.rs): its length with every
+   * wait, the narration on the clock of the picture, the place of the speech of each cue, the
+   * clips and the frame where each move starts. */
+  timeline: DrawnTimeline;
   /** The pace of the chapter on the narrator's clock: undefined for the title card and
    * for a narration that the narrator did not count (an estimate). */
   pace: Pace | undefined | null;
@@ -4934,12 +4922,7 @@ function finished(
   return {
     diagnostics: [...files, ...handle.problems(), ...reportOf(handle, theme.page.slides), ...timed],
     scene: handle.sceneBytes(),
-    frames: handle.frames(),
-    chapterSeconds: handle.chapterSeconds(),
-    waits: handle.waits(),
-    embeds: handle.played(),
-    moves: [...handle.moveStarts()],
-    narration: handle.narration(),
+    timeline: handle.timeline(),
     pace,
   };
 }
@@ -5029,5 +5012,5 @@ export function drawScene(draw: (s: Scene) => void, slot: ChapterSlot): SceneRun
   handle.finish();
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- aula wrote this trace in this run: the handle is this scene's, made above, and no caller can give a trace
   const leaves = JSON.parse(handle.trace()) as Leaf[][];
-  return { scene: handle.sceneBytes(), frames: handle.frames(), trace: leaves };
+  return { scene: handle.sceneBytes(), frames: handle.timeline().frames, trace: leaves };
 }

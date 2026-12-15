@@ -79,7 +79,7 @@ function fakeCanvas(): OffscreenCanvas {
 test("the player's texture task fails with the decode message, and fails again instead of never retrying the picture (#1326)", async () => {
   if (bad == null) throw new Error("the bad scene was not made");
   await take(null, { kind: "canvas", canvas: fakeCanvas(), width: 1280, height: 720 });
-  await take(null, { kind: "add", index: 0, id: 1, scene: bad });
+  await take(null, { kind: "add", index: 0, id: 1, scene: bad, captions: [] });
   await expect(take(null, { kind: "texture" })).rejects.toThrow(/^picture 0: PNG:/);
   // No `serves` of Infinity: the next texture task meets the same fault, not silence.
   await expect(take(null, { kind: "texture" })).rejects.toThrow(/^picture 0: PNG:/);

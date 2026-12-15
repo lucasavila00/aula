@@ -11,10 +11,7 @@ const storage = runStorageCapabilities(new InMemoryRunStorage());
 const speech: Speech = {
   samples: new Float32Array(4800).fill(0.25),
   sampleRate: 24_000,
-  words: [
-    { text: "Hi", start: 0, end: 0.1 },
-    { text: "you.", start: 0.1, end: 0.2 },
-  ],
+  words: [0, 2400],
   sentences: [0],
   spoken: 2,
 };

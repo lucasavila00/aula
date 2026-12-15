@@ -104,7 +104,7 @@ function narrate(projectTitle: string, text: ChapterText): Narration {
     narrationScript({ titleParts: [{ text: projectTitle }], theme: m.theme, language: "en" }, [text])[1] ?? [];
   const spoken = cues.map((cue) => ({
     samples: Math.max(cue.words.length, 1) * 1000,
-    starts: Float64Array.from(cue.words, (_, i) => i * 0.5),
+    words: Uint32Array.from(cue.words, (_, i) => i * 500),
   }));
   return chapterNarration(cues, spoken, 1000);
 }

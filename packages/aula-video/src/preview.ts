@@ -2,8 +2,7 @@
 // drawn, its frame window and its stills. The drawing of the PNG files is the caller's.
 
 import type { ResolvedVideo } from "@beff/aula";
-import { chapterNames, FPS } from "aula-engine";
-import type { ChapterText, Narration, PlayedEmbed } from "aula-engine";
+import { chapterNames, engine, type ChapterText, type DrawnTimeline } from "aula-engine";
 import { chapterIndex, paragraphCue } from "./chapters.ts";
 import { paragraphWindow, type Still, stillsOf } from "./stills.ts";
 
@@ -53,20 +52,14 @@ export function previewJobs(targets: readonly Target[], chapters: readonly Chapt
   });
 }
 
-/** The pictures of a drawn job with `frames` frames of its scene: the frames `[from, to)` of its motion
- * stills, and its move stills (`starts`: the frame where each move started, `ChapterRun.moves`)
- * and the stills of its `embed` rows (`embeds`: the clips that play, `ChapterRun.embeds`). */
-export function pictureStills(
-  narration: Narration,
-  job: Job,
-  frames: number,
-  starts: readonly number[],
-  embeds: readonly PlayedEmbed[],
-): { window: [number, number]; stills: Still[] } {
+/** The pictures of a job drawn on `timeline`: the frames `[from, to)` of its motion stills, its
+ * move stills and the stills of its `embed` rows. */
+export function pictureStills(timeline: DrawnTimeline, job: Job): { window: [number, number]; stills: Still[] } {
   const { text, cue } = job;
+  const { narration, frames, moves } = timeline;
   const window: [number, number] =
-    text == null || cue == null ? [0, frames] : paragraphWindow(narration, text, cue, frames, starts);
-  const stills = stillsOf(narration, text, frames, starts, embeds).filter((s) => cue == null || s.cue === cue);
+    text == null || cue == null ? [0, frames] : paragraphWindow(narration, text, cue, frames, [...moves]);
+  const stills = stillsOf(timeline, text).filter((s) => cue == null || s.cue === cue);
   return { window, stills };
 }
 
@@ -121,15 +114,14 @@ function tileEmbed(still: Still): TileEmbed | undefined | null {
 }
 
 /** The picture folders of a chapter: `stills/`, a still at the frame of each move, and `motion/`,
- * a motion still each half second of the frames `[from, to)` of `window` (frame
- * `floor(k × FPS / 2)`, named by its chapter second). Move stills miss defects mid-motion and the
+ * a motion still each half second of the frames `[from, to)` of `window` (the engine's
+ * `motionFrames`, named by its chapter second). Move stills miss defects mid-motion and the
  * final state, so reviews also look at the motion stills. */
 export function pictureGroups(window: readonly [number, number], stills: readonly Still[]): TileGroup[] {
   const [from, to] = window;
-  const motion: { name: string; frame: number }[] = [];
-  for (let k = Math.ceil((from * 2) / FPS); Math.floor((k * FPS) / 2) < to; k++) {
-    motion.push({ name: `t${(k / 2).toFixed(1).padStart(5, "0")}s`, frame: Math.floor((k * FPS) / 2) });
-  }
+  const motion = engine
+    .motionFrames(from, to)
+    .map(([frame, seconds]) => ({ name: `t${seconds.toFixed(1).padStart(5, "0")}s`, frame }));
   return [
     {
       folder: "stills",

@@ -489,7 +489,7 @@ mod tests {
         assert_eq!(player.pictures().made(), 1);
         // At the export's resolution (1.5 times the scene): one more texture, one time.
         for k in 0..100 {
-            player.rgba(k, 300, 300);
+            player.rgba(k, 300, 300, None);
         }
         assert_eq!(player.pictures().made(), 2);
     }

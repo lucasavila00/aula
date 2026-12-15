@@ -4,20 +4,37 @@
 // sides are aula's code, in the same run: the messages are read as their types. Each task answers
 // with the texture that it made, and whether textures wait to be made.
 
+import type { CaptionColors, CaptionSize } from "aula-engine";
+
 /** A message from the page to the render worker. */
 export type ToRender =
   /** The canvas of the stage, one time, and its size in pixels. */
   | { kind: "canvas"; canvas: OffscreenCanvas; width: number; height: number }
   /** The stage has a new size in pixels. */
   | { kind: "size"; width: number; height: number }
-  /** The scene of chapter `index` (a copy, transferred), in place of the one it had. `id` names
-   * this scene. The worker plans the textures of its pictures. */
-  | { kind: "add"; index: number; id: number; scene: Uint8Array<ArrayBuffer> }
+  /** The scene of chapter `index` (a copy, transferred), in place of the one it had, and the lines
+   * of each of its caption blocks (`captions` of the video timeline). `id` names this scene. The
+   * worker plans the textures of its pictures. */
+  | { kind: "add"; index: number; id: number; scene: Uint8Array<ArrayBuffer>; captions: readonly (readonly string[])[] }
   /** Chapter `index` is gone. */
   | { kind: "remove"; index: number }
-  /** Shows frame `frame` of chapter `index` with the camera at frame `camera` (#1247: `frame /
-   * speed`), or no picture (null). */
-  | { kind: "show"; index: number | null | undefined; frame: number; camera: number }
+  /** Shows chapter `index` at its second `seconds`, with the camera at its second `camera`
+   * (#1247: `seconds / speed`), or no picture (null). The worker finds the frames. */
+  | { kind: "show"; index: number | null | undefined; seconds: number; camera: number }
+  /** The caption over the frame: block `block` of chapter `index` (null: no caption), in `size`
+   * and `colors`, with the word of index `mark` as the spoken word (none: no mark). The worker
+   * makes its picture (`captionPicture` of the engine) from the lines that came with the scene,
+   * and paints it after each frame of that chapter, higher by `lift` (a share of the height of
+   * the canvas) while the controls cover the bottom. */
+  | {
+      kind: "caption";
+      index: number;
+      block: number | null | undefined;
+      size: CaptionSize;
+      colors: CaptionColors;
+      mark: number | null | undefined;
+      lift: number;
+    }
   /** Makes the next texture that a loaded chapter needs, if there is one. */
   | { kind: "texture" }
   /** Every chapter is gone. */

@@ -29,27 +29,15 @@ export type { AulaVoiceModel, AulaVoiceParts, ModelFile, Timing } from "./aula-v
 export { studentWeightFile } from "./avw.ts";
 export { narratorsOf, oneNarrator, phonemize } from "./narrator.ts";
 export type { Narrator, NarratorParts, Narrators, TextCue } from "./narrator.ts";
-export { soundSpan } from "./pace.ts";
 export { britishPhonemizer, portuguesePhonemizer, spanishPhonemizer } from "./phonemize.ts";
 export { PHONON_HOST } from "./phonon-files.ts";
 export { phononLanguage, phononModel } from "./phonon.ts";
 export type { PhononRuntime } from "./phonon.ts";
 export { processRunStorage, runStorageCapabilities } from "./run-storage.ts";
 export type { RunStorageCapability } from "./run-storage.ts";
-export {
-  cueSamples,
-  inScriptOrder,
-  joinChapter,
-  narrateScript,
-  placeCues,
-  scriptAudio,
-  timeChapter,
-  withWaits,
-} from "./script.ts";
-export type { CuePlace, NarratedChapter } from "./script.ts";
+export { inScriptOrder, narrateScript, narratedChapter, spokenCue, timeChapter } from "./script.ts";
+export type { NarratedChapter } from "./script.ts";
 export { speechNarrator, timingOf } from "./speech-narrator.ts";
-export { captionTexts, delayNarration, iso639Code, srtText, subtitlesOf } from "./srt.ts";
-export type { CaptionText, Subtitle } from "./srt.ts";
 export { batchesOf, tokenize } from "./tokens.ts";
 export type { Speech, TokenBatch } from "./tokens.ts";
 export { KOKORO_PHONEMES, KOKORO_VOCAB, TOKEN_TABLE } from "./vocab.ts";

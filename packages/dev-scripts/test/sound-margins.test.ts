@@ -16,24 +16,23 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
-import { initG2p, LEAD_MARGIN, TRAIL_MARGIN } from "aula-engine";
+import { initG2p } from "aula-engine";
 import { expect, test } from "vitest";
 
 import {
   type AulaVoiceModel,
-  joinChapter,
+  narratedChapter,
   speakAulaVoice,
   VOICES,
-  withWaits,
   phonemize,
   aulaVoiceModel,
-  soundSpan,
   phononLanguage,
   phononModel,
 } from "aula-voice";
 import type { ScriptCue } from "aula-engine";
 import { type FsCapability, narratorParts, narrators } from "aula-voice/node";
 import { TEST_DOWNLOAD, PHONON_TEST_VOICE } from "../assets.ts";
+import { spokenSamples } from "./test-inputs.ts";
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 const options = TEST_DOWNLOAD;
@@ -46,6 +45,12 @@ const RATE = 24_000;
 const FRAME = RATE / 100;
 /** -60 dBFS: the level of the quiet sound that must stay. */
 const QUIET = 10 ** (-60 / 20);
+/** -40 dBFS: the level of sound of the engine's pace (crates/aula-script/src/pace.rs). */
+const SOUND = 10 ** (-40 / 20);
+/** The seconds that the engine keeps before the first sound and after the last sound of a
+ * sentence (`LEAD_MARGIN` and `TRAIL_MARGIN` of crates/aula-script/src/pace.rs). */
+const LEAD_MARGIN = 0.15;
+const TRAIL_MARGIN = 0.2;
 
 /** The SHA-256 of the samples of `x`. */
 const hash = (x: Float32Array): string => createHash("sha256").update(new Uint8Array(x.buffer)).digest("hex");
@@ -63,6 +68,24 @@ function quietSpan(raw: Float32Array): { start: number; end: number } {
     }
   }
   return { start, end };
+}
+
+/** The span of sound of `audio`, measured as the engine's pace does (`sound_span` of
+ * crates/aula-script/src/pace.rs): from the start of its first 10 ms frame above -40 dBFS RMS to
+ * the end of its last one (a last frame that is shorter counts too). Null with no sound. */
+function soundSpan(audio: Float32Array): { start: number; end: number } | null | undefined {
+  let start = -1;
+  let end = -1;
+  for (let at = 0; at < audio.length; at += FRAME) {
+    const last = Math.min(at + FRAME, audio.length);
+    let power = 0;
+    for (let i = at; i < last; i++) power += (audio[i] ?? 0) ** 2;
+    if (Math.sqrt(power / (last - at)) > SOUND) {
+      if (start < 0) start = at;
+      end = last;
+    }
+  }
+  return start < 0 ? null : { start, end };
 }
 
 /** The raw audio of one sentence of each voice, from its own model: aula-voice's model calls for
@@ -118,7 +141,7 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
       const text = { plain: words, sentences: [0], sentencePause: 1 };
       const speech = await narrator.speak(words, text);
       const audio = await raw(sentence);
-      const span = soundSpan(audio, RATE);
+      const span = soundSpan(audio);
       if (!span) throw new Error(`no sound in ${sentence}`);
       const quiet = quietSpan(audio);
       console.log(
@@ -150,6 +173,7 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
       sampleRate: RATE,
       words: again.words,
       sentences: again.sentences,
+      sounds: again.sounds,
       ...(again.spoken == null ? {} : { spoken: again.spoken }),
     });
   },
@@ -174,19 +198,25 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
         pause: 0,
       };
       const speech = await narrator.speak(words, cue);
-      const { samples, narration } = joinChapter([cue], [speech]);
+      const narrated = narratedChapter([cue], [speech]);
+      const { narration } = narrated;
+      const samples = spokenSamples(narrated);
       const start = narration.cues[0]?.sentences[1];
       if (start?.word !== 2) throw new Error("no start of the second sentence");
       // The first word of the second sentence is after the start of its samples.
       expect(narration.cues[0]?.words[2]?.startFrame).toBeGreaterThan(start.startFrame);
       // One second of wait there, as the engine puts it for a move.
       const wait = { sample: start.startFrame, samples: RATE };
-      const heard = withWaits(samples, [wait]);
+      // The chapter with the wait: silence at its sample, as the engine places the pieces of the
+      // speech around a wait.
+      const heard = new Float32Array(samples.length + wait.samples);
+      heard.set(samples.subarray(0, wait.sample));
+      heard.set(samples.subarray(wait.sample), wait.sample + wait.samples);
       // Before the wait: the pause, with no sound above -60 dBFS.
       expect(quietSpan(heard.slice(wait.sample - lead, wait.sample)).start).toBe(-1);
       // After the wait: exactly the margin, then the first sound of the second sentence.
       const after = heard.slice(wait.sample + wait.samples);
-      expect(soundSpan(after, RATE)?.start).toBe(lead);
+      expect(soundSpan(after)?.start).toBe(lead);
     }
   },
 );

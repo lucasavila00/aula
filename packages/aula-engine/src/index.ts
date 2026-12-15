@@ -18,6 +18,7 @@ export {
   unknownFile,
 } from "./asset.ts";
 export type { Asset, AssetPlace, AssetUse, ImportProblem, ResolvedAsset } from "./asset.ts";
+export { captionAt } from "./caption.ts";
 export { Problems, asErrors, diagnosticsOf, wrongArgument } from "./diagnostics.ts";
 export { AulaError, aulaError, fault, inStep, settled } from "./errors.ts";
 export type { Either } from "./errors.ts";
@@ -28,6 +29,14 @@ export type {
   Tracker,
   ArrowFact,
   CapStyle,
+  CaptionBlock,
+  CaptionColors,
+  CaptionSize,
+  CaptionWord,
+  ChapterClip,
+  ChapterSource,
+  CuePlace,
+  DrawnTimeline,
   ClipFile,
   FaceStyle,
   FontDefaults,
@@ -35,16 +44,16 @@ export type {
   LexiconEntry,
   LoadedFont,
   Narration,
+  Overlay,
   NarrationCue,
   NarrationSentence,
-  NarrationWait,
   NarrationWord,
   NumberSettings,
   Pace,
+  Piece,
   PaceParagraph,
   PaceStretch,
   PictureFact,
-  PlayedEmbed,
   Rate,
   RateName,
   Rect,
@@ -53,6 +62,8 @@ export type {
   RoleFont,
   SayPart,
   ScriptCue,
+  SentenceSound,
+  SpokenCue,
   StageFacts,
   TextFact,
   TextRole,
@@ -60,12 +71,16 @@ export type {
   TimedMove,
   TimedParagraph,
   TimedText,
+  TimedVideo,
+  Time,
   TimelineEntry,
   UnclearKind,
   UnclearWord,
+  VideoChapter,
+  VideoClip,
+  VideoCue,
   WordReading,
 } from "./generated/interfaces/aula-engine-engine.js";
-export type { MixSound, MusicChapter } from "./generated/interfaces/aula-engine-music.js";
 export type {
   ChapterText,
   Color,
@@ -127,12 +142,12 @@ export { KIND, LAYER, OP, SLOT, SamplerModule, SceneSampler, loadSampler, sceneI
 export type { FrameCommands, SceneInfo, SceneKey, SceneLayer, TextureLevel } from "./sampler.ts";
 export { loadTex, texGlyphs } from "./tex.ts";
 export {
-  LEAD_MARGIN,
-  TRAIL_MARGIN,
   chapterNarration,
   check,
   estimateNarration,
   narrationScript,
+  paceCue,
+  paceSpeech,
   paragraphAt,
   paragraphFrames,
   phonemize,
@@ -143,10 +158,12 @@ export {
   renderDiagnostic,
   scriptMarkdown,
   setNarrationLanguage,
+  soundStart,
   timeline,
   unclearWords,
   unclearWordsFrom,
   videoPace,
+  videoTimeline,
   words,
 } from "./text.ts";
 export { importUserModule, runUserCode } from "./user-code.ts";

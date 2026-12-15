@@ -10,10 +10,10 @@ use serde_json::{Value as Json, json};
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note};
 use crate::bindings::exports::aula::engine::engine::{
-    AnimationBorrow, ClipFile, GuestChapter, LexiconEntry, MobjectBorrow, Narration, NarrationWait,
-    PlayedEmbed, SayPart, StageFacts, TimedMove, TimedParagraph, TimedText,
+    AnimationBorrow, ClipFile, GuestChapter, LexiconEntry, MobjectBorrow, Narration, SayPart,
+    StageFacts, TimedMove, TimedParagraph, TimedText,
 };
-use crate::convert::{diagnostic, engine_kind, kind, narration_record, place, wit_stage, wit_text};
+use crate::convert::{diagnostic, engine_kind, place, wit_stage, wit_text};
 use crate::lexicon::say_parts;
 use crate::mobject::{Handle, of, wrap};
 use crate::{Callback, color, num, run, take_all};
@@ -467,42 +467,12 @@ impl GuestChapter for ChapterRes {
             .collect()
     }
 
-    fn waits(&self) -> Vec<NarrationWait> {
-        let waits = self.inner.borrow().waits();
-        waits
-            .into_iter()
-            .map(|(sample, samples)| NarrationWait {
-                sample: sample as u32,
-                samples: samples as u32,
-            })
-            .collect()
-    }
-
-    fn played(&self) -> Vec<PlayedEmbed> {
-        let inner = self.inner.borrow();
-        inner
-            .played()
-            .iter()
-            .map(|p| PlayedEmbed {
-                path: p.path.clone(),
-                image: p.image.clone(),
-                kind: kind(p.kind),
-                start: p.start as u32,
-                frames: p.frames as u32,
-            })
-            .collect()
-    }
-
-    fn move_starts(&self) -> Vec<u32> {
-        self.inner.borrow().move_starts().iter().map(|&f| f as u32).collect()
+    fn timeline(&self) -> crate::bindings::exports::aula::engine::engine::DrawnTimeline {
+        crate::convert::timeline_record(self.inner.borrow().timeline())
     }
 
     fn pace(&self) -> Option<crate::bindings::exports::aula::engine::engine::Pace> {
         self.inner.borrow().pace().map(crate::convert::pace_record)
-    }
-
-    fn narration(&self) -> Narration {
-        narration_record(self.inner.borrow().narration())
     }
 
     fn scene_bytes(&self) -> Vec<u8> {
@@ -512,14 +482,6 @@ impl GuestChapter for ChapterRes {
 
     fn trace(&self) -> String {
         trace_json(&self.trace.borrow())
-    }
-
-    fn frames(&self) -> u32 {
-        self.recording.borrow().frames() as u32
-    }
-
-    fn chapter_seconds(&self) -> f64 {
-        self.inner.borrow().chapter_seconds()
     }
 
     fn position(&self) -> (u32, u32) {

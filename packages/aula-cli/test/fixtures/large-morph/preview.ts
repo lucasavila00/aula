@@ -47,7 +47,7 @@ const timing = (words: readonly string[]) => ({
   samples: words.length * 7200,
   sampleRate: 24_000,
   sentences: null,
-  words: words.map((text, i) => ({ text, start: i * 0.3, end: (i + 1) * 0.3 })),
+  words: words.map((_, i) => i * 7200),
 });
 const base = Capabilities.create<
   | ClockCapability

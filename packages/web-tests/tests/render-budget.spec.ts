@@ -62,7 +62,7 @@ test("while a chapter plays, the page writes its DOM only when something that sh
   await chaptersTab(page);
   await main.locator(".chapters button").nth(1).click();
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  await expect(page.locator("main .caption")).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
   // The build is done with the chapters at the position: the window counts steady playback. A
   // chapter that the build draws again in the window (its measured length) changes the chapter
   // list, the picture and the time line: real changes, with their layouts.
@@ -112,7 +112,7 @@ test("while a chapter plays, the page writes its DOM only when something that sh
     const shown = (selector: string): string => document.querySelector(selector)?.textContent ?? "";
     const result: Frames = { frames: 0, changed: 0, idleWrites: [], unexplainedWrites: [], texts: 0, seekWrites: [] };
     let markup = root.outerHTML;
-    let texts = `${shown(".time")}\n${shown(".caption")}`;
+    let texts = `${shown(".time")}\n${shown(".caption-text")}`;
     // The seek bar shows the playhead to the nearest device pixel (view.ts paintBar): the played
     // part's scaleX is that pixel step over the bar's pixels. A frame explains a bar write only
     // when the step changes, not when any transform changes.
@@ -161,7 +161,7 @@ test("while a chapter plays, the page writes its DOM only when something that sh
       const records = [...pending, ...observer.takeRecords()];
       pending = [];
       const now = root.outerHTML;
-      const nowTexts = `${shown(".time")}\n${shown(".caption")}`;
+      const nowTexts = `${shown(".time")}\n${shown(".caption-text")}`;
       const nowShownBar = barShown();
       const nowMarkers = current();
       if (records.length > 0) result.changed++;

@@ -30,7 +30,7 @@ import { type FsCapability, assetCache } from "aula-voice/node";
 import { loadVideos, workspaceHost } from "aula-project";
 import { createAulaVoice } from "../aula-cli/src/aula-voice.ts";
 import { loadEntry } from "../aula-cli/src/video.ts";
-import { joinChapter } from "aula-voice";
+import { narratedChapter } from "aula-voice";
 import { type AulaSeries, type AulaVideo, isAulaVideo, recommendedVoice } from "@beff/aula";
 
 /** The error of diagnostics of the project's code: their text. */
@@ -204,7 +204,7 @@ async function sceneBuild(
     const cues = script.right.script[index] ?? [];
     const speeches = [];
     for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
-    metas.push(joinChapter(cues, speeches).narration);
+    metas.push(narratedChapter(cues, speeches).narration);
   }
   const session = new Session();
   session.connect();
@@ -254,8 +254,8 @@ async function narrate(cues: ScriptCue[]): Promise<{ seconds: number; audioSecon
   const start = performance.now();
   const speeches = [];
   for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
-  const narrated = joinChapter(cues, speeches);
-  return { seconds: since(start), audioSeconds: narrated.samples.length / narrated.narration.sampleRate };
+  const narrated = narratedChapter(cues, speeches);
+  return { seconds: since(start), audioSeconds: narrated.narration.endFrame / narrated.narration.sampleRate };
 }
 
 const project = process.argv[2] || DEFAULT_PROJECT;

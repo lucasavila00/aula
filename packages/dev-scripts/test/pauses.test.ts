@@ -1,6 +1,6 @@
 // The pauses that the viewer hears (#1009): two paragraphs of two sentences each, spoken by
-// aula-voice and by one Phonon voice with the default pauses, joined as `aula export` joins them
-// (no music, no waits). The silences are measured in the audio: a 10 ms frame is sound when its RMS
+// aula-voice and by one Phonon voice with the default pauses, each speech at its place in the
+// engine's narration of the chapter (no music, no waits). The silences are measured in the audio: a 10 ms frame is sound when its RMS
 // level is above -40 dBFS. Between the paragraphs the pause is 2.0 s, and between the sentences of
 // a paragraph 1.0 s, within 20 ms (one frame of the scan at each end) for each voice.
 //
@@ -18,10 +18,10 @@ import { AulaChapter, AulaVideo, paragraph, readChapter, say } from "@beff/aula"
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
 
-import { narrateScript, scriptAudio } from "aula-voice";
+import { narrateScript } from "aula-voice";
 import { type FsCapability, narrators } from "aula-voice/node";
 import { TEST_DOWNLOAD, PHONON_TEST_VOICE } from "../assets.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo, spokenSamples } from "./test-inputs.ts";
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 const options = TEST_DOWNLOAD;
@@ -93,7 +93,10 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
       [cues],
       () => undefined,
     );
-    const { samples, sampleRate } = scriptAudio(chapters, [[]]);
+    const [chapter] = chapters;
+    if (!chapter) throw new Error("no chapter");
+    const samples = spokenSamples(chapter);
+    const { sampleRate } = chapter.narration;
     const heard = silences(samples, sampleRate, 0.6);
     console.log(`pauses: ${voice} hears ${heard.map((s) => s.toFixed(2)).join(", ")} s`);
     expect(heard).toHaveLength(3);

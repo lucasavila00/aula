@@ -29,7 +29,7 @@ const speak = (words: readonly string[]): Speech => {
     samples: new Float32Array(each * words.length).fill(0.1),
     sampleRate: RATE,
     sentences: null,
-    words: words.map((word, i) => ({ text: word, start: (i * each) / RATE, end: ((i + 1) * each) / RATE })),
+    words: words.map((_, i) => i * each),
   };
 };
 
@@ -78,7 +78,14 @@ async function build() {
     const state: BuildState | null | undefined = last;
     const drawn = state?.chapters[1];
     if (!drawn?.sound || drawn.stale) throw new Error("chapter 1 has no sound");
-    return { cues: drawn.cues.map(({ at, length }) => ({ at, length })), sound: drawn.sound };
+    // The places of its cues in the video timeline, from the start of the chapter.
+    const timed = state?.video.chapters[1];
+    if (!timed) throw new Error("chapter 1 has no time");
+    const cues = timed.cues.map((cue) => ({
+      at: cue.start.sample - timed.start.sample,
+      length: cue.end.sample - cue.start.sample,
+    }));
+    return { cues, sound: drawn.sound };
   };
   const tune = (tuning: Tuning) => {
     built.tune(tuning, { chapter: 1, seconds: 0 });

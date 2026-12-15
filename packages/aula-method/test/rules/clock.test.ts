@@ -33,7 +33,7 @@ const theme: m.ThemePart = {
 function narrate(cues: readonly ScriptCue[]) {
   const spoken = cues.map((cue) => ({
     samples: cue.words.length * 300,
-    starts: Float64Array.from(cue.words, (_, i) => i * 0.3),
+    words: Uint32Array.from(cue.words, (_, i) => i * 300),
   }));
   return chapterNarration(cues, spoken, 1000);
 }

@@ -30,21 +30,22 @@ import {
 } from "@beff/aula";
 import {
   chapterNames,
+  engine,
   narrationScript,
+  type DrawnTimeline,
   type Narration,
-  type NarrationWait,
-  type PlayedEmbed,
+  type TimedVideo,
   asErrors,
   type Diagnostic,
   isError,
   wrongArgument,
   diagnosticsOf,
+  videoTimeline as timedVideo,
 } from "aula-engine";
 import { bedName, loadMusicBed, pickBed, seriesChecks, MUSIC_MIX } from "aula-music";
-import { iso639Code, type NarratedChapter, srtText, type TokenBatch, wav, projectNarrator } from "aula-voice";
+import { type NarratedChapter, type TokenBatch, wav, projectNarrator } from "aula-voice";
 import {
   checkTimed,
-  clipPlan,
   clock,
   checkModel,
   countLine,
@@ -57,14 +58,11 @@ import {
   noteLine,
   notesLine,
   notesOf,
-  type Overlay,
-  overlayPlan,
   pictureGroups,
   picturePages,
   pictureStills,
   previewJobs,
   chapterTargets,
-  scriptSubtitles,
   targetChapters,
   type TileGroup,
   timelineJson,
@@ -116,21 +114,19 @@ async function parallel<T>(items: readonly T[], limit: number, task: (item: T) =
 }
 
 /** What a chapter draw reports: `ok` is false when errors stopped it. */
-interface Drawn {
-  ok: boolean;
-  /** The problems that stopped it, or the timing warnings: the narration waits, the slow moves, the long paragraphs and the fast chapters. */
-  findings: Diagnostic[];
-  /** The number of frames of the scene of the chapter. */
-  frames: number;
-  /** The waits of the narration. */
-  waits: NarrationWait[];
-  /** The clips of the `embed` items that play, in order. */
-  embeds: PlayedEmbed[];
-  /** The frame where each move started, in order. */
-  moves: number[];
-  /** The narration on the clock of the picture: with the waits. */
-  narration: Narration;
-}
+type Drawn =
+  | {
+      ok: true;
+      /** The timing warnings: the narration waits, the slow moves, the long paragraphs and the fast chapters. */
+      findings: Diagnostic[];
+      /** The timeline of the chapter. */
+      timeline: DrawnTimeline;
+    }
+  | {
+      ok: false;
+      /** The problems that stopped it. */
+      findings: Diagnostic[];
+    };
 
 /** Draws chapter `index` against its `narration`, and writes its scene file to `scene`. An
  * open move runs as a hold. The callers report the problems that stopped it, and go on. */
@@ -144,35 +140,34 @@ async function drawChapter(
   scene: string,
 ): Promise<Drawn> {
   const built = renderChapter(project, index, { host: rootHost(capabilities, root, folder), narration });
-  if (!built.ok || built.value == null) {
-    return { ok: false, findings: built.diagnostics, frames: 0, waits: [], embeds: [], moves: [], narration };
-  }
+  if (!built.ok || built.value == null) return { ok: false, findings: built.diagnostics };
   await capabilities.fs.writeFile(scene, built.value.scene);
-  const { frames, waits, embeds, moves } = built.value;
-  return { ok: true, findings: built.diagnostics, frames, waits, embeds, moves, narration: built.value.narration };
+  return { ok: true, findings: built.diagnostics, timeline: built.value.timeline };
 }
 
-/** The clips of `overlays` with their files (paths from `root`, the root of the run, as the host
+/** The clips of `video` with their files (paths from `root`, the root of the run, as the host
  * names them), and what ffmpeg finds in them. */
 async function placedClips(
   capabilities: Capabilities<FsCapability | SpawnCapability>,
   root: string,
-  overlays: readonly Overlay[],
+  video: TimedVideo,
 ): Promise<Placed[]> {
   return Promise.all(
-    overlays.map(async (o) => {
-      const file = diskPath(capabilities, root, o.path);
-      const picture = o.image == null ? undefined : diskPath(capabilities, root, o.image);
-      const video = o.kind === "video";
-      return {
-        file,
-        picture,
-        seen: video || picture != null,
-        heard: !video || (await hasAudio(capabilities, file)),
-        at: o.at,
-        seconds: o.seconds,
-      };
-    }),
+    video.chapters
+      .flatMap((c) => c.clips)
+      .map(async (o) => {
+        const file = diskPath(capabilities, root, o.path);
+        const picture = o.image == null ? undefined : diskPath(capabilities, root, o.image);
+        const moving = o.kind === "video";
+        return {
+          file,
+          picture,
+          seen: moving || picture != null,
+          heard: !moving || (await hasAudio(capabilities, file)),
+          at: o.start.seconds,
+          seconds: o.end.seconds - o.start.seconds,
+        };
+      }),
   );
 }
 
@@ -517,7 +512,7 @@ export async function preview(
       }
       warnings += drawn.findings.filter((d) => !isError(d)).length;
       // The narration with its waits: the frames of the moves and paragraphs.
-      const { window, stills } = pictureStills(drawn.narration, job, drawn.frames, drawn.moves, drawn.embeds);
+      const { window, stills } = pictureStills(drawn.timeline, job);
       // One task for each contact sheet, so that the idle workers of the pool draw too.
       const pages = picturePages(onDisk(capabilities, root, pictureGroups(window, stills)));
       job.written.push(
@@ -550,9 +545,11 @@ export async function preview(
  * then stops on an open move, narrates the script with
  * the narrator, draws every chapter on the narration, in parallel, at the size and rate of
  * `format` (by default `VIDEO`: 1280×720 at 60 fps), puts the waits of the narration into its
- * audio, and writes `file`: one H.264 and AAC MP4 file with the captions as a `mov_text`
- * subtitle track in the language of the video (`project.language`). With `srt`, it also writes the same
- * captions to that path as an SRT file. It keeps no narration. The voice is the narrator of the
+ * audio, and writes `file`: one H.264 and AAC MP4 file. Its captions (`captions`): `"picture"`
+ * draws them in the picture, in the style of `theme.captions` (with `theme.captions.on` false,
+ * as `"track"`); `"track"` gives a clean picture and a `mov_text` subtitle track in the language
+ * of the video (`project.language`); `"srt"` a clean picture and an SRT file next to `file`
+ * (its name with `.srt` in place of `.mp4`); `"off"` none. It keeps no narration. The voice is the narrator of the
  * resolved theme, the run's `--voice` when given, and the notice is the resolved notice (with
  * `--notice`, and the voice notice first for a non-commercial voice, #1461). The file has the
  * notice in its `comment` and `copyright` tags. */
@@ -562,13 +559,15 @@ export async function exportVideo(
   folder: string,
   project: ResolvedVideo,
   file: string,
-  srt: string | null | undefined,
   format: VideoFormat,
+  captions: CaptionsMode,
 ): Promise<boolean> {
+  const burn = captions === "picture" && project.theme.captions.on;
+  const srt = captions === "srt" ? file.replace(/\.mp4$/, ".srt") : null;
   const voice = project.theme.narration.narrator;
   if (nonCommercial(voice)) capabilities.log.out(VOICE_NOTICE);
   const names = chapterNames(project);
-  const language = iso639Code(project.language);
+  const language = engine.subtitleLanguage(project.language);
   // The checks of `aula check` first: an error means no output (ADR 10). Warnings print, and do
   // not stop it.
   if (!(await check(capabilities, root, folder, project, [], false))) {
@@ -591,7 +590,7 @@ export async function exportVideo(
     const narrator = await projectNarrator(capabilities.narrator, project, voice, rootHost(capabilities, root, folder));
     const narrated = await narrate(capabilities, narrator, cues);
     const scenes = names.map((name) => path.join(work, `${name}.scene`));
-    const drawn: Drawn[] = [];
+    const drawn: DrawnTimeline[] = [];
     const problems: Diagnostic[] = [];
     let done = 0;
     await parallel(
@@ -601,8 +600,8 @@ export async function exportVideo(
         const narration = narrated[index]?.narration;
         if (narration == null) throw new Error(`no narration of chapter ${String(index)}`);
         const chapter = await drawChapter(capabilities, root, folder, project, index, narration, scenes[index] ?? "");
-        drawn[index] = chapter;
-        if (!chapter.ok) problems.push(...chapter.findings);
+        if (chapter.ok) drawn[index] = chapter.timeline;
+        else problems.push(...chapter.findings);
         done += 1;
         capabilities.log.out(
           `[${String(done)}/${String(names.length)}] ${names[index] ?? ""}: ${chapter.ok ? "drawn" : "FAILED"}`,
@@ -617,8 +616,8 @@ export async function exportVideo(
     const { samples, sampleRate } = await videoAudio(capabilities, project, narrated, drawn);
     await capabilities.fs.writeFile(audio, wav(samples, sampleRate));
     capabilities.log.out(`Narrated ${(samples.length / sampleRate / 60).toFixed(1)} minutes`);
-    const plan = clipPlan(
-      drawn.map((d) => d.narration),
+    const video = timedVideo(
+      drawn.map((val) => ({ tag: "drawn", val })),
       format.fps,
     );
     const clips = names.map((name) => path.join(work, `${name}.mp4`));
@@ -626,37 +625,42 @@ export async function exportVideo(
       names.map((_, index) => index),
       capabilities.env.parallelism,
       async (index) => {
-        const clip = plan.clips[index] ?? { from: 0, frames: 0 };
+        const chapter = video.chapters[index];
+        // The captions of the chapter, drawn over the video frames of each block: the engine
+        // draws each one.
+        const { size, colors } = project.theme.captions;
+        const drawnCaptions = burn
+          ? (chapter?.captions ?? []).map(({ from, to, lines }) => ({
+              from,
+              to,
+              over: engine.captionPicture(lines, size, colors, undefined),
+            }))
+          : [];
         await capabilities.render.clip({
+          captions: drawnCaptions,
           scene: scenes[index] ?? "",
           out: clips[index] ?? "",
           width: format.width,
           height: format.height,
           fps: format.fps,
-          ...clip,
+          frames: chapter?.frames ?? new Uint32Array(),
         });
       },
     );
     await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
-    const placed = await placedClips(
-      capabilities,
-      root,
-      overlayPlan(
-        drawn.map((d) => d.narration),
-        drawn.map((d) => d.embeds),
-      ),
-    );
+    const placed = await placedClips(capabilities, root, video);
     const { background } = project.theme.picture;
-    const captions = srtText(scriptSubtitles(drawn.map((d) => d.narration)));
+    const text = engine.srtText(video.chapters.flatMap((chapter) => chapter.captions));
     await assemble(capabilities, {
       work,
       clips,
       audio,
-      seconds: plan.seconds,
+      seconds: video.end.seconds,
       out: file,
       placed,
       background,
-      captions,
+      captions: text,
+      track: captions === "track" || (captions === "picture" && !burn),
       language,
       notice: noticeText(project.theme.picture.notice),
       noticeShare: noticeBand(project.theme) / m.FRAME_HEIGHT,
@@ -665,12 +669,16 @@ export async function exportVideo(
     capabilities.log.out(file);
     if (srt != null) {
       await capabilities.fs.mkdir(path.dirname(srt), { recursive: true });
-      await capabilities.fs.writeFile(srt, captions, "utf8");
+      await capabilities.fs.writeFile(srt, text, "utf8");
       capabilities.log.out(srt);
     }
     return true;
   });
 }
+
+/** The captions of `aula export` (`--captions`): drawn in the picture, a subtitle track, an SRT
+ * file next to the MP4, or none. */
+export type CaptionsMode = "picture" | "track" | "srt" | "off";
 
 /** The audio of a video (`exportAudio`): each chapter's narration with its waits and the music
  * bed of `project`, mixed by the engine, and the chapters joined. */
@@ -678,12 +686,12 @@ async function videoAudio(
   capabilities: Capabilities<LogCapability | MusicCapability>,
   project: ResolvedVideo,
   narrated: readonly NarratedChapter[],
-  drawn: readonly Drawn[],
+  drawn: readonly DrawnTimeline[],
 ): Promise<{ samples: Float32Array<ArrayBuffer>; sampleRate: number }> {
-  const chapters = drawn.map((d, i) => {
+  const chapters = drawn.map((placed, i) => {
     const chapter = narrated[i];
     if (!chapter) throw new Error(`no narration of chapter ${String(i)}`);
-    return { narrated: chapter, waits: d.waits, embeds: d.embeds };
+    return { timeline: placed, speeches: chapter.speeches };
   });
   if (project.music === false) return exportAudio(null, chapters);
   const { track } = project.music;

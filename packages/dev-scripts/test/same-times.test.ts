@@ -75,14 +75,13 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
     const spoken = await speakAulaVoice(parts, words, cue);
     if (spoken._tag === "Left") throw new Error("no speech");
     expect({ text, clock: timingOf(spoken.right) }).toEqual({ text, clock: a });
-    // Each word is inside the speech, and the words are in order.
+    // Each word starts inside the speech (a sample), and the words are in order.
     let last = 0;
     for (const word of a.words ?? []) {
-      expect(word.start).toBeGreaterThanOrEqual(last);
-      expect(word.end).toBeGreaterThanOrEqual(word.start);
-      last = word.start;
+      expect(word).toBeGreaterThanOrEqual(last);
+      last = word;
     }
-    expect(last).toBeLessThanOrEqual(a.samples / a.sampleRate);
+    expect(last).toBeLessThanOrEqual(a.samples);
     // Snapshot the speech clock only: `cue` is for notes, not the times of the words.
     const { cue: _cue, ...clock } = a;
     clocks.push({ text, clock });
@@ -124,11 +123,10 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
     expect({ text, clock: timingOf(spoken.right) }).toEqual({ text, clock: a });
     let last = 0;
     for (const word of a.words ?? []) {
-      expect(word.start).toBeGreaterThanOrEqual(last);
-      expect(word.end).toBeGreaterThanOrEqual(word.start);
-      last = word.start;
+      expect(word).toBeGreaterThanOrEqual(last);
+      last = word;
     }
-    expect(last).toBeLessThanOrEqual(a.samples / a.sampleRate);
+    expect(last).toBeLessThanOrEqual(a.samples);
     console.log(`same-times ${language}: 1 text`);
   }
 });

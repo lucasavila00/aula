@@ -177,6 +177,11 @@ for (const [example, frames] of EXAMPLES) {
       await page.addInitScript(PAGE);
       await page.goto(`${example}/`);
       await page.addStyleTag({ content: STAGE });
+      // The golden frames are frames of the scene: the player's captions setting is off, so the
+      // render worker draws no caption over them.
+      const captions = page.locator(".controls .captions");
+      await captions.dispatchEvent("click");
+      await expect(captions).toHaveAttribute("aria-pressed", "false");
     });
 
     test.afterAll(async () => {

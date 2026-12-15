@@ -37,11 +37,11 @@ function toneAndRecorder(hertz: number): void {
     port.addEventListener(
       "message",
       ({ data: { id, words: given } }: MessageEvent<{ id: number; words: string[] }>) => {
-        const words = given.map((text, i) => ({ text, start: i * 0.3, end: i * 0.3 + 0.25 }));
+        const tones = given.map((_, i) => ({ start: i * 0.3, end: i * 0.3 + 0.25 }));
         const rate = 24_000;
-        const samples = new Float32Array(Math.round(rate * 0.3 * Math.max(1, words.length)));
+        const samples = new Float32Array(Math.round(rate * 0.3 * Math.max(1, tones.length)));
         const edge = 0.02 * rate;
-        for (const word of words) {
+        for (const word of tones) {
           const from = Math.round(word.start * rate);
           const to = Math.round(word.end * rate);
           for (let i = from; i < to; i++) {
@@ -49,6 +49,8 @@ function toneAndRecorder(hertz: number): void {
             samples[i] = 0.3 * envelope * Math.sin((2 * Math.PI * hertz * (i - from)) / rate);
           }
         }
+        // The sample where each word starts.
+        const words = tones.map((word) => Math.round(word.start * rate));
         port.postMessage({ kind: "speech", id, samples, sampleRate: rate, words, sentences: null }, [samples.buffer]);
       },
     );

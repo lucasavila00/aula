@@ -17,7 +17,16 @@
 // The `stills` task paints the stills of a chapter of an article (#1265, still.ts) on canvases of
 // its own, with the same sampler module: the page has one.
 
-import { loadSampler, sceneInfo, type SamplerModule, type SceneSampler } from "aula-engine";
+import {
+  engine,
+  type FrameCommands,
+  loadEngine,
+  type Overlay,
+  loadSampler,
+  sceneInfo,
+  type SamplerModule,
+  type SceneSampler,
+} from "aula-engine";
 
 import { fitOf, type Fit, paint, type PaintedScene, type Scratch, type Tools } from "./paint.ts";
 import { paintStills, type StillSurface } from "./still.ts";
@@ -30,8 +39,8 @@ interface Loaded extends PaintedScene<Path2D, Image> {
   index: number;
   id: number;
   sampler: SceneSampler;
-  /** The last frame of the scene. */
-  last: number;
+  /** The lines of each caption block of the chapter. */
+  captions: readonly (readonly string[])[];
   /** The textures made for this scene, the ones made again too. */
   made: number;
   /** False once the chapter is dropped: its textures that are being made are closed. */
@@ -46,13 +55,22 @@ interface Loaded extends PaintedScene<Path2D, Image> {
 const chapters = new Map<number, Loaded>();
 let canvas: OffscreenCanvas | null | undefined = null;
 let context: OffscreenCanvasRenderingContext2D | null | undefined = null;
-/** What shows now, and what was painted last (so a frame is not painted two times). A frame is
- * painted again when its camera frame changes. */
-let wanted: { index: number | null | undefined; frame: number; camera: number } = { index: null, frame: 0, camera: 0 };
+/** What shows now (a chapter, its second and the second of its camera), and what was painted last
+ * (so a frame is not painted two times). A frame is painted again when its camera frame changes. */
+let wanted: { index: number | null | undefined; seconds: number; camera: number } = {
+  index: null,
+  seconds: 0,
+  camera: 0,
+};
 let painted:
   | { index: number | null | undefined; frame: number; camera: number; chapter: Loaded | null | undefined }
   | null
   | undefined = null;
+/** The caption that the page asks for, the picture of it (the engine's commands) and the key of
+ * what that picture shows. */
+let captionWanted: Extract<ToRender, { kind: "caption" }> | null | undefined = null;
+let over: { index: number; commands: FrameCommands } | null | undefined = null;
+let overKey = "";
 /** The milliseconds of each paint (the last 100 000). A benchmark reads them in the worker
  * (`pnpm bench:fps`, as `aulaPaintTimes`). */
 const times: number[] = [];
@@ -86,8 +104,9 @@ let tools: Tools<Path2D, Image> | null | undefined = null;
 function draw(): void {
   if (!context || !canvas || !tools) return;
   const chapter = wanted.index == null ? null : chapters.get(wanted.index);
-  const frame = chapter ? Math.min(Math.max(Math.round(wanted.frame), 0), chapter.last) : 0;
-  const camera = wanted.camera;
+  // The sampler finds the frames of the seconds (`frame_at` of crates/aula-sampler).
+  const frame = chapter ? chapter.sampler.frameAt(wanted.seconds) : 0;
+  const camera = chapter ? chapter.sampler.frameAt(wanted.camera) : 0;
   if (painted && painted.chapter === chapter && painted.frame === frame && painted.camera === camera) return;
   painted = { index: wanted.index, frame, camera, chapter };
   if (!chapter) {
@@ -98,8 +117,54 @@ function draw(): void {
   const start = performance.now();
   const fit: Fit = fitOf(chapter.info.width, chapter.info.height, canvas.width, canvas.height);
   paint(context, chapter.sampler.frame(frame, camera), chapter, fit, tools);
+  // The caption after the frame, as the export draws it.
+  if (over != null && over.index === chapter.index) {
+    const lift = captionWanted?.lift ?? 0;
+    paint(context, over.commands, chapter, { ...fit, y: fit.y - lift * canvas.height }, tools);
+  }
   if (times.length >= 100_000) times.splice(0, 50_000);
   times.push(performance.now() - start);
+}
+
+/** The commands of `overlay` as the painter reads a frame's: the commands, then their outlines. */
+function commandsOf(overlay: Overlay): FrameCommands {
+  const words = new Uint32Array(overlay.commands.length + overlay.geometry.length);
+  words.set(overlay.commands);
+  words.set(overlay.geometry, overlay.commands.length);
+  return {
+    words,
+    floats: new Float32Array(words.buffer),
+    commands: 0,
+    length: overlay.commands.length,
+    geometry: overlay.commands.length,
+    geometryLength: overlay.geometry.length,
+  };
+}
+
+/** Makes the picture of the wanted caption from the lines of its chapter, when it changed (the
+ * engine loads on the first), and paints the frame again. */
+async function paintCaption(): Promise<void> {
+  const want = captionWanted;
+  const chapter = want == null ? null : chapters.get(want.index);
+  const lines = want?.block == null ? null : chapter?.captions[want.block];
+  const key =
+    want && chapter && lines ? JSON.stringify([chapter.id, want.block, want.size, want.colors, want.mark]) : "";
+  if (key !== overKey) {
+    overKey = key;
+    over = null;
+    if (want && chapter && lines) {
+      await loadEngine();
+      // A later message changed the caption while the engine loaded.
+      if (overKey !== key) return;
+      const mark = want.mark == null ? undefined : want.mark;
+      over = {
+        index: chapter.index,
+        commands: commandsOf(engine.captionPicture([...lines], want.size, want.colors, mark)),
+      };
+    }
+  }
+  painted = null;
+  draw();
 }
 
 /** Frees chapter `index`. */
@@ -204,10 +269,12 @@ function apply(message: ToRender, module: SamplerModule): Promise<TextureMade | 
         made: 0,
         live: true,
         sampler: module.load(message.scene),
-        last: Math.max(info.frames - 1, 0),
+        captions: message.captions,
       };
       chapters.set(message.index, chapter);
       replan(chapter);
+      // The caption of this chapter takes its new lines.
+      if (captionWanted?.index === message.index) return paintCaption().then(() => null);
       break;
     }
     case "remove":
@@ -216,14 +283,17 @@ function apply(message: ToRender, module: SamplerModule): Promise<TextureMade | 
     case "show":
       // The page asks for one frame at a time, the last that it wants (client.ts): when the worker
       // is late, the frames between are skipped, and the picture follows the audio clock.
-      wanted = { index: message.index, frame: message.frame, camera: message.camera };
+      wanted = { index: message.index, seconds: message.seconds, camera: message.camera };
       draw();
       return null;
     case "texture":
       return makeTexture();
+    case "caption":
+      captionWanted = message;
+      return paintCaption().then(() => null);
     case "clear":
       for (const index of chapters.keys()) drop(index);
-      wanted = { index: null, frame: 0, camera: 0 };
+      wanted = { index: null, seconds: 0, camera: 0 };
       break;
   }
   // A change of the canvas or of the chapters: paint the wanted frame again.

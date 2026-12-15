@@ -10,6 +10,7 @@ import type { PinnedFile, Narrators } from "aula-voice";
 import type { StemFile } from "aula-music";
 import type { CueTimes, FsCapability } from "aula-voice/node";
 import type { PicturePage } from "aula-video";
+import type { Overlay } from "aula-engine";
 
 /** Time: `now()` in milliseconds (monotonic), `timeout(seconds)` an AbortSignal that fires then,
  * `pause()` a promise that settles after the event loop ran (`setImmediate`): the long work of the
@@ -50,16 +51,18 @@ export interface Pictures {
   noticeBand: number;
 }
 
-/** One chapter video of `aula export`: its scene file, the MP4 file to write, the second of the
- * chapter of its first frame, its number of frames, and the size and rate to draw it at. */
+/** One chapter video of `aula export`: its scene file, the MP4 file to write, the frame of the
+ * scene for each of its video frames (`VideoChapter.frames`), the size and rate to draw it at,
+ * and the captions to draw over its frames: each over the video frames `from..to` of the chapter
+ * (`CaptionBlock`), as the engine's draw commands (`captionPicture`). */
 export interface Clip {
   scene: string;
   out: string;
-  from: number;
-  frames: number;
+  frames: Uint32Array;
   width: number;
   height: number;
   fps: number;
+  captions: readonly { from: number; to: number; over: Overlay }[];
 }
 
 /** The renderer (crates/aula-render, a WebAssembly component): the frames of a scene as PNG

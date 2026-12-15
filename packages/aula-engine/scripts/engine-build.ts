@@ -53,10 +53,16 @@ const COMPONENTS: Component[] = [
 ];
 
 // No path of the build machine in the shipped wasm (the panic locations): the crates of the
-// registry and of the checkout under short names. Cargo adds these flags of `--config` to those of
+// registry, of the checkout and of the standard library (its sources, when the toolchain has the
+// rust-src component) under short names. Cargo adds these flags of `--config` to those of
 // .cargo/config.toml.
 const CARGO_HOME = process.env["CARGO_HOME"] ?? join(homedir(), ".cargo");
-const REMAP = [`--remap-path-prefix=${CARGO_HOME}=/cargo`, `--remap-path-prefix=${ROOT.replace(/\/$/, "")}=/aula`];
+const SYSROOT = spawnSync("rustc", ["--print", "sysroot"], { cwd: ROOT, encoding: "utf8" }).stdout.trim();
+const REMAP = [
+  `--remap-path-prefix=${CARGO_HOME}=/cargo`,
+  `--remap-path-prefix=${ROOT.replace(/\/$/, "")}=/aula`,
+  `--remap-path-prefix=${join(SYSROOT, "lib/rustlib/src/rust")}=/rust`,
+];
 const WASM_FLAGS = `target.wasm32-unknown-unknown.rustflags=${JSON.stringify(REMAP)}`;
 
 /** The core wasm module `bytes` with no `name` custom section: the names show only in a JS stack

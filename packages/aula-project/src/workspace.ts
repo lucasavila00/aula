@@ -22,8 +22,7 @@ import {
   type ChapterText,
   type Diagnostic,
   type Narration,
-  type NarrationWait,
-  type PlayedEmbed,
+  type DrawnTimeline,
   narrationScript,
   type ScriptCue,
   Problems,
@@ -141,17 +140,8 @@ export interface LocalVideo {
 interface DrawnChapter {
   /** The bytes of the scene. */
   scene: Uint8Array<ArrayBuffer>;
-  /** The number of frames of the scene. */
-  frames: number;
-  /** The frame where each move starts, in timeline order (`ChapterRun.moves`). */
-  moves: readonly number[];
-  /** The narration on the clock of the picture, after its waits (`ChapterRun.narration`). */
-  narration: Narration;
-  /** The waits of the narration, while a move that is longer than its say ends: the audio
-   * gets them (`withWaits`). */
-  waits: NarrationWait[];
-  /** The clips of its `embed` items that play, in order. */
-  embeds: PlayedEmbed[];
+  /** The timeline of the chapter (`ChapterRun.timeline`). */
+  timeline: DrawnTimeline;
   /** The background of its theme: the clips of its `embed` items sit on it. */
   background: string;
   /** A warning at each move that the narration waits for 1 second or more. */
@@ -485,16 +475,12 @@ export function localProject(definition: Engine.ResolvedVideo, host: Host): Loca
     render: (index, narration) => {
       const run = Engine.renderChapter(definition, index, { host, narration });
       if (!run.ok || run.value == null) return { _tag: "Left", left: run.diagnostics };
-      const { scene, frames, moves, narration: timed, waits, embeds, diagnostics } = run.value;
+      const { scene, timeline, diagnostics } = run.value;
       return {
         _tag: "Right",
         right: {
           scene: new Uint8Array(scene),
-          frames,
-          moves,
-          narration: timed,
-          waits,
-          embeds,
+          timeline,
           background: definition.theme.picture.background,
           warnings: diagnostics,
         },

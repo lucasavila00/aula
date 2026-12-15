@@ -74,7 +74,7 @@ test("the still of a move is just before the next move", () => {
   );
   const drawn = renderChapter(project, 1, { narration: estimate }).value;
   if (drawn == null) throw new Error("the chapter did not draw");
-  const stills = stillsOf(drawn.narration, text, drawn.frames, drawn.moves, []);
+  const stills = stillsOf(drawn.timeline, text);
   expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
       "L0055 frame 588: the tiles arrive one by one",
@@ -119,7 +119,16 @@ test("the still of a move is the frame before the next move starts in the drawin
       },
     ],
   };
-  const stills = stillsOf(narration, text, 300, [60, 120], []);
+  const timeline = {
+    sampleRate: 1000,
+    samples: 5000,
+    frames: 300,
+    narration,
+    cues: [],
+    clips: [],
+    moves: Uint32Array.of(60, 120),
+  };
+  const stills = stillsOf(timeline, text);
   expect(stills.map((s) => `${s.note}: frame ${String(s.frame)}`)).toMatchInlineSnapshot(`
     [
       "a square: frame 119",
@@ -266,17 +275,17 @@ test(
     if (script._tag === "Left") throw new Error("the bank script did not read");
     const run = project.render(1, estimateNarration(script.right.script[1] ?? [], "en"));
     if (run._tag === "Left") throw new Error("the bank chapter did not draw");
-    const cues = paragraphFrames(run.right.narration, text);
+    const { narration, frames } = run.right.timeline;
+    const moves = [...run.right.timeline.moves];
+    const cues = paragraphFrames(narration, text);
     // Paragraph 1 has three moves; the next move is the fourth, the first of paragraph 2.
-    const nextStart = run.right.moves[3];
+    const nextStart = moves[3];
     expect(nextStart).toBeDefined();
-    expect(paragraphFrames(run.right.narration, text)[1]).toBeDefined();
+    expect(paragraphFrames(narration, text)[1]).toBeDefined();
     // The lead: the move starts before its cue, by the method's 0.1 s (6 frames at 60 a second).
     expect((cues[1] ?? 0) - (nextStart ?? 0)).toBe(6);
-    expect(paragraphStillFrame(run.right.narration, text, 1, run.right.frames, run.right.moves)).toBe(
-      (nextStart ?? 0) - 1,
-    );
-    expect(paragraphStillFrames(run.right.narration, text, run.right.frames, run.right.moves)[0]).toEqual({
+    expect(paragraphStillFrame(narration, text, 1, frames, moves)).toBe((nextStart ?? 0) - 1);
+    expect(paragraphStillFrames(narration, text, frames, moves)[0]).toEqual({
       cue: 1,
       frame: (nextStart ?? 0) - 1,
     });
@@ -320,13 +329,13 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
   const out = outFolder.path;
   const scene = path.join(out, "chapter.scene");
   await fs.writeFile(scene, drawn.value.scene);
-  const stills = stillsOf(drawn.value.narration, text, drawn.value.frames, drawn.value.moves, []);
+  const stills = stillsOf(drawn.value.timeline, text);
   const renderer = testRender(2);
-  for (const page of picturePages(pictureGroups([0, drawn.value.frames], stills))) {
+  for (const page of picturePages(pictureGroups([0, drawn.value.timeline.frames], stills))) {
     await renderer.pictures({ scene, out, page, guides: true, noticeBand: 0 });
   }
   const clean = path.join(out, "clean");
-  for (const page of picturePages(pictureGroups([0, drawn.value.frames], stills))) {
+  for (const page of picturePages(pictureGroups([0, drawn.value.timeline.frames], stills))) {
     await renderer.pictures({ scene, out: clean, page, guides: false, noticeBand: 0 });
   }
   using player = render.Player.load(await fs.readFile(scene));

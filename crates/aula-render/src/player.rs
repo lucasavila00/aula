@@ -231,8 +231,15 @@ impl Player {
 
     /// Renders frame `frame` at `width`×`height` pixels and returns its RGBA pixels: the
     /// picture is scaled to `height`, from the top left corner. A wider picture is cut at the
-    /// right edge (854×480 at 720 pixels is 1281 pixels wide).
-    pub fn rgba(&mut self, frame: u32, width: u16, height: u16) -> &[u8] {
+    /// right edge (854×480 at 720 pixels is 1281 pixels wide). `over` (commands and their
+    /// outlines, each FILL with path id 0, such as a caption of the engine) is drawn over it.
+    pub fn rgba(
+        &mut self,
+        frame: u32,
+        width: u16,
+        height: u16,
+        over: Option<(&[u32], &[u32])>,
+    ) -> &[u8] {
         if self.sized.as_ref().is_none_or(|(_, p)| p.width() != width || p.height() != height) {
             self.sized = Some((RenderContext::new(width, height), Pixmap::new(width, height)));
         }
@@ -247,7 +254,11 @@ impl Player {
             frame,
             Affine::scale(scale),
             (context, pixmap),
-            |_| {},
+            |context| {
+                if let Some((c, geometry)) = over {
+                    fill_over(context, c, geometry, Affine::scale(scale));
+                }
+            },
         )
     }
 
@@ -348,6 +359,24 @@ fn stroke_of(width: f64, ends: u32) -> Stroke {
         _ => Join::Miter,
     };
     Stroke::new(width).with_caps(cap).with_join(join).with_miter_limit(10.0)
+}
+
+/// Draws the FILL commands `c` (each with path id 0: an outline of `geometry`) with
+/// `transform`, as `draw` draws those of a frame.
+fn fill_over(context: &mut RenderContext, c: &[u32], geometry: &[u32], transform: Affine) {
+    let f = |k: usize| f64::from(f32::from_bits(c[k]));
+    let mut path = BezPath::new();
+    for i in (0..c.len()).step_by(13) {
+        assert_eq!((c[i], c[i + 1]), (op::FILL, 0), "an overlay has only fills of its outlines");
+        let m =
+            transform * Affine::new([f(i + 3), f(i + 4), f(i + 5), f(i + 6), f(i + 7), f(i + 8)]);
+        chords(&|k| geometry[k as usize], c[i + 2], CHORD / scale(m), &mut path);
+        context.set_transform(m);
+        context.set_paint(vello_cpu::color::AlphaColor::<vello_cpu::color::Srgb>::new(
+            [f(i + 9), f(i + 10), f(i + 11), f(i + 12)].map(|x| x as f32),
+        ));
+        context.fill_path(&path);
+    }
 }
 
 /// Draws frame `frame` of the scene of `sampler` with `transform` into `target`, then `over` on
@@ -690,10 +719,32 @@ mod tests {
     #[test]
     fn a_video_frame_is_the_frame_scaled_to_its_height() {
         let mut player = camera_scene(&[]);
-        let rgba = player.rgba(10, 1280, 720).to_vec();
+        let rgba = player.rgba(10, 1280, 720, None).to_vec();
         assert_eq!(rgba.len(), 1280 * 720 * 4);
         let at = |x: usize, y: usize| &rgba[(y * 1280 + x) * 4..(y * 1280 + x) * 4 + 3];
         assert_eq!(at(1279, 719), &[0, 0, 0], "the background fills the frame");
         assert_eq!(at(427 * 3 / 2, 240 * 3 / 2), &[255, 0, 0], "the box is drawn");
+    }
+
+    #[test]
+    fn an_overlay_is_drawn_over_the_frame_at_the_scale_of_the_frame() {
+        let mut player = camera_scene(&[]);
+        let bits = |xs: &[f32]| xs.iter().map(|x| x.to_bits()).collect::<Vec<u32>>();
+        // A square of the scene from (10, 400) to (30, 420): one path of a start and one line as
+        // a cubic per side, closed; white at half opacity.
+        let mut geometry = vec![1, 13, 1];
+        let corners = [(10.0, 400.0), (30.0, 400.0), (30.0, 420.0), (10.0, 420.0), (10.0, 400.0)];
+        geometry.extend(bits(&[10.0, 400.0]));
+        for pair in corners.windows(2) {
+            let ((x0, y0), (x1, y1)) = (pair[0], pair[1]);
+            geometry.extend(bits(&[x0, y0, x1, y1, x1, y1]));
+        }
+        let mut commands = vec![super::op::FILL, 0, 0];
+        commands.extend(bits(&[1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.5]));
+        let rgba = player.rgba(10, 1280, 720, Some((&commands, &geometry))).to_vec();
+        let at = |x: usize, y: usize| &rgba[(y * 1280 + x) * 4..(y * 1280 + x) * 4 + 3];
+        // At 1.5 pixels for each pixel of the scene: grey (white at half over black) inside.
+        assert!((127..=128).contains(&at(30, 615)[0]), "{:?}", at(30, 615));
+        assert_eq!(at(50, 615), &[0, 0, 0]);
     }
 }

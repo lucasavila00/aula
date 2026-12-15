@@ -3,8 +3,7 @@
 //! The style rules of a storyboard belong to the kit (`@beff/aula-method`); the reviewer
 //! decides whether a storyboard is *good*.
 
-use aula_stage::chapter::FPS;
-use aula_stage::narration::{frame_at, sample_at};
+use aula_stage::narration::sample_at;
 use aula_stage::{ChapterText, Narration, Place};
 
 /// The kind of an item of the timeline.
@@ -56,7 +55,8 @@ pub struct TimelineEntry {
 /// cue start, from the chapter start on the engine's frame grid, in order, up to the last
 /// narrated one. The frame where each move starts is the drawing's (`Chapter::move_starts`).
 pub fn paragraph_frames(narration: &Narration, text: &ChapterText) -> Vec<i64> {
-    let at = |sample: i64| frame_at(sample, narration.sample_rate, FPS);
+    let clock = narration.clock();
+    let at = |sample: i64| clock.frame(sample);
     (0..text.paragraphs.len())
         .map_while(|n| narration.cues.get(n + 1).map(|cue| at(cue.start_frame)))
         .collect()
@@ -64,7 +64,8 @@ pub fn paragraph_frames(narration: &Narration, text: &ChapterText) -> Vec<i64> {
 
 /// Seconds on the picture frame grid for audio sample `sample`.
 fn seconds_at(narration: &Narration, sample: i64) -> f64 {
-    frame_at(sample, narration.sample_rate, FPS) as f64 / FPS
+    let clock = narration.clock();
+    clock.frame_seconds(clock.frame(sample))
 }
 
 /// The items of a chapter timeline (`text`): each paragraph with its notes, and each `say`, move and
@@ -115,7 +116,7 @@ pub fn timeline(
             for m in p.moves.iter().filter(|m| m.say == k) {
                 let kind = if m.done { ItemKind::Show } else { ItemKind::Open };
                 let start = match starts.next() {
-                    Some(&f) if cue.is_some() => Some(f as f64 / FPS),
+                    Some(&f) => cue.map(|(n, _)| n.clock().frame_seconds(f)),
                     _ => at(p.first_word(k)),
                 };
                 out.push(TimelineEntry {
@@ -124,7 +125,9 @@ pub fn timeline(
                 });
             }
             for e in p.embeds.iter().filter(|e| e.say == k) {
-                let start = at(p.first_word(k + 1)).map(|s| s - e.held() as f64 / FPS);
+                let start = at(p.first_word(k + 1))
+                    .zip(cue)
+                    .map(|(s, (n, _))| s - n.clock().frame_seconds(e.held()));
                 let clip = ItemClip { path: e.path.clone(), length: e.length() };
                 out.push(TimelineEntry {
                     clip: Some(clip),
@@ -138,6 +141,10 @@ pub fn timeline(
 
 #[cfg(test)]
 mod tests {
+    use aula_stage::Clock;
+    use aula_stage::chapter::FPS;
+
+    const C: Clock = Clock { rate: 1000.0, fps: FPS };
     use super::*;
     use aula_stage::{Move, ParagraphText, Say};
 
@@ -197,9 +204,10 @@ mod tests {
             .iter()
             .map(|l| Spoken {
                 samples: 10_000,
-                words: None,
-                starts: Some((0..l.words.len()).map(|i| i as f64).collect()),
+                words: Some((0..l.words.len() as i64).map(|i| i * 1000).collect()),
                 sentences: None,
+                sounds: None,
+                spoken: None,
             })
             .collect();
         narration(lines, &spoken, 1000.0).unwrap()
@@ -223,10 +231,10 @@ mod tests {
         let text = chapter(vec![paragraph(&["🙂 𝑥 is here.", "Then it grows."], &[(1, "x")])]);
         let n = one_word_a_second(&text);
         let start = n.cues[1].speech_start_frame;
-        assert_eq!(paragraph_frames(&n, &text), [frame_at(n.cues[1].start_frame, 1000.0, FPS)]);
+        assert_eq!(paragraph_frames(&n, &text), [C.frame(n.cues[1].start_frame)]);
         let items = timeline(Some(&n), &text, &[]);
         // "Then" is word 4: 4 s after the start of the speech.
-        let seconds = frame_at(start + 4000, 1000.0, FPS) as f64 / FPS;
+        let seconds = C.frame(start + 4000) as f64 / FPS;
         assert_eq!(items[2].kind, ItemKind::Say);
         assert_eq!(items[2].text, "Then it grows.");
         assert_eq!(items[2].seconds, Some(seconds));
@@ -282,7 +290,7 @@ mod tests {
         let next = sample_at(&before.cues[1], 5);
         let after = before.delayed(&[(next, held)]);
         let items = timeline(Some(&after), &text, &[]);
-        let start = frame_at(next, 1000.0, FPS) as f64 / FPS;
+        let start = C.frame(next) as f64 / FPS;
         let embed = items.iter().find(|r| r.kind == ItemKind::Embed).expect("an embed item");
         assert_eq!(embed.place.as_ref().map(|p| p.line), Some(9));
         assert_eq!(embed.text, "the demo plays");

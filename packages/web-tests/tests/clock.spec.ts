@@ -64,11 +64,11 @@ async function recorded(page: Page): Promise<void> {
      * ms, then 0.05 s of silence. */
     // oxlint-disable-next-line unicorn/consistent-function-scoping -- an init script runs in the page, with only its own scope
     const speech = (given: string[]) => {
-      const words = given.map((text, i) => ({ text, start: i * 0.3, end: i * 0.3 + 0.25 }));
+      const tones = given.map((_, i) => ({ start: i * 0.3, end: i * 0.3 + 0.25 }));
       const rate = 24_000;
-      const samples = new Float32Array(Math.round(rate * 0.3 * Math.max(1, words.length)));
+      const samples = new Float32Array(Math.round(rate * 0.3 * Math.max(1, tones.length)));
       const edge = 0.02 * rate;
-      for (const word of words) {
+      for (const word of tones) {
         const from = Math.round(word.start * rate);
         const to = Math.round(word.end * rate);
         for (let i = from; i < to; i++) {
@@ -76,7 +76,8 @@ async function recorded(page: Page): Promise<void> {
           samples[i] = tone.level * envelope * Math.sin((2 * Math.PI * tone.hertz * (i - from)) / rate);
         }
       }
-      return { words, samples, rate };
+      // The sample where each word starts.
+      return { words: tones.map((word) => Math.round(word.start * rate)), samples, rate };
     };
     // The narrator workers are a fake that speaks the tone on the port to the build worker, as a
     // fast narrator: the cues arrive while the chapter plays.

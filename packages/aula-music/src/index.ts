@@ -7,14 +7,11 @@ export {
   MUSIC_LIBRARY,
   MUSIC_MIX,
   bedName,
-  chapterLength,
   chapterMixer,
-  chapterTimeline,
   joinChapters,
   loadMusicBed,
-  musicSpans,
   pickBed,
   stemSamples,
 } from "./music.ts";
-export type { ChapterMixer, ChapterTimeline, InstrumentName, LoadedBed, MusicMix, StemFile } from "./music.ts";
+export type { ChapterMixer, InstrumentName, LoadedBed, MusicMix, StemFile } from "./music.ts";
 export { seriesChecks } from "./video-music.ts";

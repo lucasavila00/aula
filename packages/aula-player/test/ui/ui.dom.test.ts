@@ -277,8 +277,6 @@ const leave = (field: HTMLInputElement): void => {
 };
 const rowValue = (): string | null | undefined =>
   document.body.querySelector("[data-open=captions] .value")?.textContent;
-/** The caption line on the picture. */
-const captionLine = (): Element | null | undefined => document.body.querySelector(".stage .caption");
 /** The value of the row `id` of the menu, and its choice (the video's or the viewer's). */
 const menuRow = (id: string): { value: string | null | undefined; choice: string | null | undefined } => ({
   value: document.body.querySelector(`[data-open=${id}] .value`)?.textContent,
@@ -333,7 +331,6 @@ test("the captions with no key are the video's value: the captions of its theme,
   });
   expect(rowValue()).toBe("Auto · Off");
   expect(button().getAttribute("aria-pressed")).toBe("false");
-  expect(document.body.querySelector(".stage .caption")?.getAttribute("data-size")).toBe("large");
   // A kept value is the viewer's, whatever the theme says; the reset goes back to the theme's.
   button().click();
   expect(rowValue()).toBe("On · Large");
@@ -357,7 +354,7 @@ test("the captions with no key are the video's value: the captions of its theme,
   expect(store.entries.size).toBe(0);
 });
 
-test("the caption colours (#1159): the theme's with no key, on the caption line too; a pick keeps the viewer's value for a new page; 'Auto: the video's value' removes its key", () => {
+test("the caption colours (#1159): the theme's with no key; a pick keeps the viewer's value for a new page; 'Auto: the video's value' removes its key", () => {
   const store = memory();
   const lowered = {
     type: "video",
@@ -375,15 +372,11 @@ test("the caption colours (#1159): the theme's with no key, on the caption line 
   // Before the build loads a video: the defaults, white on dark, with no position row (#1356).
   expect(document.body.querySelector('[data-item="position"]')).toBeNull();
   expect(menuRow("colors")).toEqual({ value: "Auto · White on dark", choice: "video" });
-  expect(captionLine()?.getAttribute("data-position")).toBeNull();
-  expect(captionLine()?.getAttribute("data-colors")).toBe("white-on-dark");
   ui.send(lowered);
   expect(menuRow("colors")).toEqual({ value: "Auto · Yellow on dark", choice: "video" });
-  expect(captionLine()?.getAttribute("data-colors")).toBe("yellow-on-dark");
   menuItem("colors").click();
   menuItem("colors:white-on-dark").click();
   expect(store.entries.get("aula.captions.colors")).toBe('{"colors":"white-on-dark"}');
-  expect(captionLine()?.getAttribute("data-colors")).toBe("white-on-dark");
   // A new page on the same store: the viewer's values win over the theme's.
   const again = open(fakeEdge(store), null);
   again.send(lowered);
@@ -391,8 +384,6 @@ test("the caption colours (#1159): the theme's with no key, on the caption line 
   menuItem("colors").click();
   menuItem("reset:colors").click();
   expect(store.entries.size).toBe(0);
-  expect(captionLine()?.getAttribute("data-position")).toBeNull();
-  expect(captionLine()?.getAttribute("data-colors")).toBe("yellow-on-dark");
   expect(setting(again.state, "captionColors")).toBe("yellow-on-dark");
 });
 
@@ -433,7 +424,6 @@ test("a new page on the same store shows the kept captions: off, and their size"
   expect(rowValue()).toBe("Off");
   button().click();
   expect(rowValue()).toBe("On · Large");
-  expect(document.body.querySelector(".stage .caption")?.getAttribute("data-size")).toBe("large");
 });
 
 test("a pick keeps the voice; a new page on the same store builds with it, and shows it with the captions", () => {
@@ -649,29 +639,46 @@ test("the keys: Down from the Captions row is the Narrator row; it opens the dia
   expect(document.activeElement).toBe(page.settings);
 });
 
-test("the page hides the caption line while the captions are off, and shows the text of the frame when they are on", () => {
+/** A caption block of `text` from second `at` to the next, with no word times. */
+const captionBlock = (at: number, text: string) => ({
+  start: { sample: at, seconds: at },
+  end: { sample: at + 1, seconds: at + 1 },
+  from: at * 60,
+  to: at * 60 + 60,
+  lines: [text],
+  words: text.split(" ").map((word) => ({ text: word })),
+});
+
+test("the live region of the caption says nothing while the captions are off, and the text of the frame when they are on", () => {
   const store = memory();
   const page = pageOn(store);
   page.send({
     type: "kept",
     settings: readSettings(store, "en"),
   });
-  const line = page.captionLine;
-  page.caption("A dot appears.");
-  expect(line.hidden).toBe(false);
+  page.transcript([
+    {
+      title: "One",
+      start: 0,
+      blocks: [captionBlock(0, "A dot appears."), captionBlock(1, "Then a line.")],
+      timed: true,
+    },
+  ]);
+  const line = page.captionText;
+  expect(line.getAttribute("aria-live")).toBe("polite");
+  page.caption({ chapter: 0, block: 0, word: -1 });
   expect(line.textContent).toBe("A dot appears.");
   button().click();
-  expect(line.hidden).toBe(true);
-  // A frame while they are off shows nothing.
-  page.caption("Then a line.");
-  expect(line.hidden).toBe(true);
-  // "On" of the menu shows the text of the last frame.
+  expect(line.textContent).toBe("");
+  // A frame while they are off says nothing.
+  page.caption({ chapter: 0, block: 1, word: -1 });
+  expect(line.textContent).toBe("");
+  // "On" of the menu says the text of the last frame.
   menuItem("show:on").click();
-  expect(line.hidden).toBe(false);
   expect(line.textContent).toBe("Then a line.");
-  // No caption at this frame: the line hides.
+  // No caption at this frame: nothing.
   page.caption(null);
-  expect(line.hidden).toBe(true);
+  expect(line.textContent).toBe("");
 });
 
 test("the indicator names the load of a voice, with its share, and 'Cancel' shows only while a voice loads", () => {

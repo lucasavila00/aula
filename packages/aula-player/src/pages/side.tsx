@@ -408,8 +408,8 @@ function TranscriptChapter({
   return (
     <section>
       <h3 className="mt-aula-4 mb-1.5 text-body leading-heading font-semibold text-page-fg">{chapter.title}</h3>
-      {chapter.texts.map((text, j) => {
-        const block = chapter.blocks?.[j];
+      {chapter.blocks.map((one, j) => {
+        const block = chapter.timed ? one : null;
         const here = j === at;
         return (
           <p
@@ -422,22 +422,22 @@ function TranscriptChapter({
               type="button"
               className="at -mt-px min-h-7 cursor-pointer self-start rounded-s px-aula-1 text-left text-small text-accent tabular-nums hover:bg-accent-soft"
               hidden={!block}
-              aria-label={block ? fill(shell.strings.side.playFrom, { clock: clock(block.start) }) : undefined}
+              aria-label={block ? fill(shell.strings.side.playFrom, { clock: clock(block.start.seconds) }) : undefined}
               onClick={() => {
-                if (block) shell.seek(block.start);
+                if (block) shell.seek(block.start.seconds);
               }}
             >
-              {block ? clock(block.start) : ""}
+              {block ? clock(block.start.seconds) : ""}
             </button>
             <span className="text col-start-2">
-              {text.words.map((word, k) => (
+              {one.words.map((word, k) => (
                 <Fragment key={k}>
                   {k > 0 ? " " : null}
                   <span
                     className="word inline-block rounded-mark aria-[current]:bg-accent aria-[current]:text-page-bg"
                     aria-current={here && k === spoken ? "true" : undefined}
                   >
-                    {word}
+                    {word.text}
                   </span>
                 </Fragment>
               ))}
@@ -455,7 +455,7 @@ function TranscriptChapter({
 function chapterKeys(transcript: readonly Transcribed[]): string[] {
   const seen = new Map<string, number>();
   return transcript.map((chapter) => {
-    const text = [chapter.title, ...chapter.texts.map((one) => one.text)].join("\n");
+    const text = [chapter.title, ...chapter.blocks.flatMap((one) => one.lines)].join("\n");
     const count = seen.get(text) ?? 0;
     seen.set(text, count + 1);
     return `${String(count)}\n${text}`;
@@ -468,7 +468,7 @@ function blockStarts(transcript: readonly Transcribed[]): number[] {
   let at = 0;
   for (const chapter of transcript) {
     starts.push(at);
-    at += chapter.texts.length;
+    at += chapter.blocks.length;
   }
   return starts;
 }
@@ -500,7 +500,7 @@ function Transcript(props: { hidden: boolean }) {
     >
       {transcript.map((chapter, index) => {
         const start = starts[index] ?? 0;
-        const inside = block >= start && block < start + chapter.texts.length;
+        const inside = block >= start && block < start + chapter.blocks.length;
         return (
           <TranscriptChapter
             key={keys[index]}

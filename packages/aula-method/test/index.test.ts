@@ -194,7 +194,7 @@ function moveStarts(first: TimelineItem): number[] {
   const narration = estimateNarration(narrationScript(project, [text])[1] ?? [], "en");
   const drawn = renderChapter(project, 1, { host, narration, lint: true }).value;
   if (drawn == null) throw new Error("the chapter did not draw");
-  return drawn.moves;
+  return [...drawn.timeline.moves];
 }
 
 test("the method starts each move 0.1 s before its words", () => {

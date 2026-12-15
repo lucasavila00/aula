@@ -55,14 +55,12 @@ const onMaeve = (picked: Voice | null | undefined, change: Partial<UiState>): Ui
   );
 };
 
-test("the captions off, small: the button is not pressed, and the line is small; on, large: pressed, and the line is large", () => {
+test("the captions off: the button is not pressed; on: pressed", () => {
   const writes = new Writes();
   render(dom, captioned({ on: false, size: "small" }), writes, ENGLISH);
   expect(dom.captions.getAttribute("aria-pressed")).toBe("false");
-  expect(dom.captionLine.getAttribute("data-size")).toBe("small");
   render(dom, captioned({ on: true, size: "large" }), writes, ENGLISH);
   expect(dom.captions.getAttribute("aria-pressed")).toBe("true");
-  expect(dom.captionLine.getAttribute("data-size")).toBe("large");
 });
 
 test("the mute button is pressed while muted, and the slider shows the volume", () => {

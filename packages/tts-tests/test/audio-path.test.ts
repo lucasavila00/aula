@@ -113,8 +113,21 @@ test(
 
     // (d) The mixer, with no music: each sample of the speech times the gain of the mix.
     const start = RATE / 5;
-    const mixer = music.ChapterMix.silent(start + c.length + start, RATE);
-    const d = new Float32Array(mixer.mix([{ at: start, samples: c }], 1));
+    const end = start + c.length;
+    const cue = { text: TEXT, startFrame: start, speechStartFrame: start, endFrame: end, words: [], sentences: [] };
+    const mixer = music.ChapterMix.silent(
+      {
+        sampleRate: RATE,
+        samples: end + start,
+        frames: 0,
+        narration: { sampleRate: RATE, endFrame: end + start, cues: [cue] },
+        cues: [{ at: start, samples: c.length, pieces: [{ from: 0, at: start, samples: c.length }] }],
+        clips: [],
+        moves: new Uint32Array(),
+      },
+      RATE,
+    );
+    const d = new Float32Array(mixer.mix([c], 1));
     mixer[Symbol.dispose]();
     const gain = Math.fround(10 ** (-2 / 20));
     const want = new Float32Array(d.length);

@@ -113,8 +113,8 @@ describe("aula-voice", () => {
     expect(speech.samples.subarray(0, 3600).every((sample) => sample === 0)).toBe(true);
     expect(speech.samples.subarray(3600 + 7 * 300).every((sample) => sample === 0)).toBe(true);
     expect(speech.words).toEqual([
-      { text: "Hi", start: 0.15, end: 0.175 },
-      { text: "you.", start: 0.188, end: 0.225 },
+      3600, // "Hi" at 0.15 s
+      4512, // "you." at 0.188 s
     ]);
   });
 
@@ -135,7 +135,7 @@ describe("aula-voice", () => {
     expect(speech.samples.length).toBe(2 * one + 36_000 - 3600 - 4800);
     expect(speech.samples.subarray(3600 + span - 120, 3600 + span + 36_000).every((sample) => sample === 0)).toBe(true);
     expect(speech.samples[3600 + span + 36_000]).toBe(0.25);
-    expect(speech.words.map((word) => word.start)).toEqual([0.15, (3600 + span + 36_000) / 24_000]);
+    expect(speech.words).toEqual([3600, 3600 + span + 36_000]);
   });
 
   test("the clock is the clock of the speech, and the narrator makes the speech once", async () => {
@@ -185,8 +185,8 @@ describe("aula-voice", () => {
     expect(predicted.right.spoken).toBe(2);
     // The words are on the same tokens as in the speech; the last one ends with its last sound.
     expect(predicted.right.words).toEqual([
-      { text: "Hi", start: 0.15, end: 0.175 },
-      { text: "you.", start: 0.188, end: 0.225 },
+      3600, // "Hi" at 0.15 s
+      4512, // "you." at 0.188 s
     ]);
     // The cue phonemes are there for the notes of `aula check`, as in `tryTime`.
     expect(predicted.right.cue).toEqual({
@@ -232,7 +232,7 @@ describe("aula-voice", () => {
     // 4800 after it; 1.5 s from the last sound of the first sentence to the first sound of the second.
     const one = 3600 + 149 * 300 + 4800;
     expect(predicted.right.samples).toBe(2 * one + 36_000 - 3600 - 4800);
-    expect(predicted.right.sentences).toEqual([0, (one + 36_000 - 3600 - 4800) / 24_000]);
+    expect(predicted.right.sentences).toEqual([0, one + 36_000 - 3600 - 4800]);
     expect(model.calls).toEqual([]);
   });
 
@@ -295,10 +295,10 @@ describe("aula-voice", () => {
     expect(speech.samples.length).toBe(3600 + (47 - 20) * 300 + 60 + 4800);
     // The times are from the start of the speech: the sound starts at 0.15 s.
     expect(speech.words).toEqual([
-      // "a" starts where its frames start (frame 20), and "b" ends where its frames end (frame 25).
-      { text: "ab", start: 0.15, end: 0.212 },
-      // "c" is frames 29 to 34, and "d" 34 to 40.
-      { text: "cd.", start: 0.262, end: 0.4 },
+      // "a" starts where its frames start (frame 20).
+      3600,
+      // "c" starts at frame 29.
+      6288,
     ]);
   });
 
@@ -324,8 +324,8 @@ describe("aula-voice", () => {
     expect(speech.samples.subarray(240, -240)).toEqual(kept.subarray(240, -240));
     expect(speech.samples.subarray(3600, 3600 + 12 * 300)).toEqual(audio.subarray(16 * 300, 28 * 300));
     expect(speech.samples[0]).toBe(0);
-    // The word starts at "a" (4 frames into the sound) and ends at the end of "b" (9 frames).
-    expect(speech.words).toEqual([{ text: "ab.", start: 0.2, end: 0.262 }]);
+    // The word starts at "a" (4 frames into the sound).
+    expect(speech.words).toEqual([4800]);
   });
 
   test("a text with nothing to pronounce is an error", async () => {
@@ -374,13 +374,12 @@ describe("aula-voice", () => {
     );
     const said = (model.calls[0] ?? []).map((token) => [...KOKORO_VOCAB].find(([, v]) => v === token)?.[0]).join("");
     expect(said).toContain("ɡˈɪɡə bˌIts.");
-    expect(speech.words.map((w) => w.text)).toEqual(["It", "is", "[GB](/ɡˈɪɡə bˌIts/)."]);
+    expect(speech.words).toHaveLength(3);
     // Each token is 1/80 s, and each one is sound in the fake model: the word starts at its first
-    // sound and ends after its last sound. The sound starts at 0.15 s.
+    // sound. The sound starts at 0.15 s.
     const phonemes = said.slice(1, -1);
     const first = phonemes.indexOf("ɡˈɪɡə");
-    expect(speech.words[2]?.start).toBeCloseTo(0.15 + ms(first), 9);
-    expect(speech.words[2]?.end).toBeCloseTo(0.15 + ms(first + "ɡˈɪɡə bˌIts".length), 9);
+    expect(speech.words[2]).toBe(Math.round((0.15 + ms(first)) * 24_000));
   });
 
   test("the narrator counts the words that it speaks: a number is its words", async () => {
