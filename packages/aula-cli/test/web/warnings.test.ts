@@ -65,7 +65,7 @@ function fakeTiming(words: readonly string[]) {
     samples: words.length * 300,
     sampleRate: 1000,
     sentences: null,
-    words: words.map((text, i) => ({ text, start: i * 0.3, end: (i + 1) * 0.3 })),
+    words: words.map((_, i) => i * 300),
   };
 }
 

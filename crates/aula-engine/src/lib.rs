@@ -518,6 +518,12 @@ impl Guest for Component {
         let chapters: Vec<_> = chapters.into_iter().map(convert::timed).collect();
         convert::video_record(aula_stage::timeline::video(&chapters, fps))
     }
+    fn motion_frames(from: u32, to: u32) -> Vec<(u32, f64)> {
+        aula_stage::timeline::motion_frames(i64::from(from), i64::from(to))
+            .into_iter()
+            .map(|(f, s)| (f as u32, s))
+            .collect()
+    }
     fn sound_start(start: u32, sample_rate: f64, sound_rate: u32, speed: f64) -> u32 {
         aula_stage::timeline::sound_start(
             i64::from(start),

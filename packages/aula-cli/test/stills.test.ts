@@ -74,7 +74,7 @@ test("the still of a move is just before the next move", () => {
   );
   const drawn = renderChapter(project, 1, { narration: estimate }).value;
   if (drawn == null) throw new Error("the chapter did not draw");
-  const stills = stillsOf(drawn.narration, text, drawn.frames, drawn.moves, []);
+  const stills = stillsOf(drawn.timeline, text);
   expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
       "L0055 frame 588: the tiles arrive one by one",
@@ -119,7 +119,16 @@ test("the still of a move is the frame before the next move starts in the drawin
       },
     ],
   };
-  const stills = stillsOf(narration, text, 300, [60, 120], []);
+  const timeline = {
+    sampleRate: 1000,
+    samples: 5000,
+    frames: 300,
+    narration,
+    cues: [],
+    clips: [],
+    moves: Uint32Array.of(60, 120),
+  };
+  const stills = stillsOf(timeline, text);
   expect(stills.map((s) => `${s.note}: frame ${String(s.frame)}`)).toMatchInlineSnapshot(`
     [
       "a square: frame 119",
@@ -320,13 +329,13 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
   const out = outFolder.path;
   const scene = path.join(out, "chapter.scene");
   await fs.writeFile(scene, drawn.value.scene);
-  const stills = stillsOf(drawn.value.narration, text, drawn.value.frames, drawn.value.moves, []);
+  const stills = stillsOf(drawn.value.timeline, text);
   const renderer = testRender(2);
-  for (const page of picturePages(pictureGroups([0, drawn.value.frames], stills))) {
+  for (const page of picturePages(pictureGroups([0, drawn.value.timeline.frames], stills))) {
     await renderer.pictures({ scene, out, page, guides: true, noticeBand: 0 });
   }
   const clean = path.join(out, "clean");
-  for (const page of picturePages(pictureGroups([0, drawn.value.frames], stills))) {
+  for (const page of picturePages(pictureGroups([0, drawn.value.timeline.frames], stills))) {
     await renderer.pictures({ scene, out: clean, page, guides: false, noticeBand: 0 });
   }
   using player = render.Player.load(await fs.readFile(scene));

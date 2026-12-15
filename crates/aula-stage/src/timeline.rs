@@ -310,6 +310,14 @@ pub fn sound_start(start: i64, rate: f64, sound_rate: f64, speed: f64) -> i64 {
     Clock { rate: sound_rate, fps: FPS }.samples(seconds)
 }
 
+/// The motion stills of the scene frames `from..to` of a chapter: one each half second, at the
+/// first frame of that half second, with its second.
+pub fn motion_frames(from: i64, to: i64) -> Vec<(i64, f64)> {
+    let clock = Clock { rate: 2.0, fps: FPS };
+    let first = (from as f64 / FPS * 2.0).ceil() as i64;
+    (first..).map(|k| (clock.frame(k), clock.seconds(k))).take_while(|&(f, _)| f < to).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -406,6 +414,12 @@ mod tests {
         assert_eq!(v.chapters[1].start.seconds, 2.5);
         assert_eq!(v.chapters[0].cues[0].1.sample, 48_000);
         assert!(v.chapters[0].frames.is_empty());
+    }
+
+    #[test]
+    fn a_motion_still_each_half_second() {
+        assert_eq!(motion_frames(0, 61), [(0, 0.0), (30, 0.5), (60, 1.0)]);
+        assert_eq!(motion_frames(31, 90), [(60, 1.0)]);
     }
 
     #[test]

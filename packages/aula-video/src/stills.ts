@@ -2,13 +2,12 @@
 // gives.
 
 import {
-  FPS,
   paragraphFrames,
   type ChapterText,
+  type DrawnTimeline,
   type Embed,
   type Location,
   type Narration,
-  type PlayedEmbed,
 } from "aula-engine";
 
 /** One review still. */
@@ -27,22 +26,13 @@ export interface Still {
   embed?: { path: string; image: string | undefined | null; kind: Embed["kind"]; length: string } | null | undefined;
 }
 
-/** The length of a clip of `frames` frames, as the script and the timeline print it. */
-const clipLength = (frames: number): string => `${(frames / FPS).toFixed(1)} s`;
-
-/** The stills of a chapter with narration `narration`, text `text` (null for the title card)
- * and `frames` frames of its scene. `starts` is the frame where each move started in the drawing
- * (`ChapterRun.moves`). A move's still is its end state: the last frame before the next move of
+/** The stills of a chapter drawn on `timeline`, with text `text` (null for the title card). A
+ * move starts at its frame of `timeline.moves`. A move's still is its end state: the last frame before the next move of
  * the chapter starts, or the last frame of the chapter. The title card gets one at 60 % of its
- * frames, while the title is big. Each `embed` item, in `embeds` (`ChapterRun.embeds`: the clips
- * that play, in the order of the timeline), gets one too, at the first frame of its clip. */
-export function stillsOf(
-  narration: Narration,
-  text: ChapterText | null | undefined,
-  frames: number,
-  starts: readonly number[],
-  embeds: readonly PlayedEmbed[],
-): Still[] {
+ * frames, while the title is big. Each `embed` item, in `timeline.clips` (the clips that play,
+ * in the order of the timeline), gets one too, at the first frame of its clip. */
+export function stillsOf(timeline: DrawnTimeline, text: ChapterText | null | undefined): Still[] {
+  const { narration, frames, moves: starts, clips: played } = timeline;
   if (text == null) {
     return [{ name: "title", cue: 0, place: null, note: "title card", frame: Math.floor(0.6 * frames) }];
   }
@@ -59,14 +49,13 @@ export function stillsOf(
   });
   const clips = text.paragraphs.flatMap((p, k) => p.embeds.map((embed) => ({ embed, cue: k + 1 })));
   const ofEmbeds = clips.flatMap(({ embed, cue }, i): Still[] => {
-    const played = embeds[i];
-    if (played == null) return [];
-    const frame = Math.min(Math.round((played.start / narration.sampleRate) * FPS), Math.max(frames - 1, 0));
+    const clip = played[i];
+    if (clip == null) return [];
+    const frame = Math.min(clip.frame, Math.max(frames - 1, 0));
     const name = `E${String(embed.place?.line ?? 0).padStart(4, "0")}`;
     const note = `embed: ${embed.note}`;
-    const length = clipLength(played.frames);
-    const clip = { path: played.path, image: played.image, kind: played.kind, length };
-    return [{ name, cue, place: embed.place, note, frame, embed: clip }];
+    const length = `${clip.seconds.toFixed(1)} s`;
+    return [{ name, cue, place: embed.place, note, frame, embed: { path: clip.path, image: clip.image, kind: clip.kind, length } }];
   });
   return [...ofMoves, ...ofEmbeds].toSorted((a, b) => a.frame - b.frame);
 }

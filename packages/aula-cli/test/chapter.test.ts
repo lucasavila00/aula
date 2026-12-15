@@ -53,13 +53,13 @@ test("the two-columns chapter compiles to a scene against a fake narration", asy
   // The root's theme (the method) times the fake narration too: it may warn, never fail.
   const linted = renderChapter(project, 1, { host: h, narration: meta, lint: true });
   expect(linted.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
-  expect(linted.value?.waits.length).toBe(1);
-  const first = linted.value?.narration.cues[1]?.speechStartFrame ?? 0;
+  expect(linted.value?.timeline.samples).toBeGreaterThan(meta.endFrame);
+  const first = linted.value?.timeline.narration.cues[1]?.speechStartFrame ?? 0;
   expect(first).toBeGreaterThan(meta.cues[1]?.speechStartFrame ?? 0);
 
   const built = renderChapter(project, 1, { host: h, narration: meta });
   expect(built.ok).toBe(true);
-  const frames = built.value?.frames ?? 0;
+  const frames = built.value?.timeline.frames ?? 0;
   // The video covers the fake narration: 22 words at a quarter second.
   expect(frames).toBeGreaterThanOrEqual(Math.ceil(5.5 * 60));
 

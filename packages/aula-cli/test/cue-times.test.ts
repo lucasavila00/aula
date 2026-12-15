@@ -184,10 +184,7 @@ test("concurrent writes of one key leave a valid entry", async () => {
 const aulaTiming: Timing = {
   samples: 4800,
   sampleRate: 24_000,
-  words: [
-    { text: "A", start: 0, end: 0.1 },
-    { text: "square.", start: 0.1, end: 0.2 },
-  ],
+  words: [0, 2400],
   sentences: [0],
   spoken: 2,
 };

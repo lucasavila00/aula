@@ -32,24 +32,23 @@ import {
   caption,
   chapterNames,
   narrationScript,
+  type DrawnTimeline,
   type Narration,
-  type NarrationWait,
-  type PlayedEmbed,
+  type TimedVideo,
   asErrors,
   type Diagnostic,
   isError,
   wrongArgument,
   diagnosticsOf,
-  chapterCaptions,
   srtText,
   subtitleLanguage,
   videoCaptions,
+  videoTimeline as timedVideo,
 } from "aula-engine";
 import { bedName, loadMusicBed, pickBed, seriesChecks, MUSIC_MIX } from "aula-music";
 import { type NarratedChapter, type TokenBatch, wav, projectNarrator } from "aula-voice";
 import {
   checkTimed,
-  clipPlan,
   clock,
   checkModel,
   countLine,
@@ -62,8 +61,6 @@ import {
   noteLine,
   notesLine,
   notesOf,
-  type Overlay,
-  overlayPlan,
   pictureGroups,
   picturePages,
   pictureStills,
@@ -120,21 +117,19 @@ async function parallel<T>(items: readonly T[], limit: number, task: (item: T) =
 }
 
 /** What a chapter draw reports: `ok` is false when errors stopped it. */
-interface Drawn {
-  ok: boolean;
-  /** The problems that stopped it, or the timing warnings: the narration waits, the slow moves, the long paragraphs and the fast chapters. */
-  findings: Diagnostic[];
-  /** The number of frames of the scene of the chapter. */
-  frames: number;
-  /** The waits of the narration. */
-  waits: NarrationWait[];
-  /** The clips of the `embed` items that play, in order. */
-  embeds: PlayedEmbed[];
-  /** The frame where each move started, in order. */
-  moves: number[];
-  /** The narration on the clock of the picture: with the waits. */
-  narration: Narration;
-}
+type Drawn =
+  | {
+      ok: true;
+      /** The timing warnings: the narration waits, the slow moves, the long paragraphs and the fast chapters. */
+      findings: Diagnostic[];
+      /** The timeline of the chapter. */
+      timeline: DrawnTimeline;
+    }
+  | {
+      ok: false;
+      /** The problems that stopped it. */
+      findings: Diagnostic[];
+    };
 
 /** Draws chapter `index` against its `narration`, and writes its scene file to `scene`. An
  * open move runs as a hold. The callers report the problems that stopped it, and go on. */
@@ -148,23 +143,20 @@ async function drawChapter(
   scene: string,
 ): Promise<Drawn> {
   const built = renderChapter(project, index, { host: rootHost(capabilities, root, folder), narration });
-  if (!built.ok || built.value == null) {
-    return { ok: false, findings: built.diagnostics, frames: 0, waits: [], embeds: [], moves: [], narration };
-  }
+  if (!built.ok || built.value == null) return { ok: false, findings: built.diagnostics };
   await capabilities.fs.writeFile(scene, built.value.scene);
-  const { frames, waits, embeds, moves } = built.value;
-  return { ok: true, findings: built.diagnostics, frames, waits, embeds, moves, narration: built.value.narration };
+  return { ok: true, findings: built.diagnostics, timeline: built.value.timeline };
 }
 
-/** The clips of `overlays` with their files (paths from `root`, the root of the run, as the host
+/** The clips of `video` with their files (paths from `root`, the root of the run, as the host
  * names them), and what ffmpeg finds in them. */
 async function placedClips(
   capabilities: Capabilities<FsCapability | SpawnCapability>,
   root: string,
-  overlays: readonly Overlay[],
+  video: TimedVideo,
 ): Promise<Placed[]> {
   return Promise.all(
-    overlays.map(async (o) => {
+    video.chapters.flatMap((c) => c.clips).map(async (o) => {
       const file = diskPath(capabilities, root, o.path);
       const picture = o.image == null ? undefined : diskPath(capabilities, root, o.image);
       const video = o.kind === "video";
@@ -173,8 +165,8 @@ async function placedClips(
         picture,
         seen: video || picture != null,
         heard: !video || (await hasAudio(capabilities, file)),
-        at: o.at,
-        seconds: o.seconds,
+        at: o.start.seconds,
+        seconds: o.end.seconds - o.start.seconds,
       };
     }),
   );
@@ -521,7 +513,7 @@ export async function preview(
       }
       warnings += drawn.findings.filter((d) => !isError(d)).length;
       // The narration with its waits: the frames of the moves and paragraphs.
-      const { window, stills } = pictureStills(drawn.narration, job, drawn.frames, drawn.moves, drawn.embeds);
+      const { window, stills } = pictureStills(drawn.timeline, job);
       // One task for each contact sheet, so that the idle workers of the pool draw too.
       const pages = picturePages(onDisk(capabilities, root, pictureGroups(window, stills)));
       job.written.push(
@@ -599,7 +591,7 @@ export async function exportVideo(
     const narrator = await projectNarrator(capabilities.narrator, project, voice, rootHost(capabilities, root, folder));
     const narrated = await narrate(capabilities, narrator, cues);
     const scenes = names.map((name) => path.join(work, `${name}.scene`));
-    const drawn: Drawn[] = [];
+    const drawn: DrawnTimeline[] = [];
     const problems: Diagnostic[] = [];
     let done = 0;
     await parallel(
@@ -609,8 +601,8 @@ export async function exportVideo(
         const narration = narrated[index]?.narration;
         if (narration == null) throw new Error(`no narration of chapter ${String(index)}`);
         const chapter = await drawChapter(capabilities, root, folder, project, index, narration, scenes[index] ?? "");
-        drawn[index] = chapter;
-        if (!chapter.ok) problems.push(...chapter.findings);
+        if (chapter.ok) drawn[index] = chapter.timeline;
+        else problems.push(...chapter.findings);
         done += 1;
         capabilities.log.out(
           `[${String(done)}/${String(names.length)}] ${names[index] ?? ""}: ${chapter.ok ? "drawn" : "FAILED"}`,
@@ -625,26 +617,21 @@ export async function exportVideo(
     const { samples, sampleRate } = await videoAudio(capabilities, project, narrated, drawn);
     await capabilities.fs.writeFile(audio, wav(samples, sampleRate));
     capabilities.log.out(`Narrated ${(samples.length / sampleRate / 60).toFixed(1)} minutes`);
-    const plan = clipPlan(
-      drawn.map((d) => d.narration),
+    const video = timedVideo(
+      drawn.map((val) => ({ tag: "drawn", val })),
       format.fps,
     );
+    const blocks = videoCaptions(drawn.map((d) => d.narration));
     const clips = names.map((name) => path.join(work, `${name}.mp4`));
     await parallel(
       names.map((_, index) => index),
       capabilities.env.parallelism,
       async (index) => {
-        const clip = plan.clips[index] ?? { from: 0, frames: 0 };
-        // The captions of the chapter, drawn over its frames: the engine lays out each block.
-        const narration = drawn[index]?.narration;
-        const drawnCaptions =
-          burn && narration != null
-            ? chapterCaptions(narration).map(({ start, end, lines }) => ({
-                start,
-                end,
-                over: caption(lines, project.theme.captions),
-              }))
-            : [];
+        const chapter = video.chapters[index];
+        // The captions of the video, drawn over the frames: the engine lays out each block.
+        const drawnCaptions = burn
+          ? blocks.map(({ start, end, lines }) => ({ start, end, over: caption(lines, project.theme.captions) }))
+          : [];
         await capabilities.render.clip({
           captions: drawnCaptions,
           scene: scenes[index] ?? "",
@@ -652,26 +639,20 @@ export async function exportVideo(
           width: format.width,
           height: format.height,
           fps: format.fps,
-          ...clip,
+          start: chapter?.start.seconds ?? 0,
+          frames: chapter?.frames ?? new Uint32Array(),
         });
       },
     );
     await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
-    const placed = await placedClips(
-      capabilities,
-      root,
-      overlayPlan(
-        drawn.map((d) => d.narration),
-        drawn.map((d) => d.embeds),
-      ),
-    );
+    const placed = await placedClips(capabilities, root, video);
     const { background } = project.theme.picture;
-    const text = srtText(videoCaptions(drawn.map((d) => d.narration)));
+    const text = srtText(blocks);
     await assemble(capabilities, {
       work,
       clips,
       audio,
-      seconds: plan.seconds,
+      seconds: video.end.seconds,
       out: file,
       placed,
       background,
@@ -702,12 +683,12 @@ async function videoAudio(
   capabilities: Capabilities<LogCapability | MusicCapability>,
   project: ResolvedVideo,
   narrated: readonly NarratedChapter[],
-  drawn: readonly Drawn[],
+  drawn: readonly DrawnTimeline[],
 ): Promise<{ samples: Float32Array<ArrayBuffer>; sampleRate: number }> {
-  const chapters = drawn.map((d, i) => {
+  const chapters = drawn.map((timeline, i) => {
     const chapter = narrated[i];
     if (!chapter) throw new Error(`no narration of chapter ${String(i)}`);
-    return { narrated: chapter, waits: d.waits, embeds: d.embeds };
+    return { timeline, speeches: chapter.speeches };
   });
   if (project.music === false) return exportAudio(null, chapters);
   const { track } = project.music;

@@ -963,6 +963,9 @@ interface engine {
   /// at the rate of the first drawn chapter, and has the video frames from the frame of its start
   /// to the frame of the next start.
   video-timeline: func(chapters: list<chapter-source>, fps: f64) -> timed-video;
+  /// The motion stills of the scene frames `from` to `to` of a chapter: one each half second, at
+  /// the first frame of that half second, with its second.
+  motion-frames: func(%from: u32, to: u32) -> list<tuple<u32, f64>>;
   /// The sample of the player's sound (at `sound-rate`, played at `speed`) where a chapter that
   /// starts at sample `start` of a video at `sample-rate` starts.
   sound-start: func(start: u32, sample-rate: f64, sound-rate: u32, speed: f64) -> u32;

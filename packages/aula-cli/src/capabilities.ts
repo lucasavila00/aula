@@ -51,15 +51,16 @@ export interface Pictures {
   noticeBand: number;
 }
 
-/** One chapter video of `aula export`: its scene file, the MP4 file to write, the second of the
- * chapter of its first frame, its number of frames, the size and rate to draw it at, and the
- * captions to draw over its frames: each from its start to its end, in seconds of the chapter,
- * as the engine's draw commands (`caption` of aula-engine). */
+/** One chapter video of `aula export`: its scene file, the MP4 file to write, the frame of the
+ * scene for each of its video frames (`VideoChapter.frames`), the second of the video where it
+ * starts, the size and rate to draw it at, and the captions to draw over its frames: each from
+ * its start to its end, in seconds of the video, as the engine's draw commands (`caption` of
+ * aula-engine). */
 export interface Clip {
   scene: string;
   out: string;
-  from: number;
-  frames: number;
+  frames: Uint32Array;
+  start: number;
   width: number;
   height: number;
   fps: number;

@@ -56,7 +56,7 @@ const RATE = 24_000;
 function narratorOf(signal: (i: number) => number): { speak: Narrator["speak"]; narrator: Narrator } {
   const speak = (words: readonly string[]): Promise<Speech> => {
     const samples = Float32Array.from({ length: words.length * 7200 }, (_, i) => signal(i));
-    const times = words.map((text, i) => ({ text, start: i * 0.3, end: (i + 1) * 0.3 }));
+    const times = words.map((_, i) => i * 7200);
     return Promise.resolve({ samples, sampleRate: RATE, sentences: null, words: times });
   };
   const narrator: Narrator = {
@@ -281,8 +281,18 @@ test.skipIf(!media && process.env["CI"] == null)(
     const length = sound.length + RATE;
     const at = RATE / 2;
     const mixOf = (rate: number): Float32Array => {
-      using mixer = music.ChapterMix.silent(length, rate);
-      return mixer.mix([{ at, samples: sound }], 1);
+      const pieces = [{ from: 0, at, samples: sound.length }];
+      const timeline = {
+        sampleRate: RATE,
+        samples: length,
+        frames: 0,
+        narration: { sampleRate: RATE, endFrame: length, cues: [] },
+        cues: [{ at, samples: sound.length, pieces }],
+        clips: [],
+        moves: new Uint32Array(),
+      };
+      using mixer = music.ChapterMix.silent(timeline, rate);
+      return mixer.mix([sound], 1);
     };
     const base = mixOf(RATE);
     const input = path.join(dir, "mix.f32");
