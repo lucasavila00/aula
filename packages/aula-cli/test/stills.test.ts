@@ -275,17 +275,19 @@ test(
     if (script._tag === "Left") throw new Error("the bank script did not read");
     const run = project.render(1, estimateNarration(script.right.script[1] ?? [], "en"));
     if (run._tag === "Left") throw new Error("the bank chapter did not draw");
-    const cues = paragraphFrames(run.right.narration, text);
+    const { narration, frames } = run.right.timeline;
+    const moves = [...run.right.timeline.moves];
+    const cues = paragraphFrames(narration, text);
     // Paragraph 1 has three moves; the next move is the fourth, the first of paragraph 2.
-    const nextStart = run.right.moves[3];
+    const nextStart = moves[3];
     expect(nextStart).toBeDefined();
-    expect(paragraphFrames(run.right.narration, text)[1]).toBeDefined();
+    expect(paragraphFrames(narration, text)[1]).toBeDefined();
     // The lead: the move starts before its cue, by the method's 0.1 s (6 frames at 60 a second).
     expect((cues[1] ?? 0) - (nextStart ?? 0)).toBe(6);
-    expect(paragraphStillFrame(run.right.narration, text, 1, run.right.frames, run.right.moves)).toBe(
+    expect(paragraphStillFrame(narration, text, 1, frames, moves)).toBe(
       (nextStart ?? 0) - 1,
     );
-    expect(paragraphStillFrames(run.right.narration, text, run.right.frames, run.right.moves)[0]).toEqual({
+    expect(paragraphStillFrames(narration, text, frames, moves)[0]).toEqual({
       cue: 1,
       frame: (nextStart ?? 0) - 1,
     });

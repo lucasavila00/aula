@@ -225,7 +225,7 @@ test("the fixture videos play the same from the pruned scene as from the full on
       expect(full.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
       const [a, b] = [full.value?.scene, pruned.value?.scene];
       if (a == null || b == null) throw new Error(`${folder} chapter ${String(index)} did not draw`);
-      expect(pruned.value?.frames).toBe(full.value?.frames);
+      expect(pruned.value?.timeline.frames).toBe(full.value?.timeline.frames);
       const stats: Stats = { keys: 0, worst: 0, problems: [] };
       const place = `${path.basename(folder)} chapter ${String(index)}`;
       compare(a, b, place, stats);

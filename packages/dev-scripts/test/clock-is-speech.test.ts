@@ -6,7 +6,7 @@
 //
 // The test runs the narrator of the CLI (the same engine and phonemizer as the browser:
 // same-times.test.ts) on each cue of each project of fixtures/. For each chapter, the narration on
-// the clocks (`timeChapter`) must be the narration of the joined speeches (`joinChapter`). Each
+// the clocks (`timeChapter`) must be the narration of the joined speeches (`narratedChapter`). Each
 // other language (pt-BR #1429, es #1418) gets one short cue on its own narrator: the full
 // pass is English, and what differs is the phonemizer and the model of the language.
 // It gets the weight file as the CLI does (assets.ts: the asset cache, downloaded on first use).
@@ -22,7 +22,7 @@ import { narrationScript, words as wordsOf } from "aula-engine";
 import { recommendedVoice, resolveVideos } from "@beff/aula";
 import { expect, test } from "vitest";
 
-import { joinChapter, type Speech, timeChapter, type Timing } from "aula-voice";
+import { narratedChapter, type Speech, timeChapter, type Timing } from "aula-voice";
 import { aulaVoice, type FsCapability } from "aula-voice/node";
 import { TEST_DOWNLOAD } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
@@ -34,12 +34,13 @@ const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync
 /** The download and the files of the model, as the CLI gives them. */
 const options = TEST_DOWNLOAD;
 
-/** The clock of a speech: its length, its rate, its word times, the starts of its sentences and its
- * spoken words. */
+/** The clock of a speech: its length, its rate, its word times, the starts of its sentences and of
+ * their sounds, and its spoken words. */
 const clockOf = (speech: Speech): Timing => ({
   samples: speech.samples.length,
   sampleRate: speech.sampleRate,
   sentences: speech.sentences,
+  sounds: speech.sounds,
   words: speech.words,
   ...(speech.spoken == null ? {} : { spoken: speech.spoken }),
 });
@@ -70,7 +71,7 @@ test("the clock of each cue of fixtures/ is the clock of its speech", { timeout:
       const place = `${project.id}, chapter ${String(index)}`;
       expect({ place, narration: timeChapter(chapter, timings) }).toEqual({
         place,
-        narration: joinChapter(chapter, speeches).narration,
+        narration: narratedChapter(chapter, speeches).narration,
       });
     }
   }

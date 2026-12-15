@@ -134,7 +134,7 @@ test.beforeAll(async ({ browser }) => {
     if (failure != null) return { error: failure };
     if (speakMs > 0) await new Promise((resolve) => setTimeout(resolve, speakMs));
     spoken.push(text);
-    const words = given.map((word, i) => ({ text: word, start: i * 0.3, end: i * 0.3 + 0.25 }));
+    const words = given.map((_, i) => Math.round(24_000 * 0.3 * i));
     return { words, samples: Math.round(24_000 * 0.3 * Math.max(1, words.length)) };
   });
   await page.addInitScript(narratorSwap);

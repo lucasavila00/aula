@@ -32,7 +32,7 @@ import { lazyTex } from "aula-engine/node";
 import { plainFrames } from "../aula-player/src/crash.ts";
 import { loadVideos, workspaceHost } from "aula-project";
 import { createAulaVoice } from "../aula-cli/src/aula-voice.ts";
-import { joinChapter } from "aula-voice";
+import { narratedChapter } from "aula-voice";
 import { assetCache } from "aula-voice/node";
 import { recommendedVoice } from "@beff/aula";
 
@@ -130,7 +130,7 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
   for (const chapter of script.right.script) {
     const speeches = [];
     for (const cue of chapter) speeches.push(await narrator.speak(cue.words, cue));
-    narrations.push(joinChapter(chapter, speeches).narration);
+    narrations.push(narratedChapter(chapter, speeches).narration);
   }
   const seconds: number[] = [];
   let scenes: Uint8Array[] = [];
@@ -186,7 +186,7 @@ async function serve(folder: string): Promise<{ url: string } & AsyncDisposable>
  * packages/web-tests/tests/smooth.spec.ts). */
 const FAKE_NARRATOR = `
 const speech = (given) => {
-  const words = given.map((text, i) => ({ text, start: i * 0.3, end: i * 0.3 + 0.25 }));
+  const words = given.map((_, i) => Math.round(24000 * 0.3 * i));
   return { words, samples: new Float32Array(Math.round(24000 * 0.3 * Math.max(1, words.length))) };
 };
 class FakeNarrator extends EventTarget {

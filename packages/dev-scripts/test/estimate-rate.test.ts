@@ -22,13 +22,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { estimateNarration, LEAD_MARGIN, narrationScript, TRAIL_MARGIN } from "aula-engine";
+import { estimateNarration, narrationScript } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { aulaVoice, type FsCapability } from "aula-voice/node";
 import { TEST_DOWNLOAD } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";
+
+/** The seconds of sound that the engine keeps before the first sound and after the last sound of a
+ * cue (`LEAD_MARGIN` and `TRAIL_MARGIN` of crates/aula-script/src/pace.rs). */
+const MARGINS = 0.15 + 0.2;
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -70,7 +74,7 @@ test(
         const timing = await narrator.time(cue.words, cue);
         measured += timing.samples / timing.sampleRate;
         pauses += (cue.sentences.length - 1) * cue.sentencePause;
-        margins += LEAD_MARGIN + TRAIL_MARGIN;
+        margins += MARGINS;
         const estimate = estimateNarration([cue], "en");
         const [one] = estimate.cues;
         if (!one) throw new Error(`no estimate of ${JSON.stringify(cue.text)}`);

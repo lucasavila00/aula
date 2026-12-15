@@ -26,11 +26,11 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { TRACKS } from "@beff/aula";
-import { loadEngine, LEAD_MARGIN, narrationScript, TRAIL_MARGIN } from "aula-engine";
+import { type DrawnTimeline, loadEngine, narrationScript } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { joinChapter, type Speech } from "aula-voice";
-import { loadMusicBed, musicSpans, pickBed, MUSIC_MIX } from "aula-music";
+import { narratedChapter, type Speech } from "aula-voice";
+import { loadMusicBed, pickBed, MUSIC_MIX } from "aula-music";
 import { aulaVoice, type FsCapability } from "aula-voice/node";
 import { musicStems } from "aula-music/node";
 import { TEST_DOWNLOAD } from "../assets.ts";
@@ -55,6 +55,11 @@ function inside(samples: Float32Array, spans: readonly { start: number; end: num
   }
   return out;
 }
+
+/** The seconds of sound that the engine keeps before the first sound and after the last sound of a
+ * cue (`LEAD_MARGIN` and `TRAIL_MARGIN` of crates/aula-script/src/pace.rs). */
+const LEAD_MARGIN = 0.15;
+const TRAIL_MARGIN = 0.2;
 
 /** Each of `xs` with one decimal. */
 const dB = (xs: number[]): string => xs.map((x) => x.toFixed(1)).join(" ");
@@ -84,13 +89,35 @@ test(
     const narrator = aulaVoice(capabilities, options, "en");
     const speeches: Speech[] = [];
     for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
-    const { narration, samples } = joinChapter(cues, speeches);
+    const { narration } = narratedChapter(cues, speeches);
     const rate = narration.sampleRate;
 
     const { seed } = project.music;
-    const timeline = { narration, waits: [], clips: [] };
+    // The timeline of the chapter with no wait and no clip: each speech at its place in the
+    // narration, in one piece.
+    const places = narration.cues.map((cue) => {
+      const length = cue.endFrame - cue.speechStartFrame;
+      return { at: cue.speechStartFrame, samples: length, pieces: [{ from: 0, at: cue.speechStartFrame, samples: length }] };
+    });
+    const timeline: DrawnTimeline = {
+      sampleRate: rate,
+      samples: narration.endFrame,
+      frames: 0,
+      narration,
+      cues: places,
+      clips: [],
+      moves: new Uint32Array(),
+    };
+    // The narration alone: each speech at its place.
+    const samples = new Float32Array(narration.endFrame);
+    for (const [i, place] of places.entries()) samples.set(speeches[i]?.samples ?? [], place.at);
 
-    const spans = musicSpans(timeline).toSorted((a, b) => a.start - b.start);
+    // The spans of the bed: the speech of each cue (the first one, the heading, is a card).
+    const spans = places.map((place, i) => ({
+      start: place.at,
+      end: place.at + place.samples,
+      kind: i === 0 ? "card" : "speech",
+    }));
     // The sound of each speech: its span without its two margins (`LEAD_MARGIN` before its first
     // sound and `TRAIL_MARGIN` after its last sound). The bed ducks under the margins too, but they
     // are not voice.
@@ -110,7 +137,7 @@ test(
       const music = bed.chapter(timeline, index, 8).subarray(0, samples.length);
       // The same chapter with no speech: the bed with no duck. The first 2 seconds are its crossfade in.
       const full = bed
-        .chapter({ ...timeline, narration: { ...narration, cues: [] } }, index, 8)
+        .chapter({ ...timeline, narration: { ...narration, cues: [] }, cues: [] }, index, 8)
         .subarray(0, samples.length);
       const up = full.subarray(2 * rate);
       const under = voice - loudness(inside(music, speech), rate);
@@ -127,7 +154,7 @@ test(
       const [afterHeading = 0, ...between] = ducks;
       const median = between.toSorted((a, b) => a - b)[Math.floor(between.length / 2)] ?? 0;
       using mixer = bed.mixer(timeline, index, 8, 24_000);
-      const peak = truePeak(mixer.mix([{ at: 0, samples }], 1));
+      const peak = truePeak(mixer.mix(speeches.map((one) => one.samples), 1));
       return { under, pause, gapsUnder, gapsUp, swell: afterHeading - median, pauses: between.length, peak };
     };
 
