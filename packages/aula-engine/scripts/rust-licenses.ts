@@ -4,9 +4,10 @@
 // crates are those that the three reach by normal dependencies, without the dev and build
 // dependencies and without the proc macros (they run on the build machine). The workspace's own
 // crates are aula's (MIT, LICENSE). Each crate's license files come from its source in the cargo
-// registry. A few crates publish no license file: packages/aula-engine/licenses/<crate>/ holds the
-// files of their repository (i_overlay: github.com/iShape-Rust/iOverlay, i_key_sort:
-// github.com/iShape-Rust/iKeySort). Any other crate with no license file stops the build.
+// registry. A few crates publish no license file: packages/aula-engine/licenses/<crate>-<version>/
+// holds the files of their repository (i_overlay: github.com/iShape-Rust/iOverlay, i_key_sort:
+// github.com/iShape-Rust/iKeySort), for that one version, so a new version stops the build until
+// someone checks its license again. Any other crate with no license file stops the build.
 // - engine-build.ts writes the file (`writeRustLicenses`) next to the engine component, so it
 //   always matches the wasm; @beff/aula and @beff/aula-cli copy it to dist/licenses/.
 // - `node rust-licenses.ts --check <tgz>...` (pack-check.sh): fails if a tarball has no file, or
@@ -116,7 +117,7 @@ function licenseFiles(crate: Crate): string[] {
   }
   if (crate.licenseFile != null) files.add(join(crate.dir, crate.licenseFile));
   if (files.size === 0) {
-    const held = join(HELD, crate.name);
+    const held = join(HELD, `${crate.name}-${crate.version}`);
     for (const name of statSync(held, { throwIfNoEntry: false })?.isDirectory() === true ? readdirSync(held) : []) {
       files.add(join(held, name));
     }
@@ -138,7 +139,7 @@ export function writeRustLicenses(root: string, path: string): void {
     if (files.length === 0) missing.push(`${crate.name} ${crate.version}`);
     const texts = files.map(
       (file) =>
-        `--- ${file.startsWith(HELD) ? relative(join(HELD, crate.name), file) : relative(crate.dir, file)} ---\n\n${readFileSync(file, "utf8").trimEnd()}\n`,
+        `--- ${file.startsWith(HELD) ? relative(join(HELD, `${crate.name}-${crate.version}`), file) : relative(crate.dir, file)} ---\n\n${readFileSync(file, "utf8").trimEnd()}\n`,
     );
     return `${RULE}\n${header(crate)}\nLicense: ${crate.license}\n${RULE}\n\n${texts.join("\n")}`;
   });
