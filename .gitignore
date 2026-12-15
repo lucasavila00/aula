@@ -30,3 +30,7 @@ packages/aula-cli/package.publish.json
 packages/aula-method/package.publish.json
 # The static build of the Storybook (`pnpm build-storybook`).
 packages/aula-storybook/storybook-static/
+# The repository's LICENSE that prepack.ts copies into each published package while it packs.
+packages/aula/LICENSE
+packages/aula-cli/LICENSE
+packages/aula-method/LICENSE

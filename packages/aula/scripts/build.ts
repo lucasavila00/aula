@@ -109,6 +109,9 @@ for (const file of readdirSync(DIST)) {
 const LICENSES: Record<string, string> = {
   "aula-voice-g2p-NOTICE.txt": "crates/aula-voice-g2p/NOTICE",
   "espeak-ng-COPYING.txt": "crates/aula-voice-g2p/espeak/COPYING",
+  "misaki-LICENSE.txt": "crates/aula-voice-g2p/LICENSE-misaki",
+  "spacy-LICENSE.txt": "crates/aula-voice-g2p/LICENSE-spacy",
+  "spacy-en_core_web_sm-LICENSE.txt": "crates/aula-voice-g2p/LICENSE-en_core_web_sm",
   "skia-pathops-NOTICE.txt": "crates/aula-mobject/NOTICE-skia",
   "fonts-OFL-NunitoSans.txt": "crates/aula-mobject/fonts/OFL.txt",
   "fonts-OFL-JetBrainsMono.txt": "crates/aula-mobject/fonts/OFL-JetBrainsMono.txt",
@@ -127,6 +130,7 @@ const pkg = {
   type: stringProp(pkgRaw, "type"),
   description: stringProp(pkgRaw, "description"),
   license: stringProp(pkgRaw, "license"),
+  keywords: Reflect.get(pkgRaw, "keywords"),
   repository: Reflect.get(pkgRaw, "repository"),
   engines: Reflect.get(pkgRaw, "engines"),
 };
@@ -136,6 +140,7 @@ const published = {
   type: pkg.type,
   description: pkg.description,
   license: pkg.license,
+  keywords: pkg.keywords,
   repository: pkg.repository,
   files: ["dist", "README.md", "CHANGELOG.md"],
   exports: {

@@ -7,9 +7,10 @@
 # - no manifest has development dependencies or scripts, or names a private package;
 # - no tarball has tests or TypeScript sources (only declarations), each tarball has its
 #   CHANGELOG.md, and no file breaks the size rule (pack-sizes-check.ts);
-# - the license files and fields: the engine has eSpeak NG (GPL-3.0-or-later) and Skia PathOps,
-#   and the CLI has the page's third-party licenses; the CLI build itself stops when it inlines a
-#   package with no license file (scripts/bundle.ts of aula-cli, from esbuild's metafile);
+# - the license files and fields: the engine has eSpeak NG (GPL-3.0-or-later), Skia PathOps and
+#   the texts of misaki and spaCy, and the CLI has the page's third-party licenses; the CLI build
+#   itself stops when it inlines a package with no license file (scripts/bundle.ts of aula-cli,
+#   from esbuild's metafile); each tarball has LICENSE, and each manifest has keywords;
 # - the CLI from its tarball runs `aula check` and `aula timeline` on an example with its kit, in
 #   an empty folder without the workspace, and `aula --help` in a new folder;
 # - consumer-pack-check.ts: no aula-engine import in the files, the authoring API type-checks and runs,
@@ -69,6 +70,23 @@ done
 tar -tzf "$out/aula-cli.tgz" | grep -x 'package/dist/web/site/third-party-licenses.md' > /dev/null
 # The page's notices of the engine are the files of dist/licenses/ (web/shared.json).
 grep -F '"web/site/third-party-licenses/espeak-ng-COPYING.txt": "licenses/espeak-ng-COPYING.txt"' <(tar -xOzf "$out/aula-cli.tgz" package/dist/web/shared.json) > /dev/null
+# The license texts of misaki (Apache-2.0) and spaCy (MIT), whose data the engine ships
+# (gb_gold.bin, gb_silver.bin, tagger.bin).
+for package in aula aula-cli; do
+  for file in misaki-LICENSE.txt spacy-LICENSE.txt spacy-en_core_web_sm-LICENSE.txt; do
+    tar -tzf "$out/$package.tgz" | grep -x "package/dist/licenses/$file" > /dev/null
+  done
+done
+# The page has them too (third-party-licenses/, from dist/licenses/ through web/shared.json).
+for file in misaki-LICENSE.txt spacy-LICENSE.txt spacy-en_core_web_sm-LICENSE.txt; do
+  grep -F "\"web/site/third-party-licenses/$file\": \"licenses/$file\"" <(tar -xOzf "$out/aula-cli.tgz" package/dist/web/shared.json) > /dev/null
+done
+# Each tarball has the MIT text of aula's own code at its root, and each manifest has keywords.
+for package in aula aula-cli aula-method; do
+  tar -tzf "$out/$package.tgz" | grep -x 'package/LICENSE' > /dev/null
+  tar -xOzf "$out/$package.tgz" package/package.json |
+    node -e 'const k = JSON.parse(require("fs").readFileSync(0, "utf8")).keywords; if (!Array.isArray(k) || k.length === 0) process.exit(1)'
+done
 
 # The CLI from its tarball, in an empty folder: an example with its kit. The kit is a plain
 # folder here: its workspace dependency comes from the install.

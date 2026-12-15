@@ -22,6 +22,7 @@ const published = {
   type: field("type"),
   description: field("description"),
   license: field("license"),
+  keywords: field("keywords"),
   repository: field("repository"),
   files: field("files"),
   exports: {
