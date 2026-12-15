@@ -17,7 +17,7 @@
 //   reference speech that the call made (its work and its length): the cost of the same cue with
 //   aula-voice, on the same worker at the same time. A reference that was a kept speech has none.
 
-import { tts, fault, inStep, paceSpeech } from "aula-engine";
+import { tts, fault, inStep, loadEngine, paceSpeech } from "aula-engine";
 import type * as Raw from "phonon-tts/raw";
 
 import type { Narrator, TextCue } from "./narrator.ts";
@@ -201,6 +201,8 @@ async function speech(
       .join(" "),
   );
   const sounds = await Promise.all(sentences.map((sentence) => sound(sentence)));
+  // The engine paces the speech: the voice worker loads it here, before the reference speaks.
+  await loadEngine();
   const { samples, clock } = paceSpeech(sounds, sentences, undefined, text.sentencePause, RATE);
   const starts = clock.sounds ?? new Uint32Array();
   const said = await reference.speak(words, text);

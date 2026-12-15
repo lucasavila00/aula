@@ -18,7 +18,10 @@
 //! frame, inside the caption band (`CAPTION_BAND`). White text or yellow text; with a mark, the
 //! other words are dimmer.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
+use std::ops::Range;
+use std::rc::Rc;
 
 use aula_mobject::color::{BLACK, Color};
 use aula_mobject::shapes::rounded_rectangle;
@@ -161,6 +164,41 @@ fn group(w: &mut Widths) -> Result<Vec<std::ops::Range<usize>>, FontError> {
     Ok(blocks)
 }
 
+/// The blocks of the words of one cue and their lines: the words of each block, and its one or
+/// two lines.
+type Layout = Rc<Vec<(Range<usize>, Vec<String>)>>;
+
+thread_local! {
+    /// The layout of each cue text, for the fonts of `fonts_id`: the video timeline is made again
+    /// on each change of the build, and the text of most cues has not changed.
+    static LAYOUTS: RefCell<(u64, HashMap<String, Layout>)> = RefCell::new((0, HashMap::new()));
+}
+
+/// The blocks of the words of the cue text `text` and their lines (`group`, `break_lines`), laid
+/// out once for each text and fonts.
+fn layout(text: &str, words: &[&str], face: &FaceStyle) -> Result<Layout, FontError> {
+    let fonts = aula_mobject::fonts::fonts_id();
+    let known = LAYOUTS.with(|cell| {
+        let mut cache = cell.borrow_mut();
+        if cache.0 != fonts {
+            *cache = (fonts, HashMap::new());
+        }
+        cache.1.get(text).cloned()
+    });
+    if let Some(found) = known {
+        return Ok(found);
+    }
+    let mut widths = Widths { words, face: face.clone(), known: HashMap::new() };
+    let mut laid = Vec::new();
+    for range in group(&mut widths)? {
+        let lines = break_lines(&mut widths, range.start, range.end)?;
+        laid.push((range, lines));
+    }
+    let laid = Rc::new(laid);
+    LAYOUTS.with(|cell| cell.borrow_mut().1.insert(text.to_string(), laid.clone()));
+    Ok(laid)
+}
+
 /// The caption blocks of one chapter of the video timeline: `narration` is its narration on the
 /// clock of its picture (or its estimate), later by the start of the chapter on `clock`, the
 /// clock of the video.
@@ -188,16 +226,18 @@ pub(crate) fn blocks(
             _ if k as i64 >= n => cue.end_frame,
             _ => cue.speech_start_frame + (cue.end_frame - cue.speech_start_frame) * k as i64 / n,
         };
-        let mut widths = Widths { words: &words, face: face.clone(), known: HashMap::new() };
-        for range in group(&mut widths)? {
+        for (range, lines) in layout(&cue.text, &words, &face)?.iter() {
             let (start, end) = (time(at(range.start)), time(at(range.end)));
             out.push(Block {
                 start,
                 end,
                 from: frame(start),
                 to: frame(end),
-                lines: break_lines(&mut widths, range.start, range.end)?,
-                words: range.map(|k| (words[k].to_string(), timed.then(|| time(at(k))))).collect(),
+                lines: lines.clone(),
+                words: range
+                    .clone()
+                    .map(|k| (words[k].to_string(), timed.then(|| time(at(k)))))
+                    .collect(),
             });
         }
     }

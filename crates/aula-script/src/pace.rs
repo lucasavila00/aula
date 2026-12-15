@@ -134,10 +134,11 @@ pub fn pace_speech(
             .copy_from_slice(&a[from as usize..to as usize]);
         let end = (at + lead + s.end - s.start + trail) as usize;
         let at = at as usize;
+        // The gain and the product in f64, rounded once to f32: one rounding of each sample.
         for i in 0..fade {
-            let gain = i as f32 / fade as f32;
-            samples[at + i] *= gain;
-            samples[end - 1 - i] *= gain;
+            let gain = i as f64 / fade as f64;
+            samples[at + i] = (f64::from(samples[at + i]) * gain) as f32;
+            samples[end - 1 - i] = (f64::from(samples[end - 1 - i]) * gain) as f32;
         }
     }
     Ok((samples, spoken))
