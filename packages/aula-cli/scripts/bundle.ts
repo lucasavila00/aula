@@ -14,12 +14,12 @@
 // - phonon-tts: the runtime of the Phonon voices (#934); the narrator reads its wasm file next to
 //   its module.
 import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import * as esbuild from "esbuild-wasm";
 
-import { shareCopies } from "./share.ts";
+import { files, shareCopies } from "./share.ts";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 const DIST = join(PACKAGE, "dist");
@@ -64,7 +64,8 @@ for (const name of readdirSync(join(PACKAGE, "src/generated"))) {
 // The page of `aula site` and `aula web` (packages/aula-player's build, made by `pnpm build`).
 copy("web/site", "web/site");
 // The licenses of the third-party code and data in the engine and renderer components, as in
-// @beff/aula (packages/aula/scripts/build.ts).
+// @beff/aula (packages/aula/scripts/build.ts). The runtime of the Phonon voices (#934), whose JS
+// the web app has, is a dependency: its licenses are in the installed phonon-tts.
 const ROOT = join(PACKAGE, "../..");
 const LICENSES: Record<string, string> = {
   "aula-voice-g2p-NOTICE.txt": "crates/aula-voice-g2p/NOTICE",
@@ -73,10 +74,6 @@ const LICENSES: Record<string, string> = {
   "fonts-OFL-NunitoSans.txt": "crates/aula-mobject/fonts/OFL.txt",
   "fonts-OFL-JetBrainsMono.txt": "crates/aula-mobject/fonts/OFL-JetBrainsMono.txt",
   "fonts-OFL-NotoSans.txt": "crates/aula-mobject/fonts/OFL-NotoSans.txt",
-  // The runtime of the Phonon voices (#934): the web app has its JS and its WebAssembly.
-  "phonon-tts-LICENSE-APACHE.txt": "packages/aula-voice/node_modules/phonon-tts/LICENSE-APACHE",
-  "phonon-tts-LICENSE-MIT.txt": "packages/aula-voice/node_modules/phonon-tts/LICENSE-MIT",
-  "phonon-tts-THIRD_PARTY_LICENSES.md": "packages/aula-voice/node_modules/phonon-tts/THIRD_PARTY_LICENSES.md",
 };
 for (const [name, from] of Object.entries(LICENSES)) {
   cpSync(join(ROOT, from), join(DIST, "licenses", name));
@@ -112,8 +109,19 @@ for (const name of readdirSync(ENGINE_GENERATED)) {
   if (/\.(wasm|bin)$/.test(name)) cpSync(join(ENGINE_GENERATED, name), join(DIST, "src/generated", name));
 }
 
-// Each file one time: the page reads the engine's files from src/generated/.
-shareCopies(DIST);
+// Each file one time: the page reads the engine's files from src/generated/, the notices from
+// licenses/, and the files of the dependencies (the wasm and the notices of phonon-tts) from the
+// installed dependency, next to its package.json.
+const DEPENDENCIES: Record<string, string> = {};
+const runtime: unknown = Reflect.get(
+  Object(JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8"))),
+  "dependencies",
+);
+for (const name of Object.keys(Object(runtime))) {
+  const folder = dirname(fileURLToPath(import.meta.resolve(`${name}/package.json`)));
+  for (const file of files(folder)) DEPENDENCIES[`${name}/${relative(folder, file).split(sep).join("/")}`] = file;
+}
+shareCopies(DIST, DEPENDENCIES);
 
 // The manifest of the published package (`prepack` puts it in place of package.json): the bundle
 // and its runtime dependencies, with no development dependency and no private package.

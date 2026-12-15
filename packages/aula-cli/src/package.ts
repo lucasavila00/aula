@@ -12,8 +12,13 @@ export const PACKAGE = new URL("../", import.meta.url);
 
 /** The list of the files that the npm package ships one time (scripts/share.ts): the path of each
  * file of web/ that is not in the package, to the path of the file with the same bytes. Both are
- * paths from the package folder. A checkout has no list: each file is in its place. */
+ * paths from the package folder, or `DEPENDENCY`, the name of a dependency and the path of a file
+ * in its folder. A checkout has no list: each file is in its place. */
 export const SHARED = "web/shared.json";
+
+/** The start of a path of `SHARED` that is a file of a dependency: the rest is the name of the
+ * dependency and the path of the file in its folder. */
+export const DEPENDENCY = "node_modules/";
 
 /** The list of `SHARED` under `root`: empty when there is no list. A list that is there but
  * does not parse throws naming it. */
@@ -29,10 +34,19 @@ export async function sharedFiles(
 }
 
 /** The URL to read the package file `file` (a path from `root`) from: the file, or the file with
- * the same bytes when the package ships it one time. */
-export function packageFile(shared: Readonly<Record<string, string>>, file: string, root: URL): URL {
-  const kept = shared[file];
-  return new URL(kept == null ? file : kept, root);
+ * the same bytes when the package ships it one time. `resolve` gives the URL of a specifier: a file
+ * of a dependency is found next to the dependency's `package.json`. */
+export function packageFile(
+  shared: Readonly<Record<string, string>>,
+  file: string,
+  root: URL,
+  resolve: (specifier: string) => URL,
+): URL {
+  const kept = shared[file] ?? file;
+  if (!kept.startsWith(DEPENDENCY)) return new URL(kept, root);
+  const parts = kept.slice(DEPENDENCY.length).split("/");
+  const name = parts.slice(0, parts[0]?.startsWith("@") === true ? 2 : 1);
+  return new URL(parts.slice(name.length).join("/"), resolve(`${name.join("/")}/package.json`));
 }
 
 /** The version of `@beff/aula-cli`: in the npm package, its package.json is next to `dist/`; in a
