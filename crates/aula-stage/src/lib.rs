@@ -17,6 +17,7 @@ pub mod pace;
 pub mod resample;
 pub mod stretch;
 pub mod text;
+pub mod timeline;
 pub mod trace;
 
 pub use aula_diagnostic::{Diagnostic, Location, Severity};

@@ -188,6 +188,34 @@ pub struct Chapter {
 }
 
 impl Chapter {
+    /// The timeline of chapter `index` of `count` of a video for the bed: the length of
+    /// `timeline`, the pieces of the speech of each cue (the first cue, the title or the heading,
+    /// is a card) and each clip.
+    pub fn of(timeline: &crate::timeline::ChapterTimeline, index: u32, count: u32) -> Chapter {
+        let span = |at: i64, samples: i64, kind| Span {
+            start: at as u32,
+            end: (at + samples) as u32,
+            kind,
+        };
+        let mut spans: Vec<Span> = timeline
+            .cues
+            .iter()
+            .enumerate()
+            .flat_map(|(i, c)| {
+                let kind = if i == 0 { SpanKind::Card } else { SpanKind::Speech };
+                c.pieces.iter().filter(|p| p.samples > 0).map(move |p| span(p.at, p.samples, kind))
+            })
+            .collect();
+        spans.extend(timeline.clips.iter().map(|c| span(c.at, c.samples, SpanKind::Speech)));
+        Chapter {
+            sample_rate: timeline.clock.rate,
+            length: timeline.samples as u32,
+            index,
+            count,
+            spans,
+        }
+    }
+
     /// The timeline of this chapter when it plays at `speed` (issue #1247): the length and each
     /// span divided by `speed`, to the nearest sample. The music of the player at a speed is the
     /// music of this timeline: the loop plays at its own tempo, and the ducks stay under the
