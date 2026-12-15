@@ -156,11 +156,10 @@ importers:
         version: 26.6.11
 
   packages/aula-method:
-    dependencies:
+    devDependencies:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
-    devDependencies:
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
