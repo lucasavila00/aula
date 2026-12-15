@@ -2,36 +2,32 @@
 
 ## Context
 
-The installed `@beff/aula` runs in one place only: the Vitest of a kit. The `aula` command bundles its own engine, maps `import "@beff/aula"` of a chapter to that bundle, and loads the engine and MathJax itself. For all other uses, the package gives only the types.
+The chapters of a video and the files of a kit import `@beff/aula`. When the `aula` command runs them, it gives them its own copy of the package, and it loads the engine first. The engine is the WebAssembly code that makes and draws the shapes. So in a video, nobody loads anything.
 
-Mobject constructors (`m.Rectangle`, `m.MathTex`) are sync. The engine is WebAssembly and MathJax is a large JavaScript chunk: the two load async. So something must await the load before the first test, and a constructor cannot do it.
+The code of the installed package runs in one place only: the tests that a kit writes for its own components, with Vitest. There, no command loads the engine. A test makes a shape with a constructor (`m.Rectangle`, `m.MathTex`), and a constructor is sync. The load of the engine is async, and so is the load of MathJax, the library that draws formulas. Thus something must do the two loads before the first test.
 
-This API changed three times:
-
-1. #650 added the entry `@beff/aula/vitest` and a public `loadEngine`.
-2. #1566 removed the entry for the rule "one entry, plus `./node`" of #1531. The setup file of each kit called `await loadEngine()`.
-3. #1598 added the entry again and removed the public `loadEngine`. Formulas failed in kit tests (#1592), and the fix would have given the user a second thing to load.
+How a kit does this changed three times. #650 added the entry `@beff/aula/vitest` and a public function `loadEngine`. #1566 removed the entry, because #1531 permitted only two entries for each package, `.` and `./node`: each kit then wrote a setup file that called `loadEngine`. #1598 added the entry again and removed `loadEngine`, after formulas failed in kit tests (#1592).
 
 ## Decision
 
-The owner decided this in #1598.
+The owner decided this in #1598. A kit adds one line to its Vitest config, and its tests call no load function:
 
-- The Vitest config of a kit lists `setupFiles: ["@beff/aula/vitest"]`. The import of that module loads the engine and MathJax.
-- A user calls no load function. `@beff/aula` exports none: `loadEngine` is not public.
-- `@beff/aula` has three entries: `.`, `./node` and `./vitest`. This replaces "one entry, plus `./node`" for this package only.
-- Only Vitest is supported. Another test runner gets its own entry when a kit needs it.
+```ts
+test: { setupFiles: ["@beff/aula/vitest"] }
+```
+
+Vitest imports this module before each test file, and the import loads the engine and MathJax. `@beff/aula` exports no load function. It has three entries: `.`, `./node` and `./vitest`. Only Vitest is supported: another test runner gets its own entry when a kit needs one.
 
 ## Rejected options
 
-- **A public `loadEngine()`.** It is a step that the user must know and must call before the first Mobject. Its only caller was the setup file of a kit, so each kit wrote the same file. With MathJax, it becomes two calls, or one name that loads two things.
-- **`aulaFiles()` adds the setup.** The plugin has one function: an imported file is an `Asset`. A load in it is hidden from the config, and this repository uses the plugin with a different setup file.
-- **Load MathJax at the first `MathTex`.** #1592 proposed this. It is not possible: the constructor is sync and a dynamic `import()` is async.
-- **A static import of MathJax.** It puts 2.3 MB on each import of the package and on each visit of the web player (#626). MathJax stays a chunk that only the setup module imports.
-- **A single entry.** The load is a top-level await. The entry `.` must not have one: a module worker that awaits at its imports loses its first message (#384). So the await needs an entry of its own.
+- **A public `loadEngine()`.** Each kit must then know the step and write the same setup file. With MathJax there are two things to load.
+- **The plugin `aulaFiles()` adds the setup.** A kit's config already has this plugin, for imported files. But then the config does not show the load, and the plugin does two different things.
+- **Load MathJax at the first formula.** This is not possible: the constructor is sync and the load is async.
+- **Import MathJax always.** It adds 2.3 MB to each import of the package, and to each visit of the web player (#626).
+- **A single entry.** The entry `.` would then wait for the load at its import. The web player imports it in workers, and a worker that waits at its imports loses its first message (#384).
 
 ## Consequences
 
-- Each test file of a kit pays about 100 ms for the load, also in a kit with no formula. One setup line for all kits is better than a second line for formulas.
-- `boundary.test.ts` has one exception to "no top-level await in an entry of a core package": `packages/aula/src/vitest.ts`. No worker imports it.
-- `consumer-pack-check.ts` runs a test with the config of [Kit tests](../agents/kits.md#tests) on the packed package, and fails if `@beff/aula` exports a name that starts with `load`.
-- Do not add a public load function, and do not remove this entry, without a new ADR.
+- Each test file of a kit takes about 100 ms more, also in a kit with no formula.
+- The repository has a test that permits no entry to wait at its import (`boundary.test.ts`). It has one exception: this entry.
+- Do not add a public load function or remove this entry without a new ADR.
