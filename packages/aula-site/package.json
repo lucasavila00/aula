@@ -1,0 +1,22 @@
+{
+  "name": "aula-site",
+  "private": true,
+  "description": "The site of aula: the site bundle and the page titles, the markdown and slides views of a video, the UI strings of the player and the splash.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@beff/aula": "workspace:*",
+    "aula-engine": "workspace:*",
+    "aula-voice": "workspace:*",
+    "aula-music": "workspace:*",
+    "@beff/diy": "^0.0.36"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
+  },
+  "devDependencies": {
+    "yaml": "2.9.1"
+  }
+}

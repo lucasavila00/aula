@@ -2,12 +2,11 @@
 // `ruleSet` as `rules` and every field of `m.theme` but the three content fields; with a
 // config, "off" removes a rule, "warn"/"error" set its severity, and an option changes one
 // limit. A wrong id, severity or option throws at the call.
-import { AulaVideo, m, say, type Rule } from "@beff/aula";
+import { AulaVideo, m, say, type Rule, resolveVideo } from "@beff/aula";
 import { expect, test } from "vitest";
 
 import { method, rules, type MethodConfig } from "../src/index.ts";
-import { resolveVideo } from "@beff/aula-core";
-import { EN } from "@beff/aula-core/test-inputs";
+import { EN } from "./test-inputs.ts";
 
 /** The rule `id` of `ruleSet`, or throws. */
 const ruleOf = (ruleSet: readonly Rule[], id: string): Rule => {

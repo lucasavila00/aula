@@ -6,9 +6,9 @@ import { kit } from "example-kit";
 
 const { GREY, HOST, INK, arrow, box, engineBox, label, timelineColumn, tag } = kit.aula;
 
-const ENGINE = "packages/aula-core/src/engine.ts";
+const ENGINE = "packages/aula/src/engine.ts";
 const CHAPTERS = "docs/agents/chapters.md";
-const PROJECT = "packages/aula-video/src/node.ts";
+const PROJECT = "packages/aula-project/src/node.ts";
 
 /** The AulaChapter call of fixtures/first-video-draft/double-the-side.ts, shortened. Its line
  * numbers start at the line of the call. */

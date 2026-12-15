@@ -4,8 +4,8 @@
 // level is above -40 dBFS. Between the paragraphs the pause is 2.0 s, and between the sentences of
 // a paragraph 1.0 s, within 20 ms (one frame of the scan at each end) for each voice.
 //
-// It reads the models from the models folder and never downloads (fetch-assets.ts puts them
-// there). It runs the models. `pnpm test` runs it with the narration tests.
+// It gets the models as the CLI does (assets.ts: the asset cache, downloaded on first use). It
+// runs the models. `pnpm test` runs it with the narration tests.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -13,25 +13,18 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { narrationScript } from "@beff/aula-core/text";
-import { AulaChapter, AulaVideo, paragraph, readChapter, say } from "@beff/aula-core";
-import { v8Frames } from "@beff/aula-core/run";
+import { narrationScript, v8Frames } from "aula-engine";
+import { AulaChapter, AulaVideo, paragraph, readChapter, say } from "@beff/aula";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
 
-import { narrateScript, scriptAudio } from "../../aula-narration/src/index.ts";
-import { type FsCapability, narrators } from "../../aula-narration/src/node.ts";
-import { ASSETS, noDownload, PHONON_TEST_VOICE } from "../assets.ts";
-import { resolvedVideo } from "@beff/aula-core/test-inputs";
+import { narrateScript, scriptAudio } from "aula-voice";
+import { type FsCapability, narrators } from "aula-voice/node";
+import { TEST_DOWNLOAD, PHONON_TEST_VOICE } from "../assets.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-const options = {
-  fetch: noDownload,
-  sleep: () => Promise.resolve(),
-  cache: ASSETS,
-  downloading: () => undefined,
-  downloadTried: () => undefined,
-};
+const options = TEST_DOWNLOAD;
 
 beforeAll(async () => {
   const wasm = createRequire(import.meta.url).resolve("phonon-tts/wasm/phonon_tts_simd_bg.wasm");

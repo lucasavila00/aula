@@ -1,4 +1,4 @@
-<img src="packages/aula-core/src/mark.svg" alt="" width="64" height="64">
+<img src="packages/aula-engine/src/mark.svg" alt="" width="64" height="64">
 
 # aula
 

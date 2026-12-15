@@ -1,0 +1,53 @@
+// aula-site: the data of a site (the site bundle, the page titles, the media types), the views of
+// a video (markdown, slides), the UI strings of the player and the splash.
+export { llmsTxt, paragraphText, videoMarkdown } from "./markdown.ts";
+export { contentType, pageTitle } from "./site.ts";
+export type { SiteBundle, SiteBundleJson } from "./site.ts";
+export {
+  SLIDE_MOVE_SECONDS,
+  SLIDE_TEXT_MAX_FONT_SIZE,
+  slideMoveFrame,
+  slideOf,
+  slideRefs,
+  slideTextFontSize,
+  slideTextScene,
+  slideWrapChars,
+} from "./slides.ts";
+export type { SlideRef } from "./slides.ts";
+export { START, progress, rows, status, withEngine, withVideos, withVoice } from "./splash.ts";
+export type { EnginePhase, Row, SplashState, VoicePhase } from "./splash.ts";
+export { fill, plural, uiStrings } from "./ui-catalog/index.ts";
+export type { UiStrings } from "./ui-catalog/index.ts";
+export type {
+  BuildCapability,
+  BuildLike,
+  BuildState,
+  BuildWatcher,
+  BuiltChapter,
+  Cue,
+  MusicCapability,
+  MusicLike,
+  Pauses,
+  Place,
+  PlayerTheme,
+  TimelineChapter,
+  Tuning,
+  Video,
+  VoiceCapability,
+  VoiceLike,
+} from "./video-types.ts";
+export {
+  VIEWS,
+  appPages,
+  chapterLabel,
+  chapterNumber,
+  escapeHtml,
+  markdownHref,
+  nextOf,
+  titleOf,
+  viewLabel,
+  viewOf,
+  viewTitle,
+  viewsOf,
+} from "./views.ts";
+export type { ViewName } from "./views.ts";

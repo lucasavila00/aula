@@ -2,30 +2,30 @@
 // The engine (crates/aula-voice-tts) has the model's settings as constants, and checks them against the
 // `student_config` of the model's config.json when it loads a model. This test loads a weight file
 // with the pinned release's `student_config`, so CI fails at once when the pin of a new release and
-// a constant of the engine do not agree. It reads config.json from the models folder and checks its
-// SHA-256. It never downloads: packages/dev-scripts/fetch-assets.ts puts the file there, and
-// `pnpm test` runs it first.
+// a constant of the engine do not agree. It gets config.json with the product's download
+// (`pinnedFiles`: the asset cache, downloaded on first use and checked by its SHA-256).
 
-import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import * as fs from "node:fs/promises";
 
-import { AULA_VOICE_FILES, aulaVoiceUrl } from "@beff/aula-narration";
-import { cachedAsset } from "@beff/aula-narration/node";
+import { Capabilities } from "@beff/diy";
+import { AULA_VOICE_FILES, AULA_VOICE_RELEASE } from "aula-voice";
+import { type FsCapability, pinnedFiles } from "aula-voice/node";
 import { expect, test } from "vitest";
 
-import { ASSETS, noDownload } from "../../dev-scripts/assets.ts";
+import { TEST_DOWNLOAD } from "../../dev-scripts/assets.ts";
 import { randomWeights } from "../src/fixtures.ts";
 import { load } from "../src/narrator.ts";
-import { AULA_VOICE_RELEASE } from "../../aula-narration/src/aula-voice.ts";
+import { releaseFile } from "../src/release-files.ts";
 
-const hex = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
+const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 
-/** The pinned release's config.json, kept in the asset cache. Its SHA-256 is the pinned one. */
+/** The pinned release's config.json, from the asset cache. Its SHA-256 is the pinned one. */
 async function pinnedConfig(): Promise<Uint8Array> {
-  const kept = cachedAsset(ASSETS, AULA_VOICE_FILES.config);
-  if (!existsSync(kept)) await noDownload(aulaVoiceUrl(AULA_VOICE_FILES.config, AULA_VOICE_RELEASE));
-  const bytes = new Uint8Array(readFileSync(kept));
-  expect(hex(bytes)).toBe(AULA_VOICE_FILES.config.sha256);
+  const [bytes] = await pinnedFiles(capabilities, TEST_DOWNLOAD, [
+    releaseFile(AULA_VOICE_FILES.config, AULA_VOICE_RELEASE),
+  ]);
+  if (!bytes) throw new Error("no config.json");
   return bytes;
 }
 

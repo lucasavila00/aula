@@ -8,10 +8,10 @@
 # - no tarball has tests or TypeScript sources (only declarations), each tarball has its
 #   CHANGELOG.md, and no file breaks the size rule (pack-sizes-check.ts);
 # - the license files and fields: the engine has eSpeak NG (GPL-3.0-or-later);
-# - the manifest of @beff/aula does not name @beff/aula-core;
+# - the manifest of @beff/aula does not name aula-engine;
 # - the CLI from its tarball runs `aula check` and `aula timeline` on an example with its kit, in
 #   an empty folder without the workspace, and `aula --help` in a new folder;
-# - consumer-pack-check.ts: no aula-core in the files, the authoring API type-checks and runs,
+# - consumer-pack-check.ts: no aula-engine import in the files, the authoring API type-checks and runs,
 #   and `aula check` works, also under version skew;
 # - types-pack-check.ts: the types of the tarball match its JS.
 # `aula timeline` narrates with aula-voice: the CLI downloads the model on first use.
@@ -28,11 +28,11 @@ out=$(cd "$1" && pwd)
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
 
-# @beff/aula-cli (packages/aula-cli) is one bundle: the private package aula-cli-src
-# (packages/aula-cli-src/scripts/bundle.ts) bundles its sources, the private packages
-# (@beff/aula-narration, @beff/aula-bundle, @beff/aula-video) and the web app into it.
+# @beff/aula-cli (packages/aula-cli) is one bundle: the private package @beff/aula-cli
+# (packages/aula-cli/scripts/bundle.ts) bundles its sources, the private packages
+# (aula-voice, aula-project, aula-video) and the web app into it.
 pnpm --filter @beff/aula build
-pnpm --filter aula-cli-src build
+pnpm --filter @beff/aula-cli build
 pnpm --filter @beff/aula-method build
 for package in aula aula-cli aula-method; do
   pnpm --dir "packages/$package" pack --out "$out/$package.tgz"
@@ -43,7 +43,7 @@ ls -l "$out"/*.tgz
 # (`set -e` does not stop on a failed `! command`, so the checks use `if`.)
 manifest=$(tar -xOzf "$out/aula-cli.tgz" package/package.json)
 echo "$manifest"
-if grep -E 'devDependencies|aula-narration|aula-bundle|aula-video|aula-cli-src' <<<"$manifest"; then exit 1; fi
+if grep -E 'devDependencies|"(aula-engine|aula-voice|aula-music|aula-video|aula-site|aula-project|aula-player)"' <<<"$manifest"; then exit 1; fi
 
 for package in aula aula-cli aula-method; do
   echo "== $package: $(tar -tzf "$out/$package.tgz" | wc -l) files"
@@ -63,7 +63,7 @@ for package in aula aula-cli; do
 done
 [ "$(license aula-method)" = "MIT" ]
 # Public @beff/aula does not name the private core.
-if tar -xOzf "$out/aula.tgz" package/package.json | grep aula-core; then exit 1; fi
+if tar -xOzf "$out/aula.tgz" package/package.json | grep aula-engine; then exit 1; fi
 
 # The CLI from its tarball, in an empty folder: an example with its kit. The kit is a plain
 # folder here: its workspace dependency comes from the install.

@@ -1,0 +1,2 @@
+# The web page, built from packages/aula-player (`pnpm --filter aula-player build`).
+site/

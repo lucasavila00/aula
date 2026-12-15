@@ -1,0 +1,707 @@
+// The commands. Each resolves `true` when it found no error, `false` when it found errors (it
+// printed them). A failure that stops a command is thrown where it happens (Problems or an
+// error) and goes up to the CLI entry, which prints it. Warnings do not change the result, except
+// in `check` with the warnings-are-errors mode (#1409), where each warning becomes an error.
+//
+// The commands take the project that the CLI entry loaded, call the project operations of
+// aula-video and print their results. `check` first runs the order pass (no clock), then
+// times the moves on the predicted clock (#1362, #1384: the duration predictor of aula-voice
+// alone, with no sound) with `lint: true`, so it prints the same kind of timing warnings as
+// `aula timeline`. `timeline` and `preview` time the cues on the same predicted clock, and
+// `preview` draws on it; `export` draws on the narration. Work files (the scene files) go to a
+// temporary folder that the command removes. A result goes to the path that the command takes.
+
+import path from "node:path";
+
+import { Capabilities } from "@beff/diy";
+
+import {
+  DEFAULT_VOICE,
+  isAulaSeries,
+  m,
+  noticeBand,
+  noticeText,
+  renderChapter,
+  recommendedVoice,
+  resolveVideos,
+  type ResolvedVideo,
+  nonCommercial,
+  VOICE_NOTICE,
+} from "@beff/aula";
+import {
+  chapterNames,
+  narrationScript,
+  type Narration,
+  type NarrationWait,
+  type PlayedEmbed,
+  asErrors,
+  type Diagnostic,
+  isError,
+  wrongArgument,
+  diagnosticsOf,
+} from "aula-engine";
+import { bedName, loadMusicBed, pickBed, seriesChecks, MUSIC_MIX } from "aula-music";
+import { iso639Code, type NarratedChapter, srtText, type TokenBatch, wav, projectNarrator } from "aula-voice";
+import {
+  checkTimed,
+  type Checked,
+  clipPlan,
+  clock,
+  countLine,
+  exportAudio,
+  exportCheck,
+  findingsOf,
+  formatDuration,
+  formatTimeline,
+  narrationAt,
+  noteLine,
+  notesLine,
+  notesOf,
+  othersLine,
+  type Overlay,
+  overlayPlan,
+  pictureGroups,
+  picturePages,
+  pictureStills,
+  previewJobs,
+  chapterTargets,
+  scriptSubtitles,
+  targetChapters,
+  type TileGroup,
+  timelineJson,
+  type VideoTimeline,
+  videoTimeline,
+  warningsAsErrors,
+} from "aula-video";
+import { draftSkipMessage, oneVideo, attempt } from "aula-project";
+import { diskPath, inputsOf } from "aula-project/node";
+import type { FsCapability } from "aula-voice/node";
+import type {
+  ClockCapability,
+  CueGroupCapability,
+  EnvCapability,
+  LogCapability,
+  MusicCapability,
+  NarratorCapability,
+  RenderCapability,
+  SpawnCapability,
+} from "./capabilities.ts";
+
+import { assemble, ffmpeg, hasAudio, type Placed, type VideoFormat } from "./media.ts";
+import { narrate } from "./narrate.ts";
+import { Parsers } from "./parsers.ts";
+import { printDiagnostics } from "./problems.ts";
+
+import { tempFolder } from "./temp.ts";
+import { host, loadIndex } from "./video.ts";
+
+/** The capabilities of the commands that draw frames. */
+type Draw = ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability;
+
+/** Runs `f` with a new temporary folder for the work files of one command, then removes it. */
+async function withWork<T>(
+  capabilities: Capabilities<EnvCapability | FsCapability>,
+  f: (work: string) => Promise<T>,
+): Promise<T> {
+  await using work = await tempFolder(capabilities, path.join(capabilities.env.temp, "aula-"));
+  return await f(work.path);
+}
+
+/** Runs `task` on each item with at most `limit` at a time. Resolves when all ended; a task's
+ * error goes up as it is. */
+async function parallel<T>(items: readonly T[], limit: number, task: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    for (let item = items[next++]; item != null; item = items[next++]) await task(item);
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+}
+
+/** What a chapter draw reports: `ok` is false when errors stopped it. */
+interface Drawn {
+  ok: boolean;
+  /** The problems that stopped it, or the timing warnings: the narration waits, the slow moves, the long paragraphs and the fast chapters. */
+  findings: Diagnostic[];
+  /** The number of frames of the scene of the chapter. */
+  frames: number;
+  /** The waits of the narration. */
+  waits: NarrationWait[];
+  /** The clips of the `embed` items that play, in order. */
+  embeds: PlayedEmbed[];
+  /** The frame where each move started, in order. */
+  moves: number[];
+  /** The narration on the clock of the picture: with the waits. */
+  narration: Narration;
+}
+
+/** Draws chapter `index` against its `narration`, and writes its scene file to `scene`. An
+ * open move runs as a hold. The callers report the problems that stopped it, and go on. */
+async function drawChapter(
+  capabilities: Capabilities<FsCapability>,
+  root: string,
+  project: ResolvedVideo,
+  index: number,
+  narration: Narration,
+  scene: string,
+): Promise<Drawn> {
+  const built = renderChapter(project, index, { host: host(capabilities, root), narration });
+  if (!built.ok || built.value == null) {
+    return { ok: false, findings: built.diagnostics, frames: 0, waits: [], embeds: [], moves: [], narration };
+  }
+  await capabilities.fs.writeFile(scene, built.value.scene);
+  const { frames, waits, embeds, moves } = built.value;
+  return { ok: true, findings: built.diagnostics, frames, waits, embeds, moves, narration: built.value.narration };
+}
+
+/** The clips of `overlays` with their files (paths from `root`, the root of the run, as the host
+ * names them), and what ffmpeg finds in them. */
+async function placedClips(
+  capabilities: Capabilities<FsCapability | SpawnCapability>,
+  root: string,
+  overlays: readonly Overlay[],
+): Promise<Placed[]> {
+  return Promise.all(
+    overlays.map(async (o) => {
+      const file = diskPath(capabilities, root, o.path);
+      const picture = o.image == null ? undefined : diskPath(capabilities, root, o.image);
+      const video = o.kind === "video";
+      return {
+        file,
+        picture,
+        seen: video || picture != null,
+        heard: !video || (await hasAudio(capabilities, file)),
+        at: o.at,
+        seconds: o.seconds,
+      };
+    }),
+  );
+}
+
+/** `groups` with the pictures of its `embed` stills as files on the disk (their paths are from
+ * `root`, the root of the run). */
+const onDisk = (capabilities: Capabilities<FsCapability>, root: string, groups: readonly TileGroup[]): TileGroup[] =>
+  groups.map((group) => ({
+    ...group,
+    tiles: group.tiles.map((tile) => {
+      const { embed } = tile;
+      if (embed?.picture == null) return tile;
+      return { ...tile, embed: { ...embed, picture: diskPath(capabilities, root, embed.picture) } };
+    }),
+  }));
+
+/** Prints the findings and the line of a checked project, with one line for the findings of the
+ * other chapters when there are some. */
+async function printChecked(
+  capabilities: Capabilities<FsCapability | LogCapability>,
+  root: string,
+  project: ResolvedVideo,
+  checked: Checked,
+): Promise<void> {
+  await printDiagnostics(capabilities, root, checked.findings, (text) => capabilities.log.out(text));
+  printCounts(capabilities, { name: project.id, ...checked, openMoves: checked.open });
+}
+
+/** Prints the line of the counts of the other chapters when they have findings, then the count
+ * line. */
+function printCounts(
+  capabilities: Capabilities<LogCapability>,
+  counts: Parameters<typeof countLine>[0] & Parameters<typeof othersLine>[0],
+): void {
+  const others = othersLine(counts);
+  if (others != null) capabilities.log.out(others);
+  capabilities.log.out(countLine(counts));
+}
+
+/** The model of `project` for the targets `given` (`<chapter>` or `<chapter>:<line>`; every
+ * chapter when none), with the cues timed only with aula-voice's durations (#1384). The narrator
+ * of the theme is not read. */
+function modelOf(
+  capabilities: Capabilities<ClockCapability | FsCapability | NarratorCapability>,
+  root: string,
+  project: ResolvedVideo,
+  given: readonly string[],
+): Promise<VideoTimeline> {
+  return videoTimeline(capabilities.narrator, project, host(capabilities, root), given, capabilities.clock.pause);
+}
+
+/** `aula check`: every check, with no frames, on `project` (on its chapters `only`, when given):
+ * the order pass, and with no error the timing on the predicted clock (#1362, #1384: the duration
+ * predictor of aula-voice alone, whatever the voice of the run) with its warnings (narration
+ * waits, slow moves, long paragraphs and fast chapters). After the findings, it prints a note for
+ * each word of the narration of those chapters whose reading is not clear: a note does not change
+ * the result. With `json`, it prints one JSON object in place of the text: the counts, the findings
+ * and the notes. When the resolved `warningsAreErrors` of `project` is true (#1409), each warning
+ * of the model becomes an error here — this one funnel for the text, the JSON and the exit code —
+ * after every pass has run; `timeline`, `preview` and `export` do not take this form. */
+export async function check(
+  capabilities: Capabilities<ClockCapability | FsCapability | LogCapability | NarratorCapability>,
+  root: string,
+  project: ResolvedVideo,
+  only: readonly string[],
+  json: boolean,
+): Promise<boolean> {
+  const built = await modelOf(capabilities, root, project, only);
+  const model = project.warningsAreErrors ? warningsAsErrors(built) : built;
+  const findings = findingsOf(model);
+  const notes = notesOf(model);
+  if (json) {
+    const { name, errors, warnings, openMoves, others } = model;
+    capabilities.log.out(JSON.stringify({ name, errors, warnings, openMoves, others, findings, notes }, null, 2));
+    return errors === 0;
+  }
+  await printDiagnostics(capabilities, root, findings, (text) => capabilities.log.out(text));
+  for (const note of notes) capabilities.log.out(noteLine(note));
+  if (notes.length > 0) capabilities.log.out(notesLine(notes));
+  printCounts(capabilities, model);
+  return model.errors === 0;
+}
+
+/** The total time of a series check, for the summary line on stderr. */
+function checkElapsed(ms: number): string {
+  return formatDuration(Math.max(0, ms) / 1000);
+}
+
+/** One progress line before a project of a series check (stderr). */
+function checkProgressLine(index: number, total: number, label: string): string {
+  return `checking ${String(index)}/${String(total)} ${label}`;
+}
+
+/** One line when a project of a series check ends (stderr): its number, its id and its time.
+ * A skipped draft ends at once, so it reads `skipped`, not `checked`. */
+function checkDoneLine(index: number, total: number, label: string, skipped: boolean, ms: number): string {
+  const verb = skipped ? "skipped" : "checked";
+  return `${verb} ${String(index)}/${String(total)} ${label}, ${checkElapsed(ms)}`;
+}
+
+/** The short summary after a series check (stderr). */
+function checkSummaryLine(passed: number, failed: number, skipped: number, ms: number): string {
+  return `${String(passed)} passed, ${String(failed)} failed, ${String(skipped)} skipped, ${checkElapsed(ms)}`;
+}
+
+/** One project's captured check: its exit sense and the stdout lines to print when it finishes. */
+interface CheckSlot {
+  ok: boolean;
+  lines: readonly string[];
+  skipped: boolean;
+}
+
+/** Runs `check` in this process and captures its stdout lines, to print them when it finishes. */
+async function checkCaptured(
+  capabilities: Capabilities<ClockCapability | FsCapability | NarratorCapability>,
+  cwd: string,
+  project: ResolvedVideo,
+  only: readonly string[],
+  json: boolean,
+): Promise<CheckSlot> {
+  const lines: string[] = [];
+  // Capture stdout for printing at the end: a fresh log bag, not the parent's.
+  const nested = Capabilities.extend(
+    capabilities,
+    Capabilities.create<LogCapability>({
+      log: {
+        out: (line) => void lines.push(line),
+        write: (text) => void lines.push(text),
+        err: () => undefined,
+      },
+    }),
+  );
+  return { ok: await check(nested, cwd, project, only, json), lines, skipped: false };
+}
+
+/** A video of a series whose check stopped with `error` (a cue that failed): a failed check, with
+ * the diagnostics of the error as its lines. */
+async function failedCheck(capabilities: Capabilities<FsCapability>, cwd: string, error: Error): Promise<CheckSlot> {
+  const text: string[] = [];
+  await printDiagnostics(capabilities, cwd, diagnosticsOf(error, host(capabilities, cwd)), (part) =>
+    text.push(part.trimEnd()),
+  );
+  return { ok: false, lines: (text.length > 0 ? text.join("\n") : error.message).split("\n"), skipped: false };
+}
+
+/** `aula check <folder>`: checks the videos of the `index.ts` of `folder` (a video, or a series in
+ * the order of its `videos`), skips drafts unless `includeDrafts`, prints each result, and is
+ * false when any fail. Chapters need one video: the folder gives one, or `videoId` (`--video <id>`)
+ * picks one of its series, as `oneVideo` picks it for `timeline`, `preview` and `export`; the
+ * picked video is the one `resolveVideos` derived from the series module, so the theme parts and
+ * `warningsAreErrors` of the series apply to it. With no `videoId`, a series is checked every video
+ * with no chapters. A series of more than one video prints progress
+ * and a short summary on stderr. All the videos run `check` in this process at the same time, and
+ * each cue is one task of the pool: the queue of the pool is the only limit (ADR 02, rule 3).
+ * Each video has its own cue group (`cueGroup`), so in a series a cue that fails fails only its
+ * video, and the other videos give their results. A pool that fails stops the check. Each result
+ * prints as its video finishes (a draft's skip line at once), headed on stderr by its
+ * `checked N/M <id>, <time>` line (or `skipped ...` for a draft), so a finished video is never
+ * hidden behind an earlier one that is still running. */
+export async function checkRoot(
+  capabilities: Capabilities<ClockCapability | CueGroupCapability | FsCapability | LogCapability>,
+  cwd: string,
+  folder: string,
+  only: readonly string[],
+  json: boolean,
+  includeDrafts: boolean,
+  videoId?: string | null | undefined,
+): Promise<boolean> {
+  const root = await loadIndex(capabilities, cwd, folder, only);
+  // `check` has no voice and no notice (#1384): each video as its root gives it (#1461).
+  const resolved = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos.map((video) => ({
+    label: video.id,
+    video,
+  }));
+  // With `--video <id>`, only that video is checked, picked as the commands of one video pick
+  // theirs (`oneVideo`): an unknown id lists the ids, a draft needs `--include-drafts`.
+  const loaded =
+    videoId == null
+      ? resolved
+      : [
+          {
+            label: videoId,
+            video: oneVideo(
+              resolved.map((each) => ({ id: each.video.id, draft: each.video.draft, video: each.video })),
+              {
+                command: "check",
+                folder: path.relative(cwd, folder) || ".",
+                series: isAulaSeries(root.entry),
+                video: videoId,
+                includeDrafts,
+              },
+            ).video,
+          },
+        ];
+  const projects = loaded.filter((each) => includeDrafts || !each.video.draft);
+  if (projects.length > 1 && only.length > 0) {
+    throw wrongArgument(
+      `aula check needs one video for its chapters: ${path.relative(cwd, folder) || "."}/index.ts is a series; give --video <id>`,
+      `the ids of the videos: ${projects.map((each) => each.video.id).join(", ") || "none"}`,
+    );
+  }
+
+  // Progress lines only when the root lists more than one project, so a single-project run
+  // keeps the same stdout and stderr as before.
+  const progress = loaded.length > 1;
+  const started = capabilities.clock.now();
+  let passed = 0;
+  let failed = 0;
+  let skipped = 0;
+  let ok = true;
+
+  // Print a finished project's lines at once, in completion order: its own lines stay together,
+  // and a draft prints its skip line as soon as it resolves instead of waiting for earlier videos.
+  // The tally only counts, so the order of publishing does not change the summary or the result.
+  const publish = (slot: CheckSlot, index: number, label: string, projectStarted: number): void => {
+    if (progress) {
+      const elapsed = capabilities.clock.now() - projectStarted;
+      capabilities.log.err(checkDoneLine(index + 1, loaded.length, label, slot.skipped, elapsed));
+    }
+    for (const line of slot.lines) capabilities.log.out(line);
+    if (slot.skipped) skipped += 1;
+    else if (slot.ok) passed += 1;
+    else {
+      failed += 1;
+      ok = false;
+    }
+  };
+
+  const checkOne = async (project: ResolvedVideo): Promise<CheckSlot> => {
+    const narrator = Capabilities.create<NarratorCapability>({ narrator: capabilities.cueGroup() });
+    const checking = checkCaptured(Capabilities.extend(capabilities, narrator), cwd, project, only, json);
+    // One video: its error goes up as it is.
+    if (!progress) return await checking;
+    // A failure of the pool itself goes up (`attempt`).
+    const ran = await attempt(checking);
+    return ran._tag === "Right" ? ran.right : await failedCheck(capabilities, cwd, ran.left);
+  };
+
+  // Every video starts now, in the order of the series, so its cues go into the queue of the pool
+  // in that order.
+  await Promise.all(
+    loaded.map(async (entry, index) => {
+      const projectStarted = capabilities.clock.now();
+      if (progress) capabilities.log.err(checkProgressLine(index + 1, loaded.length, entry.label));
+      const slot: CheckSlot =
+        entry.video.draft && !includeDrafts
+          ? { ok: true, lines: [draftSkipMessage(entry.label)], skipped: true }
+          : await checkOne(entry.video);
+      publish(slot, index, entry.label, projectStarted);
+    }),
+  );
+
+  // The series hooks of the rules: one call with every video of the check (two videos with the
+  // same music bed). An error of a rule fails the check. A series finding is one finding for the
+  // whole folder, not for one video: when any video of the check has the resolved
+  // warnings-are-errors mode (#1409), its warnings become errors here too, as in `check`.
+  const built = seriesChecks(
+    projects.map((each) => each.video),
+    host(capabilities, cwd),
+  );
+  const series = projects.some((each) => each.video.warningsAreErrors) ? asErrors(built) : built;
+  if (series.length > 0) await printDiagnostics(capabilities, cwd, series, (text) => capabilities.log.out(text));
+  if (series.some((d) => d.severity === "error")) ok = false;
+  if (progress) {
+    capabilities.log.err(checkSummaryLine(passed, failed, skipped, capabilities.clock.now() - started));
+  }
+  return ok;
+}
+
+/** `aula timeline`: the one text view of a video, for the agent that makes it: the storyboard
+ * header, then each chapter (all when none is given; `<chapter>:<line>` gives only the items of the
+ * paragraph of that line) with its metaphor, its camera mode and each of its items (paragraph,
+ * `say`, move and `embed`) with its line, its second on the narrator's clock and its note, each
+ * finding of `aula check` under its item, the notes, the pace of each chapter and of the video, and
+ * the count line of `check`. With `json`, the model, as one JSON object. False when its chapters
+ * have an error. */
+export async function timeline(
+  capabilities: Capabilities<ClockCapability | FsCapability | LogCapability | NarratorCapability>,
+  root: string,
+  project: ResolvedVideo,
+  given: readonly string[],
+  json: boolean,
+): Promise<boolean> {
+  const model = await modelOf(capabilities, root, project, given);
+  capabilities.log.write(json ? timelineJson(model) : formatTimeline(model));
+  return model.errors === 0;
+}
+
+/** `aula preview`: checks the chapters (all, or the given ones) with the order pass, then draws
+ * them on the narrator's clock into `<folder>/<chapter>/` (or `<chapter>-L<line>/`, the frames of
+ * that paragraph): one still for each move, motion stills every 0.5 seconds, and contact sheets.
+ * The pictures are the frames of the scene that the engine gives. It writes only PNG files. It
+ * prints the errors that stop it, or the paths of the contact sheets; then the count line, as
+ * `aula check` prints it: `aula timeline` shows each finding under its item. With `noGuides` the
+ * stills leave out the dashed guide of the safe area, so each still is the frame as the player
+ * and the export show it. */
+export async function preview(
+  capabilities: Capabilities<Draw>,
+  root: string,
+  project: ResolvedVideo,
+  folder: string,
+  given: readonly string[],
+  noGuides: boolean,
+): Promise<boolean> {
+  const targets = chapterTargets(project, given);
+  const only = targetChapters(targets, given);
+  const names = chapterNames(project);
+  // The cues go to the narrator during the order pass.
+  const { checked, timed: n } = await checkTimed(
+    project,
+    host(capabilities, root),
+    only,
+    capabilities.clock.pause,
+    async (cues) =>
+      clock(
+        await projectNarrator(capabilities.narrator, project, DEFAULT_VOICE, host(capabilities, root)),
+        cues,
+        only,
+        names,
+      ),
+  );
+  const counts = { name: project.id, ...checked, openMoves: checked.open };
+  // Only an error of the chapters that it draws stops the preview (and then there is no clock).
+  if (checked.errors > 0 || n == null) {
+    await printDiagnostics(capabilities, root, checked.findings.filter(isError), (text) => capabilities.log.out(text));
+    printCounts(capabilities, counts);
+    return false;
+  }
+  const all = checked.texts;
+  const jobs = previewJobs(targets, all).map((job) => ({
+    ...job,
+    out: path.join(folder, job.base),
+    written: [] as string[],
+  }));
+  return withWork(capabilities, async (work) => {
+    const stopped: Diagnostic[] = [];
+    let warnings = 0;
+    for (const job of jobs) await capabilities.fs.rm(job.out, { recursive: true, force: true });
+    await parallel(jobs, capabilities.env.parallelism, async (job) => {
+      const scene = path.join(work, `${job.base}.scene`);
+      const drawn = await drawChapter(capabilities, root, project, job.index, narrationAt(n, job.index), scene);
+      if (!drawn.ok) {
+        stopped.push(...drawn.findings);
+        return;
+      }
+      warnings += drawn.findings.filter((d) => !isError(d)).length;
+      // The narration with its waits: the frames of the moves and paragraphs.
+      const { window, stills } = pictureStills(drawn.narration, job, drawn.frames, drawn.moves, drawn.embeds);
+      // One task for each contact sheet, so that the idle workers of the pool draw too.
+      const pages = picturePages(onDisk(capabilities, root, pictureGroups(window, stills)));
+      job.written.push(
+        ...(await Promise.all(
+          pages.map((page) =>
+            capabilities.render.pictures({
+              scene,
+              out: job.out,
+              page,
+              guides: !noGuides,
+              noticeBand: noticeBand(project.theme),
+            }),
+          ),
+        )),
+      );
+    });
+    if (stopped.length) {
+      const errors = stopped.filter(isError);
+      await printDiagnostics(capabilities, root, errors, (text) => capabilities.log.out(text));
+      printCounts(capabilities, { ...counts, errors: errors.length });
+      return false;
+    }
+    for (const line of jobs.flatMap((job) => job.written)) capabilities.log.out(line);
+    printCounts(capabilities, { ...counts, warnings: counts.warnings + warnings });
+    return true;
+  });
+}
+
+/** `aula export`: checks (it stops on an error or an open move), narrates the script with
+ * the narrator, draws every chapter on the narration, in parallel, at the size and rate of
+ * `format` (by default `VIDEO`: 1280×720 at 60 fps), puts the waits of the narration into its
+ * audio, and writes `file`: one H.264 and AAC MP4 file with the captions as a `mov_text`
+ * subtitle track in the language of the video (`project.language`). With `srt`, it also writes the same
+ * captions to that path as an SRT file. It keeps no narration. The voice is the narrator of the
+ * resolved theme, the run's `--voice` when given, and the notice is the resolved notice (with
+ * `--notice`, and the voice notice first for a non-commercial voice, #1461). The file has the
+ * notice in its `comment` and `copyright` tags. */
+export async function exportVideo(
+  capabilities: Capabilities<Draw | MusicCapability | NarratorCapability | SpawnCapability>,
+  root: string,
+  project: ResolvedVideo,
+  file: string,
+  srt: string | null | undefined,
+  format: VideoFormat,
+): Promise<boolean> {
+  const voice = project.theme.narration.narrator;
+  if (nonCommercial(voice)) capabilities.log.out(VOICE_NOTICE);
+  const names = chapterNames(project);
+  const language = iso639Code(project.language);
+  const checked = await exportCheck(project, host(capabilities, root), capabilities.clock.pause);
+  await printChecked(capabilities, root, project, checked);
+  if (checked.errors > 0) {
+    capabilities.log.out(`export ${project.id}: stopped at check: fix the errors above`);
+    return false;
+  }
+  // Before the narration, which takes minutes.
+  await ffmpeg(capabilities, ["-version"]);
+
+  return withWork(capabilities, async (work) => {
+    const audio = path.join(work, "narration.wav");
+    const cues = narrationScript(project, checked.texts);
+    const narrator = await projectNarrator(capabilities.narrator, project, voice, host(capabilities, root));
+    const narrated = await narrate(capabilities, narrator, cues);
+    const scenes = names.map((name) => path.join(work, `${name}.scene`));
+    const drawn: Drawn[] = [];
+    const problems: Diagnostic[] = [];
+    let done = 0;
+    await parallel(
+      names.map((_, index) => index),
+      capabilities.env.parallelism,
+      async (index) => {
+        const narration = narrated[index]?.narration;
+        if (narration == null) throw new Error(`no narration of chapter ${String(index)}`);
+        const chapter = await drawChapter(capabilities, root, project, index, narration, scenes[index] ?? "");
+        drawn[index] = chapter;
+        if (!chapter.ok) problems.push(...chapter.findings);
+        done += 1;
+        capabilities.log.out(
+          `[${String(done)}/${String(names.length)}] ${names[index] ?? ""}: ${chapter.ok ? "drawn" : "FAILED"}`,
+        );
+      },
+    );
+    if (problems.length) {
+      await printDiagnostics(capabilities, root, problems, (text) => capabilities.log.out(text));
+      return false;
+    }
+    // The audio: each chapter mixed by the engine, with the waits of its narration and its music.
+    const { samples, sampleRate } = await videoAudio(capabilities, project, narrated, drawn);
+    await capabilities.fs.writeFile(audio, wav(samples, sampleRate));
+    capabilities.log.out(`Narrated ${(samples.length / sampleRate / 60).toFixed(1)} minutes`);
+    const plan = clipPlan(
+      drawn.map((d) => d.narration),
+      format.fps,
+    );
+    const clips = names.map((name) => path.join(work, `${name}.mp4`));
+    await parallel(
+      names.map((_, index) => index),
+      capabilities.env.parallelism,
+      async (index) => {
+        const clip = plan.clips[index] ?? { from: 0, frames: 0 };
+        await capabilities.render.clip({
+          scene: scenes[index] ?? "",
+          out: clips[index] ?? "",
+          width: format.width,
+          height: format.height,
+          fps: format.fps,
+          ...clip,
+        });
+      },
+    );
+    await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
+    const placed = await placedClips(
+      capabilities,
+      root,
+      overlayPlan(
+        drawn.map((d) => d.narration),
+        drawn.map((d) => d.embeds),
+      ),
+    );
+    const { background } = project.theme.picture;
+    const captions = srtText(scriptSubtitles(drawn.map((d) => d.narration)));
+    await assemble(capabilities, {
+      work,
+      clips,
+      audio,
+      seconds: plan.seconds,
+      out: file,
+      placed,
+      background,
+      captions,
+      language,
+      notice: noticeText(project.theme.picture.notice),
+      noticeShare: noticeBand(project.theme) / m.FRAME_HEIGHT,
+      format,
+    });
+    capabilities.log.out(file);
+    if (srt != null) {
+      await capabilities.fs.mkdir(path.dirname(srt), { recursive: true });
+      await capabilities.fs.writeFile(srt, captions, "utf8");
+      capabilities.log.out(srt);
+    }
+    return true;
+  });
+}
+
+/** The audio of a video (`exportAudio`): each chapter's narration with its waits and the music
+ * bed of `project`, mixed by the engine, and the chapters joined. */
+async function videoAudio(
+  capabilities: Capabilities<LogCapability | MusicCapability>,
+  project: ResolvedVideo,
+  narrated: readonly NarratedChapter[],
+  drawn: readonly Drawn[],
+): Promise<{ samples: Float32Array<ArrayBuffer>; sampleRate: number }> {
+  const chapters = drawn.map((d, i) => {
+    const chapter = narrated[i];
+    if (!chapter) throw new Error(`no narration of chapter ${String(i)}`);
+    return { narrated: chapter, waits: d.waits, embeds: d.embeds };
+  });
+  if (project.music === false) return exportAudio(null, chapters);
+  const files = pickBed(project.music.seed);
+  const bed = loadMusicBed(await capabilities.music(files), MUSIC_MIX);
+  capabilities.log.out(`Music: ${bedName(files)} (seed ${JSON.stringify(project.music.seed)})`);
+  return exportAudio(bed, chapters);
+}
+
+/** `aula tokens`: for each JSON line of `lines` (`{"id"?, "text"}`), one JSON line with the id and
+ * the token ids of each model run of the text (`{"id"?, "batches": [{"phonemes", "ids"}]}`), as
+ * the narration makes them. Blank lines are skipped. A line that is not valid stops the command. */
+export async function tokens(
+  capabilities: Capabilities<LogCapability>,
+  tokensOf: (text: string) => Promise<TokenBatch[]>,
+  lines: AsyncIterable<string>,
+): Promise<boolean> {
+  let number = 0;
+  for await (const line of lines) {
+    number += 1;
+    if (!line.trim()) continue;
+    const parsed = Parsers.TokensLine.safeParse(JSON.parse(line));
+    if (!parsed.success) throw wrongArgument(`stdin line ${String(number)}: expected {"id"?: string, "text": string}`);
+    const { id, text } = parsed.data;
+    capabilities.log.out(JSON.stringify({ ...(id == null ? {} : { id }), batches: await tokensOf(text) }));
+  }
+  return true;
+}

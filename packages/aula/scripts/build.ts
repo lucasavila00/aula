@@ -1,6 +1,6 @@
-// Bundles the public entries of @beff/aula (`.`, `./vitest` and `./vite`) with @beff/aula-core inlined
-// (Rolldown), and emits rolled-up types that do not import the private package. Copies the
-// engine wasm and G2P data.
+// Bundles the public entries of @beff/aula (`.` and `./node`) with aula-engine inlined (Rolldown),
+// and emits rolled-up types that do not import the private package. Copies the engine wasm and
+// G2P data.
 import { execFileSync } from "node:child_process";
 import process from "node:process";
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -18,20 +18,19 @@ function stringProp(obj: object, key: string): string {
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 const ROOT = join(PACKAGE, "../..");
-const CORE = join(PACKAGE, "../aula-core");
+const ENGINE = join(PACKAGE, "../aula-engine");
 const DIST = join(PACKAGE, "dist");
 const require = createRequire(import.meta.url);
 
 rmSync(DIST, { recursive: true, force: true });
 mkdirSync(DIST, { recursive: true });
 
-execFileSync("pnpm", ["exec", "tsc", "-p", "tsconfig.build.json"], { cwd: CORE, stdio: "inherit" });
-cpSync(join(CORE, "src/generated"), join(CORE, "dist/generated"), { recursive: true });
+execFileSync("pnpm", ["exec", "tsc", "-p", "tsconfig.build.json"], { cwd: ENGINE, stdio: "inherit" });
+cpSync(join(ENGINE, "src/generated"), join(ENGINE, "dist/generated"), { recursive: true });
 
 const entries = {
   index: join(PACKAGE, "src/index.ts"),
-  vitest: join(PACKAGE, "src/vitest.ts"),
-  vite: join(PACKAGE, "src/vite.ts"),
+  node: join(PACKAGE, "src/node.ts"),
 };
 
 {
@@ -55,9 +54,9 @@ execFileSync(
   process.execPath,
   [
     dtsBin,
-    join(PACKAGE, "src/vite.ts"),
+    join(PACKAGE, "src/node.ts"),
     "-o",
-    join(DIST, "vite.d.ts"),
+    join(DIST, "node.d.ts"),
     "--no-check",
     "--project",
     join(PACKAGE, "tsconfig.types.json"),
@@ -69,7 +68,7 @@ execFileSync(
   [
     dtsBin,
     // The same entry as the JS bundle, so the two export the same names. tsconfig.types.json
-    // maps @beff/aula-core to its built .d.ts files, so the types inline it.
+    // maps aula-engine to its built .d.ts files, so the types inline it.
     join(PACKAGE, "src/index.ts"),
     "-o",
     join(DIST, "index.d.ts"),
@@ -86,8 +85,6 @@ execFileSync(
   ],
   { cwd: PACKAGE, stdio: "inherit" },
 );
-// Side-effect Vitest setup: no value exports (oxlint forbids an empty `export {}` in sources).
-writeFileSync(join(DIST, "vitest.d.ts"), "export {};\n");
 // The modules of the imported files (`import logo from "./logo.svg"`): the rolled-up types do not
 // keep the reference of src/index.ts, so the index of dist references its copy.
 cpSync(join(PACKAGE, "src/files.d.ts"), join(DIST, "files.d.ts"));
@@ -95,7 +92,7 @@ const reference = '/// <reference path="./files.d.ts" />\n';
 const types = readFileSync(join(DIST, "index.d.ts"), "utf8");
 if (!types.startsWith(reference)) writeFileSync(join(DIST, "index.d.ts"), reference + types);
 
-cpSync(join(CORE, "src/generated"), join(DIST, "generated"), { recursive: true });
+cpSync(join(ENGINE, "src/generated"), join(DIST, "generated"), { recursive: true });
 
 const LICENSES: Record<string, string> = {
   "aula-voice-g2p-NOTICE.txt": "crates/aula-voice-g2p/NOTICE",
@@ -120,12 +117,12 @@ const pkg = {
   repository: Reflect.get(pkgRaw, "repository"),
   engines: Reflect.get(pkgRaw, "engines"),
 };
-/** The version of `mathjax-full` that aula-core depends on. */
+/** The version of `mathjax-full` that aula-engine depends on. */
 function coreMathjaxVersion(): string {
-  const corePkg: unknown = require(join(CORE, "package.json"));
-  if (typeof corePkg !== "object" || corePkg == null) throw new Error("aula-core package.json missing");
+  const corePkg: unknown = require(join(ENGINE, "package.json"));
+  if (typeof corePkg !== "object" || corePkg == null) throw new Error("aula-engine package.json missing");
   const deps = Reflect.get(corePkg, "dependencies");
-  if (typeof deps !== "object" || deps == null) throw new Error("aula-core has no dependencies");
+  if (typeof deps !== "object" || deps == null) throw new Error("aula-engine has no dependencies");
   return stringProp(deps, "mathjax-full");
 }
 const published = {
@@ -138,8 +135,7 @@ const published = {
   files: ["dist", "README.md", "CHANGELOG.md"],
   exports: {
     ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
-    "./vitest": { types: "./dist/vitest.d.ts", default: "./dist/vitest.js" },
-    "./vite": { types: "./dist/vite.d.ts", default: "./dist/vite.js" },
+    "./node": { types: "./dist/node.d.ts", default: "./dist/node.js" },
   },
   engines: pkg.engines,
   dependencies: {
@@ -152,7 +148,7 @@ writeFileSync(join(PACKAGE, "package.publish.json"), JSON.stringify(published, n
 for (const file of readdirSync(DIST)) {
   if (!file.endsWith(".js") && !file.endsWith(".d.ts") && file !== "package.publish.json") continue;
   const body = readFileSync(join(DIST, file), "utf8");
-  if (body.includes("@beff/aula-core")) throw new Error(`${file} still names @beff/aula-core`);
+  if (body.includes('"aula-engine"')) throw new Error(`${file} still imports aula-engine`);
 }
 
 console.log("built @beff/aula into dist/");

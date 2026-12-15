@@ -1,0 +1,26 @@
+{
+  "name": "aula-project",
+  "private": true,
+  "description": "The projects of aula: roots, workspace, series, the bundler (esbuild-wasm over a tree of files), the video load, the worker pool, the build loop and its schedule. `./node` has the parts that need Node: the host, the video load and the source lines.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts"
+  },
+  "scripts": {
+    "prepare": "beff -p beff.json",
+    "build:parsers": "beff -p beff.json",
+    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
+  },
+  "dependencies": {
+    "@beff/aula": "workspace:*",
+    "aula-engine": "workspace:*",
+    "aula-voice": "workspace:*",
+    "aula-music": "workspace:*",
+    "aula-video": "workspace:*",
+    "aula-site": "workspace:*",
+    "@beff/client": "^1.0.1",
+    "@beff/diy": "^0.0.36",
+    "esbuild-wasm": "^0.28.2"
+  }
+}

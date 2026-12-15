@@ -1,7 +1,7 @@
 // The clock of a cue is the clock of its speech: for the same words, aula-voice's `time`
 // and `speak` give the same number of samples and the same start for each word, exactly. The web
 // app draws each chapter on the clocks of its cues before their speech, and plays each cue sound
-// at the place that the drawing gives it (packages/aula-video/src/videos.ts). So the web app
+// at the place that the drawing gives it (packages/aula-project/src/videos.ts). So the web app
 // shows the pictures and plays the samples of `aula export` only while this is true.
 //
 // The test runs the narrator of the CLI (the same engine and phonemizer as the browser:
@@ -9,9 +9,8 @@
 // the clocks (`timeChapter`) must be the narration of the joined speeches (`joinChapter`). Each
 // other language (pt-BR #1429, es-419 #1418) gets one short cue on its own narrator: the full
 // pass is English, and what differs is the phonemizer and the model of the language.
-// It reads the weight file from the models folder and never downloads (fetch-assets.ts puts the
-// release files there). It runs the model. `pnpm test` runs it with the narration tests, after
-// fetch-assets.ts.
+// It gets the weight file as the CLI does (assets.ts: the asset cache, downloaded on first use).
+// It runs the model. `pnpm test` runs it with the narration tests.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -19,27 +18,21 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { narrationScript, words as wordsOf } from "@beff/aula-core/text";
-import { recommendedVoice, resolveVideos } from "@beff/aula-core";
+import { narrationScript, words as wordsOf } from "aula-engine";
+import { recommendedVoice, resolveVideos } from "@beff/aula";
 import { expect, test } from "vitest";
 
-import { joinChapter, type Speech, timeChapter, type Timing } from "../../aula-narration/src/index.ts";
-import { aulaVoice, type FsCapability } from "../../aula-narration/src/node.ts";
-import { ASSETS, noDownload } from "../assets.ts";
+import { joinChapter, type Speech, timeChapter, type Timing } from "aula-voice";
+import { aulaVoice, type FsCapability } from "aula-voice/node";
+import { TEST_DOWNLOAD } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
-import { host, inputsOf, loadIndex } from "../../aula-video/src/node.ts";
+import { host, inputsOf, loadIndex } from "aula-project/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 /** The download and the files of the model, as the CLI gives them. */
-const options = {
-  fetch: noDownload,
-  sleep: () => Promise.resolve(),
-  cache: ASSETS,
-  downloading: () => undefined,
-  downloadTried: () => undefined,
-};
+const options = TEST_DOWNLOAD;
 
 /** The clock of a speech: its length, its rate, its word times, the starts of its sentences and its
  * spoken words. */

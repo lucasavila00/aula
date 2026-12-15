@@ -6,18 +6,18 @@ import { kit } from "example-kit";
 
 const { AUDIO, CODE, ENGINE, GREY, HOST, INK, TEXT, arrow, box, code, label, tick, timeLine } = kit.aula;
 
-const SCRIPT = "packages/aula-narration/src/script.ts";
-const AULA_VOICE = "packages/aula-narration/src/aula-voice.ts";
-const FRONT_END = "packages/aula-narration/src/phonemize.ts";
-const ALIGN = "packages/aula-narration/src/align.ts";
-const TOKENS = "packages/aula-narration/src/tokens.ts";
-const TTS = "packages/aula-narration/src/aula-voice-tts.ts";
+const SCRIPT = "packages/aula-voice/src/script.ts";
+const AULA_VOICE = "packages/aula-voice/src/aula-voice.ts";
+const FRONT_END = "packages/aula-voice/src/phonemize.ts";
+const ALIGN = "packages/aula-voice/src/align.ts";
+const TOKENS = "packages/aula-voice/src/tokens.ts";
+const TTS = "packages/aula-voice/src/aula-voice-tts.ts";
 const G2P = "crates/aula-voice-g2p/src/lib.rs";
 const NARRATION = "docs/agents/narration.md";
-const REPRODUCIBLE = "packages/aula-cli-src/test/reproducibility.test.ts";
-const CLI_AULA_VOICE = "packages/aula-cli-src/src/aula-voice.ts";
-const NARRATOR = "packages/aula-narration/src/narrator.ts";
-const TEXT_TS = "packages/aula-core/src/text.ts";
+const REPRODUCIBLE = "packages/aula-cli/test/reproducibility.test.ts";
+const CLI_AULA_VOICE = "packages/aula-cli/src/aula-voice.ts";
+const NARRATOR = "packages/aula-voice/src/narrator.ts";
+const TEXT_TS = "packages/aula-engine/src/text.ts";
 const DEVELOPMENT = "docs/agents/development.md";
 
 /** The time line: its height, and its ends. */
@@ -167,8 +167,8 @@ function folder(name: string, center: m.Point): { group: m.Mobject; frame: m.Mob
   return { group: m.VGroup(tab, b.group), frame: b.frame };
 }
 
-/** The model call and the speak call of the narrator, as the CLI (packages/aula-narration/src/node.ts)
- * and the page's worker (packages/aula-narration/src/narrator.ts) make them, shortened. */
+/** The model call and the speak call of the narrator, as the CLI (packages/aula-voice/src/node.ts)
+ * and the page's worker (packages/aula-voice/src/narrator.ts) make them, shortened. */
 const SPEAK_CALL = ["const model = await aulaVoiceModel(…);", "speakAulaVoice({ model, … }, words, text);"].join("\n");
 
 export default AulaChapter({

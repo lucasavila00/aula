@@ -1,0 +1,56 @@
+// aula-voice on aula-voice-tts (the CLI's narrator) is reproducible: one sentence, narrated two times by
+// two fresh narrators, gives the same samples and the same word times. The model has no noise
+// input.
+// It gets the weight file as the CLI does: from the asset cache, downloaded there on first use. It
+// runs the model. `pnpm test` runs it with the narration tests.
+
+import os from "node:os";
+
+import { Capabilities } from "@beff/diy";
+import { assetCache } from "aula-voice/node";
+import { expect, test } from "vitest";
+
+import type { LogCapability } from "../src/capabilities.ts";
+import type { FsCapability } from "aula-voice/node";
+import { silentLog, testFs } from "./fixtures/capabilities.ts";
+import { createAulaVoice } from "../src/aula-voice.ts";
+
+const ASSETS = assetCache(process.env, os.homedir());
+const SENTENCE = "A bank lends the deposits of savers to borrowers, plus interest.";
+/** The words of `SENTENCE`, and its text: one sentence. */
+const WORDS = SENTENCE.split(" ");
+const TEXT = { plain: WORDS, sentences: [0], sentencePause: 1 };
+
+const capabilities = Capabilities.create<FsCapability | LogCapability>({
+  fs: testFs,
+  log: silentLog,
+});
+
+test("aula-voice gives the same word times on each run", { timeout: 600_000 }, async () => {
+  const first = await createAulaVoice(capabilities, fetch, ASSETS, "en").speak(WORDS, TEXT);
+  const second = await createAulaVoice(capabilities, fetch, ASSETS, "en").speak(WORDS, TEXT);
+  // The times depend on the model; the words and the equality do not.
+  expect({
+    words: first.words.map((w) => w.text),
+    sameSamples: Buffer.from(second.samples.buffer).equals(Buffer.from(first.samples.buffer)),
+    sameWordTimes: JSON.stringify(second.words) === JSON.stringify(first.words),
+  }).toMatchInlineSnapshot(`
+      {
+        "sameSamples": true,
+        "sameWordTimes": true,
+        "words": [
+          "A",
+          "bank",
+          "lends",
+          "the",
+          "deposits",
+          "of",
+          "savers",
+          "to",
+          "borrowers,",
+          "plus",
+          "interest.",
+        ],
+      }
+    `);
+});

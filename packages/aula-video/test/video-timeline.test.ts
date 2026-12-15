@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaVideo, DEFAULT_VOICE, m, say } from "@beff/aula-core";
+import { AulaChapter, AulaVideo, DEFAULT_VOICE, m, say } from "@beff/aula";
 import {
   chapterNarration,
   narrationScript,
@@ -13,9 +13,9 @@ import {
   type Narration,
   type Pace,
   type Diagnostic,
-} from "@beff/aula-core/text";
+  error,
+} from "aula-engine";
 import { chapterIndexes } from "../src/check.ts";
-import { error } from "@beff/aula-core/run";
 
 import {
   countLine,
@@ -26,7 +26,7 @@ import {
   warningsAsErrors,
 } from "../src/timeline-text.ts";
 import { itemAt, type ChapterTimeline, timelineItem, type VideoTimeline } from "../src/video-timeline.ts";
-import { resolvedVideo } from "@beff/aula-core/test-inputs";
+import { resolvedVideo } from "./test-inputs.ts";
 
 const place = (line: number) => ({ file: "chapter.ts", line, col: 1 });
 

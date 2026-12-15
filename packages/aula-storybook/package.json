@@ -1,7 +1,7 @@
 {
   "name": "aula-storybook",
   "private": true,
-  "description": "The Storybook of the web app's UI (aula-app): frozen states of its parts, such as the loading splash, to look at and debug without the timing of a real load.",
+  "description": "The Storybook of the web app's UI (aula-player): frozen states of its parts, such as the loading splash, to look at and debug without the timing of a real load.",
   "type": "module",
   "scripts": {
     "storybook": "storybook dev --port 6006",
@@ -9,9 +9,9 @@
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
-    "@beff/aula-core": "workspace:*",
-    "@beff/aula-narration": "workspace:*",
-    "@beff/aula-video": "workspace:*"
+    "aula-engine": "workspace:*",
+    "aula-voice": "workspace:*",
+    "aula-site": "workspace:*"
   },
   "devDependencies": {
     "@storybook/react-vite": "^11.0.5",

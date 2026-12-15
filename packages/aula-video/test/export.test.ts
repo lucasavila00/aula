@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
-import type { Narration } from "@beff/aula-core/text";
-import { delayNarration, subtitlesOf } from "@beff/aula-narration";
+import type { Narration } from "aula-engine";
+import { delayNarration, subtitlesOf } from "aula-voice";
 
 import { scriptSubtitles } from "../src/export.ts";
 

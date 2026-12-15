@@ -6,28 +6,25 @@ import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
 
-import { test } from "../test.ts";
-import { expect } from "@playwright/test";
-import type * as cue from "../../aula-narration/src/cue-task.ts";
-import { CUE_TASK } from "../../aula-narration/src/node.ts";
-import { assetUrl, SITE_ASSETS } from "../../aula-narration/src/assets.ts";
-import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
-import { VOICES } from "../../aula-narration/src/voices.ts";
-import { voiceFileName } from "../../aula-app/src/pool/voice-files.ts";
-import { PHONON_WASM } from "../../aula-app/src/pool/phonon-wasm.ts";
-import { taskRef } from "../../aula-video/src/pool.ts";
+import { expect, test } from "@playwright/test";
+import type * as cue from "aula-voice/cue-task";
+import { CUE_TASK } from "aula-voice/node";
+import { assetUrl, SITE_ASSETS, AULA_VOICE_WEIGHTS, VOICES } from "aula-voice";
+import { voiceFileName } from "../../aula-player/src/pool/voice-files.ts";
+import { PHONON_WASM } from "../../aula-player/src/pool/phonon-wasm.ts";
+import { taskRef } from "aula-project";
 import type {
   FreeMemoryCapability,
   LogCapability,
   ThreadCapability,
   TimerCapability,
-} from "../../aula-cli-src/src/capabilities.ts";
-import { nodePool, POOL_WORKER } from "../../aula-cli-src/src/pool-node.ts";
+} from "../../aula-cli/src/capabilities.ts";
+import { nodePool, POOL_WORKER } from "../../aula-cli/src/pool-node.ts";
 import { serveHarness } from "../pool-harness/serve.ts";
 
 // The browser transport of the worker pool (#939), in each browser, on the origin of `aula web`
 // (the node group: the server has aula-voice's weight file). The harness (pool-harness/) puts the
-// transport of aula-app in a page; the cue test runs the player's own worker of the pool.
+// transport of aula-player in a page; the cue test runs the player's own worker of the pool.
 
 declare global {
   interface Window {
@@ -66,7 +63,7 @@ interface Hashed {
 
 /** The worker of the pool of the app that `aula web` serves: the entry chunk in its build's folder. */
 function appWorker(): string {
-  const dist = fileURLToPath(new URL("../../aula-cli-src/web/site/", import.meta.url));
+  const dist = fileURLToPath(new URL("../../@beff/aula-cli/web/site/", import.meta.url));
   const html = readFileSync(join(dist, "index.html"), "utf8");
   const id = /src="\.?\/?assets\/([\da-f]{8})\/index\.js"/.exec(html)?.[1];
   if (id == null) throw new Error("index.html has no entry script in assets/<id>/");

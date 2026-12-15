@@ -3,7 +3,7 @@
 // (`aula check`, `aula preview` and `aula export` draw there), and from the bundle of `aula web`
 // as the web app loads it (the prebuilt bundle, and the files that the server reads). The scenes
 // are the same bytes, and their picture is the kit's file. The still of the title card has the logo. The site and the
-// web player are in packages/aula-cli-src/test/site.test.ts and packages/web-tests.
+// web player are in packages/aula-cli/test/site.test.ts and packages/web-tests.
 
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -15,18 +15,16 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { m, recommendedVoice, renderChapter, resolveVideos } from "../../aula-core/src/index.ts";
-import { sceneInfo } from "../../aula-core/src/sampler.ts";
-import { estimateNarration, narrationScript } from "../../aula-core/src/text.ts";
-import { bundleWorkspace, INDEX } from "../../aula-bundle/src/index.ts";
-import { plainFrames } from "../../aula-app/src/crash.ts";
+import { m, recommendedVoice, renderChapter, resolveVideos } from "@beff/aula";
+import { sceneInfo, estimateNarration, narrationScript } from "aula-engine";
+import { bundleWorkspace, INDEX, loadBuiltVideos, workspaceHost } from "aula-project";
+import { plainFrames } from "../../aula-player/src/crash.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
-import { loadBuiltVideos, workspaceHost } from "../../aula-video/src/workspace.ts";
-import { createNodeBundler, nodeTree } from "../../aula-cli-src/src/bundler.ts";
-import type { FsCapability } from "../../aula-video/src/node.ts";
-import { render } from "../../aula-cli-src/src/generated/aula-render.js";
-import { host, loadIndex } from "../../aula-cli-src/src/video.ts";
-import { inputsOf } from "../../aula-video/src/node.ts";
+import { createNodeBundler, nodeTree } from "../../aula-cli/src/bundler.ts";
+import type { FsCapability } from "aula-voice/node";
+import { render } from "../../aula-cli/src/generated/aula-render.js";
+import { host, loadIndex } from "../../aula-cli/src/video.ts";
+import { inputsOf } from "aula-project/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
 const FIXTURES = "fixtures/kit-logo";

@@ -1,11 +1,11 @@
 // One frozen state of the loading splash: the markup that the build writes into the page
 // (`splashMarkup`), painted by the code that paints it in the page (`paintSplash`, `endSplash`),
 // with no load, no timer and no network.
-import MARK from "@beff/aula-core/mark.svg?raw";
-import { uiStrings } from "@beff/aula-video";
+import MARK from "aula-engine/mark.svg?raw";
+import { uiStrings } from "aula-site";
 
-import { splashMarkup } from "../../../aula-app/src/splash/markup.ts";
-import { endSplash, paintSplash } from "../../../aula-app/src/splash/splash.ts";
+import { splashMarkup } from "../../../aula-player/src/splash/markup.ts";
+import { endSplash, paintSplash } from "../../../aula-player/src/splash/splash.ts";
 import { SPLASH_STATES, type SplashStateName } from "./states.ts";
 
 export interface SplashFrameProps {

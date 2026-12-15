@@ -1,4 +1,4 @@
-//! The weight file (format "AVW1", written by aula-narration's avw.ts):
+//! The weight file (format "AVW1", written by aula-voice's avw.ts):
 //!
 //! ```text
 //! "AVW1"  u32 header length (little endian)  JSON header  zero bytes to a multiple of 16

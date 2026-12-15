@@ -1,27 +1,21 @@
 {
-  "name": "@beff/aula-video",
+  "name": "aula-video",
   "private": true,
-  "description": "The video operations of aula, shared by the aula command and the web app: check, the timeline, the script, the plan of preview, chapter names, diagnostics, the videos of a root and the video build of the web app. Each takes its effects as arguments and returns data. `./node` has the parts that need Node: the host, the load of a video and the source lines.",
+  "description": "The operations on one video, shared by the aula command and the web app: the timeline, check, notes, diagnostics, preview, export, stills and frames. Each takes its effects as arguments and returns data.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./node": "./src/node.ts",
-    "./pool": "./src/pool.ts"
+    ".": "./src/index.ts"
   },
   "scripts": {
-    "prepare": "beff -p beff.json",
-    "build:parsers": "beff -p beff.json",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
-    "@beff/aula-bundle": "workspace:*",
-    "@beff/aula-core": "workspace:*",
-    "@beff/aula-narration": "workspace:*",
-    "@beff/client": "^1.0.1",
+    "@beff/aula": "workspace:*",
+    "aula-engine": "workspace:*",
+    "aula-voice": "workspace:*",
+    "aula-music": "workspace:*",
     "@beff/diy": "^0.0.36",
     "@jridgewell/trace-mapping": "^0.3.31"
   },
-  "devDependencies": {
-    "yaml": "2.9.1"
-  }
+  "devDependencies": {}
 }

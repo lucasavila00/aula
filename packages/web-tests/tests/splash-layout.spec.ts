@@ -1,14 +1,13 @@
-import { test } from "../test.ts";
 import { readFileSync } from "node:fs";
 
-import { expect } from "@playwright/test";
-import { SPLASH_STYLE, splashMarkup } from "../../aula-app/src/splash/markup.ts";
-import { megabytes } from "../../aula-core/src/media.ts";
-import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
-import { fill, uiStrings } from "../../aula-video/src/index.ts";
+import { expect, test } from "@playwright/test";
+import { SPLASH_STYLE, splashMarkup } from "../../aula-player/src/splash/markup.ts";
+import { megabytes } from "aula-engine";
+import { AULA_VOICE_WEIGHTS } from "aula-voice";
+import { fill, uiStrings } from "aula-site";
 
 /** The source of aula's mark, which the splash shows before its name (#1532). */
-const MARK = readFileSync(new URL("../../aula-core/src/mark.svg", import.meta.url), "utf8");
+const MARK = readFileSync(new URL("../../aula-engine/src/mark.svg", import.meta.url), "utf8");
 
 // The rows of the loading splash in each language (#1527): the label column is as wide as the
 // longest label of the language, every detail starts at the same x, and no label or detail is cut,

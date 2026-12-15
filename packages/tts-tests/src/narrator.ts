@@ -1,7 +1,7 @@
 // The narrator engine of the aula component (crates/aula-voice-tts, the `tts` export of aula-engine), for
 // the tests and the scripts: a load from bytes, the options of one call with their defaults, and
 // the error message of a failed call. The engine must be loaded first (`loadEngine()`).
-import { tts } from "@beff/aula-core/run";
+import { tts } from "aula-engine";
 
 /** A loaded model. */
 export type Model = ReturnType<typeof tts.TtsModel.load>;

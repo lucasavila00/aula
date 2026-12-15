@@ -1,10 +1,10 @@
 // Stable codes of the method's paragraph findings (#640 item 4).
 import { expect, test } from "vitest";
-import { checkChapter, AulaChapter, AulaVideo, m, say, show } from "@beff/aula-core";
-import { v8Frames } from "@beff/aula-core/run";
+import { checkChapter, AulaChapter, AulaVideo, m, say, show } from "@beff/aula";
+import { v8Frames } from "aula-engine";
 
 import { paragraph, rules } from "../src/index.ts";
-import { resolvedVideo } from "@beff/aula-core/test-inputs";
+import { resolvedVideo } from "./test-inputs.ts";
 
 const theme: m.ThemePart = {
   ruleSet: rules,

@@ -1,0 +1,307 @@
+import { expect, test } from "vitest";
+
+import type { WorkspaceBundle } from "aula-project";
+import type { SiteBundleJson, Video } from "aula-site";
+
+import { siteFiles, StaleBundleError } from "../src/site-bundle.ts";
+
+const BUNDLE: WorkspaceBundle = {
+  name: "videos",
+  code: "export default [];\n",
+  map: '{"version":3,"sources":[],"mappings":""}',
+};
+
+/** The bundle's URL from the site root: `bundle-<build id>.json`, named from the entry chunk. */
+const BUNDLE_URL = "bundle-0123abcd.json";
+
+const VIDEOS: Video[] = [
+  { id: "a", title: "A", sections: [], views: ["video"] },
+  { id: "b", title: "B", sections: [{ id: "s", title: "S" }], views: ["video"] },
+];
+
+const RIGHT: SiteBundleJson = {
+  _tag: "Right",
+  right: { ...BUNDLE, title: "Videos", videos: VIDEOS, media: ["01-a/clips/demo.mp4", "02-s/03-b/my photo.png"] },
+};
+
+/** A site that serves `bundle` and two media files, by URL: the files, the URLs asked, and a
+ * function that sends the event of `changes`. */
+function site(bundle: SiteBundleJson | string) {
+  const text = new TextEncoder();
+  const served: Record<string, string> = {
+    [BUNDLE_URL]: typeof bundle === "string" ? bundle : JSON.stringify(bundle),
+    "media/01-a/clips/demo.mp4": "mp4-bytes",
+    "media/02-s/03-b/my%20photo.png": "png-bytes",
+  };
+  const asked: string[] = [];
+  const listeners: (() => void)[] = [];
+  const files = siteFiles(
+    (url) => {
+      asked.push(url);
+      const body = served[url];
+      return body == null ? Promise.reject(new Error(`404 ${url}`)) : Promise.resolve(text.encode(body));
+    },
+    (url, message) => {
+      expect(url).toBe("changes");
+      listeners.push(message);
+    },
+    BUNDLE_URL,
+  );
+  const change = (): void => {
+    for (const listener of listeners) listener();
+  };
+  return { files, asked, served, change };
+}
+
+const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
+
+test("the bundle and the media come from the site bundle and media/", async () => {
+  const { files, asked } = site(RIGHT);
+  expect(await files.bundle()).toEqual({ _tag: "Right", right: BUNDLE });
+  expect(await files.bytes("01-a/clips/demo.mp4")).toEqual(bytes("mp4-bytes"));
+  expect(await files.bytes("02-s/03-b/my photo.png")).toEqual(bytes("png-bytes"));
+  expect(asked).toEqual([BUNDLE_URL, "media/01-a/clips/demo.mp4", "media/02-s/03-b/my%20photo.png"]);
+});
+
+test("repeated and concurrent reads download each file one time", async () => {
+  const { files, asked } = site(RIGHT);
+  const [b1, b2, m1, m2] = await Promise.all([
+    files.bundle(),
+    files.bundle(),
+    files.bytes("01-a/clips/demo.mp4"),
+    files.bytes("01-a/clips/demo.mp4"),
+  ]);
+  expect(b1).toEqual({ _tag: "Right", right: BUNDLE });
+  expect(b2).toEqual(b1);
+  expect(m1).toEqual(m2);
+  expect(asked).toEqual([BUNDLE_URL, "media/01-a/clips/demo.mp4"]);
+});
+
+test("a path that is not in the media list is null, with no request", async () => {
+  const { files, asked } = site(RIGHT);
+  expect(await files.bytes("01-a/missing.mp4")).toBeNull();
+  expect(asked).toEqual([BUNDLE_URL]);
+});
+
+test("the listing is the site's title and videos, with no media request", async () => {
+  const { files, asked } = site(RIGHT);
+  expect(await files.listing()).toEqual({ title: "Videos", videos: VIDEOS });
+  expect(asked).toEqual([BUNDLE_URL]);
+});
+
+test("diagnostics: the bundle is the Left, with no listing and no media", async () => {
+  const left: SiteBundleJson = { _tag: "Left", left: [{ severity: "error", message: "bad", stack: [], related: [] }] };
+  const { files } = site(left);
+  expect(await files.bundle()).toEqual(left);
+  expect(await files.listing()).toBeNull();
+  expect(await files.bytes("01-a/clips/demo.mp4")).toBeNull();
+});
+
+test("after a change event, the files download again", async () => {
+  const { files, asked, served, change } = site(RIGHT);
+  let changes = 0;
+  files.watch(() => {
+    changes += 1;
+  });
+  expect(await files.bytes("01-a/clips/demo.mp4")).toEqual(bytes("mp4-bytes"));
+  served["media/01-a/clips/demo.mp4"] = "new-bytes";
+  change();
+  expect(changes).toBe(1);
+  expect(await files.bytes("01-a/clips/demo.mp4")).toEqual(bytes("new-bytes"));
+  expect(asked).toEqual([BUNDLE_URL, "media/01-a/clips/demo.mp4", BUNDLE_URL, "media/01-a/clips/demo.mp4"]);
+});
+
+// An old bundle (#1314): a row of its list has no `views`, the field a newer build reads. The
+// loader rejects it as stale — never as the TypeError that reading it gave (`n.views is undefined`).
+test("an old bundle with no views is stale, for the bundle, the listing and the media", async () => {
+  const old = JSON.stringify({
+    _tag: "Right",
+    right: {
+      ...BUNDLE,
+      title: "Videos",
+      videos: [{ id: "a", title: "A", sections: [] }],
+      media: ["01-a/clips/demo.mp4"],
+    },
+  });
+  const { files } = site(old);
+  await expect(files.listing()).rejects.toBeInstanceOf(StaleBundleError);
+  await expect(files.bundle()).rejects.toBeInstanceOf(StaleBundleError);
+  await expect(files.bytes("01-a/clips/demo.mp4")).rejects.toBeInstanceOf(StaleBundleError);
+});
+
+test("a bundle that is not JSON, or not the shape of a site bundle, is stale", async () => {
+  for (const body of ["not json", '{"_tag":"Right"}', '{"_tag":"Right","right":{"name":"x"}}', "[]"]) {
+    const files = siteFiles(
+      () => Promise.resolve(bytes(body)),
+      () => undefined,
+      BUNDLE_URL,
+    );
+    await expect(files.listing()).rejects.toBeInstanceOf(StaleBundleError);
+  }
+});
+
+test("a bundle whose views name no view of this build is stale", async () => {
+  const future = JSON.stringify({
+    _tag: "Right",
+    right: {
+      ...BUNDLE,
+      title: "Videos",
+      videos: [{ id: "a", title: "A", sections: [], views: ["hologram"] }],
+      media: [],
+    },
+  });
+  const { files } = site(future);
+  await expect(files.listing()).rejects.toBeInstanceOf(StaleBundleError);
+});
+
+// The decode is one Beff parser (`Parsers.KeptSiteBundleJson`): a parse failure throws
+// `StaleBundleError` (the reload behavior), with the parser's failures as its place.
+test("a malformed bundle is stale, naming the parser's failure path", async () => {
+  const bodies = [
+    // No `views`: the field a newer build reads (was `videos[0]`).
+    [
+      JSON.stringify({
+        _tag: "Right",
+        right: { ...BUNDLE, title: "Videos", videos: [{ id: "a", title: "A", sections: [] }], media: [] },
+      }),
+      "(right.videos[0].views) expected array, received: undefined",
+    ],
+    // A view this build does not have (was `videos[0]`).
+    [
+      JSON.stringify({
+        _tag: "Right",
+        right: {
+          ...BUNDLE,
+          title: "Videos",
+          videos: [{ id: "a", title: "A", sections: [], views: ["hologram"] }],
+          media: [],
+        },
+      }),
+      '(right.videos[0].views[0]) expected one of "article", "slides", "video"..., received: "hologram"',
+    ],
+    // `media` is not a list of strings (was `right.media`).
+    [
+      JSON.stringify({
+        _tag: "Right",
+        right: { ...BUNDLE, title: "Videos", videos: [], media: [3] },
+      }),
+      "(right.media[0]) expected string, received: 3",
+    ],
+    // A section without its title (was `videos[0]`).
+    [
+      JSON.stringify({
+        _tag: "Right",
+        right: {
+          ...BUNDLE,
+          title: "Videos",
+          videos: [{ id: "a", title: "A", sections: [{ id: "s" }], views: ["video"] }],
+          media: [],
+        },
+      }),
+      "(right.videos[0].sections[0].title) expected string, received: undefined",
+    ],
+    // `includeDrafts` is not a boolean (was `right.includeDrafts`).
+    [
+      JSON.stringify({
+        _tag: "Right",
+        right: { ...BUNDLE, includeDrafts: "yes", title: "Videos", videos: [], media: [] },
+      }),
+      '(right.includeDrafts) Failed to decode one of (expected nullish value | expected boolean), received: "yes"',
+    ],
+    // A `Left` whose diagnostic has no stack list (was `left`).
+    [
+      JSON.stringify({ _tag: "Left", left: [{ severity: "error", message: "bad", stack: {}, related: [] }] }),
+      "(left[0].stack) expected array, received: Object",
+    ],
+    // No `_tag` discriminator (was `_tag`).
+    ['{"right":{}}', 'expected discriminator key "_tag", received: Object'],
+  ] as const;
+  for (const [body, place] of bodies) {
+    const files = siteFiles(
+      () => Promise.resolve(bytes(body)),
+      () => undefined,
+      BUNDLE_URL,
+    );
+    await expect(files.listing()).rejects.toThrow(new StaleBundleError(place));
+  }
+});
+
+test("`includeDrafts` absent stays absent, and present passes through the bundle", async () => {
+  const absent = site(RIGHT);
+  expect(await absent.files.bundle()).toEqual({ _tag: "Right", right: BUNDLE });
+
+  const present = site(JSON.stringify({ _tag: "Right", right: { ...RIGHT.right, includeDrafts: true } }));
+  expect(await present.files.bundle()).toEqual({ _tag: "Right", right: { ...BUNDLE, includeDrafts: true } });
+});
+
+// #1466: `null` and absent are the same absent value in the bundle JSON: `includeDrafts`
+// given as `null` parses like an omitted one, and a diagnostic whose optional fields are
+// `null` passes like one that omits them (no stale-bundle reload for either).
+test("`includeDrafts` as null is absent, and null diagnostic fields parse like absent ones", async () => {
+  const withNull = site(JSON.stringify({ _tag: "Right", right: { ...RIGHT.right, includeDrafts: null } }));
+  expect(await withNull.files.bundle()).toEqual({ _tag: "Right", right: { ...BUNDLE, includeDrafts: null } });
+  expect(await withNull.files.listing()).toEqual({ title: "Videos", videos: VIDEOS });
+
+  const left = site(
+    JSON.stringify({
+      _tag: "Left",
+      left: [
+        {
+          severity: "error",
+          code: null,
+          message: "bad",
+          location: null,
+          source: null,
+          stack: [],
+          hint: null,
+          related: [],
+        },
+      ],
+    }),
+  );
+  const bundle = await left.files.bundle();
+  expect(bundle._tag).toBe("Left");
+  // The null spellings of absent fields read absent after the decode, like omitted ones.
+  const diagnostic = bundle._tag === "Left" ? bundle.left[0] : undefined;
+  expect(diagnostic?.location ?? "absent").toBe("absent");
+  expect(diagnostic?.hint ?? "absent").toBe("absent");
+  expect(diagnostic?.code ?? "absent").toBe("absent");
+  expect(await left.files.listing()).toBeNull();
+});
+
+test("a Left with full diagnostics passes; fields the parser does not know are dropped", async () => {
+  const left = {
+    _tag: "Left",
+    left: [
+      {
+        severity: "warning",
+        code: "some-code",
+        message: "bad",
+        location: { file: "index.ts", line: 1, col: 2 },
+        source: "index.ts",
+        stack: [{ function: "f", location: { file: "index.ts", line: 1, col: 1 } }],
+        hint: "fix it",
+        related: [{ label: "here", location: { file: "index.ts", line: 3, col: 4 } }],
+        extra: "dropped",
+      },
+    ],
+  };
+  const { files } = site(JSON.stringify(left));
+  const expected = {
+    _tag: "Left",
+    left: [
+      {
+        severity: "warning",
+        code: "some-code",
+        message: "bad",
+        location: { file: "index.ts", line: 1, col: 2 },
+        source: "index.ts",
+        stack: [{ function: "f", location: { file: "index.ts", line: 1, col: 1 } }],
+        hint: "fix it",
+        related: [{ label: "here", location: { file: "index.ts", line: 3, col: 4 } }],
+      },
+    ],
+  };
+  expect(await files.bundle()).toEqual(expected);
+  expect(await files.listing()).toBeNull();
+});

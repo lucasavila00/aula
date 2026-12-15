@@ -12,10 +12,10 @@ import * as esbuild from "esbuild-wasm";
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
 /** The engine's files: the core wasm files and the G2P data. */
-const GENERATED = here("../../aula-core/src/generated/");
+const GENERATED = here("../../aula-engine/src/generated/");
 
 /** The package of Phonon's runtime: `phonon/<path>` of the harness is the file at `<path>`. */
-const PHONON = here("../../aula-app/node_modules/phonon-tts/");
+const PHONON = here("../../aula-player/node_modules/phonon-tts/");
 
 /** The bundles of the harness, by their name. */
 async function bundles(): Promise<Map<string, string>> {

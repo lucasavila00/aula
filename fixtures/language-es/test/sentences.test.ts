@@ -2,8 +2,8 @@
 // with the first word of its sentence, and each sentence that one opens starts a new sentence of
 // the cue. The script of this example has both.
 import { expect, test } from "vitest";
-import { readChapter, recommendedVoice, resolveVideo } from "@beff/aula-core";
-import { narrationScript } from "@beff/aula-core/text";
+import { readChapter, recommendedVoice, resolveVideo } from "@beff/aula";
+import { narrationScript } from "aula-engine";
 
 import video from "../index.ts";
 import theme from "../theme.ts";

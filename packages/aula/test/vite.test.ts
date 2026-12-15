@@ -1,16 +1,15 @@
-// The Vite plugin of a kit's Vitest (`@beff/aula/vite`, #1127): this repository's
+// The Vite plugin of a kit's Vitest (`@beff/aula/node`, #1127): this repository's
 // vitest.config.ts gives `aulaFiles()`, as a kit's config does, so the import below goes through it.
 import { readFileSync, statSync } from "node:fs";
 
-import { checkChapter } from "@beff/aula-core";
-import { isAsset } from "@beff/aula-core/asset";
-import { type Host, v8Frames } from "@beff/aula-core/run";
+import { checkChapter } from "../src/chapter-run.ts";
+import { isAsset, type Host, v8Frames } from "aula-engine";
 import { expect, test } from "vitest";
 
 import photo from "./fixtures/photo.png";
 import { AulaChapter, AulaVideo, m, paragraph, say, show } from "../src/index.ts";
-import { aulaFiles } from "../src/vite.ts";
-import { resolvedVideo } from "@beff/aula-core/test-inputs";
+import { aulaFiles } from "../src/node.ts";
+import { resolvedVideo } from "./test-inputs.ts";
 
 /** The host of a test: the file of an asset is its absolute path on the disk. */
 const disk: Host = {

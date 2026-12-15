@@ -41,6 +41,6 @@
     "@beff/aula": "workspace:*"
   },
   "devDependencies": {
-    "@beff/aula-core": "workspace:*"
+    "aula-engine": "workspace:*"
   }
 }

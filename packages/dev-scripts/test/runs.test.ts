@@ -3,12 +3,12 @@
 // of a run that ended is an error, not a picture of freed memory.
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaVideo, m, paragraph, readChapter, say, show } from "@beff/aula-core";
-import type { SayTimelineItem } from "@beff/aula-core";
-import { engineMemoryBytes } from "@beff/aula-core/run";
+import { AulaChapter, AulaVideo, m, paragraph, readChapter, say, show } from "@beff/aula";
+import type { SayTimelineItem } from "@beff/aula";
+import { engineMemoryBytes } from "aula-engine";
 
 import { caseNamed, draw, host } from "../stress-cases.ts";
-import { resolvedVideo } from "@beff/aula-core/test-inputs";
+import { resolvedVideo } from "./test-inputs.ts";
 
 test("the engine memory after 20 chapters is that after 2", { timeout: 120_000 }, () => {
   const c = caseNamed("many-chapters");

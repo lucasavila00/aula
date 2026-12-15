@@ -5,11 +5,11 @@
 // the catalogue (locale en-us or en-gb; no character voices), on Phonon 31M (Apache-2.0), and the
 // Brazilian Portuguese voices (locale pt-br), on Phonon 40M pt (CC BY-NC 4.0, #1438), and the
 // Spanish voices (locales es-mx and es-es), on Phonon 40M es (CC BY-NC 4.0, #1440). It writes:
-// - packages/aula-core/src/narrators.ts: `NARRATORS`, the facts of each voice by its id (#1040):
+// - packages/aula-engine/src/narrators.ts: `NARRATORS`, the facts of each voice by its id (#1040):
 //   `aula/aula`, then the Phonon voices, `phonon/<name in lower case, with no accent>`, with their
 //   provider, their language (the locale of the catalogue), their name, their gender, their
 //   description and the license of their model;
-// - packages/aula-narration/src/phonon-files.ts: the pinned files of the model and of each voice.
+// - packages/aula-voice/src/phonon-files.ts: the pinned files of the model and of each voice.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -122,7 +122,7 @@ const narrator = (key: string, info: Record<string, string>): string =>
     .map(([field, value]) => `${field}: ${JSON.stringify(value)}`)
     .join(", ")} },`;
 writeFileSync(
-  `${ROOT}/packages/aula-core/src/narrators.ts`,
+  `${ROOT}/packages/aula-engine/src/narrators.ts`,
   `${header}
 import type { NarratorInfo } from "./voices.ts";
 
@@ -160,7 +160,7 @@ export type Narrator = keyof typeof NARRATORS;
 `,
 );
 writeFileSync(
-  `${ROOT}/packages/aula-narration/src/phonon-files.ts`,
+  `${ROOT}/packages/aula-voice/src/phonon-files.ts`,
   `${header}
 import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
 import type { PinnedFile, VoiceEntry } from "./voices.ts";

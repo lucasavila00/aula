@@ -1,7 +1,7 @@
 // The narrator's weight file from the pinned release of aula-voice, against ONNX Runtime Web on the
 // release's ONNX export of the same float32 weights (`model.onnx`). aula
 // makes the weight file from the raw model of the release (`model.safetensors` and
-// `config.json`: `studentWeightFile` of @beff/aula-narration's avw.ts). This test checks that:
+// `config.json`: `studentWeightFile` of aula-voice's avw.ts). This test checks that:
 // - the conversion gives the same bytes two times, and the pinned SHA-256;
 // - both builds give the durations of ONNX Runtime Web, and audio within the SNR limits below.
 //
@@ -28,8 +28,8 @@
 //
 // The inputs are the token batches of real cues (misaki and Kokoro's token table, at most 250
 // tokens a call, as the narrator calls the model).
-// It reads the release files (about 70 MB) from the models folder and never downloads:
-// packages/dev-scripts/fetch-assets.ts puts them there, and `pnpm test` runs it first.
+// It gets the release files (about 70 MB) with the product's download (`pinnedFiles`): from the
+// asset cache, downloaded there on first use (#1530).
 
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -48,7 +48,6 @@ import {
   AULA_VOICE_WEIGHTS_ES,
   AULA_VOICE_WEIGHTS_PT,
   AULA_VOICE_RELEASE,
-  aulaVoiceUrl,
   batchesOf,
   britishPhonemizer,
   KOKORO_VOCAB,
@@ -58,19 +57,14 @@ import {
   spanishPhonemizer,
   studentWeightFile,
   tokenize,
-} from "@beff/aula-narration";
-import { aulaVoiceWeightFile, cachedAsset, type FsCapability } from "@beff/aula-narration/node";
+} from "aula-voice";
+import { aulaVoiceWeightFile, type FsCapability, pinnedFiles } from "aula-voice/node";
 import * as ort from "onnxruntime-web";
 import { expect, test } from "vitest";
 
 import { difference, sha256 } from "../src/fixtures.ts";
-import {
-  AULA_VOICE_ONNX,
-  AULA_VOICE_ONNX_ES,
-  AULA_VOICE_ONNX_PT,
-  ASSETS,
-  noDownload,
-} from "../../dev-scripts/assets.ts";
+import { TEST_DOWNLOAD } from "../../dev-scripts/assets.ts";
+import { AULA_VOICE_ONNX, AULA_VOICE_ONNX_ES, AULA_VOICE_ONNX_PT, releaseFile } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
 
 /** Real cues: a heading, and paragraphs with numbers and a question; the last one is
@@ -85,13 +79,13 @@ const CUES: string[] = [
 /** One cue in Brazilian Portuguese (#1429): the full pass of cues, the long cue over one model
  * call and the cold-cache race is English below. What differs in pt-BR is the model and its ONNX
  * export, and one cue in each build (parity and optimized) proves those; the forms of its rules
- * (numbers, amounts, file names) are pinned as tokens in `portuguese.test.ts` of aula-narration,
+ * (numbers, amounts, file names) are pinned as tokens in `portuguese.test.ts` of aula-voice,
  * with no model run. */
 const CUES_PT: string[] = ["Um pedido, três camadas."];
 
 /** One cue in Latin American Spanish (#1418, with `¿` and `¡`), for the same reason as the
  * pt-BR cue above; the forms of its rules are pinned as tokens in `spanish.test.ts` of
- * aula-narration, with no model run. */
+ * aula-voice, with no model run. */
 const CUES_ES: string[] = ["¿Por qué espera la jugada? ¡Empieza en la primera palabra de su frase, y no antes!"];
 
 /** The samples of one frame of the model (its hop). */
@@ -129,16 +123,11 @@ const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync
 
 const hex = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
-/** A file of the release, kept in the asset cache (fetch-assets.ts). */
-const raw = async (file: ModelFile): Promise<Uint8Array> =>
-  new Uint8Array(await fs.readFile(cachedAsset(ASSETS, file)));
-
-/** The release's ONNX export, kept in the asset cache. */
-async function onnx(file: ModelFile, release?: string | null | undefined): Promise<Uint8Array> {
-  const at = cachedAsset(ASSETS, file);
-  if (!existsSync(at)) await noDownload(aulaVoiceUrl(file, release ?? AULA_VOICE_RELEASE));
-  const bytes = await raw(file);
-  expect(hex(bytes)).toBe(file.sha256);
+/** `file` of the release `release`, from the asset cache (`pinnedFiles`: downloaded on first
+ * use and checked by its SHA-256). */
+async function releaseBytes(file: ModelFile, release: string): Promise<Uint8Array> {
+  const [bytes] = await pinnedFiles(capabilities, TEST_DOWNLOAD, [releaseFile(file, release)]);
+  if (!bytes) throw new Error(`no bytes for ${file.path} of ${release}`);
   return bytes;
 }
 
@@ -155,7 +144,7 @@ test(
         cues: CUES,
         phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys()), {}),
         onnxFile: AULA_VOICE_ONNX,
-        release: undefined,
+        release: AULA_VOICE_RELEASE,
         full: true,
       },
       {
@@ -182,17 +171,10 @@ test(
       },
     ];
     for (const kase of cases) {
-      const optionsOf = {
-        fetch: noDownload,
-        sleep: () => Promise.resolve(),
-        cache: ASSETS,
-        downloadTried: () => undefined,
-        downloading: () => undefined,
-      };
-      const avw = await aulaVoiceWeightFile(capabilities, optionsOf, kase.language);
+      const avw = await aulaVoiceWeightFile(capabilities, TEST_DOWNLOAD, kase.language);
       // The conversion is deterministic: the raw files of the release give the hosted file's bytes.
-      const rawModel = await raw(kase.files.model);
-      const rawConfig = await raw(kase.files.config);
+      const rawModel = await releaseBytes(kase.files.model, kase.release);
+      const rawConfig = await releaseBytes(kase.files.config, kase.release);
       const again = studentWeightFile(rawModel, rawConfig);
       expect(hex(again)).toBe(kase.weights.sha256);
       expect(hex(avw)).toBe(kase.weights.sha256);
@@ -215,9 +197,7 @@ test(
                 capabilities,
                 {
                   fetch: localFetch,
-                  sleep: () => Promise.resolve(),
                   cache: cold,
-                  downloadTried: () => undefined,
                   downloading: () => undefined,
                 },
                 kase.language,
@@ -241,7 +221,7 @@ test(
 
       ort.env.wasm.numThreads = 1;
       const model = load(avw);
-      const reference = await onnx(kase.onnxFile, kase.release);
+      const reference = await releaseBytes(kase.onnxFile, kase.release);
       const results = [];
       for (const parity of [true, false]) {
         model.setParity(parity);

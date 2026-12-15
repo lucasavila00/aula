@@ -1,9 +1,8 @@
-// `pnpm test`: the release files that the tests read (fetch-assets.ts: it downloads only the
-// missing ones), the Rust tests, then Vitest, with one summary. Vitest runs its three projects in
+// `pnpm test`: the Rust tests, then Vitest, with one summary. Vitest runs its three projects in
 // one run: "node", "dom" and "narration" (reproducibility, the series check on the pool, the same
 // word times of aula-voice in the CLI and in the browser, the clock of each cue is the clock of
-// its speech, and the rate of the estimate). The tests never download: fetch-assets.ts runs
-// before Vitest.
+// its speech, and the rate of the estimate). The tests get the model and music files as a
+// user's install does: the product's download puts a missing file in the asset cache (#1530).
 // Agents run this same command. Every suite runs, also after a failure.
 // `pnpm test <suite> [args]` runs one suite (rust or vitest), with the args added to its command:
 // CI runs each suite in its own job. `pnpm test vitest --project narration` runs only the
@@ -11,7 +10,7 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { cargoEnv } from "../aula-core/scripts/cargo-env.ts";
+import { cargoEnv } from "../aula-engine/scripts/cargo-env.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 // `cargo test --workspace` runs every crate's parallel suite and aula-bench's serial
@@ -37,19 +36,9 @@ if (suites.length === 0) {
   throw new Error(`pnpm test: no suite "${String(only)}"; the suites are ${all.map((s) => s.id).join(", ")}`);
 }
 
-// The Vitest suites read release files: fetch-assets.ts puts them in the models folder first.
-const files = {
-  id: "files",
-  name: "Release files",
-  command: "node",
-  args: ["packages/dev-scripts/fetch-assets.ts"],
-  cwd: root,
-};
-const steps = suites.some((suite) => suite.id !== "rust") ? [files, ...suites] : suites;
-
 const results: string[] = [];
 let failed = false;
-for (const suite of steps) {
+for (const suite of suites) {
   console.log(`\n== ${suite.name}: ${suite.command} ${suite.args.join(" ")}`);
   const start = performance.now();
   const env = suite.command === "cargo" ? { ...process.env, ...cargoEnv(root, process.env) } : process.env;

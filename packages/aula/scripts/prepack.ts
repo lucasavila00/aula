@@ -1,4 +1,4 @@
-// Before `pnpm pack` / publish: replace package.json with the publish view (no @beff/aula-core).
+// Before `pnpm pack` / publish: replace package.json with the publish view (no aula-engine).
 import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

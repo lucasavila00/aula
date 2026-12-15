@@ -1,12 +1,11 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
 
-import { test } from "../test.ts";
-import { expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { FIXTURES_SITE } from "../sites.ts";
 
 // What the player's sound processor renders in each browser (#1109, #1110): the built module of
-// the player's audio worklet (aula-app's player-worklet.ts) in an audio context, with the gain
+// the player's audio worklet (aula-player's player-worklet.ts) in an audio context, with the gain
 // node of the page. A recorder node takes the output of the gain on the audio thread, so each
 // sample is there; nothing is connected to the destination, so no sound goes to a device. The
 // player opens its context at the browser's default rate (webaudio.ts), and the build mixes the

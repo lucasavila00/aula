@@ -1,7 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { test } from "../test.ts";
-import { expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { fastNarrators } from "../fast-narrator.ts";
 import { BASE_PATH } from "../sites.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
@@ -11,7 +10,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // URL and the title of the video in the page, back and forward move between the list and the
 // videos, and the view switch of a video opens its article and back — deep-links.spec.ts checks
 // those moves (it also runs on this base group), with no load of the page. The rules of the URL
-// and the title are in aula-app's workspace.test.ts: the tests here check them with the real
+// and the title are in aula-player's workspace.test.ts: the tests here check them with the real
 // history and base path. A fake narrator speaks silence at once (fast-narrator.ts).
 
 const SPEAK_MS = 50;

@@ -8,41 +8,35 @@
 // for the first word of a later sentence (#1084) comes before the margin of that sentence, so the
 // silence never splits a soft onset from its word.
 //
-// It reads the models from the models folder and never downloads (fetch-assets.ts puts them
-// there). It runs the models. `pnpm test` runs it with the narration tests.
+// It gets the models as the CLI does (assets.ts: the asset cache, downloaded on first use). It
+// runs the models. `pnpm test` runs it with the narration tests.
 
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
-import { initG2p } from "@beff/aula-core/run";
-import { LEAD_MARGIN, TRAIL_MARGIN } from "@beff/aula-core/text";
+import { initG2p, LEAD_MARGIN, TRAIL_MARGIN } from "aula-engine";
 import { expect, test } from "vitest";
 
 import {
   type AulaVoiceModel,
   joinChapter,
-  type ScriptCue,
   speakAulaVoice,
   VOICES,
   withWaits,
-} from "../../aula-narration/src/index.ts";
-import { phonemize } from "../../aula-narration/src/narrator.ts";
-import { aulaVoiceModel } from "../../aula-narration/src/aula-voice-tts.ts";
-import { type FsCapability, narratorParts, narrators } from "../../aula-narration/src/node.ts";
-import { soundSpan } from "../../aula-narration/src/pace.ts";
-import { phononLanguage, phononModel } from "../../aula-narration/src/phonon.ts";
-import { ASSETS, noDownload, PHONON_TEST_VOICE } from "../assets.ts";
+  phonemize,
+  aulaVoiceModel,
+  soundSpan,
+  phononLanguage,
+  phononModel,
+} from "aula-voice";
+import type { ScriptCue } from "aula-engine";
+import { type FsCapability, narratorParts, narrators } from "aula-voice/node";
+import { TEST_DOWNLOAD, PHONON_TEST_VOICE } from "../assets.ts";
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-const options = {
-  fetch: noDownload,
-  sleep: () => Promise.resolve(),
-  cache: ASSETS,
-  downloading: () => undefined,
-  downloadTried: () => undefined,
-};
+const options = TEST_DOWNLOAD;
 
 /** Sentences with soft onsets and soft ends. */
 const SENTENCES = ["He has a plan.", "Five steps follow.", "Shapes move.", "All of it.", "So the model learns."];
