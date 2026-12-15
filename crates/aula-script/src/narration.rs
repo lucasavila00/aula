@@ -2,8 +2,8 @@
 //! and paragraphs), the narration of a chapter from what the narrator spoke, and its estimate
 //! from the script when it is not narrated.
 
-use aula_stage::ChapterText;
 use aula_stage::narration::{Cue, Narration, Sentence, Word};
+use aula_stage::{ChapterText, Clock};
 
 /// What a cue of the narration script is: it sets the pauses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,11 +64,6 @@ pub const LEAD_MARGIN: f64 = 0.15;
 /// Seconds of the voice's audio that each sentence keeps after its last sound, so that the decay
 /// of the last sound is not cut (#1075). Each speech ends with exactly this after its last sound.
 pub const TRAIL_MARGIN: f64 = 0.2;
-
-/// The samples of `seconds` at `sample_rate`, as the narrator counts them (`Math.round`).
-fn samples_of(seconds: f64, sample_rate: f64) -> i64 {
-    (seconds * sample_rate).round() as i64
-}
 
 /// The pauses of the theme of a project (`paragraphPauseSeconds` and `sentencePauseSeconds` of
 /// `theme.narration`), in seconds from the last sound to the next first sound.
@@ -199,9 +194,10 @@ pub struct Spoken {
 /// The caller puts the samples of each speech at its `speech_start_frame`. A speech with
 /// another number of starts than its words is an error.
 pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<Narration, String> {
+    let clock = Clock { rate: sample_rate, fps: aula_stage::chapter::FPS };
     // The margins of a speech, in samples: none when it has no sentence starts.
     let margins = |speech: &Spoken| match speech.sentences {
-        Some(_) => (samples_of(LEAD_MARGIN, sample_rate), samples_of(TRAIL_MARGIN, sample_rate)),
+        Some(_) => (clock.samples(LEAD_MARGIN), clock.samples(TRAIL_MARGIN)),
         None => (0, 0),
     };
     // The end of the samples of the speech before, and the sample where the next first sound
@@ -230,7 +226,7 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<
                 .zip(starts)
                 .map(|(text, start)| Word {
                     text: (*text).to_string(),
-                    start_frame: speech_start + (start * sample_rate).round() as i64,
+                    start_frame: speech_start + clock.samples(*start),
                 })
                 .collect();
         }
@@ -249,7 +245,7 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<
                 .zip(starts)
                 .map(|(&word, start)| Sentence {
                     word,
-                    start_frame: speech_start + (start * sample_rate).round() as i64,
+                    start_frame: speech_start + clock.samples(*start),
                 })
                 .collect(),
             None => line
@@ -268,7 +264,7 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<
             words,
             sentences,
         });
-        before = Some((end, end - trail + (line.pause * sample_rate).floor() as i64));
+        before = Some((end, end - trail + clock.samples(line.pause)));
         last_lead = lead;
     }
     let end_frame = before.map_or(0, |(end, sound)| end.max(sound - last_lead));
@@ -299,7 +295,8 @@ pub fn estimate_with(lines: &[Line], chars_per_second: f64) -> Narration {
             let pauses = line.sentences.len().saturating_sub(1) as f64 * line.sentence_pause;
             let seconds = line.text.chars().count() as f64 / chars_per_second + pauses;
             Spoken {
-                samples: (seconds * ESTIMATE_RATE).round() as i64,
+                samples: Clock { rate: ESTIMATE_RATE, fps: aula_stage::chapter::FPS }
+                    .samples(seconds),
                 words: None,
                 starts: None,
                 sentences: None,

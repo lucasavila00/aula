@@ -126,7 +126,6 @@ impl Chapter {
     /// The render pass: for each paragraph that the narrator counted, the words that it spoke,
     /// the seconds of its speech and its `paragraph` item.
     pub(crate) fn paragraph_words(&self) -> Vec<(usize, f64, Option<Place>)> {
-        let rate = self.rate;
         self.written
             .paragraphs
             .iter()
@@ -134,7 +133,7 @@ impl Chapter {
             .filter_map(|(i, p)| {
                 let cue = self.cues.get(i + 1)?;
                 let words = cue.spoken?;
-                let seconds = (cue.end_frame - cue.speech_start_frame) as f64 / rate;
+                let seconds = self.clock.seconds(cue.end_frame - cue.speech_start_frame);
                 Some((words, seconds, p.place.clone()))
             })
             .collect()
@@ -147,8 +146,7 @@ impl Chapter {
             return None;
         }
         let words = self.cues.iter().map(|c| c.spoken).sum::<Option<usize>>()?;
-        let fps = self.fps;
-        let seconds = |frames: i64| frames as f64 / fps;
+        let seconds = |frames: i64| self.clock.frame_seconds(frames);
         let total = self.chapter_frames + self.delay;
         // The frames of the waits before audio sample `sample` (and of a clip at it: its
         // silence comes after the clip).

@@ -8,6 +8,7 @@
 
 pub mod camera;
 pub mod chapter;
+pub mod clock;
 pub mod facts;
 pub mod mix;
 pub mod music;
@@ -25,6 +26,7 @@ pub use chapter::{
     Chapter, ClipFile, FrameSink, Header, IntoAnims, Length, MIN_PART, Options, Play, Played,
     Timed, TimedMove, TimedParagraph, TimedText,
 };
+pub use clock::Clock;
 pub use facts::{ArrowFact, Bounds, Object, PictureFact, RegionFact, StageFacts, TextFact};
 pub use narration::Narration;
 pub use pace::Pace;

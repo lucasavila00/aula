@@ -61,7 +61,12 @@ pub struct Narration {
 impl Narration {
     /// The length of the audio in seconds.
     pub fn seconds(&self) -> f64 {
-        self.end_frame as f64 / self.sample_rate
+        self.clock().seconds(self.end_frame)
+    }
+
+    /// The clock of the narration and of its picture.
+    pub fn clock(&self) -> crate::clock::Clock {
+        crate::clock::Clock { rate: self.sample_rate, fps: crate::chapter::FPS }
     }
 
     /// The narration with silence in it: `waits` are `(sample, samples)`, each `samples` of
@@ -115,12 +120,6 @@ fn text_weights(text: &str) -> Vec<f64> {
     }
     totals.push(running);
     totals
-}
-
-/// The frame at `fps` nearest to audio sample `sample` at `rate` (ties to even): the frame
-/// grid of a chapter.
-pub fn frame_at(sample: i64, rate: f64, fps: f64) -> i64 {
-    (sample as f64 / rate * fps).round_ties_even() as i64
 }
 
 /// Audio sample where word number `word` of `cue` starts ([`crate::words`] of its text). Past
