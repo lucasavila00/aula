@@ -39,7 +39,7 @@ const MODULES: { readonly [M in keyof TaskModules]: () => Promise<TaskModules[M]
 const isModule = (name: string): name is keyof TaskModules => Object.hasOwn(MODULES, name);
 
 /** The task modules that load the engine. */
-const ENGINE: ReadonlySet<string> = new Set(["cue", "cue-threads", "build"]);
+const ENGINE: ReadonlySet<string> = new Set(["cue", "cue-threads", "build", "render"]);
 
 /** Bytes that the page shared: an ArrayBuffer (a copy for this worker) or a SharedArrayBuffer (the
  * page is isolated). */

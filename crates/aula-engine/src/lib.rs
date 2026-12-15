@@ -6,6 +6,7 @@
 //! checked, and every rule that a chapter breaks is an error with its diagnostic. The crates below
 //! know nothing of WebAssembly or of JavaScript.
 
+mod caption;
 mod chapter;
 mod convert;
 mod lexicon;
@@ -425,6 +426,29 @@ impl Guest for Component {
     }
     fn set_notice_band(height: f64) {
         aula_mobject::set_notice_band(height);
+    }
+    fn caption(
+        text: String,
+        size: bindings::exports::aula::engine::engine::CaptionSize,
+        colors: bindings::exports::aula::engine::engine::CaptionColors,
+        mark: Option<u32>,
+    ) -> Result<bindings::exports::aula::engine::engine::Overlay, Diagnostic> {
+        use bindings::exports::aula::engine::engine::{CaptionColors, CaptionSize};
+        let size = match size {
+            CaptionSize::Small => caption::Size::Small,
+            CaptionSize::Medium => caption::Size::Medium,
+            CaptionSize::Large => caption::Size::Large,
+        };
+        let colors = match colors {
+            CaptionColors::WhiteOnDark => caption::Colors::WhiteOnDark,
+            CaptionColors::YellowOnDark => caption::Colors::YellowOnDark,
+        };
+        let drawn = caption::caption(&text, size, colors, mark)
+            .map_err(|e| convert::err_code(format!("caption: {e}"), Some(&e.hint()), e.code()))?;
+        Ok(bindings::exports::aula::engine::engine::Overlay {
+            commands: drawn.commands,
+            geometry: drawn.geometry,
+        })
     }
     fn shape_text(
         content: String,

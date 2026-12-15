@@ -129,6 +129,7 @@ export { loadTex, texGlyphs } from "./tex.ts";
 export {
   LEAD_MARGIN,
   TRAIL_MARGIN,
+  caption,
   chapterNarration,
   check,
   estimateNarration,
@@ -149,6 +150,7 @@ export {
   videoPace,
   words,
 } from "./text.ts";
+export type { CaptionOverlay } from "./text.ts";
 export { importUserModule, runUserCode } from "./user-code.ts";
 export {
   DEFAULT_NARRATION_LANGUAGE,

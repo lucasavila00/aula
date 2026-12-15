@@ -14,13 +14,11 @@ const RENDER_TASK = new URL(import.meta.url.endsWith(".ts") ? "render-task.ts" :
 
 const PICTURES = nodeTask<typeof task.pictures>(RENDER_TASK, "pictures");
 const CLIP = nodeTask<typeof task.clip>(RENDER_TASK, "clip");
-const CAPTIONS = nodeTask<typeof task.captions>(RENDER_TASK, "captions");
 
 /** The renderer, on the worker pool. */
 export function createRender(capabilities: Capabilities<PoolCapability>): RenderLike {
   return {
     pictures: (pictures) => capabilities.pool.run(PICTURES, pictures, {}),
     clip: (clip) => capabilities.pool.run(CLIP, clip, {}),
-    captions: (job) => capabilities.pool.run(CAPTIONS, job, {}),
   };
 }

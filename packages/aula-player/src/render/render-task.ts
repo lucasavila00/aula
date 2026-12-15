@@ -17,7 +17,16 @@
 // The `stills` task paints the stills of a chapter of an article (#1265, still.ts) on canvases of
 // its own, with the same sampler module: the page has one.
 
-import { loadSampler, sceneInfo, type SamplerModule, type SceneSampler } from "aula-engine";
+import {
+  caption,
+  type CaptionOverlay,
+  type FrameCommands,
+  loadEngine,
+  loadSampler,
+  sceneInfo,
+  type SamplerModule,
+  type SceneSampler,
+} from "aula-engine";
 
 import { fitOf, type Fit, paint, type PaintedScene, type Scratch, type Tools } from "./paint.ts";
 import { paintStills, type StillSurface } from "./still.ts";
@@ -53,6 +62,11 @@ let painted:
   | { index: number | null | undefined; frame: number; camera: number; chapter: Loaded | null | undefined }
   | null
   | undefined = null;
+/** The caption over the frame (the engine's commands), the key of what it shows, and how much
+ * higher it goes (a share of the height of the canvas). */
+let over: FrameCommands | null | undefined = null;
+let overKey = "";
+let lift = 0;
 /** The milliseconds of each paint (the last 100 000). A benchmark reads them in the worker
  * (`pnpm bench:fps`, as `aulaPaintTimes`). */
 const times: number[] = [];
@@ -98,8 +112,44 @@ function draw(): void {
   const start = performance.now();
   const fit: Fit = fitOf(chapter.info.width, chapter.info.height, canvas.width, canvas.height);
   paint(context, chapter.sampler.frame(frame, camera), chapter, fit, tools);
+  // The caption after the frame, as the export draws it.
+  if (over != null) paint(context, over, chapter, { ...fit, y: fit.y - lift * canvas.height }, tools);
   if (times.length >= 100_000) times.splice(0, 50_000);
   times.push(performance.now() - start);
+}
+
+/** The commands of `overlay` as the painter reads a frame's: the commands, then their outlines. */
+function commandsOf(overlay: CaptionOverlay): FrameCommands {
+  const words = new Uint32Array(overlay.commands.length + overlay.geometry.length);
+  words.set(overlay.commands);
+  words.set(overlay.geometry, overlay.commands.length);
+  return {
+    words,
+    floats: new Float32Array(words.buffer),
+    commands: 0,
+    length: overlay.commands.length,
+    geometry: overlay.commands.length,
+    geometryLength: overlay.geometry.length,
+  };
+}
+
+/** Sets the caption of `message`: the engine lays out a new one (it loads on the first). */
+async function setCaption(message: Extract<ToRender, { kind: "caption" }>): Promise<void> {
+  const { text, size, colors, mark } = message;
+  const key = JSON.stringify([text, size, colors, mark]);
+  if (key !== overKey) {
+    overKey = key;
+    if (text == null || text === "") over = null;
+    else {
+      await loadEngine();
+      // A later message changed the caption while the engine loaded.
+      if (overKey !== key) return;
+      over = commandsOf(caption(text, { size, colors }, mark));
+    }
+  }
+  lift = message.lift;
+  painted = null;
+  draw();
 }
 
 /** Frees chapter `index`. */
@@ -221,6 +271,8 @@ function apply(message: ToRender, module: SamplerModule): Promise<TextureMade | 
       return null;
     case "texture":
       return makeTexture();
+    case "caption":
+      return setCaption(message).then(() => null);
     case "clear":
       for (const index of chapters.keys()) drop(index);
       wanted = { index: null, frame: 0, camera: 0 };

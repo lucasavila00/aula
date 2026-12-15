@@ -4,6 +4,8 @@
 // sides are aula's code, in the same run: the messages are read as their types. Each task answers
 // with the texture that it made, and whether textures wait to be made.
 
+import type { CaptionColors, CaptionSize } from "../parsers.ts";
+
 /** A message from the page to the render worker. */
 export type ToRender =
   /** The canvas of the stage, one time, and its size in pixels. */
@@ -18,6 +20,18 @@ export type ToRender =
   /** Shows frame `frame` of chapter `index` with the camera at frame `camera` (#1247: `frame /
    * speed`), or no picture (null). */
   | { kind: "show"; index: number | null | undefined; frame: number; camera: number }
+  /** The caption over the frame: the caption block `text` (none: no caption), in `size` and
+   * `colors`, with the word of index `mark` as the spoken word (none: no mark). The engine lays
+   * it out (`caption` of aula-engine), and the worker paints it after each frame, higher by
+   * `lift` (a share of the height of the canvas) while the controls cover the bottom. */
+  | {
+      kind: "caption";
+      text: string | null | undefined;
+      size: CaptionSize;
+      colors: CaptionColors;
+      mark: number | null | undefined;
+      lift: number;
+    }
   /** Makes the next texture that a loaded chapter needs, if there is one. */
   | { kind: "texture" }
   /** Every chapter is gone. */

@@ -9,7 +9,7 @@ import type { Writable } from "node:stream";
 
 import type { Capabilities } from "@beff/diy";
 
-import type { CaptionPictures, Clip, FfmpegCapability, Pictures } from "./capabilities.ts";
+import type { Clip, FfmpegCapability, Pictures } from "./capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { render } from "./generated/aula-render.js";
 
@@ -84,7 +84,8 @@ async function write(stdin: Writable, chunk: Uint8Array): Promise<boolean> {
 
 /** Writes the frames of one chapter as an H.264 MP4 file at the size and the rate of `job`.
  * Frame `k` is at second `from + k / fps` of the chapter, on the nearest frame of the scene, up to
- * its last frame (at 30 fps, every second frame of the scene at 60 fps). */
+ * its last frame (at 30 fps, every second frame of the scene at 60 fps), with the caption of that
+ * second over it (the engine's commands, drawn after the frame as the player draws them). */
 export async function clip(capabilities: RenderCapabilities, job: Clip): Promise<void> {
   await capabilities.fs.mkdir(path.dirname(job.out), { recursive: true });
   using scene = await player(capabilities, job.scene);
@@ -95,24 +96,13 @@ export async function clip(capabilities: RenderCapabilities, job: Clip): Promise
   try {
     await capabilities.ffmpeg([...input, "-i", "-", ...output], async (stdin) => {
       for (let k = 0; k < job.frames; k++) {
-        const frame = Math.min(Math.max(Math.round((job.from + k / fps) * scene.fps()), 0), last);
-        if (!(await write(stdin, scene.rgba(frame, width, height)))) return;
+        const seconds = job.from + k / fps;
+        const frame = Math.min(Math.max(Math.round(seconds * scene.fps()), 0), last);
+        const over = job.captions.find((c) => c.start <= seconds && seconds < c.end)?.over;
+        if (!(await write(stdin, scene.rgba(frame, width, height, over)))) return;
       }
     });
   } catch (e) {
     throw payload(e);
-  }
-}
-
-/** Writes each caption of `job` as a PNG file: the caption line of the player on a transparent
- * picture (`render.caption`). */
-export async function captions(capabilities: FileCapabilities, job: CaptionPictures): Promise<void> {
-  for (const { text, out } of job.captions) {
-    try {
-      using picture = render.caption(text, job.width, job.height, job.style);
-      await capabilities.fs.writeFile(out, picture.png());
-    } catch (e) {
-      throw payload(e);
-    }
   }
 }

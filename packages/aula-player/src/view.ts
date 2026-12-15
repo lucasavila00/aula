@@ -40,7 +40,7 @@ import { type Shell, SIDE_START, type SideFocus, type SideState, transcriptBlock
 import { Writes } from "./writes.ts";
 import { browserEdge, type Outside } from "./ui/edge.ts";
 import { find, listen, uiDom } from "./ui/render.ts";
-import { type FocusTarget, level, setting, start as startState, type UiEvent } from "./ui/state.ts";
+import { controlsShown, type FocusTarget, level, setting, start as startState, type UiEvent } from "./ui/state.ts";
 import { createUi, type Ui } from "./ui/ui.ts";
 
 /** Focuses `element`, the element of the focus target `target`; none is an error. */
@@ -207,7 +207,9 @@ export class Page implements View {
   readonly ticks: HTMLElement;
   readonly time: HTMLElement;
   readonly mute: HTMLButtonElement;
-  readonly captionLine: HTMLElement;
+  /** The text of the caption for a screen reader: visually hidden, as the render worker draws
+   * the caption on the canvas (the engine's commands, as the export draws it). */
+  readonly captionText: HTMLElement;
   /** The loading indicator on the stage: a status line, empty when nothing loads, and the "Cancel"
    * of the load of a voice. */
   readonly waits: HTMLElement;
@@ -256,12 +258,10 @@ export class Page implements View {
   /** The block at the position on the last frame, or -1, and its word at the position, or -1. */
   private block = -1;
   private word = -1;
-  /** The block whose words the caption line shows as spans (the mark of the spoken word, #1198),
-   * and their spans; null when the caption line shows plain text. */
-  private captionBlock: Subtitle | null | undefined = null;
-  private captionSpans: HTMLSpanElement[] = [];
   /** The latest caption text from the player; shown when captions are on. */
-  private captionText: string | null | undefined = null;
+  private captionNow: string | null | undefined = null;
+  /** The caption that the render worker draws now: the key of its message. */
+  private drawnCaption = "";
   /** The writes of the DOM that change something: on each animation frame the page writes the DOM
    * only through it. */
   private readonly writes = new Writes();
@@ -406,7 +406,7 @@ export class Page implements View {
     this.ticks = find(this.box, ".ticks", HTMLElement);
     this.time = find(this.box, ".time", HTMLElement);
     this.mute = find(this.box, ".mute", HTMLButtonElement);
-    this.captionLine = find(this.box, ".caption", HTMLElement);
+    this.captionText = find(this.box, ".caption-text", HTMLElement);
     this.waits = find(this.box, ".waits", HTMLElement);
     this.busy = find(this.waits, ".busy", HTMLElement);
     this.voiceCancel = find(this.waits, ".voice-cancel", HTMLButtonElement);
@@ -531,6 +531,8 @@ export class Page implements View {
     };
     watchRatio();
     this.renderer = worker;
+    // The worker draws the caption from its first message.
+    this.drawnCaption = "";
   }
 
   /** Marks the canvas with the loaded chapters and the id of each scene ("0:1 1:4"), and the
@@ -759,8 +761,8 @@ export class Page implements View {
     this.frame = -1;
     this.canvas.hidden = true;
     delete this.canvas.dataset["index"];
-    this.captionText = null;
-    this.stage.replaceChildren(this.canvas, this.captionLine, this.waits);
+    this.captionNow = null;
+    this.stage.replaceChildren(this.canvas, this.captionText, this.waits);
     this.paintCaption();
     this.indicate(null);
     this.timeline = [];
@@ -839,20 +841,6 @@ export class Page implements View {
     this.publish({ current: { chapter: this.current, block: index, word } });
   }
 
-  /** Puts a span with the class `word` for each of `words` in `into`, with a space between two
-   * words, and `lineBreak` where `text` breaks its line; the spans. */
-  private words(text: string, words: readonly string[], into: HTMLElement, lineBreak: string): HTMLSpanElement[] {
-    const breaks = text.match(/[ \n]/gu) ?? [];
-    return words.map((word, i) => {
-      if (i > 0) into.append(breaks[i - 1] === "\n" ? lineBreak : " ");
-      const made = this.document.createElement("span");
-      made.className = "word";
-      made.textContent = word;
-      into.append(made);
-      return made;
-    });
-  }
-
   /** Shows the title of the site: the name of the series, in the header of the playlist box. */
   siteTitle(title: string): void {
     this.publish({ site: title });
@@ -886,40 +874,34 @@ export class Page implements View {
     if (state === "failed") this.onSettled();
   }
 
-  /** Shows or hides the caption line from the latest text and the captions of the UI state. With
-   * the Highlight spoken word setting on (#1198), the line is a span for each word of the current block of the
-   * transcript, and the word at the position is marked, as in the transcript. */
+  /** Shows the caption of the latest text and the captions of the UI state: the render worker
+   * draws it over the frame, as the engine lays it out, and the hidden live region says its text.
+   * With the Highlight spoken word setting on (#1198), the word at the position is marked. While
+   * the controls show, the caption goes up above the seek bar. */
   private paintCaption(): void {
-    const text = setting(this.ui.state, "captions").on ? (this.captionText ?? "") : "";
-    this.writes.hidden(this.captionLine, text === "");
+    const { on, size } = setting(this.ui.state, "captions");
+    const text = on ? (this.captionNow ?? "") : "";
+    this.writes.text(this.captionText, text);
     const block = this.blocks[this.block];
-    if (setting(this.ui.state, "captionWords") && text !== "" && block?.text === text) {
-      if (this.captionBlock !== block) {
-        this.captionLine.replaceChildren();
-        this.captionSpans = this.words(
-          block.text,
-          block.words.map((w) => w.text),
-          this.captionLine,
-          "\n",
-        );
-        this.captionBlock = block;
-      }
-      for (const [at, mark] of this.captionSpans.entries())
-        this.writes.attribute(mark, "aria-current", at === this.word ? "true" : null);
-      return;
+    const marked = setting(this.ui.state, "captionWords") && text !== "" && block?.text === text;
+    const mark = marked && this.word >= 0 ? this.word : null;
+    const colors = setting(this.ui.state, "captionColors");
+    const shown = controlsShown(this.ui.state);
+    const key = JSON.stringify([text, size, colors, mark, shown]);
+    if (key === this.drawnCaption) return;
+    this.drawnCaption = key;
+    let lift = 0;
+    if (shown && text !== "") {
+      const stage = this.stage.getBoundingClientRect();
+      const seek = this.seekBar.getBoundingClientRect();
+      if (stage.height > 0) lift = Math.max(0, stage.bottom - seek.top) / stage.height;
     }
-    if (this.captionBlock != null) {
-      // The spans go: the text that `writes` kept for the line may be this text, so it is set here.
-      this.captionBlock = null;
-      this.captionSpans = [];
-      this.captionLine.textContent = text;
-    }
-    this.writes.text(this.captionLine, text);
+    this.post({ kind: "caption", text, size, colors, mark, lift });
   }
 
   /** The active caption text for this frame, or null. */
   caption(text: string | null | undefined): void {
-    this.captionText = text;
+    this.captionNow = text;
     this.paintCaption();
   }
 

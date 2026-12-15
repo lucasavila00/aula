@@ -103,7 +103,7 @@ async function sceneOf(example: string, chapter: number): Promise<Uint8Array> {
 async function draw(golden: Golden): Promise<Bitmap> {
   const player = render.Player.load(await sceneOf(golden.example, golden.chapter));
   expect(golden.frame, "the frame is in the scene").toBeLessThan(player.frames());
-  return { width: WIDTH, height: HEIGHT, rgba: player.rgba(golden.frame, WIDTH, HEIGHT) };
+  return { width: WIDTH, height: HEIGHT, rgba: player.rgba(golden.frame, WIDTH, HEIGHT, undefined) };
 }
 
 /** The pixels where `actual` and `expected` differ in a channel by more than `threshold`: in red,

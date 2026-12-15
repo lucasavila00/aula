@@ -73,7 +73,6 @@ test("a preview that a render error stops removes its work folder", async () => 
     render: {
       pictures: () => Promise.reject(new Error("the renderer stopped")),
       clip: () => Promise.resolve(),
-      captions: () => Promise.resolve(),
     },
   });
   await expect(preview(capabilities, ROOT, ROOT, project, out.path, [], false)).rejects.toThrow("the renderer stopped");

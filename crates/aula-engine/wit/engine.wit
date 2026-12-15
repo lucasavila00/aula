@@ -408,6 +408,18 @@ interface engine {
     missing: list<string>,
   }
   shape-text: func(content: string, face: face-style) -> result<shaped-text, diagnostic>;
+  /// The size of a caption (`theme.captions.size`, or the viewer's).
+  enum caption-size { small, medium, large }
+  /// The colours of a caption (`theme.captions.colors`, or the viewer's).
+  enum caption-colors { white-on-dark, yellow-on-dark }
+  /// Draw commands over a frame, in the format of the sampler's (`u32` words, a number as the
+  /// bits of an `f32`), each with path id 0: an outline of `geometry` at that word.
+  record overlay { commands: list<u32>, geometry: list<u32> }
+  /// The caption block `text` (lines joined with a newline) as the player and the export draw it
+  /// over the frame, in the pixels of the scene: one rounded box in the caption band and its
+  /// words, centred, in the house font, in `size` and `colors`. With `mark`, the word of that
+  /// index is in the colour of the text and the others are dimmer (the spoken word).
+  caption: func(text: string, size: caption-size, colors: caption-colors, mark: option<u32>) -> result<overlay, diagnostic>;
   text: func(content: string, settings: text-settings) -> result<mobject, diagnostic>;
   /// A picture of a file of the project (Manim's `ImageMobject`), 2 units high and centred.
   /// `path` is the name of the file in messages, `mime` the media type of `bytes` (`image/png`,

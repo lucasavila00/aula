@@ -119,7 +119,6 @@ test("preview and timeline of a named chapter succeed when another chapter does 
     render: {
       pictures: ({ out: folder, page }) => Promise.resolve(path.join(folder, page.folder, page.sheet)),
       clip: () => Promise.resolve(),
-      captions: () => Promise.resolve(),
     },
   });
 
@@ -227,7 +226,6 @@ test("parallel previews of separate chapters on one project succeed while a thir
       render: {
         pictures: ({ out: folder, page }) => Promise.resolve(path.join(folder, page.folder, page.sheet)),
         clip: () => Promise.resolve(),
-        captions: () => Promise.resolve(),
       },
     });
     const ok = await preview(capabilities, ROOT, ROOT, project, outDir, [chapter], false);

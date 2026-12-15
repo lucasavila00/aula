@@ -5,7 +5,10 @@ import { type Lexicon, lexiconEntries } from "./lexicon.ts";
 import { type NarrationLanguage } from "./voices.ts";
 import type { ChapterText } from "./generated/interfaces/aula-engine-types.js";
 import type {
+  CaptionColors,
+  CaptionSize,
   Narration,
+  Overlay,
   Pace,
   SayPart,
   ScriptCue,
@@ -194,3 +197,18 @@ export function unclearWordsFrom(
 export const renderDiagnostic = (
   ...args: Parameters<typeof engine.renderDiagnostic>
 ): ReturnType<typeof engine.renderDiagnostic> => engine.renderDiagnostic(...args);
+
+/** The draw commands of a caption over the frame (crates/aula-engine/src/caption.rs). */
+export type CaptionOverlay = Overlay;
+
+/** The caption block `text` (lines joined with a newline) as the player and the export draw it
+ * over the frame: the engine's draw commands, in the pixels of the scene, in the size and the
+ * colours of `captions` (`theme.captions`, or the viewer's), with the word of index `mark` as
+ * the spoken word. The engine does the whole layout and look. */
+export function caption(
+  text: string,
+  captions: { size: CaptionSize; colors: CaptionColors },
+  mark?: number | null | undefined,
+): CaptionOverlay {
+  return engine.caption(text, captions.size, captions.colors, mark == null ? undefined : mark);
+}

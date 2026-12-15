@@ -534,47 +534,18 @@ test("a chapter with no times shows its text in grey rows with no time, no marks
   expect(clicked).toEqual([]);
 });
 
-/** A click on the item `id` of the settings menu. */
-const pick = (id: string): void => document.querySelector<HTMLElement>(`[data-item="${id}"]`)?.click();
-
 /** A moment at `now` of a video of 70 s whose caption is the second block. */
 const secondBlockAt = (now: number): Moment => moment({ now, duration: 70, caption: BLOCKS[1]?.text });
 
-test("the captions on the video: plain text by default; with the Highlight spoken word setting on, a span for each word, and the word at the position marked", () => {
+test("the live region of the caption says the text of the caption block, with its line break", () => {
   shown(() => {
     page.transcript(TRANSCRIPT);
   });
-  const line = page.captionLine;
-  const at = secondBlockAt;
   shown(() => {
-    page.render(at(2.6));
+    page.render(secondBlockAt(2.6));
   });
-  expect(line.textContent).toBe("First line\nsecond line.");
-  expect(line.querySelectorAll(".word")).toHaveLength(0);
-  pick("words:on");
-  shown(() => {
-    page.render(at(2.6));
-  });
-  expect([...line.querySelectorAll(".word")].map((word) => word.textContent)).toEqual([
-    "First",
-    "line",
-    "second",
-    "line.",
-  ]);
-  // The line keeps its line break.
-  expect(line.textContent).toBe("First line\nsecond line.");
-  expect(marked(line, ".word")).toEqual(["line"]);
-  shown(() => {
-    page.render(at(3.6));
-  });
-  expect(marked(line, ".word")).toEqual(["line."]);
-  // The video's value (off): the plain text, with no spans.
-  pick("reset:words");
-  shown(() => {
-    page.render(at(3.6));
-  });
-  expect(line.querySelectorAll(".word")).toHaveLength(0);
-  expect(line.textContent).toBe("First line\nsecond line.");
+  expect(page.captionText.textContent).toBe("First line\nsecond line.");
+  expect(page.captionText.querySelectorAll(".word")).toHaveLength(0);
 });
 
 test("a clip of a video with a notice (#1319) stops above the notice band: its picture is in a box of 95% of the height of the picture", () => {
@@ -621,7 +592,7 @@ test("clear empties the stage, the chapters and the indicator of the video befor
   shown(() => {
     page.clear();
   });
-  expect([...page.stage.children]).toEqual([page.canvas, page.captionLine, page.waits]);
+  expect([...page.stage.children]).toEqual([page.canvas, page.captionText, page.waits]);
   expect(page.canvas.hidden).toBe(true);
   expect(page.canvas.hasAttribute("data-index")).toBe(false);
   expect(chapterList().children).toHaveLength(0);

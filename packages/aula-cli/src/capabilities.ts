@@ -10,6 +10,7 @@ import type { PinnedFile, Narrators } from "aula-voice";
 import type { StemFile } from "aula-music";
 import type { CueTimes, FsCapability } from "aula-voice/node";
 import type { PicturePage } from "aula-video";
+import type { CaptionOverlay } from "aula-engine";
 
 /** Time: `now()` in milliseconds (monotonic), `timeout(seconds)` an AbortSignal that fires then,
  * `pause()` a promise that settles after the event loop ran (`setImmediate`): the long work of the
@@ -51,7 +52,9 @@ export interface Pictures {
 }
 
 /** One chapter video of `aula export`: its scene file, the MP4 file to write, the second of the
- * chapter of its first frame, its number of frames, and the size and rate to draw it at. */
+ * chapter of its first frame, its number of frames, the size and rate to draw it at, and the
+ * captions to draw over its frames: each from its start to its end, in seconds of the chapter,
+ * as the engine's draw commands (`caption` of aula-engine). */
 export interface Clip {
   scene: string;
   out: string;
@@ -60,29 +63,7 @@ export interface Clip {
   width: number;
   height: number;
   fps: number;
-}
-
-/** The look of a caption of `aula export`, in pixels of the frame (`captionStyle`): the font
- * size, the line height, the padding of the box, its corner radius, the gap from its bottom edge
- * to the bottom of the frame, and the colours of the text and of the box (`0xRRGGBBAA`). */
-export interface CaptionStyle {
-  size: number;
-  lineHeight: number;
-  paddingX: number;
-  paddingY: number;
-  radius: number;
-  bottom: number;
-  color: number;
-  background: number;
-}
-
-/** Captions of `aula export` to draw: each text (lines joined with a newline; empty for the
- * transparent picture) to the PNG file `out`, on a picture of `width`×`height`. */
-export interface CaptionPictures {
-  captions: readonly { text: string; out: string }[];
-  width: number;
-  height: number;
-  style: CaptionStyle;
+  captions: readonly { start: number; end: number; over: CaptionOverlay }[];
 }
 
 /** The renderer (crates/aula-render, a WebAssembly component): the frames of a scene as PNG
@@ -95,8 +76,6 @@ export interface RenderLike {
   /** Writes the frames of one chapter as an H.264 MP4 file with no audio, at the size and rate
    * of its job (`ffmpeg`). */
   clip(job: Clip): Promise<void>;
-  /** Writes each caption of `job` as a PNG file with a transparent background. */
-  captions(job: CaptionPictures): Promise<void>;
 }
 export type RenderCapability = Capability<"render", RenderLike>;
 

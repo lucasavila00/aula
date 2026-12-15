@@ -106,8 +106,8 @@ export interface Placed {
 const ffmpegColor = (color: string): string => (/^#[0-9a-fA-F]{6}$/.test(color) ? color : "black");
 
 /** The ffmpeg arguments that lay `placed` over the joined chapter videos (input 0) and mix their
- * sound into the narration audio (input 1). The captions are input 2, and with `drawn` the
- * pictures of the captions are input 3 and go over the clips; the clips are the inputs after. Each picture fits the size of `format` on `background`, less the notice band at the
+ * sound into the narration audio (input 1). The captions are input 2, so the clips are inputs 3
+ * and up. Each picture fits the size of `format` on `background`, less the notice band at the
  * bottom edge (the share `noticeShare` of the height, 0 for none): the notice of the video shows
  * under a clip too. The narration and the sound of each clip are resampled to 48 kHz mono before
  * the mix. */
@@ -116,7 +116,6 @@ function overlayArgs(
   background: string,
   noticeShare: number,
   format: VideoFormat,
-  drawn: boolean,
 ): string[] {
   const { width, height: fullHeight, fps } = format;
   const height = fullHeight - Math.round(noticeShare * fullHeight);
@@ -129,7 +128,7 @@ function overlayArgs(
   const inputs: string[] = [];
   const graph: string[] = [];
   const sounds: string[] = [];
-  let count = drawn ? 4 : 3;
+  let count = 3;
   let video = "0:v";
   placed.forEach((clip, i) => {
     const at = clip.at.toFixed(3);
@@ -163,10 +162,6 @@ function overlayArgs(
   } else {
     graph.push(`[1:a]${RESAMPLE}[mix]`);
   }
-  if (drawn) {
-    graph.push(`[${video}][3:v]overlay=shortest=1[drawn]`);
-    video = "drawn";
-  }
   const maps = [video === "0:v" ? "0:v:0" : `[${video}]`, "[mix]"];
   return [...inputs, "-filter_complex", graph.join(";"), "-map", maps[0] ?? "", "-map", maps[1] ?? ""];
 }
@@ -181,10 +176,7 @@ const signed = (x: number): string => `${x >= 0 ? "+" : ""}${x.toFixed(2)}`;
  * (the share `noticeShare` of the height), at the size and rate of `format` (the default
  * format, `VIDEO`). The file has `notice`, the notice of the video, in its `comment`
  * and `copyright` tags. Checks that the video is as long as the narration (`seconds`), within
- * one frame at the rate of `format`. With `drawn` (the ffconcat list of the caption pictures,
- * `captionsList`), the captions go over the picture, after the clips, and the file has no
- * subtitle track: the video is encoded again. `track` false leaves the track out too (by
- * default the file has it when the captions are not drawn). */
+ * one frame at the rate of `format`. With `track` false, the file has no subtitle track. */
 export async function assemble(
   capabilities: Capabilities<FsCapability | LogCapability | SpawnCapability>,
   options: {
@@ -200,8 +192,7 @@ export async function assemble(
     notice?: string | undefined | null;
     noticeShare?: number | null | undefined;
     format?: VideoFormat | null | undefined;
-    drawn?: string | null | undefined;
-    track?: boolean | null | undefined;
+    track: boolean;
   },
 ): Promise<void> {
   const format = options.format ?? VIDEO;
@@ -209,43 +200,18 @@ export async function assemble(
   await capabilities.fs.writeFile(concat, options.clips.map((v) => `file '${v}'\n`).join(""));
   const captions = path.join(options.work, "captions.srt");
   await capabilities.fs.writeFile(captions, options.captions, "utf8");
-  const { drawn } = options;
-  const join = [
-    "-f",
-    "concat",
-    "-safe",
-    "0",
-    "-i",
-    concat,
-    "-i",
-    options.audio,
-    "-i",
-    captions,
-    ...(drawn == null ? [] : ["-f", "concat", "-safe", "0", "-i", drawn]),
-  ];
+  const join = ["-f", "concat", "-safe", "0", "-i", concat, "-i", options.audio, "-i", captions];
   const placed = options.placed ?? [];
   const mapped =
-    placed.length === 0 && drawn == null
+    placed.length === 0
       ? ["-map", "0:v:0", "-map", "1:a:0", "-af", RESAMPLE]
-      : placed.length === 0
-        ? [
-            "-filter_complex",
-            "[0:v][3:v]overlay=shortest=1[drawn]",
-            "-map",
-            "[drawn]",
-            "-map",
-            "1:a:0",
-            "-af",
-            RESAMPLE,
-          ]
-        : overlayArgs(placed, options.background ?? "black", options.noticeShare ?? 0, format, drawn != null);
+      : overlayArgs(placed, options.background ?? "black", options.noticeShare ?? 0, format);
   const video =
-    placed.length === 0 && drawn == null
+    placed.length === 0
       ? ["-c:v", "copy"]
       : ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p"];
-  const subtitles = !(options.track ?? drawn == null)
-    ? []
-    : [
+  const subtitles = options.track
+    ? [
         "-map",
         "2:s:0",
         "-c:s",
@@ -254,7 +220,8 @@ export async function assemble(
         `language=${options.language}`,
         "-disposition:s:0",
         "default",
-      ];
+      ]
+    : [];
   const codecs = [...video, ...AUDIO, "-movflags", "+faststart"];
   const tags =
     options.notice == null
