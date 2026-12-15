@@ -653,7 +653,11 @@ export class Mobject {
   /** Manim's `close_new_points`. Only Manim's OpenGL renderer reads it. */
   closeNewPoints = false;
 
+  /** Only aula makes a Mobject (`m.Mobject(opts)`, `m.Square(…)`, …): no value is a `never`, so
+   * `new` is a type error, as it is an error when the code runs. */
+  constructor(handle: never);
   /** @internal */
+  constructor(handle: RawMobject);
   constructor(handle: RawMobject) {
     this[RAW] = handle;
     this[RUN] = run;
@@ -4354,8 +4358,7 @@ export class Scene {
   /** The rules of the order pass: their `play` hooks after each animation. */
   readonly #rules: OrderRules | undefined | null;
 
-  /** @internal */
-  constructor(
+  private constructor(
     handle: RawChapter,
     slot: ChapterSlot,
     at?: Location | null | undefined,
@@ -4365,6 +4368,17 @@ export class Scene {
     this.#slot = slot;
     this.#at = at;
     this.#rules = rules;
+  }
+
+  /** The scene of a move of the chapter `handle`. Only aula makes a scene.
+   * @internal */
+  static of(
+    handle: RawChapter,
+    slot: ChapterSlot,
+    at?: Location | null | undefined,
+    rules?: OrderRules | null | undefined,
+  ): Scene {
+    return new Scene(handle, slot, at, rules);
   }
 
   /** The place of the calling line: the first frame in the chapter file. */
@@ -4740,7 +4754,7 @@ function playCard(
   heading: Pick<Heading, "title" | "chapter" | "count" | "theme">,
   rules?: OrderRules | null | undefined,
 ): Scene {
-  const scene = new Scene(handle, slot, at, rules);
+  const scene = Scene.of(handle, slot, at, rules);
   const [start, end] = handle.headingCue();
   using move = inMove();
   using chapterSlot = placed(slot);
@@ -4805,7 +4819,7 @@ export function checkTimeline(
   const { text } = textOf(chapter, items, slot);
   const handle = ofRun(engine.Chapter.orderPass(slot.number, slot.count + 1, theme.picture.background));
   const rules = new OrderRules(theme.ruleSet, handle, text.place);
-  const scene = new Scene(handle, slot, undefined, rules);
+  const scene = Scene.of(handle, slot, undefined, rules);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
   const facts = chapterFacts(text, slot, exists);
   let cardScene: Scene | undefined | null;
@@ -4949,7 +4963,7 @@ export function drawTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSl
       drawing.oracle,
     ),
   );
-  const scene = new Scene(handle, slot);
+  const scene = Scene.of(handle, slot);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
   const files = write(handle, chapter, items, slot, scene, () => {
     playCard(handle, slot, placeIn(chapter.call, slot), heading);
@@ -5012,7 +5026,7 @@ export interface SceneRun {
  * `m.Image`. */
 export function drawScene(draw: (s: Scene) => void, slot: ChapterSlot): SceneRun {
   const handle = engine.Chapter.scene();
-  draw(new Scene(handle, slot));
+  draw(Scene.of(handle, slot));
   handle.finish();
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- aula wrote this trace in this run: the handle is this scene's, made above, and no caller can give a trace
   const leaves = JSON.parse(handle.trace()) as Leaf[][];

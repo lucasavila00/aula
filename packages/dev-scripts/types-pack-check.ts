@@ -12,7 +12,8 @@
 //   `type FontFile`) and on example-kit, with `@beff/aula` and `@beff/aula-method` from the
 //   tarballs, not the sources (example-kit imports `rules` from `@beff/aula-method`).
 // - `tsc --noEmit` passes on a chapter with the `lib` of es2022, no `@types/node` and no
-//   `skipLibCheck`: the types of @beff/aula bring `Disposable` themselves.
+//   `skipLibCheck`: the types of @beff/aula bring `Disposable` themselves. In it, `new` of a
+//   Mobject or of a scene is a type error.
 // It needs no network: the tarballs are unpacked into a temporary node_modules.
 import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempDisposableSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
@@ -247,6 +248,14 @@ export default AulaChapter({
     return [paragraph(), say\`A square.\`, show\`a square\`\`25%\`((s) => s.play(m.FadeIn(square)))];
   },
 });
+
+// Only aula makes a Mobject or a scene: \`new\` fails when the code runs, so it is a type error.
+// @ts-expect-error
+new m.Mobject();
+// @ts-expect-error
+new m.NumberLineMobject();
+// @ts-expect-error
+new m.Scene();
 `,
 );
 writeFileSync(
