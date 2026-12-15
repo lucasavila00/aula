@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { BUFFER } from "../../aula-app/src/playback.ts";
+import { BUFFER } from "../../aula-player/src/playback.ts";
 import { videosTab } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { fakeNarrator } from "../narrator-swap.ts";

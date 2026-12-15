@@ -1,7 +1,7 @@
 // The lint of the repository (`pnpm lint`): oxlint, with type-aware rules, the local rules of
 // packages/dev-scripts/lint-plugin.ts and the rule sets of the React plugins.
 //
-// The React part of the web app (aula-app's src/pages/, #1281) has the recommended rule sets of
+// The React part of the web app (aula-player's src/pages/, #1281) has the recommended rule sets of
 // eslint-plugin-react (with its `jsx-runtime` set: the JSX needs no React in scope),
 // eslint-plugin-react-hooks (`recommended-latest`: the rules of hooks and of the React Compiler)
 // and eslint-plugin-jsx-a11y, loaded from the plugins as oxlint JS plugins, each rule an error. A
@@ -38,11 +38,11 @@ function errors(rules: Readonly<Record<string, Setting>> | undefined, from: stri
 /** No React effects (#1554): they run late, run twice and depend on the order of renders. The work
  * goes in an event handler, or in the shell after the state changes. The DOM work that React
  * cannot do with props (a native dialog, the scroll of a box) is two hooks in one file,
- * packages/aula-app/src/pages/dom-effects.ts, the one file whose override allows them. An override
+ * packages/aula-player/src/pages/dom-effects.ts, the one file whose override allows them. An override
  * that sets `no-restricted-imports` or `no-restricted-properties` replaces the base setting, so
  * each one carries these too. */
 const NO_REACT_EFFECTS_MESSAGE =
-  "No React effects (#1554): do the work in an event handler or in the shell after the state changes. A DOM hook goes in packages/aula-app/src/pages/dom-effects.ts. Do not give a ref callback a dependency list.";
+  "No React effects (#1554): do the work in an event handler or in the shell after the state changes. A DOM hook goes in packages/aula-player/src/pages/dom-effects.ts. Do not give a ref callback a dependency list.";
 const NO_REACT_EFFECTS = {
   name: "react",
   importNames: ["useEffect", "useLayoutEffect", "useInsertionEffect"],
@@ -65,10 +65,10 @@ const NO_AULA_METHOD_PATTERNS = [
 /** The React part of the web app: its recommended rule sets. */
 const REACT = {
   files: [
-    "packages/aula-app/src/pages/**/*.ts",
-    "packages/aula-app/src/pages/**/*.tsx",
-    "packages/aula-app/test/pages/**/*.ts",
-    "packages/aula-app/test/pages/**/*.tsx",
+    "packages/aula-player/src/pages/**/*.ts",
+    "packages/aula-player/src/pages/**/*.tsx",
+    "packages/aula-player/test/pages/**/*.ts",
+    "packages/aula-player/test/pages/**/*.tsx",
   ],
   rules: {
     ...errors(react.configs.flat.recommended.rules, "react", "react-js"),
@@ -264,18 +264,18 @@ export default defineConfig({
       "error",
       {
         files: [
-          "packages/aula-bundle/src/index.ts",
-          "packages/aula-app/src/webaudio.ts",
-          "packages/aula-app/src/isolation/register.ts",
-          "packages/aula-cli-src/src/aula-resolve-hook.ts",
-          "packages/aula-cli-src/src/cli.ts",
-          "packages/aula-cli-src/src/render-task.ts",
-          "packages/aula-cli-src/test/fixtures/pool-tasks/kinds.ts",
-          "packages/aula-cli-src/src/web/server.ts",
-          "packages/aula-core/src/user-code.ts",
-          "packages/aula-core/src/errors.ts",
-          "packages/aula-narration/src/node.ts",
-          "packages/aula-video/src/pool.ts",
+          "packages/aula-project/src/bundle.ts",
+          "packages/aula-player/src/webaudio.ts",
+          "packages/aula-player/src/isolation/register.ts",
+          "packages/aula-cli/src/aula-resolve-hook.ts",
+          "packages/aula-cli/src/cli.ts",
+          "packages/aula-cli/src/render-task.ts",
+          "packages/aula-cli/test/fixtures/pool-tasks/kinds.ts",
+          "packages/aula-cli/src/web/server.ts",
+          "packages/aula-engine/src/user-code.ts",
+          "packages/aula-engine/src/errors.ts",
+          "packages/aula-voice/src/node.ts",
+          "packages/aula-project/src/pool.ts",
           "packages/web-tests/pool-harness/tasks.ts",
           "packages/web-tests/pool-harness/page.ts",
         ],
@@ -284,23 +284,23 @@ export default defineConfig({
   },
   // `examples/`, `fixtures/` and `projects/` are video code: the video profile (VIDEO_CODE, the
   // last override) lints them.
-  ignorePatterns: ["**/generated/**", "crates/**", "**/.claude/**", "packages/aula-cli-src/web/app/**"],
+  ignorePatterns: ["**/generated/**", "crates/**", "**/.claude/**", "packages/aula-cli/web/app/**"],
   overrides: [
     REACT,
     {
       // The one Beff parser type whose field is `unknown`: #1466 requires the explicit
       // `unknown | null | undefined`, which this rule calls redundant (parsers.ts only).
-      files: ["packages/aula-bundle/src/parsers.ts"],
+      files: ["packages/aula-project/src/parsers.ts"],
       rules: {
         "typescript/no-redundant-type-constituents": "off",
       },
     },
     {
       files: [
-        "packages/aula-app/src/**/*.ts",
-        "packages/aula-app/src/**/*.tsx",
-        "packages/aula-app/test/**/*.ts",
-        "packages/aula-app/test/**/*.tsx",
+        "packages/aula-player/src/**/*.ts",
+        "packages/aula-player/src/**/*.tsx",
+        "packages/aula-player/test/**/*.ts",
+        "packages/aula-player/test/**/*.tsx",
       ],
       rules: {
         "no-restricted-globals": [
@@ -308,98 +308,98 @@ export default defineConfig({
           {
             name: "process",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "globalThis",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "Date",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "performance",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "window",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "document",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "fetch",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "requestAnimationFrame",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "setTimeout",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "setInterval",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "AudioContext",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "navigator",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "location",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "localStorage",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "Worker",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "indexedDB",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "crypto",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "self",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
         ],
       },
     },
     {
-      files: ["packages/aula-app/test/**/*.dom.test.ts", "packages/aula-app/test/fixtures/page.ts"],
+      files: ["packages/aula-player/test/**/*.dom.test.ts", "packages/aula-player/test/fixtures/page.ts"],
       rules: {
         "no-restricted-globals": [
           "error",
@@ -493,22 +493,22 @@ export default defineConfig({
     },
     {
       files: [
-        "packages/aula-cli-src/src/cli.ts",
-        "packages/aula-cli-src/src/pool-worker.ts",
-        "packages/aula-cli-src/test/pool-node.test.ts",
-        "packages/aula-cli-src/test/fixtures/test-pool.ts",
-        "packages/aula-cli-src/test/fixtures/pool-tasks/*.ts",
-        "packages/aula-cli-src/test/export.test.ts",
-        "packages/aula-cli-src/test/fixtures/large-morph/preview.ts",
-        "packages/aula-cli-src/test/reproducibility.test.ts",
-        "packages/aula-cli-src/test/check-pool.test.ts",
-        "packages/aula-cli-src/test/web/web.test.ts",
+        "packages/aula-cli/src/cli.ts",
+        "packages/aula-cli/src/pool-worker.ts",
+        "packages/aula-cli/test/pool-node.test.ts",
+        "packages/aula-cli/test/fixtures/test-pool.ts",
+        "packages/aula-cli/test/fixtures/pool-tasks/*.ts",
+        "packages/aula-cli/test/export.test.ts",
+        "packages/aula-cli/test/fixtures/large-morph/preview.ts",
+        "packages/aula-cli/test/reproducibility.test.ts",
+        "packages/aula-cli/test/check-pool.test.ts",
+        "packages/aula-cli/test/web/web.test.ts",
         "packages/tts-tests/test/release.test.ts",
-        "packages/aula-cli-src/test/manim-parity.test.ts",
-        "packages/aula-cli-src/test/golden-frames.test.ts",
-        "packages/aula-cli-src/test/compile-cache.test.ts",
-        "packages/aula-core/scripts/engine-build.ts",
-        "packages/aula-core/scripts/components-cache.ts",
+        "packages/aula-cli/test/manim-parity.test.ts",
+        "packages/aula-cli/test/golden-frames.test.ts",
+        "packages/aula-cli/test/compile-cache.test.ts",
+        "packages/aula-engine/scripts/engine-build.ts",
+        "packages/aula-engine/scripts/components-cache.ts",
         "packages/aula/scripts/*.ts",
         "packages/dev-scripts/*.ts",
         "packages/dev-scripts/test/*.ts",
@@ -516,14 +516,14 @@ export default defineConfig({
         "packages/web-tests/playwright.config.ts",
         "packages/web-tests/build-sites.ts",
         "packages/web-tests/tests/pool.spec.ts",
-        "packages/aula-web-pages/src/**/*.ts",
+        "packages/aula-player/src/main.ts",
         "packages/aula-homepage/build.ts",
-        "packages/aula-app/vite.ts",
-        "packages/aula-app/src/pool/pool-worker-main.ts",
-        "packages/aula-app/src/pool/pool-worker.ts",
-        "packages/aula-app/src/build/build-task.ts",
-        "packages/aula-app/src/render/render-task.ts",
-        "packages/aula-app/src/isolation/isolation-worker.ts",
+        "packages/aula-player/vite.ts",
+        "packages/aula-player/src/pool/pool-worker-main.ts",
+        "packages/aula-player/src/pool/pool-worker.ts",
+        "packages/aula-player/src/build/build-task.ts",
+        "packages/aula-player/src/render/render-task.ts",
+        "packages/aula-player/src/isolation/isolation-worker.ts",
       ],
       rules: {
         "no-restricted-globals": "off",
@@ -532,13 +532,15 @@ export default defineConfig({
     {
       files: [
         "packages/aula/**/*.ts",
-        "packages/aula-core/**/*.ts",
-        "packages/aula-cli-src/**/*.ts",
-        "packages/aula-narration/**/*.ts",
+        "packages/aula-engine/**/*.ts",
+        "packages/aula-cli/**/*.ts",
+        "packages/aula-voice/**/*.ts",
         "packages/aula-video/**/*.ts",
-        "packages/aula-app/**/*.ts",
-        "packages/aula-app/**/*.tsx",
-        "packages/aula-web-pages/**/*.ts",
+        "packages/aula-music/**/*.ts",
+        "packages/aula-site/**/*.ts",
+        "packages/aula-project/**/*.ts",
+        "packages/aula-player/**/*.ts",
+        "packages/aula-player/**/*.tsx",
       ],
       rules: {
         "no-restricted-imports": [
@@ -553,17 +555,17 @@ export default defineConfig({
     // The one file with React effects (#1554): the DOM hooks of the pages. It keeps the other
     // restricted imports of the app.
     {
-      files: ["packages/aula-app/src/pages/dom-effects.ts"],
+      files: ["packages/aula-player/src/pages/dom-effects.ts"],
       rules: {
         "no-restricted-imports": ["error", { paths: [NO_AULA_METHOD], patterns: NO_AULA_METHOD_PATTERNS }],
       },
     },
     {
       files: [
-        "packages/aula-cli-src/src/*-task.ts",
-        "packages/aula-narration/src/cue-task.ts",
-        "packages/aula-app/src/build/build-task.ts",
-        "packages/aula-app/src/render/render-task.ts",
+        "packages/aula-cli/src/*-task.ts",
+        "packages/aula-voice/src/cue-task.ts",
+        "packages/aula-player/src/build/build-task.ts",
+        "packages/aula-player/src/render/render-task.ts",
       ],
       rules: {
         "no-restricted-imports": [
@@ -577,7 +579,7 @@ export default defineConfig({
                   "A task never puts a task on the worker pool and waits for it (#938): a task module does not import the pool's Node transport or child_process.",
               },
               {
-                name: "@beff/aula-video/pool",
+                name: "aula-project",
                 message:
                   "A task never puts a task on the worker pool and waits for it (#938): a task module does not import the pool's Node transport or child_process.",
                 allowTypeImports: true,

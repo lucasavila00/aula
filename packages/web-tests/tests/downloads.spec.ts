@@ -7,7 +7,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import { SITE_WEIGHTS } from "../hosts.ts";
 import { FIXTURES_SITE } from "../sites.ts";
-import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
+import { AULA_VOICE_WEIGHTS } from "aula-voice";
 
 // The page's download of aula-voice's weight file (#1530): one try, with no retry and no fallback.
 // A real HTTP server of the test serves the site of the fixtures (`aula site --copy-assets`, with

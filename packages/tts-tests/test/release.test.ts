@@ -1,7 +1,7 @@
 // The narrator's weight file from the pinned release of aula-voice, against ONNX Runtime Web on the
 // release's ONNX export of the same float32 weights (`model.onnx`). aula
 // makes the weight file from the raw model of the release (`model.safetensors` and
-// `config.json`: `studentWeightFile` of @beff/aula-narration's avw.ts). This test checks that:
+// `config.json`: `studentWeightFile` of aula-voice's avw.ts). This test checks that:
 // - the conversion gives the same bytes two times, and the pinned SHA-256;
 // - both builds give the durations of ONNX Runtime Web, and audio within the SNR limits below.
 //
@@ -57,8 +57,8 @@ import {
   spanishPhonemizer,
   studentWeightFile,
   tokenize,
-} from "@beff/aula-narration";
-import { aulaVoiceWeightFile, type FsCapability, pinnedFiles } from "@beff/aula-narration/node";
+} from "aula-voice";
+import { aulaVoiceWeightFile, type FsCapability, pinnedFiles } from "aula-voice/node";
 import * as ort from "onnxruntime-web";
 import { expect, test } from "vitest";
 
@@ -79,13 +79,13 @@ const CUES: string[] = [
 /** One cue in Brazilian Portuguese (#1429): the full pass of cues, the long cue over one model
  * call and the cold-cache race is English below. What differs in pt-BR is the model and its ONNX
  * export, and one cue in each build (parity and optimized) proves those; the forms of its rules
- * (numbers, amounts, file names) are pinned as tokens in `portuguese.test.ts` of aula-narration,
+ * (numbers, amounts, file names) are pinned as tokens in `portuguese.test.ts` of aula-voice,
  * with no model run. */
 const CUES_PT: string[] = ["Um pedido, três camadas."];
 
 /** One cue in Latin American Spanish (#1418, with `¿` and `¡`), for the same reason as the
  * pt-BR cue above; the forms of its rules are pinned as tokens in `spanish.test.ts` of
- * aula-narration, with no model run. */
+ * aula-voice, with no model run. */
 const CUES_ES: string[] = ["¿Por qué espera la jugada? ¡Empieza en la primera palabra de su frase, y no antes!"];
 
 /** The samples of one frame of the model (its hop). */

@@ -1,15 +1,15 @@
-// `pnpm check:bundles`: no file of the web app's build (packages/aula-cli-src/web/site, made by
+// `pnpm check:bundles`: no file of the web app's build (packages/aula-cli/web/site, made by
 // `pnpm install`) uses a feature of the language above the supported browsers (`BROWSERS`, #1051).
 // es-check reads each file and compares each feature with the browsers' data. A feature that
 // core-js polyfills passes: the build adds each core-js module that the browsers need
-// (aula-app's vite.ts). The syntax must be lowered by the build. CI's lint job runs this check.
+// (aula-player's vite.ts). The syntax must be lowered by the build. CI's lint job runs this check.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { BROWSERS } from "@beff/aula-bundle/browsers";
+import { BROWSERS } from "aula-project";
 
-const SITE = fileURLToPath(new URL("../aula-cli-src/web/site", import.meta.url));
+const SITE = fileURLToPath(new URL("../@beff/aula-cli/web/site", import.meta.url));
 
 /** The features above the list that the app uses on purpose, each with its reason.
  * - `AtomicsWaitAsync`: Phonon's thread build tests for it, and has a fallback (Firefox 134).

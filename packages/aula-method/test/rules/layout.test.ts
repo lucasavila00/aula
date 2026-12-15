@@ -2,10 +2,10 @@
 // were the layout audit of the engine: the same findings, the same messages.
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaVideo, checkChapter, m, paragraph, say, show, type Rule } from "@beff/aula-core";
+import { AulaChapter, AulaVideo, checkChapter, m, paragraph, say, show, type Rule } from "@beff/aula";
 
 import { rules } from "../../src/rules/index.ts";
-import { resolvedVideo } from "@beff/aula-core/test-inputs";
+import { resolvedVideo } from "../test-inputs.ts";
 
 const theme: m.ThemePart = {
   ruleSet: rules,

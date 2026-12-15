@@ -13,7 +13,7 @@ generated/
 # The compiled npm packages (`pnpm --filter <package> build`).
 dist/
 # The build of the web app in an older layout (the build now writes web/site/).
-packages/aula-cli-src/web/app/
+packages/aula-cli/web/app/
 # Claude Code's folder: whole checkouts that subagents made (.claude/worktrees/agent-*/).
 .claude/
 # Playwright results of the web tests.
@@ -24,7 +24,8 @@ packages/web-tests/playwright-report/
 # The sites that the web tests make with `aula site`.
 packages/web-tests/site/
 /spikes
-packages/aula-core/dist
+packages/aula-engine/dist
 packages/aula/package.publish.json
+packages/aula-cli/package.publish.json
 # The static build of the Storybook (`pnpm build-storybook`).
 packages/aula-storybook/storybook-static/

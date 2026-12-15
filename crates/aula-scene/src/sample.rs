@@ -181,7 +181,7 @@ pub const TEXT_DEPTH: f64 = 3.0;
 
 /// The share of the frame's height that a paragraph slide's text band takes (#1311): the
 /// bottom third (240 of 720 pixels). The picture takes the top two thirds, scaled to fit.
-/// `slideTextScene` (`@beff/aula-video`) sizes its text to the band's inner box by this share:
+/// `slideTextScene` (`aula-video`) sizes its text to the band's inner box by this share:
 /// at most 10.8 by 2.2 scene units (a frame is 14.22 by 8), centred in its own scene, and this
 /// sampler moves that centred text into the band.
 pub const SLIDE_BAND_SHARE: f64 = 1.0 / 3.0;

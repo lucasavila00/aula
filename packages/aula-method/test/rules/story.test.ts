@@ -15,13 +15,13 @@ import {
   type ChapterFacts,
   type ParagraphFacts,
   type TimelineItem,
-} from "@beff/aula-core";
-import { v8Frames } from "@beff/aula-core/run";
-import type { ThemePart } from "@beff/aula-core";
+  type ThemePart,
+} from "@beff/aula";
+import { v8Frames } from "aula-engine";
 
 import { rules } from "../../src/rules/index.ts";
 import { embedNoSentence } from "../../src/rules/story.ts";
-import { resolvedVideo } from "@beff/aula-core/test-inputs";
+import { resolvedVideo } from "../test-inputs.ts";
 
 const theme: ThemePart = {
   ruleSet: rules,

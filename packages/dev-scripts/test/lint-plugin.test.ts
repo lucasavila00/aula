@@ -299,7 +299,7 @@ function reExport(filename: string, manifests: Readonly<Record<string, unknown>>
 }
 
 const MANIFESTS: Readonly<Record<string, unknown>> = {
-  "packages/aula-core": {
+  "packages/aula-engine": {
     exports: {
       ".": "./src/index.ts",
       "./run": { types: "./src/run.ts", import: "./src/run.ts" },
@@ -313,9 +313,9 @@ const MANIFESTS: Readonly<Record<string, unknown>> = {
 
 test("re-exports in the files a package's exports name are not reported, whatever the exports shape", () => {
   for (const file of [
-    "/repo/packages/aula-core/src/index.ts",
-    "/repo/packages/aula-core/src/run.ts",
-    "/repo/packages/aula-core/src/text.ts",
+    "/repo/packages/aula/src/index.ts",
+    "/repo/packages/aula-engine/src/run.ts",
+    "/repo/packages/aula-engine/src/text.ts",
     "/repo/examples/example-kit/index.ts",
   ]) {
     const { messages, visitors } = reExport(file, MANIFESTS);
@@ -326,7 +326,7 @@ test("re-exports in the files a package's exports name are not reported, whateve
 });
 
 test("manim.ts, the module of the m namespace, is always a public entry", () => {
-  const { messages, visitors } = reExport("/repo/packages/aula-core/src/manim.ts", MANIFESTS);
+  const { messages, visitors } = reExport("/repo/packages/aula/src/manim.ts", MANIFESTS);
   visitors.ExportNamedDeclaration?.(exportFrom("./engine.ts"));
   expect(messages).toEqual([]);
 });
@@ -341,7 +341,7 @@ test("the nearest package.json wins: a package nested in another is its own pack
 });
 
 test("a re-export in a file no exports entry names is reported, in every form", () => {
-  const from = reExport("/repo/packages/aula-core/src/probe.ts", MANIFESTS);
+  const from = reExport("/repo/packages/aula/src/probe.ts", MANIFESTS);
   from.visitors.ExportNamedDeclaration?.(exportFrom("./x.ts"));
   expect(from.messages).toHaveLength(1);
   expect(from.messages[0]).toContain("Do not re-export");
@@ -351,7 +351,7 @@ test("a re-export in a file no exports entry names is reported, in every form", 
   expect(all.messages).toHaveLength(1);
 
   // Re-exporting an imported binding, by name.
-  const binding = reExport("/repo/packages/aula-core/src/probe.ts", MANIFESTS);
+  const binding = reExport("/repo/packages/aula/src/probe.ts", MANIFESTS);
   binding.visitors.ImportDeclaration?.(importOf("x"));
   binding.visitors.ExportNamedDeclaration?.({
     type: "ExportNamedDeclaration",
@@ -381,14 +381,14 @@ test("export const forwarding an imported binding or member is reported; other v
 });
 
 test("a file that only forwards imports is reported as a barrel, and its re-export too", () => {
-  const { messages, visitors } = reExport("/repo/packages/aula-core/src/probe.ts", MANIFESTS);
+  const { messages, visitors } = reExport("/repo/packages/aula/src/probe.ts", MANIFESTS);
   const statement = exportFrom("./x.ts");
   visitors.Program?.({ type: "Program", value: undefined, body: [importOf("x"), statement] });
   visitors.ExportNamedDeclaration?.(statement);
   expect(messages).toHaveLength(2);
   expect(messages[0]).toContain("barrel");
 
-  const withCode = reExport("/repo/packages/aula-core/src/probe.ts", MANIFESTS);
+  const withCode = reExport("/repo/packages/aula/src/probe.ts", MANIFESTS);
   withCode.visitors.Program?.({
     type: "Program",
     value: undefined,
@@ -599,7 +599,7 @@ function exportList(local: string, exported: string, source: FakeNode | null | u
   };
 }
 
-const FILE = "/repo/packages/aula-core/src/engine.ts";
+const FILE = "/repo/packages/aula/src/engine.ts";
 
 /** The problems `no-useless-type-alias` reports for the fake nodes `nodes` of `filename`. */
 function aliasRun(filename: string, nodes: readonly FakeNode[]) {
@@ -674,8 +674,8 @@ test("an empty interface extending one plain name is reported; its forms with me
 });
 
 test("the index file of a package is not reported, and a fixture index file is", () => {
-  expect(declared(alias("InIndex", {}), "/repo/packages/aula-core/src/index.ts")).toEqual([]);
-  expect(declared(alias("InFixture", {}), "/repo/packages/aula-cli-src/test/fixtures/notes/index.ts")).toEqual([
+  expect(declared(alias("InIndex", {}), "/repo/packages/aula/src/index.ts")).toEqual([]);
+  expect(declared(alias("InFixture", {}), "/repo/packages/aula-cli/test/fixtures/notes/index.ts")).toEqual([
     "InFixture",
   ]);
 });
@@ -752,14 +752,14 @@ function defaults(cwd: string, filename: string) {
 /** A fake tree in a temp folder (the `manim.ts`/`engine.ts` it writes are only a place). */
 async function manimTree(names: string) {
   const folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-lint-surface-"));
-  const src = path.join(folder.path, "packages/aula-core/src");
+  const src = path.join(folder.path, "packages/aula/src");
   await fs.mkdir(src, { recursive: true });
   await fs.writeFile(path.join(src, "manim.ts"), `export { ${names} } from "./engine.ts";\n`);
   await fs.writeFile(path.join(src, "engine.ts"), "export {};\n");
   return folder;
 }
 
-const engineFile = (cwd: string): string => path.join(cwd, "packages/aula-core/src/engine.ts");
+const engineFile = (cwd: string): string => path.join(cwd, "packages/aula/src/engine.ts");
 
 /** One of each defaulted shape: an exported function, a private helper, a class constructor,
  * public and private methods, an exported arrow, a static assignment and an `Object.assign`
@@ -812,7 +812,7 @@ test("in a listed public file, no parameter default is reported -- exported, pri
 
 test("in an unlisted file, every parameter default is reported, in the same shapes", () => {
   const cwd = "/repo";
-  const unlisted = path.join(cwd, "packages/aula-video/src/node.ts");
+  const unlisted = path.join(cwd, "packages/aula-project/src/node.ts");
   expect(defaults(cwd, unlisted).run([], defaultedShapes())).toHaveLength(8);
 });
 
@@ -823,7 +823,7 @@ test("an optional (?) parameter with an initializer is a default: clean in a lis
   const circle = fake("FunctionDeclaration", { id: id("Circle"), params: [optionalDefault("radius")] });
   const helper = fake("FunctionDeclaration", { id: id("helper"), params: [optionalDefault("x")] });
   expect(defaults(cwd, engineFile(cwd)).run([], [circle, helper])).toEqual([]);
-  const unlisted = path.join(cwd, "packages/aula-video/src/node.ts");
+  const unlisted = path.join(cwd, "packages/aula-project/src/node.ts");
   expect(defaults(cwd, unlisted).run([], [circle, helper])).toHaveLength(2);
 });
 
@@ -832,7 +832,7 @@ test("a direct default is reported outside the surface, and a function without o
   const cwd = folder.path;
   const fn = fake("FunctionDeclaration", { id: id("f"), params: [defaultedParam("a"), id("b")] });
   const plain = fake("FunctionDeclaration", { id: id("g"), params: [id("a")] });
-  const filename = path.join(cwd, "packages/aula-video/src/node.ts");
+  const filename = path.join(cwd, "packages/aula-project/src/node.ts");
   expect(defaults(cwd, filename).run([], [fn, plain])).toHaveLength(1);
 });
 
@@ -847,7 +847,7 @@ test("an optional (?) parameter with no initializer is not reported, in a listed
     params: [fake("Identifier", { name: "opts", optional: true })],
   });
   expect(defaults(cwd, engineFile(cwd)).run([], [circle, helper])).toEqual([]);
-  const unlisted = path.join(cwd, "packages/aula-video/src/node.ts");
+  const unlisted = path.join(cwd, "packages/aula-project/src/node.ts");
   expect(defaults(cwd, unlisted).run([], [circle, helper])).toEqual([]);
 });
 
@@ -859,8 +859,8 @@ test("a default nested in a destructured parameter is reported only for a React 
   });
   const component = fake("FunctionDeclaration", { id: id("Widget"), params: [nested] });
   const lower = fake("FunctionDeclaration", { id: id("widget"), params: [nested] });
-  const tsx = path.join(cwd, "packages/aula-app/src/pages/widget.tsx");
-  const ts = path.join(cwd, "packages/aula-app/src/widget.ts");
+  const tsx = path.join(cwd, "packages/aula-player/src/pages/widget.tsx");
+  const ts = path.join(cwd, "packages/aula-player/src/widget.ts");
   expect(defaults(cwd, tsx).run([], [component])).toHaveLength(1);
   expect(defaults(cwd, tsx).run([], [lower])).toEqual([]);
   expect(defaults(cwd, ts).run([], [component])).toEqual([]);

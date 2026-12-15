@@ -10,8 +10,8 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // with no fallback to a page (the site group). The list, the media files in the page, and the
 // isolation of the page. The HTTP answers and the files (the paths, the titles, the Open Graph
 // tags, the site bundle, `media/`, the 404 of an unknown path, the splash, the headers) need no
-// browser: web.test.ts and site.test.ts of aula-cli-src check them. The URL of each video and the
-// title of the page are rules of the workspace (aula-app's workspace.test.ts); routes.spec.ts
+// browser: web.test.ts and site.test.ts of @beff/aula-cli check them. The URL of each video and the
+// title of the page are rules of the workspace (aula-player's workspace.test.ts); routes.spec.ts
 // keeps one test of them in a browser. The narrator is a fake, so CI downloads no model.
 
 /** The title of the site: the title of the AulaSeries of fixtures/index.ts. */

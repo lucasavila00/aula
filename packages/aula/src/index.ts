@@ -8,67 +8,102 @@
 //   import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 //   import { AulaVideo } from "@beff/aula";
 //
-// Checks and renders are the `aula` command (`aula check`, `aula preview`, …), not this package.
-// A test of a reading is the command too: `aula tokens <folder>` (#1131).
-// Kit Vitest uses `@beff/aula/vitest` as a setup file (it awaits `loadEngine`). `loadEngine`
-// stays exported for a custom setup. Other engine helpers (`checkChapter`, `Host`, `./text`,
-// `./errors`, `./run`) live in private `@beff/aula-core` only.
+// Checks and renders are the `aula` command (`aula check`, `aula preview`, …). readChapter,
+// checkChapter and renderChapter run a chapter, as the CLI and the web app do; renderScene runs a
+// Manim construct, with no narration. A kit's Vitest setup file awaits `loadEngine` before a test
+// constructs a Mobject; `./node` has the Vite plugin of the imported files (`aulaFiles`).
+export * as m from "./manim.ts";
 export {
-  m,
   AulaChapter,
-  AulaVideo,
-  AulaSeries,
   embed,
   isAulaChapter,
-  isAulaSeries,
-  isAulaVideo,
-  loadEngine,
+  NOTICE_BAND_SHARE,
+  noticeBand,
+  noticeText,
   paragraph,
   pronounce,
   say,
   show,
   tagText,
-  voices,
-} from "@beff/aula-core";
+} from "./engine.ts";
+export {
+  AulaSeries,
+  AulaVideo,
+  isAulaSeries,
+  isAulaVideo,
+  recommendedVoice,
+  resolveVideo,
+  resolveVideos,
+} from "./video.ts";
 export type {
-  Asset,
-  Card,
-  AulaChapterFields,
-  Heading,
-  CameraMode,
-  Notes,
-  ParagraphOptions,
-  OpenMove,
-  Pronounce,
+  AulaSeriesFields,
   AulaVideoFields,
   AulaVideoFieldsOf,
   FontFile,
-  AulaSeriesFields,
   Music,
+  ResolvedVideo,
+  SeriesSection,
+  VideoInputs,
+} from "./video.ts";
+export {
+  checkChapter,
+  checkFonts,
+  checkLexicon,
+  checkTitle,
+  readChapter,
+  renderChapter,
+  renderScene,
+  withProjectFonts,
+} from "./chapter-run.ts";
+export { loadEngine } from "aula-engine";
+export type { Asset } from "aula-engine";
+export {
+  DEFAULT_NARRATION_LANGUAGE,
+  DEFAULT_VOICE,
+  isNarrationLanguage,
+  isVoice,
+  NARRATION_LANGUAGES,
+  narrationLanguageInfo,
+  nonCommercial,
+  speaks,
+  VOICE_NOTICE,
+  voices,
+} from "aula-engine";
+export type { NarrationLanguage, NarrationLanguageInfo, NarratorInfo, Provider, Voice } from "aula-engine";
+export { NARRATORS, type Narrator } from "aula-engine";
+export type {
+  Card,
+  AulaChapterFields,
+  ChapterRun,
+  Heading,
+  CameraMode,
+  ParagraphOptions,
+  OpenMove,
+  Leaf,
+  Pronounce,
+  SceneRun,
+  Untimed,
   EmbedOptions,
   TimelineItem,
   SayTimelineItem,
-  Lexicon,
-  ProviderPhonemes,
-  Reading,
-  Theme,
-  ThemePart,
-  Voice,
-  ArrowFact,
+} from "./engine.ts";
+export type {
   ChapterFacts,
   Hooks,
+  Notes,
   ObjectFact,
   ParagraphFacts,
-  PictureFact,
-  RegionFact,
-  Rect,
   Report,
   Rule,
   RuleSet,
   Stage,
-  TextFact,
   TimedChapter,
-  TimedMove,
-  TimedParagraph,
   VideoFacts,
-} from "@beff/aula-core";
+} from "./rules.ts";
+export type { ArrowFact, PictureFact, RegionFact, Rect, TextFact, TimedMove, TimedParagraph } from "aula-engine";
+export { seriesFindings } from "./rules.ts";
+export type { ChapterResult, Host, StackFrame } from "aula-engine";
+export type { ReadOptions, RenderOptions } from "./chapter-run.ts";
+export type { Lexicon, ProviderPhonemes, Reading } from "aula-engine";
+export { checkThemePart } from "./theme.ts";
+export type { Captions, ColorPair, ColorPart, Mode, Theme, ThemePart } from "./theme.ts";

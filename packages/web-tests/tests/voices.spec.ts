@@ -2,12 +2,12 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "@playwright/test";
 import { press } from "../controls.ts";
-import { speaks, voices } from "../../aula-core/src/voices.ts";
+import { speaks, voices } from "aula-engine";
 
 // The one test that downloads a Phonon voice (#1049), on the isolated page of `aula web fixtures`,
 // with the real narrators: fixtures/voice-phonon recommends phonon/maeve. The rules of the voice
 // setting, the dialog, the toasts and the kept settings have tests with no browser (src/ui/ of
-// aula-app), and the reuse of the runtime and of the model in a worker has its own test
+// aula-player), and the reuse of the runtime and of the model in a worker has its own test
 // (dev-scripts/phonon.test.ts).
 
 /** The voice that speaks the video, as the build tag names it. */

@@ -1,28 +1,25 @@
-// @beff/aula-video: the project operations of aula. Each takes the project, a `Host` (how to
-// read stack frames and name files) and its arguments, and returns data or throws Problems. It
-// prints nothing and reads no file: the callers print, and `./node` has the parts that need Node.
-
-export * from "./chapters.ts";
-export * from "./check.ts";
-export * from "./diagnostics.ts";
-export * from "./export.ts";
-export * from "./frames.ts";
-export * from "./notes.ts";
-export * from "./preview.ts";
-export * from "./ready.ts";
-export * from "./timeline-text.ts";
-export * from "./stills.ts";
-export * from "./video-timeline.ts";
-export * from "./video-types.ts";
-export * from "./videos.ts";
-export * from "./workspace.ts";
-export * from "./music.ts";
-export * from "./voice.ts";
-export * from "./site.ts";
-export * from "./views.ts";
-export * from "./ui-catalog/index.ts";
-export * from "./markdown.ts";
-export * from "./slides.ts";
-export { error, isError } from "@beff/aula-core/run";
-export type { Diagnostic } from "@beff/aula-core/text";
-export type { CaptionText, Subtitle } from "@beff/aula-narration";
+// aula-video: the operations on one video. Each takes the project, a `Host` (how to read stack
+// frames and name files) and its arguments, and returns data or throws Problems: the timeline,
+// check, notes, preview, export, stills and frames. It prints nothing and reads no file.
+export { chapterIndex, header, openCount, paragraphCue, texts } from "./chapters.ts";
+export { chapterIndexes, checkTimed, clock, narrationAt } from "./check.ts";
+export type { Checked } from "./check.ts";
+export { clipPlan, exportAudio, exportCheck, overlayPlan, scriptSubtitles } from "./export.ts";
+export type { Overlay } from "./export.ts";
+export { bundleFrames, original, registerSourceMap } from "./frames.ts";
+export { noteLine, notesLine } from "./notes.ts";
+export { chapterTargets, pictureGroups, picturePages, pictureStills, previewJobs, targetChapters } from "./preview.ts";
+export type { PicturePage, TileGroup } from "./preview.ts";
+export { paragraphStillFrame, paragraphStillFrames, paragraphWindow, stillsOf } from "./stills.ts";
+export {
+  countLine,
+  findingsOf,
+  formatDuration,
+  formatTimeline,
+  notesOf,
+  othersLine,
+  timelineJson,
+  warningsAsErrors,
+} from "./timeline-text.ts";
+export { videoTimeline } from "./video-timeline.ts";
+export type { VideoTimeline } from "./video-timeline.ts";

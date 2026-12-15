@@ -1,5 +1,5 @@
-// aula's mark has one source in the repository (#1532): packages/aula-core/src/mark.svg. Every
-// other form of it is derived at build time (packages/aula-core/src/mark.ts), so replacing the
+// aula's mark has one source in the repository (#1532): packages/aula-engine/src/mark.svg. Every
+// other form of it is derived at build time (packages/aula-engine/src/mark.ts), so replacing the
 // logo is replacing that file. No other file of the repository holds its path data.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const SOURCE = "packages/aula-core/src/mark.svg";
+const SOURCE = "packages/aula-engine/src/mark.svg";
 
 /** The files of the repository (tracked, or new and not ignored) that contain `text`. `git grep`
  * exits with 1 and prints nothing when no file has it. */

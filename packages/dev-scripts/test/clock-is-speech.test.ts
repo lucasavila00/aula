@@ -1,7 +1,7 @@
 // The clock of a cue is the clock of its speech: for the same words, aula-voice's `time`
 // and `speak` give the same number of samples and the same start for each word, exactly. The web
 // app draws each chapter on the clocks of its cues before their speech, and plays each cue sound
-// at the place that the drawing gives it (packages/aula-video/src/videos.ts). So the web app
+// at the place that the drawing gives it (packages/aula-project/src/videos.ts). So the web app
 // shows the pictures and plays the samples of `aula export` only while this is true.
 //
 // The test runs the narrator of the CLI (the same engine and phonemizer as the browser:
@@ -18,15 +18,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { narrationScript, words as wordsOf } from "@beff/aula-core/text";
-import { recommendedVoice, resolveVideos } from "@beff/aula-core";
+import { narrationScript, words as wordsOf } from "aula-engine";
+import { recommendedVoice, resolveVideos } from "@beff/aula";
 import { expect, test } from "vitest";
 
-import { joinChapter, type Speech, timeChapter, type Timing } from "../../aula-narration/src/index.ts";
-import { aulaVoice, type FsCapability } from "../../aula-narration/src/node.ts";
+import { joinChapter, type Speech, timeChapter, type Timing } from "aula-voice";
+import { aulaVoice, type FsCapability } from "aula-voice/node";
 import { TEST_DOWNLOAD } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
-import { host, inputsOf, loadIndex } from "../../aula-video/src/node.ts";
+import { host, inputsOf, loadIndex } from "aula-project/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 

@@ -1,20 +1,18 @@
 // The plan of `export`: its check gate, and the video frames of each chapter on the narration
 // with its waits. The narration, the drawing and the encoding are the caller's.
 
-import type { ResolvedVideo } from "@beff/aula-core";
-import { FPS, type Host, error } from "@beff/aula-core/run";
-import type { EmbedKind, Narration, NarrationWait, PlayedEmbed } from "@beff/aula-core/text";
+import type { ResolvedVideo } from "@beff/aula";
 import {
-  chapterLength,
-  chapterMixer,
-  chapterTimeline,
-  joinChapters,
-  type LoadedBed,
-  type NarratedChapter,
-  subtitlesOf,
-  type Subtitle,
-  withWaits,
-} from "@beff/aula-narration";
+  FPS,
+  type Host,
+  error,
+  type EmbedKind,
+  type Narration,
+  type NarrationWait,
+  type PlayedEmbed,
+} from "aula-engine";
+import { chapterLength, chapterMixer, chapterTimeline, joinChapters, type LoadedBed } from "aula-music";
+import { type NarratedChapter, subtitlesOf, type Subtitle, withWaits } from "aula-voice";
 import { openMoves } from "./chapters.ts";
 import { checkProject, type Checked, type Pause } from "./check.ts";
 

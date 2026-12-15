@@ -2,8 +2,8 @@
 // whose seeds pick the same music bed.
 import { expect, test } from "vitest";
 
-import type { Report, VideoFacts } from "@beff/aula-core";
-import type { Location } from "@beff/aula-core/text";
+import type { Report, VideoFacts } from "@beff/aula";
+import type { Location } from "aula-engine";
 
 import { musicSameBed, musicSameSeed } from "../../src/rules/series.ts";
 

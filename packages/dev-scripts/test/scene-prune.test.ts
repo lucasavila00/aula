@@ -14,14 +14,23 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
 import { Capabilities } from "@beff/diy";
-import { renderChapter } from "@beff/aula-core";
-import { KIND, LAYER, SLOT, type SceneInfo, type SceneKey, sceneInfo, sceneLayers } from "@beff/aula-core/sampler";
-import { estimateNarration, narrationScript } from "@beff/aula-core/text";
+import { renderChapter } from "@beff/aula";
+import {
+  KIND,
+  LAYER,
+  SLOT,
+  type SceneInfo,
+  type SceneKey,
+  sceneInfo,
+  sceneLayers,
+  estimateNarration,
+  narrationScript,
+} from "aula-engine";
 import { expect, test } from "vitest";
 
-import type { FsCapability } from "../../aula-narration/src/node.ts";
+import type { FsCapability } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
-import { host, loadVideo } from "../../aula-video/src/node.ts";
+import { host, loadVideo } from "aula-project/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, readFileSync, statSync } });

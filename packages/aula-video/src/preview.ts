@@ -1,9 +1,9 @@
 // The plan of `preview`: which chapters it draws, the folder name of each, and, after a chapter is
 // drawn, its frame window and its stills. The drawing of the PNG files is the caller's.
 
-import type { ResolvedVideo } from "@beff/aula-core";
-import { chapterNames, FPS } from "@beff/aula-core/run";
-import type { ChapterText, Narration, PlayedEmbed } from "@beff/aula-core/text";
+import type { ResolvedVideo } from "@beff/aula";
+import { chapterNames, FPS } from "aula-engine";
+import type { ChapterText, Narration, PlayedEmbed } from "aula-engine";
 import { chapterIndex, paragraphCue } from "./chapters.ts";
 import { paragraphWindow, type Still, stillsOf } from "./stills.ts";
 
@@ -106,14 +106,14 @@ export function picturePages(groups: readonly TileGroup[]): PicturePage[] {
 
 /** What a still of an `embed` item draws over its frame: the picture of a sound (its path from the
  * root of the run), or the lines of the card of a video. */
-export interface TileEmbed {
+interface TileEmbed {
   picture: string | undefined | null;
   lines: string[];
 }
 
 /** What the still of an `embed` item draws: a sound shows its image (or the picture that stays);
  * a video shows a card with its note, its file and its length. */
-export function tileEmbed(still: Still): TileEmbed | undefined | null {
+function tileEmbed(still: Still): TileEmbed | undefined | null {
   const clip = still.embed;
   if (clip == null) return undefined;
   if (clip.kind === "sound") return { picture: clip.image, lines: [] };

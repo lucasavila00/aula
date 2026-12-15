@@ -5,7 +5,7 @@ import type { BrowserContext, BrowserContextOptions, PlaywrightWorkerArgs } from
 
 /** A browser profile on disk, as a viewer's browser has. The usual context of a test is
  * ephemeral, and WebKit's ephemeral session does not keep the entries of Cache Storage from one
- * load of a page to the next: a test of the page's kept files (src/asset-cache.ts of aula-app)
+ * load of a page to the next: a test of the page's kept files (src/asset-cache.ts of aula-player)
  * needs this profile. `reopen` closes the browser and opens the same profile again: a later visit, as a viewer comes back. A reload
  * in the same browser is not one: in CI, WebKit's Cache Storage once missed the 34 MB weight file
  * at the start of a reload, 0.4 s after the page had kept it and read it back. Its disposal closes

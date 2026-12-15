@@ -5,10 +5,14 @@
 // `check`, `timeline` and `preview` time the cues only on the predicted clock (#1362, #1384,
 // `clockPredicted`): the duration predictor of aula-voice alone, whatever the voice of the run.
 
-import { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, type ResolvedVideo } from "@beff/aula-core";
-import { type Either, settled } from "@beff/aula-core/errors";
-import { chapterNames, type Host, error, isError } from "@beff/aula-core/run";
+import { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, type ResolvedVideo } from "@beff/aula";
 import {
+  type Either,
+  settled,
+  chapterNames,
+  type Host,
+  error,
+  isError,
   check as textProblems,
   narrationScript,
   setNarrationLanguage,
@@ -20,7 +24,8 @@ import {
   type ScriptCue,
   type UnclearWord,
   type Diagnostic,
-} from "@beff/aula-core/text";
+  Problems,
+} from "aula-engine";
 
 import type { Capabilities } from "@beff/diy";
 import {
@@ -31,9 +36,8 @@ import {
   type TextCue,
   type Timing,
   timeChapter,
-} from "@beff/aula-narration";
+} from "aula-voice";
 import { chapterIndex, openCount } from "./chapters.ts";
-import { Problems } from "./diagnostics.ts";
 
 import type { ScriptUnclear } from "./notes.ts";
 

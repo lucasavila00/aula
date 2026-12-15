@@ -1,4 +1,4 @@
-// Kokoro's token table in the code (packages/aula-narration/src/vocab.ts) is `model.vocab` of
+// Kokoro's token table in the code (packages/aula-voice/src/vocab.ts) is `model.vocab` of
 // Kokoro v1.0's `tokenizer.json` at its pinned revision. fixtures/kokoro-tokenizer.json is a copy of
 // that file (about 4 KB, Apache-2.0, see fixtures/NOTICE), so the test needs no network. The engine
 // includes `kokoro-phonemes.txt`: this file must match the keys of that table (without the pad `$`).
@@ -9,10 +9,10 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vitest";
 
-import { KOKORO_PHONEMES, KOKORO_VOCAB, TOKEN_TABLE } from "../../aula-narration/src/vocab.ts";
+import { KOKORO_PHONEMES, KOKORO_VOCAB, TOKEN_TABLE } from "aula-voice";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const PHONEMES_FILE = join(ROOT, "packages/aula-narration/src/kokoro-phonemes.txt");
+const PHONEMES_FILE = join(ROOT, "packages/aula-voice/src/kokoro-phonemes.txt");
 const TOKENIZER_FILE = join(ROOT, "packages/dev-scripts/fixtures/kokoro-tokenizer.json");
 
 test("the engine phoneme file is the keys of the token table", () => {

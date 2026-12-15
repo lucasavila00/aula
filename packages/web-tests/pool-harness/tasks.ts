@@ -2,8 +2,8 @@
 // the harness (worker.ts): a result with a typed array, a task that puts a task on the pool, as a
 // task must not, and tasks whose worker dies.
 
-import { AulaError } from "../../aula-core/src/errors.ts";
-import { browserPool } from "../../aula-app/src/pool/pool-browser.ts";
+import { AulaError } from "aula-engine";
+import { browserPool } from "../../aula-player/src/pool/pool-browser.ts";
 
 /** A signal of `n` samples: the same on any worker. */
 export function signal(_worker: unknown, n: number): Promise<{ samples: Float32Array }> {

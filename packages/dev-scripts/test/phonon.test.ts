@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { narrationScript } from "@beff/aula-core/text";
+import { narrationScript, v8Frames } from "aula-engine";
 import {
   AulaChapter,
   AulaVideo,
@@ -19,15 +19,14 @@ import {
   type TimelineItem,
   say,
   show,
-} from "@beff/aula-core";
-import { v8Frames } from "@beff/aula-core/run";
+} from "@beff/aula";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
 
-import { CHUNK_WORDS, type NarratorParts, narratorsOf, VOICES } from "../../aula-narration/src/index.ts";
-import { type FsCapability, narratorParts, narrators, pinnedFiles } from "../../aula-narration/src/node.ts";
+import { CHUNK_WORDS, type NarratorParts, narratorsOf, VOICES } from "aula-voice";
+import { type FsCapability, narratorParts, narrators, pinnedFiles } from "aula-voice/node";
 import { TEST_DOWNLOAD, PHONON_SECOND_VOICE, PHONON_TEST_VOICE } from "../assets.ts";
-import { resolvedVideo } from "@beff/aula-core/test-inputs";
+import { resolvedVideo } from "./test-inputs.ts";
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 /** The download and the files of the models, as the CLI gives them. */

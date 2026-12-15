@@ -7,13 +7,32 @@ import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { AulaChapter, AulaVideo, embed, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula-core";
-import type { Asset, Host, ResolvedVideo, SayTimelineItem } from "@beff/aula-core";
-import { fileAsset } from "@beff/aula-core/asset";
-import { v8Frames } from "@beff/aula-core/run";
-import { type ChapterText, type Diagnostic, type Narration, chapterNarration, narrationScript } from "@beff/aula-core/text";
-import { type ThemePart } from "@beff/aula-core";
-import { resolvedVideo } from "@beff/aula-core/test-inputs";
+import {
+  AulaChapter,
+  AulaVideo,
+  embed,
+  m,
+  paragraph,
+  readChapter,
+  renderChapter,
+  say,
+  show,
+  type Asset,
+  type Host,
+  type ResolvedVideo,
+  type SayTimelineItem,
+  type ThemePart,
+} from "@beff/aula";
+import {
+  fileAsset,
+  v8Frames,
+  type ChapterText,
+  type Diagnostic,
+  type Narration,
+  chapterNarration,
+  narrationScript,
+} from "aula-engine";
+import { resolvedVideo } from "./test/test-inputs.ts";
 
 type TimelineItems = ReturnType<Parameters<typeof AulaChapter>[0]["timeline"]>;
 type TimelineItem = TimelineItems[number];

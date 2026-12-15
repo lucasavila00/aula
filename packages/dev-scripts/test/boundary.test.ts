@@ -4,6 +4,8 @@
 //   `@beff/*` and other workspace dependencies of its package.json and from the import lines of
 //   its sources. A relative import that leaves its package counts as an import of the package
 //   where it lands. Tooling may import any package, and no other package imports tooling;
+// - only tooling reaches into another package by a relative path: the others import its entry;
+// - an import of a package names an entry of its `exports` (`.`, `./node`): no other subpath;
 // - no hand-written TypeScript type or interface mirrors a WIT type: the engine-facing types
 //   come only from the jco output of crates/aula-wasm/wit/engine.wit. A type that names a class
 //   of its file is a wrapper, not a mirror;
@@ -23,16 +25,16 @@ type Layer = "shell" | "core" | "userspace" | "tooling";
 /** The layer of each workspace package, by its folder. A new package needs a row here and in
  * the Packages table of docs/agents/development.md. */
 const LAYERS: Readonly<Record<string, Layer>> = {
-  "packages/aula-cli-src": "shell",
   "packages/aula-cli": "shell",
-  "packages/aula-app": "shell",
-  "packages/aula-web-pages": "shell",
+  "packages/aula-player": "shell",
   "packages/aula-homepage": "shell",
   "packages/aula": "core",
-  "packages/aula-core": "core",
-  "packages/aula-narration": "core",
-  "packages/aula-bundle": "core",
+  "packages/aula-engine": "core",
+  "packages/aula-voice": "core",
+  "packages/aula-music": "core",
   "packages/aula-video": "core",
+  "packages/aula-site": "core",
+  "packages/aula-project": "core",
   "packages/aula-method": "userspace",
   "examples/example-kit": "userspace",
   "projects/en": "userspace",
@@ -51,12 +53,6 @@ const MAY_IMPORT: Readonly<Record<Layer, readonly Layer[]>> = {
   core: ["core"],
   userspace: ["core", "userspace"],
   tooling: ["shell", "core", "userspace", "tooling"],
-};
-
-/** The only imports from one shell into another: a build imports the app that it builds. The
- * CLI and the app run on different platforms and share code only through core packages. */
-const SHELL_BUILDS: Readonly<Record<string, readonly string[]>> = {
-  "packages/aula-web-pages": ["packages/aula-app"],
 };
 
 /** The workspace package folders (pnpm-workspace.yaml: packages/*, examples/*, projects/*, fixtures). */
@@ -191,9 +187,7 @@ test("imports go down only: shells import core, core imports only core, nothing 
     if (a == null) return [];
     if (to === OUTSIDE) return a === "tooling" ? [] : [`${where} (a ${a} package imports a file in no package)`];
     if (b == null) return [];
-    const allowed =
-      MAY_IMPORT[a].includes(b) || (a === "shell" && b === "shell" && (SHELL_BUILDS[from] ?? []).includes(to));
-    return allowed ? [] : [`${where} (${a} imports ${b} ${to})`];
+    return MAY_IMPORT[a].includes(b) ? [] : [`${where} (${a} imports ${b} ${to})`];
   });
   expect(bad).toEqual([]);
 });
@@ -201,10 +195,42 @@ test("imports go down only: shells import core, core imports only core, nothing 
 test("the check sees the imports of the packages", () => {
   // A guard against a check that passes because it reads nothing.
   const all = edges().map(({ from, to }) => `${from} -> ${to}`);
-  expect(all).toContain("packages/aula-cli-src -> packages/aula-narration");
-  expect(all).toContain("packages/aula-cli-src -> packages/aula-video");
-  expect(all).toContain("packages/aula-web-pages -> packages/aula-app");
+  expect(all).toContain("packages/aula-cli -> packages/aula-voice");
+  expect(all).toContain("packages/aula-cli -> packages/aula-video");
+  expect(all).toContain("packages/aula-player -> packages/aula-project");
   expect(all).toContain("fixtures -> examples/example-kit");
+});
+
+/** The spec of an import line of `where` (`<file>: <spec>`), or null for a package.json. */
+function specOf(where: string): string | null | undefined {
+  const at = where.indexOf(": ");
+  return at < 0 ? null : where.slice(at + 2);
+}
+
+test("only tooling reaches into another package by a relative path", () => {
+  const bad = edges().filter(
+    ({ from, to, where }) => LAYERS[from] !== "tooling" && to !== OUTSIDE && (specOf(where)?.startsWith(".") ?? false),
+  );
+  expect(bad.map(({ where }) => where)).toEqual([]);
+});
+
+/** The `exports` keys of the package.json of a package. */
+function exportKeys(folder: string): string[] {
+  const manifest: unknown = JSON.parse(readFileSync(path.join(ROOT, folder, "package.json"), "utf8"));
+  const exported: unknown = typeof manifest === "object" && manifest != null ? Reflect.get(manifest, "exports") : null;
+  return typeof exported === "object" && exported != null ? Object.keys(exported) : ["."];
+}
+
+test("an import of a package names an entry that the package exports", () => {
+  const names = new Map([...BY_NAME].map(([name, folder]) => [folder, name]));
+  const bad = edges().filter(({ to, where }) => {
+    const spec = specOf(where);
+    const name = names.get(to);
+    if (spec == null || spec.startsWith(".") || name == null) return false;
+    const entry = `.${spec.slice(name.length).split("?")[0] ?? ""}`;
+    return !exportKeys(to).includes(entry);
+  });
+  expect(bad.map(({ where }) => where)).toEqual([]);
 });
 
 function pascal(kebab: string): string {
@@ -251,22 +277,19 @@ test("an import of a core package does no async work: no top-level await", { tim
   // under them (the engine's WebAssembly, #384) holds the worker, and the worker loses the
   // first request. Node's require() of an ES module fails on a top-level await anywhere in its
   // module graph (ERR_REQUIRE_ASYNC_MODULE). The engine and any other wasm load on their first
-  // use instead. `@beff/aula/vitest` is the exception: Vitest setupFiles only, never a worker.
-  const skip = new Set(["packages/aula/src/vitest.ts"]);
+  // use instead.
   const core = Object.keys(LAYERS).filter((folder) => LAYERS[folder] === "core");
   const files = core.flatMap(entries);
   expect(files).toContain("packages/aula/src/index.ts");
-  expect(files).toContain("packages/aula/src/vitest.ts");
-  expect(files).toContain("packages/aula-narration/src/index.ts");
-  const bad = files
-    .filter((file) => !skip.has(file))
-    .flatMap((file) => {
-      const run = spawnSync(process.execPath, ["-e", "require(process.argv[1])", path.join(ROOT, file)], {
-        cwd: ROOT,
-        encoding: "utf8",
-      });
-      if (run.status === 0) return [];
-      return [`${file}: ${run.stderr.split("\n").find((line) => line.includes("Error")) ?? run.stderr}`];
+  expect(files).toContain("packages/aula/src/node.ts");
+  expect(files).toContain("packages/aula-voice/src/index.ts");
+  const bad = files.flatMap((file) => {
+    const run = spawnSync(process.execPath, ["-e", "require(process.argv[1])", path.join(ROOT, file)], {
+      cwd: ROOT,
+      encoding: "utf8",
     });
+    if (run.status === 0) return [];
+    return [`${file}: ${run.stderr.split("\n").find((line) => line.includes("Error")) ?? run.stderr}`];
+  });
   expect(bad).toEqual([]);
 });

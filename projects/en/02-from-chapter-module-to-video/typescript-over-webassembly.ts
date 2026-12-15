@@ -6,12 +6,12 @@ import { kit } from "example-kit";
 
 const { CODE, ENGINE, ERROR, GREY, HOST, INK, arrow, box, code, label, timelineColumn, tag } = kit.aula;
 
-const BUILD = "packages/aula-core/scripts/engine-build.ts";
+const BUILD = "packages/aula-engine/scripts/engine-build.ts";
 const WIT = "crates/aula-wasm/wit/engine.wit";
-const ENGINE_TS = "packages/aula-core/src/engine.ts";
-const GEOMETRY_TS = "packages/aula-core/src/geometry.ts";
-const HOST_TS = "packages/aula-core/src/host.ts";
-const RUN = "packages/aula-core/src/run.ts";
+const ENGINE_TS = "packages/aula/src/engine.ts";
+const GEOMETRY_TS = "packages/aula/src/geometry.ts";
+const HOST_TS = "packages/aula-engine/src/host.ts";
+const RUN = "packages/aula-engine/src/run.ts";
 const DEVELOPMENT = "docs/agents/development.md";
 
 /** The x of the wall between the TypeScript side and the engine side. */
@@ -21,7 +21,7 @@ const MID_Y = -0.6;
 /** The height of the wall and of the two boxes. */
 const SIDE_H = 5.2;
 
-/** The Circle function of packages/aula-core/src/geometry.ts, cut down to what the chapter says: its
+/** The Circle function of packages/aula/src/geometry.ts, cut down to what the chapter says: its
  * defaults and its engine call. */
 const CIRCLE = ["function Circle(opts) {", "  // radius 1, RED", "  engine.circle(radius);", "}"].join("\n");
 /** The line of the engine call in CIRCLE. */

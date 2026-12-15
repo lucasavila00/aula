@@ -1,11 +1,11 @@
 // The page of the harness of tests/pool.spec.ts: the browser transport of the worker pool
-// (aula-app's pool-browser.ts) in a page, as `window.poolHarness`. The test calls it with
+// (aula-player's pool-browser.ts) in a page, as `window.poolHarness`. The test calls it with
 // `page.evaluate`.
 
-import { compileEngineModules, g2pData } from "../../aula-core/src/load.ts";
-import { browserPool } from "../../aula-app/src/pool/pool-browser.ts";
-import { compileWasm, PHONON_WASM } from "../../aula-app/src/pool/phonon-wasm.ts";
-import type { TaskRef } from "../../aula-video/src/pool.ts";
+import { compileEngineModules, g2pData } from "aula-engine";
+import { browserPool } from "../../aula-player/src/pool/pool-browser.ts";
+import { compileWasm, PHONON_WASM } from "../../aula-player/src/pool/phonon-wasm.ts";
+import type { TaskRef } from "aula-project";
 
 /** The hex SHA-256 of `bytes`. */
 async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
@@ -69,7 +69,7 @@ function pool(url: string, size: number, weights: string | null | undefined, fil
           },
         ]),
       ),
-      // The files of a Phonon voice, by their shared name (aula-app's `voiceFileName`).
+      // The files of a Phonon voice, by their shared name (aula-player's `voiceFileName`).
       ...Object.fromEntries(
         Object.entries(files).map(([name, at]) => [name, async () => (await fetch(at)).arrayBuffer()]),
       ),

@@ -4,12 +4,11 @@
 // missing-data note names what is missing instead of a silent empty list.
 import path from "node:path";
 
-import { AulaChapter, AulaVideo, m, paragraph, readChapter, resolveVideo, say, show } from "@beff/aula-core";
-import { v8Frames } from "@beff/aula-core/run";
-import { narrationScript, setNarrationLanguage, type ScriptCue } from "@beff/aula-core/text";
-import { type ThemePart } from "@beff/aula-core";
-import { EN } from "@beff/aula-core/test-inputs";
-import { oneNarrator } from "@beff/aula-narration";
+import { AulaChapter, AulaVideo, m, paragraph, readChapter, resolveVideo, say, show } from "@beff/aula";
+import { v8Frames, narrationScript, setNarrationLanguage, type ScriptCue } from "aula-engine";
+import type { ThemePart } from "@beff/aula";
+import { EN } from "./test-inputs.ts";
+import { oneNarrator } from "aula-voice";
 import { expect, test } from "vitest";
 
 import { noteLine, providerNotes, wordNotes } from "../src/notes.ts";

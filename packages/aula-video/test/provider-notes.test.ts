@@ -5,13 +5,12 @@
 // has no reading for aula.
 import path from "node:path";
 
-import { AulaChapter, AulaVideo, paragraph, pronounce, readChapter, say, show } from "@beff/aula-core";
-import { v8Frames } from "@beff/aula-core/run";
-import { narrationScript, phonemize, type ScriptCue } from "@beff/aula-core/text";
+import { AulaChapter, AulaVideo, paragraph, pronounce, readChapter, say, show } from "@beff/aula";
+import { v8Frames, narrationScript, phonemize, type ScriptCue } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { noteLine, providerNotes } from "../src/notes.ts";
-import { resolvedVideo } from "@beff/aula-core/test-inputs";
+import { resolvedVideo } from "./test-inputs.ts";
 
 const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
 

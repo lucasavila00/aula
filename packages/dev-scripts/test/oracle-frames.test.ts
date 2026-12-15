@@ -17,14 +17,22 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { recommendedVoice, renderChapter, resolveVideos } from "@beff/aula-core";
-import { OP, type SceneInfo, type SceneSampler, loadSampler, sceneInfo, sceneLayers } from "@beff/aula-core/sampler";
-import { estimateNarration, narrationScript } from "@beff/aula-core/text";
+import { recommendedVoice, renderChapter, resolveVideos } from "@beff/aula";
+import {
+  OP,
+  type SceneInfo,
+  type SceneSampler,
+  loadSampler,
+  sceneInfo,
+  sceneLayers,
+  estimateNarration,
+  narrationScript,
+} from "aula-engine";
 import { expect, test } from "vitest";
 
-import type { FsCapability } from "../../aula-narration/src/node.ts";
+import type { FsCapability } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
-import { host, inputsOf, loadIndex } from "../../aula-video/src/node.ts";
+import { host, inputsOf, loadIndex } from "aula-project/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, readFileSync, statSync } });

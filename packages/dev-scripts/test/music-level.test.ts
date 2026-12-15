@@ -1,6 +1,6 @@
 // The level of the music bed under the narration (#785, #818), measured on chapter 1 of the long music fixture (`fixtures/pages/a-long-music-video`):
 // the narration of aula-voice, and the bed of the pinned library (the release of aula-ost) with the
-// levels of crates/aula-engine/src/music.rs and packages/aula-narration/src/music.ts.
+// levels of crates/aula-engine/src/music.rs and packages/aula-music/src/music.ts.
 // The chapter is measured three times, once for each set of the arc of the instruments (#1381):
 // as chapter 1 of 8 (the pad and the bass), as chapter 2 of 8 (the pad, the bass and the pulse)
 // and as chapter 4 of 8 (all four instruments).
@@ -24,18 +24,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { loadEngine } from "@beff/aula-core/run";
-import { LEAD_MARGIN, narrationScript, TRAIL_MARGIN } from "@beff/aula-core/text";
+import { loadEngine, LEAD_MARGIN, narrationScript, TRAIL_MARGIN } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { joinChapter, loadMusicBed, musicSpans, pickBed, type Speech } from "../../aula-narration/src/index.ts";
-import { aulaVoice, type FsCapability } from "../../aula-narration/src/node.ts";
-import { musicStems } from "../../aula-narration/src/music-node.ts";
+import { joinChapter, type Speech } from "aula-voice";
+import { loadMusicBed, musicSpans, pickBed, MUSIC_MIX } from "aula-music";
+import { aulaVoice, type FsCapability } from "aula-voice/node";
+import { musicStems } from "aula-music/node";
 import { TEST_DOWNLOAD } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
-import { host, loadVideo } from "../../aula-video/src/node.ts";
+import { host, loadVideo } from "aula-project/node";
 import { bandLevels, loudness, truePeak } from "../loudness.ts";
-import { MUSIC_MIX } from "../../aula-narration/src/music.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PROJECT = path.join(ROOT, "fixtures/pages/a-long-music-video");

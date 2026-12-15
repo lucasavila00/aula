@@ -2,8 +2,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Browser, Page, Request, Route } from "@playwright/test";
 
-import { ASSET_CACHE } from "../../aula-app/src/asset-cache.ts";
-import { MUSIC_LIBRARY } from "../../aula-narration/src/music.ts";
+import { ASSET_CACHE } from "../../aula-player/src/asset-cache.ts";
+import { MUSIC_LIBRARY } from "aula-music";
 import { chaptersTab, videosTab } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { isSiteWeights } from "../hosts.ts";
@@ -487,7 +487,7 @@ test("a click on another video starts its sound without waiting for the rest of 
   // instead, and reads the order from the page's own state (`data-playback`, `data-build`,
   // `soundStarts`), the trace the tests above already read:
   //
-  // - The stems of the new video's music load at the same time (aula-app build/stems.ts, asks for
+  // - The stems of the new video's music load at the same time (aula-player build/stems.ts, asks for
   //   all of them at once), and the player does not sound before they are loaded. The route below
   //   holds each stem answer until the test releases it, so reaching every stem while none is
   //   answered proves they overlap: asked one after the other, the count would stay at the first

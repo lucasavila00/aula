@@ -8,6 +8,9 @@ importers:
 
   .:
     devDependencies:
+      '@beff/aula-cli':
+        specifier: workspace:*
+        version: link:packages/aula-cli
       '@beff/cli':
         specifier: ^1.0.1
         version: 1.0.1
@@ -26,9 +29,6 @@ importers:
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
-      aula-cli-src:
-        specifier: workspace:*
-        version: link:packages/aula-cli-src
       eslint-plugin-jsx-a11y:
         specifier: ^6.10.2
         version: 6.10.2(eslint@10.16.0(jiti@2.7.0))
@@ -71,12 +71,12 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../packages/aula
-      '@beff/aula-core':
-        specifier: workspace:*
-        version: link:../packages/aula-core
       '@beff/aula-method':
         specifier: workspace:*
         version: link:../packages/aula-method
+      aula-engine:
+        specifier: workspace:*
+        version: link:../packages/aula-engine
       example-kit:
         specifier: workspace:*
         version: link:../examples/example-kit
@@ -96,9 +96,9 @@ importers:
         specifier: 3.2.2
         version: 3.2.2
     devDependencies:
-      '@beff/aula-core':
+      aula-engine:
         specifier: workspace:*
-        version: link:../aula-core
+        version: link:../aula-engine
       dts-bundle-generator:
         specifier: ^9.5.1
         version: 9.5.1
@@ -109,7 +109,85 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  packages/aula-app:
+  packages/aula-cli:
+    dependencies:
+      esbuild-wasm:
+        specifier: ^0.28.2
+        version: 0.28.2
+      phonon-tts:
+        specifier: 0.8.5
+        version: 0.8.5
+    devDependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../aula
+      '@beff/client':
+        specifier: ^1.0.1
+        version: 1.0.1
+      '@beff/diy':
+        specifier: ^0.0.36
+        version: 0.0.36
+      aula-engine:
+        specifier: workspace:*
+        version: link:../aula-engine
+      aula-music:
+        specifier: workspace:*
+        version: link:../aula-music
+      aula-project:
+        specifier: workspace:*
+        version: link:../aula-project
+      aula-site:
+        specifier: workspace:*
+        version: link:../aula-site
+      aula-video:
+        specifier: workspace:*
+        version: link:../aula-video
+      aula-voice:
+        specifier: workspace:*
+        version: link:../aula-voice
+
+  packages/aula-engine:
+    dependencies:
+      mathjax-full:
+        specifier: 3.2.2
+        version: 3.2.2
+
+  packages/aula-homepage:
+    dependencies:
+      aula-engine:
+        specifier: workspace:*
+        version: link:../aula-engine
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+
+  packages/aula-method:
+    dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../aula
+    devDependencies:
+      aula-engine:
+        specifier: workspace:*
+        version: link:../aula-engine
+
+  packages/aula-music:
+    dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../aula
+      '@beff/diy':
+        specifier: ^0.0.36
+        version: 0.0.36
+      aula-engine:
+        specifier: workspace:*
+        version: link:../aula-engine
+      aula-voice:
+        specifier: workspace:*
+        version: link:../aula-voice
+
+  packages/aula-player:
     dependencies:
       '@babel/core':
         specifier: ^8.1.5
@@ -117,18 +195,6 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
-      '@beff/aula-bundle':
-        specifier: workspace:*
-        version: link:../aula-bundle
-      '@beff/aula-core':
-        specifier: workspace:*
-        version: link:../aula-core
-      '@beff/aula-narration':
-        specifier: workspace:*
-        version: link:../aula-narration
-      '@beff/aula-video':
-        specifier: workspace:*
-        version: link:../aula-video
       '@beff/client':
         specifier: ^1.0.1
         version: 1.0.1
@@ -150,6 +216,24 @@ importers:
       '@tanstack/store':
         specifier: ^0.11.3
         version: 0.11.3
+      aula-engine:
+        specifier: workspace:*
+        version: link:../aula-engine
+      aula-music:
+        specifier: workspace:*
+        version: link:../aula-music
+      aula-project:
+        specifier: workspace:*
+        version: link:../aula-project
+      aula-site:
+        specifier: workspace:*
+        version: link:../aula-site
+      aula-video:
+        specifier: workspace:*
+        version: link:../aula-video
+      aula-voice:
+        specifier: workspace:*
+        version: link:../aula-voice
       babel-plugin-react-compiler:
         specifier: ^1.0.0
         version: 1.0.0
@@ -175,6 +259,9 @@ importers:
         specifier: ^8.4.0
         version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
     devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
       '@types/react':
         specifier: ^19.3.3
         version: 19.3.3
@@ -185,107 +272,69 @@ importers:
         specifier: ^0.28.2
         version: 0.28.2
 
-  packages/aula-bundle:
-    dependencies:
-      '@beff/aula-core':
-        specifier: workspace:*
-        version: link:../aula-core
-      '@beff/client':
-        specifier: ^1.0.1
-        version: 1.0.1
-      esbuild-wasm:
-        specifier: ^0.28.2
-        version: 0.28.2
-
-  packages/aula-cli:
-    dependencies:
-      esbuild-wasm:
-        specifier: ^0.28.2
-        version: 0.28.2
-      phonon-tts:
-        specifier: 0.8.5
-        version: 0.8.5
-
-  packages/aula-cli-src:
+  packages/aula-project:
     dependencies:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
-      '@beff/aula-core':
+      '@beff/client':
+        specifier: ^1.0.1
+        version: 1.0.1
+      '@beff/diy':
+        specifier: ^0.0.36
+        version: 0.0.36
+      aula-engine:
         specifier: workspace:*
-        version: link:../aula-core
-      esbuild-wasm:
-        specifier: ^0.28.2
-        version: 0.28.2
-    devDependencies:
-      '@beff/aula-bundle':
+        version: link:../aula-engine
+      aula-music:
         specifier: workspace:*
-        version: link:../aula-bundle
-      '@beff/aula-narration':
+        version: link:../aula-music
+      aula-site:
         specifier: workspace:*
-        version: link:../aula-narration
-      '@beff/aula-video':
+        version: link:../aula-site
+      aula-video:
         specifier: workspace:*
         version: link:../aula-video
-      '@beff/client':
-        specifier: ^1.0.1
-        version: 1.0.1
-      '@beff/diy':
-        specifier: ^0.0.36
-        version: 0.0.36
-
-  packages/aula-core:
-    dependencies:
-      mathjax-full:
-        specifier: 3.2.2
-        version: 3.2.2
-
-  packages/aula-homepage:
-    dependencies:
-      '@beff/aula-core':
+      aula-voice:
         specifier: workspace:*
-        version: link:../aula-core
-    devDependencies:
-      '@types/node':
-        specifier: ^26.6.11
-        version: 26.6.11
+        version: link:../aula-voice
+      esbuild-wasm:
+        specifier: ^0.28.2
+        version: 0.28.2
 
-  packages/aula-method:
+  packages/aula-site:
     dependencies:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
-    devDependencies:
-      '@beff/aula-core':
-        specifier: workspace:*
-        version: link:../aula-core
-
-  packages/aula-narration:
-    dependencies:
-      '@beff/aula-core':
-        specifier: workspace:*
-        version: link:../aula-core
-      '@beff/client':
-        specifier: ^1.0.1
-        version: 1.0.1
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36
-      phonon-tts:
-        specifier: 0.8.5
-        version: 0.8.5
+      aula-engine:
+        specifier: workspace:*
+        version: link:../aula-engine
+      aula-music:
+        specifier: workspace:*
+        version: link:../aula-music
+      aula-voice:
+        specifier: workspace:*
+        version: link:../aula-voice
+    devDependencies:
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
 
   packages/aula-storybook:
     dependencies:
-      '@beff/aula-core':
+      aula-engine:
         specifier: workspace:*
-        version: link:../aula-core
-      '@beff/aula-narration':
+        version: link:../aula-engine
+      aula-site:
         specifier: workspace:*
-        version: link:../aula-narration
-      '@beff/aula-video':
+        version: link:../aula-site
+      aula-voice:
         specifier: workspace:*
-        version: link:../aula-video
+        version: link:../aula-voice
     devDependencies:
       '@storybook/react-vite':
         specifier: ^11.0.5
@@ -314,53 +363,63 @@ importers:
 
   packages/aula-video:
     dependencies:
-      '@beff/aula-bundle':
+      '@beff/aula':
         specifier: workspace:*
-        version: link:../aula-bundle
-      '@beff/aula-core':
-        specifier: workspace:*
-        version: link:../aula-core
-      '@beff/aula-narration':
-        specifier: workspace:*
-        version: link:../aula-narration
-      '@beff/client':
-        specifier: ^1.0.1
-        version: 1.0.1
+        version: link:../aula
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36
       '@jridgewell/trace-mapping':
         specifier: ^0.3.31
         version: 0.3.31
-    devDependencies:
-      yaml:
-        specifier: 2.9.1
-        version: 2.9.1
+      aula-engine:
+        specifier: workspace:*
+        version: link:../aula-engine
+      aula-music:
+        specifier: workspace:*
+        version: link:../aula-music
+      aula-voice:
+        specifier: workspace:*
+        version: link:../aula-voice
 
-  packages/aula-web-pages:
+  packages/aula-voice:
     dependencies:
-      aula-app:
+      '@beff/aula':
         specifier: workspace:*
-        version: link:../aula-app
-    devDependencies:
-      '@types/node':
-        specifier: ^26.6.11
-        version: 26.6.11
-      vite:
-        specifier: ^8.4.0
-        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
-
-  packages/dev-scripts:
-    dependencies:
-      '@beff/aula-bundle':
-        specifier: workspace:*
-        version: link:../aula-bundle
-      '@beff/aula-core':
-        specifier: workspace:*
-        version: link:../aula-core
+        version: link:../aula
+      '@beff/client':
+        specifier: ^1.0.1
+        version: 1.0.1
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36
+      aula-engine:
+        specifier: workspace:*
+        version: link:../aula-engine
+      phonon-tts:
+        specifier: 0.8.5
+        version: 0.8.5
+
+  packages/dev-scripts:
+    dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../aula
+      '@beff/diy':
+        specifier: ^0.0.36
+        version: 0.0.36
+      aula-engine:
+        specifier: workspace:*
+        version: link:../aula-engine
+      aula-music:
+        specifier: workspace:*
+        version: link:../aula-music
+      aula-project:
+        specifier: workspace:*
+        version: link:../aula-project
+      aula-voice:
+        specifier: workspace:*
+        version: link:../aula-voice
       es-check:
         specifier: ^9.9.1
         version: 9.9.1
@@ -373,18 +432,18 @@ importers:
 
   packages/tts-tests:
     dependencies:
-      '@beff/aula-core':
-        specifier: workspace:*
-        version: link:../aula-core
-      '@beff/aula-narration':
-        specifier: workspace:*
-        version: link:../aula-narration
       '@beff/client':
         specifier: ^1.0.1
         version: 1.0.1
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36
+      aula-engine:
+        specifier: workspace:*
+        version: link:../aula-engine
+      aula-voice:
+        specifier: workspace:*
+        version: link:../aula-voice
     devDependencies:
       onnxruntime-web:
         specifier: ^1.31.1
@@ -398,6 +457,21 @@ importers:
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36
+      aula-engine:
+        specifier: workspace:*
+        version: link:../aula-engine
+      aula-music:
+        specifier: workspace:*
+        version: link:../aula-music
+      aula-project:
+        specifier: workspace:*
+        version: link:../aula-project
+      aula-site:
+        specifier: workspace:*
+        version: link:../aula-site
+      aula-voice:
+        specifier: workspace:*
+        version: link:../aula-voice
     devDependencies:
       esbuild-wasm:
         specifier: ^0.28.2

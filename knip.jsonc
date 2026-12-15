@@ -11,7 +11,7 @@
   ],
   // What Git ignores too (.gitignore): Claude Code's checkouts and the web app build of an older
   // layout. Knip reads .gitignore by default; listing them keeps them out even without it.
-  "ignore": ["**/.claude/**", "packages/aula-cli-src/web/app/**"],
+  "ignore": ["**/.claude/**", "packages/aula-cli/web/app/**"],
   "workspaces": {
     // Video code (the top-level folders examples/, fixtures/ and projects/): every file is an entry, so
     // knip reports no unused export or file there. A command loads a video by its folder path,
@@ -57,12 +57,12 @@
       // Listed for the published package: the Rolldown bundle keeps mathjax external.
       "ignoreDependencies": ["mathjax-full"]
     },
-    "packages/aula-core": {
+    "packages/aula-engine": {
       // The generated engine component imports it for the WIT interface `aula:engine/host`. The
       // setup action of CI runs scripts/components-cache.ts by its path.
       "entry": ["src/host.ts", "scripts/components-cache.ts"]
     },
-    "packages/aula-app": {
+    "packages/aula-player": {
       // The service worker of cross-origin isolation: vite.ts builds it by its path as
       // isolation.js, and the page registers it by URL.
       "entry": ["src/isolation/isolation-worker.ts"],
@@ -70,19 +70,11 @@
       // `virtual:polyfills` of vite.ts imports the modules of core-js by their paths.
       "ignoreDependencies": ["@beff/client", "core-js"]
     },
-    "packages/aula-bundle": {
-      // The generated Beff validators (generated/, ignored by Git) import it.
-      "ignoreDependencies": ["@beff/client"]
-    },
-    "packages/aula-video": {
+    "packages/aula-project": {
       // The generated Beff validators (generated/, ignored by Git) import it.
       "ignoreDependencies": ["@beff/client"]
     },
     "packages/aula-cli": {
-      // The published @beff/aula-cli: the bundle in dist/ (built, ignored by Git) imports it.
-      "ignoreDependencies": ["esbuild-wasm", "phonon-tts"]
-    },
-    "packages/aula-cli-src": {
       // The worker process of the pool: pool-node.ts starts it by its path. The task modules: a
       // worker loads each one by the URL of its task (`taskRef`), and the test tasks too. The
       // resolve hook is registered by URL from
@@ -107,8 +99,9 @@
         "test/fixtures/embed-items/index.ts"
       ],
       // @beff/client: the generated Beff validators (generated/, ignored by Git) import it.
+      // phonon-tts: the bundle in dist/ (built, ignored by Git) imports it.
       // asset-error-kit: assets.test.ts installs it in node_modules of its fixtures.
-      "ignoreDependencies": ["@beff/client", "asset-error-kit"]
+      "ignoreDependencies": ["@beff/client", "asset-error-kit", "phonon-tts"]
     },
     "packages/web-tests": {
       // The harness of pool.spec.ts: pool-harness/serve.ts bundles the page and the worker by their

@@ -9,7 +9,7 @@ import { press } from "../controls.ts";
 // `aula web fixtures`, which runs every voice. The narrator is a fake that answers at once, so CI
 // downloads no model. The page opens on its first video, whose project recommends aula-voice. The
 // values of the rows come from a kept setting: the values, their names and their tooltips are
-// tested with no browser (src/ui/ of aula-app, #1049). Only the layout needs a browser.
+// tested with no browser (src/ui/ of aula-player, #1049). Only the layout needs a browser.
 
 /** The narrowest width of the page (a phone, #1039: there the menu is a bottom sheet), and a
  * desktop width. */

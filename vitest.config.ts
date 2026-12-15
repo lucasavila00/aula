@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { defineConfig, type Plugin } from "vitest/config";
 
-import { aulaFiles } from "./packages/aula/src/vite.ts";
+import { aulaFiles } from "./packages/aula/src/node.ts";
 
 // One Vitest run from the workspace root over every aula package. Mocks are forbidden
 // (oxlint.config.ts): tests pass plain fake DIY capabilities.
@@ -16,8 +16,8 @@ import { aulaFiles } from "./packages/aula/src/vite.ts";
 // from a project.
 const DOM_TESTS = "packages/*/**/*.dom.test.ts";
 const NARRATION_TESTS = [
-  "packages/aula-cli-src/test/reproducibility.test.ts",
-  "packages/aula-cli-src/test/check-pool.test.ts",
+  "packages/aula-cli/test/reproducibility.test.ts",
+  "packages/aula-cli/test/check-pool.test.ts",
   "packages/dev-scripts/test/same-times.test.ts",
   "packages/dev-scripts/test/clock-is-speech.test.ts",
   "packages/dev-scripts/test/estimate-rate.test.ts",
@@ -32,11 +32,11 @@ const EXCLUDE = [
   "packages/web-tests/**",
   "**/dist/**",
   "**/.claude/**",
-  "packages/aula-cli-src/web/app/**",
+  "packages/aula-cli/web/app/**",
 ];
 
 /** An import with `?raw` is the text of its file, as in the app's Vite build: the app imports the
- * source of aula's mark so (`@beff/aula-core/mark.svg?raw`, #1532). Before `aulaFiles()`, which
+ * source of aula's mark so (`aula-engine/mark.svg?raw`, #1532). Before `aulaFiles()`, which
  * would make it an `Asset`. */
 function rawText(): Plugin {
   return {
@@ -51,7 +51,7 @@ function rawText(): Plugin {
 
 export default defineConfig({
   // An import of a file that a scene loads (`import logo from "./logo.svg"`) is its `Asset`, as in
-  // a kit's Vitest (`@beff/aula/vite`): a test imports a chapter as the CLI does.
+  // a kit's Vitest (`@beff/aula/node`): a test imports a chapter as the CLI does.
   plugins: [rawText(), aulaFiles()],
   test: {
     exclude: EXCLUDE,
