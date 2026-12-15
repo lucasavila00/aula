@@ -59,8 +59,9 @@
     },
     "packages/aula-engine": {
       // The generated engine component imports it for the WIT interface `aula:engine/host`. The
-      // setup action of CI runs scripts/components-cache.ts by its path.
-      "entry": ["src/host.ts", "scripts/components-cache.ts"]
+      // setup action of CI runs scripts/components-cache.ts by its path, and pack-check.sh runs
+      // scripts/rust-licenses.ts.
+      "entry": ["src/host.ts", "scripts/components-cache.ts", "scripts/rust-licenses.ts"]
     },
     "packages/aula-player": {
       // The service worker of cross-origin isolation: vite.ts builds it by its path as

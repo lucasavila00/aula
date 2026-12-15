@@ -1,0 +1,168 @@
+// The licenses of the Rust crates compiled into the shipped wasm (#1609): aula.core5.wasm
+// (crates/aula-engine), sampler.wasm (crates/aula-sampler) and aula-render.core.wasm
+// (crates/aula-render). `cargo metadata` for wasm32-unknown-unknown gives the resolved graph; the
+// crates are those that the three reach by normal dependencies, without the dev and build
+// dependencies and without the proc macros (they run on the build machine). The workspace's own
+// crates are aula's (MIT, LICENSE). Each crate's license files come from its source in the cargo
+// registry. A few crates publish no license file: packages/aula-engine/licenses/<crate>-<version>/
+// holds the files of their repository (i_overlay: github.com/iShape-Rust/iOverlay, i_key_sort:
+// github.com/iShape-Rust/iKeySort), for that one version, so a new version stops the build until
+// someone checks its license again. Any other crate with no license file stops the build.
+// - engine-build.ts writes the file (`writeRustLicenses`) next to the engine component, so it
+//   always matches the wasm; @beff/aula and @beff/aula-cli copy it to dist/licenses/.
+// - `node rust-licenses.ts --check <tgz>...` (pack-check.sh): fails if a tarball has no file, or
+//   if a crate of the build has no entry in it.
+import { execFileSync } from "node:child_process";
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
+/** The name of the file, in the engine's generated folder and in dist/licenses/. */
+export const RUST_LICENSES_FILE = "rust-crates-LICENSES.txt";
+
+const ROOTS = ["aula-engine", "aula-sampler", "aula-render"];
+
+interface Crate {
+  name: string;
+  version: string;
+  license: string;
+  dir: string;
+  licenseFile: string | null | undefined;
+}
+
+interface Metadata {
+  packages: Array<{
+    id: string;
+    name: string;
+    version: string;
+    license: string | null | undefined;
+    license_file: string | null | undefined;
+    manifest_path: string;
+    source: string | null | undefined;
+    targets: Array<{ kind: string[] }>;
+  }>;
+  resolve: {
+    nodes: Array<{ id: string; deps: Array<{ pkg: string; dep_kinds: Array<{ kind: string | null | undefined }> }> }>;
+  };
+}
+
+/** The JSON of `cargo metadata`: the fields read below. */
+function isMetadata(value: unknown): value is Metadata {
+  if (typeof value !== "object" || value == null) return false;
+  const packages: unknown = Reflect.get(value, "packages");
+  const resolve: unknown = Reflect.get(value, "resolve");
+  if (!Array.isArray(packages) || typeof resolve !== "object" || resolve == null) return false;
+  const nodes: unknown = Reflect.get(resolve, "nodes");
+  return (
+    Array.isArray(nodes) &&
+    packages.every((p: unknown) => typeof p === "object" && p != null && typeof Reflect.get(p, "name") === "string")
+  );
+}
+
+/** The third-party crates compiled into the shipped wasm, sorted by name and version. */
+function shippedCrates(root: string): Crate[] {
+  const json = execFileSync(
+    "cargo",
+    ["metadata", "--format-version", "1", "--locked", "--filter-platform", "wasm32-unknown-unknown"],
+    { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
+  );
+  const metadata: unknown = JSON.parse(json);
+  if (!isMetadata(metadata)) throw new Error("cargo metadata wrote no packages and resolve graph");
+  const packages = new Map(metadata.packages.map((p) => [p.id, p]));
+  const nodes = new Map(metadata.resolve.nodes.map((n) => [n.id, n]));
+  const stack = metadata.packages.filter((p) => p.source == null && ROOTS.includes(p.name)).map((p) => p.id);
+  if (stack.length !== ROOTS.length) throw new Error(`cargo metadata does not list all of ${ROOTS.join(", ")}`);
+  const seen = new Set<string>();
+  for (let id = stack.pop(); id != null; id = stack.pop()) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    for (const dep of nodes.get(id)?.deps ?? []) {
+      if (!dep.dep_kinds.some((k) => k.kind == null)) continue;
+      const pkg = packages.get(dep.pkg);
+      if (pkg == null || pkg.targets.some((t) => t.kind.includes("proc-macro"))) continue;
+      stack.push(dep.pkg);
+    }
+  }
+  return [...seen]
+    .flatMap((id) => {
+      const p = packages.get(id);
+      if (p == null || p.source == null) return [];
+      if (p.license == null) throw new Error(`The crate ${p.name} ${p.version} has no license field`);
+      const dir = dirname(p.manifest_path);
+      return [{ name: p.name, version: p.version, license: p.license, dir, licenseFile: p.license_file }];
+    })
+    .toSorted((a, b) => (a.name === b.name ? cmp(a.version, b.version) : cmp(a.name, b.name)));
+}
+
+const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/** The license files of the crates that publish none, from their repositories. */
+const HELD = fileURLToPath(new URL("../licenses", import.meta.url));
+
+const LICENSE_NAME = /^(licen[cs]e|copying|copyright|unlicense|notice)/i;
+
+/** The license files of a crate's source: the top-level files named like a license, the files of a
+ * `LICENSES` folder, and the file of the `license-file` field. */
+function licenseFiles(crate: Crate): string[] {
+  const files = new Set<string>();
+  for (const name of readdirSync(crate.dir)) {
+    const path = join(crate.dir, name);
+    const stat = statSync(path);
+    if (stat.isFile() && LICENSE_NAME.test(name)) files.add(path);
+    if (stat.isDirectory() && /^licen[cs]es$/i.test(name)) {
+      for (const inner of readdirSync(path)) {
+        if (statSync(join(path, inner)).isFile()) files.add(join(path, inner));
+      }
+    }
+  }
+  if (crate.licenseFile != null) files.add(join(crate.dir, crate.licenseFile));
+  if (files.size === 0) {
+    const held = join(HELD, `${crate.name}-${crate.version}`);
+    for (const name of statSync(held, { throwIfNoEntry: false })?.isDirectory() === true ? readdirSync(held) : []) {
+      files.add(join(held, name));
+    }
+  }
+  return [...files].toSorted(cmp);
+}
+
+const RULE = "=".repeat(80);
+
+/** The header line of a crate's entry. */
+const header = (crate: { name: string; version: string }): string => `Crate: ${crate.name} ${crate.version}`;
+
+/** Writes the license file of the crates compiled into the shipped wasm to `path`. */
+export function writeRustLicenses(root: string, path: string): void {
+  const crates = shippedCrates(root);
+  const missing: string[] = [];
+  const entries = crates.map((crate) => {
+    const files = licenseFiles(crate);
+    if (files.length === 0) missing.push(`${crate.name} ${crate.version}`);
+    const texts = files.map(
+      (file) =>
+        `--- ${file.startsWith(HELD) ? relative(join(HELD, `${crate.name}-${crate.version}`), file) : relative(crate.dir, file)} ---\n\n${readFileSync(file, "utf8").trimEnd()}\n`,
+    );
+    return `${RULE}\n${header(crate)}\nLicense: ${crate.license}\n${RULE}\n\n${texts.join("\n")}`;
+  });
+  if (missing.length > 0) {
+    throw new Error(`These crates of the engine wasm have no license file in their source: ${missing.join(", ")}`);
+  }
+  const intro =
+    "The Rust crates compiled into the WebAssembly of aula's engine (aula.core5.wasm, sampler.wasm and\n" +
+    "aula-render.core.wasm), each with its license and the license files of its source.\n\n";
+  writeFileSync(path, intro + entries.join("\n"));
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === "--check") {
+  const root = fileURLToPath(new URL("../../..", import.meta.url));
+  const crates = shippedCrates(root);
+  for (const tgz of process.argv.slice(3)) {
+    const text = execFileSync("tar", ["-xOzf", tgz, `package/dist/licenses/${RUST_LICENSES_FILE}`], {
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+    });
+    const lines = new Set(text.split("\n"));
+    const absent = crates.filter((crate) => !lines.has(header(crate))).map((c) => `${c.name} ${c.version}`);
+    if (absent.length > 0) throw new Error(`${tgz}: ${RUST_LICENSES_FILE} has no entry for ${absent.join(", ")}`);
+    console.log(`${tgz}: ${RUST_LICENSES_FILE} has the ${String(crates.length)} crates of the engine wasm`);
+  }
+}

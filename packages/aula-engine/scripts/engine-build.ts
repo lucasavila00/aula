@@ -8,7 +8,8 @@
 // - the renderer: crates/aula-render -> packages/aula-cli/src/generated.
 // It also builds the sampler of the scene (crates/aula-sampler) as a plain core module, with no
 // component: packages/aula-engine/src/generated/sampler.wasm. The render worker of the web app
-// loads it (src/sampler.ts).
+// loads it (src/sampler.ts). Last, the license texts of the Rust crates in the three wasm files:
+// generated/rust-crates-LICENSES.txt (rust-licenses.ts).
 // `pnpm build:engine` and the package's `prepare` run it. A published package ships the built
 // components.
 import { spawnSync } from "node:child_process";
@@ -19,6 +20,7 @@ import { fileURLToPath } from "node:url";
 
 import { cargoEnv } from "./cargo-env.ts";
 import { COMPONENT_OUTPUTS } from "./components.ts";
+import { RUST_LICENSES_FILE, writeRustLicenses } from "./rust-licenses.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const CARGO_ENV = cargoEnv(ROOT, process.env);
@@ -183,3 +185,5 @@ function buildSampler(): void {
 
 for (const component of COMPONENTS) await build(component);
 buildSampler();
+// The licenses of the Rust crates in the three wasm files (rust-licenses.ts).
+writeRustLicenses(ROOT, join(ROOT, COMPONENT_OUTPUTS.engine, RUST_LICENSES_FILE));
