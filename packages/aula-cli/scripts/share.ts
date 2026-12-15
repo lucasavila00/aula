@@ -18,7 +18,8 @@ function files(folder: string): string[] {
     .toSorted();
 }
 
-/** Removes from `root/web/` each file with the same bytes as a file of `root/src/` or an earlier
+/** Removes from `root/web/` each file with the same bytes as a file of `root/licenses/`,
+ * `root/src/` or an earlier
  * file of `root/web/`, and writes `root/web/shared.json`. Returns its
  * content: the path of each removed file, to the path of the copy that stays (both from `root`,
  * with `/`). */
@@ -26,7 +27,7 @@ export function shareCopies(root: string): Record<string, string> {
   const path = (file: string): string => relative(root, file).split(sep).join("/");
   const first = new Map<string, string>();
   const shared: Record<string, string> = {};
-  for (const folder of ["src", "web"]) {
+  for (const folder of ["licenses", "src", "web"]) {
     for (const file of files(join(root, folder))) {
       const sha256 = createHash("sha256").update(readFileSync(file)).digest("hex");
       const kept = first.get(sha256);

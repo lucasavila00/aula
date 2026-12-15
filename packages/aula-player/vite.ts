@@ -215,6 +215,35 @@ function buildFolder(): Plugin {
   };
 }
 
+/** The notices of the third-party code and data in the wasm and data files that the page copies
+ * (#1603), next to `third-party-licenses.md` (the packages that the build inlines), in
+ * `third-party-licenses/`: the engine component (Skia PathOps, eSpeak NG and its data, the fonts),
+ * the G2P data (misaki, spaCy), the Rust crates of the wasm and the Phonon runtime's own
+ * third-party code. The same sources and
+ * names as `dist/licenses/` of the npm packages. */
+function thirdPartyNotices(): Plugin {
+  const notices: Record<string, string> = {
+    "aula-voice-g2p-NOTICE.txt": here("../../crates/aula-voice-g2p/NOTICE"),
+    "espeak-ng-COPYING.txt": here("../../crates/aula-voice-g2p/espeak/COPYING"),
+    "skia-pathops-NOTICE.txt": here("../../crates/aula-mobject/NOTICE-skia"),
+    "fonts-OFL-NunitoSans.txt": here("../../crates/aula-mobject/fonts/OFL.txt"),
+    "fonts-OFL-JetBrainsMono.txt": here("../../crates/aula-mobject/fonts/OFL-JetBrainsMono.txt"),
+    "fonts-OFL-NotoSans.txt": here("../../crates/aula-mobject/fonts/OFL-NotoSans.txt"),
+    "phonon-tts-THIRD_PARTY_LICENSES.md": here("node_modules/phonon-tts/THIRD_PARTY_LICENSES.md"),
+    // The Rust crates of the engine and renderer wasm (aula-engine/scripts/rust-licenses.ts).
+    "rust-crates-LICENSES.txt": here("../aula-engine/src/generated/rust-crates-LICENSES.txt"),
+  };
+  return {
+    name: "aula-third-party-notices",
+    apply: "build",
+    generateBundle() {
+      for (const [name, from] of Object.entries(notices)) {
+        this.emitFile({ type: "asset", fileName: `third-party-licenses/${name}`, source: readFileSync(from) });
+      }
+    },
+  };
+}
+
 /** A build of the app from the package in `root` (its index.html and entry file) into
  * `outDir`. The engine and the framework package are entry chunks of their own,
  * `assets/<id>/aula.js` and `assets/<id>/aula-method.js`, so the workspace's bundles import the
@@ -251,6 +280,7 @@ export function appBuild(options: { root: string; outDir: string }): UserConfig 
       isolationWorker(),
       phononSimdOnly(),
       buildFolder(),
+      thirdPartyNotices(),
     ],
     oxc: { jsx: { runtime: "automatic", importSource: "react" } },
     // The thread build's helper workers (rayon's `workerHelpers.js`) import the runtime again.
@@ -262,6 +292,9 @@ export function appBuild(options: { root: string; outDir: string }): UserConfig 
       // lowered to the supported browsers (#1051).
       target: [...BROWSER_TARGETS],
       chunkSizeWarningLimit: 4096,
+      // The license texts of the packages that the build inlines (MathJax, React, …): `aula site`
+      // copies them into each site with the page, and `thirdPartyNotices` the rest (#1603).
+      license: { fileName: "third-party-licenses.md" },
       modulePreload: {
         polyfill: false,
         // `pool-worker.js` is an entry chunk that runs in a Web Worker (no `document`): keep
