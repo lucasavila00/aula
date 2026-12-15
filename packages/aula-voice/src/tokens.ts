@@ -17,20 +17,23 @@ export const MAX_PHONEME_LENGTH = 510;
 const SENTENCE_MARKS = ".!?…";
 const CLAUSE_MARKS = ",;:";
 
-/** Speech of one cue: mono samples at `sampleRate`, and the time of each of its words. */
+/** Speech of one cue: mono samples at `sampleRate`, and its clock in samples from its start (the
+ * engine's `paceSpeech`). */
 export interface Speech {
   samples: Float32Array;
   sampleRate: number;
-  words: WordTime[];
+  /** The sample where each word of the cue starts. */
+  words: number[];
   /** The number of words that the narrator spoke (`spokenWords` of its phonemes): a number is
    * its words. */
   spoken?: number | null | undefined;
-  /** Seconds from the start of the speech to the start of the samples of each sentence of the
-   * cue, in order: before the first sound of the sentence, with its margin (`pacedSpeech`). A
-   * wait for the first word of a sentence goes there. Null for a narrator that keeps no margins
-   * (a fake of the tests): then a wait goes at its word, and at the start of the speech for the
-   * first word. */
+  /** The sample where the samples of each sentence of the cue start: before the first sound of
+   * the sentence, with its margin. A wait for the first word of a sentence goes there. Null for
+   * a narrator that keeps no margins (a fake of the tests): then a wait goes at its word, and at
+   * the start of the speech for the first word. */
   sentences: number[] | null | undefined;
+  /** The sample of the first sound of each sentence. Null as `sentences`. */
+  sounds?: number[] | null | undefined;
   /** How long the narrator took to make this speech, on the clock of its worker, in seconds
    * (#1394). Absent for the first speech of a narrator (it loads the model), for a kept speech that
    * is given again, and with no clock (the CLI). A Phonon speech has the measure of its reference

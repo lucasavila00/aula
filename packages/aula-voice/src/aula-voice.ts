@@ -15,7 +15,7 @@
 //    learned durations that put each token on its own sound (aula-voice issue #81). Each given
 //    word, read alone, is aligned to these phonemes (`timesOfWords`), so each word gets a start and
 //    an end. These times are for the captions only.
-// 5. The audio of each sentence goes to the one path of every voice (`pacedSpeech` of pace.ts): it
+// 5. The audio of each sentence goes to the one path of every voice (the engine's `paceSpeech`): it
 //    is cut to its sound (the -40 dBFS level scan) with a fixed margin on each side, and the
 //    sentences go one after the other with the set pause between them. Phonon does the same, so
 //    the pauses are the same for each voice.
@@ -43,13 +43,15 @@ import {
   phonemizeEs,
   phonemizeMany,
   phonemizePtBr,
+  paceCue,
+  paceSpeech,
   phonemizeWithUnknowns,
 } from "aula-engine";
 
 import type { PhonemeTime, WordTime } from "./align.ts";
 import type { AssetFile } from "./assets.ts";
 import { britishPhonemizer, portuguesePhonemizer, spanishPhonemizer } from "./phonemize.ts";
-import { type SentencePace, pacedSpeech, paceSpans, sentenceRanges, type Span } from "./pace.ts";
+import { type SentencePace, sentenceRanges } from "./pace.ts";
 import { type CuePhonemes, getOrCompute, type RunStorageCapability } from "./run-storage.ts";
 import {
   batchesFromPhonemes,
@@ -66,11 +68,11 @@ import { KOKORO_VOCAB } from "./vocab.ts";
 type RunStorageCaps = Capabilities<RunStorageCapability>;
 
 /** The clock of one cue with no audio: the length of its speech, in samples at `sampleRate`,
- * and the time of each of its words, or null for an estimate with no word times. */
+ * and the sample where each of its words starts, or null for an estimate with no word times. */
 export interface Timing {
   samples: number;
   sampleRate: number;
-  words: WordTime[] | null | undefined;
+  words: number[] | null | undefined;
   /** The number of words that the narrator speaks (`spokenWords` of the phonemes of the cue):
    * a number is its words. None for an estimate. */
   spoken?: number | null | undefined;
@@ -81,6 +83,8 @@ export interface Timing {
   reference?: Timing | null | undefined;
   /** The start of the samples of each sentence (`Speech.sentences`). Null for an estimate. */
   sentences: number[] | null | undefined;
+  /** The first sound of each sentence (`Speech.sounds`). Null for an estimate. */
+  sounds?: number[] | null | undefined;
 }
 
 /** Why `prepare` refused a cue: no phonemes, or phonemes with no sound. */
@@ -310,16 +314,21 @@ export function cuePhonemesFor(
   );
 }
 
-/** The successful layout of a cue. */
-interface LaidOut {
-  /** The paced audio. */
-  samples: Float32Array<ArrayBuffer>;
-  /** The time of each word in it. */
-  words: WordTime[];
-  /** The number of words of the phonemes that the model speaks (`spokenWords`). */
-  spoken: number;
-  /** The start of the samples of each sentence in seconds (`Speech.sentences`). */
-  sentences: number[];
+/** The sample of each word of `times` (seconds, on the 1 ms grid of `timesOfWords`). */
+const wordSamples = (times: readonly WordTime[]): Uint32Array => Uint32Array.from(times, (w) => Math.round(w.start * SAMPLE_RATE));
+
+/** The clock of a cue that the engine paced (`paceSpeech`, `paceCue`), as a voice gives it. */
+function clockOf(
+  clock: ReturnType<typeof paceCue>,
+  spoken: number,
+): { samples: number; words: number[]; sentences: number[]; sounds: number[]; spoken: number } {
+  return {
+    samples: clock.samples,
+    words: [...(clock.words ?? [])],
+    sentences: [...(clock.sentences ?? [])],
+    sounds: [...(clock.sounds ?? [])],
+    spoken,
+  };
 }
 
 /** One sentence of a cue, phonemized: its words, its phonemes, and the token ids of each of its
@@ -401,18 +410,18 @@ function phonemeTimes(edges: readonly PhonemeEdge[]): PhonemeTime[] {
 
 /** The speech of `words` at the pace `pace`: each sentence is phonemized in its own pass and spoken
  * in its own calls (batches of at most `MAX_TOKENS`, whole, one after the other), its words are
- * timed from its token lengths, and `pacedSpeech` joins the sentences. A cue with no phonemes or
- * no spoken sound is a `Left`. */
+ * timed from its token lengths, and the engine's `paceSpeech` joins the sentences. A cue with no
+ * phonemes or no spoken sound is a `Left`. */
 async function layout(
   parts: AulaVoiceParts,
   words: readonly string[],
   pace: SentencePace,
-): Promise<Either<NoSpokenKind, LaidOut>> {
+): Promise<Either<NoSpokenKind, Speech>> {
   const prepared = await prepare(parts, words, pace);
   if (prepared._tag === "Left") return prepared;
   const { sentences } = prepared.right;
   const sounds: Float32Array[] = [];
-  const times: WordTime[][] = [];
+  const times: Uint32Array[] = [];
   for (const { own, batches } of sentences) {
     const calls: Float32Array[] = [];
     const timings: PhonemeTime[] = [];
@@ -430,23 +439,19 @@ async function layout(
       at += call.length;
     }
     sounds.push(sound);
-    times.push(await timesOfWords(parts.phonemize, own, timings));
+    times.push(wordSamples(await timesOfWords(parts.phonemize, own, timings)));
   }
-  const paced = pacedSpeech(
+  const paced = paceSpeech(
     sounds,
-    SAMPLE_RATE,
-    pace.sentencePause,
     sentences.map(({ own }) => own.join(" ")),
     times,
+    pace.sentencePause,
+    SAMPLE_RATE,
   );
+  const spoken = sentences.reduce((sum, { phonemes }) => sum + spokenWords(phonemes), 0);
   return {
     _tag: "Right",
-    right: {
-      samples: paced.samples,
-      words: paced.words ?? [],
-      sentences: paced.begins.map((begin) => begin / SAMPLE_RATE),
-      spoken: sentences.reduce((sum, { phonemes }) => sum + spokenWords(phonemes), 0),
-    },
+    right: { ...clockOf(paced.clock, spoken), samples: paced.samples, sampleRate: SAMPLE_RATE },
   };
 }
 
@@ -458,18 +463,15 @@ export async function speakAulaVoice(
   given: readonly string[],
   pace: SentencePace,
 ): Promise<Either<NoSpokenKind, Speech>> {
-  const laid = await layout(parts, given, pace);
-  if (laid._tag === "Left") return laid;
-  const { samples, words, spoken, sentences } = laid.right;
-  return { _tag: "Right", right: { samples, sampleRate: SAMPLE_RATE, words, spoken, sentences } };
+  return layout(parts, given, pace);
 }
 
 /** The predicted clock of `words` as an Either (#1362): `Left` when the cue has no phonemes or no
  * spoken sound. It makes no sound: each sentence is phonemized and cut into calls as `layout`
  * does, and the duration predictor alone gives the frames of its tokens (`AulaVoiceModel.durations`).
  * The sound of a sentence is from the start of its first sound token to the end of its last one,
- * and `paceSpans` puts the margins and the pauses around it, as `pacedSpeech` does with the
- * measured sound. `aula check`, `aula timeline` and `aula preview` time every cue with it,
+ * and the engine's `paceCue` puts the margins and the pauses around it, as `paceSpeech` does with
+ * the measured sound. `aula check`, `aula timeline` and `aula preview` time every cue with it,
  * whatever the voice of the run (#1384). It builds
  * the cue phonemes once for the notes of `aula check`. Pass diy `runStorage` so the
  * same cue text can reuse pure G2P. */
@@ -482,8 +484,7 @@ export async function predictAulaVoice(
   const prepared = await prepare(parts, given, pace, cuePhonemesFor(capabilities, given, parts.language));
   if (prepared._tag === "Left") return prepared;
   const { sentences, cue } = prepared.right;
-  const spans: Span[] = [];
-  const times: WordTime[][] = [];
+  const spans: { start: number; end: number; words: Uint32Array }[] = [];
   for (const { own, batches } of sentences) {
     const edges: PhonemeEdge[] = [];
     let offset = 0;
@@ -498,19 +499,13 @@ export async function predictAulaVoice(
     if (first == null || last == null) {
       throw new Error(`the voice gave no sound for the sentence ${JSON.stringify(own.join(" "))}`);
     }
-    spans.push({ start: first.start, end: last.end });
-    times.push(await timesOfWords(parts.phonemize, own, phonemeTimes(edges)));
+    const words = wordSamples(await timesOfWords(parts.phonemize, own, phonemeTimes(edges)));
+    spans.push({ start: first.start, end: last.end, words });
   }
-  const paced = paceSpans(spans, SAMPLE_RATE, pace.sentencePause, times);
+  const paced = paceCue(spans, pace.sentencePause, SAMPLE_RATE);
+  const spoken = sentences.reduce((sum, { phonemes }) => sum + spokenWords(phonemes), 0);
   return {
     _tag: "Right",
-    right: {
-      samples: paced.length,
-      sampleRate: SAMPLE_RATE,
-      words: paced.words ?? [],
-      spoken: sentences.reduce((sum, { phonemes }) => sum + spokenWords(phonemes), 0),
-      sentences: paced.begins.map((begin) => begin / SAMPLE_RATE),
-      ...(cue == null ? {} : { cue }),
-    },
+    right: { ...clockOf(paced, spoken), sampleRate: SAMPLE_RATE, ...(cue == null ? {} : { cue }) },
   };
 }

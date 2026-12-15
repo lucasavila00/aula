@@ -21,10 +21,7 @@ const text = { plain: words, sentences: [0], sentencePause: 0 };
 const referenceSpeech: Speech = {
   samples: new Float32Array(4800).fill(0.25),
   sampleRate: 24_000,
-  words: [
-    { text: "Hi", start: 0, end: 0.1 },
-    { text: "you.", start: 0.1, end: 0.2 },
-  ],
+  words: [0, 2400],
   sentences: [0],
   spoken: 2,
 };
@@ -65,7 +62,7 @@ test("one tryTime makes the reference speech once, and Timing.reference is its t
   expect(makeCalls).toBe(1);
   // `speak` after `tryTime` reuses the Phonon speech and the reference speech.
   const spoken = await narrator.speak(words, text);
-  expect(spoken.words.map((word) => word.text)).toEqual(words);
+  expect(spoken.words).toHaveLength(words.length);
   expect(makeCalls).toBe(1);
   expect(sounds.count).toBe(1);
 });
@@ -148,7 +145,7 @@ test("Phonon and aula-voice say the same words for each case of #1541 (no digit 
       const speech: Speech = {
         samples: new Float32Array(4800).fill(0.25),
         sampleRate: 24_000,
-        words: cue.words.map((word, i) => ({ text: word, start: i * 0.01, end: (i + 1) * 0.01 })),
+        words: cue.words.map((_, i) => i * 240),
         sentences: [0],
         spoken: cue.words.length,
       };

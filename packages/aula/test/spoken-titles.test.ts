@@ -178,8 +178,8 @@ test("the word time of a pronounce word of a title and of a heading is on its wr
   for (const cue of [cues[0]?.[0], cues[1]?.[0]]) {
     if (cue == null) throw new Error("no cue");
     // The narrator gives the start of each word of the cue: word i at second i / 2.
-    const starts = Float64Array.from(cue.words, (_, i) => i * 0.5);
-    const narration = chapterNarration([cue], [{ samples: 3000, starts }], 1000);
+    const words = Uint32Array.from(cue.words, (_, i) => i * 500);
+    const narration = chapterNarration([cue], [{ samples: 3000, words }], 1000);
     const first = narration.cues[0]?.speechStartFrame ?? 0;
     expect(narration.cues[0]?.words.map((w) => [w.text, w.startFrame])).toEqual(
       cue.text.split(" ").map((w, i) => [w, first + i * 500]),

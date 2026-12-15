@@ -17,12 +17,12 @@
 //   reference speech that the call made (its work and its length): the cost of the same cue with
 //   aula-voice, on the same worker at the same time. A reference that was a kept speech has none.
 
-import { tts, fault, inStep } from "aula-engine";
+import { tts, fault, inStep, paceSpeech } from "aula-engine";
 import type * as Raw from "phonon-tts/raw";
 
 import type { Narrator, TextCue } from "./narrator.ts";
 import { speechNarrator } from "./speech-narrator.ts";
-import { pacedSpeech, sentenceRanges } from "./pace.ts";
+import { sentenceRanges } from "./pace.ts";
 import type { Speech } from "./tokens.ts";
 import type { PinnedFile } from "./voices.ts";
 
@@ -184,7 +184,7 @@ function join(frames: readonly Float32Array[]): Float32Array {
   return out;
 }
 
-/** The speech of a cue: each sentence by `sound`, paced (`pacedSpeech`), and the start of each word
+/** The speech of a cue: each sentence by `sound`, paced (the engine's `paceSpeech`), and the start of each word
  * from the speech of the reference by the warp. */
 async function speech(
   words: readonly string[],
@@ -201,9 +201,10 @@ async function speech(
       .join(" "),
   );
   const sounds = await Promise.all(sentences.map((sentence) => sound(sentence)));
-  const { samples, starts, begins } = pacedSpeech(sounds, RATE, text.sentencePause, sentences);
+  const { samples, clock } = paceSpeech(sounds, sentences, undefined, text.sentencePause, RATE);
+  const starts = clock.sounds ?? new Uint32Array();
   const said = await reference.speak(words, text);
-  const marks = said.words.map((word) => Math.min(Math.round(word.start * RATE), said.samples.length));
+  const marks = said.words.map((word) => Math.min(word, said.samples.length));
   // The start of each sentence is the start of its first sound in both speeches.
   const anchors = ranges.slice(1).map(([first], k): [number, number] => [marks[first] ?? 0, starts[k + 1] ?? 0]);
   const warped = tts.warp(said.samples, samples, Uint32Array.from(marks), anchors);
@@ -217,11 +218,8 @@ async function speech(
     ...(work == null ? {} : { work }),
     samples,
     sampleRate: RATE,
-    sentences: begins.map((begin) => begin / RATE),
-    words: said.words.map((word, i) => ({
-      text: word.text,
-      start: (warped[i] ?? 0) / RATE,
-      end: (warped[i + 1] ?? samples.length) / RATE,
-    })),
+    sentences: [...(clock.sentences ?? [])],
+    sounds: [...starts],
+    words: said.words.map((_, i) => warped[i] ?? 0),
   };
 }
