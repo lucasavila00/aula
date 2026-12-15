@@ -150,6 +150,25 @@ test("the banner names the recommended voice and the picked voice, with its two 
   expect(dom.banner.box.hidden).toBe(true);
 });
 
+test("the notice of a slow voice (#1394): its text, its two buttons, its label and its kind, and the focus does not move", () => {
+  const writes = new Writes();
+  const focused = document.activeElement;
+  render(dom, onMaeve(null, { slow: "phonon/maeve", told: ["phonon/maeve"] }), writes, ENGLISH);
+  expect(dom.banner.box.hidden).toBe(false);
+  expect(dom.banner.box.getAttribute("role")).toBe("status");
+  expect(dom.banner.box.getAttribute("aria-label")).toBe("Slow voice");
+  expect(dom.banner.box.dataset["kind"]).toBe("slow");
+  expect(dom.banner.text.textContent).toBe("Maeve is too slow on this device. aula-voice plays without pauses.");
+  expect(dom.banner.use.textContent).toBe("Use aula-voice");
+  expect(dom.banner.keep.textContent).toBe("Keep Maeve");
+  expect(document.activeElement).toBe(focused);
+  // The banner of #1038 after it: no label, its own kind.
+  render(dom, onMaeve("aula/aula", {}), writes, ENGLISH);
+  expect(dom.banner.box.hasAttribute("aria-label")).toBe(false);
+  expect(dom.banner.box.dataset["kind"]).toBe("recommend");
+  expect(dom.banner.use.textContent).toBe("Use Maeve");
+});
+
 test("the toast shows its text, and is empty with none", () => {
   const writes = new Writes();
   render(dom, state({ toast: { id: 1, text: "The voice Hugh did not load: x: HTTP 404" } }), writes, ENGLISH);
@@ -171,8 +190,8 @@ test("a click on the banner or on 'Cancel' is an event", () => {
   dom.banner.keep.click();
   dom.cancel.click();
   expect(events.filter((event) => event.type !== "outside click")).toEqual([
-    { type: "use recommended click" },
-    { type: "keep click" },
+    { type: "banner use click" },
+    { type: "banner keep click" },
     { type: "cancel click" },
   ]);
 });
