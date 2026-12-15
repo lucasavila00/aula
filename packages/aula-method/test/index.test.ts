@@ -243,3 +243,11 @@ test("method with no config is method with null or undefined passed: the config 
   expect(method()).toEqual(method(undefined));
   expect(method().ruleSet?.map((rule) => rule.id)).toEqual(rules.map((rule) => rule.id));
 });
+
+/** The export name of the rule `id`: `text-brief` is `textBrief`. */
+const exportName = (id: string) => id.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
+
+test("the index exports each rule of the method by name", async () => {
+  const index: Record<string, unknown> = await import("../src/index.ts");
+  expect(rules.filter((rule) => index[exportName(rule.id)] !== rule).map((rule) => rule.id)).toEqual([]);
+});
