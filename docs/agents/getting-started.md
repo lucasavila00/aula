@@ -34,12 +34,13 @@ double-the-side.ts
 { "entry": "./video.ts", "theme": "./theme.ts", "language": "en" }
 ```
 
-`theme.ts` gives the theme of the method, with its rules:
+`theme.ts` gives the theme of the method, with its rules, and the music track:
 
 ```ts
+import { m } from "@beff/aula";
 import { method } from "@beff/aula-method";
 
-export default method();
+export default m.mergeTheme(method(), { music: { track: "major-125" } });
 ```
 
 `video.ts` exports the video. An `id` has lowercase letters, digits and `-`. The video imports only its own files and packages.
@@ -105,4 +106,4 @@ Run `tsc` first: it finds a wrong name of `m`. Open each contact sheet of `previ
 
 ## Give the video to the person
 
-The work is done when the person likes the video in `aula web`. To send a file, run `pnpm aula export out/first-video.mp4` ([CLI](./cli.md#export)). To host the videos, run `pnpm aula site site-out` ([CLI](./cli.md#site)).
+The work is done when the person likes the video in `aula web`. When the person cannot open an address of your machine (Claude chat, a cloud session), skip `aula web`: give the MP4 of `aula export` instead, and export again after each change. To send a file, run `pnpm aula export out/first-video.mp4` ([CLI](./cli.md#export)). To host the videos, run `pnpm aula site site-out` ([CLI](./cli.md#site)).

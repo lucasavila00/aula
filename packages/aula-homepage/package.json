@@ -1,7 +1,7 @@
 {
   "name": "aula-homepage",
   "private": true,
-  "description": "The homepage of the public website: one static page at the site root, with what aula is, how to start, and a link to the videos of each language. No player, no engine, no wasm. Its build derives the favicon and the header's mark from aula's mark (`aula-engine/mark.svg`).",
+  "description": "The homepage and the docs pages of the public website: static pages at the site root, for the person who asks for a video. No player, no engine, no wasm. Its build derives the favicon and the header's mark from aula's mark (`aula-engine/mark.svg`).",
   "type": "module",
   "scripts": {
     "build": "node build.ts",

@@ -73,7 +73,7 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 
 ## export
 
-- Export only after the person approved the video in `aula web`.
+- Export when the person asks for a file, or as the watch gate when the person cannot open an address of your machine (Claude chat, a cloud session). Then export again after each change.
 - It runs `check` first. An error or an open move stops it.
 - It narrates the video in the run, with `--voice` or the narrator of the theme.
 - It draws the captions in the picture, as the player shows them, with the size and colours of `theme.captions`. `--captions track` gives a clean picture and a soft subtitle track. `--srt` also writes them to a file.
@@ -138,7 +138,7 @@ A code that is not in this list comes from a kit or a rule of the theme.
 | Engine limits | `limit-group-depth`, `limit-animation-depth`, `limit-curves`, `limit-shapes`, `limit-recording`, `limit-narration-text`, `sentence-too-long` |
 | Slides | `slide-empty` (off with `page.slides: false`) |
 | Narration | `empty-title`, `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `pronounce-word`, `pronounce-symbols`, `pronounce-empty`, `pronounce-error`, `lexicon-symbols`, `lexicon-no-phonemes`, `lexicon-reading`, `lexicon-shape`, `lexicon-key`, `lexicon-empty-reading`, `misaki-read-error` |
-| Video, files, fonts | `id-invalid`, `id-duplicate`, `voice-unknown`, `track-unknown`, `voice-download`, `accent-contrast`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-entry`, `no-chapter`, `import-missing`, `import-kind`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
+| Video, files, fonts | `id-invalid`, `id-duplicate`, `voice-unknown`, `track-missing`, `track-unknown`, `voice-download`, `accent-contrast`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-entry`, `no-chapter`, `import-missing`, `import-kind`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
 | Commands | `wrong-argument`, `show-open-move`, `bundle-error`, `not-listed` |
 | Method: picture | `layout-frame`, `notice-overlap`, `caption-overlap`, `layout-overlap`, `layout-shape`, `layout-arrow`, `layout-tiny`, `layout-contrast`, `layout-glyph` (error), `layout-brief`, `picture-too-large`, `shared-object-play` |
 | Method: storyboard | `no-metaphor`, `paragraph-no-move`, `sparse-pictures`, `held-picture-says`, `embed-no-sentence` |

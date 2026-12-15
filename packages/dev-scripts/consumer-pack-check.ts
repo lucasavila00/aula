@@ -260,7 +260,10 @@ chapters: [chapter],
 `,
 );
 writeFileSync(join(install, "aula.json"), JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }));
-writeFileSync(join(install, "theme.ts"), `const theme = {};\nexport default theme;\n`);
+writeFileSync(
+  join(install, "theme.ts"),
+  `const theme = { music: { track: "major-125" as const } };\nexport default theme;\n`,
+);
 // The types of the import of each extension: no module of the video imports this file, so the
 // files need not be there.
 writeFileSync(

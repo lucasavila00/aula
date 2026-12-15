@@ -26,6 +26,8 @@ import {
   mergeTheme,
   type Theme,
   type ThemePart,
+  type Track,
+  trackOf,
   withVoiceNotice,
 } from "./theme.ts";
 
@@ -89,6 +91,9 @@ export interface FontFile {
 
 /** The music of a project: `false` (none), or `{ seed }` (aula's bed, picked by the seed). */
 export type Music = false | { readonly seed: string };
+
+/** The music of a resolved video: `false` (none), or its seed and the track of its theme. */
+export type ResolvedMusic = false | { readonly seed: string; readonly track: Track };
 
 /** The fields of `AulaVideo` with a seed of type `S`: an empty seed is a type error. */
 export type AulaVideoFieldsOf<S extends string> = Omit<AulaVideoFields, "music"> & {
@@ -300,13 +305,16 @@ export interface VideoInputs {
 export const recommendedVoice = (recommended: Voice): Voice => recommended;
 
 /** One video of a run, derived from what its author wrote and the inputs (`resolveVideos`). */
-export interface ResolvedVideo extends Omit<AulaVideo, "_tag" | "theme" | "warningsAreErrors"> {
+export interface ResolvedVideo extends Omit<AulaVideo, "_tag" | "theme" | "warningsAreErrors" | "music"> {
   /** The kind of the value: a video that `resolveVideos` derived. */
   readonly _tag: "ResolvedVideo";
   /** The complete theme: `m.theme`, then the root's theme, then the part of each series above the
    * video from the root down, then its own part, then the notice of the run. Its narrator is the
    * voice that speaks, and a non-commercial voice puts its notice first. */
   readonly theme: Theme;
+  /** The music of the video: `false`, or its seed and the track of its theme (`track-missing`
+   * when the theme gives none). */
+  readonly music: ResolvedMusic;
   /** The voice that the video's theme recommends: the narrator before the run's voice. */
   readonly recommended: Voice;
   /** The language of the narration: the root's. */
@@ -335,6 +343,7 @@ function resolved(
     ...video,
     _tag: "ResolvedVideo",
     theme,
+    music: video.music === false ? false : { seed: video.music.seed, track: trackOf(written, video.call) },
     recommended,
     language: inputs.language,
     warningsAreErrors,

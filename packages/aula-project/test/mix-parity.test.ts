@@ -152,7 +152,7 @@ test.each(FIXTURES)(
       undefined,
       path.basename(path.join(ROOT, folder)),
     );
-    const project = { ...loaded, music: { seed: "parity" } };
+    const project = { ...loaded, music: { seed: "parity", track: "major-125" as const } };
     const web = await webAudio(project);
     const exported = exportedAudio(project);
     expect(web).toHaveLength(exported.length);

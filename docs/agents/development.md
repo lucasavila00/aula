@@ -49,7 +49,7 @@ The JS packages have four layers. Imports go down only.
 | --- | --- | --- | --- |
 | `@beff/aula-cli` | shell | The `aula` command and the `aula web` server. Its bundle inlines the private packages. | core |
 | `aula-player` | shell | The web app: the player, the page's worker pool and its tasks. | core |
-| `aula-homepage` | shell | The homepage of the public website. | core |
+| `aula-homepage` | shell | The homepage and the docs pages of the public website. | core |
 | `@beff/aula` | core | The authoring API: the Manim CE API, `m`, `AulaChapter`, `AulaVideo`, the theme, the card, the rules API and the chapter runs. `./node` has `aulaFiles`; `./vitest` is the setup module of a kit's Vitest. | core |
 | `aula-engine` | core | The TypeScript side of the engine component: `loadEngine`, the run, the sampler, assets, errors, the lexicon, `mark.svg`. | core |
 | `aula-voice` | core | The narration pipeline and the voices. `./cue-task` is the cue task. | core |
@@ -232,7 +232,7 @@ Each allocation check is its own Cargo test target with `harness = false` in the
 ## The documentation
 
 - Write in [Simplified Technical English](https://www.asd-ste100.org).
-- `docs/humans/` is for the person who asks for a video: no code.
+- The docs for the person who asks for a video are four HTML pages of the website, in `packages/aula-homepage/docs/`: one screen each, no code. `build.ts` puts each page in `shell.html`.
 - `docs/agents/` gives what to call, its arguments, its errors and the commands. Internals go on this page.
 - Each crate and package has a short `README.md` that says why it exists. No lists of files or options, no numbers. A crate's README comes from its crate doc: edit the `//!` doc, then run `cargo rdme`.
 

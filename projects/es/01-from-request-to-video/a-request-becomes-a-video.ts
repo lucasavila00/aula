@@ -9,7 +9,7 @@ import { agent, browser, chain, colors, finding, person, request } from "./objec
 const { arrow } = kit.aula;
 
 const README = "../../README.md";
-const WHAT = "../../docs/humans/what-is-aula.md";
+const START = "../../packages/aula-homepage/docs/index.html";
 const METHOD = "../../packages/aula-method/METHOD.md";
 const SKILL = "../../packages/aula-method/skills/aula-video/SKILL.md";
 
@@ -39,7 +39,7 @@ export default AulaChapter({
     return [
       paragraph`una persona le pide un video a un agente de programación con palabras sencillas, y ve el resultado en un navegador.`(
         {
-          sources: [README, WHAT],
+          sources: [README, START],
         },
       ),
       say`Una persona le pide un video a un agente de programación, con palabras sencillas.`,
@@ -102,7 +102,7 @@ export default AulaChapter({
 
       paragraph`cada recurso pasa una verificación antes de que se construya el siguiente sobre él, y un problema vuelve al recurso que lo contiene.`(
         {
-          sources: [METHOD, WHAT],
+          sources: [METHOD, START],
         },
       ),
       say`Cada recurso pasa una verificación antes de que el agente construya sobre él.`,

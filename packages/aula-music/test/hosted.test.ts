@@ -22,8 +22,7 @@ const video = (
 ) =>
   ({
     id,
-    music: seed == null ? false : { seed },
-    track,
+    music: seed == null ? false : { seed, track },
     narrator,
     voice: narrator,
     language: "en",

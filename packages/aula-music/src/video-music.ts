@@ -10,14 +10,13 @@ import { bedName, pickBed } from "./music.ts";
  * the track, so two videos get the same bed only in one track). Load the engine first. */
 function factsOf(video: ResolvedVideo, host: Host): VideoFacts {
   const frame = definedAt(video, host);
-  const { track } = video.theme.music;
   return {
     id: video.id,
     place: { file: frame.file, line: frame.line, col: frame.col },
     music:
       video.music === false
         ? undefined
-        : { seed: video.music.seed, bed: bedName(track, pickBed(track, video.music.seed)) },
+        : { seed: video.music.seed, bed: bedName(video.music.track, pickBed(video.music.track, video.music.seed)) },
   };
 }
 

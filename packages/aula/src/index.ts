@@ -45,6 +45,7 @@ export type {
   AulaVideoFieldsOf,
   FontFile,
   Music,
+  ResolvedMusic,
   ResolvedVideo,
   SeriesSection,
   VideoInputs,
@@ -139,5 +140,5 @@ export type {
 } from "aula-engine";
 export type { FontProject, ReadOptions, RenderOptions } from "./chapter-run.ts";
 export type { Lexicon, ProviderPhonemes, Reading } from "aula-engine";
-export { checkThemePart, DEFAULT_TRACK, TRACKS } from "./theme.ts";
+export { checkThemePart, TRACKS } from "./theme.ts";
 export type { Captions, ColorPair, ColorPart, Mode, Theme, ThemePart, Track } from "./theme.ts";
