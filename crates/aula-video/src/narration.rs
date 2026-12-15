@@ -42,7 +42,7 @@ pub struct Line {
     pub sentence_pause: f64,
 }
 
-/// The `m.card` of `aula-engine` docks the heading 1.0 second after the heading cue ends
+/// The `m.card` of `@beff/aula` docks the heading 1.0 second after the heading cue ends
 /// (it holds 0.3 s, then docks in 0.7 s). The first word of the chapter must not come before
 /// that: if it does, the narration waits for the card. So the pause after a heading, and after
 /// the title, is at least this.
