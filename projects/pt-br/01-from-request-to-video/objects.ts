@@ -252,9 +252,17 @@ function tileContent(i: number, c: m.Point, k: number): m.Mobject {
   return plug.scale(2 * k).moveTo(c);
 }
 
-/** A finding: a red dot. Roll it back with `dot.animate.moveTo(tile.center)` and fade it out. */
+/** A finding: a red dot with a dark cross, so its shape and not only its colour tells it from the white dots
+ * (Storyboards 5). Roll it back with `dot.animate.moveTo(tile.center)` and fade it out. */
 export function finding(center: m.Point, radius = 0.14): m.Mobject {
-  return m.Circle({ radius }).setStroke(ERROR, { width: 0 }).setFill(ERROR, { opacity: 1 }).moveTo(center);
+  const [x, y] = center;
+  const d = radius * 0.5;
+  const stroke = Math.max(2, radius * 30);
+  return m.VGroup(
+    m.Circle({ radius }).setStroke(ERROR, { width: 0 }).setFill(ERROR, { opacity: 1 }).moveTo(center),
+    m.Line([x - d, y - d], [x + d, y + d]).setStroke(kit.BG, { width: stroke }),
+    m.Line([x - d, y + d], [x + d, y - d]).setStroke(kit.BG, { width: stroke }),
+  );
 }
 
 /** The video frame inside the blue browser window, `width` wide, centered at `center`. The window has a title
