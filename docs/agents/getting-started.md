@@ -1,6 +1,6 @@
 # Getting started
 
-The agent makes the video. The person watches it in `aula web`. To make or change a video, follow the skill [`aula-video`](../../packages/aula-method/skills/aula-video/SKILL.md). To find sources, follow [`aula-video-research`](../../packages/aula-method/skills/aula-video-research/SKILL.md).
+The agent makes the video. The person watches it in `aula web` on their computer, or as the MP4 of `aula export` in Claude chat or a cloud session. To make or change a video, follow the skill [`aula-video`](../../packages/aula-method/skills/aula-video/SKILL.md). To find sources, follow [`aula-video-research`](../../packages/aula-method/skills/aula-video-research/SKILL.md).
 
 ## Install the packages
 
@@ -106,4 +106,4 @@ Run `tsc` first: it finds a wrong name of `m`. Open each contact sheet of `previ
 
 ## Give the video to the person
 
-The work is done when the person likes the video in `aula web`. When the person cannot open an address of your machine (Claude chat, a cloud session), skip `aula web`: give the MP4 of `aula export` instead, and export again after each change. To send a file, run `pnpm aula export out/first-video.mp4` ([CLI](./cli.md#export)). To host the videos, run `pnpm aula site site-out` ([CLI](./cli.md#site)).
+The work is done when the person likes the video. On the person's computer, give the address of `aula web`. In Claude chat or a cloud session, the person cannot open that address: run `pnpm aula export out/first-video.mp4` ([CLI](./cli.md#export)), give the MP4 file, and export again after each change. The same command makes a file to send. To host the videos, run `pnpm aula site site-out` ([CLI](./cli.md#site)).

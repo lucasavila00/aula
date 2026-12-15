@@ -31,9 +31,9 @@ const PICTURES: readonly { file: string; lang: string; chapter: string; still: n
 /** The homepage: its fragment and its title. */
 const HOME = {
   file: "home.html",
-  title: "aula: narrated explainer videos, made by your coding agent",
+  title: "aula: narrated explainer videos, made by your AI agent",
   description:
-    "aula is the tool that a coding agent uses to make narrated explainer videos. You ask the agent for a video, and you watch it in the browser.",
+    "aula makes narrated explainer videos. You ask your AI agent for a video, and you watch it at a link on your computer or as a video file in your chat.",
 };
 /** The docs pages in their order: the fragment, the folder in the site and the description. The
  * name of a page (its title, its link in the row, its Next link) is the `<h1>` of its fragment. */

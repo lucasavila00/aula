@@ -2,7 +2,7 @@
 
 # aula
 
-Narrated explainer videos, made by your coding agent. You ask the agent for a video. The agent writes it with aula. You watch it in the browser.
+Narrated explainer videos, made by your AI agent. You ask the agent for a video. You watch it, and ask for changes in plain words. You write no code.
 
 [![The aula player on "From Request to Video": a picture of the chapter "Words and pictures together", the captions, and the chapters in the side column](./docs/player.png)](https://lucasavila00.github.io/aula/en/from-request-to-video/)
 
@@ -10,7 +10,7 @@ Watch the videos made with aula at https://lucasavila00.github.io/aula/, in [Eng
 
 ## Install
 
-Tell your coding agent:
+Tell your agent (for example Claude Code on your computer, or Claude in a chat):
 
 ```text
 Install the aula skills from https://github.com/lucasavila00/aula/tree/main/packages/aula-method
@@ -28,9 +28,9 @@ explains it to someone with no finance background.
 Use the aula-video skill.
 ```
 
-When the video is ready, the agent gives you the address of `aula web`. Watch it there, and ask for changes in plain words. [Ask for a video](https://lucasavila00.github.io/aula/docs/ask/) has the other ways to ask.
+Then you get the video. On your computer, the agent gives you a link (`aula web`), and the video plays in your browser. In a chat, the agent gives you an MP4 file with captions (`aula export`).
 
-In Claude chat, the agent cannot give you an address: you get a video file, with captions, and no player.
+Watch it, and tell the agent what to change. [The docs](https://lucasavila00.github.io/aula/docs/) have the ways to ask, to change and to share.
 
 ## Languages and licenses
 
@@ -48,7 +48,7 @@ In Claude chat, the agent cannot give you an address: you get a video file, with
 
 ### For people
 
-The docs for the person who asks for a video are on the website: https://lucasavila00.github.io/aula/docs/.
+The docs for the person who asks for a video are on the website: https://lucasavila00.github.io/aula/docs/. [ADR 12](./docs/adr/12-docs-for-people-and-for-agents.md) has how the docs are split.
 
 ### For agents
 

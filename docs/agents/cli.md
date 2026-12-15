@@ -30,9 +30,9 @@ The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `aul
 | Errors, open moves, timing warnings | `aula check` |
 | The text, the moves in order, each finding at its item | `aula timeline` |
 | The pictures | `aula preview` |
-| The narration and the whole video, with sound | the person, in `aula web` |
+| The narration and the whole video, with sound | the person, in `aula web` or in the MP4 of `aula export` |
 
-Do not use `export` to check the work. It is the slowest command, and it shows nothing new.
+Do not use `export` for your own checks. It is the slowest command, and it shows nothing new.
 
 ## Exit codes
 

@@ -79,7 +79,7 @@ The script and the storyboard are written together (Scripts 6), in the video mod
 
 **Check**: `aula check` has no error and no script [warning](#the-warnings). It also checks that each path in `sources` is a file. Then one [text review](REVIEW.md#the-text-review) of the finished text, against the sources and RULES.md. This check is worth its cost before any animation: a text finding on an animated paragraph deletes its functions.
 
-When the project skill has a text gate, the person approves the text here: give the person the `aula web` link, where they read and listen to the script.
+When the project skill has a text gate, the person approves the text here: give the person the `aula web` address, where they read and listen to the script.
 
 ### Animation
 
@@ -101,13 +101,13 @@ Make the kit functions of the recurring objects first. Each chapter, and the rec
 
 The look is the theme, the voice, the music and the title, in the video module. A change of the look writes no script and no note, but each picture is drawn again.
 
-**Check**: `aula check` has no error; a preview of each chapter when a colour or a font changed. The person listens for the voice and the music in `aula web`.
+**Check**: `aula check` has no error; a preview of each chapter when a colour or a font changed. The person listens for the voice and the music in `aula web`, or in the MP4 of `aula export`.
 
 ### Watch
 
-Run `aula web` and give its address to the person. The person watches the video in `aula web`, and approves it or asks for changes. A change goes to the asset that it rejects (refer to [The cost of rework](#the-cost-of-rework)). When the person cannot open an address of your machine (Claude chat, a cloud session), do not run `aula web`: run `aula export <file.mp4>` and give the MP4 to the person, as the watch gate. After each change, export again. The project skill can give a different watch gate. With no person and no gate, the video is done when each check passed or its open findings are listed.
+Give the video to the person in one of two ways. On the person's computer: run `aula web` and give its address. In Claude chat or a cloud session, where the person cannot open an address of your machine: run `aula export <file.mp4>` and give the MP4 file, which has the captions, and export again after each change. The person watches the video, and approves it or asks for changes. A change goes to the asset that it rejects (refer to [The cost of rework](#the-cost-of-rework)). The project skill can give a different watch gate. With no person and no gate, the video is done when each check passed or its open findings are listed.
 
-**Share, only when the person asks**: run `aula export <file.mp4>` and give the MP4 file to the person. It plays in browsers, chat apps and video players. Do not use `export` to check the video: the person in `aula web` is the check of the narration and the whole video.
+**Share, only when the person asks**: run `aula export <file.mp4>` and give the MP4 file to the person. It plays in browsers, chat apps and video players. Do not use `export` to check the video yourself: the person who watches is the check of the narration and the whole video.
 
 ## Checks and findings
 
@@ -168,11 +168,11 @@ The arguments and the options of each command are in [CLI](https://github.com/lu
 | the text, the moves in time order, and each finding at its item | `aula timeline` |
 | is it clean? (errors, open moves, timing warnings) | `aula check` |
 | the pictures | `aula preview` (stills, motion stills, contact sheets) |
-| the narration and the whole video, with sound | the person, in `aula web` (refer to [Watch](#watch)) |
+| the narration and the whole video, with sound | the person, in `aula web` or in the MP4 of `aula export` (refer to [Watch](#watch)) |
 
-Keep the two audiences apart. The agent reads `timeline` and opens the `preview` pictures. The person watches and listens in `aula web`. Do not give the person `timeline` output. Do not use `aula web` to check the work.
+Keep the two audiences apart. The agent reads `timeline` and opens the `preview` pictures. The person watches and listens in `aula web`, or in the MP4 of `aula export`. Do not give the person `timeline` output. Do not use `aula web` to check the work.
 
-Never use `aula export` to check. It is the slowest command: it narrates the whole video, draws each frame at 60 fps and encodes the file. It shows nothing that the commands of this table do not show: `check`, `preview`, `export` and `aula web` draw the same picture, and `export` and `aula web` use the same mixer.
+Never use `aula export` for your own checks. It is the slowest command: it narrates the whole video, draws each frame at 60 fps and encodes the file. It shows nothing that the commands of this table do not show: `check`, `preview`, `export` and `aula web` draw the same picture, and `export` and `aula web` use the same mixer.
 
 ### What costs context
 
