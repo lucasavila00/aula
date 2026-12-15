@@ -1,8 +1,8 @@
 name: Pages
 
-# The GitHub Pages site: the homepage at the root, and one site of the real videos for each language,
-# made by `aula site` in projects/<lang> (the command that a user runs for a site of their own
-# videos), published on each push to main. It runs fully in the
+# The GitHub Pages site: the homepage and the docs pages at the root, and one site of the real
+# videos for each language, made by `aula site` in projects/<lang> (the command that a user runs
+# for a site of their own videos), published on each push to main. It runs fully in the
 # browser: see docs/agents/web.md.
 on:
   push:
@@ -43,13 +43,9 @@ jobs:
         timeout-minutes: 3
         env:
           AULA_COMMIT_SHA: ${{ github.sha }}
-      # The pictures of the homepage are stills of the real videos, drawn here and not committed
-      # (#1533): the poster of each language, and the hero picture from the English video.
-      # build.ts of aula-homepage names the chapter and the move of each.
-      - run: |
-          (cd projects/en && pnpm aula preview "$RUNNER_TEMP/posters/en" words-and-pictures-together watch-then-ask --video from-request-to-video --no-guides)
-          (cd projects/pt-br && pnpm aula preview "$RUNNER_TEMP/posters/pt-br" words-and-pictures-together --video from-request-to-video --no-guides)
-          (cd projects/es && pnpm aula preview "$RUNNER_TEMP/posters/es" words-and-pictures-together --video from-request-to-video --no-guides)
+      # The picture of the homepage is a still of the English video, drawn here and not committed
+      # (#1533). build.ts of aula-homepage names the chapter and the move.
+      - run: (cd projects/en && pnpm aula preview "$RUNNER_TEMP/posters/en" watch-then-ask --video from-request-to-video --no-guides)
         timeout-minutes: 5
       - run: pnpm --filter aula-homepage build "$GITHUB_WORKSPACE/site" "$RUNNER_TEMP/posters"
         timeout-minutes: 1

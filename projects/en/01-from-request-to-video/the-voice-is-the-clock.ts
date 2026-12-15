@@ -35,7 +35,7 @@ const CHAPTERS = "../../docs/agents/chapters.md";
 const METHOD = "../../packages/aula-method/METHOD.md";
 const RULES = "../../packages/aula-method/RULES.md";
 const NARRATION = "../../docs/agents/narration.md";
-const WATCH = "../../docs/humans/watch.md";
+const SHARE = "../../packages/aula-homepage/docs/share.html";
 
 export default AulaChapter({
   id: "the-voice-is-the-clock",
@@ -141,7 +141,7 @@ export default AulaChapter({
 
       paragraph`aula web and aula export run the same narrator, so the page and the exported file have the same times.`(
         {
-          sources: [WATCH, METHOD],
+          sources: [SHARE, METHOD],
         },
       ),
       say`aula web and aula export run the same narrator.`,

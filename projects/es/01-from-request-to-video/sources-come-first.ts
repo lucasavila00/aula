@@ -6,8 +6,7 @@ import { agent, chain, colors, person, sourceStack, thread } from "./objects.ts"
 
 const { TEXT, GREY } = colors;
 
-const ASK = "../../docs/humans/ask-for-a-video.md";
-const SETUP = "../../docs/humans/set-up.md";
+const ASK = "../../packages/aula-homepage/docs/ask.html";
 const METHOD = "../../packages/aula-method/METHOD.md";
 const RULES = "../../packages/aula-method/RULES.md";
 const RESEARCH = "../../packages/aula-method/skills/aula-video-research/SKILL.md";
@@ -151,7 +150,7 @@ export default AulaChapter({
       ),
 
       paragraph`cada párrafo nombra su fuente, y una oración sin fuente se elimina.`({
-        sources: [SETUP, RULES],
+        sources: [METHOD, RULES],
       }),
       say`Cada párrafo del guion nombra los archivos de donde viene.`,
       show`tres barras grises finas de párrafo, cada una con líneas cortas verde azuladas de palabras, aparecen a la derecha, y un hilo gris fino va de cada barra a una página de la pila``60%`(

@@ -1,6 +1,6 @@
 # Web app
 
-The web app builds and plays the videos of a root in the browser. For the viewer, refer to [Watch the video](../humans/watch.md). The design is in [ADR 04](../adr/04-web-and-site.md), [ADR 06](../adr/06-player-buffer.md) and [ADR 10](../adr/10-node-catches-the-browser-reports.md).
+The web app builds and plays the videos of a root in the browser. For the viewer, refer to [Watch and change](https://lucasavila00.github.io/aula/docs/watch/). The design is in [ADR 04](../adr/04-web-and-site.md), [ADR 06](../adr/06-player-buffer.md) and [ADR 10](../adr/10-node-catches-the-browser-reports.md).
 
 | Build | What it does |
 | --- | --- |
@@ -131,7 +131,7 @@ Phonon needs a cross-origin isolated page. The code is in `packages/aula-player/
 `aula site <out>` writes a website of the root as static files ([`site`](./cli.md#site)).
 
 - Deploy the whole output folder. Do not depend on a file name inside it.
-- The public website: on each push to `main`, the Pages workflow builds the homepage (`packages/aula-homepage`) at the root and runs `aula site` in `projects/<lang>` for each language under `/<lang>/`. Each root is its own workspace package (`aula-videos-<lang>`).
+- The public website: on each push to `main`, the Pages workflow builds the homepage and the docs pages (`packages/aula-homepage`) at the root and runs `aula site` in `projects/<lang>` for each language under `/<lang>/`. Each root is its own workspace package (`aula-videos-<lang>`).
 - A video is at `<site>/<video>/`, where `<video>` is its id. aula never changes or redirects an id: keep ids stable.
 - Each video also has views, if its theme leaves them on:
 

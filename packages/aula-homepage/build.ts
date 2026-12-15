@@ -1,16 +1,20 @@
-// The entry file of the homepage build: it writes the one static page and its pictures into the
-// folder that its first argument names, the root of the Pages site.
+// The entry file of the homepage build: it writes the homepage, the four docs pages and their
+// pictures into the folder that its first argument names, the root of the Pages site.
 // `pnpm --filter aula-homepage build ../../site ../../posters`.
 //
+// Each page is a hand-written fragment (home.html, docs/*.html) that this file puts in the one
+// shell (shell.html: the head, the styles, the header and the footer). A docs page also gets the
+// row of the four docs pages and its Next link. Every link between the pages is relative, so the
+// site works under `/aula/`.
+//
 // Nothing of the page is a committed copy (#1533). Each form is derived here from its one source,
-// and index.html holds a comment in the place of each:
+// and shell.html holds a comment in the place of each:
 // - the favicon and the mark of the header, from aula's mark (`aula-engine/mark.svg`, #1532);
 // - the colours, from the page tokens of the app (`aula-engine`);
-// - the pictures, from the real videos: the second argument is the folder where
+// - the picture, from a real video: the second argument is the folder where
 //   `aula preview <posters>/<lang> <chapter> --video <video> --no-guides` in projects/<lang> wrote
 //   its stills. A picture is the still of one move of its chapter, by the number of the move in
-//   the chapter (`still`, from 1): a still is named by the line of its move, and the lines differ
-//   between the languages, but the moves of a translated chapter are the same.
+//   the chapter (`still`, from 1): a still is named by the line of its move.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,16 +23,25 @@ import { faviconLink, inlineMark, PAGE_STYLE_MEDIA } from "aula-engine";
 
 /** The video that the pictures come from: the first video of each language. */
 const VIDEO = "from-request-to-video";
-/** The chapter and the move of the poster of each language: the chain of the four assets, the
- * chapter's column of says and shows, and the video in the browser window. */
-const POSTER = { chapter: "words-and-pictures-together", still: 9 };
-/** Each picture of the page: its file in the site, and the language, chapter and move that draw
- * it. The hero is the person, the agent and the video in the browser, under the chain. */
+/** Each picture of the homepage: its file in the site, and the language, chapter and move that
+ * draw it. The hero is the person, the agent and the video in the browser, under the chain. */
 const PICTURES: readonly { file: string; lang: string; chapter: string; still: number }[] = [
   { file: "hero.png", lang: "en", chapter: "watch-then-ask", still: 6 },
-  { file: "poster-en.png", lang: "en", ...POSTER },
-  { file: "poster-pt-br.png", lang: "pt-br", ...POSTER },
-  { file: "poster-es.png", lang: "es", ...POSTER },
+];
+/** The homepage: its fragment and its title. */
+const HOME = {
+  file: "home.html",
+  title: "aula: narrated explainer videos, made by your coding agent",
+  description:
+    "aula is the tool that a coding agent uses to make narrated explainer videos. You ask the agent for a video, and you watch it in the browser.",
+};
+/** The docs pages in their order: the fragment, the folder in the site and the description. The
+ * name of a page (its title, its link in the row, its Next link) is the `<h1>` of its fragment. */
+const DOCS: readonly { file: string; path: string; description: string }[] = [
+  { file: "docs/index.html", path: "docs/", description: "Go from nothing to an agent that can make an aula video." },
+  { file: "docs/ask.html", path: "docs/ask/", description: "Write a request that gives a good first video." },
+  { file: "docs/watch.html", path: "docs/watch/", description: "Watch the video and get the changes that you want." },
+  { file: "docs/share.html", path: "docs/share/", description: "Give the finished video to other people." },
 ];
 
 const [out, posters] = process.argv.slice(2);
@@ -40,17 +53,53 @@ const base = process.env.INIT_CWD ?? process.cwd();
 const folder = resolve(base, out);
 const postersFolder = resolve(base, posters);
 
+const read = (file: string): string => readFileSync(new URL(file, import.meta.url), "utf8");
 const mark = readFileSync(fileURLToPath(import.meta.resolve("aula-engine/mark.svg")), "utf8");
-const page = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const forms: [place: string, form: string][] = [
   ["<!-- aula:favicon -->", faviconLink(mark)],
   ["<!-- aula:mark -->", inlineMark(mark, "mark")],
   ["/* aula:tokens */", PAGE_STYLE_MEDIA],
 ];
-const html = forms.reduce((text, [place, form]) => {
-  if (!text.includes(place)) throw new Error(`index.html has no ${place}`);
+const shell = forms.reduce((text, [place, form]) => {
+  if (!text.includes(place)) throw new Error(`shell.html has no ${place}`);
   return text.replace(place, () => form);
-}, page);
+}, read("./shell.html"));
+
+/** A page in the shell. `path` is its folder in the site ("" for the root): each `{{root}}` of
+ * the shell and of the fragment becomes the relative path back to the root. */
+function page(path: string, slots: { title: string; description: string; nav: string; main: string }): string {
+  const depth = path.split("/").length - 1;
+  const values: Record<string, string> = { ...slots, path, root: depth === 0 ? "./" : "../".repeat(depth) };
+  return shell.replace(/{{(\w+)}}/g, (slot, name: string) => {
+    const value = values[name];
+    if (value == null) throw new Error(`shell.html has the unknown slot ${slot}`);
+    return value.replaceAll("{{root}}", values.root ?? "");
+  });
+}
+
+const docs = DOCS.map((doc) => {
+  const main = read(`./${doc.file}`).trim();
+  const name = /<h1>(.+?)<\/h1>/.exec(main)?.[1];
+  if (name == null) throw new Error(`${doc.file} has no <h1>`);
+  return { ...doc, main, name };
+});
+const write = (path: string, html: string): void => {
+  mkdirSync(join(folder, path), { recursive: true });
+  writeFileSync(join(folder, path, "index.html"), html);
+};
+
+const home = read(`./${HOME.file}`).trim();
+write("", page("", { title: HOME.title, description: HOME.description, nav: "", main: home }));
+docs.forEach((doc, i) => {
+  const links = docs.map(
+    (other) => `<a href="{{root}}${other.path}"${other === doc ? ' aria-current="page"' : ""}>${other.name}</a>`,
+  );
+  const next = docs[i + 1];
+  const main =
+    next == null ? doc.main : `${doc.main}\n<p class="next"><a href="{{root}}${next.path}">Next: ${next.name}</a></p>`;
+  const nav = `<nav class="docs" aria-label="Docs">${links.join("")}</nav>`;
+  write(doc.path, page(doc.path, { title: `${doc.name} · aula docs`, description: doc.description, nav, main }));
+});
 
 /** The still of move `still` (from 1) of a chapter that `aula preview` drew, or an error with the
  * command to run. */
@@ -70,12 +119,8 @@ function stillOf(lang: string, chapter: string, still: number): string {
   return join(stills, name);
 }
 
-mkdirSync(folder, { recursive: true });
-writeFileSync(join(folder, "index.html"), html);
 for (const { file, lang, chapter, still } of PICTURES) {
-  if (!html.includes(`"${file}"`) && !html.includes(`/${file}"`)) {
-    throw new Error(`index.html does not show ${file}`);
-  }
+  if (!home.includes(`"${file}"`)) throw new Error(`${HOME.file} does not show ${file}`);
   copyFileSync(stillOf(lang, chapter, still), join(folder, file));
 }
-process.stdout.write(`homepage: ${join(folder, "index.html")}\n`);
+process.stdout.write(`homepage: ${join(folder, "index.html")}, docs: ${join(folder, "docs")}\n`);

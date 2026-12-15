@@ -6,8 +6,9 @@ import { agent, browser, chain, chapterTimeLine, colors, person, request } from 
 
 const { GREY, TEXT } = colors;
 
-const WATCH = "../../docs/humans/watch.md";
-const WHAT = "../../docs/humans/what-is-aula.md";
+const WATCH = "../../packages/aula-homepage/docs/watch.html";
+const SHARE = "../../packages/aula-homepage/docs/share.html";
+const START = "../../packages/aula-homepage/docs/index.html";
 const METHOD = "../../packages/aula-method/METHOD.md";
 const SKILL = "../../packages/aula-method/skills/aula-video/SKILL.md";
 const NARRATION = "../../docs/agents/narration.md";
@@ -147,7 +148,7 @@ export default AulaChapter({
 
       paragraph`cuando a la persona le gusta el video el trabajo termina, y el agente exporta un archivo MP4 para enviarlo.`(
         {
-          sources: [WATCH, METHOD],
+          sources: [SHARE, METHOD],
         },
       ),
       say`Cuando a la persona le gusta el video, el trabajo termina.`,
@@ -168,7 +169,7 @@ export default AulaChapter({
 
       paragraph`resumen: una petición se vuelve cuatro recursos verificados en cadena, la voz es el reloj, y un cambio vuelve solo hasta donde debe.`(
         {
-          sources: [METHOD, WHAT, NARRATION],
+          sources: [METHOD, START, NARRATION],
         },
       ),
       say`Una petición se vuelve cuatro recursos en cadena, y cada uno pasa su verificación.`,
