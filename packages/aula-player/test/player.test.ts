@@ -194,7 +194,6 @@ function setup() {
       theme: null,
       stems,
       warnings: [],
-      failed: lengths.map(() => []),
       chapters: lengths.map((_, index) => chapterOf(index, parts[index], speed)),
       speeches: lengths.map(() => null),
       texts: lengths.map(() => []),
@@ -1053,33 +1052,6 @@ describe("the player", () => {
     });
     expect(fails).toEqual(["This video is not in the list."]);
     expect(errors).toEqual(["This video is not in the list (gone)."]);
-  });
-
-  test("the error of a failed chapter shows only while the position is in it, and the build does not stop there", () => {
-    const { player, publish, timeline, errors, fails } = setup();
-    player.choose("a", false);
-    const failed = {
-      ...timeline([2, 2, 2], [done(2, 0), null, done(2, 0)], false, null, 1),
-      failed: [[], [failure("video a, chapter b: boom")], []],
-    };
-    publish(failed);
-    player.tick();
-    expect(errors).toEqual([]);
-    player.seek(3);
-    player.tick();
-    expect(fails).toEqual(["The video could not be built."]);
-    expect(errors).toEqual(["video a, chapter b: boom"]);
-    player.seek(5);
-    player.tick();
-    expect(errors).toEqual([]);
-    // Playback from the chapter before stops before the failed chapter: the build cannot make it,
-    // and that is no defect. The wait shows the error of the chapter ahead.
-    player.seek(1);
-    player.play();
-    expect(() => publish(failed)).not.toThrow();
-    expect(errors).toEqual(["video a, chapter b: boom"]);
-    expect(player.tick()).toMatchObject({ error: "The video could not be built." });
-    expect(errors).toEqual(["video a, chapter b: boom"]);
   });
 });
 

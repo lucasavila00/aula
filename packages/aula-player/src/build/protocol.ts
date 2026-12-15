@@ -105,10 +105,7 @@ export interface ChapterSlidesMeta {
 /** The state of a build without its chapters (they come apart, only when they change) and without
  * its timing warnings (`aula check` and `aula preview` print those; the player does not show them).
  * Its `errors` are the worker's `shown` diagnostics, with their texts. */
-type StateMessage = Omit<BuildState, "chapters" | "warnings" | "errors" | "failed"> & {
-  errors: ShownDiagnostic[];
-  failed: ShownDiagnostic[][];
-};
+type StateMessage = Omit<BuildState, "chapters" | "warnings" | "errors"> & { errors: ShownDiagnostic[] };
 
 /** A new state of a chapter as it goes to the page: its scene when it is new, and its audio when it
  * is new. The page keeps the rest. */

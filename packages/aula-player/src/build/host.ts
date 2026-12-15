@@ -315,7 +315,6 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       timeline: state.timeline,
       duration: state.duration,
       errors: shown(state.errors),
-      failed: state.failed.map((diagnostics) => shown(diagnostics)),
       stems: state.stems,
       voice: state.voice,
       speed: state.speed,

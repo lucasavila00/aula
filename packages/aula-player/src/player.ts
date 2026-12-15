@@ -291,14 +291,6 @@ interface Video {
   loaded: (Loaded | undefined | null)[];
   /** The build's error while the page shows it, else null. */
   error: string | null | undefined;
-  /** The diagnostics that the page shows (`view.fail`): the build's errors, or those of the failed
-   * chapter at the position; empty when it shows none, and null after a new state of the build
-   * (`update` shows them again). */
-  shown: readonly ShownDiagnostic[] | null | undefined;
-  /** The build's errors (`BuildState.errors`). */
-  errors: readonly ShownDiagnostic[];
-  /** The diagnostics of each chapter that fails (`BuildState.failed`), by index. */
-  failed: readonly (readonly ShownDiagnostic[])[];
   /** The files that the video needs before its first sound and that are not all loaded (the
    * build's `stems`); null when every one is loaded. */
   stems: Progress | null | undefined;
@@ -322,17 +314,6 @@ interface Video {
    * `refresh` makes them again after each change of those. */
   parts: Span[];
 }
-
-/** No diagnostics: one array, so the same state shows the same. */
-const NONE: readonly ShownDiagnostic[] = [];
-
-/** The diagnostics that the page shows at video second `at`: the build's errors, else those of
- * the chapter there when it fails. */
-const errorsAt = (current: Video, at: number): readonly ShownDiagnostic[] => {
-  if (current.errors.length > 0) return current.errors;
-  const failed = current.failed[chapterAt(current.chapters, at)];
-  return failed != null && failed.length > 0 ? failed : NONE;
-};
 
 /** Makes the ready parts of `current` again, after a change of its timeline, its drawn chapters,
  * its pick of a voice or the speed: until the build's state has the picked voice and the speed
@@ -637,8 +618,6 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
    * of the same state: a state that left the build before a seek does not count. */
   const stopped = (current: Video, build: BuildState): void => {
     if (state.kind !== "waiting" || build.building || build.errors.length > 0 || build.stems != null) return;
-    // The ready part ends at a chapter that fails: the build cannot make it.
-    if (errorsAt(current, readyAt(current, position())) !== NONE) return;
     // The state of the build has the old voice or the old speed: its chapters are not ready yet.
     if (current.expected != null || build.speed !== speed) return;
     const chapter = current.chapters[build.place.chapter];
@@ -652,28 +631,6 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
       `the build stopped with ${(ready - at).toFixed(2)} s ready after its place (${at.toFixed(2)} s of ${current.duration.toFixed(2)} s), and the player waits for ${String(BUFFER)} s: it would wait with no end`,
     );
   };
-
-  /** Shows the diagnostics at video second `at` (`errorsAt`), or hides them: the error of a chapter
-   * that fails shows while the position is in it. */
-  const showErrors = (current: Video, at: number): void => {
-    const errors = errorsAt(current, at);
-    if (errors === current.shown) return;
-    current.shown = errors;
-    if (errors.length > 0) {
-      const missing = errors.find((d) => d.code === NOT_LISTED_CODE);
-      current.error = missing ? strings.app.videoNotInList : strings.app.videoCouldNotBeBuilt;
-      view.fail(current.error, errors);
-    } else if (current.error != null) {
-      current.error = null;
-      view.recover();
-    }
-  };
-
-  /** Where the page shows the diagnostics: at the position, or, while playback stops before the
-   * ready part ends (the condition of `stopped`), where that part ends, so a failed chapter ahead
-   * shows its error and the wait does not go on with no message. */
-  const errorPlace = (current: Video): number =>
-    state.kind === "waiting" || state.kind === "failed" ? readyAt(current, position()) : position();
 
   /** Takes the build's new state: the timeline, the chapters and errors. */
   const update = (current: Video, build: BuildState): void => {
@@ -713,12 +670,15 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     view.transcript(transcriptOf(current));
     view.paragraphs(current.paragraphs);
     refresh(current, speed);
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- in the page, `build.errors` are the build worker's `shown` diagnostics (client.ts spreads the state's `errors`, which the worker posts with their texts), read as their type
-    current.errors = build.errors as ShownDiagnostic[];
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same for the diagnostics of each failed chapter
-    current.failed = build.failed as ShownDiagnostic[][];
-    current.shown = null;
-    showErrors(current, errorPlace(current));
+    if (build.errors.length > 0) {
+      const missing = build.errors.find((d) => d.code === NOT_LISTED_CODE);
+      current.error = missing ? strings.app.videoNotInList : strings.app.videoCouldNotBeBuilt;
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- in the page, `build.errors` are the build worker's `shown` diagnostics (client.ts spreads the state's `errors`, which the worker posts with their texts), read as their type
+      view.fail(current.error, build.errors as ShownDiagnostic[]);
+    } else if (current.error != null) {
+      current.error = null;
+      view.recover();
+    }
     view.build(build.errors.length > 0 ? "failed" : build.building ? "running" : "done");
     dispatch(current, { type: "built", facts: facts(current) });
     sync(current);
@@ -734,9 +694,6 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
         duration: 0,
         loaded: [],
         error: null,
-        shown: NONE,
-        errors: NONE,
-        failed: [],
         stems: null,
         voice: null,
         speed: null,
@@ -803,7 +760,6 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
       const current = video;
       // A change of the clock that the browser did not tell comes now, as a "clock" event.
       capabilities.audio.check();
-      showErrors(current, errorPlace(current));
       dispatch(current, { type: "frame", facts: facts(current) });
       // The picture, the caption and the time follow the sound that the viewer hears: the audio
       // time at the speaker. They read it at each frame, so a late frame skips to it.

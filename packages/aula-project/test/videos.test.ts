@@ -7,7 +7,6 @@ import type { Voice } from "@beff/aula";
 import type { BuildState, MusicCapability, Place, VoiceCapability } from "aula-site";
 import { readyEnd, readyParts } from "../src/ready.ts";
 import {
-  FAILED_SECONDS,
   KEEP_SECONDS,
   localVideos,
   type NowCapability,
@@ -74,8 +73,8 @@ const clockOf = (words: readonly string[], rate: number, clocks: Readonly<Record
  * held text waits until the test releases it. */
 function setup(options: {
   fail?: number | null | undefined;
-  /** The chapter of "demo" whose text does not read: it has no cues. */
-  unread?: number | null | undefined;
+  /** The chapters of "demo" whose text does not read. */
+  unread?: readonly number[] | null | undefined;
   wait?: number | null | undefined;
   /** The seed of the music of "demo", and the stems that the music capability gives. */
   music?:
@@ -107,7 +106,7 @@ function setup(options: {
    * read (`unread`). */
   const chaptersOf = (name: string, cues: ScriptCue[][]): Either<Diagnostic[], ScriptCue[]>[] =>
     cues.map((c, index) =>
-      name === "demo" && index === options.unread
+      name === "demo" && (options.unread ?? []).includes(index)
         ? { _tag: "Left", left: [broke(index)] }
         : { _tag: "Right", right: [...c] },
     );
@@ -665,33 +664,28 @@ describe("the app's build", () => {
     expect(loads.count).toBe(1);
   });
 
-  test("a chapter that fails to draw keeps its diagnostics, has a fixed length, and the build makes the others", async () => {
+  test("a failing chapter ends the build with its diagnostics", async () => {
     const { watch, state } = setup({ fail: 1 });
     watch("demo");
     await settle();
     const done = state("demo");
     expect(done.building).toBe(false);
-    expect(done.errors).toEqual([]);
-    expect(done.failed).toEqual([[], [broke(1)], [], []]);
-    expect(done.chapters[1]).toBeUndefined();
-    expect(done.chapters[0]).toBeDefined();
-    expect(done.chapters[2]).toBeDefined();
-    expect((done.timeline[2]?.start ?? 0) - (done.timeline[1]?.start ?? 0)).toBe(FAILED_SECONDS);
+    expect(done.chapters[2]).toBeUndefined();
+    expect(done.errors).toEqual([broke(1)]);
   });
 
-  test("a chapter whose text does not read has no cues, and the others keep their cues and are drawn", async () => {
-    const { watch, state, asked, rendered } = setup({ unread: 2 });
+  test("chapters whose text does not read: the video shows the errors of every one, and another video builds", async () => {
+    const { watch, state } = setup({ unread: [1, 3] });
     watch("demo");
     await settle();
     const done = state("demo");
     expect(done.building).toBe(false);
-    expect(done.errors).toEqual([]);
-    expect(done.failed).toEqual([[], [], [broke(2)], []]);
-    expect(asked).not.toContain("Two.");
-    expect(asked).toEqual(expect.arrayContaining(["Title.", "One.", "A one.", "Three.", "B two."]));
-    expect(rendered.map(([index]) => index)).toEqual(expect.arrayContaining([0, 1, 3]));
-    expect(rendered.map(([index]) => index)).not.toContain(2);
-    expect(done.chapters[3]?.cues).toHaveLength(3);
+    expect(done.errors).toEqual([broke(1), broke(3)]);
+    expect(done.chapters.every((chapter) => chapter == null)).toBe(true);
+    watch("other");
+    await settle();
+    expect(state("other").errors).toEqual([]);
+    expect(state("other").chapters[0]).toBeDefined();
   });
 
   test("an unknown project name is a build error, not a crash", async () => {

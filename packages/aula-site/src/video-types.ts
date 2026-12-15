@@ -125,10 +125,6 @@ export interface BuildState {
   /** The warnings of the built chapters: a warning at each move that the narration waits for
    * 1 second or more. */
   warnings: Diagnostic[];
-  /** The diagnostics of each chapter that fails to read or to draw, by index: empty for a chapter
-   * that does not fail. A chapter that fails has no cues and a fixed length; the player shows its
-   * diagnostics at it, and the build makes the other chapters. */
-  failed: Diagnostic[][];
   /** The caption blocks of each chapter, by index, from its text: there for every chapter as soon
    * as the project is read, drawn or not. A drawn chapter's `captions` have the same text and
    * words, with times. */
