@@ -12,8 +12,8 @@ import {
 import { MUSIC_LIBRARY } from "aula-music";
 import { describe, expect, test } from "vitest";
 
-import { m, thumbnailTheme, type Voice } from "@beff/aula";
-import type { BuildState, Listing, MusicCapability, Place, VoiceCapability } from "aula-site";
+import type { Voice } from "@beff/aula";
+import type { BuildState, MusicCapability, Place, VoiceCapability } from "aula-site";
 import { readyEnd, readyParts } from "../src/ready.ts";
 import {
   KEEP_SECONDS,
@@ -24,32 +24,7 @@ import {
   type WorkspaceCapability,
 } from "../src/videos.ts";
 import type { LocalVideo } from "../src/workspace.ts";
-
-/** What the root of the fake workspace gives the site. */
-const SITE = {
-  root: "series" as const,
-  title: "Course",
-  description: null,
-  series: [{ id: "course", title: "Course", description: null, videos: ["demo"] }],
-};
-
-/** The list of the site that `build.list` makes of the fake workspace. */
-const LISTING: Listing = {
-  root: "series",
-  title: "Course",
-  description: null,
-  series: [
-    {
-      id: "course",
-      title: "Course",
-      description: null,
-      videos: [
-        { id: "demo", title: "demo", description: "A one.", chapters: 3, views: ["video", "article", "slides"] },
-        { id: "other", title: "other", description: null, chapters: 0, views: ["video", "article", "slides"] },
-      ],
-    },
-  ],
-};
+import { listedOf } from "./listed.ts";
 
 const cue = (text: string, kind: ScriptCue["kind"]): ScriptCue => ({
   text,
@@ -203,10 +178,8 @@ function setup(options: {
       if (name === "demo") events.push(`read chapter ${String(index)}`);
       return Promise.resolve();
     },
-    modules: [`${name}/index.ts`],
-    at: { file: `${name}/index.ts`, line: 1, col: 1 },
+    chapterPlaces: [],
     thumbnailModule: () => Promise.resolve({ _tag: "Right", right: {} }),
-    thumbnailTheme: thumbnailTheme(m.theme),
     thumbnail: () => ({ _tag: "Right", right: new Uint8Array() }),
     render: (index, narration) => {
       if (name === "demo") events.push(`render ${String(index)}`);
@@ -276,10 +249,7 @@ function setup(options: {
         loads.count++;
         return Promise.resolve({
           _tag: "Right",
-          right: {
-            site: SITE,
-            projects: projects.map((each) => ({ ...each, voice: setting.picked ?? each.narrator })),
-          },
+          right: listedOf(projects.map((each) => ({ ...each, voice: setting.picked ?? each.narrator }))),
         });
       },
     },
@@ -500,11 +470,6 @@ describe("the app's build", () => {
     expect(after?.cues.every((c) => c.spoken)).toBe(true);
   });
 
-  test("lists the series and the videos of the workspace", async () => {
-    const { built } = setup({});
-    expect(await built.build.list()).toEqual({ _tag: "Right", right: LISTING });
-  });
-
   test("the script is read once, the first request is the first speech, and each chapter reads its files just before its drawing", async () => {
     const { watch, events, hold } = setup({});
     hold("A one.");
@@ -722,9 +687,8 @@ describe("the app's build", () => {
     expect(state("demo").building).toBe(false);
   });
 
-  test("the projects load one time for each change of the files: a list, then an edit", async () => {
+  test("the projects load one time for each change of the files: a watch, then an edit", async () => {
     const { loads, built, watch, seek } = setup({});
-    await built.build.list();
     watch("demo");
     await settle();
     expect(loads.count).toBe(1);
@@ -741,15 +705,6 @@ describe("the app's build", () => {
     watch("other");
     await settle();
     expect(loads.count).toBe(2);
-  });
-
-  test("with no list, the first watch loads the projects, and the next watch uses them", async () => {
-    const { loads, watch } = setup({});
-    watch("demo");
-    await settle();
-    watch("other");
-    await settle();
-    expect(loads.count).toBe(1);
   });
 
   test("a failing chapter ends the build with its diagnostics", async () => {
@@ -961,7 +916,7 @@ describe("the app's build", () => {
         music: { stems: () => Promise.reject(new Error("no music")) },
         now: () => 0,
         workspace: {
-          projects: () => Promise.resolve({ _tag: "Right", right: { site: SITE, projects: [] } }),
+          projects: () => Promise.resolve({ _tag: "Right", right: listedOf([]) }),
         },
         voice: {
           speak: () => Promise.reject(new Error("no voice")),

@@ -1,5 +1,4 @@
 import { AulaVideo, say } from "@beff/aula";
-import inkOnPaper from "./ink-on-paper.ts";
 
 export default AulaVideo({
   id: "light-theme",
@@ -11,5 +10,5 @@ export default AulaVideo({
   },
   storyboard: `A small example of a light theme: a light background, a dark ink, and its own heading and accent. The texts, the formula and the shapes give no colour, so they take the ink; one shape gives the accent colour, which wins. The page takes the accent too, with a lighter one for the dark page, and the player box takes the background.`,
   thumbnail: () => import("./thumbnail.ts"),
-  chapters: [inkOnPaper],
+  chapters: [() => import("./ink-on-paper.ts")],
 });

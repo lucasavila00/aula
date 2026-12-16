@@ -25,7 +25,7 @@ import type { NarrationLanguage, Voice } from "@beff/aula";
 import { type BuildPort, buildClient } from "./build/client.ts";
 import type { AudioCapability, FilesModule } from "./capabilities.ts";
 import { type Crash, showCrash, showStale } from "./crash.ts";
-import { type BuildCapability, listedVideos, uiStrings, type UiStrings } from "aula-site";
+import { type BuildCapability, type Listing, listedVideos, uiStrings, type UiStrings } from "aula-site";
 import type { VoiceChoice } from "aula-voice";
 import { markup } from "./markup.ts";
 import type { Shell } from "./shell.ts";
@@ -113,6 +113,9 @@ export interface Services {
   /** Puts `text` on the clipboard. */
   copy(text: string): Promise<void>;
 }
+
+/** The list of a page with no files. */
+const NO_VIDEOS: Listing = { root: "series", title: "", description: null, series: [] };
 
 /** Starts the app in `services.document`. The page opens the video and the view of its URL
  * (`router`), a click on a video puts the URL of its player in the history, and a link, back and
@@ -399,17 +402,18 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   // The header shows the site's title: the title of the page's HTML until the site bundle gives
   // it, and on a page with no site bundle.
   page.siteTitle(document.title);
-  /** Lists the videos: from the site bundle, so the list shows at once, without waiting for the
-   * engine. When it has diagnostics, the build lists them. A stale bundle (#1314) rejects here
-   * and goes up to the page's one handler, which stops the app with the reload screen. */
+  /** Lists the videos: from the site bundle, which Node writes, so the list shows at once and no
+   * chapter loads. When it has diagnostics, the build worker writes their texts. With no files,
+   * the list is empty. A stale bundle (#1314) rejects here and goes up to the page's one handler,
+   * which stops the app with the reload screen. */
   async function list(): Promise<void> {
-    const listing = await files.files()?.listing();
-    if (listing != null) {
-      page.siteTitle(listing.title);
-      send({ type: "listed", result: { _tag: "Right", right: listing }, site: listing.title });
+    const listing = (await files.files()?.listing()) ?? { _tag: "Right", right: NO_VIDEOS };
+    if (listing._tag === "Left") {
+      send({ type: "listed", result: { _tag: "Left", left: await built.shown(listing.left) }, site: null });
       return;
     }
-    send({ type: "listed", result: await built.build.list(), site: null });
+    page.siteTitle(listing.right.title);
+    send({ type: "listed", result: listing, site: listing.right.title });
   }
   /** Shows the list that came. */
   function show(listed: Exclude<List, { kind: "loading" }>): void {
@@ -423,13 +427,8 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   /** The stills of the articles (#1265): the build draws them, and the render task paints them. */
   const stills = articleStills({
     ask: (name, chapter) => built.stills(name, chapter),
-    // The thumbnail of a video comes from the entry file of its module that the site bundle
-    // names (ADR 16), with no load of the videos.
-    thumbnail: async (name) => {
-      const found = await files.files()?.thumbnail(name);
-      if (found == null) return { scene: null, problem: `the site bundle has no thumbnail of the video ${name}` };
-      return built.thumbnail(name, found);
-    },
+    // The thumbnail of a video comes from the entry file of the bundle (ADR 16): no chapter loads.
+    thumbnail: (name) => built.thumbnail(name),
     paint: (scene, frames) => services.paintStills(scene, frames),
     paintThumbnail: (scene) => services.paintThumbnail(scene),
     url: (blob) => services.blobUrl(blob),

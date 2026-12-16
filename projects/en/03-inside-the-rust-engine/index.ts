@@ -1,13 +1,5 @@
 import { AulaVideo, say } from "@beff/aula";
 import { theme } from "example-kit";
-import aTreeOfSharedNodes from "./a-tree-of-shared-nodes.ts";
-import fromStartToTarget from "./from-start-to-target.ts";
-import wholeFrames from "./whole-frames.ts";
-import checksOnEveryPlay from "./checks-on-every-play.ts";
-import layersThatChange from "./layers-that-change.ts";
-import twoComponents from "./two-components.ts";
-import pixelsOnTheCpu from "./pixels-on-the-cpu.ts";
-import fromATreeToPixels from "./from-a-tree-to-pixels.ts";
 
 export default AulaVideo({
   id: "inside-the-rust-engine",
@@ -30,13 +22,13 @@ Colours: teal is the picture that a chapter draws, violet is the engine, blue is
 The spoken numbers are exact.`,
   thumbnail: () => import("./thumbnail.ts"),
   chapters: [
-    aTreeOfSharedNodes,
-    fromStartToTarget,
-    wholeFrames,
-    checksOnEveryPlay,
-    layersThatChange,
-    twoComponents,
-    pixelsOnTheCpu,
-    fromATreeToPixels,
+    () => import("./a-tree-of-shared-nodes.ts"),
+    () => import("./from-start-to-target.ts"),
+    () => import("./whole-frames.ts"),
+    () => import("./checks-on-every-play.ts"),
+    () => import("./layers-that-change.ts"),
+    () => import("./two-components.ts"),
+    () => import("./pixels-on-the-cpu.ts"),
+    () => import("./from-a-tree-to-pixels.ts"),
   ],
 });

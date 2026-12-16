@@ -2,7 +2,7 @@ import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 import { framed } from "./helpers/framed.ts";
 import picture from "./pictures/p.png";
 
-export const framedPicture = AulaChapter({
+export default AulaChapter({
   id: "a-framed-picture",
   heading: say`A framed picture`,
   metaphor: "a frame on a wall.",

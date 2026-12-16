@@ -8,7 +8,7 @@ import type { SayTimelineItem } from "@beff/aula";
 import { engineMemoryBytes } from "aula-engine";
 
 import { caseNamed, draw, host } from "../stress-cases.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { lazy, resolvedVideo } from "./test-inputs.ts";
 
 test("the engine memory after 20 chapters is that after 2", { timeout: 120_000 }, () => {
   const c = caseNamed("many-chapters");
@@ -26,7 +26,7 @@ test("the engine memory after 20 chapters is that after 2", { timeout: 120_000 }
   expect(last).toBeLessThanOrEqual(1.1 * second);
 });
 
-test("an object of a run that ended is an error", () => {
+test("an object of a run that ended is an error", async () => {
   let kept: m.Mobject | undefined | null;
   const chapter = (id: string, heading: SayTimelineItem) =>
     AulaChapter({
@@ -45,13 +45,13 @@ test("an object of a run that ended is an error", () => {
         ];
       },
     });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "runs",
       music: false,
       title: say`Runs`,
-      chapters: [chapter("first", say`First`), chapter("second", say`Second`)],
+      chapters: [lazy(chapter("first", say`First`)), lazy(chapter("second", say`Second`))],
     }),
   );
   expect(readChapter(project, 1, { host }).ok).toBe(true);
@@ -66,7 +66,7 @@ test("an object of a run that ended is an error", () => {
   expect(text.ok).toBe(true);
 });
 
-test("a run that an error stops also frees its objects", () => {
+test("a run that an error stops also frees its objects", async () => {
   let kept: m.Mobject | undefined | null;
   const chapter = (id: string, heading: SayTimelineItem, fail: boolean) =>
     AulaChapter({
@@ -85,13 +85,13 @@ test("a run that an error stops also frees its objects", () => {
         ];
       },
     });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "runs",
       music: false,
       title: say`Runs`,
-      chapters: [chapter("first", say`First`, true), chapter("second", say`Second`, false)],
+      chapters: [lazy(chapter("first", say`First`, true)), lazy(chapter("second", say`Second`, false))],
     }),
   );
   const first = readChapter(project, 1, { host });

@@ -21,7 +21,7 @@ import { expect, test } from "vitest";
 import { engine, narrationScript, phonemize, type ScriptCue, words } from "aula-engine";
 import { plainFrames } from "../../aula-video/src/frames.ts";
 import { checkProject } from "../../aula-video/src/check.ts";
-import { loadVideos, workspaceHost } from "aula-project";
+import { loadProject, loadVideos, workspaceHost } from "aula-project";
 import { writtenBundle } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../../aula-cli/src/video.ts";
@@ -80,8 +80,11 @@ async function browser(): Promise<ScriptCue[][]> {
     recommendedVoice,
   );
   if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
-  const [project] = loaded.right.projects;
-  if (project == null) throw new Error(`${FIXTURE} has no video`);
+  const [video] = loaded.right.videos;
+  if (video == null) throw new Error(`${FIXTURE} has no video`);
+  const opened = await loadProject(video, workspaceHost(plainFrames));
+  if (opened._tag === "Left") throw new Error(opened.left.map((d) => d.message).join("\n"));
+  const project = opened.right;
   const script = project.script();
   if (script._tag === "Left") throw new Error(script.left.map((d) => d.message).join("\n"));
   return script.right.script;

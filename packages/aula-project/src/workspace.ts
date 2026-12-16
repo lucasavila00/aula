@@ -125,15 +125,11 @@ export interface LocalVideo {
   texts(): Either<Diagnostic[], ChapterText[]>;
   /** Chapter `index` drawn against its narration; a Left has the diagnostics. */
   render(index: number, narration: Narration): Either<Diagnostic[], DrawnChapter>;
-  /** The files of the video module and of its chapter modules, as the host names them: the
-   * thumbnail module must not load them (`thumbnail-imports-video`). */
-  modules: string[];
-  /** The place of the `AulaVideo` call. */
-  at: Location;
+  /** The place of the `AulaChapter` call of each chapter: the entry of the site must not load
+   * its module (`chapter-static-import`). */
+  chapterPlaces: Location[];
   /** The module that `AulaVideo({ thumbnail })` imports; a Left has the diagnostics. */
   thumbnailModule(): Promise<Either<Diagnostic[], unknown>>;
-  /** The theme of the thumbnail, as plain data: the listing gives it to the page. */
-  thumbnailTheme: Engine.ThumbnailTheme;
   /** The thumbnail of `module` (the module of `thumbnailModule`): the scene of one frame; a Left
    * has the diagnostics. */
   thumbnail(module: unknown): Either<Diagnostic[], Uint8Array<ArrayBuffer>>;
@@ -171,15 +167,16 @@ export const workspaceHost = (frames: Host["frames"], media?: Host["media"] | nu
   ...(media ? { media } : {}),
 });
 
-/** The videos of a workspace, in order, and what its root gives the site: its kind, its title,
- * its description and its series (`ResolvedRoot` of `@beff/aula`). */
+/** The videos of a workspace, in order, with their chapters not loaded (`loadProject`), and what
+ * its root gives the site: its kind, its title, its description and its series (`ResolvedRoot` of
+ * `@beff/aula`). */
 export interface LoadedWorkspace {
   root: Engine.ResolvedRoot["kind"];
   title: string;
   description: string | null | undefined;
   /** The series, in order: each with the ids of its videos. */
   series: readonly Engine.ResolvedSeries[];
-  projects: LocalVideo[];
+  videos: Engine.LazyVideo[];
 }
 
 /** The `aula.json` a bundle was built from (#1435, #1433), as the synthetic bundle entry
@@ -268,11 +265,10 @@ export async function themePartOf(
   return exported as Engine.ThemePart;
 }
 
-/** Loads the projects of an already-built `WorkspaceBundle` without touching any bundler: imports
- * its entry file through `modules` (the host has written its files), and runs
- * the projects on the engine, each resolved for the voice of the run `voice` (the viewer's pick,
- * #1461). `engineLoaded` is called once the engine WebAssembly is ready. It does not wait for the
- * G2P data: the caller loads it (`initG2p`) before it reads the words of a chapter. */
+/** Loads the videos of an already-built `WorkspaceBundle` without touching any bundler: loads the
+ * engine, then the videos of its entry file (`entryVideos`) and the text data of their language.
+ * `engineLoaded` is called once the engine WebAssembly is ready. It does not wait for the G2P
+ * data: the caller loads it (`initG2p`) before it reads the words of a chapter. */
 export async function loadBuiltVideos(
   bundled: Pick<WorkspaceBundle, "entry">,
   host: Host,
@@ -282,6 +278,21 @@ export async function loadBuiltVideos(
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
   await loadEngine();
   engineLoaded?.();
+  const loaded = await entryVideos(bundled, host, modules, voice);
+  if (loaded._tag === "Right")
+    await Promise.all([...new Set(loaded.right.videos.map((v) => v.language))].map(initText));
+  return loaded;
+}
+
+/** The videos of the entry file of an already-built `WorkspaceBundle`: it imports the file through
+ * `modules` (the host has written its files), and resolves each video for the voice of the run
+ * `voice` (the viewer's pick, #1461). It loads no chapter. The caller loads the engine first. */
+export async function entryVideos(
+  bundled: Pick<WorkspaceBundle, "entry">,
+  host: Host,
+  modules: ModulesLike,
+  voice: Engine.VideoInputs["voice"],
+): Promise<Either<Diagnostic[], LoadedWorkspace>> {
   const loaded = await importUserModule(() => modules.load(bundled.entry));
   if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(loaded.left, ROOT_ENTRY, host)] };
   const exported = propertyOf(loaded.right.exports, "default");
@@ -313,15 +324,19 @@ export async function loadBuiltVideos(
     };
   }
   const { language, warningsAreErrors } = declared;
-  await initText(language);
   const inputs = { rootTheme: part.right, language, warningsAreErrors, voice, notice: undefined };
   const listed = runUserCode(() => Engine.resolveVideos(exported, inputs));
   if (listed._tag === "Left") return { _tag: "Left", left: [diagnosticOf(listed.left, at, host)] };
   const tree = listed.right;
-  const projects = tree.videos.map((video) => localProject(video, host));
   return {
     _tag: "Right",
-    right: { root: tree.kind, title: tree.title, description: tree.description, series: tree.series, projects },
+    right: {
+      root: tree.kind,
+      title: tree.title,
+      description: tree.description,
+      series: tree.series,
+      videos: tree.videos,
+    },
   };
 }
 
@@ -424,10 +439,10 @@ export const playerTheme = (
 });
 
 /** The projects a root lists after draft filtering. Drafts stay out unless `includeDrafts`. */
-export function listedProjects(
-  projects: readonly LocalVideo[],
+export function listedProjects<T extends { draft: boolean | null | undefined }>(
+  projects: readonly T[],
   options: { includeDrafts?: boolean | null | undefined },
-): LocalVideo[] {
+): T[] {
   if (options.includeDrafts) return [...projects];
   return projects.filter((project) => !project.draft);
 }
@@ -435,6 +450,25 @@ export function listedProjects(
 /** One line when a draft video is left out without `--include-drafts`. `name` is its id. */
 export function draftSkipMessage(name: string): string {
   return `skipping ${name} because it is a draft (pass --include-drafts to check it)`;
+}
+
+/** `video` with its chapters (`resolveChapters`); a Left has the error of an import or of a chapter
+ * module. */
+export async function loadedVideo(
+  video: Engine.LazyVideo,
+  host: Host,
+): Promise<Either<Diagnostic[], Engine.ResolvedVideo>> {
+  const loaded = await importUserModule(() => Engine.resolveChapters(video));
+  if (loaded._tag === "Left")
+    return { _tag: "Left", left: [diagnosticOf(loaded.left, placeOf(video, host).file, host)] };
+  return loaded;
+}
+
+/** `video` with its chapters, run on the engine, on `host` (`localProject`); a Left has the error
+ * of an import or of a chapter module. */
+export async function loadProject(video: Engine.LazyVideo, host: Host): Promise<Either<Diagnostic[], LocalVideo>> {
+  const loaded = await loadedVideo(video, host);
+  return loaded._tag === "Left" ? loaded : { _tag: "Right", right: localProject(loaded.right, host) };
 }
 
 /** One resolved video, run on the engine, on `host`. */
@@ -513,12 +547,8 @@ export function localProject(definition: Engine.ResolvedVideo, host: Host): Loca
         }
         return slideTextScene(text, definition.theme, slideLayout.fontSize, slideLayout.chars);
       }),
-    modules: [definedAt(definition, host), ...definition.chapters.map((chapter) => definedAt(chapter, host))].map(
-      (frame) => host.name(frame.file) ?? frame.file,
-    ),
-    at: placeOf(definition, host),
+    chapterPlaces: definition.chapters.map((chapter) => placeOf(chapter, host)),
     thumbnailModule: () => thumbnailModule(definition, host),
-    thumbnailTheme: Engine.thumbnailTheme(definition.theme),
     thumbnail: (module) => thumbnailScene(definition, module, host),
     render: (index, narration) => {
       const run = Engine.renderChapter(definition, index, { host, narration });

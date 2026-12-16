@@ -2,7 +2,6 @@
 // (#861), then changes the same lines into 257 lines (large-morph.test.ts).
 import { AulaVideo, say } from "@beff/aula";
 import { theme } from "../errors/theme.ts";
-import lines from "./lines.ts";
 
 export default AulaVideo({
   thumbnail: () => import("./thumbnail.ts"),
@@ -10,5 +9,5 @@ export default AulaVideo({
   music: false,
   title: say`Large morph`,
   theme,
-  chapters: [lines],
+  chapters: [() => import("./lines.ts")],
 });

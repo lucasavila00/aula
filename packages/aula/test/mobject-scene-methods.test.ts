@@ -21,9 +21,9 @@ const theme: m.ThemePart = {
 };
 
 /** Draws a chapter with `move` as its one move, and gives its scene. */
-function runMove(move: (s: m.Scene) => void): Uint8Array {
+async function runMove(move: (s: m.Scene) => void): Promise<Uint8Array> {
   // The card is a scene outside a chapter: Manim's run times hold there.
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "methods",
@@ -471,8 +471,8 @@ function layerFills(scene: Uint8Array): string[] {
     .toReversed();
 }
 
-test("setZIndex draws a higher index on top, also when it was added first", () => {
-  const scene = runMove((s) => {
+test("setZIndex draws a higher index on top, also when it was added first", async () => {
+  const scene = await runMove((s) => {
     const red = m.Square({ fillColor: "#FF0000", fillOpacity: 1, strokeWidth: 0 }).setZIndex(1);
     const blue = m.Circle({ fillColor: "#0000FF", fillOpacity: 1, strokeWidth: 0 });
     s.add(red, blue);
@@ -486,9 +486,9 @@ test("setZIndex draws a higher index on top, also when it was added first", () =
   `);
 });
 
-test("the scene: foreground, replace, clear, top-level mobjects and updaters", () => {
+test("the scene: foreground, replace, clear, top-level mobjects and updaters", async () => {
   const seen: Record<string, unknown> = {};
-  runMove((s) => {
+  await runMove((s) => {
     const [a, b, c] = [m.Square(), m.Circle(), m.Triangle()];
     const name = (x: m.Mobject) => (x === a ? "a" : x === b ? "b" : x === c ? "c" : "?");
     s.addForegroundMobject(a);

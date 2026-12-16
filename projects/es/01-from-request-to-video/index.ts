@@ -1,11 +1,5 @@
 import { AulaVideo, m, say } from "@beff/aula";
 import { theme } from "example-kit";
-import aRequestBecomesAVideo from "./a-request-becomes-a-video.ts";
-import sourcesComeFirst from "./sources-come-first.ts";
-import wordsAndPicturesTogether from "./words-and-pictures-together.ts";
-import codeDrawsEachNote from "./code-draws-each-note.ts";
-import theVoiceIsTheClock from "./the-voice-is-the-clock.ts";
-import watchThenAsk from "./watch-then-ask.ts";
 
 export default AulaVideo({
   id: "from-request-to-video",
@@ -42,11 +36,11 @@ Colores: el verde azulado es texto (la petición, las palabras del say y las not
 Los números hablados son exactos: cuatro recursos, una décima de segundo antes de la primera palabra, una espera de un segundo.`,
   thumbnail: () => import("./thumbnail.ts"),
   chapters: [
-    aRequestBecomesAVideo,
-    sourcesComeFirst,
-    wordsAndPicturesTogether,
-    codeDrawsEachNote,
-    theVoiceIsTheClock,
-    watchThenAsk,
+    () => import("./a-request-becomes-a-video.ts"),
+    () => import("./sources-come-first.ts"),
+    () => import("./words-and-pictures-together.ts"),
+    () => import("./code-draws-each-note.ts"),
+    () => import("./the-voice-is-the-clock.ts"),
+    () => import("./watch-then-ask.ts"),
   ],
 });

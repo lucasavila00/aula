@@ -22,7 +22,7 @@ import { chapterNarration, narrationScript, type ScriptCue } from "aula-engine";
 
 import { rules } from "../../src/rules/index.ts";
 import { fastChapter, heldPictureSpeech, longParagraph, textBrief } from "../../src/rules/clock.ts";
-import { resolvedVideo } from "../test-inputs.ts";
+import { lazy, resolvedVideo } from "../test-inputs.ts";
 
 const theme: m.ThemePart = {
   ruleSet: rules,
@@ -40,15 +40,15 @@ function narrate(cues: readonly ScriptCue[]) {
 }
 
 /** The messages of a draw of a one-chapter video with this timeline on the fake narration. */
-function drawn(timeline: () => TimelineItem[]): string[] {
-  const project = resolvedVideo(
+async function drawn(timeline: () => TimelineItem[]): Promise<string[]> {
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "clock",
       music: false,
       title: say`Clock`,
       theme,
-      chapters: [AulaChapter({ id: "clock", heading: say`Clock`, metaphor: "a clock", camera: "off", timeline })],
+      chapters: [lazy(AulaChapter({ id: "clock", heading: say`Clock`, metaphor: "a clock", camera: "off", timeline }))],
     }),
   );
   const read = readChapter(project, 1, {});
@@ -57,9 +57,9 @@ function drawn(timeline: () => TimelineItem[]): string[] {
   return renderChapter(project, 1, { narration, lint: true }).diagnostics.map((d) => `${String(d.code)}: ${d.message}`);
 }
 
-test("a move longer than its say makes the narration wait, with a warning at the move", () => {
+test("a move longer than its say makes the narration wait, with a warning at the move", async () => {
   expect(
-    drawn(() => [
+    await drawn(() => [
       paragraph({}, {}),
       say`A slow build.`,
       show`the square builds slowly``6s`((s) => {
@@ -73,25 +73,25 @@ test("a move longer than its say makes the narration wait, with a warning at the
 });
 
 /** The findings of a fade of 0.3 s on a say of 6 s; `item` makes its show. */
-const fade = (item: (move: (s: m.Scene) => void) => TimelineItem) =>
-  drawn(() => [
+const fade = async (item: (move: (s: m.Scene) => void) => TimelineItem) =>
+  await drawn(() => [
     paragraph({}, {}),
     say`A square fades in on the left, and then a circle grows beside it on the right of the screen.`,
     item((s) => s.play(m.FadeIn(m.Square(), { runTime: 0.3 }))),
     say`It stays.`,
   ]);
 
-test("a move much slower than its Manim length is a warning", () => {
+test("a move much slower than its Manim length is a warning", async () => {
   // A quarter of 6 s is 1.5 s, for a fade of 0.3 s.
-  expect(fade((move) => show`a square``25%`(move))).toEqual([
+  expect(await fade((move) => show`a square``25%`(move))).toEqual([
     "slow-move: this move runs 1.5 s, 5.0 times its 0.3 s in Manim: it moves slowly",
   ]);
   // 10% is 0.6 s: no warning.
-  expect(fade((move) => show`a square``10%`(move))).toEqual([]);
+  expect(await fade((move) => show`a square``10%`(move))).toEqual([]);
 });
 
-test("a text that leaves soon after its move shows it is a warning; one that stays is not", () => {
-  const brief = drawn(() => {
+test("a text that leaves soon after its move shows it is a warning; one that stays is not", async () => {
+  const brief = await drawn(() => {
     const word = m.Text("cash flows");
     return [
       paragraph({}, {}),
@@ -104,7 +104,7 @@ test("a text that leaves soon after its move shows it is a warning; one that sta
   expect(brief.filter((d) => d.startsWith("text-brief"))).toEqual([
     expect.stringMatching(/^text-brief: "cash flows" is on screen for 0\.\d s: 2 words need 2\.4 s$/),
   ]);
-  const kept = drawn(() => [
+  const kept = await drawn(() => [
     paragraph({}, {}),
     say`Cash flows from the buyer to the seller through the bank on every single day.`,
     show`the word``25%`((s) => s.play(m.Write(m.Text("cash flows")))),
@@ -112,7 +112,7 @@ test("a text that leaves soon after its move shows it is a warning; one that sta
   expect(kept.filter((d) => d.startsWith("text-brief"))).toEqual([]);
 });
 
-test("the reading time counts the words of all the texts of the move: 3 s and 0.2 s a word from 10 words", () => {
+test("the reading time counts the words of all the texts of the move: 3 s and 0.2 s a word from 10 words", async () => {
   const out: string[] = [];
   const hooks = textBrief.create(textBrief.options);
   hooks.timedMove?.(
@@ -210,13 +210,13 @@ const counted = (spokenWords: number | undefined | null) =>
     says: Float64Array.of(0, 14),
   });
 
-test("a paragraph of more than 45 spoken words; an estimate has no count and no finding", () => {
+test("a paragraph of more than 45 spoken words; an estimate has no count and no finding", async () => {
   expect(findings(longParagraph, counted(46))).toEqual(["3: this paragraph speaks 46 words (14 s) with no pause"]);
   expect(findings(longParagraph, counted(45))).toEqual([]);
   expect(findings(longParagraph, counted(undefined))).toEqual([]);
 });
 
-test("a chapter of more than 185 words a minute", () => {
+test("a chapter of more than 185 words a minute", async () => {
   const chapter = (words: number) =>
     timedChapter(
       [true],
@@ -237,7 +237,7 @@ test("a chapter of more than 185 words a minute", () => {
 const held = (wordTimes: boolean, end: number) =>
   timedChapter([true, false], { spokenWords: 4, seconds: end - 2, wordTimes, says: Float64Array.of(2, 10, end) });
 
-test("a picture that holds for more than 14 s of speech over two spoken lines, from the word times", () => {
+test("a picture that holds for more than 14 s of speech over two spoken lines, from the word times", async () => {
   expect(findings(heldPictureSpeech, held(true, 18))).toEqual([
     "6: this picture holds for 16 s of speech across 2 spoken lines",
   ]);

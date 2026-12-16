@@ -19,7 +19,7 @@ import {
   type ThemePart,
   AulaThumbnail,
 } from "../src/index.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo, lazy } from "./test-inputs.ts";
 
 const theme: ThemePart = {
   picture: {
@@ -67,25 +67,25 @@ const clipRows = (given: string, image?: string | null | undefined) => () => [
 ];
 
 /** Reads a one-chapter project with these timeline: its diagnostics as `severity line: message`. */
-function diagnostics(timeline: () => TimelineItem[]): string[] {
+async function diagnostics(timeline: () => TimelineItem[]): Promise<string[]> {
   const chapter = AulaChapter({ id: "timeline", heading: say`Timeline`, metaphor: "a sheet", camera: "off", timeline });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "timeline",
       music: false,
       title: say`Timeline`,
       theme,
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   const result = readChapter(project, 1, { host });
   return result.diagnostics.map((d) => `${d.severity} ${String(d.location?.line)}: ${d.message}`);
 }
 
-test("a clip after a say is read with its length, and a sound with a picture or alone is read", () => {
+test("a clip after a say is read with its length, and a sound with a picture or alone is read", async () => {
   expect(
-    diagnostics(() => [
+    await diagnostics(() => [
       paragraph({}, {}),
       say`A video plays.`,
       embed`a test pattern`(file("clips/demo.mp4")),
@@ -95,38 +95,38 @@ test("a clip after a say is read with its length, and a sound with a picture or 
   ).toEqual([]);
 });
 
-test("a file that is missing, or that is not a clip, is an error at the embed line", () => {
-  expect(diagnostics(clipRows("clips/missing.mp4"))).toMatchInlineSnapshot(`
+test("a file that is missing, or that is not a clip, is an error at the embed line", async () => {
+  expect(await diagnostics(clipRows("clips/missing.mp4"))).toMatchInlineSnapshot(`
     [
       "error 66: embed: no file "clips/missing.mp4"",
     ]
   `);
-  expect(diagnostics(clipRows("notes.txt"))).toMatchInlineSnapshot(`
+  expect(await diagnostics(clipRows("notes.txt"))).toMatchInlineSnapshot(`
     [
       "error 66: embed: "notes.txt" is not a clip: MP4 or WebM video, WAV or MP3 sound",
     ]
   `);
-  expect(diagnostics(clipRows("clips/demo.mp4", "samples/tone.png"))).toMatchInlineSnapshot(`
+  expect(await diagnostics(clipRows("clips/demo.mp4", "samples/tone.png"))).toMatchInlineSnapshot(`
     [
       "error 66: embed: "clips/demo.mp4" is a video, which has its own picture: leave out { image }",
     ]
   `);
-  expect(diagnostics(clipRows("samples/tone.png"))).toMatchInlineSnapshot(`
+  expect(await diagnostics(clipRows("samples/tone.png"))).toMatchInlineSnapshot(`
     [
       "error 66: embed: "samples/tone.png" is not a clip: MP4 or WebM video, WAV or MP3 sound",
     ]
   `);
 });
 
-test("an embed with no say before it, or a second embed after one say, is an error", () => {
-  expect(diagnostics(() => [paragraph({}, {}), embed`a clip`(file("clips/demo.mp4")), say`Late.`]))
+test("an embed with no say before it, or a second embed after one say, is an error", async () => {
+  expect(await diagnostics(() => [paragraph({}, {}), embed`a clip`(file("clips/demo.mp4")), say`Late.`]))
     .toMatchInlineSnapshot(`
       [
         "error 122: video timeline, chapter timeline: embed: called before the first say of its paragraph",
       ]
     `);
   expect(
-    diagnostics(() => [
+    await diagnostics(() => [
       paragraph({}, {}),
       say`A clip plays.`,
       embed`a clip`(file("clips/demo.mp4")),
@@ -138,7 +138,7 @@ test("an embed with no say before it, or a second embed after one say, is an err
     ]
   `);
   expect(
-    diagnostics(() => [
+    await diagnostics(() => [
       paragraph({}, {}),
       say`A clip plays.`,
       embed`a clip`(file("clips/demo.mp4")),

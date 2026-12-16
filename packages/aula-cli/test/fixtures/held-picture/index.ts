@@ -1,7 +1,6 @@
 // A project with one picture held over two spoken lines (held-picture.test.ts), with a rule that
 // reports the facts of the clock.
 import { AulaVideo, say } from "@beff/aula";
-import held from "./held.ts";
 import { theme } from "../errors/theme.ts";
 import { clock } from "../rules.ts";
 
@@ -11,5 +10,5 @@ export default AulaVideo({
   music: false,
   title: say`Held picture`,
   theme: { ...theme, ruleSet: [clock] },
-  chapters: [held],
+  chapters: [() => import("./held.ts")],
 });

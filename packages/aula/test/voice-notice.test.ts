@@ -20,17 +20,17 @@ const video = (theme: m.ThemePart, id: string) =>
     chapters: [],
     theme,
   });
-const notice = (theme: m.ThemePart) => resolvedVideo(video(theme, "v")).theme.picture.notice;
+const notice = async (theme: m.ThemePart) => (await resolvedVideo(video(theme, "v"))).theme.picture.notice;
 
-test("a video with a Phonon 40M voice shows the voice notice", () => {
-  expect(notice({ narration: { narrator: "phonon/debora" } })).toBe(VOICE_NOTICE);
+test("a video with a Phonon 40M voice shows the voice notice", async () => {
+  expect(await notice({ narration: { narrator: "phonon/debora" } })).toBe(VOICE_NOTICE);
 });
 
-test("the voice notice comes first, before the notice of the video, and false does not remove it", () => {
-  expect(notice({ picture: { notice: "Draft" }, narration: { narrator: "phonon/debora" } })).toBe(
+test("the voice notice comes first, before the notice of the video, and false does not remove it", async () => {
+  expect(await notice({ picture: { notice: "Draft" }, narration: { narrator: "phonon/debora" } })).toBe(
     `${VOICE_NOTICE} · Draft`,
   );
-  expect(notice({ picture: { notice: false }, narration: { narrator: "phonon/debora" } })).toBe(VOICE_NOTICE);
+  expect(await notice({ picture: { notice: false }, narration: { narrator: "phonon/debora" } })).toBe(VOICE_NOTICE);
 });
 
 test("a series gives the notice to each video whose voice is non-commercial", () => {
@@ -45,9 +45,9 @@ test("a series gives the notice to each video whose voice is non-commercial", ()
   expect(b).toBe(false);
 });
 
-test("the run's voice gives the notice: a pick of a Phonon 40M voice adds it, and --notice keeps it", () => {
-  expect(notice({ narration: { narrator: "phonon/zoey" } })).toBe(false);
-  expect(notice({})).toBe(false);
+test("the run's voice gives the notice: a pick of a Phonon 40M voice adds it, and --notice keeps it", async () => {
+  expect(await notice({ narration: { narrator: "phonon/zoey" } })).toBe(false);
+  expect(await notice({})).toBe(false);
   const picked = resolveVideo(video({}, "v"), { ...EN, language: "pt-BR", voice: () => "phonon/debora" });
   expect(picked.theme.narration.narrator).toBe("phonon/debora");
   expect(picked.recommended).toBe("aula/aula");

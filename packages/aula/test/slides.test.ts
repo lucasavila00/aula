@@ -6,11 +6,11 @@ import { expect, test } from "vitest";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, type ThemePart } from "../src/index.ts";
 import { checkChapter } from "../src/chapter-run.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo, lazy } from "./test-inputs.ts";
 
 /** A project of two paragraphs: a dot appears, then (when `clears`) fades out in the last
  * paragraph's move, else holds. */
-function project(theme?: ThemePart | null | undefined) {
+async function project(theme?: ThemePart | null | undefined) {
   const chapter = AulaChapter({
     id: "bank",
     heading: say`A bank`,
@@ -32,20 +32,20 @@ function project(theme?: ThemePart | null | undefined) {
       ];
     },
   });
-  return resolvedVideo(
+  return await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "slides",
       music: false,
       title: say`Slides`,
       ...(theme == null ? {} : { theme }),
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
 }
 
-test("a paragraph that clears its picture in its last move is slide-empty, at that move", () => {
-  const run = checkChapter(project(), 1, {});
+test("a paragraph that clears its picture in its last move is slide-empty, at that move", async () => {
+  const run = checkChapter(await project(), 1, {});
   const found = run.diagnostics.filter((d) => d.code === "slide-empty");
   expect(found).toHaveLength(1);
   expect(found[0]?.severity).toBe("error");
@@ -53,7 +53,7 @@ test("a paragraph that clears its picture in its last move is slide-empty, at th
   expect(found[0]?.location?.line).toBeGreaterThan(0);
 });
 
-test("with page.slides: false there is no slide-empty", () => {
-  const run = checkChapter(project({ page: { slides: false } }), 1, {});
+test("with page.slides: false there is no slide-empty", async () => {
+  const run = checkChapter(await project({ page: { slides: false } }), 1, {});
   expect(run.diagnostics.filter((d) => d.code === "slide-empty")).toEqual([]);
 });

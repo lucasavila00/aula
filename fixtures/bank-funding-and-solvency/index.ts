@@ -1,11 +1,6 @@
 import { AulaVideo, say } from "@beff/aula";
 import { theme } from "example-kit";
 import { accounting } from "./accounting.ts";
-import aBankInTwoColumns from "./a-bank-in-two-columns.ts";
-import howARunFeedsItself from "./how-a-run-feeds-itself.ts";
-import insuredUpToALine from "./insured-up-to-a-line.ts";
-import whoAbsorbsTheLoss from "./who-absorbs-the-loss.ts";
-import theContractAndTheCourt from "./the-contract-and-the-court.ts";
 
 export default AulaVideo({
   id: "bank-funding-and-solvency",
@@ -16,5 +11,11 @@ export default AulaVideo({
 
 Accounting rule for every balance sheet: each cash outflow removes an equal liability slab (withdrawals, repayments, unrenewed funding), each cash inflow adds one (new deposits, emergency liquidity), and equity changes only through losses (fire-sale discounts, falling loan or bond values).`,
   thumbnail: () => import("./thumbnail.ts"),
-  chapters: [aBankInTwoColumns, howARunFeedsItself, insuredUpToALine, whoAbsorbsTheLoss, theContractAndTheCourt],
+  chapters: [
+    () => import("./a-bank-in-two-columns.ts"),
+    () => import("./how-a-run-feeds-itself.ts"),
+    () => import("./insured-up-to-a-line.ts"),
+    () => import("./who-absorbs-the-loss.ts"),
+    () => import("./the-contract-and-the-court.ts"),
+  ],
 });

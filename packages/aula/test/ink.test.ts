@@ -16,7 +16,7 @@ const host: Host = {
   media: () => undefined,
 };
 
-const video = resolvedVideo(
+const video = await resolvedVideo(
   AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     id: "light",

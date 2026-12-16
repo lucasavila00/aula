@@ -8,9 +8,9 @@
 // loads only what changed). An error of the build stops its worker: the pool gives it to the page's
 // error handler (crash.ts), with its stack.
 
-import type { BuildLike, BuildWatcher, BuiltChapter, Listing, Place, Tuning, VideoThumbnail } from "aula-site";
+import type { BuildLike, BuildWatcher, BuiltChapter, Place, Tuning } from "aula-site";
 import type { VoiceChoice } from "aula-voice";
-import type { Either } from "aula-engine";
+import type { Diagnostic } from "aula-engine";
 
 import type { FilesLike } from "../capabilities.ts";
 import type {
@@ -33,10 +33,11 @@ export interface BuildPort {
   close(): void;
 }
 
-/** The build in the worker. Its `list` gives the worker's `shown` diagnostics (with their
- * texts), as a `BuildLike` gives diagnostics. */
+/** The build in the worker. */
 export interface BuildClient {
-  build: Omit<BuildLike, "list"> & { list(): Promise<Either<ShownDiagnostic[], Listing>> };
+  build: BuildLike;
+  /** `diagnostics` with their texts (`shown`): the diagnostics of a site bundle that is a Left. */
+  shown(diagnostics: Diagnostic[]): Promise<ShownDiagnostic[]>;
   /** Files changed, with the player at `place` of its timeline: the build makes its chapters
    * again, from that chapter on. */
   refresh(place: Place): void;
@@ -59,8 +60,8 @@ export interface BuildClient {
    * chapter's scene and text scenes go from the build worker to the render worker direct
    * (#1324), and only this metadata comes back to the page. */
   slides(name: string, chapter: number, key: string): Promise<ChapterSlidesMeta | null | undefined>;
-  /** The thumbnail of the video `name`, from its entry file and its theme (`thumbnail`). */
-  thumbnail(name: string, thumbnail: VideoThumbnail): Promise<Thumbnailed>;
+  /** The thumbnail of the video `name`, from the entry file of the bundle. */
+  thumbnail(name: string): Promise<Thumbnailed>;
   /** Stops the build for good: an error stopped the app. */
   stop(): void;
 }
@@ -76,7 +77,7 @@ export function buildClient(
     worker.postMessage(message, transfer);
   };
   let asked = 0;
-  const lists = new Map<number, (videos: Either<ShownDiagnostic[], Listing>) => void>();
+  const texts = new Map<number, (diagnostics: ShownDiagnostic[]) => void>();
   /** The files snapshot bound to each load id, so a load in progress reads one set of files. */
   const trees = new Map<number, FilesLike | null | undefined>();
   /** The number of the current watch, and its watcher. */
@@ -134,12 +135,10 @@ export function buildClient(
   worker.addEventListener("message", (event) => {
     const message = event.data;
     switch (message.kind) {
-      case "listed": {
-        const resolve = lists.get(message.id);
-        lists.delete(message.id);
-        resolve?.(message.videos);
+      case "shown":
+        texts.get(message.id)?.(message.diagnostics);
+        texts.delete(message.id);
         return;
-      }
       case "state":
         take(message);
         return;
@@ -171,14 +170,14 @@ export function buildClient(
   worker.start();
 
   return {
+    shown: (diagnostics) => {
+      const id = asked++;
+      const { promise, resolve } = Promise.withResolvers<ShownDiagnostic[]>();
+      texts.set(id, resolve);
+      post({ kind: "show", id, diagnostics }, []);
+      return promise;
+    },
     build: {
-      list: () => {
-        const id = asked++;
-        const { promise, resolve } = Promise.withResolvers<Either<ShownDiagnostic[], Listing>>();
-        lists.set(id, resolve);
-        post({ kind: "list", id }, []);
-        return promise;
-      },
       watch: (name, watching) => {
         watch++;
         watcher = watching;
@@ -214,11 +213,11 @@ export function buildClient(
       post({ kind: "stills", id, name, chapter }, []);
       return promise;
     },
-    thumbnail: (name, thumbnail) => {
+    thumbnail: (name) => {
       const id = thumbnailing++;
       const { promise, resolve } = Promise.withResolvers<Thumbnailed>();
       thumbnailed.set(id, resolve);
-      post({ kind: "thumbnail", id, name, thumbnail }, []);
+      post({ kind: "thumbnail", id, name }, []);
       return promise;
     },
     slides: (name, chapter, key) => {

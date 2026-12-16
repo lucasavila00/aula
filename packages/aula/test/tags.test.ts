@@ -12,11 +12,13 @@ import {
   isAulaChapter,
   isAulaSeries,
   isAulaVideo,
+  resolveChapters,
   say,
+  resolveVideo,
   resolveVideos,
   AulaThumbnail,
 } from "../src/index.ts";
-import { EN } from "./test-inputs.ts";
+import { EN, lazy } from "./test-inputs.ts";
 
 const chapter = (id: string): AulaChapter =>
   AulaChapter({ id, heading: say`Heading`, metaphor: "a box", camera: "off", timeline: () => [] });
@@ -27,7 +29,7 @@ const video = (id: string, chapters: readonly AulaChapter[]): AulaVideo =>
     id,
     title: say`Video`,
     music: false,
-    chapters,
+    chapters: chapters.map(lazy),
   });
 
 test("each value is a plain object with its tag and no symbol key", () => {
@@ -60,7 +62,7 @@ test("a value keeps its tag after a spread", () => {
   expect(resolveVideos(library, EN).series.map((each) => each.id)).toEqual(["s"]);
 });
 
-test("a hand-made object with the tag and the fields is accepted", () => {
+test("a hand-made object with the tag and the fields is accepted", async () => {
   const call = new Error("hand-made");
   const handChapter: AulaChapter = {
     _tag: "AulaChapter",
@@ -74,7 +76,7 @@ test("a hand-made object with the tag and the fields is accepted", () => {
     call,
   };
   const madeVideo = video("made", [handChapter]);
-  expect(madeVideo.chapters).toEqual([handChapter]);
+  expect((await resolveChapters(resolveVideo(madeVideo, EN))).chapters).toEqual([handChapter]);
   const handVideo: AulaVideo = {
     _tag: "AulaVideo",
     id: "hand",
@@ -82,7 +84,7 @@ test("a hand-made object with the tag and the fields is accepted", () => {
     titleParts: [{ text: "Hand" }],
     titleCall: call,
     storyboard: "",
-    chapters: [handChapter],
+    chapters: [lazy(handChapter)],
     draft: false,
     music: false,
     theme: {},
@@ -130,14 +132,26 @@ test("an entry of videos that is not a video is an error at its index", () => {
   );
 });
 
-test("an entry of chapters that is not a chapter is an error at its index", () => {
+test("an entry of chapters that is not a function is an error, and a module with no chapter is an error at its index", async () => {
   expect(() =>
-    // @ts-expect-error An entry of chapters is a chapter.
-    video("v", [chapter("one"), { id: "two", heading: "Two", headingParts: [] }]),
-  ).toThrow(
-    expect.objectContaining({
-      message: "AulaVideo: chapters[1] is not an AulaChapter",
-      hint: "import the default export of the chapter module",
+    AulaVideo({
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+      id: "v",
+      title: say`Video`,
+      music: false,
+      // @ts-expect-error An entry of chapters is a function that imports a chapter module.
+      chapters: [chapter("one")],
     }),
+  ).toThrow("AulaVideo: chapters must be a list of functions that import a chapter module");
+  const wrong = AulaVideo({
+    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+    id: "v",
+    title: say`Video`,
+    music: false,
+    // @ts-expect-error The default export of a chapter module is a chapter.
+    chapters: [lazy(chapter("one")), () => Promise.resolve({ default: { id: "two", heading: "Two" } })],
+  });
+  await expect(resolveChapters(resolveVideo(wrong, EN))).rejects.toThrow(
+    "AulaVideo v: the module of chapters[1] has no AulaChapter as its default export",
   );
 });

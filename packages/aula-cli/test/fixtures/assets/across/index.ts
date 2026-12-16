@@ -2,7 +2,6 @@
 // across files.
 import { AulaVideo, say } from "@beff/aula";
 import { theme } from "../../errors/theme.ts";
-import { framedPicture } from "./chapters.ts";
 
 export default AulaVideo({
   thumbnail: () => import("./thumbnail.ts"),
@@ -10,5 +9,5 @@ export default AulaVideo({
   music: false,
   title: say`Across files`,
   theme,
-  chapters: [framedPicture],
+  chapters: [() => import("./chapters.ts")],
 });

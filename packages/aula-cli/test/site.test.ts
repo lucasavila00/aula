@@ -28,7 +28,7 @@ import { texts } from "aula-video";
 import { inputsOf, loadEntry } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import { ASSET_EXTENSIONS, faviconHref, type Host, loadEngine, estimateNarration, narrationScript } from "aula-engine";
-import { recommendedVoice, renderChapter, resolveVideos, voices } from "@beff/aula";
+import { resolveChapters, recommendedVoice, renderChapter, resolveVideos, voices } from "@beff/aula";
 import type { HostedFilesCapability, LogCapability } from "../src/capabilities.ts";
 
 import { lineLog, testFs } from "./fixtures/capabilities.ts";
@@ -137,26 +137,33 @@ const emptyProject = (id: string, title: string, draft: boolean): string =>
 const music = (id: string, seed: string): string =>
   `import { AulaVideo, m, say } from "@beff/aula";\nexport default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: ${JSON.stringify(id)}, music: { seed: ${JSON.stringify(seed)} }, theme: { music: { track: "major-125" } }, title: say\`T\`, chapters: [] });\n`;
 
-/** A one-chapter, one-paragraph project module: with no theme, or with `page.article: false`
- * when `article` is given as false (and `page.slides: false` when `slides` is given as false). */
+/** A one-chapter, one-paragraph project in the folder `folder` (`""` or `"01-x/"`): its module,
+ * with no theme, or with `page.article: false` when `article` is given as false (and
+ * `page.slides: false` when `slides` is given as false), and its chapter module. */
 const chapterProject = (
   id: string,
-  article?: boolean | null | undefined,
-  slides?: boolean | null | undefined,
-): string =>
-  [
-    'import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";',
-    "const chapter = AulaChapter({",
+  article: boolean | null | undefined,
+  slides: boolean | null | undefined,
+  folder: string,
+): Record<string, string> => ({
+  [`${folder}chapter.ts`]: [
+    'import { AulaChapter, m, paragraph, say, show } from "@beff/aula";',
+    "export default AulaChapter({",
     '  id: "one", heading: say`One`, metaphor: "a square", camera: "off",',
     "  timeline: () => [paragraph({}, {}), say`A square appears.`, show`a square``25%`((s) => s.play(m.FadeIn(m.Square())))],",
     "});",
+    "",
+  ].join("\n"),
+  [`${folder}index.ts`]: [
+    'import { AulaVideo, say } from "@beff/aula";',
     `export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "${id}", music: false, title: say\`Solo\`,${
       article == null && slides == null
         ? ""
         : ` theme: { page: {${article == null ? "" : ` article: ${String(article)},`}${slides == null ? "" : ` slides: ${String(slides)},`} } },`
-    } chapters: [chapter] });`,
+    } chapters: [() => import("./chapter.ts")] });`,
     "",
-  ].join("\n");
+  ].join("\n"),
+});
 
 /** A series module with the title `title` of the `index.ts` of each folder of `folders`, in order. */
 const seriesModule = (id: string, title: string, folders: readonly string[], more: string): string =>
@@ -196,7 +203,7 @@ test(
   async () => {
     const { out, lines, ok } = await builtSeries();
     expect(ok).toBe(true);
-    const { name, code, root, title, description, series, media, thumbnails } = await bundleJson(out);
+    const { name, code, root, title, description, series, media } = await bundleJson(out);
     expect(name).toBe("series");
     // A root series is a site of one series, with no series page.
     expect({ root, title, description }).toEqual({
@@ -235,14 +242,10 @@ test(
     const entry = await fs.readFile(path.join(out, code), "utf8");
     expect(entry).not.toContain(PROVIDED_IMPORTS["@beff/aula"]);
     expect(entry).toMatch(/from "(\.\.\/)+assets\/[^/]+\/aula\.js"/);
-    expect(await fs.readFile(path.join(out, `${code}.map`), "utf8")).toContain('"tree:01-start-here/index.ts"');
-    // The thumbnail of each listed video is a file of its own, with the theme of the video.
-    expect(Object.keys(thumbnails).toSorted()).toEqual(["next-steps", "start-here"]);
-    for (const thumbnail of Object.values(thumbnails)) {
-      expect(thumbnail.file).toMatch(/^code\//);
-      expect(existsSync(path.join(out, thumbnail.file))).toBe(true);
-      expect(thumbnail.theme.picture.background).toEqual(expect.any(String));
-    }
+    const map = await fs.readFile(path.join(out, `${code}.map`), "utf8");
+    expect(map).toContain('"tree:01-start-here/index.ts"');
+    // A chapter is a lazy part: a file of its own, not in the entry file.
+    expect(map).not.toContain('"tree:01-start-here/a-dot-appears.ts"');
     expect(media).toEqual([]);
     expect(existsSync(path.join(out, "tree"))).toBe(false);
     expect(existsSync(path.join(out, "tree.json"))).toBe(false);
@@ -393,7 +396,7 @@ test(
   async () => {
     await using rootFolder = await temp();
     const root = rootFolder.path;
-    await write(root, { ...ROOT_FILES, "index.ts": chapterProject("solo") });
+    await write(root, { ...ROOT_FILES, ...chapterProject("solo", undefined, undefined, "") });
     await using outFolder = await temp();
     const out = outFolder.path;
     expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
@@ -419,7 +422,7 @@ test(
 test("page.article: false gives neither an article nor stills, but its slides stay", { timeout: 60_000 }, async () => {
   await using rootFolder = await temp();
   const root = rootFolder.path;
-  await write(root, { ...ROOT_FILES, "index.ts": chapterProject("solo", false) });
+  await write(root, { ...ROOT_FILES, ...chapterProject("solo", false, undefined, "") });
   await using outFolder = await temp();
   const out = outFolder.path;
   expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
@@ -433,12 +436,12 @@ test(
   async () => {
     await using rootFolder = await temp();
     const root = rootFolder.path;
-    await write(root, { ...ROOT_FILES, "index.ts": chapterProject("solo") });
+    await write(root, { ...ROOT_FILES, ...chapterProject("solo", undefined, undefined, "") });
     await using outFolder = await temp();
     const out = outFolder.path;
     expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
     expect(existsSync(path.join(out, "solo", "slides", "index.html"))).toBe(true);
-    await write(root, { ...ROOT_FILES, "index.ts": chapterProject("solo", undefined, false) });
+    await write(root, { ...ROOT_FILES, ...chapterProject("solo", undefined, false, "") });
     expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
     expect(existsSync(path.join(out, "solo", "slides"))).toBe(false);
     expect(existsSync(path.join(out, "solo", "article", "index.html"))).toBe(true);
@@ -687,25 +690,45 @@ test("a video with a chapter that throws: no site is written, the error prints, 
   await using outFolder = await temp();
   const out = outFolder.path;
   const errs: string[] = [];
-  const broken = [
-    'import { AulaChapter, AulaVideo, m, say } from "@beff/aula";',
-    "const chapter = AulaChapter({",
+  const brokenChapter = [
+    'import { AulaChapter, say } from "@beff/aula";',
+    "export default AulaChapter({",
     '  id: "setup", heading: say`Setup`, metaphor: "a draft", camera: "off",',
     '  timeline: () => { throw new ReferenceError("halfEditedSymbol is not defined"); },',
     "});",
-    'export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "broken", music: false, title: say`Broken`, chapters: [chapter] });',
+    "",
+  ].join("\n");
+  const broken = [
+    'import { AulaVideo, say } from "@beff/aula";',
+    'export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "broken", music: false, title: say`Broken`, chapters: [() => import("./chapter.ts")] });',
     "",
   ].join("\n");
   await write(root, {
     ...ROOT_FILES,
     "index.ts": seriesModule("s", "T", ["01-good", "02-broken"], ""),
-    "01-good/index.ts": chapterProject("good"),
+    ...chapterProject("good", undefined, undefined, "01-good/"),
     "02-broken/index.ts": broken,
+    "02-broken/chapter.ts": brokenChapter,
   });
   expect(await site(capabilities([], errs), { folder: root, out, base: null })).toBe(false);
   expect(errs.join("\n")).toContain("video broken, chapter setup: halfEditedSymbol is not defined");
   expect(await fs.readdir(out)).toEqual([]);
 });
+
+test(
+  "aula site stops on a chapter that an import statement brings in (chapter-static-import)",
+  { timeout: 120_000 },
+  async () => {
+    await using outFolder = await temp();
+    const out = path.join(outFolder.path, "site");
+    const folder = fileURLToPath(new URL("fixtures/static-chapter", import.meta.url));
+    const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
+    const ran = spawnSync("node", [cli, "site", out], { cwd: folder, encoding: "utf8" });
+    expect(ran.status).toBe(1);
+    expect(`${ran.stdout}${ran.stderr}`).toContain("error[chapter-static-import]");
+    expect(existsSync(out)).toBe(false);
+  },
+);
 
 test("aula site runs aula check first: a check error means no site and exit 1", { timeout: 120_000 }, async () => {
   await using rootFolder = await temp();
@@ -713,19 +736,23 @@ test("aula site runs aula check first: a check error means no site and exit 1", 
   await using outFolder = await temp();
   const out = path.join(outFolder.path, "site");
   // A warning of a move is an error under the warningsAreErrors of aula.json: only the check sees it.
-  const strict = [
-    'import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";',
-    "const chapter = AulaChapter({",
+  const strictChapter = [
+    'import { AulaChapter, m, paragraph, say, show } from "@beff/aula";',
+    "export default AulaChapter({",
     '  id: "one", heading: say`One`, metaphor: "a square", camera: "off",',
     "  timeline: () => [paragraph({}, {}), say`A square appears.`, show`a square``25%`((s) => {",
     '    s.warn("strict-warning", "a warning that is an error here");',
     "    s.play(m.FadeIn(m.Square()));",
     "  })],",
     "});",
-    'export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "strict", music: false, title: say`Strict`, chapters: [chapter] });',
     "",
   ].join("\n");
-  await write(root, { ...aulaJson(undefined, true), "index.ts": strict });
+  const strict = [
+    'import { AulaVideo, say } from "@beff/aula";',
+    'export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "strict", music: false, title: say`Strict`, chapters: [() => import("./chapter.ts")] });',
+    "",
+  ].join("\n");
+  await write(root, { ...aulaJson(undefined, true), "index.ts": strict, "chapter.ts": strictChapter });
   const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
   const ran = spawnSync("node", [cli, "site", out], { cwd: root, encoding: "utf8" });
   expect(ran.status).toBe(1);
@@ -1069,7 +1096,8 @@ test(
       },
     };
     const kitLogo = await loadEntry(capabilities([]), (url) => import(url), folder, folder, [], undefined);
-    for (const video of resolveVideos(kitLogo.entry, inputsOf(kitLogo, recommendedVoice, undefined)).videos) {
+    for (const lazy of resolveVideos(kitLogo.entry, inputsOf(kitLogo, recommendedVoice, undefined)).videos) {
+      const video = await resolveChapters(lazy);
       narrationScript(video, texts(video, reading)).forEach((cues, index) => {
         const drawn = renderChapter(video, index, { host: reading, narration: estimateNarration(cues, "en") });
         expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);

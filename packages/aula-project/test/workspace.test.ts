@@ -19,7 +19,7 @@ import {
   show,
   recommendedVoice,
   AulaThumbnail,
-  thumbnailTheme,
+  resolveChapters,
 } from "@beff/aula";
 import { host } from "../src/node.ts";
 
@@ -28,6 +28,7 @@ import {
   draftSkipMessage,
   listedProjects,
   loadBuiltVideos,
+  loadProject,
   localProject,
   loadVideos,
   type LocalVideo,
@@ -155,10 +156,10 @@ describe("loadBuiltVideos", () => {
     if (loaded._tag !== "Right") return;
     expect(loaded.right).toMatchObject({ root: "library", title: "Course", description: "All of it." });
     expect(loaded.right.series).toEqual([{ id: "basics", title: "Basics", description: undefined, videos: ["intro"] }]);
-    expect(loaded.right.projects.map((p) => ({ id: p.id, series: p.series, title: p.title }))).toEqual([
+    expect(loaded.right.videos.map((v) => ({ id: v.id, series: v.series, title: v.title }))).toEqual([
       { id: "intro", series: "basics", title: "Intro" },
     ]);
-    expect(loaded.right.projects[0]?.draft).toBe(false);
+    expect(loaded.right.videos[0]?.draft).toBe(false);
   });
 
   test("draft: true on AulaVideo is kept on the loaded project", async () => {
@@ -186,7 +187,7 @@ describe("loadBuiltVideos", () => {
     );
     expect(loaded._tag).toBe("Right");
     if (loaded._tag !== "Right") return;
-    expect(loaded.right.projects[0]?.draft).toBe(true);
+    expect(loaded.right.videos[0]?.draft).toBe(true);
   });
 
   test("an entry module that exports something else is not-entry, naming the file and aula.json", async () => {
@@ -306,10 +307,8 @@ const listed = (name: string, draft: boolean): LocalVideo => ({
   script: () => ({ _tag: "Right", right: { script: [] } }),
   texts: () => ({ _tag: "Right", right: [] }),
   render: () => ({ _tag: "Left", left: [] }),
-  modules: [`${name}/index.ts`],
-  at: { file: `${name}/index.ts`, line: 1, col: 1 },
+  chapterPlaces: [],
   thumbnailModule: () => Promise.resolve({ _tag: "Left", left: [] }),
-  thumbnailTheme: thumbnailTheme(m.theme),
   thumbnail: () => ({ _tag: "Left", left: [] }),
 });
 
@@ -387,15 +386,19 @@ describe("localProject", () => {
         show`square``25%`((s) => s.play(m.FadeIn(m.Square()))),
       ],
     });
-    const video = resolveVideo(
-      AulaVideo({
-        thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-        id: "w",
-        music: false,
-        title: say`W`,
-        chapters: [good, broken("first"), broken("second")],
-      }),
-      { rootTheme: {}, language: "en", warningsAreErrors: false, voice: recommendedVoice, notice: undefined },
+    const video = await resolveChapters(
+      resolveVideo(
+        AulaVideo({
+          thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+          id: "w",
+          music: false,
+          title: say`W`,
+          chapters: [good, broken("first"), broken("second")].map(
+            (chapter) => () => Promise.resolve({ default: chapter }),
+          ),
+        }),
+        { rootTheme: {}, language: "en", warningsAreErrors: false, voice: recommendedVoice, notice: undefined },
+      ),
     );
     const root = fileURLToPath(new URL("../../..", import.meta.url));
     const files = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
@@ -410,5 +413,31 @@ describe("localProject", () => {
     const texts = project.texts();
     if (texts._tag === "Right") throw new Error("the texts did not fail");
     expect(texts.left.map((d) => d.message)).toEqual(expected);
+  });
+});
+
+describe("loadProject", () => {
+  test("a chapter module with no AulaChapter as its default export is a Left, and no chapter runs", async () => {
+    await loadEngine();
+    const video = resolveVideo(
+      AulaVideo({
+        thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+        id: "w",
+        music: false,
+        title: say`W`,
+        // @ts-expect-error The default export of a chapter module is a chapter.
+        chapters: [() => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) })],
+      }),
+      { rootTheme: {}, language: "en", warningsAreErrors: false, voice: recommendedVoice, notice: undefined },
+    );
+    const loaded = await loadProject(
+      video,
+      workspaceHost(() => []),
+    );
+    expect(loaded._tag).toBe("Left");
+    if (loaded._tag !== "Left") return;
+    expect(loaded.left.map((d) => d.message)).toEqual([
+      "AulaVideo w: the module of chapters[0] has no AulaChapter as its default export",
+    ]);
   });
 });
