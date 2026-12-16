@@ -802,3 +802,17 @@ test("--video <id> loads no part of another video, and <chapter> loads no other 
     expect(out.at(-1)).toBe(count);
   }
 });
+
+test("the videos of aula web load when a chapter of one of them does not load: the error is that video's", async () => {
+  const { ok: resolved } = await withCaps(
+    (capabilities) => resolveRootProjects(capabilities, ISOLATED, false),
+    () => 0,
+    4,
+  );
+  expect(resolved.projects.map((p) => p.id)).toEqual(["alpha", "beta"]);
+  const texts = resolved.projects.map((p) => p.texts());
+  expect(texts.map((t) => (t._tag === "Left" ? t.left.map((d) => d.message) : []))).toEqual([
+    ["video alpha, chapter 2: this chapter is half-written"],
+    ["video beta, chapter 1: beta/chapter.ts loaded"],
+  ]);
+});
