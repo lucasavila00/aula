@@ -28,6 +28,8 @@ export type { ModelFile, Timing } from "./aula-voice.ts";
 export { narratorsOf, oneNarrator } from "./narrator.ts";
 export type { Narrator, NarratorParts, Narrators, Speech, TextCue } from "./narrator.ts";
 export { PHONON_HOST } from "./phonon-files.ts";
+export { hasTagger, TAGGER_FILES, TAGGER_HOSTS, TAGGER_LANGUAGES } from "./tagger-files.ts";
+export type { TaggerPinnedFiles } from "./tagger-files.ts";
 export { phononLanguage, phononModel } from "./phonon.ts";
 export type { PhononRuntime } from "./phonon.ts";
 export { inScriptOrder, narrateScript, narratedChapter, spokenCue, timeChapter } from "./script.ts";

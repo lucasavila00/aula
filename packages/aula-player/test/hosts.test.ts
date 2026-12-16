@@ -20,6 +20,7 @@ test("a relative host resolves against the site root of the page, and an absolut
         voice: SITE_ASSETS,
         music: "https://music.example.com/stems/",
         phonon: SITE_ASSETS,
+        tagger: { "pt-BR": SITE_ASSETS, es: SITE_ASSETS },
         language: "en",
       }),
     ),
@@ -28,6 +29,7 @@ test("a relative host resolves against the site root of the page, and an absolut
     voice: "https://example.org/site/aula-assets/",
     music: "https://music.example.com/stems/",
     phonon: "https://example.org/site/aula-assets/",
+    tagger: { "pt-BR": "https://example.org/site/aula-assets/", es: "https://example.org/site/aula-assets/" },
     language: "en",
   });
 });
@@ -35,7 +37,13 @@ test("a relative host resolves against the site root of the page, and an absolut
 test("the hosts are absolute URLs: a later move of the page to the URL of a video does not change them", () => {
   const document = page(
     "https://example.org/site/",
-    JSON.stringify({ voice: SITE_ASSETS, music: SITE_ASSETS, phonon: SITE_ASSETS, language: "en" }),
+    JSON.stringify({
+      voice: SITE_ASSETS,
+      music: SITE_ASSETS,
+      phonon: SITE_ASSETS,
+      tagger: { "pt-BR": SITE_ASSETS, es: SITE_ASSETS },
+      language: "en",
+    }),
   );
   const hosts = pageHosts(document);
   // A click on a video puts its URL in the history: the base of a page with no `<base>` is that URL.
@@ -52,42 +60,77 @@ test("a page with no hosts element is an error", () => {
 test("the hosts are parsed with `Parsers.Hosts`: a missing, wrong-typed or wrong-typed optional family is one error of its failures", () => {
   const at = "https://example.org/";
   // A required family missing (the message was "the page has no host of phonon").
-  expect(() => pageHosts(page(at, JSON.stringify({ voice: "a/", music: "b/", language: "en" })))).toThrow(
-    `the page's hosts (#${HOSTS_ID}): (phonon) expected string, received: undefined`,
-  );
+  expect(() =>
+    pageHosts(
+      page(at, JSON.stringify({ voice: "a/", music: "b/", tagger: { "pt-BR": "t/", es: "t/" }, language: "en" })),
+    ),
+  ).toThrow(`the page's hosts (#${HOSTS_ID}): (phonon) expected string, received: undefined`);
   // A required family of the wrong type.
-  expect(() => pageHosts(page(at, JSON.stringify({ voice: 3, music: "b/", phonon: "c/", language: "en" })))).toThrow(
-    `the page's hosts (#${HOSTS_ID}): (voice) expected string, received: 3`,
-  );
+  expect(() =>
+    pageHosts(
+      page(
+        at,
+        JSON.stringify({ voice: 3, music: "b/", phonon: "c/", tagger: { "pt-BR": "t/", es: "t/" }, language: "en" }),
+      ),
+    ),
+  ).toThrow(`the page's hosts (#${HOSTS_ID}): (voice) expected string, received: 3`);
   // The optional families, wrong-typed: an error, not a silent omission (= English / no pt-BR host).
   expect(() =>
-    pageHosts(page(at, JSON.stringify({ voice: "a/", voicePt: 5, music: "b/", phonon: "c/", language: "en" }))),
+    pageHosts(
+      page(
+        at,
+        JSON.stringify({
+          voice: "a/",
+          voicePt: 5,
+          music: "b/",
+          phonon: "c/",
+          tagger: { "pt-BR": "t/", es: "t/" },
+          language: "en",
+        }),
+      ),
+    ),
   ).toThrow(
     `the page's hosts (#${HOSTS_ID}): (voicePt) Failed to decode one of (expected nullish value | expected string), received: 5`,
   );
-  expect(() => pageHosts(page(at, JSON.stringify({ voice: "a/", music: "b/", phonon: "c/", language: 7 })))).toThrow(
-    `the page's hosts (#${HOSTS_ID}): (language) expected one of "en", "es", "pt-BR"..., received: 7`,
-  );
+  expect(() =>
+    pageHosts(
+      page(
+        at,
+        JSON.stringify({ voice: "a/", music: "b/", phonon: "c/", tagger: { "pt-BR": "t/", es: "t/" }, language: 7 }),
+      ),
+    ),
+  ).toThrow(`the page's hosts (#${HOSTS_ID}): (language) expected one of "en", "es", "pt-BR"..., received: 7`);
   // The language of the root is required declared data: a page without it — or with it null, which
   // for an optional family would mean absent — does not parse.
-  expect(() => pageHosts(page(at, JSON.stringify({ voice: "a/", music: "b/", phonon: "c/" })))).toThrow(
-    `the page's hosts (#${HOSTS_ID}): (language) expected one of "en", "es", "pt-BR"..., received: undefined`,
-  );
-  expect(() => pageHosts(page(at, JSON.stringify({ voice: "a/", music: "b/", phonon: "c/", language: null })))).toThrow(
-    `the page's hosts (#${HOSTS_ID}): (language) expected one of "en", "es", "pt-BR"..., received: null`,
-  );
+  expect(() =>
+    pageHosts(
+      page(at, JSON.stringify({ voice: "a/", music: "b/", phonon: "c/", tagger: { "pt-BR": "t/", es: "t/" } })),
+    ),
+  ).toThrow(`the page's hosts (#${HOSTS_ID}): (language) expected one of "en", "es", "pt-BR"..., received: undefined`);
+  expect(() =>
+    pageHosts(
+      page(
+        at,
+        JSON.stringify({ voice: "a/", music: "b/", phonon: "c/", tagger: { "pt-BR": "t/", es: "t/" }, language: null }),
+      ),
+    ),
+  ).toThrow(`the page's hosts (#${HOSTS_ID}): (language) expected one of "en", "es", "pt-BR"..., received: null`);
   // The hosts are not an object at all.
   expect(() => pageHosts(page(at, "[]"))).toThrow(`the page's hosts (#${HOSTS_ID}): expected object, received: Array`);
 });
 
 test("an absent `voicePt` stays absent; the declared `language` passes through", () => {
   const hosts = pageHosts(
-    page("https://example.org/site/", JSON.stringify({ voice: "a/", music: "b/", phonon: "c/", language: "en" })),
+    page(
+      "https://example.org/site/",
+      JSON.stringify({ voice: "a/", music: "b/", phonon: "c/", tagger: { "pt-BR": "t/", es: "t/" }, language: "en" }),
+    ),
   );
   expect(hosts).toEqual({
     voice: "https://example.org/site/a/",
     music: "https://example.org/site/b/",
     phonon: "https://example.org/site/c/",
+    tagger: { "pt-BR": "https://example.org/site/t/", es: "https://example.org/site/t/" },
     language: "en",
   });
   expect("voicePt" in hosts).toBe(false);
@@ -95,7 +138,14 @@ test("an absent `voicePt` stays absent; the declared `language` passes through",
   const nullVoicePt = pageHosts(
     page(
       "https://example.org/site/",
-      JSON.stringify({ voice: "a/", voicePt: null, music: "b/", phonon: "c/", language: "en" }),
+      JSON.stringify({
+        voice: "a/",
+        voicePt: null,
+        music: "b/",
+        phonon: "c/",
+        tagger: { "pt-BR": "t/", es: "t/" },
+        language: "en",
+      }),
     ),
   );
   expect("voicePt" in nullVoicePt).toBe(false);
@@ -107,10 +157,22 @@ test("an absent `voicePt` stays absent; the declared `language` passes through",
 // `language` is the exception (#1459 follow-up): null there is a parse error, pinned above.
 test("an optional family given as null stays absent, like an omitted one", () => {
   const at = "https://example.org/site/";
-  const withNulls = JSON.stringify({ voice: "a/", voicePt: null, music: "b/", phonon: "c/", language: "en" });
+  const withNulls = JSON.stringify({
+    voice: "a/",
+    voicePt: null,
+    music: "b/",
+    phonon: "c/",
+    tagger: { "pt-BR": "t/", es: "t/" },
+    language: "en",
+  });
   const hosts = pageHosts(page(at, withNulls));
   expect(hosts).toEqual(
-    pageHosts(page(at, JSON.stringify({ voice: "a/", music: "b/", phonon: "c/", language: "en" }))),
+    pageHosts(
+      page(
+        at,
+        JSON.stringify({ voice: "a/", music: "b/", phonon: "c/", tagger: { "pt-BR": "t/", es: "t/" }, language: "en" }),
+      ),
+    ),
   );
   expect("voicePt" in hosts).toBe(false);
   expect(hosts.language).toBe("en");
@@ -120,7 +182,15 @@ test("present optional families resolve as hosts, and the language passes throug
   const hosts = pageHosts(
     page(
       "https://example.org/site/",
-      JSON.stringify({ voice: "a/", voicePt: "p/", voiceEs: "e/", music: "b/", phonon: "c/", language: "pt-BR" }),
+      JSON.stringify({
+        voice: "a/",
+        voicePt: "p/",
+        voiceEs: "e/",
+        music: "b/",
+        phonon: "c/",
+        tagger: { "pt-BR": "t/", es: "t/" },
+        language: "pt-BR",
+      }),
     ),
   );
   expect(hosts).toEqual({
@@ -129,6 +199,7 @@ test("present optional families resolve as hosts, and the language passes throug
     voiceEs: "https://example.org/site/e/",
     music: "https://example.org/site/b/",
     phonon: "https://example.org/site/c/",
+    tagger: { "pt-BR": "https://example.org/site/t/", es: "https://example.org/site/t/" },
     language: "pt-BR",
   });
 });

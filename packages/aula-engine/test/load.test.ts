@@ -1,6 +1,8 @@
+import { readFile } from "node:fs/promises";
+
 import { expect, test } from "vitest";
 
-import { compileEngineModules } from "../src/load.ts";
+import { compileEngineModules, initG2p, initTagger, loadEngine, useTaggerFiles } from "../src/load.ts";
 
 // The page of the player compiles each core file of the engine for its pool workers (#939). A
 // file of the list that the engine build did not write stops the page: here it is an error.
@@ -11,4 +13,27 @@ test("each core file of the engine component compiles", { timeout: 30_000 }, asy
   expect(modules.map((module) => Object.prototype.toString.call(module))).toEqual(
     modules.map(() => "[object WebAssembly.Module]"),
   );
+});
+
+// The tagger of each language loads on its first use only: the source of its files is a plain
+// function that counts its reads.
+test("the tagger of a language reads its files on its first initTagger() only", { timeout: 30_000 }, async () => {
+  const data = new URL("../../../crates/aula-voice-g2p/data/", import.meta.url);
+  const reads: string[] = [];
+  const code = { "pt-BR": "pt", es: "es" } as const;
+  useTaggerFiles(async (language) => {
+    reads.push(language);
+    return {
+      weights: await readFile(new URL(`tagger_${code[language]}.bin`, data)),
+      labels: await readFile(new URL(`labels_${code[language]}.txt`, data)),
+    };
+  });
+  await loadEngine();
+  await initG2p();
+  expect(reads).toEqual([]);
+  await Promise.all([initTagger("pt-BR"), initTagger("pt-BR")]);
+  await initTagger("pt-BR");
+  expect(reads).toEqual(["pt-BR"]);
+  await Promise.all([initTagger("es"), initTagger("es")]);
+  expect(reads).toEqual(["pt-BR", "es"]);
 });

@@ -9,7 +9,7 @@
 // - The page loads the hosted files from the site's `aula-assets/` (`siteHosts`), and the server
 //   serves them from the CLI's asset cache, so the page works with no network: `GET
 //   /aula-assets/<sha256>/<file>`, aula-voice's weight file, a stem of the pinned music library or
-//   a file of each voice of the table (#934). The first request downloads the file from its host
+//   a file of each voice of the table (#934) or a file of a tagger. The first request downloads the file from its host
 //   and checks its SHA-256, as the first narration does. The CLI's npm package has no copy.
 // - `GET /changes`: server-sent events, one `changed` event each time watched files change. The
 //   server watches the workspace folders and the folders of the inputs of the bundle (the modules,
@@ -38,6 +38,7 @@ import {
   LANGUAGE_PIPES,
   type PinnedFile,
   SITE_ASSETS,
+  TAGGER_FILES,
   VOICES,
   voiceFiles,
 } from "aula-voice";
@@ -94,6 +95,12 @@ const stemAt = (path: string): StemFile | undefined | null =>
 const voiceFileAt = (path: string): PinnedFile | undefined | null =>
   Object.values(VOICES)
     .flatMap((voice) => (voice.provider === "aula" ? [] : voice.files))
+    .find((file) => `/${siteAssetPath(file)}` === path);
+
+/** The pinned file of a tagger at `path` from the server's root, if there is one. */
+const taggerFileAt = (path: string): PinnedFile | undefined | null =>
+  Object.values(TAGGER_FILES)
+    .flatMap((files) => Object.values(files))
     .find((file) => `/${siteAssetPath(file)}` === path);
 
 /** The change events: the open `GET /changes` streams, and the folders watched on disk. */
@@ -408,6 +415,12 @@ async function answer(
   const voiceFile = voiceFileAt(path);
   if (voiceFile) {
     const [bytes] = await capabilities.hostedFiles([voiceFile]);
+    send(request, response, bytes ?? new Uint8Array(), "application/octet-stream", 200);
+    return;
+  }
+  const taggerFile = taggerFileAt(path);
+  if (taggerFile) {
+    const [bytes] = await capabilities.hostedFiles([taggerFile]);
     send(request, response, bytes ?? new Uint8Array(), "application/octet-stream", 200);
     return;
   }

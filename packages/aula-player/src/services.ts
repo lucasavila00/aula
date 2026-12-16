@@ -14,7 +14,7 @@
 
 import { compileEngineModules, g2pData } from "aula-engine";
 import type { Voice } from "@beff/aula";
-import { aulaVoiceOf, assetUrl, voiceHostOf, VOICES } from "aula-voice";
+import { aulaVoiceOf, assetUrl, TAGGER_FILES, TAGGER_LANGUAGES, voiceHostOf, VOICES } from "aula-voice";
 import type { RunOptions } from "aula-project";
 
 import { runApp, type Services } from "./app.ts";
@@ -32,7 +32,7 @@ import { type SettingStore, siteStore } from "./settings.ts";
 import { voiceLoads } from "./narrator/voice-load.ts";
 import { browserPool, browserSize, phononWorkers } from "./pool/pool-browser.ts";
 import { browserTask } from "./pool/tasks.ts";
-import { voiceFileName } from "./pool/voice-files.ts";
+import { hostedFileName } from "./pool/voice-files.ts";
 import { compileWasm, PHONON_WASM } from "./pool/phonon-wasm.ts";
 import { renderClient } from "./render/client.ts";
 import { screenWake } from "./wake.ts";
@@ -166,10 +166,27 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     },
     share,
   });
+  /** The weights and the labels of the tagger of each language, by their shared name, from the
+   * host of the language: a worker asks for them when its engine first needs the tags of the
+   * language. */
+  const taggerFiles = Object.fromEntries(
+    TAGGER_LANGUAGES.flatMap((language) => {
+      const pinned = TAGGER_FILES[language];
+      const taggerFile = phononFiles({
+        host: hosts.tagger[language],
+        store,
+        fetch: (url) => platform.fetch(url),
+        now: () => platform.performance.now(),
+        progress: () => {},
+        share,
+      });
+      return [pinned.weights, pinned.labels].map((file) => [hostedFileName(file), () => taggerFile(file)]);
+    }),
+  );
   /** The files of each voice that is not aula-voice, by their shared name. */
   const voiceFiles = Object.fromEntries(
     Object.values(VOICES).flatMap((entry) =>
-      entry.provider === "aula" ? [] : entry.files.map((file) => [voiceFileName(file), () => voiceFile(file)]),
+      entry.provider === "aula" ? [] : entry.files.map((file) => [hostedFileName(file), () => voiceFile(file)]),
     ),
   );
   /** The workers of the pool, and the Phonon workers: the build has at most this many cues of a
@@ -192,6 +209,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       [PHONON_WASM.one]: () => compileWasm(phononOneThread, (url) => platform.fetch(url)),
       [PHONON_WASM.threads]: () => compileWasm(phononThreads, (url) => platform.fetch(url)),
       ...voiceFiles,
+      ...taggerFiles,
     },
     // A worker that stopped with an error stops the app: the error goes to the page's handler.
     crashed: (message, stack) => {

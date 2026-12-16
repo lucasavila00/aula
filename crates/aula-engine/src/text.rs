@@ -618,6 +618,104 @@ pub(crate) fn load_g2p_data(
     Ok(())
 }
 
+thread_local! {
+    /// The part-of-speech taggers that `load-tagger` has given: the host gives the tagger of a
+    /// language when the engine first needs its tags.
+    static TAGGERS: RefCell<Vec<(PosLanguage, aula_voice_g2p::PosTagger)>> = const { RefCell::new(Vec::new()) };
+}
+
+use aula_voice_g2p::PosLanguage;
+
+/// The language of a tagger of the narration tag `language` (`"pt-BR"` or `"es"`); another tag
+/// is an error.
+fn tagger_language(language: &str) -> Result<PosLanguage, Diagnostic> {
+    PosLanguage::from_tag(language).ok_or_else(|| {
+        crate::convert::err_code(
+            format!(
+                "no part-of-speech tagger for the language \"{language}\": pt-BR and es have one"
+            ),
+            None,
+            "tagger-language-error",
+        )
+    })
+}
+
+/// The data of the tagger of `language` (`load-tagger` of the WIT): the host gives it once, when
+/// the engine first needs its tags. The buffers are leaked into `&'static [u8]`, as for
+/// [`load_g2p_data`].
+pub(crate) fn load_tagger(
+    language: &str,
+    spacy: Vec<u8>,
+    tagger: Vec<u8>,
+    labels: Vec<u8>,
+    symbols: Vec<u8>,
+) -> Result<(), Diagnostic> {
+    let language = tagger_language(language)?;
+    let code = format!("tagger-{}-load-error", language.code());
+    let fail = |e: String| crate::convert::err_code(e, None, &code);
+    let labels = String::from_utf8(labels).map_err(|e| fail(format!("tagger labels: {e}")))?;
+    let tagger = aula_voice_g2p::PosTagger::from_static_parts(
+        Box::leak(spacy.into_boxed_slice()),
+        Box::leak(tagger.into_boxed_slice()),
+        Box::leak(labels.into_boxed_str()),
+        Box::leak(symbols.into_boxed_slice()),
+    )
+    .map_err(fail)?;
+    TAGGERS.with(|t| {
+        let mut taggers = t.borrow_mut();
+        taggers.retain(|(l, _)| *l != language);
+        taggers.push((language, tagger));
+    });
+    Ok(())
+}
+
+/// The tag of each word of `words` (the words of one caption block) with the tagger of
+/// `language`: a UD UPOS tag. The tagger reads the words as one text. The tag of a word is the
+/// tag of its first token that is not `PUNCT` (of its first token when each is `PUNCT`). An error
+/// when `load-tagger` has not given the tagger of `language`.
+#[cfg_attr(not(test), expect(dead_code, reason = "the caption breaks of pt-BR and es read it"))]
+pub(crate) fn word_tags(
+    language: PosLanguage,
+    words: &[&str],
+) -> Result<Vec<&'static str>, Diagnostic> {
+    TAGGERS.with(|t| {
+        let taggers = t.borrow();
+        let Some((_, tagger)) = taggers.iter().find(|(l, _)| *l == language) else {
+            return Err(crate::convert::err_code(
+                format!(
+                    "the {language:?} tagger is not loaded: the host loads it when the engine first needs its tags"
+                ),
+                None,
+                &format!("tagger-{}-not-loaded", language.code()),
+            ));
+        };
+        let tagged = tagger.tag(&words.join(" ")).map_err(|e| {
+            crate::convert::err_code(e.0, None, &format!("tagger-{}-read-error", language.code()))
+        })?;
+        Ok(tagged_word_tags(&tagged, words.len()))
+    })
+}
+
+/// The tag of each of the `n` words of the tokens `tagged`: a token with a space after it ends
+/// its word.
+fn tagged_word_tags(tagged: &[aula_voice_g2p::Tagged], n: usize) -> Vec<&'static str> {
+    let mut out = Vec::with_capacity(n);
+    let mut first: Option<&'static str> = None;
+    let mut word: Option<&'static str> = None;
+    for t in tagged {
+        first.get_or_insert(t.tag);
+        if word.is_none() && t.tag != "PUNCT" {
+            word = Some(t.tag);
+        }
+        if t.token.whitespace {
+            out.extend(word.or(first));
+            (first, word) = (None, None);
+        }
+    }
+    out.extend(word.or(first));
+    out
+}
+
 /// Loads the G2P of the data of `aula-voice-g2p` on this thread, for the tests.
 #[cfg(test)]
 pub(crate) fn load_test_g2p() {
@@ -974,5 +1072,48 @@ mod tests {
         let cue = &script[0][0];
         assert_eq!(cue.text, "Pipes.");
         assert_eq!(cue.words, ["Pipes."]);
+    }
+
+    /// The tag of a caption word is the tag of its first token that is not `PUNCT`.
+    #[test]
+    fn word_tags_read_the_first_token_that_is_not_punct() {
+        use aula_voice_g2p::{PosLanguage, PosTagger};
+        let not_loaded = super::word_tags(PosLanguage::Portuguese, &["Olá"]).unwrap_err();
+        assert_eq!(not_loaded.code.as_deref(), Some("tagger-pt-not-loaded"));
+        let not_loaded = super::word_tags(PosLanguage::Spanish, &["Hola"]).unwrap_err();
+        assert_eq!(not_loaded.code.as_deref(), Some("tagger-es-not-loaded"));
+        let cases: [(PosLanguage, &[&str], &[&str]); 2] = [
+            (
+                PosLanguage::Portuguese,
+                &["O", "gráfico", "sobe", "devagar", "(no", "começo),", "e", "depois", "cresce."],
+                &["DET", "NOUN", "VERB", "ADV", "ADP", "NOUN", "CCONJ", "ADV", "VERB"],
+            ),
+            (
+                PosLanguage::Spanish,
+                &[
+                    "La",
+                    "gráfica",
+                    "sube",
+                    "despacio",
+                    "(al",
+                    "principio),",
+                    "y",
+                    "después",
+                    "crece.",
+                ],
+                &["DET", "NOUN", "VERB", "ADV", "ADP", "NOUN", "CCONJ", "ADV", "VERB"],
+            ),
+        ];
+        for (language, words, want) in cases {
+            let tagged = PosTagger::of(language).unwrap().tag(&words.join(" ")).unwrap();
+            assert_eq!(super::tagged_word_tags(&tagged, words.len()), want);
+        }
+    }
+
+    /// A language with no tagger is an error.
+    #[test]
+    fn load_tagger_of_another_language_is_an_error() {
+        let error = super::load_tagger("en-GB", vec![], vec![], vec![], vec![]).unwrap_err();
+        assert_eq!(error.code.as_deref(), Some("tagger-language-error"));
     }
 }

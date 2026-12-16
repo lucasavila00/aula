@@ -29,6 +29,8 @@ import {
   lexiconEntries,
   loadEngine,
   setNarrationLanguage,
+  type TaggerFiles,
+  type TaggerLanguage,
   tts,
 } from "aula-engine";
 
@@ -36,6 +38,7 @@ import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
 import { aulaVoiceOf, type NoSpokenKind, type Timing } from "./aula-voice.ts";
 import { type Narrator, narratorsOf, type NarratorParts, type Narrators, type VoiceDownload } from "./narrator.ts";
 import { describeDecodeErrors, Parsers } from "./parsers.ts";
+import { TAGGER_FILES } from "./tagger-files.ts";
 import { type PinnedFile, voiceFiles as pinnedVoiceFiles } from "./voices.ts";
 
 export type { Narrator, Narrators } from "./narrator.ts";
@@ -190,6 +193,18 @@ export function hostedFile(
 ): Promise<Either<VoiceDownload, Uint8Array>> {
   const destination = cachedAsset(options.cache, file);
   return download(capabilities, options, destination, assetUrl(host, file), file.sha256);
+}
+
+/** The files of the tagger of `language` (`TAGGER_FILES`) from the asset host, through the asset
+ * cache. A failed download is an error that names the URL and the reason. */
+export async function taggerFiles(
+  capabilities: Capabilities<FsCapability>,
+  options: AulaVoiceOptions,
+  language: TaggerLanguage,
+): Promise<TaggerFiles> {
+  const files = TAGGER_FILES[language];
+  const [weights, labels] = await pinnedFiles(capabilities, options, [files.weights, files.labels]);
+  return { weights: weights ?? fault(`no ${files.weights.path}`), labels: labels ?? fault(`no ${files.labels.path}`) };
 }
 
 /** One model run of a text: its phonemes, and their token ids without the pad tokens. */

@@ -27,11 +27,12 @@ export function pageHosts(document: {
     throw new Error(`the page's hosts (#${HOSTS_ID}): ${printErrors(parsed.errors)}`);
   }
   const resolve = (value: string): string => new URL(value, document.baseURI).href;
-  const { voice, voicePt, voiceEs, music, phonon, language, voices } = parsed.data;
+  const { voice, voicePt, voiceEs, music, phonon, tagger, language, voices } = parsed.data;
   return {
     voice: resolve(voice),
     music: resolve(music),
     phonon: resolve(phonon),
+    tagger: { "pt-BR": resolve(tagger["pt-BR"]), es: resolve(tagger.es) },
     ...(voicePt == null ? {} : { voicePt: resolve(voicePt) }),
     ...(voiceEs == null ? {} : { voiceEs: resolve(voiceEs) }),
     language,

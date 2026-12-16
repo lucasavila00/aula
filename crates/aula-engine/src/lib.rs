@@ -1161,6 +1161,15 @@ impl Guest for Component {
     ) -> Result<(), Diagnostic> {
         text::load_g2p_data(gold, silver, spacy, tagger, symbols)
     }
+    fn load_tagger(
+        language: String,
+        spacy: Vec<u8>,
+        tagger: Vec<u8>,
+        labels: Vec<u8>,
+        symbols: Vec<u8>,
+    ) -> Result<(), Diagnostic> {
+        text::load_tagger(&language, spacy, tagger, labels, symbols)
+    }
     fn check_lexicon(
         at: bindings::aula::engine::types::Location,
         entries: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,

@@ -25,7 +25,7 @@ interface FakeWindow {
 }
 
 /** Runs `script` against a page whose hosts element declares `hosts`: the URL it fetches. */
-async function fetchedUrl(script: string, hosts: Record<string, string>): Promise<string> {
+async function fetchedUrl(script: string, hosts: Record<string, unknown>): Promise<string> {
   const fetched: string[] = [];
   const window: FakeWindow = { crossOriginIsolated: true, navigator: {} };
   const sandbox = {
@@ -48,7 +48,7 @@ async function fetchedUrl(script: string, hosts: Record<string, string>): Promis
   return fetched[0]!;
 }
 
-const BASE = { voice: "https://en.example/voice/", music: "m/", phonon: "p/" };
+const BASE = { voice: "https://en.example/voice/", music: "m/", phonon: "p/", tagger: { "pt-BR": "t/", es: "t/" } };
 
 test("the generated script embeds the rows as data and branches on no tag", () => {
   expect(SCRIPT).toContain('"pt-BR":{"path":"ptsha/aula-voice.avw","hostKey":"voicePt"}');

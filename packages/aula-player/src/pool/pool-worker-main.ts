@@ -6,7 +6,7 @@
 // aula-voice, the module of the CLI's pool), the build (build-task.ts) and the frames
 // (render-task.ts). Each task gets the narrators of this worker: aula-voice, which loads on its
 // first cue from the weight file that the page downloaded, and each Phonon voice (#934), which
-// loads on its first cue from the files that the page downloaded (`voiceFileName`). The worker of
+// loads on its first cue from the files that the page downloaded (`hostedFileName`). The worker of
 // the module `cue-threads` runs Phonon's thread build; the others its one-thread build. The page
 // compiles each build one time and posts the module (phonon-wasm.ts). Before the first task of a module that
 // loads the engine (the build, the cues), the worker gets the core modules that the page compiled
@@ -16,14 +16,14 @@
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
 import { Capabilities } from "@beff/diy";
-import { useEngineModules, useG2pData } from "aula-engine";
-import { narratorsOf } from "aula-voice";
+import { useEngineModules, useG2pData, useTaggerFiles } from "aula-engine";
+import { narratorsOf, TAGGER_FILES } from "aula-voice";
 import type { PinnedFile } from "aula-voice";
 
 import { plainFrames, workerCrash } from "../crash.ts";
 import type { NarratorCapability } from "./pool-browser.ts";
 import type { TaskModules } from "./tasks.ts";
-import { voiceFileName } from "./voice-files.ts";
+import { hostedFileName } from "./voice-files.ts";
 import { serveWorker } from "./serve.ts";
 import { oneThreadRuntime, THREADS, threadRuntime } from "./phonon-runtime.ts";
 import { PHONON_WASM, sharedModule } from "./phonon-wasm.ts";
@@ -90,6 +90,12 @@ export function start(early: readonly MessageEvent[]): void {
           given ??= Promise.all([shared("engine"), shared("g2p")]).then(([modules, g2p]) => {
             useEngineModules(record(modules));
             useG2pData(record(g2p));
+            // The tagger of a language: the page downloads its files when the engine first
+            // needs the tags of the language (`initTagger`), not before.
+            useTaggerFiles(async (language) => ({
+              weights: bytesOf(await shared(hostedFileName(TAGGER_FILES[language].weights))),
+              labels: bytesOf(await shared(hostedFileName(TAGGER_FILES[language].labels))),
+            }));
           });
           return given;
         };
@@ -97,7 +103,7 @@ export function start(early: readonly MessageEvent[]): void {
         const compiled = (name: string) => async () => sharedModule(await shared(name), name);
         const parts = {
           aulaVoice: async () => bytesOf(await shared("weights")),
-          file: async (file: PinnedFile) => bytesOf(await shared(voiceFileName(file))),
+          file: async (file: PinnedFile) => bytesOf(await shared(hostedFileName(file))),
           phonon: () =>
             threads
               ? threadRuntime(

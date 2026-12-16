@@ -64,6 +64,8 @@ const G2PDATA: Readonly<Record<string, URL>> = {
   "spacy_en.bin": new URL("./generated/spacy_en.bin", import.meta.url),
   "tagger.bin": new URL("./generated/tagger.bin", import.meta.url),
   "symbols.bin": new URL("./generated/symbols.bin", import.meta.url),
+  "spacy_pt.bin": new URL("./generated/spacy_pt.bin", import.meta.url),
+  "spacy_es.bin": new URL("./generated/spacy_es.bin", import.meta.url),
 };
 
 /** The engine before `loadEngine()`: each use fails with the fix. */
@@ -188,7 +190,7 @@ async function instantiateEngine(): Promise<void> {
 /** Loads the engine: on the first call only; every call gives the same promise.
  *
  * jco's glue tests each export of the engine with `WebAssembly.promising` and drops the result
- * (`try { WebAssembly.promising(f) } catch {}`). Where there is no JSPI (Node 24, Firefox,
+ * (`try { WebAssembly.promising(f) } catch {}`). Where there is no JSPI (Firefox,
  * Safari) each of these 185 tests throws, and a throw in the very long init function of the glue
  * costs about 25 ms: 5 s for the load. So while the glue runs, a missing `promising` is a
  * function that gives its argument back: the glue does the same, and the load takes about 0.1 s. */
@@ -279,6 +281,58 @@ async function loadG2pIntoEngine(): Promise<void> {
 export function initG2p(): Promise<void> {
   data ??= loadG2pIntoEngine();
   return data;
+}
+
+/** A narration language with a part-of-speech tagger: spaCy's `pt_core_news_sm` for pt-BR and
+ * `es_core_news_sm` for es. */
+export type TaggerLanguage = "pt-BR" | "es";
+
+/** The tokenizer table of the tagger of each language, in the G2P data. */
+const TAGGER_SPACY: Readonly<Record<TaggerLanguage, string>> = { "pt-BR": "spacy_pt.bin", es: "spacy_es.bin" };
+
+/** The files of the tagger of a language that the asset host serves: its weights
+ * (`tagger_pt.bin`, `tagger_es.bin`) and its labels (`labels_pt.txt`, `labels_es.txt`). */
+export interface TaggerFiles {
+  weights: Uint8Array;
+  labels: Uint8Array;
+}
+
+/** Where this process or worker gets the files of the taggers: given by `useTaggerFiles`. */
+let taggerSource: ((language: TaggerLanguage) => Promise<TaggerFiles>) | undefined | null;
+/** The load of the tagger of each language, from its first `initTagger`. */
+const taggers = new Map<TaggerLanguage, Promise<void>>();
+
+/** Gives where this process or worker gets the files of the tagger of a language: the CLI's
+ * asset cache, or the page's downloads in a worker of the page. It loads nothing:
+ * `initTagger(language)` reads the files of the language on its first call. */
+export function useTaggerFiles(source: (language: TaggerLanguage) => Promise<TaggerFiles>): void {
+  taggerSource = source;
+}
+
+/** Gives the tagger of `language` to the engine. */
+async function loadTaggerIntoEngine(language: TaggerLanguage): Promise<void> {
+  const source =
+    taggerSource ?? fault(`no source of the files of the ${language} tagger`, "the host calls useTaggerFiles() first");
+  const [{ weights, labels }, spacy, symbols] = await Promise.all([
+    source(language),
+    g2pFile(TAGGER_SPACY[language]),
+    g2pFile("symbols.bin"),
+  ]);
+  await loadEngine();
+  engine.loadTagger(language, spacy, weights, labels, symbols);
+}
+
+/** Gives the tagger of `language` to the engine, on the first call for the language only: every
+ * call gives the same promise. Call it where the tags of the language are first needed (its
+ * caption breaks), not before: a root that never asks downloads nothing. A failed download
+ * rejects with its URL and its reason. */
+export function initTagger(language: TaggerLanguage): Promise<void> {
+  let load = taggers.get(language);
+  if (load == null) {
+    load = loadTaggerIntoEngine(language);
+    taggers.set(language, load);
+  }
+  return load;
 }
 
 /** True when `value` is the error of a WIT `result` of the engine (jco's ComponentError). */
