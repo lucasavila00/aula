@@ -7,10 +7,6 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
-[features]
-# ONNX Runtime Web 1.31.1's order of operations (the student's inverse DFT as a matrix product).
-parity = []
-
 [dependencies]
 aula-kernels.workspace = true
 # musl's sinf and cosf (the workspace already has libm 0.2.16).

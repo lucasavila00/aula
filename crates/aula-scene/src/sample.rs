@@ -349,11 +349,6 @@ impl Sampler {
         })
     }
 
-    /// The scene buffer.
-    pub fn bytes(&self) -> &[u8] {
-        &self.bytes
-    }
-
     /// The scene, read in place.
     pub fn scene(&self) -> SceneView<'_> {
         SceneView::new(&self.bytes).expect("checked in `new`")
@@ -372,19 +367,6 @@ impl Sampler {
     /// with one shows (#1344): it is chrome, and a notice layer besides.
     pub fn frame_without_chrome(&mut self, k: u32, camera: f64) -> Frame<'_> {
         self.sample(k, camera, false)
-    }
-
-    /// An owned copy of frame `k`: its commands and geometry (no scene words). For composing
-    /// a frame of this scene into another sampler's frame ([`Sampler::frame_with_text`]
-    /// takes one of a text scene, which also carries its words).
-    pub fn owned_frame(&mut self, k: u32, camera: f64, chrome: bool) -> OwnedFrame {
-        let frame = self.sample(k, camera, chrome);
-        OwnedFrame {
-            commands: frame.commands.to_vec(),
-            geometry: frame.geometry.to_vec(),
-            words: Vec::new(),
-            outlines: Vec::new(),
-        }
     }
 
     /// An owned copy of frame `k` of a text scene, with the words of its scene: the frame a
@@ -1934,7 +1916,7 @@ mod tests {
             println!("scene {n}");
             let (mut lines, mut kept) = both(&**moves);
             assert_same_frames(&mut lines, &mut kept);
-            let (few, many) = (lines.bytes().len(), kept.bytes().len());
+            let (few, many) = (lines.bytes.len(), kept.bytes.len());
             assert!(few < many / 3, "scene {n}: {few} bytes, and {many} with every look");
         }
     }
@@ -2010,7 +1992,7 @@ mod tests {
             println!("scene {n}");
             let (mut lines, mut kept) = both(&**moves);
             assert_same_frames(&mut lines, &mut kept);
-            let (few, many) = (lines.bytes().len(), kept.bytes().len());
+            let (few, many) = (lines.bytes.len(), kept.bytes.len());
             assert!(few < many / 3, "scene {n}: {few} bytes, and {many} with every look");
         }
     }
@@ -2029,7 +2011,7 @@ mod tests {
             play(c, transform_matching_shapes(&first, &back, &[], Mismatches::Fade), 2.0);
         });
         assert_same_frames(&mut lines, &mut kept);
-        let (few, many) = (lines.bytes().len(), kept.bytes().len());
+        let (few, many) = (lines.bytes.len(), kept.bytes.len());
         assert!(few < many / 3, "{few} bytes, and {many} with every look");
     }
 

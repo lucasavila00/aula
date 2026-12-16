@@ -131,10 +131,4 @@ impl G2p {
     pub fn word_tags(&self, words: &[&str]) -> Result<Vec<Vec<(String, &'static str)>>, Error> {
         self.inner.word_tags(words)
     }
-
-    /// The words of `text` that the dictionaries cannot read, in the order of the text: each
-    /// text that `phonemize` gives to `espeak`.
-    pub fn unknown_words(&self, text: &str, espeak: &mut dyn Espeak) -> Result<Vec<String>, Error> {
-        Ok(self.phonemize_with_unknowns(text, espeak)?.1)
-    }
 }

@@ -484,7 +484,7 @@ mod tests {
             move || line([0.0, 0.0], [1.0, t.get_value()])
         });
         play(t.animate_to(1.0), &mut stage, 3);
-        drawn.update(0.1);
+        drawn.update_of(0.1, true);
         assert!((drawn.top() - 1.0).abs() < 1e-9);
 
         let (a, b) = (rectangle(1.0, 1.0), rectangle(2.0, 2.0).shift([3.0, 0.0]));

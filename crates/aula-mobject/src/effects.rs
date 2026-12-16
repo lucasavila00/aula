@@ -2,16 +2,14 @@
 //! `DrawBorderThenFill`, `Circumscribe`, `Flash` and `Wiggle`. Like every animation
 //! they only change the objects frame by frame; the scene recorder samples the result.
 
-use std::f64::consts::{PI, TAU};
+use std::f64::consts::TAU;
 
-use crate::anim::{
-    Anim, Animation, Stage, UpdateFromAlpha, create, fade_in, fade_out, succession, uncreate,
-};
+use crate::anim::{Anim, Animation, Stage, create, fade_in, fade_out, succession, uncreate};
 use crate::color::Color;
 use crate::geometry::{P, Vec2Ext};
 use crate::mobject::{Mob, Style};
 use crate::path::Path;
-use crate::rate::{Named, Rate, there_and_back};
+use crate::rate::{Named, Rate};
 use crate::shapes::{circle, line, surrounding_rectangle};
 
 fn sub_alpha(
@@ -401,24 +399,6 @@ pub fn flash(
     }))
 }
 
-/// Manim `Wiggle(m)`: `mob` grows by 10 % and rocks six times by ±0.01 turns, then
-/// settles back, in 2 seconds by default.
-pub fn wiggle(mob: &Mob) -> Anim {
-    let start = mob.copy();
-    Anim::new(Box::new(UpdateFromAlpha {
-        mob: mob.clone(),
-        update: Box::new(move |m, t| {
-            m.become_points_of(&start);
-            let centre = start.get_center();
-            let wiggle = there_and_back(t) * (6.0 * PI * t).sin();
-            m.scale_about(1.0 + 0.1 * there_and_back(t), centre);
-            m.rotate_about(0.01 * TAU * wiggle, centre);
-        }),
-        rate: Rate::Named(Named::Smooth),
-        run_time: 2.0,
-    }))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -440,7 +420,6 @@ mod tests {
         let many = Mob::group((0..15).map(|_| rectangle(1.0, 1.0)));
         assert_eq!(write(&many, false).length(), 2.0);
         assert_eq!(draw_border_then_fill(&one, None, None).length(), 2.0);
-        assert_eq!(wiggle(&one).length(), 2.0);
     }
 
     #[test]

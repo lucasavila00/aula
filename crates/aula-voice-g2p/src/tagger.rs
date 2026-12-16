@@ -216,11 +216,6 @@ fn arena_f32(arena: &Arena, n: usize) -> Vec<f32, Arena> {
 }
 
 impl TaggerScratch {
-    /// A work space for one document of at most `max_tokens` tokens.
-    pub fn with_tokens(max_tokens: usize) -> Self {
-        Self::with_limits(1, max_tokens)
-    }
-
     /// A work space for at most `max_docs` documents and `max_tokens` tokens in total.
     /// The bytes come from one block. A later call that does not fit is an error.
     pub fn with_limits(max_docs: usize, max_tokens: usize) -> Self {
@@ -772,12 +767,6 @@ fn fill_zero_out(w: &[f32], layer: &mut Maxout, zero_input: &[f32]) {
     layer.zero_out = out;
 }
 
-/// spaCy's `word_shape`: letters as `X`/`x`, digits as `d`, at most 4 of a kind in a row.
-pub fn word_shape(text: &str) -> String {
-    let mut buf = [0u8; 400];
-    shape_of(text, &mut buf).to_string()
-}
-
 /// MurmurHash64A, as spaCy's `hash_string` (seed 1).
 pub fn murmur64a(data: &[u8], seed: u64) -> u64 {
     const M: u64 = 0xc6a4_a793_5bd1_e995;
@@ -836,8 +825,9 @@ mod tests {
     #[test]
     fn hashes() {
         assert_eq!(murmur64a(b"hello", 1), 5_983_625_672_228_268_878);
-        assert_eq!(word_shape("Hello"), "Xxxxx");
-        assert_eq!(word_shape("A."), "X.");
+        let mut buf = [0u8; 400];
+        assert_eq!(shape_of("Hello", &mut buf), "Xxxxx");
+        assert_eq!(shape_of("A.", &mut buf), "X.");
     }
 
     fn gold_words(limit: usize) -> Vec<&'static str> {
@@ -867,7 +857,7 @@ mod tests {
         let tagger = tagger();
         let words = gold_words(5000);
         assert_eq!(words.len(), 5000);
-        let mut scratch = TaggerScratch::with_tokens(8);
+        let mut scratch = TaggerScratch::with_limits(1, 8);
         let mut hash: u64 = 0;
         for w in &words {
             let tags = tagger.tag(&[one(w)], &mut scratch);
@@ -916,7 +906,7 @@ mod tests {
     fn gemm_tags_match_four_sum_dot() {
         let tagger = tagger();
         let words = gold_words(5000);
-        let mut scratch = TaggerScratch::with_tokens(64);
+        let mut scratch = TaggerScratch::with_limits(1, 64);
         for w in &words {
             let got = tagger.tag(&[one(w)], &mut scratch).to_vec();
             let old = scalar_tags(&tagger, &[one(w)]);
@@ -1032,7 +1022,7 @@ mod tests {
     fn tagger_timing_smoke() {
         let tagger = tagger();
         let words = gold_words(2000);
-        let mut scratch = TaggerScratch::with_tokens(8);
+        let mut scratch = TaggerScratch::with_limits(1, 8);
         for w in words.iter().take(20) {
             let _ = tagger.tag(&[one(w)], &mut scratch);
         }

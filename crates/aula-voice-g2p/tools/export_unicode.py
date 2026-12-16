@@ -1,5 +1,5 @@
 """Writes src/pyunicode_tables.rs: the Unicode rules of Python 3.12's `str` that misaki and spaCy
-use (isalpha, isdigit, isspace, isupper, islower, istitle, lower, upper, title, the digit values,
+use (isalpha, isdigit, isspace, isupper, lower, upper, title, the digit values,
 and NFKC where it gives ASCII), so the port reads every character as Python does.
 
     uv run --frozen --project tools python -I tools/export_unicode.py src/pyunicode_tables.rs
@@ -63,12 +63,10 @@ with open(sys.argv[1], "w", encoding="utf-8") as out:
     out.write(table("DIGIT", str.isdigit))
     out.write(table("SPACE", str.isspace))
     out.write(table("UPPER", str.isupper))
-    out.write(table("LOWER", str.islower))
     # The final sigma rule of str.lower(): found through lower() itself.
     out.write(table("CASE_IGNORABLE", lambda c: (" " + c + "Σ").lower()[-1] == "σ"
                     and ("A" + c + "Σ").lower()[-1] == "ς"))
     out.write(table("CASED", lambda c: ("AΣ" + c).lower()[1] == "σ"))
-    out.write(table("TITLE", lambda c: c.istitle() and not c.isupper()))
     out.write(mapping("TO_LOWER", str.lower))
     out.write(mapping("TO_UPPER", str.upper))
     out.write(mapping("TO_TITLE", lambda c: c.title() if c.title() != c.upper() else None))
