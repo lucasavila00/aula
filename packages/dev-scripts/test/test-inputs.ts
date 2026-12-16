@@ -4,7 +4,13 @@ import { type AulaVideo, recommendedVoice, resolveVideo, type ResolvedVideo, typ
 import type { NarratedChapter } from "aula-voice";
 
 /** The inputs of an English root with no `aula.json` theme. */
-const EN: VideoInputs = { rootTheme: {}, language: "en", voice: recommendedVoice, notice: undefined };
+const EN: VideoInputs = {
+  rootTheme: {},
+  language: "en",
+  warningsAreErrors: false,
+  voice: recommendedVoice,
+  notice: undefined,
+};
 
 /** `video` alone, resolved for `EN`. */
 export const resolvedVideo = (video: AulaVideo): ResolvedVideo => resolveVideo(video, EN);

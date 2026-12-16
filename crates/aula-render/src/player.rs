@@ -192,10 +192,10 @@ impl Player {
         })
     }
 
-    /// The scene buffer.
+    /// The scene.
     #[cfg(test)]
-    pub(crate) fn sampler_bytes(&self) -> &[u8] {
-        self.sampler.bytes()
+    pub(crate) fn scene(&self) -> aula_scene::SceneView<'_> {
+        self.sampler.scene()
     }
 
     /// The pictures and their textures.

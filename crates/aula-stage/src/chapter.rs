@@ -1850,13 +1850,6 @@ impl Chapter {
         }
     }
 
-    /// Everything on screen except the docked header, as one group.
-    pub fn canvas(&self) -> Mob {
-        let kept: Vec<usize> =
-            self.chrome.iter().flat_map(|m| m.family()).map(|m| m.id()).collect();
-        Mob::group(self.stage.mobjects().iter().filter(|m| !kept.contains(&m.id())).cloned())
-    }
-
     /// The hook of the chapter card: the seconds from the chapter start where the speech of
     /// cue 0 starts and ends, on the frame grid. Cue 0 is the heading of a chapter, or the
     /// project title on the title card. `None` in the text pass, which has no narration.

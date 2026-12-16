@@ -487,8 +487,7 @@ impl Guest for Component {
             .iter()
             .zip(&video.chapters)
             .map(|(c, v)| caption::blocks(c.narration(), v, &video.clock))
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(caption_error)?;
+            .collect::<Result<Vec<_>, _>>()?;
         Ok(convert::video_record(video, captions))
     }
     fn motion_frames(from: u32, to: u32) -> Vec<(u32, f64)> {
@@ -722,14 +721,6 @@ impl Guest for Component {
             equal_lengths,
         )))
     }
-    fn dashed_line(s: (f64, f64), e: (f64, f64), n: u32) -> Result<mobject::Handle, Diagnostic> {
-        let l = "DashedLine";
-        Ok(mobject::wrap(aula_mobject::shapes::dashed_line(
-            pt(l, "start", s)?,
-            pt(l, "end", e)?,
-            n as usize,
-        )))
-    }
     fn arrow(
         s: (f64, f64),
         e: (f64, f64),
@@ -751,16 +742,6 @@ impl Guest for Component {
         Ok(mobject::wrap(aula_mobject::shapes::double_arrow(
             pt(l, "start", s)?,
             pt(l, "end", e)?,
-            mobject::arrow_options(l, o)?,
-        )))
-    }
-    fn vector(
-        d: (f64, f64),
-        o: bindings::exports::aula::engine::engine::ArrowOptions,
-    ) -> Result<mobject::Handle, Diagnostic> {
-        let l = "Vector";
-        Ok(mobject::wrap(aula_mobject::shapes::vector(
-            pt(l, "direction", d)?,
             mobject::arrow_options(l, o)?,
         )))
     }
@@ -1284,6 +1265,6 @@ pub(crate) fn redrawn() -> Mob {
 }
 
 /// The diagnostic of a font error of the captions.
-fn caption_error(e: aula_mobject::text::FontError) -> Diagnostic {
+pub(crate) fn caption_error(e: aula_mobject::text::FontError) -> Diagnostic {
     convert::err_code(format!("caption: {e}"), Some(&e.hint()), e.code())
 }

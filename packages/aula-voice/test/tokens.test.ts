@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { splitPhonemes, tokenBatches, tokenEdges, trimSpan } from "../src/tokens.ts";
+import { splitPhonemes, tokenBatches } from "../src/tokens.ts";
 
 // The phonemizer's newline is not in the vocabulary: the batches have one space there.
 const phonemize = async (text: string): Promise<string> => text.replace("|", "\n");
@@ -33,27 +33,5 @@ describe("the token path", () => {
       { phonemes: "ab, ba.", ids: [1, 2, 5, 3, 2, 1, 4] },
     ]);
     expect(await tokenBatches(vocab, phonemize, "")).toEqual([]);
-  });
-
-  test("token edges spread the frames over the samples", () => {
-    expect(tokenEdges([1, 2, 1], 400)).toMatchInlineSnapshot(`
-      [
-        0,
-        100,
-        300,
-        400,
-      ]
-    `);
-  });
-
-  test("trimming keeps the loud part", () => {
-    const audio = new Float32Array(20_000);
-    audio.fill(0.5, 8_000, 12_000);
-    expect(trimSpan(audio)).toMatchInlineSnapshot(`
-      [
-        7168,
-        13312,
-      ]
-    `);
   });
 });

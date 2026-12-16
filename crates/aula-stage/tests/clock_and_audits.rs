@@ -13,10 +13,10 @@ use aula_mobject::graphing::{NumberLineOpts, number_line};
 use aula_mobject::shapes::{ArrowOpts, arrow, image, line, rectangle};
 use aula_mobject::text::text;
 use aula_mobject::{Color, ImageFile, Mob};
+use aula_stage::chapter::{Length, Timed};
 use aula_stage::narration::{Cue, Word};
 use aula_stage::{
-    Chapter, ChapterText, Diagnostic, FrameSink, Header, Length, Narration, Options, StageFacts,
-    TextFact, Timed,
+    Chapter, ChapterText, Diagnostic, FrameSink, Header, Narration, Options, StageFacts, TextFact,
 };
 
 /// The place of the call: this test file and line.
@@ -221,7 +221,6 @@ fn the_text_pass_collects_script_and_storyboard() {
     assert_eq!(p.moves.len(), 2);
     assert!(p.moves[0].done && !p.moves[1].done);
     assert_eq!(p.moves[1].say, 1);
-    assert_eq!(text.open_moves().len(), 1);
     assert!(text.place.unwrap().file.ends_with("clock_and_audits.rs"));
 }
 
@@ -901,8 +900,7 @@ fn an_empty_paragraph_is_an_engine_error() {
     assert_eq!(layout(&s), ["this paragraph ends with no picture: its last frame is empty"]);
 }
 
-/// The hooks of the card: the times of the heading cue, and the chrome that `clear` and
-/// `canvas` leave.
+/// The hooks of the card: the times of the heading cue, and the chrome that `clear` leaves.
 #[test]
 fn the_card_hooks_give_the_heading_cue_and_keep_the_chrome() {
     assert_eq!(Chapter::text_pass(1, 2).heading_cue(), None);
@@ -914,7 +912,6 @@ fn the_card_hooks_give_the_heading_cue_and_keep_the_chrome() {
     s.add(&card);
     s.add(&other);
     s.set_chrome(vec![card.clone()]);
-    assert_eq!(s.canvas().children(), vec![other.clone()]);
     assert_eq!(s.mobjects(), vec![other]);
     s.clear_stage();
     assert!(s.mobjects().is_empty());

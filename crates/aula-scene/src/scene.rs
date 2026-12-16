@@ -386,17 +386,6 @@ impl PictureKind {
             _ => PictureKind::Png,
         }
     }
-
-    /// The media type.
-    pub fn mime(self) -> &'static str {
-        match self {
-            PictureKind::Png => "image/png",
-            PictureKind::Jpeg => "image/jpeg",
-            PictureKind::Webp => "image/webp",
-            PictureKind::Gif => "image/gif",
-            PictureKind::Svg => "image/svg+xml",
-        }
-    }
 }
 
 /// A picture file of the scene.

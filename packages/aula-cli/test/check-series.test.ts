@@ -406,7 +406,7 @@ test("--video naming the one video of a folder works, with only its own theme (#
   expect(out).toContain("intro: 0 errors, 0 warnings, 0 open moves");
 });
 
-test("warningsAreErrors of the series applies under --video (#1426)", async () => {
+test("warningsAreErrors of aula.json applies under --video (#1426, #1652)", async () => {
   const { ok, out } = await withCaps(
     (capabilities) => checkRoot(capabilities, ROOT, STRICT_PLAYLIST, ["one"], false, false, "intro"),
     () => 0,

@@ -182,6 +182,8 @@ export interface DeclaredModules {
   themePath: string;
   /** The `language` field of `aula.json` (#1429, #1449, #1418). */
   language: Engine.NarrationLanguage;
+  /** The `warningsAreErrors` field of `aula.json`, false when it has none. */
+  warningsAreErrors: boolean;
 }
 
 /** The declared modules of a bundled module's exports (`__aulaJson`). A bundle may be prebuilt
@@ -300,7 +302,8 @@ export async function loadBuiltVideos(
       left: part.left instanceof Problems ? part.left.diagnostics : [diagnosticOf(part.left, at, host)],
     };
   }
-  const inputs = { rootTheme: part.right, language: declared.language, voice, notice: undefined };
+  const { language, warningsAreErrors } = declared;
+  const inputs = { rootTheme: part.right, language, warningsAreErrors, voice, notice: undefined };
   const listed = runUserCode(() => Engine.resolveVideos(exported, inputs));
   if (listed._tag === "Left") return { _tag: "Left", left: [diagnosticOf(listed.left, at, host)] };
   const tree = listed.right;
@@ -335,7 +338,7 @@ export async function loadVideos(
     const location = { file: "aula.json", line: 1, col: 0 };
     return { _tag: "Left", left: [error(`aula.json: ${reason}`, { code: "bad-aula-json", location })] };
   }
-  const { entry, theme, language } = parsed.data;
+  const { entry, theme, language, warningsAreErrors } = parsed.data;
   const declared: DeclaredModules = {
     file: "aula.json",
     entryWritten: entry,
@@ -343,6 +346,7 @@ export async function loadVideos(
     entryPath: relative(entry),
     themePath: isThemeSpecifier(theme) ? theme : relative(theme),
     language,
+    warningsAreErrors: warningsAreErrors ?? false,
   };
   const [bundled] = await Promise.all([
     bundleWorkspace(bundler, declaredEntryTree(files, declared), root, ROOT_ENTRY),

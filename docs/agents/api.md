@@ -110,7 +110,7 @@ The font files are in `theme.picture.fonts`: `{ family, file, weight?, style? }`
 
 ## A series: `AulaSeries`
 
-`AulaSeries({ id, title, videos, theme?, warningsAreErrors? })` lists its videos and nested series, in order. A nested series is a section of the site ([The order of the videos](./web.md#the-order-of-the-videos)).
+`AulaSeries({ id, title, videos, theme? })` lists its videos and nested series, in order. A nested series is a section of the site ([The order of the videos](./web.md#the-order-of-the-videos)).
 
 The theme of a video is `m.theme`, then the theme of the root's `aula.json`, then each series from the root down, then the video. For each field, the nearest part wins. The font files, the lexicon and the rules add up ([Themes](./kits.md#themes)).
 

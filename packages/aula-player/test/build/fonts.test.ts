@@ -66,6 +66,7 @@ const tree = declaredEntryTree(files, {
   entryPath: "index.ts",
   themePath: "theme.ts",
   language: "en",
+  warningsAreErrors: false,
 });
 
 /** The page's answer to a question of the build worker: the prebuilt bundle of the example (as

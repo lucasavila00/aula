@@ -32,7 +32,7 @@ import { expect, test } from "vitest";
 
 import { render } from "../src/generated/aula-render.js";
 import { testFs } from "./fixtures/capabilities.ts";
-import { type Bitmap, decodePng, encodePng } from "../src/png.ts";
+import { type Bitmap, decodePng, encodePng } from "./png.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const GOLDEN = fileURLToPath(new URL("fixtures/golden-frames/", import.meta.url));

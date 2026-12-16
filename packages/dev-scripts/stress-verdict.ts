@@ -13,12 +13,12 @@ export const BUDGET = {
 } as const;
 
 /** Below these values at ×4, a growth is not judged: the budgets judge the points. */
-export const SMALL = { memory: 16 * MIB, scene: 1 * MIB, seconds: 2 } as const;
+const SMALL = { memory: 16 * MIB, scene: 1 * MIB, seconds: 2 } as const;
 
 /** How much more than the order of the case the memory and the scene bytes can grow. */
-export const SLACK = 0.3;
+const SLACK = 0.3;
 /** The largest order of the time, along n and along t. */
-export const TIME_ORDER = 1.5;
+const TIME_ORDER = 1.5;
 
 /** The result of one point. */
 export type Outcome =
@@ -71,13 +71,13 @@ export interface Expected {
 /** The order of a growth over the last doubling: `log2(at ×4 / at ×2)`, and whether it is judged.
  * A fixed step between ×1 and ×2 is not a growth; a real growth also grows over the last
  * doubling. */
-export interface Order {
+interface Order {
   readonly value: number;
   readonly judged: boolean;
 }
 
 /** The orders of a case along one axis. */
-export interface Orders {
+interface Orders {
   readonly memory?: Order | undefined | null;
   readonly scene?: Order | undefined | null;
   readonly seconds?: Order | undefined | null;

@@ -5,6 +5,5 @@ import fromRequestToVideo from "./01-from-request-to-video/index.ts";
 export default AulaSeries({
   id: "aula-videos-pt-br",
   title: "Vídeos do aula",
-  warningsAreErrors: true,
   videos: [fromRequestToVideo],
 });

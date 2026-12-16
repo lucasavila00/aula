@@ -130,10 +130,10 @@ impl G2p {
         self.inner.token_count(text)
     }
 
-    /// The words of `text` that the dictionaries cannot read, in the order of the text: each
-    /// text that `phonemize` gives to `espeak`.
-    pub fn unknown_words(&self, text: &str, espeak: &mut dyn Espeak) -> Result<Vec<String>, Error> {
-        Ok(self.phonemize_with_unknowns(text, espeak)?.1)
+    /// The tagger's tokens of each word of `words`, tagged as one text: the text and the tag of
+    /// each token (spaCy's fine-grained tag, as `PRP` or `VBZ`).
+    pub fn word_tags(&self, words: &[&str]) -> Result<Vec<Vec<(String, &'static str)>>, Error> {
+        self.inner.word_tags(words)
     }
 }
 
@@ -165,7 +165,7 @@ impl PosTagger {
         symbols: &'static [u8],
     ) -> Result<PosTagger, String> {
         let tagger = tagger::Tagger::from_static_symbols(weights, symbols, labels)?;
-        let scratch = tagger::TaggerScratch::with_tokens(&tagger, MAX_TOKENS);
+        let scratch = tagger::TaggerScratch::with_limits(&tagger, 1, MAX_TOKENS);
         Ok(PosTagger {
             tokenizer: tokenizer::Tokenizer::from_bin(spacy)?,
             tagger,

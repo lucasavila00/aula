@@ -17,7 +17,7 @@ use rustybuzz::ttf_parser::OutlineBuilder;
 use rustybuzz::{Face, Feature, UnicodeBuffer};
 
 use crate::color::Color;
-pub use crate::fonts::{BOLD, FontError, HOUSE, NORMAL, Role, SLANT, Slant};
+pub use crate::fonts::{BOLD, FontError, HOUSE, Role, Slant};
 use crate::fonts::{Chosen, choose, fonts_id};
 use crate::geometry::P;
 use crate::mobject::{Kind, Mob, Style, TextInfo};
@@ -474,7 +474,7 @@ mod tests {
     use super::*;
     use crate::color::WHITE;
     use crate::fonts::tests::{SERIF, file, fixture_fonts, without_builtin_faces};
-    use crate::fonts::{Defaults, set_fonts};
+    use crate::fonts::{Defaults, NORMAL, set_fonts};
 
     /// Text of the body role at `size` in white, bold (weight 700) or normal.
     fn weighted(content: &str, size: f64, bold: bool) -> Mob {
