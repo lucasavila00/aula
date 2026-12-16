@@ -140,14 +140,29 @@ pub(crate) struct Grammar {
     /// True when a split after the word is forbidden: after a determiner, a link, a pronoun or a
     /// negation, and after a Portuguese auxiliary (a copula, an auxiliary or a modal).
     pub(crate) holds: bool,
+    /// True when the adjectives of the language follow their noun (Portuguese): a split between
+    /// a noun and the adjective after it is forbidden, as between an adjective and its noun.
+    pub(crate) adjective_after_noun: bool,
 }
 
 impl Grammar {
     /// The grammar of a word whose first part is `first` and last part is `last`.
-    fn new(first: (Class, Part), last: (Class, Part), auxiliary: bool) -> Grammar {
+    fn new(
+        first: (Class, Part),
+        last: (Class, Part),
+        auxiliary: bool,
+        adjective_after_noun: bool,
+    ) -> Grammar {
         let holds = auxiliary
             || matches!(last.0, Class::Determiner | Class::Link | Class::Pronoun | Class::Negation);
-        Grammar { first: first.0, last: last.0, first_part: first.1, last_part: last.1, holds }
+        Grammar {
+            first: first.0,
+            last: last.0,
+            first_part: first.1,
+            last_part: last.1,
+            holds,
+            adjective_after_noun,
+        }
     }
 }
 
@@ -180,8 +195,8 @@ pub(crate) fn english(tokens: &[(String, &'static str)]) -> Grammar {
         (class, part)
     };
     match (parts.first(), parts.last()) {
-        (Some(first), Some(last)) => Grammar::new(class(first), class(last), false),
-        _ => Grammar::new((Class::Other, Part::Other), (Class::Other, Part::Other), false),
+        (Some(first), Some(last)) => Grammar::new(class(first), class(last), false, false),
+        _ => Grammar::new((Class::Other, Part::Other), (Class::Other, Part::Other), false, false),
     }
 }
 
@@ -192,8 +207,13 @@ const PT_LINKS: &[&str] = &[
     "cujos", "cujas", "portanto", "porém",
 ];
 
-/// The grammar of a Brazilian Portuguese word from its UD tag of the tagger (`text::word_tags_pt`).
-pub(crate) fn portuguese(word: &str, tag: &'static str) -> Grammar {
+/// The grammar of a Brazilian Portuguese word from its UD tag and its label of the tagger
+/// (`text::word_tags_pt`). A verb form that is not finite (an infinitive, a participle, a gerund)
+/// is a verb part, which holds to the verb or the auxiliary before it, but not a verb that a line
+/// starts at.
+pub(crate) fn portuguese(word: &str, tag: &'static str, label: &'static str) -> Grammar {
+    let finite =
+        !label.split('|').any(|f| matches!(f, "VerbForm=Inf" | "VerbForm=Part" | "VerbForm=Ger"));
     let lower = word.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
     let class = if matches!(lower.as_str(), "não" | "nunca") {
         Class::Negation
@@ -203,7 +223,7 @@ pub(crate) fn portuguese(word: &str, tag: &'static str) -> Grammar {
         Class::Determiner
     } else {
         match tag {
-            "VERB" | "AUX" => Class::Verb,
+            "VERB" | "AUX" if finite => Class::Verb,
             "CCONJ" | "SCONJ" | "ADP" => Class::Link,
             "DET" | "NUM" => Class::Determiner,
             "PRON" => Class::Pronoun,
@@ -217,7 +237,7 @@ pub(crate) fn portuguese(word: &str, tag: &'static str) -> Grammar {
         "NOUN" | "PROPN" => Part::Noun,
         _ => Part::Other,
     };
-    Grammar::new((class, part), (class, part), tag == "AUX")
+    Grammar::new((class, part), (class, part), tag == "AUX", true)
 }
 
 /// The words `from..to` as one or two lines, at the best split where both lines fit, else as
@@ -226,7 +246,8 @@ pub(crate) fn portuguese(word: &str, tag: &'static str) -> Grammar {
 /// With the grammar of the words (`grammar`, indexed as `w.words`), the best split is the best
 /// grammatical boundary. A split is forbidden after a word that holds the next
 /// ([`Grammar::holds`]); between two verb forms, with or without adverbs between them; between an
-/// adjective and a noun; before a particle; and between two capitalized words of which none is
+/// adjective and a noun, and between a noun and its adjective in a language whose adjectives
+/// follow the noun ([`Grammar::adjective_after_noun`]); before a particle; and between two capitalized words of which none is
 /// the first of the block. The rank of a split: 1 after `,`
 /// `;` `:` or a dash; 2 before a verb, or before a negation that a verb follows; 3 before a link;
 /// 4 any other, and 2 or 3 whose shorter line has less than half of the characters of the longer. The best rank
@@ -285,6 +306,9 @@ fn break_lines(
         let forbidden = before.holds
             || verbs
             || (before.last_part == Part::Adjective && after.first_part == Part::Noun)
+            || (before.adjective_after_noun
+                && before.last_part == Part::Noun
+                && after.first_part == Part::Adjective)
             || after.first_part == Part::Particle
             || (i - 1 > from && capital(words[i - 1]) && capital(words[i]));
         let (one, two) = (w.width(from, i)?, w.width(i, to)?);
@@ -894,6 +918,55 @@ mod tests {
         assert_eq!(
             portuguese_lines("O primeiro programa foi escrito no ano de 1843 por Ada Lovelace"),
             ["O primeiro programa foi escrito", "no ano de 1843 por Ada Lovelace"]
+        );
+    }
+
+    #[test]
+    fn portuguese_holds_a_noun_to_its_adjective() {
+        crate::text::load_test_tagger_pt();
+        let g = crate::lexicon::FrontEnd::Portuguese
+            .caption_grammar(&["o", "triângulo", "retângulo"])
+            .unwrap()
+            .unwrap();
+        assert_eq!((g[1].last_part, g[2].first_part), (Part::Noun, Part::Adjective));
+        assert!(g[1].adjective_after_noun);
+        // "triângulo / retângulo" would be the most even split of the length.
+        assert_eq!(
+            portuguese_lines(
+                "Na aula de ontem estudamos o triângulo retângulo e suas propriedades"
+            ),
+            ["Na aula de ontem estudamos", "o triângulo retângulo e suas propriedades"]
+        );
+        // English keeps its order: a noun before an adjective is not held.
+        crate::text::load_test_g2p();
+        let en = crate::lexicon::FrontEnd::British.caption_grammar(&["square"]).unwrap().unwrap();
+        assert!(!en[0].adjective_after_noun);
+    }
+
+    #[test]
+    fn portuguese_verbs_that_are_not_finite_hold_to_their_verb() {
+        crate::text::load_test_tagger_pt();
+        let words = ["Ele", "foi", "desenhado", "e", "pode", "crescer"];
+        let g = crate::lexicon::FrontEnd::Portuguese.caption_grammar(&words).unwrap().unwrap();
+        // A finite verb starts a line; a participle or an infinitive does not.
+        assert_eq!((g[1].first, g[4].first), (Class::Verb, Class::Verb));
+        assert_eq!((g[2].first, g[2].first_part), (Class::Other, Part::Verb));
+        assert_eq!((g[5].first, g[5].first_part), (Class::Other, Part::Verb));
+        // A participle after a noun is not a verb to break before.
+        assert_eq!(
+            portuguese_lines("A área total do terreno dividido em partes iguais é de cem metros"),
+            ["A área total do terreno dividido", "em partes iguais é de cem metros"]
+        );
+        // The auxiliary and its infinitive stay on one line.
+        assert_eq!(
+            portuguese_lines("Neste exemplo o valor de cada ângulo pode crescer até noventa graus"),
+            ["Neste exemplo o valor de cada ângulo", "pode crescer até noventa graus"]
+        );
+        assert_eq!(
+            portuguese_lines(
+                "Cada lado do quadrado foi desenhado com uma régua de madeira na lousa"
+            ),
+            ["Cada lado do quadrado foi desenhado", "com uma régua de madeira na lousa"]
         );
     }
 

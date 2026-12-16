@@ -135,7 +135,11 @@ impl crate::lexicon::FrontEnd {
             crate::lexicon::FrontEnd::Portuguese => {
                 let tags = word_tags_pt(words)?;
                 Ok(Some(
-                    words.iter().zip(tags).map(|(w, t)| crate::caption::portuguese(w, t)).collect(),
+                    words
+                        .iter()
+                        .zip(tags)
+                        .map(|(w, (tag, label))| crate::caption::portuguese(w, tag, label))
+                        .collect(),
                 ))
             }
             _ => Ok(None),
@@ -654,11 +658,14 @@ pub(crate) fn load_tagger_pt(
     Ok(())
 }
 
-/// The tag of each word of `words` (the words of one caption block) with the Brazilian Portuguese
-/// tagger: a UD UPOS tag. The tagger reads the words as one text. The tag of a word is the tag of
-/// its first token that is not `PUNCT` (of its first token when each is `PUNCT`). An error when
-/// `load-tagger-pt` has not run.
-pub(crate) fn word_tags_pt(words: &[&str]) -> Result<Vec<&'static str>, Diagnostic> {
+/// The tag and the label of each word of `words` (the words of one caption block) with the
+/// Brazilian Portuguese tagger: a UD UPOS tag (`VERB`), and the label with its features
+/// (`...|POS=VERB|VerbForm=Inf`). The tagger reads the words as one text. The tag of a word is the
+/// tag of its first token that is not `PUNCT` (of its first token when each is `PUNCT`). An error
+/// when `load-tagger-pt` has not run.
+pub(crate) fn word_tags_pt(
+    words: &[&str],
+) -> Result<Vec<(&'static str, &'static str)>, Diagnostic> {
     TAGGER_PT.with(|t| {
         let borrowed = t.borrow();
         let Some(tagger) = borrowed.as_ref() else {
@@ -676,16 +683,16 @@ pub(crate) fn word_tags_pt(words: &[&str]) -> Result<Vec<&'static str>, Diagnost
     })
 }
 
-/// The tag of each of the `n` words of the tokens `tagged`: a token with a space after it ends
-/// its word.
-fn word_tags(tagged: &[aula_voice_g2p::Tagged], n: usize) -> Vec<&'static str> {
+/// The tag and the label of each of the `n` words of the tokens `tagged`: a token with a space
+/// after it ends its word.
+fn word_tags(tagged: &[aula_voice_g2p::Tagged], n: usize) -> Vec<(&'static str, &'static str)> {
     let mut out = Vec::with_capacity(n);
-    let mut first: Option<&'static str> = None;
-    let mut word: Option<&'static str> = None;
+    let mut first: Option<(&'static str, &'static str)> = None;
+    let mut word: Option<(&'static str, &'static str)> = None;
     for t in tagged {
-        first.get_or_insert(t.tag);
+        first.get_or_insert((t.tag, t.label));
         if word.is_none() && t.tag != "PUNCT" {
-            word = Some(t.tag);
+            word = Some((t.tag, t.label));
         }
         if t.token.whitespace {
             out.extend(word.or(first));
@@ -1100,9 +1107,12 @@ mod tests {
         let words =
             ["O", "gráfico", "sobe", "devagar", "(no", "começo),", "e", "depois", "cresce."];
         let tagged = tagger.tag(&words.join(" ")).unwrap();
+        let tags = super::word_tags(&tagged, words.len());
         assert_eq!(
-            super::word_tags(&tagged, words.len()),
+            tags.iter().map(|(tag, _)| *tag).collect::<Vec<_>>(),
             ["DET", "NOUN", "VERB", "ADV", "ADP", "NOUN", "CCONJ", "ADV", "VERB"]
         );
+        // The label has the features: `sobe` is a finite verb.
+        assert!(tags[2].1.split('|').any(|f| f == "VerbForm=Fin"), "{}", tags[2].1);
     }
 }
