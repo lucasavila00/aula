@@ -33,12 +33,12 @@ import { declaredRoot, missingModuleError, writtenBundle } from "aula-project/no
 import type { FsCapability } from "aula-voice/node";
 import type { BundledVoices } from "aula-music";
 import { bundleFrames, original, registerSourceMap } from "aula-video";
-import { type Diagnostic, type Either, initG2p, Problems, type Host, type MediaSource } from "aula-engine";
+import { type Diagnostic, type Either, initG2p, Lazy, Problems, type Host, type MediaSource } from "aula-engine";
 import { lazyTex } from "aula-engine/node";
 
 import { recommendedVoice } from "@beff/aula";
 
-import { createNodeBundler, nodeTree } from "./bundler.ts";
+import { nodeBundler, nodeTree, stoppable } from "./bundler.ts";
 import type { LogCapability } from "./capabilities.ts";
 
 import { tempFolder } from "./temp.ts";
@@ -167,7 +167,8 @@ async function builtRoot(
   if (!capabilities.fs.existsSync(declared.entry)) throw missingModuleError(root, declared, "entry");
   if (!capabilities.fs.existsSync(declared.theme)) throw missingModuleError(root, declared, "theme");
   const tree = nodeTree(capabilities, root);
-  await using bundler = createNodeBundler(() => import("esbuild-wasm"));
+  await using lazies = Lazy.scope();
+  const bundler = nodeBundler(lazies.async(async () => stoppable(await import("esbuild-wasm"))));
   const rel = (at: string): string => path.relative(root, at).split(path.sep).join("/");
   const modules = {
     file: "aula.json",

@@ -105,7 +105,7 @@ const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability 
   spawn,
 });
 
-const { diagnosticsOf } = await import("aula-engine");
+const { diagnosticsOf, Lazy } = await import("aula-engine");
 const { printDiagnostics } = await import("./problems.ts");
 const { host, loadEntry } = await import("./video.ts");
 const { commandLine } = await import("./args.ts");
@@ -233,10 +233,12 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
     const stop = new AbortController();
     for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => stop.abort());
     // The server watches the folders of the files that the page reads, and serves aula-voice's
-    // English weight file from the model cache (the pt-BR one comes from its host).
+    // English weight file from the model cache (the pt-BR one comes from its host). It reads the
+    // weight file one time.
+    await using lazies = Lazy.scope();
     const web = Capabilities.create<HostedFilesCapability | MusicFilesCapability | WatchCapability | WeightsCapability>(
       {
-        weights: aulaVoiceWeights(base, fetch, cache, "en"),
+        weights: lazies.async(aulaVoiceWeights(base, fetch, cache, "en")),
         musicFiles: musicStemBytes(base, fetch, cache),
         hostedFiles: hostedFileBytes(base, fetch, cache),
         watch: (folder, changed) => {

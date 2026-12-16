@@ -1,8 +1,8 @@
 // The Node-side bundler capability (`Bundler`) and workspace tree (`nodeTree`) shared by
 // `aula site`, `aula web` and `aula check` (series roots).
 //
-// `createNodeBundler` lazily loads `esbuild-wasm` on the first build and keeps it alive until
-// `stop()` is called (`await using` calls it at the end of the scope, also after an error).
+// `nodeBundler` builds with the esbuild of a lazy (`Lazy.scope` of aula-engine): the scope loads
+// it on the first build and stops it when it closes, also after an error.
 // `nodeTree` reads workspace files relative to `folder` (so source maps stay
 // workspace-relative and never leak local disk paths); its `diskPath` is the `diskPath` of
 // aula-project/node, the one `aula export` uses, so a package in `node_modules` is the
@@ -17,35 +17,19 @@ import type { Bundler, Tree } from "aula-project";
 import { diskPath } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 
-/** A Node-side `Bundler` that starts lazily on the first `build` and can be stopped cleanly.
- * `[Symbol.asyncDispose]` is `stop`. */
-export interface NodeBundler extends Bundler, AsyncDisposable {
-  stop(): Promise<void>;
-}
-
 /** What the bundler uses of `esbuild-wasm`. */
 type Esbuild = Pick<typeof import("esbuild-wasm"), "build" | "stop">;
 
-/** Creates a lazy Node `Bundler` backed by `esbuild-wasm` (`load` imports it; a test passes a
- * fake). */
-export function createNodeBundler(load: () => Promise<Esbuild>): NodeBundler {
-  let loaded: Promise<Esbuild> | null | undefined = null;
-  const stop = async (): Promise<void> => {
-    if (loaded == null) return;
-    const esbuild = await loaded;
-    loaded = null;
-    await esbuild.stop();
-  };
-  return {
-    build: async (options) => {
-      loaded ??= load();
-      const esbuild = await loaded;
-      return esbuild.build(options);
-    },
-    stop,
-    [Symbol.asyncDispose]: stop,
-  };
-}
+/** `esbuild`, closed with its `stop`: the value of the lazy that `nodeBundler` reads. */
+export const stoppable = (esbuild: Esbuild): Pick<Esbuild, "build"> & AsyncDisposable => ({
+  build: esbuild.build,
+  [Symbol.asyncDispose]: esbuild.stop,
+});
+
+/** A Node `Bundler` that builds with the esbuild that `esbuild` gives. */
+export const nodeBundler = (esbuild: () => Promise<Pick<Esbuild, "build">>): Bundler => ({
+  build: async (options) => (await esbuild()).build(options),
+});
 
 /** A `Tree` backed by `folder` on disk, plus `diskPath` to map workspace-relative paths (the
  * `diskPath` of aula-project/node) to their absolute paths. */

@@ -18,6 +18,7 @@
 // changed; reload" for it, and no other error path runs.
 
 import { printErrors } from "@beff/client";
+import { Lazy } from "aula-engine";
 import type { SiteBundleJson } from "aula-site";
 
 import type { FilesLike } from "./capabilities.ts";
@@ -62,26 +63,22 @@ export function siteFiles(
   events: (url: string, message: () => void) => void,
   bundle: string,
 ): FilesLike {
-  let loaded: Promise<{ json: SiteBundleJson; media: Set<string> }> | undefined | null;
-  const load = (): Promise<{ json: SiteBundleJson; media: Set<string> }> => {
-    loaded ??= download(bundle).then((bytes) => {
-      const json = decode(bytes);
-      return { json, media: new Set(json._tag === "Right" ? json.right.media : []) };
-    });
-    return loaded;
+  /** The downloads of the files as they are now: a change makes new ones (a lazy does not
+   * forget). They hold only bytes, so nothing closes them. */
+  const downloads = () => {
+    const lazies = Lazy.scope();
+    return {
+      site: lazies.async(async () => {
+        const json = decode(await download(bundle));
+        return { json, media: new Set(json._tag === "Right" ? json.right.media : []) };
+      }),
+      media: lazies.keyed((path: string) => download(`media/${encode(path)}`)),
+    };
   };
-  const cache = new Map<string, Promise<Uint8Array>>();
-  const media = (path: string): Promise<Uint8Array> => {
-    let found = cache.get(path);
-    if (!found) {
-      found = download(`media/${encode(path)}`);
-      cache.set(path, found);
-    }
-    return found;
-  };
+  let now = downloads();
   return {
     bundle: async () => {
-      const { json } = await load();
+      const { json } = await now.site();
       if (json._tag === "Left") return json;
       const {
         root: _root,
@@ -95,21 +92,23 @@ export function siteFiles(
       } = json.right;
       return { _tag: "Right", right: { ...workspace, entry: code } };
     },
-    bytes: async (path) => ((await load()).media.has(path) ? media(path) : null),
+    bytes: async (path) => {
+      const { site, media } = now;
+      return (await site()).media.has(path) ? media(path) : null;
+    },
     listing: async () => {
-      const { json } = await load();
+      const { json } = await now.site();
       if (json._tag === "Left") return null;
       const { root, title, description, series } = json.right;
       return { root, title, description, series };
     },
     thumbnail: async (id) => {
-      const { json } = await load();
+      const { json } = await now.site();
       return json._tag === "Left" ? null : json.right.thumbnails[id];
     },
     watch: (changed) => {
       events("changes", () => {
-        loaded = undefined;
-        cache.clear();
+        now = downloads();
         changed();
       });
     },
