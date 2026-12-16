@@ -1479,13 +1479,6 @@ impl Guest for Component {
     ) -> Vec<bindings::exports::aula::engine::engine::LexiconEntry> {
         reading::lexicon_entries(&reading::Json::parse(&lexicon))
     }
-    fn pronounce_reading(
-        written: Option<String>,
-        reading: String,
-    ) -> Result<bindings::exports::aula::engine::engine::WordReading, Diagnostic> {
-        reading::pronounce_reading(written.as_deref(), &reading::Json::parse(&reading))
-            .map_err(|(message, hint)| convert::err_code(message, Some(&hint), "api-error"))
-    }
     fn check_title(
         at: bindings::aula::engine::types::Location,
         parts: Vec<bindings::exports::aula::engine::engine::SayPart>,

@@ -1252,11 +1252,6 @@ interface engine {
   /// its order, with each reading in the engine's form. An entry whose reading has the wrong
   /// shape is left out: `check-lexicon` gives it.
   lexicon-entries: func(lexicon: string) -> list<lexicon-entry>;
-  /// The reading of `pronounce(written, reading)` (`reading` is its JSON, with `undefined` as
-  /// `null`) in the engine's form, or the error of its shape: a written word that is not a
-  /// string (none), a key that is not `say` or `phonemes`, a provider in `phonemes` that does
-  /// not read phonemes, or no `say` and no phonemes.
-  pronounce-reading: func(written: option<string>, reading: string) -> result<word-reading, diagnostic>;
   /// The problems of the `pronounce` words of the title, at `place` (the line of its `say`): the
   /// problems that a `say` item with the same parts gives.
   check-title: func(place: location, parts: list<say-part>) -> list<diagnostic>;

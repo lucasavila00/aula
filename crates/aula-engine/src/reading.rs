@@ -184,23 +184,6 @@ pub(crate) fn lexicon_shapes(lexicon: &Json) -> Vec<(String, String)> {
         .collect()
 }
 
-/// The reading of `pronounce(written, reading)`, or the message and the hint of its shape.
-pub(crate) fn pronounce_reading(
-    written: Option<&str>,
-    reading: &Json,
-) -> Result<WordReading, (String, String)> {
-    let usage = format!("pronounce(\"word\", {READING_FORM})");
-    let Some(written) = written else {
-        return Err(("pronounce: the written word must be a string".into(), usage));
-    };
-    match reading_problem(reading) {
-        Some(problem) => {
-            Err((format!("pronounce: the reading of {}: {problem}", quoted(written)), usage))
-        }
-        None => Ok(word_reading(reading).unwrap_or(WordReading { say: None, phonemes: None })),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -267,11 +267,7 @@ test("the provider tables of before #1132 are an error at AulaVideo", () => {
 });
 
 /** `pronounce` of "Felix" with a reading from JavaScript with no types. */
-const bad = (reading: unknown) => () => {
-  const word: unknown = Reflect.apply(pronounce, undefined, ["Felix", reading]);
-  // The engine reads the shape of the reading at its first use.
-  Reflect.apply(Reflect.get(Object(word), "read"), undefined, []);
-};
+const bad = (reading: unknown) => () => Reflect.apply(pronounce, undefined, ["Felix", reading]);
 
 test("pronounce takes a say, phonemes for the providers that read phonemes, or both", () => {
   expect(bad({ phonemes: { phonon: "fˈilɪks" } })).toThrow(
