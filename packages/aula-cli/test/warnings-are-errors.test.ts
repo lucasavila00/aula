@@ -228,14 +228,14 @@ test("a warning of s.warn in a move becomes an error under the mode (#1409)", as
   // The unloaded fixture's good chapter warns once with `s.warn` (#1367 fixture); its broken
   // chapter is out of scope here, so it does not run.
   const strict = await strictVideo(unloaded);
-  const on = await runCheck(strict, ["good"], true);
+  const on = await runCheck(strict, ["1"], true);
   expect(on.ok).toBe(false);
   const parsed = jsonOf(on.out);
   expect(parsed.errors).toBe(1);
   expect(parsed.warnings).toBe(0);
   expect(parsed.findings).toEqual([expect.objectContaining({ severity: "error", code: "fixture-good-ran" })]);
 
-  const off = await runCheck(await resolvedVideo(unloaded), ["good"], true);
+  const off = await runCheck(await resolvedVideo(unloaded), ["1"], true);
   expect(off.ok).toBe(true);
   expect(jsonOf(off.out).findings).toEqual([
     expect.objectContaining({ severity: "warning", code: "fixture-good-ran" }),

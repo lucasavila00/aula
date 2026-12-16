@@ -105,15 +105,7 @@ for (const [command, run] of [
       const events: string[] = [];
       const out: string[] = [];
       expect(
-        await run(
-          capabilities(events, out, answer),
-          ROOT,
-          ROOT,
-          await resolvedVideo(errors),
-          ["updater-throws"],
-          false,
-          [],
-        ),
+        await run(capabilities(events, out, answer), ROOT, ROOT, await resolvedVideo(errors), ["3"], false, []),
       ).toBe(false);
       // The narrator got cues before the order pass found the error.
       expect(events).toContain("cue");

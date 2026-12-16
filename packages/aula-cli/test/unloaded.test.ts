@@ -48,7 +48,7 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
   return { ok, out };
 }
 
-test("check of a chapter by name: it prints the findings of that chapter, and does not run the chapter that does not load", async () => {
+test("check of a chapter by number: it prints the findings of that chapter, and does not run the chapter that does not load", async () => {
   expect(await checkUnloaded(["1"])).toMatchSnapshot();
 });
 
@@ -229,7 +229,7 @@ test("parallel previews of separate chapters on one project succeed while a thir
   expect(existsSync(path.join(outDir, "alpha", "moves.md"))).toBe(false);
 });
 
-test("check of a chapter by name does not call the timeline of another chapter", async () => {
+test("check of a chapter by number does not call the timeline of another chapter", async () => {
   let called = 0;
   const named = AulaChapter({
     id: "named",
