@@ -16,9 +16,12 @@ import {
 } from "aula-engine";
 import { AulaVideo } from "../src/video.ts";
 import { AulaThumbnail } from "../src/thumbnail.ts";
-import { m } from "../src/index.ts";
+import { m, runEngine } from "../src/index.ts";
 import { say } from "../src/engine.ts";
 import { resolvedVideo } from "./test-inputs.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 test("the default voice is aula/aula", () => {
   expect(
@@ -87,13 +90,17 @@ const nope = (): unknown =>
     // @ts-expect-error "nope" is not a voice.
     theme: { narration: { narrator: "nope" } },
   });
-const nopeLine = stackFrames(new Error("the line of nope"))[0]?.line ?? 0;
+const nopeLine = stackFrames(engine, new Error("the line of nope"))[0]?.line ?? 0;
 
 test("a voice that is not in the list is voice-unknown at the AulaVideo call", () => {
   const run = runUserCode(nope);
   const thrown = run._tag === "Left" ? run.left : undefined;
   expect(thrown).toBeInstanceOf(AulaError);
-  const diagnostic = diagnosticOf(thrown, "", { frames: stackFrames, name: (file) => file, exists: () => true });
+  const diagnostic = diagnosticOf(engine, thrown, "", {
+    frames: (made: Error) => stackFrames(engine, made),
+    name: (file) => file,
+    exists: () => true,
+  });
   expect(diagnostic.code).toBe("voice-unknown");
   expect(diagnostic.message).toContain('"nope"');
   expect(diagnostic.hint).toContain('"aula/aula"');

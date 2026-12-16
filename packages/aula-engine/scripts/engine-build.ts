@@ -3,7 +3,7 @@
 // `wac plug`) -> JS + core wasm in a `generated` folder (`jco transpile`).
 // - the engine: crates/aula-engine -> packages/aula-engine/src/generated, as an `instantiate` function
 //   that does nothing at import time: src/load.ts compiles its core wasm files and passes the
-//   host (src/host.ts) on the first `loadEngine()`. eSpeak NG (crates/aula-voice-g2p/espeak/espeak.wasm,
+//   host (src/host.ts) in `engineClient()`. eSpeak NG (crates/aula-voice-g2p/espeak/espeak.wasm,
 //   built by its own build.sh and committed) is plugged in;
 // - the renderer: crates/aula-render -> packages/aula-cli/src/generated.
 // It also builds the sampler of the scene (crates/aula-sampler) as a plain core module, with no

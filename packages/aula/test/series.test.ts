@@ -15,10 +15,14 @@ import {
   resolveVideo,
   resolveVideos,
   say,
+  runEngine,
 } from "../src/index.ts";
 import { EN, resolvedVideo } from "./test-inputs.ts";
 import type { ResolvedVideo, VideoInputs } from "../src/video.ts";
 import type { Card } from "../src/index.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 const video = (id: string, more: Partial<Parameters<typeof AulaVideo>[0]>): AulaVideo =>
   AulaVideo({
@@ -273,10 +277,14 @@ test("a narrator that is not a voice is voice-unknown at the AulaSeries call", (
     // @ts-expect-error "nope" is not a voice.
     AulaSeries({ id: "s", title: "S", theme: { narration: { narrator: "nope" } }, videos: [video("v")] }),
   );
-  const line = stackFrames(new Error("the line"))[0]?.line ?? 0;
+  const line = stackFrames(engine, new Error("the line"))[0]?.line ?? 0;
   const thrown = run._tag === "Left" ? run.left : undefined;
   expect(thrown).toBeInstanceOf(AulaError);
-  const diagnostic = diagnosticOf(thrown, "", { frames: stackFrames, name: (file) => file, exists: () => true });
+  const diagnostic = diagnosticOf(engine, thrown, "", {
+    frames: (made: Error) => stackFrames(engine, made),
+    name: (file) => file,
+    exists: () => true,
+  });
   expect(diagnostic.code).toBe("voice-unknown");
   expect(diagnostic.message).toContain("AulaSeries: theme.narration.narrator");
   expect(diagnostic.location?.line).toBe(line - 2);
@@ -300,7 +308,11 @@ test("a pause that is below 0 or not a finite number is pause-invalid at the def
       const run = runUserCode(make);
       const thrown = run._tag === "Left" ? run.left : undefined;
       expect(thrown).toBeInstanceOf(AulaError);
-      const diagnostic = diagnosticOf(thrown, "", { frames: stackFrames, name: (file) => file, exists: () => true });
+      const diagnostic = diagnosticOf(engine, thrown, "", {
+        frames: (made: Error) => stackFrames(engine, made),
+        name: (file) => file,
+        exists: () => true,
+      });
       expect(diagnostic.code).toBe("pause-invalid");
     }
   }
@@ -328,7 +340,11 @@ test("an id is required, lowercase letters and digits in words joined by one -, 
   );
   const thrown = title._tag === "Left" ? title.left : undefined;
   expect(thrown).toBeInstanceOf(AulaError);
-  const diagnostic = diagnosticOf(thrown, "", { frames: stackFrames, name: (file) => file, exists: () => true });
+  const diagnostic = diagnosticOf(engine, thrown, "", {
+    frames: (made: Error) => stackFrames(engine, made),
+    name: (file) => file,
+    exists: () => true,
+  });
   expect(diagnostic.code).toBe("id-invalid");
   expect(diagnostic.message).toBe('AulaChapter: the id "title" is the name of the title card');
 });

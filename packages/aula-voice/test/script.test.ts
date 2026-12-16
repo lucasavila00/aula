@@ -3,6 +3,10 @@ import { expect, test } from "vitest";
 import type { Speech } from "../src/narrator.ts";
 import { narratedChapter, narrateScript, timeChapter } from "../src/script.ts";
 import type { ScriptCue } from "aula-engine";
+import { runEngine } from "@beff/aula";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 const CUES: ScriptCue[] = [
   {
@@ -51,7 +55,7 @@ const speak = (words: readonly string[]): Promise<Speech> =>
 const speeches = (): Promise<Speech[]> => Promise.all(CUES.map((c) => speak(c.words)));
 
 test("each cue has its speech, word times and pause, from sample 0", async () => {
-  const narrated = narratedChapter(CUES, await speeches());
+  const narrated = narratedChapter(engine, CUES, await speeches());
   expect({
     sampleRate: narrated.narration.sampleRate,
     endFrame: narrated.narration.endFrame,
@@ -74,7 +78,7 @@ test("each cue has its speech, word times and pause, from sample 0", async () =>
 const silent: Speech = { samples: new Float32Array(0), sampleRate: 10, sentences: null, words: [] };
 
 test("empty audio is an error", () => {
-  expect(() => narratedChapter(CUES, [silent])).toThrowErrorMatchingInlineSnapshot(
+  expect(() => narratedChapter(engine, CUES, [silent])).toThrowErrorMatchingInlineSnapshot(
     `[Error: the narrator returned empty or invalid audio for "One heading."]`,
   );
 });
@@ -105,7 +109,7 @@ test("the narrator speaks the words of the cue, and the word times are on the wr
     heard.push(words);
     return speak(words);
   };
-  const [chapter] = await narrateScript(narrator, [[cue]], () => {});
+  const [chapter] = await narrateScript(engine, narrator, [[cue]], () => {});
   expect(heard).toEqual([cue.words]);
   const words = chapter?.narration.cues[0]?.words.map((w) => [w.text, w.startFrame]);
   expect(words).toEqual([
@@ -121,23 +125,28 @@ test("the narrator speaks the words of the cue, and the word times are on the wr
   // The clock with no audio puts the words at the same places.
   const { samples, sampleRate, words: times } = await narrator(cue.words);
   expect(
-    timeChapter([cue], [{ samples: samples.length, sampleRate, words: times, sentences: null }]).cues[0]?.words.map(
-      (w) => [w.text, w.startFrame],
-    ),
+    timeChapter(
+      engine,
+      [cue],
+      [{ samples: samples.length, sampleRate, words: times, sentences: null }],
+    ).cues[0]?.words.map((w) => [w.text, w.startFrame]),
   ).toEqual(words);
   // The words that the narrator spoke go to the cue: the engine counts them.
   expect(
-    timeChapter([cue], [{ samples: samples.length, sampleRate, words: times, spoken: 7, sentences: null }]).cues[0]
-      ?.spoken,
+    timeChapter(engine, [cue], [{ samples: samples.length, sampleRate, words: times, spoken: 7, sentences: null }])
+      .cues[0]?.spoken,
   ).toBe(7);
   // A clock with no word times (an estimate) gives none.
-  expect(timeChapter([cue], [{ samples: 8, sampleRate, words: null, sentences: null }]).cues[0]?.words).toEqual([]);
+  expect(timeChapter(engine, [cue], [{ samples: 8, sampleRate, words: null, sentences: null }]).cues[0]?.words).toEqual(
+    [],
+  );
 });
 
 test("a narrator that gives another number of word starts is an error", async () => {
   // The narrator leaves out the first word of each cue.
   await expect(
     narrateScript(
+      engine,
       (words) => speak(words.slice(1)),
       [CUES],
       () => {},
@@ -159,15 +168,15 @@ test("the start of each sentence of a speech reaches its cue, and the clock give
     pause: 0,
   };
   const speech = { ...(await speak(cue.words)), sentences: [0, 2] };
-  const { narration } = narratedChapter([cue], [speech]);
+  const { narration } = narratedChapter(engine, [cue], [speech]);
   expect(narration.cues[0]?.sentences).toEqual([
     { word: 0, startFrame: 0 },
     { word: 2, startFrame: 2 },
   ]);
   const timing = { samples: speech.samples.length, sampleRate: 10, words: speech.words, sentences: speech.sentences };
-  expect(timeChapter([cue], [timing]).cues[0]?.sentences).toEqual(narration.cues[0]?.sentences);
+  expect(timeChapter(engine, [cue], [timing]).cues[0]?.sentences).toEqual(narration.cues[0]?.sentences);
   // Another number of sentence starts is an error.
-  expect(() => narratedChapter([cue], [{ ...speech, sentences: [0] }])).toThrow(
+  expect(() => narratedChapter(engine, [cue], [{ ...speech, sentences: [0] }])).toThrow(
     expect.objectContaining({
       payload: expect.objectContaining({
         message: 'the narrator gave 1 sentence starts for the 2 sentences of "It runs. Then stops."',

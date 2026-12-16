@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import {
+  setRunEngine,
   isAulaVideo,
   isAulaLibrary,
   isAulaSeries,
@@ -26,10 +27,11 @@ import {
   type VideoInputs,
 } from "@beff/aula";
 import {
+  type EngineCapability,
+  type EngineClient,
   type Host,
   importUserModule,
   initText,
-  loadEngine,
   propertyOf,
   stackFrames,
   error,
@@ -220,7 +222,12 @@ export function diskPath(capabilities: Capabilities<FsCapability>, root: string,
  * `node_modules/<name>/…`. aula's own files (the engine, and the files `glue`: the caller's
  * own files) have no name. An imported file is named the same way (`assetModule`: its absolute
  * path). It reads the file system for `exists` and `media`. */
-export function host(capabilities: Capabilities<FsCapability>, root: string, glue: readonly string[]): Host {
+export function host(
+  capabilities: Capabilities<FsCapability>,
+  engine: EngineClient,
+  root: string,
+  glue: readonly string[],
+): Host {
   const all = [...GLUE, ...glue];
   const name = (file: string): string | undefined | null => {
     if (!file.startsWith("/") || all.some((g) => file.startsWith(g))) return undefined;
@@ -231,7 +238,7 @@ export function host(capabilities: Capabilities<FsCapability>, root: string, glu
     return `node_modules/${installed.name}/${path.relative(installed.folder, file).split(path.sep).join("/")}`;
   };
   return {
-    frames: stackFrames,
+    frames: (made) => stackFrames(engine, made),
     name,
     exists: (file) => capabilities.fs.existsSync(path.resolve(root, file)),
     media: (file) => {
@@ -273,9 +280,9 @@ export function inputsOf(
  * its folder, #1444) and its language come with it (`LoadedEntry`, #1433, #1429). A folder with
  * no `aula.json` is `no-aula-json`; a missing module
  * or a wrong export throws Problems naming the `aula.json`. An import error goes up as it is,
- * and the caller reports it at its line. It loads the engine first: the code calls it. */
+ * and the caller reports it at its line. It gives the engine to the code first: the code calls it. */
 export async function loadEntry(
-  capabilities: Capabilities<FsCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability>,
   load: LoadModule,
   root: string,
   folder: string,
@@ -287,8 +294,9 @@ export async function loadEntry(
   if (declared == null) throw new Problems([noAulaJson(shown(folder))]);
   const file = declared.entry;
   if (!capabilities.fs.existsSync(file)) throw missingModuleError(root, declared, "entry");
-  await loadEngine();
-  await initText(declared.language);
+  const engine = await capabilities.getEngine();
+  setRunEngine(engine);
+  await initText(engine, declared.language);
   lazyTex();
   const loaded = await importUserModule(() => load(pathToFileURL(file).href));
   if (loaded._tag === "Left") throw loaded.left;
@@ -321,7 +329,7 @@ export async function loadEntry(
  * voice that it recommends, with no `--notice`: the video `video` (an id) of its series, or
  * its one video. */
 export async function loadVideo(
-  capabilities: Capabilities<FsCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability>,
   load: LoadModule,
   root: string,
   folder: string,

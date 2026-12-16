@@ -23,10 +23,14 @@ import {
   type Rule,
   type ThemePart,
   AulaThumbnail,
+  runEngine,
 } from "../src/index.ts";
 import type { Mobject } from "../src/engine.ts";
 import { withProjectFonts } from "../src/chapter-run.ts";
 import { resolvedVideo } from "./test-inputs.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 const FONTS = new URL("../../../fixtures/video-fonts/fonts/", import.meta.url);
 const fontFile = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, FONTS)));
@@ -54,7 +58,7 @@ const files = new Map<string, Uint8Array>([
 ]);
 
 const host: Host = {
-  frames: stackFrames,
+  frames: (thrown: Error) => stackFrames(engine, thrown),
   // A frame's file is an absolute path; a file of `files` keeps its name.
   name: (file) => (file.startsWith("/") ? path.basename(file) : file),
   exists: () => true,
@@ -146,7 +150,7 @@ function scene(t: ThemePart): Uint8Array {
   const p = project(() => m.Text("Hamburg"), SERIF, t);
   const read = readChapter(p, 1, { host });
   if (read.value == null) throw new Error("the chapter did not read");
-  const narration = estimateNarration(narrationScript(p, [read.value])[1] ?? [], "en");
+  const narration = estimateNarration(engine, narrationScript(engine, p, [read.value])[1] ?? [], "en");
   const run = renderChapter(p, 1, { host, narration });
   if (run.value == null) throw new Error(run.diagnostics.map((d) => d.message).join("\n"));
   return new Uint8Array(run.value.scene);

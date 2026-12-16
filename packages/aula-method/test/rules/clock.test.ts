@@ -17,12 +17,16 @@ import {
   type TimedChapter,
   type TimedParagraph,
   AulaThumbnail,
+  runEngine,
 } from "@beff/aula";
 import { chapterNarration, narrationScript, type ScriptCue } from "aula-engine";
 
 import { rules } from "../../src/rules/index.ts";
 import { fastChapter, heldPictureSpeech, longParagraph, textBrief } from "../../src/rules/clock.ts";
 import { resolvedVideo } from "../test-inputs.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 const theme: m.ThemePart = {
   ruleSet: rules,
@@ -36,7 +40,7 @@ function narrate(cues: readonly ScriptCue[]) {
     samples: cue.words.length * 300,
     words: Uint32Array.from(cue.words, (_, i) => i * 300),
   }));
-  return chapterNarration(cues, spoken, 1000);
+  return chapterNarration(engine, cues, spoken, 1000);
 }
 
 /** The messages of a draw of a one-chapter video with this timeline on the fake narration. */
@@ -53,7 +57,7 @@ function drawn(timeline: () => TimelineItem[]): string[] {
   );
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
-  const narration = narrate(narrationScript(project, [read.value])[1] ?? []);
+  const narration = narrate(narrationScript(engine, project, [read.value])[1] ?? []);
   return renderChapter(project, 1, { narration, lint: true }).diagnostics.map((d) => `${String(d.code)}: ${d.message}`);
 }
 

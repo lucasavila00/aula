@@ -9,7 +9,7 @@
 //   throws.
 
 /** The lazies of one scope. Close it with `await using`. */
-interface LazyScope extends AsyncDisposable {
+export interface LazyScope extends AsyncDisposable {
   /** One promise, made on the first call. */
   async<T>(make: () => Promise<T>): () => Promise<T>;
   /** One promise for each key: a `string`, a `number` or a `symbol`. */
@@ -128,7 +128,7 @@ function scope(): LazyScope {
  *
  * ```ts
  * await using lazies = Lazy.scope();
- * const getEngine = lazies.async(() => loadEngine());
+ * const getEngine = lazies.async(async () => engineClient(await getEngineModules()));
  * ```
  */
 export const Lazy = {

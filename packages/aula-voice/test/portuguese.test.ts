@@ -3,9 +3,17 @@
 // table (aula-voice `listen/probe-tokens-pt-br.json`).
 import { readFileSync } from "node:fs";
 
+import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
+import { runEngine } from "@beff/aula";
+import type { EngineCapability } from "aula-engine";
 
 import { textTokens } from "../src/node.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
+/** The engine as a capability. */
+const engineCapabilities = Capabilities.create<EngineCapability>({ getEngine: () => Promise.resolve(engine) });
 
 interface Fixture {
   probes: { text: string; batches: { phonemes: string; ids: number[] }[] }[];
@@ -14,10 +22,10 @@ interface Fixture {
 const fixture: Fixture = JSON.parse(readFileSync(new URL("portuguese-probes.json", import.meta.url), "utf8"));
 /** The phonemes of `text` that the narrator reads with the video lexicon `lexicon`. */
 const reader =
-  (lexicon: Parameters<typeof textTokens>[0], language: Parameters<typeof textTokens>[1]) =>
+  (lexicon: Parameters<typeof textTokens>[1], language: Parameters<typeof textTokens>[2]) =>
   async (text: string): Promise<string> =>
-    (await textTokens(lexicon, language)(text)).map((batch) => batch.phonemes).join(" ");
-const batchesOf = textTokens({}, "pt-BR");
+    (await textTokens(engineCapabilities, lexicon, language)(text)).map((batch) => batch.phonemes).join(" ");
+const batchesOf = textTokens(engineCapabilities, {}, "pt-BR");
 /** The token batches of `text`, with the ids as a plain list. */
 const tokenBatches = async (text: string): Promise<{ phonemes: string; ids: number[] }[]> =>
   (await batchesOf(text)).map(({ phonemes, ids }) => ({ phonemes, ids: [...ids] }));

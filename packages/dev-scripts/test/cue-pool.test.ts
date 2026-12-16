@@ -19,7 +19,13 @@ import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { narrationScript, type ScriptCue } from "aula-engine";
+import {
+  narrationScript,
+  type ScriptCue,
+  type EngineCapability,
+  type EngineModulesCapability,
+  compileEngine,
+} from "aula-engine";
 import { expect, test } from "vitest";
 
 import { narrateScript, type NarratedChapter } from "aula-voice";
@@ -27,6 +33,8 @@ import { aulaVoice, type FsCapability, timeEachCue } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";
 import type { Pool, PoolCapability } from "aula-project";
+import { runEngine } from "@beff/aula";
+import { readFile } from "node:fs/promises";
 import { pooledNarrators } from "../../aula-cli/src/aula-voice.ts";
 import type {
   CueTimesCapability,
@@ -38,10 +46,14 @@ import type {
 import { nodePool, POOL_WORKER } from "../../aula-cli/src/pool-node.ts";
 import { ASSETS, TEST_DOWNLOAD } from "../assets.ts";
 
+/** The engine of the tests. */
+const engine = runEngine();
+
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/bank-funding-and-solvency");
 
-const files = Capabilities.create<FsCapability | LogCapability>({
+const files = Capabilities.create<EngineCapability | FsCapability | LogCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
   fs: { ...fs, existsSync, statSync, readFileSync },
   log: { out: () => undefined, write: () => undefined, err: (line) => console.error(line) },
 });
@@ -61,7 +73,8 @@ function poolOf(size: number): { pool: Pool; ended: () => boolean[]; mostBusy: (
   }
   const capabilities = Capabilities.extend(
     files,
-    Capabilities.create<FreeMemoryCapability | ThreadCapability | TimerCapability>({
+    Capabilities.create<EngineModulesCapability | FreeMemoryCapability | ThreadCapability | TimerCapability>({
+      getEngineModules: () => compileEngine((url) => readFile(url)),
       freeMemory: () => Number.POSITIVE_INFINITY,
       timer: () => ({ [Symbol.dispose]: () => undefined }),
       thread: (entry, options) => {
@@ -113,7 +126,7 @@ async function script(): Promise<ScriptCue[][]> {
     undefined,
     path.basename(FIXTURE),
   );
-  return narrationScript(project, texts(project, host(files, ROOT, [])));
+  return narrationScript(engine, project, texts(project, host(files, engine, ROOT, [])));
 }
 
 /** The narration of `chapters` on a pool of `size` workers, and the most threads that had a cue
@@ -126,6 +139,7 @@ async function narrated(
   await using pool = workers;
   const voice = voiceOn(pool);
   const result = await narrateScript(
+    engine,
     (words, text) => voice.speak(words, text),
     chapters,
     () => undefined,
@@ -151,6 +165,7 @@ test(
     const one = await narrated(chapters, 1);
     const four = await narrated(chapters, 4);
     const inProcess = await narrateScript(
+      engine,
       (words, text) => here.speak(words, text),
       chapters,
       () => undefined,
@@ -175,6 +190,7 @@ test("a cue that fails stops the narration with its error, and no worker is left
     const voice = voiceOn(pool);
     await expect(
       narrateScript(
+        engine,
         (words, text) => voice.speak(words, text),
         broken,
         () => undefined,

@@ -18,6 +18,7 @@ import {
   type TimelineItem,
   type ThemePart,
   AulaThumbnail,
+  runEngine,
 } from "@beff/aula";
 import { stackFrames } from "aula-engine";
 
@@ -25,13 +26,20 @@ import { rules } from "../../src/rules/index.ts";
 import { embedNoSentence } from "../../src/rules/story.ts";
 import { resolvedVideo } from "../test-inputs.ts";
 
+/** The engine of the tests. */
+const engine = runEngine();
+
 const theme: ThemePart = {
   ruleSet: rules,
   picture: { background: "#000000", heading: "#FFFFFF", accent: "#FFFF00", docked: "#888888" },
   page: { slides: false },
 };
 
-const host = { frames: stackFrames, name: (file: string) => path.basename(file), exists: () => true };
+const host = {
+  frames: (made: Error) => stackFrames(engine, made),
+  name: (file: string) => path.basename(file),
+  exists: () => true,
+};
 
 /** The codes of `aula check` on a chapter with this timeline. */
 const codesOf = (timeline: () => TimelineItem[], metaphor: string): string[] => {

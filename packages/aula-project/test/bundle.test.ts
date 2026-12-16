@@ -11,8 +11,8 @@ import { Capabilities } from "@beff/diy";
 import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
-import { recommendedVoice } from "@beff/aula";
-import type { Diagnostic, Either } from "aula-engine";
+import { recommendedVoice, runEngine } from "@beff/aula";
+import type { Diagnostic, Either, EngineCapability } from "aula-engine";
 import { bundleFrames, original, registerSourceMap } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
 
@@ -21,7 +21,15 @@ import { writtenBundle } from "../src/node.ts";
 import { thumbnailFiles } from "../src/thumbnail.ts";
 import { declaredEntryTree, loadBuiltVideos, ROOT_ENTRY, workspaceHost } from "../src/workspace.ts";
 
-const DISK = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+/** The engine of the tests. */
+const engine = runEngine();
+/** The engine as a capability. */
+const engineCapabilities = Capabilities.create<EngineCapability>({ getEngine: () => Promise.resolve(engine) });
+
+const DISK = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
 
 /** A root in memory whose entry module is `index.ts`, with the files `files`. */
 const tree = (files: Record<string, string>): Tree =>
@@ -94,7 +102,14 @@ async function thumbnailOf(
       registerSourceMap(at, map, SOURCE_PREFIX);
     },
   );
-  const loaded = await loadBuiltVideos(bundle, workspaceHost(bundleFrames(original)), modules, recommendedVoice);
+  const loaded = await loadBuiltVideos(
+    engineCapabilities,
+
+    bundle,
+    workspaceHost(bundleFrames(engine, original)),
+    modules,
+    recommendedVoice,
+  );
   if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
   const found = await thumbnailFiles(bundle.outputs, loaded.right.projects, modules);
   const file = found.get("demo");

@@ -16,12 +16,20 @@ import {
   type SayTimelineItem,
   show,
   AulaThumbnail,
+  runEngine,
 } from "../src/index.ts";
 import { stackFrames, narrationScript } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
 
+/** The engine of the tests. */
+const engine = runEngine();
+
 /** Diagnostics name this file by its base name. */
-const host = { frames: stackFrames, name: (file: string) => path.basename(file), exists: () => true };
+const host = {
+  frames: (made: Error) => stackFrames(engine, made),
+  name: (file: string) => path.basename(file),
+  exists: () => true,
+};
 
 /** The most words of one sentence (`CHUNK_WORDS` of the engine). */
 const CHUNK_WORDS = 22;
@@ -54,7 +62,7 @@ test("each cue has the text of each word for a text voice, and the first word of
   const read = readChapter(p, 1, { host });
   expect(read.diagnostics).toEqual([]);
   if (read.value == null) throw new Error("the chapter did not read");
-  const cue = narrationScript(p, [read.value])[1]?.[1];
+  const cue = narrationScript(engine, p, [read.value])[1]?.[1];
   expect(cue?.plain).toEqual([
     "It",
     "takes",
@@ -72,7 +80,7 @@ test("each cue has the text of each word for a text voice, and the first word of
   ]);
   expect([...(cue?.sentences ?? [])]).toEqual([0, 4]);
   // The title and the heading get a period, as their spoken words do.
-  expect(narrationScript(p, [read.value])[1]?.[0]?.plain).toEqual(["Units."]);
+  expect(narrationScript(engine, p, [read.value])[1]?.[0]?.plain).toEqual(["Units."]);
 });
 
 test("a sentence over the limit is an error at the line of its say; a sentence at the limit is not", () => {

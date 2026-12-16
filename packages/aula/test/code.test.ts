@@ -4,9 +4,22 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, show } from "../src/index.ts";
+import {
+  AulaChapter,
+  AulaThumbnail,
+  AulaVideo,
+  m,
+  paragraph,
+  readChapter,
+  say,
+  show,
+  runEngine,
+} from "../src/index.ts";
 import { stackFrames } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 const SOURCE = `const x = 1;\n\nfunction f() {\n  return x;\n}`;
 
@@ -92,7 +105,11 @@ test("a language with no grammar is an error at the Code call", () => {
       chapters: [chapter],
     }),
   );
-  const host = { frames: stackFrames, name: (file: string) => path.basename(file), exists: () => true };
+  const host = {
+    frames: (made: Error) => stackFrames(engine, made),
+    name: (file: string) => path.basename(file),
+    exists: () => true,
+  };
   const { ok, diagnostics } = readChapter(project, 1, { host });
   expect(ok).toBe(false);
   expect(diagnostics.map((d) => [d.severity, d.message, d.location?.file])).toMatchInlineSnapshot(`
@@ -104,7 +121,7 @@ test("a language with no grammar is an error at the Code call", () => {
       ],
     ]
   `);
-  const before = call == null ? undefined : stackFrames(call)[0]?.line;
+  const before = call == null ? undefined : stackFrames(engine, call)[0]?.line;
   expect(diagnostics[0]?.location?.line).toBe((before ?? 0) + 1);
   expect(diagnostics[0]?.hint).toContain("TypeScript");
 });

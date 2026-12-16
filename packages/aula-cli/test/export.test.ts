@@ -17,8 +17,9 @@ import {
   recommendedVoice,
   resolveVideo,
   AulaThumbnail,
+  runEngine,
 } from "@beff/aula";
-import { AulaError, engine, music } from "aula-engine";
+import { AulaError, type EngineCapability } from "aula-engine";
 import { attempt } from "aula-project";
 import { type Speech, oneNarrator, type Narrator } from "aula-voice";
 import { Capabilities } from "@beff/diy";
@@ -247,7 +248,7 @@ function startOf(audio: Float32Array, reference: Float32Array): number {
 const SUBTITLES = {
   codec_type: "subtitle",
   codec_name: "mov_text",
-  tags: { language: engine.subtitleLanguage("en") },
+  tags: { language: runEngine().engine.subtitleLanguage("en") },
   disposition: { default: 1 },
 };
 
@@ -299,7 +300,7 @@ test.skipIf(!media && process.env["CI"] == null)(
         clips: [],
         moves: new Uint32Array(),
       };
-      using mixer = music.ChapterMix.silent(timeline, rate);
+      using mixer = runEngine().music.ChapterMix.silent(timeline, rate);
       return mixer.mix([sound], 1);
     };
     const base = mixOf(RATE);
@@ -402,7 +403,10 @@ test.skipIf(!media && process.env["CI"] == null)(
       }
       await fs.writeFile(...args);
     };
-    const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+    const base = Capabilities.create<
+      EngineCapability | ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
+    >({
+      getEngine: () => Promise.resolve(runEngine()),
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: { ...testFs, writeFile },
@@ -411,7 +415,8 @@ test.skipIf(!media && process.env["CI"] == null)(
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
+      Capabilities.create<EngineCapability | MusicCapability | NarratorCapability | RenderCapability>({
+        getEngine: () => Promise.resolve(runEngine()),
         narrator: oneNarrator(narratorOf(tones).narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
         render: testRender(2),
@@ -508,6 +513,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     const temp = tempFolder.path;
     const out: string[] = [];
     const capabilities = Capabilities.create<
+      | EngineCapability
       | ClockCapability
       | EnvCapability
       | FsCapability
@@ -517,6 +523,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       | RenderCapability
       | SpawnCapability
     >({
+      getEngine: () => Promise.resolve(runEngine()),
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: testFs,
@@ -625,6 +632,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-captions-test-"));
     const temp = tempFolder.path;
     const capabilities = Capabilities.create<
+      | EngineCapability
       | ClockCapability
       | EnvCapability
       | FsCapability
@@ -634,6 +642,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       | RenderCapability
       | SpawnCapability
     >({
+      getEngine: () => Promise.resolve(runEngine()),
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: testFs,
@@ -716,7 +725,10 @@ test.skipIf(!media && process.env["CI"] == null)(
     await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-embed-test-"));
     const temp = tempFolder.path;
     const out: string[] = [];
-    const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+    const base = Capabilities.create<
+      EngineCapability | ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
+    >({
+      getEngine: () => Promise.resolve(runEngine()),
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: testFs,
@@ -725,7 +737,8 @@ test.skipIf(!media && process.env["CI"] == null)(
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
+      Capabilities.create<EngineCapability | MusicCapability | NarratorCapability | RenderCapability>({
+        getEngine: () => Promise.resolve(runEngine()),
         narrator: oneNarrator(narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
         render: testRender(2),
@@ -759,7 +772,10 @@ test.skipIf(!media && process.env["CI"] == null)(
   async () => {
     await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-notice-test-"));
     const temp = tempFolder.path;
-    const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+    const base = Capabilities.create<
+      EngineCapability | ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
+    >({
+      getEngine: () => Promise.resolve(runEngine()),
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: testFs,
@@ -768,7 +784,8 @@ test.skipIf(!media && process.env["CI"] == null)(
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
+      Capabilities.create<EngineCapability | MusicCapability | NarratorCapability | RenderCapability>({
+        getEngine: () => Promise.resolve(runEngine()),
         narrator: oneNarrator(narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
         render: testRender(2),
@@ -805,7 +822,10 @@ test.skipIf(!media && process.env["CI"] == null)(
     await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-top-band-test-"));
     const temp = tempFolder.path;
     const out: string[] = [];
-    const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+    const base = Capabilities.create<
+      EngineCapability | ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
+    >({
+      getEngine: () => Promise.resolve(runEngine()),
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: testFs,
@@ -814,7 +834,8 @@ test.skipIf(!media && process.env["CI"] == null)(
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
+      Capabilities.create<EngineCapability | MusicCapability | NarratorCapability | RenderCapability>({
+        getEngine: () => Promise.resolve(runEngine()),
         narrator: oneNarrator(narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
         render: testRender(2),
@@ -850,6 +871,7 @@ test("export stops at check on an open move", async () => {
   });
   const out: string[] = [];
   const capabilities = Capabilities.create<
+    | EngineCapability
     | ClockCapability
     | EnvCapability
     | FsCapability
@@ -859,6 +881,7 @@ test("export stops at check on an open move", async () => {
     | RenderCapability
     | SpawnCapability
   >({
+    getEngine: () => Promise.resolve(runEngine()),
     clock: stillClock,
     env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
     fs: testFs,
@@ -906,6 +929,7 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
   });
   const out: string[] = [];
   const capabilities = Capabilities.create<
+    | EngineCapability
     | ClockCapability
     | EnvCapability
     | FsCapability
@@ -915,6 +939,7 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
     | RenderCapability
     | SpawnCapability
   >({
+    getEngine: () => Promise.resolve(runEngine()),
     clock: stillClock,
     env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
     fs: testFs,
@@ -958,6 +983,7 @@ test("a video path that does not end in .mp4 is an error before the narration", 
   };
   const out: string[] = [];
   const capabilities = Capabilities.create<
+    | EngineCapability
     | ClockCapability
     | EnvCapability
     | FsCapability
@@ -967,6 +993,7 @@ test("a video path that does not end in .mp4 is an error before the narration", 
     | RenderCapability
     | SpawnCapability
   >({
+    getEngine: () => Promise.resolve(runEngine()),
     clock: stillClock,
     env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
     fs: testFs,

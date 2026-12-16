@@ -11,11 +11,12 @@ const SRC = fileURLToPath(new URL("../src", import.meta.url));
 function inNode(body: string): unknown {
   const script = `
     import { createRequire } from "node:module";
-    import { loadEngine, texGlyphs } from ${JSON.stringify(`${SRC}/index.ts`)};
+    import { readFile } from "node:fs/promises";
+    import { compileEngine, engineClient, texGlyphs } from ${JSON.stringify(`${SRC}/index.ts`)};
     import { lazyTex } from ${JSON.stringify(`${SRC}/node.ts`)};
     const mathjax = () =>
       Object.keys(createRequire(${JSON.stringify(`${SRC}/`)}).cache).some((file) => file.endsWith("tex-mathjax.ts"));
-    await loadEngine();
+    const engine = await engineClient(await compileEngine((url) => readFile(url)));
     ${body}
   `;
   const run = spawnSync("node", ["--input-type=module", "-e", script], { encoding: "utf8" });
@@ -29,7 +30,7 @@ test("after lazyTex, the first formula loads MathJax, and not the code before it
     inNode(`
       lazyTex();
       const before = mathjax();
-      const parts = texGlyphs("MathTex", ["x^2", "y"], [" ", ""], 48).length;
+      const parts = texGlyphs(engine, "MathTex", ["x^2", "y"], [" ", ""], 48).length;
       console.log(JSON.stringify({ before, parts, after: mathjax() }));
     `),
   ).toEqual({ before: false, parts: 2, after: true });
@@ -40,7 +41,7 @@ test("a formula that does not parse is a aula error, with MathJax loaded by requ
     inNode(`
       lazyTex();
       try {
-        texGlyphs("MathTex", ["\\\\frac{"], [""], 48);
+        texGlyphs(engine, "MathTex", ["\\\\frac{"], [""], 48);
       } catch (error) {
         console.log(JSON.stringify({ name: error.name, message: error.message, hint: typeof error.hint }));
       }
@@ -56,7 +57,7 @@ test("with no lazyTex and no loadTex, a formula is an error with the fix", { tim
   expect(
     inNode(`
       try {
-        texGlyphs("MathTex", ["x"], [""], 48);
+        texGlyphs(engine, "MathTex", ["x"], [""], 48);
       } catch (error) {
         console.log(JSON.stringify({ message: error.message, hint: error.hint, loaded: mathjax() }));
       }

@@ -27,6 +27,7 @@ import {
   show,
   withProjectFonts,
   AulaThumbnail,
+  runEngine,
 } from "@beff/aula";
 import {
   fileAsset,
@@ -36,6 +37,7 @@ import {
   type Diagnostic,
   estimateNarration,
   narrationScript,
+  type EngineCapability,
 } from "aula-engine";
 import { texts } from "aula-video";
 import { loadEntry } from "aula-project/node";
@@ -55,6 +57,9 @@ import subfolderWritten from "./fixtures/assets/subfolder/index.ts";
 import titleLogoWritten from "./fixtures/assets/title-logo/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
+/** The engine of the tests. */
+const engine = runEngine();
+
 /** The fixture videos, each resolved as its root gives it (#1461). */
 const across = resolvedVideo(acrossWritten);
 const subfolder = resolvedVideo(subfolderWritten);
@@ -62,14 +67,17 @@ const titleLogo = resolvedVideo(titleLogoWritten);
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURES = "packages/aula-cli/test/fixtures/assets";
-const capabilities = Capabilities.create<FsCapability>({ fs: testFs });
-const disk: Host = host(capabilities, ROOT);
+const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
+  fs: testFs,
+});
+const disk: Host = host(capabilities, engine, ROOT);
 
 const sha = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 const fileSha = (file: string): string => sha(readFileSync(path.join(ROOT, file)));
 
 /** The line of the caller: a test calls it on the line of the call that it checks. */
-const here = (): number => stackFrames(new Error("here"))[1]?.line ?? 0;
+const here = (): number => stackFrames(engine, new Error("here"))[1]?.line ?? 0;
 
 /** This file, as the host of Node names it. */
 const THIS = "packages/aula-cli/test/assets.test.ts";
@@ -87,7 +95,11 @@ async function fixtureVideo(folder: string, id: string): Promise<ResolvedVideo> 
 /** The SHA-256 of each picture in the scene of chapter `index` of `project`, drawn on an estimated
  * narration. */
 function pictures(project: ResolvedVideo, index: number): string[] {
-  const narration = estimateNarration(narrationScript(project, texts(project, disk))[index] ?? [], "en");
+  const narration = estimateNarration(
+    engine,
+    narrationScript(engine, project, texts(project, disk))[index] ?? [],
+    "en",
+  );
   const drawn = renderChapter(project, index, { host: disk, narration });
   if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
   return sceneInfo(drawn.value.scene).pictures.map((p) => sha(p.bytes));

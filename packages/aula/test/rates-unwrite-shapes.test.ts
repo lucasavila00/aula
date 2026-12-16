@@ -2,9 +2,12 @@
 // TransformMatchingShapes (issue #149).
 import { expect, test } from "vitest";
 
-import { AulaThumbnail, AulaVideo, m, renderChapter, say } from "../src/index.ts";
+import { AulaThumbnail, AulaVideo, m, renderChapter, say, runEngine } from "../src/index.ts";
 import { estimateNarration, narrationScript } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 const theme: m.ThemePart = {
   picture: {
@@ -45,7 +48,7 @@ function frames(move: (s: m.Scene) => void, look: () => string) {
       chapters: [],
     }),
   );
-  const narration = estimateNarration(narrationScript(project, [])[0] ?? [], "en");
+  const narration = estimateNarration(engine, narrationScript(engine, project, [])[0] ?? [], "en");
   const drawn = renderChapter(project, 0, { narration });
   const errors = drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message);
   return { seen, after, errors };

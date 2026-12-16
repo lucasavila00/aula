@@ -6,7 +6,7 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import type { ResolvedVideo, Voice } from "@beff/aula";
-import { wrongArgument } from "aula-engine";
+import { type EngineCapability, wrongArgument } from "aula-engine";
 import { voiceArgument } from "aula-voice";
 import type {
   ClockCapability,
@@ -119,6 +119,7 @@ export function noticeOption(values: ReadonlyMap<string, number | string>): stri
 export async function run(
   capabilities: Capabilities<
     | ClockCapability
+    | EngineCapability
     | EnvCapability
     | FsCapability
     | MusicCapability

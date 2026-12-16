@@ -13,9 +13,13 @@ import {
   say,
   show,
   AulaThumbnail,
+  runEngine,
 } from "../src/index.ts";
 import { estimateNarration, narrationScript } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 const theme: m.ThemePart = {
   picture: {
@@ -69,7 +73,7 @@ test("shuffle gives the same order in each run of a chapter", () => {
   expect(checkChapter(project, 1, {}).diagnostics).toEqual([]);
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
-  const narration = estimateNarration(narrationScript(project, [read.value])[1] ?? [], "en");
+  const narration = estimateNarration(engine, narrationScript(engine, project, [read.value])[1] ?? [], "en");
   expect(renderChapter(project, 1, { narration }).diagnostics).toEqual([]);
   // Two checks, and the drawing of the render: each move runs once in a drawing.
   expect(orders.length).toBe(3);

@@ -16,11 +16,12 @@
 // still. The render task paints them (render-task.ts). So the page has one engine.
 
 import { Capabilities } from "@beff/diy";
-import { thumbnailThemeOf } from "@beff/aula";
+import { setRunEngine, thumbnailThemeOf } from "@beff/aula";
 import {
+  type EngineCapability,
+  type EngineClient,
   type Either,
   importUserModule,
-  loadEngine,
   loadTex,
   type MediaSource,
   type Diagnostic,
@@ -96,6 +97,8 @@ export interface BuildHostEnv {
   workers: NarratorWorkers;
   /** The time now, in milliseconds (`performance.now`): the build measures its requests with it. */
   now: () => number;
+  /** The engine of this worker (`getEngine` of `EngineCapability`). */
+  getEngine: () => Promise<EngineClient>;
 }
 
 /** The files that the engine reads of `files` (the clips of the `embed` items, the pictures of
@@ -126,17 +129,16 @@ function reader(files: { bytes(path: string): Promise<Uint8Array | null | undefi
   };
 }
 
-/** The engine and MathJax: what a read of the words of a chapter waits for. The engine loads the
- * G2P data and the taggers itself, on the first text of their language. */
-async function words(): Promise<void> {
-  await Promise.all([loadEngine(), loadTex()]);
-}
-
 /** The build over the page's workspace: give it each message of the page. */
 export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
+  /** The engine and MathJax: what a read of the words of a chapter waits for. The engine loads
+   * the G2P data and the taggers itself, on the first text of their language. */
+  const words = async (): Promise<EngineClient> => {
+    const [engine] = await Promise.all([env.getEngine(), loadTex()]);
+    return engine;
+  };
   // The engine and MathJax load at once: a thumbnail waits for them, and for nothing else.
-  void loadEngine();
-  void loadTex();
+  void words();
   /** The player's setting of the voice now: a `voices` message changes it, and the build loads
    * again, so each video is resolved for the voice that speaks it (#1461). */
   let voices = env.voices;
@@ -176,10 +178,11 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     const { media, read } = reader(files);
     // Fetch any prebuilt bundle in parallel with loading the engine WASM. Loading the engine
     // before returning a Left guarantees `renderDiagnostic` in `shown` always has the engine ready.
-    const [prebuilt] = await Promise.all([
+    const [prebuilt, engine] = await Promise.all([
       files.bundle(),
-      loadEngine().then(() => {
+      env.getEngine().then((made) => {
         env.post({ kind: "stage", stage: "engine" }, []);
+        return made;
       }),
     ]);
     // No files: no videos.
@@ -196,8 +199,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     }
     const includeDrafts = prebuilt.right.includeDrafts === true;
     const loaded = await loadBuiltVideos(
+      Capabilities.create<EngineCapability>({ getEngine: env.getEngine }),
       prebuilt.right,
-      workspaceHost(plainFrames, media),
+      workspaceHost(plainFrames(engine), media),
       env.modules,
       (recommended, language) => effectiveVoice(recommended, voices, language),
     );
@@ -232,7 +236,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
    * (or a load, before the first). */
   const stills = async (name: string, chapter: number): Promise<ChapterStills | null | undefined> => {
     const loaded = await (last ?? projects());
-    await words();
+    const engine = await words();
     if (loaded._tag === "Left") return null;
     const project = loaded.right.projects.find((one) => one.id === name);
     if (project == null) throw new Error(`the stills of the video ${name}, which the workspace does not have`);
@@ -245,14 +249,14 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     await project.readChapter?.(chapter + 1);
     const drawn = project.render(
       chapter + 1,
-      estimateNarration(script.right.script[chapter + 1] ?? [], project.language),
+      estimateNarration(engine, script.right.script[chapter + 1] ?? [], project.language),
     );
     if (drawn._tag === "Left") return null;
     const { scene, timeline } = drawn.right;
     const { narration, frames } = timeline;
     const moves = [...timeline.moves];
     // A paragraph past the narrated ones (no `say` item) shows the still of the last narrated one.
-    const byCue = paragraphStillFrames(narration, text, frames, moves).map((still) => still.frame);
+    const byCue = paragraphStillFrames(engine, narration, text, frames, moves).map((still) => still.frame);
     return {
       scene,
       frames: text.paragraphs.map((_, at) => byCue[Math.min(at, byCue.length - 1)] ?? 0),
@@ -265,7 +269,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
    * It reads the files that it asks for (the font files of the theme, the pictures
    * of `m.Image`). */
   const thumbnail = async (name: string, given: VideoThumbnail): Promise<Thumbnailed> => {
-    await Promise.all([loadEngine(), loadTex()]);
+    const engine = await words();
+    // The module of the thumbnail runs aula's code when it loads: that code needs the engine.
+    setRunEngine(engine);
     const module = await importUserModule(() => env.modules.load(given.file));
     if (module._tag === "Left") {
       const problem = module.left instanceof Error ? module.left.message : String(module.left);
@@ -273,7 +279,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     }
     const { media, read } = reader(filesOf(trees++));
     const video = { id: name, theme: thumbnailThemeOf(given.theme), language: given.language };
-    const drawn = await read(() => thumbnailScene(video, module.right.exports, workspaceHost(plainFrames, media)));
+    const drawn = await read(() =>
+      thumbnailScene(video, module.right.exports, workspaceHost(plainFrames(engine), media)),
+    );
     if (drawn._tag === "Left") return { scene: null, problem: drawn.left[0]?.message ?? "the thumbnail has an error" };
     return { scene: drawn.right, problem: null };
   };
@@ -283,14 +291,17 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
    * (chapter 0) has only its card frame, at 60 % of its frames, as its still. */
   const slides = async (name: string, chapter: number): Promise<DrawnSlides | null | undefined> => {
     const loaded = await (last ?? projects());
-    await words();
+    const engine = await words();
     if (loaded._tag === "Left") return null;
     const project = loaded.right.projects.find((one) => one.id === name);
     if (project == null) throw new Error(`the slides of the video ${name}, which the workspace does not have`);
     const script = await (project.readScript?.() ?? project.script());
     if (script._tag === "Left") return null;
     await project.readChapter?.(chapter);
-    const drawn = project.render(chapter, estimateNarration(script.right.script[chapter] ?? [], project.language));
+    const drawn = project.render(
+      chapter,
+      estimateNarration(engine, script.right.script[chapter] ?? [], project.language),
+    );
     if (drawn._tag === "Left") return null;
     const { scene, timeline } = drawn.right;
     const { narration, frames } = timeline;
@@ -303,23 +314,24 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     if (texts._tag === "Left") return null;
     const text = texts.right[chapter - 1];
     if (text == null) return null;
-    const byCue = paragraphStillFrames(narration, text, frames, moves).map((still) => still.frame);
+    const byCue = paragraphStillFrames(engine, narration, text, frames, moves).map((still) => still.frame);
     const headingEnd = narration.cues[0]?.endFrame ?? 0;
     return {
       scene,
       cardFrame: cardFrame(headingEnd),
       frames: text.paragraphs.map((_, at) => byCue[Math.min(at, byCue.length - 1)] ?? 0),
-      windows: text.paragraphs.map((_, at) => paragraphWindow(narration, text, at + 1, frames, moves)),
+      windows: text.paragraphs.map((_, at) => paragraphWindow(engine, narration, text, at + 1, frames, moves)),
       alts: text.paragraphs.map((paragraph) => paragraph.moves.map((move) => move.note).join(" ")),
       embeds: text.paragraphs.map((paragraph) => paragraph.embeds.length > 0),
-      texts: paragraphTexts(text).map((paragraph) => {
+      texts: paragraphTexts(engine, text).map((paragraph) => {
         const made = project.slideText?.(paragraph);
         return made == null ? null : new Uint8Array(made);
       }),
     };
   };
   const built = localVideos(
-    Capabilities.create<MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
+    Capabilities.create<EngineCapability | MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
+      getEngine: env.getEngine,
       music: env.music,
       now: env.now,
       voice: portNarrator(env.narrator, env.workers),
@@ -329,6 +341,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
 
   /** The chapters that the page has of the current watch. */
   let sent: (BuiltChapter | undefined | null)[] = [];
+  /** The states that go to the page, in their order: each waits for the engine, which writes the
+   * text of its errors. */
+  let posting = Promise.resolve();
   const post = (watch: number, { chapters, ...state }: BuildState): void => {
     const changed: [number, ChapterMessage | undefined | null][] = [];
     const transfer: Transferable[] = [];
@@ -357,14 +372,14 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     sent = chapters;
     // `state` is already without `chapters` (destructured above). Omit `warnings` too: the page
     // does not show them; `aula check` and `aula preview` print them.
-    const texts = {
+    const texts = (engine: EngineClient) => ({
       building: state.building,
       place: state.place,
       video: state.video,
       timeline: state.timeline,
       duration: state.duration,
       soundStarts: state.soundStarts,
-      errors: shown(state.errors),
+      errors: shown(engine, state.errors),
       stems: state.stems,
       voice: state.voice,
       speed: state.speed,
@@ -372,20 +387,21 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       speeches: state.speeches,
       paragraphs: state.paragraphs,
       pace: state.pace,
-    };
-    env.post({ kind: "state", watch, state: texts, count: chapters.length, chapters: changed }, transfer);
+    });
+    posting = posting.then(env.getEngine).then((engine) => {
+      env.post({ kind: "state", watch, state: texts(engine), count: chapters.length, chapters: changed }, transfer);
+    });
   };
 
   return (message) => {
     switch (message.kind) {
       case "list":
         // The list reads the first paragraph of each video (`siteListing`): its words.
-        void words()
-          .then(() => built.build.list())
-          .then((videos) => {
-            const listed = videos._tag === "Left" ? { _tag: "Left" as const, left: shown(videos.left) } : videos;
-            env.post({ kind: "listed", id: message.id, videos: listed }, []);
-          });
+        void words().then(async (engine) => {
+          const videos = await built.build.list();
+          const listed = videos._tag === "Left" ? { _tag: "Left" as const, left: shown(engine, videos.left) } : videos;
+          env.post({ kind: "listed", id: message.id, videos: listed }, []);
+        });
         return;
       case "watch":
         sent = [];

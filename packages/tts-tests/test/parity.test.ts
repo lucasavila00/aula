@@ -11,6 +11,10 @@ import { expect, test } from "vitest";
 import { difference, integers, randomWeights, sha256 } from "../src/fixtures.ts";
 import { load, options } from "../src/narrator.ts";
 import { durations, encoderAndLogits, musl, weightsFrom } from "../src/reference.ts";
+import { runEngine } from "@beff/aula";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 /** How far the optimized build may be from the parity build (audio against audio, the same durations). */
 const TOLERANCE = { snr: 100, maxAbs: 1e-5 };
@@ -27,9 +31,9 @@ test(
   "the optimized build has the parity build's durations, and its audio within the tolerance",
   { timeout: 60_000 },
   () => {
-    const optimized = load(new Uint8Array(weights()));
+    const optimized = load(engine, new Uint8Array(weights()));
     optimized.setParity(false);
-    const parity = load(new Uint8Array(weights()));
+    const parity = load(engine, new Uint8Array(weights()));
     parity.setParity(true);
     for (const input of inputs()) {
       const o = options({});
@@ -47,7 +51,7 @@ test(
 test("the parity build's encoder, logits and durations are ONNX Runtime's bytes (reference copy)", () => {
   const file = weights();
   const reference = weightsFrom(file);
-  const narrator = load(new Uint8Array(file));
+  const narrator = load(engine, new Uint8Array(file));
   narrator.setParity(true);
   for (const input of inputs()) {
     const expected = encoderAndLogits(reference, musl, input.ids, 0, () => {});
@@ -64,7 +68,7 @@ test("the model always gets speed 1: the durations are the graph's durations at 
   // About 8 frames a token, so that another speed changes some durations.
   const file = randomWeights({ durationBias: Math.log1p(8) });
   const reference = weightsFrom(file);
-  const narrator = load(new Uint8Array(file));
+  const narrator = load(engine, new Uint8Array(file));
   narrator.setParity(true);
   const ids = Array.from({ length: 40 }, (_, i) => 1 + i);
   const { logits } = encoderAndLogits(reference, musl, ids, 0, () => {});

@@ -6,6 +6,9 @@ import { Worker } from "node:worker_threads";
 import { Capabilities } from "@beff/diy";
 import type { Pool, PoolCapability } from "aula-project";
 import { onTestFinished } from "vitest";
+import { type EngineCapability, type EngineModulesCapability, compileEngine } from "aula-engine";
+import { runEngine } from "@beff/aula";
+import { readFile } from "node:fs/promises";
 
 import type {
   FreeMemoryCapability,
@@ -21,7 +24,16 @@ import { createRender } from "../../src/render.ts";
 /** A pool of `size` workers that closes at the end of the test. The lines of the workers' output
  * go to `err`. */
 export function testPool(size: number, err: (line: string) => void): Pool {
-  const capabilities = Capabilities.create<FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability>({
+  const capabilities = Capabilities.create<
+    | EngineModulesCapability
+    | EngineCapability
+    | FreeMemoryCapability
+    | LogCapability
+    | ThreadCapability
+    | TimerCapability
+  >({
+    getEngineModules: () => compileEngine((url) => readFile(url)),
+    getEngine: () => Promise.resolve(runEngine()),
     log: { ...silentLog, err },
     thread: (entry, options) => new Worker(entry, options),
     freeMemory: () => Number.POSITIVE_INFINITY,

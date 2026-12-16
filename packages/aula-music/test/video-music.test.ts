@@ -1,15 +1,16 @@
-import { AulaThumbnail, AulaVideo, m, say } from "@beff/aula";
+import { AulaThumbnail, AulaVideo, m, say, runEngine } from "@beff/aula";
 import type { Rule, SayTimelineItem, VideoFacts } from "@beff/aula";
-import { type Host, loadEngine } from "aula-engine";
+import { type Host } from "aula-engine";
 import { bedName, pickBed } from "../src/music.ts";
 import { beforeAll, expect, test } from "vitest";
 
 import { seriesChecks } from "../src/video-music.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
-beforeAll(async () => {
-  await loadEngine();
-});
+/** The engine of the tests. */
+const engine = runEngine();
+
+beforeAll(async () => {});
 
 /** A host that puts each project at line 1 of `index.ts`. */
 const host: Host = {
@@ -49,6 +50,7 @@ test("the series hook of each rule runs one time with the facts of every video",
   const seen: VideoFacts[][] = [];
   const rule = keeping(seen);
   const found = seriesChecks(
+    engine,
     [video("a", say`a`, { seed: "video-22" }, rule), video("b", say`b`, false, rule), video("c", say`c`, false)],
     host,
   );
@@ -57,7 +59,7 @@ test("the series hook of each rule runs one time with the facts of every video",
       {
         id: "a",
         place: { file: "index.ts", line: 1, col: 1 },
-        music: { seed: "video-22", bed: bedName("major-125", pickBed("major-125", "video-22")) },
+        music: { seed: "video-22", bed: bedName("major-125", pickBed(engine, "major-125", "video-22")) },
       },
       { id: "b", place: { file: "index.ts", line: 1, col: 1 }, music: undefined },
       { id: "c", place: { file: "index.ts", line: 1, col: 1 }, music: undefined },
@@ -67,5 +69,7 @@ test("the series hook of each rule runs one time with the facts of every video",
 });
 
 test("videos with no rule give no finding", () => {
-  expect(seriesChecks([video("a", say`a`, { seed: "same" }), video("b", say`b`, { seed: "same" })], host)).toEqual([]);
+  expect(
+    seriesChecks(engine, [video("a", say`a`, { seed: "same" }), video("b", say`b`, { seed: "same" })], host),
+  ).toEqual([]);
 });

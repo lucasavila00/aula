@@ -1,4 +1,4 @@
-// aula-engine: the TypeScript side of the engine component: `loadEngine`, the run of a chapter on the
+// aula-engine: the TypeScript side of the engine component: `engineClient`, the run of a chapter on the
 // engine (stack frames, the host, diagnostics), the sampler, the assets, the errors, the text rules
 // of the engine, the lexicon and the voice ids. `@beff/aula` builds the authoring API on it.
 export {
@@ -105,25 +105,27 @@ export { hasPending, register, takePending } from "./host.ts";
 export { READING_FORM, badReadings, lexiconEntries, rawReading, readingProblem } from "./lexicon.ts";
 export type { Lexicon, ProviderPhonemes, Reading } from "./lexicon.ts";
 export { Lazy } from "./lazy.ts";
+export type { LazyScope } from "./lazy.ts";
 export {
-  compileEngineModules,
-  engine,
-  engineMemoryBytes,
-  engineModules,
+  compileEngine,
+  engineClient,
   G2P_FILES,
   initG2p,
   initTagger,
   initText,
-  isComponentError,
-  loadEngine,
-  music,
-  tts,
-  useEngineModules,
   readG2pFile,
   useG2pFiles,
   useTaggerFiles,
 } from "./load.ts";
-export type { TaggerFiles, TaggerLanguage } from "./load.ts";
+export type {
+  EngineCapability,
+  EngineClient,
+  EngineFile,
+  EngineModules,
+  EngineModulesCapability,
+  TaggerFiles,
+  TaggerLanguage,
+} from "./load.ts";
 export type { CuePhonemes, TokenBatch } from "./generated/interfaces/aula-engine-tts.js";
 export { faviconHref, faviconLink, inlineMark } from "./mark.ts";
 export { NARRATORS } from "./narrators.ts";
@@ -131,7 +133,7 @@ export type { Narrator } from "./narrators.ts";
 export { PAGE_STYLE, PAGE_STYLE_MEDIA, PAGE_TOKENS } from "./page-tokens.ts";
 export {
   FPS,
-  NODE,
+  nodeHost,
   TITLE,
   chapterNames,
   definedAt,

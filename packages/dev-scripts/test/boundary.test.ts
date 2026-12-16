@@ -6,6 +6,8 @@
 //   where it lands. Tooling may import any package, and no other package imports tooling;
 // - only tooling reaches into another package by a relative path: the others import its entry;
 // - an import of a package names an entry of its `exports` (`.`, `./node`, `./vitest`): no other subpath;
+// - no source of a package other than `@beff/aula` imports `engine`, `tts` or `music` from
+//   aula-engine: the entry gives the engine (`getEngine`);
 // - no hand-written TypeScript type or interface mirrors a WIT type: the engine-facing types
 //   come only from the jco output of crates/aula-engine/wit/engine.wit. A type that names a class
 //   of its file is a wrapper, not a mirror;
@@ -213,6 +215,34 @@ test("only tooling reaches into another package by a relative path", () => {
     ({ from, to, where }) => LAYERS[from] !== "tooling" && to !== OUTSIDE && (specOf(where)?.startsWith(".") ?? false),
   );
   expect(bad.map(({ where }) => where)).toEqual([]);
+});
+
+/** The names that the import lines of `text` take from the module `module`. */
+function namesFrom(text: string, module: string): string[] {
+  const lines = text.matchAll(/^\s*(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["']([^"']+)["']/gm);
+  return [...lines]
+    .filter((m) => m[2] === module)
+    .flatMap((m) => (m[1] ?? "").split(","))
+    .map(
+      (name) =>
+        name
+          .replace(/^\s*type\s+/, "")
+          .split(/\s+as\s+/)[0]
+          ?.trim() ?? "",
+    )
+    .filter((name) => name !== "");
+}
+
+test("only the authoring API of @beff/aula holds the engine of a run: no other source imports engine, tts or music", () => {
+  // Each other package gets the engine from its entry, as an argument or `getEngine`.
+  const held = new Set(["engine", "tts", "music"]);
+  const bad = FOLDERS.filter((folder) => folder.startsWith("packages/") && folder !== "packages/aula")
+    .flatMap(sources)
+    .filter((file) => file.includes(`${path.sep}src${path.sep}`))
+    .filter((file) => namesFrom(readFileSync(path.join(ROOT, file), "utf8"), "aula-engine").some((n) => held.has(n)));
+  expect(bad).toEqual([]);
+  // A guard against a check that reads nothing.
+  expect(namesFrom('import { type A, engine as e } from "aula-engine";', "aula-engine")).toEqual(["A", "engine"]);
 });
 
 /** The `exports` keys of the package.json of a package. */

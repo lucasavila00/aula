@@ -12,6 +12,8 @@ import { expect, test } from "vitest";
 
 import type { LogCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
+import { type EngineCapability } from "aula-engine";
+import { runEngine } from "@beff/aula";
 import { silentLog, testFs } from "./fixtures/capabilities.ts";
 import { createAulaVoice } from "../src/aula-voice.ts";
 
@@ -21,7 +23,8 @@ const SENTENCE = "A bank lends the deposits of savers to borrowers, plus interes
 const WORDS = SENTENCE.split(" ");
 const TEXT = { plain: WORDS, sentences: [0], sentencePause: 1 };
 
-const capabilities = Capabilities.create<FsCapability | LogCapability>({
+const capabilities = Capabilities.create<EngineCapability | FsCapability | LogCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
   fs: testFs,
   log: silentLog,
 });

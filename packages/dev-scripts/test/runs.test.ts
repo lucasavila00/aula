@@ -3,9 +3,8 @@
 // of a run that ended is an error, not a picture of freed memory.
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, show } from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, runEngine, say, show } from "@beff/aula";
 import type { SayTimelineItem } from "@beff/aula";
-import { engineMemoryBytes } from "aula-engine";
 
 import { caseNamed, draw, host } from "../stress-cases.ts";
 import { resolvedVideo } from "./test-inputs.ts";
@@ -18,7 +17,7 @@ test("the engine memory after 20 chapters is that after 2", { timeout: 120_000 }
     c.build(20, 0),
     0,
     () => 0,
-    () => memory.push(engineMemoryBytes()),
+    () => memory.push(runEngine().memoryBytes()),
   );
   expect(drawn.error).toBeUndefined();
   expect(memory).toHaveLength(20);

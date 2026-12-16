@@ -23,9 +23,13 @@ import {
   timingOf,
   aulaVoiceModel,
 } from "aula-voice";
-import { words as wordsOf } from "aula-engine";
+import { words as wordsOf, type EngineCapability } from "aula-engine";
 import { aulaVoice, type FsCapability } from "aula-voice/node";
+import { runEngine } from "@beff/aula";
 import { ASSETS, TEST_DOWNLOAD } from "../assets.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 /** Texts as the script has them: a title, a heading, and paragraphs with
  * clauses, numbers, a question and a long sentence. The last one is longer than one model call
@@ -40,7 +44,8 @@ const TEXTS: string[] = [
   "A bank keeps only a part of its deposits as cash. It lends the rest to borrowers, and those loans become deposits at other banks. Those banks lend again, so the money supply grows. In 2023, a deposit insurance fund covered $250,000 per depositor, per bank. A run starts when many savers ask for their money at the same time.",
 ];
 
-const capabilities = Capabilities.create<FsCapability>({
+const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 /** The download and the files of the model, as the CLI gives them. */
@@ -57,15 +62,15 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
   const cli = aulaVoice(capabilities, options, "en");
   // The CLI's narrator makes the weight file from the kept raw files; the browser's call reads it.
   await cli.time(["Warm", "up."], { plain: ["Warm", "up."], sentences: [0], sentencePause: 1 });
-  const model = await aulaVoiceModel(new Uint8Array(readFileSync(weights)));
+  const model = aulaVoiceModel(engine, new Uint8Array(readFileSync(weights)));
   const clocks = [];
   for (const text of TEXTS) {
-    const words = wordsOf(text);
+    const words = wordsOf(engine, text);
     // Each text is paced as one sentence: the pace is the same in the CLI and in the browser.
     const cue = { plain: words, sentences: [0], sentencePause: 1 };
     const a = await cli.time(words, cue);
     // `time` is `speak` without the samples, in the CLI and in the browser.
-    const spoken = speakCue(model, "en", words, cue);
+    const spoken = speakCue(engine, model, "en", words, cue);
     if (spoken._tag === "Left") throw new Error("no speech");
     expect({ text, clock: timingOf(spoken.right) }).toEqual({ text, clock: a });
     // Each word starts inside the speech (a sample), and the words are in order.
@@ -101,13 +106,14 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
   ]) {
     const localCli = aulaVoice(capabilities, options, language);
     await localCli.time(warm, { plain: warm, sentences: [0], sentencePause: 1 });
-    const localModel = await aulaVoiceModel(
+    const localModel = aulaVoiceModel(
+      engine,
       new Uint8Array(readFileSync(path.join(ASSETS, weightFile.sha256, weightFile.path))),
     );
-    const words = wordsOf(text);
+    const words = wordsOf(engine, text);
     const cue = { plain: words, sentences: [0], sentencePause: 1 };
     const a = await localCli.time(words, cue);
-    const spoken = speakCue(localModel, language, words, cue);
+    const spoken = speakCue(engine, localModel, language, words, cue);
     if (spoken._tag === "Left") throw new Error("no speech");
     expect({ text, clock: timingOf(spoken.right) }).toEqual({ text, clock: a });
     let last = 0;

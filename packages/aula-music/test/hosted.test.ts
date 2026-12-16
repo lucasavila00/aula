@@ -1,18 +1,18 @@
 // The hosted files of a site of `aula site --copy-assets` (#1560): the aula voice and the voices of
 // `bundle.voices`, and only the stems of the beds of the videos. A voice that a video recommends or
 // uses and that the site does not bundle is an error.
-import { loadEngine } from "aula-engine";
 import { beforeAll, expect, test } from "vitest";
 
 import { assetPath, TAGGER_FILES, voiceFiles, VOICES } from "aula-voice";
-import { type Track, voices } from "@beff/aula";
+import { type Track, voices, runEngine } from "@beff/aula";
 
 import { pickBed } from "../src/music.ts";
 import { projectFiles, siteVoices } from "../src/hosted.ts";
 
-beforeAll(async () => {
-  await loadEngine();
-});
+/** The engine of the tests. */
+const engine = runEngine();
+
+beforeAll(async () => {});
 
 const video = (
   id: string,
@@ -32,6 +32,7 @@ const paths = (files: readonly { path: string }[]): string[] => files.map((file)
 
 test("the aula voice, the voices of bundle.voices and the stems of the beds of the videos, and no other", () => {
   const files = projectFiles(
+    engine,
     [
       video("a", "phonon/hugh", "a", "major-125"),
       video("b", "aula/aula", null, "major-125"),
@@ -42,8 +43,8 @@ test("the aula voice, the voices of bundle.voices and the stems of the beds of t
   const expected = [
     ...paths(voiceFiles("aula/aula", "en")),
     ...paths(VOICES["phonon/hugh"].files),
-    ...pickBed("major-125", "a").map(assetPath),
-    ...pickBed("minor-94", "c").map(assetPath),
+    ...pickBed(engine, "major-125", "a").map(assetPath),
+    ...pickBed(engine, "minor-94", "c").map(assetPath),
   ];
   expect(paths(files)).toEqual([...new Set(expected)].toSorted());
 });
@@ -51,16 +52,20 @@ test("the aula voice, the voices of bundle.voices and the stems of the beds of t
 test('"all" bundles every voice', () => {
   expect(siteVoices("all")).toEqual(voices);
   expect(siteVoices([])).toEqual(["aula/aula"]);
-  const files = paths(projectFiles([video("a", "phonon/hugh", null, "major-125")], "all"));
+  const files = paths(projectFiles(engine, [video("a", "phonon/hugh", null, "major-125")], "all"));
   for (const file of VOICES["phonon/maeve"].files) expect(files).toContain(file.path);
 });
 
 test("a voice that a video recommends or uses and that the site does not bundle is an error", () => {
-  expect(() => projectFiles([video("intro", "phonon/hugh", null, "major-125")], [])).toThrow(
+  expect(() => projectFiles(engine, [video("intro", "phonon/hugh", null, "major-125")], [])).toThrow(
     'video "intro" recommends "phonon/hugh", but --copy-assets bundles only the voices in bundle.voices of aula.json, and "phonon/hugh" is not there',
   );
   expect(() =>
-    projectFiles([{ ...video("intro", "aula/aula", null, "major-125"), voice: "phonon/maeve" }], ["phonon/hugh"]),
+    projectFiles(
+      engine,
+      [{ ...video("intro", "aula/aula", null, "major-125"), voice: "phonon/maeve" }],
+      ["phonon/hugh"],
+    ),
   ).toThrow(
     'video "intro" uses "phonon/maeve", but --copy-assets bundles only the voices in bundle.voices of aula.json, and "phonon/maeve" is not there',
   );
@@ -70,13 +75,13 @@ test("a pt-BR or an es video adds the files of the tagger of its language only, 
   const taggerPaths = (language: "pt-BR" | "es") => paths(Object.values(TAGGER_FILES[language]));
   for (const language of ["pt-BR", "es"] as const) {
     const project = { ...video("p", "aula/aula", null, "major-125"), language } as const;
-    expect(paths(projectFiles([project], []))).toEqual(
+    expect(paths(projectFiles(engine, [project], []))).toEqual(
       [...new Set([...paths(voiceFiles("aula/aula", language)), ...taggerPaths(language)])].toSorted(),
     );
   }
   // A pt-BR video has no file of the Spanish tagger.
-  const pt = paths(projectFiles([{ ...video("p", "aula/aula", null, "major-125"), language: "pt-BR" }], []));
+  const pt = paths(projectFiles(engine, [{ ...video("p", "aula/aula", null, "major-125"), language: "pt-BR" }], []));
   expect(pt.filter((file) => taggerPaths("es").includes(file))).toEqual([]);
-  const en = paths(projectFiles([video("e", "aula/aula", null, "major-125")], []));
+  const en = paths(projectFiles(engine, [video("e", "aula/aula", null, "major-125")], []));
   expect(en.filter((file) => [...taggerPaths("pt-BR"), ...taggerPaths("es")].includes(file))).toEqual([]);
 });

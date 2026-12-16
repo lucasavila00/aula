@@ -1,9 +1,10 @@
-// The engine component, loaded on its first use. An import of @beff/aula does no async work: a
-// module that imports it (a worker, a test, a project) is ready at once. `loadEngine()` compiles
-// the core wasm files of the component and instantiates it with the host (host.ts) one time;
-// each caller gets the same promise. The engine's functions are synchronous, so the operation
-// that runs project code awaits `loadEngine()` first (`loadVideo`, `loadVideos`), and so does
-// an entry file that calls the engine directly.
+// The engine component. An import of @beff/aula does no async work: a module that imports it (a
+// worker, a test, a project) is ready at once. The entry compiles the core wasm files of the
+// component (`compileEngine`, from the files that it reads), or gets them from its parent thread,
+// and makes the client (`engineClient`) on its first use: `getEngine` of `EngineCapability`. The
+// engine's functions are synchronous, so an operation awaits `getEngine()` before it calls them.
+
+import type { Capability } from "@beff/diy";
 
 import { instantiate } from "./generated/aula.js";
 import type * as EngineExports from "./generated/interfaces/aula-engine-engine.js";
@@ -70,86 +71,53 @@ const G2PDATA: Readonly<Record<string, URL>> = {
   "spacy_es.bin": new URL("./generated/spacy_es.bin", import.meta.url),
 };
 
-/** The engine before `loadEngine()`: each use fails with the fix. */
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- each property of the proxy throws
-const unloaded = new Proxy({} as Engine, {
-  get: (_, name): never =>
-    fault(
-      `the aula engine is not loaded (engine.${String(name)})`,
-      'in a Vitest test, add "@beff/aula/vitest" to setupFiles',
-    ),
-});
-
-/** The engine's functions: `unloaded` until `loadEngine()` is done. A live binding: the modules
- * that import it see the loaded engine. */
-export let engine: Engine = unloaded;
-/** The narrator's inference engine (crates/aula-voice-tts): `unloaded` until `loadEngine()` is done. */
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same proxy: each use throws
-export let tts: Tts = unloaded as unknown as Tts;
-/** The music bed (crates/aula-stage/src/music.rs): `unloaded` until `loadEngine()` is done. */
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same proxy: each use throws
-export let music: Music = unloaded as unknown as Music;
-let root: Root | undefined | null;
-/** The memories of the core instances of the engine component: `engineMemoryBytes()` sums them. */
-const memories = new Set<CoreMemory>();
-let loading: Promise<void> | undefined | null;
-/** The compiled core modules that `loadEngine` uses: given by `useEngineModules`, or compiled by
- * the load. */
-const modules = new Map<string, CoreModule>();
-let data: Promise<void> | undefined | null;
-
-/** The compiled core module at `url`: a file in Node, else a download. */
-async function compile(url: URL): Promise<CoreModule> {
-  if (url.protocol === "file:") {
-    const { readFile } = await import("node:fs/promises");
-    return WebAssembly.compile(await readFile(url));
-  }
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url.href}: HTTP ${String(response.status)}`);
-  return response.headers.get("Content-Type") === "application/wasm"
-    ? WebAssembly.compileStreaming(response)
-    : WebAssembly.compile(await response.arrayBuffer());
+/** The engine component: its functions (`engine`), the narrator's inference engine (`tts`,
+ * crates/aula-voice-tts) and the music bed (`music`, crates/aula-stage/src/music.rs). Each
+ * client is a new instance: two clients share no state. */
+export interface EngineClient {
+  readonly engine: Engine;
+  readonly tts: Tts;
+  readonly music: Music;
+  /** True when `value` is the error of a WIT `result` of this engine (jco's ComponentError). */
+  isComponentError(value: unknown): value is Error & { readonly payload: unknown };
+  /** The bytes of the wasm memories of this engine now, all core instances together. A wasm
+   * memory does not get smaller, so after a call this is the peak of that call and of the calls
+   * before it. For aula's own stress bench. */
+  memoryBytes(): number;
 }
 
-/** The compiled core modules of the engine, by file name, after `loadEngine()`: a worker thread
- * of the pool gets them (a `WebAssembly.Module` can be posted to a thread), so it does not
- * compile them again. Undefined before the load. */
-export function engineModules(): Readonly<Record<string, unknown>> | undefined | null {
-  return loading == null || modules.size < Object.keys(CORE).length ? undefined : Object.fromEntries(modules);
+/** The engine as a capability: each entry makes it one time, on the first call. */
+export type EngineCapability = Capability<"getEngine", () => Promise<EngineClient>>;
+
+/** The compiled core modules of the engine, by file name. A `WebAssembly.Module` can be posted to
+ * a thread: a worker gets them from its parent, and does not compile them again. */
+export type EngineModules = Readonly<Record<string, unknown>>;
+
+/** The compiled core modules of the engine as a capability: the main thread and the page make
+ * them one time, on the first call, for their workers. */
+export type EngineModulesCapability = Capability<"getEngineModules", () => Promise<EngineModules>>;
+
+/** Reads a file of this package: its bytes in Node, or the response of its download on the page.
+ * The entry gives it. */
+export type EngineFile = (url: URL) => Promise<Uint8Array<ArrayBuffer> | Response>;
+
+/** The compiled core module of the file at `url`. */
+async function compile(file: EngineFile, url: URL): Promise<CoreModule> {
+  const read = await file(url);
+  if (read instanceof Uint8Array) return WebAssembly.compile(read);
+  if (!read.ok) throw new Error(`${url.href}: HTTP ${String(read.status)}`);
+  return read.headers.get("Content-Type") === "application/wasm"
+    ? WebAssembly.compileStreaming(read)
+    : WebAssembly.compile(await read.arrayBuffer());
 }
 
-/** Gives the compiled core modules of `engineModules()` (of another thread) to the next
- * `loadEngine()`. A value that is not a compiled module is not used. */
-export function useEngineModules(given: Readonly<Record<string, unknown>>): void {
-  for (const [name, module] of Object.entries(given)) {
-    if (module instanceof WebAssembly.Module && Object.hasOwn(CORE, name)) modules.set(name, module);
-  }
-}
-
-let compiling: Promise<Readonly<Record<string, unknown>>> | undefined | null;
-
-/** Compiles every core module. */
-async function compileCoreModules(): Promise<Readonly<Record<string, unknown>>> {
+/** Compiles each core module of the engine from the files that `file` reads. */
+export async function compileEngine(file: EngineFile): Promise<EngineModules> {
   const names = Object.keys(CORE);
-  const compiled = await Promise.all(names.map(async (name) => coreModule(name)));
+  const compiled = await Promise.all(
+    names.map(async (name) => compile(file, CORE[name] ?? fault(`the engine component has no core file ${name}`))),
+  );
   return Object.fromEntries(names.map((name, i) => [name, compiled[i]]));
-}
-
-/** Compiles the core modules of the engine with no load (one time), and gives them as
- * `engineModules()` does: the page of the player compiles them for its pool workers, and does not
- * load the engine itself. */
-export function compileEngineModules(): Promise<Readonly<Record<string, unknown>>> {
-  compiling ??= compileCoreModules();
-  return compiling;
-}
-
-/** The compiled core module `name`: the given one, else compiled now. */
-async function coreModule(name: string): Promise<CoreModule> {
-  const given = modules.get(name);
-  if (given != null) return given;
-  const compiled = await compile(CORE[name] ?? fault(`the engine component has no core file ${name}`));
-  modules.set(name, compiled);
-  return compiled;
 }
 
 /** Where there is no JSPI, `WebAssembly.promising` is a function that gives its argument back until
@@ -165,14 +133,27 @@ function jspiShim(): Disposable | undefined | null {
   };
 }
 
-/** Instantiates the engine and keeps its root and parts. */
-async function instantiateEngine(): Promise<void> {
+/** A new instance of the engine from its compiled core modules (`compileEngine`, or the modules
+ * that a parent thread posted). It keeps no state outside the client.
+ *
+ * jco's glue tests each export of the engine with `WebAssembly.promising` and drops the result
+ * (`try { WebAssembly.promising(f) } catch {}`). Where there is no JSPI (Firefox,
+ * Safari) each of these 185 tests throws, and a throw in the very long init function of the glue
+ * costs about 25 ms: 5 s for the load. So while the glue runs, a missing `promising` is a
+ * function that gives its argument back: the glue does the same, and the load takes about 0.1 s. */
+export async function engineClient(modules: EngineModules): Promise<EngineClient> {
+  const memories = new Set<CoreMemory>();
+  const coreModule = (name: string): CoreModule => {
+    const module = modules[name];
+    if (!(module instanceof WebAssembly.Module)) fault(`the engine has no compiled core module ${name}`);
+    return module;
+  };
   using shim = jspiShim();
   // jco's `instantiate` gives the root, or a promise of it when the core modules come from
   // a promise, as here.
-  const loaded = await Promise.resolve(
+  const root: Root = await Promise.resolve(
     instantiate(
-      (path) => coreModule(path),
+      async (path) => coreModule(path),
       { "aula:engine/host": host, "aula:engine/types": {} },
       async (module: CoreModule, imports?: Record<string, unknown> | null | undefined) => {
         const instance = await WebAssembly.instantiate(module, imports);
@@ -183,32 +164,18 @@ async function instantiateEngine(): Promise<void> {
       },
     ),
   );
-  root = loaded;
-  engine = loaded.engine;
-  tts = loaded.tts;
-  music = loaded.music;
-}
-
-/** Loads the engine: on the first call only; every call gives the same promise.
- *
- * jco's glue tests each export of the engine with `WebAssembly.promising` and drops the result
- * (`try { WebAssembly.promising(f) } catch {}`). Where there is no JSPI (Firefox,
- * Safari) each of these 185 tests throws, and a throw in the very long init function of the glue
- * costs about 25 ms: 5 s for the load. So while the glue runs, a missing `promising` is a
- * function that gives its argument back: the glue does the same, and the load takes about 0.1 s. */
-export function loadEngine(): Promise<void> {
-  loading ??= instantiateEngine();
-  return loading;
-}
-
-/** The bytes of the wasm memories of the engine component now, all core instances together. A
- * wasm memory does not get smaller, so after a call this is the peak of that call and of the
- * calls before it. 0 before `loadEngine()`. For aula's own stress bench: it is not a part of
- * `@beff/aula`. */
-export function engineMemoryBytes(): number {
-  let sum = 0;
-  for (const memory of memories) sum += memory.buffer.byteLength;
-  return sum;
+  return {
+    engine: root.engine,
+    tts: root.tts,
+    music: root.music,
+    // oxlint-disable-next-line no-underscore-dangle -- the name that jco gives it
+    isComponentError: (value) => root._util.isComponentError(value),
+    memoryBytes: () => {
+      let sum = 0;
+      for (const memory of memories) sum += memory.buffer.byteLength;
+      return sum;
+    },
+  };
 }
 
 /** The bytes at `url`: a file in Node, else a download. */
@@ -241,26 +208,16 @@ export function useG2pFiles(source: (name: string) => Promise<Uint8Array>): void
   g2pSource = source;
 }
 
-/** Gives the G2P data files to the engine. */
-async function loadG2pIntoEngine(): Promise<void> {
+/** Gives the G2P data files to `client`. */
+async function loadG2pIntoEngine(client: EngineClient): Promise<void> {
   const [gold, silver, spacy, tagger, symbols] = await Promise.all(G2P_ORDER.map((name) => g2pSource(name)));
-  await loadEngine();
-  engine.loadG2pData(
+  client.engine.loadG2pData(
     gold ?? fault("no G2P file gb_gold.bin"),
     silver ?? fault("no G2P file gb_silver.bin"),
     spacy ?? fault("no G2P file spacy_en.bin"),
     tagger ?? fault("no G2P file tagger.bin"),
     symbols ?? fault("no G2P file symbols.bin"),
   );
-}
-
-/** Downloads the G2P's data and gives it to the engine, on the first call only: every call
- * gives the same promise. Call it after `loadEngine()` where words are read (the narrator,
- * the checks): the data is not compiled into the engine any more, so the engine's G2P
- * functions fail without it. */
-export function initG2p(): Promise<void> {
-  data ??= loadG2pIntoEngine();
-  return data;
 }
 
 /** A narration language whose tagger is a file of the asset host: spaCy's `pt_core_news_sm` for
@@ -283,8 +240,8 @@ export function useTaggerFiles(source: (language: TaggerLanguage) => Promise<Tag
 }
 
 /** Gives the tagger of `language` (its asset-host files, and its tokenizer table and the symbol
- * table of the G2P data) to the engine. */
-async function loadTagger(language: TaggerLanguage, spacy: string): Promise<void> {
+ * table of the G2P data) to `client`. */
+async function loadTagger(client: EngineClient, language: TaggerLanguage, spacy: string): Promise<void> {
   const source =
     taggerSource ?? fault(`no source of the files of the ${language} tagger`, "the host calls useTaggerFiles() first");
   const [{ weights, labels }, spacyBytes, symbols] = await Promise.all([
@@ -292,36 +249,62 @@ async function loadTagger(language: TaggerLanguage, spacy: string): Promise<void
     g2pSource(spacy),
     g2pSource("symbols.bin"),
   ]);
-  await loadEngine();
-  engine.loadTagger(language, spacyBytes, weights, labels, symbols);
+  client.engine.loadTagger(language, spacyBytes, weights, labels, symbols);
 }
 
-/** The data that the engine reads the text of each language with, loaded on demand: `text` for
- * its text rules (the lexicon, the limits, the phonemes) and `tags` for the line breaks of its
- * captions. English's are both the G2P data (misaki, with its tagger); pt-BR and es read their
- * text with eSpeak NG, in the engine, and tag it with their tagger. */
-const LANGUAGES: Readonly<Record<NarrationLanguage, { text: () => Promise<void>; tags: () => Promise<void> }>> = {
-  en: { text: () => initG2p(), tags: () => initG2p() },
-  "pt-BR": { text: () => Promise.resolve(), tags: () => loadTagger("pt-BR", "spacy_pt.bin") },
-  es: { text: () => Promise.resolve(), tags: () => loadTagger("es", "spacy_es.bin") },
-};
-
-/** The lazies of this module's one engine: it lives as long as the process or the worker, so its
- * scope is never closed, and what it makes (the data in the engine) has nothing to close. */
+/** The lazies of the data of the engines: they live as long as the process or the worker, so
+ * the scope is never closed, and what it makes (the data in an engine) has nothing to close. */
 const lazies = Lazy.scope();
 
-/** Gives the engine what it reads the text of `language` with, on the first call for the
+/** The data that an engine reads the text of each language with, loaded on demand: `g2p` for
+ * the G2P data, `text` for its text rules (the lexicon, the limits, the phonemes) and `tags` for
+ * the line breaks of its captions. English's are both the G2P data (misaki, with its tagger);
+ * pt-BR and es read their text with eSpeak NG, in the engine, and tag it with their tagger. */
+interface EngineData {
+  readonly g2p: () => Promise<void>;
+  readonly text: (language: NarrationLanguage) => Promise<void>;
+  readonly tags: (language: NarrationLanguage) => Promise<void>;
+}
+
+/** The data of each engine: an engine is a new instance, with no data. */
+const engineData = new WeakMap<EngineClient, EngineData>();
+
+/** The data of `client`. */
+function dataOf(client: EngineClient): EngineData {
+  const known = engineData.get(client);
+  if (known != null) return known;
+  const g2p = lazies.async(() => loadG2pIntoEngine(client));
+  const languages: Readonly<Record<NarrationLanguage, { text: () => Promise<void>; tags: () => Promise<void> }>> = {
+    en: { text: g2p, tags: g2p },
+    "pt-BR": { text: () => Promise.resolve(), tags: () => loadTagger(client, "pt-BR", "spacy_pt.bin") },
+    es: { text: () => Promise.resolve(), tags: () => loadTagger(client, "es", "spacy_es.bin") },
+  };
+  const made: EngineData = {
+    g2p,
+    text: lazies.keyed((language: NarrationLanguage) => languages[language].text()),
+    tags: lazies.keyed((language: NarrationLanguage) => languages[language].tags()),
+  };
+  engineData.set(client, made);
+  return made;
+}
+
+/** Gives the G2P data to `client`, on the first call only: every call gives the same promise.
+ * Call it where words are read (the narrator, the checks): the data is not compiled into the
+ * engine, so the engine's G2P functions fail without it. */
+export function initG2p(client: EngineClient): Promise<void> {
+  return dataOf(client).g2p();
+}
+
+/** Gives `client` what it reads the text of `language` with, on the first call for the
  * language only. Call it where text of the language is first read (the load of a root, a
  * narrator), not before. */
-export const initText = lazies.keyed((language: NarrationLanguage) => LANGUAGES[language].text());
+export function initText(client: EngineClient, language: NarrationLanguage): Promise<void> {
+  return dataOf(client).text(language);
+}
 
-/** Gives the tagger of `language` to the engine, on the first call for the language only. Call
+/** Gives the tagger of `language` to `client`, on the first call for the language only. Call
  * it where the tags of the language are first needed (the captions of a video), not before. A
  * failed download rejects with its URL and its reason. */
-export const initTagger = lazies.keyed((language: NarrationLanguage) => LANGUAGES[language].tags());
-
-/** True when `value` is the error of a WIT `result` of the engine (jco's ComponentError). */
-export function isComponentError(value: unknown): value is Error & { readonly payload: unknown } {
-  // oxlint-disable-next-line no-underscore-dangle -- the name that jco gives it
-  return root != null && root._util.isComponentError(value);
+export function initTagger(client: EngineClient, language: NarrationLanguage): Promise<void> {
+  return dataOf(client).tags(language);
 }

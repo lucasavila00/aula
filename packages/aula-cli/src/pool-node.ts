@@ -2,7 +2,7 @@
 // thread (`pool-worker.ts`) that lives for many tasks. The messages are posted (structured clone;
 // the samples of a cue are transferred, not copied). Threads, not processes: the threads of one
 // process share the compiled code of WebAssembly, so a second worker costs about 100 MB, not 320 MB,
-// and the compiled core modules of the engine are posted to each thread (`engineModules`).
+// and the compiled core modules of the engine are posted to each thread (`getEngineModules`).
 // `terminate()` ends a thread and frees its WebAssembly memory, so a worker whose memory is high
 // after a task is still stopped and replaced (`MEMORY_CAP`). The output of a thread goes to the
 // log, and its last lines are in the error of a worker that does not start.
@@ -10,8 +10,8 @@
 import { type Worker, type WorkerOptions, workerData } from "node:worker_threads";
 
 import type { Capabilities } from "@beff/diy";
-import { engineModules } from "aula-engine";
-import { createPool, type Pool, type TaskRef, taskRef, type WorkerMessage } from "aula-project";
+import type { EngineModulesCapability } from "aula-engine";
+import { attempt, createPool, type Pool, type TaskRef, taskRef, type WorkerMessage } from "aula-project";
 
 import type {
   FreeMemoryCapability,
@@ -83,7 +83,9 @@ interface PoolWorkerData {
  * `task-in-task`. `entry` is the worker entry (a test passes its own). With `cores` (the count `size`
  * was sized from), the first worker that starts writes one line to `log.err` with both numbers. */
 export function nodePool(
-  capabilities: Capabilities<FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability>,
+  capabilities: Capabilities<
+    EngineModulesCapability | FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability
+  >,
   size: number,
   entry: URL,
   cores?: number | null | undefined,
@@ -92,44 +94,57 @@ export function nodePool(
   return createPool(
     {
       start(listener) {
-        const options: WorkerOptions = {
-          workerData: { [POOL_WORKER_MARK]: true, engine: engineModules() },
-          stdout: true,
-          stderr: true,
-        };
-        const worker: Worker = capabilities.thread(entry, options);
-        const output: string[] = [];
-        const lines = (chunk: Buffer | string): void => {
-          for (const line of String(chunk).split("\n")) {
-            if (line === "") continue;
-            capabilities.log.err(line);
-            output.push(line);
-            if (output.length > STDERR_LINES) output.shift();
+        // The thread starts with the compiled core modules of the engine, made one time. With no
+        // engine there is no thread: the pool gets the error.
+        const started = attempt(capabilities.getEngineModules()).then((modules): Worker | null | undefined => {
+          if (modules._tag === "Left") {
+            listener.end({ type: "spawn-error", message: modules.left.message });
+            return null;
           }
-        };
-        worker.stdout.on("data", lines);
-        worker.stderr.on("data", lines);
-        // The worker is aula's own (`pool-worker.ts`, this run): its messages are read as
-        // their type, as the browser transport reads them (`pool/messages.ts` of aula-player).
-        worker.on("message", (message: WorkerMessage) => {
-          switch (message.kind) {
-            case "ready":
-            case "result":
-            case "fail":
-              listener.message(message);
-              return;
-            default:
-              listener.bad(JSON.stringify(message));
-          }
+          const engine = modules.right;
+          const options: WorkerOptions = {
+            workerData: { [POOL_WORKER_MARK]: true, engine },
+            stdout: true,
+            stderr: true,
+          };
+          const worker: Worker = capabilities.thread(entry, options);
+          const output: string[] = [];
+          const lines = (chunk: Buffer | string): void => {
+            for (const line of String(chunk).split("\n")) {
+              if (line === "") continue;
+              capabilities.log.err(line);
+              output.push(line);
+              if (output.length > STDERR_LINES) output.shift();
+            }
+          };
+          worker.stdout.on("data", lines);
+          worker.stderr.on("data", lines);
+          // The worker is aula's own (`pool-worker.ts`, this run): its messages are read as
+          // their type, as the browser transport reads them (`pool/messages.ts` of aula-player).
+          worker.on("message", (message: WorkerMessage) => {
+            switch (message.kind) {
+              case "ready":
+              case "result":
+              case "fail":
+                listener.message(message);
+                return;
+              default:
+                listener.bad(JSON.stringify(message));
+            }
+          });
+          worker.on("messageerror", (error: Error) => listener.bad(error.message));
+          // An error that the thread did not catch: it ends with exit code 1, after this.
+          worker.on("error", (error: Error) => lines(error.stack ?? error.message));
+          worker.on("exit", (code) => listener.end({ type: "exit", code, signal: null, stderr: [...output] }));
+          return worker;
         });
-        worker.on("messageerror", (error: Error) => listener.bad(error.message));
-        // An error that the thread did not catch: it ends with exit code 1, after this.
-        worker.on("error", (error: Error) => lines(error.stack ?? error.message));
-        worker.on("exit", (code) => listener.end({ type: "exit", code, signal: null, stderr: [...output] }));
         return {
-          // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker thread has no target origin
-          send: (message) => worker.postMessage(message),
-          kill: () => void worker.terminate(),
+          send: (message) =>
+            void started.then((worker) => {
+              // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker thread has no target origin
+              worker?.postMessage(message);
+            }),
+          kill: () => void started.then((worker) => worker?.terminate()),
         };
       },
     },

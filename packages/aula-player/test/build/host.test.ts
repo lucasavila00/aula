@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, test } from "vitest";
 
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, thumbnailTheme } from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, thumbnailTheme, runEngine } from "@beff/aula";
 import { sceneInfo } from "aula-engine";
 
 import type { BuiltWorkspace } from "../../src/capabilities.ts";
@@ -34,6 +34,7 @@ describe("buildHost", () => {
     const stages: string[] = [];
     const listed = Promise.withResolvers<Extract<FromBuild, { kind: "listed" }>>();
     const send = buildHost({
+      getEngine: () => Promise.resolve(runEngine()),
       post: (message) => {
         if (message.kind === "stage") stages.push(message.stage);
         if (message.kind === "files") {
@@ -101,6 +102,7 @@ describe("buildHost", () => {
     const loaded: string[] = [];
     const thumbnailed = Promise.withResolvers<Extract<FromBuild, { kind: "thumbnailed" }>>();
     const send = buildHost({
+      getEngine: () => Promise.resolve(runEngine()),
       post: (message) => {
         posted.push(message.kind);
         if (message.kind === "files") {
@@ -153,6 +155,7 @@ describe("buildHost", () => {
   test("no files (the page answers no bundle): the list is empty", async () => {
     const listed = Promise.withResolvers<Extract<FromBuild, { kind: "listed" }>>();
     const send = buildHost({
+      getEngine: () => Promise.resolve(runEngine()),
       post: (message) => {
         if (message.kind === "files") {
           const answer: FilesAnswer =
@@ -184,6 +187,7 @@ describe("buildHost", () => {
   test("timing warnings are omitted from the page state message", async () => {
     const states: Extract<FromBuild, { kind: "state" }>[] = [];
     const send = buildHost({
+      getEngine: () => Promise.resolve(runEngine()),
       post: (message) => {
         if (message.kind === "state") states.push(message);
         if (message.kind === "files") {
@@ -259,6 +263,7 @@ describe("buildHost", () => {
     });
     narrator.port2.start();
     const send = buildHost({
+      getEngine: () => Promise.resolve(runEngine()),
       post: (message) => {
         if (message.kind === "files") {
           const answer: FilesAnswer =
@@ -325,6 +330,7 @@ describe("buildHost", () => {
     });
     const stilled = new Map<number, Extract<FromBuild, { kind: "stilled" }>>();
     const send = buildHost({
+      getEngine: () => Promise.resolve(runEngine()),
       post: (message) => {
         if (message.kind === "stilled") stilled.set(message.id, message);
         if (message.kind === "files") {
@@ -382,6 +388,7 @@ describe("buildHost", () => {
     const sent: SlideChapterBytes[] = [];
     const slided = Promise.withResolvers<Extract<FromBuild, { kind: "slided" }>>();
     const send = buildHost({
+      getEngine: () => Promise.resolve(runEngine()),
       post: (message) => {
         if (message.kind === "files") {
           const answer: FilesAnswer =

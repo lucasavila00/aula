@@ -16,10 +16,14 @@ import {
   show,
   type Rule,
   AulaThumbnail,
+  runEngine,
 } from "../src/index.ts";
 import { estimateNarration, narrationScript } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 const LINE = Number(new Error().stack?.match(/rules\.test\.ts:(\d+)/)?.[1]);
 
@@ -91,7 +95,7 @@ test("the clock calls timedMove for each move and timedChapter for the chapter",
   const project = video([every]);
   const text = readChapter(project, 1, {}).value;
   if (text == null) throw new Error("the chapter did not read");
-  const narration = estimateNarration(narrationScript(project, [text])[1] ?? [], "en");
+  const narration = estimateNarration(engine, narrationScript(engine, project, [text])[1] ?? [], "en");
   expect(lines(renderChapter(project, 1, { narration, lint: true }).diagnostics)).toEqual([
     "warning every-hook 13: move timed",
     "warning every-hook 7: timed chapter 1",

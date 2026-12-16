@@ -4,16 +4,19 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { AulaThumbnail, AulaVideo, m, AulaChapter, say } from "@beff/aula";
-import { chapterNames, loadEngine, Problems } from "aula-engine";
+import { AulaThumbnail, AulaVideo, m, AulaChapter, say, runEngine } from "@beff/aula";
+import { chapterNames, Problems } from "aula-engine";
 import type { ChapterText } from "aula-engine";
 import { chapterIndex, chapterIndexes, header, openCount, paragraphCue, chapterTargets } from "aula-video";
-import { beforeAll, describe, expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 
 import { theme } from "./fixtures/errors/theme.ts";
 import { parseArgs } from "../src/args.ts";
 import { checkOptions, fileArgument, siteOptions, webOptions } from "../src/run.ts";
 import { resolvedVideo } from "./test-inputs.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 // A wrong argument throws Problems: the snapshot is its diagnostics.
 expect.addSnapshotSerializer({
@@ -26,7 +29,6 @@ expect.addSnapshotSerializer({
 const placeAt = (line: number) => ({ file: "c.ts", line, col: 1 });
 
 // `paragraphCue` runs in the engine: this file loads it, so no test needs another file first (#972).
-beforeAll(() => loadEngine());
 
 const options = (argv: string[]) => siteOptions("/work", parseArgs("site", argv));
 const web = (argv: string[]) => webOptions("/work", parseArgs("web", argv));
@@ -131,8 +133,8 @@ describe("aula CLI", () => {
         embeds: [],
       })),
     };
-    expect(paragraphCue(text, "01-a", 150)).toBe(2);
-    expect(() => paragraphCue(text, "01-a", 40)).toThrowErrorMatchingInlineSnapshot(`
+    expect(paragraphCue(engine, text, "01-a", 150)).toBe(2);
+    expect(() => paragraphCue(engine, text, "01-a", 40)).toThrowErrorMatchingInlineSnapshot(`
       [
         {
           "code": "wrong-argument",

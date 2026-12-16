@@ -4,9 +4,8 @@
 
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaThumbnail, AulaVideo, DEFAULT_VOICE, m, say } from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, DEFAULT_VOICE, m, runEngine, say } from "@beff/aula";
 import {
-  engine,
   error,
   type CheckedChapter,
   type CheckedVideo,
@@ -17,6 +16,9 @@ import {
 } from "aula-engine";
 import { chapterIndexes } from "../src/check.ts";
 import { resolvedVideo } from "./test-inputs.ts";
+
+/** The engine of the tests. */
+const { engine } = runEngine();
 
 const place = (line: number) => ({ file: "chapter.ts", line, col: 1 });
 

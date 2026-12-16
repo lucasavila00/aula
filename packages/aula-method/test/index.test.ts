@@ -13,11 +13,15 @@ import {
   type TimelineItem,
   type Rule,
   AulaThumbnail,
+  runEngine,
 } from "@beff/aula";
 import { stackFrames, estimateNarration, narrationScript } from "aula-engine";
 
 import { method, paragraph, rules } from "../src/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 const theme: m.ThemePart = {
   ruleSet: rules,
@@ -47,7 +51,7 @@ function diagnostics(chapter: ReturnType<typeof AulaChapter>, exists: (path: str
       chapters: [chapter],
     }),
   );
-  const host = { frames: stackFrames, name: (file: string) => file, exists };
+  const host = { frames: (made: Error) => stackFrames(engine, made), name: (file: string) => file, exists };
   const checked = checkChapter(project, 1, { host });
   return checked.diagnostics.map((d) => `${d.severity} line ${String(d.location?.line)}: ${d.message}`);
 }
@@ -115,7 +119,7 @@ test("a kit adds its own rule beside the rules of the method", () => {
       ],
     }),
   );
-  const host = { frames: stackFrames, name: (file: string) => file, exists: () => true };
+  const host = { frames: (made: Error) => stackFrames(engine, made), name: (file: string) => file, exists: () => true };
   const checked = checkChapter(project, 1, { host }).diagnostics;
   expect(checked.map((d) => `${d.severity} ${String(d.code)} line ${String(d.location?.line)}: ${d.message}`))
     .toMatchInlineSnapshot(`
@@ -198,10 +202,10 @@ function moveStarts(first: TimelineItem): number[] {
       ],
     }),
   );
-  const host = { frames: stackFrames, name: (file: string) => file, exists: () => true };
+  const host = { frames: (made: Error) => stackFrames(engine, made), name: (file: string) => file, exists: () => true };
   const text = readChapter(project, 1, { host }).value;
   if (text == null) throw new Error("the chapter did not read");
-  const narration = estimateNarration(narrationScript(project, [text])[1] ?? [], "en");
+  const narration = estimateNarration(engine, narrationScript(engine, project, [text])[1] ?? [], "en");
   const drawn = renderChapter(project, 1, { host, narration, lint: true }).value;
   if (drawn == null) throw new Error("the chapter did not draw");
   return [...drawn.timeline.moves];
@@ -234,7 +238,7 @@ const firstDiagnostic = (timeline: () => TimelineItem[]) => {
       chapters: [bad],
     }),
   );
-  const host = { frames: stackFrames, name: (file: string) => file, exists: () => true };
+  const host = { frames: (made: Error) => stackFrames(engine, made), name: (file: string) => file, exists: () => true };
   return readChapter(project, 1, { host }).diagnostics[0];
 };
 

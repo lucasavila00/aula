@@ -33,7 +33,16 @@ import { declaredRoot, missingModuleError, writtenBundle } from "aula-project/no
 import type { FsCapability } from "aula-voice/node";
 import type { BundledVoices } from "aula-music";
 import { bundleFrames, original, registerSourceMap } from "aula-video";
-import { type Diagnostic, type Either, initG2p, Lazy, Problems, type Host, type MediaSource } from "aula-engine";
+import {
+  type Diagnostic,
+  type Either,
+  type EngineCapability,
+  initG2p,
+  Lazy,
+  Problems,
+  type Host,
+  type MediaSource,
+} from "aula-engine";
 import { lazyTex } from "aula-engine/node";
 
 import { recommendedVoice } from "@beff/aula";
@@ -101,7 +110,7 @@ const methodStub = (aula: string): string =>
 /** The videos of an already-built `WorkspaceBundle`, and the entry file of the thumbnail of each
  * (by id) or the diagnostics of the thumbnails (`thumbnailFiles`). */
 async function loadWorkspaceProjects(
-  capabilities: Capabilities<FsCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability>,
   workspaceBundle: WorkspaceBundle,
   media: Host["media"],
   includeDrafts: boolean,
@@ -130,12 +139,14 @@ async function loadWorkspaceProjects(
   // The text of a chapter runs its code, which can make a formula (`MathTex`, `Tex`): the first
   // one loads MathJax. The site lists the first paragraph of each video: its words need the G2P.
   lazyTex();
-  await initG2p();
+  const engine = await capabilities.getEngine();
+  await initG2p(engine);
   // `web` and `site` list and render each video for the voice that it recommends: the viewer's
   // pick resolves again in the browser (#1461).
   const loaded = await loadBuiltVideos(
+    capabilities,
     workspaceBundle,
-    workspaceHost(bundleFrames(original), media),
+    workspaceHost(bundleFrames(engine, original), media),
     modules,
     recommendedVoice,
   );
@@ -152,7 +163,7 @@ async function loadWorkspaceProjects(
  * `bad-entry` naming its `aula.json` when a declared entry or theme module does not exist, and the
  * errors of the bundle. */
 async function builtRoot(
-  capabilities: Capabilities<FsCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability>,
   root: string,
   includeDrafts: boolean,
 ): Promise<{
@@ -197,7 +208,7 @@ async function builtRoot(
 /** The diagnostics of the thumbnail of each listed video of `root`, by its id, as `aula site`
  * finds them: `aula check` of a whole video gives them (ADR 16). */
 export async function thumbnailFindings(
-  capabilities: Capabilities<FsCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability>,
   root: string,
   includeDrafts: boolean,
 ): Promise<Map<string, Diagnostic[]>> {
@@ -210,7 +221,7 @@ export async function thumbnailFindings(
  * the thumbnails (ADR 10). An empty `projects` with skip lines means every video was a draft. The
  * bundle keeps the drafts, and the page leaves them out unless `includeDrafts`. */
 export async function resolveRootProjects(
-  capabilities: Capabilities<FsCapability | LogCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability>,
   root: string,
   includeDrafts: boolean,
 ): Promise<{

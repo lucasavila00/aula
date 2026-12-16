@@ -6,8 +6,25 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula";
-import { estimateNarration, type Narration, narrationScript, paragraphFrames } from "aula-engine";
+import {
+  AulaChapter,
+  AulaThumbnail,
+  AulaVideo,
+  m,
+  paragraph,
+  readChapter,
+  renderChapter,
+  say,
+  show,
+  runEngine,
+} from "@beff/aula";
+import {
+  estimateNarration,
+  type Narration,
+  narrationScript,
+  paragraphFrames,
+  type EngineCapability,
+} from "aula-engine";
 import type { ThemePart } from "@beff/aula";
 
 import { render } from "../src/generated/aula-render.js";
@@ -26,6 +43,9 @@ import {
   stillsOf,
 } from "aula-video";
 import { resolvedVideo } from "./test-inputs.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 const theme: ThemePart = {
   picture: {
@@ -76,12 +96,15 @@ test("the still of a move is just before the next move", () => {
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
   const estimate = estimateNarration(
-    narrationScript({ titleParts: project.titleParts, theme: m.theme, language: project.language }, [text])[1] ?? [],
+    engine,
+    narrationScript(engine, { titleParts: project.titleParts, theme: m.theme, language: project.language }, [
+      text,
+    ])[1] ?? [],
     "en",
   );
   const drawn = renderChapter(project, 1, { narration: estimate }).value;
   if (drawn == null) throw new Error("the chapter did not draw");
-  const stills = stillsOf(drawn.timeline, text);
+  const stills = stillsOf(engine, drawn.timeline, text);
   expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
       "L0055 frame 588: the tiles arrive one by one",
@@ -144,7 +167,7 @@ test("the still of a move is the frame before the next move starts in the drawin
     clips: [],
     moves: Uint32Array.of(60, 120),
   };
-  const stills = stillsOf(timeline, text);
+  const stills = stillsOf(engine, timeline, text);
   expect(stills.map((s) => `${s.note}: frame ${String(s.frame)}`)).toMatchInlineSnapshot(`
     [
       "a square: frame 119",
@@ -152,9 +175,9 @@ test("the still of a move is the frame before the next move starts in the drawin
     ]
   `);
   // The paragraph starts at its cue, 1 s after the chapter start, and runs to the chapter end.
-  expect(paragraphWindow(narration, text, 1, 300, [60, 120])).toEqual([60, 300]);
+  expect(paragraphWindow(engine, narration, text, 1, 300, [60, 120])).toEqual([60, 300]);
   // A first move that starts before its cue (a lead) starts the window.
-  expect(paragraphWindow(narration, text, 1, 300, [54, 120])).toEqual([54, 300]);
+  expect(paragraphWindow(engine, narration, text, 1, 300, [54, 120])).toEqual([54, 300]);
 });
 
 /** A narration cue at `start` to `end` samples (1 s is frame 60 at 1000 samples a second). */
@@ -207,13 +230,13 @@ test("the still of a paragraph is the last frame of its window, also for the las
   // The first paragraph runs to the second cue (frame 120); the second has no move, so it starts
   // at its cue and ends where the third starts; the last runs to the chapter end (frame 300).
   expect(text.paragraphs).toHaveLength(3);
-  expect(paragraphWindow(narration, text, 1, 300, [70, 190])).toEqual([60, 120]);
-  expect(paragraphWindow(narration, text, 2, 300, [70, 190])).toEqual([120, 180]);
-  expect(paragraphWindow(narration, text, 3, 300, [70, 190])).toEqual([180, 300]);
-  expect(paragraphStillFrame(narration, text, 1, 300, [70, 190])).toBe(119);
-  expect(paragraphStillFrame(narration, text, 2, 300, [70, 190])).toBe(179);
-  expect(paragraphStillFrame(narration, text, 3, 300, [70, 190])).toBe(299);
-  expect(paragraphStillFrames(narration, text, 300, [70, 190])).toEqual([
+  expect(paragraphWindow(engine, narration, text, 1, 300, [70, 190])).toEqual([60, 120]);
+  expect(paragraphWindow(engine, narration, text, 2, 300, [70, 190])).toEqual([120, 180]);
+  expect(paragraphWindow(engine, narration, text, 3, 300, [70, 190])).toEqual([180, 300]);
+  expect(paragraphStillFrame(engine, narration, text, 1, 300, [70, 190])).toBe(119);
+  expect(paragraphStillFrame(engine, narration, text, 2, 300, [70, 190])).toBe(179);
+  expect(paragraphStillFrame(engine, narration, text, 3, 300, [70, 190])).toBe(299);
+  expect(paragraphStillFrames(engine, narration, text, 300, [70, 190])).toEqual([
     { cue: 1, frame: 119 },
     { cue: 2, frame: 179 },
     { cue: 3, frame: 299 },
@@ -264,17 +287,17 @@ test("the still of a paragraph is before the next move, also when that move star
   };
   // The cues start at frames 60, 120 and 180. The second move starts at 114: six frames (a lead)
   // before its cue, while the first cue is still playing. The third starts at 174, likewise.
-  expect(paragraphWindow(narration, text, 1, 300, [70, 114, 174])).toEqual([60, 114]);
-  expect(paragraphStillFrame(narration, text, 1, 300, [70, 114, 174])).toBe(113);
-  expect(paragraphStillFrame(narration, text, 2, 300, [70, 114, 174])).toBe(173);
-  expect(paragraphStillFrames(narration, text, 300, [70, 114, 174])).toEqual([
+  expect(paragraphWindow(engine, narration, text, 1, 300, [70, 114, 174])).toEqual([60, 114]);
+  expect(paragraphStillFrame(engine, narration, text, 1, 300, [70, 114, 174])).toBe(113);
+  expect(paragraphStillFrame(engine, narration, text, 2, 300, [70, 114, 174])).toBe(173);
+  expect(paragraphStillFrames(engine, narration, text, 300, [70, 114, 174])).toEqual([
     { cue: 1, frame: 113 },
     { cue: 2, frame: 173 },
     { cue: 3, frame: 299 },
   ]);
   // The next move starts after its cue (the move before it ends late and clamps it): the still
   // is the last frame before the cue, as before.
-  expect(paragraphStillFrame(narration, text, 1, 300, [70, 130, 174])).toBe(119);
+  expect(paragraphStillFrame(engine, narration, text, 1, 300, [70, 130, 174])).toBe(119);
 });
 
 // The clock of `aula site`/`aula web` must be the clock of the browser (#1265): the CLI loads a
@@ -290,7 +313,8 @@ test(
   { timeout: 180_000 },
   async () => {
     const fixtures = fileURLToPath(new URL("../../../fixtures", import.meta.url));
-    const capabilities = Capabilities.create<FsCapability | LogCapability>({
+    const capabilities = Capabilities.create<EngineCapability | FsCapability | LogCapability>({
+      getEngine: () => Promise.resolve(runEngine()),
       fs: testFs,
       log: lineLog([], null),
     });
@@ -303,19 +327,19 @@ test(
     if (text == null) throw new Error("the bank chapter did not read");
     const script = project.script();
     if (script._tag === "Left") throw new Error("the bank script did not read");
-    const run = project.render(1, estimateNarration(script.right.script[1] ?? [], "en"));
+    const run = project.render(1, estimateNarration(engine, script.right.script[1] ?? [], "en"));
     if (run._tag === "Left") throw new Error("the bank chapter did not draw");
     const { narration, frames } = run.right.timeline;
     const moves = [...run.right.timeline.moves];
-    const cues = paragraphFrames(narration, text);
+    const cues = paragraphFrames(engine, narration, text);
     // Paragraph 1 has three moves; the next move is the fourth, the first of paragraph 2.
     const nextStart = moves[3];
     expect(nextStart).toBeDefined();
-    expect(paragraphFrames(narration, text)[1]).toBeDefined();
+    expect(paragraphFrames(engine, narration, text)[1]).toBeDefined();
     // The lead: the move starts before its cue, by the method's 0.1 s (6 frames at 60 a second).
     expect((cues[1] ?? 0) - (nextStart ?? 0)).toBe(6);
-    expect(paragraphStillFrame(narration, text, 1, frames, moves)).toBe((nextStart ?? 0) - 1);
-    expect(paragraphStillFrames(narration, text, frames, moves)[0]).toEqual({
+    expect(paragraphStillFrame(engine, narration, text, 1, frames, moves)).toBe((nextStart ?? 0) - 1);
+    expect(paragraphStillFrames(engine, narration, text, frames, moves)[0]).toEqual({
       cue: 1,
       frame: (nextStart ?? 0) - 1,
     });
@@ -353,20 +377,20 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
   );
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
-  const narration = estimateNarration(narrationScript(project, [text])[1] ?? [], "en");
+  const narration = estimateNarration(engine, narrationScript(engine, project, [text])[1] ?? [], "en");
   const drawn = renderChapter(project, 1, { narration });
   if (drawn.value == null) throw new Error("the chapter did not draw");
   await using outFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-stills-"));
   const out = outFolder.path;
   const scene = path.join(out, "chapter.scene");
   await fs.writeFile(scene, drawn.value.scene);
-  const stills = stillsOf(drawn.value.timeline, text);
+  const stills = stillsOf(engine, drawn.value.timeline, text);
   const renderer = testRender(2);
-  for (const page of picturePages(pictureGroups([0, drawn.value.timeline.frames], stills))) {
+  for (const page of picturePages(pictureGroups(engine, [0, drawn.value.timeline.frames], stills))) {
     await renderer.pictures({ scene, out, page, guides: true, noticeBand: 0 });
   }
   const clean = path.join(out, "clean");
-  for (const page of picturePages(pictureGroups([0, drawn.value.timeline.frames], stills))) {
+  for (const page of picturePages(pictureGroups(engine, [0, drawn.value.timeline.frames], stills))) {
     await renderer.pictures({ scene, out: clean, page, guides: false, noticeBand: 0 });
   }
   using player = render.Player.load(await fs.readFile(scene));

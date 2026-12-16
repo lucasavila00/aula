@@ -25,8 +25,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { TRACKS } from "@beff/aula";
-import { type DrawnTimeline, loadEngine, narrationScript } from "aula-engine";
+import { TRACKS, runEngine } from "@beff/aula";
+import { type DrawnTimeline, narrationScript, type EngineCapability } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { narratedChapter, type Speech } from "aula-voice";
@@ -38,10 +38,16 @@ import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";
 import { bandLevels, loudness, truePeak } from "../loudness.ts";
 
+/** The engine of the tests. */
+const engine = runEngine();
+
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PROJECT = path.join(ROOT, "fixtures/pages/a-long-music-video");
 
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
 const options = TEST_DOWNLOAD;
 
 /** The samples of `samples` that are in `spans`, one after the other. */
@@ -71,7 +77,6 @@ test(
   "the bed is under the narration in loudness, in the voice band, after the heading and in true peak",
   { timeout: 1_200_000 },
   async () => {
-    await loadEngine();
     const project = await loadVideo(
       capabilities,
       (url) => import(url),
@@ -82,14 +87,14 @@ test(
       path.basename(PROJECT),
     );
     if (project.music === false) throw new Error("the long music fixture has no music");
-    const script = narrationScript(project, texts(project, host(capabilities, ROOT, [])));
+    const script = narrationScript(engine, project, texts(project, host(capabilities, engine, ROOT, [])));
     // Chapter 1: the first chapter after the title, with its heading card and its paragraphs.
     const cues = script[1] ?? [];
     expect(cues.length).toBeGreaterThan(2);
     const narrator = aulaVoice(capabilities, options, "en");
     const speeches: Speech[] = [];
     for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
-    const { narration } = narratedChapter(cues, speeches);
+    const { narration } = narratedChapter(engine, cues, speeches);
     const rate = narration.sampleRate;
 
     const { seed } = project.music;
@@ -169,7 +174,12 @@ test(
 
     console.log(`music-level: narration ${voice.toFixed(1)} LUFS`);
     for (const track of TRACKS) {
-      const bed = loadMusicBed(track, await musicStems(capabilities, options, pickBed(track, seed)), MUSIC_MIX);
+      const bed = loadMusicBed(
+        engine,
+        track,
+        await musicStems(capabilities, options, pickBed(engine, track, seed)),
+        MUSIC_MIX,
+      );
       const all = levels(bed, 4);
       const pulse = levels(bed, 2);
       const low = levels(bed, 1);

@@ -5,8 +5,10 @@ import os from "node:os";
 import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { AulaError } from "aula-engine";
+import { AulaError, type EngineCapability, type EngineModulesCapability, compileEngine } from "aula-engine";
 import { taskRef } from "aula-project";
+import { runEngine } from "@beff/aula";
+import { readFile } from "node:fs/promises";
 
 import type {
   FreeMemoryCapability,
@@ -39,7 +41,16 @@ export function fail(_worker: unknown, message: string): Promise<never> {
 
 /** Puts a task on a new pool, as a task must not: the code of the error. */
 export async function nested(): Promise<string> {
-  const capabilities = Capabilities.create<FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability>({
+  const capabilities = Capabilities.create<
+    | EngineModulesCapability
+    | EngineCapability
+    | FreeMemoryCapability
+    | LogCapability
+    | ThreadCapability
+    | TimerCapability
+  >({
+    getEngineModules: () => compileEngine((url) => readFile(url)),
+    getEngine: () => Promise.resolve(runEngine()),
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
     thread: (entry, options) => new Worker(entry, options),
     freeMemory: () => Number.POSITIVE_INFINITY,

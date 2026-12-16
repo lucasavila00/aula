@@ -13,7 +13,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
-import { initG2p, music, setNarrationLanguage, tts } from "aula-engine";
+import { initG2p, setNarrationLanguage } from "aula-engine";
 import { AULA_VOICE_RELEASE, speakCue } from "aula-voice";
 import { aulaVoiceWeightFile, type FsCapability, pinnedFiles } from "aula-voice/node";
 import * as ort from "onnxruntime-web";
@@ -23,6 +23,10 @@ import { TEST_DOWNLOAD } from "../../dev-scripts/assets.ts";
 import { AULA_VOICE_ONNX, releaseFile } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
 import { fit } from "../src/residual.ts";
+import { runEngine } from "@beff/aula";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 const TEXT = "Every run of the model gives the same sound, with no noise and no sampling.";
 const RATE = 24_000;
@@ -46,10 +50,10 @@ test(
   { timeout: 120_000 },
   async () => {
     const avw = await aulaVoiceWeightFile(capabilities, TEST_DOWNLOAD, "en");
-    const model = load(avw);
-    await initG2p();
-    setNarrationLanguage("en");
-    const batches = tts.tokenBatches(TEXT, []);
+    const model = load(engine, avw);
+    await initG2p(engine);
+    setNarrationLanguage(engine, "en");
+    const batches = engine.tts.tokenBatches(TEXT, []);
     expect(batches).toHaveLength(1);
     const ids = [0, ...(batches[0]?.ids ?? []), 0];
 
@@ -81,7 +85,7 @@ test(
     expect(Math.max(...ab.bands)).toBeLessThan(-65);
 
     // (c) The paced speech: (b) from its place, with the fades at the outer 10 ms only.
-    const laid = speakCue(model, "en", TEXT.split(" "), { sentences: [0], sentencePause: 0.5 });
+    const laid = speakCue(engine, model, "en", TEXT.split(" "), { sentences: [0], sentencePause: 0.5 });
     if (laid._tag === "Left") throw new Error("no speech");
     const speech = laid.right;
     const c = speech.samples;
@@ -97,7 +101,7 @@ test(
     const start = RATE / 5;
     const end = start + c.length;
     const cue = { text: TEXT, startFrame: start, speechStartFrame: start, endFrame: end, words: [], sentences: [] };
-    const mixer = music.ChapterMix.silent(
+    const mixer = engine.music.ChapterMix.silent(
       {
         sampleRate: RATE,
         samples: end + start,

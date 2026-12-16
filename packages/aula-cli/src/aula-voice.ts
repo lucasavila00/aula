@@ -4,7 +4,7 @@
 
 import type { Capabilities } from "@beff/diy";
 import { DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula";
-import { fault, useTaggerFiles } from "aula-engine";
+import { type EngineCapability, fault, useTaggerFiles } from "aula-engine";
 import { AULA_VOICE_WEIGHT_FILES, type PinnedFile, type TextCue, type Narrator, type Narrators } from "aula-voice";
 import type { StemFile } from "aula-music";
 import {
@@ -46,7 +46,7 @@ function options(
 
 /** The narrators of each voice, with their files in the asset cache: the narrators of a worker. */
 export function createNarrators(
-  capabilities: Capabilities<FsCapability | LogCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
 ): Narrators {
@@ -68,7 +68,7 @@ export function useCachedTaggers(
 
 /** aula-voice of `language` on aula-voice-tts, with its weight file in the asset cache. */
 export function createAulaVoice(
-  capabilities: Capabilities<FsCapability | LogCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
   language: NarrationLanguage,

@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
 import { Capabilities } from "@beff/diy";
-import { renderChapter } from "@beff/aula";
+import { renderChapter, runEngine } from "@beff/aula";
 import {
   KIND,
   LAYER,
@@ -25,6 +25,7 @@ import {
   sceneLayers,
   estimateNarration,
   narrationScript,
+  type EngineCapability,
 } from "aula-engine";
 import { expect, test } from "vitest";
 
@@ -32,8 +33,14 @@ import type { FsCapability } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";
 
+/** The engine of the tests. */
+const engine = runEngine();
+
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, readFileSync, statSync } });
+const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
+  fs: { ...fs, existsSync, readFileSync, statSync },
+});
 
 /** The tracks of a shape layer: their names, their error and their count of numbers (0: the
  * outlines, which `MORPH` draws). The errors are those of the crate (`POINT_ERROR` and the others):
@@ -215,11 +222,11 @@ test("the fixture videos play the same from the pruned scene as from the full on
       undefined,
       path.basename(folder),
     );
-    const h = host(capabilities, ROOT, []);
-    const script = narrationScript(project, texts(project, h));
+    const h = host(capabilities, engine, ROOT, []);
+    const script = narrationScript(engine, project, texts(project, h));
     const total = { full: 0, pruned: 0, fullGzip: 0, prunedGzip: 0, fullKeys: 0, prunedKeys: 0, worst: 0 };
     for (const [index, cues] of script.entries()) {
-      const narration = estimateNarration(cues, "en");
+      const narration = estimateNarration(engine, cues, "en");
       const full = renderChapter(project, index, { host: h, narration, prune: false });
       const pruned = renderChapter(project, index, { host: h, narration });
       expect(full.diagnostics.filter((d) => d.severity === "error")).toEqual([]);

@@ -31,6 +31,8 @@ import type {
   WeightsCapability,
 } from "../../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
+import { type EngineCapability } from "aula-engine";
+import { runEngine } from "@beff/aula";
 import { stillClock } from "../fixtures/clock.ts";
 import { lineLog, testFs } from "../fixtures/capabilities.ts";
 import { THUMBNAIL_MODULE } from "../fixtures/thumbnail-module.ts";
@@ -104,6 +106,7 @@ describe("aula web", () => {
     const hosted: string[] = [];
     const stop = new AbortController();
     const capabilities = Capabilities.create<
+      | EngineCapability
       | ClockCapability
       | FsCapability
       | LogCapability
@@ -112,6 +115,7 @@ describe("aula web", () => {
       | WatchCapability
       | WeightsCapability
     >({
+      getEngine: () => Promise.resolve(runEngine()),
       clock: stillClock,
       fs: testFs,
       log: lineLog(lines, null),
@@ -229,6 +233,7 @@ describe("aula web", () => {
     const lines: string[] = [];
     const stop = new AbortController();
     const capabilities = Capabilities.create<
+      | EngineCapability
       | ClockCapability
       | FsCapability
       | LogCapability
@@ -237,6 +242,7 @@ describe("aula web", () => {
       | WatchCapability
       | WeightsCapability
     >({
+      getEngine: () => Promise.resolve(runEngine()),
       clock: stillClock,
       fs: testFs,
       log: lineLog(lines, null),
@@ -290,6 +296,7 @@ describe("aula web", () => {
     let changed: ((file: string) => void) | undefined | null;
     const stop = new AbortController();
     const capabilities = Capabilities.create<
+      | EngineCapability
       | ClockCapability
       | FsCapability
       | LogCapability
@@ -298,6 +305,7 @@ describe("aula web", () => {
       | WatchCapability
       | WeightsCapability
     >({
+      getEngine: () => Promise.resolve(runEngine()),
       clock: {
         ...stillClock,
         timeout: () => {
@@ -405,15 +413,22 @@ describe("aula web in fixtures", () => {
   // It builds the site of fixtures two times (esbuild and the engine), for `aula site` and for the
   // server: more than the default 10 seconds of a hook on a CI runner.
   beforeAll(async () => {
-    const base = Capabilities.create<FsCapability | LogCapability>({
+    const base = Capabilities.create<EngineCapability | FsCapability | LogCapability>({
+      getEngine: () => Promise.resolve(runEngine()),
       fs: testFs,
       log: lineLog(lines, lines),
     });
     const capabilities = Capabilities.extend(
       base,
       Capabilities.create<
-        ClockCapability | MusicFilesCapability | HostedFilesCapability | WatchCapability | WeightsCapability
+        | EngineCapability
+        | ClockCapability
+        | MusicFilesCapability
+        | HostedFilesCapability
+        | WatchCapability
+        | WeightsCapability
       >({
+        getEngine: () => Promise.resolve(runEngine()),
         clock: stillClock,
         watch: () => ({ close: () => undefined }),
         weights: aulaVoiceWeights(base, fetch, CACHE, "en"),

@@ -10,7 +10,7 @@ import type { Narrator } from "aula-voice";
 import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, runEngine } from "@beff/aula";
 
 import type { ClockCapability, LogCapability, NarratorCapability } from "../../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
@@ -19,6 +19,7 @@ import { collectingLog, testFs } from "../fixtures/capabilities.ts";
 import { clock } from "../fixtures/rules.ts";
 import { check } from "../../src/commands.ts";
 import { oneNarrator } from "aula-voice";
+import { type EngineCapability } from "aula-engine";
 import { resolvedVideo } from "../test-inputs.ts";
 
 const theme = {
@@ -91,7 +92,10 @@ describe("aula check timing warnings", () => {
     await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-timing-check-"));
     const work = workFolder.path;
     const checkOut: string[] = [];
-    const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    const capabilities = Capabilities.create<
+      EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+    >({
+      getEngine: () => Promise.resolve(runEngine()),
       clock: stillClock,
       fs: testFs,
       log: collectingLog(checkOut, checkOut),

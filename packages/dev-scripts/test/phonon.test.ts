@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { narrationScript, stackFrames } from "aula-engine";
+import { narrationScript, stackFrames, type EngineCapability } from "aula-engine";
 import {
   AulaChapter,
   AulaVideo,
@@ -21,6 +21,7 @@ import {
   say,
   show,
   AulaThumbnail,
+  runEngine,
 } from "@beff/aula";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
@@ -30,7 +31,13 @@ import { type FsCapability, narratorParts, narrators, pinnedFiles } from "aula-v
 import { TEST_DOWNLOAD, PHONON_SECOND_VOICE, PHONON_TEST_VOICE } from "../assets.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+/** The engine of the tests. */
+const engine = runEngine();
+
+const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
 /** The download and the files of the models, as the CLI gives them. */
 const options = TEST_DOWNLOAD;
 
@@ -126,7 +133,11 @@ test(
   "the script cue of a project gives the narrator its plain words and its sentences",
   { timeout: 600_000 },
   async () => {
-    const host = { frames: stackFrames, name: (name: string) => path.basename(name), exists: () => true };
+    const host = {
+      frames: (made: Error) => stackFrames(engine, made),
+      name: (name: string) => path.basename(name),
+      exists: () => true,
+    };
     const chapter = AulaChapter({
       id: "units",
       heading: say`Units`,
@@ -145,7 +156,7 @@ test(
     );
     const read = readChapter(project, 1, { host });
     if (read.value == null) throw new Error("the chapter did not read");
-    const cue = narrationScript(project, [read.value])[1]?.[1];
+    const cue = narrationScript(engine, project, [read.value])[1]?.[1];
     if (cue == null) throw new Error("the script has no paragraph");
     const speech = await narrators(capabilities, options).of(PHONON_TEST_VOICE, "en").speak(cue.words, cue);
     expect(speech.words).toHaveLength(cue.words.length);
@@ -154,7 +165,11 @@ test(
 
 /** The paragraph cue of a project with the say `item` and the lexicon `lexicon`. */
 const cueOf = (item: TimelineItem, lexicon: Lexicon) => {
-  const host = { frames: stackFrames, name: (name: string) => path.basename(name), exists: () => true };
+  const host = {
+    frames: (made: Error) => stackFrames(engine, made),
+    name: (name: string) => path.basename(name),
+    exists: () => true,
+  };
   const timeline = () => [paragraph({}, {}), item, show`a hold``25%`];
   const chapter = AulaChapter({ id: "names", heading: say`Names`, metaphor: "a card", camera: "off", timeline });
   const project = resolvedVideo(
@@ -169,7 +184,7 @@ const cueOf = (item: TimelineItem, lexicon: Lexicon) => {
   );
   const read = readChapter(project, 1, { host });
   if (read.value == null) throw new Error("the chapter did not read");
-  const cue = narrationScript(project, [read.value])[1]?.[1];
+  const cue = narrationScript(engine, project, [read.value])[1]?.[1];
   if (cue == null) throw new Error("the script has no paragraph");
   return cue;
 };
@@ -204,6 +219,7 @@ test(
     /** The reads of each file, by its path. */
     const reads = new Map<string, number>();
     const parts: NarratorParts = {
+      getEngine: files.getEngine,
       aulaVoice: (language) => files.aulaVoice(language),
       file: (pinned) => {
         reads.set(pinned.path, (reads.get(pinned.path) ?? 0) + 1);

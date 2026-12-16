@@ -9,11 +9,15 @@ import { readHeader } from "../src/format.ts";
 import { integers, randomWeights, sha256, STUDENT_CONFIG, type WeightOptions } from "../src/fixtures.ts";
 import { GOLDEN, load, options, type Call, type Model } from "../src/narrator.ts";
 import { refusal } from "./refuses.ts";
+import { runEngine } from "@beff/aula";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 const IDS = [1, 20, 31, 44, 52, 60, 3, 18, 2];
 const bytes = (o: WeightOptions): Uint8Array => new Uint8Array(randomWeights(o));
 /** A model with random weights whose durations are about `frames` frames a token. */
-const narrator = (frames: number): Model => load(bytes({ durationBias: Math.log1p(frames) }));
+const narrator = (frames: number): Model => load(engine, bytes({ durationBias: Math.log1p(frames) }));
 const speak = (n: Model, ids: readonly number[], c: Call) => n.speak(Uint32Array.from(ids), options(c));
 
 // --- Determinism ------------------------------------------------------------------------------------
@@ -99,23 +103,23 @@ test("weight files that are truncated, padded or not weight files fail with a cl
     good.length - 16,
     good.length - 1,
   ]) {
-    expect(() => load(good.slice(0, cut))).toThrow(refusal(/weight file|header|size|truncated|short/i));
+    expect(() => load(engine, good.slice(0, cut))).toThrow(refusal(/weight file|header|size|truncated|short/i));
   }
   const longer = new Uint8Array(good.length + 16);
   longer.set(good);
-  expect(() => load(longer)).toThrow(refusal(/size|after/));
+  expect(() => load(engine, longer)).toThrow(refusal(/size|after/));
   const wrongMagic = good.slice();
   wrongMagic[0] = 0x42;
-  expect(() => load(wrongMagic)).toThrow(refusal(/not an engine weight file/));
+  expect(() => load(engine, wrongMagic)).toThrow(refusal(/not an engine weight file/));
   const badLength = good.slice();
   new DataView(badLength.buffer).setUint32(4, 0xffffffff, true);
-  expect(() => load(badLength)).toThrow(refusal(/weight file|header/i));
+  expect(() => load(engine, badLength)).toThrow(refusal(/weight file|header/i));
   const nan = bytes({ poke: { name: "model.voices.weight", index: 3, value: Number.NaN } });
-  expect(() => load(nan)).toThrow(refusal(/finite/));
+  expect(() => load(engine, nan)).toThrow(refusal(/finite/));
 });
 
 /** A weight file made with `o`. */
-const file = (o: WeightOptions) => (): Model => load(bytes(o));
+const file = (o: WeightOptions) => (): Model => load(engine, bytes(o));
 
 test("a header whose shapes or config do not match the model fails with a clear error", () => {
   // A vocabulary in the config larger than the token table: ids past the table would read other weights.

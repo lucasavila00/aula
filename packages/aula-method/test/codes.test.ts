@@ -2,11 +2,14 @@
 import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
-import { checkChapter, AulaChapter, AulaThumbnail, AulaVideo, m, say, show } from "@beff/aula";
+import { checkChapter, AulaChapter, AulaThumbnail, AulaVideo, m, say, show, runEngine } from "@beff/aula";
 import { stackFrames } from "aula-engine";
 
 import { paragraph, rules } from "../src/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 const theme: m.ThemePart = {
   ruleSet: rules,
@@ -47,7 +50,7 @@ test("a paragraph with no mechanism has code method-no-mechanism", () => {
       ],
     }),
   );
-  const host = { frames: stackFrames, name: (file: string) => file, exists: () => true };
+  const host = { frames: (made: Error) => stackFrames(engine, made), name: (file: string) => file, exists: () => true };
   const codes = checkChapter(project, 1, { host }).diagnostics.map((d) => d.code);
   expect(codes).toContain("method-no-mechanism");
 });
@@ -77,7 +80,11 @@ test("a missing source path has code method-missing-source", () => {
       ],
     }),
   );
-  const host = { frames: stackFrames, name: (file: string) => file, exists: () => false };
+  const host = {
+    frames: (made: Error) => stackFrames(engine, made),
+    name: (file: string) => file,
+    exists: () => false,
+  };
   const codes = checkChapter(project, 1, { host }).diagnostics.map((d) => d.code);
   expect(codes).toContain("method-missing-source");
 });

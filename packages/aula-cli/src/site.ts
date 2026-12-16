@@ -52,9 +52,10 @@ import {
   type Either,
   fault,
   type Diagnostic,
+  type EngineCapability,
+  type EngineClient,
   isAssetFile,
   llmsTxt,
-  loadEngine,
   Problems,
   videoMarkdown,
   wrongArgument,
@@ -323,10 +324,10 @@ async function walk(capabilities: Capabilities<FsCapability>, folder: string, fr
 // cannot read stops it with the diagnostics.
 
 /** `<video>/index.md` of `project`: all its text as Markdown (`videoMarkdown` of the engine). */
-function markdownOf(project: LocalVideo): string {
+function markdownOf(engine: EngineClient, project: LocalVideo): string {
   const texts = project.texts();
   if (texts._tag === "Left") throw new Problems(texts.left);
-  return videoMarkdown(project.title, texts.right, project.notice);
+  return videoMarkdown(engine, project.title, texts.right, project.notice);
 }
 
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm
@@ -354,7 +355,7 @@ const text = (content: string) => (): Promise<Uint8Array> => Promise.resolve(new
  * (`bundle-<id>.json`), the media files and, with `copyAssets`, the hosted files. With
  * diagnostics, the site has only the page and the bundle, which carries them. */
 export async function siteFiles(
-  capabilities: Capabilities<FsCapability | HostedFilesCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability | HostedFilesCapability>,
   folder: string,
   resolved: Resolved,
   options: SiteFilesOptions,
@@ -386,8 +387,8 @@ export async function siteFiles(
   }
   const { projects, bundle, inputs } = resolved.right;
   // A voice of a video that the site does not bundle stops the command before any file is made.
-  if (options.copyAssets) await loadEngine();
-  const hosted = options.copyAssets ? projectFiles(projects, resolved.right.bundled) : [];
+  const engine = await capabilities.getEngine();
+  const hosted = options.copyAssets ? projectFiles(engine, projects, resolved.right.bundled) : [];
   const tree = nodeTree(capabilities, folder);
   // The imported files of the scenes, by their paths in the bundle: a file of a package out of the
   // folder is `node_modules/<name>/…`. Each file has one name, so the site writes it one time
@@ -467,7 +468,7 @@ export async function siteFiles(
   // `llms.txt` at the root when one video has it.
   const withMarkdown = projects.filter((project) => project.page.article);
   for (const project of withMarkdown) {
-    files.set(`${project.id}/index.md`, () => text(markdownOf(project))());
+    files.set(`${project.id}/index.md`, () => text(markdownOf(engine, project))());
   }
   if (withMarkdown.length > 0) {
     const series = listing.series
@@ -484,7 +485,7 @@ export async function siteFiles(
       .filter((one) => one.videos.length > 0);
     // In a library, the videos of each series are under its title; otherwise, one list.
     const sections = listing.root === "library" ? series : [{ videos: series.flatMap((one) => one.videos) }];
-    files.set("llms.txt", () => text(llmsTxt(title, sections))());
+    files.set("llms.txt", () => text(llmsTxt(engine, title, sections))());
   }
   // A file of a package out of the folder (`node_modules/<name>/…`) is read where the tree finds
   // the package.
@@ -561,7 +562,7 @@ export const inside = (outer: string, inner: string): boolean => within(outer, i
  * of any video fails, it writes nothing: it prints the diagnostics of every failed chapter on
  * stderr, and the result is false. */
 export async function site(
-  capabilities: Capabilities<FsCapability | HostedFilesCapability | LogCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability | HostedFilesCapability | LogCapability>,
   options: SiteOptions,
 ): Promise<boolean> {
   const { folder, out, base, includeDrafts: includeDraftsValue = false, copyAssets: copyAssetsValue = false } = options;

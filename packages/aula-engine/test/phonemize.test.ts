@@ -4,13 +4,21 @@
 // `phonemize` is aula's pronunciation lexicon, then this same misaki: the lexicon changes the words
 // that it lists, so the parity test reads misaki alone (`engine.misaki`).
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 
 import { expect, test } from "vitest";
 
-import { engine, loadEngine } from "../src/load.ts";
+import { compileEngine, type EngineClient, engineClient, initG2p } from "../src/load.ts";
 import { phonemize } from "../src/text.ts";
 
 const FIXTURES = new URL("../../../crates/aula-voice-g2p/tests/data/misaki.jsonl", import.meta.url);
+
+/** A new engine client, with the G2P data. */
+async function nodeEngine(): Promise<EngineClient> {
+  const client = await engineClient(await compileEngine((url) => readFile(url)));
+  await initG2p(client);
+  return client;
+}
 
 interface Row {
   text: string;
@@ -18,7 +26,7 @@ interface Row {
 }
 
 test("the engine's misaki gives Python misaki's phonemes, byte for byte", { timeout: 120_000 }, async () => {
-  await loadEngine();
+  const { engine } = await nodeEngine();
   const rows = readFileSync(FIXTURES, "utf8")
     .split("\n")
     .filter(Boolean)
@@ -36,6 +44,6 @@ test("the engine's misaki gives Python misaki's phonemes, byte for byte", { time
 });
 
 test("phonemize reads empty and whitespace-only text as nothing", async () => {
-  await loadEngine();
-  expect(["", " ", "\n\t "].map((text) => phonemize(text, {}))).toEqual(["", "", ""]);
+  const engine = await nodeEngine();
+  expect(["", " ", "\n\t "].map((text) => phonemize(engine, text, {}))).toEqual(["", "", ""]);
 });

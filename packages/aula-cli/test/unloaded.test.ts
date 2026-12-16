@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, runEngine } from "@beff/aula";
 import { oneNarrator } from "aula-voice";
 import type { Narrator } from "aula-voice";
 import { Capabilities } from "@beff/diy";
@@ -18,6 +18,7 @@ import type {
   RenderCapability,
 } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
+import { type EngineCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, fakeNarrator, testFs } from "./fixtures/capabilities.ts";
 import { check, preview, timeline } from "../src/commands.ts";
@@ -29,7 +30,10 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 /** `aula check` on the fixture project, whose chapter 2 does not load: its result and output. */
 async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
-  const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+  const capabilities = Capabilities.create<
+    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+  >({
+    getEngine: () => Promise.resolve(runEngine()),
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, out),
@@ -95,8 +99,15 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   const out: string[] = [];
   const timed: string[] = [];
   const capabilities = Capabilities.create<
-    ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability
+    | EngineCapability
+    | ClockCapability
+    | EnvCapability
+    | FsCapability
+    | LogCapability
+    | NarratorCapability
+    | RenderCapability
   >({
+    getEngine: () => Promise.resolve(runEngine()),
     clock: stillClock,
     env: { variables: {}, temp: work, parallelism: 2 },
     fs: testFs,
@@ -119,7 +130,10 @@ test("preview and timeline of a named chapter succeed when another chapter does 
 
   const timelineOut: string[] = [];
   const timelineTimed: string[] = [];
-  const timelineCaps = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+  const timelineCaps = Capabilities.create<
+    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+  >({
+    getEngine: () => Promise.resolve(runEngine()),
     clock: stillClock,
     fs: testFs,
     narrator: oneNarrator(recordingNarrator(timelineTimed)),
@@ -133,7 +147,10 @@ test("preview and timeline of a named chapter succeed when another chapter does 
 
 test("timeline of the whole video prints the chapter that does not load with its error, and no items", async () => {
   const out: string[] = [];
-  const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+  const capabilities = Capabilities.create<
+    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+  >({
+    getEngine: () => Promise.resolve(runEngine()),
     clock: stillClock,
     fs: testFs,
     narrator: oneNarrator(recordingNarrator([])),
@@ -203,8 +220,15 @@ test("parallel previews of separate chapters on one project succeed while a thir
     const out: string[] = [];
     const timed: string[] = [];
     const capabilities = Capabilities.create<
-      ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability
+      | EngineCapability
+      | ClockCapability
+      | EnvCapability
+      | FsCapability
+      | LogCapability
+      | NarratorCapability
+      | RenderCapability
     >({
+      getEngine: () => Promise.resolve(runEngine()),
       clock: stillClock,
       env: { variables: {}, temp: work, parallelism: 2 },
       fs: testFs,
@@ -259,7 +283,10 @@ test("check of a chapter by name does not call the timeline of another chapter",
     }),
   );
   const out: string[] = [];
-  const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+  const capabilities = Capabilities.create<
+    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+  >({
+    getEngine: () => Promise.resolve(runEngine()),
     clock: stillClock,
     fs: testFs,
     narrator: oneNarrator(recordingNarrator([])),
@@ -289,7 +316,10 @@ test("timeline on a chapter with an unpronounceable paragraph prints the error u
     }),
   );
   const out: string[] = [];
-  const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+  const capabilities = Capabilities.create<
+    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+  >({
+    getEngine: () => Promise.resolve(runEngine()),
     clock: stillClock,
     fs: testFs,
     narrator: oneNarrator(recordingNarrator([])),

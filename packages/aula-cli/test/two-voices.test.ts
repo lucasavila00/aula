@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { m, DEFAULT_VOICE } from "@beff/aula";
+import { m, DEFAULT_VOICE, runEngine } from "@beff/aula";
 import type { ResolvedVideo, Voice } from "@beff/aula";
 import type { Narrator, Narrators, Timing } from "aula-voice";
 import { Capabilities } from "@beff/diy";
@@ -21,6 +21,7 @@ import type {
   RenderCapability,
 } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
+import { type EngineCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check, preview, timeline } from "../src/commands.ts";
@@ -33,7 +34,10 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
  * as the CLI loads a root: this shell package may not import the userspace example
  * (boundary.test.ts), so the root goes through `loadEntry` and no import names it. */
 async function voicePhonon(): Promise<ResolvedVideo> {
-  const caps = Capabilities.create<FsCapability>({ fs: testFs });
+  const caps = Capabilities.create<EngineCapability | FsCapability>({
+    getEngine: () => Promise.resolve(runEngine()),
+    fs: testFs,
+  });
   const project = videoOf(await loadEntry(caps, ROOT, path.join(ROOT, "fixtures")), "voice-phonon");
   expect(project.theme.narration.narrator).toBe("phonon/maeve");
   return project;
@@ -47,7 +51,14 @@ const timing = (words: readonly string[]): Timing => ({
   sentences: null,
 });
 
-type Draw = ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability;
+type Draw =
+  | EngineCapability
+  | ClockCapability
+  | EnvCapability
+  | FsCapability
+  | LogCapability
+  | NarratorCapability
+  | RenderCapability;
 
 /** A counting fake narrators capability: it records each voice it is asked for (`files` and `of`),
  * each `speak`, each clock of the sound (`time`/`tryTime`) and each predicted clock. The predicted
@@ -88,6 +99,7 @@ function counting() {
 /** The capabilities of a command with the counting narrators `state` and the output `out`. */
 function capabilities(state: ReturnType<typeof counting>, out: string[], temp: string): Capabilities<Draw> {
   return Capabilities.create<Draw>({
+    getEngine: () => Promise.resolve(runEngine()),
     clock: stillClock,
     env: { variables: {}, temp, parallelism: 1 },
     fs: testFs,

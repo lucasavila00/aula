@@ -4,6 +4,7 @@
 // The points of one colour run are the subpaths of one node, so a cloud of thousands of
 // points is a few nodes. The points and their colours are read back from
 // the nodes, so every Mobject method and animation keeps them right.
+import { engine } from "./run-engine.ts";
 import {
   BLACK,
   FRAME_WIDTH,
@@ -24,7 +25,6 @@ import {
 } from "./engine.ts";
 import type { Color, Point as EnginePoint, Mobject as RawMobject } from "aula-engine";
 import { type ParsableManimColor, type Rgba, colorGradient, colorToRgba, rgbaToColor } from "./colors.ts";
-import { engine } from "aula-engine";
 
 /** A point: `[x, y]`. `m.Point(location)` is also Manim's one-point cloud. */
 export type Point = EnginePoint;
@@ -102,7 +102,7 @@ export class PMobjectMobject extends Mobject {
     for (let i = 1; i <= points.length; i++) {
       const a = rgbas[start] ?? [1, 1, 1, 1];
       if (i < points.length && sameRgba(a, rgbas[i] ?? a)) continue;
-      const run = wrap(engine.pointSquares(points.slice(start, i), side));
+      const run = wrap(engine().pointSquares(points.slice(start, i), side));
       run.setFill(rgbaToColor(a), { opacity: a[3] }).setStroke({ width: 0 });
       this.add(run);
       start = i;
@@ -340,7 +340,7 @@ export interface PMobjectOptions {
 }
 
 function makeCloud<T extends PMobjectMobject>(make: (h: RawMobject) => T, opts: PMobjectOptions, width: number): T {
-  const c = make(engine.vGroup([]));
+  const c = make(engine().vGroup([]));
   c.color = opts.color == null ? ink() : rgbaToColor(colorToRgba(opts.color));
   return c.setStrokeWidth(opts.strokeWidth ?? width, false);
 }

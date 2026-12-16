@@ -4,6 +4,7 @@
 // `ModulesLike`, and runs the chapters on the engine with the same functions as the CLI.
 
 import { printErrors } from "@beff/client";
+import type { Capabilities } from "@beff/diy";
 
 import * as Engine from "@beff/aula";
 import {
@@ -12,10 +13,11 @@ import {
   chapterNames,
   definedAt,
   diagnosticOf,
+  type EngineCapability,
+  type EngineClient,
   type Host,
   importUserModule,
   initText,
-  loadEngine,
   propertyOf,
   runUserCode,
   error,
@@ -271,19 +273,22 @@ export async function themePartOf(
 /** Loads the projects of an already-built `WorkspaceBundle` without touching any bundler: imports
  * its entry file through `modules` (the host has written its files), and runs
  * the projects on the engine, each resolved for the voice of the run `voice` (the viewer's pick,
- * #1461). `engineLoaded` is called once the engine WebAssembly is ready. It does not wait for the
- * G2P data: the caller loads it (`initG2p`) before it reads the words of a chapter. */
+ * #1461). It gives the engine to the code of the videos (`setRunEngine`) before it imports them.
+ * `engineLoaded` is called once the engine is ready. It does not wait for the G2P data: the caller
+ * loads it (`initG2p`) before it reads the words of a chapter. */
 export async function loadBuiltVideos(
+  capabilities: Capabilities<EngineCapability>,
   bundled: Pick<WorkspaceBundle, "entry">,
   host: Host,
   modules: ModulesLike,
   voice: Engine.VideoInputs["voice"],
   engineLoaded?: (() => void) | null | undefined,
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
-  await loadEngine();
+  const engine = await capabilities.getEngine();
+  Engine.setRunEngine(engine);
   engineLoaded?.();
   const loaded = await importUserModule(() => modules.load(bundled.entry));
-  if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(loaded.left, ROOT_ENTRY, host)] };
+  if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(engine, loaded.left, ROOT_ENTRY, host)] };
   const exported = propertyOf(loaded.right.exports, "default");
   const declared = declaredModulesOf(loaded.right.exports);
   const at = declared.entryPath;
@@ -309,16 +314,16 @@ export async function loadBuiltVideos(
   if (part._tag === "Left") {
     return {
       _tag: "Left",
-      left: part.left instanceof Problems ? part.left.diagnostics : [diagnosticOf(part.left, at, host)],
+      left: part.left instanceof Problems ? part.left.diagnostics : [diagnosticOf(engine, part.left, at, host)],
     };
   }
   const { language, warningsAreErrors } = declared;
-  await initText(language);
+  await initText(engine, language);
   const inputs = { rootTheme: part.right, language, warningsAreErrors, voice, notice: undefined };
   const listed = runUserCode(() => Engine.resolveVideos(exported, inputs));
-  if (listed._tag === "Left") return { _tag: "Left", left: [diagnosticOf(listed.left, at, host)] };
+  if (listed._tag === "Left") return { _tag: "Left", left: [diagnosticOf(engine, listed.left, at, host)] };
   const tree = listed.right;
-  const projects = tree.videos.map((video) => localProject(video, host));
+  const projects = tree.videos.map((video) => localProject(engine, video, host));
   return {
     _tag: "Right",
     right: { root: tree.kind, title: tree.title, description: tree.description, series: tree.series, projects },
@@ -330,10 +335,10 @@ const relative = (written: string): string => written.replace(/^\.\//, "");
 
 /** Bundles `files` with `bundler` into a `WorkspaceBundle` from the entry module that its
  * `aula.json` names, and loads its projects on the engine (`modules` imports the files of the
- * bundle), running `loadEngine` in parallel
- * with bundling. A tree with no `aula.json` is `no-aula-json`. `engineLoaded` is called when the engine is
- * loaded, before the projects run. */
+ * bundle), making the engine in parallel with bundling. A tree with no `aula.json` is
+ * `no-aula-json`. `engineLoaded` is called when the engine is made, before the projects run. */
 export async function loadVideos(
+  capabilities: Capabilities<EngineCapability>,
   files: WorkspaceFiles,
   host: Host,
   modules: (bundle: WorkspaceBundle) => Promise<ModulesLike>,
@@ -364,13 +369,13 @@ export async function loadVideos(
   };
   const [bundled] = await Promise.all([
     bundleWorkspace(bundler, declaredEntryTree(files, declared), root, ROOT_ENTRY),
-    loadEngine().then(async () => {
-      await initText(language);
+    capabilities.getEngine().then(async (engine) => {
+      await initText(engine, language);
       engineLoaded?.();
     }),
   ]);
   if (bundled._tag === "Left") return bundled;
-  return loadBuiltVideos(bundled.right.bundle, host, await modules(bundled.right.bundle), voice);
+  return loadBuiltVideos(capabilities, bundled.right.bundle, host, await modules(bundled.right.bundle), voice);
 }
 
 /** The text of the first paragraph of `project`, or null when it has none (or its text does not
@@ -438,7 +443,7 @@ export function draftSkipMessage(name: string): string {
 }
 
 /** One resolved video, run on the engine, on `host`. */
-export function localProject(definition: Engine.ResolvedVideo, host: Host): LocalVideo {
+export function localProject(engine: EngineClient, definition: Engine.ResolvedVideo, host: Host): LocalVideo {
   const count = definition.chapters.length + 1;
   /** The run of each chapter that the engine reads, or the diagnostics of every chapter that it
    * cannot read. */
@@ -496,6 +501,7 @@ export function localProject(definition: Engine.ResolvedVideo, host: Host): Loca
       const { theme } = definition;
       const narration = pauses == null ? theme.narration : { ...theme.narration, ...pauses };
       const script = narrationScript(
+        engine,
         { titleParts: definition.titleParts, theme: { narration }, language: definition.language },
         chapters,
       );
@@ -508,7 +514,8 @@ export function localProject(definition: Engine.ResolvedVideo, host: Host): Loca
       withProjectFonts(definition, host, () => {
         if (slideLayout == null) {
           const read = reads();
-          const paragraphs = read._tag === "Right" ? read.right.flatMap((run) => paragraphTexts(run.value)) : [text];
+          const paragraphs =
+            read._tag === "Right" ? read.right.flatMap((run) => paragraphTexts(engine, run.value)) : [text];
           slideLayout = slideTextFontSize(paragraphs, definition.theme);
         }
         return slideTextScene(text, definition.theme, slideLayout.fontSize, slideLayout.chars);
@@ -517,7 +524,7 @@ export function localProject(definition: Engine.ResolvedVideo, host: Host): Loca
       (frame) => host.name(frame.file) ?? frame.file,
     ),
     at: placeOf(definition, host),
-    thumbnailModule: () => thumbnailModule(definition, host),
+    thumbnailModule: () => thumbnailModule(engine, definition, host),
     thumbnailTheme: Engine.thumbnailTheme(definition.theme),
     thumbnail: (module) => thumbnailScene(definition, module, host),
     render: (index, narration) => {

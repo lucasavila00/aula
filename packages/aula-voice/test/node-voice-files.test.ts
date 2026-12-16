@@ -9,10 +9,15 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
+import { type EngineCapability } from "aula-engine";
+import { runEngine } from "@beff/aula";
 
 import { type FsCapability, narrators } from "../src/node.ts";
 
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
 
 /** How many of the fetched URLs end with `/${file}`. */
 const fetched = (urls: readonly string[], file: string): number =>

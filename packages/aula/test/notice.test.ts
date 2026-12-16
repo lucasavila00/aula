@@ -22,6 +22,7 @@ import {
   type Rule,
   type Stage,
   AulaThumbnail,
+  runEngine,
 } from "../src/index.ts";
 import {
   LAYER,
@@ -35,6 +36,9 @@ import {
 } from "aula-engine";
 import { EN, resolvedVideo } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 const NOTICE = "Confidential — do not share";
 
@@ -171,13 +175,13 @@ const over: Card = (s) => {
 function chapterCues(project: ResolvedVideo, index: number) {
   const read = readChapter(project, index, {});
   if (read.value == null) throw new Error(`chapter ${index} did not read`);
-  return narrationScript(project, [read.value])[index] ?? [];
+  return narrationScript(engine, project, [read.value])[index] ?? [];
 }
 
 /** The scene of chapter `index` of `project` drawn (0 is the title card). */
 function drawnScene(project: ResolvedVideo, index: number): Uint8Array {
-  const cues = index === 0 ? (narrationScript(project, [])[0] ?? []) : chapterCues(project, index);
-  const drawn = renderChapter(project, index, { narration: estimateNarration(cues, "en") });
+  const cues = index === 0 ? (narrationScript(engine, project, [])[0] ?? []) : chapterCues(project, index);
+  const drawn = renderChapter(project, index, { narration: estimateNarration(engine, cues, "en") });
   if (!drawn.ok || drawn.value?.scene == null) {
     throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
   }

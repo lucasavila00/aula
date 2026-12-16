@@ -2,13 +2,13 @@
 // rules of aula-method warn there when two videos get the same music bed).
 
 import { type ResolvedVideo, type Rule, seriesFindings, type VideoFacts } from "@beff/aula";
-import { definedAt, type Host, type Diagnostic } from "aula-engine";
+import { definedAt, type EngineClient, type Host, type Diagnostic } from "aula-engine";
 import { bedName, pickBed } from "./music.ts";
 
 /** The facts of `video` for the series hook: its id, the line of its `AulaVideo` call, and its
  * music (the seed, and the bed that the seed picks in the track of its theme: the name starts with
- * the track, so two videos get the same bed only in one track). Load the engine first. */
-function factsOf(video: ResolvedVideo, host: Host): VideoFacts {
+ * the track, so two videos get the same bed only in one track). */
+function factsOf(engine: EngineClient, video: ResolvedVideo, host: Host): VideoFacts {
   const frame = definedAt(video, host);
   return {
     id: video.id,
@@ -16,14 +16,17 @@ function factsOf(video: ResolvedVideo, host: Host): VideoFacts {
     music:
       video.music === false
         ? undefined
-        : { seed: video.music.seed, bed: bedName(video.music.track, pickBed(video.music.track, video.music.seed)) },
+        : {
+            seed: video.music.seed,
+            bed: bedName(video.music.track, pickBed(engine, video.music.track, video.music.seed)),
+          },
   };
 }
 
 /** The findings of the `series` hooks of the rules of `videos` (the videos of one check): each
  * rule of the theme of any of them, one time (the first video with a rule of that id gives it),
  * with all the videos. */
-export function seriesChecks(videos: readonly ResolvedVideo[], host: Host): Diagnostic[] {
+export function seriesChecks(engine: EngineClient, videos: readonly ResolvedVideo[], host: Host): Diagnostic[] {
   const rules = new Map<string, Rule>();
   for (const video of videos) {
     for (const rule of video.theme.ruleSet) if (!rules.has(rule.id)) rules.set(rule.id, rule);
@@ -31,6 +34,6 @@ export function seriesChecks(videos: readonly ResolvedVideo[], host: Host): Diag
   if (rules.size === 0) return [];
   return seriesFindings(
     [...rules.values()],
-    videos.map((video) => factsOf(video, host)),
+    videos.map((video) => factsOf(engine, video, host)),
   );
 }

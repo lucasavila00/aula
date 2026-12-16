@@ -17,6 +17,10 @@ import { TEST_DOWNLOAD } from "../../dev-scripts/assets.ts";
 import { randomWeights } from "../src/fixtures.ts";
 import { load } from "../src/narrator.ts";
 import { releaseFile } from "../src/release-files.ts";
+import { runEngine } from "@beff/aula";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 
@@ -34,5 +38,5 @@ test("the engine's constants are the settings of the pinned release's config.jso
   const settings: unknown = typeof json === "object" && json != null ? Reflect.get(json, "student_config") : null;
   if (typeof settings !== "object" || settings == null) throw new Error("config.json has no student_config");
   const studentConfig = Object.fromEntries(Object.entries(settings));
-  expect(() => load(new Uint8Array(randomWeights({ studentConfig })))).not.toThrow();
+  expect(() => load(engine, new Uint8Array(randomWeights({ studentConfig })))).not.toThrow();
 });

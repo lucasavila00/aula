@@ -19,17 +19,38 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { checkChapter, checkFonts, m, type ResolvedVideo, renderChapter, withProjectFonts } from "@beff/aula";
-import { type Host, fileAsset, estimateNarration, type Narration, narrationScript } from "aula-engine";
+import {
+  checkChapter,
+  checkFonts,
+  m,
+  type ResolvedVideo,
+  renderChapter,
+  withProjectFonts,
+  runEngine,
+} from "@beff/aula";
+import {
+  type Host,
+  fileAsset,
+  estimateNarration,
+  type Narration,
+  narrationScript,
+  type EngineCapability,
+} from "aula-engine";
 import { expect, test } from "vitest";
 
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../src/node.ts";
 
+/** The engine of the tests. */
+const engine = runEngine();
+
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/video-fonts");
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
 
 /** `project` with the fields of `picture` in the picture of its theme. */
 const withPicture = (project: ResolvedVideo, picture: Partial<ResolvedVideo["theme"]["picture"]>): ResolvedVideo => ({
@@ -123,7 +144,7 @@ test(
       undefined,
       path.basename(FIXTURE),
     );
-    const disk = host(capabilities, ROOT, []);
+    const disk = host(capabilities, engine, ROOT, []);
 
     // aula check: the fonts, then each chapter (0 is the title card).
     expect(checkFonts(project, { host: disk })).toEqual([]);
@@ -136,8 +157,8 @@ test(
     // card and the plain texts too.
     const { headingFont, bodyFont, monoFont } = project.theme.picture;
     expect([headingFont, bodyFont, monoFont]).toEqual(["Noto Serif", "Noto Serif", "Noto Sans Mono"]);
-    const narrations = narrationScript(project, texts(project, disk)).map((cues) =>
-      estimateNarration(cues, project.language),
+    const narrations = narrationScript(engine, project, texts(project, disk)).map((cues) =>
+      estimateNarration(engine, cues, project.language),
     );
     const exported = exportScenes(project, disk, narrations);
     const builtIn = withPicture(project, BUILT_IN);
@@ -156,7 +177,7 @@ test("fixtures/video-fonts: no kind of text has a glyph of a built-in face", { t
     undefined,
     path.basename(FIXTURE),
   );
-  const disk = host(capabilities, ROOT, []);
+  const disk = host(capabilities, engine, ROOT, []);
   const everyKind = await loadEveryKind();
 
   // The third font: Noto Sans Mono for each role and each face. Its glyphs are not the glyphs of

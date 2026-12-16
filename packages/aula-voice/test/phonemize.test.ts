@@ -1,12 +1,19 @@
 // The phonemes and batches of real text, with misaki and Kokoro v1.0's token table (in the
 // engine): the tokens of `aula tokens`, which the narrator reads.
-import { phonemize as engine } from "aula-engine";
+import { type EngineCapability, phonemize as enginePhonemes } from "aula-engine";
+import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
+import { runEngine } from "@beff/aula";
 
 import { textTokens } from "../src/node.ts";
 
+/** The engine of the tests. */
+const engine = runEngine();
+/** The engine as a capability. */
+const engineCapabilities = Capabilities.create<EngineCapability>({ getEngine: () => Promise.resolve(engine) });
+
 /** The token batches of `text` in English. */
-const tokens = textTokens({}, "en");
+const tokens = textTokens(engineCapabilities, {}, "en");
 
 /** The phonemes of `text` that the narrator reads: those of the token table. */
 const phonemize = async (text: string): Promise<string> =>
@@ -81,7 +88,7 @@ const LEXICON: Record<string, string> = {
 test("each word of the lexicon gives its phonemes, and each phoneme is in Kokoro's token table", async () => {
   for (const [word, expected] of Object.entries(LEXICON)) {
     // The engine's own output: no phoneme is dropped by the token table.
-    expect({ word, phonemes: engine(word, {}) }).toEqual({ word, phonemes: expected });
+    expect({ word, phonemes: enginePhonemes(engine, word, {}) }).toEqual({ word, phonemes: expected });
     expect({ word, phonemes: await phonemize(word) }).toEqual({ word, phonemes: expected });
   }
 });
@@ -182,7 +189,7 @@ test("symbols, units, maths, times and dates are said as words", async () => {
 test("the tokens of a text with the video lexicon are the reading of the narrator (aula tokens --video <id>)", async () => {
   const lexicon = { aula: { say: "ow la" } };
   const read = async (text: string, withLexicon: boolean): Promise<string[]> =>
-    (await textTokens(withLexicon ? lexicon : {}, "en")(text)).map((batch) => batch.phonemes);
+    (await textTokens(engineCapabilities, withLexicon ? lexicon : {}, "en")(text)).map((batch) => batch.phonemes);
   expect(await read("I like aula.", true)).toEqual(await read("I like ow la.", false));
   expect(await read("I like aula.", false)).not.toEqual(await read("I like ow la.", false));
 });

@@ -13,6 +13,8 @@ import { expect, test } from "vitest";
 
 import { type StemFile } from "../src/music.ts";
 import { cachedAsset, type Fetch, type FsCapability, narrators } from "aula-voice/node";
+import { type EngineCapability } from "aula-engine";
+import { runEngine } from "@beff/aula";
 import { musicStemFiles } from "../src/node.ts";
 
 const BYTES = new TextEncoder().encode("the bytes of a stem");
@@ -23,7 +25,10 @@ const FILE: StemFile = {
 };
 const URL_OF_FILE = `https://aula.lucasavila.com/aula-ost/stems/${FILE.sha256}/pulse-0.wav`;
 
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
 
 /** A `fetch` rejection as undici gives it: `fetch failed`, with the code in its cause. */
 const fetchFailed = (code: string): TypeError =>

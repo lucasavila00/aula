@@ -5,7 +5,7 @@
 // the sync chapter code that may construct formulas.
 import { fault } from "./errors.ts";
 import type { Glyph } from "./generated/interfaces/aula-engine-engine.js";
-import { engine } from "./load.ts";
+import type { EngineClient } from "./load.ts";
 
 /** The function that draws formulas: its name starts each error. */
 export type Formula = "MathTex" | "Tex";
@@ -35,6 +35,7 @@ export function useTexLoader(load: () => TexMathjax): void {
  * `separators[i]` goes after part `i`. Tex reads the parts as text-mode LaTeX, MathTex as math.
  * A formula that does not parse throws a AulaError that names the part. */
 export function texGlyphs(
+  client: EngineClient,
   name: Formula,
   parts: readonly string[],
   separators: readonly string[],
@@ -45,7 +46,11 @@ export function texGlyphs(
     fault("MathJax is not loaded", 'in a Vitest test, add "@beff/aula/vitest" to setupFiles');
   }
   return impl.texGlyphs(
-    { fontsId: () => engine.fontsId(), shapeText: (text, face) => engine.shapeText(text, face), fault },
+    {
+      fontsId: () => client.engine.fontsId(),
+      shapeText: (text, face) => client.engine.shapeText(text, face),
+      fault,
+    },
     name,
     parts,
     separators,

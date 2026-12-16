@@ -19,6 +19,7 @@ import {
   resolveVideos,
   type ResolvedVideo,
   AulaThumbnail,
+  runEngine,
 } from "@beff/aula";
 import { EN, resolvedVideo } from "./test-inputs.ts";
 import { Capabilities } from "@beff/diy";
@@ -33,6 +34,7 @@ import notes from "./fixtures/notes/index.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
 import { check, timeline } from "../src/commands.ts";
 import { oneNarrator } from "aula-voice";
+import { type EngineCapability } from "aula-engine";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -44,7 +46,10 @@ async function runCheck(
   json: boolean,
 ): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
-  const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+  const capabilities = Capabilities.create<
+    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+  >({
+    getEngine: () => Promise.resolve(runEngine()),
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, out),
@@ -65,7 +70,10 @@ async function runCheck(
 /** `aula timeline` on `project` with the same fake clock: its result and its text. */
 async function runTimeline(project: ResolvedVideo): Promise<{ ok: boolean; text: string }> {
   const out: string[] = [];
-  const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+  const capabilities = Capabilities.create<
+    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+  >({
+    getEngine: () => Promise.resolve(runEngine()),
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, out),

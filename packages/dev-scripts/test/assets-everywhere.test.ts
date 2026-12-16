@@ -15,8 +15,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { m, recommendedVoice, renderChapter, resolveVideos } from "@beff/aula";
-import { Lazy, sceneInfo, estimateNarration, narrationScript } from "aula-engine";
+import { m, recommendedVoice, renderChapter, resolveVideos, runEngine } from "@beff/aula";
+import { Lazy, sceneInfo, estimateNarration, narrationScript, type EngineCapability } from "aula-engine";
 import { bundleWorkspace, declaredEntryTree, loadBuiltVideos, ROOT_ENTRY, workspaceHost } from "aula-project";
 import { plainFrames } from "../../aula-video/src/frames.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
@@ -26,11 +26,17 @@ import { render } from "../../aula-cli/src/generated/aula-render.js";
 import { host, loadEntry } from "../../aula-cli/src/video.ts";
 import { inputsOf, writtenBundle } from "aula-project/node";
 
+/** The engine of the tests. */
+const engine = runEngine();
+
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
 const FIXTURES = "fixtures/kit-logo";
 const VIDEO = "talk";
 const KIT_LOGO = "fixtures/kit-logo/logo-kit/brand/logo.svg";
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
 
 const sha = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
@@ -44,9 +50,9 @@ test(
       (video) => video.id === VIDEO,
     );
     if (project == null) throw new Error(`${FIXTURES}/index.ts has no video ${VIDEO}`);
-    const disk = host(capabilities, ROOT);
-    const narrations = narrationScript(project, texts(project, disk)).map((cues) =>
-      estimateNarration(cues, project.language),
+    const disk = host(capabilities, engine, ROOT);
+    const narrations = narrationScript(engine, project, texts(project, disk)).map((cues) =>
+      estimateNarration(engine, cues, project.language),
     );
     const scenes = narrations.map((narration, index) => {
       const drawn = renderChapter(project, index, { host: disk, narration });
@@ -102,10 +108,14 @@ test(
       return { size: found.length, read: () => found };
     };
     const loaded = await loadBuiltVideos(
+      Capabilities.create<EngineCapability>({ getEngine: () => Promise.resolve(engine) }),
       bundled.right.bundle,
-      workspaceHost(plainFrames, media),
+      workspaceHost(plainFrames(engine), media),
       await writtenBundle(
-        Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } }),
+        Capabilities.create<EngineCapability | FsCapability>({
+          getEngine: () => Promise.resolve(runEngine()),
+          fs: { ...fs, existsSync, statSync, readFileSync },
+        }),
         modules,
         bundled.right.bundle.files,
         player,

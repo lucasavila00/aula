@@ -9,6 +9,8 @@ import { Worker, type WorkerOptions } from "node:worker_threads";
 import { Capabilities } from "@beff/diy";
 import { PoolFailure, poolSize, taskRef } from "aula-project";
 import { describe, expect, test } from "vitest";
+import { type EngineModulesCapability, compileEngine } from "aula-engine";
+import { readFile } from "node:fs/promises";
 
 import type { FreeMemoryCapability, LogCapability, ThreadCapability, TimerCapability } from "../src/capabilities.ts";
 import type * as barrier from "./fixtures/pool-tasks/barrier.ts";
@@ -153,7 +155,9 @@ function threadsOf(
   free: number,
   timer: (seconds: number, then: () => void) => Disposable,
 ): {
-  capabilities: Capabilities<FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability>;
+  capabilities: Capabilities<
+    EngineModulesCapability | FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability
+  >;
   ended: () => boolean[];
   heard: (line: string) => Promise<void>;
   lines: () => string[];
@@ -161,7 +165,10 @@ function threadsOf(
   const threads: { done: boolean }[] = [];
   const err: string[] = [];
   const listeners: Array<{ line: string; resolve: () => void }> = [];
-  const capabilities = Capabilities.create<FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability>({
+  const capabilities = Capabilities.create<
+    EngineModulesCapability | FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability
+  >({
+    getEngineModules: () => compileEngine((url) => readFile(url)),
     freeMemory: () => free,
     timer,
     log: {

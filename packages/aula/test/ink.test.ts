@@ -2,15 +2,18 @@
 // the video that runs; a colour given on the call wins; outside a run the ink is white.
 import { expect, test } from "vitest";
 
-import { AulaThumbnail, AulaVideo, m, say } from "../src/index.ts";
+import { AulaThumbnail, AulaVideo, m, say, runEngine } from "../src/index.ts";
 import { type Host, stackFrames } from "aula-engine";
 import { withProjectFonts } from "../src/chapter-run.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
+/** The engine of the tests. */
+const engine = runEngine();
+
 const INK = "#1E2630";
 
 const host: Host = {
-  frames: stackFrames,
+  frames: (made: Error) => stackFrames(engine, made),
   name: (file) => file,
   exists: () => true,
   media: () => undefined,

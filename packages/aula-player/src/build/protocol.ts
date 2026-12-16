@@ -5,7 +5,7 @@
 // the files of the workspace (the prebuilt bundle and its media), the DOM, the render worker and
 // Web Audio. Both sides are aula's code, in the same run: the messages are read as their types.
 
-import { type Either, type Diagnostic, renderDiagnostic } from "aula-engine";
+import { type Either, type Diagnostic, type EngineClient, renderDiagnostic } from "aula-engine";
 import type { BuildState, BuiltChapter, Listing, Place, Tuning, VideoThumbnail } from "aula-site";
 import type { VoiceChoice } from "aula-voice";
 
@@ -18,8 +18,8 @@ import type { BuiltWorkspace } from "../capabilities.ts";
 export type ShownDiagnostic = Diagnostic & { text: string };
 
 /** `diagnostics` with their texts, in the build worker. */
-export const shown = (diagnostics: readonly Diagnostic[]): ShownDiagnostic[] =>
-  diagnostics.map((diagnostic) => ({ ...diagnostic, text: renderDiagnostic(diagnostic) }));
+export const shown = (engine: EngineClient, diagnostics: readonly Diagnostic[]): ShownDiagnostic[] =>
+  diagnostics.map((diagnostic) => ({ ...diagnostic, text: renderDiagnostic(engine, diagnostic) }));
 
 /** The text of a diagnostic that the build worker gave (`shown`), in the page. */
 export function diagnosticText(diagnostic: ShownDiagnostic): string {

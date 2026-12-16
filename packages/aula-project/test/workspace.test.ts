@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { initG2p, loadEngine } from "aula-engine";
+import { initG2p, type EngineCapability } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 import { describe, expect, test } from "vitest";
 
@@ -20,6 +20,7 @@ import {
   recommendedVoice,
   AulaThumbnail,
   thumbnailTheme,
+  runEngine,
 } from "@beff/aula";
 import { host } from "../src/node.ts";
 
@@ -35,6 +36,11 @@ import {
   workspaceHost,
   type WorkspaceFiles,
 } from "../src/workspace.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
+/** The engine as a capability. */
+const engineCapabilities = Capabilities.create<EngineCapability>({ getEngine: () => Promise.resolve(engine) });
 
 /** A workspace in memory: the files `files`, by their paths. */
 const workspace = (files: Record<string, string>): WorkspaceFiles => ({
@@ -68,6 +74,8 @@ const unanswered = (): Promise<never> => new Promise(() => undefined);
 describe("loadVideos", () => {
   test("a folder with no aula.json is no-aula-json, with the aula.json to create", async () => {
     const loaded = await loadVideos(
+      engineCapabilities,
+
       workspace({ "index.ts": "" }),
       workspaceHost(() => []),
       () => Promise.resolve({ load: unreached }),
@@ -90,6 +98,7 @@ describe("loadVideos", () => {
     const loaded = Promise.withResolvers<void>();
     // A bundler that never answers: the load stays at the bundle, after the engine's load.
     void loadVideos(
+      engineCapabilities,
       workspace({
         "aula.json": JSON.stringify({ entry: "./video.ts", theme: "./theme.ts", language: "en" }),
         "video.ts": "",
@@ -112,6 +121,7 @@ describe("loadBuiltVideos", () => {
     const seen: string[] = [];
     let engineCalled = false;
     const loaded = await loadBuiltVideos(
+      engineCapabilities,
       bundle,
       workspaceHost(() => []),
       {
@@ -164,6 +174,8 @@ describe("loadBuiltVideos", () => {
   test("draft: true on AulaVideo is kept on the loaded project", async () => {
     const bundle = { entry: "course-abc.js" };
     const loaded = await loadBuiltVideos(
+      engineCapabilities,
+
       bundle,
       workspaceHost(() => []),
       {
@@ -192,6 +204,8 @@ describe("loadBuiltVideos", () => {
   test("an entry module that exports something else is not-entry, naming the file and aula.json", async () => {
     const bundle = { entry: "course-abc.js" };
     const loaded = await loadBuiltVideos(
+      engineCapabilities,
+
       bundle,
       workspaceHost(() => []),
       { load: () => Promise.resolve({ url: "blob:test", exports: rooted([]) }) },
@@ -259,6 +273,8 @@ describe("declaredModulesOf", () => {
     const bundle = { entry: "course-abc.js" };
     await expect(
       loadBuiltVideos(
+        engineCapabilities,
+
         bundle,
         workspaceHost(() => []),
         {
@@ -374,8 +390,7 @@ const broken = (id: string) =>
 
 describe("localProject", () => {
   test("chapters that throw: the script and the texts give the diagnostics of every one, each with its prefix", async () => {
-    await loadEngine();
-    await initG2p();
+    await initG2p(engine);
     const good = AulaChapter({
       id: "good",
       heading: say`Good`,
@@ -398,8 +413,11 @@ describe("localProject", () => {
       { rootTheme: {}, language: "en", warningsAreErrors: false, voice: recommendedVoice, notice: undefined },
     );
     const root = fileURLToPath(new URL("../../..", import.meta.url));
-    const files = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-    const project = localProject(video, host(files, root, []));
+    const files = Capabilities.create<EngineCapability | FsCapability>({
+      getEngine: () => Promise.resolve(runEngine()),
+      fs: { ...fs, existsSync, statSync, readFileSync },
+    });
+    const project = localProject(engine, video, host(files, engine, root, []));
     const expected = [
       "video w, chapter first: halfEditedSymbol is not defined",
       "video w, chapter second: halfEditedSymbol is not defined",

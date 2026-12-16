@@ -8,15 +8,15 @@
 // first cue from the weight file that the page downloaded, and each Phonon voice (#934), which
 // loads on its first cue from the files that the page downloaded (`hostedFileName`). The worker of
 // the module `cue-threads` runs Phonon's thread build; the others its one-thread build. The page
-// compiles each build one time and posts the module (phonon-wasm.ts). Before the first task of a module that
-// loads the engine (the build, the cues), the worker gets the core modules that the page compiled
-// one time (`compileEngineModules`), and each G2P data file when its engine first needs it
-// (`readG2pFile` of the page): the engine of this worker loads with no compile of its own.
+// compiles each build one time and posts the module (phonon-wasm.ts). Each task gets the engine of
+// this worker (`getEngine`): on its first use, it gets the core modules that the page compiled one
+// time, and each G2P data file when the engine first needs it (`readG2pFile` of the page). The
+// engine of this worker loads with no compile of its own.
 
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
 import { Capabilities } from "@beff/diy";
-import { useEngineModules, useG2pFiles, useTaggerFiles } from "aula-engine";
+import { engineClient, type EngineCapability, Lazy, useG2pFiles, useTaggerFiles } from "aula-engine";
 import { narratorsOf, TAGGER_FILES } from "aula-voice";
 import type { PinnedFile } from "aula-voice";
 
@@ -38,9 +38,6 @@ const MODULES: { readonly [M in keyof TaskModules]: () => Promise<TaskModules[M]
 
 const isModule = (name: string): name is keyof TaskModules => Object.hasOwn(MODULES, name);
 
-/** The task modules that load the engine. */
-const ENGINE: ReadonlySet<string> = new Set(["cue", "cue-threads", "build", "render"]);
-
 /** Bytes that the page shared: an ArrayBuffer (a copy for this worker) or a SharedArrayBuffer (the
  * page is isolated). */
 const bytesOf = (value: unknown): Uint8Array => {
@@ -53,8 +50,25 @@ const bytesOf = (value: unknown): Uint8Array => {
 const record = (value: unknown): Readonly<Record<string, unknown>> =>
   typeof value === "object" && value != null ? Object.fromEntries(Object.entries(value)) : {};
 
-/** Gets the engine's files from the page, one time: set by `services`. */
-let engineFiles: () => Promise<void> = async () => undefined;
+/** The `shared` of the page: `services` gives it. */
+const page = Promise.withResolvers<(name: string) => Promise<unknown>>();
+
+/** The lazies of this worker: they live as long as the worker. */
+const lazies = Lazy.scope();
+
+/** The engine of this worker, made on its first use from the core modules that the page compiled. */
+const getEngine = lazies.async(async () => {
+  const shared = await page.promise;
+  // The G2P data files: the page reads each when the engine first needs it.
+  useG2pFiles(async (name) => bytesOf(await shared(g2pFileName(name))));
+  // The tagger of a language: the page downloads its files when the engine first needs the tags
+  // of the language (`initTagger`), not before.
+  useTaggerFiles(async (language) => ({
+    weights: bytesOf(await shared(hostedFileName(TAGGER_FILES[language].weights))),
+    labels: bytesOf(await shared(hostedFileName(TAGGER_FILES[language].labels))),
+  }));
+  return engineClient(record(await shared("engine")));
+});
 
 /** True in the worker of the module `cue-threads`: it runs no other task module of the cues. */
 let threads = false;
@@ -81,28 +95,14 @@ export function start(early: readonly MessageEvent[]): void {
       load: async (module) => {
         if (!isModule(module)) throw new Error(`the player's pool has no task module ${module}`);
         if (module === "cue-threads") threads = true;
-        if (ENGINE.has(module)) await engineFiles();
         return { ...(await MODULES[module]()) };
       },
       services: (shared) => {
-        let given: Promise<void> | undefined | null;
-        engineFiles = () => {
-          given ??= shared("engine").then((modules) => {
-            useEngineModules(record(modules));
-            // The G2P data files: the page reads each when the engine first needs it.
-            useG2pFiles(async (name) => bytesOf(await shared(g2pFileName(name))));
-            // The tagger of a language: the page downloads its files when the engine first
-            // needs the tags of the language (`initTagger`), not before.
-            useTaggerFiles(async (language) => ({
-              weights: bytesOf(await shared(hostedFileName(TAGGER_FILES[language].weights))),
-              labels: bytesOf(await shared(hostedFileName(TAGGER_FILES[language].labels))),
-            }));
-          });
-          return given;
-        };
+        page.resolve(shared);
         /** The compiled module of a build of Phonon, from the page. */
         const compiled = (name: string) => async () => sharedModule(await shared(name), name);
         const parts = {
+          getEngine,
           aulaVoice: async () => bytesOf(await shared("weights")),
           file: async (file: PinnedFile) => bytesOf(await shared(hostedFileName(file))),
           phonon: () =>
@@ -117,9 +117,9 @@ export function start(early: readonly MessageEvent[]): void {
           // The clock of the work of each speech (`Speech.work`, #1394).
           now: () => performance.now(),
         };
-        return Capabilities.create<NarratorCapability>({ narrator: narratorsOf(parts) });
+        return Capabilities.create<EngineCapability | NarratorCapability>({ narrator: narratorsOf(parts), getEngine });
       },
-      describe: (error) => workerCrash(error),
+      describe: (error) => workerCrash(getEngine, error),
     },
   );
 }

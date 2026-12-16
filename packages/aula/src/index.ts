@@ -67,6 +67,7 @@ export {
   renderThumbnail,
   withProjectFonts,
 } from "./chapter-run.ts";
+export { runEngine, setRunEngine } from "./run-engine.ts";
 export type { Asset } from "aula-engine";
 export {
   DEFAULT_NARRATION_LANGUAGE,

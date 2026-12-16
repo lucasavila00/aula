@@ -20,8 +20,8 @@ import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { renderChapter } from "@beff/aula";
-import { narrationScript } from "aula-engine";
+import { renderChapter, runEngine } from "@beff/aula";
+import { narrationScript, type EngineCapability } from "aula-engine";
 import { timeChapter, type Timing } from "aula-voice";
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
@@ -34,10 +34,16 @@ import { render } from "../src/generated/aula-render.js";
 import { testFs } from "./fixtures/capabilities.ts";
 import { type Bitmap, decodePng, encodePng } from "./png.ts";
 
+/** The engine of the tests. */
+const engine = runEngine();
+
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const GOLDEN = fileURLToPath(new URL("fixtures/golden-frames/", import.meta.url));
 const RESULTS = path.join(ROOT, "test-results/golden-frames");
-const capabilities = Capabilities.create<FsCapability>({ fs: testFs });
+const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
+  fs: testFs,
+});
 
 /** `AULA_GOLDEN=update` writes the files again instead of comparing. */
 const UPDATE = process.env["AULA_GOLDEN"] === "update";
@@ -88,9 +94,10 @@ const clock = (words: readonly string[]): Timing => ({
 async function sceneOf(example: string, chapter: number): Promise<Uint8Array> {
   const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
   const project = videoOf(root, example);
-  const disk = host(capabilities, ROOT, []);
-  const cues = narrationScript(project, texts(project, disk))[chapter] ?? [];
+  const disk = host(capabilities, engine, ROOT, []);
+  const cues = narrationScript(engine, project, texts(project, disk))[chapter] ?? [];
   const narration = timeChapter(
+    engine,
     cues,
     cues.map((cue) => clock(cue.words)),
   );

@@ -2,7 +2,7 @@
 // with the first word of its sentence, and each sentence that one opens starts a new sentence of
 // the cue. The script of this example has both.
 import { expect, test } from "vitest";
-import { readChapter, recommendedVoice, resolveVideo } from "@beff/aula";
+import { readChapter, recommendedVoice, resolveVideo, runEngine } from "@beff/aula";
 import { narrationScript } from "aula-engine";
 
 import video from "../index.ts";
@@ -22,7 +22,7 @@ test("¿ and ¡ stay with the first word of their sentence", () => {
     return value;
   });
   const opened: string[] = [];
-  for (const cue of narrationScript(project, texts).flat()) {
+  for (const cue of narrationScript(runEngine(), project, texts).flat()) {
     for (const [index, word] of cue.words.entries()) {
       if (!/[¿¡]/u.test(word)) continue;
       // The mark is the first character of its word, and that word starts a sentence of the cue.

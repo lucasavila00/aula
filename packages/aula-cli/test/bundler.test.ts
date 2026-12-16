@@ -6,13 +6,17 @@ import os from "node:os";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { Lazy } from "aula-engine";
+import { Lazy, type EngineCapability } from "aula-engine";
 import { diskPath, host } from "aula-project/node";
 import { expect, test } from "vitest";
 
 import { nodeBundler, nodeTree, stoppable } from "../src/bundler.ts";
 import type { FsCapability } from "aula-voice/node";
+import { runEngine } from "@beff/aula";
 import { testFs } from "./fixtures/capabilities.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 test("a build error in the scope of a bundler stops esbuild", async () => {
   let stops = 0;
@@ -41,13 +45,14 @@ test("a nested package is the copy the host loaded, in the tree and in diskPath"
   await fs.mkdir(top, { recursive: true });
   await fs.writeFile(path.join(nested, "logo.svg"), "nested");
   await fs.writeFile(path.join(top, "logo.svg"), "top");
-  const capabilities = Capabilities.create<FsCapability>({
+  const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+    getEngine: () => Promise.resolve(runEngine()),
     fs: testFs,
   });
   const tree = nodeTree(capabilities, root);
   // The host of Node loaded the package from the nested copy (its `name` records the folder):
   // walking up from the root would find the other copy instead.
-  expect(host(capabilities, root, []).name(path.join(nested, "logo.svg"))).toBe(
+  expect(host(capabilities, engine, root, []).name(path.join(nested, "logo.svg"))).toBe(
     "node_modules/nested-copy-pkg/logo.svg",
   );
   const file = "node_modules/nested-copy-pkg/logo.svg";

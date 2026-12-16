@@ -4,9 +4,7 @@
 // lines and columns would not be the chapter's.
 import { fileURLToPath } from "node:url";
 
-import { Capabilities } from "@beff/diy";
-
-import { AulaVideo, checkTitle, m, readChapter, renderChapter, say } from "@beff/aula";
+import { AulaVideo, checkTitle, m, readChapter, renderChapter, say, setRunEngine } from "@beff/aula";
 import {
   estimateNarration,
   narrationScript,
@@ -15,12 +13,10 @@ import {
   diagnosticsOf,
   importUserModule,
   initG2p,
-  loadEngine,
+  Lazy,
 } from "aula-engine";
 import { lazyTex } from "aula-engine/node";
-import type { LogCapability } from "../../../src/capabilities.ts";
-import type { FsCapability } from "aula-voice/node";
-import { testFs } from "../capabilities.ts";
+import { nodeCapabilities } from "../../../src/node-capabilities.ts";
 import { host, loadVideo } from "../../../src/video.ts";
 import { printDiagnostics } from "../../../src/problems.ts";
 import badTitle from "./bad-title.ts";
@@ -28,16 +24,19 @@ import errors from "./index.ts";
 import { theme } from "./theme.ts";
 import { resolvedVideo } from "../../test-inputs.ts";
 
-await loadEngine();
-await initG2p();
+let printed: string[] = [];
+await using lazies = Lazy.scope();
+const capabilities = nodeCapabilities(lazies, {
+  out: (line) => void printed.push(line),
+  write: () => undefined,
+  err: () => undefined,
+});
+const engine = await capabilities.getEngine();
+setRunEngine(engine);
+await initG2p(engine);
 lazyTex();
 const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
-let printed: string[] = [];
-const capabilities = Capabilities.create<FsCapability | LogCapability>({
-  fs: testFs,
-  log: { out: (line) => void printed.push(line), write: () => undefined, err: () => undefined },
-});
-const h = host(capabilities, ROOT);
+const h = host(capabilities, engine, ROOT);
 /** The diagnostics as the CLI prints them, with their source lines. */
 async function text(diagnostics: readonly Diagnostic[]): Promise<string> {
   printed = [];
@@ -63,7 +62,8 @@ for (const chapter of errors.chapters) {
       : renderChapter(alone, 1, {
           host: h,
           narration: estimateNarration(
-            narrationScript({ titleParts: alone.titleParts, theme: m.theme, language: alone.language }, [
+            engine,
+            narrationScript(engine, { titleParts: alone.titleParts, theme: m.theme, language: alone.language }, [
               read.value,
             ])[1] ?? [],
             "en",
@@ -76,7 +76,13 @@ for (const chapter of errors.chapters) {
 const broken = fileURLToPath(new URL("../broken", import.meta.url));
 // The CLI entry reports it as this does.
 const loaded = await importUserModule(() => loadVideo(capabilities, ROOT, broken));
-out.push(loaded._tag === "Right" ? "loaded" : diagnosticsOf(loaded.left, h).map(renderDiagnostic).join("\n"));
+out.push(
+  loaded._tag === "Right"
+    ? "loaded"
+    : diagnosticsOf(engine, loaded.left, h)
+        .map((d) => renderDiagnostic(engine, d))
+        .join("\n"),
+);
 // The title's pronounce problems, as `aula check` gives them for the project.
 out.push(await text(checkTitle(resolvedVideo(badTitle), { host: h })));
 console.log(JSON.stringify(out));
