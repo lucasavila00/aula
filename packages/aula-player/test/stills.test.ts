@@ -57,10 +57,10 @@ function stillsOf() {
       return Promise.resolve(frames.map((frame) => new Blob([String(frame)])));
     },
     paintThumbnail: (scene) => {
-      const made = bitmap(scene, closed);
+      const picture = bitmap(scene, closed);
       // The render task takes the bytes: they move to its worker.
       structuredClone(scene.buffer, { transfer: [scene.buffer] });
-      return Promise.resolve(made);
+      return Promise.resolve(picture);
     },
     url: () => Promise.resolve(`blob:${String((made += 1))}`),
     drop: (url) => {
