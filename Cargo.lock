@@ -74,12 +74,14 @@ version = "0.1.0"
 dependencies = [
  "aula-diagnostic",
  "aula-highlight",
+ "aula-media",
  "aula-mobject",
  "aula-scene",
  "aula-script",
  "aula-stage",
  "aula-voice-g2p",
  "aula-voice-tts",
+ "serde",
  "serde_json",
  "wit-bindgen",
 ]
@@ -94,6 +96,10 @@ dependencies = [
 
 [[package]]
 name = "aula-kernels"
+version = "0.1.0"
+
+[[package]]
+name = "aula-media"
 version = "0.1.0"
 
 [[package]]

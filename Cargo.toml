@@ -4,6 +4,7 @@
 # draw commands), aula-sampler (the sampler as a small core wasm module for the web app),
 # aula-render (the renderer component: the frames of a scene with vello_cpu, contact sheets),
 # aula-texture (the textures of the pictures, which aula-render and aula-sampler share).
+# aula-media (what a picture or a clip file is, from its header).
 # aula-highlight (syntax highlighting of m.Code), aula-kernels (the shared float kernels of the
 # narrator and the tagger), aula-voice-g2p (text -> phonemes), aula-voice-tts (the narrator's
 # inference engine: tokens -> audio), aula-engine (the engine component).
@@ -26,6 +27,7 @@ aula-stage = { path = "crates/aula-stage" }
 aula-voice-g2p = { path = "crates/aula-voice-g2p" }
 aula-highlight = { path = "crates/aula-highlight" }
 aula-kernels = { path = "crates/aula-kernels" }
+aula-media = { path = "crates/aula-media" }
 aula-script = { path = "crates/aula-script" }
 aula-render = { path = "crates/aula-render" }
 aula-scene = { path = "crates/aula-scene" }

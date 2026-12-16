@@ -8,10 +8,12 @@
 
 mod caption;
 mod chapter;
+mod check;
 mod convert;
 mod lexicon;
 mod mobject;
 mod music;
+mod reading;
 mod sentences;
 mod text;
 mod tts;
@@ -551,14 +553,57 @@ impl Guest for Component {
     ) -> Result<bindings::exports::aula::engine::engine::ShapedText, Diagnostic> {
         mobject::shape_text(content, face)
     }
-    fn image(
+    fn image(path: String, bytes: Vec<u8>) -> Result<mobject::Handle, Diagnostic> {
+        let picture = aula_media::probe_picture(&bytes).map_err(|problem| {
+            convert::err_code(
+                format!("m.Image: {} {problem}", reading::quoted(&path)),
+                None,
+                "asset-file",
+            )
+        })?;
+        let (mime, width, height) = (picture.mime, picture.width, picture.height);
+        let bytes = picture.bytes.into_owned();
+        mobject::image(path, mime.into(), width as u32, height as u32, bytes)
+    }
+    fn probe_clip(
         path: String,
-        mime: String,
-        width: u32,
-        height: u32,
         bytes: Vec<u8>,
-    ) -> Result<mobject::Handle, Diagnostic> {
-        mobject::image(path, mime, width, height, bytes)
+        with_image: bool,
+    ) -> Result<bindings::exports::aula::engine::engine::ClipFile, Diagnostic> {
+        use bindings::exports::aula::engine::engine::ClipFile;
+        let quoted = reading::quoted(&path);
+        let kind = |message: String| convert::err_code(message, None, "asset-kind");
+        match aula_media::probe_clip(&bytes) {
+            Err(problem) => {
+                Err(convert::err_code(format!("embed: {quoted} {problem}"), None, "asset-file"))
+            }
+            Ok(aula_media::Clip::Image { .. }) => Err(kind(format!(
+                "embed: {quoted} is a picture, and a picture goes with a sound: embed`note`(sound, {{ image: picture }})"
+            ))),
+            Ok(aula_media::Clip::Video { .. }) if with_image => Err(kind(format!(
+                "embed: {quoted} is a video, which has its own picture: leave out {{ image }}"
+            ))),
+            Ok(aula_media::Clip::Video { seconds, .. }) => {
+                Ok(ClipFile { kind: bindings::aula::engine::types::EmbedKind::Video, seconds })
+            }
+            Ok(aula_media::Clip::Sound { seconds, .. }) => {
+                Ok(ClipFile { kind: bindings::aula::engine::types::EmbedKind::Sound, seconds })
+            }
+        }
+    }
+    fn probe_clip_image(path: String, bytes: Vec<u8>) -> Result<(), Diagnostic> {
+        let quoted = reading::quoted(&path);
+        match aula_media::probe_clip(&bytes) {
+            Err(problem) => {
+                Err(convert::err_code(format!("embed: {quoted} {problem}"), None, "asset-file"))
+            }
+            Ok(aula_media::Clip::Image { .. }) => Ok(()),
+            Ok(_) => Err(convert::err_code(
+                format!("embed: the image {quoted} is not a PNG or JPEG file"),
+                None,
+                "asset-kind",
+            )),
+        }
     }
     fn code(code: String, settings: CodeSettings) -> Result<mobject::Handle, Diagnostic> {
         mobject::code(code, settings)
@@ -1296,6 +1341,86 @@ impl Guest for Component {
     fn render_diagnostic(d: Diagnostic) -> String {
         convert::from_wit(d).render()
     }
+    fn thrown_diagnostic(
+        chain: Vec<bindings::exports::aula::engine::engine::Thrown>,
+        chapter_file: String,
+    ) -> Diagnostic {
+        let frame = |f: &bindings::aula::engine::types::Frame| aula_diagnostic::Frame {
+            function: f.function.clone(),
+            location: convert::place(&f.location),
+        };
+        let chain: Vec<aula_diagnostic::thrown::Thrown> = chain
+            .into_iter()
+            .map(|t| aula_diagnostic::thrown::Thrown {
+                error: t.error,
+                name: t.name,
+                message: t.message,
+                hint: t.hint,
+                frames: t.frames.iter().map(frame).collect(),
+                place: t.place.as_ref().map(convert::place),
+                own: t.diagnostic.map(convert::from_wit),
+                defined: t.defined.as_ref().map(convert::place),
+            })
+            .collect();
+        convert::diagnostic(&aula_diagnostic::thrown::thrown_diagnostic(&chain, &chapter_file))
+    }
+    fn stack_frames(stack: String) -> Vec<bindings::aula::engine::types::Frame> {
+        aula_diagnostic::thrown::stack_frames(&stack)
+            .iter()
+            .map(|f| bindings::aula::engine::types::Frame {
+                function: f.function.clone(),
+                location: convert::location(&f.location),
+            })
+            .collect()
+    }
+    fn syntax_place(stack: String) -> Option<bindings::aula::engine::types::Location> {
+        aula_diagnostic::thrown::syntax_place(&stack).as_ref().map(convert::location)
+    }
+    fn ends_sentence(text: String) -> bool {
+        aula_script::sentences::ends_sentence(&text)
+    }
+    fn video_check(
+        chapters: Vec<bindings::exports::aula::engine::engine::CheckedChapter>,
+        options: bindings::exports::aula::engine::engine::CheckOptions,
+    ) -> Result<bindings::exports::aula::engine::engine::CheckedVideo, Diagnostic> {
+        check::video_check(chapters, options)
+    }
+    fn check_findings(v: bindings::exports::aula::engine::engine::CheckedVideo) -> Vec<Diagnostic> {
+        check::findings(&v)
+    }
+    fn check_text(v: bindings::exports::aula::engine::engine::CheckedVideo) -> String {
+        check::check_text(&v)
+    }
+    fn check_json(v: bindings::exports::aula::engine::engine::CheckedVideo) -> String {
+        check::check_json(&v)
+    }
+    fn timeline_text(v: bindings::exports::aula::engine::engine::CheckedVideo) -> String {
+        check::timeline_text(&v)
+    }
+    fn timeline_json(v: bindings::exports::aula::engine::engine::CheckedVideo) -> String {
+        check::timeline_json(&v)
+    }
+    fn count_line(name: String, errors: u32, warnings: u32, open_moves: u32) -> String {
+        check::count_line(&name, errors, warnings, open_moves)
+    }
+    fn duration_text(seconds: f64) -> String {
+        check::duration_text(seconds)
+    }
+    fn check_progress_line(index: u32, total: u32, label: String) -> String {
+        check::check_progress_line(index, total, &label)
+    }
+    fn check_done_line(
+        index: u32,
+        total: u32,
+        label: String,
+        skipped: bool,
+        seconds: f64,
+    ) -> String {
+        check::check_done_line(index, total, &label, skipped, seconds)
+    }
+    fn check_summary_line(passed: u32, failed: u32, skipped: u32, seconds: f64) -> String {
+        check::check_summary_line(passed, failed, skipped, seconds)
+    }
     fn fps() -> f64 {
         aula_stage::chapter::FPS
     }
@@ -1370,17 +1495,33 @@ impl Guest for Component {
     }
     fn check_lexicon(
         at: bindings::aula::engine::types::Location,
-        entries: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
+        lexicon: String,
     ) -> Vec<Diagnostic> {
         let at = crate::convert::place(&at);
-        crate::lexicon::project(entries)
-            .1
+        let lexicon = reading::Json::parse(&lexicon);
+        let shapes = reading::lexicon_shapes(&lexicon)
             .into_iter()
+            .map(|(message, hint)| ("lexicon-shape".to_string(), message, hint));
+        let rules = crate::lexicon::project(reading::lexicon_entries(&lexicon)).1;
+        shapes
+            .chain(rules)
             .map(|(code, message, hint)| {
                 let d = aula_diagnostic::Diagnostic::error(message).code(code).at(at.clone());
                 crate::convert::diagnostic(&if hint.is_empty() { d } else { d.hint(hint) })
             })
             .collect()
+    }
+    fn lexicon_entries(
+        lexicon: String,
+    ) -> Vec<bindings::exports::aula::engine::engine::LexiconEntry> {
+        reading::lexicon_entries(&reading::Json::parse(&lexicon))
+    }
+    fn pronounce_reading(
+        written: String,
+        reading: String,
+    ) -> Result<bindings::exports::aula::engine::engine::WordReading, Diagnostic> {
+        reading::pronounce_reading(&written, &reading::Json::parse(&reading))
+            .map_err(|(message, hint)| convert::err_code(message, Some(&hint), "api-error"))
     }
     fn check_title(
         at: bindings::aula::engine::types::Location,

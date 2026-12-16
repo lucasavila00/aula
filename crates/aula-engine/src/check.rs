@@ -1,0 +1,1013 @@
+//! The model of a check (`aula check`, `aula timeline`): each finding on its item, on its
+//! chapter or on the video, the notes of the words whose reading is not clear, the seconds and
+//! the pace of each timed chapter, and the counts. Then its texts: the lines of `aula check`, the
+//! view of `aula timeline`, and their JSON.
+//!
+//! The host runs the chapters (the order pass, the clock and the timed runs) and gives what they
+//! give (`checked-chapter`); the engine joins them.
+
+use crate::bindings::aula::engine::types::{Diagnostic, Location, Severity};
+use crate::bindings::exports::aula::engine::engine::{
+    ChapterCheck, ChapterSource, CheckOptions, CheckedChapter, CheckedItem, CheckedVideo,
+    DrawnTimeline, ItemKind, NoteKind, Pace, PaceStretch, ScriptCue, TimelineEntry, UnclearKind,
+    UnclearWord, WordNote,
+};
+use crate::reading::quoted;
+
+// --- the model ------------------------------------------------------------------------------
+
+/// The index of the item of `items` that owns a finding at `at`: the last item of its file whose
+/// line is at or before its line. A move function is below its `show` line and before the next
+/// item, so a finding inside it goes to its move.
+fn item_at(items: &[TimelineEntry], at: Option<&Location>) -> Option<usize> {
+    let at = at?;
+    let mut found = None;
+    let mut line = None;
+    for (i, item) in items.iter().enumerate() {
+        if let Some(place) = &item.place
+            && place.file == at.file
+            && place.line <= at.line
+            && line.is_none_or(|l| place.line >= l)
+        {
+            found = Some(i);
+            line = Some(place.line);
+        }
+    }
+    found
+}
+
+/// The place of a note (`file:line`), or None for the title.
+fn note_place(note: &WordNote) -> Option<(&str, u32)> {
+    let place = note.place.as_deref()?;
+    let (file, line) = place.rsplit_once(':')?;
+    if file.is_empty() {
+        return None;
+    }
+    let line = if line.is_empty() { 0 } else { line.parse().ok()? };
+    Some((file, line))
+}
+
+/// The name of the still of an item in `preview`: `L0131` for a move, `E0020` for an `embed`.
+fn still_name(item: &TimelineEntry) -> Option<String> {
+    let line = item.place.as_ref().map_or(0, |p| p.line);
+    match item.kind {
+        ItemKind::Show | ItemKind::Open => Some(format!("L{line:04}")),
+        ItemKind::Embed => Some(format!("E{line:04}")),
+        _ => None,
+    }
+}
+
+/// The model item of a timeline item, with no findings yet.
+fn checked_item(item: &TimelineEntry) -> CheckedItem {
+    let is_move = matches!(item.kind, ItemKind::Show | ItemKind::Open);
+    CheckedItem {
+        kind: item.kind,
+        line: item.place.as_ref().map_or(0, |p| p.line),
+        col: item.place.as_ref().map_or(0, |p| p.col),
+        seconds: item.seconds,
+        text: item.text.clone(),
+        timing: is_move.then(|| item.timing.clone()),
+        notes: matches!(item.kind, ItemKind::Paragraph).then(|| item.notes.clone()),
+        clip: item.clip.clone(),
+        still: still_name(item),
+        findings: vec![],
+        unclear: vec![],
+    }
+}
+
+/// The items of paragraph `cue` (1 is the first) of `items`: from its paragraph item to the next.
+fn paragraph_items(items: &[CheckedItem], cue: u32) -> Vec<CheckedItem> {
+    let mut k = 0;
+    items
+        .iter()
+        .filter(|item| {
+            if matches!(item.kind, ItemKind::Paragraph) {
+                k += 1;
+            }
+            k == cue
+        })
+        .cloned()
+        .collect()
+}
+
+/// The length of a drawn chapter in seconds, on the frame grid of the video.
+fn chapter_seconds(drawn: &DrawnTimeline) -> f64 {
+    let timed = crate::convert::timed(ChapterSource::Drawn(drawn.clone()));
+    aula_stage::timeline::video(&[timed], aula_stage::chapter::FPS).end.seconds
+}
+
+/// True when chapter `index` of the script is in `scope`.
+fn in_scope(scope: Option<&[u32]>, index: usize) -> bool {
+    scope.is_none_or(|s| s.contains(&(index as u32)))
+}
+
+/// `word` with its first letter in lower case.
+fn lower_first(word: &str) -> String {
+    let mut chars = word.chars();
+    chars.next().map_or(String::new(), |c| c.to_lowercase().chain(chars).collect())
+}
+
+/// Notes in the order of their first use, one for each key.
+#[derive(Default)]
+struct Notes(Vec<(String, WordNote)>);
+
+impl Notes {
+    fn find(&mut self, key: &str) -> Option<&mut WordNote> {
+        self.0.iter_mut().find(|(k, _)| k == key).map(|(_, n)| n)
+    }
+}
+
+/// The notes of the words of `script` (the cues of each chapter, the title card first) in
+/// `scope`: one note for each word, at its first use, in the order of the script. A word with a
+/// capital first letter (the start of a sentence) and the same word in lower case are one word,
+/// and the note has the form in lower case. A language with no data for the word notes
+/// (`word-data` false) gets one `missing-data` note in their place.
+fn word_notes(o: &CheckOptions, unclear: &[Vec<Vec<UnclearWord>>]) -> Vec<WordNote> {
+    let scope = o.scope.as_deref();
+    let mut notes = Notes::default();
+    for (index, cues) in o.script.iter().enumerate() {
+        if !in_scope(scope, index) {
+            continue;
+        }
+        for (i, cue) in cues.iter().enumerate() {
+            let words = unclear.get(index).and_then(|c| c.get(i)).map_or(&[][..], Vec::as_slice);
+            for UnclearWord { word, kind, reading } in words {
+                let lower = lower_first(word);
+                let kind = match kind {
+                    UnclearKind::Ambiguous => NoteKind::Ambiguous,
+                    UnclearKind::Unknown => NoteKind::Unknown,
+                };
+                let key = format!("{kind:?} {lower}");
+                match notes.find(&key) {
+                    Some(note) => {
+                        note.uses += 1;
+                        if *word == lower {
+                            note.word = word.clone();
+                        }
+                    }
+                    None => notes.0.push((
+                        key,
+                        WordNote {
+                            word: word.clone(),
+                            kind,
+                            reading: reading.clone(),
+                            uses: 1,
+                            place: cue.place.clone(),
+                        },
+                    )),
+                }
+            }
+        }
+    }
+    let mut out = missing_data(o);
+    out.extend(notes.0.into_iter().map(|(_, n)| n));
+    out
+}
+
+/// The one `missing-data` note of a language with no data for the word notes: no ambiguous list,
+/// and no dictionary for a word to miss. Its `uses` is the cues in the scope, its `place` the
+/// first cue.
+fn missing_data(o: &CheckOptions) -> Vec<WordNote> {
+    if o.word_data {
+        return vec![];
+    }
+    let cues: Vec<&ScriptCue> = o
+        .script
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| in_scope(o.scope.as_deref(), *index))
+        .flat_map(|(_, cues)| cues)
+        .collect();
+    let Some(first) = cues.first() else { return vec![] };
+    vec![WordNote {
+        word: o.language.clone(),
+        kind: NoteKind::MissingData,
+        reading: "no ambiguous list and no dictionary to miss".into(),
+        uses: cues.len() as u32,
+        place: first.place.clone(),
+    }]
+}
+
+/// The written word of a spoken word: the word of misaki's inline form (`[word](/phonemes/)`),
+/// else the word with no marks around it and no possessive `'s`.
+fn written_word(spoken: &str) -> String {
+    if let Some(open) = (0..spoken.len()).filter(|&i| spoken.is_char_boundary(i)).find_map(|i| {
+        let rest = &spoken[i..];
+        let inner = rest.strip_prefix('[')?;
+        let close = inner.find(']')?;
+        let word = &inner[..close];
+        if word.is_empty() || word.chars().any(char::is_whitespace) {
+            return None;
+        }
+        let phonemes = inner[close + 1..].strip_prefix("(/")?;
+        let end = phonemes.find('/')?;
+        phonemes[end + 1..].starts_with(')').then_some(word)
+    }) {
+        return open.to_string();
+    }
+    let word = spoken.trim_start_matches(|c: char| !c.is_alphanumeric());
+    let word = word.trim_end_matches(|c: char| !c.is_alphanumeric());
+    word.strip_suffix("'s").or_else(|| word.strip_suffix("’s")).unwrap_or(word).to_string()
+}
+
+/// The notes of the two providers: one for each word that has a reading (`pronounce` or the
+/// project lexicon) for one provider but none for the other, at its first use, naming the
+/// provider with no reading.
+fn provider_notes(o: &CheckOptions) -> Vec<WordNote> {
+    let mut notes = Notes::default();
+    for (index, cues) in o.script.iter().enumerate() {
+        if !in_scope(o.scope.as_deref(), index) {
+            continue;
+        }
+        for cue in cues {
+            for (i, spoken) in cue.words.iter().enumerate() {
+                let Some(readers) = cue.readers.get(i) else { continue };
+                if readers.is_empty() {
+                    continue;
+                }
+                let word = written_word(spoken);
+                for (provider, flag) in [
+                    ("aula", crate::bindings::aula::engine::types::Providers::AULA),
+                    ("phonon", crate::bindings::aula::engine::types::Providers::PHONON),
+                ] {
+                    if readers.contains(flag) {
+                        continue;
+                    }
+                    let key = format!("{provider} {word}");
+                    match notes.find(&key) {
+                        Some(note) => note.uses += 1,
+                        None => notes.0.push((
+                            key,
+                            WordNote {
+                                word: word.clone(),
+                                kind: NoteKind::Provider,
+                                reading: provider.into(),
+                                uses: 1,
+                                place: cue.place.clone(),
+                            },
+                        )),
+                    }
+                }
+            }
+        }
+    }
+    notes.0.into_iter().map(|(_, n)| n).collect()
+}
+
+/// `d` as an error.
+fn as_error(mut d: Diagnostic) -> Diagnostic {
+    d.severity = Severity::Error;
+    d
+}
+
+/// The model of a check of `chapters` (see `video-check` in the WIT).
+pub(crate) fn video_check(
+    chapters: Vec<CheckedChapter>,
+    o: CheckOptions,
+) -> Result<CheckedVideo, Diagnostic> {
+    let unclear = match &o.unclear {
+        Some(lists) => lists.clone(),
+        None => o
+            .script
+            .iter()
+            .enumerate()
+            .map(|(index, cues)| {
+                cues.iter()
+                    .map(|cue| {
+                        if in_scope(o.scope.as_deref(), index) {
+                            crate::text::unclear_words(&cue.words)
+                        } else {
+                            Ok(vec![])
+                        }
+                    })
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .collect::<Result<Vec<_>, _>>()?,
+    };
+    let mut notes = word_notes(&o, &unclear);
+    notes.extend(provider_notes(&o));
+    let count = |list: &[Diagnostic]| {
+        let errors = list.iter().filter(|d| matches!(d.severity, Severity::Error)).count() as u32;
+        (errors, list.len() as u32 - errors)
+    };
+    let (mut errors, mut warnings) = count(&o.findings);
+    let mut video = CheckedVideo {
+        name: o.name.clone(),
+        title: o.title.clone(),
+        storyboard: o.storyboard.clone(),
+        voice: o.voice.clone(),
+        errors: 0,
+        warnings: 0,
+        open_moves: o.open_moves,
+        findings: o.findings.clone(),
+        notes: vec![],
+        chapters: vec![],
+        video: None,
+    };
+    // Each chapter of the targets once, with the timeline items its findings and notes go to.
+    let mut built: Vec<(ChapterCheck, Vec<TimelineEntry>, Option<Location>)> = vec![];
+    for c in &chapters {
+        let items = c.text.clone().map_or(vec![], |text| {
+            let drawn = c.timeline.as_ref();
+            crate::text::timeline(
+                drawn.map(|d| d.narration.clone()),
+                text,
+                drawn.map_or(vec![], |d| d.moves.clone()),
+            )
+        });
+        let text = c.text.as_ref();
+        let mut chapter = ChapterCheck {
+            name: c.name.clone(),
+            heading: text.map_or(String::new(), |t| t.heading.clone()),
+            file: text.and_then(|t| t.place.as_ref()).map_or(String::new(), |p| p.file.clone()),
+            metaphor: text.map_or(String::new(), |t| t.metaphor.clone()),
+            camera: c.camera.clone(),
+            seconds: c.timeline.as_ref().map(chapter_seconds),
+            findings: vec![],
+            notes: vec![],
+            items: items.iter().map(checked_item).collect(),
+            pace: c.pace.clone(),
+            line: None,
+        };
+        let (e, w) = count(&c.findings);
+        errors += e;
+        warnings += w;
+        for d in &c.findings {
+            match item_at(&items, d.location.as_ref()) {
+                Some(at) => chapter.items[at].findings.push(d.clone()),
+                None => chapter.findings.push(d.clone()),
+            }
+        }
+        built.push((chapter, items, text.and_then(|t| t.place.clone())));
+    }
+    for note in notes {
+        let owner = note_place(&note).and_then(|(file, line)| {
+            built.iter_mut().find_map(|(chapter, items, place)| {
+                if place.as_ref().is_some_and(|p| p.file == file && p.line == line) {
+                    return Some(&mut chapter.notes);
+                }
+                let at = items.iter().position(|r| {
+                    matches!(r.kind, ItemKind::Paragraph)
+                        && r.place.as_ref().is_some_and(|p| p.file == file && p.line == line)
+                })?;
+                Some(&mut chapter.items[at].unclear)
+            })
+        });
+        match owner {
+            Some(list) => list.push(note),
+            None => video.notes.push(note),
+        }
+    }
+    for target in &o.targets {
+        let Some((chapter, _, _)) = built.get(target.chapter as usize) else { continue };
+        match (target.line, target.cue, &chapters[target.chapter as usize].text) {
+            (Some(line), Some(cue), Some(_)) => video.chapters.push(ChapterCheck {
+                items: paragraph_items(&chapter.items, cue),
+                pace: None,
+                line: Some(line),
+                ..chapter.clone()
+            }),
+            _ => video.chapters.push(chapter.clone()),
+        }
+    }
+    let paces: Vec<aula_stage::Pace> = video
+        .chapters
+        .iter()
+        .filter_map(|c| c.pace.as_ref())
+        .map(crate::convert::engine_pace)
+        .collect();
+    video.video =
+        (!paces.is_empty()).then(|| crate::convert::pace_record(&aula_stage::Pace::video(&paces)));
+    video.errors = errors;
+    video.warnings = warnings;
+    if o.warnings_are_errors {
+        video.errors += video.warnings;
+        video.warnings = 0;
+        video.findings = video.findings.into_iter().map(as_error).collect();
+        for chapter in &mut video.chapters {
+            chapter.findings =
+                std::mem::take(&mut chapter.findings).into_iter().map(as_error).collect();
+            for item in &mut chapter.items {
+                item.findings =
+                    std::mem::take(&mut item.findings).into_iter().map(as_error).collect();
+            }
+        }
+    }
+    Ok(video)
+}
+
+/// The findings of the model as one list, in the order of the timeline: the video's, then for
+/// each chapter its own and those of its items.
+pub(crate) fn findings(v: &CheckedVideo) -> Vec<Diagnostic> {
+    let mut out = v.findings.clone();
+    for c in &v.chapters {
+        out.extend(c.findings.iter().cloned());
+        for item in &c.items {
+            out.extend(item.findings.iter().cloned());
+        }
+    }
+    out
+}
+
+/// The notes of the model as one list, in the order of the timeline.
+fn notes(v: &CheckedVideo) -> Vec<&WordNote> {
+    let mut out: Vec<&WordNote> = v.notes.iter().collect();
+    for c in &v.chapters {
+        out.extend(&c.notes);
+        for item in &c.items {
+            out.extend(&item.unclear);
+        }
+    }
+    out
+}
+
+// --- the text -------------------------------------------------------------------------------
+
+/// `x` with `digits` decimals, as JavaScript's `toFixed` writes it: a tie goes away from zero.
+pub(crate) fn fixed(x: f64, digits: usize) -> String {
+    if !x.is_finite() || x.abs() >= 1e21 {
+        return js_number(x);
+    }
+    let a = x.abs();
+    let sign = if x < 0.0 { "-" } else { "" };
+    let long = format!("{:.*}", digits + 40, a);
+    let dot = long.find('.').unwrap_or(long.len());
+    let tail = &long[dot + 1 + digits..];
+    let tie = tail.starts_with('5') && tail[1..].bytes().all(|b| b == b'0');
+    if !tie {
+        return format!("{sign}{a:.digits$}");
+    }
+    // A tie: the decimals up to `digits`, plus one in the last place.
+    let mut kept: Vec<u8> = long[..dot + 1 + digits].bytes().filter(|&b| b != b'.').collect();
+    let mut i = kept.len();
+    loop {
+        if i == 0 {
+            kept.insert(0, b'1');
+            break;
+        }
+        i -= 1;
+        if kept[i] == b'9' {
+            kept[i] = b'0';
+        } else {
+            kept[i] += 1;
+            break;
+        }
+    }
+    let digits_text = String::from_utf8(kept).unwrap_or_default();
+    let whole = digits_text.len() - digits;
+    if digits == 0 {
+        format!("{sign}{digits_text}")
+    } else {
+        format!("{sign}{}.{}", &digits_text[..whole], &digits_text[whole..])
+    }
+}
+
+/// A number as JavaScript writes it (`String(x)`, `JSON.stringify`).
+pub(crate) fn js_number(x: f64) -> String {
+    if x.is_nan() {
+        return "NaN".into();
+    }
+    if x.is_infinite() {
+        return if x > 0.0 { "Infinity".into() } else { "-Infinity".into() };
+    }
+    if x == 0.0 {
+        return "0".into();
+    }
+    let a = x.abs();
+    if (1e-6..1e21).contains(&a) {
+        return format!("{x}");
+    }
+    let e = format!("{x:e}");
+    match e.split_once('e') {
+        Some((m, exp)) if !exp.starts_with('-') => format!("{m}e+{exp}"),
+        _ => e,
+    }
+}
+
+/// A length for a person: `12.4 s`, or `4 min 12 s` from a minute.
+pub(crate) fn duration_text(seconds: f64) -> String {
+    if seconds < 60.0 {
+        return format!("{} s", fixed(seconds, 1));
+    }
+    let whole = (seconds + 0.5).floor() as u64;
+    format!("{} min {} s", whole / 60, whole % 60)
+}
+
+/// The last line of `check`, `timeline` and `preview`: the counts of the video.
+pub(crate) fn count_line(name: &str, errors: u32, warnings: u32, open_moves: u32) -> String {
+    format!("{name}: {errors} errors, {warnings} warnings, {open_moves} open moves")
+}
+
+/// The line of one note.
+fn note_line(note: &WordNote) -> String {
+    let r = &note.reading;
+    let why = match note.kind {
+        NoteKind::Ambiguous => {
+            format!("the context decides its reading, and the lexicon says \"{r}\"")
+        }
+        NoteKind::Provider => format!(
+            "it has no reading for {r}, so the voices of {r} say it as written. Give its reading a say: {{ say: \"…\", phonemes: … }}"
+        ),
+        NoteKind::MissingData => format!(
+            "aula has {r} for {}, so a word whose reading the context decides gets no note here",
+            note.word
+        ),
+        NoteKind::Unknown => format!("no dictionary has it, and eSpeak NG says /{r}/"),
+    };
+    let place = note.place.as_deref().unwrap_or("the title");
+    let uses = if note.uses == 1 {
+        format!("1 use, at {place}")
+    } else {
+        format!("{} uses, the first at {place}", note.uses)
+    };
+    format!("note: {}: {why} ({uses})", quoted(&note.word))
+}
+
+/// The line after the notes: how many there are, and what to do.
+fn notes_line(count: usize) -> String {
+    let count = if count == 1 { "1 note".to_string() } else { format!("{count} notes") };
+    format!(
+        "{count}: a note is not an error. Give each word its reading with pronounce or in the video lexicon"
+    )
+}
+
+/// The text of `aula check` after its findings: a line for each note, the line that counts them,
+/// and the count line.
+pub(crate) fn check_text(v: &CheckedVideo) -> String {
+    let notes = notes(v);
+    let mut out = String::new();
+    for note in &notes {
+        out.push_str(&note_line(note));
+        out.push('\n');
+    }
+    if !notes.is_empty() {
+        out.push_str(&notes_line(notes.len()));
+        out.push('\n');
+    }
+    out.push_str(&count_line(&v.name, v.errors, v.warnings, v.open_moves));
+    out.push('\n');
+    out
+}
+
+/// The indent of a finding or a note under its item: the column of the text of the items.
+const UNDER: &str = "              ";
+
+/// The lines of a finding with no source block: the item or the chapter above it is the source.
+/// Under an item (`item_line`), the `-->` line is there only when the line of the finding is not
+/// the line of the item.
+fn finding_lines(d: &Diagnostic, item_line: Option<u32>) -> Vec<String> {
+    let mut shown = crate::convert::from_wit(d.clone());
+    shown.source = None;
+    if shown.location.as_ref().is_some_and(|l| Some(l.line) == item_line) {
+        shown.location = None;
+    }
+    shown.render().trim_end().split('\n').map(str::to_string).collect()
+}
+
+/// The findings and the notes under an item (`item_line`), a chapter or the video.
+fn under(findings: &[Diagnostic], notes: &[WordNote], item_line: Option<u32>) -> Vec<String> {
+    findings
+        .iter()
+        .flat_map(|d| finding_lines(d, item_line))
+        .chain(notes.iter().map(note_line))
+        .map(|line| format!("{UNDER}{line}"))
+        .collect()
+}
+
+/// The second column of an item: `  12.5s`, or `      -` when the chapter is not timed.
+fn seconds_text(seconds: Option<f64>) -> String {
+    seconds.map_or("      -".into(), |s| format!("{:>6}s", fixed(s, 1)))
+}
+
+/// The lines of one item: its line, its second, its kind and its text, and the notes of a
+/// paragraph.
+fn item_lines(item: &CheckedItem) -> Vec<String> {
+    let head = format!("{:>5} {}", item.line, seconds_text(item.seconds));
+    match item.kind {
+        ItemKind::Paragraph => std::iter::once(format!("{head} paragraph"))
+            .chain(
+                item.notes
+                    .iter()
+                    .flatten()
+                    .map(|n| format!("        {}: {}", n.key, n.values.join(", "))),
+            )
+            .collect(),
+        ItemKind::Say => vec![format!("{head}   say  {}", item.text)],
+        ItemKind::Embed => {
+            let (path, length) =
+                item.clip.as_ref().map_or(("", ""), |c| (c.path.as_str(), c.length.as_str()));
+            vec![format!("{head}   embed {} ({path}, {length})", item.text)]
+        }
+        ItemKind::Show | ItemKind::Open => {
+            let kind = if matches!(item.kind, ItemKind::Show) { "show" } else { "open" };
+            vec![format!(
+                "{head}   {kind} {} ({})",
+                item.text,
+                item.timing.as_deref().unwrap_or("")
+            )]
+        }
+    }
+}
+
+/// The view of one chapter: `## name`, its metaphor, its camera mode, the chapter line, the
+/// findings and notes of the chapter, and each item with its findings and notes under it. A
+/// chapter that did not load has only its `##` line and its findings.
+fn chapter_text(c: &ChapterCheck) -> String {
+    let mut lines = vec![format!("## {}", c.name)];
+    let loaded = !c.file.is_empty() || !c.items.is_empty();
+    if loaded {
+        let length = c.seconds.map_or(String::new(), |s| {
+            format!(" ({} s)", fixed((s * 10.0 + 0.5).floor() / 10.0, 1))
+        });
+        lines.push(format!("Metaphor: {}", c.metaphor));
+        lines.push(format!("Camera: {}", c.camera));
+        lines.push(format!("{}{length}  {}", c.heading, c.file));
+    }
+    lines.extend(under(&c.findings, &c.notes, None));
+    if loaded {
+        for item in &c.items {
+            lines.extend(item_lines(item));
+            lines.extend(under(&item.findings, &item.unclear, Some(item.line)));
+        }
+    }
+    format!("{}\n", lines.join("\n"))
+}
+
+/// A place of a pace: `  file:line`, or nothing.
+fn place_text(place: Option<&Location>) -> String {
+    place.map_or(String::new(), |p| format!("  {}:{}", p.file, p.line))
+}
+
+fn stretch_text(stretch: Option<&PaceStretch>) -> String {
+    stretch.map_or("none".into(), |s| {
+        format!("{} s at {} s{}", fixed(s.seconds, 1), fixed(s.at, 1), place_text(s.place.as_ref()))
+    })
+}
+
+/// The pace report of a chapter or of the video.
+fn pace_text(pace: Option<&Pace>) -> String {
+    let Some(p) = pace else {
+        return "Pace: none (the narrator did not count the words)\n".into();
+    };
+    let longest = p.longest_paragraph.as_ref().map_or("none".into(), |l| {
+        format!("{} words, {} s{}", l.words, fixed(l.seconds, 1), place_text(l.place.as_ref()))
+    });
+    let shot =
+        p.mean_shot.map_or("none".into(), |m| format!("{} s ({} shots)", fixed(m, 1), p.shots));
+    let lines = [
+        format!(
+            "Pace: {} words a minute ({} words in {})",
+            fixed(p.words_a_minute, 0),
+            p.words,
+            duration_text(p.seconds)
+        ),
+        format!("  Longest paragraph: {longest}"),
+        format!("  Silence: {}% ({} s)", fixed(p.silence_share * 100.0, 0), fixed(p.silence, 1)),
+        format!("  Longest silence: {}", stretch_text(p.longest_silence.as_ref())),
+        format!("  Longest still picture: {}", stretch_text(p.longest_still.as_ref())),
+        format!("  Mean shot length: {shot}"),
+        format!("  Waits: {} ({} s)", p.waits, fixed(p.wait_seconds, 1)),
+    ];
+    format!("{}\n", lines.join("\n"))
+}
+
+/// `aula timeline`: the storyboard header with the findings and notes of the video, then each
+/// chapter with its items, the findings under them, and its pace; then the pace of the video,
+/// the line that counts the notes, and the count line. With no timing or with only one
+/// paragraph, there is no pace.
+pub(crate) fn timeline_text(v: &CheckedVideo) -> String {
+    let body = v.storyboard.trim();
+    let mut out = if body.is_empty() {
+        format!("# {}\n", v.title)
+    } else {
+        format!("# {}\n\n{body}\n", v.title)
+    };
+    let head = under(&v.findings, &v.notes, None);
+    if !head.is_empty() {
+        out.push_str(&head.join("\n"));
+        out.push('\n');
+    }
+    let has_pace = |c: &ChapterCheck| c.seconds.is_some() && c.line.is_none();
+    for c in &v.chapters {
+        out.push('\n');
+        out.push_str(&chapter_text(c));
+        if has_pace(c) {
+            out.push('\n');
+            out.push_str(&pace_text(c.pace.as_ref()));
+        }
+    }
+    if v.chapters.iter().any(has_pace) {
+        out.push_str("\n## Pace of the video\n");
+        out.push_str(&pace_text(v.video.as_ref()));
+    }
+    out.push('\n');
+    let notes = notes(v);
+    if !notes.is_empty() {
+        out.push_str(&notes_line(notes.len()));
+        out.push('\n');
+    }
+    out.push_str(&count_line(&v.name, v.errors, v.warnings, v.open_moves));
+    out.push('\n');
+    out
+}
+
+/// The line of a series check before a video starts.
+pub(crate) fn check_progress_line(index: u32, total: u32, label: &str) -> String {
+    format!("checking {index}/{total} {label}")
+}
+
+/// The line when a video of a series check ends. A skipped draft ends at once, so it reads
+/// `skipped`, not `checked`.
+pub(crate) fn check_done_line(
+    index: u32,
+    total: u32,
+    label: &str,
+    skipped: bool,
+    seconds: f64,
+) -> String {
+    let verb = if skipped { "skipped" } else { "checked" };
+    format!("{verb} {index}/{total} {label}, {}", duration_text(seconds.max(0.0)))
+}
+
+/// The short summary after a series check.
+pub(crate) fn check_summary_line(passed: u32, failed: u32, skipped: u32, seconds: f64) -> String {
+    format!(
+        "{passed} passed, {failed} failed, {skipped} skipped, {}",
+        duration_text(seconds.max(0.0))
+    )
+}
+
+// --- the JSON -------------------------------------------------------------------------------
+
+/// A JSON value with its keys in order, written as `JSON.stringify(value, null, 2)` writes it.
+enum J {
+    Null,
+    Num(f64),
+    Str(String),
+    Arr(Vec<J>),
+    Obj(Vec<(&'static str, J)>),
+}
+
+impl J {
+    fn write(&self, out: &mut String, depth: usize) {
+        let pad = |out: &mut String, depth: usize| {
+            out.push('\n');
+            out.push_str(&"  ".repeat(depth));
+        };
+        match self {
+            J::Null => out.push_str("null"),
+            J::Num(x) if x.is_finite() => out.push_str(&js_number(*x)),
+            J::Num(_) => out.push_str("null"),
+            J::Str(s) => out.push_str(&quoted(s)),
+            J::Arr(items) if items.is_empty() => out.push_str("[]"),
+            J::Arr(items) => {
+                out.push('[');
+                for (i, item) in items.iter().enumerate() {
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    pad(out, depth + 1);
+                    item.write(out, depth + 1);
+                }
+                pad(out, depth);
+                out.push(']');
+            }
+            J::Obj(fields) if fields.is_empty() => out.push_str("{}"),
+            J::Obj(fields) => {
+                out.push('{');
+                for (i, (key, value)) in fields.iter().enumerate() {
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    pad(out, depth + 1);
+                    out.push_str(&quoted(key));
+                    out.push_str(": ");
+                    value.write(out, depth + 1);
+                }
+                pad(out, depth);
+                out.push('}');
+            }
+        }
+    }
+
+    fn text(&self) -> String {
+        let mut out = String::new();
+        self.write(&mut out, 0);
+        out.push('\n');
+        out
+    }
+}
+
+/// An object with the fields of `fields` that are there (an optional field that is none is left
+/// out, as `JSON.stringify` leaves out `undefined`).
+fn obj(fields: Vec<(&'static str, Option<J>)>) -> J {
+    J::Obj(fields.into_iter().filter_map(|(k, v)| v.map(|v| (k, v))).collect())
+}
+
+fn s(x: &str) -> J {
+    J::Str(x.to_string())
+}
+
+fn n(x: impl Into<f64>) -> J {
+    J::Num(x.into())
+}
+
+fn location_json(l: &Location) -> J {
+    obj(vec![("file", Some(s(&l.file))), ("line", Some(n(l.line))), ("col", Some(n(l.col)))])
+}
+
+fn diagnostic_json(d: &Diagnostic) -> J {
+    let severity = match d.severity {
+        Severity::Error => "error",
+        Severity::Warning => "warning",
+    };
+    obj(vec![
+        ("severity", Some(s(severity))),
+        ("code", d.code.as_deref().map(s)),
+        ("message", Some(s(&d.message))),
+        ("location", d.location.as_ref().map(location_json)),
+        ("source", d.source.as_deref().map(s)),
+        (
+            "stack",
+            Some(J::Arr(
+                d.stack
+                    .iter()
+                    .map(|f| {
+                        obj(vec![
+                            ("function", Some(s(&f.function))),
+                            ("location", Some(location_json(&f.location))),
+                        ])
+                    })
+                    .collect(),
+            )),
+        ),
+        ("hint", d.hint.as_deref().map(s)),
+        (
+            "related",
+            Some(J::Arr(
+                d.related
+                    .iter()
+                    .map(|r| {
+                        obj(vec![
+                            ("label", Some(s(&r.label))),
+                            ("location", Some(location_json(&r.location))),
+                        ])
+                    })
+                    .collect(),
+            )),
+        ),
+    ])
+}
+
+fn diagnostics_json(list: &[Diagnostic]) -> J {
+    J::Arr(list.iter().map(diagnostic_json).collect())
+}
+
+fn note_json(note: &WordNote) -> J {
+    let kind = match note.kind {
+        NoteKind::Ambiguous => "ambiguous",
+        NoteKind::Unknown => "unknown",
+        NoteKind::Provider => "provider",
+        NoteKind::MissingData => "missing-data",
+    };
+    obj(vec![
+        ("word", Some(s(&note.word))),
+        ("kind", Some(s(kind))),
+        ("reading", Some(s(&note.reading))),
+        ("uses", Some(n(note.uses))),
+        ("place", Some(note.place.as_deref().map_or(J::Null, s))),
+    ])
+}
+
+fn notes_json(list: &[WordNote]) -> J {
+    J::Arr(list.iter().map(note_json).collect())
+}
+
+fn stretch_json(x: &PaceStretch) -> J {
+    obj(vec![
+        ("seconds", Some(n(x.seconds))),
+        ("at", Some(n(x.at))),
+        ("place", x.place.as_ref().map(location_json)),
+    ])
+}
+
+fn pace_json(p: Option<&Pace>) -> J {
+    let Some(p) = p else { return J::Null };
+    obj(vec![
+        ("seconds", Some(n(p.seconds))),
+        ("words", Some(n(p.words))),
+        ("wordsAMinute", Some(n(p.words_a_minute))),
+        ("silence", Some(n(p.silence))),
+        ("silenceShare", Some(n(p.silence_share))),
+        (
+            "longestParagraph",
+            p.longest_paragraph.as_ref().map(|l| {
+                obj(vec![
+                    ("words", Some(n(l.words))),
+                    ("seconds", Some(n(l.seconds))),
+                    ("place", l.place.as_ref().map(location_json)),
+                ])
+            }),
+        ),
+        ("longestSilence", p.longest_silence.as_ref().map(stretch_json)),
+        ("longestStill", p.longest_still.as_ref().map(stretch_json)),
+        ("shots", Some(n(p.shots))),
+        ("shotSeconds", Some(n(p.shot_seconds))),
+        ("meanShot", p.mean_shot.map(n)),
+        ("waits", Some(n(p.waits))),
+        ("waitSeconds", Some(n(p.wait_seconds))),
+    ])
+}
+
+fn item_json(item: &CheckedItem) -> J {
+    let kind = match item.kind {
+        ItemKind::Paragraph => "paragraph",
+        ItemKind::Say => "say",
+        ItemKind::Show => "show",
+        ItemKind::Open => "open",
+        ItemKind::Embed => "embed",
+    };
+    obj(vec![
+        ("kind", Some(s(kind))),
+        ("line", Some(n(item.line))),
+        ("col", Some(n(item.col))),
+        ("seconds", Some(item.seconds.map_or(J::Null, n))),
+        ("text", Some(s(&item.text))),
+        ("timing", item.timing.as_deref().map(s)),
+        (
+            "notes",
+            item.notes.as_ref().map(|notes| {
+                J::Arr(
+                    notes
+                        .iter()
+                        .map(|note| {
+                            J::Arr(vec![
+                                s(&note.key),
+                                J::Arr(note.values.iter().map(|v| s(v)).collect()),
+                            ])
+                        })
+                        .collect(),
+                )
+            }),
+        ),
+        (
+            "clip",
+            item.clip
+                .as_ref()
+                .map(|c| obj(vec![("path", Some(s(&c.path))), ("length", Some(s(&c.length)))])),
+        ),
+        ("still", item.still.as_deref().map(s)),
+        ("findings", Some(diagnostics_json(&item.findings))),
+        ("unclear", Some(notes_json(&item.unclear))),
+    ])
+}
+
+fn chapter_json(c: &ChapterCheck) -> J {
+    obj(vec![
+        ("name", Some(s(&c.name))),
+        ("heading", Some(s(&c.heading))),
+        ("file", Some(s(&c.file))),
+        ("metaphor", Some(s(&c.metaphor))),
+        ("camera", Some(s(&c.camera))),
+        ("seconds", Some(c.seconds.map_or(J::Null, n))),
+        ("findings", Some(diagnostics_json(&c.findings))),
+        ("notes", Some(notes_json(&c.notes))),
+        ("items", Some(J::Arr(c.items.iter().map(item_json).collect()))),
+        ("pace", Some(pace_json(c.pace.as_ref()))),
+        ("line", c.line.map(n)),
+    ])
+}
+
+/// `aula check --json`: the counts, the findings and the notes.
+pub(crate) fn check_json(v: &CheckedVideo) -> String {
+    obj(vec![
+        ("name", Some(s(&v.name))),
+        ("errors", Some(n(v.errors))),
+        ("warnings", Some(n(v.warnings))),
+        ("openMoves", Some(n(v.open_moves))),
+        ("findings", Some(diagnostics_json(&findings(v)))),
+        ("notes", Some(J::Arr(notes(v).into_iter().map(note_json).collect()))),
+    ])
+    .text()
+}
+
+/// `aula timeline --json`: the model.
+pub(crate) fn timeline_json(v: &CheckedVideo) -> String {
+    obj(vec![
+        ("name", Some(s(&v.name))),
+        ("title", Some(s(&v.title))),
+        ("storyboard", Some(s(&v.storyboard))),
+        ("voice", Some(s(&v.voice))),
+        ("errors", Some(n(v.errors))),
+        ("warnings", Some(n(v.warnings))),
+        ("openMoves", Some(n(v.open_moves))),
+        ("findings", Some(diagnostics_json(&v.findings))),
+        ("notes", Some(notes_json(&v.notes))),
+        ("chapters", Some(J::Arr(v.chapters.iter().map(chapter_json).collect()))),
+        ("video", Some(pace_json(v.video.as_ref()))),
+    ])
+    .text()
+}
+
+#[cfg(test)]
+mod tests;

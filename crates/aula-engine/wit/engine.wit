@@ -98,7 +98,7 @@ interface host {
 }
 
 interface engine {
-  use types.{point, color, diagnostic, location, note, chapter-text, embed-kind, providers};
+  use types.{point, color, diagnostic, location, frame, note, chapter-text, embed-kind, providers};
 
   /// A box (a rectangle) in scene units: its lower-left and upper-right corners.
   record rect { low: point, high: point }
@@ -428,10 +428,10 @@ interface engine {
   subtitle-language: func(tag: string) -> result<string, diagnostic>;
   text: func(content: string, settings: text-settings) -> result<mobject, diagnostic>;
   /// A picture of a file of the project (Manim's `ImageMobject`), 2 units high and centred.
-  /// `path` is the name of the file in messages, `mime` the media type of `bytes` (`image/png`,
-  /// `image/jpeg`, `image/webp`, `image/gif` or `image/svg+xml`), and `width` and `height` its
-  /// size in pixels, as the host read it from the file's header.
-  image: func(path: string, mime: string, width: u32, height: u32, bytes: list<u8>) -> result<mobject, diagnostic>;
+  /// `path` is the name of the file in messages, and `bytes` the file (PNG, JPEG, WebP, GIF or
+  /// SVG): the engine reads its header (crates/aula-media). A file that aula cannot draw is the
+  /// error `asset-file`, with no place: the host puts it at the line of the call.
+  image: func(path: string, bytes: list<u8>) -> result<mobject, diagnostic>;
   /// The colour theme of `code` (Manim's `formatter_style`).
   enum code-style { dark, light }
   /// The background of `code`.
@@ -753,9 +753,15 @@ interface engine {
     wait-seconds: f64,
   }
 
-  /// What the host read in the header of the file of an `embed`: what it is, and its length in
-  /// seconds.
+  /// What the file of an `embed` is: a video or a sound, and its length in seconds.
   record clip-file { kind: embed-kind, seconds: f64 }
+  /// What the file `bytes` of an `embed` is, from its header (crates/aula-media): `path` is the
+  /// name of the file in messages, and `with-image` is true when the `embed` has an `image`. A
+  /// file that aula cannot play is the error `asset-file`, and a picture, or a video with an
+  /// `image`, the error `asset-kind`, with no place: the host puts it at the line of the call.
+  probe-clip: func(path: string, bytes: list<u8>, with-image: bool) -> result<clip-file, diagnostic>;
+  /// The same for the `image` of an `embed` (a PNG or JPEG file).
+  probe-clip-image: func(path: string, bytes: list<u8>) -> result<_, diagnostic>;
   /// A time of a chapter or of a video: its audio sample, and its seconds. Rust makes `seconds`.
   record time { sample: u32, seconds: f64 }
   /// A piece of the speech of a cue: `samples` samples from sample `from` of the speech go at
@@ -1065,6 +1071,153 @@ interface engine {
   words: func(text: string) -> list<string>;
   paragraph-at: func(text: chapter-text, line: u32) -> option<u32>;
   render-diagnostic: func(d: diagnostic) -> string;
+  /// A thrown JS value as the host gives it: an `Error` (`error` true) or any other value (its
+  /// text in `message`). `frames` are its frames as the host maps and names them (a bundle's
+  /// source map), the innermost first, with the frames that are not user code left out. `place`
+  /// is the place on the first line of its stack (`syntax-place`), named by the host. `diagnostic` is
+  /// the engine's own diagnostic (an engine rule, an `AulaError`), and `defined` the place of an
+  /// `AulaError` with no place of its own.
+  record thrown {
+    error: bool,
+    name: string,
+    message: string,
+    hint: option<string>,
+    frames: list<frame>,
+    place: option<location>,
+    diagnostic: option<diagnostic>,
+    defined: option<location>,
+  }
+  /// The diagnostic of `chain` (the error first, then each cause): at the first frame in the
+  /// chapter file `chapter-file` (as the host names it), with the frames before it as its stack,
+  /// and one `caused by:` line for each cause.
+  thrown-diagnostic: func(chain: list<thrown>, chapter-file: string) -> diagnostic;
+  /// The frames of the text of a stack (V8, SpiderMonkey, JavaScriptCore), the innermost first,
+  /// with `file:` URLs as paths.
+  stack-frames: func(stack: string) -> list<frame>;
+  /// The place that a module loader names on the first line of a stack (a syntax error of an
+  /// imported module), column 0.
+  syntax-place: func(stack: string) -> option<location>;
+  /// True when `text` ends a sentence (the rule of crates/aula-script): its last word ends with
+  /// `.`, `!`, `?` or `…`, with closing marks after it allowed.
+  ends-sentence: func(text: string) -> bool;
+
+  /// One note of a check: a word of the narration whose reading is not clear. `ambiguous`: the
+  /// context decides its reading, and aula's lexicon gives it one reading. `unknown`: no
+  /// dictionary has it, so eSpeak NG guesses it. `provider`: it has a reading for one provider of
+  /// voices, but none for the other (`reading` names it). `missing-data`: the language has no
+  /// data for the word notes, so `word` is the language and `reading` names what is missing.
+  enum note-kind { ambiguous, unknown, provider, missing-data }
+  /// `reading` is the reading now (words, phonemes, the provider with no reading, or the missing
+  /// data); `uses` the number of times the narration has the word (for `missing-data`, its cues);
+  /// `place` the first use (`file:line`), none for the title.
+  record word-note { word: string, kind: note-kind, reading: string, uses: u32, place: option<string> }
+  /// One chapter of a check, as its runs give it. `text` is none when it did not load;
+  /// `findings` are those of the order pass, then the errors and the warnings of its timed run;
+  /// `timeline` and `pace` are those of its timed run with no frames, none when it is not timed.
+  record checked-chapter {
+    name: string,
+    text: option<chapter-text>,
+    camera: string,
+    findings: list<diagnostic>,
+    timeline: option<drawn-timeline>,
+    pace: option<pace>,
+  }
+  /// A target of a check: chapter `chapter` of the list, whole, or only the paragraph `cue`
+  /// (from 1) that holds its line `line`.
+  record check-target { chapter: u32, line: option<u32>, cue: option<u32> }
+  /// What a check is of. `findings` are those of the video (its fonts, lexicon, title and title
+  /// card). `script` is the narration script (the title card first) and `scope` its chapters
+  /// (all when none); `unclear` the unclear words of each cue that the clock found (none: the
+  /// engine finds them). `word-data` is false for a language with no data for the word notes.
+  /// `warnings-are-errors` makes each warning an error, the counts too.
+  record check-options {
+    name: string,
+    title: string,
+    storyboard: string,
+    voice: string,
+    findings: list<diagnostic>,
+    open-moves: u32,
+    targets: list<check-target>,
+    script: list<list<script-cue>>,
+    scope: option<list<u32>>,
+    unclear: option<list<list<list<unclear-word>>>>,
+    language: string,
+    word-data: bool,
+    warnings-are-errors: bool,
+  }
+  /// One item of a checked chapter: the timeline item with the findings and the notes that it
+  /// owns. `timing` is there for a move, `notes` for a paragraph, `still` (the name of its still
+  /// in `preview`, `L0131` or `E0020`) for a move and an `embed`.
+  record checked-item {
+    kind: item-kind,
+    line: u32,
+    col: u32,
+    seconds: option<f64>,
+    text: string,
+    timing: option<string>,
+    notes: option<list<note>>,
+    clip: option<item-clip>,
+    still: option<string>,
+    findings: list<diagnostic>,
+    unclear: list<word-note>,
+  }
+  /// One chapter of the model of a check, with the findings and the notes that no item owns.
+  /// `line` is there for a `<chapter>:<line>` target, which has only the items of its paragraph.
+  record chapter-check {
+    name: string,
+    heading: string,
+    file: string,
+    metaphor: string,
+    camera: string,
+    seconds: option<f64>,
+    findings: list<diagnostic>,
+    notes: list<word-note>,
+    items: list<checked-item>,
+    pace: option<pace>,
+    line: option<u32>,
+  }
+  /// The model of a check: the findings and the notes of the video, each chapter, the pace of
+  /// the video and the counts.
+  record checked-video {
+    name: string,
+    title: string,
+    storyboard: string,
+    voice: string,
+    errors: u32,
+    warnings: u32,
+    open-moves: u32,
+    findings: list<diagnostic>,
+    notes: list<word-note>,
+    chapters: list<chapter-check>,
+    video: option<pace>,
+  }
+  /// The model of a check: each finding on its item, on its chapter or on the video, the notes
+  /// of the words, the seconds and the pace of each timed chapter, and the counts.
+  video-check: func(chapters: list<checked-chapter>, options: check-options) -> result<checked-video, diagnostic>;
+  /// The findings of a check, in the order of the timeline.
+  check-findings: func(v: checked-video) -> list<diagnostic>;
+  /// The text of `aula check` after its findings (which the host prints with their source
+  /// lines): a line for each note, the line that counts them, and the count line.
+  check-text: func(v: checked-video) -> string;
+  /// `aula check --json`: the counts, the findings and the notes.
+  check-json: func(v: checked-video) -> string;
+  /// `aula timeline`: the storyboard, each chapter with its items and the findings and notes
+  /// under them, the pace, the notes and the count line.
+  timeline-text: func(v: checked-video) -> string;
+  /// `aula timeline --json`: the model.
+  timeline-json: func(v: checked-video) -> string;
+  /// The last line of a check: `<name>: 2 errors, 1 warnings, 0 open moves`.
+  count-line: func(name: string, errors: u32, warnings: u32, open-moves: u32) -> string;
+  /// A length for a person: `12.4 s`, or `4 min 12 s` from a minute.
+  duration-text: func(seconds: f64) -> string;
+  /// The line of a check of a series before video `index` (from 1) of `total` starts:
+  /// `checking 2/5 <label>`.
+  check-progress-line: func(index: u32, total: u32, label: string) -> string;
+  /// The line when video `index` of `total` of a series check ends, after `seconds`:
+  /// `checked 2/5 <label>, 3.1 s` (`skipped` for a draft).
+  check-done-line: func(index: u32, total: u32, label: string, skipped: bool, seconds: f64) -> string;
+  /// The last line of a series check: `4 passed, 1 failed, 0 skipped, 12.0 s`.
+  check-summary-line: func(passed: u32, failed: u32, skipped: u32, seconds: f64) -> string;
   /// Frames per second of a chapter run and of its scene.
   fps: func() -> f64;
   /// The phonemes of English text as Kokoro's British voices read it: the project lexicon
@@ -1111,7 +1264,16 @@ interface engine {
   /// The problems of a project lexicon, at `place` (the `AulaVideo` call): a key that is
   /// not one word, an empty `say`, and phonemes with a symbol that is not in Kokoro's token
   /// table, or a reading with no phonemes for `aula`.
-  check-lexicon: func(place: location, entries: list<lexicon-entry>) -> list<diagnostic>;
+  check-lexicon: func(place: location, lexicon: string) -> list<diagnostic>;
+  /// The entries of a project lexicon (`lexicon` is its JSON, with `undefined` as `null`), in
+  /// its order, with each reading in the engine's form. An entry whose reading has the wrong
+  /// shape is left out: `check-lexicon` gives it.
+  lexicon-entries: func(lexicon: string) -> list<lexicon-entry>;
+  /// The reading of `pronounce(written, reading)` (`reading` is its JSON, with `undefined` as
+  /// `null`) in the engine's form, or the error of its shape: a key that is not `say` or
+  /// `phonemes`, a provider in `phonemes` that does not read phonemes, or no `say` and no
+  /// phonemes.
+  pronounce-reading: func(written: string, reading: string) -> result<word-reading, diagnostic>;
   /// The problems of the `pronounce` words of the title, at `place` (the line of its `say`): the
   /// problems that a `say` item with the same parts gives.
   check-title: func(place: location, parts: list<say-part>) -> list<diagnostic>;
