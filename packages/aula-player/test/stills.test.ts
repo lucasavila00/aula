@@ -2,13 +2,13 @@ import { expect, test } from "vitest";
 
 import { articleStills } from "../src/stills.ts";
 
-/** A bitmap of a thumbnail, as wide as its scene's first byte, that records its close in
- * `closed`. */
+/** A bitmap of a thumbnail, as wide as its scene's first byte and as high as its count of bytes,
+ * that records its close in `closed`. */
 const bitmap = (scene: Uint8Array, closed: number[]): ImageBitmap => {
   const width = scene[0] ?? 0;
   return {
     width,
-    height: 720,
+    height: scene.length,
     close: () => {
       closed.push(width);
     },
@@ -56,7 +56,12 @@ function stillsOf() {
       painted.push(frames);
       return Promise.resolve(frames.map((frame) => new Blob([String(frame)])));
     },
-    paintThumbnail: (scene) => Promise.resolve(bitmap(scene, closed)),
+    paintThumbnail: (scene) => {
+      const made = bitmap(scene, closed);
+      // The render task takes the bytes: they move to its worker.
+      structuredClone(scene.buffer, { transfer: [scene.buffer] });
+      return Promise.resolve(made);
+    },
     url: () => Promise.resolve(`blob:${String((made += 1))}`),
     drop: (url) => {
       dropped.push(url);
@@ -133,6 +138,8 @@ test("a box that leaves the view closes its bitmap; when it comes back, the kept
   const again = stills.thumbnail("a", 0);
   const back = await again.image;
   expect(back.picture).not.toBe(shown.picture);
+  // The kept scene was not given away by the first paint.
+  expect(back.picture?.height).toBe(4);
   expect(drawn.map((one) => one.name)).toEqual(["a"]);
   // A box that leaves before its picture comes closes it when it comes.
   const early = stills.thumbnail("b", 0);

@@ -1,6 +1,6 @@
 import { m, AulaChapter, say, show } from "@beff/aula";
 
-import { paragraph } from "../../src/index.ts";
+import { paragraph } from "@beff/aula-method";
 
 /** One paragraph with an empty mechanism: `aula check` warns. */
 export default AulaChapter({

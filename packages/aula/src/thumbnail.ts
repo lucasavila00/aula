@@ -56,7 +56,26 @@ export function isAulaThumbnail(v: unknown): v is AulaThumbnail {
  * gives it back to the thumbnail (`thumbnailThemeOf`). A thumbnail runs no card and no rule. */
 export interface ThumbnailTheme {
   mode: "viewer" | Mode;
-  picture: ThumbnailPicture;
+  /** The picture of `Theme` without its card. */
+  picture: {
+    background: Color;
+    ink: Color;
+    heading: Color;
+    accent: Color;
+    docked: Color;
+    headingSize: number;
+    kickerSize: number;
+    dockedSize: number;
+    numberSize: number;
+    headingFont: string;
+    headingWeight: Weight;
+    bodyFont: string;
+    bodyWeight: Weight;
+    monoFont: string;
+    monoWeight: Weight;
+    fonts: readonly FontFile[];
+    notice: Notice;
+  };
   narration: {
     narrator: Voice;
     paragraphPauseSeconds: number;
@@ -66,27 +85,6 @@ export interface ThumbnailTheme {
   captions: Captions;
   music: { track?: Track | null | undefined };
   page: { accent: ColorPair; article: boolean; slides: boolean };
-}
-
-/** The picture group of a `ThumbnailTheme`: the picture of `Theme` without its card. */
-interface ThumbnailPicture {
-  background: Color;
-  ink: Color;
-  heading: Color;
-  accent: Color;
-  docked: Color;
-  headingSize: number;
-  kickerSize: number;
-  dockedSize: number;
-  numberSize: number;
-  headingFont: string;
-  headingWeight: Weight;
-  bodyFont: string;
-  bodyWeight: Weight;
-  monoFont: string;
-  monoWeight: Weight;
-  fonts: readonly FontFile[];
-  notice: Notice;
 }
 
 /** The theme of the thumbnail of a video whose theme is `theme`. */

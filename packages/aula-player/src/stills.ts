@@ -135,7 +135,9 @@ function thumbnailQueue(env: StillsEnv): { ask(name: string, at: number): Thumbn
   /** The picture of the scene `found`, or the message of its error. */
   const paint = async (found: Thumbnailed): Promise<ThumbnailImage> => {
     if (found.scene == null) return { problem: found.problem ?? "the thumbnail has an error" };
-    return { picture: await env.paintThumbnail(found.scene) };
+    // A copy: the render task takes the bytes it is given, and the kept scene paints again when
+    // its box comes back.
+    return { picture: await env.paintThumbnail(found.scene.slice()) };
   };
   const next = (): void => {
     if (inFlight >= THUMBNAILS_IN_FLIGHT) return;

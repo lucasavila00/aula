@@ -150,9 +150,9 @@ test("the page of a series: a trail to the landing page, its thumbnails, its tit
     const thumbnails = series.locator(".mosaic .thumbnail");
     await expect(thumbnails).toHaveCount(4);
     await expect(thumbnails.first()).toHaveAttribute("data-video", "bank-funding-and-solvency");
-    const picture = thumbnails.first().locator("img");
-    await expect(picture).toHaveAttribute("src", /^blob:/, { timeout: 30_000 });
-    await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1280);
+    const picture = thumbnails.first().locator("canvas");
+    await expect(picture).toBeVisible({ timeout: 30_000 });
+    expect(await picture.evaluate((canvas: HTMLCanvasElement) => canvas.width)).toBe(640);
   });
   await test.step("the list: a row for each video, with its number, its title and its count of chapters", async () => {
     const items = series.locator("ol.videos .item");
