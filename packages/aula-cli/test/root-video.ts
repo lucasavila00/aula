@@ -1,7 +1,7 @@
 // The video `id` of a loaded root, as `--video <id>` picks it: a test loads the root that the
 // `aula.json` declares (`loadEntry`) and selects its video by id, never a video folder.
 
-import { loadChapters, recommendedVoice, resolveVideos, type ResolvedVideo } from "@beff/aula";
+import { resolveChapters, recommendedVoice, resolveVideos, type ResolvedVideo } from "@beff/aula";
 import { inputsOf, type LoadedEntry } from "aula-project/node";
 
 /** The video `id` of `loaded`, resolved for the voice that it recommends and `notice`, with its
@@ -14,5 +14,5 @@ export async function videoOf(
   const { videos } = resolveVideos(loaded.entry, inputsOf(loaded, recommendedVoice, notice));
   const video = videos.find((each) => each.id === id);
   if (video == null) throw new Error(`the root has no video ${id}`);
-  return loadChapters(video);
+  return resolveChapters(video);
 }

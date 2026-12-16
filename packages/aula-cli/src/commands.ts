@@ -19,7 +19,7 @@ import {
   DEFAULT_VOICE,
   isAulaVideo,
   type LazyVideo,
-  loadChapters,
+  resolveChapters,
   m,
   noticeBand,
   noticeText,
@@ -414,7 +414,7 @@ export async function checkRoot(
   // The chapters of a video load one time, when its check starts (a keyed lazy, ADR 17).
   await using lazies = Lazy.scope();
   const chapters = lazies.keyed((id: string) =>
-    loadChapters(projects.find((each) => each.video.id === id)?.video ?? fault(`no checked video ${id}`)),
+    resolveChapters(projects.find((each) => each.video.id === id)?.video ?? fault(`no checked video ${id}`)),
   );
   const checkOne = async (video: LazyVideo): Promise<CheckSlot> => {
     const narrator = Capabilities.create<NarratorCapability>({ narrator: capabilities.cueGroup() });

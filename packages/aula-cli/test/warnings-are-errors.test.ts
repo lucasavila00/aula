@@ -15,7 +15,7 @@ import {
   show,
   type Rule,
   type AulaVideo as AulaVideoType,
-  loadChapters,
+  resolveChapters,
   resolveVideo,
   resolveVideos,
   type ResolvedVideo,
@@ -155,7 +155,7 @@ test("the field of aula.json applies to every video of a library (#1652)", async
   const strict = resolveVideos(root, STRICT).videos;
   expect(strict.map((each) => each.warningsAreErrors)).toEqual([true, true]);
   for (const video of strict) {
-    const run = await runCheck(await loadChapters(video), [], true);
+    const run = await runCheck(await resolveChapters(video), [], true);
     expect(run.ok).toBe(false);
     expect(jsonOf(run.out).findings).toEqual([
       expect.objectContaining({ severity: "error", code: "one-warning-rule" }),
@@ -191,7 +191,7 @@ const warnChapter = AulaChapter({
 const STRICT = { ...EN, warningsAreErrors: true };
 
 /** `video` alone, resolved for a root with `"warningsAreErrors": true`. */
-const strictVideo = (video: AulaVideoType): Promise<ResolvedVideo> => loadChapters(resolveVideo(video, STRICT));
+const strictVideo = (video: AulaVideoType): Promise<ResolvedVideo> => resolveChapters(resolveVideo(video, STRICT));
 
 /** A video with the warning rule and nothing else. */
 const warnVideo = (id: string): AulaVideoType =>

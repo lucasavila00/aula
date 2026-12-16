@@ -10,7 +10,7 @@ The page of a site draws the card of each video before the viewer plays one (#16
 - A lazy part is a field of type `Lazy<T> = () => Promise<{ readonly default: T }>`. The author writes `() => import("./file.ts")`. The chapters and the thumbnail of a video are lazy parts (#1701).
 - `bundleWorkspace` uses esbuild with `splitting: true`. The bundler puts each `import()` in a file of its own. The entry holds the titles, the themes and the thunks.
 - The page lists the videos from the site bundle, which Node writes in `aula site` and `aula web`. It imports the entry and calls `video.thumbnail()` for a card, and the thunks of `chapters` for the video that plays.
-- One loader, `loadChapters`, calls the thunks of a video and checks its chapters. Each entry (a command, the build worker) calls it through a keyed lazy of its scope ([ADR 17](17-lazy-scope.md)), so the chapters of a video load one time, when a step needs them.
+- One loader, `resolveChapters`, calls the thunks of a video and checks its chapters. Each entry (a command, the build worker) calls it through a keyed lazy of its scope ([ADR 17](17-lazy-scope.md)), so the chapters of a video load one time, when a step needs them.
 - One check, `chapter-static-import`, reads the metafile of esbuild and draws nothing. From the entry file and the file of each thumbnail module, it follows the `import` statements. A chapter module that it reaches stops the build, at the chapter. So a chapter that comes in with an `import` statement, or a thunk that wraps one (`() => Promise.resolve({ default: chapter })`), is an error.
 
 ## Rejected options

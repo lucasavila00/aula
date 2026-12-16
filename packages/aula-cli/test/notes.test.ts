@@ -9,7 +9,7 @@ import {
   paragraph,
   say,
   show,
-  loadChapters,
+  resolveChapters,
   resolveVideo,
   type VideoInputs,
 } from "@beff/aula";
@@ -56,7 +56,7 @@ async function checkNotes(
     capabilities,
     ROOT,
     ROOT,
-    inputs === EN ? await resolvedVideo(project) : await loadChapters(resolveVideo(project, inputs)),
+    inputs === EN ? await resolvedVideo(project) : await resolveChapters(resolveVideo(project, inputs)),
     only,
     json,
     [],

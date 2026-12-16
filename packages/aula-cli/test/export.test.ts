@@ -15,7 +15,7 @@ import {
   show,
   isAulaVideo,
   recommendedVoice,
-  loadChapters,
+  resolveChapters,
   resolveVideo,
   AulaThumbnail,
 } from "@beff/aula";
@@ -780,7 +780,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     const loaded = await loadEntry(capabilities, ROOT, EMBED_ITEMS);
     const notice = "Internal — do not distribute";
     if (!isAulaVideo(loaded.entry)) throw new Error("not one video");
-    const example = await loadChapters(resolveVideo(loaded.entry, inputsOf(loaded, recommendedVoice, notice)));
+    const example = await resolveChapters(resolveVideo(loaded.entry, inputsOf(loaded, recommendedVoice, notice)));
     const file = path.join(temp, "notice.mp4");
     // A track: no caption in the picture covers the rows that the test reads.
     expect(await exportVideo(capabilities, ROOT, ROOT, example, file, VIDEO, "track")).toBe(true);

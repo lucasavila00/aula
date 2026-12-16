@@ -12,7 +12,7 @@ import {
   isAulaChapter,
   isAulaSeries,
   isAulaVideo,
-  loadChapters,
+  resolveChapters,
   say,
   resolveVideo,
   resolveVideos,
@@ -76,7 +76,7 @@ test("a hand-made object with the tag and the fields is accepted", async () => {
     call,
   };
   const madeVideo = video("made", [handChapter]);
-  expect((await loadChapters(resolveVideo(madeVideo, EN))).chapters).toEqual([handChapter]);
+  expect((await resolveChapters(resolveVideo(madeVideo, EN))).chapters).toEqual([handChapter]);
   const handVideo: AulaVideo = {
     _tag: "AulaVideo",
     id: "hand",
@@ -151,7 +151,7 @@ test("an entry of chapters that is not a function is an error, and a module with
     // @ts-expect-error The default export of a chapter module is a chapter.
     chapters: [lazy(chapter("one")), () => Promise.resolve({ default: { id: "two", heading: "Two" } })],
   });
-  await expect(loadChapters(resolveVideo(wrong, EN))).rejects.toThrow(
+  await expect(resolveChapters(resolveVideo(wrong, EN))).rejects.toThrow(
     "AulaVideo v: the module of chapters[1] has no AulaChapter as its default export",
   );
 });

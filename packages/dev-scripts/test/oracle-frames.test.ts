@@ -17,7 +17,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { loadChapters, recommendedVoice, renderChapter, resolveVideos } from "@beff/aula";
+import { resolveChapters, recommendedVoice, renderChapter, resolveVideos } from "@beff/aula";
 import {
   OP,
   type SceneInfo,
@@ -432,7 +432,7 @@ test("each chapter of the fixtures draws the frames of the oracle", { timeout: 9
   // The videos of fixtures/index.ts, drafts too.
   const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
   const projects = await Promise.all(
-    resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos.map(loadChapters),
+    resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos.map(resolveChapters),
   );
   expect(projects.length).toBeGreaterThan(0);
   const sampler = await loadSampler();

@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { loadChapters, m, recommendedVoice, renderChapter, resolveVideos } from "@beff/aula";
+import { resolveChapters, m, recommendedVoice, renderChapter, resolveVideos } from "@beff/aula";
 import { Lazy, sceneInfo, estimateNarration, narrationScript } from "aula-engine";
 import {
   bundleWorkspace,
@@ -51,7 +51,7 @@ test(
       (video) => video.id === VIDEO,
     );
     if (listed == null) throw new Error(`${FIXTURES}/index.ts has no video ${VIDEO}`);
-    const project = await loadChapters(listed);
+    const project = await resolveChapters(listed);
     const disk = host(capabilities, ROOT);
     const narrations = narrationScript(project, texts(project, disk)).map((cues) =>
       estimateNarration(cues, project.language),

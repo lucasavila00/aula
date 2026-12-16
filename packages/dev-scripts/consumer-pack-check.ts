@@ -251,14 +251,13 @@ timeline: () => [
 writeFileSync(
   join(install, "index.ts"),
   `import { AulaThumbnail, AulaVideo, m, say } from "@beff/aula";
-import chapter from "./chapter.ts";
 export default AulaVideo({
 thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
 id: "consumer",
 music: false,
 title: say\`Consumer\`,
 theme: { narration: { lexicon: { aula: { say: "ow la" } } } },
-chapters: [chapter],
+chapters: [() => import("./chapter.ts")],
 });
 `,
 );

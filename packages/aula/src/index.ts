@@ -37,7 +37,7 @@ export {
   isAulaLibrary,
   isAulaSeries,
   isAulaVideo,
-  loadChapters,
+  resolveChapters,
   recommendedVoice,
   resolveVideo,
   resolveVideos,

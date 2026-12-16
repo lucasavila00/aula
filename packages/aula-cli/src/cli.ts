@@ -320,9 +320,9 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
   const root = rootOf(cwd, args);
   const picked = await pickVideo(args, command, root);
   // Its chapters load one time, here: a lazy of the scope of the command (ADR 17).
-  const { loadChapters } = await import("@beff/aula");
+  const { resolveChapters } = await import("@beff/aula");
   await using lazies = Lazy.scope();
-  const video = await lazies.async(() => loadChapters(picked))();
+  const video = await lazies.async(() => resolveChapters(picked))();
   return (await run(capabilities, cwd, root, command, video, args.positional, args.flags, args.values)) ? 0 : 1;
 }
 

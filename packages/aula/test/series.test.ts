@@ -11,7 +11,7 @@ import {
   AulaThumbnail,
   AulaVideo,
   AulaSeries,
-  loadChapters,
+  resolveChapters,
   m,
   resolveVideo,
   resolveVideos,
@@ -347,7 +347,7 @@ test("a chapter has no field but its own: `rows` is not accepted (#1419)", () =>
 
 test("two chapters with one id, two videos or series with one id, or one video two times are errors", async () => {
   await expect(
-    loadChapters(
+    resolveChapters(
       resolveVideo(
         AulaVideo({
           thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),

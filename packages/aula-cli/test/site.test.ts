@@ -28,7 +28,7 @@ import { texts } from "aula-video";
 import { inputsOf, loadEntry } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import { ASSET_EXTENSIONS, faviconHref, type Host, loadEngine, estimateNarration, narrationScript } from "aula-engine";
-import { loadChapters, recommendedVoice, renderChapter, resolveVideos, voices } from "@beff/aula";
+import { resolveChapters, recommendedVoice, renderChapter, resolveVideos, voices } from "@beff/aula";
 import type { HostedFilesCapability, LogCapability } from "../src/capabilities.ts";
 
 import { lineLog, testFs } from "./fixtures/capabilities.ts";
@@ -1097,7 +1097,7 @@ test(
     };
     const kitLogo = await loadEntry(capabilities([]), (url) => import(url), folder, folder, [], undefined);
     for (const lazy of resolveVideos(kitLogo.entry, inputsOf(kitLogo, recommendedVoice, undefined)).videos) {
-      const video = await loadChapters(lazy);
+      const video = await resolveChapters(lazy);
       narrationScript(video, texts(video, reading)).forEach((cues, index) => {
         const drawn = renderChapter(video, index, { host: reading, narration: estimateNarration(cues, "en") });
         expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);

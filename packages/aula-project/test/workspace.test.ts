@@ -19,7 +19,7 @@ import {
   show,
   recommendedVoice,
   AulaThumbnail,
-  loadChapters,
+  resolveChapters,
 } from "@beff/aula";
 import { host } from "../src/node.ts";
 
@@ -386,7 +386,7 @@ describe("localProject", () => {
         show`square``25%`((s) => s.play(m.FadeIn(m.Square()))),
       ],
     });
-    const video = await loadChapters(
+    const video = await resolveChapters(
       resolveVideo(
         AulaVideo({
           thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),

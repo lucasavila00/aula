@@ -377,7 +377,7 @@ export interface VideoInputs {
 export const recommendedVoice = (recommended: Voice): Voice => recommended;
 
 /** One video of a run, derived from what its author wrote and the inputs (`resolveVideos`), with
- * its chapters not loaded: `loadChapters` gives the `ResolvedVideo`. */
+ * its chapters not loaded: `resolveChapters` gives the `ResolvedVideo`. */
 export interface LazyVideo extends Omit<AulaVideo, "_tag" | "theme" | "music"> {
   /** The kind of the value: a video that `resolveVideos` derived. */
   readonly _tag: "LazyVideo";
@@ -398,7 +398,7 @@ export interface LazyVideo extends Omit<AulaVideo, "_tag" | "theme" | "music"> {
   readonly series: string;
 }
 
-/** One video of a run with its chapters loaded (`loadChapters`): the chapter runs take it. */
+/** One video of a run with its chapters loaded (`resolveChapters`): the chapter runs take it. */
 export interface ResolvedVideo extends Omit<LazyVideo, "_tag" | "chapters"> {
   readonly _tag: "ResolvedVideo";
   /** The chapters, in order: the default exports of their chapter modules. */
@@ -408,7 +408,7 @@ export interface ResolvedVideo extends Omit<LazyVideo, "_tag" | "chapters"> {
 /** `video` with its chapters: it calls each thunk of `chapters`. A module whose default export is
  * not an `AulaChapter`, or two chapters with one id, throw at the `AulaVideo` call. An error of
  * an import goes up as it is. */
-export async function loadChapters(video: LazyVideo): Promise<ResolvedVideo> {
+export async function resolveChapters(video: LazyVideo): Promise<ResolvedVideo> {
   const modules = await Promise.all(video.chapters.map((chapter) => chapter()));
   const chapters = modules.map((module, i) => {
     const chapter = propertyOf(module, "default");

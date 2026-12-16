@@ -452,13 +452,13 @@ export function draftSkipMessage(name: string): string {
   return `skipping ${name} because it is a draft (pass --include-drafts to check it)`;
 }
 
-/** `video` with its chapters (`loadChapters`); a Left has the error of an import or of a chapter
+/** `video` with its chapters (`resolveChapters`); a Left has the error of an import or of a chapter
  * module. */
 export async function loadedVideo(
   video: Engine.LazyVideo,
   host: Host,
 ): Promise<Either<Diagnostic[], Engine.ResolvedVideo>> {
-  const loaded = await importUserModule(() => Engine.loadChapters(video));
+  const loaded = await importUserModule(() => Engine.resolveChapters(video));
   if (loaded._tag === "Left")
     return { _tag: "Left", left: [diagnosticOf(loaded.left, placeOf(video, host).file, host)] };
   return loaded;

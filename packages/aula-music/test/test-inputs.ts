@@ -2,7 +2,7 @@
 // recommends, and no `--notice`.
 import {
   type AulaVideo,
-  loadChapters,
+  resolveChapters,
   recommendedVoice,
   resolveVideo,
   type ResolvedVideo,
@@ -19,4 +19,4 @@ const EN: VideoInputs = {
 };
 
 /** `video` alone, resolved for `EN`, with its chapters. */
-export const resolvedVideo = (video: AulaVideo): Promise<ResolvedVideo> => loadChapters(resolveVideo(video, EN));
+export const resolvedVideo = (video: AulaVideo): Promise<ResolvedVideo> => resolveChapters(resolveVideo(video, EN));
