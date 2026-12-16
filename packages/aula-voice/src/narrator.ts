@@ -5,7 +5,7 @@
 
 import { type NarrationLanguage, speaks, type Voice } from "@beff/aula";
 import type { Either } from "aula-engine";
-import { initG2p } from "aula-engine";
+import { initText } from "aula-engine";
 
 import type { NoSpokenKind, Timing } from "./aula-voice.ts";
 import type * as AulaVoiceTts from "./aula-voice-tts.ts";
@@ -104,10 +104,10 @@ function narratorOf(
   now: NarratorParts["now"],
 ): Narrator {
   let loading: Promise<Loaded> | null | undefined = null;
-  /** Loads the engine's speech, the G2P data and the model. */
+  /** Loads the engine's speech, what it reads the text of `language` with, and the model. */
   async function load(): Promise<Loaded> {
     const { aulaVoiceModel, speakCue, timeCue } = await import("./aula-voice-tts.ts");
-    await initG2p();
+    await initText(language);
     return { model: await aulaVoiceModel(await weights()), speakCue, timeCue };
   }
   const loaded = (): Promise<Loaded> => (loading ??= load());

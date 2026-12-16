@@ -12,9 +12,9 @@
 // voice runs on a worker of its own with Phonon's thread build (`cue-threads`), so its first
 // sentence plays sooner; the other cues run on the pool with the one-thread build.
 
-import { compileEngineModules, g2pData } from "aula-engine";
+import { compileEngineModules, G2P_FILES, readG2pFile } from "aula-engine";
 import type { Voice } from "@beff/aula";
-import { aulaVoiceOf, assetUrl, TAGGER_FILES, TAGGER_LANGUAGES, voiceHostOf, VOICES } from "aula-voice";
+import { aulaVoiceOf, assetUrl, hasTagger, TAGGER_FILES, voiceHostOf, VOICES } from "aula-voice";
 import type { RunOptions } from "aula-project";
 
 import { runApp, type Services } from "./app.ts";
@@ -32,7 +32,7 @@ import { type SettingStore, siteStore } from "./settings.ts";
 import { voiceLoads } from "./narrator/voice-load.ts";
 import { browserPool, browserSize, phononWorkers } from "./pool/pool-browser.ts";
 import { browserTask } from "./pool/tasks.ts";
-import { hostedFileName } from "./pool/voice-files.ts";
+import { g2pFileName, hostedFileName } from "./pool/voice-files.ts";
 import { compileWasm, PHONON_WASM } from "./pool/phonon-wasm.ts";
 import { renderClient } from "./render/client.ts";
 import { screenWake } from "./wake.ts";
@@ -166,23 +166,31 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     },
     share,
   });
-  /** The weights and the labels of the tagger of each language, by their shared name, from the
-   * host of the language: a worker asks for them when its engine first needs the tags of the
-   * language. */
-  const taggerFiles = Object.fromEntries(
-    TAGGER_LANGUAGES.flatMap((language) => {
-      const pinned = TAGGER_FILES[language];
-      const taggerFile = phononFiles({
-        host: hosts.tagger[language],
-        store,
-        fetch: (url) => platform.fetch(url),
-        now: () => platform.performance.now(),
-        progress: () => {},
-        share,
-      });
-      return [pinned.weights, pinned.labels].map((file) => [hostedFileName(file), () => taggerFile(file)]);
-    }),
-  );
+  /** The weights and the labels of the tagger of the page's language, by their shared name, from
+   * its host: a worker asks for them when its engine first needs the tags of the language. A page
+   * of another language (en) has no tagger host and no tagger files. */
+  const taggerHost = hosts.tagger;
+  const pageLanguage = hosts.language;
+  const taggerFile =
+    taggerHost == null
+      ? null
+      : phononFiles({
+          host: taggerHost,
+          store,
+          fetch: (url) => platform.fetch(url),
+          now: () => platform.performance.now(),
+          progress: () => {},
+          share,
+        });
+  const taggerFiles =
+    taggerFile == null || !hasTagger(pageLanguage)
+      ? {}
+      : Object.fromEntries(
+          [TAGGER_FILES[pageLanguage].weights, TAGGER_FILES[pageLanguage].labels].map((file) => [
+            hostedFileName(file),
+            () => taggerFile(file),
+          ]),
+        );
   /** The files of each voice that is not aula-voice, by their shared name. */
   const voiceFiles = Object.fromEntries(
     Object.values(VOICES).flatMap((entry) =>
@@ -199,11 +207,12 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     worker: () => new platform.Worker(worker, { type: "module", name: POOL_WORKER }),
     size: workers.aulaVoice,
     // A worker asks for them on its first use: the page compiles the engine one time, and reads
-    // the G2P data and the weight file one time. A page that is cross-origin isolated shares the bytes with each
+    // each G2P data file and the weight file one time, when a worker first asks for it. A page that is cross-origin isolated shares the bytes with each
     // worker (a SharedArrayBuffer); another page posts a copy to each worker that asks.
     shared: {
       engine: compileEngineModules,
-      g2p: () => g2pData(isolated),
+      // Each G2P data file, read when a worker first needs it.
+      ...Object.fromEntries(G2P_FILES.map((name) => [g2pFileName(name), async () => share(await readG2pFile(name))])),
       weights: async () => share(await voice.promise),
       // Each build of Phonon's runtime, compiled one time for all the Phonon workers.
       [PHONON_WASM.one]: () => compileWasm(phononOneThread, (url) => platform.fetch(url)),

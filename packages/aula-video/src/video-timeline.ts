@@ -11,6 +11,7 @@ import { DEFAULT_VOICE, renderChapter, type ResolvedVideo } from "@beff/aula";
 import {
   chapterNames,
   type Host,
+  initTagger,
   isError,
   engine,
   NARRATION_LANGUAGES,
@@ -130,6 +131,8 @@ export async function videoTimeline(
     timed: clocked,
   } = await checkTimed(project, host, only, pause, (script) => predictedClock(narrators, project, host, script, only));
   const timed = clocked == null ? null : clockRuns(project, host, cues, only, clocked);
+  // The length of a drawn chapter comes with its captions, whose line breaks may need a tagger.
+  if (timed != null) await initTagger(project.language);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const names = chapterNames(project);
   const indexes = [...new Set(targets.map((t) => t.index).filter((i) => i > 0))];

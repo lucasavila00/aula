@@ -18,7 +18,6 @@
 import { Capabilities } from "@beff/diy";
 import {
   type Either,
-  initG2p,
   loadEngine,
   loadTex,
   type MediaSource,
@@ -149,8 +148,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     // before returning a Left guarantees `renderDiagnostic` in `shown` always has the engine ready.
     const [prebuilt] = await Promise.all([
       files.bundle(),
-      loadEngine().then(async () => {
-        await initG2p();
+      loadEngine().then(() => {
         env.post({ kind: "stage", stage: "engine" }, []);
       }),
     ]);

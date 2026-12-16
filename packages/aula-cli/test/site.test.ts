@@ -242,7 +242,6 @@ test(
       voiceEs: AULA_VOICE_HOST_ES,
       music: MUSIC_HOST,
       phonon: PHONON_HOST,
-      tagger: TAGGER_HOSTS,
       language: "en",
     });
     expect(existsSync(path.join(out, SITE_ASSETS))).toBe(false);
@@ -857,7 +856,6 @@ test(
         voiceEs: SITE_ASSETS,
         music: SITE_ASSETS,
         phonon: SITE_ASSETS,
-        tagger: { "pt-BR": SITE_ASSETS, es: SITE_ASSETS },
         language: "en",
         voices: ["aula/aula"],
       });
@@ -873,7 +871,6 @@ test(
       voiceEs: AULA_VOICE_HOST_ES,
       music: MUSIC_HOST,
       phonon: PHONON_HOST,
-      tagger: TAGGER_HOSTS,
       language: "en",
     });
   },
@@ -1186,7 +1183,6 @@ test("a pt-BR and an es page (#1459, #1418): the lang, the hosts language and th
     voice: "https://voice.example/",
     music: "https://music.example/",
     phonon: "https://phonon.example/",
-    tagger: { "pt-BR": "https://tagger.example/", es: "https://tagger.example/" },
     language: "en",
   });
   const html = [
@@ -1209,7 +1205,7 @@ test("a pt-BR and an es page (#1459, #1418): the lang, the hosts language and th
     voice: "https://voice.example/",
     music: "https://music.example/",
     phonon: "https://phonon.example/",
-    tagger: { "pt-BR": "https://tagger.example/", es: "https://tagger.example/" },
+    tagger: TAGGER_HOSTS["pt-BR"],
     language: "pt-BR",
   });
   expect(page).toContain("Carregando o aula…");
@@ -1232,12 +1228,17 @@ test("a pt-BR and an es page (#1459, #1418): the lang, the hosts language and th
     voice: "https://voice.example/",
     music: "https://music.example/",
     phonon: "https://phonon.example/",
-    tagger: { "pt-BR": "https://tagger.example/", es: "https://tagger.example/" },
+    tagger: TAGGER_HOSTS.es,
     language: "es",
   });
   expect(spanish).toContain("Cargando aula…");
   expect(spanish).toContain(">Aplicación<");
   expect(spanish).not.toContain("Loading aula…");
+  // An en page has no tagger host, and only an es page names the Spanish tagger.
+  expect(hostsOf(pageInLanguage(html, "en"))).not.toHaveProperty("tagger");
+  expect(pageInLanguage(html, "en")).not.toContain("es_core_news_sm");
+  expect(page).not.toContain("es_core_news_sm");
+  expect(spanish).toContain("es_core_news_sm");
   // The served title of another view, in the language of its root (#1459).
   const titled = videoHtml(
     html,

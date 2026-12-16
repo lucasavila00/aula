@@ -48,7 +48,7 @@ async function fetchedUrl(script: string, hosts: Record<string, unknown>): Promi
   return fetched[0]!;
 }
 
-const BASE = { voice: "https://en.example/voice/", music: "m/", phonon: "p/", tagger: { "pt-BR": "t/", es: "t/" } };
+const BASE = { voice: "https://en.example/voice/", music: "m/", phonon: "p/", tagger: "t/" };
 
 test("the generated script embeds the rows as data and branches on no tag", () => {
   expect(SCRIPT).toContain('"pt-BR":{"path":"ptsha/aula-voice.avw","hostKey":"voicePt"}');
