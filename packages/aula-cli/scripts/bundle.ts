@@ -47,7 +47,7 @@ const { metafile } = await esbuild.build({
   splitting: true,
   format: "esm",
   platform: "node",
-  target: "node24",
+  target: "node26",
   external: ["esbuild-wasm", "phonon-tts"],
   logLevel: "warning",
   metafile: true,

@@ -1,5 +1,6 @@
 # The Python environment of the export scripts in this folder: spaCy, its English model
-# en_core_web_sm 3.8.0 and its Portuguese model pt_core_news_sm 3.8.0, at the versions of uv.lock.
+# en_core_web_sm 3.8.0, its Portuguese model pt_core_news_sm 3.8.0 and its Spanish model
+# es_core_news_sm 3.8.0, at the versions of uv.lock.
 # Run a script from crates/aula-voice-g2p with `uv run --frozen --project tools python -I tools/<script>.py <output>`.
 [project]
 name = "aula-voice-g2p-tools"
@@ -10,6 +11,7 @@ dependencies = [
     "numpy",
     "en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
     "pt_core_news_sm @ https://github.com/explosion/spacy-models/releases/download/pt_core_news_sm-3.8.0/pt_core_news_sm-3.8.0-py3-none-any.whl",
+    "es_core_news_sm @ https://github.com/explosion/spacy-models/releases/download/es_core_news_sm-3.8.0/es_core_news_sm-3.8.0-py3-none-any.whl",
 ]
 
 [tool.uv]

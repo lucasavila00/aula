@@ -198,7 +198,7 @@ function siteHosts(html: string, voices: readonly Voice[] | null | undefined): s
     ...(hosts.voiceEs == null ? {} : { voiceEs: SITE_ASSETS }),
     music: SITE_ASSETS,
     phonon: SITE_ASSETS,
-    tagger: SITE_ASSETS,
+    tagger: { "pt-BR": SITE_ASSETS, es: SITE_ASSETS },
     language: hosts.language,
     ...(voices == null ? {} : { voices }),
   });

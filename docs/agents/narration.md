@@ -36,6 +36,8 @@ The root's `theme.ts` sets the limits in `method({ rules })`. A number counts as
 
 pt-BR has a part-of-speech tagger: spaCy's [`pt_core_news_sm` 3.8.0](https://github.com/explosion/spacy-models/releases/tag/pt_core_news_sm-3.8.0), CC BY-SA 4.0. The engine loads it when it first needs pt-BR tags, in Node and in the browser workers. The asset host serves its weights with their license files. No package has them. A failed download stops the work.
 
+Spanish has one too, loaded the same way: spaCy's [`es_core_news_sm` 3.8.0](https://github.com/explosion/spacy-models/releases/tag/es_core_news_sm-3.8.0), GPL-3.0.
+
 ### The Portuguese and Spanish rules
 
 The spoken step (`crates/aula-voice-g2p/src/spoken/`, `pt.rs` and `es.rs`) writes numbers, amounts, units, dates, symbols and file names as words. A number takes the gender of the noun after it. In Spanish, `$` alone is "pesos" and `US$` is "dólares". `fixtures/language-pt-br/` and `fixtures/language-es/` are the fixture roots.

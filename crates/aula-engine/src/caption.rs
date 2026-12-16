@@ -208,7 +208,7 @@ const PT_LINKS: &[&str] = &[
 ];
 
 /// The grammar of a Brazilian Portuguese word from its UD tag and its label of the tagger
-/// (`text::word_tags_pt`). A verb form that is not finite (an infinitive, a participle, a gerund)
+/// (`text::word_tags`). A verb form that is not finite (an infinitive, a participle, a gerund)
 /// is a verb part, which holds to the verb or the auxiliary before it, but not a verb that a line
 /// starts at.
 pub(crate) fn portuguese(word: &str, tag: &'static str, label: &'static str) -> Grammar {
@@ -872,7 +872,7 @@ mod tests {
 
     /// The lines of the Brazilian Portuguese text `text` as one block.
     fn portuguese_lines(text: &str) -> Vec<String> {
-        crate::text::load_test_tagger_pt();
+        crate::text::load_test_tagger(aula_voice_g2p::PosLanguage::Portuguese);
         let words = aula_stage::words(text);
         let grammar = crate::lexicon::FrontEnd::Portuguese.caption_grammar(&words).unwrap();
         let mut widths = Widths { words: &words, face: house(), known: HashMap::new() };
@@ -897,7 +897,7 @@ mod tests {
 
     #[test]
     fn portuguese_splits_that_are_forbidden() {
-        crate::text::load_test_tagger_pt();
+        crate::text::load_test_tagger(aula_voice_g2p::PosLanguage::Portuguese);
         let words = ["Ele", "não", "pode", "ser", "o", "maior", "do", "triângulo", "que", "é"];
         let g = crate::lexicon::FrontEnd::Portuguese.caption_grammar(&words).unwrap().unwrap();
         // After a pronoun, a negation, a determiner, a contraction and an auxiliary.
@@ -923,7 +923,7 @@ mod tests {
 
     #[test]
     fn portuguese_holds_a_noun_to_its_adjective() {
-        crate::text::load_test_tagger_pt();
+        crate::text::load_test_tagger(aula_voice_g2p::PosLanguage::Portuguese);
         let g = crate::lexicon::FrontEnd::Portuguese
             .caption_grammar(&["o", "triângulo", "retângulo"])
             .unwrap()
@@ -945,7 +945,7 @@ mod tests {
 
     #[test]
     fn portuguese_verbs_that_are_not_finite_hold_to_their_verb() {
-        crate::text::load_test_tagger_pt();
+        crate::text::load_test_tagger(aula_voice_g2p::PosLanguage::Portuguese);
         let words = ["Ele", "foi", "desenhado", "e", "pode", "crescer"];
         let g = crate::lexicon::FrontEnd::Portuguese.caption_grammar(&words).unwrap().unwrap();
         // A finite verb starts a line; a participle or an infinitive does not.

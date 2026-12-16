@@ -20,7 +20,7 @@ import { importModule, type ParentMessage, serveTasks, transferables, type Worke
 
 import type { FfmpegCapability, LogCapability, NarratorCapability, SpawnCapability } from "./capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import { createNarrators, useCachedTaggerPt } from "./aula-voice.ts";
+import { createNarrators, useCachedTaggers } from "./aula-voice.ts";
 import { ffmpegFed } from "./media.ts";
 import { LOW_PRIORITY } from "./pool-node.ts";
 
@@ -44,8 +44,8 @@ const capabilities = Capabilities.extend(
   }),
 );
 
-// The pt-BR tagger of the engine loads from the asset cache on its first use only.
-useCachedTaggerPt(base, fetch, cache);
+// The tagger of each language of the engine loads from the asset cache on its first use only.
+useCachedTaggers(base, fetch, cache);
 
 const port = parentPort ?? fault("pool-worker.ts runs only as a worker thread of the pool");
 /** The `workerData` that `nodePool` starts this worker with, written by the main thread of

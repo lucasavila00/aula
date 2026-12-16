@@ -2,15 +2,16 @@
 // synchronous functions directly, as an entry file does after its load.
 import { readFile } from "node:fs/promises";
 
-import { initG2p, loadEngine, useTaggerPtFiles } from "aula-engine";
+import { initG2p, loadEngine, useTaggerFiles } from "aula-engine";
 import { lazyTex } from "aula-engine/node";
 
 lazyTex();
 await loadEngine();
 await initG2p();
-// The pt-BR tagger of the captions, from the data of its crate: read on its first use only.
+// The taggers of the captions, from the data of their crate: each read on its first use only.
 const tagger = new URL("../../crates/aula-voice-g2p/data/", import.meta.url);
-useTaggerPtFiles(async () => ({
-  weights: await readFile(new URL("tagger_pt.bin", tagger)),
-  labels: await readFile(new URL("labels_pt.txt", tagger)),
+const code = { "pt-BR": "pt", es: "es" } as const;
+useTaggerFiles(async (language) => ({
+  weights: await readFile(new URL(`tagger_${code[language]}.bin`, tagger)),
+  labels: await readFile(new URL(`labels_${code[language]}.txt`, tagger)),
 }));

@@ -252,7 +252,7 @@ The project's kit can add checks in code: its theme gives its own rules in `rule
 
 ## Set up a repository
 
-aula needs Node 24 or later. aula does not install Node. Install the packages with the package manager of the repository, for example `pnpm add @beff/aula @beff/aula-cli @beff/aula-method` and `pnpm add -D typescript @types/node`. Add the `tsconfig.json` of [Getting started](https://github.com/lucasavila00/aula/blob/main/docs/agents/getting-started.md#install-the-packages). The three aula packages must have one version. When a command stops with `version-mismatch`, install the three again at the version of its hint.
+aula needs Node 26 or later. aula does not install Node. When `node --version` is older, put Node 26 first on `PATH`: `export PATH="$(dirname "$(npx -y node@26 -p process.execPath)"):$PATH"`. Install the packages with the package manager of the repository, for example `pnpm add @beff/aula @beff/aula-cli @beff/aula-method` and `pnpm add -D typescript @types/node`. Add the `tsconfig.json` of [Getting started](https://github.com/lucasavila00/aula/blob/main/docs/agents/getting-started.md#install-the-packages). The three aula packages must have one version. When a command stops with `version-mismatch`, install the three again at the version of its hint.
 
 The skills are the two folders `skills/aula-video-research/` and `skills/aula-video/` of `@beff/aula-method`. To let the agent find them, link each folder into the skills folder of the agent, for example `ln -s ../../node_modules/@beff/aula-method/skills/aula-video .claude/skills/aula-video`. A skill reads METHOD.md, RULES.md and REVIEW.md from the package, so keep the folders in the package: a link, not a copy.
 

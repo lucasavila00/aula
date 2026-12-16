@@ -1,6 +1,6 @@
 //! The part-of-speech tagger of spaCy's `en_core_web_sm` 3.8.0 (the `tok2vec` and `tagger`
-//! components) and of `pt_core_news_sm` 3.8.0 (the `tok2vec` and `morphologizer` components),
-//! computed as thinc computes them. The two models have the same network:
+//! components) and of `pt_core_news_sm` 3.8.0 and `es_core_news_sm` 3.8.0 (the `tok2vec` and
+//! `morphologizer` components), computed as thinc computes them. The models have the same network:
 //!
 //! - six hash embeddings of each token (NORM, PREFIX, SUFFIX, SHAPE, SPACY, IS_SPACE): the
 //!   attribute's string id goes through MurmurHash3 (x86, 128 bits) with the seeds 8 to 13, and

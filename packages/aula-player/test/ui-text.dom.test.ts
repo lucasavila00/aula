@@ -33,7 +33,7 @@ test("the language of the hosts element picks the text: pt-BR gets Portuguese, e
     voice: "https://voice.example/",
     music: "https://music.example/",
     phonon: "https://phonon.example/",
-    tagger: "https://tagger.example/",
+    tagger: { "pt-BR": "https://tagger.example/", es: "https://tagger.example/" },
   };
   expect(pageHosts(documentOf(JSON.stringify({ ...base, language: "pt-BR" })))).toMatchObject({ language: "pt-BR" });
   expect(uiStrings(pageHosts(documentOf(JSON.stringify({ ...base, language: "pt-BR" }))).language)).toEqual(PORTUGUESE);
