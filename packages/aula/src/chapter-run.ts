@@ -18,7 +18,7 @@ import {
   weightNumber,
   type Weight,
 } from "./engine.ts";
-import { drawThumbnail } from "./thumbnail.ts";
+import { drawThumbnail, invalidThumbnail, isAulaThumbnail } from "./thumbnail.ts";
 import type { ResolvedVideo } from "./video.ts";
 import { type Theme, theme as defaultTheme } from "./theme.ts";
 import {
@@ -369,19 +369,35 @@ export function checkTitle(
   return engine.checkTitle(location, [...project.titleParts]);
 }
 
-/** Draws the thumbnail of `project`: the scene of one frame, with the fonts and the files
- * of the video, as its title card runs. An error that its code throws has the prefix
- * `video <id>, thumbnail: `. */
+/** Draws the thumbnail of a video: `module` is the module that its `thumbnail` imports (its
+ * default export is an `AulaThumbnail`), drawn for the theme and the language of `video`, with
+ * the font files of the theme: the scene of one frame. A module that gives no `AulaThumbnail` is
+ * `thumbnail-invalid` at the `AulaVideo` call `video.call` (none in the page, which has no video).
+ * An error that its code throws has the prefix `video <id>, thumbnail: `. */
 export function renderThumbnail(
-  project: Pick<ResolvedVideo, "id" | "chapters" | "theme" | "call" | "language" | "thumbnail">,
+  video: Pick<ResolvedVideo, "id" | "theme" | "language"> & { readonly call?: Error | null | undefined },
+  module: unknown,
   options: ReadOptions,
 ): ChapterResult<SceneRun> {
-  setLanguage(project);
   const host = options.host ?? NODE;
+  const thumbnail: unknown = typeof module === "object" && module != null ? Reflect.get(module, "default") : undefined;
+  if (!isAulaThumbnail(thumbnail)) {
+    const { diagnostic } = invalidThumbnail(null);
+    return {
+      ok: false,
+      diagnostics: [
+        { ...diagnostic, ...(video.call == null ? {} : { location: placeOf({ call: video.call }, host) }) },
+      ],
+    };
+  }
+  // The thumbnail runs as the title card of a video with no chapter, at the `AulaThumbnail` call:
+  // its files (`m.Image`) are found from its module, and the fonts are those of the theme.
+  const project = { theme: video.theme, language: video.language, call: thumbnail.call, chapters: [] };
+  setLanguage(project);
   const slot = projectSlot(project, 0, host);
   return withProjectFonts(project, host, () =>
-    attempt(slot.source, host, `video ${project.id}, thumbnail`, () => ({
-      ...drawThumbnail(project.thumbnail, project.theme, slot, project.call),
+    attempt(slot.source, host, `video ${video.id}, thumbnail`, () => ({
+      ...drawThumbnail(thumbnail, video.theme, slot),
       diagnostics: [],
     })),
   );

@@ -2,7 +2,7 @@
 // were the layout audit of the engine: the same findings, the same messages.
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaVideo, checkChapter, m, paragraph, say, show, type Rule } from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, checkChapter, m, paragraph, say, show, type Rule } from "@beff/aula";
 
 import { rules } from "../../src/rules/index.ts";
 import { resolvedVideo } from "../test-inputs.ts";
@@ -31,7 +31,7 @@ function findings(
   });
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "layout",
       music: false,
       title: say`Layout`,

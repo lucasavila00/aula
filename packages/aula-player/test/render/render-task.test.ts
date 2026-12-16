@@ -4,7 +4,7 @@
 
 import { readFileSync } from "node:fs";
 
-import { AulaChapter, AulaVideo, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula";
 import { fileAsset, v8Frames, type Host, sceneInfo, estimateNarration, narrationScript } from "aula-engine";
 import { beforeAll, expect, test } from "vitest";
 import { resolvedVideo } from "../test-inputs.ts";
@@ -47,7 +47,13 @@ beforeAll(() => {
     ],
   });
   const project = resolvedVideo(
-    AulaVideo({ thumbnail: () => m.Circle(), id: "still", music: false, title: say`Still`, chapters: [chapter] }),
+    AulaVideo({
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+      id: "still",
+      music: false,
+      title: say`Still`,
+      chapters: [chapter],
+    }),
   );
   const read = readChapter(project, 1, { host: photoHost });
   if (read.value == null) throw new Error("chapter 1 did not read");

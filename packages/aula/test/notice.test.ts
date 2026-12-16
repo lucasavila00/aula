@@ -21,6 +21,7 @@ import {
   type Card,
   type Rule,
   type Stage,
+  AulaThumbnail,
 } from "../src/index.ts";
 import {
   LAYER,
@@ -54,7 +55,7 @@ function video(drawn: () => m.Mobject, picture: NonNullable<m.ThemePart["picture
   });
   return resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "notes",
       music: false,
       title: say`Notes`,
@@ -80,9 +81,15 @@ function stages<T>(project: ResolvedVideo, index: number, read: (stage: Stage) =
 test("a notice is a text, { text } or false; a video takes the notice of its series, and false removes it", () => {
   expect(noticeText(m.theme.picture.notice)).toBeUndefined();
   const chapters: AulaChapter[] = [];
-  const plain = AulaVideo({ thumbnail: () => m.Circle(), id: "plain", music: false, title: say`Plain`, chapters });
+  const plain = AulaVideo({
+    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+    id: "plain",
+    music: false,
+    title: say`Plain`,
+    chapters,
+  });
   const own = AulaVideo({
-    thumbnail: () => m.Circle(),
+    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     id: "own",
     music: false,
     title: say`Own`,
@@ -90,7 +97,7 @@ test("a notice is a text, { text } or false; a video takes the notice of its ser
     chapters,
   });
   const open = AulaVideo({
-    thumbnail: () => m.Circle(),
+    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     id: "open",
     music: false,
     title: say`Open`,
@@ -111,7 +118,7 @@ test("a notice is a text, { text } or false; a video takes the notice of its ser
   for (const notice of ["", "two\nlines", 3, { text: "" }, { words: "x" }, true]) {
     expect(() =>
       AulaVideo({
-        thumbnail: () => m.Circle(),
+        thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
         id: "bad",
         music: false,
         title: say`Bad`,

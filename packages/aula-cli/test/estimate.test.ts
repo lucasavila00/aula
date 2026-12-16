@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaVideo, m, paragraph, readChapter, say, show } from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, show } from "@beff/aula";
 import { estimateNarration, narrationScript } from "aula-engine";
 import type { ThemePart } from "@beff/aula";
 import { resolvedVideo } from "./test-inputs.ts";
@@ -39,7 +39,7 @@ test("the estimated narration pauses after each cue as the narration does", () =
   });
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "banks",
       music: false,
       title: say`Banks`,
@@ -84,7 +84,7 @@ test("the estimate of a paragraph cue speaks at the rate of its language", () =>
   });
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "banks",
       music: false,
       title: say`Banks`,

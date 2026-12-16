@@ -17,11 +17,11 @@ import {
   checkUnique,
   hasTag,
   isAulaChapter,
-  type Mobject,
   type SayTimelineItem,
   spokenField,
   type Weight,
 } from "./engine.ts";
+import type { AulaThumbnail, Lazy } from "./thumbnail.ts";
 import {
   checkThemePart,
   theme as defaultTheme,
@@ -56,12 +56,13 @@ export interface AulaVideoFields {
   theme?: ThemePart | null | undefined;
   /** The chapters, in order: the default exports of their chapter modules. */
   chapters: readonly AulaChapter[];
-  /** The picture of the video in the lists of the site: one mobject (`m.VGroup` for more), made
-   * from the theme of the video. aula puts it on `theme.picture.background` in the 16:9 frame of
-   * a chapter and draws one frame, in the browser, when its card shows. It gets no scene: no
-   * `play`, no `wait`, no narration and no heading. Do not write the title in it: the card shows
-   * the title below. Required. */
-  thumbnail: (theme: Theme) => Mobject;
+  /** The picture of the video in the lists of the site, as a lazy part (ADR 16):
+   * `() => import("./thumbnail.ts")`, a module whose default export is
+   * `AulaThumbnail((theme) => m.Mobject)`. The page loads that module alone, without the
+   * chapters, so it imports only what it draws, never the video module or a chapter. aula puts
+   * the one mobject on `theme.picture.background` in the 16:9 frame of a chapter and draws one
+   * frame, in the browser, when its card shows. Required. */
+  thumbnail: Lazy<AulaThumbnail>;
   /** A project that is not complete. `aula check`, `aula web` and `aula site` skip it unless
    * you pass `--include-drafts`. The default is false. */
   draft?: boolean | null | undefined;
@@ -181,8 +182,8 @@ function checkThumbnail(thumbnail: unknown, call: Error): void {
     {
       severity: "error",
       code: "thumbnail-missing",
-      message: "AulaVideo: the thumbnail field is required, and it is a function",
-      hint: "thumbnail: (theme) => m.Circle({ color: theme.picture.accent }): the picture of the video in the lists of the site",
+      message: "AulaVideo: the thumbnail field is required, and it is a function that imports a module",
+      hint: 'write `thumbnail: () => import("./thumbnail.ts")`, and in that file `export default AulaThumbnail((theme) => m.Circle({ radius: 2, color: theme.picture.accent }))`',
       stack: [],
       related: [],
     },

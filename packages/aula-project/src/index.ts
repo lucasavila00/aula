@@ -11,7 +11,8 @@ export {
   noAulaJson,
   resolvePackage,
 } from "./bundle.ts";
-export type { Bundle, Bundler, ImportMap, Tree, WorkspaceBundle } from "./bundle.ts";
+export type { Bundle, Bundler, BundleFile, BundleOutput, ImportMap, Tree, WorkspaceBundle } from "./bundle.ts";
+export { thumbnailFiles, thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 export { Parsers } from "./parsers.ts";
 export type { Hosts } from "./parsers.ts";
 export {

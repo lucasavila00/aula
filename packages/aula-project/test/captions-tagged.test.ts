@@ -47,7 +47,7 @@ async function chapterLines(folder: string): Promise<string[][]> {
           Promise.resolve({
             _tag: "Right",
             right: {
-              listing: { root: "series" as const, title: "", description: null, series: [] },
+              site: { root: "series" as const, title: "", description: null, series: [] },
               projects: [local],
             },
           }),

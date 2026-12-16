@@ -21,6 +21,7 @@ import {
   error,
   type ChapterText,
   type Diagnostic,
+  type Location,
   type Narration,
   type DrawnTimeline,
   narrationScript,
@@ -30,17 +31,7 @@ import {
   wrongArgument,
 } from "aula-engine";
 import { withProjectFonts } from "@beff/aula";
-import {
-  type Bundle,
-  type Bundler,
-  bundleWorkspace,
-  type ImportMap,
-  ENTRY_HINT,
-  linkBundle,
-  noAulaJson,
-  type Tree,
-  type WorkspaceBundle,
-} from "./bundle.ts";
+import { type Bundler, bundleWorkspace, ENTRY_HINT, noAulaJson, type Tree, type WorkspaceBundle } from "./bundle.ts";
 
 import {
   slideTextFontSize,
@@ -54,6 +45,7 @@ import {
 } from "aula-site";
 import { Parsers } from "./parsers.ts";
 import { attempt } from "./pool.ts";
+import { placeOf, thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 
 /** True for the error of a title, heading or paragraph that is longer than the narrator reads at
  * one time. */
@@ -63,10 +55,12 @@ export interface WorkspaceFiles extends Tree {
   name(): Promise<string>;
 }
 
-/** Loads a bundle as a module: its exports, and the URL its stack frames carry (the caller maps
- * them back through the bundle's source map). */
+/** Imports the output files of a bundle: the host has written them (`linkBundle` gives each
+ * its URLs of the provided packages). `load` imports the file `path` (a path from the folder of
+ * the bundle): its exports, and the URL its stack frames carry (the caller maps them back through
+ * the file's source map). */
 export interface ModulesLike {
-  load(bundle: Pick<Bundle, "code" | "map">): Promise<{ url: string; exports: unknown }>;
+  load(path: string): Promise<{ url: string; exports: unknown }>;
 }
 
 /** One project of the workspace, as the engine runs it. */
@@ -131,11 +125,18 @@ export interface LocalVideo {
   texts(): Either<Diagnostic[], ChapterText[]>;
   /** Chapter `index` drawn against its narration; a Left has the diagnostics. */
   render(index: number, narration: Narration): Either<Diagnostic[], DrawnChapter>;
-  /** The thumbnail of the video: the scene of one frame; a Left has the diagnostics. */
-  thumbnail(): Either<Diagnostic[], Uint8Array<ArrayBuffer>>;
-  /** `thumbnail` after it reads the files that it asks for (the pictures of `m.Image`, in the
-   * web build). A host with synchronous files has none: the build calls `thumbnail`. */
-  readThumbnail?: (() => Promise<Either<Diagnostic[], Uint8Array<ArrayBuffer>>>) | null | undefined;
+  /** The files of the video module and of its chapter modules, as the host names them: the
+   * thumbnail module must not load them (`thumbnail-imports-video`). */
+  modules: string[];
+  /** The place of the `AulaVideo` call. */
+  at: Location;
+  /** The module that `AulaVideo({ thumbnail })` imports; a Left has the diagnostics. */
+  thumbnailModule(): Promise<Either<Diagnostic[], unknown>>;
+  /** The theme of the thumbnail, as plain data: the listing gives it to the page. */
+  thumbnailTheme: Engine.ThumbnailTheme;
+  /** The thumbnail of `module` (the module of `thumbnailModule`): the scene of one frame; a Left
+   * has the diagnostics. */
+  thumbnail(module: unknown): Either<Diagnostic[], Uint8Array<ArrayBuffer>>;
   /** The scene of a paragraph's slide text (#1262): its words, centred for the band, shaped with
    * the fonts of this video at the one size of the video (#1349). Undefined in a host that
    * gives none (the slides then have no text scene: the page falls back to no text over the
@@ -267,22 +268,21 @@ export async function themePartOf(
   return exported as Engine.ThemePart;
 }
 
-/** Loads the projects of an already-built `WorkspaceBundle` without touching any bundler. Links
- * the canonical external specifiers to `player`, imports the module through `modules`, and runs
+/** Loads the projects of an already-built `WorkspaceBundle` without touching any bundler: imports
+ * its entry file through `modules` (the host has written its files), and runs
  * the projects on the engine, each resolved for the voice of the run `voice` (the viewer's pick,
- * #1461). `engineLoaded` is called once the engine WebAssembly is ready. */
+ * #1461). `engineLoaded` is called once the engine WebAssembly is ready. It does not wait for the
+ * G2P data: the caller loads it (`initG2p`) before it reads the words of a chapter. */
 export async function loadBuiltVideos(
-  bundled: WorkspaceBundle,
+  bundled: Pick<WorkspaceBundle, "entry">,
   host: Host,
   modules: ModulesLike,
-  player: ImportMap,
   voice: Engine.VideoInputs["voice"],
   engineLoaded?: (() => void) | null | undefined,
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
   await loadEngine();
   engineLoaded?.();
-  const code = linkBundle(bundled.code, player);
-  const loaded = await importUserModule(() => modules.load({ code, map: bundled.map }));
+  const loaded = await importUserModule(() => modules.load(bundled.entry));
   if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(loaded.left, ROOT_ENTRY, host)] };
   const exported = propertyOf(loaded.right.exports, "default");
   const declared = declaredModulesOf(loaded.right.exports);
@@ -329,15 +329,15 @@ export async function loadBuiltVideos(
 const relative = (written: string): string => written.replace(/^\.\//, "");
 
 /** Bundles `files` with `bundler` into a `WorkspaceBundle` from the entry module that its
- * `aula.json` names, and loads its projects on the engine, running `loadEngine` in parallel
+ * `aula.json` names, and loads its projects on the engine (`modules` imports the files of the
+ * bundle), running `loadEngine` in parallel
  * with bundling. A tree with no `aula.json` is `no-aula-json`. `engineLoaded` is called when the engine is
  * loaded, before the projects run. */
 export async function loadVideos(
   files: WorkspaceFiles,
   host: Host,
-  modules: ModulesLike,
+  modules: (bundle: WorkspaceBundle) => Promise<ModulesLike>,
   bundler: Bundler,
-  player: ImportMap,
   voice: Engine.VideoInputs["voice"],
   engineLoaded?: (() => void) | null | undefined,
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
@@ -370,7 +370,7 @@ export async function loadVideos(
     }),
   ]);
   if (bundled._tag === "Left") return bundled;
-  return loadBuiltVideos(bundled.right.bundle, host, modules, player, voice);
+  return loadBuiltVideos(bundled.right.bundle, host, await modules(bundled.right.bundle), voice);
 }
 
 /** The text of the first paragraph of `project`, or null when it has none (or its text does not
@@ -513,11 +513,13 @@ export function localProject(definition: Engine.ResolvedVideo, host: Host): Loca
         }
         return slideTextScene(text, definition.theme, slideLayout.fontSize, slideLayout.chars);
       }),
-    thumbnail: () => {
-      const run = Engine.renderThumbnail(definition, { host });
-      if (!run.ok || run.value == null) return { _tag: "Left", left: run.diagnostics };
-      return { _tag: "Right", right: new Uint8Array(run.value.scene) };
-    },
+    modules: [definedAt(definition, host), ...definition.chapters.map((chapter) => definedAt(chapter, host))].map(
+      (frame) => host.name(frame.file) ?? frame.file,
+    ),
+    at: placeOf(definition, host),
+    thumbnailModule: () => thumbnailModule(definition, host),
+    thumbnailTheme: Engine.thumbnailTheme(definition.theme),
+    thumbnail: (module) => thumbnailScene(definition, module, host),
     render: (index, narration) => {
       const run = Engine.renderChapter(definition, index, { host, narration });
       if (!run.ok || run.value == null) return { _tag: "Left", left: run.diagnostics };

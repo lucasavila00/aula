@@ -1,4 +1,11 @@
-import { AulaVideo, m, say } from "@beff/aula";
+import { AulaVideo, say } from "@beff/aula";
 import { theme } from "../theme.ts";
 
-export default AulaVideo({ thumbnail: () => m.Circle(), id: "ok", music: false, title: say`Ok`, theme, chapters: [] });
+export default AulaVideo({
+  thumbnail: () => import("./thumbnail.ts"),
+  id: "ok",
+  music: false,
+  title: say`Ok`,
+  theme,
+  chapters: [],
+});

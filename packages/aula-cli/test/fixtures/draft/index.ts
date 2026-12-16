@@ -1,8 +1,8 @@
 // A root whose one video is a draft (check-series.test.ts).
-import { AulaVideo, m, say } from "@beff/aula";
+import { AulaVideo, say } from "@beff/aula";
 
 export default AulaVideo({
-  thumbnail: () => m.Circle(),
+  thumbnail: () => import("./thumbnail.ts"),
   id: "wip",
   music: false,
   title: say`Wip`,

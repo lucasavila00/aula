@@ -26,6 +26,7 @@ import {
   type ResolvedVideo,
   show,
   withProjectFonts,
+  AulaThumbnail,
 } from "@beff/aula";
 import {
   fileAsset,
@@ -43,6 +44,7 @@ import { describe, expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
 import { testFs } from "./fixtures/capabilities.ts";
+import { withThumbnails } from "./fixtures/thumbnail-module.ts";
 import { host } from "../src/video.ts";
 import acrossWritten from "./fixtures/assets/across/index.ts";
 import { theme } from "./fixtures/errors/theme.ts";
@@ -146,7 +148,7 @@ describe("an import starts at the file that has it", () => {
 const projectOf = (timeline: () => TimelineItem[]): ResolvedVideo =>
   resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "errors",
       music: false,
       title: say`Errors`,
@@ -237,7 +239,7 @@ describe("the errors of a file have the place of the line that uses it", () => {
     const line = here() + 2;
     const project = resolvedVideo(
       AulaVideo({
-        thumbnail: () => m.Circle(),
+        thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
         id: "fonts",
         music: false,
         title: say`Fonts`,
@@ -328,7 +330,7 @@ async function checkFolder(files: Record<string, string>): Promise<{ status: num
     "video/aula.json": '{"entry": "./index.ts", "theme": "./theme.ts", "language": "en"}',
     "video/theme.ts": "export default {};\n",
   };
-  for (const [name, text] of Object.entries({ ...root, ...files })) {
+  for (const [name, text] of Object.entries(withThumbnails({ ...root, ...files }))) {
     await fs.mkdir(path.dirname(path.join(temp.path, name)), { recursive: true });
     await fs.writeFile(path.join(temp.path, name), text);
   }
@@ -339,7 +341,7 @@ async function checkFolder(files: Record<string, string>): Promise<{ status: num
 const importing = (specifier: string): string =>
   `import { AulaVideo, m, say } from "@beff/aula";\nimport file from ${JSON.stringify(specifier)};\n` +
   "export const used = file;\n" +
-  'export default AulaVideo({ thumbnail: () => m.Circle(), id: "imports", music: false, title: say`Imports`, chapters: [] });\n';
+  'export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "imports", music: false, title: say`Imports`, chapters: [] });\n';
 
 describe("the import of a file in Node", () => {
   test(

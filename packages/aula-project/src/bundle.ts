@@ -24,6 +24,7 @@ import {
   type Either,
   type Diagnostic,
   error,
+  fault,
 } from "aula-engine";
 import { printErrors } from "@beff/client";
 
@@ -47,11 +48,34 @@ export interface Bundler {
   build(options: BuildOptions & { write: false }): Promise<BuildResult<BuildOptions & { write: false }>>;
 }
 
-/** A bundle: its code (with an inline source map), its source map, whose source names are
- * `SOURCE_PREFIX` and a path from the root, and the paths of the files it read. */
-export interface Bundle {
+/** One output file of a bundle: its path from the folder of the bundle, its code (its
+ * `sourceMappingURL` names its map, `<path>.map`) and its source map, whose source names are
+ * `SOURCE_PREFIX` and a path from the root. */
+export interface BundleFile {
+  path: string;
   code: string;
   map: string;
+}
+
+/** One output file of a bundle, as the bundler's metafile gives it: the module whose `import()`
+ * it is the entry of (a path from the root; none for a chunk), the modules that it holds, and the
+ * output files that it imports with an `import` statement (paths from the folder of the
+ * bundle). */
+export interface BundleOutput {
+  entry?: string | null | undefined;
+  inputs: string[];
+  imports: string[];
+}
+
+/** A bundle, split at each `import()` (ADR 16): its entry file, one entry file for each
+ * `import()`, and the chunks of the code that they share; the outputs as the metafile gives them;
+ * and the paths of the files it read. */
+export interface Bundle {
+  /** The path of the entry file in `files`. */
+  entry: string;
+  files: BundleFile[];
+  /** Each output file, by its path. */
+  outputs: Record<string, BundleOutput>;
   inputs: string[];
 }
 
@@ -77,15 +101,12 @@ export function linkBundle(code: string, player: ImportMap): string {
   return out;
 }
 
-/** The single canonical prebuilt bundle of a workspace, consumed identically by the browser from
- * `aula web`, `aula site`, and lazy-bundled project `.zip` files. */
-export interface WorkspaceBundle {
+/** The canonical prebuilt bundle of a workspace, consumed identically by `aula web`, `aula site`
+ * and Node: its files, with the canonical `PROVIDED_IMPORTS` externals, which each host links to
+ * its own URLs (`linkBundle`) when it writes them. */
+export interface WorkspaceBundle extends Omit<Bundle, "inputs"> {
   /** The workspace folder or zip name. */
   name: string;
-  /** Bundled ESM module of the entry module, with canonical `PROVIDED_IMPORTS` externals. */
-  code: string;
-  /** Source map JSON whose source names start with `SOURCE_PREFIX`. */
-  map: string;
   /** When true, `draft: true` projects stay in the list (`--include-drafts`). */
   includeDrafts?: boolean | null | undefined;
 }
@@ -210,8 +231,19 @@ const diagnostic = ({ detail, pluginName, text, location: at, notes }: EsbuildMe
   };
 };
 
-/** Bundles the module `entry` (a path from the root) of `tree`; a Left has esbuild's messages (an
- * error of the user's code) as diagnostics. */
+/** The folder of the output files of the bundler: absolute, so that each output has one name. */
+const OUT = "/out";
+
+/** The path from `OUT` of an output file that esbuild names (`/out/<path>`). */
+const own = (path: string): string => path.slice(path.indexOf(`${OUT.slice(1)}/`) + OUT.length);
+
+/** The path from the root of an input that the metafile names (`tree:<path>`), or null for an
+ * input that is not in the tree. */
+const treePath = (input: string): string | null | undefined =>
+  input.startsWith(SOURCE_PREFIX) ? input.slice(SOURCE_PREFIX.length) : null;
+
+/** Bundles the module `entry` (a path from the root) of `tree`, split at each `import()`; a Left
+ * has esbuild's messages (an error of the user's code) as diagnostics. */
 export async function bundle(
   bundler: Bundler,
   tree: Tree,
@@ -227,8 +259,12 @@ export async function bundle(
       format: "esm",
       platform: "browser",
       target: [...BROWSER_TARGETS],
-      outfile: "bundle.js",
-      sourcemap: "both",
+      splitting: true,
+      absWorkingDir: "/",
+      outdir: OUT,
+      entryNames: "[dir]/[name]-[hash]",
+      chunkNames: "chunk-[hash]",
+      sourcemap: "linked",
       sourcesContent: false,
       metafile: true,
       logLevel: "silent",
@@ -239,13 +275,51 @@ export async function bundle(
     if (Array.isArray(errors) && errors.every(isMessage)) return { _tag: "Left", left: errors.map(diagnostic) };
     throw failure;
   }
-  const code = result.outputFiles.find((f) => f.path.endsWith(".js"))?.text;
-  const map = result.outputFiles.find((f) => f.path.endsWith(".js.map"))?.text;
-  if (code == null || map == null) throw new Error("esbuild wrote no bundle");
-  const inputs = Object.keys(result.metafile?.inputs ?? {})
-    .filter((input) => input.startsWith(SOURCE_PREFIX))
-    .map((input) => input.slice(SOURCE_PREFIX.length));
-  return { _tag: "Right", right: { code, map, inputs } };
+  const maps = new Map(
+    result.outputFiles.filter((f) => f.path.endsWith(".js.map")).map((f) => [own(f.path).slice(0, -4), f.text]),
+  );
+  const files = result.outputFiles
+    .filter((f) => f.path.endsWith(".js"))
+    .map((f) => ({
+      path: own(f.path),
+      code: f.text,
+      map: maps.get(own(f.path)) ?? fault(`esbuild wrote no map of ${f.path}`),
+    }));
+  const outputs: Record<string, BundleOutput> = {};
+  let main: string | null | undefined = null;
+  for (const [path, output] of Object.entries(result.metafile?.outputs ?? {})) {
+    if (!path.endsWith(".js")) continue;
+    const at = own(`/${path}`);
+    const from = output.entryPoint == null ? null : treePath(output.entryPoint);
+    if (from === entry) main = at;
+    outputs[at] = {
+      ...(from == null || from === entry ? {} : { entry: from }),
+      inputs: Object.keys(output.inputs).flatMap((input) => treePath(input) ?? []),
+      imports: output.imports
+        .filter((one) => one.kind === "import-statement" && one.external !== true)
+        .map((one) => own(`/${one.path}`)),
+    };
+  }
+  if (main == null || files.length === 0) throw new Error("esbuild wrote no bundle");
+  const inputs = Object.keys(result.metafile?.inputs ?? {}).flatMap((input) => treePath(input) ?? []);
+  return { _tag: "Right", right: { entry: main, files, outputs, inputs } };
+}
+
+/** The inputs of the output `output` of `outputs` and of each output that it imports with an
+ * `import` statement, again and again: the modules that load with it. */
+export function loadedInputs(outputs: Readonly<Record<string, BundleOutput>>, output: string): Set<string> {
+  const seen = new Set<string>();
+  const inputs = new Set<string>();
+  const visit = (at: string): void => {
+    if (seen.has(at)) return;
+    seen.add(at);
+    const found = outputs[at];
+    if (found == null) return;
+    for (const input of found.inputs) inputs.add(input);
+    for (const next of found.imports) visit(next);
+  };
+  visit(output);
+  return inputs;
 }
 
 /** The file of `subpath` (`.` or `./x`) in a package.json's `exports` (parsed by
@@ -398,12 +472,6 @@ export async function bundleWorkspace(
   if ((await tree.read(entry)) == null) throw new Error(`no ${entry} in ${root}`);
   const bundled = await bundle(bundler, tree, entry, PROVIDED_IMPORTS);
   if (bundled._tag === "Left") return bundled;
-  const { code, map, inputs } = bundled.right;
-  return {
-    _tag: "Right",
-    right: {
-      bundle: { name: root, code, map },
-      inputs,
-    },
-  };
+  const { inputs, ...split } = bundled.right;
+  return { _tag: "Right", right: { bundle: { name: root, ...split }, inputs } };
 }

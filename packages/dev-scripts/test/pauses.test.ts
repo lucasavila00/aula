@@ -14,7 +14,7 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 import { narrationScript, v8Frames } from "aula-engine";
-import { AulaChapter, AulaVideo, m, paragraph, readChapter, say } from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say } from "@beff/aula";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
 
@@ -70,7 +70,13 @@ async function paragraphs() {
     ],
   });
   const project = resolvedVideo(
-    AulaVideo({ thumbnail: () => m.Circle(), id: "banks", music: false, title: say`Banks`, chapters: [chapter] }),
+    AulaVideo({
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+      id: "banks",
+      music: false,
+      title: say`Banks`,
+      chapters: [chapter],
+    }),
   );
   const read = readChapter(project, 1, { host });
   if (read.value == null) throw new Error("the chapter did not read");

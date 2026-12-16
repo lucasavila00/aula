@@ -2,11 +2,17 @@
 // changed alone, changes the resolved video.
 import { expect, test } from "vitest";
 
-import { AulaVideo, m, resolveVideo, say } from "../src/index.ts";
+import { AulaThumbnail, AulaVideo, m, resolveVideo, say } from "../src/index.ts";
 import { EN } from "./test-inputs.ts";
 
 test("each input changes the resolved video", () => {
-  const video = AulaVideo({ thumbnail: () => m.Circle(), id: "v", title: say`V`, music: false, chapters: [] });
+  const video = AulaVideo({
+    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+    id: "v",
+    title: say`V`,
+    music: false,
+    chapters: [],
+  });
   const base = resolveVideo(video, EN);
   expect(resolveVideo(video, { ...EN, rootTheme: { picture: { ink: "#123456" } } }).theme.picture.ink).toBe("#123456");
   expect(base.theme.picture.ink).not.toBe("#123456");

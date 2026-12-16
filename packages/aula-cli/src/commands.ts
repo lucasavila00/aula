@@ -22,7 +22,6 @@ import {
   noticeBand,
   noticeText,
   renderChapter,
-  renderThumbnail,
   recommendedVoice,
   resolveVideos,
   type ResolvedVideo,
@@ -39,9 +38,11 @@ import {
   type TimedVideo,
   asErrors,
   type Diagnostic,
+  type Either,
   isError,
   wrongArgument,
   diagnosticsOf,
+  Problems,
   type TokenBatch,
   videoTimeline as timedVideo,
 } from "aula-engine";
@@ -73,7 +74,7 @@ import {
   type VideoTimeline,
   videoTimeline,
 } from "aula-video";
-import { draftSkipMessage, oneVideo, attempt } from "aula-project";
+import { draftSkipMessage, oneVideo, attempt, thumbnailModule, thumbnailScene } from "aula-project";
 import { stillPng } from "./still-png.ts";
 import { diskPath, inputsOf } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
@@ -95,6 +96,7 @@ import { printDiagnostics } from "./problems.ts";
 
 import { tempFolder } from "./temp.ts";
 import { host, loadEntry, rootHost } from "./video.ts";
+import { thumbnailFindings } from "./workspace-load.ts";
 
 /** The capabilities of the commands that draw frames. */
 type Draw = ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability;
@@ -209,6 +211,7 @@ function modelOf(
     rootHost(capabilities, root, folder),
     given,
     capabilities.clock.pause,
+    [],
   );
 }
 
@@ -220,7 +223,8 @@ function modelOf(
  * the result. With `json`, it prints one JSON object in place of the text: the counts, the findings
  * and the notes. When the `warningsAreErrors` of the root's `aula.json` is true (#1409, #1652), each warning
  * of the model becomes an error here — this one funnel for the text, the JSON and the exit code —
- * after every pass has run; `timeline`, `preview` and `export` do not take this form. */
+ * after every pass has run; `timeline`, `preview` and `export` do not take this form. `thumbnail`
+ * has the diagnostics of the thumbnail module, which the caller runs (ADR 16). */
 export async function check(
   capabilities: Capabilities<ClockCapability | FsCapability | LogCapability | NarratorCapability>,
   root: string,
@@ -228,6 +232,7 @@ export async function check(
   project: ResolvedVideo,
   only: readonly string[],
   json: boolean,
+  thumbnail: readonly Diagnostic[],
 ): Promise<boolean> {
   const model = await checkModel(
     capabilities.narrator,
@@ -235,6 +240,7 @@ export async function check(
     rootHost(capabilities, root, folder),
     only,
     capabilities.clock.pause,
+    thumbnail,
   );
   const findings = findingsOf(model);
   const notes = notesOf(model);
@@ -287,6 +293,7 @@ async function checkCaptured(
   project: ResolvedVideo,
   only: readonly string[],
   json: boolean,
+  thumbnail: readonly Diagnostic[],
 ): Promise<CheckSlot> {
   const lines: string[] = [];
   // Capture stdout for printing at the end: a fresh log bag, not the parent's.
@@ -300,7 +307,7 @@ async function checkCaptured(
       },
     }),
   );
-  return { ok: await check(nested, cwd, folder, project, only, json), lines, skipped: false };
+  return { ok: await check(nested, cwd, folder, project, only, json, thumbnail), lines, skipped: false };
 }
 
 /** A video of a series whose check stopped with `error` (a cue that failed): a failed check, with
@@ -336,7 +343,18 @@ export async function checkRoot(
   includeDrafts: boolean,
   videoId?: string | null | undefined,
 ): Promise<boolean> {
-  const root = await loadEntry(capabilities, cwd, folder);
+  // With `json`, a root that does not load or bundle is one JSON object too, with its diagnostics.
+  const rootFailed = (error: unknown): false => {
+    if (!json || !(error instanceof Problems)) throw error;
+    const errors = error.diagnostics.filter((d) => d.severity === "error").length;
+    const findings = error.diagnostics;
+    const report = { name: path.basename(folder), errors, warnings: findings.length - errors, openMoves: 0 };
+    capabilities.log.out(JSON.stringify({ ...report, findings, notes: [] }, null, 2));
+    return false;
+  };
+  const loadedRoot = await attempt(loadEntry(capabilities, cwd, folder));
+  if (loadedRoot._tag === "Left") return rootFailed(loadedRoot.left);
+  const root = loadedRoot.right;
   // `check` has no voice and no notice (#1384): each video as its root gives it (#1461).
   const resolved = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos.map((video) => ({
     label: video.id,
@@ -396,9 +414,25 @@ export async function checkRoot(
     }
   };
 
+  // A check of whole videos runs the thumbnails from the bundle of the root, as `aula site` does
+  // (ADR 16): it bundles the root one time.
+  const found =
+    only.length > 0
+      ? { _tag: "Right" as const, right: new Map<string, Diagnostic[]>() }
+      : await attempt(thumbnailFindings(capabilities, folder, includeDrafts));
+  if (found._tag === "Left") return rootFailed(found.left);
+  const thumbnails = found.right;
   const checkOne = async (project: ResolvedVideo): Promise<CheckSlot> => {
     const narrator = Capabilities.create<NarratorCapability>({ narrator: capabilities.cueGroup() });
-    const checking = checkCaptured(Capabilities.extend(capabilities, narrator), cwd, folder, project, only, json);
+    const checking = checkCaptured(
+      Capabilities.extend(capabilities, narrator),
+      cwd,
+      folder,
+      project,
+      only,
+      json,
+      thumbnails.get(project.id) ?? [],
+    );
     // One video: its error goes up as it is.
     if (!progress) return await checking;
     // A failure of the pool itself goes up (`attempt`).
@@ -492,6 +526,8 @@ export async function preview(
         only,
         names,
       ),
+    // The thumbnail is drawn last, from its module (`previewThumbnail`).
+    [],
   );
   const counts = { name: project.id, ...checked, openMoves: checked.open };
   // Only an error of the chapters that it draws stops the preview (and then there is no clock).
@@ -548,6 +584,19 @@ export async function preview(
   });
 }
 
+/** The scene of the thumbnail of `project`: its thunk imports its module in Node, and the module
+ * draws one frame. A Left has the diagnostics. */
+async function nativeThumbnail(
+  capabilities: Capabilities<FsCapability>,
+  root: string,
+  folder: string,
+  project: ResolvedVideo,
+): Promise<Either<Diagnostic[], Uint8Array<ArrayBuffer>>> {
+  const files = rootHost(capabilities, root, folder);
+  const module = await thumbnailModule(project, files);
+  return module._tag === "Left" ? module : thumbnailScene(project, module.right, files);
+}
+
 /** `aula preview <out> thumbnail`: draws the thumbnail of the video into
  * `<out>/thumbnail.png` and prints its path, or prints its errors. */
 async function previewThumbnail(
@@ -557,14 +606,14 @@ async function previewThumbnail(
   project: ResolvedVideo,
   out: string,
 ): Promise<boolean> {
-  const run = renderThumbnail(project, { host: rootHost(capabilities, root, folder) });
-  if (!run.ok || run.value == null) {
-    await printDiagnostics(capabilities, root, run.diagnostics.filter(isError), (text) => capabilities.log.out(text));
+  const drawn = await nativeThumbnail(capabilities, root, folder, project);
+  if (drawn._tag === "Left") {
+    await printDiagnostics(capabilities, root, drawn.left.filter(isError), (text) => capabilities.log.out(text));
     return false;
   }
   const file = path.join(out, "thumbnail.png");
   await capabilities.fs.mkdir(out, { recursive: true });
-  await capabilities.fs.writeFile(file, stillPng(run.value.scene));
+  await capabilities.fs.writeFile(file, stillPng(drawn.right));
   capabilities.log.out(file);
   return true;
 }
@@ -598,7 +647,8 @@ export async function exportVideo(
   const language = engine.subtitleLanguage(project.language);
   // The checks of `aula check` first: an error means no output (ADR 10). Warnings print, and do
   // not stop it.
-  if (!(await check(capabilities, root, folder, project, [], false))) {
+  const thumbnail = await nativeThumbnail(capabilities, root, folder, project);
+  if (!(await check(capabilities, root, folder, project, [], false, thumbnail._tag === "Left" ? thumbnail.left : []))) {
     capabilities.log.out(`export ${project.id}: stopped at check: fix the errors above`);
     return false;
   }

@@ -10,7 +10,7 @@ This rule applies to each picture of the site:
 
 - **The article** (#1265): one still for each paragraph.
 - **The slides** (#1262): one slide for each paragraph.
-- **The thumbnails** (#1642): the cards of the landing page and of the series pages. A video gives its thumbnail as code, `AulaVideo({ thumbnail })`: a function that gives one mobject, drawn as one frame.
+- **The thumbnails** (#1642): the cards of the landing page and of the series pages. A video gives its thumbnail as code, `AulaVideo({ thumbnail: () => import("./thumbnail.ts") })`: a module whose `AulaThumbnail` gives one mobject, drawn as one frame. The page loads that module alone ([ADR 16](16-lazy-entries.md)).
 - **Each later picture.** A new kind of picture is a new request to the build worker and a call to `paintStills`. It is never a file that a build writes.
 
 Thus a page has no `og:image`. A crawler runs no JavaScript, so that tag needs a picture file, and the site has none. `og:title` and `og:description` are text, and they stay.

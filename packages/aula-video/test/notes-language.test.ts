@@ -4,7 +4,7 @@
 // missing-data note names what is missing instead of a silent empty list.
 import path from "node:path";
 
-import { AulaChapter, AulaVideo, m, paragraph, readChapter, resolveVideo, say, show } from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, resolveVideo, say, show } from "@beff/aula";
 import { v8Frames, narrationScript, setNarrationLanguage, type ScriptCue } from "aula-engine";
 import type { ThemePart } from "@beff/aula";
 import { EN } from "./test-inputs.ts";
@@ -100,7 +100,7 @@ const chapter = AulaChapter({
 const ptProject = () =>
   resolveVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "casa-pt",
       music: false,
       title: say`Título`,
@@ -137,7 +137,7 @@ test("a pt-BR video timeline carries the missing-data note and the provider note
       right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
     }),
   });
-  const built = await videoTimeline(narrators, ptProject(), host, [], () => Promise.resolve());
+  const built = await videoTimeline(narrators, ptProject(), host, [], () => Promise.resolve(), []);
   try {
     const all = [...built.notes, ...built.chapters.flatMap((c) => [...c.notes, ...c.items.flatMap((i) => i.unclear)])];
     expect(all.map((n) => [n.word, n.kind, n.reading])).toEqual(

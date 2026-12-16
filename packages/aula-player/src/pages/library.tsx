@@ -14,7 +14,7 @@
 
 import { Link, useMatches, useRouter } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
-import { type MouseEvent, type ReactNode, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useCallback, useRef, useState } from "react";
 
 import {
   chapterCount,
@@ -83,54 +83,73 @@ function PlayLink(props: { video: string; className: string; children: ReactNode
 }
 
 /** The thumbnail of the video `video`: a 16:9 box of the colour of the player box. It
- * asks for its picture when it comes less than one screen from the view, and leaves the queue
- * when it goes away first. Its picture is drawn in the page (stills.ts); an error shows its text. */
+ * asks for its picture when it comes less than one screen from the view, and when it goes away it
+ * leaves the queue, or drops its picture (stills.ts closes the bitmap); it asks again when it comes
+ * back. An error shows its text. */
 function Thumbnail({ video, className }: { video: string; className: string }) {
   const { stills } = useShell();
   const revision = useSelector(stills.revision, (now) => now);
   const [shown, setShown] = useState<{ key: string; image: ThumbnailImage } | null | undefined>(null);
   const key = JSON.stringify([revision, video]);
   const image = shown?.key === key ? shown.image : undefined;
-  const watched = (box: HTMLElement | null | undefined): (() => void) => {
-    const view = box?.ownerDocument.defaultView;
-    if (box == null || view == null || image != null) return () => undefined;
-    let ask: ThumbnailAsk | null | undefined = null;
-    const near = new view.IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting === true && ask == null) {
-          const asked = stills.thumbnail(video, revision);
-          ask = asked;
-          void asked.image.then((painted) => {
-            if (ask === asked) setShown({ key, image: painted });
-          });
-        } else if (entry?.isIntersecting === false && ask != null) {
-          ask.leave();
-          ask = null;
-        }
-      },
-      { rootMargin: "100%" },
-    );
-    near.observe(box);
-    return () => {
-      near.disconnect();
-      ask?.leave();
-      ask = null;
-    };
-  };
+  // The same callback while the video and the files stay: a picture that shows does not start
+  // the observer again.
+  const watched = useCallback(
+    (box: HTMLElement | null | undefined): (() => void) => {
+      const view = box?.ownerDocument.defaultView;
+      if (box == null || view == null) return () => undefined;
+      let ask: ThumbnailAsk | null | undefined = null;
+      const near = new view.IntersectionObserver(
+        ([entry]) => {
+          if (entry?.isIntersecting === true && ask == null) {
+            const asked = stills.thumbnail(video, revision);
+            ask = asked;
+            void asked.image.then((painted) => {
+              if (ask === asked) setShown({ key, image: painted });
+            });
+          } else if (entry?.isIntersecting === false && ask != null) {
+            ask.leave();
+            ask = null;
+            setShown(null);
+          }
+        },
+        { rootMargin: "100%" },
+      );
+      near.observe(box);
+      return () => {
+        near.disconnect();
+        ask?.leave();
+        ask = null;
+      };
+    },
+    [stills, video, revision, key],
+  );
   return (
     <span
       ref={watched}
       className={`thumbnail block aspect-video overflow-hidden bg-stage ${className}`}
       data-video={video}
     >
-      {image?.src != null ? (
-        <img src={image.src} alt="" width={1280} height={720} className="block size-full" />
+      {image?.picture != null ? (
+        <canvas
+          ref={drawn(image.picture)}
+          width={image.picture.width}
+          height={image.picture.height}
+          className="block size-full"
+        />
       ) : image?.problem != null ? (
         <span className="block p-aula-2 text-sm text-error">{image.problem}</span>
       ) : null}
     </span>
   );
 }
+
+/** Draws the bitmap `picture` of a thumbnail on its canvas: the bitmap stays, for the next box. */
+const drawn =
+  (picture: ImageBitmap) =>
+  (canvas: HTMLCanvasElement | null | undefined): void => {
+    canvas?.getContext("2d")?.drawImage(picture, 0, 0);
+  };
 
 /** The look of the round button of the list: "Play the first video" and "Play". */
 const BUTTON =

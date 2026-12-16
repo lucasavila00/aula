@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 import { oneNarrator } from "aula-voice";
 import type { Narrator } from "aula-voice";
 import { Capabilities } from "@beff/diy";
@@ -44,7 +44,7 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
       }),
     }),
   });
-  const ok = await check(capabilities, ROOT, ROOT, resolvedVideo(unloaded), only, false);
+  const ok = await check(capabilities, ROOT, ROOT, resolvedVideo(unloaded), only, false, []);
   return { ok, out };
 }
 
@@ -189,7 +189,7 @@ test("parallel previews of separate chapters on one project succeed while a thir
   });
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "parallel",
       music: false,
       title: say`Parallel`,
@@ -250,7 +250,7 @@ test("check of a chapter by name does not call the timeline of another chapter",
   });
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "lazy",
       music: false,
       title: say`Lazy`,
@@ -265,7 +265,7 @@ test("check of a chapter by name does not call the timeline of another chapter",
     narrator: oneNarrator(recordingNarrator([])),
     log: collectingLog(out, out),
   });
-  expect(await check(capabilities, ROOT, ROOT, project, ["named"], false)).toBe(true);
+  expect(await check(capabilities, ROOT, ROOT, project, ["named"], false, [])).toBe(true);
   expect(called).toBe(0);
   expect(out.at(-1)).toBe("lazy: 0 errors, 0 warnings, 0 open moves");
 });
@@ -280,7 +280,7 @@ test("timeline on a chapter with an unpronounceable paragraph prints the error u
   });
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "silent",
       music: false,
       title: say`Silent`,

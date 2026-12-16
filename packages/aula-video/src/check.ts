@@ -5,15 +5,7 @@
 // `check`, `timeline` and `preview` time the cues only on the predicted clock (#1362, #1384,
 // `clockPredicted`): the duration predictor of aula-voice alone, whatever the voice of the run.
 
-import {
-  checkChapter,
-  checkFonts,
-  checkLexicon,
-  checkTitle,
-  readChapter,
-  renderThumbnail,
-  type ResolvedVideo,
-} from "@beff/aula";
+import { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, type ResolvedVideo } from "@beff/aula";
 import {
   type Either,
   settled,
@@ -239,13 +231,16 @@ export interface CheckedAndTimed<T> {
  * chapter, so the cues go to the narrator during it. With an error, the result of the clock is
  * dropped (a failed clock too: the error of the order pass is the one to report), and `timed` is
  * null. It counts the open moves of chapters `only`. A chapter that does not load is an error
- * finding and is not run. The findings and the counts are those of chapters `only`. */
+ * finding and is not run. The findings and the counts are those of chapters `only`. With every
+ * chapter, the findings have `thumbnail` too: the diagnostics of the thumbnail module, which the
+ * caller runs from the bundle (ADR 16). */
 export async function checkTimed<T>(
   project: ResolvedVideo,
   host: Host,
   only: readonly number[] | null | undefined,
   pause: Pause,
   time: (cues: ScriptCue[][]) => Promise<T>,
+  thumbnail: readonly Diagnostic[],
 ): Promise<CheckedAndTimed<T>> {
   setNarrationLanguage(project.language);
   const inScope = (index: number): boolean => only == null || only.includes(index);
@@ -286,12 +281,13 @@ export async function checkTimed<T>(
   }
   const byChapter = [...unloaded, ...[...own].toSorted(([a], [b]) => a - b)];
   // The lexicon, the title and the fonts are the project's: their problems are in each check, once.
-  // The thumbnail is checked with the whole video, not with a chapter alone.
+  // The thumbnail is checked with the whole video, not with a chapter alone: the caller ran its
+  // module (`thumbnail`, ADR 16).
   const video = [
     ...checkFonts(project, { host }),
     ...checkLexicon(project, { host }),
     ...checkTitle(project, { host }),
-    ...(only == null ? renderThumbnail(project, { host }).diagnostics : []),
+    ...(only == null ? thumbnail : []),
   ];
   const reported = [...video, ...byChapter.flatMap(([, d]) => d)];
   const errors = reported.filter(isError).length;
@@ -318,7 +314,7 @@ export async function checkProject(
   only: readonly number[] | null | undefined,
   pause: Pause,
 ): Promise<Checked> {
-  return (await checkTimed(project, host, only, pause, () => Promise.resolve(null))).checked;
+  return (await checkTimed(project, host, only, pause, () => Promise.resolve(null), [])).checked;
 }
 
 /** The chapter indexes of the chapter names `only`: null (every chapter) when none is given. */

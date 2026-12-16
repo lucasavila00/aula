@@ -14,6 +14,7 @@ import {
   isAulaVideo,
   say,
   resolveVideos,
+  AulaThumbnail,
 } from "../src/index.ts";
 import { EN } from "./test-inputs.ts";
 
@@ -21,7 +22,13 @@ const chapter = (id: string): AulaChapter =>
   AulaChapter({ id, heading: say`Heading`, metaphor: "a box", camera: "off", timeline: () => [] });
 
 const video = (id: string, chapters: readonly AulaChapter[]): AulaVideo =>
-  AulaVideo({ thumbnail: () => m.Circle(), id, title: say`Video`, music: false, chapters });
+  AulaVideo({
+    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+    id,
+    title: say`Video`,
+    music: false,
+    chapters,
+  });
 
 test("each value is a plain object with its tag and no symbol key", () => {
   const values = [
@@ -79,7 +86,7 @@ test("a hand-made object with the tag and the fields is accepted", () => {
     draft: false,
     music: false,
     theme: {},
-    thumbnail: () => m.Circle(),
+    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     call,
   };
   const handSeries: AulaSeries = {

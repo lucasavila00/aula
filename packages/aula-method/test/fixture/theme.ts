@@ -1,3 +1,3 @@
-import { method } from "../../src/index.ts";
+import { method } from "@beff/aula-method";
 
 export default method();

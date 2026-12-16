@@ -18,9 +18,10 @@ import {
   say,
   show,
   recommendedVoice,
+  AulaThumbnail,
+  thumbnailTheme,
 } from "@beff/aula";
 import { host } from "../src/node.ts";
-import { PROVIDED_IMPORTS, type WorkspaceBundle } from "../src/bundle.ts";
 
 import {
   declaredModulesOf,
@@ -69,9 +70,8 @@ describe("loadVideos", () => {
     const loaded = await loadVideos(
       workspace({ "index.ts": "" }),
       workspaceHost(() => []),
-      { load: unreached },
+      () => Promise.resolve({ load: unreached }),
       { build: unreached },
-      {},
       recommendedVoice,
     );
     expect(loaded).toMatchObject({
@@ -95,9 +95,8 @@ describe("loadVideos", () => {
         "video.ts": "",
       }),
       workspaceHost(() => []),
-      { load: unreached },
+      () => Promise.resolve({ load: unreached }),
       { build: unanswered },
-      {},
       recommendedVoice,
       () => {
         loaded.resolve();
@@ -108,20 +107,16 @@ describe("loadVideos", () => {
 });
 
 describe("loadBuiltVideos", () => {
-  test("loads a prebuilt WorkspaceBundle without invoking any bundler and links player imports", async () => {
-    const bundle: WorkspaceBundle = {
-      name: "course",
-      code: `import { AulaVideo, m, say } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "intro", music: false, title: say\`Intro\`, chapters: [] });\n`,
-      map: '{"version":3,"sources":[],"mappings":""}',
-    };
+  test("loads the entry file of a prebuilt WorkspaceBundle without invoking any bundler", async () => {
+    const bundle = { entry: "course-abc.js" };
     const seen: string[] = [];
     let engineCalled = false;
     const loaded = await loadBuiltVideos(
       bundle,
       workspaceHost(() => []),
       {
-        load: ({ code }) => {
-          seen.push(code);
+        load: (file) => {
+          seen.push(file);
           return Promise.resolve({
             url: "blob:test",
             exports: rooted(
@@ -135,7 +130,7 @@ describe("loadBuiltVideos", () => {
                     title: "Basics",
                     videos: [
                       AulaVideo({
-                        thumbnail: () => m.Circle(),
+                        thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
                         id: "intro",
                         music: false,
                         title: say`Intro`,
@@ -149,15 +144,13 @@ describe("loadBuiltVideos", () => {
           });
         },
       },
-      { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       recommendedVoice,
       () => {
         engineCalled = true;
       },
     );
     expect(engineCalled).toBe(true);
-    expect(seen[0]).toContain(`from "https://site.test/assets/abc/aula.js"`);
-    expect(seen[0]).not.toContain("aula-provide:");
+    expect(seen).toEqual(["course-abc.js"]);
     expect(loaded._tag).toBe("Right");
     if (loaded._tag !== "Right") return;
     expect(loaded.right).toMatchObject({ root: "library", title: "Course", description: "All of it." });
@@ -169,11 +162,7 @@ describe("loadBuiltVideos", () => {
   });
 
   test("draft: true on AulaVideo is kept on the loaded project", async () => {
-    const bundle: WorkspaceBundle = {
-      name: "course",
-      code: `import { AulaVideo, m, say } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "wip", music: false, title: say\`WIP\`, draft: true, chapters: [] });\n`,
-      map: '{"version":3,"sources":[],"mappings":""}',
-    };
+    const bundle = { entry: "course-abc.js" };
     const loaded = await loadBuiltVideos(
       bundle,
       workspaceHost(() => []),
@@ -183,7 +172,7 @@ describe("loadBuiltVideos", () => {
             url: "blob:test",
             exports: rooted(
               AulaVideo({
-                thumbnail: () => m.Circle(),
+                thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
                 id: "wip",
                 music: false,
                 title: say`WIP`,
@@ -193,7 +182,6 @@ describe("loadBuiltVideos", () => {
             ),
           }),
       },
-      PROVIDED_IMPORTS,
       recommendedVoice,
     );
     expect(loaded._tag).toBe("Right");
@@ -202,16 +190,11 @@ describe("loadBuiltVideos", () => {
   });
 
   test("an entry module that exports something else is not-entry, naming the file and aula.json", async () => {
-    const bundle: WorkspaceBundle = {
-      name: "course",
-      code: "",
-      map: '{"version":3,"sources":[],"mappings":""}',
-    };
+    const bundle = { entry: "course-abc.js" };
     const loaded = await loadBuiltVideos(
       bundle,
       workspaceHost(() => []),
       { load: () => Promise.resolve({ url: "blob:test", exports: rooted([]) }) },
-      PROVIDED_IMPORTS,
       recommendedVoice,
     );
     expect(loaded).toMatchObject({
@@ -273,11 +256,7 @@ describe("declaredModulesOf", () => {
   });
 
   test("loadBuiltVideos throws the bundle's __aulaJson fault", async () => {
-    const bundle: WorkspaceBundle = {
-      name: "course",
-      code: "",
-      map: '{"version":3,"sources":[],"mappings":""}',
-    };
+    const bundle = { entry: "course-abc.js" };
     await expect(
       loadBuiltVideos(
         bundle,
@@ -288,7 +267,7 @@ describe("declaredModulesOf", () => {
               url: "blob:bundle",
               exports: {
                 default: AulaVideo({
-                  thumbnail: () => m.Circle(),
+                  thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
                   id: "intro",
                   music: false,
                   title: say`Intro`,
@@ -298,7 +277,6 @@ describe("declaredModulesOf", () => {
               },
             }),
         },
-        PROVIDED_IMPORTS,
         recommendedVoice,
       ),
     ).rejects.toThrow("the bundle's __aulaJson does not have its format: (themePath) expected string, received: 3");
@@ -328,6 +306,10 @@ const listed = (name: string, draft: boolean): LocalVideo => ({
   script: () => ({ _tag: "Right", right: { script: [] } }),
   texts: () => ({ _tag: "Right", right: [] }),
   render: () => ({ _tag: "Left", left: [] }),
+  modules: [`${name}/index.ts`],
+  at: { file: `${name}/index.ts`, line: 1, col: 1 },
+  thumbnailModule: () => Promise.resolve({ _tag: "Left", left: [] }),
+  thumbnailTheme: thumbnailTheme(m.theme),
   thumbnail: () => ({ _tag: "Left", left: [] }),
 });
 
@@ -407,7 +389,7 @@ describe("localProject", () => {
     });
     const video = resolveVideo(
       AulaVideo({
-        thumbnail: () => m.Circle(),
+        thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
         id: "w",
         music: false,
         title: say`W`,

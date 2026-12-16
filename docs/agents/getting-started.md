@@ -46,7 +46,7 @@ export default m.mergeTheme(method(), { music: { track: "major-125" } });
 `video.ts` exports the video. An `id` has lowercase letters, digits and `-`. The video imports only its own files and packages.
 
 ```ts
-import { AulaVideo, m, say } from "@beff/aula";
+import { AulaVideo, say } from "@beff/aula";
 import doubleTheSide from "./double-the-side.ts";
 
 export default AulaVideo({
@@ -54,9 +54,17 @@ export default AulaVideo({
   title: say`First Video`,
   music: { seed: "first-video" },
   storyboard: `The script and the storyboard notes, with no animation code.`,
-  thumbnail: (theme) => m.Square({ sideLength: 4, color: theme.picture.accent }),
+  thumbnail: () => import("./thumbnail.ts"),
   chapters: [doubleTheSide],
 });
+```
+
+`thumbnail.ts` draws the picture of the video in the lists of the site. The page loads it alone: it imports only what it draws.
+
+```ts
+import { AulaThumbnail, m } from "@beff/aula";
+
+export default AulaThumbnail((theme) => m.Square({ sideLength: 4, color: theme.picture.accent }));
 ```
 
 Write the script first. A ``` show`note``25%` ``` with no function is an open move: a hold. `25%` is its share of the `say` above it.

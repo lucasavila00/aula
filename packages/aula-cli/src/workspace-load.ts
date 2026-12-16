@@ -16,6 +16,7 @@ import type { NarrationLanguage } from "@beff/aula";
 import {
   bundleWorkspace,
   type ImportMap,
+  thumbnailFiles,
   declaredEntryTree,
   noAulaJson,
   ROOT_ENTRY,
@@ -26,14 +27,13 @@ import {
   loadBuiltVideos,
   type LoadedWorkspace,
   type LocalVideo,
-  type ModulesLike,
   workspaceHost,
 } from "aula-project";
-import { declaredRoot, missingModuleError } from "aula-project/node";
+import { declaredRoot, missingModuleError, writtenBundle } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import type { BundledVoices } from "aula-music";
 import { bundleFrames, original, registerSourceMap } from "aula-video";
-import { Problems, type Host, type MediaSource } from "aula-engine";
+import { type Diagnostic, type Either, initG2p, Problems, type Host, type MediaSource } from "aula-engine";
 import { lazyTex } from "aula-engine/node";
 
 import { recommendedVoice } from "@beff/aula";
@@ -98,14 +98,15 @@ const methodStub = (aula: string): string =>
     "",
   ].join("\n");
 
-/** Loads the videos of an already-built `WorkspaceBundle`. */
+/** The videos of an already-built `WorkspaceBundle`, and the entry file of the thumbnail of each
+ * (by id) or the diagnostics of the thumbnails (`thumbnailFiles`). */
 async function loadWorkspaceProjects(
   capabilities: Capabilities<FsCapability>,
   workspaceBundle: WorkspaceBundle,
   media: Host["media"],
-): Promise<LoadedWorkspace> {
+  includeDrafts: boolean,
+): Promise<{ workspace: LoadedWorkspace; thumbnails: Map<string, Either<Diagnostic[], string>> }> {
   await using scratch = await tempFolder(capabilities, path.join(os.tmpdir(), "aula-workspace-"));
-  let count = 0;
   // Prefer the CLI's bundled public entry (published CLI has no `@beff/aula` dependency);
   // fall back to resolving the workspace package when running from sources.
   const bundledAula = path.join(path.dirname(fileURLToPath(import.meta.url)), "aula.js");
@@ -113,56 +114,53 @@ async function loadWorkspaceProjects(
   const method = path.join(scratch.path, "aula-method.mjs");
   await capabilities.fs.writeFile(method, methodStub(aula));
   const player: ImportMap = { "@beff/aula": aula, "@beff/aula-method": pathToFileURL(method).href };
-  const modules: ModulesLike = {
-    load: async ({ code, map }) => {
-      count += 1;
-      const file = path.join(scratch.path, `bundle-${String(count)}.mjs`);
-      // Its frames map back to the files of the tree through its source map, as in the app. A test
-      // runner maps the frames of a file through its inline source map: so the file has none.
-      await capabilities.fs.writeFile(file, code.replace(/^\/\/# sourceMappingURL=.*$/m, ""));
-      const url = pathToFileURL(file).href;
-      registerSourceMap(url, map, SOURCE_PREFIX);
-      registerSourceMap(file, map, SOURCE_PREFIX);
-      return { url, exports: (await import(url)) as unknown };
+  // The files of the bundle, each with the URLs of the provided packages. Their frames map back to
+  // the files of the tree through their source maps, as in the app.
+  const modules = await writtenBundle(
+    capabilities,
+    path.join(scratch.path, "bundle"),
+    workspaceBundle.files,
+    player,
+    (url) => import(url),
+    (at, map) => {
+      registerSourceMap(pathToFileURL(at).href, map, SOURCE_PREFIX);
+      registerSourceMap(at, map, SOURCE_PREFIX);
     },
-  };
+  );
   // The text of a chapter runs its code, which can make a formula (`MathTex`, `Tex`): the first
-  // one loads MathJax.
+  // one loads MathJax. The site lists the first paragraph of each video: its words need the G2P.
   lazyTex();
+  await initG2p();
   // `web` and `site` list and render each video for the voice that it recommends: the viewer's
   // pick resolves again in the browser (#1461).
   const loaded = await loadBuiltVideos(
     workspaceBundle,
     workspaceHost(bundleFrames(original), media),
     modules,
-    player,
     recommendedVoice,
   );
   if (loaded._tag === "Left") throw new Problems(loaded.left);
-  return loaded.right;
+  // The thumbnails of the listed videos, while the files are there: each thunk imports its entry
+  // file.
+  const listed = listedProjects(loaded.right.projects, { includeDrafts });
+  const thumbnails = await thumbnailFiles(workspaceBundle.outputs, listed, modules);
+  return { workspace: loaded.right, thumbnails };
 }
 
-/** The videos of the entry module of `root` after draft filtering: one shared path for web and
- * site. Prints a skip line for each draft left out. Throws `no-aula-json` when the root has no
- * `aula.json`, `bad-entry` naming its `aula.json` when a declared
- * entry or theme module does not exist. An empty `projects` with skip lines means every video
- * was a draft. The bundle keeps the drafts, and the page leaves them out unless `includeDrafts`. */
-export async function resolveRootProjects(
-  capabilities: Capabilities<FsCapability | LogCapability>,
+/** The bundle of the entry module of `root`, its videos and the entry file of the thumbnail of
+ * each listed video (or its diagnostics). Throws `no-aula-json` when the root has no `aula.json`,
+ * `bad-entry` naming its `aula.json` when a declared entry or theme module does not exist, and the
+ * errors of the bundle. */
+async function builtRoot(
+  capabilities: Capabilities<FsCapability>,
   root: string,
   includeDrafts: boolean,
 ): Promise<{
-  root: LoadedWorkspace["root"];
-  /** The `language` of the root's `aula.json`. */
-  language: NarrationLanguage;
-  title: string;
-  description: LoadedWorkspace["description"];
-  series: LoadedWorkspace["series"];
-  loaded: LocalVideo[];
-  projects: LocalVideo[];
+  declared: NonNullable<Awaited<ReturnType<typeof declaredRoot>>>;
   bundle: WorkspaceBundle;
   inputs: string[];
-  bundled: BundledVoices;
+  workspace: LoadedWorkspace;
+  thumbnails: Map<string, Either<Diagnostic[], string>>;
 }> {
   const declared = await declaredRoot(capabilities, root, root);
   if (declared == null) throw new Problems([noAulaJson(root)]);
@@ -191,7 +189,51 @@ export async function resolveRootProjects(
     if (!capabilities.fs.existsSync(at) || !capabilities.fs.statSync(at).isFile()) return undefined;
     return { size: capabilities.fs.statSync(at).size, read: () => new Uint8Array(capabilities.fs.readFileSync(at)) };
   };
-  const workspace = await loadWorkspaceProjects(capabilities, bundle, media);
+  const { workspace, thumbnails } = await loadWorkspaceProjects(capabilities, bundle, media, includeDrafts);
+  return { declared, bundle, inputs, workspace, thumbnails };
+}
+
+/** The diagnostics of the thumbnail of each listed video of `root`, by its id, as `aula site`
+ * finds them: `aula check` of a whole video gives them (ADR 16). */
+export async function thumbnailFindings(
+  capabilities: Capabilities<FsCapability>,
+  root: string,
+  includeDrafts: boolean,
+): Promise<Map<string, Diagnostic[]>> {
+  const { thumbnails } = await builtRoot(capabilities, root, includeDrafts);
+  return new Map([...thumbnails].map(([id, file]) => [id, file._tag === "Left" ? file.left : []]));
+}
+
+/** The videos of the entry module of `root` after draft filtering: one shared path for web and
+ * site. Prints a skip line for each draft left out. Throws as `builtRoot`, and the diagnostics of
+ * the thumbnails (ADR 10). An empty `projects` with skip lines means every video was a draft. The
+ * bundle keeps the drafts, and the page leaves them out unless `includeDrafts`. */
+export async function resolveRootProjects(
+  capabilities: Capabilities<FsCapability | LogCapability>,
+  root: string,
+  includeDrafts: boolean,
+): Promise<{
+  root: LoadedWorkspace["root"];
+  /** The `language` of the root's `aula.json`. */
+  language: NarrationLanguage;
+  title: string;
+  description: LoadedWorkspace["description"];
+  series: LoadedWorkspace["series"];
+  loaded: LocalVideo[];
+  projects: LocalVideo[];
+  bundle: WorkspaceBundle;
+  inputs: string[];
+  bundled: BundledVoices;
+  /** The entry file of the thumbnail of each listed video, by its id. */
+  thumbnails: Map<string, string>;
+}> {
+  const { declared, bundle, inputs, workspace, thumbnails } = await builtRoot(capabilities, root, includeDrafts);
+  // A thumbnail that the page cannot load alone, or that does not draw, stops the site (ADR 10).
+  const problems = [...thumbnails.values()].flatMap((file) => (file._tag === "Left" ? file.left : []));
+  if (problems.length > 0) throw new Problems(problems);
+  const files = new Map(
+    [...thumbnails].flatMap(([id, file]) => (file._tag === "Right" ? [[id, file.right] as const] : [])),
+  );
   const loaded = workspace.projects;
   const projects = listedProjects(loaded, { includeDrafts });
   for (const project of loaded) {
@@ -212,5 +254,6 @@ export async function resolveRootProjects(
     bundle,
     inputs,
     bundled: bundledVoices,
+    thumbnails: files,
   };
 }

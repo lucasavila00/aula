@@ -12,7 +12,7 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { AulaSeries, AulaVideo, m, recommendedVoice, resolveVideos, say, voices } from "@beff/aula";
+import { AulaSeries, AulaThumbnail, AulaVideo, m, recommendedVoice, resolveVideos, say, voices } from "@beff/aula";
 
 import { Problems } from "aula-engine";
 import { declaredRoot, inputsOf, loadEntry, type LoadModule } from "../src/node.ts";
@@ -321,7 +321,13 @@ const loaderOf =
 
 /** A minimal video module export. */
 const aVideo = (id: string) =>
-  AulaVideo({ thumbnail: () => m.Circle(), id, title: say`V`, music: false, chapters: [] });
+  AulaVideo({
+    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+    id,
+    title: say`V`,
+    music: false,
+    chapters: [],
+  });
 
 /** The fake resolver of the specifier tests (#1444): `my-kit/theme` from its folder. */
 const kitThemeFile = (folder: string): string => path.join(folder, "node_modules/my-kit/theme.ts");

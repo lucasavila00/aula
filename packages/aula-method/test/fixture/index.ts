@@ -1,11 +1,11 @@
-import { AulaVideo, m, say } from "@beff/aula";
+import { AulaVideo, say } from "@beff/aula";
 
 import chapter from "./chapter.ts";
 
 /** A one-chapter fixture for kit tests of the rules of the method (`aula check --json`). Its
  * root theme is the method (this folder's theme.ts, #1433). */
 export default AulaVideo({
-  thumbnail: () => m.Circle(),
+  thumbnail: () => import("./thumbnail.ts"),
   id: "fixture",
   music: false,
   title: say`Method fixture`,

@@ -149,8 +149,9 @@ export async function checkModel(
   host: Host,
   given: readonly string[],
   pause: Pause,
+  thumbnail: readonly Diagnostic[],
 ): Promise<VideoTimeline> {
-  const built = await videoTimeline(narrators, project, host, given, pause);
+  const built = await videoTimeline(narrators, project, host, given, pause, thumbnail);
   return project.warningsAreErrors ? warningsAsErrors(built) : built;
 }
 

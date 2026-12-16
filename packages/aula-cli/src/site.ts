@@ -19,9 +19,14 @@
 //   the view, and an older run's `<video>/article.json` goes with the pages it replaces.
 // - `<video>/index.md` for each such video (#1263): all its text as Markdown, and `llms.txt` at
 //   the root listing them. The engine writes both (`videoMarkdown`, `llmsTxt`).
-// - `bundle-<id>.json`: a `SiteBundleJson` of aula-video: the canonical `WorkspaceBundle`,
-//   the site's title, the list of its videos (so the page lists them before the engine loads) and
-//   the paths of its static media files. In `aula web`, the diagnostics of the code, when it has
+// - `bundle-<id>.json`: a `SiteBundleJson` of aula-video: the name of the canonical
+//   `WorkspaceBundle` and the path of its entry file, the site's title, the list of its videos (so
+//   the page lists them before the engine loads), the thumbnail of each video and the paths of its
+//   static media files.
+// - `code/`: the files of the `WorkspaceBundle`, split at each `import()` (ADR 16), with their
+//   source maps. Each imports the provided packages from the page's build (`assets/<id>/aula.js`).
+//   The page imports the entry file only when the build loads a video, and the entry file of the
+//   thumbnail of a video alone. In `aula web`, the diagnostics of the code, when it has
 //   any. `<id>` is the app build's id (the folder of its entry chunk, `assets/<id>/index.js`):
 //   the entry script names the bundle from its own folder, so a new `index.js` never reads a
 //   bundle of another build by a fixed name (#1314, as #504), and `index.html` is the only fixed
@@ -62,6 +67,7 @@ import {
   firstParagraph,
   type Hosts,
   type LoadedWorkspace,
+  linkBundle,
   Parsers,
   siteListing,
   type WorkspaceBundle,
@@ -110,6 +116,8 @@ export type Resolved = Either<
     bundle: WorkspaceBundle;
     inputs: readonly string[];
     bundled: BundledVoices;
+    /** The entry file of the thumbnail of each listed video, by its id (`thumbnailFiles`). */
+    thumbnails: ReadonlyMap<string, string>;
     /** The `language` of the root's `aula.json`. */
     language: NarrationLanguage;
   }
@@ -139,6 +147,7 @@ const WRITTEN = [
   "third-party-licenses",
   "assets",
   "bundle.json",
+  "code",
   "llms.txt",
   "media",
   "aula-assets",
@@ -153,17 +162,20 @@ const WEIGHT_FILE = /^aula-voice(-[0-9a-f]+)?\.avw$/;
  * (8 hex digits, `buildFolder` of aula-player's vite.ts). */
 const BUNDLE_FILE = /^bundle-[0-9a-f]+\.json$/;
 
-/** The name of the site bundle of a site whose page files are `page` (the built page, as
- * `pageFiles` lists it): `bundle-<id>.json`, `<id>` from the page's entry chunk
- * (`assets/<id>/index.js`), the name the entry script makes from its own folder (#1314). */
-function bundleName(page: readonly { file: string }[]): string {
+/** The folder of the files of the bundle in a site. */
+const CODE = "code/";
+
+/** The id of the build of the page whose files are `page` (the built page, as `pageFiles` lists
+ * it), from its entry chunk (`assets/<id>/index.js`): the site bundle is `bundle-<id>.json`, the
+ * name the entry script makes from its own folder (#1314). */
+function buildId(page: readonly { file: string }[]): string {
   const entry = page.find((one) => /^assets\/[^/]+\/index\.js$/.test(one.file));
   if (entry == null) {
     return fault("the site page has no entry chunk", "run `pnpm --filter aula-player build`");
   }
   const id = entry.file.split("/")[1];
   if (id == null || id === "") return fault("the site page has no entry chunk");
-  return `bundle-${id}.json`;
+  return id;
 }
 
 /** `html` with the title `title` and, with a base path, `<base href>`. */
@@ -365,7 +377,8 @@ export async function siteFiles(
   const title = resolved._tag === "Right" ? resolved.right.title : "aula";
   files.set("index.html", text(pageHtml(built, title, options.base)));
   // The site bundle at the build's name (#1314): the entry script names it from its folder.
-  const bundleFileName = bundleName(page);
+  const build = buildId(page);
+  const bundleFileName = `bundle-${build}.json`;
   if (resolved._tag === "Left") {
     const json: SiteBundleJson = resolved;
     files.set(bundleFileName, text(JSON.stringify(json)));
@@ -381,7 +394,34 @@ export async function siteFiles(
   // (#1072).
   const media = [...new Set(inputs.filter((input) => isAssetFile(input)))].toSorted();
   const listing = siteListing(resolved.right, projects);
-  const json: SiteBundleJson = { _tag: "Right", right: { ...bundle, ...listing, media } };
+  // The files of the bundle, each linked to the provided packages of the page's build, by a path
+  // from its own folder.
+  for (const file of bundle.files) {
+    const up = "../".repeat(file.path.split("/").length);
+    const player = {
+      "@beff/aula": `${up}assets/${build}/aula.js`,
+      "@beff/aula-method": `${up}assets/${build}/aula-method.js`,
+    };
+    files.set(`${CODE}${file.path}`, text(linkBundle(file.code, player)));
+    files.set(`${CODE}${file.path}.map`, text(file.map));
+  }
+  const thumbnails = Object.fromEntries(
+    projects.map((project) => {
+      const file = resolved.right.thumbnails.get(project.id) ?? fault(`no thumbnail file of the video ${project.id}`);
+      return [project.id, { file: `${CODE}${file}`, theme: project.thumbnailTheme, language: project.language }];
+    }),
+  );
+  const json: SiteBundleJson = {
+    _tag: "Right",
+    right: {
+      name: bundle.name,
+      ...(bundle.includeDrafts == null ? {} : { includeDrafts: bundle.includeDrafts }),
+      ...listing,
+      code: `${CODE}${bundle.entry}`,
+      thumbnails,
+      media,
+    },
+  };
   files.set(bundleFileName, text(JSON.stringify(json)));
   // The page of each series of a library: the same app page, with the title of the
   // series, one folder below the root.

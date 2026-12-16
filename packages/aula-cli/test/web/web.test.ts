@@ -33,6 +33,7 @@ import type {
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "../fixtures/clock.ts";
 import { lineLog, testFs } from "../fixtures/capabilities.ts";
+import { THUMBNAIL_MODULE } from "../fixtures/thumbnail-module.ts";
 import { aulaVoiceWeights, hostedFileBytes, musicStemBytes } from "../../src/aula-voice.ts";
 import { site } from "../../src/site.ts";
 import { openHost, serve, sitePath } from "../../src/web/server.ts";
@@ -86,8 +87,9 @@ describe("aula web", () => {
     await fs.mkdir(path.join(root, "01-demo", "pictures"), { recursive: true });
     await fs.writeFile(
       path.join(root, "01-demo", "index.ts"),
-      'import { AulaVideo, m, say } from "@beff/aula";\nimport a from "./pictures/a.png";\nexport const picture = a;\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "demo", music: false, title: say`Demo`, chapters: [] });\n',
+      'import { AulaVideo, m, say } from "@beff/aula";\nimport a from "./pictures/a.png";\nexport const picture = a;\nexport default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "demo", music: false, title: say`Demo`, chapters: [] });\n',
     );
+    await fs.writeFile(path.join(root, "01-demo", "thumbnail.ts"), THUMBNAIL_MODULE);
     // The imported picture is a media file of the site.
     await fs.writeFile(path.join(root, "01-demo", "pictures", "a.png"), "png-bytes");
     await writeRoot(root, "./index.ts");
@@ -140,7 +142,7 @@ describe("aula web", () => {
         right: {
           root: "series",
           title: "Site",
-          code: expect.stringContaining(JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])),
+          code: expect.stringMatching(/^code\//),
           series: [
             { id: "site", title: "Site", videos: [{ id: "demo", title: "Demo", description: null, chapters: 0 }] },
           ],
@@ -148,6 +150,12 @@ describe("aula web", () => {
         },
       });
       expect(watched).toContain(path.join(root, "01-demo"));
+      // The entry file of the code, which imports the packages of this build.
+      const code = await fetch(`${url}/${String(Reflect.get(Object(Reflect.get(Object(bundled), "right")), "code"))}`);
+      expect(code.headers.get("content-type")).toBe("text/javascript");
+      const text = await code.text();
+      expect(text).toMatch(/from "\.\.\/assets\/[^/]+\/aula\.js"/);
+      expect(text).not.toContain(PROVIDED_IMPORTS["@beff/aula"]);
 
       // The pages: the list and the video, each with its title.
       const index = await fetch(`${url}/`);
@@ -213,8 +221,9 @@ describe("aula web", () => {
     await fs.mkdir(path.join(root, "01-demo"), { recursive: true });
     await fs.writeFile(
       path.join(root, "01-demo", "index.ts"),
-      'import { AulaVideo, m, say } from "@beff/aula";\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "demo", music: false, title: say`Demo`, chapters: [] });\n',
+      'import { AulaVideo, m, say } from "@beff/aula";\nexport default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "demo", music: false, title: say`Demo`, chapters: [] });\n',
     );
+    await fs.writeFile(path.join(root, "01-demo", "thumbnail.ts"), THUMBNAIL_MODULE);
     await writeRoot(root, "./01-demo/index.ts");
 
     const lines: string[] = [];
@@ -259,8 +268,9 @@ describe("aula web", () => {
       await fs.writeFile(path.join(root, folder, "intro.ts"), `export const intro = "${id}";\n`);
       await fs.writeFile(
         path.join(root, folder, "index.ts"),
-        `import { AulaVideo, m, say } from "@beff/aula";\nimport { intro } from "./intro.ts";\nexport const words = intro;\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "${id}", music: false, title: say\`Video ${id}\`, chapters: [] });\n`,
+        `import { AulaVideo, m, say } from "@beff/aula";\nimport { intro } from "./intro.ts";\nexport const words = intro;\nexport default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "${id}", music: false, title: say\`Video ${id}\`, chapters: [] });\n`,
       );
+      await fs.writeFile(path.join(root, folder, "thumbnail.ts"), THUMBNAIL_MODULE);
     };
     /** Writes the series of the root with the videos of `folders`, in that order. */
     const series = (folders: readonly string[]): Promise<void> =>

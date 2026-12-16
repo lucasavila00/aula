@@ -10,41 +10,52 @@ import { sceneInfo, type SamplerModule, type TextureLevel } from "aula-engine";
 
 import { type ContextLike, fitOf, paint, type PaintedScene, type PathLike, type Scratch, type Tools } from "./paint.ts";
 
-/** The size of a still: 1280×720, the size of the exported video. */
-const STILL_WIDTH = 1280;
-const STILL_HEIGHT = 720;
+/** The size of a picture, in pixels. */
+export interface StillSize {
+  width: number;
+  height: number;
+}
 
-/** A canvas to paint a still (or a texture blend) on, and its PNG blob. */
-interface StillCanvas<P extends PathLike, I> {
+/** The size of a still of an article: 1280×720, the size of the exported video. */
+export const STILL_SIZE: StillSize = { width: 1280, height: 720 };
+/** The size of a thumbnail: twice the widest box of the lists (288 CSS pixels), for a screen with
+ * 2 pixels to the CSS pixel. A quarter of the pixels of a still, so a quarter of the time to
+ * paint. */
+export const THUMBNAIL_SIZE: StillSize = { width: 640, height: 360 };
+
+/** A canvas to paint a still (or a texture blend) on, and its picture: the PNG blob of a still
+ * of an article, the bitmap of a thumbnail. */
+interface StillCanvas<P extends PathLike, I, O> {
   context: ContextLike<P, I>;
   /** The canvas as a drawable: the scratch of a blend. */
   image: I;
-  blob(): Promise<Blob>;
+  picture(): Promise<O>;
 }
 
-/** What painting a still makes: canvases, paths, and the bitmaps of the textures. */
-export interface StillSurface<P extends PathLike, I> {
-  makeCanvas(width: number, height: number): StillCanvas<P, I>;
+/** What painting a still makes: canvases, paths, the bitmaps of the textures, and pictures `O`. */
+export interface StillSurface<P extends PathLike, I, O> {
+  makeCanvas(width: number, height: number): StillCanvas<P, I, O>;
   newPath(): P;
   bitmap(level: TextureLevel): Promise<I>;
   /** Frees a bitmap of `bitmap`, once the stills are painted. */
   close(image: I): void;
 }
 
-/** The PNG blob of each frame of `frames` of `scene`, in order: a frame past the end is the last
+/** The picture of each frame of `frames` of `scene` at `size`, in order: a frame past the end is the last
  * frame, and a frame that is in `frames` two times is painted one time. The sampler and the
  * textures are freed after the last still. */
-export async function paintStills<P extends PathLike, I>(
+export async function paintStills<P extends PathLike, I, O>(
   module: SamplerModule,
   scene: Uint8Array,
   frames: readonly number[],
-  surface: StillSurface<P, I>,
-): Promise<Blob[]> {
+  size: StillSize,
+  surface: StillSurface<P, I, O>,
+): Promise<O[]> {
   const info = sceneInfo(scene);
   const sampler = module.load(scene);
   const bitmaps: I[] = [];
   try {
-    const fit = fitOf(info.width, info.height, STILL_WIDTH, STILL_HEIGHT);
+    const fit = fitOf(info.width, info.height, size.width, size.height);
     const textures = await Promise.all(
       sampler.plan(fit.scale).map(async (plan, i) => {
         if (plan == null) return undefined;
@@ -66,18 +77,18 @@ export async function paintStills<P extends PathLike, I>(
         return { context: made.context, image: made.image };
       },
     };
-    const blobs = new Map<number, Promise<Blob>>();
+    const pictures = new Map<number, Promise<O>>();
     return await Promise.all(
       frames.map((frame) => {
         const at = Math.min(Math.max(Math.round(frame), 0), last);
-        let found = blobs.get(at);
+        let found = pictures.get(at);
         if (found == null) {
-          const canvas = surface.makeCanvas(STILL_WIDTH, STILL_HEIGHT);
+          const canvas = surface.makeCanvas(size.width, size.height);
           // At 1× the camera frame is the frame itself, as in the live video at speed 1. Without
           // the chrome (#1284): no docked heading in a still.
           paint(canvas.context, sampler.frameWithoutChrome(at, at), painted, fit, tools);
-          found = canvas.blob();
-          blobs.set(at, found);
+          found = canvas.picture();
+          pictures.set(at, found);
         }
         return found;
       }),
