@@ -225,3 +225,91 @@ fn a_model_with_other_settings_does_not_load() {
         "the model's config.json has new_setting 1, a setting that the engine does not know"
     );
 }
+
+/// The raw files of a release whose model has the tensors of `file` (an engine weight file):
+/// `model.safetensors` with each tensor in its PyTorch layout, and `config.json`.
+fn raw_release(file: &[u8]) -> (Vec<u8>, Vec<u8>) {
+    use crate::weights::{STUDENT_CONFIG, Weights, tensor_list};
+    let w = Weights::read(file).unwrap();
+    let list = tensor_list(w.vocab, w.voices, w.head_blocks);
+    let mut header = Vec::new();
+    let mut data: Vec<u8> = Vec::new();
+    let mut vowels = Vec::new();
+    for ((name, shape), values) in list.iter().zip(&w.tensors) {
+        if name == "vowel_tokens" {
+            vowels = (0..values.len()).filter(|&i| values[i] == 1.0).collect::<Vec<_>>();
+            continue;
+        }
+        let name = name.strip_prefix("model.").unwrap();
+        let embedding = name.ends_with("tokens.weight") || name.ends_with("voices.weight");
+        let (raw, values): (Vec<usize>, Vec<f32>) = match shape[..] {
+            [k, c] if name.contains("depthwise") => {
+                (vec![c, 1, k], (0..c * k).map(|r| values[(r % k) * c + r / k]).collect())
+            }
+            [k, i, o] => (
+                vec![o, i, k],
+                (0..o * i * k)
+                    .map(|r| values[((r % k) * i + (r / k) % i) * o + r / (k * i)])
+                    .collect(),
+            ),
+            [i, o] if !embedding => {
+                (vec![o, i], (0..o * i).map(|r| values[(r % i) * o + r / i]).collect())
+            }
+            _ => (shape.clone(), values.clone()),
+        };
+        let start = data.len();
+        data.extend(values.iter().flat_map(|v| v.to_le_bytes()));
+        header.push(format!(
+            "\"{name}\": {{\"dtype\": \"F32\", \"shape\": {raw:?}, \"data_offsets\": [{start}, {}]}}",
+            data.len()
+        ));
+    }
+    let header = format!("{{\"__metadata__\": {{\"format\": \"pt\"}}, {}}}", header.join(", "));
+    let mut model = (header.len() as u64).to_le_bytes().to_vec();
+    model.extend(header.as_bytes());
+    model.extend(data);
+    let config = format!(
+        "{{\"format\": \"aula-voice-raw\", \"format_version\": 1, \"student_config\": {STUDENT_CONFIG}, \"tokens\": {{\"vowel_ids\": {vowels:?}}}}}"
+    );
+    (model, config.into_bytes())
+}
+
+#[test]
+fn the_weight_file_of_a_release_loads_and_speaks_as_its_tensors() {
+    let file = random_weights(|_, _| {});
+    let (model, config) = raw_release(&file);
+    let made = crate::weight_file(&model, &config).unwrap();
+    // The same raw files give the same bytes.
+    assert_eq!(crate::weight_file(&model, &config).unwrap(), made);
+    let mut ours = Engine::new(&made).unwrap();
+    ours.set_parity(false);
+    let o = Options::default();
+    assert_eq!(ours.speak(&IDS, &o).unwrap(), engine().speak(&IDS, &o).unwrap());
+    // The header keeps `student_config` as `JSON.stringify` writes it.
+    let text = String::from_utf8_lossy(&made[8..200]).into_owned();
+    assert!(
+        text.contains("\"student_config\": {\"acoustic_layers\":5,\"aperiodic_bias\":-3,"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_release_that_does_not_fit_the_student_gives_errors() {
+    let (model, config) = raw_release(&random_weights(|_, _| {}));
+    let error = |model: &[u8], config: &str| {
+        crate::weight_file(model, config.as_bytes()).unwrap_err().to_string()
+    };
+    let config = String::from_utf8(config).unwrap();
+    assert!(
+        error(&model, &config.replace("aula-voice-raw", "other")).contains("\"aula-voice-raw\" 1")
+    );
+    assert!(
+        error(&model, &config.replace("\"vocab_size\": 178", "\"vocab_size\": 177"))
+            .contains("vocab_size")
+    );
+    assert!(error(&model[..100], &config).contains("truncated"));
+    let mut f16 = model.clone();
+    let at = f16.windows(5).position(|w| w == b"\"F32\"").unwrap();
+    f16[at + 1..at + 4].copy_from_slice(b"F16");
+    assert!(error(&f16, &config).contains("is not F32"));
+}

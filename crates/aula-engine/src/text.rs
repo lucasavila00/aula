@@ -7,8 +7,8 @@ use aula_script::storyboard;
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Note};
 use crate::bindings::exports::aula::engine::engine::{
-    CueKind, ItemClip, ItemKind, LexiconEntry, Narration, PacedSpeech, SayPart, ScriptCue,
-    SentenceSound, SpokenCue, TimelineEntry, UnclearKind, UnclearWord,
+    CueKind, ItemClip, ItemKind, LexiconEntry, Narration, SayPart, ScriptCue, SpokenCue,
+    TimelineEntry, UnclearKind, UnclearWord,
 };
 use crate::convert::{chapter_text, diagnostic, narration_record};
 fn texts(t: Vec<ChapterText>) -> Vec<aula_stage::ChapterText> {
@@ -181,10 +181,9 @@ fn title_texts(
     Ok(aula_stage::say_texts(&all))
 }
 
-/// True when `spoken` has a sound in Kokoro's token table (`timesOfWords`'s `isSound`): without
-/// one, the narrator has no sound to time or speak. The pad `$` is not a sound; the other
-/// symbols come from `aula_stage::PHONEMES` (from `vocab.ts`). A text over the narration limit
-/// counts as spoken: its own error (`limit-narration-text`) says what is wrong.
+/// True when `spoken` has a sound of the narrator (`aula_voice_tts::tokens::is_sound`): without
+/// one, the narrator has no sound to time or speak. A text over the narration limit counts as
+/// spoken: its own error (`limit-narration-text`) says what is wrong.
 fn has_spoken_sound(spoken: &str) -> bool {
     if tokens_over_limit(spoken).is_some() {
         return true;
@@ -192,9 +191,7 @@ fn has_spoken_sound(spoken: &str) -> bool {
     let Ok(phonemes) = front_end().phonemize_words(spoken) else {
         return false;
     };
-    phonemes.chars().any(|c| {
-        c != 'ˈ' && c != 'ˌ' && (c.is_alphabetic() || c == 'ː') && aula_stage::PHONEMES.contains(c)
-    })
+    phonemes.chars().any(aula_voice_tts::tokens::is_sound)
 }
 
 /// The error of a narration text that is longer than the tagger reads at one time
@@ -823,7 +820,7 @@ fn samples(x: Vec<u32>) -> Vec<i64> {
 }
 
 /// The engine's form of a spoken cue.
-fn spoken_cue(s: SpokenCue) -> narration::Spoken {
+pub(crate) fn spoken_cue(s: SpokenCue) -> narration::Spoken {
     narration::Spoken {
         samples: s.samples.into(),
         words: s.words.map(samples),
@@ -834,7 +831,7 @@ fn spoken_cue(s: SpokenCue) -> narration::Spoken {
 }
 
 /// The WIT form of a spoken cue.
-fn spoken_record(s: narration::Spoken) -> SpokenCue {
+pub(crate) fn spoken_record(s: narration::Spoken) -> SpokenCue {
     let u = |x: Vec<i64>| x.into_iter().map(|v| v as u32).collect();
     SpokenCue {
         samples: s.samples as u32,
@@ -843,33 +840,6 @@ fn spoken_record(s: narration::Spoken) -> SpokenCue {
         sounds: s.sounds.map(u),
         spoken: s.spoken.map(|n| n as u32),
     }
-}
-
-/// The predicted clock of a cue from the sound of each sentence.
-pub(crate) fn pace_cue(sentences: Vec<SentenceSound>, pause: f64, sample_rate: f64) -> SpokenCue {
-    let sentences: Vec<aula_script::pace::SentenceSound> = sentences
-        .into_iter()
-        .map(|s| aula_script::pace::SentenceSound {
-            start: s.start.into(),
-            end: s.end.into(),
-            words: s.words.map(samples),
-        })
-        .collect();
-    spoken_record(aula_script::pace::pace_cue(&sentences, pause, sample_rate))
-}
-
-/// The speech of a cue from the audio of each sentence.
-pub(crate) fn pace_speech(
-    audio: Vec<Vec<f32>>,
-    texts: Vec<String>,
-    words: Option<Vec<Vec<u32>>>,
-    pause: f64,
-    sample_rate: f64,
-) -> Result<PacedSpeech, Diagnostic> {
-    let words: Option<Vec<Vec<i64>>> = words.map(|w| w.into_iter().map(samples).collect());
-    aula_script::pace::pace_speech(&audio, &texts, words.as_deref(), pause, sample_rate)
-        .map(|(samples, clock)| PacedSpeech { samples, clock: spoken_record(clock) })
-        .map_err(|message| crate::convert::err_code(message, None, "speech-no-sound"))
 }
 
 #[cfg(test)]
