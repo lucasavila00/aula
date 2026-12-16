@@ -21,7 +21,7 @@ The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `aul
 | [`aula site <out> [--include-drafts] [--base <path>] [--copy-assets]`](#site) | A static website of the videos. |
 | [`aula tokens [--video <id>] [--include-drafts] [--language <language>]`](#tokens) | Kokoro token ids of texts. |
 
-When a newer aula is on npm, `check`, `timeline`, `preview`, `export`, `site` and `web` print one line on stderr: `aula <version> is out of date`. Refer to [Update aula](../../packages/aula-method/METHOD.md#update-aula). The three aula packages must have one version, or each command stops with `version-mismatch`.
+When a newer aula is on npm, `check`, `timeline`, `preview`, `export`, `site` and `web` print one line on stderr: `aula <version> is out of date`. Refer to [Update aula](../../packages/aula-method/METHOD.md#update-aula).
 
 `check`, `timeline` and `preview` make no sound. They time the moves on aula-voice's predicted clock, whatever the voice. `export` and `aula web` narrate with the real voice, so a timing finding near a limit can move a little.
 
@@ -141,7 +141,7 @@ A code that is not in this list comes from a kit or a rule of the theme.
 | Slides | `slide-empty` (off with `page.slides: false`) |
 | Narration | `empty-title`, `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `pronounce-word`, `pronounce-symbols`, `pronounce-empty`, `pronounce-error`, `lexicon-symbols`, `lexicon-no-phonemes`, `lexicon-reading`, `lexicon-shape`, `lexicon-key`, `lexicon-empty-reading`, `misaki-read-error` |
 | Video, files, fonts | `id-invalid`, `id-duplicate`, `voice-unknown`, `track-missing`, `track-unknown`, `voice-download`, `accent-contrast`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-entry`, `no-chapter`, `import-missing`, `import-kind`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
-| Commands | `wrong-argument`, `show-open-move`, `bundle-error`, `not-listed`, `version-mismatch` |
+| Commands | `wrong-argument`, `show-open-move`, `bundle-error`, `not-listed` |
 | Method: picture | `layout-frame`, `notice-overlap`, `caption-overlap`, `layout-overlap`, `layout-shape`, `layout-arrow`, `layout-tiny`, `layout-contrast`, `layout-glyph` (error), `layout-brief`, `picture-too-large`, `shared-object-play` |
 | Method: storyboard | `no-metaphor`, `paragraph-no-move`, `sparse-pictures`, `held-picture-says`, `embed-no-sentence` |
 | Method: clock | `narration-waits`, `slow-move`, `text-brief`, `long-paragraph`, `fast-chapter`, `held-picture-speech` |

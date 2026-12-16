@@ -12,6 +12,7 @@ import type { FsCapability } from "aula-voice/node";
 
 import { Parsers, type UpdateCheck } from "./parsers.ts";
 import { attempt } from "./pool.ts";
+import { newer } from "./version-order.ts";
 
 /** The wall clock, in milliseconds since 1970 (`Date.now`). */
 export type DateCapability = Capability<"date", () => number>;
@@ -24,23 +25,6 @@ export const LATEST_URL = "https://registry.npmjs.org/@beff/aula-cli/latest";
 
 /** The age of the cache file at which a run asks the registry again: 24 hours. */
 export const CHECK_EVERY = 24 * 60 * 60 * 1000;
-
-/** The three numbers of `version` (`0.33.0`), or nothing for a version of another form. */
-function numbers(version: string): readonly [number, number, number] | undefined | null {
-  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
-  if (match == null) return undefined;
-  return [Number(match[1]), Number(match[2]), Number(match[3])];
-}
-
-/** `a` is higher than `b`: both are three numbers, compared as numbers. A version of another
- * form is never higher. */
-export function newer(a: string, b: string): boolean {
-  const x = numbers(a);
-  const y = numbers(b);
-  if (x == null || y == null) return false;
-  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return (x[i] ?? 0) > (y[i] ?? 0);
-  return false;
-}
 
 /** The cache file `cache`, or nothing when it is missing or does not parse. */
 async function readCache(

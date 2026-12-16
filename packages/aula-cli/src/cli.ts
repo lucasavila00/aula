@@ -140,12 +140,15 @@ const cache = assetCache(process.env, os.homedir());
 const here = fileURLToPath(import.meta.url);
 const install = here.indexOf(`${sep}node_modules${sep}`);
 const { cliVersion } = await import("./package.ts");
-const version = await cliVersion(base, PACKAGE);
 const cueTimes = Capabilities.create<CueTimesCapability>({
   cueTimes:
     install < 0
       ? timeEachCue
-      : keptCueTimes(base, join(here.slice(0, install), "node_modules", ".cache", "aula", "cues"), version),
+      : keptCueTimes(
+          base,
+          join(here.slice(0, install), "node_modules", ".cache", "aula", "cues"),
+          await cliVersion(base, PACKAGE),
+        ),
 });
 // The downloads of the asset cache connect to one address of the host, in the order of the
 // system's resolver (which puts IPv4 first on a host with no global IPv6 address). Node's default
@@ -189,16 +192,16 @@ async function main(argv: readonly string[]): Promise<number> {
     return line.error ? 1 : 0;
   }
   if (line.kind === "version") {
-    capabilities.log.out(version);
+    capabilities.log.out(await cliVersion(capabilities, PACKAGE));
     return 0;
   }
   const { command, args } = line;
-  const { oneVersion, refreshLatest, updateNotice } = await import("aula-project/node");
-  // The three aula packages have one version, or the command does not run.
-  await oneVersion(capabilities, rootOf(cwd, args), version);
+  // A command that narrates starts one worker at once: its load overlaps the start of the command.
+  if (NARRATES.has(command)) narrator.warm();
   // The out-of-date notice comes from the cache file of the install, and the request of the
   // latest version runs for the time of the command. A source checkout of aula has no install.
   if (install < 0 || !NOTICES.has(command)) return runCommand(command, args);
+  const { refreshLatest, updateNotice } = await import("aula-project/node");
   const updateFile = join(here.slice(0, install), "node_modules", ".cache", "aula", "update.json");
   using latest = refreshLatest(
     Capabilities.extend(
@@ -207,7 +210,7 @@ async function main(argv: readonly string[]): Promise<number> {
     ),
     updateFile,
   );
-  const outdated = await updateNotice(capabilities, updateFile, version);
+  const outdated = await updateNotice(capabilities, updateFile, await cliVersion(capabilities, PACKAGE));
   // `web` runs until it is stopped: it prints the line before it serves.
   if (command === "web" && outdated != null) capabilities.log.err(outdated);
   else notice = outdated;
@@ -216,8 +219,6 @@ async function main(argv: readonly string[]): Promise<number> {
 
 /** Runs the command `command` with its arguments `args`: the exit code. */
 async function runCommand(command: CommandName, args: Args): Promise<number> {
-  // A command that narrates starts one worker at once: its load overlaps the start of the command.
-  if (NARRATES.has(command)) narrator.warm();
   if (command === "web") {
     const options = webOptions(cwd, args);
     const { serve } = await import("./web/server.ts");

@@ -277,5 +277,4 @@ For the setup, read [Getting started](https://github.com/lucasavila00/aula/blob/
 3. Update the three packages to one version with the package manager of the repository, for example `pnpm add @beff/aula@latest @beff/aula-cli@latest @beff/aula-method@latest`.
 4. Read `node_modules/@beff/aula/CHANGELOG.md`, `node_modules/@beff/aula-cli/CHANGELOG.md` and `node_modules/@beff/aula-method/CHANGELOG.md`: each section above the section of the old version.
 5. Change the code of the root as the entries say. Change nothing else in a video that exists.
-6. `version-mismatch` stops each command until the three packages have one version: install the three again at the highest version of the error.
-7. Read the skill, METHOD.md and RULES.md again: they changed too. Run `aula check` in each root, and fix the new errors with the changelogs.
+6. Read the skill, METHOD.md and RULES.md again: they changed too. Run `aula check` in each root, and fix the new errors with the changelogs.

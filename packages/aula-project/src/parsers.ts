@@ -94,11 +94,6 @@ export interface RegistryLatest {
   version: string;
 }
 
-/** The version of an installed package, from its package.json (`versions.ts`). */
-export interface PackageVersion {
-  version: string;
-}
-
 export const Parsers = parse.buildParsers<{
   AulaJson: AulaJson;
   BundledAulaJson: BundledAulaJson;
@@ -108,5 +103,4 @@ export const Parsers = parse.buildParsers<{
   OlderSiteBundle: OlderSiteBundle;
   UpdateCheck: UpdateCheck;
   RegistryLatest: RegistryLatest;
-  PackageVersion: PackageVersion;
 }>();
