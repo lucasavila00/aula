@@ -58,6 +58,10 @@ export default defineConfig({
     // the engine, the G2P data and MathJax load one time for each worker, not for each file
     // (`loadEngine` and `initG2p` keep their promise; the first formula loads MathJax).
     isolate: false,
+    // No garbage collection of WebAssembly code, as in the CLI (packages/aula-cli/src/cli.ts): in
+    // Node 24 it can free an import wrapper twice when worker threads of a pool end while another
+    // thread runs wasm, and the test process dies with SIGTRAP.
+    execArgv: ["--no-wasm-code-gc"],
     projects: [
       {
         extends: true,
