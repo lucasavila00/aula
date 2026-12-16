@@ -74,7 +74,7 @@ test("a preview that a render error stops removes its work folder", async () => 
       speak: () => Promise.reject(new Error("preview does not speak")),
       time: () => Promise.reject(new Error("preview does not time the sound")),
       tryTime: () => Promise.reject(new Error("preview does not time the sound")),
-      predict: async (_capabilities, words) => ({
+      predict: async (words) => ({
         _tag: "Right" as const,
         right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
       }),

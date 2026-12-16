@@ -21,7 +21,7 @@ pnpm install
 - CI and the scripts use them frozen (`--locked`, `--frozen-lockfile`, `--frozen`). To change a dependency, change the manifest, update the lock file and commit it.
 - GitHub Actions are pinned to a commit SHA.
 - `node packages/dev-scripts/phonon-voices.ts` writes the Phonon voice tables from `packages/dev-scripts/phonon/files.tsv`. Do not edit the tables. To add a file: add its row to `files.tsv`, upload it to `aula-models/phonon/<sha256>/<file>` with `Cache-Control: public, max-age=31536000, immutable`, and run the script.
-- `packages/aula-voice/src/tagger-files.ts` pins the files of the pt-BR tagger. `crates/aula-voice-g2p/tools/export_tagger.py` writes them. Upload each to `aula-models/spacy/pt_core_news_sm-3.8.0/<sha256>/<file>` with the same `Cache-Control`.
+- `packages/aula-voice/src/tagger-files.ts` pins the files of the pt-BR and es taggers. `crates/aula-voice-g2p/tools/export_tagger.py` writes them. Upload each to `aula-models/spacy/<model>-3.8.0/<sha256>/<file>` (`pt_core_news_sm`, `es_core_news_sm`) with the same `Cache-Control`.
 
 ## Layout
 
@@ -122,8 +122,8 @@ To add a task:
 
 ## The narration
 
-- `aula-voice` is the one narration pipeline of the CLI and the web app. [Narration](./narration.md) has the behaviour. The CLI has no native inference: it runs aula-voice-tts in the engine component.
-- The engine splits text into words (`words` of `crates/aula-stage/src/text.rs`). `align.ts` gives each word its times from the phone durations.
+- `aula-voice` is the one narration glue of the CLI and the web app: the downloads, the worker tasks and the Phonon runtime calls. [Narration](./narration.md) has the behaviour. The CLI has no native inference: it runs aula-voice-tts in the engine component.
+- The engine speaks a cue of aula-voice in one call (`crates/aula-engine/src/speech.rs`): the G2P, the token batches, the model, the word starts in samples and the pace. The engine splits text into words (`words` of `crates/aula-stage/src/text.rs`).
 - `chapterNarration` (engine) puts the cues of a chapter on its timeline. The number of word starts must match the words.
 - The engine has the one clock and the one timeline ([ADR 13](../adr/13-one-clock-and-one-timeline.md)): `Clock` of `crates/aula-stage/src/clock.rs` does every sample and frame conversion, and `videoTimeline` gives each time of a video. TypeScript adds no lengths and divides by no rate.
 - A root is module-based, and a part that the page loads alone is a dynamic `import()` ([ADR 16](../adr/16-lazy-entries.md)): `bundleWorkspace` splits the code at each `import()`, and Node finds the entry file of each thumbnail and checks that it loads no module of its video.

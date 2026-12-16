@@ -31,6 +31,7 @@ import {
 import {
   chapterNames,
   engine,
+  initCaptions,
   narrationScript,
   type DrawnTimeline,
   type Narration,
@@ -41,10 +42,11 @@ import {
   isError,
   wrongArgument,
   diagnosticsOf,
+  type TokenBatch,
   videoTimeline as timedVideo,
 } from "aula-engine";
 import { bedName, loadMusicBed, pickBed, seriesChecks, MUSIC_MIX } from "aula-music";
-import { type NarratedChapter, type TokenBatch, wav, projectNarrator } from "aula-voice";
+import { type NarratedChapter, wav, projectNarrator } from "aula-voice";
 import {
   checkTimed,
   clock,
@@ -676,6 +678,7 @@ export async function exportVideo(
     const { samples, sampleRate } = await videoAudio(capabilities, project, narrated, drawn);
     await capabilities.fs.writeFile(audio, wav(samples, sampleRate));
     capabilities.log.out(`Narrated ${(samples.length / sampleRate / 60).toFixed(1)} minutes`);
+    await initCaptions(project.language);
     const video = timedVideo(
       drawn.map((val) => ({ tag: "drawn", val })),
       format.fps,
@@ -776,7 +779,8 @@ export async function tokens(
     const parsed = Parsers.TokensLine.safeParse(JSON.parse(line));
     if (!parsed.success) throw wrongArgument(`stdin line ${String(number)}: expected {"id"?: string, "text": string}`);
     const { id, text } = parsed.data;
-    capabilities.log.out(JSON.stringify({ ...(id == null ? {} : { id }), batches: await tokensOf(text) }));
+    const batches = (await tokensOf(text)).map(({ phonemes, ids }) => ({ phonemes, ids: [...ids] }));
+    capabilities.log.out(JSON.stringify({ ...(id == null ? {} : { id }), batches }));
   }
   return true;
 }

@@ -67,7 +67,7 @@ function counting() {
       state.sound += 1;
       return Promise.reject(new Error("check, timeline and preview do not time the sound"));
     },
-    predict: async (_storage, words) => {
+    predict: async (words) => {
       state.predicted += 1;
       return { _tag: "Right" as const, right: timing(words) };
     },

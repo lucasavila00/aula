@@ -1,42 +1,36 @@
 // `aula check` and `aula timeline` read one count of spoken words: the count of the narrator
-// (`Timing.spoken`), with "Node.js", "1,024" and "GPU" as the narrator says them.
+// (`Timing.spoken`), not the count of the written words.
 import { fileURLToPath } from "node:url";
 
-import { initG2p, loadEngine } from "aula-engine";
+import { loadEngine } from "aula-engine";
 import { Capabilities } from "@beff/diy";
-import { predictAulaVoice, speakAulaVoice, speechNarrator, oneNarrator } from "aula-voice";
+import { oneNarrator } from "aula-voice";
 import { beforeAll, expect, test } from "vitest";
 
 import type { ClockCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
-import { collectingLog, fakeParts, fakeStorage, testFs } from "./fixtures/capabilities.ts";
+import { collectingLog, fakeNarrator, testFs } from "./fixtures/capabilities.ts";
 import { check, timeline } from "../src/commands.ts";
 import project from "./fixtures/word-count/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-const parts = fakeParts(1);
-const storage = fakeStorage;
-const fakeNarrator = speechNarrator(
-  (words, text) => speakAulaVoice(parts, words, text),
-  (runStorage, words, text) => predictAulaVoice(runStorage, parts, words, text),
-);
+const narrator = fakeNarrator(300);
 
 beforeAll(async () => {
   await loadEngine();
-  await initG2p();
 });
 
 /** The narrator's count of the spoken words of `words` (`Timing.spoken`). */
 async function spoken(words: readonly string[]): Promise<number> {
-  const timed = await fakeNarrator.tryTime(storage, words, { plain: words, sentences: [0], sentencePause: 0 });
+  const timed = await narrator.tryTime(words, { plain: words, sentences: [0], sentencePause: 0 });
   if (timed._tag === "Left" || timed.right.spoken == null) throw new Error("no count");
   return timed.right.spoken;
 }
 
-/** The capabilities of the CLI with the narrator of the real G2P and the fake model. */
+/** The capabilities of the CLI with the fake narrator. */
 function capabilities(
   out: string[],
 ): Capabilities<ClockCapability | FsCapability | LogCapability | NarratorCapability> {
@@ -46,13 +40,9 @@ function capabilities(
     log: collectingLog(out, null),
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check and timeline do not speak")),
-      time: async (words, text) => {
-        const timed = await fakeNarrator.tryTime(storage, words, text);
-        if (timed._tag === "Left") throw new Error("no spoken sound");
-        return timed.right;
-      },
-      tryTime: (runStorage, words, text) => fakeNarrator.tryTime(runStorage, words, text),
-      predict: (runStorage, words, text) => predictAulaVoice(runStorage, parts, words, text),
+      time: (words, text) => narrator.time(words, text),
+      tryTime: (words, text) => narrator.tryTime(words, text),
+      predict: (words, text) => narrator.predict(words, text),
     }),
   });
 }
@@ -63,8 +53,9 @@ test("check and timeline give the narrator's count of the spoken words", async (
   const paragraph = Array.from({ length: 5 }, () => ["Node.js", "reads", "1,024", "GPU", "rows."]).flat();
   const paragraphWords = await spoken(paragraph);
   const chapterWords = (await spoken(heading)) + paragraphWords;
-  // The narrator's count is not the written count: 25 written words are 50 spoken words.
-  expect(paragraphWords).toBe(50);
+  // The narrator's count is not the written count: the fake says "Node.js" and "1,024" as two
+  // words each, so 25 written words are 35 spoken words.
+  expect(paragraphWords).toBe(35);
 
   // `aula check --json`: the facts of the clock that the rules read (long-paragraph and
   // fast-chapter of @beff/aula-method) give the narrator's count.

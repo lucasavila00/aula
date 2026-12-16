@@ -69,7 +69,7 @@ async function withCaps<T>(
           speak: () => Promise.reject(new Error("check does not speak")),
           time: () => Promise.reject(new Error("check does not time the sound")),
           tryTime: () => Promise.reject(new Error("check does not time the sound")),
-          predict: async (_capabilities, words) => ({
+          predict: async (words) => ({
             _tag: "Right" as const,
             right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
           }),
@@ -238,7 +238,7 @@ async function gatedCheck(
             if (fail) throw new Error("the cue failed");
             return { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null };
           },
-          tryTime: async (_capabilities, words) => {
+          tryTime: async (words) => {
             await waitGate;
             if (fail) throw new Error("the cue failed");
             return {
@@ -247,7 +247,7 @@ async function gatedCheck(
             };
           },
           // `aula check` times the cues with the predicted clock (#1364): it waits at the same gate.
-          predict: async (_capabilities, words) => {
+          predict: async (words) => {
             await waitGate;
             if (fail) throw new Error("the cue failed");
             return {

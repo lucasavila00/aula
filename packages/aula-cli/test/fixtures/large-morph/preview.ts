@@ -74,7 +74,7 @@ const capabilities = Capabilities.extend(
       speak: () => Promise.reject(new Error("preview does not speak")),
       time: () => Promise.reject(new Error("preview does not time the sound")),
       tryTime: () => Promise.reject(new Error("preview does not time the sound")),
-      predict: (_capabilities, words) => Promise.resolve({ _tag: "Right" as const, right: timing(words) }),
+      predict: (words) => Promise.resolve({ _tag: "Right" as const, right: timing(words) }),
     }),
     render: createRender(Capabilities.create<PoolCapability>({ pool })),
   }),

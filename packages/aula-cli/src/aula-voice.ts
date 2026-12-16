@@ -4,7 +4,7 @@
 
 import type { Capabilities } from "@beff/diy";
 import { DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula";
-import { fault, useTaggerPtFiles } from "aula-engine";
+import { fault, useTaggerFiles } from "aula-engine";
 import { AULA_VOICE_WEIGHT_FILES, type PinnedFile, type TextCue, type Narrator, type Narrators } from "aula-voice";
 import type { StemFile } from "aula-music";
 import {
@@ -17,7 +17,7 @@ import {
   type AulaVoiceOptions,
   keepingCueTimes,
   pinnedFiles,
-  taggerPtFiles,
+  taggerFiles,
   type FsCapability,
 } from "aula-voice/node";
 import { musicStemFiles, musicStems } from "aula-music/node";
@@ -53,14 +53,17 @@ export function createNarrators(
   return narrators(capabilities, options(capabilities, fetch, cache, "aula-voice"));
 }
 
-/** Gives the engine of this process or worker the files of the Brazilian Portuguese tagger from
- * the asset cache. Nothing downloads until the engine first needs pt-BR tags (`initTaggerPt`). */
-export function useCachedTaggerPt(
+/** Gives the engine of this process or worker the files of the tagger of each language from the
+ * asset cache. Nothing downloads until the engine first needs the tags of a language
+ * (`initTagger`). */
+export function useCachedTaggers(
   capabilities: Capabilities<FsCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
 ): void {
-  useTaggerPtFiles(() => taggerPtFiles(capabilities, options(capabilities, fetch, cache, "the pt-BR tagger")));
+  useTaggerFiles((language) =>
+    taggerFiles(capabilities, options(capabilities, fetch, cache, `the ${language} tagger`), language),
+  );
 }
 
 /** aula-voice of `language` on aula-voice-tts, with its weight file in the asset cache. */
@@ -95,8 +98,8 @@ export interface PooledNarrators extends Narrators {
  * so a caller that gives many cues at once gets them made in parallel, with the same bytes as one
  * process. This process gets the files of the voice before the first cue (it downloads them
  * once), so the workers only read them. A cue that fails stops the other cues of its group that
- * are not done: they fail with its error. `tryTime` and `predict` keep the G2P of the cue in the run
- * storage of the worker, and their results in `cueTimes`: a kept cue is not timed again. */
+ * are not done: they fail with its error. The engine of a worker keeps the readings of its cues,
+ * and `tryTime` and `predict` keep their results in `cueTimes`: a kept cue is not timed again. */
 export function pooledNarrators(
   capabilities: Capabilities<CueTimesCapability | FsCapability | LogCapability | PoolCapability>,
   fetch: Fetch,
@@ -138,10 +141,10 @@ export function pooledNarrators(
         of: (voice, language) => ({
           speak: (words, text) => run(SPEAK, voice, language, words, text),
           time: (words, text) => run(TIME, voice, language, words, text),
-          tryTime: (_storage, words, text) => run(TRY_TIME, voice, language, words, text),
+          tryTime: (words, text) => run(TRY_TIME, voice, language, words, text),
           // The predicted clock is aula-voice's, whatever the voice of the run (#1362): the task
           // needs only aula-voice's weight file, of the language of the video.
-          predict: (_storage, words, text) => run(PREDICT, DEFAULT_VOICE, language, words, text),
+          predict: (words, text) => run(PREDICT, DEFAULT_VOICE, language, words, text),
         }),
         files: checked,
       },

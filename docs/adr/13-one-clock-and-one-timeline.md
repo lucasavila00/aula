@@ -25,4 +25,4 @@ The engine places the narration: it adds the waits of a chapter and it gives the
 
 ## Consequences
 
-The export, the player, the transcript, the SRT and the captions read the same call, so they agree to the sample. A new use of a time reads the timeline; it does not add lengths or divide by a rate. A new rounding rule is a method of `Clock`. The word times from the phone durations stay in TypeScript ([ADR 03](./03-voices.md), decision 4): they are an input of the timeline.
+The export, the player, the transcript, the SRT and the captions read the same call, so they agree to the sample. A new use of a time reads the timeline; it does not add lengths or divide by a rate. A new rounding rule is a method of `Clock`.

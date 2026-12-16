@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show } from "@beff/aula";
-import { predictAulaVoice, speakAulaVoice, speechNarrator, oneNarrator } from "aula-voice";
+import { oneNarrator } from "aula-voice";
 import type { Narrator } from "aula-voice";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
@@ -19,7 +19,7 @@ import type {
 } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
-import { collectingLog, testFs, testPhonemize } from "./fixtures/capabilities.ts";
+import { collectingLog, fakeNarrator, testFs } from "./fixtures/capabilities.ts";
 import { check, preview, timeline } from "../src/commands.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
@@ -38,7 +38,7 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
       speak: () => Promise.reject(new Error("check does not speak")),
       time: () => Promise.reject(new Error("check does not time the sound")),
       tryTime: () => Promise.reject(new Error("check does not time the sound")),
-      predict: async (_capabilities, words) => ({
+      predict: async (words) => ({
         _tag: "Right" as const,
         right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
       }),
@@ -69,36 +69,22 @@ const theme: m.ThemePart = {
   },
 };
 
-const durations = (ids: readonly number[]): number[] => ids.map((token) => (token === 0 ? 20 : 2));
-
-/** A narrator that runs the real `speakAulaVoice` and `timesOfWords` pipeline on a deterministic
- * duration table, recording every cue that it timed. */
-function realPipelineNarrator(timed: string[]): Narrator {
-  const model = {
-    speak: (ids: readonly number[]) => ({
-      audio: new Float32Array(durations(ids).length * 600).fill(0.25),
-      durations: durations(ids),
-    }),
-    durations: (ids: readonly number[]) => durations(ids),
-  };
-  const base = speechNarrator(
-    (words, text) => speakAulaVoice({ model, phonemize: testPhonemize, language: "en" }, words, text),
-    (capabilities, words, text) =>
-      predictAulaVoice(capabilities, { model, phonemize: testPhonemize, language: "en" }, words, text),
-  );
+/** The fake narrator, recording every cue that it timed. */
+function recordingNarrator(timed: string[]): Narrator {
+  const base = fakeNarrator(1200);
   return {
     speak: (words, text) => base.speak(words, text),
-    time: async (words, text) => {
+    time: (words, text) => {
       timed.push(words.join(" "));
       return base.time(words, text);
     },
-    tryTime: (capabilities, words, text) => {
+    tryTime: (words, text) => {
       timed.push(words.join(" "));
-      return base.tryTime(capabilities, words, text);
+      return base.tryTime(words, text);
     },
-    predict: (capabilities, words, text) => {
+    predict: (words, text) => {
       timed.push(words.join(" "));
-      return base.predict(capabilities, words, text);
+      return base.predict(words, text);
     },
   };
 }
@@ -115,7 +101,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
     env: { variables: {}, temp: work, parallelism: 2 },
     fs: testFs,
     log: collectingLog(out, out),
-    narrator: oneNarrator(realPipelineNarrator(timed)),
+    narrator: oneNarrator(recordingNarrator(timed)),
     render: {
       pictures: ({ out: folder, page }) => Promise.resolve(path.join(folder, page.folder, page.sheet)),
       clip: () => Promise.resolve(),
@@ -136,7 +122,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   const timelineCaps = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
     clock: stillClock,
     fs: testFs,
-    narrator: oneNarrator(realPipelineNarrator(timelineTimed)),
+    narrator: oneNarrator(recordingNarrator(timelineTimed)),
     log: collectingLog(timelineOut, timelineOut),
   });
   expect(await timeline(timelineCaps, ROOT, ROOT, resolvedVideo(unloaded), ["good"], false)).toBe(true);
@@ -150,7 +136,7 @@ test("timeline of the whole video prints the chapter that does not load with its
   const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
     clock: stillClock,
     fs: testFs,
-    narrator: oneNarrator(realPipelineNarrator([])),
+    narrator: oneNarrator(recordingNarrator([])),
     log: collectingLog(out, null),
   });
   expect(await timeline(capabilities, ROOT, ROOT, resolvedVideo(unloaded), [], false)).toBe(false);
@@ -223,7 +209,7 @@ test("parallel previews of separate chapters on one project succeed while a thir
       env: { variables: {}, temp: work, parallelism: 2 },
       fs: testFs,
       log: collectingLog(out, out),
-      narrator: oneNarrator(realPipelineNarrator(timed)),
+      narrator: oneNarrator(recordingNarrator(timed)),
       render: {
         pictures: ({ out: folder, page }) => Promise.resolve(path.join(folder, page.folder, page.sheet)),
         clip: () => Promise.resolve(),
@@ -276,7 +262,7 @@ test("check of a chapter by name does not call the timeline of another chapter",
   const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
     clock: stillClock,
     fs: testFs,
-    narrator: oneNarrator(realPipelineNarrator([])),
+    narrator: oneNarrator(recordingNarrator([])),
     log: collectingLog(out, out),
   });
   expect(await check(capabilities, ROOT, ROOT, project, ["named"], false, [])).toBe(true);
@@ -306,7 +292,7 @@ test("timeline on a chapter with an unpronounceable paragraph prints the error u
   const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
     clock: stillClock,
     fs: testFs,
-    narrator: oneNarrator(realPipelineNarrator([])),
+    narrator: oneNarrator(recordingNarrator([])),
     log: collectingLog(out, null),
   });
   expect(await timeline(capabilities, ROOT, ROOT, project, ["silent"], false)).toBe(false);

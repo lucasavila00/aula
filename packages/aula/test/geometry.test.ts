@@ -355,8 +355,8 @@ test("polygrams: groups, stars, grids, round corners, cutouts and hulls", () => 
       ],
     ]
   `);
-  expect(() => m.Star(4, { density: 2 })).toThrowErrorMatchingInlineSnapshot(
-    `[AulaError: Star: density 2 does not fit 4 points]`,
+  expect(() => m.Star(4, { density: 2 })).toThrow(
+    expect.objectContaining({ payload: expect.objectContaining({ message: "Star: density 2 does not fit 4 points" }) }),
   );
   const grid = m.Rectangle({ width: 4, height: 2, gridXstep: 1, gridYstep: 1 });
   expect(grid.submobjects[0]?.submobjects.map((g) => g.length)).toEqual([3, 1]);

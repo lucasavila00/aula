@@ -316,28 +316,6 @@ fn lines(t: &Mob) -> Vec<Bounds> {
     }
 }
 
-/// `over` mixed over `under` by `alpha` (clamped to 0..=1), per channel in sRGB.
-fn mix(over: Color, alpha: f64, under: Color) -> Color {
-    let alpha = alpha.clamp(0.0, 1.0);
-    Color {
-        r: over.r * alpha + under.r * (1.0 - alpha),
-        g: over.g * alpha + under.g * (1.0 - alpha),
-        b: over.b * alpha + under.b * (1.0 - alpha),
-    }
-}
-
-/// The relative luminance of a colour (WCAG 2.2), as in `theme.ts`.
-fn luminance(c: Color) -> f64 {
-    let linear = |v: f64| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
-    0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b)
-}
-
-/// The contrast ratio of two colours (WCAG 2.2), as in `theme.ts`.
-fn contrast_ratio(a: Color, b: Color) -> f64 {
-    let (hi, lo) = (luminance(a).max(luminance(b)), luminance(a).min(luminance(b)));
-    (hi + 0.05) / (lo + 0.05)
-}
-
 /// A stage member that can be the backdrop of a text: a filled shape, or a picture (whose
 /// colours the engine does not know: a line over one has no contrast).
 struct Backdrop {
@@ -567,10 +545,11 @@ impl Chapter {
                         let mut colour = self.background();
                         for &k in &covering {
                             let r = &backdrop[k].0;
-                            colour = mix(r.fill, r.opacity, colour);
+                            colour = colour.lerp(r.fill, r.opacity.clamp(0.0, 1.0));
                         }
-                        let drawn = mix(t.fill_color(), t.drawn_fill_opacity(), colour);
-                        Some(contrast_ratio(drawn, colour))
+                        let drawn =
+                            colour.lerp(t.fill_color(), t.drawn_fill_opacity().clamp(0.0, 1.0));
+                        Some(aula_mobject::color::contrast(drawn, colour))
                     })
                     .collect()
             })

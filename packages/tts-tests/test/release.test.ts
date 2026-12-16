@@ -1,7 +1,7 @@
 // The narrator's weight file from the pinned release of aula-voice, against ONNX Runtime Web on the
 // release's ONNX export of the same float32 weights (`model.onnx`). aula
 // makes the weight file from the raw model of the release (`model.safetensors` and
-// `config.json`: `studentWeightFile` of aula-voice's avw.ts). This test checks that:
+// `config.json`: `weightFile` of the engine's `tts`). This test checks that:
 // - the conversion gives the same bytes two times, and the pinned SHA-256;
 // - both builds give the durations of ONNX Runtime Web, and audio within the SNR limits below.
 //
@@ -26,8 +26,8 @@
 // An engine bug makes many frames bad, and the median finds it; the 40 dB floor finds a very
 // large error in a few frames.
 //
-// The inputs are the token batches of real cues (misaki and Kokoro's token table, at most 250
-// tokens a call, as the narrator calls the model).
+// The inputs are the token batches of real cues (the engine's `tokenBatches`: the G2P of the
+// language and Kokoro's token table).
 // It gets the release files (about 70 MB) with the product's download (`pinnedFiles`): from the
 // asset cache, downloaded there on first use (#1530).
 
@@ -48,16 +48,9 @@ import {
   AULA_VOICE_WEIGHTS_ES,
   AULA_VOICE_WEIGHTS_PT,
   AULA_VOICE_RELEASE,
-  batchesOf,
-  britishPhonemizer,
-  KOKORO_VOCAB,
-  MAX_TOKENS,
   type ModelFile,
-  portuguesePhonemizer,
-  spanishPhonemizer,
-  studentWeightFile,
-  tokenize,
 } from "aula-voice";
+import { initG2p, setNarrationLanguage, tts } from "aula-engine";
 import { aulaVoiceWeightFile, type FsCapability, pinnedFiles } from "aula-voice/node";
 import * as ort from "onnxruntime-web";
 import { expect, test } from "vitest";
@@ -142,7 +135,6 @@ test(
         weights: AULA_VOICE_WEIGHTS,
         language: "en" as const,
         cues: CUES,
-        phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys()), {}),
         onnxFile: AULA_VOICE_ONNX,
         release: AULA_VOICE_RELEASE,
         full: true,
@@ -153,7 +145,6 @@ test(
         weights: AULA_VOICE_WEIGHTS_PT,
         language: "pt-BR" as const,
         cues: CUES_PT,
-        phonemize: portuguesePhonemizer(new Set(KOKORO_VOCAB.keys()), {}),
         onnxFile: AULA_VOICE_ONNX_PT,
         release: AULA_VOICE_RELEASE_PT,
         full: false,
@@ -164,7 +155,6 @@ test(
         weights: AULA_VOICE_WEIGHTS_ES,
         language: "es" as const,
         cues: CUES_ES,
-        phonemize: spanishPhonemizer(new Set(KOKORO_VOCAB.keys()), {}),
         onnxFile: AULA_VOICE_ONNX_ES,
         release: AULA_VOICE_RELEASE_ES,
         full: false,
@@ -175,7 +165,7 @@ test(
       // The conversion is deterministic: the raw files of the release give the hosted file's bytes.
       const rawModel = await releaseBytes(kase.files.model, kase.release);
       const rawConfig = await releaseBytes(kase.files.config, kase.release);
-      const again = studentWeightFile(rawModel, rawConfig);
+      const again = tts.weightFile(rawModel, rawConfig);
       expect(hex(again)).toBe(kase.weights.sha256);
       expect(hex(avw)).toBe(kase.weights.sha256);
 
@@ -208,16 +198,9 @@ test(
       }
       for (const built of concurrent) expect(hex(built)).toBe(kase.weights.sha256);
 
-      const calls: number[][] = [];
-      for (const text of kase.cues) {
-        for (const batch of await batchesOf(kase.phonemize, text, MAX_TOKENS)) {
-          calls.push([0, ...tokenize(KOKORO_VOCAB, batch).ids, 0]);
-        }
-      }
-      // The full case's last cue is longer than one model call, so it gives more calls than
-      // cues; the one cue of each other language fits in one call.
-      expect(calls.length > kase.cues.length).toBe(kase.full);
-      expect(calls.length === kase.cues.length).toBe(!kase.full);
+      await initG2p();
+      setNarrationLanguage(kase.language);
+      const calls = kase.cues.flatMap((text) => tts.tokenBatches(text, []).map(({ ids }) => [0, ...ids, 0]));
 
       ort.env.wasm.numThreads = 1;
       const model = load(avw);

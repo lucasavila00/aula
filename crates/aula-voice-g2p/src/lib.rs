@@ -1,7 +1,7 @@
 //! English text to the phonemes of the narrator. It is a port of misaki's British path, the G2P of
 //! Kokoro, with the tokenizer and the part-of-speech tagger of spaCy. With it, aula gets the
 //! phonemes that Kokoro gets, with no Python. `PosTagger` is spaCy's tokenizer and tagger of
-//! Brazilian Portuguese (`pt_core_news_sm`), with no G2P.
+//! Brazilian Portuguese (`pt_core_news_sm`) and of Spanish (`es_core_news_sm`), with no G2P.
 //!
 //! It is a separate crate because the front end of the narrator is a different job from the
 //! model: it has its own reference (misaki and spaCy) and its own parity tests. eSpeak NG is not in
@@ -137,8 +137,37 @@ impl G2p {
     }
 }
 
+/// A language of [`PosTagger`]: one spaCy model each.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PosLanguage {
+    /// Brazilian Portuguese (`pt-BR`): `pt_core_news_sm` 3.8.0.
+    Portuguese,
+    /// Spanish (`es`): `es_core_news_sm` 3.8.0.
+    Spanish,
+}
+
+impl PosLanguage {
+    /// The language of the narration tag `tag` (`"pt-BR"` or `"es"`), if it has a tagger.
+    pub fn from_tag(tag: &str) -> Option<PosLanguage> {
+        match tag {
+            "pt-BR" => Some(PosLanguage::Portuguese),
+            "es" => Some(PosLanguage::Spanish),
+            _ => None,
+        }
+    }
+
+    /// The short name of the language in the names of its files: `pt` (`tagger_pt.bin`) or `es`.
+    pub fn code(self) -> &'static str {
+        match self {
+            PosLanguage::Portuguese => "pt",
+            PosLanguage::Spanish => "es",
+        }
+    }
+}
+
 /// spaCy's tokenizer and part-of-speech tagger of one language, with no G2P: the tagger of
-/// `pt_core_news_sm` 3.8.0 for Brazilian Portuguese. Its tags are the 17 UD UPOS tags and `SPACE`.
+/// `pt_core_news_sm` 3.8.0 for Brazilian Portuguese or of `es_core_news_sm` 3.8.0 for Spanish.
+/// Its tags are the 17 UD UPOS tags and `SPACE`.
 pub struct PosTagger {
     tokenizer: tokenizer::Tokenizer,
     tagger: tagger::Tagger,
@@ -150,14 +179,16 @@ pub struct PosTagger {
 pub struct Tagged {
     /// The token, as spaCy's tokenizer gives it.
     pub token: tokenizer::Token,
-    /// The tag of the token.
+    /// The tag of the token: its UD part of speech (`VERB`).
     pub tag: &'static str,
+    /// The label of the token, with its features (`Mood=Ind|...|POS=VERB|...|VerbForm=Fin`).
+    pub label: &'static str,
 }
 
 impl PosTagger {
-    /// The tagger from its prebuilt tokenizer table (`spacy_pt.bin` of `build.rs`), its weights
-    /// (`tagger_pt.bin`), its labels file (`labels_pt.txt`) and the prebuilt `symbols.bin`. Each
-    /// slice borrows the caller's memory for the life of the tagger.
+    /// The tagger from its prebuilt tokenizer table (`spacy_<code>.bin` of `build.rs`), its
+    /// weights (`tagger_<code>.bin`), its labels file (`labels_<code>.txt`) and the prebuilt
+    /// `symbols.bin`. Each slice borrows the caller's memory for the life of the tagger.
     pub fn from_static_parts(
         spacy: &'static [u8],
         weights: &'static [u8],
@@ -173,16 +204,25 @@ impl PosTagger {
         })
     }
 
-    /// The Brazilian Portuguese tagger with the data of this crate (`data/`). The engine
-    /// (wasm32) gets the data from the host with [`PosTagger::from_static_parts`].
+    /// The tagger of `language` with the data of this crate (`data/`). The engine (wasm32) gets
+    /// the data from the host with [`PosTagger::from_static_parts`].
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn pt() -> Result<PosTagger, String> {
-        Self::from_static_parts(
-            include_bytes!(concat!(env!("OUT_DIR"), "/spacy_pt.bin")),
-            include_bytes!("../data/tagger_pt.bin"),
-            include_str!("../data/labels_pt.txt"),
-            include_bytes!(concat!(env!("OUT_DIR"), "/symbols.bin")),
-        )
+    pub fn of(language: PosLanguage) -> Result<PosTagger, String> {
+        let symbols = include_bytes!(concat!(env!("OUT_DIR"), "/symbols.bin"));
+        match language {
+            PosLanguage::Portuguese => Self::from_static_parts(
+                include_bytes!(concat!(env!("OUT_DIR"), "/spacy_pt.bin")),
+                include_bytes!("../data/tagger_pt.bin"),
+                include_str!("../data/labels_pt.txt"),
+                symbols,
+            ),
+            PosLanguage::Spanish => Self::from_static_parts(
+                include_bytes!(concat!(env!("OUT_DIR"), "/spacy_es.bin")),
+                include_bytes!("../data/tagger_es.bin"),
+                include_str!("../data/labels_es.txt"),
+                symbols,
+            ),
+        }
     }
 
     /// The tokens of `text` and the tag of each. A text of more than [`MAX_TOKENS`] tokens is an
@@ -201,6 +241,10 @@ impl PosTagger {
             let mut scratch = self.scratch.borrow_mut();
             self.tagger.tag(&inputs, &mut scratch).to_vec()
         };
-        Ok(tokens.into_iter().zip(tags).map(|(token, tag)| Tagged { token, tag }).collect())
+        Ok(tokens
+            .into_iter()
+            .zip(tags)
+            .map(|(token, label)| Tagged { token, tag: tagger::tag_of(label), label })
+            .collect())
     }
 }

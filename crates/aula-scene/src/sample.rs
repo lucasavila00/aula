@@ -39,6 +39,7 @@
 //! and never overlap.
 
 use aula_mobject::declare::Window;
+use aula_mobject::geometry::{Affine, IDENTITY, compose};
 use aula_mobject::path::{part_piece, part_range, point_at_share};
 use aula_mobject::rate::{Named, table_at};
 
@@ -110,23 +111,6 @@ pub(crate) fn numbers<const N: usize>(scene: &SceneView, track: TrackRef, t: f64
             std::array::from_fn(|k| a[k] + w * (b[k] - a[k]))
         }
     }
-}
-
-/// A 2D affine transform: `x' = a x + c y + e`, `y' = b x + d y + f`.
-type Affine = [f64; 6];
-
-const IDENTITY: Affine = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
-
-/// `m · n`: `n` first.
-fn mul(m: Affine, n: Affine) -> Affine {
-    [
-        m[0] * n[0] + m[2] * n[1],
-        m[1] * n[0] + m[3] * n[1],
-        m[0] * n[2] + m[2] * n[3],
-        m[1] * n[2] + m[3] * n[3],
-        m[0] * n[4] + m[2] * n[5] + m[4],
-        m[1] * n[4] + m[3] * n[5] + m[5],
-    ]
 }
 
 /// The sampler of one scene ([the module](self)). It owns the scene buffer.
@@ -285,7 +269,7 @@ fn copy_frame(text: &OwnedFrame, m: Affine, commands: &mut Vec<u32>, geometry: &
             let t: Affine =
                 std::array::from_fn(|k| f64::from(f32::from_bits(text.commands[i + 3 + k])));
             commands.extend([op, id, at]);
-            push_transform(commands, mul(m, t));
+            push_transform(commands, compose(m, t));
             commands.extend_from_slice(&text.commands[i + 9..i + size]);
         }
         i += size;
@@ -410,7 +394,7 @@ impl Sampler {
             self.append_band(w, h);
             let band_centre = h - h * SLIDE_BAND_SHARE / 2.0;
             let into_band: Affine = [1.0, 0.0, 0.0, 1.0, 0.0, band_centre - h / 2.0];
-            self.append_text(text, mul(into_band, depth_of(cam, TEXT_DEPTH)));
+            self.append_text(text, compose(into_band, depth_of(cam, TEXT_DEPTH)));
         }
         Frame { commands: &self.commands, geometry: &self.geometry }
     }
@@ -438,7 +422,7 @@ impl Sampler {
             }
             let t: Affine =
                 std::array::from_fn(|k| f64::from(f32::from_bits(self.commands[at + k])));
-            push_transform_at(&mut self.commands, at, mul(fit, t));
+            push_transform_at(&mut self.commands, at, compose(fit, t));
             i += size;
         }
     }
@@ -632,7 +616,7 @@ fn picture_at(scene: &SceneView, seg: &SegmentRef, t: f64, view: Affine) -> Opti
     let [sx, sy] = numbers::<2>(scene, tracks[slot::SCALE], t);
     let [degrees] = numbers::<1>(scene, tracks[slot::ROTATION], t);
     let (sin, cos) = degrees.to_radians().sin_cos();
-    Some((mul(view, [cos * sx, sin * sx, -sin * sy, cos * sy, x, y]), opacity))
+    Some((compose(view, [cos * sx, sin * sx, -sin * sy, cos * sy, x, y]), opacity))
 }
 
 fn picture(
@@ -739,7 +723,7 @@ fn shape(
     let (d, f) = (seg.data, |k: u32| f64::from(scene.float(seg.data + k)));
     match seg.kind {
         kind::HOLD => {
-            let m = mul(view, [1.0, 0.0, 0.0, 1.0, f(1), f(2)]);
+            let m = compose(view, [1.0, 0.0, 0.0, 1.0, f(1), f(2)]);
             draw(layer, pool(scene, scene.word(d)), m, &paint(scene, d + 3), out.commands);
         }
         kind::TRANSFORM => {
@@ -761,7 +745,7 @@ fn shape(
                 centre[1] - sin * centre[0] - cos * centre[1],
             ];
             let place = [scale[0], 0.0, 0.0, scale[1], position[0], position[1]];
-            let m = mul(view, mul(turn, place));
+            let m = compose(view, compose(turn, place));
             draw(layer, pool(scene, scene.word(d)), m, &p, out.commands);
         }
         kind::MORPH => {
@@ -772,7 +756,7 @@ fn shape(
             let ((ia, at_a), (ib, at_b)) = (end(0), end(1));
             if u == 0.0 || u >= 1.0 {
                 let (id, at) = if u == 0.0 { (ia, at_a) } else { (ib, at_b) };
-                let m = mul(view, [1.0, 0.0, 0.0, 1.0, at[0], at[1]]);
+                let m = compose(view, [1.0, 0.0, 0.0, 1.0, at[0], at[1]]);
                 draw(layer, pool(scene, id), m, &p, out.commands);
                 return;
             }
@@ -788,7 +772,7 @@ fn shape(
             match path {
                 Some(path) => draw(layer, path, view, &p, out.commands),
                 None => {
-                    let m = mul(view, [1.0, 0.0, 0.0, 1.0, at_a[0], at_a[1]]);
+                    let m = compose(view, [1.0, 0.0, 0.0, 1.0, at_a[0], at_a[1]]);
                     draw(layer, pool(scene, ia), m, &p, out.commands);
                 }
             }
@@ -811,7 +795,7 @@ fn shape(
                 part(scene, layer, placed, (0.0, 2.0 * u), view, &border, out);
             } else {
                 let p: Paint = std::array::from_fn(|k| lerp(border[k], fill[k], 2.0 * u - 1.0));
-                let m = mul(view, [1.0, 0.0, 0.0, 1.0, f(1), f(2)]);
+                let m = compose(view, [1.0, 0.0, 0.0, 1.0, f(1), f(2)]);
                 draw(layer, pool(scene, scene.word(d)), m, &p, out.commands);
             }
         }
@@ -820,7 +804,7 @@ fn shape(
             let route = Curves::of(scene, scene.outline(scene.word(d + 3)), [f(4), f(5)]);
             let at = point_at_share(route.map(|(_, c)| c), u).unwrap_or([f(4), f(5)]);
             let place = [f(1) + at[0] - f(6), f(2) + at[1] - f(7)];
-            let m = mul(view, [1.0, 0.0, 0.0, 1.0, place[0], place[1]]);
+            let m = compose(view, [1.0, 0.0, 0.0, 1.0, place[0], place[1]]);
             draw(layer, pool(scene, scene.word(d)), m, &paint(scene, d + 8), out.commands);
         }
         _ => raw(scene, layer, d, t, view, out),
@@ -842,7 +826,7 @@ fn part(
     let total = Curves::of(scene, w, at).count();
     let Some(range) = part_range(total, from, to) else { return };
     if range.0 <= 0.0 && range.1 >= total as f64 {
-        let m = mul(view, [1.0, 0.0, 0.0, 1.0, at[0], at[1]]);
+        let m = compose(view, [1.0, 0.0, 0.0, 1.0, at[0], at[1]]);
         draw(layer, pool(scene, id), m, p, out.commands);
         return;
     }
@@ -958,7 +942,7 @@ fn raw(scene: &SceneView, layer: &LayerRef, data: u32, t: f64, view: Affine, out
     let [x, y] = numbers::<2>(scene, tracks[slot::POSITION], t);
     let [sx, sy] = numbers::<2>(scene, tracks[slot::SCALE], t);
     let (path, at) = outline(scene, tracks, t, out.geometry);
-    let m = mul(view, [sx, 0.0, 0.0, sy, x + sx * at[0], y + sy * at[1]]);
+    let m = compose(view, [sx, 0.0, 0.0, sy, x + sx * at[0], y + sy * at[1]]);
     draw(layer, path, m, &p, out.commands);
 }
 
@@ -1573,7 +1557,7 @@ mod tests {
             );
         }
         let plain_t: Affine = std::array::from_fn(|k| f64::from(plain[0].transform[k]));
-        let expect = mul(fit, plain_t);
+        let expect = compose(fit, plain_t);
         let got: Affine = std::array::from_fn(|k| f64::from(drawn[0].transform[k]));
         assert_eq!(got, expect.map(|x| f64::from(x as f32)), "scaled to fit, aspect kept");
         // The band: one solid fill, its outline across the whole bottom third.
@@ -1802,7 +1786,11 @@ mod tests {
                 play(c, transform(&from, &circle(1.5).shift([2.0, 0.5])), 2.0);
             }),
             Box::new(move |c| {
-                let from = painted(star(5, 1.0), "#FF0000", "#00FF00");
+                let from = painted(
+                    star(5, 1.0, None, 2.0, std::f64::consts::FRAC_PI_2).unwrap(),
+                    "#FF0000",
+                    "#00FF00",
+                );
                 c.add(&from);
                 let to = painted(circle(1.0), "#0000FF", "#FFFF00").shift([-2.0, 0.0]);
                 play(c, transform(&from, &to).rate(there_and_back), 2.0);
@@ -1862,7 +1850,8 @@ mod tests {
         };
         let scenes: [Box<dyn Fn(&mut aula_stage::Chapter)>; 6] = [
             Box::new(move |c| {
-                let s = painted(star(5, 1.0)).shift([1.0, 0.0]);
+                let s = painted(star(5, 1.0, None, 2.0, std::f64::consts::FRAC_PI_2).unwrap())
+                    .shift([1.0, 0.0]);
                 c.add(&s);
                 play(c, rotate(&s, 2.0, [0.5, 0.5]), 1.5);
             }),
@@ -1891,7 +1880,7 @@ mod tests {
                 play(c, succession(vec![transform(&m, &a), transform(&m, &b)]), 2.0);
             }),
             Box::new(move |c| {
-                let m = painted(star(6, 1.0));
+                let m = painted(star(6, 1.0, None, 2.0, std::f64::consts::FRAC_PI_2).unwrap());
                 play(c, fade_in(&m).shift([0.0, 1.0]), 1.0);
                 play(c, fade_out(&m), 1.0);
             }),
@@ -1938,7 +1927,11 @@ mod tests {
         };
         let row = move |n: usize| {
             Mob::group((0..n).map(|k| {
-                let m = if k % 2 == 0 { star(5, 0.4) } else { circle(0.3) };
+                let m = if k % 2 == 0 {
+                    star(5, 0.4, None, 2.0, std::f64::consts::FRAC_PI_2).unwrap()
+                } else {
+                    circle(0.3)
+                };
                 painted(m).shift([k as f64 - n as f64 / 2.0, 0.0])
             }))
         };
@@ -1965,7 +1958,7 @@ mod tests {
                 play(c, draw_border_then_fill(&g, Some(4.0), Some(Color::hex("#FF0000"))), 2.0);
             }),
             Box::new(move |c| {
-                let m = painted(star(5, 1.0));
+                let m = painted(star(5, 1.0, None, 2.0, std::f64::consts::FRAC_PI_2).unwrap());
                 c.add(&m);
                 let o = CircumscribeOpts {
                     shape: Frame::Circle,
@@ -1982,7 +1975,7 @@ mod tests {
                 play(c, flash([1.0, 1.0], 0.3, 12, 0.5, 3.0, Color::hex("#FFFFFF"), 1.0), 1.0);
             }),
             Box::new(move |c| {
-                let m = painted(star(5, 0.5));
+                let m = painted(star(5, 0.5, None, 2.0, std::f64::consts::FRAC_PI_2).unwrap());
                 c.add(&m);
                 let route = arc(2.0, 0.0, 4.0, 8);
                 play(c, move_along_path(&m, &route), 3.0);
@@ -2088,7 +2081,8 @@ mod tests {
             Box::new(move |c| {
                 let m = painted(rectangle(1.0, 2.0));
                 c.add(&m);
-                let to = painted(star(5, 1.0)).shift([1.0, 0.0]);
+                let to = painted(star(5, 1.0, None, 2.0, std::f64::consts::FRAC_PI_2).unwrap())
+                    .shift([1.0, 0.0]);
                 let anims = vec![transform(&m, &to), rotate(&m, 1.0, [0.0, 0.0])];
                 c.play(&here(), aula_stage::Play { anims, run_time: Some(1.0) }).unwrap();
             }),

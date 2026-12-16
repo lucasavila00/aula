@@ -27,30 +27,16 @@ import {
   Problems,
 } from "aula-engine";
 
-import type { Capabilities } from "@beff/diy";
-import {
-  inScriptOrder,
-  processRunStorage,
-  type RunStorageCapability,
-  runStorageCapabilities,
-  type TextCue,
-  type Timing,
-  timeChapter,
-} from "aula-voice";
+import { inScriptOrder, type TextCue, type Timing, timeChapter } from "aula-voice";
 import { chapterIndex, openCount } from "./chapters.ts";
 
 import type { ScriptUnclear } from "./notes.ts";
 
 /** The predicted clock of `check`, `timeline` and `preview` (#1362, #1384): the times of the
  * words of a cue from aula-voice's duration predictor alone, whatever the voice of the run, with
- * no sound. `Left` when the cue has no phonemes or no spoken sound (no catch). Pass diy
- * `runStorage` so G2P of the same cue text can reuse a pure in-memory value. */
+ * no sound. `Left` when the cue has no phonemes or no spoken sound (no catch). */
 export interface PredictClock {
-  predict(
-    capabilities: Capabilities<RunStorageCapability>,
-    words: readonly string[],
-    text?: TextCue | null | undefined,
-  ): Promise<Either<"no-phonemes" | "no-spoken", Timing>>;
+  predict(words: readonly string[], text: TextCue): Promise<Either<"no-phonemes" | "no-spoken", Timing>>;
 }
 
 /** The location of a script cue's `place` (`file:line`), when it has one. */
@@ -73,10 +59,7 @@ function cueNoSpoken(cue: ScriptCue, index: number, names: readonly string[]): D
 }
 
 /** How one cue is timed: its clock, or null for a cue with no words. */
-type TimeCue = (
-  storage: Capabilities<RunStorageCapability>,
-  cue: ScriptCue,
-) => Promise<Either<"no-phonemes" | "no-spoken", Timing> | null | undefined>;
+type TimeCue = (cue: ScriptCue) => Promise<Either<"no-phonemes" | "no-spoken", Timing> | null | undefined>;
 
 /** The timings of the cues of chapters `only` (all when null) of `chapters`, by chapter, and the
  * cue-no-spoken finding of each cue with no spoken words, by chapter, in the order of the script.
@@ -88,13 +71,12 @@ async function timeCues(
   only: readonly number[] | null | undefined,
   names: readonly string[],
 ): Promise<{ timings: Map<number, Timing[]>; unspoken: Map<number, Diagnostic[]> }> {
-  const storage = runStorageCapabilities(processRunStorage);
   const cues = [...chapters.entries()]
     .filter(([index]) => only == null || only.includes(index))
     .flatMap(([index, chapter]) => chapter.map((cue) => ({ index, cue })));
   const timed = await inScriptOrder(
     cues,
-    ({ cue }) => timeCue(storage, cue),
+    ({ cue }) => timeCue(cue),
     () => undefined,
   );
   const timings = new Map<number, Timing[]>();
@@ -115,8 +97,8 @@ async function timeCues(
 /** `source.predict` for the cues that have words. */
 const predictOf =
   (source: PredictClock): TimeCue =>
-  (storage, cue) =>
-    cue.words.length ? source.predict(storage, cue.words, cue) : Promise.resolve(null);
+  (cue) =>
+    cue.words.length ? source.predict(cue.words, cue) : Promise.resolve(null);
 
 /** The narration of chapters `only` (all when null) of `chapters` (the narration script) on the
  * predicted clock, with no audio. Throws Problems at the cue's line when a cue has no spoken
@@ -154,7 +136,7 @@ export interface Clocked {
 function unclearFromTiming(words: readonly string[], timing: Timing): UnclearWord[] {
   const cue = timing.cue;
   if (cue == null) return unclearWords(words);
-  return unclearWordsFrom(words, cue.unknowns, cue.alonePhonemes);
+  return unclearWordsFrom(words, cue.unknowns, cue.alone);
 }
 
 /** The predicted clock with the cue timing `time` (`predict`, #1362). */
@@ -183,8 +165,7 @@ async function clockedWith(
 /** Like `clock`, on the predicted clock (#1362, #1384), and also the unclear words of each cue
  * of `chapters` (for chapters `only`): the cues are timed by aula-voice's duration predictor
  * alone, whatever the voice of the run, so `check` and `timeline` make no sound and run no other
- * voice. Each `predict` builds the cue phonemes once; this turns that value into the note lists.
- * Diy `runStorage` is the process `InMemoryRunStorage` (pure cue-text keys; no end-of-run clear). */
+ * voice. Each `predict` builds the cue phonemes once; this turns that value into the note lists. */
 export async function clockPredicted(
   source: PredictClock,
   chapters: readonly ScriptCue[][],

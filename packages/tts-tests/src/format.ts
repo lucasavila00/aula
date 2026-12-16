@@ -1,4 +1,4 @@
-// The weight file format of the engines ("AVW1", written by avw.ts),
+// The weight file format of the engines ("AVW1", written by `weight_file` of crates/aula-voice-tts),
 // for the tests: the names of the tensors and the header. It does not depend on an engine.
 
 import { describeDecodeErrors, Parsers } from "./parsers.ts";

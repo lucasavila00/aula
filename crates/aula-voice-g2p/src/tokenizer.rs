@@ -1,5 +1,5 @@
-//! spaCy's tokenizer (spaCy 3.8, with the data of `en_core_web_sm` 3.8.0 or `pt_core_news_sm`
-//! 3.8.0), as `nlp.tokenizer(text)` runs it.
+//! spaCy's tokenizer (spaCy 3.8, with the data of `en_core_web_sm` 3.8.0, `pt_core_news_sm` 3.8.0
+//! or `es_core_news_sm` 3.8.0), as `nlp.tokenizer(text)` runs it.
 //!
 //! The steps of `spacy/tokenizer.pyx`:
 //!
@@ -11,7 +11,7 @@
 //! 3. Special cases that span more than one token (for example `:)` after the split of `(:)`) are
 //!    found again in the token sequence and replace their tokens (`_apply_special_cases`).
 //!
-//! The data (`data/spacy_en.json` and `data/spacy_pt.json`, written by `tools/export_spacy.py`) has the patterns in
+//! The data (`data/spacy_<code>.json`, written by `tools/export_spacy.py`) has the patterns in
 //! Python's syntax: [`Tokenizer::from_json`] converts what Python's `re` and fancy-regex read
 //! differently (`$`, `\S`, `\w`). A token's norm is the special case's norm, or the
 //! `lexeme_norm` table's, or `BASE_NORMS`', or Python's `str.lower()`.
@@ -347,7 +347,7 @@ fn text_field<'a>(data: &'a Value, name: &str) -> Result<&'a str, String> {
 }
 
 impl Tokenizer {
-    /// The tokenizer of `data/spacy_en.json` or `data/spacy_pt.json` (see `tools/export_spacy.py`).
+    /// The tokenizer of a `data/spacy_<code>.json` (see `tools/export_spacy.py`).
     pub fn from_json(data: &str) -> Result<Tokenizer, String> {
         let data: Value = serde_json::from_str(data).map_err(|e| format!("spaCy data: {e}"))?;
         let not_space = not_space_class();

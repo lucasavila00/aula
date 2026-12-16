@@ -516,29 +516,57 @@ fn regular_vertices(n: usize, radius: f64, start_angle: f64) -> Vec<P> {
         .collect()
 }
 
-/// Manim `RegularPolygon(n)`: radius 1, starting at 90° for odd `n` and 0° for even `n`.
-pub fn regular_polygon(n: usize) -> Mob {
-    let start = if n.is_multiple_of(2) { 0.0 } else { FRAC_PI_2 };
-    polygon(&regular_vertices(n, 1.0, start)).named("RegularPolygon")
+/// Closed polygons, one for each list of vertices, as one shape of a subpath each (Manim
+/// `Polygram`).
+pub fn polygram(groups: &[Vec<P>]) -> Mob {
+    let subpaths = groups.iter().filter(|g| !g.is_empty()).map(|g| Subpath::polyline(g, true));
+    shape(Path { subpaths: subpaths.collect() }).named("Polygram")
 }
 
-/// Manim `Triangle()`: an equilateral triangle of radius 1, pointing up.
-pub fn triangle() -> Mob {
-    regular_polygon(3).named("Triangle")
+/// Manim's default start angle of a regular polygon: 0° for an even `n`, 90° for an odd one.
+fn start_of(n: usize, start_angle: Option<f64>) -> f64 {
+    start_angle.unwrap_or(if n.is_multiple_of(2) { 0.0 } else { FRAC_PI_2 })
 }
 
-/// Manim `Star(n, outer_radius=...)` with its default density 2 (a perfect star),
-/// starting at 90°.
-pub fn star(n: usize, outer_radius: f64) -> Mob {
-    let density = 2.0;
+/// Manim `RegularPolygon(n, radius, start_angle)`: `start_angle` defaults to 90° for an odd `n`
+/// and 0° for an even `n`.
+pub fn regular_polygon(n: usize, radius: f64, start_angle: Option<f64>) -> Mob {
+    polygon(&regular_vertices(n, radius, start_of(n, start_angle))).named("RegularPolygon")
+}
+
+/// Manim `Triangle(radius, start_angle)`: an equilateral triangle, pointing up by default.
+pub fn triangle(radius: f64, start_angle: Option<f64>) -> Mob {
+    regular_polygon(3, radius, start_angle).named("Triangle")
+}
+
+/// Manim `Star(n, outer_radius, inner_radius, density, start_angle)`. With no `inner_radius`,
+/// `density` sets it so that the sides lie on the lines of the star polygon {n/density}
+/// (density 2 for `n` 5 is a pentagram's): a density that is not above 0 and below `n / 2` is
+/// an error then.
+pub fn star(
+    n: usize,
+    outer_radius: f64,
+    inner_radius: Option<f64>,
+    density: f64,
+    start_angle: f64,
+) -> Result<Mob, String> {
     let inner_angle = TAU / (2 * n) as f64;
-    let outer_angle = TAU * density / n as f64;
-    let inverse_x = 1.0 - inner_angle.tan() * ((outer_angle.cos() - 1.0) / outer_angle.sin());
-    let inner_radius = outer_radius / (inner_angle.cos() * inverse_x);
-    let outer = regular_vertices(n, outer_radius, FRAC_PI_2);
-    let inner = regular_vertices(n, inner_radius, FRAC_PI_2 + inner_angle);
+    let inner_radius = match inner_radius {
+        Some(r) => r,
+        None => {
+            if density <= 0.0 || density >= n as f64 / 2.0 {
+                return Err(format!("density {density} does not fit {n} points"));
+            }
+            let outer_angle = TAU * density / n as f64;
+            let inverse_x =
+                1.0 - inner_angle.tan() * ((outer_angle.cos() - 1.0) / outer_angle.sin());
+            outer_radius / (inner_angle.cos() * inverse_x)
+        }
+    };
+    let outer = regular_vertices(n, outer_radius, start_angle);
+    let inner = regular_vertices(n, inner_radius, start_angle + inner_angle);
     let points: Vec<P> = outer.iter().zip(&inner).flat_map(|(a, b)| [*a, *b]).collect();
-    polygon(&points).named("Star")
+    Ok(polygon(&points).named("Star"))
 }
 
 #[cfg(test)]
@@ -547,20 +575,56 @@ mod polygon_tests {
 
     #[test]
     fn triangle_points_up() {
-        let t = triangle();
+        let t = triangle(1.0, None);
         assert!((t.top() - 1.0).abs() < 1e-9);
         assert!((t.bottom() + 0.5).abs() < 1e-9);
     }
 
     #[test]
     fn hexagon_starts_at_zero() {
-        let h = regular_polygon(6);
+        let h = regular_polygon(6, 1.0, None);
         assert!((h.right() - 1.0).abs() < 1e-9);
     }
 
     #[test]
+    fn radius_and_start_angle() {
+        let h = regular_polygon(4, 2.0, Some(FRAC_PI_2 / 2.0));
+        let first = h.node().path.first_point().unwrap();
+        assert!((first[0] - 2f64.sqrt()).abs() < 1e-9 && (first[1] - 2f64.sqrt()).abs() < 1e-9);
+        let t = triangle(2.0, Some(0.0));
+        assert!((t.right() - 2.0).abs() < 1e-9);
+        // A square has 4 sides and the side back to the first vertex, of no length.
+        assert_eq!(regular_polygon(4, 1.0, None).node().path.tuples().len(), 4);
+    }
+
+    #[test]
+    fn density_and_inner_radius() {
+        let pentagram = star(5, 1.0, None, 2.0, FRAC_PI_2).unwrap();
+        let points: Vec<P> = pentagram.node().path.points().collect();
+        // The inner radius of a pentagram is 1/φ² of the outer one.
+        let inner = points[3];
+        let expected = 0.381_966_011_250_105_1;
+        assert!((inner.norm() - expected).abs() < 1e-9, "{inner:?}");
+        let fat = star(5, 1.0, None, 1.0, FRAC_PI_2).unwrap();
+        assert!(fat.node().path.points().nth(3).unwrap().norm() > expected);
+        let given = star(6, 1.0, Some(0.5), 9.0, 0.0).unwrap();
+        assert!((given.node().path.points().nth(3).unwrap().norm() - 0.5).abs() < 1e-9);
+        assert!(star(5, 1.0, None, 3.0, 0.0).unwrap_err().contains("density 3"));
+    }
+
+    #[test]
+    fn polygram_has_a_subpath_for_each_group() {
+        let g = polygram(&[
+            vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]],
+            vec![[2.0, 2.0], [3.0, 2.0], [2.0, 3.0]],
+        ]);
+        assert_eq!(g.node().path.subpaths.len(), 2);
+        assert!(g.node().path.subpaths.iter().all(|s| s.closed));
+    }
+
+    #[test]
     fn star_has_ten_corners() {
-        let s = star(5, 0.2);
+        let s = star(5, 0.2, None, 2.0, FRAC_PI_2).unwrap();
         assert!((s.top() - 0.2).abs() < 1e-9);
         assert!(s.node().path.points().count() > 10);
     }

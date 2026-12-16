@@ -6,36 +6,37 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
 
-import { britishPhonemizer, spanishPhonemizer } from "../src/phonemize.ts";
-import { tokenBatches, type TokenBatch } from "../src/tokens.ts";
-import { KOKORO_VOCAB } from "../src/vocab.ts";
+import { textTokens } from "../src/node.ts";
 
 interface Fixture {
-  probes: { text: string; batches: TokenBatch[] }[];
+  probes: { text: string; batches: { phonemes: string; ids: number[] }[] }[];
 }
 
 const fixture: Fixture = JSON.parse(readFileSync(new URL("spanish-probes.json", import.meta.url), "utf8"));
-const phonemize = spanishPhonemizer(new Set(KOKORO_VOCAB.keys()), {});
+/** The phonemes of `text` that the narrator reads with the video lexicon `lexicon`. */
+const reader =
+  (lexicon: Parameters<typeof textTokens>[0], language: Parameters<typeof textTokens>[1]) =>
+  async (text: string): Promise<string> =>
+    (await textTokens(lexicon, language)(text)).map((batch) => batch.phonemes).join(" ");
+const batchesOf = textTokens({}, "es");
+/** The token batches of `text`, with the ids as a plain list. */
+const tokenBatches = async (text: string): Promise<{ phonemes: string; ids: number[] }[]> =>
+  (await batchesOf(text)).map(({ phonemes, ids }) => ({ phonemes, ids: [...ids] }));
+const phonemize = reader({}, "es");
 
 // A probe with digits is not here: the spoken step writes the digits as words before eSpeak NG
 // (#1541), so Python's reading of the digits is not the narrator's.
 test("the eight probes give the tokens of Kokoro's es-419 front end", async () => {
   expect(fixture.probes).toHaveLength(8);
   for (const { text, batches } of fixture.probes) {
-    expect(await tokenBatches(KOKORO_VOCAB, phonemize, text)).toEqual(batches);
+    expect(await tokenBatches(text)).toEqual(batches);
   }
 });
 
 test("cielo, zapato and lluvia have no Castilian sounds: /s/ for c and z, /ʝ/ for ll", async () => {
-  expect(await tokenBatches(KOKORO_VOCAB, phonemize, "cielo")).toEqual([
-    { phonemes: "sjˈelo", ids: [61, 52, 156, 47, 54, 57] },
-  ]);
-  expect(await tokenBatches(KOKORO_VOCAB, phonemize, "zapato")).toEqual([
-    { phonemes: "sapˈato", ids: [61, 43, 58, 156, 43, 62, 57] },
-  ]);
-  expect(await tokenBatches(KOKORO_VOCAB, phonemize, "lluvia")).toEqual([
-    { phonemes: "ʝˈuβja", ids: [103, 156, 63, 75, 52, 43] },
-  ]);
+  expect(await tokenBatches("cielo")).toEqual([{ phonemes: "sjˈelo", ids: [61, 52, 156, 47, 54, 57] }]);
+  expect(await tokenBatches("zapato")).toEqual([{ phonemes: "sapˈato", ids: [61, 43, 58, 156, 43, 62, 57] }]);
+  expect(await tokenBatches("lluvia")).toEqual([{ phonemes: "ʝˈuβja", ids: [103, 156, 63, 75, 52, 43] }]);
 });
 
 test("the Spanish rules of the lexicon are said as words, then read by eSpeak NG", async () => {
@@ -75,15 +76,14 @@ test("the spoken step writes the numbers as words before eSpeak NG: 3,5 and 1.02
 });
 
 test("a word of the project lexicon is read with its Spanish say", async () => {
-  const withLexicon = spanishPhonemizer(new Set(KOKORO_VOCAB.keys()), { Docker: { say: "dóquer" } });
+  const withLexicon = reader({ Docker: { say: "dóquer" } }, "es");
   expect(await withLexicon("el Docker corre")).toContain("dˈokeɾ");
   expect(await withLexicon("el Docker corre")).not.toBe(await phonemize("el Docker corre"));
 });
 
 test("an es read leaves the British eSpeak voice as it was", async () => {
-  const vocab = new Set(KOKORO_VOCAB.keys());
   const word = "Kolmogorov"; // a name that the dictionaries do not have: eSpeak NG reads it
-  await tokenBatches(KOKORO_VOCAB, phonemize, "cielo");
+  await tokenBatches("cielo");
   // A fresh British read, after the es calls above: the literal is a British-only read.
-  expect(await britishPhonemizer(vocab, {})(word)).toBe("kˈɒlməɡˌɔːɹɒv");
+  expect(await reader({}, "en")(word)).toBe("kˈɒlməɡˌɔːɹɒv");
 });

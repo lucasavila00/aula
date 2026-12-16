@@ -10,6 +10,7 @@ license.workspace = true
 [dependencies]
 aula-mobject.workspace = true
 aula-diagnostic.workspace = true
+aula-voice-tts.workspace = true
 
 [lints]
 workspace = true

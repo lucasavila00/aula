@@ -111,17 +111,11 @@ fn a_text_over_the_token_limit_is_an_error() {
     assert_eq!(g2p.phonemize_many(&["a word", &over], &mut espeak).unwrap_err().0, want);
 }
 
-/// The Brazilian Portuguese tagger: the 200 sentences of `data/tagger_pt.jsonl` in one batch get
-/// the tags of one `tag` call each.
-#[test]
-fn pt_batch_matches_one_each() {
-    let tagger = Tagger::new(
-        include_bytes!("../data/tagger_pt.bin"),
-        include_str!("../data/symbols.txt"),
-        include_str!("../data/labels_pt.txt"),
-    )
-    .unwrap();
-    let rows: Vec<Vec<(String, String, bool, String)>> = include_str!("data/tagger_pt.jsonl")
+/// The 200 sentences of the parity file of a tagger (`data/tagger_<code>.jsonl`) in one batch
+/// get the tags of one `tag` call each.
+fn batch_matches_one_each(weights: &[u8], labels: &'static str, parity: &str) {
+    let tagger = Tagger::new(weights, include_str!("../data/symbols.txt"), labels).unwrap();
+    let rows: Vec<Vec<(String, String, bool, String)>> = parity
         .lines()
         .map(|line| {
             let row: serde_json::Value = serde_json::from_str(line).unwrap();
@@ -142,4 +136,22 @@ fn pt_batch_matches_one_each() {
     for (doc, want) in docs.iter().zip(batched) {
         assert_eq!(tagger.tag(doc, &mut scratch), want.as_slice());
     }
+}
+
+#[test]
+fn pt_batch_matches_one_each() {
+    batch_matches_one_each(
+        include_bytes!("../data/tagger_pt.bin"),
+        include_str!("../data/labels_pt.txt"),
+        include_str!("data/tagger_pt.jsonl"),
+    );
+}
+
+#[test]
+fn es_batch_matches_one_each() {
+    batch_matches_one_each(
+        include_bytes!("../data/tagger_es.bin"),
+        include_str!("../data/labels_es.txt"),
+        include_str!("data/tagger_es.jsonl"),
+    );
 }

@@ -48,25 +48,25 @@ test("the root of a root series is the page of the series: no trail, its list, P
   await expect(page.locator("main")).toHaveAttribute("data-playback", "paused");
 });
 
-test("the article has the playlist box of the player: its header opens the list of videos with the focus on the current one, and a video with no article opens its player", async ({
+test("the article has the playlist box of the player, open: its header closes the list and opens it with the focus on the current video, and a video with no article opens its player", async ({
   page,
 }) => {
   await page.goto("start-here/article/");
   const header = page.locator(".playlist .series");
   await expect(header.locator(".series-name")).toHaveText("Series");
   await expect(header.locator(".video-meta")).toHaveText("Video 1 of 2");
-  await expect(page.getByRole("list", { name: "Videos" })).toBeHidden();
-  await header.click();
-  await expect(header).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByRole("list", { name: "Chapters" })).toBeVisible();
   const list = page.getByRole("list", { name: "Videos" });
-  const current = list.getByRole("link", { name: "1. Start Here" });
-  await expect(current).toHaveAttribute("aria-current", "page");
-  await expect(current).toBeFocused();
+  await expect(header).toHaveAttribute("aria-expanded", "true");
+  await expect(list).toBeVisible();
+  await expect(page.getByRole("list", { name: "Chapters" })).toBeVisible();
   await header.click();
   await expect(header).toBeFocused();
   await expect(list).toBeHidden();
   await header.click();
+  await expect(header).toHaveAttribute("aria-expanded", "true");
+  const current = list.getByRole("link", { name: "1. Start Here" });
+  await expect(current).toHaveAttribute("aria-current", "page");
+  await expect(current).toBeFocused();
   await list.getByRole("link", { name: "2. Next Steps" }).click();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}next-steps/`);
 });

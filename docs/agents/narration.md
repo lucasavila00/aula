@@ -36,6 +36,8 @@ The root's `theme.ts` sets the limits in `method({ rules })`. A number counts as
 
 pt-BR has a part-of-speech tagger: spaCy's [`pt_core_news_sm` 3.8.0](https://github.com/explosion/spacy-models/releases/tag/pt_core_news_sm-3.8.0), CC BY-SA 4.0. The engine loads it when it first needs pt-BR tags, in Node and in the browser workers. The asset host serves its weights with their license files. No package has them. A failed download stops the work.
 
+Spanish has one too, loaded the same way: spaCy's [`es_core_news_sm` 3.8.0](https://github.com/explosion/spacy-models/releases/tag/es_core_news_sm-3.8.0), GPL-3.0.
+
 ### The Portuguese and Spanish rules
 
 The spoken step (`crates/aula-voice-g2p/src/spoken/`, `pt.rs` and `es.rs`) writes numbers, amounts, units, dates, symbols and file names as words. A number takes the gender of the noun after it. In Spanish, `$` alone is "pesos" and `US$` is "dólares". `fixtures/language-pt-br/` and `fixtures/language-es/` are the fixture roots.
@@ -50,7 +52,7 @@ The model is the aula-voice release [v0.2.13](https://github.com/lucasavila00/au
 
 ## Pauses
 
-aula makes all the silence. Each speech has exactly 150 ms before its first sound and 200 ms after its last sound (`pacedSpeech` of `pace.ts`). The pause between two speeches includes these margins.
+aula makes all the silence. Each speech has exactly 150 ms before its first sound and 200 ms after its last sound (`pace_speech` of `crates/aula-script/src/pace.rs`). The pause between two speeches includes these margins.
 
 | Pause | Value |
 | --- | --- |
@@ -77,7 +79,7 @@ Narration needs only Node. It needs no API key. The first run downloads the weig
 
 Each word of a `say` gets a start time. The move of a `say` starts at its first word. When a move is longer than its `say`, aula puts silence before the next `say` ([Chapters](./chapters.md#how-long-a-move-takes)).
 
-A word is a run with no space (`words` of `crates/aula-stage/src/text.rs`). The narrator phonemizes the whole cue in context, then aligns each word (`alignWords`). It must give one start per word.
+A word is a run with no space (`words` of `crates/aula-stage/src/text.rs`). The engine speaks a cue of aula-voice in one call (`speak-cue` of `crates/aula-engine/src/speech.rs`): it phonemizes the whole cue in context, then aligns each word (`align_words` of `crates/aula-voice-tts`), in samples. It must give one start per word.
 
 ## Pronunciation
 

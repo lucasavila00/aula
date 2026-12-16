@@ -7,8 +7,8 @@ use aula_script::storyboard;
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Note};
 use crate::bindings::exports::aula::engine::engine::{
-    CueKind, ItemClip, ItemKind, LexiconEntry, Narration, PacedSpeech, SayPart, ScriptCue,
-    SentenceSound, SpokenCue, TimelineEntry, UnclearKind, UnclearWord,
+    CueKind, ItemClip, ItemKind, LexiconEntry, Narration, SayPart, ScriptCue, SpokenCue,
+    TimelineEntry, UnclearKind, UnclearWord,
 };
 use crate::convert::{chapter_text, diagnostic, narration_record};
 fn texts(t: Vec<ChapterText>) -> Vec<aula_stage::ChapterText> {
@@ -115,8 +115,7 @@ impl crate::lexicon::FrontEnd {
 
     /// The grammar of each word of `words` for the line break of a caption
     /// (`caption::break_lines`): the British front end tags the words with the tagger of
-    /// `initG2p`. Portuguese and Spanish give none yet (#1634, #1635): their lines break by
-    /// length alone.
+    /// `initG2p`, the Portuguese and the Spanish ones with their tagger of `load-tagger`.
     pub(crate) fn caption_grammar(
         self,
         words: &[&str],
@@ -132,7 +131,26 @@ impl crate::lexicon::FrontEnd {
                 })?;
                 Ok(Some(tags.iter().map(|t| crate::caption::english(t)).collect()))
             }
-            _ => Ok(None),
+            crate::lexicon::FrontEnd::Portuguese => {
+                let tags = word_tags(PosLanguage::Portuguese, words)?;
+                Ok(Some(
+                    words
+                        .iter()
+                        .zip(tags)
+                        .map(|(w, (t, l))| crate::caption::portuguese(w, t, l))
+                        .collect(),
+                ))
+            }
+            crate::lexicon::FrontEnd::Spanish => {
+                let tags = word_tags(PosLanguage::Spanish, words)?;
+                Ok(Some(
+                    words
+                        .iter()
+                        .zip(tags)
+                        .map(|(w, (t, l))| crate::caption::spanish(w, t, l))
+                        .collect(),
+                ))
+            }
         }
     }
 
@@ -181,10 +199,9 @@ fn title_texts(
     Ok(aula_stage::say_texts(&all))
 }
 
-/// True when `spoken` has a sound in Kokoro's token table (`timesOfWords`'s `isSound`): without
-/// one, the narrator has no sound to time or speak. The pad `$` is not a sound; the other
-/// symbols come from `aula_stage::PHONEMES` (from `vocab.ts`). A text over the narration limit
-/// counts as spoken: its own error (`limit-narration-text`) says what is wrong.
+/// True when `spoken` has a sound of the narrator (`aula_voice_tts::tokens::is_sound`): without
+/// one, the narrator has no sound to time or speak. A text over the narration limit counts as
+/// spoken: its own error (`limit-narration-text`) says what is wrong.
 fn has_spoken_sound(spoken: &str) -> bool {
     if tokens_over_limit(spoken).is_some() {
         return true;
@@ -192,9 +209,7 @@ fn has_spoken_sound(spoken: &str) -> bool {
     let Ok(phonemes) = front_end().phonemize_words(spoken) else {
         return false;
     };
-    phonemes.chars().any(|c| {
-        c != 'ˈ' && c != 'ˌ' && (c.is_alphabetic() || c == 'ː') && aula_stage::PHONEMES.contains(c)
-    })
+    phonemes.chars().any(aula_voice_tts::tokens::is_sound)
 }
 
 /// The error of a narration text that is longer than the tagger reads at one time
@@ -622,20 +637,40 @@ pub(crate) fn load_g2p_data(
 }
 
 thread_local! {
-    /// The Brazilian Portuguese tagger, once `load-tagger-pt` has run: the host gives it
-    /// for a pt-BR root.
-    static TAGGER_PT: RefCell<Option<aula_voice_g2p::PosTagger>> = const { RefCell::new(None) };
+    /// The part-of-speech taggers that `load-tagger` has given: the host gives the tagger of a
+    /// language when the engine first needs its tags.
+    static TAGGERS: RefCell<Vec<(PosLanguage, aula_voice_g2p::PosTagger)>> = const { RefCell::new(Vec::new()) };
 }
 
-/// The data of the Brazilian Portuguese tagger: the host gives it once for a pt-BR root. The
-/// buffers are leaked into `&'static [u8]`, as for [`load_g2p_data`].
-pub(crate) fn load_tagger_pt(
+use aula_voice_g2p::PosLanguage;
+
+/// The language of a tagger of the narration tag `language` (`"pt-BR"` or `"es"`); another tag
+/// is an error.
+fn tagger_language(language: &str) -> Result<PosLanguage, Diagnostic> {
+    PosLanguage::from_tag(language).ok_or_else(|| {
+        crate::convert::err_code(
+            format!(
+                "no part-of-speech tagger for the language \"{language}\": pt-BR and es have one"
+            ),
+            None,
+            "tagger-language-error",
+        )
+    })
+}
+
+/// The data of the tagger of `language` (`load-tagger` of the WIT): the host gives it once, when
+/// the engine first needs its tags. The buffers are leaked into `&'static [u8]`, as for
+/// [`load_g2p_data`].
+pub(crate) fn load_tagger(
+    language: &str,
     spacy: Vec<u8>,
     tagger: Vec<u8>,
     labels: Vec<u8>,
     symbols: Vec<u8>,
 ) -> Result<(), Diagnostic> {
-    let fail = |e: String| crate::convert::err_code(e, None, "tagger-pt-load-error");
+    let language = tagger_language(language)?;
+    let code = format!("tagger-{}-load-error", language.code());
+    let fail = |e: String| crate::convert::err_code(e, None, &code);
     let labels = String::from_utf8(labels).map_err(|e| fail(format!("tagger labels: {e}")))?;
     let tagger = aula_voice_g2p::PosTagger::from_static_parts(
         Box::leak(spacy.into_boxed_slice()),
@@ -644,43 +679,54 @@ pub(crate) fn load_tagger_pt(
         Box::leak(symbols.into_boxed_slice()),
     )
     .map_err(fail)?;
-    TAGGER_PT.with(|t| *t.borrow_mut() = Some(tagger));
+    TAGGERS.with(|t| {
+        let mut taggers = t.borrow_mut();
+        taggers.retain(|(l, _)| *l != language);
+        taggers.push((language, tagger));
+    });
     Ok(())
 }
 
-/// The tag of each word of `words` (the words of one caption block) with the Brazilian Portuguese
-/// tagger: a UD UPOS tag. The tagger reads the words as one text. The tag of a word is the tag of
-/// its first token that is not `PUNCT` (of its first token when each is `PUNCT`). An error when
-/// `load-tagger-pt` has not run.
-#[cfg_attr(not(test), expect(dead_code, reason = "the caption breaks of pt-BR (#1634) read it"))]
-pub(crate) fn word_tags_pt(words: &[&str]) -> Result<Vec<&'static str>, Diagnostic> {
-    TAGGER_PT.with(|t| {
-        let borrowed = t.borrow();
-        let Some(tagger) = borrowed.as_ref() else {
+/// The tag and the label of each word of `words` (the words of one caption block) with the
+/// tagger of `language`: a UD UPOS tag (`VERB`), and the label with its features
+/// (`...|POS=VERB|VerbForm=Inf`). The tagger reads the words as one text. The tag of a word is the
+/// tag of its first token that is not `PUNCT` (of its first token when each is `PUNCT`). An error
+/// when `load-tagger` has not given the tagger of `language`.
+pub(crate) fn word_tags(
+    language: PosLanguage,
+    words: &[&str],
+) -> Result<Vec<(&'static str, &'static str)>, Diagnostic> {
+    TAGGERS.with(|t| {
+        let taggers = t.borrow();
+        let Some((_, tagger)) = taggers.iter().find(|(l, _)| *l == language) else {
             return Err(crate::convert::err_code(
-                "the Brazilian Portuguese tagger is not loaded: the host loads it for a pt-BR root"
-                    .to_string(),
+                format!(
+                    "the {language:?} tagger is not loaded: the host loads it when the engine first needs its tags"
+                ),
                 None,
-                "tagger-pt-not-loaded",
+                &format!("tagger-{}-not-loaded", language.code()),
             ));
         };
-        let tagged = tagger
-            .tag(&words.join(" "))
-            .map_err(|e| crate::convert::err_code(e.0, None, "tagger-pt-read-error"))?;
-        Ok(word_tags(&tagged, words.len()))
+        let tagged = tagger.tag(&words.join(" ")).map_err(|e| {
+            crate::convert::err_code(e.0, None, &format!("tagger-{}-read-error", language.code()))
+        })?;
+        Ok(tagged_word_tags(&tagged, words.len()))
     })
 }
 
-/// The tag of each of the `n` words of the tokens `tagged`: a token with a space after it ends
-/// its word.
-fn word_tags(tagged: &[aula_voice_g2p::Tagged], n: usize) -> Vec<&'static str> {
+/// The tag and the label of each of the `n` words of the tokens `tagged`: a token with a space
+/// after it ends its word.
+fn tagged_word_tags(
+    tagged: &[aula_voice_g2p::Tagged],
+    n: usize,
+) -> Vec<(&'static str, &'static str)> {
     let mut out = Vec::with_capacity(n);
-    let mut first: Option<&'static str> = None;
-    let mut word: Option<&'static str> = None;
+    let mut first: Option<(&'static str, &'static str)> = None;
+    let mut word: Option<(&'static str, &'static str)> = None;
     for t in tagged {
-        first.get_or_insert(t.tag);
+        first.get_or_insert((t.tag, t.label));
         if word.is_none() && t.tag != "PUNCT" {
-            word = Some(t.tag);
+            word = Some((t.tag, t.label));
         }
         if t.token.whitespace {
             out.extend(word.or(first));
@@ -689,6 +735,15 @@ fn word_tags(tagged: &[aula_voice_g2p::Tagged], n: usize) -> Vec<&'static str> {
     }
     out.extend(word.or(first));
     out
+}
+
+/// Loads the tagger of `language` of the data of `aula-voice-g2p` on this thread, for the tests.
+#[cfg(test)]
+pub(crate) fn load_test_tagger(language: PosLanguage) {
+    if TAGGERS.with(|t| t.borrow().iter().all(|(l, _)| *l != language)) {
+        let tagger = aula_voice_g2p::PosTagger::of(language).expect("a tagger of aula-voice-g2p");
+        TAGGERS.with(|t| t.borrow_mut().push((language, tagger)));
+    }
 }
 
 /// Loads the G2P of the data of `aula-voice-g2p` on this thread, for the tests.
@@ -893,7 +948,7 @@ fn samples(x: Vec<u32>) -> Vec<i64> {
 }
 
 /// The engine's form of a spoken cue.
-fn spoken_cue(s: SpokenCue) -> narration::Spoken {
+pub(crate) fn spoken_cue(s: SpokenCue) -> narration::Spoken {
     narration::Spoken {
         samples: s.samples.into(),
         words: s.words.map(samples),
@@ -904,7 +959,7 @@ fn spoken_cue(s: SpokenCue) -> narration::Spoken {
 }
 
 /// The WIT form of a spoken cue.
-fn spoken_record(s: narration::Spoken) -> SpokenCue {
+pub(crate) fn spoken_record(s: narration::Spoken) -> SpokenCue {
     let u = |x: Vec<i64>| x.into_iter().map(|v| v as u32).collect();
     SpokenCue {
         samples: s.samples as u32,
@@ -913,33 +968,6 @@ fn spoken_record(s: narration::Spoken) -> SpokenCue {
         sounds: s.sounds.map(u),
         spoken: s.spoken.map(|n| n as u32),
     }
-}
-
-/// The predicted clock of a cue from the sound of each sentence.
-pub(crate) fn pace_cue(sentences: Vec<SentenceSound>, pause: f64, sample_rate: f64) -> SpokenCue {
-    let sentences: Vec<aula_script::pace::SentenceSound> = sentences
-        .into_iter()
-        .map(|s| aula_script::pace::SentenceSound {
-            start: s.start.into(),
-            end: s.end.into(),
-            words: s.words.map(samples),
-        })
-        .collect();
-    spoken_record(aula_script::pace::pace_cue(&sentences, pause, sample_rate))
-}
-
-/// The speech of a cue from the audio of each sentence.
-pub(crate) fn pace_speech(
-    audio: Vec<Vec<f32>>,
-    texts: Vec<String>,
-    words: Option<Vec<Vec<u32>>>,
-    pause: f64,
-    sample_rate: f64,
-) -> Result<PacedSpeech, Diagnostic> {
-    let words: Option<Vec<Vec<i64>>> = words.map(|w| w.into_iter().map(samples).collect());
-    aula_script::pace::pace_speech(&audio, &texts, words.as_deref(), pause, sample_rate)
-        .map(|(samples, clock)| PacedSpeech { samples, clock: spoken_record(clock) })
-        .map_err(|message| crate::convert::err_code(message, None, "speech-no-sound"))
 }
 
 #[cfg(test)]
@@ -1078,16 +1106,47 @@ mod tests {
 
     /// The tag of a caption word is the tag of its first token that is not `PUNCT`.
     #[test]
-    fn word_tags_pt_reads_the_first_token_that_is_not_punct() {
-        let not_loaded = super::word_tags_pt(&["Olá"]).unwrap_err();
+    fn word_tags_read_the_first_token_that_is_not_punct() {
+        use aula_voice_g2p::{PosLanguage, PosTagger};
+        let not_loaded = super::word_tags(PosLanguage::Portuguese, &["Olá"]).unwrap_err();
         assert_eq!(not_loaded.code.as_deref(), Some("tagger-pt-not-loaded"));
-        let tagger = aula_voice_g2p::PosTagger::pt().unwrap();
-        let words =
-            ["O", "gráfico", "sobe", "devagar", "(no", "começo),", "e", "depois", "cresce."];
-        let tagged = tagger.tag(&words.join(" ")).unwrap();
-        assert_eq!(
-            super::word_tags(&tagged, words.len()),
-            ["DET", "NOUN", "VERB", "ADV", "ADP", "NOUN", "CCONJ", "ADV", "VERB"]
-        );
+        let not_loaded = super::word_tags(PosLanguage::Spanish, &["Hola"]).unwrap_err();
+        assert_eq!(not_loaded.code.as_deref(), Some("tagger-es-not-loaded"));
+        let cases: [(PosLanguage, &[&str], &[&str]); 2] = [
+            (
+                PosLanguage::Portuguese,
+                &["O", "gráfico", "sobe", "devagar", "(no", "começo),", "e", "depois", "cresce."],
+                &["DET", "NOUN", "VERB", "ADV", "ADP", "NOUN", "CCONJ", "ADV", "VERB"],
+            ),
+            (
+                PosLanguage::Spanish,
+                &[
+                    "La",
+                    "gráfica",
+                    "sube",
+                    "despacio",
+                    "(al",
+                    "principio),",
+                    "y",
+                    "después",
+                    "crece.",
+                ],
+                &["DET", "NOUN", "VERB", "ADV", "ADP", "NOUN", "CCONJ", "ADV", "VERB"],
+            ),
+        ];
+        for (language, words, want) in cases {
+            let tagged = PosTagger::of(language).unwrap().tag(&words.join(" ")).unwrap();
+            let tags = super::tagged_word_tags(&tagged, words.len());
+            assert_eq!(tags.iter().map(|(tag, _)| *tag).collect::<Vec<_>>(), want);
+            // The label has the features: the third word is a finite verb.
+            assert!(tags[2].1.split('|').any(|f| f == "VerbForm=Fin"), "{}", tags[2].1);
+        }
+    }
+
+    /// A language with no tagger is an error.
+    #[test]
+    fn load_tagger_of_another_language_is_an_error() {
+        let error = super::load_tagger("en-GB", vec![], vec![], vec![], vec![]).unwrap_err();
+        assert_eq!(error.code.as_deref(), Some("tagger-language-error"));
     }
 }

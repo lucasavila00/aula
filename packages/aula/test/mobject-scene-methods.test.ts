@@ -327,14 +327,14 @@ test("colours: setColor of the node only, gradients, fadeTo, getColor, interpola
     fill: m.Dot().getColor(),
   }).toMatchInlineSnapshot(`
     {
-      "faded": "#808080",
+      "faded": "#7F7F7F",
       "fill": "#FFFFFF",
       "gradient": [
         "#FF0000",
-        "#800080",
+        "#7F007F",
         "#0000FF",
       ],
-      "mixed": "#800080",
+      "mixed": "#7F007F",
       "own": [
         "#00FF00",
         "#FC6255",

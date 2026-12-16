@@ -463,6 +463,8 @@ interface engine {
   /// A group of `children`. A group nested deeper than the limit of the engine is an error.
   v-group: func(children: list<borrow<mobject>>) -> result<mobject, diagnostic>;
   polygon: func(points: list<point>) -> result<mobject, diagnostic>;
+  /// Closed polygons, one subpath for each list of vertices (Manim `Polygram`).
+  polygram: func(groups: list<list<point>>) -> result<mobject, diagnostic>;
   polyline: func(points: list<point>) -> result<mobject, diagnostic>;
   /// Manim CE's boolean operations, with Manim's points in Manim's order: Skia's PathOps
   /// (`union` is its `Simplify` of all the shapes), then skia-pathops' contour directions and
@@ -474,8 +476,54 @@ interface engine {
   /// first handles and second handles, one of each for each curve. A closed list of anchors
   /// gives a closed spline.
   smooth-handles: func(anchors: list<point>) -> result<tuple<list<point>, list<point>>, diagnostic>;
-  /// The part of a cubic between `t0` and `t1` (de Casteljau). `curve` is four control points.
-  cubic-partial: func(curve: list<point>, t0: f64, t1: f64) -> result<list<point>, diagnostic>;
+  /// The point at `t` of the Bézier curve of the control points `curve`, of any degree (Manim
+  /// `bezier`). No control point is an error.
+  curve-point: func(curve: list<point>, t: f64) -> result<point, diagnostic>;
+  /// The control points of the two halves of `curve` at `t`, the left one first (Manim
+  /// `split_bezier`).
+  curve-split: func(curve: list<point>, t: f64) -> result<list<point>, diagnostic>;
+  /// The part of `curve`, of any degree, between `t0` and `t1` (Manim `partial_bezier_points`,
+  /// by de Casteljau).
+  curve-partial: func(curve: list<point>, t0: f64, t1: f64) -> result<list<point>, diagnostic>;
+  /// The curves split into `n` curves, the earlier ones into more pieces (Manim `bezier_remap`).
+  /// The curves are of any degree.
+  curves-remap: func(curves: list<list<point>>, n: u32) -> result<list<list<point>>, diagnostic>;
+  /// The part from proportion `a` to `b` of control points, four for each curve, counted by
+  /// curve (Manim `pointwise_become_partial`). An empty part has no points.
+  path-part: func(points: list<point>, a: f64, b: f64) -> result<list<point>, diagnostic>;
+  /// The arc length of control points, four for each curve.
+  path-length: func(points: list<point>) -> result<f64, diagnostic>;
+  /// The control points of SVG path data, four for each curve, one list for each subpath, in
+  /// the coordinates of the SVG (y down). The commands are `M L H V C S Q T Z`, absolute and
+  /// relative; any other is an error.
+  svg-path: func(d: string) -> result<list<list<point>>, diagnostic>;
+  /// The point where the line through the points of `a` meets the line through the points of
+  /// `b` (Manim `line_intersection`). None for parallel lines (a cross product of their
+  /// directions below 1e-12).
+  line-intersection: func(a: tuple<point, point>, b: tuple<point, point>) -> option<point>;
+  /// The channels from 0 to 1 of a colour in one of Manim's hex forms: `#` or `0x` and 3, 4, 6
+  /// or 8 hex digits. `alpha` is the alpha of a form with no alpha digits. Any other string is
+  /// an error.
+  color-channels: func(c: string, alpha: f64) -> result<tuple<f64, f64, f64, f64>, diagnostic>;
+  /// "#RRGGBB" of channels from 0 to 1, or "#RRGGBBAA" with `with-alpha`. Each channel
+  /// truncates, as Manim's `to_hex` does.
+  color-hex: func(channels: tuple<f64, f64, f64, f64>, with-alpha: bool) -> result<color, diagnostic>;
+  /// Manim's `interpolate_color`, as "#RRGGBB": the hex form truncates, as Manim's does. The
+  /// colours are in the hex forms of `color-channels`.
+  color-mix: func(a: color, b: color, alpha: f64) -> result<color, diagnostic>;
+  /// `n` colours spread evenly over `colors`, the first and the last at the ends (Manim
+  /// `color_gradient`), as "#RRGGBB".
+  color-gradient: func(colors: list<color>, n: u32) -> result<list<color>, diagnostic>;
+  /// The WCAG 2.2 contrast ratio of two colours, from 1 to 21.
+  color-contrast: func(a: color, b: color) -> result<f64, diagnostic>;
+  /// Hue, saturation and value of red, green and blue, each from 0 to 1 (Python's
+  /// `colorsys.rgb_to_hsv`), and back (`colorsys.hsv_to_rgb`).
+  rgb-to-hsv: func(rgb: tuple<f64, f64, f64>) -> tuple<f64, f64, f64>;
+  hsv-to-rgb: func(hsv: tuple<f64, f64, f64>) -> tuple<f64, f64, f64>;
+  /// Hue, saturation and lightness in Manim's HSL order (Python's `colorsys.rgb_to_hls`), and
+  /// back (`colorsys.hls_to_rgb`).
+  rgb-to-hsl: func(rgb: tuple<f64, f64, f64>) -> tuple<f64, f64, f64>;
+  hsl-to-rgb: func(hsl: tuple<f64, f64, f64>) -> tuple<f64, f64, f64>;
   /// Control points with `n` more curves (Manim `insert_n_curves_to_point_list`). Four points
   /// for each curve.
   insert-curves: func(points: list<point>, n: u32) -> result<list<point>, diagnostic>;
@@ -490,9 +538,13 @@ interface engine {
   dot: func(p: point, radius: f64, color: color) -> result<mobject, diagnostic>;
   ellipse: func(width: f64, height: f64) -> result<mobject, diagnostic>;
   annular-sector: func(inner: f64, outer: f64, angle: f64, start-angle: f64) -> result<mobject, diagnostic>;
-  regular-polygon: func(n: u32) -> result<mobject, diagnostic>;
-  triangle: func() -> mobject;
-  star: func(n: u32, outer-radius: f64) -> result<mobject, diagnostic>;
+  /// Manim `RegularPolygon`: `start-angle` defaults to 90° for an odd `n` and 0° for an even one.
+  regular-polygon: func(n: u32, radius: f64, start-angle: option<f64>) -> result<mobject, diagnostic>;
+  /// Manim `Triangle`: a regular polygon of 3 vertices.
+  triangle: func(radius: f64, start-angle: option<f64>) -> result<mobject, diagnostic>;
+  /// Manim `Star`. With no `inner-radius`, `density` sets it, and must be above 0 and below
+  /// `n / 2`.
+  star: func(n: u32, outer-radius: f64, inner-radius: option<f64>, density: f64, start-angle: f64) -> result<mobject, diagnostic>;
   line: func(start: point, end: point, buff: f64, path-arc: f64) -> result<mobject, diagnostic>;
   cubic-bezier: func(start: point, handle1: point, handle2: point, end: point) -> result<mobject, diagnostic>;
   dashed: func(m: borrow<mobject>, num-dashes: u32, dashed-ratio: f64, dash-offset: f64, equal-lengths: bool) -> result<mobject, diagnostic>;
@@ -611,9 +663,12 @@ interface engine {
   /// Manim `TransformMatchingShapes`: members with points match by their shape.
   /// `key-map`: a source key and a target key whose parts fade-transform piece by piece.
   transform-matching-shapes: func(source: borrow<mobject>, target: borrow<mobject>, key-map: list<tuple<string, string>>, mismatches: mismatches) -> animation;
-  /// The value of built-in rate function `name` at `t` (Manim clamps `t` to 0..1; `there-and-back`
-  /// and `there-and-back-with-pause` are 0 outside it).
-  rate-at: func(name: rate-name, t: f64) -> f64;
+  /// The value of built-in rate function `name` at `t`. Outside 0..1, `there-and-back` and
+  /// `there-and-back-with-pause` are 0 (Manim's `zero`), and the others 0 below and 1 above
+  /// (Manim's `unit_interval`). `argument` is the inflection of `smooth`, `rush-into`,
+  /// `rush-from` and `there-and-back`, or the pause ratio of `there-and-back-with-pause`; none is
+  /// Manim's default. An argument of another rate is an error.
+  rate-at: func(name: rate-name, t: f64, argument: option<f64>) -> result<f64, diagnostic>;
   /// An animation that JS drives: callbacks `begin`, `step` (the linear progress, every
   /// frame) and `finish` (call-alpha; begin gets 0, finish 1). `m`, when given, is added to
   /// the stage at the start, and removed at the end by `set-remover`. `run-time` is the
@@ -767,8 +822,6 @@ interface engine {
   /// and its reading now. The reading of an `ambiguous` word is in words ("gigabytes"). The
   /// reading of an `unknown` word is the phonemes of the word alone.
   record unclear-word { word: string, kind: unclear-kind, reading: string }
-  /// One G2P pass of a text: its phonemes, and the words that went to eSpeak NG, in text order.
-  record g2p-result { phonemes: string, unknowns: list<string> }
   /// One entry of the project lexicon (`theme.narration.lexicon`): a written word and its
   /// reading.
   record lexicon-entry { word: string, reading: word-reading }
@@ -935,20 +988,6 @@ interface engine {
   /// of each sentence, and the number of words that the narrator spoke after its text
   /// normalization ("1,024" is four words; none in an estimate).
   record spoken-cue { samples: u32, words: option<list<u32>>, sentences: option<list<u32>>, sounds: option<list<u32>>, spoken: option<u32> }
-  /// The sound of one sentence in its audio: samples `start` to `end`, and the start of each of
-  /// its words, when the voice gave them.
-  record sentence-sound { start: u32, end: u32, words: option<list<u32>> }
-  /// The samples of the speech of a cue, and its clock.
-  record paced-speech { samples: list<f32>, clock: spoken-cue }
-  /// The predicted clock of a cue from the sound of each of its sentences (no audio): each
-  /// sentence keeps its margins around its sound, with `sentence-pause` seconds between two sounds
-  /// (crates/aula-script/src/pace.rs).
-  pace-cue: func(sentences: list<sentence-sound>, sentence-pause: f64, sample-rate: f64) -> spoken-cue;
-  /// The speech of a cue from the audio of each sentence as the voice gave it (of the text
-  /// `texts[k]`), and the start of each of its words in it: the engine finds the sound, keeps the
-  /// margins, fades them and puts `sentence-pause` seconds between two sounds. A sentence with no
-  /// sound is an error that names it.
-  pace-speech: func(audio: list<list<f32>>, texts: list<string>, words: option<list<list<u32>>>, sentence-pause: f64, sample-rate: f64) -> result<paced-speech, diagnostic>;
   /// The timeline of a video of `chapters` at `fps` video frames a second
   /// (crates/aula-stage/src/timeline.rs): each chapter starts at the sum of the samples before it,
   /// at the rate of the first drawn chapter, and has the video frames from the frame of its start
@@ -1018,39 +1057,25 @@ interface engine {
   /// (crates/aula-voice-g2p), with eSpeak NG for the words its dictionaries do not have. An error
   /// where misaki raises one (for example a number of more than 4,300 digits).
   phonemize: func(text: string, lexicon: list<lexicon-entry>) -> result<string, diagnostic>;
-  /// The phonemes of Brazilian Portuguese as Kokoro's `pt-br` voice reads it: the project
-  /// lexicon `lexicon`, then aula's Portuguese lexicon rules (crates/aula-engine/src/lexicon.rs),
-  /// then misaki 0.9.4 `EspeakG2P("pt-br")`, version left unset, on eSpeak NG. No English tagger.
-  phonemize-pt-br: func(text: string, lexicon: list<lexicon-entry>) -> string;
-  /// The phonemes of Spanish as Kokoro's `es-419` voice reads it: the project lexicon `lexicon`,
-  /// then aula's Spanish lexicon rules (crates/aula-engine/src/lexicon.rs), then misaki 0.9.4
-  /// `EspeakG2P("es-419")`, version left unset, on eSpeak NG. No English tagger.
-  phonemize-es: func(text: string, lexicon: list<lexicon-entry>) -> string;
   /// Sets the language of the narration (`"en-GB"`, `"pt-BR"` or `"es"`): the text rules that read
   /// a `say` (the lexicon of its language, the plain text of a text voice, the estimate's rate,
-  /// the sentence limit's word count) follow it. The host sets it before the rules of a project,
-  /// as `set-ink` and `set-notice-band` do. The phonemize functions above do not read it: each
-  /// is one language's own G2P.
+  /// the sentence limit's word count) and the speech of aula-voice (`tts`) follow it. The host
+  /// sets it before the rules of a project, as `set-ink` and `set-notice-band` do. `phonemize`
+  /// does not read it: it is the English G2P.
   set-narration-language: func(language: string);
-  /// The phonemes of many independent texts, in input order. Each string equals `phonemize` of
-  /// that text alone. The tagger batches its matrix products across the documents. The project
-  /// lexicon `lexicon` is applied as for `phonemize`.
-  phonemize-many: func(texts: list<string>, lexicon: list<lexicon-entry>) -> result<list<string>, diagnostic>;
-  /// One G2P pass: the phonemes of `text` and the words that went to eSpeak NG. The caller keeps
-  /// the value and passes it (no process-wide store). The project lexicon `lexicon` is applied
-  /// as for `phonemize`.
-  phonemize-with-unknowns: func(text: string, lexicon: list<lexicon-entry>) -> result<g2p-result, diagnostic>;
   /// The G2P's data, as the host downloads it (#600): `gb_gold.bin`, `gb_silver.bin`,
   /// `spacy_en.bin`, `tagger.bin` and `symbols.bin`, in that order. The engine builds misaki's
   /// G2P from them and keeps it for the process. Without this call, the G2P functions fail.
   load-g2p-data: func(
     gold: list<u8>, silver: list<u8>, spacy: list<u8>, tagger: list<u8>, symbols: list<u8>,
   ) -> result<_, diagnostic>;
-  /// The data of the Brazilian Portuguese tagger (spaCy's `pt_core_news_sm`): `spacy_pt.bin`
-  /// and `symbols.bin` of the G2P data, and `tagger_pt.bin` and `labels_pt.txt` of the asset
-  /// host. The host gives it when the engine first needs pt-BR tags. Without this call, the tags
-  /// of a pt-BR text are an error.
-  load-tagger-pt: func(spacy: list<u8>, tagger: list<u8>, labels: list<u8>, symbols: list<u8>) -> result<_, diagnostic>;
+  /// The data of the part-of-speech tagger of `language` (`"pt-BR"`, spaCy's `pt_core_news_sm`,
+  /// or `"es"`, spaCy's `es_core_news_sm`): `spacy_pt.bin` or `spacy_es.bin` and `symbols.bin` of
+  /// the G2P data, and the weights and the labels of the asset host (`tagger_pt.bin` and
+  /// `labels_pt.txt`, or `tagger_es.bin` and `labels_es.txt`). The host gives it when the engine
+  /// first needs the tags of the language. Without this call, the tags of a text of the language
+  /// are an error. Another language is an error.
+  load-tagger: func(language: string, spacy: list<u8>, tagger: list<u8>, labels: list<u8>, symbols: list<u8>) -> result<_, diagnostic>;
   /// The problems of a project lexicon, at `place` (the `AulaVideo` call): a key that is
   /// not one word, an empty `say`, and phonemes with a symbol that is not in Kokoro's token
   /// table, or a reading with no phonemes for `aula`.
@@ -1075,10 +1100,12 @@ interface engine {
   misaki: func(text: string) -> result<string, diagnostic>;
 }
 
-/// The narrator's inference engine (crates/aula-voice-tts): tokens -> audio, for the aula-voice model.
-/// One thread; the same bytes on every run and on every machine.
+/// The narrator aula-voice: its inference engine (crates/aula-voice-tts) and the speech of a cue,
+/// 24,000 samples a second. One thread; the same bytes on every run and on every machine. The
+/// language of a cue is the one of `set-narration-language`.
 interface tts {
   use types.{diagnostic};
+  use engine.{spoken-cue, lexicon-entry};
 
   /// The options of one call. The model always speaks at its normal speed: no option changes it.
   record speak-options {
@@ -1087,14 +1114,29 @@ interface tts {
     /// The frames of each token, in place of the predicted durations.
     durations: option<list<u32>>,
   }
-  /// The audio (24,000 samples a second) and the frames of each token.
+  /// The audio and the frames of each token.
   record tts-output { audio: list<f32>, durations: list<u32> }
   /// The encoder output [tokens, 192] and the duration logits of each token (for the parity tests).
   record encoding { encoder: list<f32>, logits: list<f32> }
+  /// The text of a cue: its words (`script-cue.words`, or `script-cue.plain` for a voice that
+  /// reads text), the first word of each sentence, and the seconds from the last sound of a
+  /// sentence to the first sound of the next.
+  record cue-text { words: list<string>, sentences: list<u32>, sentence-pause: f64 }
+  /// The samples of the speech of a cue, and its clock.
+  record cue-speech { samples: list<f32>, clock: spoken-cue }
+  /// Why a cue has no speech: no phonemes, or phonemes with no sound.
+  enum no-speech { no-phonemes, no-spoken }
+  /// The notes of `aula check`: the phonemes of the cue, of each word alone, and the words that
+  /// the dictionary does not have (only English names them).
+  record cue-phonemes { phonemes: string, alone: list<string>, unknowns: list<string> }
+  /// The clock of a cue with no sound, and its phonemes.
+  record cue-timing { clock: spoken-cue, phonemes: cue-phonemes }
+  /// One model call of `aula tokens`: its phonemes, and their token ids without the pads.
+  record token-batch { phonemes: string, ids: list<u32> }
 
   /// One model, loaded from its weight file.
   resource tts-model {
-    /// Reads a weight file (an `.avw` file of aula-voice). A bad file is an error.
+    /// Reads a weight file (`weight-file`). A bad file is an error.
     load: static func(weights: list<u8>) -> result<tts-model, diagnostic>;
     /// Samples per frame.
     hop: func() -> u32;
@@ -1102,18 +1144,36 @@ interface tts {
     set-parity: func(parity: bool);
     /// Bytes of the weights and the work space.
     memory-bytes: func() -> u64;
+    /// One model call of `tokens` (with the pads), for the tests that compare the engine with
+    /// ONNX Runtime.
     speak: func(tokens: list<u32>, options: speak-options) -> result<tts-output, diagnostic>;
-    /// The durations only (no audio).
+    /// The durations only (no audio), for the same tests.
     durations: func(tokens: list<u32>, options: speak-options) -> result<list<u32>, diagnostic>;
     encode: func(tokens: list<u32>, options: speak-options) -> result<encoding, diagnostic>;
+    /// The speech of a cue: each sentence phonemized (the project lexicon `lexicon`, then the
+    /// G2P of the language), cut into calls of at most 250 phonemes, spoken, its words timed from
+    /// the frames of their tokens, and paced (the sound of each sentence with its margins, and
+    /// the pause between two sentences). Each word starts at a sample.
+    speak-cue: func(cue: cue-text, lexicon: list<lexicon-entry>) -> result<result<cue-speech, no-speech>, diagnostic>;
+    /// The same with the duration predictor only: no sound. The sound of a sentence is from its
+    /// first sound token to its last one.
+    time-cue: func(cue: cue-text, lexicon: list<lexicon-entry>) -> result<result<cue-timing, no-speech>, diagnostic>;
   }
 
-  /// The time warp of two sounds of one text, 24,000 samples a second (#934): for each mark (a
-  /// sample of `reference`), its sample in `target`, on the DTW path of their log-mel features.
-  /// The path goes through each anchor (a reference sample and its target sample, in order), and
-  /// each piece between two anchors is aligned alone. A voice with no durations gets its word
-  /// times here, with aula-voice's speech of the same text as the reference.
-  warp: func(reference: list<f32>, target: list<f32>, marks: list<u32>, anchors: list<tuple<u32, u32>>) -> result<list<u32>, diagnostic>;
+  /// The speech of a voice with no durations: `sounds` is the sound of each sentence of `cue`
+  /// (its text from `sentence-texts`). Paced, with the start of each word warped from
+  /// `reference`, the speech of aula-voice of the same cue: on the DTW path of the log-mel features
+  /// of the two sounds, through the start of each sentence.
+  warped-speech: func(sounds: list<list<f32>>, cue: cue-text, reference: cue-speech) -> result<cue-speech, diagnostic>;
+  /// The text of each sentence of a cue, for a voice that reads text: its words that are not
+  /// empty, with one space.
+  sentence-texts: func(cue: cue-text) -> result<list<string>, diagnostic>;
+  /// `aula tokens`: the phonemes and the token ids of each model call of `text` (the project
+  /// lexicon `lexicon`, then the G2P of the language), with batches of at most 510 phonemes.
+  token-batches: func(text: string, lexicon: list<lexicon-entry>) -> result<list<token-batch>, diagnostic>;
+  /// The engine's weight file from the raw files of a release: `model.safetensors` and
+  /// `config.json`. The same bytes on every machine.
+  weight-file: func(model: list<u8>, config: list<u8>) -> result<list<u8>, diagnostic>;
 }
 
 /// The music bed (crates/aula-stage/src/music.rs): looped stems under the narration, with

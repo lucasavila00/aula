@@ -41,11 +41,11 @@ function capabilities(out: string[]) {
       speak: () => Promise.reject(new Error("check does not speak")),
       time: (words) =>
         Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null }),
-      tryTime: async (_capabilities, words) => ({
+      tryTime: async (words) => ({
         _tag: "Right" as const,
         right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
       }),
-      predict: async (_capabilities, words) => ({
+      predict: async (words) => ({
         _tag: "Right" as const,
         right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
       }),

@@ -103,79 +103,32 @@ function lerpPoint(a: Point, b: Point, t: number): Point {
 /** The Bézier curve of the control points, as a function of `t` (Manim `bezier`). */
 export function bezier(points: readonly Point[]): (t: number) => Point {
   const p = [...points];
-  return (t) => {
-    const b = [...p];
-    for (let i = b.length - 1; i > 0; i--) {
-      for (let j = 0; j < i; j++) b[j] = lerpPoint(b[j] ?? [0, 0], b[j + 1] ?? [0, 0], t);
-    }
-    return b[0] ?? fault("bezier: give one or more control points");
-  };
+  return (t) => engine.curvePoint(p, t);
 }
 
 /** The control points of the part of the curve from `a` to `b` (Manim `partial_bezier_points`). */
 export function partialBezierPoints(points: readonly Point[], a: number, b: number): Point[] {
-  const last = points.at(-1);
-  const first = points[0];
-  if (a === 1 && last != null) return points.map(() => last);
-  if (b === 0 && first != null) return points.map(() => first);
-  const arr = [...points];
-  const n = arr.length;
-  if (a !== 0) {
-    for (let i = 1; i < n; i++) {
-      for (let j = 0; j < n - i; j++) arr[j] = lerpPoint(arr[j] ?? [0, 0], arr[j + 1] ?? [0, 0], a);
-    }
-  }
-  if (b !== 1) {
-    const mu = (1 - b) / (1 - a);
-    for (let i = 1; i < n; i++) {
-      for (let j = n - 1; j >= i; j--) arr[j] = lerpPoint(arr[j] ?? [0, 0], arr[j - 1] ?? [0, 0], mu);
-    }
-  }
-  return arr;
+  return engine.curvePartial([...points], a, b);
 }
 
 /** The control points of the two halves at `t`, one after the other (Manim `split_bezier`). */
 export function splitBezier(points: readonly Point[], t: number): Point[] {
-  const n = points.length;
-  const right = [...points];
-  const left: Point[] = [points[0] ?? fault("splitBezier: give one or more control points")];
-  for (let i = 1; i < n; i++) {
-    for (let j = 0; j < n - i; j++) right[j] = lerpPoint(right[j] ?? [0, 0], right[j + 1] ?? [0, 0], t);
-    left.push(right[0] ?? [0, 0]);
-  }
-  return [...left, ...right];
+  return engine.curveSplit([...points], t);
 }
 
 /** The control points of `nDivisions` equal parts of the curve, one after the other (Manim
  * `subdivide_bezier`). */
 export function subdivideBezier(points: readonly Point[], nDivisions: number): Point[] {
-  if (nDivisions === 1) return [...points];
-  const out: Point[][] = [];
-  let rest = [...points];
-  for (let k = nDivisions; k > 1; k--) {
-    const halves = splitBezier(rest, 1 / k);
-    out.push(halves.slice(0, points.length));
-    rest = halves.slice(points.length);
-  }
-  out.push(rest);
-  return out.flat();
+  return engine.curvesRemap([[...points]], nDivisions).flat();
 }
 
 /** Splits the curves into `newNumberOfCurves` curves, the earlier curves first (Manim
  * `bezier_remap`). */
 export function bezierRemap(bezierTuples: readonly (readonly Point[])[], newNumberOfCurves: number): Point[][] {
-  const current = bezierTuples.length;
-  const factors = Array.from({ length: current }, () => 0);
-  for (let i = 0; i < newNumberOfCurves; i++) {
-    const at = Math.floor((i * current) / newNumberOfCurves);
-    factors[at] = (factors[at] ?? 0) + 1;
-  }
-  return bezierTuples.flatMap((curve, i) => {
-    const sf = factors[i] ?? 0;
-    if (sf === 0) return [];
-    const pieces = subdivideBezier(curve, sf);
-    return Array.from({ length: sf }, (_, k) => pieces.slice(k * curve.length, (k + 1) * curve.length));
-  });
+  return engine.curvesRemap(
+    bezierTuples.map((c) => [...c]),
+    newNumberOfCurves,
+  );
 }
 
 /** `start + (end - start) * alpha`, for numbers or points. */
@@ -445,15 +398,10 @@ export function findIntersection(
 /** The point where the lines through `line1` and `line2` (each two points) meet. Parallel lines
  * are an error. */
 export function lineIntersection(line1: readonly [Point, Point], line2: readonly [Point, Point]): Point {
-  const [[x1, y1], [x2, y2]] = line1;
-  const [[x3, y3], [x4, y4]] = line2;
-  const a: [number, number, number] = [y1 - y2, x2 - x1, x1 * y2 - x2 * y1];
-  const b: [number, number, number] = [y3 - y4, x4 - x3, x3 * y4 - x4 * y3];
-  const x = a[1] * b[2] - a[2] * b[1];
-  const y = a[2] * b[0] - a[0] * b[2];
-  const z = a[0] * b[1] - a[1] * b[0];
-  if (z === 0) return fault("lineIntersection: the lines are parallel, there is no unique intersection point");
-  return [x / z, y / z];
+  return (
+    engine.lineIntersection([...line1], [...line2]) ??
+    fault("lineIntersection: the lines are parallel, there is no unique intersection point")
+  );
 }
 /** How many times the closed polygon of `points` goes around the origin, counter-clockwise. */
 export function getWindingNumber(points: readonly Point[]): number {

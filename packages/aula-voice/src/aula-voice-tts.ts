@@ -1,19 +1,76 @@
-// The model of the aula-voice narrator: its weight file on aula's engine (`tts` of @beff/aula:
-// crates/aula-voice-tts in the engine's WebAssembly component). The browser's worker (aula-player's
-// narrator-worker.ts) and the CLI (`createAulaVoice` of node.ts) use it, so both give the same
-// audio, token lengths and word times. The test of the same word times
-// (`packages/dev-scripts/test/same-times.test.ts`) checks it.
+// The model of the aula-voice narrator: its weight file on aula's engine (`tts` of the engine:
+// crates/aula-voice-tts in the engine's WebAssembly component). The browser's worker and the CLI
+// load it here, so both give the same audio and word times. The engine speaks a cue in one call:
+// the G2P of the language, the batches, the model, the word times and the pace. The test of the
+// same word times (`packages/dev-scripts/test/same-times.test.ts`) checks it.
 
-import { loadEngine, tts } from "aula-engine";
+import type { NarrationLanguage } from "@beff/aula";
+import { type Either, loadEngine, setNarrationLanguage, tts } from "aula-engine";
 
-import type { AulaVoiceModel } from "./aula-voice.ts";
+import type { NoSpokenKind, Timing } from "./aula-voice.ts";
+import { cueText, type SentencePace, type Speech } from "./narrator.ts";
 
-/** The model of the weight file `weights` (the student's `.avw`). It loads the engine first. */
+/** A loaded aula-voice model. */
+export type AulaVoiceModel = ReturnType<typeof tts.TtsModel.load>;
+
+/** The samples a second of the speech of aula-voice. */
+const SAMPLE_RATE = 24_000;
+
+/** The model of the weight file `weights` (the `.avw` file of a language). It loads the engine
+ * first. */
 export async function aulaVoiceModel(weights: Uint8Array): Promise<AulaVoiceModel> {
   await loadEngine();
-  const model = tts.TtsModel.load(weights);
+  return tts.TtsModel.load(weights);
+}
+
+/** The speech of `words` (the words of a cue) in `language` at the pace `pace`, in one engine
+ * call. A cue with no phonemes or no spoken sound is a `Left`. */
+export function speakCue(
+  model: AulaVoiceModel,
+  language: NarrationLanguage,
+  words: readonly string[],
+  pace: SentencePace,
+): Either<NoSpokenKind, Speech> {
+  setNarrationLanguage(language);
+  const spoken = model.speakCue(cueText(words, pace), []);
+  if (spoken.tag === "err") return { _tag: "Left", left: spoken.val };
+  const { samples, clock } = spoken.val;
   return {
-    speak: (ids, voice) => model.speak(Uint32Array.from(ids), { voice }),
-    durations: (ids, voice) => model.durations(Uint32Array.from(ids), { voice }),
+    _tag: "Right",
+    right: {
+      samples,
+      sampleRate: SAMPLE_RATE,
+      words: [...(clock.words ?? [])],
+      sentences: [...(clock.sentences ?? [])],
+      sounds: [...(clock.sounds ?? [])],
+      ...(clock.spoken == null ? {} : { spoken: clock.spoken }),
+    },
+  };
+}
+
+/** The predicted clock of `words` in `language` at the pace `pace` (the duration predictor alone:
+ * no sound), with the G2P of the cue for the notes of `aula check`. A cue with no phonemes or no
+ * spoken sound is a `Left`. */
+export function timeCue(
+  model: AulaVoiceModel,
+  language: NarrationLanguage,
+  words: readonly string[],
+  pace: SentencePace,
+): Either<NoSpokenKind, Timing> {
+  setNarrationLanguage(language);
+  const timed = model.timeCue(cueText(words, pace), []);
+  if (timed.tag === "err") return { _tag: "Left", left: timed.val };
+  const { clock, phonemes } = timed.val;
+  return {
+    _tag: "Right",
+    right: {
+      samples: clock.samples,
+      sampleRate: SAMPLE_RATE,
+      words: [...(clock.words ?? [])],
+      sentences: [...(clock.sentences ?? [])],
+      sounds: [...(clock.sounds ?? [])],
+      ...(clock.spoken == null ? {} : { spoken: clock.spoken }),
+      cue: { phonemes: phonemes.phonemes, alone: phonemes.alone, unknowns: phonemes.unknowns },
+    },
   };
 }

@@ -14,7 +14,7 @@
 
 import { compileEngineModules, g2pData } from "aula-engine";
 import type { Voice } from "@beff/aula";
-import { aulaVoiceOf, assetUrl, TAGGER_PT_FILES, voiceHostOf, VOICES } from "aula-voice";
+import { aulaVoiceOf, assetUrl, TAGGER_FILES, TAGGER_LANGUAGES, voiceHostOf, VOICES } from "aula-voice";
 import type { RunOptions } from "aula-project";
 
 import { runApp, type Services } from "./app.ts";
@@ -170,16 +170,23 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     },
     share,
   });
-  /** The files of the pt-BR tagger, from its host: a worker asks for them when its engine
-   * first needs pt-BR tags. */
-  const taggerFile = phononFiles({
-    host: hosts.tagger,
-    store,
-    fetch: (url) => platform.fetch(url),
-    now: () => platform.performance.now(),
-    progress: () => {},
-    share,
-  });
+  /** The weights and the labels of the tagger of each language, by their shared name, from the
+   * host of the language: a worker asks for them when its engine first needs the tags of the
+   * language. */
+  const taggerFiles = Object.fromEntries(
+    TAGGER_LANGUAGES.flatMap((language) => {
+      const pinned = TAGGER_FILES[language];
+      const taggerFile = phononFiles({
+        host: hosts.tagger[language],
+        store,
+        fetch: (url) => platform.fetch(url),
+        now: () => platform.performance.now(),
+        progress: () => {},
+        share,
+      });
+      return [pinned.weights, pinned.labels].map((file) => [hostedFileName(file), () => taggerFile(file)]);
+    }),
+  );
   /** The files of each voice that is not aula-voice, by their shared name. */
   const voiceFiles = Object.fromEntries(
     Object.values(VOICES).flatMap((entry) =>
@@ -206,8 +213,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       [PHONON_WASM.one]: () => compileWasm(phononOneThread, (url) => platform.fetch(url)),
       [PHONON_WASM.threads]: () => compileWasm(phononThreads, (url) => platform.fetch(url)),
       ...voiceFiles,
-      [hostedFileName(TAGGER_PT_FILES.weights)]: () => taggerFile(TAGGER_PT_FILES.weights),
-      [hostedFileName(TAGGER_PT_FILES.labels)]: () => taggerFile(TAGGER_PT_FILES.labels),
+      ...taggerFiles,
     },
     // A worker that stopped with an error stops the app: the error goes to the page's handler.
     crashed: (message, stack) => {

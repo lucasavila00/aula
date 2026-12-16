@@ -894,7 +894,7 @@ class Clock {
 /** A page with a mouse and full screen, where a video is chosen and plays. */
 const playing = (touch: boolean): Clock =>
   new Clock(start("en"))
-    .send({ type: "browser", touch, fullscreen: true })
+    .send({ type: "browser", touch, fullscreen: true, columns: false })
     .send({ type: "chosen" })
     .send({ type: "playing", playing: true });
 
@@ -1025,7 +1025,7 @@ test("the shortcut keys do nothing before a video is chosen; F does nothing wher
   expect(none.effects).toEqual([]);
   expect(none.state.controls.timer).toBe(false);
   const noScreen = new Clock(start("en"))
-    .send({ type: "browser", touch: true, fullscreen: false })
+    .send({ type: "browser", touch: true, fullscreen: false, columns: false })
     .send({ type: "chosen" })
     .send({ type: "shortcut", key: "f", at: 0 });
   expect(noScreen.effects).toEqual([]);
@@ -1067,6 +1067,15 @@ test("the header of the playlist box opens its list with the focus on the curren
   const closed = reduce(open.state, { type: "playlist click" });
   expect(closed.state.playlist).toBe(false);
   expect(closed.effects).toEqual([{ kind: "focus", target: "playlist" }]);
+});
+
+/** The playlist box after the first "browser" event, in the wide layout (`columns`) or not. */
+const startedOpen = (columns: boolean): boolean =>
+  reduce(start("en"), { type: "browser", touch: false, fullscreen: true, columns }).state.playlist;
+
+test("the playlist box starts open in the wide layout, and closed in the others", () => {
+  expect(startedOpen(true)).toBe(true);
+  expect(startedOpen(false)).toBe(false);
 });
 
 test("a list of one video has no playlist box: an open box closes", () => {
