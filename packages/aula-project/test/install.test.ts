@@ -1,5 +1,5 @@
-// `aula install` in a temporary folder, with a fake package manager that writes the skills of
-// `@beff/aula-method` as an install does, and a file system that refuses links in `.claude/`.
+// `aula install`: the planner in a temporary folder, with a file system that throws from every
+// write function, and the runner in a dry run and a real run.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -8,181 +8,207 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
+import type { Diagnostic } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
-import { install, packageManager, type RunCommandCapability } from "../src/install.ts";
+import type { Effect, RunCommandCapability, Step } from "../src/effects.ts";
+import { install, packageManager, plan } from "../src/install.ts";
 
 const realFs = { ...fs, existsSync, statSync, readFileSync };
 
-/** A fake package manager: it keeps each call and, on an `add` or `install` of the aula
- * packages, writes the skills of `@beff/aula-method` at the version that it was given. */
-function fakeManager(exitCode: number) {
-  const calls: string[] = [];
-  const runCommand = async (command: string, args: readonly string[], cwd: string): Promise<number> => {
-    calls.push(`${command} ${args.join(" ")}`);
-    const method = args.find((arg) => arg.startsWith("@beff/aula-method@"));
-    if (exitCode === 0 && method != null) {
-      for (const skill of ["aula-video", "aula-video-research"]) {
-        const folder = path.join(cwd, "node_modules", "@beff", "aula-method", "skills", skill);
-        await fs.mkdir(folder, { recursive: true });
-        await fs.writeFile(path.join(folder, "SKILL.md"), `${skill} ${method}\n`);
-      }
-    }
-    return exitCode;
-  };
-  return { calls, runCommand };
+const refused = (): never => {
+  throw new Error("the planner writes nothing");
+};
+
+/** A file system that reads the real files and throws from every write function. */
+const readOnly = Capabilities.create<FsCapability>({
+  fs: {
+    ...realFs,
+    writeFile: refused,
+    rename: refused,
+    rm: refused,
+    mkdir: refused,
+    mkdtemp: refused,
+    symlink: refused,
+  },
+});
+
+/** The steps of a plan, in order. */
+async function steps(planned: AsyncIterable<Step>): Promise<Step[]> {
+  const all: Step[] = [];
+  for await (const step of planned) all.push(step);
+  return all;
 }
 
 const temp = () => fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-install-"));
 
-test("an empty folder gets the packages with npm, a tsconfig.json and a link to each skill", async () => {
-  await using folder = await temp();
-  const manager = fakeManager(0);
-  const capabilities = Capabilities.create<FsCapability | RunCommandCapability>({
-    fs: realFs,
-    runCommand: manager.runCommand,
-  });
-  const installed = await install(capabilities, folder.path, "0.40.0");
-  expect(installed.failed).toEqual([]);
-  expect(manager.calls).toEqual([
-    "npm install --save-exact @beff/aula@0.40.0 @beff/aula-cli@0.40.0 @beff/aula-method@0.40.0",
-    "npm install -D typescript @types/node",
-  ]);
-  expect(installed.done).toContain("wrote tsconfig.json");
-  expect(JSON.parse(await fs.readFile(path.join(folder.path, "tsconfig.json"), "utf8"))).toHaveProperty(
-    "compilerOptions.module",
-    "nodenext",
-  );
-  for (const at of [".claude/skills", ".agents/skills"]) {
-    for (const skill of ["aula-video", "aula-video-research"]) {
-      const link = path.join(folder.path, at, skill);
-      expect((await fs.lstat(link)).isSymbolicLink()).toBe(true);
-      expect(await fs.readlink(link)).toBe(`../../node_modules/@beff/aula-method/skills/${skill}`);
-      expect(await fs.readFile(path.join(link, "SKILL.md"), "utf8")).toBe(`${skill} @beff/aula-method@0.40.0\n`);
-    }
-  }
-  // A second run updates: the links stay links and show the new skill, and the tsconfig.json is kept.
-  const again = await install(capabilities, folder.path, "0.41.0");
-  expect(again.failed).toEqual([]);
-  expect(again.done).toContain("kept tsconfig.json");
-  const link = path.join(folder.path, ".claude/skills/aula-video");
-  expect((await fs.lstat(link)).isSymbolicLink()).toBe(true);
-  expect(await fs.readFile(path.join(link, "SKILL.md"), "utf8")).toBe("aula-video @beff/aula-method@0.41.0\n");
+const SKILLS = "node_modules/@beff/aula-method/skills";
+
+/** Writes the skills of `@beff/aula-method` in `folder`, as an install does. */
+async function writeSkills(folder: string): Promise<void> {
+  for (const skill of ["aula-video", "aula-video-research"])
+    await fs.mkdir(path.join(folder, SKILLS, skill), { recursive: true });
+}
+
+/** The two steps that add the packages with `manager` in `folder`. */
+const packages = (folder: string, manager: string, verb: string, exact: string): Step[] =>
+  [
+    [verb, exact, "@beff/aula@0.40.0", "@beff/aula-cli@0.40.0", "@beff/aula-method@0.40.0"],
+    [verb, "-D", "typescript", "@types/node"],
+  ].map((args) => ({
+    kind: "apply",
+    effects: [{ kind: "run", command: manager, args, cwd: folder }],
+    code: "install-failed",
+    hint: "fix it and run npx -y @beff/aula-cli@latest install again",
+  }));
+
+/** The step that links `skill` into `skillFolder`, with `effects`. */
+const linkStep = (skill: string, skillFolder: string, effects: readonly Effect[]): Step => ({
+  kind: "apply",
+  effects,
+  code: "install-failed",
+  hint: `read the skill at ${SKILLS}/${skill}/SKILL.md, or ask the person to allow writes to ${skillFolder} and run npx -y @beff/aula-cli@latest install again`,
 });
 
-test("a file or a folder at the path of a link is kept, and that link is an error", async () => {
+/** The code, the message and the hint of each error. */
+const failures = (failed: readonly Diagnostic[]) => failed.map(({ code, message, hint }) => ({ code, message, hint }));
+
+test("an empty folder: two runs, a tsconfig.json and a wait for the skills", async () => {
   await using folder = await temp();
-  const copy = path.join(folder.path, ".claude/skills/aula-video");
-  await fs.mkdir(copy, { recursive: true });
-  await fs.writeFile(path.join(copy, "SKILL.md"), "an old copy\n");
-  const file = path.join(folder.path, ".agents/skills/aula-video-research");
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.writeFile(file, "a file of the person\n");
-  const capabilities = Capabilities.create<FsCapability | RunCommandCapability>({
-    fs: realFs,
-    runCommand: fakeManager(0).runCommand,
+  const planned = await steps(plan(readOnly, folder.path, "0.40.0"));
+  expect(planned).toEqual([
+    ...packages(folder.path, "npm", "install", "--save-exact"),
+    {
+      kind: "apply",
+      effects: [
+        {
+          kind: "write",
+          file: path.join(folder.path, "tsconfig.json"),
+          text: expect.stringContaining('"module": "nodenext"'),
+        },
+      ],
+      code: "install-failed",
+      hint: `ask the person to allow writes to ${folder.path}`,
+    },
+    {
+      kind: "wait",
+      does: `link each skill of ${SKILLS} into .claude/skills and .agents/skills`,
+      failed: expect.objectContaining({
+        code: "install-failed",
+        message: expect.stringContaining(`cannot read the skills in ${SKILLS}: ENOENT`),
+        hint: "@beff/aula-method is not installed: fix the errors above and run npx -y @beff/aula-cli@latest install again",
+      }),
+    },
+  ]);
+});
+
+test("a folder with the skills and an old link: the link is removed and made again, the tsconfig.json is kept", async () => {
+  await using folder = await temp();
+  await writeSkills(folder.path);
+  await fs.writeFile(path.join(folder.path, "tsconfig.json"), "{}\n");
+  const old = path.join(folder.path, ".claude/skills/aula-video");
+  await fs.mkdir(path.dirname(old), { recursive: true });
+  await fs.symlink("../../somewhere", old);
+  const link = (skillFolder: string, skill: string) => ({
+    kind: "link" as const,
+    at: path.join(folder.path, skillFolder, skill),
+    target: path.join(folder.path, SKILLS, skill),
   });
-  const installed = await install(capabilities, folder.path, "0.40.0");
-  expect(installed.failed.map(({ code, message, hint }) => ({ code, message, hint }))).toEqual([
+  expect(await steps(plan(readOnly, folder.path, "0.40.0"))).toEqual([
+    ...packages(folder.path, "npm", "install", "--save-exact"),
+    linkStep("aula-video", ".claude/skills", [{ kind: "remove", path: old }, link(".claude/skills", "aula-video")]),
+    linkStep("aula-video", ".agents/skills", [link(".agents/skills", "aula-video")]),
+    linkStep("aula-video-research", ".claude/skills", [link(".claude/skills", "aula-video-research")]),
+    linkStep("aula-video-research", ".agents/skills", [link(".agents/skills", "aula-video-research")]),
+  ]);
+});
+
+test("a file or a folder at the path of a link is refused", async () => {
+  await using folder = await temp();
+  await writeSkills(folder.path);
+  await fs.mkdir(path.join(folder.path, ".claude/skills/aula-video"), { recursive: true });
+  await fs.mkdir(path.join(folder.path, ".agents/skills"), { recursive: true });
+  await fs.writeFile(path.join(folder.path, ".agents/skills/aula-video-research"), "a file of the person\n");
+  const planned = await steps(plan(readOnly, folder.path, "0.40.0"));
+  expect(
+    planned.flatMap((step) =>
+      step.kind === "refuse" ? [{ code: step.failed.code, message: step.failed.message, hint: step.failed.hint }] : [],
+    ),
+  ).toEqual([
     {
       code: "install-failed",
-      message:
-        "cannot link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: .claude/skills/aula-video is a folder, not a link",
+      message: `cannot link .claude/skills/aula-video to ${SKILLS}/aula-video: .claude/skills/aula-video is a folder, not a link`,
       hint: "remove or rename .claude/skills/aula-video, then run npx -y @beff/aula-cli@latest install again",
     },
     {
       code: "install-failed",
-      message:
-        "cannot link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: .agents/skills/aula-video-research is a file, not a link",
+      message: `cannot link .agents/skills/aula-video-research to ${SKILLS}/aula-video-research: .agents/skills/aula-video-research is a file, not a link`,
       hint: "remove or rename .agents/skills/aula-video-research, then run npx -y @beff/aula-cli@latest install again",
     },
   ]);
-  expect(await fs.readFile(path.join(copy, "SKILL.md"), "utf8")).toBe("an old copy\n");
-  expect(await fs.readFile(file, "utf8")).toBe("a file of the person\n");
-  expect(installed.done).toContain(
-    "linked .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video",
-  );
+  expect(planned.filter((step) => step.kind === "apply")).toHaveLength(5);
 });
 
 test("the lockfile in the folder or a parent folder names the package manager", async () => {
   await using folder = await temp();
-  const files = Capabilities.create<FsCapability>({ fs: realFs });
   const child = path.join(folder.path, "videos");
   await fs.mkdir(child);
-  expect(packageManager(files, child)).toBe("npm");
-  for (const [lockfile, manager] of [
-    ["bun.lockb", "bun"],
-    ["yarn.lock", "yarn"],
-    ["pnpm-lock.yaml", "pnpm"],
+  expect(packageManager(readOnly, child)).toBe("npm");
+  for (const [lockfile, manager, verb, exact] of [
+    ["package-lock.json", "npm", "install", "--save-exact"],
+    ["bun.lockb", "bun", "add", "--exact"],
+    ["bun.lock", "bun", "add", "--exact"],
+    ["yarn.lock", "yarn", "add", "--exact"],
+    ["pnpm-lock.yaml", "pnpm", "add", "--save-exact"],
   ] as const) {
     await fs.writeFile(path.join(folder.path, lockfile), "");
-    expect(packageManager(files, child)).toBe(manager);
+    expect(packageManager(readOnly, child)).toBe(manager);
+    const planned = await steps(plan(readOnly, child, "0.40.0"));
+    expect(planned.slice(0, 2)).toEqual(packages(child, manager, verb, exact));
   }
-  const manager = fakeManager(0);
-  const capabilities = Capabilities.create<FsCapability | RunCommandCapability>({
-    fs: realFs,
-    runCommand: manager.runCommand,
-  });
-  await install(capabilities, child, "0.40.0");
-  expect(manager.calls).toEqual([
-    "pnpm add --save-exact @beff/aula@0.40.0 @beff/aula-cli@0.40.0 @beff/aula-method@0.40.0",
-    "pnpm add -D typescript @types/node",
-  ]);
 });
 
-test("a folder that refuses links in .claude is an error for each of its links, and the other steps are done", async () => {
+test("a folder at the path of a link gives the same errors in a dry run and a real run, and a dry run changes nothing", async () => {
   await using folder = await temp();
-  const refused = path.join(folder.path, ".claude");
+  await writeSkills(folder.path);
+  await fs.mkdir(path.join(folder.path, ".claude/skills/aula-video"), { recursive: true });
+  const calls: string[] = [];
   const capabilities = Capabilities.create<FsCapability | RunCommandCapability>({
     fs: {
       ...realFs,
+      mkdir: async (at, options) => {
+        calls.push(`mkdir ${String(at)}`);
+        await fs.mkdir(at, options);
+        return undefined;
+      },
+      writeFile: async (file, text) => {
+        calls.push("writeFile");
+        return fs.writeFile(file, text);
+      },
+      rm: async (at, options) => {
+        calls.push(`rm ${String(at)}`);
+        return fs.rm(at, options);
+      },
       symlink: async (target, at, type) => {
-        if (String(at).startsWith(refused)) throw new Error(`EACCES: permission denied, symlink '${String(at)}'`);
+        calls.push(`symlink ${String(at)}`);
         return fs.symlink(target, at, type);
       },
     },
-    runCommand: fakeManager(0).runCommand,
+    runCommand: async (command, args) => {
+      calls.push(`${command} ${args.join(" ")}`);
+      return 0;
+    },
   });
-  const installed = await install(capabilities, folder.path, "0.40.0");
-  expect(installed.done).toEqual([
-    "npm install --save-exact @beff/aula@0.40.0 @beff/aula-cli@0.40.0 @beff/aula-method@0.40.0",
-    "npm install -D typescript @types/node",
-    "wrote tsconfig.json",
-    "linked .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video",
-    "linked .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research",
-  ]);
-  expect(installed.failed.map(({ code, message, hint }) => ({ code, message, hint }))).toEqual([
+  const dry = await install(capabilities, folder.path, "0.40.0", true);
+  expect(calls).toEqual([]);
+  expect(dry.lines).toContain(`would run npm install -D typescript @types/node`);
+  const real = await install(capabilities, folder.path, "0.40.0", false);
+  expect(calls).toContain(`symlink ${path.join(folder.path, ".agents/skills/aula-video")}`);
+  expect(failures(real.failed)).toEqual(failures(dry.failed));
+  expect(failures(dry.failed)).toEqual([
     {
       code: "install-failed",
-      message: `cannot link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: EACCES: permission denied, symlink '${refused}/skills/aula-video'`,
-      hint: "read the skill at node_modules/@beff/aula-method/skills/aula-video/SKILL.md, or ask the person to allow writes to .claude/skills and run npx -y @beff/aula-cli@latest install again",
-    },
-    {
-      code: "install-failed",
-      message: `cannot link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: EACCES: permission denied, symlink '${refused}/skills/aula-video-research'`,
-      hint: "read the skill at node_modules/@beff/aula-method/skills/aula-video-research/SKILL.md, or ask the person to allow writes to .claude/skills and run npx -y @beff/aula-cli@latest install again",
+      message: `cannot link .claude/skills/aula-video to ${SKILLS}/aula-video: .claude/skills/aula-video is a folder, not a link`,
+      hint: "remove or rename .claude/skills/aula-video, then run npx -y @beff/aula-cli@latest install again",
     },
   ]);
-});
-
-test("a package manager that fails or cannot start is an error, and the skills that are not there are an error", async () => {
-  await using folder = await temp();
-  const failing = Capabilities.create<FsCapability | RunCommandCapability>({
-    fs: realFs,
-    runCommand: fakeManager(1).runCommand,
-  });
-  const installed = await install(failing, folder.path, "0.40.0");
-  expect(installed.done).toEqual(["wrote tsconfig.json"]);
-  expect(installed.failed.map(({ message }) => message)).toEqual([
-    "npm install --save-exact @beff/aula@0.40.0 @beff/aula-cli@0.40.0 @beff/aula-method@0.40.0 stopped with exit code 1",
-    "npm install -D typescript @types/node stopped with exit code 1",
-    expect.stringContaining("cannot read the skills in node_modules/@beff/aula-method/skills: ENOENT"),
-  ]);
-  const missing = Capabilities.create<FsCapability | RunCommandCapability>({
-    fs: realFs,
-    runCommand: () => Promise.reject(new Error("npm is not on the PATH")),
-  });
-  const [first] = (await install(missing, folder.path, "0.40.0")).failed;
-  expect(first?.message).toBe(
-    "cannot run npm install --save-exact @beff/aula@0.40.0 @beff/aula-cli@0.40.0 @beff/aula-method@0.40.0: npm is not on the PATH",
-  );
 });

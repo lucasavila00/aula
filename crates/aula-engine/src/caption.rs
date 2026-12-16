@@ -12,11 +12,13 @@
 //! player paints them with Canvas 2D after the frame, and the export with vello_cpu. The size
 //! scales the box and its lines; it does not break them again.
 //!
-//! The look: the house font; the size small 15, medium 18 or large 24 pixels; the line height
-//! 1.35; the lines centred; the box black at the opacity 0xc7 / 255, with the padding 4 by 12 and
-//! the radius 6, its bottom edge 8 % of the height (16 pixels at least) above the bottom of the
-//! frame, inside the caption band (`CAPTION_BAND`). White text or yellow text; with a mark, the
-//! other words are dimmer.
+//! The look: the house font at the normal weight (400), whatever the weight of the body text;
+//! the size small 15, medium 18 or large 24 pixels of a picture 860 pixels high (a desktop
+//! player), so the medium text is about 2 % of the height; the line height 1.35; the lines
+//! centred; the box black at the opacity 0xc7 / 255, with the padding 4 by 12 and the radius 6
+//! in the same pixels, its bottom edge 8 % of the height above the bottom of the frame, inside
+//! the caption band (`CAPTION_BAND`). White text or yellow text; with a mark, the other words
+//! are dimmer.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -24,6 +26,7 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use aula_mobject::color::{BLACK, Color};
+use aula_mobject::fonts::NORMAL;
 use aula_mobject::shapes::rounded_rectangle;
 use aula_mobject::text::{
     EM_PER_SIZE, FaceStyle, FontError, HOUSE, TextStyle, shape_text, text_styled, text_width,
@@ -53,9 +56,9 @@ pub(crate) struct Block {
     pub(crate) words: Vec<(String, Option<Time>)>,
 }
 
-/// The house font.
+/// The house font at the normal weight.
 fn house() -> FaceStyle {
-    FaceStyle { font: Some(HOUSE.to_string()), ..Default::default() }
+    FaceStyle { font: Some(HOUSE.to_string()), weight: Some(NORMAL), ..Default::default() }
 }
 
 /// The width in ems of the house font of the words `from..to` of a cue on one line, each line
@@ -585,13 +588,16 @@ pub(crate) struct Commands {
 }
 
 const LINE_HEIGHT: f64 = 1.35;
-/// The padding of the box, across and up, in pixels.
+/// The height of the picture of a desktop player, in its pixels: the sizes, the padding and the
+/// radius are in these pixels.
+const PLAYER_HEIGHT: f64 = 860.0;
+/// The padding of the box, across and up, in pixels of the player.
 const PADDING: (f64, f64) = (12.0, 4.0);
-/// The radius of the corners of the box, in pixels.
+/// The radius of the corners of the box, in pixels of the player.
 const RADIUS: f64 = 6.0;
 const BOX_OPACITY: f64 = 0xc7 as f64 / 255.0;
-/// The pixels of the scene in one unit of the frame, as the recorder puts a point.
-const PIXELS: f64 = SCALE;
+/// The pixels of the player in one unit of the frame.
+const PIXELS: f64 = SCALE * PLAYER_HEIGHT / PIXEL_HEIGHT as f64;
 
 /// The text and the dim words of `colors`.
 fn inks(colors: Colors) -> (Color, Color) {
@@ -632,7 +638,7 @@ pub(crate) fn picture(
         lines.len() as f64 * line_height + 2.0 * PADDING.1 / PIXELS,
     );
     let height = f64::from(PIXEL_HEIGHT);
-    let bottom = ((0.08 * height).max(16.0) - height / 2.0) / PIXELS;
+    let bottom = (0.08 - 0.5) * height / SCALE;
     let backdrop = rounded_rectangle(w, h, RADIUS / PIXELS)
         .set_fill(BLACK, BOX_OPACITY)
         .set_stroke_parts(None, Some(0.0), Some(0.0))
@@ -735,6 +741,11 @@ mod tests {
         (a - b).abs() < 0.05
     }
 
+    /// `px` pixels of the desktop player in pixels of the scene.
+    fn player(px: f64) -> f64 {
+        px * 480.0 / 860.0
+    }
+
     #[test]
     fn one_rounded_box_centred_above_the_bottom_with_the_lines_in_it() {
         let c = picture(
@@ -752,7 +763,7 @@ mod tests {
         // Centred, its bottom 8 % of 480 above the bottom, two line boxes and the padding high.
         assert!(near(left + right, 854.0), "{left} {right}");
         assert!(near(bottom, 480.0 - 38.4), "{bottom}");
-        assert!(near(bottom - top, 2.0 * 1.35 * 18.0 + 8.0), "{top} {bottom}");
+        assert!(near(bottom - top, player(2.0 * 1.35 * 18.0 + 8.0)), "{top} {bottom}");
         for glyph in &f[1..] {
             let [l, t, r, b] = bounds(&c, glyph);
             assert!(l > left && r < right && t > top && b < bottom);
@@ -760,7 +771,7 @@ mod tests {
         }
         // The two lines on two baselines, a line height apart: "A" and "w" sit on them.
         let (a, w) = (bounds(&c, &f[1]), bounds(&c, &f[8]));
-        assert!(near(w[3] - a[3], 1.35 * 18.0), "{a:?} {w:?}");
+        assert!(near(w[3] - a[3], player(1.35 * 18.0)), "{a:?} {w:?}");
     }
 
     #[test]
@@ -770,8 +781,8 @@ mod tests {
             let [_, top, _, bottom] = bounds(&c, &fills(&c)[0]);
             bottom - top
         };
-        assert!(near(height(Size::Small), 1.35 * 15.0 + 8.0));
-        assert!(near(height(Size::Large), 1.35 * 24.0 + 8.0));
+        assert!(near(height(Size::Small), player(1.35 * 15.0 + 8.0)));
+        assert!(near(height(Size::Large), player(1.35 * 24.0 + 8.0)));
         let c = picture(&lines(&["One two three."]), Size::Medium, Colors::YellowOnDark, Some(1))
             .unwrap();
         let colors: Vec<[f64; 3]> =
@@ -789,6 +800,18 @@ mod tests {
             picture(&[], Size::Medium, Colors::WhiteOnDark, None).unwrap(),
             Commands::default()
         );
+    }
+
+    #[test]
+    fn the_normal_weight_whatever_the_weight_of_the_body() {
+        use aula_mobject::fonts::{Defaults, RoleFont, set_fonts};
+        let draw = || picture(&lines(&["One line."]), Size::Medium, Colors::WhiteOnDark, None);
+        let normal = draw().unwrap();
+        let body = RoleFont { family: HOUSE.to_string(), weight: 700 };
+        set_fonts(vec![], Defaults { body, ..Defaults::default() });
+        let heavy = draw();
+        set_fonts(vec![], Defaults::default());
+        assert_eq!(heavy.unwrap(), normal);
     }
 
     /// The narration of the cues (text, word starts, end) at 10 samples a second.
@@ -1082,7 +1105,7 @@ mod tests {
         let c = picture(&two, Size::Large, Colors::WhiteOnDark, None).unwrap();
         let f = fills(&c);
         let [left, top, right, bottom] = bounds(&c, &f[0]);
-        let band = 480.0 - aula_mobject::CAPTION_BAND * PIXELS;
+        let band = 480.0 - aula_mobject::CAPTION_BAND * SCALE;
         assert!(top >= band && bottom <= 480.0, "{top} {bottom}");
         assert!(left >= 0.0 && right <= 854.0);
         let baselines: std::collections::BTreeSet<i64> =
