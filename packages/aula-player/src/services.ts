@@ -107,6 +107,7 @@ const RENDER = browserTask("render", "take");
 const STILLS = browserTask("render", "stills");
 const SLIDE = browserTask("render", "slide");
 const SLIDE_PORT = browserTask("render", "slidePort");
+const SCENE_PORT = browserTask("render", "scenePort");
 
 /** The name of each worker of the pool (in the browser's tools). */
 const POOL_WORKER = "aula-pool";
@@ -257,7 +258,18 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       );
       return channel.port2;
     },
-    renderer: () => renderClient((message) => pool.run(RENDER, message, { affinity: "render" })),
+    // The player's scene bytes go on a port of their own (render/protocol.ts `RenderScene`):
+    // its task, the first of the render worker, gives the worker its end.
+    renderer: () => {
+      const scenes = new MessageChannel();
+      void pool.run(SCENE_PORT, { port: scenes.port2 }, { affinity: "render" });
+      return renderClient(
+        (message) => pool.run(RENDER, message, { affinity: "render" }),
+        (scene) => {
+          scenes.port1.postMessage(scene, [scene.scene.buffer]);
+        },
+      );
+    },
     // The stills of an article (#1265): on the worker of the render task, with its sampler.
     paintStills: (scene, frames) => pool.run(STILLS, { scene, frames }, { affinity: "render" }),
     // A slide frame, live (#1262): on the same worker, with the same sampler module. The
