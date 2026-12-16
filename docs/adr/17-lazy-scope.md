@@ -1,4 +1,4 @@
-# ADR 16: Large resources load through one lazy scope
+# ADR 17: Large resources load through one lazy scope
 
 ## Context
 

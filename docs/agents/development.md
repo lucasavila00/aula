@@ -102,7 +102,7 @@ Gotchas:
 - A segment of a layer changes its path or its transform, not both (`fixtures/one-frame-streak`).
 - `RECORDING_BYTES` (1 GiB, `crates/aula-scene/src/record.rs`) stops a chapter that keeps too much `raw` data.
 - The engine loads on first use (`packages/aula-engine/src/load.ts`). An import of a core package does no async work and has no top-level await: a module worker would lose its first message. The boundary test checks it. Internal callers await `loadEngine` first.
-- A large resource loads through `Lazy.scope()` of `packages/aula-engine/src/lazy.ts`: one scope for each entry, one lazy for each resource ([ADR 16](../adr/16-lazy-scope.md)). Do not write a cache or an `init` function by hand.
+- A large resource loads through `Lazy.scope()` of `packages/aula-engine/src/lazy.ts`: one scope for each entry, one lazy for each resource ([ADR 17](../adr/17-lazy-scope.md)). Do not write a cache or an `init` function by hand.
 - `test/export.test.ts` needs `ffmpeg` and `ffprobe`. It skips without them, but fails in CI.
 
 ## The worker pool
