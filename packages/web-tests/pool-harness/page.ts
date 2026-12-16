@@ -2,7 +2,8 @@
 // (aula-player's pool-browser.ts) in a page, as `window.poolHarness`. The test calls it with
 // `page.evaluate`.
 
-import { compileEngineModules, g2pData } from "aula-engine";
+import { compileEngineModules, G2P_FILES, readG2pFile } from "aula-engine";
+import { g2pFileName } from "../../aula-player/src/pool/voice-files.ts";
 import { browserPool } from "../../aula-player/src/pool/pool-browser.ts";
 import { compileWasm, PHONON_WASM } from "../../aula-player/src/pool/phonon-wasm.ts";
 import type { TaskRef } from "aula-project";
@@ -54,7 +55,7 @@ function pool(url: string, size: number, weights: string | null | undefined, fil
     size,
     shared: {
       engine: compileEngineModules,
-      g2p: () => g2pData(false),
+      ...Object.fromEntries(G2P_FILES.map((name) => [g2pFileName(name), () => readG2pFile(name, false)])),
       weights: async () => {
         if (weights == null) throw new Error("no weight file in this test");
         const response = await fetch(weights);

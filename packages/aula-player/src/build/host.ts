@@ -16,15 +16,7 @@
 // still. The render task paints them (render-task.ts). So the page has one engine.
 
 import { Capabilities } from "@beff/diy";
-import {
-  type Either,
-  initG2p,
-  loadEngine,
-  loadTex,
-  type MediaSource,
-  type Diagnostic,
-  estimateNarration,
-} from "aula-engine";
+import { type Either, loadEngine, loadTex, type MediaSource, type Diagnostic, estimateNarration } from "aula-engine";
 import {
   type ImportMap,
   type WorkspaceBundle,
@@ -151,8 +143,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     // before returning a Left guarantees `renderDiagnostic` in `shown` always has the engine ready.
     const [prebuilt] = await Promise.all([
       files.bundle(),
-      loadEngine().then(async () => {
-        await initG2p();
+      loadEngine().then(() => {
         env.post({ kind: "stage", stage: "engine" }, []);
       }),
     ]);
