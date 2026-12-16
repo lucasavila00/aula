@@ -31,8 +31,6 @@ import {
   ink,
   add,
   faceStyle,
-  gradientColors,
-  lerp,
   mul,
   norm,
   raw,
@@ -60,7 +58,7 @@ import {
   type TipShape,
 } from "./geometry.ts";
 import { type ParsableManimColor, invertColor, interpolateColor } from "./colors.ts";
-import { insertCurves } from "./curves.ts";
+import { interpolate } from "./utils.ts";
 import { engine } from "aula-engine";
 import { VDict, type VDictMobject } from "./mobjects.ts";
 
@@ -257,7 +255,7 @@ export class NumberLineMobject extends LineMobject {
   /** The point of `number` on the line (Manim `number_to_point`). */
   numberToPoint(number: number): Point {
     const [min, max] = this.#s.xRange;
-    return lerp(this.getStart(), this.getEnd(), (this.#s.scaling.inverseFunction(number) - min) / (max - min));
+    return interpolate(this.getStart(), this.getEnd(), (this.#s.scaling.inverseFunction(number) - min) / (max - min));
   }
   n2p(number: number): Point {
     return this.numberToPoint(number);
@@ -1004,7 +1002,7 @@ export abstract class CoordinateSystem extends Mobject {
         ? [graph.tMin, graph.tMax]
         : [Math.max(graph.tMin, boundedGraph.tMin), Math.min(graph.tMax, boundedGraph.tMax)]);
     const xs = arange(range[0], range[1], dx);
-    const colors = gradientColors(typeof color === "string" ? [color] : color, xs.length);
+    const colors = engine.colorGradient(typeof color === "string" ? [color] : [...color], xs.length);
     const offset = { left: 0, right: dx, center: dx / 2 }[inputSampleType];
     const rects = xs.map((x, i) => {
       const graphPoint = this.inputToGraphPoint(x + offset, graph);
@@ -1230,7 +1228,7 @@ function isLabelDict(
 
 /** The point between `pa` and `pb` where a linear function with values `va` and `vb` is 0. */
 function zeroCrossing(pa: Point, va: number, pb: Point, vb: number): Point {
-  return lerp(pa, pb, va / (va - vb));
+  return interpolate(pa, pb, va / (va - vb));
 }
 
 /** The segments where `f` is 0 on a `side` × `side` grid (marching squares). */
@@ -1518,7 +1516,8 @@ function prepareForNonlinear<T extends Mobject>(mob: T, numInsertedCurves: numbe
   for (const part of mob.getFamily()) {
     const points = part.getPoints();
     const curves = points.length / 4;
-    if (curves > 0 && numInsertedCurves > curves) part.setPoints(insertCurves(points, numInsertedCurves - curves));
+    if (curves > 0 && numInsertedCurves > curves)
+      part.setPoints(engine.insertCurves([...points], numInsertedCurves - curves));
   }
   return mob;
 }
@@ -2028,7 +2027,7 @@ function createBar(chart: BarChartMobject, barNumber: number, value: number): Mo
 
 /** Colours the bars with a gradient of `barColors` (Manim's private `_update_colors`). */
 function updateBarColors(chart: BarChartMobject): void {
-  const colors = gradientColors(chart.barColors, chart.bars.length);
+  const colors = engine.colorGradient([...chart.barColors], chart.bars.length);
   chart.bars.submobjects.forEach((bar, i) => bar.setColor(colors[i] ?? WHITE));
 }
 
@@ -2135,7 +2134,7 @@ export class SampleSpaceMobject extends Mobject {
     vect: Point,
   ): Mobject {
     const list = this.completePList(pList);
-    const palette = gradientColors(colors, list.length);
+    const palette = engine.colorGradient([...colors], list.length);
     let last = this.getEdgeCenter(mul(vect, -1));
     const parts = list.map((factor, i) => {
       const part = SampleSpace().setFill(palette[i] ?? WHITE, { opacity: 1 });

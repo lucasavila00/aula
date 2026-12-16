@@ -63,7 +63,7 @@ fn stills_match_manim_within_the_limit() {
         ),
         (
             "regular-polygon",
-            regular_polygon(6),
+            regular_polygon(6, 1.0, None),
             LIMIT,
             include_bytes!("../fixtures/manim/regular-polygon.png"),
         ),

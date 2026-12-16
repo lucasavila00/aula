@@ -21,7 +21,6 @@ import {
 } from "./engine.ts";
 import type { Point } from "aula-engine";
 import { AnimationGroup, FadeIn, Succession, UpdateFromAlphaFunc } from "./animations.ts";
-import { svgPathPoints } from "./curves.ts";
 import { engine } from "aula-engine";
 import { Circle, Square, Triangle } from "./geometry.ts";
 
@@ -36,7 +35,10 @@ const PATHS: readonly string[] = [
 
 /** A filled letter from SVG path data, upright (Manim `VMobjectFromSVGPath(...).flip(RIGHT)`). */
 function letter(d: string): Mobject {
-  const points = svgPathPoints(d).map(([x, y]): Point => [x, -y]);
+  const points = engine
+    .svgPath(d)
+    .flat()
+    .map(([x, y]): Point => [x, -y]);
   return polyline(ORIGIN, ORIGIN).setPoints(points).setStroke({ width: 0 }).center();
 }
 

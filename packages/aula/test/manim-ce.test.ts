@@ -10,6 +10,8 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { expect, test } from "vitest";
 
+import * as m from "../src/manim.ts";
+
 interface Entry {
   name: string;
   ce: string;
@@ -257,4 +259,12 @@ test("every name of m, of a mobject and of the scene is a Manim CE name or in th
 test("every key of the aula-only table names a name that is not in Manim CE", () => {
   const names = new Set(notManim().flat());
   expect([...aulaOnly()].filter((k) => !names.has(k))).toEqual([]);
+});
+
+test("the colour and rate maths give Manim CE's values", () => {
+  // Manim CE: interpolate_color(BLACK, WHITE, 0.5).to_hex() is "#7F7F7F" (`int` truncates 127.5).
+  expect(m.interpolateColor(m.BLACK, m.WHITE, 0.5)).toBe("#7F7F7F");
+  // Manim CE: rush_into is in `unit_interval`, so rush_into(1.5) is 1.
+  expect(m.rushInto(1.5)).toBe(1);
+  expect(m.rushInto(1.5, 4)).toBe(1);
 });

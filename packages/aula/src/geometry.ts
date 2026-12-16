@@ -26,7 +26,6 @@ import {
   PURE_YELLOW,
   add,
   circleFrames,
-  lerp,
   mul,
   norm,
   flatPoints,
@@ -41,6 +40,7 @@ import {
   type StyleOptions,
 } from "./engine.ts";
 import { Matrix, type MatrixMobject } from "./tables.ts";
+import { angleOfVector, cross2d, interpolate, normalize, regularVertices, rotateVector } from "./utils.ts";
 
 // --- point helpers ---------------------------------------------------------------------
 
@@ -52,26 +52,9 @@ type Cubic = readonly [Point, Point, Point, Point];
 function dot(a: Point, b: Point): number {
   return a[0] * b[0] + a[1] * b[1];
 }
-function cross(a: Point, b: Point): number {
-  return a[0] * b[1] - a[1] * b[0];
-}
-function angleOf(v: Point): number {
-  return Math.atan2(v[1], v[0]);
-}
-function unit(v: Point): Point {
-  const n = norm(v);
-  return n === 0 ? [0, 0] : mul(v, 1 / n);
-}
-function rotated(v: Point, angle: number): Point {
-  const [c, s] = [Math.cos(angle), Math.sin(angle)];
-  return [v[0] * c - v[1] * s, v[0] * s + v[1] * c];
-}
-function same(a: Point, b: Point, tolerance: number): boolean {
-  return norm(sub(a, b)) <= tolerance;
-}
 /** A straight curve from `a` to `b`, with its handles at the thirds (Manim's corners). */
 function straight(a: Point, b: Point): Point[] {
-  return [a, lerp(a, b, 1 / 3), lerp(a, b, 2 / 3), b];
+  return [a, interpolate(a, b, 1 / 3), interpolate(a, b, 2 / 3), b];
 }
 /** The control points of straight pieces through `vertices` (Manim `set_points_as_corners`). */
 function corners(vertices: readonly Point[]): Point[] {
@@ -84,75 +67,6 @@ function cubics(controlPoints: readonly Point[]): Cubic[] {
     if (a && b && c && d) out.push([a, b, c, d]);
   }
   return out;
-}
-function cubicAt(c: Cubic, t: number): Point {
-  const u = 1 - t;
-  const [a, b, d, e] = c;
-  return [
-    u * u * u * a[0] + 3 * u * u * t * b[0] + 3 * u * t * t * d[0] + t * t * t * e[0],
-    u * u * u * a[1] + 3 * u * u * t * b[1] + 3 * u * t * t * d[1] + t * t * t * e[1],
-  ];
-}
-/** The part of `c` from `a` to `b` (Manim `partial_bezier_points`). Uses the engine's one
- * cubic split. */
-function cubicPart(c: Cubic, a: number, b: number): Cubic {
-  const part = engine.cubicPartial([...c], a, b);
-  return [part[0] ?? c[0], part[1] ?? c[1], part[2] ?? c[2], part[3] ?? c[3]];
-}
-function isStraight(c: Cubic): boolean {
-  const [a, b, d, e] = c;
-  const v = sub(e, a);
-  return Math.abs(cross(v, sub(b, a))) < 1e-12 && Math.abs(cross(v, sub(d, a))) < 1e-12;
-}
-function cubicLength(c: Cubic): number {
-  if (isStraight(c)) return norm(sub(c[3], c[0]));
-  let total = 0;
-  let last = c[0];
-  for (let i = 1; i <= 16; i++) {
-    const p = cubicAt(c, i / 16);
-    total += norm(sub(p, last));
-    last = p;
-  }
-  return total;
-}
-function arcLength(controlPoints: readonly Point[]): number {
-  return cubics(controlPoints).reduce((s, c) => s + cubicLength(c), 0);
-}
-/** The part of a path from proportion `a` to `b` of its length (Manim `pointwise_become_partial`). */
-function pathPart(controlPoints: readonly Point[], a: number, b: number): Point[] {
-  const cs = cubics(controlPoints);
-  const lengths = cs.map(cubicLength);
-  const total = lengths.reduce((s, l) => s + l, 0);
-  const out: Point[] = [];
-  let run = 0;
-  cs.forEach((c, i) => {
-    const l = lengths[i] ?? 0;
-    const [s, e] = [run, run + l];
-    run = e;
-    const from = Math.max(a * total, s);
-    const to = Math.min(b * total, e);
-    if (l === 0 || to <= from) return;
-    out.push(...cubicPart(c, (from - s) / l, (to - s) / l));
-  });
-  return out;
-}
-/** Manim's `line_intersection` of two lines through point pairs, or undefined when parallel. */
-function lineIntersection(l1: readonly [Point, Point], l2: readonly [Point, Point]): Point | undefined | null {
-  const d1 = sub(l1[1], l1[0]);
-  const d2 = sub(l2[1], l2[0]);
-  const den = cross(d1, d2);
-  if (Math.abs(den) < 1e-12) return undefined;
-  const t = cross(sub(l2[0], l1[0]), d2) / den;
-  return add(l1[0], mul(d1, t));
-}
-/** Manim's `regular_vertices`: `start_angle` defaults to 0 for an even `n`, else 90°. */
-function regularVertices(n: number, radius: number, startAngle?: number | null | undefined): [Point[], number] {
-  const start = startAngle ?? (n % 2 === 0 ? 0 : TAU / 4);
-  const vs = Array.from({ length: n }, (_, k): Point => {
-    const a = start + (k * TAU) / n;
-    return [radius * Math.cos(a), radius * Math.sin(a)];
-  });
-  return [vs, start];
 }
 /** The points of a node and all its descendants (Manim `get_all_points`). */
 function familyPoints(m: Mobject): Point[] {
@@ -213,7 +127,7 @@ export class ArrowTipMobject extends Mobject {
   }
   /** The angle of `vector` (Manim `tip_angle`). */
   get tipAngle(): number {
-    return angleOf(this.vector);
+    return angleOfVector(this.vector);
   }
   /** The length of `vector` (Manim `length`), not the number of submobjects. */
   override get length(): number {
@@ -272,7 +186,7 @@ export function ArrowTriangleTip(opts: TipOptions | null | undefined = {}): Arro
   const length = lengthValue ?? 0.35;
   const width = widthValue ?? 0.35;
   const startAngle = startAngleValue ?? PI;
-  const [vs] = regularVertices(3, 1, startAngle);
+  const [vs] = regularVertices(3, { startAngle });
   const t = polygonTip([...vs, vs[0] ?? ORIGIN], { color: BLUE, ...style }, fillOpacity, strokeWidth);
   return t.stretchToFitWidth(length).stretchToFitHeight(width);
 }
@@ -449,7 +363,7 @@ export class TipableVMobjectMobject extends Mobject {
    * along the path (Manim `position_tip`). */
   positionTip(tip: ArrowTipMobject, atStart = false): ArrowTipMobject {
     const [anchor, handle] = atStart ? [this.getStart(), this.getFirstHandle()] : [this.getEnd(), this.getLastHandle()];
-    tip.rotate(angleOf(sub(handle, anchor)) - PI - tip.tipAngle);
+    tip.rotate(angleOfVector(sub(handle, anchor)) - PI - tip.tipAngle);
     tip.shift(sub(anchor, tip.tipPoint));
     return tip;
   }
@@ -553,10 +467,10 @@ export class ArcMobject extends TipableVMobjectMobject {
   getArcCenter(_opts: { warning?: boolean | null | undefined } = {}): Point {
     const [a1, h1, h2, a2] = this.getPoints();
     if (!a1 || !h1 || !h2 || !a2) return ORIGIN;
-    if (same(a1, a2, 0)) return a1;
-    const n1 = rotated(sub(h1, a1), TAU / 4);
-    const n2 = rotated(sub(h2, a2), TAU / 4);
-    return lineIntersection([a1, add(a1, n1)], [a2, add(a2, n2)]) ?? ORIGIN;
+    if (norm(sub(a1, a2)) <= 0) return a1;
+    const n1 = rotateVector(sub(h1, a1), TAU / 4);
+    const n2 = rotateVector(sub(h2, a2), TAU / 4);
+    return engine.lineIntersection([a1, add(a1, n1)], [a2, add(a2, n2)]) ?? ORIGIN;
   }
   moveArcCenterTo(point: Point): this {
     return this.shift(sub(point, this.getArcCenter()));
@@ -564,7 +478,7 @@ export class ArcMobject extends TipableVMobjectMobject {
   /** The angle of the last point about the centre, from 0 to TAU (Manim `stop_angle`). */
   stopAngle(): number {
     const end = this.getPoints().at(-1) ?? ORIGIN;
-    const a = angleOf(sub(end, this.getArcCenter())) % TAU;
+    const a = angleOfVector(sub(end, this.getArcCenter())) % TAU;
     return a < 0 ? a + TAU : a;
   }
 }
@@ -683,11 +597,11 @@ export class CircleMobject extends ArcMobject {
 }
 
 function bisector(a: Point, b: Point): [Point, Point] {
-  const m = lerp(a, b, 0.5);
-  return [m, add(m, rotated(sub(b, a), TAU / 4))];
+  const m = interpolate(a, b, 0.5);
+  return [m, add(m, rotateVector(sub(b, a), TAU / 4))];
 }
 function circleThrough(p1: Point, p2: Point, p3: Point, opts: StyleOptions): CircleMobject {
-  const center = lineIntersection(bisector(p1, p2), bisector(p2, p3));
+  const center = engine.lineIntersection(bisector(p1, p2), bisector(p2, p3));
   if (center == null) return wrong("Circle.fromThreePoints", "the three points are on one line");
   return Circle({ ...opts, radius: norm(sub(p1, center)) }).shift(center);
 }
@@ -870,10 +784,10 @@ export function ArcPolygonFromArcs(...args: (Mobject | StyleOptions)[]): ArcPoly
     const own = a1.getPoints();
     ps.push(...own);
     const [from, to] = [a1.getEnd(), a2.getStart()];
-    const ratio = norm(sub(to, from)) / arcLength(own);
+    const ratio = norm(sub(to, from)) / engine.pathLength(own);
     if (!Number.isFinite(ratio)) return;
     const n = Math.max(1, Math.floor((own.length / 4) * ratio) + 1);
-    for (let k = 0; k < n; k++) ps.push(...straight(lerp(from, to, k / n), lerp(from, to, (k + 1) / n)));
+    for (let k = 0; k < n; k++) ps.push(...straight(interpolate(from, to, k / n), interpolate(from, to, (k + 1) / n)));
   });
   const m = new ArcPolygonMobject(pathNode(ps));
   styled(m, style ?? {});
@@ -890,14 +804,14 @@ export function TangentialArc(
 ): ArcMobject {
   const { corner: cornerValue = [1, 1], ...rest } = opts;
   const corner = cornerValue ?? [1, 1];
-  const at = lineIntersection([line1.getStart(), line1.getEnd()], [line2.getStart(), line2.getEnd()]);
+  const at = engine.lineIntersection([line1.getStart(), line1.getEnd()], [line2.getStart(), line2.getEnd()]);
   if (at == null) return wrong("TangentialArc", "the lines are parallel");
   const u1 = mul(line1.getUnitVector(), corner[0]);
   const u2 = mul(line2.getUnitVector(), corner[1]);
   const cornerAngle = Math.acos(Math.max(-1, Math.min(1, dot(u1, u2))));
   const d = radius / Math.tan(cornerAngle / 2);
   const [t1, t2] = [add(at, mul(u1, d)), add(at, mul(u2, d))];
-  const [s, e] = cross(u1, u2) < 0 ? [t1, t2] : [t2, t1];
+  const [s, e] = cross2d(u1, u2) < 0 ? [t1, t2] : [t2, t1];
   return ArcBetweenPoints(s, e, { ...rest, radius });
 }
 
@@ -913,7 +827,7 @@ function pointify(v: Point | Mobject, direction?: Point | null | undefined): Poi
   return direction == null ? v.getCenter() : boundaryPoint(v, direction);
 }
 function ends(start: Point | Mobject, end: Point | Mobject): [Point, Point] {
-  const v = unit(sub(pointify(end), pointify(start)));
+  const v = normalize(sub(pointify(end), pointify(start)));
   return [pointify(start, v), pointify(end, mul(v, -1))];
 }
 
@@ -936,7 +850,7 @@ export class LineMobject extends TipableVMobjectMobject {
   /** The point of the line (made infinite) nearest to `point` (Manim `get_projection`). */
   getProjection(point: Point): Point {
     const s = this.getStart();
-    const u = unit(sub(this.getEnd(), s));
+    const u = normalize(sub(this.getEnd(), s));
     return add(s, mul(u, dot(sub(point, s), u)));
   }
   /** `tan(getAngle())` (Manim `get_slope`). */
@@ -1007,13 +921,7 @@ export function DashedLine(
   const line = engine.line(s, e, buff, pathArc);
   const length = norm(sub(e, s));
   const n = Math.max(2, Math.ceil((length / dashLength) * dashedRatio));
-  const m = new DashedLineMobject(engine.dashed(line, n, 0.5, 0, true));
-  if (dashedRatio !== 0.5) {
-    const whole = line.getPoints();
-    const dash = dashedRatio / n;
-    const gap = n === 1 ? 1 - dashedRatio : (1 - dashedRatio) / (n - 1);
-    m.submobjects.forEach((d, i) => d.setPoints(pathPart(whole, i * (dash + gap), i * (dash + gap) + dash)));
-  }
+  const m = new DashedLineMobject(engine.dashed(line, n, dashedRatio, 0, true));
   return tipable(m, rest);
 }
 
@@ -1282,7 +1190,7 @@ export function Angle(line1: Mobject, line2: Mobject, opts: AngleOptions = {}): 
   const elbow = elbowValue ?? false;
   const m = styled(new AngleMobject(pathNode([])), style);
   m.lines = [line1, line2];
-  const inter = lineIntersection([line1.getStart(), line1.getEnd()], [line2.getStart(), line2.getEnd()]);
+  const inter = engine.lineIntersection([line1.getStart(), line1.getEnd()], [line2.getStart(), line2.getEnd()]);
   if (inter == null) return m;
   const dist = (l: Mobject, q: number): number => norm(sub(q === 1 ? l.getEnd() : l.getStart(), inter));
   const nearest = Math.min(dist(line1, quadrant[0]), dist(line2, quadrant[1]));
@@ -1297,13 +1205,13 @@ export function Angle(line1: Mobject, line2: Mobject, opts: AngleOptions = {}): 
     m.setPoints(corners([a1, middle, a2]));
     return m;
   }
-  const [t1, t2] = [angleOf(sub(a1, inter)), angleOf(sub(a2, inter))];
+  const [t1, t2] = [angleOfVector(sub(a1, inter)), angleOfVector(sub(a2, inter))];
   const value = otherAngle ? (t2 < t1 ? t2 - t1 : -TAU + (t2 - t1)) : t2 > t1 ? t2 - t1 : TAU - (t1 - t2);
   m.angleValue = value;
   const arc = Arc({ radius: r, angle: value, startAngle: t1, arcCenter: inter });
   m.setPoints(arc.getPoints());
   if (withDot) {
-    const toward = unit(sub(arc.getCenter(), inter));
+    const toward = normalize(sub(arc.getCenter(), inter));
     const d = Dot(ORIGIN, { radius: dotRadius ?? r / 10, color: dotColor });
     m.add(d.moveTo(add(inter, mul(toward, r * dotDistance))));
   }
@@ -1342,7 +1250,7 @@ export class PolygramMobject extends Mobject {
     let group: Point[] = [];
     for (const c of cubics(this.getPoints())) {
       group.push(c[0]);
-      if (same(c[3], group[0] ?? c[3], 1e-6)) {
+      if (norm(sub(c[3], group[0] ?? c[3])) <= 1e-6) {
         groups.push(group);
         group = [];
       }
@@ -1377,11 +1285,11 @@ export class PolygramMobject extends Mobject {
         if (!v1 || !v2 || !v3) return ArcBetweenPoints(ORIGIN, ORIGIN, { angle: 0 });
         const [d1, d2] = [sub(v2, v1), sub(v3, v2)];
         const r = radii[i] ?? 0;
-        let angle = Math.acos(Math.max(-1, Math.min(1, dot(unit(d1), unit(d2))))) * Math.sign(r);
+        let angle = Math.acos(Math.max(-1, Math.min(1, dot(normalize(d1), normalize(d2))))) * Math.sign(r);
         const maxCut = Math.min(norm(d1), norm(d2)) / 2;
         const cut = Math.max(-maxCut, Math.min(maxCut, r * Math.tan(angle / 2)));
-        angle *= Math.sign(cross(d1, d2));
-        return ArcBetweenPoints(sub(v2, mul(unit(d1), cut)), add(v2, mul(unit(d2), cut)), {
+        angle *= Math.sign(cross2d(d1, d2));
+        return ArcBetweenPoints(sub(v2, mul(normalize(d1), cut)), add(v2, mul(normalize(d2), cut)), {
           angle,
           numComponents: componentsPerRoundedCorner,
         });
@@ -1389,7 +1297,7 @@ export class PolygramMobject extends Mobject {
       const real = arcs.filter((a) => a.getPoints().length > 4);
       const average =
         real.length > 0
-          ? real.reduce((s, a) => s + arcLength(a.getPoints()), 0) /
+          ? real.reduce((s, a) => s + engine.pathLength(a.getPoints()), 0) /
             (real.reduce((s, a) => s + a.getPoints().length, 0) / 4)
           : 1;
       const ordered = [arcs.at(-1), ...arcs.slice(0, -1)].filter((a) => a != null);
@@ -1398,25 +1306,18 @@ export class PolygramMobject extends Mobject {
         out.push(...a1.getPoints());
         const [from, to] = [a1.getEnd(), a2.getStart()];
         const k = evenlyDistributeAnchors ? Math.max(1, Math.ceil(norm(sub(to, from)) / average) + 1) : 1;
-        for (let j = 0; j < k; j++) out.push(...straight(lerp(from, to, j / k), lerp(from, to, (j + 1) / k)));
+        for (let j = 0; j < k; j++)
+          out.push(...straight(interpolate(from, to, j / k), interpolate(from, to, (j + 1) / k)));
       });
     }
     return this.setPoints(out);
   }
 }
 
-function closedRing(vs: readonly Point[]): Point[] {
-  const first = vs[0];
-  return first == null ? [] : corners([...vs, first]);
-}
-
 /** Closed polygons, one for each list of vertices (Manim `Polygram`): `Polygram(group1, group2, opts)`. */
 export function Polygram(...args: (readonly Point[] | StyleOptions)[]): PolygramMobject {
   const [groups, style] = split<readonly Point[], StyleOptions>(args);
-  const first = groups[0] ?? [];
-  const m = new PolygramMobject(engine.polygon([...first]));
-  if (groups.length > 1) m.setPoints(groups.flatMap(closedRing));
-  return styled(m, { color: BLUE, ...style });
+  return styled(new PolygramMobject(engine.polygram(groups.map((g) => [...g]))), { color: BLUE, ...style });
 }
 /** `Polygon(...vertices, opts)`: the vertices are points or arrays of points. */
 export function Polygon(...args: (Points | StyleOptions)[]): PolygramMobject {
@@ -1435,7 +1336,7 @@ function regularGroups(
   const n = numVertices / gons;
   const d = density / gons;
   const gen = (start?: number | null | undefined): [Point[], number] => {
-    const [vs, s] = regularVertices(n, radius, start);
+    const [vs, s] = regularVertices(n, { radius, startAngle: start });
     const out: Point[] = [];
     let i = 0;
     do {
@@ -1467,21 +1368,22 @@ export function RegularPolygon(
   opts: StyleOptions & { radius?: number | null | undefined; startAngle?: number | null | undefined } = {},
 ): PolygramMobject {
   const { radius, startAngle, ...style } = opts;
-  const m = new PolygramMobject(engine.regularPolygon(n));
-  if (radius != null || startAngle != null) {
-    m.setPoints(closedRing(regularVertices(n, radius ?? 1, startAngle)[0]));
-  }
-  return styled(m, { color: BLUE, ...style });
+  return styled(
+    new PolygramMobject(engine.regularPolygon(n, radius ?? 1, startAngle == null ? undefined : startAngle)),
+    {
+      color: BLUE,
+      ...style,
+    },
+  );
 }
 export function Triangle(
   opts: StyleOptions & { radius?: number | null | undefined; startAngle?: number | null | undefined } = {},
 ): PolygramMobject {
   const { radius, startAngle, ...style } = opts;
-  const m = new PolygramMobject(engine.triangle());
-  if (radius != null || startAngle != null) {
-    m.setPoints(closedRing(regularVertices(3, radius ?? 1, startAngle)[0]));
-  }
-  return styled(m, { color: BLUE, ...style });
+  return styled(new PolygramMobject(engine.triangle(radius ?? 1, startAngle == null ? undefined : startAngle)), {
+    color: BLUE,
+    ...style,
+  });
 }
 /** The options of Star (Manim's keyword arguments). */
 export type StarOptions = StyleOptions & {
@@ -1500,22 +1402,14 @@ export function Star(n = 5, opts: StarOptions = {}): PolygramMobject {
     startAngle: startAngleValue = TAU / 4,
     ...style
   } = opts;
-  const outerRadius = outerRadiusValue ?? 1;
-  const density = densityValue ?? 2;
-  const startAngle = startAngleValue ?? TAU / 4;
-  const innerAngle = TAU / (2 * n);
-  let inner = innerRadius;
-  if (inner == null) {
-    if (density <= 0 || density >= n / 2) wrong("Star", `density ${String(density)} does not fit ${String(n)} points`);
-    const outerAngle = (TAU * density) / n;
-    const inverseX = 1 - Math.tan(innerAngle) * ((Math.cos(outerAngle) - 1) / Math.sin(outerAngle));
-    inner = outerRadius / (Math.cos(innerAngle) * inverseX);
-  }
-  const [outs, s] = regularVertices(n, outerRadius, startAngle);
-  const [ins] = regularVertices(n, inner, s + innerAngle);
-  const m = new PolygramMobject(engine.star(n, outerRadius));
-  m.setPoints(closedRing(outs.flatMap((o, i) => [o, ins[i] ?? o])));
-  return styled(m, { color: BLUE, ...style });
+  const star = engine.star(
+    n,
+    outerRadiusValue ?? 1,
+    innerRadius == null ? undefined : innerRadius,
+    densityValue ?? 2,
+    startAngleValue ?? TAU / 4,
+  );
+  return styled(new PolygramMobject(star), { color: BLUE, ...style });
 }
 
 /** The options of Rectangle (Manim's keyword arguments). */
@@ -1606,7 +1500,7 @@ export function Square(
 
 /** The signed area of a closed path's anchors: positive when counter-clockwise. */
 function signedArea(controlPoints: readonly Point[]): number {
-  return cubics(controlPoints).reduce((s, c) => s + cross(c[0], c[3]) / 2, 0);
+  return cubics(controlPoints).reduce((s, c) => s + cross2d(c[0], c[3]) / 2, 0);
 }
 /** The control points backwards. */
 function reversedPath(controlPoints: readonly Point[]): Point[] {
@@ -1639,7 +1533,7 @@ export function ConvexHull(
     for (const p of list) {
       while (out.length >= 2) {
         const [a, b] = [out.at(-2), out.at(-1)];
-        if (!a || !b || cross(sub(b, a), sub(p, a)) > tolerance) break;
+        if (!a || !b || cross2d(sub(b, a), sub(p, a)) > tolerance) break;
         out.pop();
       }
       out.push(p);
@@ -1669,7 +1563,7 @@ function boxAround(ms: readonly Mobject[], buff: Buff, cornerRadius: number): Po
   const [lo, hi] = boundsOf(ms);
   const [w, h] = [hi[0] - lo[0] + 2 * bx, hi[1] - lo[1] + 2 * by];
   const box = cornerRadius > 0 ? engine.roundedRectangle(w, h, cornerRadius) : engine.rectangle(w, h);
-  box.moveTo(lerp(lo, hi, 0.5));
+  box.moveTo(interpolate(lo, hi, 0.5));
   return box.getPoints();
 }
 
@@ -1836,7 +1730,7 @@ function labelOptions(o: LabelOptions): LabelOptions {
 }
 function putLabel<T extends Mobject>(line: T, label: string | Mobject, position: number, o: LabelOptions): T {
   const l = Label(label, labelOptions(o));
-  l.moveTo(lerp(line.getStart(), line.getEnd(), position));
+  l.moveTo(interpolate(line.getStart(), line.getEnd(), position));
   return line.add(l);
 }
 /** A line with a label (Manim `LabeledLine`): `LabeledLine("x", { start, end, labelPosition })`. */
