@@ -17,5 +17,5 @@ export {
 } from "./preview.ts";
 export type { PicturePage, TileGroup } from "./preview.ts";
 export { paragraphStillFrame, paragraphStillFrames, paragraphWindow, stillsOf } from "./stills.ts";
-export { checkModel, videoTimeline } from "./video-timeline.ts";
+export { checkModel, findingsModel, videoTimeline } from "./video-timeline.ts";
 export type { VideoTimeline } from "./video-timeline.ts";

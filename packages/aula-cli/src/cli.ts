@@ -10,7 +10,7 @@ import net from "node:net";
 import { Worker } from "node:worker_threads";
 import * as fs from "node:fs/promises";
 import os from "node:os";
-import { join, relative, sep } from "node:path";
+import { basename, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 
@@ -317,8 +317,23 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
   }
   // The commands of one video: the video of the root, or `--video <id>` of its series.
   const root = rootOf(cwd, args);
-  const picked = await pickVideo(args, command, root);
-  return (await run(capabilities, cwd, root, command, picked, args.positional, args.flags, args.values)) ? 0 : 1;
+  const runOne = async () =>
+    await run(
+      capabilities,
+      cwd,
+      root,
+      command,
+      await pickVideo(args, command, root),
+      args.positional,
+      args.flags,
+      args.values,
+    );
+  if (command === "timeline") {
+    // With --json, an error that stops it is one JSON object too.
+    const { jsonOutcome } = await import("./commands.ts");
+    return (await jsonOutcome(capabilities, cwd, "timeline", basename(root), args.flags.has("--json"), runOne)) ? 0 : 1;
+  }
+  return (await runOne()) ? 0 : 1;
 }
 
 /** The one video of a command: the video of the root `root`, or `--video <id>` of its series,
