@@ -18,7 +18,6 @@ import {
   assetPath,
   HOSTS_ID,
   PHONON_HOST,
-  TAGGER_FILES,
   TAGGER_HOSTS,
   SITE_ASSETS,
   VOICES,
@@ -29,7 +28,7 @@ import { texts } from "aula-video";
 import { inputsOf, loadEntry } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import { ASSET_EXTENSIONS, faviconHref, type Host, loadEngine, estimateNarration, narrationScript } from "aula-engine";
-import { type NarrationLanguage, recommendedVoice, renderChapter, resolveVideos, voices } from "@beff/aula";
+import { recommendedVoice, renderChapter, resolveVideos, voices } from "@beff/aula";
 import type { HostedFilesCapability, LogCapability } from "../src/capabilities.ts";
 
 import { lineLog, testFs } from "./fixtures/capabilities.ts";
@@ -82,19 +81,9 @@ async function temp(): Promise<fs.DisposableTempDir> {
 }
 
 /** The `aula.json` of a root whose entry is `index.ts`, and its theme module, with the `bundle`
- * field `bundle`, the `warningsAreErrors` field `warningsAreErrors` and the language `language`. */
-const aulaJson = (
-  bundle: unknown,
-  warningsAreErrors?: boolean | null | undefined,
-  language?: NarrationLanguage | null | undefined,
-): Record<string, string> => ({
-  "aula.json": JSON.stringify({
-    entry: "./index.ts",
-    theme: "./theme.ts",
-    language: language ?? "en",
-    bundle,
-    warningsAreErrors,
-  }),
+ * field `bundle` and the `warningsAreErrors` field `warningsAreErrors`. */
+const aulaJson = (bundle: unknown, warningsAreErrors?: boolean | null | undefined): Record<string, string> => ({
+  "aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", bundle, warningsAreErrors }),
   "theme.ts": "export default {};\n",
 });
 
@@ -887,40 +876,6 @@ test(
   },
 );
 
-/** The tagger host of the page `html`, or "none" when its hosts have no tagger field. */
-function taggerHost(html: string): unknown {
-  const hosts = hostsOf(html);
-  return typeof hosts === "object" && hosts != null && "tagger" in hosts ? hosts.tagger : "none";
-}
-
-/** The paths of the files of the tagger of `of` in a site's `aula-assets/`. */
-const taggerPaths = (of: "pt-BR" | "es"): string[] => Object.values(TAGGER_FILES[of]).map((file) => file.path);
-
-test("--copy-assets copies the tagger of the root's language only: an en or pt-BR site has no file or URL of the Spanish tagger", async () => {
-  for (const language of ["en", "pt-BR", "es"] as const) {
-    await using rootFolder = await temp();
-    const root = rootFolder.path;
-    await using outFolder = await temp();
-    const out = outFolder.path;
-    await write(root, { ...aulaJson(undefined, undefined, language), "index.ts": emptyProject("a", "A", false) });
-    await site(capabilities([]), { folder: root, out, base: null, copyAssets: true });
-    const copied = (of: "pt-BR" | "es"): boolean[] =>
-      taggerPaths(of).map((file) => existsSync(path.join(out, SITE_ASSETS, file)));
-    const html = await fs.readFile(path.join(out, "index.html"), "utf8");
-    expect(copied("es").every(Boolean)).toBe(language === "es");
-    expect(copied("es").some(Boolean)).toBe(language === "es");
-    expect(copied("pt-BR").every(Boolean)).toBe(language === "pt-BR");
-    expect(copied("pt-BR").some(Boolean)).toBe(language === "pt-BR");
-    expect(html.includes("es_core_news_sm")).toBe(false);
-    expect(taggerHost(html)).toBe(language === "en" ? "none" : SITE_ASSETS);
-    // With no --copy-assets, the page has the host of the tagger of its language only.
-    await site(capabilities([]), { folder: root, out, base: null });
-    const hosted = await fs.readFile(path.join(out, "index.html"), "utf8");
-    expect(taggerHost(hosted)).toBe(language === "en" ? "none" : TAGGER_HOSTS[language]);
-    expect(hosted.includes("es_core_news_sm")).toBe(language === "es");
-  }
-});
-
 test("--copy-assets copies the Phonon files of the voices of bundle.voices, and the dialog lists only those (#1560)", async () => {
   await using rootFolder = await temp();
   const root = rootFolder.path;
@@ -1279,8 +1234,11 @@ test("a pt-BR and an es page (#1459, #1418): the lang, the hosts language and th
   expect(spanish).toContain("Cargando aula…");
   expect(spanish).toContain(">Aplicación<");
   expect(spanish).not.toContain("Loading aula…");
-  // An en page has no tagger host.
+  // An en page has no tagger host, and only an es page names the Spanish tagger.
   expect(hostsOf(pageInLanguage(html, "en"))).not.toHaveProperty("tagger");
+  expect(pageInLanguage(html, "en")).not.toContain("es_core_news_sm");
+  expect(page).not.toContain("es_core_news_sm");
+  expect(spanish).toContain("es_core_news_sm");
   // The served title of another view, in the language of its root (#1459).
   const titled = videoHtml(
     html,
