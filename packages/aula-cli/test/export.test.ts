@@ -670,7 +670,9 @@ test.skipIf(!media && process.env["CI"] == null)(
     const [a, b, c] = await Promise.all([drawn, clean, off].map((file) => greyFrame(capabilities, file, at)));
     expect(changed(a, b, 0, 540)).toBe(0);
     expect(changed(b, c, 0, 720)).toBe(0);
-    expect(changed(a, b, 540, 720)).toBeGreaterThan(500);
+    // The glyphs of "Go." at the medium size, 18 pixels of a picture 860 high: more than 500
+    // pixels at 18 of 480, so more than 500 × (480 / 860)² of the smaller text.
+    expect(changed(a, b, 540, 720)).toBeGreaterThan(500 * (480 / 860) ** 2);
   },
 );
 
