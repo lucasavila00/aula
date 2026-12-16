@@ -25,6 +25,7 @@ import {
   type Narration,
   type DrawnTimeline,
   narrationScript,
+  paragraphTexts,
   type ScriptCue,
   Problems,
   wrongArgument,
@@ -33,7 +34,6 @@ import { withProjectFonts } from "@beff/aula";
 import { type Bundler, bundleWorkspace, ENTRY_HINT, noAulaJson, type Tree, type WorkspaceBundle } from "./bundle.ts";
 
 import {
-  paragraphText,
   slideTextFontSize,
   slideTextScene,
   viewsOf,
@@ -507,8 +507,7 @@ export function localProject(definition: Engine.ResolvedVideo, host: Host): Loca
       withProjectFonts(definition, host, () => {
         if (slideLayout == null) {
           const read = reads();
-          const paragraphs =
-            read._tag === "Right" ? read.right.flatMap((run) => run.value.paragraphs.map(paragraphText)) : [text];
+          const paragraphs = read._tag === "Right" ? read.right.flatMap((run) => paragraphTexts(run.value)) : [text];
           slideLayout = slideTextFontSize(paragraphs, definition.theme);
         }
         return slideTextScene(text, definition.theme, slideLayout.fontSize, slideLayout.chars);

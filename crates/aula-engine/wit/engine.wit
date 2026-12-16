@@ -952,6 +952,21 @@ interface engine {
   // text rules (pure)
   /// `# title`, then each chapter's script with its chapter lines: for people to read.
   script-markdown: func(title: string, texts: list<chapter-text>) -> string;
+  /// The text of a video as Markdown (`<video>/index.md`): its notice, when it has one, in a YAML
+  /// front matter block, its `#` title, then per chapter its numbered `##` heading and the
+  /// written words of each paragraph.
+  video-markdown: func(title: string, texts: list<chapter-text>, notice: option<string>) -> string;
+  /// A video of `llms.txt`: its id (the folder of its `index.md`), its title and its notice.
+  record llms-video { id: string, title: string, notice: option<string> }
+  /// A list of `llms.txt`: its `##` heading (the title of a series of a library; none in a site
+  /// of one series) and its videos, in list order.
+  record llms-section { heading: option<string>, videos: list<llms-video> }
+  /// `llms.txt` of a site with the title `title`: a row per video linking its `index.md`, under
+  /// the heading of its section, with the notices marked as notices.
+  llms-txt: func(title: string, sections: list<llms-section>) -> string;
+  /// The written words of each paragraph of a chapter: the text of its `say` items joined with
+  /// one space, with no notes for the author. The Markdown, the article and the slides read it.
+  paragraph-texts: func(text: chapter-text) -> list<string>;
   /// What a cue of the narration script is: it sets the pauses.
   enum cue-kind { title, heading, paragraph }
   /// One cue of the narration script: its text as written, the words that the narrator speaks

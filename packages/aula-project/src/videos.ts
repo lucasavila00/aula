@@ -99,6 +99,7 @@ import {
   estimateNarration,
   initCaptions,
   type Narration,
+  paragraphTexts,
   type ScriptCue,
   soundStart,
   videoTimeline,
@@ -131,7 +132,6 @@ import {
   type PlayerTheme,
   type Tuning,
   type VoiceCapability,
-  paragraphText,
 } from "aula-site";
 import { type LoadedWorkspace, type LocalVideo, playerTheme, siteListing } from "./workspace.ts";
 
@@ -1003,8 +1003,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     // one helper that `index.md` uses. A script that loaded has its texts (the script reads the
     // same chapters); a Left here has none to show.
     const texts = project.texts();
-    build.paragraphs =
-      texts._tag === "Right" ? [[], ...texts.right.map((chapter) => chapter.paragraphs.map(paragraphText))] : [];
+    build.paragraphs = texts._tag === "Right" ? [[], ...texts.right.map((chapter) => paragraphTexts(chapter))] : [];
     if (build.drawings.length !== script.length) {
       build.free();
       build.drawings = Array.from({ length: script.length }, () => undefined);

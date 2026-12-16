@@ -7,8 +7,8 @@ use aula_script::storyboard;
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Note};
 use crate::bindings::exports::aula::engine::engine::{
-    CueKind, ItemClip, ItemKind, LexiconEntry, Narration, SayPart, ScriptCue, SpokenCue,
-    TimelineEntry, UnclearKind, UnclearWord,
+    CueKind, ItemClip, ItemKind, LexiconEntry, LlmsSection, Narration, SayPart, ScriptCue,
+    SpokenCue, TimelineEntry, UnclearKind, UnclearWord,
 };
 use crate::convert::{chapter_text, diagnostic, narration_record};
 fn texts(t: Vec<ChapterText>) -> Vec<aula_stage::ChapterText> {
@@ -163,9 +163,29 @@ impl crate::lexicon::FrontEnd {
 
 /// `# title`, then each chapter's script with its chapter lines.
 pub(crate) fn script_markdown(title: String, t: Vec<ChapterText>) -> String {
-    let mut parts = vec![format!("# {title}\n")];
-    parts.extend(texts(t).iter().map(|t| t.markdown()));
-    parts.join("\n")
+    aula_stage::markdown::script(&title, &texts(t))
+}
+
+/// The text of a video as Markdown (`<video>/index.md`).
+pub(crate) fn video_markdown(title: String, t: Vec<ChapterText>, notice: Option<String>) -> String {
+    aula_stage::markdown::video(&title, &texts(t), notice.as_deref())
+}
+
+/// `llms.txt` of a site.
+pub(crate) fn llms_txt(title: String, sections: Vec<LlmsSection>) -> String {
+    use aula_stage::markdown;
+    let sections: Vec<_> = sections
+        .into_iter()
+        .map(|s| markdown::LlmsSection {
+            heading: s.heading,
+            videos: s
+                .videos
+                .into_iter()
+                .map(|v| markdown::LlmsVideo { id: v.id, title: v.title, notice: v.notice })
+                .collect(),
+        })
+        .collect();
+    markdown::llms_txt(&title, &sections)
 }
 
 /// The engine form of a script cue.
