@@ -2,12 +2,8 @@
 import type { ListedWorkspace } from "../src/videos.ts";
 import type { LocalVideo } from "../src/workspace.ts";
 
-/** A site with no title and no series. */
-export const NO_SITE: ListedWorkspace["site"] = { root: "series", title: "", description: null, series: [] };
-
-/** The workspace that lists `projects` (each loaded), with the site `site`. */
-export const listedOf = (projects: readonly LocalVideo[], site: ListedWorkspace["site"]): ListedWorkspace => ({
-  site,
+/** The workspace that lists `projects` (each loaded). */
+export const listedOf = (projects: readonly LocalVideo[]): ListedWorkspace => ({
   ids: projects.map((project) => project.id),
   project: (id) => {
     const found = projects.find((project) => project.id === id);

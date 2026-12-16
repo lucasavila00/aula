@@ -30,8 +30,6 @@ import {
 import { inScriptOrder, type TextCue, type Timing, timeChapter } from "aula-voice";
 import { chapterIndex, openCount } from "./chapters.ts";
 
-import type { ScriptUnclear } from "./notes.ts";
-
 /** The predicted clock of `check`, `timeline` and `preview` (#1362, #1384): the times of the
  * words of a cue from aula-voice's duration predictor alone, whatever the voice of the run, with
  * no sound. `Left` when the cue has no phonemes or no spoken sound (no catch). */
@@ -122,12 +120,12 @@ export async function clock(
 
 /** The result of the predicted clock: the narrations and the unclear words of each cue (one list
  * per chapter, one list per cue). The unclear lists come from the cue phonemes on each `Timing`
- * (`predict` builds them once and returns them). `aula check` passes `unclear` to `wordNotes`. A
+ * (`predict` builds them once and returns them). `aula check` gives `unclear` to the engine's model of the check. A
  * cue with no spoken words stops the clock: `unspoken` has its finding, by chapter, and there are
  * no narrations. */
 export interface Clocked {
   narrations: ReadonlyMap<number, Narration>;
-  unclear: ScriptUnclear;
+  unclear: readonly (readonly (readonly UnclearWord[])[])[];
   unspoken: ReadonlyMap<number, Diagnostic[]>;
 }
 

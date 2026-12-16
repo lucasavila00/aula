@@ -1,5 +1,5 @@
 // The one check of the lazy parts (ADR 16): no chapter module loads with the entry file or with
-// the file of a thumbnail module. It reads the metafile of the bundle.
+// the file of a thumbnail module. It reads the metafile of the bundle, and draws nothing.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -46,7 +46,7 @@ async function findingsOf(files: Record<string, string>): Promise<Diagnostic[]> 
   const projects = await Promise.all(loaded.right.videos.map((one) => loadProject(one, host)));
   const right = projects.flatMap((project) => (project._tag === "Right" ? [project.right] : []));
   if (right.length !== projects.length) throw new Error("a video did not load its chapters");
-  return (await partFindings(bundle, right, host)).get("demo") ?? [];
+  return partFindings(bundle, right).get("demo") ?? [];
 }
 
 test("chapters that are import() of their modules give no finding", { timeout: 60_000 }, async () => {

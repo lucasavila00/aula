@@ -14,7 +14,7 @@ import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 
-import type { ResolvedVideo } from "@beff/aula";
+import type { LazyVideo } from "@beff/aula";
 import type { PoolCapability } from "aula-project";
 
 import type {
@@ -105,7 +105,7 @@ const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability 
   spawn,
 });
 
-const { diagnosticsOf } = await import("aula-engine");
+const { diagnosticsOf, Lazy } = await import("aula-engine");
 const { printDiagnostics } = await import("./problems.ts");
 const { host, loadEntry } = await import("./video.ts");
 const { commandLine } = await import("./args.ts");
@@ -233,10 +233,12 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
     const stop = new AbortController();
     for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => stop.abort());
     // The server watches the folders of the files that the page reads, and serves aula-voice's
-    // English weight file from the model cache (the pt-BR one comes from its host).
+    // English weight file from the model cache (the pt-BR one comes from its host). It reads the
+    // weight file one time.
+    await using lazies = Lazy.scope();
     const web = Capabilities.create<HostedFilesCapability | MusicFilesCapability | WatchCapability | WeightsCapability>(
       {
-        weights: aulaVoiceWeights(base, fetch, cache, "en"),
+        weights: lazies.async(aulaVoiceWeights(base, fetch, cache, "en")),
         musicFiles: musicStemBytes(base, fetch, cache),
         hostedFiles: hostedFileBytes(base, fetch, cache),
         watch: (folder, changed) => {
@@ -258,7 +260,8 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
     const options = siteOptions(cwd, args);
     // The checks of `aula check` on the videos of the site first: an error means no site (ADR 10).
     const { checkRoot } = await import("./commands.ts");
-    if (!(await checkRoot(capabilities, cwd, options.folder, [], false, options.includeDrafts ?? false))) return 1;
+    const includeDrafts = options.includeDrafts ?? false;
+    if (!(await checkRoot(capabilities, cwd, options.folder, [], false, includeDrafts, null, true))) return 1;
     return (await site(Capabilities.extend(capabilities, hosted), options)) ? 0 : 1;
   }
   if (command === "check") {
@@ -284,6 +287,7 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
     refuseLanguageVideo(args.values.get("--video"), given);
     if (!args.values.has("--video"))
       return (await tokens(capabilities, tokensFor(requiredLanguage(given), {}), readLines())) ? 0 : 1;
+    // The lexicon and the language of the video only: no chapter loads.
     const video = await pickVideo(args, command, rootOf(cwd, args));
     const read = tokensFor(video.language, video.theme.narration.lexicon);
     return (await tokens(capabilities, read, readLines())) ? 0 : 1;
@@ -291,13 +295,17 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
   // The commands of one video: the video of the root, or `--video <id>` of its series.
   const root = rootOf(cwd, args);
   const picked = await pickVideo(args, command, root);
-  return (await run(capabilities, cwd, root, command, picked, args.positional, args.flags, args.values)) ? 0 : 1;
+  // Its chapters load one time, here: a lazy of the scope of the command (ADR 17).
+  const { loadChapters } = await import("@beff/aula");
+  await using lazies = Lazy.scope();
+  const video = await lazies.async(() => loadChapters(picked))();
+  return (await run(capabilities, cwd, root, command, video, args.positional, args.flags, args.values)) ? 0 : 1;
 }
 
 /** The one video of a command: the video of the root `root`, or `--video <id>` of its series,
- * resolved for the run's `--voice` and `--notice` (#1461), with its chapters. */
-async function pickVideo(args: Args, command: string, root: string): Promise<ResolvedVideo> {
-  const { isAulaVideo, loadChapters, recommendedVoice, resolveVideos } = await import("@beff/aula");
+ * resolved for the run's `--voice` and `--notice` (#1461). Its chapters are not loaded. */
+async function pickVideo(args: Args, command: string, root: string): Promise<LazyVideo> {
+  const { isAulaVideo, recommendedVoice, resolveVideos } = await import("@beff/aula");
   const { oneVideo } = await import("aula-project");
   const { inputsOf } = await import("aula-project/node");
   const loaded = await loadEntry(capabilities, cwd, root);
@@ -312,7 +320,7 @@ async function pickVideo(args: Args, command: string, root: string): Promise<Res
     video: video == null ? undefined : String(video),
     includeDrafts: args.flags.has("--include-drafts"),
   });
-  return loadChapters(picked);
+  return picked;
 }
 
 try {

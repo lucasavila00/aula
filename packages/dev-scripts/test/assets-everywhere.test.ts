@@ -16,7 +16,7 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { loadChapters, m, recommendedVoice, renderChapter, resolveVideos } from "@beff/aula";
-import { sceneInfo, estimateNarration, narrationScript } from "aula-engine";
+import { Lazy, sceneInfo, estimateNarration, narrationScript } from "aula-engine";
 import {
   bundleWorkspace,
   declaredEntryTree,
@@ -25,9 +25,9 @@ import {
   ROOT_ENTRY,
   workspaceHost,
 } from "aula-project";
-import { plainFrames } from "../../aula-player/src/crash.ts";
+import { plainFrames } from "../../aula-video/src/frames.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
-import { createNodeBundler, nodeTree } from "../../aula-cli/src/bundler.ts";
+import { nodeBundler, nodeTree, stoppable } from "../../aula-cli/src/bundler.ts";
 import type { FsCapability } from "aula-voice/node";
 import { render } from "../../aula-cli/src/generated/aula-render.js";
 import { host, loadEntry } from "../../aula-cli/src/video.ts";
@@ -80,7 +80,8 @@ test(
 
     // `aula web`: the bundle of the series folder, made on the disk.
     const tree = nodeTree(capabilities, path.join(ROOT, FIXTURES));
-    await using bundler = createNodeBundler(() => import("esbuild-wasm"));
+    await using lazies = Lazy.scope();
+    const bundler = nodeBundler(lazies.async(async () => stoppable(await import("esbuild-wasm"))));
     // Its entry module as its aula.json declares it (`./index.ts`, `./theme.ts`).
     const declared = {
       file: "aula.json",

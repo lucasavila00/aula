@@ -18,8 +18,7 @@
 
 import { AulaError } from "./errors.ts";
 import type { Diagnostic, Location } from "./generated/interfaces/aula-engine-types.js";
-import type { MediaSource } from "./media.ts";
-import type { StackFrame as Frame } from "./run.ts";
+import type { MediaSource, StackFrame as Frame } from "./run.ts";
 
 /** The key of the mark of an asset (`Symbol.for`): a loader makes the module of a file
  * (`assetModule`) apart from this module, with the same mark. */
@@ -165,6 +164,8 @@ export interface ResolvedAsset {
   read(): Uint8Array;
   /** An error of this file (its content, or its kind for the use), at the line of the use. */
   fail(code: string, message: string, hint?: string | null | undefined): Diagnostic;
+  /** `d`, an error of this file that the engine found (with no place), at the line of the use. */
+  at(d: Diagnostic): Diagnostic;
 }
 
 /** Where a file is used: the host, and the places that the errors name. */
@@ -255,7 +256,8 @@ export function resolveAsset(
   if (source == null) {
     return fail("asset-missing", `${use}: no file ${quoted}`, "add the file, or correct the path of its import");
   }
-  return { path, size: source.size, read: () => source.read(), fail };
+  const at = (d: Diagnostic): Diagnostic => fail(d.code ?? "asset-file", d.message, d.hint);
+  return { path, size: source.size, read: () => source.read(), fail, at };
 }
 
 /** True when a value is a diagnostic, not a resolved file. */

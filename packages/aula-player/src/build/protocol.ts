@@ -6,7 +6,7 @@
 // Web Audio. Both sides are aula's code, in the same run: the messages are read as their types.
 
 import { type Either, type Diagnostic, renderDiagnostic } from "aula-engine";
-import type { BuildState, BuiltChapter, Listing, Place, Tuning } from "aula-site";
+import type { BuildState, BuiltChapter, Place, Tuning } from "aula-site";
 import type { VoiceChoice } from "aula-voice";
 
 import type { BuiltWorkspace } from "../capabilities.ts";
@@ -37,8 +37,9 @@ export type FilesAnswer =
 
 /** Page to build worker. */
 export type ToBuild =
-  /** The videos to list. */
-  | { kind: "list"; id: number }
+  /** The texts of the diagnostics of a site bundle that is a Left (`shown`): the engine writes
+   * them, and it runs in the worker only. */
+  | { kind: "show"; id: number; diagnostics: Diagnostic[] }
   /** Watch video `name`: the states of its build come back with `watch`, the number of this
    * watch. */
   | { kind: "watch"; watch: number; name: string }
@@ -132,7 +133,7 @@ export type LoadStage = "engine" | "project";
 
 /** Build worker to page. */
 export type FromBuild =
-  | { kind: "listed"; id: number; videos: Either<ShownDiagnostic[], Listing> }
+  | { kind: "shown"; id: number; diagnostics: ShownDiagnostic[] }
   /** The new state of the build of watch `watch`: its `count` chapters, and each chapter that
    * changed by its index (undefined: not drawn). The build posts each animation one time and each
    * audio one time, and transfers the samples. */

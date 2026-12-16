@@ -1,9 +1,9 @@
 // The stack frames of an error where the user's code runs from bundles (the app, and the CLI's
-// `aula web` and `aula site`): each stack line of V8, SpiderMonkey or JavaScriptCore
-// (`parseFrame` of aula-engine), mapped to its original place through the source map of
-// its bundle.
+// `aula web` and `aula site`): each stack line of V8, SpiderMonkey or JavaScriptCore (read by
+// the engine: `stackFrames` of aula-engine), mapped to its original place through the source
+// map of its bundle.
 
-import { parseFrame, type StackFrame } from "aula-engine";
+import { stackFrames, type StackFrame } from "aula-engine";
 import { originalPositionFor, TraceMap } from "@jridgewell/trace-mapping";
 
 /** The source map of each loaded bundle, by its URL, with the prefix to drop from its
@@ -34,13 +34,12 @@ type Original = (url: string, line: number, column: number) => { file: string; l
  * source map: `original`). */
 export const bundleFrames =
   (placeOf: Original) =>
-  (error: Error): StackFrame[] => {
-    const out: StackFrame[] = [];
-    for (const line of (error.stack ?? "").split("\n")) {
-      const frame = parseFrame(line);
-      if (!frame) continue;
+  (error: Error): StackFrame[] =>
+    stackFrames(error).map((frame) => {
       const place = placeOf(frame.file, frame.line, frame.col);
-      out.push({ function: frame.function, file: place.file, line: place.line, col: place.column });
-    }
-    return out;
-  };
+      return { function: frame.function, file: place.file, line: place.line, col: place.column };
+    });
+
+/** The frames of an error in a worker of the browser, each at its place in its script, as the
+ * browser gives it: no frame is mapped through a source map. */
+export const plainFrames = bundleFrames((file, line, column) => ({ file, line, column }));

@@ -11,7 +11,6 @@ import {
   type Host,
   importUserModule,
   type Location,
-  propertyOf,
 } from "aula-engine";
 
 /** The place of the define call of `definition` (`AulaVideo`), as diagnostics name it. */
@@ -33,13 +32,6 @@ export async function thumbnailModule(
     return { _tag: "Left", left: [{ ...thrown, message: `video ${video.id}, thumbnail: ${thrown.message}` }] };
   }
   return { _tag: "Right", right: loaded.right };
-}
-
-/** The file of the `AulaThumbnail` call of `module` (a module that a `thumbnail` imports), as the
- * host names it; null when its default export is not an `AulaThumbnail`. */
-export function thumbnailFile(module: unknown, host: Host): string | null | undefined {
-  const thumbnail = propertyOf(module, "default");
-  return Engine.isAulaThumbnail(thumbnail) ? placeOf(thumbnail, host).file : null;
 }
 
 /** The scene of the thumbnail of `video` that `module` gives (`renderThumbnail`); a Left has the

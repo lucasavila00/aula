@@ -445,7 +445,8 @@ pub(crate) fn narration_script(
                 .map(|(line, (plain, readers))| {
                     let mut plain = front_end().plain(&plain);
                     // A title or a heading gets a period when it has no final mark.
-                    let stop = plain.last().is_some_and(|w| !w.ends_with(['.', '!', '?']));
+                    let stop =
+                        plain.last().is_some_and(|w| !aula_script::sentences::ends_sentence(w));
                     if let (true, Some(last)) = (line.text.ends_with('.') && stop, plain.last_mut())
                     {
                         last.push('.');

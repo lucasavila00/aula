@@ -32,7 +32,7 @@ import {
   initText,
   loadEngine,
   propertyOf,
-  v8Frames,
+  stackFrames,
   error,
   type Diagnostic,
   Problems,
@@ -232,7 +232,7 @@ export function host(capabilities: Capabilities<FsCapability>, root: string, glu
     return `node_modules/${installed.name}/${path.relative(installed.folder, file).split(path.sep).join("/")}`;
   };
   return {
-    frames: v8Frames,
+    frames: stackFrames,
     name,
     exists: (file) => capabilities.fs.existsSync(path.resolve(root, file)),
     media: (file) => {

@@ -12,7 +12,7 @@ import {
 } from "@beff/aula";
 
 /** The inputs of an English root with no `aula.json` theme. */
-export const EN: VideoInputs = {
+const EN: VideoInputs = {
   rootTheme: {},
   language: "en",
   warningsAreErrors: false,

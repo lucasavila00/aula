@@ -37,7 +37,7 @@ export interface FilesLike {
   /** What the site lists (its title, its series and their videos), from the site bundle, so the
    * list shows before the engine loads; null when the bundle has diagnostics, and the build
    * worker lists them. */
-  listing(): Promise<Listing | null | undefined>;
+  listing(): Promise<Either<Diagnostic[], Listing>>;
   /** Calls `changed` each time the workspace changes. */
   watch(changed: () => void): void;
 }

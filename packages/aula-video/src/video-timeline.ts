@@ -1,27 +1,29 @@
-// The one model of a video (#1130): its chapters, their items, the findings on each item, the notes
+// The one model of a video: its chapters, their items, the findings on each item, the notes
 // and the pace. `aula check` and `aula timeline` read it (`aula preview` times its cues on the
 // same clock). It runs the order pass and times the chapters at the same time (`checkTimed`);
 // with no error, it runs each one time with `lint: true` (no frames): the seconds of the items, the
 // pace and the timing warnings come from that run. All three commands time the cues only with the
-// predicted clock (`predictedClock`, #1362, #1384): aula-voice's duration predictor alone, whatever
-// the voice of the run. No sound is made and no other voice runs.
+// predicted clock (`predictedClock`): aula-voice's duration predictor alone, whatever the voice of
+// the run. No sound is made and no other voice runs. The engine joins what the runs give
+// (`video-check`) and writes its texts.
 
-import { DEFAULT_VOICE, renderChapter, type AulaChapter, type ResolvedVideo, type Voice } from "@beff/aula";
+import { DEFAULT_VOICE, renderChapter, type ResolvedVideo } from "@beff/aula";
 import {
   chapterNames,
   type Host,
   initTagger,
   isError,
-  timeline as engineTimeline,
   engine,
-  videoPace,
-  videoTimeline as chapterVideo,
-  type ChapterText,
-  type Location,
+  NARRATION_LANGUAGES,
+  type NarrationLanguage,
+  type NarrationLanguageInfo,
+  type CheckedChapter,
+  type CheckedVideo,
+  type CheckTarget,
   type DrawnTimeline,
   type Pace,
   type ScriptCue,
-  type TimelineEntry as EngineItem,
+  type UnclearWord,
   type Diagnostic,
 } from "aula-engine";
 import type { Narrators } from "aula-voice";
@@ -29,68 +31,16 @@ import { paragraphCue } from "./chapters.ts";
 import { checkTimed, type Clocked, clockPredicted, narrationAt, type Pause } from "./check.ts";
 import { chapterTargets, targetChapters } from "./preview.ts";
 
-import { providerNotes, type ScriptUnclear, type WordNote, wordNotes } from "./notes.ts";
 import { projectNarrator } from "aula-voice";
 
-/** One item of the timeline of a chapter: a paragraph, a `say`, a move (`show`, or `open` when it
- * has no function) or an `embed`, with the findings and the unclear words that it owns. */
-export interface ChapterItem {
-  kind: EngineItem["kind"];
-  line: number;
-  col: number;
-  /** Seconds from the start of the chapter, or null when the chapter is not timed. */
-  seconds: number | null | undefined;
-  /** The words of a `say`, or the note of a move or an `embed`. Empty for a paragraph. */
-  text: string;
-  /** `show` and `open`: the timing as written (`25%`, `2s`). */
-  timing?: string | null | undefined;
-  /** `paragraph`: the notes of the kit, in order (`mechanism`, `sources`). */
-  notes?: [key: string, values: string[]][] | null | undefined;
-  /** `embed`: the file and the length of the clip. */
-  clip?: { path: string; length: string } | null | undefined;
-  /** `show`, `open` and `embed`: the name of its still in `preview` (`L0131`, `E0020`). */
-  still?: string | null | undefined;
-  findings: Diagnostic[];
-  unclear: WordNote[];
-}
-
-/** One chapter of the timeline. */
-export interface ChapterTimeline {
-  name: string;
-  heading: string;
-  /** The chapter module, from the working directory. */
-  file: string;
-  metaphor: string;
-  camera: AulaChapter["camera"];
-  /** The length of the chapter, or null when it is not timed. */
-  seconds: number | null | undefined;
-  /** The findings and the notes of the chapter that no item owns. */
-  findings: Diagnostic[];
-  notes: WordNote[];
-  items: ChapterItem[];
-  /** The pace of the chapter, or null: not timed, not counted, or only one paragraph. */
-  pace: Pace | null | undefined;
-  /** `<chapter>:<line>`: the line whose paragraph the items are. */
-  line?: number | null | undefined;
-}
-
 /** The model of a video: what `aula timeline --json` prints. */
-export interface VideoTimeline {
-  /** The id of the video, as in `check --json`. */
-  name: string;
-  title: string;
-  storyboard: string;
-  /** aula-voice (`aula/aula`): the voice whose durations time `check`, `timeline` and `preview`. */
-  voice: Voice;
-  errors: number;
-  warnings: number;
-  openMoves: number;
-  /** The findings and the notes of the video: no chapter owns them. */
-  findings: Diagnostic[];
-  notes: WordNote[];
-  chapters: ChapterTimeline[];
-  /** The pace of the video (of its chapters in the scope), or null. */
-  video: Pace | null | undefined;
+export type VideoTimeline = CheckedVideo;
+
+/** True when the narration language has data for the word notes: an ambiguous list. A tag with
+ * no registry row (only reachable past the type) has none. */
+function hasWordData(language: NarrationLanguage): boolean {
+  const row: NarrationLanguageInfo | null | undefined = NARRATION_LANGUAGES[language];
+  return row?.ambiguousList ?? false;
 }
 
 /** One chapter run on the predicted clock, with no frames. */
@@ -107,7 +57,7 @@ interface ClockRun {
  * stops the clock, and then there are no runs. */
 interface Clock {
   runs: Map<number, ClockRun>;
-  unclear: ScriptUnclear | null | undefined;
+  unclear: readonly (readonly (readonly UnclearWord[])[])[] | null | undefined;
   unspoken: ReadonlyMap<number, Diagnostic[]>;
 }
 
@@ -158,68 +108,6 @@ function clockRuns(
   return { runs, unclear, unspoken };
 }
 
-/** The index of the item of `items` that owns a finding at `at`: the last item of its file whose
- * line is at or before its line. A move function is below its `show` line and before the next
- * item, so a finding inside it goes to its move. Undefined when no item is there. */
-export function itemAt(
-  items: readonly Pick<EngineItem, "place">[],
-  at: Location | undefined | null,
-): number | undefined | null {
-  if (at == null) return undefined;
-  let found: number | undefined | null;
-  let line = -1;
-  items.forEach((item, i) => {
-    const place = item.place;
-    if (place != null && place.file === at.file && place.line <= at.line && place.line >= line) {
-      found = i;
-      line = place.line;
-    }
-  });
-  return found;
-}
-
-/** The place of a note (`file:line`), or undefined for the title. */
-function notePlace(note: WordNote): Location | undefined | null {
-  if (note.place == null) return undefined;
-  const colon = note.place.lastIndexOf(":");
-  const line = Number(note.place.slice(colon + 1));
-  return colon > 0 && Number.isInteger(line) ? { file: note.place.slice(0, colon), line, col: 0 } : undefined;
-}
-
-/** The name of the still of an item in `preview`: `L0131` for a move, `E0020` for an `embed`. */
-function stillName(item: EngineItem): string | undefined | null {
-  const line = String(item.place?.line ?? 0).padStart(4, "0");
-  if (item.kind === "show" || item.kind === "open") return `L${line}`;
-  return item.kind === "embed" ? `E${line}` : undefined;
-}
-
-/** The model item of an engine item, with no findings yet. */
-export function timelineItem(item: EngineItem): ChapterItem {
-  const still = stillName(item);
-  return {
-    kind: item.kind,
-    line: item.place?.line ?? 0,
-    col: item.place?.col ?? 0,
-    seconds: item.seconds == null ? null : item.seconds,
-    text: item.text,
-    ...(item.kind === "show" || item.kind === "open" ? { timing: item.timing } : {}),
-    ...(item.kind === "paragraph" ? { notes: item.notes.map((n): [string, string[]] => [n.key, n.values]) } : {}),
-    ...(item.clip == null ? {} : { clip: { path: item.clip.path, length: item.clip.length } }),
-    ...(still == null ? {} : { still }),
-    findings: [],
-    unclear: [],
-  };
-}
-
-/** The items of paragraph `cue` (1 is the first) of `items`: from its paragraph item to the next. */
-function paragraphItems(items: readonly ChapterItem[], cue: number): ChapterItem[] {
-  let k = 0;
-  return items.filter((item) => {
-    if (item.kind === "paragraph") k += 1;
-    return k === cue;
-  });
-}
-
 /** The model of `project`, for the targets `given` (`<chapter>` or `<chapter>:<line>`; every
  * chapter when none), with the cues timed only with aula-voice's durations. Every finding is
  * in one place: on its item, on its chapter, or on the video. With an error in the chapters (or a
@@ -234,6 +122,7 @@ export async function videoTimeline(
   given: readonly string[],
   pause: Pause,
   parts: readonly Diagnostic[],
+  warningsAreErrors: boolean,
 ): Promise<VideoTimeline> {
   const targets = chapterTargets(project, given);
   const only = targetChapters(targets, given);
@@ -254,79 +143,61 @@ export async function videoTimeline(
   if (timed != null) await initTagger(project.language);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const names = chapterNames(project);
-  const notes = [...wordNotes(cues, only, timed?.unclear, project.language), ...providerNotes(cues, only)];
-  const video: VideoTimeline = {
+  const indexes = [...new Set(targets.map((t) => t.index).filter((i) => i > 0))];
+  const chapters: CheckedChapter[] = indexes.map((index) => {
+    const read = checked.texts[index - 1];
+    const text = read != null && !checked.unloaded.has(index) ? read : undefined;
+    const run = timed?.runs.get(index);
+    return {
+      name: names[index] ?? "",
+      ...(text == null ? {} : { text }),
+      camera: project.chapters[index - 1]?.camera ?? "off",
+      findings: [
+        ...(checked.chapters.get(index) ?? []),
+        ...(run?.errors ?? []),
+        ...(unspoken.get(index) ?? []),
+        ...(run?.warnings ?? []),
+      ],
+      ...(run?.timeline == null ? {} : { timeline: run.timeline }),
+      ...(run?.pace == null ? {} : { pace: run.pace }),
+    };
+  });
+  const checkTargets: CheckTarget[] = targets.flatMap((target) => {
+    const chapter = indexes.indexOf(target.index);
+    if (chapter < 0) return [];
+    const text = chapters[chapter]?.text;
+    if (target.line == null || text == null) return [{ chapter }];
+    return [{ chapter, line: target.line, cue: paragraphCue(text, target.name, target.line) }];
+  });
+  const unclear = timed?.unclear;
+  return engine.videoCheck(chapters, {
     name: project.id,
     title: project.title,
     storyboard: project.storyboard ?? "",
     voice: DEFAULT_VOICE,
-    errors: checked.errors,
-    warnings: checked.warnings,
-    openMoves: checked.open,
     findings: [...checked.video, ...(checked.chapters.get(0) ?? []), ...(unspoken.get(0) ?? [])],
-    notes: [],
-    chapters: [],
-    video: null,
-  };
-  video.errors += unspoken.get(0)?.length ?? 0;
-  const indexes = [...new Set(targets.map((t) => t.index).filter((i) => i > 0))];
-  const chapters = new Map<
-    number,
-    { chapter: ChapterTimeline; items: EngineItem[]; text: ChapterText | undefined | null }
-  >();
-  for (const index of indexes) {
-    const read = checked.texts[index - 1];
-    const text = read != null && !checked.unloaded.has(index) ? read : undefined;
-    const run = timed?.runs.get(index);
-    const drawn = run?.timeline;
-    const items = text == null ? [] : engineTimeline(drawn?.narration, text, [...(drawn?.moves ?? [])]);
-    const chapter: ChapterTimeline = {
-      name: names[index] ?? "",
-      heading: text?.heading ?? "",
-      file: text?.place?.file ?? "",
-      metaphor: text?.metaphor ?? "",
-      camera: project.chapters[index - 1]?.camera ?? "off",
-      seconds: drawn == null ? null : chapterVideo([{ tag: "drawn", val: drawn }], engine.fps()).end.seconds,
-      findings: [],
-      notes: [],
-      items: items.map(timelineItem),
-      pace: run?.pace == null ? null : run?.pace,
-    };
-    const errors = [...(run?.errors ?? []), ...(unspoken.get(index) ?? [])];
-    const findings = [...(checked.chapters.get(index) ?? []), ...errors, ...(run?.warnings ?? [])];
-    video.errors += errors.length;
-    video.warnings += run?.warnings.length ?? 0;
-    for (const d of findings) {
-      const at = itemAt(items, d.location);
-      (at == null ? chapter.findings : (chapter.items[at]?.findings ?? chapter.findings)).push(d);
-    }
-    chapters.set(index, { chapter, items, text });
-  }
-  for (const note of notes) {
-    const at = notePlace(note);
-    const owner = [...chapters.values()].flatMap(({ chapter, items, text }) => {
-      if (at == null) return [];
-      if (text?.place?.file === at.file && text.place.line === at.line) return [chapter.notes];
-      const item = items.findIndex(
-        (r) => r.kind === "paragraph" && r.place?.file === at.file && r.place.line === at.line,
-      );
-      const owned = chapter.items[item];
-      return owned == null ? [] : [owned.unclear];
-    })[0];
-    (owner ?? video.notes).push(note);
-  }
-  for (const target of targets) {
-    const entry = chapters.get(target.index);
-    if (entry == null) continue;
-    const { chapter, text } = entry;
-    if (target.line == null || text == null) {
-      video.chapters.push(chapter);
-      continue;
-    }
-    const cue = paragraphCue(text, target.name, target.line);
-    video.chapters.push({ ...chapter, line: target.line, items: paragraphItems(chapter.items, cue), pace: null });
-  }
-  const paces = video.chapters.flatMap((c) => (c.pace == null ? [] : [c.pace]));
-  video.video = paces.length === 0 ? null : videoPace(paces);
-  return video;
+    openMoves: checked.open,
+    targets: checkTargets,
+    script: cues,
+    ...(only == null ? {} : { scope: Uint32Array.from(only) }),
+    ...(unclear == null ? {} : { unclear: unclear.map((chapter) => chapter.map((cue) => [...cue])) }),
+    language: project.language,
+    wordData: hasWordData(project.language),
+    warningsAreErrors,
+  });
+}
+
+/** The model of `aula check` of `project` for the targets `given` (every chapter when none):
+ * `videoTimeline`, with each warning as an error when the root's `warningsAreErrors` is true.
+ * `aula check` prints it, and every command that builds output (`site`, `export`) runs it first
+ * and stops on an error (ADR 10). */
+export function checkModel(
+  narrators: Narrators,
+  project: ResolvedVideo,
+  host: Host,
+  given: readonly string[],
+  pause: Pause,
+  parts: readonly Diagnostic[],
+): Promise<VideoTimeline> {
+  return videoTimeline(narrators, project, host, given, pause, parts, project.warningsAreErrors);
 }

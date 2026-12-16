@@ -19,7 +19,7 @@ import {
   type ThemePart,
   AulaThumbnail,
 } from "../src/index.ts";
-import { v8Frames, estimateNarration, narrationScript, phonemize, timeline as engineTimeline } from "aula-engine";
+import { stackFrames, estimateNarration, narrationScript, phonemize, timeline as engineTimeline } from "aula-engine";
 import { theme as defaultTheme } from "../src/theme.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 
@@ -37,7 +37,7 @@ const theme: ThemePart = {
 };
 
 /** Diagnostics name this file by its base name. */
-const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
+const host = { frames: stackFrames, name: (file: string) => path.basename(file), exists: () => true };
 
 /** Reads a one-chapter project with this timeline. The snapshots below have the line numbers of
  * this file. */

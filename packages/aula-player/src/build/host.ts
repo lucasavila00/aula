@@ -19,6 +19,8 @@ import { Capabilities } from "@beff/diy";
 import type { LazyVideo } from "@beff/aula";
 import {
   type Either,
+  fault,
+  Lazy,
   loadEngine,
   loadTex,
   type MediaSource,
@@ -50,10 +52,9 @@ import {
   type VoiceCapability,
 } from "aula-site";
 import { effectiveVoice, type VoiceChoice } from "aula-voice";
-import { paragraphStillFrames, paragraphWindow } from "aula-video";
+import { paragraphStillFrames, paragraphWindow, plainFrames } from "aula-video";
 
 import type { BuiltWorkspace } from "../capabilities.ts";
-import { plainFrames } from "../crash.ts";
 import { type NarratorWorkers, portNarrator } from "../narrator/port.ts";
 import {
   type ChapterMessage,
@@ -190,7 +191,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       env.post({ kind: "stage", stage: "project" }, []);
       return {
         _tag: "Right",
-        right: { site: { root: "series", title: "", description: null, series: [] }, ids: [], project: () => null },
+        right: { ids: [], project: () => null },
       };
     }
     if (prebuilt._tag === "Left") {
@@ -208,20 +209,19 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     if (loaded._tag === "Left") return loaded;
     const listed = listedProjects(loaded.right.videos, { includeDrafts });
     const host = workspaceHost(plainFrames, media);
-    // A video loads its chapters when it is built, not when the workspace is listed, and it reads
-    // its clips then. The script comes first, so the first request to the narrator goes at once:
-    // `readScript` runs it, reads the clips that the `embed` items asked for, and runs it again
-    // only while a clip is missing. A chapter reads its pictures (`m.Image`: a move makes them)
-    // just before it is drawn (`readChapter` runs its moves with no clock). A path that was read
-    // is not asked for again.
-    const opened = new Map<string, Promise<Either<Diagnostic[], LocalVideo>>>();
-    const project = (id: string): Promise<Either<Diagnostic[], LocalVideo>> | null | undefined => {
-      const video = listed.find((one) => one.id === id);
-      if (video == null) return null;
-      const found = opened.get(id) ?? withReads(video);
-      opened.set(id, found);
-      return found;
-    };
+    // A video loads its chapters when it is built, one time (a keyed lazy of the scope of this load,
+    // ADR 17), and it reads its clips then. The script comes first, so the first request to the
+    // narrator goes at once: `readScript` runs it, reads the clips that the `embed` items asked for,
+    // and runs it again only while a clip is missing. A chapter reads its pictures (`m.Image`: a
+    // move makes them) just before it is drawn (`readChapter` runs its moves with no clock). A path
+    // that was read is not asked for again. The made values hold nothing to close: the scope of a
+    // load goes with it.
+    const lazies = Lazy.scope();
+    const opened = lazies.keyed((id: string) =>
+      withReads(listed.find((one) => one.id === id) ?? fault(`no listed video ${id}`)),
+    );
+    const project = (id: string): Promise<Either<Diagnostic[], LocalVideo>> | null | undefined =>
+      listed.some((one) => one.id === id) ? opened(id) : null;
     const withReads = async (video: LazyVideo): Promise<Either<Diagnostic[], LocalVideo>> => {
       const loadedProject = await loadProject(video, host);
       if (loadedProject._tag === "Left") return loadedProject;
@@ -244,11 +244,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         },
       };
     };
-    const { root, title, description, series } = loaded.right;
-    return {
-      _tag: "Right",
-      right: { site: { root, title, description, series }, ids: listed.map((one) => one.id), project },
-    };
+    return { _tag: "Right", right: { ids: listed.map((one) => one.id), project } };
   };
   /** The loaded video `name` of the last load (or a load, before the first), or null when it does
    * not load. */
@@ -414,14 +410,10 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
 
   return (message) => {
     switch (message.kind) {
-      case "list":
-        // The list reads the first paragraph of each video (`siteListing`): its words.
-        void words()
-          .then(() => built.build.list())
-          .then((videos) => {
-            const listed = videos._tag === "Left" ? { _tag: "Left" as const, left: shown(videos.left) } : videos;
-            env.post({ kind: "listed", id: message.id, videos: listed }, []);
-          });
+      case "show":
+        void loadEngine().then(() => {
+          env.post({ kind: "shown", id: message.id, diagnostics: shown(message.diagnostics) }, []);
+        });
         return;
       case "watch":
         sent = [];

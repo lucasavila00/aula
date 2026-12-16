@@ -2,9 +2,8 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "@playwright/test";
 import { SPLASH_STYLE, splashMarkup } from "../../aula-player/src/splash/markup.ts";
-import { megabytes } from "aula-engine";
 import { AULA_VOICE_WEIGHTS } from "aula-voice";
-import { fill, uiStrings } from "aula-site";
+import { fill, megabytes, uiStrings } from "aula-site";
 
 /** The source of aula's mark, which the splash shows before its name (#1532). */
 const MARK = readFileSync(new URL("../../aula-engine/src/mark.svg", import.meta.url), "utf8");

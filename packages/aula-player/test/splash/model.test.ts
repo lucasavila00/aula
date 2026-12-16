@@ -1,7 +1,7 @@
-import { MAX_CLIP_BYTES, megabytes as coreMegabytes, probeMedia, megabytes } from "aula-engine";
 import { expect, test } from "vitest";
 
 import {
+  megabytes,
   uiStrings,
   progress,
   rows,
@@ -67,19 +67,10 @@ test("the voice row shows the download in megabytes", () => {
   });
   expect(rows(withVoice(started, "start", 0, null), ENGLISH)[3]?.detail).toBe("Starting…");
   expect(rows(withVoice(started, "done", 0, null), ENGLISH)[3]).toMatchObject({ mode: "done", detail: "Ready" });
-  // 1024² bytes is 1 MB (#1270): 1_049_000 bytes is 1.0 MB, as the CLI counts it.
+  // 1024² bytes is 1 MB: 1_049_000 bytes is 1.0 MB.
   expect(megabytes(1024 * 1024)).toBe("1.0");
   expect(megabytes(1_049_000)).toBe("1.0");
   expect(megabytes(9_960_000)).toBe("9.5");
-});
-
-test("the splash and the CLI show the same MB for a file of one size (#1270)", () => {
-  // One function (aula-engine), so the splash and the messages of `aula check` agree.
-  expect(megabytes(33_228_000)).toBe(coreMegabytes(33_228_000));
-  const size = MAX_CLIP_BYTES + 5 * 1024 * 1024;
-  const problem = probeMedia({ size, read: () => new Uint8Array() });
-  expect(problem).toBe(`is ${megabytes(size)} MB, and the limit is ${megabytes(MAX_CLIP_BYTES)} MB`);
-  expect(problem).toContain("the limit is 50.0 MB");
 });
 
 test("a download that is longer than its length does not show more than the length", () => {

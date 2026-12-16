@@ -18,6 +18,7 @@
 // changed; reload" for it, and no other error path runs.
 
 import { printErrors } from "@beff/client";
+import { Lazy } from "aula-engine";
 import type { SiteBundleJson } from "aula-site";
 
 import type { FilesLike } from "./capabilities.ts";
@@ -56,32 +57,29 @@ function decode(bytes: Uint8Array): SiteBundleJson {
  * throws); `events` calls `message` at each server-sent event of a URL from the site root;
  * `bundle` is the URL of the site bundle from the site root (`bundle-<build id>.json`, named from
  * the entry chunk by the entry file). Each file is downloaded at most one time until the next
- * change. */
+ * change. A change closes the downloads of the files before it; `await using` closes the last. */
 export function siteFiles(
   download: (url: string) => Promise<Uint8Array>,
-  events: (url: string, message: () => void) => void,
+  events: (url: string, message: () => Promise<void>) => void,
   bundle: string,
-): FilesLike {
-  let loaded: Promise<{ json: SiteBundleJson; media: Set<string> }> | undefined | null;
-  const load = (): Promise<{ json: SiteBundleJson; media: Set<string> }> => {
-    loaded ??= download(bundle).then((bytes) => {
-      const json = decode(bytes);
-      return { json, media: new Set(json._tag === "Right" ? json.right.media : []) };
-    });
-    return loaded;
+): FilesLike & AsyncDisposable {
+  /** The downloads of the files as they are now: a change makes new ones (a lazy does not
+   * forget). */
+  const downloads = () => {
+    const lazies = Lazy.scope();
+    return {
+      lazies,
+      site: lazies.async(async () => {
+        const json = decode(await download(bundle));
+        return { json, media: new Set(json._tag === "Right" ? json.right.media : []) };
+      }),
+      media: lazies.keyed((path: string) => download(`media/${encode(path)}`)),
+    };
   };
-  const cache = new Map<string, Promise<Uint8Array>>();
-  const media = (path: string): Promise<Uint8Array> => {
-    let found = cache.get(path);
-    if (!found) {
-      found = download(`media/${encode(path)}`);
-      cache.set(path, found);
-    }
-    return found;
-  };
+  let now = downloads();
   return {
     bundle: async () => {
-      const { json } = await load();
+      const { json } = await now.site();
       if (json._tag === "Left") return json;
       const {
         root: _root,
@@ -94,19 +92,22 @@ export function siteFiles(
       } = json.right;
       return { _tag: "Right", right: { ...workspace, entry: code } };
     },
-    bytes: async (path) => ((await load()).media.has(path) ? media(path) : null),
+    // `now` again after the wait: a change may have closed the downloads of before.
+    bytes: async (path) => ((await now.site()).media.has(path) ? now.media(path) : null),
     listing: async () => {
-      const { json } = await load();
-      if (json._tag === "Left") return null;
+      const { json } = await now.site();
+      if (json._tag === "Left") return json;
       const { root, title, description, series } = json.right;
-      return { root, title, description, series };
+      return { _tag: "Right", right: { root, title, description, series } };
     },
     watch: (changed) => {
-      events("changes", () => {
-        loaded = undefined;
-        cache.clear();
+      events("changes", async () => {
+        const before = now;
+        now = downloads();
         changed();
+        await before.lazies[Symbol.asyncDispose]();
       });
     },
+    [Symbol.asyncDispose]: () => now.lazies[Symbol.asyncDispose](),
   };
 }

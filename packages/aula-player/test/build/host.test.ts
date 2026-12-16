@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show } from "@beff/aula";
-import { sceneInfo } from "aula-engine";
+import { error, sceneInfo } from "aula-engine";
 
 import type { BuiltWorkspace } from "../../src/capabilities.ts";
 import { buildHost } from "../../src/build/host.ts";
@@ -30,40 +30,15 @@ const ROOT_EXPORTS = {
 const BUNDLE: BuiltWorkspace = { name: "site", entry: "code/site-abc.js" };
 
 describe("buildHost", () => {
-  test("a prebuilt bundle: the engine loads, then the project, and the list has its root video in a series of one", async () => {
-    const stages: string[] = [];
-    const listed = Promise.withResolvers<Extract<FromBuild, { kind: "listed" }>>();
+  test("the diagnostics of a site bundle that is a Left get their texts, and the build reads no file", async () => {
+    const posted: string[] = [];
+    const shown = Promise.withResolvers<Extract<FromBuild, { kind: "shown" }>>();
     const send = buildHost({
       post: (message) => {
-        if (message.kind === "stage") stages.push(message.stage);
-        if (message.kind === "files") {
-          const answer: FilesAnswer =
-            message.question.kind === "bundle"
-              ? { kind: "bundle", result: { _tag: "Right", right: BUNDLE } }
-              : { kind: "bytes", bytes: null };
-          const reply: ToBuild = { kind: "files", id: message.id, answer };
-          queueMicrotask(() => {
-            send(reply);
-          });
-        }
-        if (message.kind === "listed") listed.resolve(message);
+        posted.push(message.kind);
+        if (message.kind === "shown") shown.resolve(message);
       },
-      modules: {
-        load: () =>
-          Promise.resolve({
-            url: "blob:prebuilt",
-            exports: {
-              ...ROOT_EXPORTS,
-              default: AulaVideo({
-                thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-                id: "demo",
-                music: false,
-                title: say`Demo`,
-                chapters: [],
-              }),
-            },
-          }),
-      },
+      modules: { load: () => Promise.reject(new Error("no module loads to show diagnostics")) },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: new MessageChannel().port1,
       voices: { picked: null },
@@ -72,27 +47,12 @@ describe("buildHost", () => {
       now: () => 0,
     });
 
-    send({ kind: "list", id: 1 });
-    const result = await listed.promise;
-    expect(stages).toEqual(["engine", "project"]);
-    expect(result.videos).toEqual({
-      _tag: "Right",
-      right: {
-        root: "video",
-        title: "Demo",
-        description: null,
-        series: [
-          {
-            id: "demo",
-            title: "Demo",
-            description: null,
-            videos: [
-              { id: "demo", title: "Demo", description: null, chapters: 0, views: ["video", "article", "slides"] },
-            ],
-          },
-        ],
-      },
-    });
+    send({ kind: "show", id: 1, diagnostics: [error("the entry does not load", { code: "test" })] });
+    const result = await shown.promise;
+    expect(result.id).toBe(1);
+    expect(result.diagnostics.map((d) => d.message)).toEqual(["the entry does not load"]);
+    expect(result.diagnostics[0]?.text).toContain("the entry does not load");
+    expect(posted).toEqual(["shown"]);
   });
 
   test("a thumbnail comes from the video of the entry file: it loads no chapter, runs no video and posts no stage", async () => {
@@ -153,37 +113,6 @@ describe("buildHost", () => {
     expect(questions).toContain("bundle");
     expect(chapters).toBe(0);
     expect(posted).not.toContain("stage");
-  });
-
-  test("no files (the page answers no bundle): the list is empty", async () => {
-    const listed = Promise.withResolvers<Extract<FromBuild, { kind: "listed" }>>();
-    const send = buildHost({
-      post: (message) => {
-        if (message.kind === "files") {
-          const answer: FilesAnswer =
-            message.question.kind === "bundle" ? { kind: "bundle", result: null } : { kind: "bytes", bytes: null };
-          const reply: ToBuild = { kind: "files", id: message.id, answer };
-          queueMicrotask(() => {
-            send(reply);
-          });
-        }
-        if (message.kind === "listed") listed.resolve(message);
-      },
-      modules: { load: () => Promise.reject(new Error("no bundle to load")) },
-      music: { stems: () => Promise.reject(new Error("no music in this test")) },
-      narrator: new MessageChannel().port1,
-      voices: { picked: null },
-      workers: { aulaVoice: 1, phonon: 1 },
-      sendSlides: () => undefined,
-      now: () => 0,
-    });
-
-    send({ kind: "list", id: 2 });
-    const result = await listed.promise;
-    expect(result.videos).toEqual({
-      _tag: "Right",
-      right: { root: "series", title: "", description: null, series: [] },
-    });
   });
 
   test("timing warnings are omitted from the page state message", async () => {

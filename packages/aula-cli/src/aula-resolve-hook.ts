@@ -12,7 +12,7 @@ import type { LoadHookSync, ResolveHookSync } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { assetModule, importError, isAssetFile, missingFile, unknownFile, framePath } from "aula-engine";
+import { assetModule, importError, isAssetFile, missingFile, unknownFile } from "aula-engine";
 
 function aulaPublicEntry(fromFile: string): string {
   const dir = dirname(fileURLToPath(fromFile));
@@ -48,20 +48,20 @@ export const resolve: ResolveHookSync = (specifier, context, next) => {
     if (codeOf(error) !== "ERR_MODULE_NOT_FOUND" || !relative(specifier) || parent?.startsWith("file:") !== true) {
       throw error;
     }
-    const looked = framePath(new URL(specifier, parent).href);
-    throw importError(missingFile(specifier, looked), framePath(parent), textOf(parent), specifier);
+    const looked = fileURLToPath(new URL(specifier, parent).href);
+    throw importError(missingFile(specifier, looked), fileURLToPath(parent), textOf(parent), specifier);
   }
 };
 
 export const load: LoadHookSync = (url, context, next) => {
   if (url.startsWith("file:") && isAssetFile(new URL(url).pathname)) {
-    return { shortCircuit: true, format: "module", source: assetModule(framePath(url)) };
+    return { shortCircuit: true, format: "module", source: assetModule(fileURLToPath(url)) };
   }
   try {
     return next(url, context);
   } catch (error) {
     const from = importers.get(url);
     if (codeOf(error) !== "ERR_UNKNOWN_FILE_EXTENSION" || from == null) throw error;
-    throw importError(unknownFile(from.specifier), framePath(from.parent), textOf(from.parent), from.specifier);
+    throw importError(unknownFile(from.specifier), fileURLToPath(from.parent), textOf(from.parent), from.specifier);
   }
 };

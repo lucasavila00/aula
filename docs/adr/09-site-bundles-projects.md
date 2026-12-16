@@ -34,4 +34,4 @@ A build that draws pictures is slow in proportion to the size of the library: ea
 - The site output holds no picture files to clean up, name or keep the same as the bundle.
 - The time of `aula site` and of `aula web` does not grow with the number of pictures.
 - A link to a page shows a title and a text in a preview, and no picture.
-- `aula check` runs the code of each thumbnail, so Node catches its defects (ADR 10). It draws no file.
+- `aula check` runs the code of each thumbnail, so Node catches its defects (ADR 10). It draws no file. `aula site` and `aula web` do not run it.

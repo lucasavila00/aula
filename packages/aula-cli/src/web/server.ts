@@ -154,18 +154,6 @@ function changes(
   };
 }
 
-/** `load`, with one call at a time: a call while one runs gets that call's answer. So two
- * requests do not download the model two times. */
-function shared<T>(load: () => Promise<T>): () => Promise<T> {
-  let running: Promise<T> | undefined | null;
-  return () => {
-    running ??= load().finally(() => {
-      running = undefined;
-    });
-    return running;
-  };
-}
-
 /** Watches the workspace root and its immediate project/section folders so adding, removing or
  * renaming a project folder triggers a rebuild. */
 async function watchWorkspaceFolders(
@@ -323,9 +311,8 @@ export async function serve(
   let site = make(null);
   site.catch(failed);
   const files = (): Promise<SiteFiles> => site;
-  const weights = shared(capabilities.weights);
   const server = createServer((request, response) => {
-    answer(capabilities, watching, weights, files, () => language, request, response).catch((error: unknown) => {
+    answer(capabilities, watching, files, () => language, request, response).catch((error: unknown) => {
       const fix = error instanceof AulaError && error.hint != null ? `: ${error.hint}` : "";
       const message = `${error instanceof Error ? error.message : String(error)}${fix}`;
       capabilities.log.err(`aula web: ${request.url ?? ""}: ${message}`);
@@ -394,9 +381,8 @@ export function sitePath(path: string): string | null | undefined {
 }
 
 async function answer(
-  capabilities: Capabilities<MusicFilesCapability | HostedFilesCapability>,
+  capabilities: Capabilities<MusicFilesCapability | HostedFilesCapability | WeightsCapability>,
   watching: Changes,
-  weights: () => Promise<Uint8Array>,
   files: () => Promise<SiteFiles>,
   rootLanguage: () => NarrationLanguage | undefined | null,
   request: IncomingMessage,
@@ -412,7 +398,7 @@ async function answer(
     return;
   }
   if (path === assetUrl(ASSETS, AULA_VOICE_WEIGHTS)) {
-    send(request, response, await weights(), "application/octet-stream", 200);
+    send(request, response, await capabilities.weights(), "application/octet-stream", 200);
     return;
   }
   for (const file of OTHER_WEIGHT_FILES) {

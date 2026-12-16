@@ -1,11 +1,11 @@
 // The storyboard rules of the method (RULES.md, Storyboards): each reads the text of a chapter
 // (its paragraphs, says, moves and embeds) after the order pass has written it.
 
-import type { ParagraphFacts, Rule } from "@beff/aula";
+import { endsSentence, type ParagraphFacts, type Rule } from "@beff/aula";
 
 /** True when say `say` of `p` has a picture change: a move or an embed under it. */
 const hasPicture = (p: ParagraphFacts, say: number): boolean =>
-  p.moves.some((m) => m.say === say) || p.embeds.some((e) => e.say === say);
+  p.moves.some((move) => move.say === say) || p.embeds.some((e) => e.say === say);
 
 /** `no-metaphor`: the chapter names no recurring picture. */
 export const noMetaphor: Rule = {
@@ -83,8 +83,8 @@ export const embedNoSentence: Rule = {
   create: () => ({
     paragraph(p, _, report) {
       for (const embed of p.embeds) {
-        const text = p.says[embed.say]?.text ?? "";
-        if (!/[.!?]$/.test(text.trimEnd()))
+        const say = p.says[embed.say];
+        if (say == null || !endsSentence(say))
           report({
             message: "embed: the say above does not end a sentence",
             at: embed.place,

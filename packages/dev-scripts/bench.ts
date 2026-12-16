@@ -24,7 +24,7 @@ import { Capabilities } from "@beff/diy";
 
 import { definedAt, NODE, type Diagnostic, type Narration, renderDiagnostic, type ScriptCue } from "aula-engine";
 import { lazyTex } from "aula-engine/node";
-import { plainFrames } from "../aula-player/src/crash.ts";
+import { plainFrames } from "../aula-video/src/frames.ts";
 import { declaredRoot, writtenBundle } from "aula-project/node";
 import { type FsCapability, assetCache } from "aula-voice/node";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";

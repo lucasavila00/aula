@@ -6,6 +6,8 @@
 
 use std::fmt;
 
+pub mod thrown;
+
 /// Error or warning. Errors stop a render and fail `check`; warnings are advice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Severity {

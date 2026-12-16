@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { fileAsset, type Host, v8Frames } from "aula-engine";
+import { fileAsset, type Host, stackFrames } from "aula-engine";
 import {
   AulaChapter,
   AulaVideo,
@@ -46,7 +46,7 @@ const files = new Map<string, Uint8Array>([
 ]);
 
 const host: Host = {
-  frames: v8Frames,
+  frames: stackFrames,
   // A frame's file is an absolute path; a file of `files` keeps its name.
   name: (file) => (file.startsWith("/") ? path.basename(file) : file),
   exists: () => true,

@@ -59,7 +59,7 @@ function site(bundle: SiteBundleJson | string) {
     "media/02-s/03-b/my%20photo.png": "png-bytes",
   };
   const asked: string[] = [];
-  const listeners: (() => void)[] = [];
+  const listeners: (() => Promise<void>)[] = [];
   const files = siteFiles(
     (url) => {
       asked.push(url);
@@ -72,8 +72,8 @@ function site(bundle: SiteBundleJson | string) {
     },
     BUNDLE_URL,
   );
-  const change = (): void => {
-    for (const listener of listeners) listener();
+  const change = async (): Promise<void> => {
+    await Promise.all(listeners.map((listener) => listener()));
   };
   return { files, asked, served, change };
 }
@@ -111,15 +111,15 @@ test("a path that is not in the media list is null, with no request", async () =
 
 test("the listing is the site's root, title, description and series, with no code and no media request", async () => {
   const { files, asked } = site(RIGHT);
-  expect(await files.listing()).toEqual(LISTING);
+  expect(await files.listing()).toEqual({ _tag: "Right", right: LISTING });
   expect(asked).toEqual([BUNDLE_URL]);
 });
 
-test("diagnostics: the bundle is the Left, with no listing and no media", async () => {
+test("diagnostics: the bundle and the listing are the Left, with no media", async () => {
   const left: SiteBundleJson = { _tag: "Left", left: [{ severity: "error", message: "bad", stack: [], related: [] }] };
   const { files } = site(left);
   expect(await files.bundle()).toEqual(left);
-  expect(await files.listing()).toBeNull();
+  expect(await files.listing()).toEqual(left);
   expect(await files.bytes("01-a/clips/demo.mp4")).toBeNull();
 });
 
@@ -131,10 +131,17 @@ test("after a change event, the files download again", async () => {
   });
   expect(await files.bytes("01-a/clips/demo.mp4")).toEqual(bytes("mp4-bytes"));
   served["media/01-a/clips/demo.mp4"] = "new-bytes";
-  change();
+  await change();
   expect(changes).toBe(1);
   expect(await files.bytes("01-a/clips/demo.mp4")).toEqual(bytes("new-bytes"));
   expect(asked).toEqual([BUNDLE_URL, "media/01-a/clips/demo.mp4", BUNDLE_URL, "media/01-a/clips/demo.mp4"]);
+});
+
+test("closing the files closes their downloads", async () => {
+  const { files } = site(RIGHT);
+  expect(await files.listing()).toEqual({ _tag: "Right", right: LISTING });
+  await files[Symbol.asyncDispose]();
+  await expect(files.listing()).rejects.toThrow("Lazy value used after its scope closed");
 });
 
 // An old bundle (#1314, #1642): a flat list of `videos` with their sections, and no `series`, the
@@ -235,7 +242,7 @@ test("`includeDrafts` absent stays absent, and present passes through the bundle
 test("`includeDrafts` as null is absent, and null diagnostic fields parse like absent ones", async () => {
   const withNull = site(JSON.stringify({ _tag: "Right", right: { ...SITE, includeDrafts: null } }));
   expect(await withNull.files.bundle()).toEqual({ _tag: "Right", right: { ...BUNDLE, includeDrafts: null } });
-  expect(await withNull.files.listing()).toEqual(LISTING);
+  expect(await withNull.files.listing()).toEqual({ _tag: "Right", right: LISTING });
 
   const left = site(
     JSON.stringify({
@@ -261,7 +268,7 @@ test("`includeDrafts` as null is absent, and null diagnostic fields parse like a
   expect(diagnostic?.location ?? "absent").toBe("absent");
   expect(diagnostic?.hint ?? "absent").toBe("absent");
   expect(diagnostic?.code ?? "absent").toBe("absent");
-  expect(await left.files.listing()).toBeNull();
+  expect(await left.files.listing()).toEqual(bundle);
 });
 
 test("a Left with full diagnostics passes; fields the parser does not know are dropped", async () => {
@@ -298,5 +305,5 @@ test("a Left with full diagnostics passes; fields the parser does not know are d
     ],
   };
   expect(await files.bundle()).toEqual(expected);
-  expect(await files.listing()).toBeNull();
+  expect(await files.listing()).toEqual(expected);
 });

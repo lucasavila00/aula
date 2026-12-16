@@ -34,12 +34,12 @@ import { declaredRoot, missingModuleError, writtenBundle } from "aula-project/no
 import type { FsCapability } from "aula-voice/node";
 import type { BundledVoices } from "aula-music";
 import { bundleFrames, original, registerSourceMap } from "aula-video";
-import { type Diagnostic, initG2p, Problems, type Host, type MediaSource } from "aula-engine";
+import { type Diagnostic, type Either, fault, initG2p, Lazy, Problems, type Host, type MediaSource } from "aula-engine";
 import { lazyTex } from "aula-engine/node";
 
 import { recommendedVoice } from "@beff/aula";
 
-import { createNodeBundler, nodeTree } from "./bundler.ts";
+import { nodeBundler, nodeTree, stoppable } from "./bundler.ts";
 import type { LogCapability } from "./capabilities.ts";
 
 import { tempFolder } from "./temp.ts";
@@ -99,15 +99,30 @@ const methodStub = (aula: string): string =>
     "",
   ].join("\n");
 
-/** The videos of an already-built `WorkspaceBundle`, the listed ones with their chapters loaded,
- * and the diagnostics of the lazy parts of each listed video, by its id (`partFindings`). Throws
- * the errors of the entry and of the chapter modules. */
-async function loadWorkspaceProjects(
+/** The videos of `root` as `aula site` and `aula web` load them: the bundle of its entry module,
+ * the bundle's files written to a scratch folder and imported. */
+interface BuiltRoot {
+  declared: NonNullable<Awaited<ReturnType<typeof declaredRoot>>>;
+  bundle: WorkspaceBundle;
+  inputs: string[];
+  workspace: LoadedWorkspace;
+  /** The ids of the listed videos, in order. */
+  ids: readonly string[];
+  /** The listed video `id` with its chapters (`loadProject`): a keyed lazy (ADR 17), so a video's
+   * chapters load once, and only when a step needs them. Throws the errors of its chapter modules. */
+  project(id: string): Promise<LocalVideo>;
+  host: Host;
+}
+
+/** Runs `use` on the videos of an already-built `WorkspaceBundle` while its files are there. */
+async function withWorkspace<T>(
   capabilities: Capabilities<FsCapability>,
+  lazies: Pick<ReturnType<typeof Lazy.scope>, "keyed">,
   workspaceBundle: WorkspaceBundle,
   media: Host["media"],
   includeDrafts: boolean,
-): Promise<{ workspace: LoadedWorkspace; projects: LocalVideo[]; findings: Map<string, Diagnostic[]> }> {
+  use: (loaded: Pick<BuiltRoot, "workspace" | "ids" | "project" | "host">) => Promise<T>,
+): Promise<T> {
   await using scratch = await tempFolder(capabilities, path.join(os.tmpdir(), "aula-workspace-"));
   // Prefer the CLI's bundled public entry (published CLI has no `@beff/aula` dependency);
   // fall back to resolving the workspace package when running from sources.
@@ -138,38 +153,31 @@ async function loadWorkspaceProjects(
   // pick resolves again in the browser (#1461).
   const loaded = await loadBuiltVideos(workspaceBundle, host, modules, recommendedVoice);
   if (loaded._tag === "Left") throw new Problems(loaded.left);
-  // The chapters and the thumbnails of the listed videos, while the files are there.
   const listed = listedProjects(loaded.right.videos, { includeDrafts });
-  const projects = await Promise.all(listed.map((video) => loadProject(video, host)));
-  const problems = projects.flatMap((project) => (project._tag === "Left" ? project.left : []));
-  if (problems.length > 0) throw new Problems(problems);
-  const right = projects.flatMap((project) => (project._tag === "Right" ? [project.right] : []));
-  const findings = await partFindings(workspaceBundle, right, host);
-  return { workspace: loaded.right, projects: right, findings };
+  const project = lazies.keyed(async (id: string) => {
+    const opened = await loadProject(listed.find((video) => video.id === id) ?? fault(`no listed video ${id}`), host);
+    if (opened._tag === "Left") throw new Problems(opened.left);
+    return opened.right;
+  });
+  return await use({ workspace: loaded.right, ids: listed.map((video) => video.id), project, host });
 }
 
-/** The bundle of the entry module of `root`, its videos, the listed ones with their chapters, and
- * the diagnostics of the lazy parts of each listed video. Throws `no-aula-json` when the root has no `aula.json`,
- * `bad-entry` naming its `aula.json` when a declared entry or theme module does not exist, and the
- * errors of the bundle. */
-async function builtRoot(
+/** Runs `use` on the bundle of the entry module of `root` and its videos, while the files of the
+ * bundle are there. Throws `no-aula-json` when the root has no `aula.json`, `bad-entry` naming its
+ * `aula.json` when a declared entry or theme module does not exist, and the errors of the bundle. */
+async function withRoot<T>(
   capabilities: Capabilities<FsCapability>,
   root: string,
   includeDrafts: boolean,
-): Promise<{
-  declared: NonNullable<Awaited<ReturnType<typeof declaredRoot>>>;
-  bundle: WorkspaceBundle;
-  inputs: string[];
-  workspace: LoadedWorkspace;
-  projects: LocalVideo[];
-  findings: Map<string, Diagnostic[]>;
-}> {
+  use: (built: BuiltRoot) => Promise<T>,
+): Promise<T> {
   const declared = await declaredRoot(capabilities, root, root);
   if (declared == null) throw new Problems([noAulaJson(root)]);
   if (!capabilities.fs.existsSync(declared.entry)) throw missingModuleError(root, declared, "entry");
   if (!capabilities.fs.existsSync(declared.theme)) throw missingModuleError(root, declared, "theme");
   const tree = nodeTree(capabilities, root);
-  await using bundler = createNodeBundler(() => import("esbuild-wasm"));
+  await using lazies = Lazy.scope();
+  const bundler = nodeBundler(lazies.async(async () => stoppable(await import("esbuild-wasm"))));
   const rel = (at: string): string => path.relative(root, at).split(path.sep).join("/");
   const modules = {
     file: "aula.json",
@@ -191,24 +199,42 @@ async function builtRoot(
     if (!capabilities.fs.existsSync(at) || !capabilities.fs.statSync(at).isFile()) return undefined;
     return { size: capabilities.fs.statSync(at).size, read: () => new Uint8Array(capabilities.fs.readFileSync(at)) };
   };
-  const loaded = await loadWorkspaceProjects(capabilities, bundle, media, includeDrafts);
-  return { declared, bundle, inputs, ...loaded };
+  return await withWorkspace(capabilities, lazies, bundle, media, includeDrafts, (loaded) =>
+    use({ declared, bundle, inputs, ...loaded }),
+  );
 }
 
-/** The diagnostics of the lazy parts of each listed video of `root`, by its id, as `aula site`
- * finds them (`partFindings`): `aula check` of a whole video gives them (ADR 16). */
+/** The findings of the lazy parts of the listed videos `ids` of `root`, by id (ADR 16): the
+ * `chapter-static-import` errors of the bundle of the root (`partFindings`), and with
+ * `thumbnails` the errors of each thumbnail, drawn here (`aula check`, ADR 10). It loads the
+ * chapters of `ids` only. */
 export async function rootPartFindings(
   capabilities: Capabilities<FsCapability>,
   root: string,
   includeDrafts: boolean,
+  ids: readonly string[],
+  thumbnails: boolean,
 ): Promise<Map<string, Diagnostic[]>> {
-  return (await builtRoot(capabilities, root, includeDrafts)).findings;
+  return await withRoot(capabilities, root, includeDrafts, async (built) => {
+    const projects = await Promise.all(ids.filter((id) => built.ids.includes(id)).map((id) => built.project(id)));
+    const found = partFindings(built.bundle, projects);
+    const drawn = await Promise.all(
+      projects.map(async (project): Promise<[string, Diagnostic[]]> => {
+        const parts = found.get(project.id) ?? [];
+        if (!thumbnails) return [project.id, parts];
+        const module = await project.thumbnailModule();
+        const scene = module._tag === "Left" ? module : project.thumbnail(module.right);
+        return [project.id, [...(scene._tag === "Left" ? scene.left : []), ...parts]];
+      }),
+    );
+    return new Map(drawn);
+  });
 }
 
 /** The videos of the entry module of `root` after draft filtering, with their chapters: one shared
- * path for web and site. Prints a skip line for each draft left out. Throws as `builtRoot`, and the
- * diagnostics of the lazy parts (ADR 10). An empty `projects` with skip lines means every video was a draft. The
- * bundle keeps the drafts, and the page leaves them out unless `includeDrafts`. */
+ * path for web and site. Prints a skip line for each draft left out. Throws as `withRoot`, and the
+ * `chapter-static-import` errors (ADR 16). An empty `projects` with skip lines means every video
+ * was a draft. The bundle keeps the drafts, and the page leaves them out unless `includeDrafts`. */
 export async function resolveRootProjects(
   capabilities: Capabilities<FsCapability | LogCapability>,
   root: string,
@@ -225,14 +251,20 @@ export async function resolveRootProjects(
   inputs: string[];
   bundled: BundledVoices;
 }> {
-  const { declared, bundle, inputs, workspace, projects, findings } = await builtRoot(
+  // The site lists each video with the first paragraph of its first chapter, so it loads the
+  // chapters of each listed video. It draws no thumbnail: the page draws them. A chapter that loads
+  // with the entry stops the site (ADR 16).
+  const { declared, bundle, inputs, workspace, projects } = await withRoot(
     capabilities,
     root,
     includeDrafts,
+    async (built) => {
+      const loaded = await Promise.all(built.ids.map((id) => built.project(id)));
+      const problems = [...partFindings(built.bundle, loaded).values()].flat();
+      if (problems.length > 0) throw new Problems(problems);
+      return { ...built, projects: loaded };
+    },
   );
-  // A chapter that loads with the entry, or a thumbnail that does not draw, stops the site (ADR 10).
-  const problems = [...findings.values()].flat();
-  if (problems.length > 0) throw new Problems(problems);
   for (const video of workspace.videos) {
     if (video.draft && !includeDrafts) capabilities.log.out(draftSkipMessage(video.id));
   }

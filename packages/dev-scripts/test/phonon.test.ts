@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { narrationScript, v8Frames } from "aula-engine";
+import { narrationScript, stackFrames } from "aula-engine";
 import {
   AulaChapter,
   AulaVideo,
@@ -126,7 +126,7 @@ test(
   "the script cue of a project gives the narrator its plain words and its sentences",
   { timeout: 600_000 },
   async () => {
-    const host = { frames: v8Frames, name: (name: string) => path.basename(name), exists: () => true };
+    const host = { frames: stackFrames, name: (name: string) => path.basename(name), exists: () => true };
     const chapter = AulaChapter({
       id: "units",
       heading: say`Units`,
@@ -154,7 +154,7 @@ test(
 
 /** The paragraph cue of a project with the say `item` and the lexicon `lexicon`. */
 const cueOf = async (item: TimelineItem, lexicon: Lexicon) => {
-  const host = { frames: v8Frames, name: (name: string) => path.basename(name), exists: () => true };
+  const host = { frames: stackFrames, name: (name: string) => path.basename(name), exists: () => true };
   const timeline = () => [paragraph({}, {}), item, show`a hold``25%`];
   const chapter = AulaChapter({ id: "names", heading: say`Names`, metaphor: "a card", camera: "off", timeline });
   const project = await resolvedVideo(

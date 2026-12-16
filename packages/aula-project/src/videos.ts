@@ -2,9 +2,10 @@
 // build keeps one video, the chosen one, and the player watches the state of its build.
 //
 // The build loads the workspace's projects (the project modules, bundled from the files) one time
-// for each change of the files, and keeps them: `list` loads them, and an edit (`refresh`) drops
-// them. A pass uses the kept projects, and loads them only when there are none. So the page lists
-// the videos each time the set of files changes, and a click builds with no new load.
+// for each change of the files, and keeps them: an edit (`refresh`) drops them. A pass uses the
+// kept projects, and loads them only when there are none. A video loads its chapters only when it
+// is built. The page lists the videos from the site bundle, which Node writes: the build lists
+// nothing.
 //
 // The clock of a cue is its speech: the narrator gives the length and the word times of a cue
 // only when it makes its sound (`speak`), for every voice. So the build makes two things for each
@@ -133,7 +134,7 @@ import {
   type Tuning,
   type VoiceCapability,
 } from "aula-site";
-import { type LoadedWorkspace, type LocalVideo, playerTheme, siteListing } from "./workspace.ts";
+import { type LocalVideo, playerTheme } from "./workspace.ts";
 
 /** The build error when the chosen name is not in the list (a draft that was skipped, a
  * rename, a removal, or an empty list). The player shows it and keeps the app running. */
@@ -142,14 +143,12 @@ export const NOT_LISTED_CODE = "not-listed";
 /** The message of {@link NOT_LISTED_CODE}. */
 const notListedMessage = (name: string): string => `This video is not in the list (${name}).`;
 
-/** The listed videos of a workspace and what its root gives the site: the `list` request
- * makes the listing of them (`siteListing`) only when it is asked for. */
+/** The listed videos of a workspace. */
 export interface ListedWorkspace {
-  site: Pick<LoadedWorkspace, "root" | "title" | "description" | "series">;
   /** The ids of the listed videos, in order. */
   ids: readonly string[];
-  /** The listed video `id` with its chapters loaded (`loadProject`), one time for each id; null
-   * when the list does not have it. */
+  /** The listed video `id` with its chapters loaded (`loadProject`), one time for each id (a keyed
+   * lazy, ADR 17); null when the list does not have it. */
   project(id: string): Promise<Either<Diagnostic[], LocalVideo>> | null | undefined;
 }
 
@@ -1215,18 +1214,6 @@ export function localVideos(capabilities: BuildCapabilities): {
       send(build, { type: "refresh" });
     },
     build: {
-      list: async () => {
-        const projects = await loadVideos();
-        if (projects._tag === "Left") return projects;
-        const listed = projects.right;
-        const opened = await Promise.all(
-          listed.ids.map((id) => listed.project(id) ?? fault(`no video ${id} in the list`)),
-        );
-        const problems = opened.flatMap((one) => (one._tag === "Left" ? one.left : []));
-        if (problems.length > 0) return { _tag: "Left", left: problems };
-        const videos = opened.flatMap((one) => (one._tag === "Right" ? [one.right] : []));
-        return { _tag: "Right", right: siteListing(listed.site, videos) };
-      },
       watch: (name, watcher) => {
         if (stopped) return;
         if (current?.name !== name) {

@@ -31,7 +31,7 @@ import {
 import {
   fileAsset,
   type Host,
-  v8Frames,
+  stackFrames,
   sceneInfo,
   type Diagnostic,
   estimateNarration,
@@ -69,7 +69,7 @@ const sha = (bytes: Uint8Array): string => createHash("sha256").update(bytes).di
 const fileSha = (file: string): string => sha(readFileSync(path.join(ROOT, file)));
 
 /** The line of the caller: a test calls it on the line of the call that it checks. */
-const here = (): number => v8Frames(new Error("here"))[1]?.line ?? 0;
+const here = (): number => stackFrames(new Error("here"))[1]?.line ?? 0;
 
 /** This file, as the host of Node names it. */
 const THIS = "packages/aula-cli/test/assets.test.ts";

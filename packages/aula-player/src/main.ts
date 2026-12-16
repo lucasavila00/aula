@@ -33,7 +33,7 @@ const files = siteFiles(
   },
   // A static host has no `changes`: the stream fails, and the browser does not open it again.
   (url, message) => {
-    new EventSource(new URL(url, root)).addEventListener("message", () => message());
+    new EventSource(new URL(url, root)).addEventListener("message", () => void message());
   },
   `bundle-${buildId}.json`,
 );

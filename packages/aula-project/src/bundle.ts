@@ -12,7 +12,7 @@
 // enums and parameter properties, for example). The CLI under Node, and CI, stay the
 // authority on what a chapter may contain.
 
-import type { BuildOptions, BuildResult, Plugin } from "esbuild-wasm";
+import type { BuildOptions, BuildResult, Metafile, Plugin } from "esbuild-wasm";
 
 import {
   assetModule,
@@ -57,28 +57,15 @@ export interface BundleFile {
   map: string;
 }
 
-/** One output file of a bundle, as the bundler's metafile gives it: the module whose `import()`
- * it is the entry of (a path from the root; none for a chunk), the modules that it holds, and the
- * output files that it imports with an `import` statement (paths from the folder of the
- * bundle). */
-export interface BundleOutput {
-  entry?: string | null | undefined;
-  inputs: string[];
-  imports: string[];
-}
-
 /** A bundle, split at each `import()` (ADR 16): its entry file, one entry file for each
- * `import()`, and the chunks of the code that they share; the outputs and the `import` statements
- * of the modules as the metafile gives them; and the paths of the files it read. */
+ * `import()`, and the chunks of the code that they share; the metafile of esbuild; and the paths
+ * of the files it read. */
 export interface Bundle {
   /** The path of the entry file in `files`. */
   entry: string;
   files: BundleFile[];
-  /** Each output file, by its path. */
-  outputs: Record<string, BundleOutput>;
-  /** Each module of the tree, by its path from the root: the modules of the tree that it imports
-   * with an `import` statement. */
-  statics: Record<string, string[]>;
+  /** The metafile of esbuild: `loadedInputs`, `lazyOutputs` and `importersOf` read it. */
+  metafile: Metafile;
   inputs: string[];
 }
 
@@ -288,48 +275,58 @@ export async function bundle(
       code: f.text,
       map: maps.get(own(f.path)) ?? fault(`esbuild wrote no map of ${f.path}`),
     }));
-  const outputs: Record<string, BundleOutput> = {};
-  let main: string | null | undefined = null;
-  for (const [path, output] of Object.entries(result.metafile?.outputs ?? {})) {
-    if (!path.endsWith(".js")) continue;
-    const at = own(`/${path}`);
-    const from = output.entryPoint == null ? null : treePath(output.entryPoint);
-    if (from === entry) main = at;
-    outputs[at] = {
-      ...(from == null || from === entry ? {} : { entry: from }),
-      inputs: Object.keys(output.inputs).flatMap((input) => treePath(input) ?? []),
-      imports: output.imports
-        .filter((one) => one.kind === "import-statement" && one.external !== true)
-        .map((one) => own(`/${one.path}`)),
-    };
-  }
+  const metafile = result.metafile ?? fault("esbuild wrote no metafile");
+  const main = Object.entries(metafile.outputs).find(
+    ([path, output]) => path.endsWith(".js") && output.entryPoint != null && treePath(output.entryPoint) === entry,
+  )?.[0];
   if (main == null || files.length === 0) throw new Error("esbuild wrote no bundle");
-  const read = Object.entries(result.metafile?.inputs ?? {});
-  const inputs = read.flatMap(([input]) => treePath(input) ?? []);
-  const statics: Record<string, string[]> = {};
-  for (const [input, module] of read) {
-    const at = treePath(input);
-    if (at == null) continue;
-    statics[at] = module.imports.flatMap((one) => (one.kind === "import-statement" ? (treePath(one.path) ?? []) : []));
-  }
-  return { _tag: "Right", right: { entry: main, files, outputs, statics, inputs } };
+  const inputs = Object.keys(metafile.inputs).flatMap((input) => treePath(input) ?? []);
+  return { _tag: "Right", right: { entry: own(`/${main}`), files, metafile, inputs } };
 }
 
-/** The inputs of the output `output` of `outputs` and of each output that it imports with an
- * `import` statement, again and again: the modules that load with it. */
-export function loadedInputs(outputs: Readonly<Record<string, BundleOutput>>, output: string): Set<string> {
+/** The key of the output file `path` (a path from the folder of the bundle) in the metafile. */
+const outputKey = (path: string): string => `${OUT.slice(1)}/${path}`;
+
+/** The modules of the tree that load with the output file `output` (a path from the folder of
+ * the bundle): its inputs, and those of each output that it imports with an `import` statement,
+ * again and again. */
+export function loadedInputs(metafile: Metafile, output: string): Set<string> {
   const seen = new Set<string>();
   const inputs = new Set<string>();
-  const visit = (at: string): void => {
-    if (seen.has(at)) return;
-    seen.add(at);
-    const found = outputs[at];
+  const visit = (key: string): void => {
+    if (seen.has(key)) return;
+    seen.add(key);
+    const found = metafile.outputs[key];
     if (found == null) return;
-    for (const input of found.inputs) inputs.add(input);
-    for (const next of found.imports) visit(next);
+    for (const input of Object.keys(found.inputs)) {
+      const at = treePath(input);
+      if (at != null) inputs.add(at);
+    }
+    for (const one of found.imports) if (one.kind === "import-statement" && one.external !== true) visit(one.path);
   };
-  visit(output);
+  visit(outputKey(output));
   return inputs;
+}
+
+/** The output file of each `import()` of the bundle (a path from the folder of the bundle), by the
+ * module of the tree that it is the entry of. */
+export function lazyOutputs(metafile: Metafile, entry: string): Map<string, string> {
+  return new Map(
+    Object.entries(metafile.outputs).flatMap(([path, output]) => {
+      const from = output.entryPoint == null ? null : treePath(output.entryPoint);
+      return from == null || !path.endsWith(".js") || path === outputKey(entry) ? [] : [[from, own(`/${path}`)]];
+    }),
+  );
+}
+
+/** The modules of the tree that import `module` (a path from the root) with an `import`
+ * statement. */
+export function importersOf(metafile: Metafile, module: string): string[] {
+  return Object.entries(metafile.inputs).flatMap(([input, { imports }]) => {
+    const at = treePath(input);
+    const imported = imports.some((one) => one.kind === "import-statement" && treePath(one.path) === module);
+    return at != null && imported ? [at] : [];
+  });
 }
 
 /** The file of `subpath` (`.` or `./x`) in a package.json's `exports` (parsed by

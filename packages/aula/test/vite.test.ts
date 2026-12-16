@@ -3,7 +3,7 @@
 import { readFileSync, statSync } from "node:fs";
 
 import { checkChapter } from "../src/chapter-run.ts";
-import { isAsset, type Host, v8Frames } from "aula-engine";
+import { isAsset, type Host, stackFrames } from "aula-engine";
 import { expect, test } from "vitest";
 
 import photo from "./fixtures/photo.png";
@@ -13,7 +13,7 @@ import { resolvedVideo, lazy } from "./test-inputs.ts";
 
 /** The host of a test: the file of an asset is its absolute path on the disk. */
 const disk: Host = {
-  frames: v8Frames,
+  frames: stackFrames,
   name: (file) => file,
   exists: () => true,
   media: (file) => ({ size: statSync(file).size, read: () => new Uint8Array(readFileSync(file)) }),

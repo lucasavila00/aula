@@ -17,7 +17,7 @@ import { host, loadVideo } from "../src/node.ts";
 import type { BuildState, MusicCapability, Tuning, VoiceCapability } from "aula-site";
 import { localVideos, type NowCapability, type WorkspaceCapability } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
-import { listedOf, NO_SITE } from "./listed.ts";
+import { listedOf } from "./listed.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = MUSIC_LIBRARY.sampleRate;
@@ -63,7 +63,7 @@ async function build() {
         workers: () => 1,
       },
       workspace: {
-        projects: () => Promise.resolve({ _tag: "Right", right: listedOf([local], NO_SITE) }),
+        projects: () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
       },
     }),
   );
