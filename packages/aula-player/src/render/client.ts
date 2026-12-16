@@ -6,20 +6,25 @@
 // While a task says that textures of the pictures wait to be made, the client asks for one
 // "texture" task at a time: the frames go between them.
 
-import type { Rendered, TextureMade, ToRender } from "./protocol.ts";
+import type { Rendered, RenderScene, TextureMade, ToRender } from "./protocol.ts";
 
 /** The part of the render task that the page uses (view.ts). */
 export interface RenderLike {
   /** Gives `message` to the render task. Its buffers, canvas and bitmaps move. */
   post(message: ToRender): void;
+  /** Gives the bytes of a scene to the render worker at once, before its `add` (protocol.ts). */
+  scene(scene: RenderScene): void;
   /** Calls `listener` after each task of the render task: with the texture that it made (none
    * for a task that makes none), and whether textures wait to be made. */
   listen(listener: (made: TextureMade | null | undefined, more: boolean) => void): void;
 }
 
-/** The render task on `run` (a task on the pool, with its affinity). A task that fails goes up to
- * the page's error handler. */
-export function renderClient(run: (message: ToRender) => Promise<Rendered>): RenderLike {
+/** The render task on `run` (a task on the pool, with its affinity), and its scene port on `send`.
+ * A task that fails goes up to the page's error handler. */
+export function renderClient(
+  run: (message: ToRender) => Promise<Rendered>,
+  send: (scene: RenderScene) => void,
+): RenderLike {
   /** A frame paints now. */
   let painting = false;
   /** The last frame that the page asked for while a frame painted. */
@@ -61,6 +66,7 @@ export function renderClient(run: (message: ToRender) => Promise<Rendered>): Ren
       if (painting) next = message;
       else void show(message);
     },
+    scene: send,
     listen(found) {
       listener = found;
     },
