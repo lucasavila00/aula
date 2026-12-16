@@ -1,5 +1,6 @@
-// The captions of a pt-BR video break at the grammatical boundaries of the pt-BR tagger: the build
-// of fixtures/language-pt-br loads the tagger itself, with a fake narrator.
+// The captions of a pt-BR or es video break at the grammatical boundaries of the tagger of its
+// language: the build of fixtures/language-pt-br and fixtures/language-es loads the tagger itself,
+// with a fake narrator.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -32,14 +33,9 @@ const speak = (words: readonly string[]): Speech => {
   };
 };
 
-test("the captions of a pt-BR video break where the tags of the pt-BR tagger say", { timeout: 60_000 }, async () => {
-  const loaded = await loadVideo(
-    capabilities,
-    (url) => import(url),
-    ROOT,
-    path.join(ROOT, "fixtures/language-pt-br"),
-    [],
-  );
+/** The lines of each caption block of chapter 1 of the fixture `folder`, when its build is idle. */
+async function chapterLines(folder: string): Promise<string[][]> {
+  const loaded = await loadVideo(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder), []);
   const local = localProject(loaded, host(capabilities, ROOT, []));
   const built = localVideos(
     Capabilities.create<MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
@@ -69,12 +65,22 @@ test("the captions of a pt-BR video break where the tags of the pt-BR tagger say
   try {
     await built.idle();
     for (let i = 0; i < 100; i++) await Promise.resolve();
-    const lines = (last.state?.video.chapters[1]?.captions ?? []).map((block) => block.lines);
-    // Before the verb `guarda`, and before the link `e`: by length alone, each would break
-    // after the first place where both lines fit.
-    expect(lines).toContainEqual(["Em 2024, o coração da manhã", "guarda cada arquivo com carinho."]);
-    expect(lines).toContainEqual(["O filho caminha pela terra", "e sonha com o ferro do carro."]);
+    return (last.state?.video.chapters[1]?.captions ?? []).map((block) => block.lines);
   } finally {
     setNarrationLanguage("en");
   }
+}
+
+// Before the verb `guarda`, and before the link `e` or `con`: by length alone, each would break
+// after the first place where both lines fit.
+test("the captions of a pt-BR video break where the tags of the pt-BR tagger say", { timeout: 60_000 }, async () => {
+  const lines = await chapterLines("fixtures/language-pt-br");
+  expect(lines).toContainEqual(["Em 2024, o coração da manhã", "guarda cada arquivo com carinho."]);
+  expect(lines).toContainEqual(["O filho caminha pela terra", "e sonha com o ferro do carro."]);
+});
+
+test("the captions of an es video break where the tags of the es tagger say", { timeout: 60_000 }, async () => {
+  const lines = await chapterLines("fixtures/language-es");
+  expect(lines).toContainEqual(["En 2024, el corazón de la mañana", "guarda cada archivo con cariño."]);
+  expect(lines).toContainEqual(["La narración lee cada palabra", "con la voz de su idioma."]);
 });

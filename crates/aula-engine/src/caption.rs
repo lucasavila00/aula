@@ -138,9 +138,9 @@ pub(crate) struct Grammar {
     pub(crate) first_part: Part,
     pub(crate) last_part: Part,
     /// True when a split after the word is forbidden: after a determiner, a link, a pronoun or a
-    /// negation, and after a Portuguese auxiliary (a copula, an auxiliary or a modal).
+    /// negation, and after a Portuguese or Spanish auxiliary (a copula, an auxiliary or a modal).
     pub(crate) holds: bool,
-    /// True when the adjectives of the language follow their noun (Portuguese): a split between
+    /// True when the adjectives of the language follow their noun (Portuguese, Spanish): a split between
     /// a noun and the adjective after it is forbidden, as between an adjective and its noun.
     pub(crate) adjective_after_noun: bool,
 }
@@ -207,17 +207,43 @@ const PT_LINKS: &[&str] = &[
     "cujos", "cujas", "portanto", "porém",
 ];
 
+/// The words of the Spanish links that the tagger can tag as a pronoun or an adverb (a relative,
+/// `cuando`, `como`): they are links.
+const ES_LINKS: &[&str] = &[
+    "que", "porque", "pues", "cuando", "mientras", "aunque", "como", "donde", "cuyo", "cuya",
+    "cuyos", "cuyas", "sino",
+];
+
 /// The grammar of a Brazilian Portuguese word from its UD tag and its label of the tagger
-/// (`text::word_tags`). A verb form that is not finite (an infinitive, a participle, a gerund)
-/// is a verb part, which holds to the verb or the auxiliary before it, but not a verb that a line
-/// starts at.
+/// (`text::word_tags`).
 pub(crate) fn portuguese(word: &str, tag: &'static str, label: &'static str) -> Grammar {
+    universal(word, tag, label, &["não", "nunca"], PT_LINKS)
+}
+
+/// The grammar of a Spanish word from its UD tag and its label of the tagger
+/// (`text::word_tags`).
+pub(crate) fn spanish(word: &str, tag: &'static str, label: &'static str) -> Grammar {
+    universal(word, tag, label, &["no", "nunca"], ES_LINKS)
+}
+
+/// The grammar of a word of a language whose tagger gives UD tags and labels, whose adjectives
+/// follow the noun, with the negation words `negations` and the links `links` that the tagger
+/// can tag as a pronoun or an adverb. A verb form that is not finite (an infinitive, a
+/// participle, a gerund) is a verb part, which holds to the verb or the auxiliary before it, but
+/// not a verb that a line starts at. A line does not end after an auxiliary.
+fn universal(
+    word: &str,
+    tag: &'static str,
+    label: &'static str,
+    negations: &[&str],
+    links: &[&str],
+) -> Grammar {
     let finite =
         !label.split('|').any(|f| matches!(f, "VerbForm=Inf" | "VerbForm=Part" | "VerbForm=Ger"));
     let lower = word.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
-    let class = if matches!(lower.as_str(), "não" | "nunca") {
+    let class = if negations.contains(&lower.as_str()) {
         Class::Negation
-    } else if PT_LINKS.contains(&lower.as_str()) && matches!(tag, "PRON" | "ADV") {
+    } else if links.contains(&lower.as_str()) && matches!(tag, "PRON" | "ADV") {
         Class::Link
     } else if lower.starts_with(|c: char| c.is_ascii_digit()) {
         Class::Determiner
@@ -247,8 +273,8 @@ pub(crate) fn portuguese(word: &str, tag: &'static str, label: &'static str) -> 
 /// grammatical boundary. A split is forbidden after a word that holds the next
 /// ([`Grammar::holds`]); between two verb forms, with or without adverbs between them; between an
 /// adjective and a noun, and between a noun and its adjective in a language whose adjectives
-/// follow the noun ([`Grammar::adjective_after_noun`]); before a particle; and between two capitalized words of which none is
-/// the first of the block. The rank of a split: 1 after `,`
+/// follow the noun ([`Grammar::adjective_after_noun`]); before a particle; and between two
+/// capitalized words of which none is the first of the block. The rank of a split: 1 after `,`
 /// `;` `:` or a dash; 2 before a verb, or before a negation that a verb follows; 3 before a link;
 /// 4 any other, and 2 or 3 whose shorter line has less than half of the characters of the longer. The best rank
 /// wins, then the smallest difference of the widths of the lines, then the shorter first line;
@@ -970,9 +996,53 @@ mod tests {
         );
     }
 
+    /// The lines of the Spanish text `text` as one block.
+    fn spanish_lines(text: &str) -> Vec<String> {
+        crate::text::load_test_tagger(aula_voice_g2p::PosLanguage::Spanish);
+        let words = aula_stage::words(text);
+        let grammar = crate::lexicon::FrontEnd::Spanish.caption_grammar(&words).unwrap();
+        let mut widths = Widths { words: &words, face: house(), known: HashMap::new() };
+        break_lines(&mut widths, grammar.as_deref(), 0, words.len()).unwrap()
+    }
+
+    #[test]
+    fn spanish_lines_break_at_the_best_grammatical_boundary() {
+        for (one, two) in [
+            // Rank 2: before a verb.
+            ("La suma de los ángulos de un triángulo", "es siempre ciento ochenta grados."),
+            ("En 2024, el corazón de la mañana", "guarda cada archivo con cariño."),
+            // Rank 3: before a link.
+            ("La derivada mide la rapidez", "con la que cambia una función."),
+            // An auxiliary and its participle or its infinitive stay on one line.
+            ("Cada lado del cuadrado fue dibujado", "con una regla de madera en la pizarra"),
+            ("En este ejemplo el valor de cada ángulo", "puede crecer hasta noventa grados"),
+            // A noun and the adjective after it stay on one line.
+            ("El área total del terreno dividido", "en partes iguales es de cien metros"),
+        ] {
+            assert_eq!(spanish_lines(&format!("{one} {two}")), [one, two]);
+        }
+    }
+
+    #[test]
+    fn spanish_word_classes() {
+        crate::text::load_test_tagger(aula_voice_g2p::PosLanguage::Spanish);
+        let words = ["Él", "no", "puede", "ser", "el", "lado", "opuesto", "que", "fue", "dibujado"];
+        let g = crate::lexicon::FrontEnd::Spanish.caption_grammar(&words).unwrap().unwrap();
+        assert_eq!(g[0].first, Class::Pronoun);
+        assert_eq!(g[1].first, Class::Negation);
+        assert_eq!(g[2].first, Class::Verb);
+        assert_eq!((g[3].first, g[3].first_part), (Class::Other, Part::Verb));
+        assert_eq!(g[4].first, Class::Determiner);
+        assert_eq!((g[5].last_part, g[6].first_part), (Part::Noun, Part::Adjective));
+        assert!(g[5].adjective_after_noun);
+        assert_eq!(g[7].first, Class::Link);
+        assert!(g[8].holds && g[8].first == Class::Verb);
+        assert_eq!((g[9].first, g[9].first_part), (Class::Other, Part::Verb));
+    }
+
     #[test]
     fn with_no_grammar_the_lines_break_at_the_first_fit() {
-        // Spanish gives no grammar yet: the break of the length alone.
+        // A front end that gives no grammar: the break of the length alone.
         let words = aula_stage::words("A square with sides of one unit has an area of one.");
         let mut widths = Widths { words: &words, face: house(), known: HashMap::new() };
         assert_eq!(

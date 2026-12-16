@@ -115,8 +115,7 @@ impl crate::lexicon::FrontEnd {
 
     /// The grammar of each word of `words` for the line break of a caption
     /// (`caption::break_lines`): the British front end tags the words with the tagger of
-    /// `initG2p`, the Portuguese one with its tagger of `load-tagger`. Spanish gives none
-    /// yet: its lines break by length alone.
+    /// `initG2p`, the Portuguese and the Spanish ones with their tagger of `load-tagger`.
     pub(crate) fn caption_grammar(
         self,
         words: &[&str],
@@ -138,11 +137,20 @@ impl crate::lexicon::FrontEnd {
                     words
                         .iter()
                         .zip(tags)
-                        .map(|(w, (tag, label))| crate::caption::portuguese(w, tag, label))
+                        .map(|(w, (t, l))| crate::caption::portuguese(w, t, l))
                         .collect(),
                 ))
             }
-            _ => Ok(None),
+            crate::lexicon::FrontEnd::Spanish => {
+                let tags = word_tags(PosLanguage::Spanish, words)?;
+                Ok(Some(
+                    words
+                        .iter()
+                        .zip(tags)
+                        .map(|(w, (t, l))| crate::caption::spanish(w, t, l))
+                        .collect(),
+                ))
+            }
         }
     }
 

@@ -337,10 +337,10 @@ export function initTagger(language: TaggerLanguage): Promise<void> {
 }
 
 /** Loads what the caption line breaks of `language` need, before the engine makes the captions
- * of a video in that language (`videoTimeline`): the pt-BR tagger for pt-BR (`initTagger`),
- * nothing for the other languages. */
+ * of a video in that language (`videoTimeline`): the tagger of pt-BR or es (`initTagger`),
+ * nothing for English, whose tagger is in the G2P data. */
 export function initCaptions(language: NarrationLanguage): Promise<void> {
-  return language === "pt-BR" ? initTagger(language) : Promise.resolve();
+  return language === "en" ? Promise.resolve() : initTagger(language);
 }
 
 /** True when `value` is the error of a WIT `result` of the engine (jco's ComponentError). */
