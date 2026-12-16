@@ -75,7 +75,6 @@ test("a hand-made object with the tag and the fields is accepted", () => {
     draft: false,
     music: false,
     theme: {},
-    warningsAreErrors: undefined,
     call,
   };
   const handSeries: AulaSeries = {

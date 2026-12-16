@@ -183,49 +183,23 @@ test("base is no longer a field: AulaVideo and AulaSeries reject it (#1433)", ()
   ).toThrow("AulaSeries: a series has no field base");
 });
 
-test("the nearest warningsAreErrors applies: the video's, else the nearest series above it, else false (#1409)", () => {
-  const root = AulaSeries({
-    id: "root",
-    title: "Root",
-    warningsAreErrors: true,
-    videos: [
-      video("inherits", {}),
-      video("own-off", { warningsAreErrors: false }),
-      video("own-on", { warningsAreErrors: true }),
-      AulaSeries({
-        id: "inner",
-        title: "Inner",
-        warningsAreErrors: false,
-        videos: [video("nested-off", {}), video("nested-on", { warningsAreErrors: true })],
-      }),
-      AulaSeries({ id: "plain", title: "Plain", videos: [video("nested-inherits", {})] }),
-    ],
-  });
-  // The video's own value wins over the series above it, false included.
-  expect(of(root, "inherits", EN).warningsAreErrors).toBe(true);
-  expect(of(root, "own-off", EN).warningsAreErrors).toBe(false);
-  expect(of(root, "own-on", EN).warningsAreErrors).toBe(true);
-  // The nearest series above the video wins over the root series.
-  expect(of(root, "nested-off", EN).warningsAreErrors).toBe(false);
-  expect(of(root, "nested-on", EN).warningsAreErrors).toBe(true);
-  expect(of(root, "nested-inherits", EN).warningsAreErrors).toBe(true);
-  // No value anywhere: false, resolved by resolveVideos for a series and for a video alone.
-  expect(of(AulaSeries({ id: "s", title: "S", videos: [video("v", {})] }), "v", EN).warningsAreErrors).toBe(false);
-  const alone = video("alone-warnings", {});
-  expect(alone.warningsAreErrors).toBeUndefined();
-  expect(resolveVideos(alone, EN).videos[0]?.warningsAreErrors).toBe(false);
-  expect(resolveVideos(video("alone-on", { warningsAreErrors: true }), EN).videos[0]?.warningsAreErrors).toBe(true);
-});
-
-test("warningsAreErrors must be a boolean, and a video has no other field than its own (#1409)", () => {
+test("warningsAreErrors is a field of aula.json, not of a video or a series (#1652)", () => {
   expect(() =>
     Reflect.apply(AulaVideo, undefined, [
-      { id: "v", title: say`V`, music: false, chapters: [], warningsAreErrors: "yes" },
+      { id: "v", title: say`V`, music: false, chapters: [], warningsAreErrors: true },
     ]),
-  ).toThrow("AulaVideo: warningsAreErrors must be true or false");
+  ).toThrow("AulaVideo: a video has no field warningsAreErrors");
   expect(() =>
-    Reflect.apply(AulaSeries, undefined, [{ id: "s", title: "S", warningsAreErrors: 1, videos: [video("v", {})] }]),
-  ).toThrow("AulaSeries: warningsAreErrors must be true or false");
+    Reflect.apply(AulaSeries, undefined, [{ id: "s", title: "S", warningsAreErrors: true, videos: [video("v", {})] }]),
+  ).toThrow("AulaSeries: a series has no field warningsAreErrors");
+  // The value of the inputs (the root's aula.json) applies to every video.
+  const root = AulaSeries({ id: "s", title: "S", videos: [video("a", {}), video("b", {})] });
+  const strict = { ...EN, warningsAreErrors: true };
+  expect(resolveVideos(root, strict).videos.map((each) => each.warningsAreErrors)).toEqual([true, true]);
+  expect(resolveVideos(root, EN).videos.map((each) => each.warningsAreErrors)).toEqual([false, false]);
+});
+
+test("a video has no other field than its own", () => {
   expect(() =>
     Reflect.apply(AulaVideo, undefined, [{ id: "v", title: say`V`, music: false, chapters: [], bogus: true }]),
   ).toThrow("AulaVideo: a video has no field bogus");
@@ -235,11 +209,8 @@ test("a video alone has its own part over m.theme, and no part of a series", () 
   const alone = video("alone", { theme: { picture: { background: "#202020" } } });
   AulaSeries({ id: "root", title: "Root", theme: { narration: { narrator: "phonon/maeve" } }, videos: [alone] });
   const [only] = resolveVideos(alone, EN).videos;
-  // The resolved video has warningsAreErrors false (#1409); the video alone keeps its own value,
-  // undefined, and only its own theme part (#1461).
-  expect(only?.warningsAreErrors).toBe(false);
+  // The video alone keeps only its own theme part (#1461).
   expect(only?.sections).toEqual([]);
-  expect(alone.warningsAreErrors).toBeUndefined();
   expect(alone.theme).toEqual({ picture: { background: "#202020" } });
   expect(only?.theme).toEqual({ ...m.theme, picture: { ...m.theme.picture, background: "#202020" } });
   expect(resolvedVideo(video("plain", {})).theme).toEqual(m.theme);

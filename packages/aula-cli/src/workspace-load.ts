@@ -172,6 +172,7 @@ export async function resolveRootProjects(
     entryPath: rel(declared.entry),
     themePath: declared.themeSpecifier ?? rel(declared.theme),
     language: declared.language,
+    warningsAreErrors: declared.warningsAreErrors,
   };
   const bundled = await bundleWorkspace(bundler, declaredEntryTree(tree, modules), path.basename(root), ROOT_ENTRY);
   if (bundled._tag === "Left") throw new Problems(bundled.left);

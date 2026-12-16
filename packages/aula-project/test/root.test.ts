@@ -51,6 +51,7 @@ test("found at the folder given, never at a parent: the folder is the root, entr
     themeWritten: "./theme.ts",
     themeSpecifier: undefined,
     language: "en",
+    warningsAreErrors: false,
   });
   expect(await declaredRoot(capabilities, repo, path.join(repo, "videos/intro"))).toBeNull();
 });
@@ -100,6 +101,7 @@ test("a theme specifier resolves through the injected resolver, from the folder 
     themeWritten: "my-kit/theme",
     themeSpecifier: "my-kit/theme",
     language: "en",
+    warningsAreErrors: false,
   });
 });
 
@@ -253,11 +255,11 @@ test("a malformed aula.json is bad-aula-json, with the error of its format, befo
     'aula.json: (language) expected one of "en", "es", "pt-BR"..., received: null',
   );
   expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts", "language": "en", "extra": 1}`)).toBe(
-    'aula.json: (extra) extra property. Allowed: "bundle", "entry", "language", "theme", received: 1',
+    'aula.json: (extra) extra property. Allowed: "bundle", "entry", "language", "theme", "warningsAreErrors", received: 1',
   );
   // The field of #1427 is gone: `root` is an extra property now.
   expect(await message(`{"entry": "./main.ts", "theme": "./theme.ts", "language": "en", "root": "."}`)).toBe(
-    'aula.json: (root) extra property. Allowed: "bundle", "entry", "language", "theme", received: "."',
+    'aula.json: (root) extra property. Allowed: "bundle", "entry", "language", "theme", "warningsAreErrors", received: "."',
   );
 });
 
@@ -282,6 +284,26 @@ test('bundle.voices of aula.json is "all" or a list of voice ids; a wrong id lis
   // `bundle` is an object.
   await expect(declared(`["phonon/hugh"]`)).rejects.toThrow(
     /\(bundle\) Failed to decode one of \(expected nullish value \| expected object\)/,
+  );
+});
+
+/** The declared root of an `aula.json` with the extra text `field` after its language. */
+const declaredWith = async (field: string) => {
+  await using temp = await base(
+    new Map([["aula.json", `{"entry": "./main.ts", "theme": "./theme.ts", "language": "en"${field}}`]]),
+    [],
+  );
+  return await declaredRoot(capabilities, temp.path, temp.path);
+};
+
+test("warningsAreErrors of aula.json is true or false, and false when it is not set (#1652)", async () => {
+  expect((await declaredWith(""))?.warningsAreErrors).toBe(false);
+  expect((await declaredWith(`, "warningsAreErrors": true`))?.warningsAreErrors).toBe(true);
+  expect((await declaredWith(`, "warningsAreErrors": false`))?.warningsAreErrors).toBe(false);
+  expect(
+    (await badOf(`{"entry": "./main.ts", "theme": "./theme.ts", "language": "en", "warningsAreErrors": "yes"}`))[0],
+  ).toEqual(
+    expect.objectContaining({ code: "bad-aula-json", message: expect.stringContaining("(warningsAreErrors)") }),
   );
 });
 
