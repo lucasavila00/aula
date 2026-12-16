@@ -153,7 +153,8 @@ export interface UiState {
   tab: ListPanel;
   /** The list has more than one video: the series button shows. */
   manyVideos: boolean;
-  /** The playlist box is open: its list of videos shows (#1260). It is not kept. */
+  /** The playlist box is open: its list of videos shows (#1260). It starts open in the wide
+   * layout, where the side column has room for it, and closed in the others. It is not kept. */
   playlist: boolean;
   /** The browser has the full screen API: the full screen button shows, and F works. */
   canFullscreen: boolean;
@@ -404,7 +405,7 @@ export type UiEvent =
   // The controls over the picture (#1039). `at` is the time of the event.
   /** The facts of the browser, at the start: the page has no hover (a phone), and it has the full
    * screen API. */
-  | { type: "browser"; touch: boolean; fullscreen: boolean }
+  | { type: "browser"; touch: boolean; fullscreen: boolean; columns: boolean }
   /** A video is chosen. */
   | { type: "chosen" }
   /** The video plays, or not (it is paused, it waits, it ended, it failed). */
@@ -955,6 +956,7 @@ function controlsEvent(state: UiState, event: Extract<UiEvent, { type: ControlsE
       return same({
         ...withControls(state, { input: event.touch ? "touch" : "mouse" }),
         canFullscreen: event.fullscreen,
+        playlist: event.columns && state.manyVideos,
       });
     case "chosen":
       return same({ ...state, chosen: true });

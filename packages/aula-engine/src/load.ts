@@ -355,6 +355,17 @@ export function initTagger(language: TaggerLanguage): Promise<void> {
   return load;
 }
 
+/** Loads what the caption line breaks of `language` need, before the engine makes the captions
+ * of a video in that language (`videoTimeline`): the tagger of pt-BR or es (`initTagger`),
+ * nothing for English, whose tagger is in the G2P data. `language` is the video's language, the
+ * `language` of its root's `aula.json`: it becomes the narration language, so only the tagger of
+ * that language loads. */
+export function initCaptions(language: NarrationLanguage): Promise<void> {
+  if (language === "en") return Promise.resolve();
+  setNarrationLanguage(language);
+  return initTagger(language);
+}
+
 /** True when `value` is the error of a WIT `result` of the engine (jco's ComponentError). */
 export function isComponentError(value: unknown): value is Error & { readonly payload: unknown } {
   // oxlint-disable-next-line no-underscore-dangle -- the name that jco gives it

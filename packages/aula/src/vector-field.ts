@@ -22,7 +22,6 @@ import type { Color, Point, Mobject as RawMobject } from "aula-engine";
 import { AnimationGroup, Create, Succession, UpdateFromAlphaFunc } from "./animations.ts";
 import { BLUE_E, GREEN, RED } from "./colors-palette.ts";
 import { type ParsableManimColor, colorToRgb, colorToRgba, interpolateColor, rgbToColor } from "./colors.ts";
-import { partialPoints } from "./curves.ts";
 import { engine } from "aula-engine";
 import { type ArrowSettings, Vector } from "./geometry.ts";
 import { sigmoid } from "./utils.ts";
@@ -419,7 +418,7 @@ export class StreamLinesMobject extends VectorFieldMobject {
       const runTime = line.duration / flowSpeed;
       const alpha = rateFunc(Math.min(Math.max(time / runTime, 0), 1));
       const [lo, hi] = flash(alpha, timeWidth);
-      line.mob.setPoints(partialPoints(line.points, lo, hi));
+      line.mob.setPoints(engine.pathPart(line.points, lo, hi));
     };
     const updater = (_m: Mobject, dt: number): void => {
       for (const line of this.#lines) {
@@ -447,7 +446,7 @@ export class StreamLinesMobject extends VectorFieldMobject {
       const draw = UpdateFromAlphaFunc(
         line.mob,
         (mob, alpha) => {
-          mob.setPoints(partialPoints(line.points, 0, alpha)).setStroke({ opacity: 1 });
+          mob.setPoints(engine.pathPart(line.points, 0, alpha)).setStroke({ opacity: 1 });
         },
         { runTime: creationRunTime, rateFunc: easeOutSine },
       );
@@ -467,7 +466,7 @@ export class StreamLinesMobject extends VectorFieldMobject {
                 const time = t0 + alpha * (this.virtualTime - t0);
                 const flashAlpha = flow.rateFunc(Math.min(time / (line.duration / flow.flowSpeed), 1));
                 const [lo, hi] = flash(flashAlpha, flow.timeWidth);
-                mob.setPoints(partialPoints(line.points, lo, hi));
+                mob.setPoints(engine.pathPart(line.points, lo, hi));
               },
               { runTime: Math.max(maxRunTime - t0 / flow.flowSpeed, 1e-3), rateFunc: linear },
             );

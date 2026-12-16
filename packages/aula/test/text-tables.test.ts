@@ -27,7 +27,7 @@ test("Text options: weight and slant by key, gradient, tabs, spacing and size", 
     {
       "colours": [
         "#000000",
-        "#808080",
+        "#7F7F7F",
         "#FFFFFF",
       ],
       "fade": 0.5,

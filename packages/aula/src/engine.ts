@@ -56,6 +56,7 @@ import { type ChapterFacts, type Notes, OrderRules, type ParagraphFacts, timedFi
 import {
   angleOfVector,
   getSmoothCubicBezierHandlePoints,
+  interpolate,
   shoelaceDirection,
   type CapStyleType,
   type Complex,
@@ -107,7 +108,7 @@ export type RateFunc = (t: number) => number;
 const rateNames = new WeakMap<RateFunc, RateName>();
 
 function builtin(name: RateName): RateFunc {
-  const f = (t: number): number => engine.rateAt(name, t);
+  const f = (t: number): number => engine.rateAt(name, t, undefined);
   rateNames.set(f, name);
   return f;
 }
@@ -118,61 +119,32 @@ export function rawRate(f: RateFunc): RawRate {
   return name == null ? { tag: "custom", val: register(f) } : { tag: "named", val: name };
 }
 
-/** `f` on 0..1; 0 below and 1 above (Manim's `unit_interval`). */
-function unitInterval(t: number, f: (t: number) => number): number {
-  return t < 0 ? 0 : t > 1 ? 1 : f(t);
-}
-/** `f` on 0..1; 0 outside (Manim's `zero`). */
-function zeroOutside(t: number, f: (t: number) => number): number {
-  return t < 0 || t > 1 ? 0 : f(t);
-}
-function sigmoidOf(x: number): number {
-  return 1 / (1 + Math.exp(-x));
-}
-/** Manim's `smooth(t, inflection)`, for an inflection that is not the engine's 10. */
-function smoothWith(t: number, inflection: number): number {
-  return unitInterval(t, (u) => {
-    const error = sigmoidOf(-inflection / 2);
-    return Math.min(Math.max((sigmoidOf(inflection * (u - 0.5)) - error) / (1 - 2 * error), 0), 1);
-  });
-}
-
 export const linear: RateFunc = builtin("linear");
-/** Slow at the start and the end (Manim `smooth`). The engine runs the default inflection 10. */
+/** Slow at the start and the end (Manim `smooth`). */
 export function smooth(t: number, inflection = 10): number {
-  return inflection === 10 ? engine.rateAt("smooth", t) : smoothWith(t, inflection);
+  return engine.rateAt("smooth", t, inflection);
 }
 rateNames.set(smooth, "smooth");
 /** Manim `rush_into`: the first half of `smooth`, stretched. */
 export function rushInto(t: number, inflection = 10): number {
-  return inflection === 10 ? engine.rateAt("rush-into", t) : unitInterval(t, (u) => 2 * smoothWith(u / 2, inflection));
+  return engine.rateAt("rush-into", t, inflection);
 }
 rateNames.set(rushInto, "rush-into");
 /** Manim `rush_from`: the second half of `smooth`, stretched. */
 export function rushFrom(t: number, inflection = 10): number {
-  return inflection === 10
-    ? engine.rateAt("rush-from", t)
-    : unitInterval(t, (u) => 2 * smoothWith(u / 2 + 0.5, inflection) - 1);
+  return engine.rateAt("rush-from", t, inflection);
 }
 rateNames.set(rushFrom, "rush-from");
 export const slowInto: RateFunc = builtin("slow-into");
 export const doubleSmooth: RateFunc = builtin("double-smooth");
 /** Manim `there_and_back`: `smooth` to 1 at the middle, then back to 0. */
 export function thereAndBack(t: number, inflection = 10): number {
-  return inflection === 10
-    ? engine.rateAt("there-and-back", t)
-    : zeroOutside(t, (u) => smoothWith(u < 0.5 ? 2 * u : 2 * (1 - u), inflection));
+  return engine.rateAt("there-and-back", t, inflection);
 }
 rateNames.set(thereAndBack, "there-and-back");
 /** Manim `there_and_back_with_pause`: there, a pause of `pauseRatio` of the time at 1, back. */
 export function thereAndBackWithPause(t: number, pauseRatio = 1 / 3): number {
-  if (pauseRatio === 1 / 3) return engine.rateAt("there-and-back-with-pause", t);
-  return zeroOutside(t, (u) => {
-    const a = 2 / (1 - pauseRatio);
-    if (u < 0.5 - pauseRatio / 2) return smoothWith(a * u, 10);
-    if (u < 0.5 + pauseRatio / 2) return 1;
-    return smoothWith(a - a * u, 10);
-  });
+  return engine.rateAt("there-and-back-with-pause", t, pauseRatio);
 }
 rateNames.set(thereAndBackWithPause, "there-and-back-with-pause");
 export const easeInSine: RateFunc = builtin("ease-in-sine");
@@ -221,11 +193,6 @@ export function mul(v: Point, k: number): Point {
 export function norm(v: Point): number {
   return Math.hypot(v[0], v[1]);
 }
-/** `a + (b - a) * t`. */
-export function lerp(a: Point, b: Point, t: number): Point {
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-}
-
 // --- Mobject ---------------------------------------------------------------------------
 
 const RAW = Symbol("aula.mobject");
@@ -332,33 +299,6 @@ function random(): number {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
-/** `#RRGGBB` to channels 0..255. */
-function rgbOf(c: Color): [number, number, number] {
-  const n = Number.parseInt(c.slice(1), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-
-/** The colour `alpha` of the way from `a` to `b` (Manim `interpolate_color`). */
-function mixColor(a: Color, b: Color, alpha: number): Color {
-  const [x, y] = [rgbOf(a), rgbOf(b)];
-  const hex = x.map((v, i) =>
-    Math.round(v + ((y[i] ?? v) - v) * alpha)
-      .toString(16)
-      .padStart(2, "0"),
-  );
-  return `#${hex.join("").toUpperCase()}`;
-}
-
-/** `n` colours evenly along the colours `colors` (Manim `color_gradient`). */
-function colorsAlong(colors: readonly Color[], n: number): Color[] {
-  if (colors.length === 1 || n === 1) return Array.from({ length: n }, () => colors[0] ?? WHITE);
-  return Array.from({ length: n }, (_, i) => {
-    const t = (i / (n - 1)) * (colors.length - 1);
-    const k = Math.min(Math.floor(t), colors.length - 2);
-    return mixColor(colors[k] ?? WHITE, colors[k + 1] ?? WHITE, t - k);
-  });
-}
-
 /** The curves of control points, four for each curve. */
 function curvesOf(controls: readonly Point[]): Point[][] {
   const out: Point[][] = [];
@@ -428,8 +368,8 @@ export interface StyleSettings {
 
 /** `#RRGGBB` to channels 0..1. */
 function rgbUnit(c: Color): [number, number, number] {
-  const [r, g, b] = rgbOf(c);
-  return [r / 255, g / 255, b / 255];
+  const [r, g, b] = engine.colorChannels(c, 1);
+  return [r, g, b];
 }
 
 const CAP_OF: Record<RawCapStyle, CapStyleType> = { auto: "AUTO", round: "ROUND", butt: "BUTT", square: "SQUARE" };
@@ -1567,7 +1507,7 @@ export class Mobject {
   /** Mixes the colour of each member with points `alpha` of the way to `color` (Manim
    * `fade_to`). */
   fadeTo(color: Color, alpha: number, opts: { family?: boolean | null | undefined } = {}): this {
-    if (this.hasPoints()) this.setColor(mixColor(this.getColor(), color, alpha), { family: false });
+    if (this.hasPoints()) this.setColor(engine.colorMix(this.getColor(), color, alpha), { family: false });
     if (opts.family ?? true) for (const c of this.submobjects) c.fadeTo(color, alpha);
     return this;
   }
@@ -1594,7 +1534,7 @@ export class Mobject {
     if (colors.length === 0) return wrong("setColorByGradient", "give at least one colour");
     if (colors.length === 1) return this.setColor(colors[0]);
     const mobs = this.familyMembersWithPoints();
-    const list = colorsAlong(colors, mobs.length);
+    const list = engine.colorGradient(colors, mobs.length);
     mobs.forEach((m, i) => m.setColor(list[i], { family: false }));
     return this;
   }
@@ -1618,7 +1558,7 @@ export class Mobject {
     const outerColor = outerColorValue ?? BLACK;
     for (const m of this.familyMembersWithPoints()) {
       const t = Math.min(norm(sub(m.getCenter(), center)) / radius, 1);
-      m.setColor(mixColor(innerColor, outerColor, t), { family: false });
+      m.setColor(engine.colorMix(innerColor, outerColor, t), { family: false });
     }
     return this;
   }
@@ -1652,12 +1592,12 @@ export class Mobject {
   interpolateColor(mobject1: Mobject, mobject2: Mobject, alpha: number): this {
     const mix = (a: number, b: number): number => a + (b - a) * alpha;
     raw(this).setFill(
-      mixColor(mobject1.getFillColor(), mobject2.getFillColor(), alpha),
+      engine.colorMix(mobject1.getFillColor(), mobject2.getFillColor(), alpha),
       mix(mobject1.getFillOpacity(), mobject2.getFillOpacity()),
       false,
     );
     raw(this).setStroke(
-      mixColor(mobject1.getStrokeColor(), mobject2.getStrokeColor(), alpha),
+      engine.colorMix(mobject1.getStrokeColor(), mobject2.getStrokeColor(), alpha),
       mix(mobject1.getStrokeWidth(), mobject2.getStrokeWidth()),
       mix(mobject1.getStrokeOpacity(), mobject2.getStrokeOpacity()),
       false,
@@ -1672,7 +1612,7 @@ export class Mobject {
     mobject2: Mobject,
     alpha: number,
     pathFunc: (start: Point[], end: Point[], alpha: number) => Point[] = (a, b, t) =>
-      a.map((p, i) => lerp(p, b[i] ?? p, t)),
+      a.map((p, i) => interpolate(p, b[i] ?? p, t)),
   ): this {
     const [a, b] = [mobject1.getPoints(), mobject2.getPoints()];
     if (a.length !== b.length) {
@@ -1967,7 +1907,7 @@ export class Mobject {
   /** Adds a straight line from the last point (Manim `add_line_to`). */
   addLineTo(point: Point): this {
     const last = this.getLastPoint();
-    return this.addCubicBezierCurveTo(lerp(last, point, 1 / 3), lerp(last, point, 2 / 3), point);
+    return this.addCubicBezierCurveTo(interpolate(last, point, 1 / 3), interpolate(last, point, 2 / 3), point);
   }
   /** Adds a curve that goes on smoothly from the last curve: `addSmoothCurveTo(anchor)` or
    * `addSmoothCurveTo(handle2, anchor)` (Manim `add_smooth_curve_to`). */
@@ -2026,7 +1966,7 @@ export class Mobject {
     const corners = [start, ...points];
     const added = points.flatMap((end, i) => {
       const from = corners[i] ?? start;
-      return [from, lerp(from, end, 1 / 3), lerp(from, end, 2 / 3), end];
+      return [from, interpolate(from, end, 1 / 3), interpolate(from, end, 2 / 3), end];
     });
     return this.setPoints([...own, ...added]);
   }
@@ -2036,8 +1976,8 @@ export class Mobject {
     const b = points.slice(1);
     return this.setAnchorsAndHandles(
       a,
-      a.map((p, i) => lerp(p, b[i] ?? p, 1 / 3)),
-      a.map((p, i) => lerp(p, b[i] ?? p, 2 / 3)),
+      a.map((p, i) => interpolate(p, b[i] ?? p, 1 / 3)),
+      a.map((p, i) => interpolate(p, b[i] ?? p, 2 / 3)),
       b,
     );
   }
@@ -2053,8 +1993,8 @@ export class Mobject {
           mode === "smooth"
             ? getSmoothCubicBezierHandlePoints(anchors)
             : [
-                anchors.slice(0, -1).map((p, i) => lerp(p, anchors[i + 1] ?? p, 1 / 3)),
-                anchors.slice(0, -1).map((p, i) => lerp(p, anchors[i + 1] ?? p, 2 / 3)),
+                anchors.slice(0, -1).map((p, i) => interpolate(p, anchors[i + 1] ?? p, 1 / 3)),
+                anchors.slice(0, -1).map((p, i) => interpolate(p, anchors[i + 1] ?? p, 2 / 3)),
               ];
         curves.forEach((c, i) => {
           out.push(c[0] ?? ORIGIN, h1[i] ?? ORIGIN, h2[i] ?? ORIGIN, c[3] ?? ORIGIN);
@@ -2997,7 +2937,7 @@ export class ValueTrackerObject {
     mobject1: ValueTrackerObject,
     mobject2: ValueTrackerObject,
     alpha: number,
-    pathFunc: (a: Point, b: Point, alpha: number) => Point = lerp,
+    pathFunc: (a: Point, b: Point, alpha: number) => Point = interpolate,
   ): this {
     return this.setValue(pathFunc([mobject1.getValue(), 0], [mobject2.getValue(), 0], alpha)[0]);
   }
@@ -3184,26 +3124,6 @@ function textRanges(key: string, text: string): [number, number][] {
   return out;
 }
 
-function hexOf(c: Color): [number, number, number] {
-  const n = Number.parseInt(c.slice(1, 7), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-
-/** Manim's `color_gradient`: `n` colours spread evenly over `colors`. */
-export function gradientColors(colors: readonly Color[], n: number): Color[] {
-  if (colors.length === 0) return [];
-  if (colors.length === 1 || n <= 1) return Array.from({ length: n }, () => colors[0] ?? WHITE);
-  return Array.from({ length: n }, (_, i) => {
-    const x = (i / (n - 1)) * (colors.length - 1);
-    const j = Math.min(Math.floor(x), colors.length - 2);
-    const a = hexOf(colors[j] ?? WHITE);
-    const b = hexOf(colors[j + 1] ?? WHITE);
-    const t = x - j;
-    const rgb = a.map((v, k) => Math.round(v + ((b[k] ?? 0) - v) * t));
-    return `#${rgb.map((v) => v.toString(16).padStart(2, "0").toUpperCase()).join("")}`;
-  });
-}
-
 /** The glyph index of each character that has a glyph (not whitespace), else -1. */
 function glyphIndexes(text: string): number[] {
   let next = 0;
@@ -3221,7 +3141,7 @@ function textGradients(
   const index = glyphIndexes(text);
   const paint = (from: number, to: number, colors: readonly Color[]): void => {
     const ids = index.slice(from, to).filter((i) => i >= 0);
-    gradientColors(colors, ids.length).forEach((c, k) => glyphs[ids[k] ?? -1]?.setColor(c));
+    engine.colorGradient([...colors], ids.length).forEach((c, k) => glyphs[ids[k] ?? -1]?.setColor(c));
   };
   if (gradient != null) paint(0, index.length, gradient);
   for (const [key, colors] of Object.entries(t2g)) {

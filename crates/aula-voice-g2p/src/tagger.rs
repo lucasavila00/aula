@@ -33,14 +33,15 @@ const ORDER: SumOrder = SumOrder::Block;
 
 /// The tag of a label of the labels file: the value of its `POS` feature for a morphologizer
 /// label (`Gender=Masc|Number=Sing|POS=NOUN` is `NOUN`), else the label (`NN`).
-fn tag_of(label: &str) -> &str {
+pub(crate) fn tag_of(label: &str) -> &str {
     label.split('|').find_map(|feature| feature.strip_prefix("POS=")).unwrap_or(label)
 }
 
-/// The tag of each output of the linear layer, from the labels file (one label on each line).
+/// The label of each output of the linear layer, from the labels file (one label on each line):
+/// the tag of an English label, the tag and the features of a morphologizer label.
 fn tags_of(labels: &'static str) -> Result<Vec<&'static str>, String> {
-    let tags: Vec<&'static str> = labels.lines().map(tag_of).collect();
-    if tags.is_empty() || tags.iter().any(|t| t.is_empty()) {
+    let tags: Vec<&'static str> = labels.lines().collect();
+    if tags.is_empty() || tags.iter().any(|t| tag_of(t).is_empty()) {
         return Err("tagger labels: the file has no labels, or an empty label".into());
     }
     Ok(tags)
@@ -412,7 +413,8 @@ impl Tagger {
         murmur64a(text.as_bytes(), 1)
     }
 
-    /// The tag of each token of one document. The tags live in `scratch`.
+    /// The label of each token of one document: its tag, with its features for a morphologizer
+    /// (`tag_of` gives the tag). The labels live in `scratch`.
     /// One call allocates nothing when `scratch` was sized for this document.
     /// A longer document is an error.
     pub fn tag<'a>(

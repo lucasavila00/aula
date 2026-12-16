@@ -463,6 +463,8 @@ interface engine {
   /// A group of `children`. A group nested deeper than the limit of the engine is an error.
   v-group: func(children: list<borrow<mobject>>) -> result<mobject, diagnostic>;
   polygon: func(points: list<point>) -> result<mobject, diagnostic>;
+  /// Closed polygons, one subpath for each list of vertices (Manim `Polygram`).
+  polygram: func(groups: list<list<point>>) -> result<mobject, diagnostic>;
   polyline: func(points: list<point>) -> result<mobject, diagnostic>;
   /// Manim CE's boolean operations, with Manim's points in Manim's order: Skia's PathOps
   /// (`union` is its `Simplify` of all the shapes), then skia-pathops' contour directions and
@@ -474,8 +476,54 @@ interface engine {
   /// first handles and second handles, one of each for each curve. A closed list of anchors
   /// gives a closed spline.
   smooth-handles: func(anchors: list<point>) -> result<tuple<list<point>, list<point>>, diagnostic>;
-  /// The part of a cubic between `t0` and `t1` (de Casteljau). `curve` is four control points.
-  cubic-partial: func(curve: list<point>, t0: f64, t1: f64) -> result<list<point>, diagnostic>;
+  /// The point at `t` of the Bézier curve of the control points `curve`, of any degree (Manim
+  /// `bezier`). No control point is an error.
+  curve-point: func(curve: list<point>, t: f64) -> result<point, diagnostic>;
+  /// The control points of the two halves of `curve` at `t`, the left one first (Manim
+  /// `split_bezier`).
+  curve-split: func(curve: list<point>, t: f64) -> result<list<point>, diagnostic>;
+  /// The part of `curve`, of any degree, between `t0` and `t1` (Manim `partial_bezier_points`,
+  /// by de Casteljau).
+  curve-partial: func(curve: list<point>, t0: f64, t1: f64) -> result<list<point>, diagnostic>;
+  /// The curves split into `n` curves, the earlier ones into more pieces (Manim `bezier_remap`).
+  /// The curves are of any degree.
+  curves-remap: func(curves: list<list<point>>, n: u32) -> result<list<list<point>>, diagnostic>;
+  /// The part from proportion `a` to `b` of control points, four for each curve, counted by
+  /// curve (Manim `pointwise_become_partial`). An empty part has no points.
+  path-part: func(points: list<point>, a: f64, b: f64) -> result<list<point>, diagnostic>;
+  /// The arc length of control points, four for each curve.
+  path-length: func(points: list<point>) -> result<f64, diagnostic>;
+  /// The control points of SVG path data, four for each curve, one list for each subpath, in
+  /// the coordinates of the SVG (y down). The commands are `M L H V C S Q T Z`, absolute and
+  /// relative; any other is an error.
+  svg-path: func(d: string) -> result<list<list<point>>, diagnostic>;
+  /// The point where the line through the points of `a` meets the line through the points of
+  /// `b` (Manim `line_intersection`). None for parallel lines (a cross product of their
+  /// directions below 1e-12).
+  line-intersection: func(a: tuple<point, point>, b: tuple<point, point>) -> option<point>;
+  /// The channels from 0 to 1 of a colour in one of Manim's hex forms: `#` or `0x` and 3, 4, 6
+  /// or 8 hex digits. `alpha` is the alpha of a form with no alpha digits. Any other string is
+  /// an error.
+  color-channels: func(c: string, alpha: f64) -> result<tuple<f64, f64, f64, f64>, diagnostic>;
+  /// "#RRGGBB" of channels from 0 to 1, or "#RRGGBBAA" with `with-alpha`. Each channel
+  /// truncates, as Manim's `to_hex` does.
+  color-hex: func(channels: tuple<f64, f64, f64, f64>, with-alpha: bool) -> result<color, diagnostic>;
+  /// Manim's `interpolate_color`, as "#RRGGBB": the hex form truncates, as Manim's does. The
+  /// colours are in the hex forms of `color-channels`.
+  color-mix: func(a: color, b: color, alpha: f64) -> result<color, diagnostic>;
+  /// `n` colours spread evenly over `colors`, the first and the last at the ends (Manim
+  /// `color_gradient`), as "#RRGGBB".
+  color-gradient: func(colors: list<color>, n: u32) -> result<list<color>, diagnostic>;
+  /// The WCAG 2.2 contrast ratio of two colours, from 1 to 21.
+  color-contrast: func(a: color, b: color) -> result<f64, diagnostic>;
+  /// Hue, saturation and value of red, green and blue, each from 0 to 1 (Python's
+  /// `colorsys.rgb_to_hsv`), and back (`colorsys.hsv_to_rgb`).
+  rgb-to-hsv: func(rgb: tuple<f64, f64, f64>) -> tuple<f64, f64, f64>;
+  hsv-to-rgb: func(hsv: tuple<f64, f64, f64>) -> tuple<f64, f64, f64>;
+  /// Hue, saturation and lightness in Manim's HSL order (Python's `colorsys.rgb_to_hls`), and
+  /// back (`colorsys.hls_to_rgb`).
+  rgb-to-hsl: func(rgb: tuple<f64, f64, f64>) -> tuple<f64, f64, f64>;
+  hsl-to-rgb: func(hsl: tuple<f64, f64, f64>) -> tuple<f64, f64, f64>;
   /// Control points with `n` more curves (Manim `insert_n_curves_to_point_list`). Four points
   /// for each curve.
   insert-curves: func(points: list<point>, n: u32) -> result<list<point>, diagnostic>;
@@ -490,9 +538,13 @@ interface engine {
   dot: func(p: point, radius: f64, color: color) -> result<mobject, diagnostic>;
   ellipse: func(width: f64, height: f64) -> result<mobject, diagnostic>;
   annular-sector: func(inner: f64, outer: f64, angle: f64, start-angle: f64) -> result<mobject, diagnostic>;
-  regular-polygon: func(n: u32) -> result<mobject, diagnostic>;
-  triangle: func() -> mobject;
-  star: func(n: u32, outer-radius: f64) -> result<mobject, diagnostic>;
+  /// Manim `RegularPolygon`: `start-angle` defaults to 90° for an odd `n` and 0° for an even one.
+  regular-polygon: func(n: u32, radius: f64, start-angle: option<f64>) -> result<mobject, diagnostic>;
+  /// Manim `Triangle`: a regular polygon of 3 vertices.
+  triangle: func(radius: f64, start-angle: option<f64>) -> result<mobject, diagnostic>;
+  /// Manim `Star`. With no `inner-radius`, `density` sets it, and must be above 0 and below
+  /// `n / 2`.
+  star: func(n: u32, outer-radius: f64, inner-radius: option<f64>, density: f64, start-angle: f64) -> result<mobject, diagnostic>;
   line: func(start: point, end: point, buff: f64, path-arc: f64) -> result<mobject, diagnostic>;
   cubic-bezier: func(start: point, handle1: point, handle2: point, end: point) -> result<mobject, diagnostic>;
   dashed: func(m: borrow<mobject>, num-dashes: u32, dashed-ratio: f64, dash-offset: f64, equal-lengths: bool) -> result<mobject, diagnostic>;
@@ -611,9 +663,12 @@ interface engine {
   /// Manim `TransformMatchingShapes`: members with points match by their shape.
   /// `key-map`: a source key and a target key whose parts fade-transform piece by piece.
   transform-matching-shapes: func(source: borrow<mobject>, target: borrow<mobject>, key-map: list<tuple<string, string>>, mismatches: mismatches) -> animation;
-  /// The value of built-in rate function `name` at `t` (Manim clamps `t` to 0..1; `there-and-back`
-  /// and `there-and-back-with-pause` are 0 outside it).
-  rate-at: func(name: rate-name, t: f64) -> f64;
+  /// The value of built-in rate function `name` at `t`. Outside 0..1, `there-and-back` and
+  /// `there-and-back-with-pause` are 0 (Manim's `zero`), and the others 0 below and 1 above
+  /// (Manim's `unit_interval`). `argument` is the inflection of `smooth`, `rush-into`,
+  /// `rush-from` and `there-and-back`, or the pause ratio of `there-and-back-with-pause`; none is
+  /// Manim's default. An argument of another rate is an error.
+  rate-at: func(name: rate-name, t: f64, argument: option<f64>) -> result<f64, diagnostic>;
   /// An animation that JS drives: callbacks `begin`, `step` (the linear progress, every
   /// frame) and `finish` (call-alpha; begin gets 0, finish 1). `m`, when given, is added to
   /// the stage at the start, and removed at the end by `set-remover`. `run-time` is the

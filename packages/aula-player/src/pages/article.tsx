@@ -68,7 +68,7 @@ export function Article() {
     <div className="pr-gutter-right pb-end-6 pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:col-start-1 wide:row-start-1 wide:w-full wide:bg-page-bg wide:pt-aula-6 wide:pr-aula-6 wide:pl-wide-left">
       <article ref={shows} className="article mx-auto max-w-reading text-reading leading-reading">
         {notice == null ? null : (
-          <p className="notice mt-aula-6 mb-0 w-full rounded-l border border-page-line px-aula-3 py-aula-2 text-note text-page-fg-2">
+          <p className="notice mt-aula-6 mb-0 w-full rounded-lg border border-page-line px-aula-3 py-aula-2 text-note text-page-fg-2">
             {notice}
           </p>
         )}

@@ -6,17 +6,9 @@
 //! part's children are its glyphs.
 
 use crate::color::Color;
-use crate::geometry::P;
+use crate::geometry::{Affine, P, apply};
 use crate::mobject::{Kind, Mob, Style};
 use crate::path::{Path, Subpath, straight};
-
-/// An affine map `[a, b, c, d, e, f]`: `x' = a x + c y + e`, `y' = b x + d y + f` (the SVG
-/// `matrix(a b c d e f)`).
-pub(crate) type Affine = [f64; 6];
-
-fn apply(m: &Affine, p: P) -> P {
-    [m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]]
-}
 
 struct Reader<'a> {
     s: &'a [u8],
@@ -89,6 +81,13 @@ impl Reader<'_> {
         let y = self.number()?;
         Ok(if relative { [from[0] + x, from[1] + y] } else { [x, y] })
     }
+}
+
+/// The control points of SVG path data `d`, in its own coordinates: one list for each subpath,
+/// four points for each curve. A command that is not one of `M L H V C S Q T Z` is an error.
+pub fn svg_points(d: &str) -> Result<Vec<Vec<P>>, String> {
+    let path = svg_path(d, &crate::geometry::IDENTITY)?;
+    Ok(path.subpaths.iter().map(|s| s.tuples().flatten().collect()).collect())
 }
 
 /// The path of SVG path data `d`, each point mapped through `m`.
@@ -238,7 +237,19 @@ mod tests {
     use super::*;
     use crate::color::WHITE;
 
-    const ID: Affine = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+    const ID: Affine = crate::geometry::IDENTITY;
+
+    #[test]
+    fn points_of_each_subpath() {
+        // A leading `+`, a quadratic, its reflection (`T`), and a second subpath.
+        let s = svg_points("M+1 0Q2 2 3 0T5 0M0 5l1 0").unwrap();
+        assert_eq!(s.len(), 2);
+        assert_eq!(s[0].len(), 8);
+        assert_eq!(s[0][0], [1.0, 0.0]);
+        assert_eq!(s[0][7], [5.0, 0.0]);
+        assert_eq!(s[1], [[0.0, 5.0], [1.0 / 3.0, 5.0], [2.0 / 3.0, 5.0], [1.0, 5.0]]);
+        assert!(svg_points("M0 0X1 1").unwrap_err().contains("not supported"));
+    }
 
     #[test]
     fn lines_and_closes() {

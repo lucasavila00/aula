@@ -115,8 +115,7 @@ impl crate::lexicon::FrontEnd {
 
     /// The grammar of each word of `words` for the line break of a caption
     /// (`caption::break_lines`): the British front end tags the words with the tagger of
-    /// `initG2p`. Portuguese and Spanish give none yet (#1634, #1635): their lines break by
-    /// length alone.
+    /// `initG2p`, the Portuguese and the Spanish ones with their tagger of `load-tagger`.
     pub(crate) fn caption_grammar(
         self,
         words: &[&str],
@@ -132,7 +131,26 @@ impl crate::lexicon::FrontEnd {
                 })?;
                 Ok(Some(tags.iter().map(|t| crate::caption::english(t)).collect()))
             }
-            _ => Ok(None),
+            crate::lexicon::FrontEnd::Portuguese => {
+                let tags = word_tags(PosLanguage::Portuguese, words)?;
+                Ok(Some(
+                    words
+                        .iter()
+                        .zip(tags)
+                        .map(|(w, (t, l))| crate::caption::portuguese(w, t, l))
+                        .collect(),
+                ))
+            }
+            crate::lexicon::FrontEnd::Spanish => {
+                let tags = word_tags(PosLanguage::Spanish, words)?;
+                Ok(Some(
+                    words
+                        .iter()
+                        .zip(tags)
+                        .map(|(w, (t, l))| crate::caption::spanish(w, t, l))
+                        .collect(),
+                ))
+            }
         }
     }
 
@@ -683,15 +701,15 @@ pub(crate) fn load_tagger(
     Ok(())
 }
 
-/// The tag of each word of `words` (the words of one caption block) with the tagger of
-/// `language`: a UD UPOS tag. The tagger reads the words as one text. The tag of a word is the
+/// The tag and the label of each word of `words` (the words of one caption block) with the
+/// tagger of `language`: a UD UPOS tag (`VERB`), and the label with its features
+/// (`...|POS=VERB|VerbForm=Inf`). The tagger reads the words as one text. The tag of a word is the
 /// tag of its first token that is not `PUNCT` (of its first token when each is `PUNCT`). An error
 /// when `load-tagger` has not given the tagger of `language`.
-#[cfg_attr(not(test), expect(dead_code, reason = "the caption breaks of pt-BR and es read it"))]
 pub(crate) fn word_tags(
     language: PosLanguage,
     words: &[&str],
-) -> Result<Vec<&'static str>, Diagnostic> {
+) -> Result<Vec<(&'static str, &'static str)>, Diagnostic> {
     TAGGERS.with(|t| {
         let taggers = t.borrow();
         let Some((_, tagger)) = taggers.iter().find(|(l, _)| *l == language) else {
@@ -710,16 +728,19 @@ pub(crate) fn word_tags(
     })
 }
 
-/// The tag of each of the `n` words of the tokens `tagged`: a token with a space after it ends
-/// its word.
-fn tagged_word_tags(tagged: &[aula_voice_g2p::Tagged], n: usize) -> Vec<&'static str> {
+/// The tag and the label of each of the `n` words of the tokens `tagged`: a token with a space
+/// after it ends its word.
+fn tagged_word_tags(
+    tagged: &[aula_voice_g2p::Tagged],
+    n: usize,
+) -> Vec<(&'static str, &'static str)> {
     let mut out = Vec::with_capacity(n);
-    let mut first: Option<&'static str> = None;
-    let mut word: Option<&'static str> = None;
+    let mut first: Option<(&'static str, &'static str)> = None;
+    let mut word: Option<(&'static str, &'static str)> = None;
     for t in tagged {
-        first.get_or_insert(t.tag);
+        first.get_or_insert((t.tag, t.label));
         if word.is_none() && t.tag != "PUNCT" {
-            word = Some(t.tag);
+            word = Some((t.tag, t.label));
         }
         if t.token.whitespace {
             out.extend(word.or(first));
@@ -728,6 +749,15 @@ fn tagged_word_tags(tagged: &[aula_voice_g2p::Tagged], n: usize) -> Vec<&'static
     }
     out.extend(word.or(first));
     out
+}
+
+/// Loads the tagger of `language` of the data of `aula-voice-g2p` on this thread, for the tests.
+#[cfg(test)]
+pub(crate) fn load_test_tagger(language: PosLanguage) {
+    if TAGGERS.with(|t| t.borrow().iter().all(|(l, _)| *l != language)) {
+        let tagger = aula_voice_g2p::PosTagger::of(language).expect("a tagger of aula-voice-g2p");
+        TAGGERS.with(|t| t.borrow_mut().push((language, tagger)));
+    }
 }
 
 /// Loads the G2P of the data of `aula-voice-g2p` on this thread, for the tests.
@@ -1147,7 +1177,10 @@ mod tests {
         ];
         for (language, words, want) in cases {
             let tagged = PosTagger::of(language).unwrap().tag(&words.join(" ")).unwrap();
-            assert_eq!(super::tagged_word_tags(&tagged, words.len()), want);
+            let tags = super::tagged_word_tags(&tagged, words.len());
+            assert_eq!(tags.iter().map(|(tag, _)| *tag).collect::<Vec<_>>(), want);
+            // The label has the features: the third word is a finite verb.
+            assert!(tags[2].1.split('|').any(|f| f == "VerbForm=Fin"), "{}", tags[2].1);
         }
     }
 
