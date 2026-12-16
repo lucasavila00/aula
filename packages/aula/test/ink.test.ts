@@ -18,6 +18,7 @@ const host: Host = {
 
 const video = resolvedVideo(
   AulaVideo({
+    thumbnail: () => m.Circle(),
     id: "light",
     title: say`Light`,
     music: false,

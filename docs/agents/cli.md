@@ -21,6 +21,8 @@ The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `aul
 | [`aula site <out> [--include-drafts] [--base <path>] [--copy-assets]`](#site) | A static website of the videos. |
 | [`aula tokens [--video <id>] [--include-drafts] [--language <language>]`](#tokens) | Kokoro token ids of texts. |
 
+When a newer aula is on npm, `check`, `timeline`, `preview`, `export`, `site` and `web` print one line on stderr: `aula <version> is out of date`. Refer to [Update aula](../../packages/aula-method/METHOD.md#update-aula).
+
 `check`, `timeline` and `preview` make no sound. They time the moves on aula-voice's predicted clock, whatever the voice. `export` and `aula web` narrate with the real voice, so a timing finding near a limit can move a little.
 
 ## What to use for each check
@@ -37,6 +39,7 @@ Do not use `export` for your own checks. It is the slowest command, and it shows
 ## Exit codes
 
 - Exit code 1: an error, or a command that cannot run.
+- The three aula packages have different versions: each command stops with `version-mismatch` ([ADR 15](../adr/15-one-version-of-aula.md)). `--help` and `--version` still print.
 - A warning does not change the exit code.
 - Exception: with `"warningsAreErrors": true` in `aula.json`, `check`, `export` and `site` report each warning as an error.
 - A note (a word with an unclear reading) is not a finding. It does not change the exit code.
@@ -67,6 +70,7 @@ Do not use `export` for your own checks. It is the slowest command, and it shows
 - `stills/L<line>.png` is the end state of each move. `stills/sheet-*.png` are their contact sheets.
 - `motion/t<seconds>s.png` is one frame each 0.5 seconds. `motion/sheet-*.png` are their contact sheets.
 - `<chapter>:<line>` draws only the paragraph that holds that line. It is the fastest picture of one move.
+- `thumbnail` writes `<out>/thumbnail.png`, the thumbnail of the video. With no target, it is written too.
 - The stills show the safe area (blue dashed line) and the top of the caption band (amber dashed line). `--no-guides` removes them.
 
 Open each contact sheet with your image tool. Refer to the picture review of [REVIEW.md](../../packages/aula-method/REVIEW.md#the-picture-review).
@@ -138,8 +142,8 @@ A code that is not in this list comes from a kit or a rule of the theme.
 | Engine limits | `limit-group-depth`, `limit-animation-depth`, `limit-curves`, `limit-shapes`, `limit-recording`, `limit-narration-text`, `sentence-too-long` |
 | Slides | `slide-empty` (off with `page.slides: false`) |
 | Narration | `empty-title`, `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `pronounce-word`, `pronounce-symbols`, `pronounce-empty`, `pronounce-error`, `lexicon-symbols`, `lexicon-no-phonemes`, `lexicon-reading`, `lexicon-shape`, `lexicon-key`, `lexicon-empty-reading`, `misaki-read-error` |
-| Video, files, fonts | `id-invalid`, `id-duplicate`, `voice-unknown`, `track-missing`, `track-unknown`, `voice-download`, `accent-contrast`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-entry`, `no-chapter`, `import-missing`, `import-kind`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
-| Commands | `wrong-argument`, `show-open-move`, `bundle-error`, `not-listed` |
+| Video, files, fonts | `id-invalid`, `id-duplicate`, `thumbnail-missing`, `thumbnail-invalid`, `voice-unknown`, `track-missing`, `track-unknown`, `voice-download`, `accent-contrast`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-entry`, `no-chapter`, `import-missing`, `import-kind`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
+| Commands | `wrong-argument`, `show-open-move`, `bundle-error`, `not-listed`, `version-mismatch` |
 | Method: picture | `layout-frame`, `notice-overlap`, `caption-overlap`, `layout-overlap`, `layout-shape`, `layout-arrow`, `layout-tiny`, `layout-contrast`, `layout-glyph` (error), `layout-brief`, `picture-too-large`, `shared-object-play` |
 | Method: storyboard | `no-metaphor`, `paragraph-no-move`, `sparse-pictures`, `held-picture-says`, `embed-no-sentence` |
 | Method: clock | `narration-waits`, `slow-move`, `text-brief`, `long-paragraph`, `fast-chapter`, `held-picture-speech` |

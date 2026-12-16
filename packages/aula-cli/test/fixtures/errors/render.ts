@@ -47,7 +47,14 @@ async function text(diagnostics: readonly Diagnostic[]): Promise<string> {
 const out: string[] = [];
 for (const chapter of errors.chapters) {
   const alone = resolvedVideo(
-    AulaVideo({ id: "errors", music: false, title: say`Errors`, theme, chapters: [chapter] }),
+    AulaVideo({
+      thumbnail: () => m.Circle(),
+      id: "errors",
+      music: false,
+      title: say`Errors`,
+      theme,
+      chapters: [chapter],
+    }),
   );
   const read = readChapter(alone, 1, { host: h });
   const result =

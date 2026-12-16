@@ -7,7 +7,15 @@ export type { Checked } from "./check.ts";
 export { exportAudio, exportCheck } from "./export.ts";
 export { bundleFrames, original, registerSourceMap } from "./frames.ts";
 export { noteLine, notesLine } from "./notes.ts";
-export { chapterTargets, pictureGroups, picturePages, pictureStills, previewJobs, targetChapters } from "./preview.ts";
+export {
+  chapterTargets,
+  pictureGroups,
+  picturePages,
+  pictureStills,
+  previewJobs,
+  previewTargets,
+  targetChapters,
+} from "./preview.ts";
 export type { PicturePage, TileGroup } from "./preview.ts";
 export { paragraphStillFrame, paragraphStillFrames, paragraphWindow, stillsOf } from "./stills.ts";
 export {

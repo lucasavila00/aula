@@ -17,11 +17,12 @@ import { Capabilities } from "@beff/diy";
 
 import {
   DEFAULT_VOICE,
-  isAulaSeries,
+  isAulaVideo,
   m,
   noticeBand,
   noticeText,
   renderChapter,
+  renderThumbnail,
   recommendedVoice,
   resolveVideos,
   type ResolvedVideo,
@@ -62,6 +63,7 @@ import {
   picturePages,
   pictureStills,
   previewJobs,
+  previewTargets,
   chapterTargets,
   targetChapters,
   type TileGroup,
@@ -70,6 +72,7 @@ import {
   videoTimeline,
 } from "aula-video";
 import { draftSkipMessage, oneVideo, attempt } from "aula-project";
+import { stillPng } from "./still-png.ts";
 import { diskPath, inputsOf } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import type {
@@ -350,7 +353,7 @@ export async function checkRoot(
               {
                 command: "check",
                 entry: path.relative(cwd, root.file),
-                series: isAulaSeries(root.entry),
+                series: !isAulaVideo(root.entry),
                 video: videoId,
                 includeDrafts,
               },
@@ -469,8 +472,10 @@ export async function preview(
   given: readonly string[],
   noGuides: boolean,
 ): Promise<boolean> {
-  const targets = chapterTargets(project, given);
-  const only = targetChapters(targets, given);
+  const wanted = previewTargets(given);
+  if (wanted.only) return previewThumbnail(capabilities, root, folder, project, out);
+  const targets = chapterTargets(project, wanted.chapters);
+  const only = targetChapters(targets, wanted.chapters);
   const names = chapterNames(project);
   // The cues go to the narrator during the order pass.
   const { checked, timed: n } = await checkTimed(
@@ -537,8 +542,29 @@ export async function preview(
     }
     for (const line of jobs.flatMap((job) => job.written)) capabilities.log.out(line);
     printCounts(capabilities, { ...counts, warnings: counts.warnings + warnings });
-    return true;
+    return wanted.thumbnail ? previewThumbnail(capabilities, root, folder, project, out) : true;
   });
+}
+
+/** `aula preview <out> thumbnail`: draws the thumbnail of the video into
+ * `<out>/thumbnail.png` and prints its path, or prints its errors. */
+async function previewThumbnail(
+  capabilities: Capabilities<FsCapability | LogCapability>,
+  root: string,
+  folder: string,
+  project: ResolvedVideo,
+  out: string,
+): Promise<boolean> {
+  const run = renderThumbnail(project, { host: rootHost(capabilities, root, folder) });
+  if (!run.ok || run.value == null) {
+    await printDiagnostics(capabilities, root, run.diagnostics.filter(isError), (text) => capabilities.log.out(text));
+    return false;
+  }
+  const file = path.join(out, "thumbnail.png");
+  await capabilities.fs.mkdir(out, { recursive: true });
+  await capabilities.fs.writeFile(file, stillPng(run.value.scene));
+  capabilities.log.out(file);
+  return true;
 }
 
 /** `aula export`: runs `aula check` on the video first (`check`: it stops on an error, ADR 10),

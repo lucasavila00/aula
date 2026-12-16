@@ -25,6 +25,7 @@ function runMove(move: (s: m.Scene) => void): Uint8Array {
   // The card is a scene outside a chapter: Manim's run times hold there.
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "methods",
       music: false,
       title: say`Methods`,

@@ -111,7 +111,9 @@ const clip = (name: string): Asset => fileAsset(path.join(CLIPS, name));
 
 /** A project of the cases with `chapters`. */
 const project = (chapters: ResolvedVideo["chapters"]): ResolvedVideo =>
-  resolvedVideo(AulaVideo({ id: "stress", music: false, title: say`Stress`, theme, chapters }));
+  resolvedVideo(
+    AulaVideo({ thumbnail: () => m.Circle(), id: "stress", music: false, title: say`Stress`, theme, chapters }),
+  );
 
 /** The chapters made so far: each has its own id. */
 let chapters = 0;

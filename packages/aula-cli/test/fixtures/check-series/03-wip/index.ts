@@ -2,6 +2,7 @@ import { AulaVideo, m, say } from "@beff/aula";
 import { theme } from "../theme.ts";
 
 export default AulaVideo({
+  thumbnail: () => m.Circle(),
   id: "wip",
   music: false,
   title: say`Wip`,

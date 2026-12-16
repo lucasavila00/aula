@@ -42,6 +42,7 @@ function timings(
   };
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "clocks",
       music: false,
       title: say`Clocks`,

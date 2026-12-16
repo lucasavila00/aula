@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 
-import type { Video } from "aula-site";
+import { seriesListing, video } from "../fixtures/listing.ts";
 import { type LoadedText, openPage, shown, type TestPage } from "../fixtures/page.ts";
 
 // The slides page (#1262) in the dom tests: the canvas gives no picture here (no
@@ -19,10 +19,10 @@ const LOADED: LoadedText = {
   paragraphs: [[], ["A dot appears.", "It moves."], ["Two dots."]],
 };
 
-const VIDEOS: Video[] = [
-  { id: "intro", title: "Intro", sections: [], views: ["video", "article", "slides"] },
-  { id: "rates", title: "Rates", sections: [], views: ["video"] },
-];
+const COURSE = seriesListing("Course", [
+  video("intro", "Intro", ["video", "article", "slides"]),
+  video("rates", "Rates", ["video"]),
+]);
 
 /** The page at `path` with intro chosen and loaded, as the build gives it. `held` chapters'
  * slides answer only at `releaseSlides` (the slow chapter of #1324, held deterministically:
@@ -31,7 +31,7 @@ async function loaded(path: string, held: number[], text: LoadedText): Promise<T
   const page = await openPage(path, { intro: text }, undefined, held, "en");
   shown(() => {
     page.page.siteTitle("Course");
-    page.page.videos(VIDEOS);
+    page.page.videos(COURSE);
     page.page.pick("intro");
     page.page.chapters(
       text.titles.map((title, at) => ({ title, start: at })),
@@ -404,7 +404,7 @@ test("on the last slide of a video that is not the last (#1348): Next is disable
   open = await loaded("intro/slides/#c2p1", [], LOADED);
   const { router } = open;
   await settled("c2p1");
-  // intro is the first of VIDEOS; rates is the next video. On its last slide the › control
+  // intro is the first of COURSE; rates is the next video. On its last slide the › control
   // is the same next-slide button as elsewhere, disabled — never a link onwards.
   const next = section().querySelector<HTMLButtonElement>(".next-slide");
   expect(next?.disabled).toBe(true);

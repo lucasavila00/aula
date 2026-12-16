@@ -14,6 +14,17 @@ export interface Target {
   line: number | null | undefined;
 }
 
+/** The target of `preview` that draws the thumbnail of the video: `<out>/thumbnail.png`. */
+const THUMBNAIL = "thumbnail";
+
+/** The targets of `preview`: the chapters that it draws (`given` without `thumbnail`), and whether
+ * it draws the thumbnail (when no target is given, or `thumbnail` is). */
+export function previewTargets(given: readonly string[]): { chapters: string[]; thumbnail: boolean; only: boolean } {
+  const chapters = given.filter((target) => target !== THUMBNAIL);
+  const thumbnail = given.length === 0 || chapters.length < given.length;
+  return { chapters, thumbnail, only: given.length > 0 && chapters.length === 0 };
+}
+
 /** The targets of `timeline` and `preview`: `<chapter>` or `<chapter>:<line>` (the paragraph that
  * holds that line of the chapter module); every chapter, with the title card, when none. */
 export function chapterTargets(project: ResolvedVideo, given: readonly string[]): Target[] {

@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test } from "vitest";
 
 import { type CaptionBlock, captionAt } from "aula-engine";
-import type { Video } from "aula-site";
+import { library, series as seriesOf, seriesListing, video } from "./fixtures/listing.ts";
 import { openPage, shown, type TestPage } from "./fixtures/page.ts";
 import type { Wait } from "../src/playback.ts";
 import type { Clip, Moment, Transcribed } from "../src/player.ts";
@@ -871,24 +871,25 @@ const nav = () => {
   };
 };
 
-const VIDEOS: Video[] = [
-  { id: "intro", title: "Intro", sections: [], views: ["video"] },
-  { id: "rates", title: "Rates", sections: [{ id: "money", title: "Money" }], views: ["video"] },
-  {
-    id: "banks",
-    title: "Banks",
-    sections: [
-      { id: "money", title: "Money" },
-      { id: "credit", title: "Credit" },
-    ],
-    views: ["video"],
-  },
-  { id: "intro-2", title: "Intro", sections: [], views: ["video"] },
-];
+/** A library of two series: Basics (intro, rates) and Money (banks, intro-2). */
+const LIBRARY = library("Fixtures", [
+  seriesOf("basics", "Basics", [
+    video("intro", "Intro", ["video"]),
+    video("rates", "Rates", ["video"], { chapters: 1 }),
+  ]),
+  seriesOf("money", "Money", [
+    video("banks", "Banks", ["video"], { chapters: 5 }),
+    video("intro-2", "Intro", ["video"]),
+  ]),
+]);
+
+/** A root series of one video. */
+const ONLY = seriesListing("Only", [video("only", "Only", ["video"])]);
 
 test("while the list loads, the Videos panel says so and shows no list; the list hides it", () => {
   shown(() => {
-    page.videos(VIDEOS);
+    page.videos(LIBRARY);
+    page.pick("intro");
   });
   shown(() => {
     page.listing(true);
@@ -898,62 +899,53 @@ test("while the list loads, the Videos panel says so and shows no list; the list
   expect(nav().empty?.hidden).toBe(true);
   expect(nav().buttons).toEqual([]);
   shown(() => {
-    page.videos(VIDEOS);
+    page.videos(LIBRARY);
   });
   expect(nav().loading?.hidden).toBe(true);
-  expect(nav().buttons).toHaveLength(4);
+  expect(nav().buttons).toHaveLength(2);
   shown(() => {
     page.listing(true);
   });
   shown(() => {
-    page.videos([]);
+    page.videos(null);
   });
   expect(nav().loading?.hidden).toBe(true);
   expect(nav().empty?.hidden).toBe(false);
 });
 
-/** The heading of the list of `button`: its tag, its id and its text. */
-const heading = (button: HTMLButtonElement | undefined | null): string | undefined | null => {
-  const id = button?.closest("ol")?.getAttribute("aria-labelledby");
-  const found = id ? document.getElementById(id) : null;
-  return found ? `${found.tagName} ${found.id} ${found.textContent}` : undefined;
-};
-
-test("the list: each video once, numbered across the sections, under the heading of its section, with its id under its title", () => {
+test("the list (#1642): only the videos of the series of the chosen video, numbered in their series, with the count of chapters under the title", () => {
   shown(() => {
-    page.videos(VIDEOS);
+    page.videos(LIBRARY);
+    page.pick("banks");
   });
   const { buttons } = nav();
-  expect(buttons.map((button) => button.dataset["id"])).toEqual(["intro", "rates", "banks", "intro-2"]);
-  expect(buttons.map((button) => button.querySelector(".number")?.textContent)).toEqual(["1.", "2.", "3.", "4."]);
-  // The id shows under the title, and it is the description of the button.
+  expect(buttons.map((button) => button.dataset["id"])).toEqual(["banks", "intro-2"]);
+  expect(buttons.map((button) => button.querySelector(".number")?.textContent)).toEqual(["1.", "2."]);
+  // The count of chapters shows under the title, and it is the description of the button.
+  expect(buttons.map((button) => button.querySelector(".chapters-count")?.textContent)).toEqual([
+    "5 chapters",
+    "2 chapters",
+  ]);
   for (const button of buttons) {
-    const id = button.querySelector(".id");
-    expect(id?.textContent).toBe(button.dataset["id"]);
-    expect(button.getAttribute("aria-describedby")).toBe(id?.id);
+    expect(button.getAttribute("aria-describedby")).toBe(button.querySelector(".chapters-count")?.id);
   }
   // The name of a row is its number and its title.
-  expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
-    "1. Intro",
-    "2. Rates",
-    "3. Banks",
-    "4. Intro",
-  ]);
-  // A section is a heading and its own list; a section in a section is a list in its list. The
-  // top list is the list of the panel.
-  expect(buttons[0]?.closest("ol")?.getAttribute("aria-label")).toBe("Videos");
-  expect(heading(buttons[1])).toBe("H3 section-1-0 Money");
-  expect(heading(buttons[2])).toBe("H4 section-2-1 Credit");
-  expect(
-    buttons[2]?.closest("li.section")?.parentElement?.closest("li.section")?.querySelector("h3")?.textContent,
-  ).toBe("Money");
-  expect(buttons[3]?.closest("ol")?.getAttribute("aria-label")).toBe("Videos");
-  // A list of one video shows no number, and has no series button.
+  expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual(["1. Banks", "2. Intro"]);
+  // One flat list, with no section heading.
+  expect(buttons.every((button) => button.closest("ol")?.getAttribute("aria-label") === "Videos")).toBe(true);
+  expect(document.querySelectorAll("#panel-videos li.section, #panel-videos h3")).toHaveLength(0);
+  // The other series: its own videos.
+  shown(() => {
+    page.pick("rates");
+  });
+  expect(nav().buttons.map((button) => button.dataset["id"])).toEqual(["intro", "rates"]);
+  expect(nav().buttons[1]?.querySelector(".chapters-count")?.textContent).toBe("1 chapter");
+  // A series of one video has no playlist box.
   expect(series().closest<HTMLElement>(".playlist")?.hidden).toBe(false);
   shown(() => {
-    page.videos([{ id: "only", title: "Only", sections: [], views: ["video"] }]);
+    page.videos(ONLY);
+    page.pick("only");
   });
-  expect(nav().buttons[0]?.querySelector(".number")).toBeNull();
   expect(series().closest<HTMLElement>(".playlist")?.hidden).toBe(true);
 });
 
@@ -967,8 +959,10 @@ test("a click on a video gives its id; the chosen video is the one marked, and N
   const chosen: string[] = [];
   page.onViewerChoice = (name) => chosen.push(name);
   shown(() => {
-    page.videos(VIDEOS);
+    page.videos(LIBRARY);
+    page.pick("intro");
   });
+  expect(page.nextButton.textContent).toBe("Next: 2. Rates");
   shown(() => {
     nav().buttons[1]?.click();
   });
@@ -977,15 +971,17 @@ test("a click on a video gives its id; the chosen video is the one marked, and N
     page.pick("rates");
   });
   expect(on()).toEqual(["rates"]);
-  expect(page.nextButton.textContent).toBe("Next: 3. Banks");
+  // After the last video of a series, Next is the first video of the next series.
+  expect(page.nextButton.textContent).toBe("Next: 1. Banks");
   // A click on another video: the highlight moves at once.
   shown(() => {
     page.pick("banks");
   });
   expect(on()).toEqual(["banks"]);
+  expect(page.nextButton.textContent).toBe("Next: 2. Intro");
   // A new list keeps the highlight.
   shown(() => {
-    page.videos(VIDEOS);
+    page.videos(LIBRARY);
   });
   expect(on()).toEqual(["banks"]);
   // Next shows at the end of the video, and a click on it gives the video after.
@@ -1007,19 +1003,21 @@ test("a click on a video gives its id; the chosen video is the one marked, and N
   expect(page.nextButton.hidden).toBe(true);
 });
 
-test("the title block names the chosen video, with its number, and the header of the playlist box above it names its sections and its place; the tabs have no counts", () => {
+test("the title block names the chosen video, with its number in its series, and the header of the playlist box above it names its series and its place in it; the tabs have no counts", () => {
   shown(() => {
-    page.videos(VIDEOS);
+    page.siteTitle("Fixtures");
+    page.videos(LIBRARY);
   });
   shown(() => {
-    page.pick("banks");
+    page.pick("intro-2");
   });
-  expect(query(".video-title").textContent).toBe("3. Banks");
-  expect(series().querySelector(".video-meta")?.textContent).toBe("Money · Credit · Video 3 of 4");
+  expect(query(".video-title").textContent).toBe("2. Intro");
+  expect(series().querySelector(".series-name")?.textContent).toBe("Money");
+  expect(series().querySelector(".video-meta")?.textContent).toBe("Video 2 of 2");
   expect(tabs().shown).toEqual(["Chapters", "Transcript"]);
-  // A list of one video: no number and no place.
+  // A series of one video: no number and no place.
   shown(() => {
-    page.videos([{ id: "only", title: "Only", sections: [], views: ["video"] }]);
+    page.videos(ONLY);
   });
   shown(() => {
     page.pick("only");
@@ -1038,10 +1036,9 @@ const views = (): { name: string; href: string | null | undefined; current: stri
 
 test("the view switch: under the title, above the tabs, a link for each view of the chosen video; none for a video with one view", () => {
   shown(() => {
-    page.videos([
-      { id: "intro", title: "Intro", sections: [], views: ["video", "article"] },
-      { id: "rates", title: "Rates", sections: [], views: ["video"] },
-    ]);
+    page.videos(
+      seriesListing("Course", [video("intro", "Intro", ["video", "article"]), video("rates", "Rates", ["video"])]),
+    );
   });
   shown(() => {
     page.pick("intro");
@@ -1119,16 +1116,18 @@ test("the controls hide while the video plays, and show when it does not; the ce
   expect(page.centerPlay.getAttribute("aria-label")).toBe("Play");
 });
 
-test("the title of the site is the name of the series in the header of the playlist box", () => {
+test("the header of the playlist box names the series of the chosen video, not the site (#1642)", () => {
   shown(() => {
     page.siteTitle("Fixtures");
+    page.videos(LIBRARY);
+    page.pick("rates");
   });
-  expect(series().querySelector(".series-name")?.textContent).toBe("Fixtures");
+  expect(series().querySelector(".series-name")?.textContent).toBe("Basics");
 });
 
 test("the tabs: Chapters at the start; a click selects a tab and shows only its panel; Left, Right, Home and End select and move the focus, and do not seek; the tab stays after a change of video", () => {
   shown(() => {
-    page.videos(VIDEOS);
+    page.videos(LIBRARY);
   });
   shown(() => {
     page.pick("intro");
@@ -1188,7 +1187,7 @@ test("the tabs: Chapters at the start; a click selects a tab and shows only its 
     page.clear();
   });
   shown(() => {
-    page.videos(VIDEOS);
+    page.videos(LIBRARY);
   });
   expect(series().getAttribute("aria-expanded")).toBe("true");
 });

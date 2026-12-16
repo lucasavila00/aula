@@ -1,7 +1,10 @@
 import { spawn, spawnSync } from "node:child_process";
+import * as fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { AulaVideo, AulaChapter, say } from "@beff/aula";
+import { AulaVideo, m, AulaChapter, say } from "@beff/aula";
 import { chapterNames, loadEngine, Problems } from "aula-engine";
 import type { ChapterText } from "aula-engine";
 import { chapterIndex, chapterIndexes, header, openCount, paragraphCue, chapterTargets } from "aula-video";
@@ -63,7 +66,9 @@ describe("aula CLI", () => {
 
   test("chapterIndexes and chapterTargets reject title; a full project still includes the title card", () => {
     const chapter = AulaChapter({ id: "a", heading: say`A`, metaphor: "m", camera: "off", timeline: () => [] });
-    const project = resolvedVideo(AulaVideo({ id: "t", music: false, title: say`T`, theme, chapters: [chapter] }));
+    const project = resolvedVideo(
+      AulaVideo({ thumbnail: () => m.Circle(), id: "t", music: false, title: say`T`, theme, chapters: [chapter] }),
+    );
     expect(chapterIndexes(project, [])).toBeNull();
     expect(chapterTargets(project, []).map((t) => t.index)).toEqual([0, 1]);
     expect(() => chapterIndexes(project, ["title"])).toThrow("title is not a chapter");
@@ -230,6 +235,7 @@ describe("aula CLI", () => {
     });
     const project = resolvedVideo(
       AulaVideo({
+        thumbnail: () => m.Circle(),
         id: "demo-two-columns",
         music: false,
         title: say`Démo: Two Columns`,
@@ -254,6 +260,33 @@ describe("aula CLI", () => {
       });
       expect(ran.stdout).toContain('"findings"');
       expect(ran.stdout).not.toContain("method-missing-source");
+      // A source checkout has no out-of-date line (#1651).
+      expect(ran.stderr).not.toContain("out of date");
+    },
+  );
+
+  test(
+    "another version of @beff/aula stops each command with version-mismatch; --version still prints",
+    { timeout: 60_000 },
+    async () => {
+      const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
+      await using root = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-mismatch-"));
+      const folder = path.join(root.path, "node_modules", "@beff", "aula");
+      await fs.mkdir(folder, { recursive: true });
+      await fs.writeFile(path.join(folder, "package.json"), JSON.stringify({ name: "@beff/aula", version: "0.0.1" }));
+      for (const argv of [
+        ["check", "--json"],
+        ["tokens", "--language", "en"],
+      ]) {
+        const ran = spawnSync("node", [cli, ...argv], { cwd: root.path, encoding: "utf8", input: "" });
+        expect(ran.status).toBe(1);
+        expect(ran.stdout).toBe("");
+        expect(ran.stderr).toContain("error[version-mismatch]");
+        expect(ran.stderr).toContain("@beff/aula 0.0.1");
+      }
+      const version = spawnSync("node", [cli, "--version"], { cwd: root.path, encoding: "utf8" });
+      expect(version.status).toBe(0);
+      expect(version.stdout.trim()).toMatch(/^\d+\.\d+\.\d+$/);
     },
   );
 

@@ -23,12 +23,15 @@ fn gold_words(limit: usize) -> Vec<&'static str> {
 }
 
 fn main() {
-    let tagger =
-        Tagger::new(include_bytes!("../data/tagger.bin"), include_str!("../data/symbols.txt"))
-            .unwrap();
+    let tagger = Tagger::new(
+        include_bytes!("../data/tagger.bin"),
+        include_str!("../data/symbols.txt"),
+        include_str!("../data/labels_en.txt"),
+    )
+    .unwrap();
     let words = gold_words(5000);
     eprintln!("words {}", words.len());
-    let mut scratch = TaggerScratch::with_limits(words.len(), words.len());
+    let mut scratch = TaggerScratch::with_limits(&tagger, words.len(), words.len());
 
     for w in words.iter().take(50) {
         let _ = tagger.tag(&[TagInput { text: w, norm: w, whitespace: true }], &mut scratch);

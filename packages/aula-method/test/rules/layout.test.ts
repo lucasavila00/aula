@@ -31,6 +31,7 @@ function findings(
   });
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "layout",
       music: false,
       title: say`Layout`,

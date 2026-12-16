@@ -61,7 +61,16 @@ async function build() {
         },
         workers: () => 1,
       },
-      workspace: { projects: () => Promise.resolve({ _tag: "Right", right: [local] }) },
+      workspace: {
+        projects: () =>
+          Promise.resolve({
+            _tag: "Right",
+            right: {
+              listing: { root: "series" as const, title: "", description: null, series: [] },
+              projects: [local],
+            },
+          }),
+      },
     }),
   );
   built.rate(RATE);

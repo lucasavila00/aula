@@ -20,10 +20,10 @@ import type { ShownDiagnostic } from "./build/protocol.ts";
 import { NARRATORS, NOTICE_BAND_SHARE, type NarrationLanguage, type Voice } from "@beff/aula";
 import {
   contentType,
+  type Listing,
   nextOf,
+  shownAt,
   type TimelineChapter,
-  type Video,
-  type ViewName,
   fill,
   plural,
   type UiStrings,
@@ -36,6 +36,7 @@ import type { Wait } from "./playback.ts";
 import type { CaptionPlace, Clip, Moment, Player, Transcribed, View } from "./player.ts";
 import { barStep, chapterAt, clock } from "./timeline.ts";
 import { type Shell, SIDE_START, type SideFocus, type SideState } from "./shell.ts";
+import type { PageView } from "./workspace.ts";
 
 import { Writes } from "./writes.ts";
 import { browserEdge, type Outside } from "./ui/edge.ts";
@@ -286,8 +287,8 @@ export class Page implements View {
 
   /** The name of the video chosen last: it stays highlighted when the list changes. */
   private selected: string | null | undefined = null;
-  /** The list of videos, in order. */
-  private listed: readonly Video[] = [];
+  /** What the site lists: null while it loads. */
+  private listed: Listing | null | undefined = null;
   /** The clip of the `embed` item that shows now. */
   private clip: ShownClip | null | undefined = null;
   /** True while the error that shows is a clip's (`failClip`): the clip files changed (`forgetClips`)
@@ -329,7 +330,7 @@ export class Page implements View {
   /** Shows the view `view` of the URL: the player shows in its own view only. While it is hidden,
    * the render worker gets no frame and no size (`show`, `startRenderer`); when it shows again, it
    * draws the frame of the clock at once, at the size of the stage. */
-  showView(view: ViewName): void {
+  showView(view: PageView): void {
     const hidden = view !== "video";
     if (this.box.hidden && !hidden) this.shown = -1;
     this.box.hidden = hidden;
@@ -547,8 +548,9 @@ export class Page implements View {
     const info = sceneInfo(scene);
     // The picture takes the aspect ratio of the scene (app.css).
     this.writes.style(this.main, "--aula-ratio", `${String(info.width)} / ${String(info.height)}`);
-    const copy = new Uint8Array(scene);
-    this.post({ kind: "add", index, id, scene: copy, captions });
+    // The bytes leave the page now, on the scene port; the `add` task may wait for the worker.
+    this.renderer?.scene({ id, scene: new Uint8Array(scene) });
+    this.post({ kind: "add", index, id, captions });
     this.loaded.set(index, id);
     this.textures.delete(index);
     this.mark();
@@ -1035,11 +1037,10 @@ export class Page implements View {
 
   /** Names the video after the chosen one on the "Next" button; none: the button stays hidden. */
   private nextVideo(): void {
-    const next = nextOf(
-      this.listed,
-      this.listed.findIndex((video) => video.id === this.selected),
-      (position, title) => fill(this.strings.next.label, { position, title }),
-    );
+    const next =
+      this.listed == null
+        ? null
+        : nextOf(this.listed, this.selected, (position, title) => fill(this.strings.next.label, { position, title }));
     if (next == null) {
       this.nextButton.removeAttribute("data-id");
       this.writes.hidden(this.nextButton, true);
@@ -1053,16 +1054,23 @@ export class Page implements View {
   listing(loading: boolean): void {
     if (!loading) return;
     this.send({ type: "videos", many: true });
-    this.publish({ videos: null });
+    this.publish({ listing: null });
   }
 
-  /** The list of videos, in order: the side column lists them, and a click on one calls
-   * `onViewerChoice` with its name (`choose`). A list of one video has no playlist box. */
-  videos(videos: readonly Video[]): void {
-    this.send({ type: "videos", many: videos.length !== 1 });
-    this.listed = videos;
-    this.publish({ videos });
+  /** What the site lists (null: it failed): the side column lists the videos of the series of the
+   * chosen video, and a click on one calls `onViewerChoice` with its name (`choose`). A series of
+   * one video has no playlist box. */
+  videos(listing: Listing | null | undefined): void {
+    this.listed = listing;
+    this.publish({ listing: listing ?? { root: "series", title: "", description: null, series: [] } });
+    this.manyVideos();
     this.nextVideo();
+  }
+
+  /** Shows the playlist box when the series of the chosen video has more than one video. */
+  private manyVideos(): void {
+    const shown = this.listed == null ? null : shownAt(this.listed, this.selected);
+    this.send({ type: "videos", many: shown?.kind !== "video" || shown.series.videos.length > 1 });
   }
 
   /** Shows the video `name` as the chosen one: its row in the list is marked, the controls work,
@@ -1073,6 +1081,7 @@ export class Page implements View {
     this.playButton.disabled = false;
     this.seekBar.disabled = false;
     if (!this.ui.state.chosen) this.send({ type: "chosen" });
+    this.manyVideos();
     this.nextVideo();
   }
 

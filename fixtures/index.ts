@@ -1,4 +1,4 @@
-import { AulaSeries } from "@beff/aula";
+import { AulaLibrary, AulaSeries } from "@beff/aula";
 import bankFunding from "./bank-funding-and-solvency/index.ts";
 import embedClip from "./embed-clip/index.ts";
 import embedTopBand from "./embed-top-band/index.ts";
@@ -18,29 +18,33 @@ import twoColumnsDraft from "./two-columns-draft/index.ts";
 import twoColumnsShort from "./two-columns-short/index.ts";
 import voicePhonon from "./voice-phonon/index.ts";
 
-// The fixtures and the test fixtures: every video, in this order. A folder that this list does not
-// import is not in it.
-export default AulaSeries({
+// The fixtures and the test fixtures: every video, in these series, in this order. A folder that
+// this library does not import is not in it.
+export default AulaLibrary({
   id: "fixtures",
   title: "Aula fixtures",
-  videos: [
-    bankFunding,
-    embedClip,
-    embedTopBand,
-    equityFormula,
-    firstVideo,
-    firstVideoDraft,
-    imageScene,
-    kitLogo,
-    lightTheme,
-    oneFrameStreak,
-    series,
+  description: "The fixture videos of aula: the tests, the docs and the bench use them.",
+  series: [
+    AulaSeries({
+      id: "basics",
+      title: "Basics",
+      description: "Whole videos with the kit: a first video, a formula and a bank, and a light theme.",
+      videos: [bankFunding, equityFormula, firstVideo, firstVideoDraft, lightTheme],
+    }),
     short,
-    videoFonts,
-    videoLexicon,
-    twoColumns,
-    twoColumnsShort,
-    twoColumnsDraft,
-    voicePhonon,
+    AulaSeries({
+      id: "layouts",
+      title: "Layouts and clips",
+      description: "Two columns, pictures, one-frame moves and the clips of embed items.",
+      videos: [twoColumns, twoColumnsShort, twoColumnsDraft, imageScene, oneFrameStreak, embedClip, embedTopBand],
+    }),
+    AulaSeries({
+      id: "text-and-voice",
+      title: "Text and voice",
+      description: "The fonts and the lexicon of a video, and a Phonon voice.",
+      videos: [videoFonts, videoLexicon, voicePhonon],
+    }),
+    series,
+    kitLogo,
   ],
 });

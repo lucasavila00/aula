@@ -203,6 +203,18 @@ export const SPANISH_CATALOG: UiCatalog = {
   title: {
     place: "Video {place} de {total}",
   },
+  library: {
+    allVideos: "Todos los videos",
+    playFirst: "Reproducir el primer video",
+    play: "Reproducir",
+    seeSeries: "Ver la serie",
+    nextSeries: "Serie siguiente",
+    moreVideos: "Siguientes videos de {series}",
+    trail: "Ruta",
+    seriesCount: { one: "{count} serie", other: "{count} series" },
+    videosCount: { one: "{count} video", other: "{count} videos" },
+    chaptersCount: { one: "{count} capítulo", other: "{count} capítulos" },
+  },
   next: {
     label: "Siguiente: {position}. {title}",
   },

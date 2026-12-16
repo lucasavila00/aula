@@ -206,6 +206,18 @@ export const ENGLISH_CATALOG = {
   title: {
     place: "Video {place} of {total}",
   },
+  library: {
+    allVideos: "All videos",
+    playFirst: "Play the first video",
+    play: "Play",
+    seeSeries: "See the series",
+    nextSeries: "Next series",
+    moreVideos: "Next videos of {series}",
+    trail: "Trail",
+    seriesCount: { one: "{count} series", other: "{count} series" },
+    videosCount: { one: "{count} video", other: "{count} videos" },
+    chaptersCount: { one: "{count} chapter", other: "{count} chapters" },
+  },
   next: {
     label: "Next: {position}. {title}",
   },

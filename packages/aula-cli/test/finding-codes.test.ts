@@ -108,6 +108,7 @@ test("an error of a rule of the theme fails aula check (#1330, #1392)", async ()
   });
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "missing-glyph",
       music: false,
       title: say`Missing glyph`,

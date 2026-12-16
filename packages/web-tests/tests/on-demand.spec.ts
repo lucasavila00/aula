@@ -26,7 +26,7 @@ test("the build makes about 180 s after the position, stops while the position d
     return { words: times, samples: Math.round(24_000 * seconds) };
   });
   await fakeNarrator(page, controlledNarrator, 0);
-  await page.goto("/");
+  await page.goto("/a-long-music-video/");
   const main = page.locator("main");
   const seek = page.getByRole("slider", { name: "Seek" });
   const sum = (): number => asked.reduce((total, seconds) => total + seconds, 0);

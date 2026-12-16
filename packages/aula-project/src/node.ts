@@ -1,7 +1,7 @@
 // The parts of the project operations that need Node: the host of Node, the load of the entry
 // module of a root and the source lines of diagnostics. The default export of the entry is a video
 // (`AulaVideo` in @beff/aula: its id, its title, its theme and its chapters in order) or a
-// series (`AulaSeries`: its videos and nested series, in order).
+// series (`AulaSeries`: its videos, in order) or a library (`AulaLibrary`: its series, in order).
 
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -12,11 +12,13 @@ import type { Capabilities } from "@beff/diy";
 
 import {
   isAulaVideo,
+  isAulaLibrary,
   isAulaSeries,
   recommendedVoice,
   resolveVideo,
   resolveVideos,
   type AulaVideo,
+  type AulaLibrary,
   type AulaSeries,
   type NarrationLanguage,
   type ResolvedVideo,
@@ -55,6 +57,7 @@ import {
 export type { FsCapability };
 
 export { missingModuleError, type DeclaredRoot, type ResolveSpecifier };
+export { outOfDate, refreshLatest } from "./update.ts";
 
 /** Imports a module by its URL (`import()` of the caller). */
 export type LoadModule = (url: string) => Promise<unknown>;
@@ -213,10 +216,10 @@ export function host(capabilities: Capabilities<FsCapability>, root: string, glu
   };
 }
 
-/** The entry module's video or series, as its author wrote it, and the inputs of its root
+/** The entry module's video, series or library, as its author wrote it, and the inputs of its root
  * (#1461): the theme part of the root's `aula.json` and its language. A folder with no
  * `aula.json` has no root theme and is English. `resolveVideos` derives the videos from them. */
-export interface LoadedEntry<T extends AulaVideo | AulaSeries = AulaVideo | AulaSeries> {
+export interface LoadedEntry<T extends AulaVideo | AulaSeries | AulaLibrary = AulaVideo | AulaSeries | AulaLibrary> {
   readonly entry: T;
   /** The entry module (absolute) that the `aula.json` of the root names. */
   readonly file: string;
@@ -262,11 +265,11 @@ export async function loadEntry(
   const loaded = await importUserModule(() => load(pathToFileURL(file).href));
   if (loaded._tag === "Left") throw loaded.left;
   const exported: unknown = propertyOf(loaded.right, "default");
-  if (!isAulaVideo(exported) && !isAulaSeries(exported)) {
+  if (!isAulaVideo(exported) && !isAulaSeries(exported) && !isAulaLibrary(exported)) {
     const rel = path.relative(root, file);
     throw new Problems([
       error(
-        `the default export of ${rel} is not an AulaVideo or an AulaSeries, as ${shown(declared.file)} declares it as entry`,
+        `the default export of ${rel} is not an AulaVideo, an AulaSeries or an AulaLibrary, as ${shown(declared.file)} declares it as entry`,
         { code: "not-entry", location: { file: rel, line: 1, col: 0 }, hint: ENTRY_HINT },
       ),
     ]);
@@ -327,3 +330,5 @@ export async function withSource(
   const line = lines[d.location.line - 1];
   return line == null || d.location.line < 1 ? d : { ...d, source: line.replace(/\r$/, "") };
 }
+
+export { oneVersion } from "./versions.ts";

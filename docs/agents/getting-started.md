@@ -46,7 +46,7 @@ export default m.mergeTheme(method(), { music: { track: "major-125" } });
 `video.ts` exports the video. An `id` has lowercase letters, digits and `-`. The video imports only its own files and packages.
 
 ```ts
-import { AulaVideo, say } from "@beff/aula";
+import { AulaVideo, m, say } from "@beff/aula";
 import doubleTheSide from "./double-the-side.ts";
 
 export default AulaVideo({
@@ -54,6 +54,7 @@ export default AulaVideo({
   title: say`First Video`,
   music: { seed: "first-video" },
   storyboard: `The script and the storyboard notes, with no animation code.`,
+  thumbnail: (theme) => m.Square({ sideLength: 4, color: theme.picture.accent }),
   chapters: [doubleTheSide],
 });
 ```

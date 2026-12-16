@@ -146,6 +146,7 @@ describe("an import starts at the file that has it", () => {
 const projectOf = (timeline: () => TimelineItem[]): ResolvedVideo =>
   resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "errors",
       music: false,
       title: say`Errors`,
@@ -236,6 +237,7 @@ describe("the errors of a file have the place of the line that uses it", () => {
     const line = here() + 2;
     const project = resolvedVideo(
       AulaVideo({
+        thumbnail: () => m.Circle(),
         id: "fonts",
         music: false,
         title: say`Fonts`,
@@ -335,9 +337,9 @@ async function checkFolder(files: Record<string, string>): Promise<{ status: num
 
 /** The index of a video that imports `specifier` on line 2, at column 18. */
 const importing = (specifier: string): string =>
-  `import { AulaVideo, say } from "@beff/aula";\nimport file from ${JSON.stringify(specifier)};\n` +
+  `import { AulaVideo, m, say } from "@beff/aula";\nimport file from ${JSON.stringify(specifier)};\n` +
   "export const used = file;\n" +
-  'export default AulaVideo({ id: "imports", music: false, title: say`Imports`, chapters: [] });\n';
+  'export default AulaVideo({ thumbnail: () => m.Circle(), id: "imports", music: false, title: say`Imports`, chapters: [] });\n';
 
 describe("the import of a file in Node", () => {
   test(

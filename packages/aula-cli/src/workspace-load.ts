@@ -151,7 +151,10 @@ export async function resolveRootProjects(
   root: string,
   includeDrafts: boolean,
 ): Promise<{
+  root: LoadedWorkspace["root"];
   title: string;
+  description: LoadedWorkspace["description"];
+  series: LoadedWorkspace["series"];
   loaded: LocalVideo[];
   projects: LocalVideo[];
   bundle: WorkspaceBundle;
@@ -185,7 +188,8 @@ export async function resolveRootProjects(
     if (!capabilities.fs.existsSync(at) || !capabilities.fs.statSync(at).isFile()) return undefined;
     return { size: capabilities.fs.statSync(at).size, read: () => new Uint8Array(capabilities.fs.readFileSync(at)) };
   };
-  const { title, projects: loaded } = await loadWorkspaceProjects(capabilities, bundle, media);
+  const workspace = await loadWorkspaceProjects(capabilities, bundle, media);
+  const loaded = workspace.projects;
   const projects = listedProjects(loaded, { includeDrafts });
   for (const project of loaded) {
     if (project.draft && !includeDrafts) capabilities.log.out(draftSkipMessage(project.id));
@@ -193,5 +197,6 @@ export async function resolveRootProjects(
   // The voices that `--copy-assets` bundles besides the aula voice (#1560): `bundle.voices` of the
   // root's aula.json.
   const bundledVoices = declared.bundle?.voices ?? [];
-  return { title, loaded, projects, bundle, inputs, bundled: bundledVoices };
+  const { root: kind, title, description, series } = workspace;
+  return { root: kind, title, description, series, loaded, projects, bundle, inputs, bundled: bundledVoices };
 }

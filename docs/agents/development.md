@@ -21,6 +21,7 @@ pnpm install
 - CI and the scripts use them frozen (`--locked`, `--frozen-lockfile`, `--frozen`). To change a dependency, change the manifest, update the lock file and commit it.
 - GitHub Actions are pinned to a commit SHA.
 - `node packages/dev-scripts/phonon-voices.ts` writes the Phonon voice tables from `packages/dev-scripts/phonon/files.tsv`. Do not edit the tables. To add a file: add its row to `files.tsv`, upload it to `aula-models/phonon/<sha256>/<file>` with `Cache-Control: public, max-age=31536000, immutable`, and run the script.
+- `packages/aula-voice/src/tagger-files.ts` pins the files of the pt-BR tagger. `crates/aula-voice-g2p/tools/export_tagger.py` writes them. Upload each to `aula-models/spacy/pt_core_news_sm-3.8.0/<sha256>/<file>` with the same `Cache-Control`.
 
 ## Layout
 
@@ -240,7 +241,7 @@ Each allocation check is its own Cargo test target with `harness = false` in the
 
 ## Releases
 
-npm has three packages in one fixed version group: `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method` ([changesets](../../.changeset/README.md)). A change to a private package that the CLI bundles is a change to `@beff/aula-cli`.
+npm has three packages in one fixed version group: `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method` ([changesets](../../.changeset/README.md)). Each command of the CLI stops when the three installed versions are different ([ADR 15](../adr/15-one-version-of-aula.md)). A change to a private package that the CLI bundles is a change to `@beff/aula-cli`.
 
 1. Each PR that changes a published package has a changeset (`pnpm changeset`), for the user, in STE100.
 2. Open a "Version packages" PR off `main` and run `pnpm changeset version` in it. The owner merges it.

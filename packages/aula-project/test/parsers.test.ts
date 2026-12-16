@@ -37,7 +37,7 @@ test("present package.json fields pass through; an absent exports is no exports"
 test("the optional hosts parse absent, as null and as undefined", () => {
   // `language` is required declared data (#1459 follow-up), so it is part of `required`, not of
   // the absent spellings: only the optional `voicePt` varies here.
-  const required = { voice: "a/", music: "b/", phonon: "c/", language: "en" as const };
+  const required = { voice: "a/", music: "b/", phonon: "c/", tagger: "t/", language: "en" as const };
   for (const value of [undefined, null] as const) {
     const parsed = Parsers.Hosts.safeParse({ ...required, voicePt: value });
     expect(parsed.success).toBe(true);

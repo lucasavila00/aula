@@ -621,6 +621,76 @@ pub(crate) fn load_g2p_data(
     Ok(())
 }
 
+thread_local! {
+    /// The Brazilian Portuguese tagger, once `load-tagger-pt` has run: the host gives it
+    /// for a pt-BR root.
+    static TAGGER_PT: RefCell<Option<aula_voice_g2p::PosTagger>> = const { RefCell::new(None) };
+}
+
+/// The data of the Brazilian Portuguese tagger: the host gives it once for a pt-BR root. The
+/// buffers are leaked into `&'static [u8]`, as for [`load_g2p_data`].
+pub(crate) fn load_tagger_pt(
+    spacy: Vec<u8>,
+    tagger: Vec<u8>,
+    labels: Vec<u8>,
+    symbols: Vec<u8>,
+) -> Result<(), Diagnostic> {
+    let fail = |e: String| crate::convert::err_code(e, None, "tagger-pt-load-error");
+    let labels = String::from_utf8(labels).map_err(|e| fail(format!("tagger labels: {e}")))?;
+    let tagger = aula_voice_g2p::PosTagger::from_static_parts(
+        Box::leak(spacy.into_boxed_slice()),
+        Box::leak(tagger.into_boxed_slice()),
+        Box::leak(labels.into_boxed_str()),
+        Box::leak(symbols.into_boxed_slice()),
+    )
+    .map_err(fail)?;
+    TAGGER_PT.with(|t| *t.borrow_mut() = Some(tagger));
+    Ok(())
+}
+
+/// The tag of each word of `words` (the words of one caption block) with the Brazilian Portuguese
+/// tagger: a UD UPOS tag. The tagger reads the words as one text. The tag of a word is the tag of
+/// its first token that is not `PUNCT` (of its first token when each is `PUNCT`). An error when
+/// `load-tagger-pt` has not run.
+#[cfg_attr(not(test), expect(dead_code, reason = "the caption breaks of pt-BR (#1634) read it"))]
+pub(crate) fn word_tags_pt(words: &[&str]) -> Result<Vec<&'static str>, Diagnostic> {
+    TAGGER_PT.with(|t| {
+        let borrowed = t.borrow();
+        let Some(tagger) = borrowed.as_ref() else {
+            return Err(crate::convert::err_code(
+                "the Brazilian Portuguese tagger is not loaded: the host loads it for a pt-BR root"
+                    .to_string(),
+                None,
+                "tagger-pt-not-loaded",
+            ));
+        };
+        let tagged = tagger
+            .tag(&words.join(" "))
+            .map_err(|e| crate::convert::err_code(e.0, None, "tagger-pt-read-error"))?;
+        Ok(word_tags(&tagged, words.len()))
+    })
+}
+
+/// The tag of each of the `n` words of the tokens `tagged`: a token with a space after it ends
+/// its word.
+fn word_tags(tagged: &[aula_voice_g2p::Tagged], n: usize) -> Vec<&'static str> {
+    let mut out = Vec::with_capacity(n);
+    let mut first: Option<&'static str> = None;
+    let mut word: Option<&'static str> = None;
+    for t in tagged {
+        first.get_or_insert(t.tag);
+        if word.is_none() && t.tag != "PUNCT" {
+            word = Some(t.tag);
+        }
+        if t.token.whitespace {
+            out.extend(word.or(first));
+            (first, word) = (None, None);
+        }
+    }
+    out.extend(word.or(first));
+    out
+}
+
 /// Loads the G2P of the data of `aula-voice-g2p` on this thread, for the tests.
 #[cfg(test)]
 pub(crate) fn load_test_g2p() {
@@ -1004,5 +1074,20 @@ mod tests {
         let cue = &script[0][0];
         assert_eq!(cue.text, "Pipes.");
         assert_eq!(cue.words, ["Pipes."]);
+    }
+
+    /// The tag of a caption word is the tag of its first token that is not `PUNCT`.
+    #[test]
+    fn word_tags_pt_reads_the_first_token_that_is_not_punct() {
+        let not_loaded = super::word_tags_pt(&["Olá"]).unwrap_err();
+        assert_eq!(not_loaded.code.as_deref(), Some("tagger-pt-not-loaded"));
+        let tagger = aula_voice_g2p::PosTagger::pt().unwrap();
+        let words =
+            ["O", "gráfico", "sobe", "devagar", "(no", "começo),", "e", "depois", "cresce."];
+        let tagged = tagger.tag(&words.join(" ")).unwrap();
+        assert_eq!(
+            super::word_tags(&tagged, words.len()),
+            ["DET", "NOUN", "VERB", "ADV", "ADP", "NOUN", "CCONJ", "ADV", "VERB"]
+        );
     }
 }

@@ -18,6 +18,7 @@ import {
   weightNumber,
   type Weight,
 } from "./engine.ts";
+import { drawThumbnail } from "./thumbnail.ts";
 import type { ResolvedVideo } from "./video.ts";
 import { type Theme, theme as defaultTheme } from "./theme.ts";
 import {
@@ -366,6 +367,24 @@ export function checkTitle(
   const frame = host.frames(project.titleCall).find((f) => f.file === at.file) ?? at;
   const location = { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
   return engine.checkTitle(location, [...project.titleParts]);
+}
+
+/** Draws the thumbnail of `project`: the scene of one frame, with the fonts and the files
+ * of the video, as its title card runs. An error that its code throws has the prefix
+ * `video <id>, thumbnail: `. */
+export function renderThumbnail(
+  project: Pick<ResolvedVideo, "id" | "chapters" | "theme" | "call" | "language" | "thumbnail">,
+  options: ReadOptions,
+): ChapterResult<SceneRun> {
+  setLanguage(project);
+  const host = options.host ?? NODE;
+  const slot = projectSlot(project, 0, host);
+  return withProjectFonts(project, host, () =>
+    attempt(slot.source, host, `video ${project.id}, thumbnail`, () => ({
+      ...drawThumbnail(project.thumbnail, project.theme, slot, project.call),
+      diagnostics: [],
+    })),
+  );
 }
 
 /** How aula draws a chapter against a narration. */

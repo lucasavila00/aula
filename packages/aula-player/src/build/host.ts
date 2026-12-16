@@ -29,7 +29,8 @@ import {
   type ImportMap,
   type WorkspaceBundle,
   listedProjects,
-  type LocalVideo,
+  type ListedWorkspace,
+  siteListing,
   loadBuiltVideos,
   localVideos,
   type ModulesLike,
@@ -54,6 +55,7 @@ import { type NarratorWorkers, portNarrator } from "../narrator/port.ts";
 import {
   type ChapterMessage,
   type ChapterStills,
+  type Thumbnailed,
   type FilesAnswer,
   type FilesQuestion,
   type FromBuild,
@@ -129,12 +131,12 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     };
   };
   /** The videos of the last load: the stills read them. */
-  let last: Promise<Either<Diagnostic[], LocalVideo[]>> | null | undefined = null;
-  const projects = (): Promise<Either<Diagnostic[], LocalVideo[]>> => {
+  let last: Promise<Either<Diagnostic[], ListedWorkspace>> | null | undefined = null;
+  const projects = (): Promise<Either<Diagnostic[], ListedWorkspace>> => {
     last = load();
     return last;
   };
-  const load = async (): Promise<Either<Diagnostic[], LocalVideo[]>> => {
+  const load = async (): Promise<Either<Diagnostic[], ListedWorkspace>> => {
     const files = filesOf(trees++);
     // The clips of the `embed` items and the pictures of `m.Image`: the engine reads their headers
     // at once, so the build reads the files first. Each load reads them again.
@@ -157,7 +159,10 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     // No files: no videos.
     if (prebuilt == null) {
       env.post({ kind: "stage", stage: "project" }, []);
-      return { _tag: "Right", right: [] };
+      return {
+        _tag: "Right",
+        right: { listing: { root: "series", title: "", description: null, series: [] }, projects: [] },
+      };
     }
     if (prebuilt._tag === "Left") {
       env.post({ kind: "stage", stage: "project" }, []);
@@ -198,6 +203,10 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
           await loadTex();
           return read(() => project.script(pauses));
         },
+        readThumbnail: async () => {
+          await loadTex();
+          return read(() => project.thumbnail());
+        },
         readChapter: async (index: number): Promise<void> => {
           if (walked.has(index)) return;
           await loadTex();
@@ -206,14 +215,14 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         },
       };
     });
-    return { _tag: "Right", right };
+    return { _tag: "Right", right: { listing: siteListing(loaded.right, listed), projects: right } };
   };
   /** The stills of chapter `chapter` of the video `name` (#1265), from the videos of the last load
    * (or a load, before the first). */
   const stills = async (name: string, chapter: number): Promise<ChapterStills | null | undefined> => {
     const loaded = await (last ?? projects());
     if (loaded._tag === "Left") return null;
-    const project = loaded.right.find((one) => one.id === name);
+    const project = loaded.right.projects.find((one) => one.id === name);
     if (project == null) throw new Error(`the stills of the video ${name}, which the workspace does not have`);
     const texts = project.texts();
     if (texts._tag === "Left") return null;
@@ -238,6 +247,17 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       alts: text.paragraphs.map((paragraph) => paragraph.moves.map((move) => move.note).join(" ")),
     };
   };
+  /** The thumbnail of the video `name`, from the videos of the last load: the scene of
+   * one frame, or the message of its first error. */
+  const thumbnail = async (name: string): Promise<Thumbnailed> => {
+    const loaded = await (last ?? projects());
+    if (loaded._tag === "Left") return { scene: null, problem: loaded.left[0]?.message ?? "the videos do not load" };
+    const project = loaded.right.projects.find((one) => one.id === name);
+    if (project == null) throw new Error(`the thumbnail of the video ${name}, which the workspace does not have`);
+    const drawn = await (project.readThumbnail?.() ?? project.thumbnail());
+    if (drawn._tag === "Left") return { scene: null, problem: drawn.left[0]?.message ?? "the thumbnail has an error" };
+    return { scene: drawn.right, problem: null };
+  };
   /** The slides of timeline chapter `chapter` of the video `name` (#1262), from the videos of
    * the last load: like the stills, and for each paragraph its window, whether it has an
    * `embed`, and its text scene (the engine shapes its words, centred for the band). The title card
@@ -245,7 +265,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   const slides = async (name: string, chapter: number): Promise<DrawnSlides | null | undefined> => {
     const loaded = await (last ?? projects());
     if (loaded._tag === "Left") return null;
-    const project = loaded.right.find((one) => one.id === name);
+    const project = loaded.right.projects.find((one) => one.id === name);
     if (project == null) throw new Error(`the slides of the video ${name}, which the workspace does not have`);
     const script = await (project.readScript?.() ?? project.script());
     if (script._tag === "Left") return null;
@@ -377,6 +397,11 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       case "stills":
         void stills(message.name, message.chapter).then((found) => {
           env.post({ kind: "stilled", id: message.id, stills: found }, found == null ? [] : [found.scene.buffer]);
+        });
+        return;
+      case "thumbnail":
+        void thumbnail(message.name).then((found) => {
+          env.post({ kind: "thumbnailed", id: message.id, ...found }, found.scene == null ? [] : [found.scene.buffer]);
         });
         return;
       case "slides":

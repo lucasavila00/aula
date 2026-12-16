@@ -4,17 +4,18 @@ import { clickBrowser } from "../click-browser.ts";
 import { FIXTURES } from "../fixtures.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { fastNarrators } from "../fast-narrator.ts";
 
 // The output that `aula web` and `aula site` share (ADR 04), in a browser: this file runs on `aula web`
 // in fixtures (the node group) and on the site that `aula site` in fixtures made, on a static server
-// with no fallback to a page (the site group). The list, the media files in the page, and the
+// with no fallback to a page (the site group). The landing page, the media files in the page, and the
 // isolation of the page. The HTTP answers and the files (the paths, the titles, the Open Graph
 // tags, the site bundle, `media/`, the 404 of an unknown path, the splash, the headers) need no
 // browser: web.test.ts and site.test.ts of @beff/aula-cli check them. The URL of each video and the
 // title of the page are rules of the workspace (aula-player's workspace.test.ts); routes.spec.ts
 // keeps one test of them in a browser. The narrator is a fake, so CI downloads no model.
 
-/** The title of the site: the title of the AulaSeries of fixtures/index.ts. */
+/** The title of the site: the title of the AulaLibrary of fixtures/index.ts. */
 const SITE_TITLE = "Aula fixtures";
 
 /** A path of a file of a package's kit (#922): fixtures/kit-logo/talk uses the kit logo-kit, a
@@ -24,34 +25,82 @@ const LOGO = "kit-logo/logo-kit/brand/logo.svg";
 /** The name of a video's button: its number, then its title. */
 const numbered = (name: string): RegExp => new RegExp(`^\\d+\\. ${name.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
 
-test("the list page lists the videos in the order and the sections of the layout", async ({ page }) => {
-  await fakeNarrator(page, idleNarrators, 0);
+/** The series of fixtures/index.ts (an AulaLibrary), in its order: the heading of each row. */
+const SERIES = ["Basics", "Short", "Layouts and clips", "Text and voice", "Series", "Kit logo"];
+
+test("the landing page of the library: its title, Play the first video, a row for each series with a card for each video; a card plays its video at its URL", async ({
+  page,
+}) => {
+  await fakeNarrator(page, fastNarrators, 50);
   await page.goto("/");
   await expect(page).toHaveTitle(SITE_TITLE);
-  await videosTab(page);
-  // fixtures/series is a series in the series of fixtures/index.ts: its videos come under its
-  // heading. Its draft (wip) is not in the list.
-  await expect(page.getByRole("heading", { name: "Series" })).toBeVisible();
-  const series = page.getByRole("list", { name: "Series" }).getByRole("button");
-  await expect(series).toHaveCount(2);
-  await expect(series.nth(0)).toHaveAccessibleName(numbered("Start Here"));
-  await expect(series.nth(1)).toHaveAccessibleName(numbered("Next Steps"));
-  const videos = page.getByRole("list", { name: "Videos" }).getByRole("button");
-  await expect(videos.first()).toHaveAccessibleName(/^1\. /);
-  for (const example of FIXTURES) {
-    await expect(
-      page.getByRole("list", { name: "Videos" }).getByRole("button", { name: numbered(example.title) }),
-    ).toHaveCount(1);
-  }
-  await test.step("each video of the list shows its id under its title", async () => {
-    const video = page.getByRole("list", { name: "Series" }).getByRole("button", { name: numbered("Next Steps") });
-    const id = video.locator(".id");
-    await expect(id).toBeVisible();
-    await expect(id).toHaveText("next-steps");
-    // Under the title: the id starts below the top of the title's line.
-    const [button, line] = [await video.boundingBox(), await id.boundingBox()];
-    expect(line?.y ?? 0).toBeGreaterThan((button?.y ?? 0) + 4);
+  const landing = page.locator(".landing");
+  await expect(landing.getByRole("heading", { level: 1 })).toHaveText(SITE_TITLE);
+  await expect(landing.locator("header p")).toHaveText(
+    "The fixture videos of aula: the tests, the docs and the bench use them.",
+  );
+  await expect(landing.locator("header .play")).toHaveText("Play the first video");
+  await expect(landing.locator("header .play")).toHaveAttribute("data-id", "bank-funding-and-solvency");
+  await expect(landing.locator("header .counts")).toHaveText("6 series · 21 videos");
+  // A page of the list: the player is hidden, and no video is chosen.
+  await expect(page.locator("main")).toHaveAttribute("data-view", "list");
+  await expect(page.locator("main > .player")).toBeHidden();
+  await expect(page.locator(".side")).toHaveCount(0);
+  await test.step("a row for each series, in the order of fixtures/index.ts; a card for each listed video, with its number in its series and its count of chapters", async () => {
+    await expect(landing.locator(".series-row h2")).toHaveText(SERIES);
+    const row = landing.locator(".series-row").filter({ has: page.getByRole("heading", { name: "Series" }) });
+    await expect(row.locator(".see-series")).toHaveText("See the series");
+    await expect(row.locator(".see-series")).toHaveAttribute("href", "/series/");
+    // The draft of fixtures/series (wip) has no card.
+    const cards = row.locator(".card");
+    await expect(cards).toHaveCount(2);
+    await expect(cards.nth(0).locator(".title")).toHaveText("1. Start Here");
+    await expect(cards.nth(0)).toContainText("1 chapter");
+    await expect(cards.nth(1).locator(".title")).toHaveText("2. Next Steps");
+    await expect(cards.nth(1)).toHaveAttribute("href", "/next-steps/");
+    await expect(landing.locator('.card[data-id="wip"]')).toHaveCount(0);
+    for (const example of FIXTURES) await expect(landing.locator(`.card[data-id="${example.name}"]`)).toHaveCount(1);
   });
+  await test.step("a row with more cards than fit has an arrow that moves it; a row whose cards fit has none", async () => {
+    const layouts = landing
+      .locator(".series-row")
+      .filter({ has: page.getByRole("heading", { name: "Layouts and clips" }) });
+    const short = landing.locator(".series-row").filter({ has: page.getByRole("heading", { name: "Short" }) });
+    await expect(short.locator(".more")).toBeHidden();
+    const more = layouts.locator(".more");
+    await expect(more).toBeVisible();
+    await expect(more).toHaveAccessibleName("Next videos of Layouts and clips");
+    await more.click();
+    await expect.poll(() => layouts.locator(".cards").evaluate((cards) => cards.scrollLeft)).toBeGreaterThan(0);
+  });
+  await test.step("a click on a card plays its video at its URL, with the series of the video in the playlist box", async () => {
+    await landing.locator('.card[data-id="short-formula"]').click();
+    await expect(page).toHaveURL((url) => url.pathname === "/short-formula/");
+    await expect(page.locator("main")).toHaveAttribute("data-view", "video");
+    await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+    await expect(page.locator(".playlist .series-name")).toHaveText("Short");
+    await expect(page.locator(".playlist .video-meta")).toHaveText("Video 2 of 2");
+    await videosTab(page);
+    const rows = page.getByRole("list", { name: "Videos" }).getByRole("button");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toHaveAccessibleName(numbered("Short Dot"));
+    await expect(rows.nth(0).locator(".chapters-count")).toHaveText("1 chapter");
+    await expect(page.locator(".all-videos")).toHaveText("All videos");
+  });
+});
+
+test("on a phone, the rows of the landing page have no arrow: they move with the finger", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fakeNarrator(page, idleNarrators, 0);
+  await page.goto("/");
+  const layouts = page.locator(".series-row").filter({ has: page.getByRole("heading", { name: "Layouts and clips" }) });
+  await expect(layouts.locator(".card")).toHaveCount(7);
+  // The row has more cards than fit, and scrolls sideways.
+  expect(await layouts.locator(".cards").evaluate((cards) => cards.scrollWidth > cards.clientWidth)).toBe(true);
+  await expect(page.locator(".landing .more")).toHaveCount(SERIES.length);
+  for (const more of await page.locator(".landing .more").all()) await expect(more).toBeHidden();
+  // The page itself does not scroll sideways.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
 test("a video plays the clips of its embed rows and the file of its kit, and the page fetches no esbuild and no .ts source", async ({
@@ -62,20 +111,22 @@ test("a video plays the clips of its embed rows and the file of its kit, and the
   page.on("response", (response) => {
     read.push({ path: new URL(response.url()).pathname, status: response.status() });
   });
-  await page.goto("/");
+  await page.goto("/own-logo/");
   await expect(page.locator("main")).toHaveAttribute("data-playback", /^(paused|idle)$/);
   // The title card of fixtures/kit-logo/talk draws the logo file of its kit.
   await videosTab(page);
   await page
-    .getByRole("list", { name: "Kit logo" })
+    .getByRole("list", { name: "Videos" })
     .getByRole("button", { name: /A Kit Logo/ })
     .click();
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect
     .poll(() => read.filter((r) => r.path.endsWith(`/${LOGO}`)).map((r) => r.status), { timeout: 60_000 })
     .toContain(200);
-  // A project in a subfolder plays the clips of its embed rows, from its own folder (#593).
-  await page.getByRole("button", { name: numbered("Embed Clip") }).click();
+  // A project in a subfolder plays the clips of its embed rows, from its own folder (#593). It is
+  // in another series: "All videos" goes back to the landing page, where its card plays it.
+  await page.locator(".all-videos").click();
+  await page.locator('.landing .card[data-id="embed-clip"]').click();
   const clip = page.locator("div.embed video");
   await expect(clip).toBeVisible({ timeout: 60_000 });
   await expect(clip).toHaveAttribute("src", /^blob:/);
@@ -102,7 +153,7 @@ test.describe("cross-origin isolation (#933)", () => {
     page.on("request", (request) => {
       if (request.resourceType() === "document") documents += 1;
     });
-    await page.goto("/");
+    await page.goto("/bank-funding-and-solvency/");
     await videosTab(page);
     await expect(page.locator("nav ol button").first()).toBeVisible({ timeout: 60_000 });
     await expect.poll(() => page.evaluate(() => crossOriginIsolated), { timeout: 60_000 }).toBe(true);

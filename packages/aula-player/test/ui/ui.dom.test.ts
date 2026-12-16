@@ -219,7 +219,11 @@ const open = (fake: Fake, full: Element | null | undefined, bundled?: readonly V
     send,
     choose: () => undefined,
     seek: () => undefined,
-    stills: { revision: createStore(0), still: () => Promise.resolve(null) },
+    stills: {
+      revision: createStore(0),
+      still: () => Promise.resolve(null),
+      thumbnail: () => ({ image: new Promise(() => undefined), leave: () => undefined }),
+    },
     slides: videoSlides({
       ask: () => Promise.resolve(null),
       paint: () => Promise.resolve({ frame: -1 }),
@@ -594,7 +598,11 @@ const pageOn = (settings: SettingStore): Page => {
     page.shell({
       settled: () => undefined,
       changed: () => undefined,
-      stills: { revision: createStore(0), still: () => Promise.resolve(null) },
+      stills: {
+        revision: createStore(0),
+        still: () => Promise.resolve(null),
+        thumbnail: () => ({ image: new Promise(() => undefined), leave: () => undefined }),
+      },
       slides: videoSlides({
         ask: () => Promise.resolve(null),
         paint: () => Promise.resolve({ frame: -1 }),

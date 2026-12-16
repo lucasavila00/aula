@@ -173,7 +173,7 @@ test("a slow narrator: the player holds with the indicator, and the sound has no
     };
     requestAnimationFrame(watch);
   }, NARRATOR);
-  await page.goto("/");
+  await page.goto("/a-long-music-video/");
   const main = page.locator("main");
   await videosTab(page);
   await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();

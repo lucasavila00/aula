@@ -14,7 +14,7 @@
 
 import { compileEngineModules, g2pData } from "aula-engine";
 import type { Voice } from "@beff/aula";
-import { aulaVoiceOf, assetUrl, voiceHostOf, VOICES } from "aula-voice";
+import { aulaVoiceOf, assetUrl, TAGGER_PT_FILES, voiceHostOf, VOICES } from "aula-voice";
 import type { RunOptions } from "aula-project";
 
 import { runApp, type Services } from "./app.ts";
@@ -32,7 +32,7 @@ import { type SettingStore, siteStore } from "./settings.ts";
 import { voiceLoads } from "./narrator/voice-load.ts";
 import { browserPool, browserSize, phononWorkers } from "./pool/pool-browser.ts";
 import { browserTask } from "./pool/tasks.ts";
-import { voiceFileName } from "./pool/voice-files.ts";
+import { hostedFileName } from "./pool/voice-files.ts";
 import { compileWasm, PHONON_WASM } from "./pool/phonon-wasm.ts";
 import { renderClient } from "./render/client.ts";
 import { screenWake } from "./wake.ts";
@@ -107,6 +107,7 @@ const RENDER = browserTask("render", "take");
 const STILLS = browserTask("render", "stills");
 const SLIDE = browserTask("render", "slide");
 const SLIDE_PORT = browserTask("render", "slidePort");
+const SCENE_PORT = browserTask("render", "scenePort");
 
 /** The name of each worker of the pool (in the browser's tools). */
 const POOL_WORKER = "aula-pool";
@@ -165,10 +166,20 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     },
     share,
   });
+  /** The files of the pt-BR tagger, from its host: a worker asks for them when its engine
+   * first needs pt-BR tags. */
+  const taggerFile = phononFiles({
+    host: hosts.tagger,
+    store,
+    fetch: (url) => platform.fetch(url),
+    now: () => platform.performance.now(),
+    progress: () => {},
+    share,
+  });
   /** The files of each voice that is not aula-voice, by their shared name. */
   const voiceFiles = Object.fromEntries(
     Object.values(VOICES).flatMap((entry) =>
-      entry.provider === "aula" ? [] : entry.files.map((file) => [voiceFileName(file), () => voiceFile(file)]),
+      entry.provider === "aula" ? [] : entry.files.map((file) => [hostedFileName(file), () => voiceFile(file)]),
     ),
   );
   /** The workers of the pool, and the Phonon workers: the build has at most this many cues of a
@@ -191,6 +202,8 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       [PHONON_WASM.one]: () => compileWasm(phononOneThread, (url) => platform.fetch(url)),
       [PHONON_WASM.threads]: () => compileWasm(phononThreads, (url) => platform.fetch(url)),
       ...voiceFiles,
+      [hostedFileName(TAGGER_PT_FILES.weights)]: () => taggerFile(TAGGER_PT_FILES.weights),
+      [hostedFileName(TAGGER_PT_FILES.labels)]: () => taggerFile(TAGGER_PT_FILES.labels),
     },
     // A worker that stopped with an error stops the app: the error goes to the page's handler.
     crashed: (message, stack) => {
@@ -257,7 +270,18 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       );
       return channel.port2;
     },
-    renderer: () => renderClient((message) => pool.run(RENDER, message, { affinity: "render" })),
+    // The player's scene bytes go on a port of their own (render/protocol.ts `RenderScene`):
+    // its task, the first of the render worker, gives the worker its end.
+    renderer: () => {
+      const scenes = new MessageChannel();
+      void pool.run(SCENE_PORT, { port: scenes.port2 }, { affinity: "render" });
+      return renderClient(
+        (message) => pool.run(RENDER, message, { affinity: "render" }),
+        (scene) => {
+          scenes.port1.postMessage(scene, [scene.scene.buffer]);
+        },
+      );
+    },
     // The stills of an article (#1265): on the worker of the render task, with its sampler.
     paintStills: (scene, frames) => pool.run(STILLS, { scene, frames }, { affinity: "render" }),
     // A slide frame, live (#1262): on the same worker, with the same sampler module. The

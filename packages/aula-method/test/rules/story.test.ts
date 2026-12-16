@@ -8,6 +8,7 @@ import { expect, test } from "vitest";
 import {
   AulaChapter,
   AulaVideo,
+  m,
   checkChapter,
   paragraph,
   say,
@@ -35,7 +36,14 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
 const codesOf = (timeline: () => TimelineItem[], metaphor: string): string[] => {
   const chapter = AulaChapter({ id: "sparse", heading: say`Sparse`, metaphor, camera: "off", timeline });
   const project = resolvedVideo(
-    AulaVideo({ id: "sparse", music: false, title: say`Sparse`, theme, chapters: [chapter] }),
+    AulaVideo({
+      thumbnail: () => m.Circle(),
+      id: "sparse",
+      music: false,
+      title: say`Sparse`,
+      theme,
+      chapters: [chapter],
+    }),
   );
   return checkChapter(project, 1, { host }).diagnostics.map((d) => d.code ?? "");
 };

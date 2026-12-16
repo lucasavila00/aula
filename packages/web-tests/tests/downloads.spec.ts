@@ -104,7 +104,7 @@ test("a weight file with another SHA-256 stops the app with the error screen, wh
     response.end(Buffer.alloc(AULA_VOICE_WEIGHTS.bytes));
   });
   const asked = requests(page, site.weights);
-  await page.goto(site.url);
+  await page.goto(`${site.url}bank-funding-and-solvency/`);
   await errorScreen(page, `${site.weights}: the file has the SHA-256`);
   expect(asked).toEqual([site.weights]);
   expect(await kept(page, site.weights)).toBe(0);
@@ -119,7 +119,7 @@ test("a weight file whose connection closes in the middle stops the app with the
     response.destroy();
   });
   const asked = requests(page, site.weights);
-  await page.goto(site.url);
+  await page.goto(`${site.url}bank-funding-and-solvency/`);
   await errorScreen(page, site.weights);
   expect(asked).toEqual([site.weights]);
   expect(await kept(page, site.weights)).toBe(0);

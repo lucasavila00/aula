@@ -10,7 +10,8 @@ import { say } from "../src/engine.ts";
 import { VOICE_NOTICE } from "aula-engine";
 import { EN, resolvedVideo } from "./test-inputs.ts";
 
-const video = (theme: m.ThemePart, id: string) => AulaVideo({ id, title: say`V`, music: false, chapters: [], theme });
+const video = (theme: m.ThemePart, id: string) =>
+  AulaVideo({ thumbnail: () => m.Circle(), id, title: say`V`, music: false, chapters: [], theme });
 const notice = (theme: m.ThemePart) => resolvedVideo(video(theme, "v")).theme.picture.notice;
 
 test("a video with a Phonon 40M voice shows the voice notice", () => {

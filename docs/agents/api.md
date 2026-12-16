@@ -84,12 +84,14 @@ export default AulaVideo({
   title: say`Inside the Rust Engine`,
   music: { seed: "inside-the-rust-engine" },
   theme: m.mergeTheme(theme, { picture: { bodyFont: "Inter" } }),
+  thumbnail: (theme) => m.Circle({ radius: 2, color: theme.picture.accent }),
   chapters,
 });
 ```
 
 - `id` is the URL of the video. aula never makes or changes it, and has no redirect.
 - `music` is required: `{ seed }` or `false`.
+- `thumbnail` is required: `(theme) => m.Mobject`, the picture of the video in the lists of the site. aula puts the one mobject (`m.VGroup` for more) on `theme.picture.background` in the 16:9 frame and draws one frame in the browser. It gets no scene: no `play`, no `wait`, no narration. Do not write the title in it. `aula check` runs it with the whole video, not with one chapter.
 - `title` and `heading` are a ``say`…` ``, not a string.
 - A `draft` is hidden from the site, but its code stays in the site files. To keep a video out, remove its import.
 - Each chapter `id` is unique in the video.
@@ -108,11 +110,11 @@ The font files are in `theme.picture.fonts`: `{ family, file, weight?, style? }`
 - Make each text in the timeline of a chapter: the video fonts exist only while a chapter runs (`text-outside-chapter`).
 - Check the licence of a font before you add it.
 
-## A series: `AulaSeries`
+## A series and a library: `AulaSeries`, `AulaLibrary`
 
-`AulaSeries({ id, title, videos, theme? })` lists its videos and nested series, in order. A nested series is a section of the site ([The order of the videos](./web.md#the-order-of-the-videos)).
+`AulaSeries({ id, title, description?, videos, theme? })` lists its videos, in order. `AulaLibrary({ id, title, description?, series, theme? })` lists its series, in order ([The order of the videos](./web.md#the-order-of-the-videos)).
 
-The theme of a video is `m.theme`, then the theme of the root's `aula.json`, then each series from the root down, then the video. For each field, the nearest part wins. The font files, the lexicon and the rules add up ([Themes](./kits.md#themes)).
+The theme of a video is `m.theme`, then the theme of the root's `aula.json`, then the library, then the series, then the video. For each field, the nearest part wins. The font files, the lexicon and the rules add up ([Themes](./kits.md#themes)).
 
 ## Limits
 

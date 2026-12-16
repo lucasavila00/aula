@@ -101,7 +101,7 @@ test.beforeAll(async ({ browser }) => {
   if (!narrowest) throw new Error("no width");
   await page.setViewportSize(narrowest.viewport);
   await fakeNarrator(page, clickBrowser, 0);
-  await page.goto("/");
+  await page.goto("/bank-funding-and-solvency/");
 });
 
 test.afterAll(async () => {

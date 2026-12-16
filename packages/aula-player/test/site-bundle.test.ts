@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { WorkspaceBundle } from "aula-project";
-import type { SiteBundleJson, Video } from "aula-site";
+import type { Listing, SiteBundle, SiteBundleJson, Video } from "aula-site";
 
 import { siteFiles, StaleBundleError } from "../src/site-bundle.ts";
 
@@ -15,14 +15,35 @@ const BUNDLE: WorkspaceBundle = {
 const BUNDLE_URL = "bundle-0123abcd.json";
 
 const VIDEOS: Video[] = [
-  { id: "a", title: "A", sections: [], views: ["video"] },
-  { id: "b", title: "B", sections: [{ id: "s", title: "S" }], views: ["video"] },
+  { id: "a", title: "A", description: "The text of a.", chapters: 2, views: ["video"] },
+  { id: "b", title: "B", description: null, chapters: 1, views: ["video", "article"] },
 ];
 
-const RIGHT: SiteBundleJson = {
-  _tag: "Right",
-  right: { ...BUNDLE, title: "Videos", videos: VIDEOS, media: ["01-a/clips/demo.mp4", "02-s/03-b/my photo.png"] },
+const LISTING: Listing = {
+  root: "library",
+  title: "Videos",
+  description: "All the videos.",
+  series: [
+    { id: "s", title: "S", description: "The series s.", videos: VIDEOS },
+    { id: "t", title: "T", description: null, videos: [] },
+  ],
 };
+
+const SITE: SiteBundle = { ...BUNDLE, ...LISTING, media: ["01-a/clips/demo.mp4", "02-s/03-b/my photo.png"] };
+
+const RIGHT: SiteBundleJson = { _tag: "Right", right: SITE };
+
+/** A bundle with `right` in place of the fields of a listing, as JSON. */
+const shaped = (right: Record<string, unknown>): string =>
+  JSON.stringify({ _tag: "Right", right: { ...BUNDLE, media: [], ...right } });
+
+/** A listing of one series with the video `video`, as `right` of a bundle. */
+const withVideo = (video: Record<string, unknown>): Record<string, unknown> => ({
+  root: "series",
+  title: "Videos",
+  description: null,
+  series: [{ id: "s", title: "S", description: null, videos: [video] }],
+});
 
 /** A site that serves `bundle` and two media files, by URL: the files, the URLs asked, and a
  * function that sends the event of `changes`. */
@@ -83,9 +104,9 @@ test("a path that is not in the media list is null, with no request", async () =
   expect(asked).toEqual([BUNDLE_URL]);
 });
 
-test("the listing is the site's title and videos, with no media request", async () => {
+test("the listing is the site's root, title, description and series, with no media request", async () => {
   const { files, asked } = site(RIGHT);
-  expect(await files.listing()).toEqual({ title: "Videos", videos: VIDEOS });
+  expect(await files.listing()).toEqual(LISTING);
   expect(asked).toEqual([BUNDLE_URL]);
 });
 
@@ -111,15 +132,15 @@ test("after a change event, the files download again", async () => {
   expect(asked).toEqual([BUNDLE_URL, "media/01-a/clips/demo.mp4", BUNDLE_URL, "media/01-a/clips/demo.mp4"]);
 });
 
-// An old bundle (#1314): a row of its list has no `views`, the field a newer build reads. The
-// loader rejects it as stale — never as the TypeError that reading it gave (`n.views is undefined`).
-test("an old bundle with no views is stale, for the bundle, the listing and the media", async () => {
+// An old bundle (#1314, #1642): a flat list of `videos` with their sections, and no `series`, the
+// field a newer build reads. The loader rejects it as stale, never as a TypeError of reading it.
+test("an old bundle with videos and no series is stale, for the bundle, the listing and the media", async () => {
   const old = JSON.stringify({
     _tag: "Right",
     right: {
       ...BUNDLE,
       title: "Videos",
-      videos: [{ id: "a", title: "A", sections: [] }],
+      videos: [{ id: "a", title: "A", sections: [], views: ["video"] }],
       media: ["01-a/clips/demo.mp4"],
     },
   });
@@ -141,15 +162,7 @@ test("a bundle that is not JSON, or not the shape of a site bundle, is stale", a
 });
 
 test("a bundle whose views name no view of this build is stale", async () => {
-  const future = JSON.stringify({
-    _tag: "Right",
-    right: {
-      ...BUNDLE,
-      title: "Videos",
-      videos: [{ id: "a", title: "A", sections: [], views: ["hologram"] }],
-      media: [],
-    },
-  });
+  const future = shaped(withVideo({ id: "a", title: "A", description: null, chapters: 1, views: ["hologram"] }));
   const { files } = site(future);
   await expect(files.listing()).rejects.toBeInstanceOf(StaleBundleError);
 });
@@ -158,54 +171,31 @@ test("a bundle whose views name no view of this build is stale", async () => {
 // `StaleBundleError` (the reload behavior), with the parser's failures as its place.
 test("a malformed bundle is stale, naming the parser's failure path", async () => {
   const bodies = [
-    // No `views`: the field a newer build reads (was `videos[0]`).
+    // No `views`: the field a newer build reads.
     [
-      JSON.stringify({
-        _tag: "Right",
-        right: { ...BUNDLE, title: "Videos", videos: [{ id: "a", title: "A", sections: [] }], media: [] },
-      }),
-      "(right.videos[0].views) expected array, received: undefined",
+      shaped(withVideo({ id: "a", title: "A", description: null, chapters: 1 })),
+      "(right.series[0].videos[0].views) expected array, received: undefined",
     ],
-    // A view this build does not have (was `videos[0]`).
+    // A view this build does not have.
     [
-      JSON.stringify({
-        _tag: "Right",
-        right: {
-          ...BUNDLE,
-          title: "Videos",
-          videos: [{ id: "a", title: "A", sections: [], views: ["hologram"] }],
-          media: [],
-        },
-      }),
-      '(right.videos[0].views[0]) expected one of "article", "slides", "video"..., received: "hologram"',
+      shaped(withVideo({ id: "a", title: "A", description: null, chapters: 1, views: ["hologram"] })),
+      '(right.series[0].videos[0].views[0]) expected one of "article", "slides", "video"..., received: "hologram"',
+    ],
+    // No count of chapters.
+    [
+      shaped(withVideo({ id: "a", title: "A", description: null, views: ["video"] })),
+      "(right.series[0].videos[0].chapters) expected number, received: undefined",
+    ],
+    // A root that is not a library, a series or a video.
+    [
+      shaped({ root: "shelf", title: "Videos", description: null, series: [] }),
+      '(right.root) expected one of "library", "series", "video"..., received: "shelf"',
     ],
     // `media` is not a list of strings (was `right.media`).
-    [
-      JSON.stringify({
-        _tag: "Right",
-        right: { ...BUNDLE, title: "Videos", videos: [], media: [3] },
-      }),
-      "(right.media[0]) expected string, received: 3",
-    ],
-    // A section without its title (was `videos[0]`).
-    [
-      JSON.stringify({
-        _tag: "Right",
-        right: {
-          ...BUNDLE,
-          title: "Videos",
-          videos: [{ id: "a", title: "A", sections: [{ id: "s" }], views: ["video"] }],
-          media: [],
-        },
-      }),
-      "(right.videos[0].sections[0].title) expected string, received: undefined",
-    ],
+    [shaped({ ...LISTING, media: [3] }), "(right.media[0]) expected string, received: 3"],
     // `includeDrafts` is not a boolean (was `right.includeDrafts`).
     [
-      JSON.stringify({
-        _tag: "Right",
-        right: { ...BUNDLE, includeDrafts: "yes", title: "Videos", videos: [], media: [] },
-      }),
+      shaped({ ...LISTING, includeDrafts: "yes" }),
       '(right.includeDrafts) Failed to decode one of (expected nullish value | expected boolean), received: "yes"',
     ],
     // A `Left` whose diagnostic has no stack list (was `left`).
@@ -230,7 +220,7 @@ test("`includeDrafts` absent stays absent, and present passes through the bundle
   const absent = site(RIGHT);
   expect(await absent.files.bundle()).toEqual({ _tag: "Right", right: BUNDLE });
 
-  const present = site(JSON.stringify({ _tag: "Right", right: { ...RIGHT.right, includeDrafts: true } }));
+  const present = site(JSON.stringify({ _tag: "Right", right: { ...SITE, includeDrafts: true } }));
   expect(await present.files.bundle()).toEqual({ _tag: "Right", right: { ...BUNDLE, includeDrafts: true } });
 });
 
@@ -238,9 +228,9 @@ test("`includeDrafts` absent stays absent, and present passes through the bundle
 // given as `null` parses like an omitted one, and a diagnostic whose optional fields are
 // `null` passes like one that omits them (no stale-bundle reload for either).
 test("`includeDrafts` as null is absent, and null diagnostic fields parse like absent ones", async () => {
-  const withNull = site(JSON.stringify({ _tag: "Right", right: { ...RIGHT.right, includeDrafts: null } }));
+  const withNull = site(JSON.stringify({ _tag: "Right", right: { ...SITE, includeDrafts: null } }));
   expect(await withNull.files.bundle()).toEqual({ _tag: "Right", right: { ...BUNDLE, includeDrafts: null } });
-  expect(await withNull.files.listing()).toEqual({ title: "Videos", videos: VIDEOS });
+  expect(await withNull.files.listing()).toEqual(LISTING);
 
   const left = site(
     JSON.stringify({

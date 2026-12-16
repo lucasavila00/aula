@@ -102,7 +102,14 @@ const chapter = AulaChapter({
   ],
 });
 const project = resolvedVideo(
-  AulaVideo({ id: "export", music: false, title: say`Export`, theme, chapters: [chapter] }),
+  AulaVideo({
+    thumbnail: () => m.Circle(),
+    id: "export",
+    music: false,
+    title: say`Export`,
+    theme,
+    chapters: [chapter],
+  }),
 );
 
 /** `spawn` with an empty PATH: no program is on it. */
@@ -482,7 +489,14 @@ const shortChapter = AulaChapter({
   ],
 });
 const shortProject = resolvedVideo(
-  AulaVideo({ id: "export-short", music: false, title: say`Export`, theme, chapters: [shortChapter] }),
+  AulaVideo({
+    thumbnail: () => m.Circle(),
+    id: "export-short",
+    music: false,
+    title: say`Export`,
+    theme,
+    chapters: [shortChapter],
+  }),
 );
 
 test.skipIf(!media && process.env["CI"] == null)(
@@ -857,7 +871,9 @@ test("export stops at check on an open move", async () => {
     capabilities,
     ROOT,
     ROOT,
-    resolvedVideo(AulaVideo({ id: "open", music: false, title: say`Open`, theme, chapters: [open] })),
+    resolvedVideo(
+      AulaVideo({ thumbnail: () => m.Circle(), id: "open", music: false, title: say`Open`, theme, chapters: [open] }),
+    ),
     "x.mp4",
     VIDEO,
     "picture",
@@ -906,6 +922,7 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
     ROOT,
     resolvedVideo(
       AulaVideo({
+        thumbnail: () => m.Circle(),
         id: "missing-glyph",
         music: false,
         title: say`Missing glyph`,

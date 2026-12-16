@@ -6,6 +6,7 @@ import { expect, expectTypeOf, test } from "vitest";
 import {
   AulaChapter,
   AulaVideo,
+  m,
   paragraph,
   pronounce,
   readChapter,
@@ -42,7 +43,14 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
 const read = (timeline: () => TimelineItem[]) => {
   const chapter = AulaChapter({ id: "timeline", heading: say`Timeline`, metaphor: "a sheet", camera: "off", timeline });
   const project = resolvedVideo(
-    AulaVideo({ id: "timeline", music: false, title: say`Timeline`, theme, chapters: [chapter] }),
+    AulaVideo({
+      thumbnail: () => m.Circle(),
+      id: "timeline",
+      music: false,
+      title: say`Timeline`,
+      theme,
+      chapters: [chapter],
+    }),
   );
   const options = { host };
   // The chapter reads here.
@@ -78,10 +86,10 @@ test("the tags take only a template", () => {
 
 test("a line break in the text is an error at the item", () => {
   expect(failure(() => [paragraph({}, {}), say`one\ntwo`])).toMatchInlineSnapshot(
-    `"timeline.test.ts:80: video timeline, chapter timeline: say: write the text on one line"`,
+    `"timeline.test.ts:88: video timeline, chapter timeline: say: write the text on one line"`,
   );
   expect(failure(() => [paragraph({}, {}), say`ok`, show`one\rtwo``25%`])).toMatchInlineSnapshot(
-    `"timeline.test.ts:83: video timeline, chapter timeline: show: write the text on one line"`,
+    `"timeline.test.ts:91: video timeline, chapter timeline: show: write the text on one line"`,
   );
 });
 
@@ -101,7 +109,7 @@ test("reading the text runs no move, and each item has the line of its call", ()
   const first = text?.paragraphs[0]?.place?.line ?? 0;
   const lines = text?.paragraphs.flatMap((p) => [
     ...p.says.map((s) => `+${String(s.place.line - first)} say ${s.text}`),
-    ...p.moves.map((m) => `+${String(m.place.line - first)} ${m.done ? "show" : "open"} ${m.note}`),
+    ...p.moves.map((move) => `+${String(move.place.line - first)} ${move.done ? "show" : "open"} ${move.note}`),
   ]);
   expect(lines).toMatchInlineSnapshot(`
     [
@@ -150,12 +158,12 @@ test("timeline gives each item with its line, its second and the notes of each p
     ),
   ).toMatchInlineSnapshot(`
     [
-      "timeline.test.ts:124 | 2.0 | paragraph |  |  | mechanism: a square tiles the plane. | sources: notes/a.md, notes/b.md",
-      "timeline.test.ts:125 | 2.0 | say | A square with sides of one unit has an area of one. | ",
-      "timeline.test.ts:126 | 2.0 | show | a unit square fades in | 25%",
-      "timeline.test.ts:127 | 6.6 | paragraph |  | ",
-      "timeline.test.ts:128 | 6.6 | say | So. | ",
-      "timeline.test.ts:129 | 6.6 | open | it holds | 25%",
+      "timeline.test.ts:132 | 2.0 | paragraph |  |  | mechanism: a square tiles the plane. | sources: notes/a.md, notes/b.md",
+      "timeline.test.ts:133 | 2.0 | say | A square with sides of one unit has an area of one. | ",
+      "timeline.test.ts:134 | 2.0 | show | a unit square fades in | 25%",
+      "timeline.test.ts:135 | 6.6 | paragraph |  | ",
+      "timeline.test.ts:136 | 6.6 | say | So. | ",
+      "timeline.test.ts:137 | 6.6 | open | it holds | 25%",
     ]
   `);
   // With no narration, every item is there with no second.
@@ -278,7 +286,14 @@ const cameraCodes = (fields: Record<string, unknown>) => {
     ...fields,
   });
   const project = resolvedVideo(
-    AulaVideo({ id: "timeline", music: false, title: say`Timeline`, theme, chapters: [chapter] }),
+    AulaVideo({
+      thumbnail: () => m.Circle(),
+      id: "timeline",
+      music: false,
+      title: say`Timeline`,
+      theme,
+      chapters: [chapter],
+    }),
   );
   return readChapter(project, 1, { host }).diagnostics.map((d) => [d.code, d.hint ?? ""]);
 };

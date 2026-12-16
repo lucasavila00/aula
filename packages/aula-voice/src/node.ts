@@ -22,12 +22,13 @@ import path from "node:path";
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { Lexicon, NarrationLanguage, Voice } from "@beff/aula";
-import { type Either, fault, inStep } from "aula-engine";
+import { type Either, fault, inStep, type TaggerPtFiles } from "aula-engine";
 
 import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
 import { aulaVoiceOf, languagePipe, type NoSpokenKind, type Timing } from "./aula-voice.ts";
 import { type Narrator, narratorsOf, type NarratorParts, type Narrators, type VoiceDownload } from "./narrator.ts";
 import { describeDecodeErrors, Parsers } from "./parsers.ts";
+import { TAGGER_PT_FILES } from "./tagger-files.ts";
 import { type PinnedFile, voiceFiles as pinnedVoiceFiles } from "./voices.ts";
 import { type TokenBatch, tokenBatches } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
@@ -70,7 +71,7 @@ const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes)
 
 /** Writes `bytes` to `destination` atomically through a unique sibling temporary folder, so
  * concurrent processes never race on one `.part` path. */
-async function writeAtomic(
+export async function writeAtomic(
   capabilities: Capabilities<FsCapability>,
   destination: string,
   bytes: Uint8Array,
@@ -184,6 +185,16 @@ export function hostedFile(
 ): Promise<Either<VoiceDownload, Uint8Array>> {
   const destination = cachedAsset(options.cache, file);
   return download(capabilities, options, destination, assetUrl(host, file), file.sha256);
+}
+
+/** The files of the Brazilian Portuguese tagger (`TAGGER_PT_FILES`) from the asset host, through
+ * the asset cache. A failed download is an error that names the URL and the reason. */
+export async function taggerPtFiles(
+  capabilities: Capabilities<FsCapability>,
+  options: AulaVoiceOptions,
+): Promise<TaggerPtFiles> {
+  const [weights, labels] = await pinnedFiles(capabilities, options, [TAGGER_PT_FILES.weights, TAGGER_PT_FILES.labels]);
+  return { weights: weights ?? fault("no tagger_pt.bin"), labels: labels ?? fault("no labels_pt.txt") };
 }
 
 /** The token path with no model (`tokenBatches`): the token ids of each model run of a text, with

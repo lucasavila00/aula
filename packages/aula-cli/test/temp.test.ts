@@ -53,7 +53,9 @@ test("a preview that a render error stops removes its work folder", async () => 
     camera: "off",
     timeline: () => [paragraph({}, {}), say`A square appears.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))],
   });
-  const project = resolvedVideo(AulaVideo({ id: "temp", music: false, title: say`Temp`, theme, chapters: [chapter] }));
+  const project = resolvedVideo(
+    AulaVideo({ thumbnail: () => m.Circle(), id: "temp", music: false, title: say`Temp`, theme, chapters: [chapter] }),
+  );
   const capabilities = Capabilities.create<
     ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability
   >({

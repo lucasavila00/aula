@@ -85,7 +85,7 @@ test("the page keeps aula-voice's weight file and the stems in Cache Storage, an
     opened.on("request", (request) => {
       if (request.url() === weights) asked.push(request.url());
     });
-    await opened.goto("/");
+    await opened.goto("/a-long-music-video/");
     return opened;
   };
   const page = await visit(profile.context, false);

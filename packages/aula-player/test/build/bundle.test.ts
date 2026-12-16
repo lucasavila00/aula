@@ -20,9 +20,9 @@ const tree = (files: Record<string, string>, folders: Record<string, string[]>):
 
 const files = {
   "videos/index.ts": [
-    `import { AulaVideo, say } from "@beff/aula";`,
+    `import { AulaVideo, m, say } from "@beff/aula";`,
     `import first from "./first.ts";`,
-    `export default AulaVideo({ id: "t", music: false, title: say\`T\`, chapters: [first] });`,
+    `export default AulaVideo({ thumbnail: () => m.Circle(), id: "t", music: false, title: say\`T\`, chapters: [first] });`,
   ].join("\n"),
   "videos/first.ts": [
     `import { kit } from "example-kit";`,
@@ -279,9 +279,9 @@ describe("bundleWorkspace & linkBundle", () => {
       {
         "index.ts": `import demo from "./01-demo/index.ts";\nexport default demo;\n`,
         "01-demo/index.ts": [
-          `import { AulaVideo } from "@beff/aula";`,
+          `import { AulaVideo, m } from "@beff/aula";`,
           `const note = 'example: import { AulaVideo } from "@beff/aula"';`,
-          `export default AulaVideo({ id: "demo", music: false, title: note, chapters: [] });`,
+          `export default AulaVideo({ thumbnail: () => m.Circle(), id: "demo", music: false, title: note, chapters: [] });`,
         ].join("\n"),
       },
       {},

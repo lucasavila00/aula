@@ -383,7 +383,7 @@ export const noAulaJson = (folder: string): Diagnostic =>
 
 /** The hint of an entry module whose default export is not a video or a series. */
 export const ENTRY_HINT =
-  "write `export default AulaVideo({ id, title, music, chapters })` or `export default AulaSeries({ id, title, videos })`";
+  "write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaSeries({ id, title, videos })` or `export default AulaLibrary({ id, title, series })`";
 
 /** Bundles the module `entry` (a path from the root of `tree`) of `tree`, with the modules that
  * it imports, into one canonical `WorkspaceBundle` using the host-provided `bundler`. Used by

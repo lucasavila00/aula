@@ -61,6 +61,7 @@ function draw(timeline: () => TimelineItem[]) {
   const clock: Rule = { id: "clock", options: {}, create: () => ({ timedMove: (move) => moves.push(move) }) };
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "sync",
       music: false,
       title: say`Sync`,
@@ -152,6 +153,7 @@ test("the parts of a move split it by their Manim lengths (#398)", () => {
 function readTimeline(timeline: () => TimelineItem[]) {
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "sync",
       music: false,
       title: say`Sync`,
@@ -231,6 +233,7 @@ test("the clock of a move gives its seconds and its Manim length (slow-move of @
 function first(move: (s: m.Scene) => void): string | null | undefined {
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "sync",
       music: false,
       title: say`Sync`,
@@ -264,6 +267,7 @@ test("a move does not read an object on the real clock after its first part", ()
   ).toBeUndefined();
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "sync",
       music: false,
       title: say`Sync`,
@@ -311,6 +315,7 @@ test("a move does not read an object on the real clock after its first part", ()
   // An animation of it in a move is an error of the engine, with the same fix.
   const fadeProject = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "sync",
       music: false,
       title: say`Sync`,
@@ -354,6 +359,7 @@ test("a runTime of a play and the seconds of a wait in a move are numbers above 
   // The error is at the line of the call.
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "sync",
       music: false,
       title: say`Sync`,

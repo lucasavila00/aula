@@ -18,11 +18,12 @@ import {
   assetPath,
   HOSTS_ID,
   PHONON_HOST,
+  TAGGER_PT_HOST,
   SITE_ASSETS,
   VOICES,
 } from "aula-voice";
 import { MUSIC_HOST, pickBed } from "aula-music";
-import { type SiteBundle, type SiteBundleJson, uiStrings, contentType } from "aula-site";
+import { type SiteBundle, type SiteBundleJson, type Video, uiStrings, contentType } from "aula-site";
 import { texts } from "aula-video";
 import { inputsOf, loadEntry } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
@@ -36,15 +37,24 @@ import { inside, pageHtml, pageInLanguage, site, videoHtml, within } from "../sr
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures", import.meta.url));
 const SERIES = path.join(FIXTURES, "series");
+type SiteCapabilities = FsCapability | HostedFilesCapability | LogCapability;
+
+/** The sorted keys of the bundle `right`, with `description` whether the root gives one or not. */
+const withDescription = (right: SiteBundle): string[] =>
+  [...new Set([...Object.keys(right), "description"])].toSorted();
+
 /** The capabilities of a site: the files, the lines it prints in `lines`, and hosted files whose
  * bytes are their own path (the asset cache is not used). */
-function capabilities(lines: string[]): Capabilities<FsCapability | HostedFilesCapability | LogCapability> {
-  return Capabilities.create<FsCapability | HostedFilesCapability | LogCapability>({
+function capabilities(lines: string[], errLines?: string[] | null | undefined): Capabilities<SiteCapabilities> {
+  return Capabilities.create<SiteCapabilities>({
     fs: testFs,
     hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(file.path))),
-    log: lineLog(lines, null),
+    log: lineLog(lines, errLines),
   });
 }
+
+/** The videos of a site bundle, in the order of its series. */
+const videosOf = (bundle: SiteBundle): Video[] => bundle.series.flatMap((series) => series.videos);
 
 /** The href of the alternate link of the page `page` in `folder`: the Markdown of its video. */
 async function alternateOf(folder: string, page: string): Promise<string> {
@@ -116,14 +126,14 @@ async function bundleJson(out: string): Promise<SiteBundle> {
 
 /** A project module that imports `lib` and puts `twice(1)` in its title, as the written word of a pronounce. */
 const project = (id: string, lib: string, title: string): string =>
-  `import { AulaVideo, pronounce, say } from "@beff/aula";\nimport { twice } from "${lib}";\nexport default AulaVideo({ id: "${id}", music: false, title: say\`${title} \${pronounce(String(twice(1)), { say: String(twice(1)) })}\`, chapters: [] });\n`;
+  `import { AulaVideo, m, pronounce, say } from "@beff/aula";\nimport { twice } from "${lib}";\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "${id}", music: false, title: say\`${title} \${pronounce(String(twice(1)), { say: String(twice(1)) })}\`, chapters: [] });\n`;
 
 const emptyProject = (id: string, title: string, draft: boolean): string =>
-  `import { AulaVideo, say } from "@beff/aula";\nexport default AulaVideo({ id: ${JSON.stringify(id)}, music: false, title: say\`${title}\`,${draft ? " draft: true," : ""} chapters: [] });\n`;
+  `import { AulaVideo, m, say } from "@beff/aula";\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: ${JSON.stringify(id)}, music: false, title: say\`${title}\`,${draft ? " draft: true," : ""} chapters: [] });\n`;
 
 /** A project with the music bed of `seed`, in the track `major-125`. */
 const music = (id: string, seed: string): string =>
-  `import { AulaVideo, say } from "@beff/aula";\nexport default AulaVideo({ id: ${JSON.stringify(id)}, music: { seed: ${JSON.stringify(seed)} }, theme: { music: { track: "major-125" } }, title: say\`T\`, chapters: [] });\n`;
+  `import { AulaVideo, m, say } from "@beff/aula";\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: ${JSON.stringify(id)}, music: { seed: ${JSON.stringify(seed)} }, theme: { music: { track: "major-125" } }, title: say\`T\`, chapters: [] });\n`;
 
 /** A one-chapter, one-paragraph project module: with no theme, or with `page.article: false`
  * when `article` is given as false (and `page.slides: false` when `slides` is given as false). */
@@ -138,7 +148,7 @@ const chapterProject = (
     '  id: "one", heading: say`One`, metaphor: "a square", camera: "off",',
     "  timeline: () => [paragraph({}, {}), say`A square appears.`, show`a square``25%`((s) => s.play(m.FadeIn(m.Square())))],",
     "});",
-    `export default AulaVideo({ id: "${id}", music: false, title: say\`Solo\`,${
+    `export default AulaVideo({ thumbnail: () => m.Circle(), id: "${id}", music: false, title: say\`Solo\`,${
       article == null && slides == null
         ? ""
         : ` theme: { page: {${article == null ? "" : ` article: ${String(article)},`}${slides == null ? "" : ` slides: ${String(slides)},`} } },`
@@ -147,7 +157,7 @@ const chapterProject = (
   ].join("\n");
 
 /** A series module with the title `title` of the `index.ts` of each folder of `folders`, in order. */
-const series = (id: string, title: string, folders: readonly string[], more: string): string =>
+const seriesModule = (id: string, title: string, folders: readonly string[], more: string): string =>
   [
     'import { AulaSeries } from "@beff/aula";',
     ...folders.map((folder, i) => `import v${String(i)} from "./${folder}/index.ts";`),
@@ -184,13 +194,39 @@ test(
   async () => {
     const { out, lines, ok } = await builtSeries();
     expect(ok).toBe(true);
-    const { name, code, map, videos, media } = await bundleJson(out);
+    const { name, code, map, root, title, description, series, media } = await bundleJson(out);
     expect(name).toBe("series");
+    // A root series is a site of one series, with no series page.
+    expect({ root, title, description }).toEqual({
+      root: "series",
+      title: "Series",
+      description: "A series of two videos and a draft.",
+    });
     // The theme of next-steps turns its article off: its player has no view switch.
-    expect(videos).toEqual([
-      { id: "start-here", title: "Start Here", sections: [], views: ["video", "article", "slides"] },
-      { id: "next-steps", title: "Next Steps", sections: [], views: ["video", "slides"] },
+    expect(series).toEqual([
+      {
+        id: "series",
+        title: "Series",
+        description: "A series of two videos and a draft.",
+        videos: [
+          {
+            id: "start-here",
+            title: "Start Here",
+            description: "A dot appears.",
+            chapters: 1,
+            views: ["video", "article", "slides"],
+          },
+          {
+            id: "next-steps",
+            title: "Next Steps",
+            description: expect.any(String),
+            chapters: expect.any(Number),
+            views: ["video", "slides"],
+          },
+        ],
+      },
     ]);
+    expect(existsSync(path.join(out, "series"))).toBe(false);
     expect(code).toContain(JSON.stringify(PROVIDED_IMPORTS["@beff/aula"]));
     expect(map).toContain('"tree:01-start-here/index.ts"');
     expect(media).toEqual([]);
@@ -206,6 +242,7 @@ test(
       voiceEs: AULA_VOICE_HOST_ES,
       music: MUSIC_HOST,
       phonon: PHONON_HOST,
+      tagger: TAGGER_PT_HOST,
       language: "en",
     });
     expect(existsSync(path.join(out, SITE_ASSETS))).toBe(false);
@@ -352,8 +389,14 @@ test(
     expect(pictures).toEqual([]);
     const slidesHtml = await fs.readFile(path.join(out, "solo", "slides", "index.html"), "utf8");
     expect(slidesHtml).toContain("<title>Solo · Slides</title>");
-    expect((await bundleJson(out)).videos).toEqual([
-      { id: "solo", title: "Solo", sections: [], views: ["video", "article", "slides"] },
+    expect(videosOf(await bundleJson(out))).toEqual([
+      {
+        id: "solo",
+        title: "Solo",
+        description: "A square appears.",
+        chapters: 1,
+        views: ["video", "article", "slides"],
+      },
     ]);
   },
 );
@@ -386,8 +429,8 @@ test(
     expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
     expect(existsSync(path.join(out, "solo", "slides"))).toBe(false);
     expect(existsSync(path.join(out, "solo", "article", "index.html"))).toBe(true);
-    expect((await bundleJson(out)).videos).toEqual([
-      { id: "solo", title: "Solo", sections: [], views: ["video", "article"] },
+    expect(videosOf(await bundleJson(out))).toEqual([
+      { id: "solo", title: "Solo", description: "A square appears.", chapters: 1, views: ["video", "article"] },
     ]);
   },
 );
@@ -407,7 +450,7 @@ test(
     expect(index).toContain("<title>Aula fixtures</title>");
     expect(index).toContain('id="splash"');
     expect(index).toMatch(/<style>[^<]*#splash\{/);
-    // The page of a video in a section.
+    // The page of a video of a series of the library.
     const start = await fs.readFile(path.join(out, "start-here/index.html"), "utf8");
     expect(start).toContain("<title>Start Here</title>");
     expect(start).toContain('<meta property="og:title" content="Start Here" />');
@@ -415,16 +458,26 @@ test(
     expect(start).toContain('<base href="../" />');
     // No article.json, also of a video whose chapters make formulas (#1283).
     expect(existsSync(path.join(out, "equity-formula/article.json"))).toBe(false);
-    const { name, title, code, map, videos, media } = await bundleJson(out);
-    expect({ name, title }).toEqual({ name: "fixtures", title: "Aula fixtures" });
+    const bundle = await bundleJson(out);
+    const { name, root, title, code, map, series, media } = bundle;
+    expect({ name, root, title }).toEqual({ name: "fixtures", root: "library", title: "Aula fixtures" });
     expect(code.length).toBeGreaterThan(0);
     expect(map.length).toBeGreaterThan(0);
-    expect(videos).toContainEqual({
+    expect(series.find((one) => one.id === "series")?.videos).toContainEqual({
       id: "start-here",
       title: "Start Here",
-      sections: [{ id: "series", title: "Series" }],
+      description: "A dot appears.",
+      chapters: 1,
       views: ["video", "article", "slides"],
     });
+    // The page of each series of the library (#1642), with the title of the series.
+    expect(series.map((one) => one.id)).toEqual(["basics", "short", "layouts", "text-and-voice", "series", "kit-logo"]);
+    for (const one of series) {
+      const page = await fs.readFile(path.join(out, one.id, "index.html"), "utf8");
+      expect(page).toContain(`<title>${one.title}</title>`);
+      expect(page).toContain('<base href="../" />');
+    }
+    const videos = videosOf(bundle);
     // A draft is not in the site.
     expect(videos.map((video) => video.id)).not.toContain("wip");
     expect(existsSync(path.join(out, "wip"))).toBe(false);
@@ -446,7 +499,34 @@ test(
   },
 );
 
-test("nested sections, the order of the code, nested package overrides, and the imported files without raw sources", async () => {
+/** A library module with the title `title` of the series of `series`: each a module (`./<folder>/index.ts`) or,
+ * as `[id, title, folders]`, an inline series of the videos of `folders`. */
+const library = (
+  id: string,
+  title: string,
+  series: readonly (string | readonly [string, string, readonly string[]])[],
+): string => {
+  const imports: string[] = ['import { AulaLibrary, AulaSeries } from "@beff/aula";'];
+  const items = series.map((one, i) => {
+    if (typeof one === "string") {
+      imports.push(`import s${String(i)} from "./${one}/index.ts";`);
+      return `s${String(i)}`;
+    }
+    const [seriesId, seriesTitle, folders] = one;
+    const names = folders.map((folder, j) => {
+      imports.push(`import v${String(i)}_${String(j)} from "./${folder}/index.ts";`);
+      return `v${String(i)}_${String(j)}`;
+    });
+    return `AulaSeries({ id: ${JSON.stringify(seriesId)}, title: ${JSON.stringify(seriesTitle)}, videos: [${names.join(", ")}] })`;
+  });
+  return [
+    ...imports,
+    `export default AulaLibrary({ id: ${JSON.stringify(id)}, title: ${JSON.stringify(title)}, series: [${items.join(", ")}] });`,
+    "",
+  ].join("\n");
+};
+
+test("a library: the order of the code, a series page for each series, nested package overrides, and the imported files without raw sources", async () => {
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await using outFolder = await temp();
@@ -455,18 +535,21 @@ test("nested sections, the order of the code, nested package overrides, and the 
     // The order of the code: 10-last first. 99-unlisted has index.ts, but no series imports it.
     "videos/aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }),
     "videos/theme.ts": "export default {};\n",
-    "videos/index.ts": series("videos", "My videos", ["10-last", "02-basics", "01-intro"], ""),
+    "videos/index.ts": library("videos", "My videos", [
+      ["opening", "Opening", ["10-last"]],
+      "02-basics",
+      ["closing", "Closing", ["01-intro"]],
+    ]),
     "videos/node_modules/lib/package.json": JSON.stringify({ name: "lib", main: "main.js" }),
     "videos/node_modules/lib/main.js": "export const twice = (x) => 2 * x;\n",
     "videos/node_modules/lib/unused.js": "export const unused = 1;\n",
     "videos/10-last/index.ts": project("last", "lib", "Last"),
-    "videos/02-basics/index.ts": series("basics", "Basics", ["01-first", "deeper"], ""),
+    "videos/02-basics/index.ts": seriesModule("basics", "Basics", ["01-first", "deeper/02-second"], ""),
     "videos/02-basics/01-first/index.ts": `import fig from "./pictures/fig.png";\nexport const picture = fig;\n${project("first", "lib", "First")}`,
     "videos/02-basics/01-first/notes.md": "# Notes\n",
     "videos/02-basics/01-first/.hidden": "x",
     "videos/02-basics/01-first/pictures/fig.png": "png-data",
     "videos/02-basics/01-first/pictures/unused.png": "png-data",
-    "videos/02-basics/deeper/index.ts": series("deeper", "Deeper", ["02-second"], ""),
     "videos/02-basics/deeper/02-second/index.ts": project("second", "lib", "Second"),
     "videos/02-basics/node_modules/lib/package.json": JSON.stringify({ name: "lib", main: "main.js" }),
     "videos/02-basics/node_modules/lib/main.js": "export const twice = (x) => 3 * x;\n",
@@ -474,20 +557,24 @@ test("nested sections, the order of the code, nested package overrides, and the 
     "videos/99-unlisted/index.ts": emptyProject("unlisted", "Unlisted", false),
   });
   await site(capabilities([]), { folder: path.join(root, "videos"), out, base: "/aula/" });
-  const { title, videos, media } = await bundleJson(out);
-  expect(title).toBe("My videos");
-  const basics = { id: "basics", title: "Basics" };
-  expect(videos).toEqual([
-    { id: "last", title: "Last 2", sections: [], views: ["video", "article", "slides"] },
-    { id: "first", title: "First 3", sections: [basics], views: ["video", "article", "slides"] },
-    {
-      id: "second",
-      title: "Second 3",
-      sections: [basics, { id: "deeper", title: "Deeper" }],
-      views: ["video", "article", "slides"],
-    },
-    { id: "intro", title: "Intro 2", sections: [], views: ["video", "article", "slides"] },
+  const bundle = await bundleJson(out);
+  const { root: kind, title, series: listed, media } = bundle;
+  expect({ kind, title }).toEqual({ kind: "library", title: "My videos" });
+  expect(listed.map((one) => [one.id, one.title, one.videos.map((video) => video.title)])).toEqual([
+    ["opening", "Opening", ["Last 2"]],
+    ["basics", "Basics", ["First 3", "Second 3"]],
+    ["closing", "Closing", ["Intro 2"]],
   ]);
+  // The page of each series: the app page with the title of the series, at the base path.
+  for (const [id, seriesTitle] of [
+    ["opening", "Opening"],
+    ["basics", "Basics"],
+    ["closing", "Closing"],
+  ] as const) {
+    const page = await fs.readFile(path.join(out, id, "index.html"), "utf8");
+    expect(page).toContain(`<title>${seriesTitle}</title>`);
+    expect(page).toContain('<base href="/aula/" />');
+  }
   expect(existsSync(path.join(out, "unlisted"))).toBe(false);
   expect(await fs.readFile(path.join(out, "media/02-basics/01-first/pictures/fig.png"), "utf8")).toBe("png-data");
   // Only the files that the code imports.
@@ -500,18 +587,65 @@ test("nested sections, the order of the code, nested package overrides, and the 
   expect(html).toContain("<title>My videos</title>");
 });
 
+// llms.txt of a library (#1642): the videos under the title of each series, as `##`; a series
+// root lists them with no heading (the site of fixtures/series).
+test("llms.txt of a library lists the videos under the title of each series", { timeout: 60_000 }, async () => {
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
+  await write(root, {
+    ...ROOT_FILES,
+    "index.ts": library("lib", "Library", [
+      ["first", "First series", ["a", "b"]],
+      ["second", "Second series", ["c"]],
+    ]),
+    "a/index.ts": emptyProject("a", "A", false),
+    "b/index.ts": emptyProject("b", "B", false),
+    "c/index.ts": emptyProject("c", "C", false),
+  });
+  await using outFolder = await temp();
+  const out = outFolder.path;
+  expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+  expect(await fs.readFile(path.join(out, "llms.txt"), "utf8")).toBe(
+    "# Library\n\n## First series\n\n- [A](a/index.md)\n- [B](b/index.md)\n\n## Second series\n\n- [C](c/index.md)\n",
+  );
+  expect(existsSync(path.join(out, "first/index.html"))).toBe(true);
+  expect(existsSync(path.join(out, "second/index.html"))).toBe(true);
+});
+
+// A series root is the page of its series (#1642): the site has no series page, but the root.
+test("a series root has no series page; a rerun as a library writes them, and a rerun as a series removes them", async () => {
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
+  await write(root, {
+    ...ROOT_FILES,
+    "index.ts": seriesModule("s", "S", ["a"], ""),
+    "a/index.ts": emptyProject("a", "A", false),
+  });
+  await using outFolder = await temp();
+  const out = outFolder.path;
+  expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+  expect(existsSync(path.join(out, "s"))).toBe(false);
+  await write(root, { "index.ts": library("lib", "L", [["s", "S", ["a"]]]) });
+  expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+  expect(await fs.readFile(path.join(out, "s/index.html"), "utf8")).toContain("<title>S</title>");
+  await write(root, { "index.ts": seriesModule("s", "S", ["a"], "") });
+  expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+  expect(existsSync(path.join(out, "s"))).toBe(false);
+  expect(existsSync(path.join(out, "a/index.html"))).toBe(true);
+});
+
 test("two videos with one id are an error that names both titles", async () => {
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await using outFolder = await temp();
   await write(root, {
     ...ROOT_FILES,
-    "index.ts": series("s", "S", ["a", "b"], ""),
+    "index.ts": seriesModule("s", "S", ["a", "b"], ""),
     "a/index.ts": emptyProject("same", "Alpha", false),
     "b/index.ts": emptyProject("same", "Beta", false),
   });
   await expect(site(capabilities([]), { folder: root, out: outFolder.path, base: null })).rejects.toThrow(
-    'two videos have the id "same": "Alpha" and "Beta"',
+    'two parts of the site have the id "same": the video "Alpha" and the video "Beta"',
   );
 });
 
@@ -523,14 +657,15 @@ test("draft: true videos stay out of the site list", async () => {
   const lines: string[] = [];
   await write(root, {
     ...ROOT_FILES,
-    "index.ts": series("s", "T", ["01-done", "02-wip"], ""),
+    "index.ts": seriesModule("s", "T", ["01-done", "02-wip"], ""),
     "01-done/index.ts": emptyProject("done", "Done", false),
     "02-wip/index.ts": emptyProject("wip", "WIP", true),
   });
   await site(capabilities(lines), { folder: root, out, base: null });
   expect(lines).toContain(draftSkipMessage("wip"));
-  const { videos } = await bundleJson(out);
-  expect(videos).toEqual([{ id: "done", title: "Done", sections: [], views: ["video", "article", "slides"] }]);
+  expect(videosOf(await bundleJson(out))).toEqual([
+    { id: "done", title: "Done", description: null, chapters: 0, views: ["video", "article", "slides"] },
+  ]);
   expect(existsSync(path.join(out, "wip"))).toBe(false);
 });
 
@@ -541,26 +676,21 @@ test("a video with a chapter that throws: no site is written, the error prints, 
   const out = outFolder.path;
   const errs: string[] = [];
   const broken = [
-    'import { AulaChapter, AulaVideo, say } from "@beff/aula";',
+    'import { AulaChapter, AulaVideo, m, say } from "@beff/aula";',
     "const chapter = AulaChapter({",
     '  id: "setup", heading: say`Setup`, metaphor: "a draft", camera: "off",',
     '  timeline: () => { throw new ReferenceError("halfEditedSymbol is not defined"); },',
     "});",
-    'export default AulaVideo({ id: "broken", music: false, title: say`Broken`, chapters: [chapter] });',
+    'export default AulaVideo({ thumbnail: () => m.Circle(), id: "broken", music: false, title: say`Broken`, chapters: [chapter] });',
     "",
   ].join("\n");
   await write(root, {
     ...ROOT_FILES,
-    "index.ts": series("s", "T", ["01-good", "02-broken"], ""),
+    "index.ts": seriesModule("s", "T", ["01-good", "02-broken"], ""),
     "01-good/index.ts": chapterProject("good"),
     "02-broken/index.ts": broken,
   });
-  const caps = Capabilities.create<FsCapability | HostedFilesCapability | LogCapability>({
-    fs: testFs,
-    hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(file.path))),
-    log: lineLog([], errs),
-  });
-  expect(await site(caps, { folder: root, out, base: null })).toBe(false);
+  expect(await site(capabilities([], errs), { folder: root, out, base: null })).toBe(false);
   expect(errs.join("\n")).toContain("video broken, chapter setup: halfEditedSymbol is not defined");
   expect(await fs.readdir(out)).toEqual([]);
 });
@@ -580,7 +710,7 @@ test("aula site runs aula check first: a check error means no site and exit 1", 
     "    s.play(m.FadeIn(m.Square()));",
     "  })],",
     "});",
-    'export default AulaVideo({ id: "strict", music: false, title: say`Strict`, chapters: [chapter] });',
+    'export default AulaVideo({ thumbnail: () => m.Circle(), id: "strict", music: false, title: say`Strict`, chapters: [chapter] });',
     "",
   ].join("\n");
   await write(root, { ...aulaJson(undefined, true), "index.ts": strict });
@@ -605,8 +735,8 @@ test("only drafts: skip lines and no site files, --include-drafts keeps them", a
   const kept: string[] = [];
   expect(await site(capabilities(kept), { folder: root, out, base: null, includeDrafts: true })).toBe(true);
   expect(kept.some((line) => line.includes("skipping"))).toBe(false);
-  expect((await bundleJson(out)).videos).toEqual([
-    { id: "wip", title: "WIP", sections: [], views: ["video", "article", "slides"] },
+  expect(videosOf(await bundleJson(out))).toEqual([
+    { id: "wip", title: "WIP", description: null, chapters: 0, views: ["video", "article", "slides"] },
   ]);
 });
 
@@ -617,7 +747,7 @@ test("a second run replaces the files of the first", async () => {
   const out = outFolder.path;
   await write(root, {
     ...ROOT_FILES,
-    "index.ts": series("s", "T", ["a", "b"], ""),
+    "index.ts": seriesModule("s", "T", ["a", "b"], ""),
     "a/index.ts": emptyProject("a", "A", false),
     "b/index.ts": `import old from "./pictures/old.png";\nexport const picture = old;\n${emptyProject("b", "B", false)}`,
     "b/pictures/old.png": "old",
@@ -625,10 +755,12 @@ test("a second run replaces the files of the first", async () => {
   await site(capabilities([]), { folder: root, out, base: null });
   expect((await bundleJson(out)).media).toEqual(["b/pictures/old.png"]);
   await fs.rm(path.join(root, "b"), { recursive: true });
-  await write(root, { ...ROOT_FILES, "index.ts": series("s", "T", ["a"], "") });
+  await write(root, { ...ROOT_FILES, "index.ts": seriesModule("s", "T", ["a"], "") });
   await site(capabilities([]), { folder: root, out, base: null });
   const parsed = await bundleJson(out);
-  expect(parsed.videos).toEqual([{ id: "a", title: "A", sections: [], views: ["video", "article", "slides"] }]);
+  expect(videosOf(parsed)).toEqual([
+    { id: "a", title: "A", description: null, chapters: 0, views: ["video", "article", "slides"] },
+  ]);
   expect(parsed.media).toEqual([]);
   expect(existsSync(path.join(out, "media/b/pictures/old.png"))).toBe(false);
   expect(existsSync(path.join(out, "a/index.html"))).toBe(true);
@@ -700,7 +832,7 @@ test(
     const out = outFolder.path;
     await write(root, {
       ...ROOT_FILES,
-      "index.ts": series("s", "T", ["a", "b", "c", "d"], ""),
+      "index.ts": seriesModule("s", "T", ["a", "b", "c", "d"], ""),
       "a/index.ts": music("a", "a"),
       "b/index.ts": music("b", "b"),
       "c/index.ts": emptyProject("c", "C", false),
@@ -725,6 +857,7 @@ test(
         voiceEs: SITE_ASSETS,
         music: SITE_ASSETS,
         phonon: SITE_ASSETS,
+        tagger: SITE_ASSETS,
         language: "en",
         voices: ["aula/aula"],
       });
@@ -740,6 +873,7 @@ test(
       voiceEs: AULA_VOICE_HOST_ES,
       music: MUSIC_HOST,
       phonon: PHONON_HOST,
+      tagger: TAGGER_PT_HOST,
       language: "en",
     });
   },
@@ -752,7 +886,7 @@ test("--copy-assets copies the Phonon files of the voices of bundle.voices, and 
   const out = outFolder.path;
   await write(root, {
     ...aulaJson({ voices: ["phonon/maeve", "phonon/hugh"] }),
-    "index.ts": series("s", "T", ["a", "b"], ' theme: { narration: { narrator: "phonon/hugh" } },'),
+    "index.ts": seriesModule("s", "T", ["a", "b"], ' theme: { narration: { narrator: "phonon/hugh" } },'),
     "a/index.ts": emptyProject("a", "A", false).replace(
       "title:",
       'theme: { narration: { narrator: "phonon/maeve" } }, title:',
@@ -781,7 +915,7 @@ test("--copy-assets stops at a voice of a video that bundle.voices does not have
   const out = outFolder.path;
   await write(root, {
     ...aulaJson({ voices: ["phonon/maeve"] }),
-    "index.ts": series("s", "T", ["intro"], ""),
+    "index.ts": seriesModule("s", "T", ["intro"], ""),
     "intro/index.ts": emptyProject("intro", "A", false).replace(
       "title:",
       'theme: { narration: { narrator: "phonon/hugh" } }, title:',
@@ -844,7 +978,7 @@ test("a site with music beds has no stems: the page loads them from their host",
   const out = outFolder.path;
   await write(root, {
     ...ROOT_FILES,
-    "index.ts": series("s", "Music", ["01-a", "02-b"], ""),
+    "index.ts": seriesModule("s", "Music", ["01-a", "02-b"], ""),
     "01-a/index.ts": music("a", "video-22"),
     "02-b/index.ts": music("b", "video-23"),
   });
@@ -946,7 +1080,7 @@ test(
 
 /** A video that imports the linked kit `kit`. */
 const kitVideo = (id: string): string =>
-  `import { AulaVideo, say } from "@beff/aula";\nimport { logo } from "kit";\nexport default AulaVideo({ id: "${id}", music: false, title: say\`Video\`, storyboard: String(logo !== undefined), chapters: [] });\n`;
+  `import { AulaVideo, m, say } from "@beff/aula";\nimport { logo } from "kit";\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "${id}", music: false, title: say\`Video\`, storyboard: String(logo !== undefined), chapters: [] });\n`;
 
 // A `file:` kit in the root, which 2 videos of a series use: node_modules/kit is a link to ./kit.
 test("a linked kit that 2 videos use: each file of the kit has one path in media/ and in the site bundle", async () => {
@@ -967,8 +1101,9 @@ test("a linked kit that 2 videos use: each file of the kit has one path in media
   await fs.mkdir(path.join(root, "node_modules"));
   await fs.symlink("../kit", path.join(root, "node_modules", "kit"));
   expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
-  const { media, videos } = await bundleJson(out);
-  expect(videos.map((each) => each.id)).toEqual(["one", "two"]);
+  const bundle = await bundleJson(out);
+  const { media } = bundle;
+  expect(videosOf(bundle).map((each) => each.id)).toEqual(["one", "two"]);
   expect(media).toEqual(["kit/brand/logo.svg"]);
   const written = [...(await siteBytes(out)).keys()].filter((file) => file.startsWith("media/"));
   expect(written).toEqual(["media/kit/brand/logo.svg"]);
@@ -978,7 +1113,7 @@ test("a linked kit that 2 videos use: each file of the kit has one path in media
 // that one video go through the same code path, so their sites have the same site bundle shape,
 // the same videos and the same media.
 test("a root that exports a video and a root that is a series of that video give the same site bundle shape and media", async () => {
-  const video = `import { AulaVideo, say } from "@beff/aula";\nimport a from "./pictures/a.svg";\nexport const picture = a;\nexport default AulaVideo({ id: "solo", music: false, title: say\`Solo\`, chapters: [] });\n`;
+  const video = `import { AulaVideo, m, say } from "@beff/aula";\nimport a from "./pictures/a.svg";\nexport const picture = a;\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "solo", music: false, title: say\`Solo\`, chapters: [] });\n`;
   const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
   await using videoRoot = await temp();
   await write(videoRoot.path, { ...ROOT_FILES, "index.ts": video, "pictures/a.svg": picture });
@@ -1004,11 +1139,13 @@ test("a root that exports a video and a root that is a series of that video give
   }
   const [one, ofOne] = sites;
   if (one?.json._tag !== "Right" || ofOne?.json._tag !== "Right") throw new Error("a site has diagnostics");
-  expect(Object.keys(ofOne.json.right).toSorted()).toEqual(Object.keys(one.json.right).toSorted());
-  expect(ofOne.json.right.videos).toEqual(one.json.right.videos);
-  expect(one.json.right.videos).toEqual([
-    { id: "solo", title: "Solo", sections: [], views: ["video", "article", "slides"] },
+  // A description that a root does not give is null or out of the JSON: the same to the app.
+  expect(withDescription(ofOne.json.right)).toEqual(withDescription(one.json.right));
+  expect(videosOf(ofOne.json.right)).toEqual(videosOf(one.json.right));
+  expect(videosOf(one.json.right)).toEqual([
+    { id: "solo", title: "Solo", description: null, chapters: 0, views: ["video", "article", "slides"] },
   ]);
+  expect([one.json.right.root, ofOne.json.right.root]).toEqual(["video", "series"]);
   expect(ofOne.json.right.title).toBe(one.json.right.title);
   expect(ofOne.json.right.media).toEqual(one.json.right.media);
   expect(one.json.right.media).toEqual(["pictures/a.svg"]);
@@ -1049,6 +1186,7 @@ test("a pt-BR and an es page (#1459, #1418): the lang, the hosts language and th
     voice: "https://voice.example/",
     music: "https://music.example/",
     phonon: "https://phonon.example/",
+    tagger: "https://tagger.example/",
     language: "en",
   });
   const html = [
@@ -1071,6 +1209,7 @@ test("a pt-BR and an es page (#1459, #1418): the lang, the hosts language and th
     voice: "https://voice.example/",
     music: "https://music.example/",
     phonon: "https://phonon.example/",
+    tagger: "https://tagger.example/",
     language: "pt-BR",
   });
   expect(page).toContain("Carregando o aula…");
@@ -1093,6 +1232,7 @@ test("a pt-BR and an es page (#1459, #1418): the lang, the hosts language and th
     voice: "https://voice.example/",
     music: "https://music.example/",
     phonon: "https://phonon.example/",
+    tagger: "https://tagger.example/",
     language: "es",
   });
   expect(spanish).toContain("Cargando aula…");

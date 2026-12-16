@@ -36,7 +36,7 @@ import type {
   WeightsCapability,
 } from "./capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import type { Args } from "./args.ts";
+import type { Args, CommandName } from "./args.ts";
 import { PACKAGE } from "./package.ts";
 
 // Node's compile cache (its code cache, and the code of the TypeScript files without their
@@ -57,7 +57,7 @@ const { LOW_PRIORITY, nodePool, POOL_WORKER, physicalCores, WORKER_MEMORY } = aw
 // process that already runs at a lower priority keeps it.
 if (os.getPriority(0) < LOW_PRIORITY) os.setPriority(0, LOW_PRIORITY);
 const { createRender } = await import("./render.ts");
-const { aulaVoiceWeights, hostedFileBytes, musicStemBytes, musicStemSamples, pooledNarrators } =
+const { aulaVoiceWeights, hostedFileBytes, musicStemBytes, musicStemSamples, pooledNarrators, useCachedTaggerPt } =
   await import("./aula-voice.ts");
 const { refuseLanguageVideo, requiredLanguage, tokensFor } = await import("./tokens.ts");
 
@@ -85,6 +85,14 @@ function workers(): { readonly size: number; readonly cores: number } {
 
 const sizedWorkers = workers();
 
+// The output of this run (run-log.ts). It is declared first, so it is closed last: the held
+// notices are the last lines of the run, after the error of a failed command.
+const { runLog } = await import("./run-log.ts");
+using output = runLog(
+  (text) => process.stdout.write(text),
+  (text) => process.stderr.write(text),
+);
+
 const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
   clock: {
     now: () => performance.now(),
@@ -93,11 +101,7 @@ const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability 
   },
   env: { variables: process.env, temp: os.tmpdir(), parallelism: sizedWorkers.size },
   fs: { ...fs, existsSync, statSync, readFileSync },
-  log: {
-    out: (line) => process.stdout.write(`${line}\n`),
-    write: (text) => process.stdout.write(text),
-    err: (line) => process.stderr.write(`${line}\n`),
-  },
+  log: output.log,
   spawn,
 });
 
@@ -157,6 +161,8 @@ const cueTimes = Capabilities.create<CueTimesCapability>({
 // is unreachable).
 net.setDefaultAutoSelectFamily(false);
 const narrator = pooledNarrators(Capabilities.extend(Capabilities.extend(base, pool), cueTimes), fetch, cache);
+// The pt-BR tagger of the engine loads from the asset cache on its first use only.
+useCachedTaggerPt(base, fetch, cache);
 const capabilities = Capabilities.extend(
   base,
   Capabilities.extend(
@@ -172,6 +178,9 @@ const capabilities = Capabilities.extend(
 
 /** The commands that narrate (or time the narration): their first tasks are cues. */
 const NARRATES = new Set(["check", "site", "preview", "export", "timeline"]);
+
+/** The commands that print the out-of-date notice (#1651). */
+const NOTICES = new Set(["check", "timeline", "preview", "export", "site", "web"]);
 
 /** The working directory: the CLI names files from it. */
 const cwd = process.cwd();
@@ -189,8 +198,35 @@ async function main(argv: readonly string[]): Promise<number> {
     return 0;
   }
   const { command, args } = line;
+  const version = await cliVersion(capabilities, PACKAGE);
+  const { oneVersion, outOfDate, refreshLatest } = await import("aula-project/node");
+  // The cache file of the latest version. A source checkout of aula has no install: it has no
+  // cache file, and it asks nothing.
+  const latest =
+    install < 0 || !NOTICES.has(command)
+      ? undefined
+      : join(here.slice(0, install), "node_modules", ".cache", "aula", "update.json");
+  // The out-of-date notice is held before the command starts: it prints last, also after an error.
+  const outdated = latest == null ? undefined : await outOfDate(capabilities, latest, version);
+  if (outdated != null) output.notice(outdated);
+  // The three aula packages have one version, or the command does not run (ADR 15).
+  await oneVersion(capabilities, rootOf(cwd, args), version);
   // A command that narrates starts one worker at once: its load overlaps the start of the command.
   if (NARRATES.has(command)) narrator.warm();
+  if (latest == null) return runCommand(command, args);
+  // `web` runs until it is stopped: its notice prints before it serves.
+  if (command === "web") output.flush();
+  // The request of the latest version runs next to the command, and ends when the command ends.
+  const ended = new AbortController();
+  const [code] = await Promise.all([
+    runCommand(command, args).finally(() => ended.abort()),
+    refreshLatest(capabilities, fetch, Date.now(), latest, ended.signal),
+  ]);
+  return code;
+}
+
+/** Runs the command `command` with its arguments `args`: the exit code. */
+async function runCommand(command: CommandName, args: Args): Promise<number> {
   if (command === "web") {
     const options = webOptions(cwd, args);
     const { serve } = await import("./web/server.ts");
@@ -261,7 +297,7 @@ async function main(argv: readonly string[]): Promise<number> {
 /** The one video of a command: the video of the root `root`, or `--video <id>` of its series,
  * resolved for the run's `--voice` and `--notice` (#1461). */
 async function pickVideo(args: Args, command: string, root: string): Promise<ResolvedVideo> {
-  const { isAulaSeries, recommendedVoice, resolveVideos } = await import("@beff/aula");
+  const { isAulaVideo, recommendedVoice, resolveVideos } = await import("@beff/aula");
   const { oneVideo } = await import("aula-project");
   const { inputsOf } = await import("aula-project/node");
   const loaded = await loadEntry(capabilities, cwd, root);
@@ -272,7 +308,7 @@ async function pickVideo(args: Args, command: string, root: string): Promise<Res
   return oneVideo(videos, {
     command,
     entry: relative(cwd, loaded.file),
-    series: isAulaSeries(loaded.entry),
+    series: !isAulaVideo(loaded.entry),
     video: video == null ? undefined : String(video),
     includeDrafts: args.flags.has("--include-drafts"),
   });

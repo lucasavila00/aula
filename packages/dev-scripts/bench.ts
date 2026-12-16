@@ -31,7 +31,14 @@ import { loadVideos, workspaceHost } from "aula-project";
 import { createAulaVoice } from "../aula-cli/src/aula-voice.ts";
 import { loadEntry } from "../aula-cli/src/video.ts";
 import { narratedChapter } from "aula-voice";
-import { type AulaSeries, type AulaVideo, isAulaVideo, recommendedVoice } from "@beff/aula";
+import {
+  type AulaLibrary,
+  type AulaSeries,
+  type AulaVideo,
+  isAulaLibrary,
+  isAulaVideo,
+  recommendedVoice,
+} from "@beff/aula";
 
 /** The error of diagnostics of the project's code: their text. */
 const failure = (diagnostics: readonly Diagnostic[]): Error =>
@@ -271,7 +278,8 @@ const declared = await declaredRoot(benchCaps, root, rootFolder);
 if (declared == null) throw new Error(`no aula.json in ${path.relative(root, rootFolder)}`);
 const videoId = async (): Promise<string> => {
   const { entry } = await loadEntry(benchCaps, root, declared.folder);
-  const videos = (one: AulaVideo | AulaSeries): AulaVideo[] => (isAulaVideo(one) ? [one] : one.videos.flatMap(videos));
+  const videos = (one: AulaVideo | AulaSeries | AulaLibrary): readonly AulaVideo[] =>
+    isAulaVideo(one) ? [one] : isAulaLibrary(one) ? one.series.flatMap(videos) : one.videos;
   const found = videos(entry).find(
     (video) => !path.relative(projectFolder, definedAt(video, NODE).file).startsWith(".."),
   );

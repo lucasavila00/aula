@@ -46,8 +46,10 @@ import {
   slideTextFontSize,
   slideTextScene,
   viewsOf,
+  type Listing,
   type Pauses,
   type PlayerTheme,
+  type Series,
   type Video,
 } from "aula-site";
 import { Parsers } from "./parsers.ts";
@@ -74,8 +76,8 @@ export interface LocalVideo {
   /** The file of its `AulaVideo` call, as the host names it (in a workspace: its path from the
    * root, such as `01-intro/video.ts`). `aula web` finds the video of a changed file with it. */
   file: string;
-  /** The nested series that hold it, from the root down: the headings of its sections. */
-  sections: readonly Engine.SeriesSection[];
+  /** The id of its series (`ResolvedVideo.series`). */
+  series: string;
   title: string;
   /** True when `AulaVideo({ draft: true })`: a WIP project. Listings omit it unless
    * `--include-drafts`. */
@@ -129,6 +131,11 @@ export interface LocalVideo {
   texts(): Either<Diagnostic[], ChapterText[]>;
   /** Chapter `index` drawn against its narration; a Left has the diagnostics. */
   render(index: number, narration: Narration): Either<Diagnostic[], DrawnChapter>;
+  /** The thumbnail of the video: the scene of one frame; a Left has the diagnostics. */
+  thumbnail(): Either<Diagnostic[], Uint8Array<ArrayBuffer>>;
+  /** `thumbnail` after it reads the files that it asks for (the pictures of `m.Image`, in the
+   * web build). A host with synchronous files has none: the build calls `thumbnail`. */
+  readThumbnail?: (() => Promise<Either<Diagnostic[], Uint8Array<ArrayBuffer>>>) | null | undefined;
   /** The scene of a paragraph's slide text (#1262): its words, centred for the band, shaped with
    * the fonts of this video at the one size of the video (#1349). Undefined in a host that
    * gives none (the slides then have no text scene: the page falls back to no text over the
@@ -163,10 +170,14 @@ export const workspaceHost = (frames: Host["frames"], media?: Host["media"] | nu
   ...(media ? { media } : {}),
 });
 
-/** The videos of a workspace, in the order of its series, and its title: the title of the root
- * series, or of the video. */
+/** The videos of a workspace, in order, and what its root gives the site: its kind, its title,
+ * its description and its series (`ResolvedRoot` of `@beff/aula`). */
 export interface LoadedWorkspace {
+  root: Engine.ResolvedRoot["kind"];
   title: string;
+  description: string | null | undefined;
+  /** The series, in order: each with the ids of its videos. */
+  series: readonly Engine.ResolvedSeries[];
   projects: LocalVideo[];
 }
 
@@ -277,12 +288,12 @@ export async function loadBuiltVideos(
   const exported = propertyOf(loaded.right.exports, "default");
   const declared = declaredModulesOf(loaded.right.exports);
   const at = declared.entryPath;
-  if (!Engine.isAulaVideo(exported) && !Engine.isAulaSeries(exported)) {
+  if (!Engine.isAulaVideo(exported) && !Engine.isAulaSeries(exported) && !Engine.isAulaLibrary(exported)) {
     return {
       _tag: "Left",
       left: [
         error(
-          `the default export of ${at} is not an AulaVideo or an AulaSeries, as ${declared.file} declares it as entry`,
+          `the default export of ${at} is not an AulaVideo, an AulaSeries or an AulaLibrary, as ${declared.file} declares it as entry`,
           { code: "not-entry", location: { file: at, line: 1, col: 0 }, hint: ENTRY_HINT },
         ),
       ],
@@ -308,7 +319,10 @@ export async function loadBuiltVideos(
   if (listed._tag === "Left") return { _tag: "Left", left: [diagnosticOf(listed.left, at, host)] };
   const tree = listed.right;
   const projects = tree.videos.map((video) => localProject(video, host));
-  return { _tag: "Right", right: { title: tree.title, projects } };
+  return {
+    _tag: "Right",
+    right: { root: tree.kind, title: tree.title, description: tree.description, series: tree.series, projects },
+  };
 }
 
 /** A path of `aula.json` (`./video.ts`) as a path from the root of the tree (`video.ts`). */
@@ -359,13 +373,37 @@ export async function loadVideos(
   return loadBuiltVideos(bundled.right.bundle, host, modules, player, voice);
 }
 
-/** The entry of `project` in the list of videos: its id, its title, its sections and its views. */
-export const listedVideo = ({ id, title, sections, page }: LocalVideo): Video => ({
-  id,
-  title,
-  sections: [...sections],
-  views: viewsOf(page),
+/** The text of the first paragraph of `project`, or null when it has none (or its text does not
+ * read). */
+export function firstParagraph(project: Pick<LocalVideo, "script">): string | null | undefined {
+  const script = project.script();
+  if (script._tag === "Left") return null;
+  for (const cue of script.right.script.flat()) if (cue.kind === "paragraph") return cue.text;
+  return null;
+}
+
+/** The entry of `project` in the list of videos: its id, its title, the text of its first
+ * paragraph, its count of chapters and its views. */
+export const listedVideo = (project: LocalVideo): Video => ({
+  id: project.id,
+  title: project.title,
+  description: firstParagraph(project),
+  chapters: project.chapters - 1,
+  views: viewsOf(project.page),
 });
+
+/** What the site of `workspace` lists (`Listing`), with the videos `projects` (the listed ones:
+ * the drafts are out unless `--include-drafts`). A series with no listed video is not in it. */
+export function siteListing(
+  workspace: Pick<LoadedWorkspace, "root" | "title" | "description" | "series">,
+  projects: readonly LocalVideo[],
+): Listing {
+  const series = workspace.series.flatMap((one): Series[] => {
+    const videos = projects.filter((project) => project.series === one.id).map(listedVideo);
+    return videos.length === 0 ? [] : [{ id: one.id, title: one.title, description: one.description, videos }];
+  });
+  return { root: workspace.root, title: workspace.title, description: workspace.description, series };
+}
 
 /** The fields of the theme of `project` that the player reads (`BuildState.theme`, #1158): the
  * build sends them when it loads the video, and the article has them in its data. */
@@ -420,7 +458,7 @@ export function localProject(definition: Engine.ResolvedVideo, host: Host): Loca
   return {
     id: definition.id,
     file: definedAt(definition, host).file,
-    sections: definition.sections,
+    series: definition.series,
     title: definition.title,
     draft: definition.draft ?? false,
     music: definition.music,
@@ -476,6 +514,11 @@ export function localProject(definition: Engine.ResolvedVideo, host: Host): Loca
         }
         return slideTextScene(text, definition.theme, slideLayout.fontSize, slideLayout.chars);
       }),
+    thumbnail: () => {
+      const run = Engine.renderThumbnail(definition, { host });
+      if (!run.ok || run.value == null) return { _tag: "Left", left: run.diagnostics };
+      return { _tag: "Right", right: new Uint8Array(run.value.scene) };
+    },
     render: (index, narration) => {
       const run = Engine.renderChapter(definition, index, { host, narration });
       if (!run.ok || run.value == null) return { _tag: "Left", left: run.diagnostics };

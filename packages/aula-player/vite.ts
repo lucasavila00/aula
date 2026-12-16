@@ -21,6 +21,7 @@ import {
   HOSTS_ID,
   LANGUAGE_PIPES,
   PHONON_HOST,
+  TAGGER_PT_HOST,
   VOICE_HOST_FIELDS,
 } from "aula-voice";
 import { MUSIC_HOST } from "aula-music";
@@ -72,6 +73,7 @@ const HOSTS: Hosts = {
   voiceEs: AULA_VOICE_HOST_ES,
   music: MUSIC_HOST,
   phonon: PHONON_HOST,
+  tagger: TAGGER_PT_HOST,
   // The language this built page declares (#1459): the template is an English page, and
   // `aula site`/`aula web` rewrite it with the language of each root.
   language: "en",

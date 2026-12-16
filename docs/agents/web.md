@@ -33,31 +33,26 @@ Chrome and Edge 132, Firefox 134, Safari and iOS Safari 18.2, and later (`packag
 
 ## The order of the videos
 
-The entry module gives the videos and their order. A series imports each video and each nested series, and lists them in `videos`.
+The entry module gives the videos and their order. It exports one of three values:
+
+- `AulaLibrary({ id, title, description, series })`: the site is a library. The root shows the landing page, with one row for each series.
+- `AulaSeries({ id, title, description, videos })`: the site is one series. The root shows the page of the series.
+- `AulaVideo`: the site is one video. The root shows its player.
 
 ```ts
-// course/series.ts
-import { AulaSeries } from "@beff/aula";
-import startHere from "./start-here/video.ts";
-import basics from "./basics/series.ts"; // AulaSeries({ id: "basics", title: "Basics", videos: [rows, moves] })
-import extras from "./extras/series.ts";
+// course/index.ts
+import { AulaLibrary } from "@beff/aula";
+import basics from "./basics/index.ts"; // AulaSeries({ id: "basics", title: "Basics", videos: [rows, moves] })
+import extras from "./extras/index.ts";
 
-export default AulaSeries({ id: "course", title: "A Course", videos: [startHere, basics, extras] });
+export default AulaLibrary({ id: "course", title: "A Course", series: [basics, extras] });
 ```
 
-```
-A Course
-1. Start Here
-BASICS
-  2. Rows
-  3. Moves
-4. Extras
-```
-
-- The order of `videos` is the order of the list. Folder and file names do not change it.
-- The `id` of a video is its URL and its name in `--video`. Two videos with one id are an error. Titles can repeat.
-- A nested series is a section, with its `title` as the heading.
-- The page numbers the videos across the sections. Do not write a number in a title.
+- A library holds only series. A series holds only videos.
+- The order of `series` and `videos` is the order of the site. Folder and file names do not change it.
+- The `id` of a video or a series is its URL. The ids of a root are one namespace: two with one id are an error. Titles can repeat.
+- The number of a video is its place in its series. Do not write a number in a title.
+- The player shows the series of its video. "Next" is the next video of the series, then the first video of the next series.
 
 ## Draft videos
 
@@ -132,6 +127,7 @@ Phonon needs a cross-origin isolated page. The code is in `packages/aula-player/
 
 - Deploy the whole output folder. Do not depend on a file name inside it.
 - The public website: on each push to `main`, the Pages workflow builds the homepage and the docs pages (`packages/aula-homepage`) at the root and runs `aula site` in `projects/<lang>` for each language under `/<lang>/`. Each root is its own workspace package (`aula-videos-<lang>`).
+- The root of a library is its landing page. Each series of a library has a page at `<site>/<series>/`.
 - A video is at `<site>/<video>/`, where `<video>` is its id. aula never changes or redirects an id: keep ids stable.
 - Each video also has views, if its theme leaves them on:
 
@@ -155,7 +151,7 @@ The weight file and the music stems are not in the site or in the npm package. E
 - Stems: `https://aula.lucasavila.com/aula-ost/stems/` (`MUSIC_HOST`).
 
 - `aula web` serves them from the CLI's asset cache at `/aula-assets/<sha256>/<file>`, so it works offline after the first download.
-- `aula site --copy-assets` copies them into `aula-assets/`: aula-voice, the voices in `bundle.voices` of `aula.json`, and the stems of the videos. A voice that a video uses and that `bundle.voices` does not list stops the build.
+- `aula site --copy-assets` copies them into `aula-assets/`: aula-voice, the voices in `bundle.voices` of `aula.json`, the files of the pt-BR tagger for a pt-BR video, and the stems of the videos. A voice that a video uses and that `bundle.voices` does not list stops the build.
 - The page keeps each file in Cache Storage by its URL and checks its SHA-256 (`src/asset-cache.ts`, `src/asset-check.ts`). A new file gets a new URL.
 - A page that is not a secure context (http on a LAN address) has no Cache Storage and does not check the SHA-256.
 - The player loads all the stems of a video before its first play.

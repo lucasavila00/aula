@@ -33,6 +33,7 @@ test("shuffle gives the same order in each run of a chapter", () => {
   const orders: string[] = [];
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "shuffle",
       music: false,
       title: say`Shuffle`,

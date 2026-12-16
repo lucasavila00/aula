@@ -15,11 +15,9 @@ test.describe.configure({ mode: "serial" });
 
 test("one click plays a video to its end with the real narrator, and Next chooses the next video", async ({ page }) => {
   await page.goto("/");
-  // A short fixture video (fixtures/short): the test plays it in real time.
-  await videosTab(page);
-  const section = page.getByRole("list", { name: "Short" });
-  // The first video is chosen and paused; one click plays another to its end, and Next follows.
-  await section.getByRole("button", { name: /Short Dot/ }).click();
+  // A short fixture video (fixtures/short): the test plays it in real time. One click on its card
+  // of the landing page plays it to its end, and Next follows.
+  await page.locator('.landing .card[data-id="short-dot"]').click();
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 3 * 60_000 });
   await twiceSpeed(page);
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 3 * 60_000 });
@@ -27,6 +25,7 @@ test("one click plays a video to its end with the real narrator, and Next choose
   const next = page.getByRole("button", { name: /^Next: \d+\. Short Formula$/ });
   await expect(next).toBeVisible();
   await next.click();
+  await videosTab(page);
   await expect(page.locator("nav ol button[aria-current=true]")).toHaveAccessibleName(numbered("Short Formula"));
 });
 
@@ -46,5 +45,7 @@ test("a video with m.MathTex loads MathJax and plays to its end", async ({ page 
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 120_000 });
   await expect(page.getByRole("alert")).toBeHidden();
   await expect(page.locator(".stage > canvas[data-index]")).toBeAttached();
+  // The last video of its series: Next is the first video of the next series (#1642).
+  await expect(page.locator("main button.next")).toHaveText("Next: 1. Two Columns");
   expect(requests.some((p) => /tex-mathjax/i.test(p))).toBe(true);
 });

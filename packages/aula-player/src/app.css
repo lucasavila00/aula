@@ -18,6 +18,7 @@
   --color-accent: var(--aula-accent);
   --color-accent-soft: var(--aula-accent-soft);
   --color-error: var(--aula-error);
+  --color-stage: var(--aula-stage);
   --radius-s: var(--aula-radius-s);
   --radius-m: var(--aula-radius-m);
   --radius-l: var(--aula-radius-l);

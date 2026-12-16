@@ -16,7 +16,7 @@ import type { Capability } from "@beff/diy";
 import type { Either, Diagnostic } from "aula-engine";
 import type { WorkspaceBundle } from "aula-project";
 import type { Speech as NarrationSpeech } from "aula-voice";
-import type { Video } from "aula-site";
+import type { Listing } from "aula-site";
 import type { FromProcessor, ToProcessor } from "./worklet.ts";
 
 /** The result of fetching a prebuilt workspace bundle: diagnostics on build error, or the bundle. */
@@ -29,9 +29,10 @@ export interface FilesLike {
   /** The bytes of `path` (a clip of an `embed` or a picture of `m.Image`), or null when there is
    * no such file. */
   bytes(path: string): Promise<Uint8Array | null | undefined>;
-  /** The site's title and its videos, from the site bundle, so the list shows before the engine
-   * loads; null when the bundle has diagnostics, and the build worker lists them. */
-  listing(): Promise<{ title: string; videos: Video[] } | null | undefined>;
+  /** What the site lists (its title, its series and their videos), from the site bundle, so the
+   * list shows before the engine loads; null when the bundle has diagnostics, and the build
+   * worker lists them. */
+  listing(): Promise<Listing | null | undefined>;
   /** Calls `changed` each time the workspace changes. */
   watch(changed: () => void): void;
 }

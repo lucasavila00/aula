@@ -142,7 +142,9 @@ test("the words add up, and for one word the last reading wins", () => {
 
 /** A video with the theme part `theme`, from JavaScript with no types. */
 const videoWith = (theme: unknown): unknown =>
-  Reflect.apply(AulaVideo, undefined, [{ id: "v", title: say`V`, music: false, chapters: [], theme }]);
+  Reflect.apply(AulaVideo, undefined, [
+    { thumbnail: () => m.Circle(), id: "v", title: say`V`, music: false, chapters: [], theme },
+  ]);
 
 test("a group, a field or a value that a theme does not have is an error at the call", () => {
   expect(() => videoWith({ colours: {} })).toThrow("AulaVideo: a theme has no group colours");
@@ -223,7 +225,7 @@ test("the music track of a series wins over the kit, and a video's over the seri
 });
 
 test("a video with music needs a track: no theme gives one by default (#1629)", () => {
-  const video = AulaVideo({ id: "v", title: say`V`, music: { seed: "v" }, chapters: [] });
+  const video = AulaVideo({ thumbnail: () => m.Circle(), id: "v", title: say`V`, music: { seed: "v" }, chapters: [] });
   expect(codeOf(() => resolveVideo(video, EN))).toBe("track-missing");
   const ran = runUserCode(() => resolveVideo(video, EN));
   expect(ran._tag === "Left" && ran.left instanceof AulaError ? ran.left.diagnostic.hint : null).toBe(
@@ -232,7 +234,7 @@ test("a video with music needs a track: no theme gives one by default (#1629)", 
   const rootTheme: m.ThemePart = { music: { track: "major-107" } };
   expect(resolveVideo(video, { ...EN, rootTheme }).music).toEqual({ seed: "v", track: "major-107" });
   // A video with no music needs no track.
-  const silent = AulaVideo({ id: "s", title: say`S`, music: false, chapters: [] });
+  const silent = AulaVideo({ thumbnail: () => m.Circle(), id: "s", title: say`S`, music: false, chapters: [] });
   expect(resolveVideo(silent, EN).music).toBe(false);
 });
 

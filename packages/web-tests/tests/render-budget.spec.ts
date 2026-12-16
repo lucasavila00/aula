@@ -52,7 +52,7 @@ test("while a chapter plays, the page writes its DOM only when something that sh
 }) => {
   test.setTimeout(4 * 60_000);
   await fakeNarrator(page, fastNarrators, SPEAK_MS);
-  await page.goto("/");
+  await page.goto("/a-long-music-video/");
   await videosTab(page);
   await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
   const main = page.locator("main");
