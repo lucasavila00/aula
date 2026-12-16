@@ -117,6 +117,7 @@ export {
   useTaggerFiles,
 } from "./load.ts";
 export type { TaggerFiles, TaggerLanguage } from "./load.ts";
+export type { CuePhonemes, TokenBatch } from "./generated/interfaces/aula-engine-tts.js";
 export { faviconHref, faviconLink, inlineMark } from "./mark.ts";
 export { MAX_CLIP_BYTES, megabytes, probeMedia } from "./media.ts";
 export type { MediaSource } from "./media.ts";

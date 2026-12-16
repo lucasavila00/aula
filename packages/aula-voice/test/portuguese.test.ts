@@ -5,10 +5,10 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
 
-import { textTokens, type TokenBatch } from "../src/node.ts";
+import { textTokens } from "../src/node.ts";
 
 interface Fixture {
-  probes: { text: string; batches: TokenBatch[] }[];
+  probes: { text: string; batches: { phonemes: string; ids: number[] }[] }[];
 }
 
 const fixture: Fixture = JSON.parse(readFileSync(new URL("portuguese-probes.json", import.meta.url), "utf8"));
@@ -17,7 +17,10 @@ const reader =
   (lexicon: Parameters<typeof textTokens>[0], language: Parameters<typeof textTokens>[1]) =>
   async (text: string): Promise<string> =>
     (await textTokens(lexicon, language)(text)).map((batch) => batch.phonemes).join(" ");
-const tokenBatches = textTokens({}, "pt-BR");
+const batchesOf = textTokens({}, "pt-BR");
+/** The token batches of `text`, with the ids as a plain list. */
+const tokenBatches = async (text: string): Promise<{ phonemes: string; ids: number[] }[]> =>
+  (await batchesOf(text)).map(({ phonemes, ids }) => ({ phonemes, ids: [...ids] }));
 const phonemize = reader({}, "pt-BR");
 
 test("the nine probes give the tokens of Kokoro's pt-br front end", async () => {

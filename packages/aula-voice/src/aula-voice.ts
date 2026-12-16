@@ -6,17 +6,9 @@
 // pace. This module has the pinned files of each language and the clock of a cue.
 
 import { DEFAULT_NARRATION_LANGUAGE, type NarrationLanguage } from "@beff/aula";
+import type { CuePhonemes } from "aula-engine";
 
 import type { AssetFile } from "./assets.ts";
-
-/** The G2P of a cue for the notes of `aula check` (the engine's `cue-phonemes`): the phonemes of
- * the cue, the phonemes of each word alone, and the words that no dictionary has (only English
- * names them). */
-interface CuePhonemes {
-  phonemes: string;
-  alone: string[];
-  unknowns: string[];
-}
 
 /** The clock of one cue with no audio: the length of its speech, in samples at `sampleRate`,
  * and the sample where each of its words starts, or null for an estimate with no word times. */
@@ -27,7 +19,8 @@ export interface Timing {
   /** The number of words that the narrator speaks (`spokenWords` of the phonemes of the cue):
    * a number is its words. None for an estimate. */
   spoken?: number | null | undefined;
-  /** The G2P of this cue when `predict` timed it: the notes of `aula check` take this value. */
+  /** The G2P of this cue when `predict` timed it (the engine's `cue-phonemes`): the notes of
+   * `aula check` take this value. */
   cue?: CuePhonemes | null | undefined;
   /** The aula-voice clock of the same cue, set when the voice is not aula-voice: word times only,
    * so a Phonon cue brings both its clocks back in one result (#1365). */

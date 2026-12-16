@@ -3,7 +3,8 @@
 // the language of the run, in the engine. It downloads nothing.
 
 import type { Lexicon, NarrationLanguage } from "@beff/aula";
-import { textTokens, type TokenBatch } from "aula-voice/node";
+import type { TokenBatch } from "aula-engine";
+import { textTokens } from "aula-voice/node";
 import { isNarrationLanguage, NARRATION_LANGUAGES, wrongArgument } from "aula-engine";
 
 /** The token ids of each model run of a text in `language`, with the video lexicon `lexicon`

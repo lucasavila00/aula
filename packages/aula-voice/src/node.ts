@@ -31,6 +31,7 @@ import {
   setNarrationLanguage,
   type TaggerFiles,
   type TaggerLanguage,
+  type TokenBatch,
   tts,
 } from "aula-engine";
 
@@ -207,12 +208,6 @@ export async function taggerFiles(
   return { weights: weights ?? fault(`no ${files.weights.path}`), labels: labels ?? fault(`no ${files.labels.path}`) };
 }
 
-/** One model run of a text: its phonemes, and their token ids without the pad tokens. */
-export interface TokenBatch {
-  phonemes: string;
-  ids: number[];
-}
-
 /** The token path with no model (`tokenBatches` of the engine): the token ids of each model run of
  * a text in `language`, with Kokoro v1.0's token table and the G2P of the language. With the video
  * lexicon `lexicon` (`theme.narration.lexicon`), the phonemes are the ones that the narrator reads
@@ -223,7 +218,7 @@ export function textTokens(lexicon: Lexicon, language: NarrationLanguage): (text
     await loadEngine();
     await initG2p();
     setNarrationLanguage(language);
-    return tts.tokenBatches(text, lexiconEntries(lexicon)).map(({ phonemes, ids }) => ({ phonemes, ids: [...ids] }));
+    return tts.tokenBatches(text, lexiconEntries(lexicon));
   };
 }
 
