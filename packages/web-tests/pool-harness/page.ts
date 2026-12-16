@@ -6,6 +6,7 @@ import { compileEngineModules, g2pData } from "aula-engine";
 import { browserPool } from "../../aula-player/src/pool/pool-browser.ts";
 import { compileWasm, PHONON_WASM } from "../../aula-player/src/pool/phonon-wasm.ts";
 import type { TaskRef } from "aula-project";
+import type { Cue } from "aula-voice/cue-task";
 
 /** The hex SHA-256 of `bytes`. */
 async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
@@ -85,13 +86,13 @@ const harness = {
    * its samples, their count, the rate and the word times. */
   async cue(url: string, weights: string, words: string[]) {
     await using made = pool(url, 1, weights, {}).pool;
-    const task: TaskRef<
-      { words: string[]; voice: "aula/aula"; text: { plain: string[]; sentences: number[]; sentencePause: number } },
-      { samples: Float32Array<ArrayBuffer>; sampleRate: number; words: unknown }
-    > = { module: "cue", name: "speak" };
+    const task: TaskRef<Cue, { samples: Float32Array<ArrayBuffer>; sampleRate: number; words: unknown }> = {
+      module: "cue",
+      name: "speak",
+    };
     // The same cue as the Node side of the test: one sentence.
     const text = { plain: words, sentences: [0], sentencePause: 1 };
-    const speech = await made.run(task, { words, voice: "aula/aula", text }, {});
+    const speech = await made.run(task, { words, voice: "aula/aula", language: "en", text }, {});
     const bytes = new Uint8Array(speech.samples.buffer, speech.samples.byteOffset, speech.samples.byteLength);
     return {
       sha256: await sha256(bytes),
@@ -105,14 +106,11 @@ const harness = {
    * (`cue-threads`, on its own worker). Each worker has its affinity, as the Phonon workers of the
    * player's page have. `files` gives the URL of each file of the voice by its
    * shared name. With it: the workers that started, and the compiles of each build by the page. */
-  async phonon(url: string, weights: string, files: Record<string, string>, voice: string, words: string[]) {
+  async phonon(url: string, weights: string, files: Record<string, string>, voice: Cue["voice"], words: string[]) {
     const { pool: workers, started, compiles } = pool(url, 1, weights, files);
     await using made = workers;
-    type Run = TaskRef<
-      { words: string[]; voice: string; text: { plain: string[]; sentences: number[]; sentencePause: number } },
-      { samples: Float32Array<ArrayBuffer>; sampleRate: number; words: unknown }
-    >;
-    const cue = { words, voice, text: { plain: words, sentences: [0], sentencePause: 1 } };
+    type Run = TaskRef<Cue, { samples: Float32Array<ArrayBuffer>; sampleRate: number; words: unknown }>;
+    const cue: Cue = { words, voice, language: "en", text: { plain: words, sentences: [0], sentencePause: 1 } };
     const one: Run = { module: "cue", name: "speak" };
     const threads: Run = { module: "cue-threads", name: "speak" };
     const [single, second] = await Promise.all(

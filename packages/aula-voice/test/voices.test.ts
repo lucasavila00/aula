@@ -1,13 +1,5 @@
 // The table of the voices (#934): each entry meets the rules that each voice must meet.
-import {
-  isNarrationLanguage,
-  NARRATION_LANGUAGES,
-  NARRATORS,
-  nonCommercial,
-  speaks,
-  voices,
-  type NarrationLanguage,
-} from "@beff/aula";
+import { NARRATION_LANGUAGES, NARRATORS, nonCommercial, speaks, voices, type NarrationLanguage } from "@beff/aula";
 import { expect, test } from "vitest";
 
 import {
@@ -22,7 +14,6 @@ import {
   LANGUAGE_PIPES,
   languagePipe,
 } from "../src/aula-voice.ts";
-import { KOKORO_VOCAB } from "../src/vocab.ts";
 import { VOICES, voiceFiles, voiceKey } from "../src/voices.ts";
 
 test("the table has one entry for each voice, with its own id and the provider of its id", () => {
@@ -115,7 +106,7 @@ test("the pt-BR Phonon voices run Phonon 40M pt, CC BY-NC 4.0, and speak only pt
   }
 });
 
-test("each language's pipe row is the one its weights, host and phonemizer come from", () => {
+test("each language's pipe row is the one its weights and host come from", () => {
   // The pipe table and the core registry declare the same languages.
   expect(Object.keys(LANGUAGE_PIPES).toSorted()).toEqual(Object.keys(NARRATION_LANGUAGES).toSorted());
   expect(aulaVoiceOf("en")).toEqual({ file: AULA_VOICE_WEIGHTS, host: AULA_VOICE_HOST });
@@ -123,10 +114,6 @@ test("each language's pipe row is the one its weights, host and phonemizer come 
   // es speaks with its own model (#1418 section 4), never with the English one.
   expect(aulaVoiceOf("es")).toEqual({ file: AULA_VOICE_WEIGHTS_ES, host: AULA_VOICE_HOST_ES });
   expect(voiceFiles("aula/aula", "es")).not.toEqual(voiceFiles("aula/aula", "en"));
-  for (const language of Object.keys(LANGUAGE_PIPES).filter(isNarrationLanguage)) {
-    expect(typeof LANGUAGE_PIPES[language].phonemizer(new Set(KOKORO_VOCAB.keys()), {})).toBe("function");
-    expect(typeof LANGUAGE_PIPES[language].cue).toBe("function");
-  }
   // The pinned files a warm-up may find: the three pins, each once.
   expect(AULA_VOICE_WEIGHT_FILES.map((file) => file.sha256).toSorted()).toEqual(
     [AULA_VOICE_WEIGHTS.sha256, AULA_VOICE_WEIGHTS_PT.sha256, AULA_VOICE_WEIGHTS_ES.sha256].toSorted(),

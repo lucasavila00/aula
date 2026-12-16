@@ -111,7 +111,7 @@ export const STUDENT_CONFIG: Readonly<Record<string, unknown>> = {
   voiced_vowels: false,
 };
 
-/** A weight file with random weights (fp32), in the format of avw.ts. */
+/** A weight file with random weights (fp32), in the format of `weight_file` (crates/aula-voice-tts). */
 export function randomWeights(options: WeightOptions): ArrayBuffer {
   const vocab = options.vocab ?? 178;
   const voices = options.voices ?? 2;

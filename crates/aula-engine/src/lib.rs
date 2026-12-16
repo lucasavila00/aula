@@ -13,6 +13,7 @@ mod lexicon;
 mod mobject;
 mod music;
 mod sentences;
+mod speech;
 mod text;
 mod tts;
 
@@ -501,22 +502,6 @@ impl Guest for Component {
                 "subtitle-language",
             )
         })
-    }
-    fn pace_cue(
-        sentences: Vec<bindings::exports::aula::engine::engine::SentenceSound>,
-        sentence_pause: f64,
-        sample_rate: f64,
-    ) -> bindings::exports::aula::engine::engine::SpokenCue {
-        text::pace_cue(sentences, sentence_pause, sample_rate)
-    }
-    fn pace_speech(
-        audio: Vec<Vec<f32>>,
-        texts: Vec<String>,
-        words: Option<Vec<Vec<u32>>>,
-        sentence_pause: f64,
-        sample_rate: f64,
-    ) -> Result<bindings::exports::aula::engine::engine::PacedSpeech, Diagnostic> {
-        text::pace_speech(audio, texts, words, sentence_pause, sample_rate)
     }
     fn video_timeline(
         chapters: Vec<bindings::exports::aula::engine::engine::ChapterSource>,
@@ -1309,46 +1294,8 @@ impl Guest for Component {
             crate::lexicon::FrontEnd::British,
         ))
     }
-    fn phonemize_pt_br(
-        text: String,
-        lexicon: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
-    ) -> String {
-        let project = crate::lexicon::project_pt(lexicon).0;
-        text::phonemize_pt_text(&project.apply(&text))
-    }
-    fn phonemize_es(
-        text: String,
-        lexicon: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
-    ) -> String {
-        let project = crate::lexicon::project_es(lexicon).0;
-        text::phonemize_es_text(&project.apply(&text))
-    }
     fn set_narration_language(language: String) {
         text::set_language(&language);
-    }
-    fn phonemize_many(
-        texts: Vec<String>,
-        lexicon: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
-    ) -> Result<Vec<String>, Diagnostic> {
-        let project = crate::lexicon::project(lexicon).0;
-        let prepared: Vec<String> = texts
-            .into_iter()
-            .map(|text| {
-                crate::lexicon::say(&project.apply(&text), crate::lexicon::FrontEnd::British)
-            })
-            .collect();
-        text::phonemize_many(&prepared)
-    }
-    fn phonemize_with_unknowns(
-        text: String,
-        lexicon: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
-    ) -> Result<bindings::exports::aula::engine::engine::G2pResult, Diagnostic> {
-        let project = crate::lexicon::project(lexicon).0;
-        let (phonemes, unknowns) = text::phonemize_with_unknowns(&crate::lexicon::say(
-            &project.apply(&text),
-            crate::lexicon::FrontEnd::British,
-        ))?;
-        Ok(bindings::exports::aula::engine::engine::G2pResult { phonemes, unknowns })
     }
     fn load_g2p_data(
         gold: Vec<u8>,

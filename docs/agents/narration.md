@@ -52,7 +52,7 @@ The model is the aula-voice release [v0.2.13](https://github.com/lucasavila00/au
 
 ## Pauses
 
-aula makes all the silence. Each speech has exactly 150 ms before its first sound and 200 ms after its last sound (`pacedSpeech` of `pace.ts`). The pause between two speeches includes these margins.
+aula makes all the silence. Each speech has exactly 150 ms before its first sound and 200 ms after its last sound (`pace_speech` of `crates/aula-script/src/pace.rs`). The pause between two speeches includes these margins.
 
 | Pause | Value |
 | --- | --- |
@@ -79,7 +79,7 @@ Narration needs only Node. It needs no API key. The first run downloads the weig
 
 Each word of a `say` gets a start time. The move of a `say` starts at its first word. When a move is longer than its `say`, aula puts silence before the next `say` ([Chapters](./chapters.md#how-long-a-move-takes)).
 
-A word is a run with no space (`words` of `crates/aula-stage/src/text.rs`). The narrator phonemizes the whole cue in context, then aligns each word (`alignWords`). It must give one start per word.
+A word is a run with no space (`words` of `crates/aula-stage/src/text.rs`). The engine speaks a cue of aula-voice in one call (`speak-cue` of `crates/aula-engine/src/speech.rs`): it phonemizes the whole cue in context, then aligns each word (`align_words` of `crates/aula-voice-tts`), in samples. It must give one start per word.
 
 ## Pronunciation
 

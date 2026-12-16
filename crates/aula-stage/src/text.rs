@@ -178,7 +178,7 @@ fn pronounce_problems(
     // A word with no reading for `aula` is read as written: it has no phonemes to check.
     let Some(phonemes) = phonemes else { return out };
     let mut unknown = String::new();
-    for c in phonemes.chars().filter(|c| !PHONEMES.contains(*c)) {
+    for c in phonemes.chars().filter(|&c| !aula_voice_tts::tokens::is_phoneme(c)) {
         if !unknown.contains(c) {
             unknown.push(c);
         }
@@ -200,14 +200,6 @@ fn pronounce_problems(
     }
     out
 }
-
-/// The phonemes of Kokoro v1.0's token table (its `tokenizer.json`), without the pad `$`:
-/// the symbols that a reading can use. The file is the keys of `KOKORO_VOCAB` in
-/// `packages/aula-voice/src/vocab.ts` (packages/dev-scripts/test/vocab.test.ts checks that).
-pub const PHONEMES: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../packages/aula-voice/src/kokoro-phonemes.txt"
-));
 
 /// The byte length of misaki's inline form (`[word](/phonemes/)`) at the start of `text`, if
 /// it starts with one. The word has no space and no square bracket; the phonemes have no `/`.

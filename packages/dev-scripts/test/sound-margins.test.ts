@@ -16,19 +16,10 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
-import { initG2p } from "aula-engine";
+import { initG2p, setNarrationLanguage, tts } from "aula-engine";
 import { expect, test } from "vitest";
 
-import {
-  type AulaVoiceModel,
-  narratedChapter,
-  speakAulaVoice,
-  VOICES,
-  phonemize,
-  aulaVoiceModel,
-  phononLanguage,
-  phononModel,
-} from "aula-voice";
+import { narratedChapter, VOICES, aulaVoiceModel, phononLanguage, phononModel } from "aula-voice";
 import type { ScriptCue } from "aula-engine";
 import { type FsCapability, narratorParts, narrators } from "aula-voice/node";
 import { TEST_DOWNLOAD, PHONON_TEST_VOICE } from "../assets.ts";
@@ -89,25 +80,20 @@ function soundSpan(audio: Float32Array): { start: number; end: number } | null |
 }
 
 /** The raw audio of one sentence of each voice, from its own model: aula-voice's model calls for
- * the sentence (their pads included, one after the other), or Phonon's sound. */
+ * the token batches of the sentence (with the pad token at both ends, one after the other), or
+ * Phonon's sound. */
 async function rawSound(
   voice: "aula/aula" | typeof PHONON_TEST_VOICE,
 ): Promise<(text: string) => Promise<Float32Array>> {
   const parts = narratorParts(capabilities, options);
   if (voice === "aula/aula") {
     await initG2p();
-    const real = await aulaVoiceModel(await parts.aulaVoice("en"));
+    const model = await aulaVoiceModel(await parts.aulaVoice("en"));
     return async (text) => {
-      const calls: Float32Array[] = [];
-      const model: AulaVoiceModel = {
-        speak: (...args) => {
-          const spoken = real.speak(...args);
-          calls.push(spoken.audio);
-          return spoken;
-        },
-        durations: (...args) => real.durations(...args),
-      };
-      await speakAulaVoice({ model, phonemize, language: "en" }, text.split(" "), { sentences: [0], sentencePause: 0 });
+      setNarrationLanguage("en");
+      const calls = tts
+        .tokenBatches(text, [])
+        .map(({ ids }) => model.speak(Uint32Array.from([0, ...ids, 0]), {}).audio);
       const out = new Float32Array(calls.reduce((sum, call) => sum + call.length, 0));
       let at = 0;
       for (const call of calls) {

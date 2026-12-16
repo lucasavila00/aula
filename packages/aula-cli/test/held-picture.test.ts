@@ -3,33 +3,33 @@
 // not an estimate from the written words.
 import { fileURLToPath } from "node:url";
 
-import { initG2p, loadEngine } from "aula-engine";
+import { loadEngine } from "aula-engine";
 import { Capabilities } from "@beff/diy";
-import { predictAulaVoice, oneNarrator } from "aula-voice";
+import { oneNarrator } from "aula-voice";
 import { beforeAll, expect, test } from "vitest";
 
 import type { ClockCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
-import { collectingLog, fakeParts, fakeStorage, testFs } from "./fixtures/capabilities.ts";
+import { collectingLog, fakeNarrator, testFs } from "./fixtures/capabilities.ts";
 import { check } from "../src/commands.ts";
 import project from "./fixtures/held-picture/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-// Each token lasts 10 frames (0.125 s). The words come from the real G2P.
-const parts = fakeParts(10);
+// Each word lasts 1.5 s.
+const narrator = fakeNarrator(36_000);
 
 beforeAll(async () => {
   await loadEngine();
-  await initG2p();
 });
 
 test("the clock of a paragraph gives the start of each say from the narrator's word times", async () => {
   // The paragraph cue: the two says, as the engine splits them.
   const words = Array.from({ length: 2 }, () => ["Node.js", "reads", "1,024", "GPU", "rows."]).flat();
-  const timed = await predictAulaVoice(fakeStorage, parts, words, {
+  const timed = await narrator.predict(words, {
+    plain: [words.join(" ")],
     sentences: [0, 5],
     sentencePause: 1,
   });
@@ -48,7 +48,7 @@ test("the clock of a paragraph gives the start of each say from the narrator's w
       speak: () => Promise.reject(new Error("check does not speak")),
       time: () => Promise.reject(new Error("check uses predict")),
       tryTime: () => Promise.reject(new Error("check uses predict")),
-      predict: (runStorage, cue, text) => predictAulaVoice(runStorage, parts, cue, text),
+      predict: (cue, text) => narrator.predict(cue, text),
     }),
   });
   await check(capabilities, ROOT, ROOT, resolvedVideo(project), [], true);
