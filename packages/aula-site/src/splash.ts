@@ -5,6 +5,9 @@
 
 import { fill, plural, type UiStrings } from "./ui-catalog/index.ts";
 
+/** `bytes` in MB (1024² bytes), with one decimal: the splash draws while the engine downloads. */
+export const megabytes = (bytes: number): string => (bytes / (1024 * 1024)).toFixed(1);
+
 /** The stages of the engine row, in order. `engine`: the engine's WebAssembly loads; `project`:
  * the project's code runs. */
 const ENGINE_PHASES = ["engine", "project", "done"] as const;
@@ -54,10 +57,14 @@ const voiceDetail = (state: SplashState, strings: UiStrings): string => {
   if (state.voice === "downloaded") return splash.downloaded;
   if (state.voice === "start") return splash.starting;
   if (state.voice === "done") return splash.ready;
-  if (state.total == null || state.total <= 0) return splash.downloading;
-  // The share of the weight file that arrived, in whole percent: the bar shows the same share.
-  const percent = Math.floor((100 * Math.min(state.received, state.total)) / state.total);
-  return fill(splash.downloadingShare, { percent });
+  if (state.total == null)
+    return state.received === 0
+      ? splash.downloading
+      : fill(splash.downloadingReceived, { mb: megabytes(state.received) });
+  return fill(splash.downloadingOf, {
+    received: megabytes(Math.min(state.received, state.total)),
+    total: megabytes(state.total),
+  });
 };
 
 /** The four rows of the splash, in order, in the language of `text` (#1459). */

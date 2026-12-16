@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
 import {
+  megabytes,
   uiStrings,
   progress,
   rows,
@@ -51,23 +52,31 @@ test("the videos row counts the videos", () => {
   expect(rows(started, ENGLISH)[2]).toMatchObject({ mode: "loading", detail: "Loading the list…" });
 });
 
-test("the voice row shows the share of the download", () => {
+test("the voice row shows the download in megabytes", () => {
   expect(rows(withVoice(started, "download", 0, null), ENGLISH)[3]).toMatchObject({
     mode: "loading",
     detail: "Downloading…",
   });
-  expect(rows(withVoice(started, "download", 5_300_000, 33_228_000), ENGLISH)[3]?.detail).toBe("Downloading… 15%");
-  expect(rows(withVoice(started, "download", 12_000_000, null), ENGLISH)[3]?.detail).toBe("Downloading…");
+  expect(rows(withVoice(started, "download", 5_300_000, 33_228_000), ENGLISH)[3]?.detail).toBe(
+    "Downloading… 5.1 of 31.7 MB",
+  );
+  expect(rows(withVoice(started, "download", 12_000_000, null), ENGLISH)[3]?.detail).toBe("Downloading… 11.4 MB");
   expect(rows(withVoice(started, "downloaded", 33_228_000, 33_228_000), ENGLISH)[3]).toMatchObject({
     mode: "loading",
     detail: "Downloaded",
   });
   expect(rows(withVoice(started, "start", 0, null), ENGLISH)[3]?.detail).toBe("Starting…");
   expect(rows(withVoice(started, "done", 0, null), ENGLISH)[3]).toMatchObject({ mode: "done", detail: "Ready" });
+  // 1024² bytes is 1 MB: 1_049_000 bytes is 1.0 MB.
+  expect(megabytes(1024 * 1024)).toBe("1.0");
+  expect(megabytes(1_049_000)).toBe("1.0");
+  expect(megabytes(9_960_000)).toBe("9.5");
 });
 
 test("a download that is longer than its length does not show more than the length", () => {
-  expect(rows(withVoice(started, "download", 40_000_000, 33_000_000), ENGLISH)[3]?.detail).toBe("Downloading… 100%");
+  expect(rows(withVoice(started, "download", 40_000_000, 33_000_000), ENGLISH)[3]?.detail).toBe(
+    "Downloading… 31.5 of 31.5 MB",
+  );
   expect(progress(withVoice(started, "download", 40_000_000, 33_000_000))).toBeLessThanOrEqual(1);
 });
 
@@ -104,7 +113,9 @@ test("in Portuguese (#1459), the rows and the status line say the same loads in 
   expect(rows(START, PORTUGUESE).map((row) => row.label)).toEqual(["Aplicativo", "Mecanismo", "Vídeos", "Voz"]);
   expect(status(START, PORTUGUESE)).toBe("Carregando o aula…");
   expect(status(started, PORTUGUESE)).toBe("Carregando o mecanismo…");
-  expect(rows(withVoice(started, "download", 5_300_000, 33_228_000), PORTUGUESE)[3]?.detail).toBe("Baixando… 15%");
+  expect(rows(withVoice(started, "download", 5_300_000, 33_228_000), PORTUGUESE)[3]?.detail).toBe(
+    "Baixando… 5.1 de 31.7 MB",
+  );
   expect(rows(withVideos(started, 3), PORTUGUESE)[2]?.detail).toBe("3 vídeos");
   expect(rows(withVideos(started, 1), PORTUGUESE)[2]?.detail).toBe("1 vídeo");
 });
