@@ -119,8 +119,8 @@ const parts = async (page: Page) => ({
   panel: await box(shownPanel(page)),
 });
 
-/** Checks the levels of the side column (#1260, #1393) and the panel: the playlist box (closed:
- * its header only, `control` px high or more) first, then the title block, then the tab bar;
+/** Checks the levels of the side column (#1260, #1393) and the panel: the playlist box (open:
+ * its header, `control` px high or more, then the list of videos in the box) first, then the title block, then the tab bar;
  * exactly one panel shows, 240 px high or more; the two tabs of the video fit in the bar, each
  * `control` px high or more (to half a pixel), with its name whole. */
 async function tabsAndPanel(page: Page, control: number): Promise<void> {
@@ -129,7 +129,9 @@ async function tabsAndPanel(page: Page, control: number): Promise<void> {
   const header = await box(page.locator(".playlist .series"));
   expect(header.height).toBeGreaterThanOrEqual(control - 0.5);
   expect(inside(header, playlist)).toBe(true);
-  await expect(page.getByRole("region", { name: "Videos" })).toBeHidden();
+  const videos = page.getByRole("region", { name: "Videos" });
+  await expect(videos).toBeVisible();
+  expect(inside(await box(videos), playlist)).toBe(true);
   expect(playlist.y + playlist.height).toBeLessThanOrEqual(title.y + 0.5);
   expect(title.y + title.height).toBeLessThanOrEqual((await box(page.getByRole("tablist"))).y + 0.5);
   await expect(page.locator(".side .panel")).toHaveCount(2);
@@ -506,14 +508,19 @@ test.describe("on a desktop, 1280 × 800, with a mouse", () => {
       });
     });
 
-    await test.step("the header of the playlist box opens its list in the box, with the focus on the current video; the list scrolls in the box; its rows share the columns of the number and of the title; the header closes it, with the focus back", async () => {
+    await test.step("the playlist box starts open; its header closes the list with the focus on the header, and opens it in the box with the focus on the current video; the list scrolls in the box; its rows share the columns of the number and of the title", async () => {
       // The series of the video (Basics) has 5 videos: in a window 520 px high, still the wide
       // layout, the open list is higher than the box shows (40% of the height).
       await page.setViewportSize({ width: 1280, height: 520 });
       const header = page.locator(".playlist .series");
+      const list = page.getByRole("region", { name: "Videos" });
+      await expect(header).toHaveAttribute("aria-expanded", "true");
+      await header.click();
+      await expect(header).toHaveAttribute("aria-expanded", "false");
+      await expect(header).toBeFocused();
+      await expect(list).toBeHidden();
       await header.click();
       await expect(header).toHaveAttribute("aria-expanded", "true");
-      const list = page.getByRole("region", { name: "Videos" });
       await expect(list).toBeVisible();
       await expect(page.locator(".playlist-list .row[aria-current=true]")).toBeFocused();
       expect(inside(await box(list), await box(page.locator(".playlist")))).toBe(true);
@@ -533,10 +540,6 @@ test.describe("on a desktop, 1280 × 800, with a mouse", () => {
       });
       expect(columns.numbers).toHaveLength(1);
       expect(columns.titles).toHaveLength(1);
-      await header.click();
-      await expect(header).toHaveAttribute("aria-expanded", "false");
-      await expect(header).toBeFocused();
-      await expect(list).toBeHidden();
       await page.setViewportSize({ width: 1280, height: 800 });
     });
 

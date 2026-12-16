@@ -153,7 +153,8 @@ export interface UiState {
   tab: ListPanel;
   /** The list has more than one video: the series button shows. */
   manyVideos: boolean;
-  /** The playlist box is open: its list of videos shows (#1260). It is not kept. */
+  /** The playlist box is open: its list of videos shows (#1260). A page starts with it open. It
+   * is not kept. */
   playlist: boolean;
   /** The browser has the full screen API: the full screen button shows, and F works. */
   canFullscreen: boolean;
@@ -535,7 +536,7 @@ export function start(language: NarrationLanguage, bundled?: readonly Voice[] | 
     },
     tab: "chapters",
     manyVideos: true,
-    playlist: false,
+    playlist: true,
     canFullscreen: false,
     chosen: false,
   };

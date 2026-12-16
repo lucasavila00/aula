@@ -160,7 +160,7 @@ test("the notice of the video (#1319, #1345) is in the title block, under the ti
   const top = document.querySelector("main article")?.firstElementChild;
   expect(top?.textContent).toBe("Confidential — do not share");
   expect(top?.nextElementSibling?.id).toBe("c0");
-  for (const name of ["w-full", "rounded-l", "border", "border-page-line", "text-note", "text-page-fg-2"])
+  for (const name of ["w-full", "rounded-lg", "border", "border-page-line", "text-note", "text-page-fg-2"])
     expect(top?.classList.contains(name)).toBe(true);
   for (const name of ["hidden", "print:block"]) expect(top?.classList.contains(name)).toBe(false);
   const sideNotice = block?.querySelector(".notice");
@@ -477,7 +477,11 @@ test("the list of the playlist box opens on the chosen video (useReveal, #1554)"
   });
   const list = element("#panel-videos");
   layout(list, [...list.querySelectorAll<HTMLElement>("li > button")]);
-  expect(list.scrollTop).toBe(0);
+  // The box starts open: a click closes it, and the next one opens it on the chosen video.
+  shown(() => {
+    element(".side .series").click();
+  });
+  list.scrollTop = 0;
   shown(() => {
     element(".side .series").click();
   });

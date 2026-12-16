@@ -1133,12 +1133,12 @@ test("the tabs: Chapters at the start; a click selects a tab and shows only its 
     page.pick("intro");
   });
   expect(tabs().selected).toBe("Chapters");
-  expect(panels()).toEqual([false, true, true]);
+  expect(panels()).toEqual([false, true, false]);
   shown(() => {
     tab("Transcript").click();
   });
   expect(tabs().selected).toBe("Transcript");
-  expect(panels()).toEqual([true, false, true]);
+  expect(panels()).toEqual([true, false, false]);
   shown(() => {
     tab("Transcript").focus();
   });
@@ -1160,22 +1160,20 @@ test("the tabs: Chapters at the start; a click selects a tab and shows only its 
   });
   expect(tabs().selected).toBe("Transcript");
   expect(document.activeElement).toBe(tab("Transcript"));
-  // The header of the playlist box opens its list, with the focus on the current video; the tabs
-  // stay. A second click closes it, with the focus on the header.
+  // The playlist box starts open. Its header closes the list, with the focus on the header; the
+  // tabs stay. A second click opens it, with the focus on the current video.
+  shown(() => {
+    series().click();
+  });
+  expect(series().getAttribute("aria-expanded")).toBe("false");
+  expect(panels()).toEqual([true, false, true]);
+  expect(document.activeElement).toBe(series());
   shown(() => {
     series().click();
   });
   expect(series().getAttribute("aria-expanded")).toBe("true");
   expect(panels()).toEqual([true, false, false]);
   expect(document.activeElement?.getAttribute("data-id")).toBe("intro");
-  shown(() => {
-    series().click();
-  });
-  expect(panels()).toEqual([true, false, true]);
-  expect(document.activeElement).toBe(series());
-  shown(() => {
-    series().click();
-  });
   // No key reached the shortcuts of the player: a shortcut (Left, Right: a jump) shows the
   // controls for their time.
   expect(page.ui.state.controls.awake).toBe(false);

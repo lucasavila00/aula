@@ -134,7 +134,7 @@ function Thumbnail({ video, className }: { video: string; className: string }) {
 
 /** The look of the round button of the list: "Play the first video" and "Play". */
 const BUTTON =
-  "play inline-flex min-h-control items-center justify-center gap-aula-2 rounded-round bg-accent pr-[22px] pl-aula-4 text-row font-bold text-page-bg no-underline hover:opacity-90";
+  "play inline-flex h-11 items-center justify-center gap-aula-2 rounded-round bg-accent pr-[22px] pl-aula-4 text-row font-bold text-page-bg no-underline hover:opacity-90";
 
 /** The play icon of a button. */
 function PlayIcon() {
@@ -166,7 +166,7 @@ function Card({ video, at }: { video: Video; at: number }) {
   return (
     <li className="flex w-60 flex-none snap-start medium:w-72">
       <PlayLink video={video.id} className="card flex w-full flex-col gap-aula-2 text-page-fg no-underline">
-        <Thumbnail video={video.id} className="rounded-l" />
+        <Thumbnail video={video.id} className="rounded-lg" />
         <span className="flex flex-col gap-aula-1">
           <span className="title text-row leading-title font-semibold">{title}</span>
           <span className="text-meta text-page-fg-2">
@@ -274,7 +274,7 @@ function Landing({ listing }: { listing: Listing }) {
   return (
     <div
       ref={settles}
-      className="landing mx-auto box-border flex w-full max-w-[1360px] flex-col gap-9 pt-aula-6 pr-gutter-right pb-10 pl-gutter-left medium:gap-11 medium:px-10 medium:pt-12 medium:pb-16 wide:col-span-2"
+      className="landing mx-auto box-border flex leading-[normal] w-full max-w-[1360px] flex-col gap-9 pt-aula-6 pr-gutter-right pb-10 pl-gutter-left medium:gap-11 medium:px-10 medium:pt-12 medium:pb-16 wide:col-span-2"
     >
       <header className="flex flex-col gap-aula-2">
         <h1 className="m-0 text-display leading-tight font-bold">{listing.title}</h1>
@@ -310,14 +310,14 @@ function SeriesItem({ video, at }: { video: Video; at: number }) {
     <li>
       <PlayLink
         video={video.id}
-        className="item grid grid-cols-[1.5rem_minmax(96px,200px)_minmax(0,1fr)] items-center gap-aula-4 rounded-l p-aula-3 text-page-fg no-underline hover:bg-page-hover max-medium:grid-cols-[1.5rem_96px_minmax(0,1fr)] max-medium:gap-aula-3"
+        className="item grid grid-cols-[1.5rem_minmax(96px,200px)_minmax(0,1fr)] items-center gap-aula-4 rounded-lg p-aula-3 text-page-fg no-underline hover:bg-page-hover max-medium:grid-cols-[1.5rem_96px_minmax(0,1fr)] max-medium:gap-aula-3"
       >
         <span className="number text-right text-row text-page-fg-2 tabular-nums">{`${String(at + 1)}.`}</span>
         <Thumbnail video={video.id} className="rounded-m" />
         <span className="flex min-w-0 flex-col gap-aula-1">
           <span className="title text-reading leading-title font-semibold">{video.title}</span>
           {video.description == null ? null : (
-            <span className="description text-row leading-normal text-pretty text-page-fg-2 max-medium:line-clamp-2">
+            <span className="description text-row leading-[1.45] text-pretty text-page-fg-2 max-medium:line-clamp-2">
               {video.description}
             </span>
           )}
@@ -345,7 +345,7 @@ function SeriesPage({ listing, series }: { listing: Listing; series: Series }) {
   return (
     <div
       ref={settles}
-      className="series-page mx-auto box-border flex w-full max-w-[1240px] flex-col gap-aula-6 pt-aula-6 pr-gutter-right pb-10 pl-gutter-left medium:px-10 medium:pt-8 medium:pb-16 wide:col-span-2"
+      className="series-page mx-auto box-border flex leading-[normal] w-full max-w-[1240px] flex-col gap-aula-6 pt-aula-6 pr-gutter-right pb-10 pl-gutter-left medium:px-10 medium:pt-8 medium:pb-16 wide:col-span-2"
     >
       {listing.root === "library" ? (
         <nav
@@ -361,7 +361,7 @@ function SeriesPage({ listing, series }: { listing: Listing; series: Series }) {
       ) : null}
       <div className="flex flex-wrap items-start gap-12 max-medium:gap-aula-6">
         <div className="flex max-w-[360px] flex-[1_1_300px] flex-col gap-aula-4 max-medium:max-w-none">
-          <div className="mosaic grid grid-cols-2 gap-0.5 overflow-hidden rounded-l bg-page-line">
+          <div className="mosaic grid grid-cols-2 gap-0.5 overflow-hidden rounded-lg bg-stage-line">
             {series.videos.slice(0, 4).map((video) => (
               <Thumbnail key={video.id} video={video.id} className="" />
             ))}
@@ -390,7 +390,7 @@ function SeriesPage({ listing, series }: { listing: Listing; series: Series }) {
             <Link
               to="/$video/"
               params={{ video: following.id }}
-              className="next-series flex items-center gap-aula-3 rounded-l border border-page-line p-aula-4 text-page-fg no-underline hover:bg-page-hover"
+              className="next-series flex items-center gap-aula-3 rounded-lg border border-page-line p-aula-4 text-page-fg no-underline hover:bg-page-hover"
             >
               <span className="flex flex-col gap-0.5">
                 <span className="text-note font-semibold tracking-caps text-page-fg-2 uppercase">

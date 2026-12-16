@@ -166,7 +166,7 @@ test("the start state: the menu closed, each setting at the video's value (the c
     },
     tab: "chapters",
     manyVideos: true,
-    playlist: false,
+    playlist: true,
     canFullscreen: false,
     chosen: false,
   });
@@ -1058,19 +1058,20 @@ test("the keys of the tab list select at once and move the focus between the two
   expect(tabStep("chapters", "End")).toEqual(["transcript", [{ kind: "focus", target: "tab:transcript" }]]);
 });
 
-test("the header of the playlist box opens its list with the focus on the current video, and a second click closes it with the focus on the header; the tab stays (#1260)", () => {
+test("the playlist box starts open; its header closes the list with the focus on the header, and a second click opens it with the focus on the current video; the tab stays (#1260)", () => {
   const onTranscript = reduce(start("en"), { type: "tab click", tab: "transcript" }).state;
-  const open = reduce(onTranscript, { type: "playlist click" });
-  expect(open.state.playlist).toBe(true);
-  expect(open.state.tab).toBe("transcript");
-  expect(open.effects).toEqual([{ kind: "focus", target: "current video" }]);
-  const closed = reduce(open.state, { type: "playlist click" });
+  expect(onTranscript.playlist).toBe(true);
+  const closed = reduce(onTranscript, { type: "playlist click" });
   expect(closed.state.playlist).toBe(false);
+  expect(closed.state.tab).toBe("transcript");
   expect(closed.effects).toEqual([{ kind: "focus", target: "playlist" }]);
+  const open = reduce(closed.state, { type: "playlist click" });
+  expect(open.state.playlist).toBe(true);
+  expect(open.effects).toEqual([{ kind: "focus", target: "current video" }]);
 });
 
 test("a list of one video has no playlist box: an open box closes", () => {
-  const open = reduce(start("en"), { type: "playlist click" }).state;
+  const open = start("en");
   const one = reduce(open, { type: "videos", many: false }).state;
   expect(one.manyVideos).toBe(false);
   expect(one.playlist).toBe(false);

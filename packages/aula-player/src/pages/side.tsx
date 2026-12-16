@@ -176,7 +176,7 @@ function VideoItems({
 
 /** The look of a link of the view switch: the open view is filled in the accent. */
 const SEGMENT =
-  "flex min-h-control items-center justify-center border-page-line text-switch font-semibold text-page-fg no-underline not-first:border-l focus-visible:-outline-offset-2 hover:not-aria-[current]:bg-page-hover aria-[current=page]:bg-accent aria-[current=page]:text-page-bg";
+  "flex min-h-control items-center justify-center border-page-line text-switch font-bold text-page-fg no-underline not-first:border-l focus-visible:-outline-offset-2 hover:not-aria-[current]:bg-page-hover aria-[current=page]:bg-accent aria-[current=page]:text-page-bg";
 
 /** The view switch of `video` (#1260): a link for each of its views, then the MD segment (#1263),
  * a plain link to its Markdown file, which is not a view. None for a video with one view. The link
@@ -193,7 +193,7 @@ function ViewSwitch(props: { video: Video }) {
   if (video.views.length < 2) return null;
   return (
     <nav
-      className="views mt-aula-2 flex overflow-hidden rounded-round border border-page-line"
+      className="views mt-aula-3 flex overflow-hidden rounded-round border border-page-line"
       aria-label={strings.side.views}
     >
       {VIEWS.filter((view) => video.views.includes(view.name)).map(({ name }) => (
@@ -208,7 +208,7 @@ function ViewSwitch(props: { video: Video }) {
         </Link>
       ))}
       {video.views.includes("article") ? (
-        <a className={`markdown ${SEGMENT} flex-none px-aula-3`} href={`${root}${markdownHref(video.id, null)}`}>
+        <a className={`markdown ${SEGMENT} w-12 flex-none`} href={`${root}${markdownHref(video.id, null)}`}>
           MD
         </a>
       ) : null}
@@ -231,30 +231,30 @@ function Playlist({ view, series, meta }: { view: ViewName; series: string; meta
   );
   const listRef = useRef<HTMLElement>(null);
   const currentRef = useRef<HTMLElement>(null);
-  // The list opens on the current video.
-  useReveal(listRef, currentRef, playlist);
   const shown = listing == null ? null : shownAt(listing, chosen);
   const listed = shown?.kind === "video" ? shown.series.videos : [];
+  // The open list shows the current video: when it opens, and when the video or its list changes.
+  useReveal(listRef, currentRef, playlist ? JSON.stringify([chosen, listed.length]) : null);
   return (
     <div
-      className="playlist mt-aula-3 flex-none overflow-hidden rounded-l border border-page-line bg-page-bg"
+      className="playlist mt-aula-3 flex-none overflow-hidden rounded-lg border border-page-line bg-page-bg"
       hidden={!manyVideos}
     >
       <button
         type="button"
-        className="series group flex min-h-control w-full cursor-pointer items-center gap-aula-2 px-aula-3 py-aula-2 text-left text-page-fg focus-visible:-outline-offset-2 hover:bg-page-hover"
+        className="series group flex min-h-control w-full cursor-pointer items-center gap-aula-2 bg-page-hover px-aula-3 text-left text-page-fg focus-visible:-outline-offset-2"
         aria-expanded={playlist}
         aria-controls="panel-videos"
         onClick={() => {
           shell.send({ type: "playlist click" });
         }}
       >
-        <span className="series-name min-w-0 truncate font-semibold empty:hidden">{series}</span>
+        <span className="series-name min-w-0 truncate font-bold empty:hidden">{series}</span>
         <span className="video-meta flex-none text-meta text-page-fg-2 empty:hidden">{meta}</span>
         <svg
           viewBox="0 0 24 24"
           aria-hidden="true"
-          className="ml-auto size-5 flex-none fill-none stroke-current stroke-2 group-aria-expanded:rotate-180"
+          className="ml-auto size-[18px] flex-none fill-none stroke-current stroke-2 group-aria-expanded:rotate-180"
         >
           <path d="M7 10l5 5 5-5" />
         </svg>
@@ -486,7 +486,7 @@ function Tabs() {
   return (
     <>
       <div
-        className="tabs mt-aula-2 flex border-b border-page-line"
+        className="tabs mt-aula-3 flex border-b border-page-line"
         role="tablist"
         aria-label={shell.strings.side.lists}
       >
@@ -642,12 +642,12 @@ export function Side() {
   // print has the view only.
   return (
     <aside
-      className={`side mt-aula-2 flex shrink-0 grow flex-col pr-gutter-right pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:sticky wide:top-0 wide:col-start-2 wide:row-start-1 wide:m-0 wide:h-dvh wide:w-auto wide:overflow-hidden wide:border-l wide:border-page-line wide:pt-aula-2 wide:pr-wide-right wide:pb-aula-4 wide:pl-aula-2 short:static short:mx-auto short:mt-aula-2 short:mb-0 short:max-h-none short:w-(--aula-column) short:border-0 short:p-0 ${view === "video" ? "" : "max-wide:order-first max-wide:flex-none short:h-auto short:overflow-visible print:hidden!"}`}
+      className={`side mt-aula-2 flex shrink-0 grow flex-col pr-gutter-right pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:sticky wide:top-0 wide:col-start-2 wide:row-start-1 wide:m-0 wide:h-dvh wide:w-auto wide:overflow-hidden wide:border-l wide:border-page-line wide:pt-aula-3 wide:pr-wide-right wide:pb-aula-6 wide:pl-aula-2 short:static short:mx-auto short:mt-aula-2 short:mb-0 short:max-h-none short:w-(--aula-column) short:border-0 short:p-0 ${view === "video" ? "" : "max-wide:order-first max-wide:flex-none short:h-auto short:overflow-visible print:hidden!"}`}
     >
       <AllVideos />
       <Playlist view={view} series={series} meta={meta} />
       <div className="title-block wide:px-aula-3">
-        <Title className="video-title mt-aula-3 text-title leading-title font-semibold">{title}</Title>
+        <Title className="video-title mt-aula-4 text-title leading-title font-bold">{title}</Title>
         {notice == null ? null : <p className="notice m-0 text-note text-page-fg-2">{notice}</p>}
         {video == null ? null : <ViewSwitch video={video} />}
       </div>
