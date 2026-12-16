@@ -13,7 +13,6 @@ import os from "node:os";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
-import v8 from "node:v8";
 
 import type { ResolvedVideo } from "@beff/aula";
 import type { PoolCapability } from "aula-project";
@@ -47,14 +46,6 @@ import { PACKAGE } from "./package.ts";
 // process.env: the variable turns the cache on in the workers of the pool too.
 process.env.NODE_COMPILE_CACHE ??= join(os.tmpdir(), "node-compile-cache");
 module.enableCompileCache(process.env.NODE_COMPILE_CACHE);
-
-// No garbage collection of WebAssembly code. In the V8 of Node 24 (13.6), the import wrappers are
-// shared by every thread of the process, and freeing one that a thread tiers up at the same time
-// frees it twice: the process dies with SIGTRAP (`Check failed: jit_page_->allocations_.erase(addr)
-// == 1`). The worker threads of the pool start and end while the main thread runs the engine.
-// Without the GC, dead code stays until its module is freed: the Liftoff code of the engine's hot
-// functions, a few MB.
-v8.setFlagsFromString("--no-wasm-code-gc");
 
 const { Capabilities } = await import("@beff/diy");
 const { assetCache, keptCueTimes, timeEachCue } = await import("aula-voice/node");

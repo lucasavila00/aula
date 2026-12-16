@@ -4,7 +4,7 @@ The agent makes the video. The person watches it in `aula web` on their computer
 
 ## Install the packages
 
-You need Node 24 or later. `aula export` also needs [ffmpeg](https://ffmpeg.org).
+You need Node 26 or later. When `node --version` is older, put Node 26 first on `PATH`: `export PATH="$(dirname "$(npx -y node@26 -p process.execPath)"):$PATH"`. `aula export` also needs [ffmpeg](https://ffmpeg.org).
 
 ```bash
 pnpm add @beff/aula @beff/aula-cli @beff/aula-method

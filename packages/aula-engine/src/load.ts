@@ -188,7 +188,7 @@ async function instantiateEngine(): Promise<void> {
 /** Loads the engine: on the first call only; every call gives the same promise.
  *
  * jco's glue tests each export of the engine with `WebAssembly.promising` and drops the result
- * (`try { WebAssembly.promising(f) } catch {}`). Where there is no JSPI (Node 24, Firefox,
+ * (`try { WebAssembly.promising(f) } catch {}`). Where there is no JSPI (Firefox,
  * Safari) each of these 185 tests throws, and a throw in the very long init function of the glue
  * costs about 25 ms: 5 s for the load. So while the glue runs, a missing `promising` is a
  * function that gives its argument back: the glue does the same, and the load takes about 0.1 s. */

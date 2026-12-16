@@ -1,6 +1,9 @@
 {
   "private": true,
   "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
     "prepare": "sh .githooks/install",
     "aula": "aula",
