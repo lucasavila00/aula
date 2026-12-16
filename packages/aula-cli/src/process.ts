@@ -70,3 +70,21 @@ export async function run(
   if ("error" in ended) throw ended.error;
   return ended.ran;
 }
+
+/** Runs `command` with `args` in the folder `cwd`, with its output on the output of this process:
+ * its exit code (1 after a signal). It rejects when the command cannot start. */
+export function runShown(
+  capabilities: Capabilities<SpawnCapability>,
+  command: string,
+  args: readonly string[],
+  cwd: string,
+): Promise<number> {
+  const child = capabilities.spawn(command, args, { cwd, stdio: ["ignore", "inherit", "inherit"] });
+  return new Promise((resolve, reject) => {
+    child.on("error", (e) => {
+      if ("code" in e && e.code === "ENOENT") reject(aulaError(`${command} is not on the PATH`, `install ${command}`));
+      else reject(new Error(`cannot run ${command}: ${e.message}`));
+    });
+    child.on("close", (code) => resolve(code ?? 1));
+  });
+}

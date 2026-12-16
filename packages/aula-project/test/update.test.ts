@@ -45,7 +45,7 @@ test("a cache file with a higher latest gives the line on each run, with no requ
   await using _ = temp;
   await writeCache(cache, JSON.stringify({ checked: NOW - 1000, latest: "0.35.0" }));
   const line =
-    "aula 0.33.0 is out of date: 0.35.0 is the latest. Update the three aula packages and read their changelogs.";
+    "aula 0.33.0 is out of date: 0.35.0 is the latest. Run npx -y @beff/aula-cli@latest install and read the changelogs.";
   const { fetch, calls } = fakeFetch(answer({ version: "0.36.0" }, 200));
   for (let run = 0; run < 2; run++) {
     expect(await outOfDate(files, cache, "0.33.0")).toBe(line);

@@ -9,7 +9,7 @@ import { error, Problems } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 
 import { Parsers } from "./parsers.ts";
-import { newer } from "./version-order.ts";
+import { INSTALL_COMMAND } from "./install.ts";
 
 /** The packages that must have the version of the CLI. */
 const PACKAGES = ["@beff/aula", "@beff/aula-method"] as const;
@@ -47,13 +47,12 @@ export async function oneVersion(capabilities: Capabilities<FsCapability>, root:
   const [aula, method] = await Promise.all(PACKAGES.map((name) => installedVersion(capabilities, folder, name)));
   if ((aula == null || aula === cli) && (method == null || method === cli)) return;
   const all = [aula ?? "not installed", cli, method ?? "not installed"];
-  const highest = all.reduce((a, b) => (newer(b, a) ? b : a), cli);
   throw new Problems([
     error(
       `the aula packages have different versions: @beff/aula ${all[0]}, @beff/aula-cli ${cli}, @beff/aula-method ${all[2]}`,
       {
         code: "version-mismatch",
-        hint: `install the three at one version, for example pnpm add @beff/aula@${highest} @beff/aula-cli@${highest} @beff/aula-method@${highest}`,
+        hint: `run ${INSTALL_COMMAND}`,
       },
     ),
   ]);

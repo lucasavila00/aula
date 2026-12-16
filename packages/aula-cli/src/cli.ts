@@ -16,6 +16,7 @@ import { createInterface } from "node:readline";
 
 import type { LazyVideo } from "@beff/aula";
 import type { PoolCapability } from "aula-project";
+import type { RunCommandCapability } from "aula-project/node";
 
 import type {
   ClockCapability,
@@ -209,6 +210,8 @@ async function main(argv: readonly string[]): Promise<number> {
   // The out-of-date notice is held before the command starts: it prints last, also after an error.
   const outdated = latest == null ? undefined : await outOfDate(capabilities, latest, version);
   if (outdated != null) output.notice(outdated);
+  // `install` puts the three aula packages at one version: it runs on any versions.
+  if (command === "install") return installAula(rootOf(cwd, args), version);
   // The three aula packages have one version, or the command does not run (ADR 15).
   await oneVersion(capabilities, rootOf(cwd, args), version);
   // A command that narrates starts one worker at once: its load overlaps the start of the command.
@@ -223,6 +226,27 @@ async function main(argv: readonly string[]): Promise<number> {
     refreshLatest(capabilities, fetch, Date.now(), latest, ended.signal),
   ]);
   return code;
+}
+
+/** Installs aula at `version` in `folder` (`aula install`): it prints each step that was done, and
+ * throws an error for each step that failed. */
+async function installAula(folder: string, version: string): Promise<number> {
+  const project = await import("aula-project/node");
+  const { runShown } = await import("./process.ts");
+  const { Problems } = await import("aula-engine");
+  const installed = await project.install(
+    Capabilities.extend(
+      capabilities,
+      Capabilities.create<RunCommandCapability>({
+        runCommand: (command, commandArgs, folderOf) => runShown(capabilities, command, commandArgs, folderOf),
+      }),
+    ),
+    folder,
+    version,
+  );
+  for (const line of installed.done) capabilities.log.out(`done: ${line}`);
+  if (installed.failed.length > 0) throw new Problems([...installed.failed]);
+  return 0;
 }
 
 /** Runs the command `command` with its arguments `args`: the exit code. */
