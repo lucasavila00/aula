@@ -17,7 +17,7 @@ import { TEST_DOWNLOAD } from "../../dev-scripts/assets.ts";
 import { randomWeights } from "../src/fixtures.ts";
 import { load } from "../src/narrator.ts";
 import { releaseFile } from "../src/release-files.ts";
-import { runEngine } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 
 /** The engine of the tests. */
 const engine = runEngine();

@@ -4,9 +4,11 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { readChapter, renderChapter, runEngine } from "@beff/aula";
-import { sceneInfo, sceneLayers, type EngineCapability, type ChapterText, type Narration } from "aula-engine";
+import { readChapter, renderChapter } from "@beff/aula";
+import { type ChapterText, type Narration, sceneInfo, sceneLayers } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/node";
+import { runEngine } from "@beff/aula/run-engine";
 import { testFs } from "./fixtures/capabilities.ts";
 import { host, loadEntry } from "../src/video.ts";
 import { videoOf } from "./root-video.ts";
@@ -42,7 +44,7 @@ test("the two-columns chapter compiles to a scene against a fake narration", asy
     getEngine: () => Promise.resolve(runEngine()),
     fs: testFs,
   });
-  const project = videoOf(await loadEntry(capabilities, ROOT, path.join(ROOT, "fixtures")), "two-columns");
+  const project = await videoOf(await loadEntry(capabilities, ROOT, path.join(ROOT, "fixtures")), "two-columns");
   const h = host(capabilities, engine, ROOT);
 
   const text = readChapter(project, 1, { host: h });

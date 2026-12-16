@@ -19,15 +19,16 @@ import {
   say,
   show,
   type FontFile,
+  type ResolvedVideo,
   type TimelineItem,
   type Rule,
   type ThemePart,
   AulaThumbnail,
-  runEngine,
 } from "../src/index.ts";
+import { runEngine } from "../src/run-engine.ts";
 import type { Mobject } from "../src/engine.ts";
 import { withProjectFonts } from "../src/chapter-run.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo, lazy } from "./test-inputs.ts";
 
 /** The engine of the tests. */
 const engine = runEngine();
@@ -76,7 +77,7 @@ const SERIF: FontFile[] = [
 
 /** A one-chapter project whose timeline run `make` (with the project fonts set) and show what it
  * returns. */
-function project(make: () => Mobject, fonts: readonly FontFile[], projectTheme: ThemePart) {
+async function project(make: () => Mobject, fonts: readonly FontFile[], projectTheme: ThemePart) {
   const timeline = (): TimelineItem[] => {
     const shown = make();
     return [
@@ -88,20 +89,20 @@ function project(make: () => Mobject, fonts: readonly FontFile[], projectTheme: 
     ];
   };
   const chapter = AulaChapter({ id: "fonts", heading: say`Fonts`, metaphor: "a page", camera: "off", timeline });
-  return resolvedVideo(
+  return await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "fonts",
       music: false,
       title: say`Fonts`,
       theme: { ...projectTheme, picture: { ...projectTheme.picture, fonts } },
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
 }
 
 /** What `aula check` says of chapter 1 of `p`, as `severity code: message`. */
-function check(p: ReturnType<typeof project>): string[] {
+function check(p: ResolvedVideo): string[] {
   return checkChapter(p, 1, { host }).diagnostics.map((d) => `${d.severity} ${d.code ?? ""}: ${d.message}`);
 }
 
@@ -119,10 +120,10 @@ interface Measured {
 const measure = (t: Mobject): Measured => ({ width: t.width, glyphs: t.submobjects.length, widths: widths(t) });
 
 /** The measures of the text that `make` gives while the chapter runs, read in the run. */
-function made(make: () => Mobject, fonts: readonly FontFile[]): Measured {
+async function made(make: () => Mobject, fonts: readonly FontFile[]): Promise<Measured> {
   let measured: Measured | undefined | null;
   const found = check(
-    project(
+    await project(
       () => {
         const text = make();
         measured = measure(text);
@@ -146,8 +147,8 @@ const spans = (family?: string | null | undefined): number[] =>
   ["i", "W", "m", "."].map((c) => span(m.Text(`i${c.repeat(3)}i`, { font: family, fontSize: 48 })));
 
 /** The bytes of the scene of chapter 1 of a project with the theme `t`. */
-function scene(t: ThemePart): Uint8Array {
-  const p = project(() => m.Text("Hamburg"), SERIF, t);
+async function scene(t: ThemePart): Promise<Uint8Array> {
+  const p = await project(() => m.Text("Hamburg"), SERIF, t);
   const read = readChapter(p, 1, { host });
   if (read.value == null) throw new Error("the chapter did not read");
   const narration = estimateNarration(engine, narrationScript(engine, p, [read.value])[1] ?? [], "en");
@@ -157,21 +158,18 @@ function scene(t: ThemePart): Uint8Array {
 }
 
 /** The messages of `checkFonts` for a project with `fonts` and the theme `t`. */
-const problems = (fonts: readonly FontFile[], t: ThemePart): string[] =>
-  checkFonts(
-    project(() => m.Text("x"), fonts, t),
-    { host },
-  ).map((d) => d.message);
+const problems = async (fonts: readonly FontFile[], t: ThemePart): Promise<string[]> =>
+  checkFonts(await project(() => m.Text("x"), fonts, t), { host }).map((d) => d.message);
 
 describe("the font of a text", () => {
-  test("the same text in two fonts has other glyphs", () => {
-    const house = made(() => m.Text("Hamburg", { fontSize: 48 }), SERIF);
-    const serif = made(() => m.Text("Hamburg", { font: "Serif", fontSize: 48 }), SERIF);
+  test("the same text in two fonts has other glyphs", async () => {
+    const house = await made(() => m.Text("Hamburg", { fontSize: 48 }), SERIF);
+    const serif = await made(() => m.Text("Hamburg", { font: "Serif", fontSize: 48 }), SERIF);
     expect(serif.glyphs).toBe(house.glyphs);
     expect(Math.abs(serif.width - house.width)).toBeGreaterThan(0.05);
     // The weights and the italic face are other faces of the family.
-    const bold = made(() => m.Text("Hamburg", { font: "serif", weight: 700, fontSize: 48 }), SERIF);
-    const italic = made(() => m.Text("Hamburg", { font: "Serif", slant: m.ITALIC, fontSize: 48 }), SERIF);
+    const bold = await made(() => m.Text("Hamburg", { font: "serif", weight: 700, fontSize: 48 }), SERIF);
+    const italic = await made(() => m.Text("Hamburg", { font: "Serif", slant: m.ITALIC, fontSize: 48 }), SERIF);
     expect(bold.width).toBeGreaterThan(serif.width);
     // The italic face draws other letters: the width of each glyph changes.
     expect(italic.widths).not.toEqual(serif.widths);
@@ -184,29 +182,29 @@ describe("the font of a text", () => {
     expect(Math.max(...house) - Math.min(...house)).toBeGreaterThan(0.5);
   });
 
-  test("a family or a weight that has no file is an error at the call", () => {
-    expect(check(project(() => m.Text("Brand", { font: "Poppins" }), SERIF, theme))).toEqual([
+  test("a family or a weight that has no file is an error at the call", async () => {
+    expect(check(await project(() => m.Text("Brand", { font: "Poppins" }), SERIF, theme))).toEqual([
       'error unknown-font: video fonts, chapter fonts: Text: no font family "Poppins"',
     ]);
-    expect(check(project(() => m.Text("Brand", { font: "Serif", weight: m.MEDIUM }), SERIF, theme))).toEqual([
+    expect(check(await project(() => m.Text("Brand", { font: "Serif", weight: m.MEDIUM }), SERIF, theme))).toEqual([
       'error missing-font-weight: video fonts, chapter fonts: Text: the font family "Serif" has no face of weight 500 (upright: 400, 700; italic: 400)',
     ]);
-    expect(check(project(() => m.Text("Brand", { font: "Monospace", weight: m.BOLD }), SERIF, theme))).toEqual([
+    expect(check(await project(() => m.Text("Brand", { font: "Monospace", weight: m.BOLD }), SERIF, theme))).toEqual([
       'error missing-font-weight: video fonts, chapter fonts: Text: the font family "JetBrains Mono" has no face of weight 700 (upright: 400; italic: none)',
     ]);
     expect(() => m.Text("Brand", { weight: "HEAVIEST" })).toThrow('the weight "HEAVIEST" is not a Pango weight');
   });
 
-  test("the project fonts are known only while a chapter of the project runs", () => {
-    made(() => m.Text("Brand", { font: "Serif" }), SERIF);
+  test("the project fonts are known only while a chapter of the project runs", async () => {
+    await made(() => m.Text("Brand", { font: "Serif" }), SERIF);
     // Outside the run, the family is unknown: the engine refuses the text.
     expect(() => m.Text("Brand", { font: "Serif" })).toThrow(
       expect.objectContaining({ payload: expect.objectContaining({ message: 'Text: no font family "Serif"' }) }),
     );
   });
 
-  test("after an error in a run, the project fonts are not known", () => {
-    const p = project(() => m.Text("x"), SERIF, theme);
+  test("after an error in a run, the project fonts are not known", async () => {
+    const p = await project(() => m.Text("x"), SERIF, theme);
     expect(() =>
       withProjectFonts(p, host, () => {
         throw new Error("the run stops");
@@ -217,11 +215,11 @@ describe("the font of a text", () => {
     );
   });
 
-  test("aula check measures a text in its own font", () => {
+  test("aula check measures a text in its own font", async () => {
     // A line of 60 "i" fits in the safe area in the house font, and not in Monospace at the same
     // size: the facts of the stage that the rules read have the glyphs of the font.
     const line = "i".repeat(60);
-    const width = (family?: string | null | undefined): number => {
+    const width = async (family?: string | null | undefined): Promise<number> => {
       const seen: number[] = [];
       const measured: Rule = {
         id: "measure",
@@ -232,24 +230,24 @@ describe("the font of a text", () => {
           },
         }),
       };
-      const p = project(() => m.Text(line, { font: family, fontSize: 48 }), SERIF, theme);
+      const p = await project(() => m.Text(line, { font: family, fontSize: 48 }), SERIF, theme);
       checkChapter({ ...p, theme: { ...p.theme, ruleSet: [measured] } }, 1, { host });
       return Math.max(...seen);
     };
     const safe = m.FRAME_WIDTH - 2 * 0.27;
-    expect(width(undefined)).toBeLessThan(safe);
-    expect(width("Monospace")).toBeGreaterThan(safe);
+    expect(await width(undefined)).toBeLessThan(safe);
+    expect(await width("Monospace")).toBeGreaterThan(safe);
   });
 });
 
 describe("the theme fonts", () => {
   const branded = { picture: { ...theme.picture, headingFont: "Serif", bodyFont: "Serif" } };
 
-  test("the body font is the font of a text that gives none", () => {
-    const body = made(() => m.Text("Hamburg"), SERIF);
-    const p = project(() => m.Text("Hamburg"), SERIF, branded);
+  test("the body font is the font of a text that gives none", async () => {
+    const body = await made(() => m.Text("Hamburg"), SERIF);
+    const p = await project(() => m.Text("Hamburg"), SERIF, branded);
     let width = 0;
-    const withBody = project(
+    const withBody = await project(
       () => {
         const text = m.Text("Hamburg");
         width = text.width;
@@ -263,11 +261,11 @@ describe("the theme fonts", () => {
     expect(check(p).filter((d) => d.startsWith("error"))).toEqual([]);
   });
 
-  test("the mono font draws m.Code and the name Monospace", () => {
+  test("the mono font draws m.Code and the name Monospace", async () => {
     const fonts = [...SERIF, { family: "Mono", file: fileAsset("fonts/mono.ttf") }];
-    const shapes = (t: ThemePart): number[][] => {
+    const shapes = async (t: ThemePart): Promise<number[][]> => {
       let sizes: number[][] = [];
-      const p = project(
+      const p = await project(
         () => {
           const blocks = [m.Code({ codeString: "let x = 1;" }), m.Text("let x = 1;", { font: "Monospace" })];
           sizes = blocks.map((x) => [x.width, x.height]);
@@ -279,31 +277,33 @@ describe("the theme fonts", () => {
       expect(check(p).filter((d) => d.startsWith("error"))).toEqual([]);
       return sizes;
     };
-    const builtIn = shapes(theme);
-    const own = shapes({ picture: { ...theme.picture, monoFont: "Mono" } });
+    const builtIn = await shapes(theme);
+    const own = await shapes({ picture: { ...theme.picture, monoFont: "Mono" } });
     expect(own[0]).not.toEqual(builtIn[0]);
     expect(own[1]).not.toEqual(builtIn[1]);
   });
 
-  test("the heading font draws the cards", () => {
-    const plain = scene(theme);
-    expect(scene({ picture: { ...theme.picture, headingFont: "Serif" } })).not.toEqual(plain);
+  test("the heading font draws the cards", async () => {
+    const plain = await scene(theme);
+    expect(await scene({ picture: { ...theme.picture, headingFont: "Serif" } })).not.toEqual(plain);
     // The same fonts give the same bytes on each run.
-    expect(scene({ picture: { ...theme.picture, headingFont: "Serif" } })).toEqual(
-      scene({ picture: { ...theme.picture, headingFont: "Serif" } }),
+    expect(await scene({ picture: { ...theme.picture, headingFont: "Serif" } })).toEqual(
+      await scene({ picture: { ...theme.picture, headingFont: "Serif" } }),
     );
   });
 });
 
 describe("aula check of the font files", () => {
-  test("good files and theme fonts give no problem", () => {
-    expect(problems(SERIF, { picture: { ...theme.picture, headingFont: "Serif", bodyFont: "serif" } })).toEqual([]);
-    expect(problems([], { picture: { ...theme.picture, bodyFont: "Monospace" } })).toEqual([]);
+  test("good files and theme fonts give no problem", async () => {
+    expect(await problems(SERIF, { picture: { ...theme.picture, headingFont: "Serif", bodyFont: "serif" } })).toEqual(
+      [],
+    );
+    expect(await problems([], { picture: { ...theme.picture, bodyFont: "Monospace" } })).toEqual([]);
   });
 
-  test("a missing file, a file that is not a font, two files for one face and a theme font with no file", () => {
+  test("a missing file, a file that is not a font, two files for one face and a theme font with no file", async () => {
     expect(
-      problems(
+      await problems(
         [
           { family: "Serif", file: fileAsset("fonts/missing.ttf") },
           { family: "Serif", file: fileAsset("fonts/notes.txt") },
@@ -321,12 +321,12 @@ describe("aula check of the font files", () => {
     ]);
   });
 
-  test("a list that is not one of fonts is an error of AulaVideo", () => {
-    expect(() => project(() => m.Text("x"), [{ family: "", file: fileAsset("a.ttf") }], theme)).toThrow(
+  test("a list that is not one of fonts is an error of AulaVideo", async () => {
+    await expect(project(() => m.Text("x"), [{ family: "", file: fileAsset("a.ttf") }], theme)).rejects.toThrow(
       "family must be a name",
     );
-    expect(() => project(() => m.Text("x"), [{ family: "A", file: fileAsset("a.ttf"), weight: 0 }], theme)).toThrow(
-      "is not a Pango weight name or a whole number from 1 to 1000",
-    );
+    await expect(
+      project(() => m.Text("x"), [{ family: "A", file: fileAsset("a.ttf"), weight: 0 }], theme),
+    ).rejects.toThrow("is not a Pango weight name or a whole number from 1 to 1000");
   });
 });

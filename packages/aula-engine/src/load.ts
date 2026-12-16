@@ -1,10 +1,8 @@
 // The engine component. An import of @beff/aula does no async work: a module that imports it (a
 // worker, a test, a project) is ready at once. The entry compiles the core wasm files of the
-// component (`compileEngine`, from the files that it reads), or gets them from its parent thread,
-// and makes the client (`engineClient`) on its first use: `getEngine` of `EngineCapability`. The
-// engine's functions are synchronous, so an operation awaits `getEngine()` before it calls them.
-
-import type { Capability } from "@beff/diy";
+// component (`compileEngine` of capability.ts), or gets them from its parent thread, and makes the
+// client (`engineClient`) on its first use: `getEngine` of `EngineCapability`. The engine's
+// functions are synchronous, so an operation awaits `getEngine()` before it calls them.
 
 import { instantiate } from "./generated/aula.js";
 import type * as EngineExports from "./generated/interfaces/aula-engine-engine.js";
@@ -21,14 +19,12 @@ type Music = typeof MusicExports;
 type Root = Awaited<ReturnType<typeof instantiate>>;
 
 /** A compiled core module. */
-interface CoreModule {
+export interface CoreModule {
   // The fields of the wasm module are the generated glue's business; aula only passes it on.
 }
 /** The part of the WebAssembly API that the load uses: the lib of this package (es2024, Node)
  * has no WebAssembly types, and it runs in Node and in the browser. */
 declare const WebAssembly: {
-  compile(bytes: Uint8Array | ArrayBuffer): Promise<CoreModule>;
-  compileStreaming(source: Response): Promise<CoreModule>;
   promising?: ((f: unknown) => unknown) | null | undefined;
   instantiate(module: CoreModule, imports?: Record<string, unknown> | null | undefined): Promise<CoreInstance>;
   Memory: abstract new (...args: never[]) => CoreMemory;
@@ -43,20 +39,6 @@ interface CoreInstance {
 interface CoreMemory {
   readonly buffer: ArrayBuffer;
 }
-
-/** The core wasm files of the component, by the name that jco gives them: the engine with
- * eSpeak NG plugged in (scripts/engine-build.ts). Each URL is written out, so that a bundler
- * finds the file. */
-const CORE: Readonly<Record<string, URL>> = {
-  "aula.core.wasm": new URL("./generated/aula.core.wasm", import.meta.url),
-  "aula.core2.wasm": new URL("./generated/aula.core2.wasm", import.meta.url),
-  "aula.core3.wasm": new URL("./generated/aula.core3.wasm", import.meta.url),
-  "aula.core4.wasm": new URL("./generated/aula.core4.wasm", import.meta.url),
-  "aula.core5.wasm": new URL("./generated/aula.core5.wasm", import.meta.url),
-  "aula.core6.wasm": new URL("./generated/aula.core6.wasm", import.meta.url),
-  "aula.core7.wasm": new URL("./generated/aula.core7.wasm", import.meta.url),
-  "aula.core8.wasm": new URL("./generated/aula.core8.wasm", import.meta.url),
-};
 
 /** The G2P's data files: the prebuilt tables of crates/aula-voice-g2p, copied into
  * `generated/` by `scripts/engine-build.ts`. Each URL is written out, so that a bundler
@@ -86,39 +68,9 @@ export interface EngineClient {
   memoryBytes(): number;
 }
 
-/** The engine as a capability: each entry makes it one time, on the first call. */
-export type EngineCapability = Capability<"getEngine", () => Promise<EngineClient>>;
-
 /** The compiled core modules of the engine, by file name. A `WebAssembly.Module` can be posted to
  * a thread: a worker gets them from its parent, and does not compile them again. */
 export type EngineModules = Readonly<Record<string, unknown>>;
-
-/** The compiled core modules of the engine as a capability: the main thread and the page make
- * them one time, on the first call, for their workers. */
-export type EngineModulesCapability = Capability<"getEngineModules", () => Promise<EngineModules>>;
-
-/** Reads a file of this package: its bytes in Node, or the response of its download on the page.
- * The entry gives it. */
-export type EngineFile = (url: URL) => Promise<Uint8Array<ArrayBuffer> | Response>;
-
-/** The compiled core module of the file at `url`. */
-async function compile(file: EngineFile, url: URL): Promise<CoreModule> {
-  const read = await file(url);
-  if (read instanceof Uint8Array) return WebAssembly.compile(read);
-  if (!read.ok) throw new Error(`${url.href}: HTTP ${String(read.status)}`);
-  return read.headers.get("Content-Type") === "application/wasm"
-    ? WebAssembly.compileStreaming(read)
-    : WebAssembly.compile(await read.arrayBuffer());
-}
-
-/** Compiles each core module of the engine from the files that `file` reads. */
-export async function compileEngine(file: EngineFile): Promise<EngineModules> {
-  const names = Object.keys(CORE);
-  const compiled = await Promise.all(
-    names.map(async (name) => compile(file, CORE[name] ?? fault(`the engine component has no core file ${name}`))),
-  );
-  return Object.fromEntries(names.map((name, i) => [name, compiled[i]]));
-}
 
 /** Where there is no JSPI, `WebAssembly.promising` is a function that gives its argument back until
  * the scope ends (`using`); then it is deleted again, also after an error. Undefined where there is

@@ -18,14 +18,16 @@ import { Capabilities } from "@beff/diy";
 import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
-import { narrationScript, phonemize, type ScriptCue, words, type EngineCapability } from "aula-engine";
+import { narrationScript, phonemize, type ScriptCue, words } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { plainFrames } from "../../aula-video/src/frames.ts";
 import { checkProject } from "../../aula-video/src/check.ts";
-import { loadVideos, workspaceHost } from "aula-project";
+import { loadProject, loadVideos, workspaceHost } from "aula-project";
 import { writtenBundle } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../../aula-cli/src/video.ts";
-import { recommendedVoice, runEngine } from "@beff/aula";
+import { recommendedVoice } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 
 /** The engine of the tests. */
 const engine = runEngine();
@@ -87,8 +89,11 @@ async function browser(): Promise<ScriptCue[][]> {
     recommendedVoice,
   );
   if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
-  const [project] = loaded.right.projects;
-  if (project == null) throw new Error(`${FIXTURE} has no video`);
+  const [video] = loaded.right.videos;
+  if (video == null) throw new Error(`${FIXTURE} has no video`);
+  const opened = await loadProject(engine, video, workspaceHost(plainFrames(engine)));
+  if (opened._tag === "Left") throw new Error(opened.left.map((d) => d.message).join("\n"));
+  const project = opened.right;
   const script = project.script();
   if (script._tag === "Left") throw new Error(script.left.map((d) => d.message).join("\n"));
   return script.right.script;

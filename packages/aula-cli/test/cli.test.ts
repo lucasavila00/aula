@@ -4,7 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { AulaThumbnail, AulaVideo, m, AulaChapter, say, runEngine } from "@beff/aula";
+import { AulaThumbnail, AulaVideo, m, AulaChapter, say } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 import { chapterNames, Problems } from "aula-engine";
 import type { ChapterText } from "aula-engine";
 import { chapterIndex, chapterIndexes, header, openCount, paragraphCue, chapterTargets } from "aula-video";
@@ -13,7 +14,7 @@ import { describe, expect, test } from "vitest";
 import { theme } from "./fixtures/errors/theme.ts";
 import { parseArgs } from "../src/args.ts";
 import { checkOptions, fileArgument, siteOptions, webOptions } from "../src/run.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { lazy, resolvedVideo } from "./test-inputs.ts";
 
 /** The engine of the tests. */
 const engine = runEngine();
@@ -66,16 +67,16 @@ describe("aula CLI", () => {
     `);
   });
 
-  test("chapterIndexes and chapterTargets reject title; a full project still includes the title card", () => {
+  test("chapterIndexes and chapterTargets reject title; a full project still includes the title card", async () => {
     const chapter = AulaChapter({ id: "a", heading: say`A`, metaphor: "m", camera: "off", timeline: () => [] });
-    const project = resolvedVideo(
+    const project = await resolvedVideo(
       AulaVideo({
         thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
         id: "t",
         music: false,
         title: say`T`,
         theme,
-        chapters: [chapter],
+        chapters: [lazy(chapter)],
       }),
     );
     expect(chapterIndexes(project, [])).toBeNull();
@@ -234,7 +235,7 @@ describe("aula CLI", () => {
     );
   });
 
-  test("a project: its id, its chapter names and its storyboard header", () => {
+  test("a project: its id, its chapter names and its storyboard header", async () => {
     const chapter = AulaChapter({
       id: "who-absorbs-the-loss",
       heading: say`Who absorbs the loss?`,
@@ -242,14 +243,14 @@ describe("aula CLI", () => {
       camera: "off",
       timeline: () => [],
     });
-    const project = resolvedVideo(
+    const project = await resolvedVideo(
       AulaVideo({
         thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
         id: "demo-two-columns",
         music: false,
         title: say`Démo: Two Columns`,
         theme,
-        chapters: [chapter],
+        chapters: [lazy(chapter)],
       }),
     );
     expect(chapterNames(project)).toEqual(["title", "who-absorbs-the-loss"]);

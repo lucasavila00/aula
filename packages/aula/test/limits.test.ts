@@ -12,11 +12,11 @@ import {
   renderChapter,
   say,
   show,
-  runEngine,
 } from "../src/index.ts";
+import { runEngine } from "../src/run-engine.ts";
 import type { TimelineItem } from "../src/index.ts";
 import { chapterNarration, narrationScript } from "aula-engine";
-import { resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo, lazy } from "./test-inputs.ts";
 
 /** The engine of the tests. */
 const engine = runEngine();
@@ -43,15 +43,17 @@ function here(): number {
 /** The first error of a one-chapter project with `timeline`, read and drawn as `aula preview` does,
  * on a narration where each cue lasts `seconds`: its message, its fix and its line in this
  * file. Undefined when the chapter draws. */
-function firstError(timeline: () => TimelineItem[], seconds: number) {
-  const project = resolvedVideo(
+async function firstError(timeline: () => TimelineItem[], seconds: number) {
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "limits",
       music: false,
       title: say`Limits`,
       theme,
-      chapters: [AulaChapter({ id: "limits", heading: say`Limits`, metaphor: "a wall", camera: "off", timeline })],
+      chapters: [
+        lazy(AulaChapter({ id: "limits", heading: say`Limits`, metaphor: "a wall", camera: "off", timeline })),
+      ],
     }),
   );
   const read = readChapter(project, 1, {});
@@ -97,10 +99,10 @@ function chain(levels: number): m.Mobject {
 const GROUP_FIX =
   "add the objects to one group as a flat list; do not put the group in a new group at each step of a loop";
 
-test("a group nested 500 levels deep draws, and one more level is an error at the call", () => {
-  expect(firstError(() => moving((s) => s.play(m.FadeIn(chain(500)))), 1)).toBeUndefined();
+test("a group nested 500 levels deep draws, and one more level is an error at the call", async () => {
+  expect(await firstError(() => moving((s) => s.play(m.FadeIn(chain(500)))), 1)).toBeUndefined();
   let line = 0;
-  const made = firstError(() => {
+  const made = await firstError(() => {
     const deep = chain(500);
     line = here() + 1;
     const deeper = m.VGroup(deep, m.Dot());
@@ -111,7 +113,7 @@ test("a group nested 500 levels deep draws, and one more level is an error at th
     hint: GROUP_FIX,
     line,
   });
-  const added = firstError(() => {
+  const added = await firstError(() => {
     const outer = m.VGroup();
     line = here() + 1;
     outer.add(chain(500));
@@ -135,10 +137,10 @@ function nested(levels: number): m.Animation {
   return animation;
 }
 
-test("animations nested 100 levels deep play, and one more level is an error at the call", () => {
-  expect(firstError(() => moving((s) => s.play(nested(100))), 1)).toBeUndefined();
+test("animations nested 100 levels deep play, and one more level is an error at the call", async () => {
+  expect(await firstError(() => moving((s) => s.play(nested(100))), 1)).toBeUndefined();
   let line = 0;
-  const found = firstError(
+  const found = await firstError(
     () =>
       moving((s) => {
         const deep = nested(100);
@@ -157,10 +159,12 @@ test("animations nested 100 levels deep play, and one more level is an error at 
 /** `count` points on a straight line across the frame. */
 const points = (count: number): m.Point[] => Array.from({ length: count }, (_, i) => [-6 + (12 * i) / count, 0]);
 
-test("a path of 100 000 curves draws, and one more curve is an error at the call", { timeout: 120_000 }, () => {
-  expect(firstError(() => moving((s) => s.add(m.VMobject().setPointsAsCorners(points(100_001)))), 1)).toBeUndefined();
+test("a path of 100 000 curves draws, and one more curve is an error at the call", { timeout: 120_000 }, async () => {
+  expect(
+    await firstError(() => moving((s) => s.add(m.VMobject().setPointsAsCorners(points(100_001)))), 1),
+  ).toBeUndefined();
   let line = 0;
-  const found = firstError(() => {
+  const found = await firstError(() => {
     line = here() + 1;
     const wave = m.VMobject().setPointsAsCorners(points(100_002));
     return moving((s) => s.add(wave));
@@ -178,30 +182,34 @@ const grid = (count: number): m.Mobject[] =>
     m.Dot([-6 + 0.06 * (i % 200), 3 - 0.06 * Math.floor(i / 200)], { radius: 0.01 }),
   );
 
-test("a move that shows 20 000 shapes draws, and one more shape is an error at the play", { timeout: 120_000 }, () => {
-  expect(firstError(() => moving((s) => s.play(m.FadeIn(m.VGroup(...grid(20_000))))), 1)).toBeUndefined();
-  let line = 0;
-  const found = firstError(
-    () =>
-      moving((s) => {
-        const dots = m.VGroup(...grid(20_001));
-        line = here() + 1;
-        s.play(m.FadeIn(dots));
-      }),
-    1,
-  );
-  expect(found).toEqual({
-    message: "video limits, chapter limits: this move shows 20 001 shapes at one time; the limit is 20 000",
-    hint: "draw many small marks as one object: one path (m.VMobject().setPointsAsCorners(points)), or one path with many parts",
-    line,
-  });
-});
+test(
+  "a move that shows 20 000 shapes draws, and one more shape is an error at the play",
+  { timeout: 120_000 },
+  async () => {
+    expect(await firstError(() => moving((s) => s.play(m.FadeIn(m.VGroup(...grid(20_000))))), 1)).toBeUndefined();
+    let line = 0;
+    const found = await firstError(
+      () =>
+        moving((s) => {
+          const dots = m.VGroup(...grid(20_001));
+          line = here() + 1;
+          s.play(m.FadeIn(dots));
+        }),
+      1,
+    );
+    expect(found).toEqual({
+      message: "video limits, chapter limits: this move shows 20 001 shapes at one time; the limit is 20 000",
+      hint: "draw many small marks as one object: one path (m.VMobject().setPointsAsCorners(points)), or one path with many parts",
+      line,
+    });
+  },
+);
 
-test("a recording over 1 GiB is an error at the play that goes over", { timeout: 300_000 }, () => {
+test("a recording over 1 GiB is an error at the play that goes over", { timeout: 300_000 }, async () => {
   let line = 0;
   // A curve of 25 000 points that an updater turns on each frame for 20 s: the recording keeps
   // one outline for each frame, over 1 GiB.
-  const found = firstError(
+  const found = await firstError(
     () =>
       moving((s) => {
         const curve = m

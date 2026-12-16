@@ -17,8 +17,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { renderChapter, runEngine } from "@beff/aula";
-import { narrationScript, type EngineCapability } from "aula-engine";
+import { renderChapter } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
+import { narrationScript } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { narratedChapter, type Speech } from "aula-voice";
 import { loadMusicBed, MUSIC_LIBRARY, MUSIC_MIX } from "aula-music";
 import { expect, test } from "vitest";
@@ -29,6 +31,7 @@ import { host, loadVideo } from "../src/node.ts";
 import type { BuildState, MusicCapability, VoiceCapability } from "aula-site";
 import { localVideos, type NowCapability, type WorkspaceCapability } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
+import { listedOf } from "./listed.ts";
 
 /** The engine of the tests. */
 const engine = runEngine();
@@ -78,14 +81,7 @@ async function webAudio(project: Parameters<typeof localProject>[1]): Promise<Fl
         workers: () => 1,
       },
       workspace: {
-        projects: () =>
-          Promise.resolve({
-            _tag: "Right",
-            right: {
-              site: { root: "series" as const, title: "", description: null, series: [] },
-              projects: [local],
-            },
-          }),
+        projects: () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
       },
     }),
   );

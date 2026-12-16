@@ -23,9 +23,10 @@ import {
   timingOf,
   aulaVoiceModel,
 } from "aula-voice";
-import { words as wordsOf, type EngineCapability } from "aula-engine";
+import { words as wordsOf } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { aulaVoice, type FsCapability } from "aula-voice/node";
-import { runEngine } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 import { ASSETS, TEST_DOWNLOAD } from "../assets.ts";
 
 /** The engine of the tests. */

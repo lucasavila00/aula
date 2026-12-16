@@ -1,11 +1,5 @@
 import { AulaVideo, say } from "@beff/aula";
 import { theme } from "example-kit";
-import timelineIsData from "./timeline-is-data.ts";
-import readWithoutRunning from "./read-without-running.ts";
-import wordsBecomeTimes from "./words-become-times.ts";
-import drawingOnTheClock from "./drawing-on-the-clock.ts";
-import typescriptOverWebassembly from "./typescript-over-webassembly.ts";
-import theSameEngineInABrowser from "./the-same-engine-in-a-browser.ts";
 
 export default AulaVideo({
   id: "from-chapter-module-to-video",
@@ -25,11 +19,11 @@ Colours: teal is text (say words and notes), amber is code that runs (move funct
 The spoken numbers are exact: one frame each half second, one second of narration wait.`,
   thumbnail: () => import("./thumbnail.ts"),
   chapters: [
-    timelineIsData,
-    readWithoutRunning,
-    wordsBecomeTimes,
-    drawingOnTheClock,
-    typescriptOverWebassembly,
-    theSameEngineInABrowser,
+    () => import("./timeline-is-data.ts"),
+    () => import("./read-without-running.ts"),
+    () => import("./words-become-times.ts"),
+    () => import("./drawing-on-the-clock.ts"),
+    () => import("./typescript-over-webassembly.ts"),
+    () => import("./the-same-engine-in-a-browser.ts"),
   ],
 });

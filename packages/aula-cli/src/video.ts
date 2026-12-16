@@ -7,7 +7,8 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import type { ResolvedVideo } from "@beff/aula";
-import type { EngineCapability, EngineClient, Host } from "aula-engine";
+import type { EngineClient, Host } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { host as nodeHost, type LoadedEntry, loadEntry as entry, loadVideo as load } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 
@@ -40,9 +41,8 @@ export function rootHost(
   };
 }
 
-/** Imports the entry module of `folder` (an absolute path), and with it every chapter module,
- * and resolves its video `video` (an id; its one video when none) for the voice that it
- * recommends. Throws Problems for a folder with no `aula.json` or a wrong export; an import
+/** Imports the entry module of `folder` (an absolute path), and resolves its video `video` (an
+ * id; its one video when none) for the voice that it recommends, with its chapter modules. Throws Problems for a folder with no `aula.json` or a wrong export; an import
  * error goes up as it is. */
 export function loadVideo(
   capabilities: Capabilities<EngineCapability | FsCapability>,

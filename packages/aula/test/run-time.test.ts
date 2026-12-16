@@ -2,7 +2,8 @@
 // own, groups combine them, and `s.play`'s `runTime` replaces the run time of every animation.
 import { expect, test } from "vitest";
 
-import { AulaThumbnail, AulaVideo, m, renderChapter, say, runEngine } from "../src/index.ts";
+import { AulaThumbnail, AulaVideo, m, renderChapter, say } from "../src/index.ts";
+import { runEngine } from "../src/run-engine.ts";
 import { estimateNarration, narrationScript } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
 
@@ -24,7 +25,7 @@ const theme: m.ThemePart = {
 
 /** The progress of each probe of `move` at each frame (60 a second), from the start of its play:
  * one line for each probe, `-` before it begins. A probe is a linear animation named `name`. */
-function timings(
+async function timings(
   move: (s: m.Scene, probe: (name: string, opts?: m.AnimationOptions | null | undefined) => m.Animation) => void,
 ) {
   const now = new Map<string, number>();
@@ -43,7 +44,7 @@ function timings(
     move(s, probe);
     s.remove(clock);
   };
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "clocks",
@@ -59,8 +60,8 @@ function timings(
   return [...rows].map(([name, row]) => `${name.padEnd(6)} ${row.join(" ")}`);
 }
 
-test("each animation plays for its own run time; the play ends with the longest", () => {
-  expect(timings((s, probe) => s.play(probe("one"), probe("two", { runTime: 2 })))).toMatchInlineSnapshot(`
+test("each animation plays for its own run time; the play ends with the longest", async () => {
+  expect(await timings((s, probe) => s.play(probe("one"), probe("two", { runTime: 2 })))).toMatchInlineSnapshot(`
     [
       "one    0.02 0.03 0.05 0.07 0.08 0.10 0.12 0.13 0.15 0.17 0.18 0.20 0.22 0.23 0.25 0.27 0.28 0.30 0.32 0.33 0.35 0.37 0.38 0.40 0.42 0.43 0.45 0.47 0.48 0.50 0.52 0.53 0.55 0.57 0.58 0.60 0.62 0.63 0.65 0.67 0.68 0.70 0.72 0.73 0.75 0.77 0.78 0.80 0.82 0.83 0.85 0.87 0.88 0.90 0.92 0.93 0.95 0.97 0.98 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00",
       "two    0.01 0.02 0.03 0.03 0.04 0.05 0.06 0.07 0.07 0.08 0.09 0.10 0.11 0.12 0.13 0.13 0.14 0.15 0.16 0.17 0.17 0.18 0.19 0.20 0.21 0.22 0.23 0.23 0.24 0.25 0.26 0.27 0.28 0.28 0.29 0.30 0.31 0.32 0.33 0.33 0.34 0.35 0.36 0.37 0.38 0.38 0.39 0.40 0.41 0.42 0.42 0.43 0.44 0.45 0.46 0.47 0.47 0.48 0.49 0.50 0.51 0.52 0.53 0.53 0.54 0.55 0.56 0.57 0.57 0.58 0.59 0.60 0.61 0.62 0.63 0.63 0.64 0.65 0.66 0.67 0.68 0.68 0.69 0.70 0.71 0.72 0.72 0.73 0.74 0.75 0.76 0.77 0.78 0.78 0.79 0.80 0.81 0.82 0.82 0.83 0.84 0.85 0.86 0.87 0.88 0.88 0.89 0.90 0.91 0.92 0.93 0.93 0.94 0.95 0.96 0.97 0.97 0.98 0.99 1.00",
@@ -68,8 +69,8 @@ test("each animation plays for its own run time; the play ends with the longest"
   `);
 });
 
-test("the run time of s.play replaces the run time of every animation", () => {
-  expect(timings((s, probe) => s.play(probe("half", { runTime: 0.5 }), probe("play"), { runTime: 1.5 })))
+test("the run time of s.play replaces the run time of every animation", async () => {
+  expect(await timings((s, probe) => s.play(probe("half", { runTime: 0.5 }), probe("play"), { runTime: 1.5 })))
     .toMatchInlineSnapshot(`
       [
         "half   0.01 0.02 0.03 0.04 0.06 0.07 0.08 0.09 0.10 0.11 0.12 0.13 0.14 0.16 0.17 0.18 0.19 0.20 0.21 0.22 0.23 0.24 0.26 0.27 0.28 0.29 0.30 0.31 0.32 0.33 0.34 0.36 0.37 0.38 0.39 0.40 0.41 0.42 0.43 0.44 0.46 0.47 0.48 0.49 0.50 0.51 0.52 0.53 0.54 0.56 0.57 0.58 0.59 0.60 0.61 0.62 0.63 0.64 0.66 0.67 0.68 0.69 0.70 0.71 0.72 0.73 0.74 0.76 0.77 0.78 0.79 0.80 0.81 0.82 0.83 0.84 0.86 0.87 0.88 0.89 0.90 0.91 0.92 0.93 0.94 0.96 0.97 0.98 0.99 1.00",
@@ -78,9 +79,10 @@ test("the run time of s.play replaces the run time of every animation", () => {
     `);
 });
 
-test("AnimationGroup: each child for its run time, the group as long as the longest", () => {
-  expect(timings((s, probe) => s.play(m.AnimationGroup(probe("a", { runTime: 0.5 }), probe("b", { runTime: 1.5 })))))
-    .toMatchInlineSnapshot(`
+test("AnimationGroup: each child for its run time, the group as long as the longest", async () => {
+  expect(
+    await timings((s, probe) => s.play(m.AnimationGroup(probe("a", { runTime: 0.5 }), probe("b", { runTime: 1.5 })))),
+  ).toMatchInlineSnapshot(`
       [
         "a      0.03 0.07 0.10 0.13 0.17 0.20 0.23 0.27 0.30 0.33 0.37 0.40 0.43 0.47 0.50 0.53 0.57 0.60 0.63 0.67 0.70 0.73 0.77 0.80 0.83 0.87 0.90 0.93 0.97 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00",
         "b      0.01 0.02 0.03 0.04 0.06 0.07 0.08 0.09 0.10 0.11 0.12 0.13 0.14 0.16 0.17 0.18 0.19 0.20 0.21 0.22 0.23 0.24 0.26 0.27 0.28 0.29 0.30 0.31 0.32 0.33 0.34 0.36 0.37 0.38 0.39 0.40 0.41 0.42 0.43 0.44 0.46 0.47 0.48 0.49 0.50 0.51 0.52 0.53 0.54 0.56 0.57 0.58 0.59 0.60 0.61 0.62 0.63 0.64 0.66 0.67 0.68 0.69 0.70 0.71 0.72 0.73 0.74 0.76 0.77 0.78 0.79 0.80 0.81 0.82 0.83 0.84 0.86 0.87 0.88 0.89 0.90 0.91 0.92 0.93 0.94 0.96 0.97 0.98 0.99 1.00",
@@ -88,9 +90,11 @@ test("AnimationGroup: each child for its run time, the group as long as the long
     `);
 });
 
-test("LaggedStart: each child starts lagRatio of the run time of the one before it", () => {
+test("LaggedStart: each child starts lagRatio of the run time of the one before it", async () => {
   expect(
-    timings((s, probe) => s.play(m.LaggedStart(probe("a", { runTime: 2 }), probe("b"), probe("c"), { lagRatio: 0.5 }))),
+    await timings((s, probe) =>
+      s.play(m.LaggedStart(probe("a", { runTime: 2 }), probe("b"), probe("c"), { lagRatio: 0.5 })),
+    ),
   ).toMatchInlineSnapshot(`
     [
       "a      0.01 0.02 0.03 0.03 0.04 0.05 0.06 0.07 0.07 0.08 0.09 0.10 0.11 0.12 0.13 0.13 0.14 0.15 0.16 0.17 0.18 0.18 0.19 0.20 0.21 0.22 0.22 0.23 0.24 0.25 0.26 0.27 0.28 0.28 0.29 0.30 0.31 0.32 0.33 0.33 0.34 0.35 0.36 0.37 0.38 0.38 0.39 0.40 0.41 0.42 0.43 0.43 0.44 0.45 0.46 0.47 0.47 0.48 0.49 0.50 0.51 0.52 0.53 0.53 0.54 0.55 0.56 0.57 0.58 0.58 0.59 0.60 0.61 0.62 0.63 0.63 0.64 0.65 0.66 0.67 0.68 0.68 0.69 0.70 0.71 0.72 0.72 0.73 0.74 0.75 0.76 0.77 0.78 0.78 0.79 0.80 0.81 0.82 0.83 0.83 0.84 0.85 0.86 0.87 0.88 0.88 0.89 0.90 0.91 0.92 0.93 0.93 0.94 0.95 0.96 0.97 0.98 0.98 0.99 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00",
@@ -100,9 +104,9 @@ test("LaggedStart: each child starts lagRatio of the run time of the one before 
   `);
 });
 
-test("a run time on a group stretches the whole group", () => {
+test("a run time on a group stretches the whole group", async () => {
   expect(
-    timings((s, probe) =>
+    await timings((s, probe) =>
       s.play(m.LaggedStart(probe("a"), probe("b"), { lagRatio: 1, runTime: 1 }), probe("whole", { runTime: 1 })),
     ),
   ).toMatchInlineSnapshot(`
@@ -114,9 +118,10 @@ test("a run time on a group stretches the whole group", () => {
   `);
 });
 
-test("s.play's run time stretches a group", () => {
-  expect(timings((s, probe) => s.play(m.AnimationGroup(probe("a"), probe("b", { runTime: 0.5 })), { runTime: 2 })))
-    .toMatchInlineSnapshot(`
+test("s.play's run time stretches a group", async () => {
+  expect(
+    await timings((s, probe) => s.play(m.AnimationGroup(probe("a"), probe("b", { runTime: 0.5 })), { runTime: 2 })),
+  ).toMatchInlineSnapshot(`
       [
         "a      0.01 0.02 0.03 0.03 0.04 0.05 0.06 0.07 0.07 0.08 0.09 0.10 0.11 0.12 0.13 0.13 0.14 0.15 0.16 0.17 0.17 0.18 0.19 0.20 0.21 0.22 0.23 0.23 0.24 0.25 0.26 0.27 0.28 0.28 0.29 0.30 0.31 0.32 0.33 0.33 0.34 0.35 0.36 0.37 0.38 0.38 0.39 0.40 0.41 0.42 0.42 0.43 0.44 0.45 0.46 0.47 0.47 0.48 0.49 0.50 0.51 0.52 0.53 0.53 0.54 0.55 0.56 0.57 0.57 0.58 0.59 0.60 0.61 0.62 0.63 0.63 0.64 0.65 0.66 0.67 0.68 0.68 0.69 0.70 0.71 0.72 0.72 0.73 0.74 0.75 0.76 0.77 0.78 0.78 0.79 0.80 0.81 0.82 0.82 0.83 0.84 0.85 0.86 0.87 0.88 0.88 0.89 0.90 0.91 0.92 0.93 0.93 0.94 0.95 0.96 0.97 0.97 0.98 0.99 1.00",
         "b      0.02 0.03 0.05 0.07 0.08 0.10 0.12 0.13 0.15 0.17 0.18 0.20 0.22 0.23 0.25 0.27 0.28 0.30 0.32 0.33 0.35 0.37 0.38 0.40 0.42 0.43 0.45 0.47 0.48 0.50 0.52 0.53 0.55 0.57 0.58 0.60 0.62 0.63 0.65 0.67 0.68 0.70 0.72 0.73 0.75 0.77 0.78 0.80 0.82 0.83 0.85 0.87 0.88 0.90 0.92 0.93 0.95 0.97 0.98 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00",
@@ -124,9 +129,11 @@ test("s.play's run time stretches a group", () => {
     `);
 });
 
-test("Succession: one after another, each for its run time, with a Wait between", () => {
+test("Succession: one after another, each for its run time, with a Wait between", async () => {
   expect(
-    timings((s, probe) => s.play(m.Succession(probe("a", { runTime: 0.5 }), m.Wait(1), probe("b", { runTime: 0.5 })))),
+    await timings((s, probe) =>
+      s.play(m.Succession(probe("a", { runTime: 0.5 }), m.Wait(1), probe("b", { runTime: 0.5 }))),
+    ),
   ).toMatchInlineSnapshot(`
     [
       "a      0.03 0.07 0.10 0.13 0.17 0.20 0.23 0.27 0.30 0.33 0.37 0.40 0.43 0.47 0.50 0.53 0.57 0.60 0.63 0.67 0.70 0.73 0.77 0.80 0.83 0.87 0.90 0.93 0.97 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00",

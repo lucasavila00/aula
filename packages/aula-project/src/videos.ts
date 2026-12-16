@@ -2,9 +2,10 @@
 // build keeps one video, the chosen one, and the player watches the state of its build.
 //
 // The build loads the workspace's projects (the project modules, bundled from the files) one time
-// for each change of the files, and keeps them: `list` loads them, and an edit (`refresh`) drops
-// them. A pass uses the kept projects, and loads them only when there are none. So the page lists
-// the videos each time the set of files changes, and a click builds with no new load.
+// for each change of the files, and keeps them: an edit (`refresh`) drops them. A pass uses the
+// kept projects, and loads them only when there are none. A video loads its chapters only when it
+// is built. The page lists the videos from the site bundle, which Node writes: the build lists
+// nothing.
 //
 // The clock of a cue is its speech: the narrator gives the length and the word times of a cue
 // only when it makes its sound (`speak`), for every voice. So the build makes two things for each
@@ -91,7 +92,6 @@
 import type { Capabilities, Capability } from "@beff/diy";
 import {
   type Either,
-  type EngineCapability,
   type EngineClient,
   fault,
   error,
@@ -105,6 +105,7 @@ import {
   soundStart,
   videoTimeline,
 } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { DEFAULT_VOICE, type NarrationLanguage, type ResolvedMusic, type Track, type Voice } from "@beff/aula";
 import {
   type ChapterMixer,
@@ -134,7 +135,7 @@ import {
   type Tuning,
   type VoiceCapability,
 } from "aula-site";
-import { type LoadedWorkspace, type LocalVideo, playerTheme, siteListing } from "./workspace.ts";
+import { type LocalVideo, playerTheme } from "./workspace.ts";
 
 /** The build error when the chosen name is not in the list (a draft that was skipped, a
  * rename, a removal, or an empty list). The player shows it and keeps the app running. */
@@ -143,11 +144,13 @@ export const NOT_LISTED_CODE = "not-listed";
 /** The message of {@link NOT_LISTED_CODE}. */
 const notListedMessage = (name: string): string => `This video is not in the list (${name}).`;
 
-/** The listed projects of a workspace and what its root gives the site: the `list` request
- * makes the listing of them (`siteListing`) only when it is asked for. */
+/** The listed videos of a workspace. */
 export interface ListedWorkspace {
-  site: Pick<LoadedWorkspace, "root" | "title" | "description" | "series">;
-  projects: LocalVideo[];
+  /** The ids of the listed videos, in order. */
+  ids: readonly string[];
+  /** The listed video `id` with its chapters loaded (`loadProject`), one time for each id (a keyed
+   * lazy, ADR 17); null when the list does not have it. */
+  project(id: string): Promise<Either<Diagnostic[], LocalVideo>> | null | undefined;
 }
 
 /** The workspace's projects, loaded from the files now on each call; a Left has the diagnostics of
@@ -956,23 +959,27 @@ export function localVideos(capabilities: BuildCapabilities): {
     const projects = await (loaded ?? loadVideos());
     if (!fresh()) return null;
     if (projects._tag === "Left") return projects;
-    const project = projects.right.projects.find((p) => p.id === build.name);
+    const loading = projects.right.project(build.name);
     // A bad route alone must not crash the app: a draft that the list skipped, a rename, a
     // removal, or an empty list. The player shows the diagnostic and keeps running.
-    if (!project) {
+    if (loading == null) {
       return {
         _tag: "Left",
         left: [
           error(notListedMessage(build.name), {
             code: NOT_LISTED_CODE,
             hint:
-              projects.right.projects.length === 0
+              projects.right.ids.length === 0
                 ? "The list has no video. Pass --include-drafts when every video is a draft."
                 : "Choose a video in the list, or pass --include-drafts when the video is a draft.",
           }),
         ],
       };
     }
+    const loadedProject = await loading;
+    if (!fresh()) return null;
+    if (loadedProject._tag === "Left") return loadedProject;
+    const project = loadedProject.right;
     const pauses = tuning.pauses;
     const script = await (project.readScript?.(pauses) ?? project.script(pauses));
     if (!fresh()) return null;
@@ -1236,11 +1243,6 @@ export function localVideos(capabilities: BuildCapabilities): {
       send(build, { type: "refresh" });
     },
     build: {
-      list: async () => {
-        const projects = await loadVideos();
-        if (projects._tag === "Left") return projects;
-        return { _tag: "Right", right: siteListing(projects.right.site, projects.right.projects) };
-      },
       watch: (name, watcher) => {
         if (stopped) return;
         if (current?.name !== name) {

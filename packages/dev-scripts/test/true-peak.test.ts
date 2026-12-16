@@ -12,8 +12,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { renderChapter, TRACKS, runEngine } from "@beff/aula";
-import { narrationScript, type EngineCapability } from "aula-engine";
+import { renderChapter, TRACKS } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
+import { narrationScript } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { expect, test } from "vitest";
 
 import { narratedChapter, type Speech } from "aula-voice";

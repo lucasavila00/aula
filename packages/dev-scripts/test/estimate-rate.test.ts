@@ -22,14 +22,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { estimateNarration, narrationScript, type EngineCapability } from "aula-engine";
+import { estimateNarration, narrationScript } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { expect, test } from "vitest";
 
 import { aulaVoice, type FsCapability } from "aula-voice/node";
 import { TEST_DOWNLOAD } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";
-import { runEngine } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 
 /** The engine of the tests. */
 const engine = runEngine();

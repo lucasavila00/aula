@@ -1,9 +1,10 @@
 // The phonemes and batches of real text, with misaki and Kokoro v1.0's token table (in the
 // engine): the tokens of `aula tokens`, which the narrator reads.
-import { type EngineCapability, phonemize as enginePhonemes } from "aula-engine";
+import { phonemize as enginePhonemes } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
-import { runEngine } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 
 import { textTokens } from "../src/node.ts";
 

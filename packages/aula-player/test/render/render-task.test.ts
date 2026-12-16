@@ -6,29 +6,12 @@ import { readFileSync } from "node:fs";
 
 import { Capabilities } from "@beff/diy";
 
-import {
-  AulaChapter,
-  AulaThumbnail,
-  AulaVideo,
-  m,
-  paragraph,
-  readChapter,
-  renderChapter,
-  say,
-  show,
-  runEngine,
-} from "@beff/aula";
-import {
-  type EngineCapability,
-  fileAsset,
-  stackFrames,
-  type Host,
-  sceneInfo,
-  estimateNarration,
-  narrationScript,
-} from "aula-engine";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
+import { fileAsset, stackFrames, type Host, sceneInfo, estimateNarration, narrationScript } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { beforeAll, expect, test } from "vitest";
-import { resolvedVideo } from "../test-inputs.ts";
+import { lazy, resolvedVideo } from "../test-inputs.ts";
 
 /** The engine of the tests. */
 const engine = runEngine();
@@ -58,7 +41,7 @@ const photoHost: Host = {
  * decoder faults when a task makes its texture. */
 let bad: Uint8Array<ArrayBuffer> | undefined | null;
 
-beforeAll(() => {
+beforeAll(async () => {
   const chapter = AulaChapter({
     id: "bank",
     heading: say`A bank in two columns`,
@@ -72,13 +55,13 @@ beforeAll(() => {
       }),
     ],
   });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "still",
       music: false,
       title: say`Still`,
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   const read = readChapter(project, 1, { host: photoHost });

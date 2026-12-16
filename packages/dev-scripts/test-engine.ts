@@ -2,7 +2,8 @@
 // file (vitest.config.ts), so this module runs one time in each worker.
 import { readFile } from "node:fs/promises";
 
-import { compileEngine, engineClient, initG2p } from "aula-engine";
+import { engineClient, initG2p } from "aula-engine";
+import { compileEngine } from "aula-engine/capability";
 
 /** The engine client of the tests, with the G2P data. */
 export const testEngine = await engineClient(await compileEngine((url) => readFile(url)));

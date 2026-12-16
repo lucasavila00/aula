@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { m, DEFAULT_VOICE, runEngine } from "@beff/aula";
+import { m, DEFAULT_VOICE } from "@beff/aula";
 import type { ResolvedVideo, Voice } from "@beff/aula";
 import type { Narrator, Narrators, Timing } from "aula-voice";
 import { Capabilities } from "@beff/diy";
@@ -21,7 +21,8 @@ import type {
   RenderCapability,
 } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import { type EngineCapability } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
+import { runEngine } from "@beff/aula/run-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check, preview, timeline } from "../src/commands.ts";
@@ -38,7 +39,7 @@ async function voicePhonon(): Promise<ResolvedVideo> {
     getEngine: () => Promise.resolve(runEngine()),
     fs: testFs,
   });
-  const project = videoOf(await loadEntry(caps, ROOT, path.join(ROOT, "fixtures")), "voice-phonon");
+  const project = await videoOf(await loadEntry(caps, ROOT, path.join(ROOT, "fixtures")), "voice-phonon");
   expect(project.theme.narration.narrator).toBe("phonon/maeve");
   return project;
 }

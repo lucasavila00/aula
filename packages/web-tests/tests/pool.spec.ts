@@ -14,7 +14,7 @@ import { assetUrl, SITE_ASSETS, AULA_VOICE_WEIGHTS, VOICES } from "aula-voice";
 import { hostedFileName } from "../../aula-player/src/pool/voice-files.ts";
 import { PHONON_WASM } from "../../aula-player/src/pool/phonon-wasm.ts";
 import { taskRef } from "aula-project";
-import { compileEngine, type EngineModulesCapability } from "aula-engine";
+import { compileEngine, type EngineModulesCapability } from "aula-engine/capability";
 import type {
   FreeMemoryCapability,
   LogCapability,

@@ -9,12 +9,13 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { narrators } from "aula-voice/node";
-import { Problems, type EngineCapability } from "aula-engine";
+import { Problems } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { expect, test } from "vitest";
 
 import type { ClockCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import { runEngine } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { silentLog, testFs } from "./fixtures/capabilities.ts";
 import { check } from "../src/commands.ts";
@@ -61,7 +62,7 @@ test("a voice file that answers 404 is voice-download at the AulaVideo call", as
     readFileSync(path.join(ROOT, FIXTURE), "utf8")
       .split("\n")
       .findIndex((l) => l.includes("AulaVideo({")) + 1;
-  const checked = check(capabilities, ROOT, ROOT, resolvedVideo(notes), [], false, []);
+  const checked = check(capabilities, ROOT, ROOT, await resolvedVideo(notes), [], false, []);
   await expect(checked).rejects.toBeInstanceOf(Problems);
   await expect(checked).rejects.toMatchObject({
     diagnostics: [{ code: "voice-download", location: { file: FIXTURE, line } }],

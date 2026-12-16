@@ -9,7 +9,7 @@ import { Worker, type WorkerOptions } from "node:worker_threads";
 import { Capabilities } from "@beff/diy";
 import { PoolFailure, poolSize, taskRef } from "aula-project";
 import { describe, expect, test } from "vitest";
-import { type EngineModulesCapability, compileEngine } from "aula-engine";
+import { type EngineModulesCapability, compileEngine } from "aula-engine/capability";
 import { readFile } from "node:fs/promises";
 
 import type { FreeMemoryCapability, LogCapability, ThreadCapability, TimerCapability } from "../src/capabilities.ts";

@@ -4,7 +4,8 @@
 // lines and columns would not be the chapter's.
 import { fileURLToPath } from "node:url";
 
-import { AulaVideo, checkTitle, m, readChapter, renderChapter, say, setRunEngine } from "@beff/aula";
+import { AulaVideo, checkTitle, m, readChapter, renderChapter, say } from "@beff/aula";
+import { setRunEngine } from "@beff/aula/run-engine";
 import {
   estimateNarration,
   narrationScript,
@@ -45,7 +46,7 @@ async function text(diagnostics: readonly Diagnostic[]): Promise<string> {
 }
 const out: string[] = [];
 for (const chapter of errors.chapters) {
-  const alone = resolvedVideo(
+  const alone = await resolvedVideo(
     AulaVideo({
       thumbnail: () => import("./thumbnail.ts"),
       id: "errors",
@@ -84,5 +85,5 @@ out.push(
         .join("\n"),
 );
 // The title's pronounce problems, as `aula check` gives them for the project.
-out.push(await text(checkTitle(resolvedVideo(badTitle), { host: h })));
+out.push(await text(checkTitle(await resolvedVideo(badTitle), { host: h })));
 console.log(JSON.stringify(out));

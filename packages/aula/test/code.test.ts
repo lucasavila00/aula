@@ -4,19 +4,10 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import {
-  AulaChapter,
-  AulaThumbnail,
-  AulaVideo,
-  m,
-  paragraph,
-  readChapter,
-  say,
-  show,
-  runEngine,
-} from "../src/index.ts";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, show } from "../src/index.ts";
+import { runEngine } from "../src/run-engine.ts";
 import { stackFrames } from "aula-engine";
-import { resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo, lazy } from "./test-inputs.ts";
 
 /** The engine of the tests. */
 const engine = runEngine();
@@ -80,7 +71,7 @@ test("the light style, the window and the options of the panel and the text", ()
   expect(code.codeLines.submobjects[0]?.submobjects[0]?.getFillColor()).toMatchInlineSnapshot(`"#A626A4"`);
 });
 
-test("a language with no grammar is an error at the Code call", () => {
+test("a language with no grammar is an error at the Code call", async () => {
   let call: Error | undefined | null;
   const chapter = AulaChapter({
     id: "code",
@@ -95,14 +86,14 @@ test("a language with no grammar is an error at the Code call", () => {
   });
   const theme = { background: "#000000", heading: m.WHITE, accent: m.YELLOW, docked: m.WHITE };
   const sizes = { headingSize: 52, kickerSize: 20, dockedSize: 24, numberSize: 16 };
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "code",
       music: false,
       title: say`Code`,
       theme: { picture: { ...theme, ...sizes } },
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   const host = {

@@ -16,25 +16,30 @@
 // still. The render task paints them (render-task.ts). So the page has one engine.
 
 import { Capabilities } from "@beff/diy";
-import { setRunEngine, thumbnailThemeOf } from "@beff/aula";
+import type { LazyVideo } from "@beff/aula";
 import {
-  type EngineCapability,
-  type EngineClient,
   type Either,
-  importUserModule,
+  type EngineClient,
+  fault,
+  Lazy,
   loadTex,
   type MediaSource,
   type Diagnostic,
   estimateNarration,
   paragraphTexts,
 } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import {
+  entryVideos,
   listedProjects,
   type ListedWorkspace,
   loadBuiltVideos,
+  loadProject,
+  type LocalVideo,
   localVideos,
   type ModulesLike,
   type NowCapability,
+  thumbnailModule,
   thumbnailScene,
   type WorkspaceCapability,
   workspaceHost,
@@ -45,7 +50,6 @@ import {
   type MusicCapability,
   type MusicLike,
   type Pauses,
-  type VideoThumbnail,
   type VoiceCapability,
 } from "aula-site";
 import { effectiveVoice, type VoiceChoice } from "aula-voice";
@@ -173,7 +177,14 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     last = load();
     return last;
   };
+  /** The lazies of the last load (ADR 17): a new load makes new ones, then closes these. The
+   * worker has no stop: the page ends it with its last load. */
+  let scope: ReturnType<typeof Lazy.scope> | null | undefined = null;
   const load = async (): Promise<Either<Diagnostic[], ListedWorkspace>> => {
+    const lazies = Lazy.scope();
+    const before = scope;
+    scope = lazies;
+    await before?.[Symbol.asyncDispose]();
     const files = filesOf(trees++);
     const { media, read } = reader(files);
     // Fetch any prebuilt bundle in parallel with loading the engine WASM. Loading the engine
@@ -190,7 +201,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       env.post({ kind: "stage", stage: "project" }, []);
       return {
         _tag: "Right",
-        right: { site: { root: "series", title: "", description: null, series: [] }, projects: [] },
+        right: { ids: [], project: () => null },
       };
     }
     if (prebuilt._tag === "Left") {
@@ -207,39 +218,63 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     );
     env.post({ kind: "stage", stage: "project" }, []);
     if (loaded._tag === "Left") return loaded;
-    const listed = listedProjects(loaded.right.projects, { includeDrafts });
-    // A project reads its clips when it is built, not when the workspace is listed. The script
-    // comes first, so the first request to the narrator goes at once: `readScript` runs it, reads
-    // the clips that the `embed` items asked for, and runs it again only while a clip is missing.
-    // A chapter reads its pictures (`m.Image`: a move makes them) just before it is drawn
-    // (`readChapter` runs its moves with no clock). A path that was read is not asked for again.
-    const right = listed.map((project) => {
+    const listed = listedProjects(loaded.right.videos, { includeDrafts });
+    const host = workspaceHost(plainFrames(engine), media);
+    // A video loads its chapters when it is built, one time (a keyed lazy of the scope of this load,
+    // ADR 17), and it reads its clips then. The script comes first, so the first request to the
+    // narrator goes at once: `readScript` runs it, reads the clips that the `embed` items asked for,
+    // and runs it again only while a clip is missing. A chapter reads its pictures (`m.Image`: a
+    // move makes them) just before it is drawn (`readChapter` runs its moves with no clock). A path
+    // that was read is not asked for again.
+    const opened = lazies.keyed((id: string) =>
+      withReads(listed.find((one) => one.id === id) ?? fault(`no listed video ${id}`)),
+    );
+    const project = (id: string): Promise<Either<Diagnostic[], LocalVideo>> | null | undefined =>
+      listed.some((one) => one.id === id) ? opened(id) : null;
+    const withReads = async (video: LazyVideo): Promise<Either<Diagnostic[], LocalVideo>> => {
+      const loadedProject = await loadProject(engine, video, host);
+      if (loadedProject._tag === "Left") return loadedProject;
+      const one = loadedProject.right;
       const walked = new Set<number>();
       return {
-        ...project,
-        readScript: async (pauses?: Pauses | null | undefined) => {
-          await words();
-          return read(() => project.script(pauses));
-        },
-        readChapter: async (index: number): Promise<void> => {
-          if (walked.has(index)) return;
-          await words();
-          await read(() => project.walk?.(index));
-          walked.add(index);
+        _tag: "Right",
+        right: {
+          ...one,
+          readScript: async (pauses?: Pauses | null | undefined) => {
+            await words();
+            return read(() => one.script(pauses));
+          },
+          readChapter: async (index: number): Promise<void> => {
+            if (walked.has(index)) return;
+            await words();
+            await read(() => one.walk?.(index));
+            walked.add(index);
+          },
         },
       };
-    });
-    const { root, title, description, series } = loaded.right;
-    return { _tag: "Right", right: { site: { root, title, description, series }, projects: right } };
+    };
+    return { _tag: "Right", right: { ids: listed.map((one) => one.id), project } };
+  };
+  /** The loaded video `name` of the last load (or a load, before the first), or null when it does
+   * not load. */
+  const loadedProject = async (
+    name: string,
+    what: string,
+  ): Promise<{ engine: EngineClient; project: LocalVideo } | null | undefined> => {
+    const loaded = await (last ?? projects());
+    const engine = await words();
+    if (loaded._tag === "Left") return null;
+    const found = loaded.right.project(name);
+    if (found == null) throw new Error(`the ${what} of the video ${name}, which the workspace does not have`);
+    const project = await found;
+    return project._tag === "Left" ? null : { engine, project: project.right };
   };
   /** The stills of chapter `chapter` of the video `name` (#1265), from the videos of the last load
    * (or a load, before the first). */
   const stills = async (name: string, chapter: number): Promise<ChapterStills | null | undefined> => {
-    const loaded = await (last ?? projects());
-    const engine = await words();
-    if (loaded._tag === "Left") return null;
-    const project = loaded.right.projects.find((one) => one.id === name);
-    if (project == null) throw new Error(`the stills of the video ${name}, which the workspace does not have`);
+    const found = await loadedProject(name, "stills");
+    if (found == null) return null;
+    const { engine, project } = found;
     const texts = project.texts();
     if (texts._tag === "Left") return null;
     const text = texts.right[chapter];
@@ -263,38 +298,41 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       alts: text.paragraphs.map((paragraph) => paragraph.moves.map((move) => move.note).join(" ")),
     };
   };
-  /** The thumbnail of the video `name` (ADR 16): the module of the entry file that the site
-   * bundle names, drawn with the theme that it gives: the scene of one frame, or the message of
-   * its first error. It waits for the engine and MathJax only: not for a load or the main bundle.
-   * It reads the files that it asks for (the font files of the theme, the pictures
-   * of `m.Image`). */
-  const thumbnail = async (name: string, given: VideoThumbnail): Promise<Thumbnailed> => {
+  /** The thumbnail of the video `name` (ADR 16): the video of the entry file of the bundle, its
+   * thunk called, drawn with the theme and the language of the video: the scene of one frame, or
+   * the message of its first error. It waits for the engine and MathJax only: it loads no chapter.
+   * It reads the files that it asks for (the font files of the theme, the pictures of `m.Image`). */
+  const thumbnail = async (name: string): Promise<Thumbnailed> => {
     const engine = await words();
-    // The module of the thumbnail runs aula's code when it loads: that code needs the engine.
-    setRunEngine(engine);
-    const module = await importUserModule(() => env.modules.load(given.file));
-    if (module._tag === "Left") {
-      const problem = module.left instanceof Error ? module.left.message : String(module.left);
-      return { scene: null, problem: `video ${name}, thumbnail: ${problem}` };
-    }
-    const { media, read } = reader(filesOf(trees++));
-    const video = { id: name, theme: thumbnailThemeOf(given.theme), language: given.language };
-    const drawn = await read(() =>
-      thumbnailScene(video, module.right.exports, workspaceHost(plainFrames(engine), media)),
+    const files = filesOf(trees++);
+    const prebuilt = await files.bundle();
+    const failed = (problems: readonly Diagnostic[]): Thumbnailed => ({
+      scene: null,
+      problem: problems[0]?.message ?? `the thumbnail of the video ${name} has an error`,
+    });
+    if (prebuilt == null) return failed([]);
+    if (prebuilt._tag === "Left") return failed(prebuilt.left);
+    const { media, read } = reader(files);
+    const host = workspaceHost(plainFrames(engine), media);
+    const entry = await entryVideos(engine, prebuilt.right, host, env.modules, (recommended, language) =>
+      effectiveVoice(recommended, voices, language),
     );
-    if (drawn._tag === "Left") return { scene: null, problem: drawn.left[0]?.message ?? "the thumbnail has an error" };
-    return { scene: drawn.right, problem: null };
+    if (entry._tag === "Left") return failed(entry.left);
+    const video = entry.right.videos.find((one) => one.id === name);
+    if (video == null) return failed([]);
+    const module = await thumbnailModule(engine, video, host);
+    if (module._tag === "Left") return failed(module.left);
+    const drawn = await read(() => thumbnailScene(video, module.right, host));
+    return drawn._tag === "Left" ? failed(drawn.left) : { scene: drawn.right, problem: null };
   };
   /** The slides of timeline chapter `chapter` of the video `name` (#1262), from the videos of
    * the last load: like the stills, and for each paragraph its window, whether it has an
    * `embed`, and its text scene (the engine shapes its words, centred for the band). The title card
    * (chapter 0) has only its card frame, at 60 % of its frames, as its still. */
   const slides = async (name: string, chapter: number): Promise<DrawnSlides | null | undefined> => {
-    const loaded = await (last ?? projects());
-    const engine = await words();
-    if (loaded._tag === "Left") return null;
-    const project = loaded.right.projects.find((one) => one.id === name);
-    if (project == null) throw new Error(`the slides of the video ${name}, which the workspace does not have`);
+    const found = await loadedProject(name, "slides");
+    if (found == null) return null;
+    const { engine, project } = found;
     const script = await (project.readScript?.() ?? project.script());
     if (script._tag === "Left") return null;
     await project.readChapter?.(chapter);
@@ -395,12 +433,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
 
   return (message) => {
     switch (message.kind) {
-      case "list":
-        // The list reads the first paragraph of each video (`siteListing`): its words.
-        void words().then(async (engine) => {
-          const videos = await built.build.list();
-          const listed = videos._tag === "Left" ? { _tag: "Left" as const, left: shown(engine, videos.left) } : videos;
-          env.post({ kind: "listed", id: message.id, videos: listed }, []);
+      case "show":
+        void env.getEngine().then((engine) => {
+          env.post({ kind: "shown", id: message.id, diagnostics: shown(engine, message.diagnostics) }, []);
         });
         return;
       case "watch":
@@ -439,7 +474,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         });
         return;
       case "thumbnail":
-        void thumbnail(message.name, message.thumbnail).then((found) => {
+        void thumbnail(message.name).then((found) => {
           env.post({ kind: "thumbnailed", id: message.id, ...found }, found.scene == null ? [] : [found.scene.buffer]);
         });
         return;

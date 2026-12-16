@@ -3,7 +3,8 @@
 import { expect, test } from "vitest";
 
 import { AulaError, diagnosticOf, runUserCode, stackFrames } from "aula-engine";
-import { AulaThumbnail, AulaVideo, m, renderThumbnail, say, runEngine } from "../src/index.ts";
+import { AulaThumbnail, AulaVideo, m, renderThumbnail, say } from "../src/index.ts";
+import { runEngine } from "../src/run-engine.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
 /** The engine of the tests. */
@@ -11,7 +12,7 @@ const engine = runEngine();
 
 const host = { frames: (made: Error) => stackFrames(engine, made), name: (file: string) => file, exists: () => true };
 
-const video = resolvedVideo(
+const video = await resolvedVideo(
   AulaVideo({
     id: "v",
     title: say`V`,

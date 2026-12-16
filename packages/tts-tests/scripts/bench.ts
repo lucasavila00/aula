@@ -9,7 +9,8 @@
 // The graph takes `given_durations`, and both runtimes get the cue's `student_durations`.
 import { readFile } from "node:fs/promises";
 
-import { compileEngine, engineClient } from "aula-engine";
+import { engineClient } from "aula-engine";
+import { compileEngine } from "aula-engine/capability";
 import * as ort from "onnxruntime-web";
 
 import { load, options, type Call } from "../src/narrator.ts";

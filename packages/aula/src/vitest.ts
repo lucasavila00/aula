@@ -5,7 +5,8 @@
 // (`lazyTex`). The `aula` command does not use this entry: it makes its own engine.
 import { readFile } from "node:fs/promises";
 
-import { compileEngine, engineClient } from "aula-engine";
+import { engineClient } from "aula-engine";
+import { compileEngine } from "aula-engine/capability";
 import { lazyTex } from "aula-engine/node";
 
 import { setRunEngine } from "./run-engine.ts";

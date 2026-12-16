@@ -6,13 +6,14 @@ import os from "node:os";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { Lazy, type EngineCapability } from "aula-engine";
+import { Lazy } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { diskPath, host } from "aula-project/node";
 import { expect, test } from "vitest";
 
 import { nodeBundler, nodeTree, stoppable } from "../src/bundler.ts";
 import type { FsCapability } from "aula-voice/node";
-import { runEngine } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 import { testFs } from "./fixtures/capabilities.ts";
 
 /** The engine of the tests. */

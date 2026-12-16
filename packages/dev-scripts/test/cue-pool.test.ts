@@ -19,13 +19,8 @@ import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import {
-  narrationScript,
-  type ScriptCue,
-  type EngineCapability,
-  type EngineModulesCapability,
-  compileEngine,
-} from "aula-engine";
+import { narrationScript, type ScriptCue } from "aula-engine";
+import { type EngineCapability, type EngineModulesCapability, compileEngine } from "aula-engine/capability";
 import { expect, test } from "vitest";
 
 import { narrateScript, type NarratedChapter } from "aula-voice";
@@ -33,7 +28,7 @@ import { aulaVoice, type FsCapability, timeEachCue } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";
 import type { Pool, PoolCapability } from "aula-project";
-import { runEngine } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 import { readFile } from "node:fs/promises";
 import { pooledNarrators } from "../../aula-cli/src/aula-voice.ts";
 import type {

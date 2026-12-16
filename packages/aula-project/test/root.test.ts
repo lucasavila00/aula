@@ -12,19 +12,11 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import {
-  AulaSeries,
-  AulaThumbnail,
-  AulaVideo,
-  m,
-  recommendedVoice,
-  resolveVideos,
-  say,
-  voices,
-  runEngine,
-} from "@beff/aula";
+import { AulaSeries, AulaThumbnail, AulaVideo, m, recommendedVoice, resolveVideos, say, voices } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 
-import { Problems, type EngineCapability } from "aula-engine";
+import { Problems } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { declaredRoot, inputsOf, loadEntry, type LoadModule } from "../src/node.ts";
 import type { FsCapability } from "aula-voice/node";
 import { attempt } from "../src/pool.ts";

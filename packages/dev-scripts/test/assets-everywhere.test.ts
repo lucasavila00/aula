@@ -15,9 +15,17 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { m, recommendedVoice, renderChapter, resolveVideos, runEngine } from "@beff/aula";
-import { Lazy, sceneInfo, estimateNarration, narrationScript, type EngineCapability } from "aula-engine";
-import { bundleWorkspace, declaredEntryTree, loadBuiltVideos, ROOT_ENTRY, workspaceHost } from "aula-project";
+import { resolveChapters, m, recommendedVoice, renderChapter, resolveVideos } from "@beff/aula";
+import { Lazy, sceneInfo, estimateNarration, narrationScript } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
+import {
+  bundleWorkspace,
+  declaredEntryTree,
+  loadBuiltVideos,
+  loadProject,
+  ROOT_ENTRY,
+  workspaceHost,
+} from "aula-project";
 import { plainFrames } from "../../aula-video/src/frames.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { nodeBundler, nodeTree, stoppable } from "../../aula-cli/src/bundler.ts";
@@ -25,9 +33,12 @@ import type { FsCapability } from "aula-voice/node";
 import { render } from "../../aula-cli/src/generated/aula-render.js";
 import { host, loadEntry } from "../../aula-cli/src/video.ts";
 import { inputsOf, writtenBundle } from "aula-project/node";
+import { runEngine } from "@beff/aula/run-engine";
 
 /** The engine of the tests. */
 const engine = runEngine();
+/** The engine as a capability. */
+const engineCapabilities = Capabilities.create<EngineCapability>({ getEngine: () => Promise.resolve(engine) });
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
 const FIXTURES = "fixtures/kit-logo";
@@ -46,10 +57,11 @@ test(
   async () => {
     // The host of Node.
     const series = await loadEntry(capabilities, ROOT, path.join(ROOT, FIXTURES));
-    const project = resolveVideos(series.entry, inputsOf(series, recommendedVoice, undefined)).videos.find(
+    const listed = resolveVideos(series.entry, inputsOf(series, recommendedVoice, undefined)).videos.find(
       (video) => video.id === VIDEO,
     );
-    if (project == null) throw new Error(`${FIXTURES}/index.ts has no video ${VIDEO}`);
+    if (listed == null) throw new Error(`${FIXTURES}/index.ts has no video ${VIDEO}`);
+    const project = await resolveChapters(listed);
     const disk = host(capabilities, engine, ROOT);
     const narrations = narrationScript(engine, project, texts(project, disk)).map((cues) =>
       estimateNarration(engine, cues, project.language),
@@ -107,10 +119,11 @@ test(
       const found = new Uint8Array(readFileSync(at));
       return { size: found.length, read: () => found };
     };
+    const web = workspaceHost(plainFrames(engine), media);
     const loaded = await loadBuiltVideos(
-      Capabilities.create<EngineCapability>({ getEngine: () => Promise.resolve(engine) }),
+      engineCapabilities,
       bundled.right.bundle,
-      workspaceHost(plainFrames(engine), media),
+      web,
       await writtenBundle(
         Capabilities.create<EngineCapability | FsCapability>({
           getEngine: () => Promise.resolve(runEngine()),
@@ -124,8 +137,11 @@ test(
       recommendedVoice,
     );
     if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
-    const opened = loaded.right.projects.find((video) => video.id === VIDEO);
-    if (opened == null) throw new Error("the bundle has no project");
+    const video = loaded.right.videos.find((one) => one.id === VIDEO);
+    if (video == null) throw new Error("the bundle has no project");
+    const loadedProject = await loadProject(engine, video, web);
+    if (loadedProject._tag === "Left") throw new Error(loadedProject.left.map((d) => d.message).join("\n"));
+    const opened = loadedProject.right;
     narrations.forEach((narration, index) => {
       const drawn = opened.render(index, narration);
       if (drawn._tag === "Left") throw new Error(drawn.left.map((d) => d.message).join("\n"));

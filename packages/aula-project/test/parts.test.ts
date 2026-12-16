@@ -1,0 +1,106 @@
+// The one check of the lazy parts (ADR 16): no chapter module loads with the entry file or with
+// the file of a thumbnail module. It reads the metafile of the bundle, and draws nothing.
+import { existsSync, readFileSync, statSync } from "node:fs";
+import * as fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+import { Capabilities } from "@beff/diy";
+import { expect, test } from "vitest";
+
+import { recommendedVoice } from "@beff/aula";
+import type { Diagnostic } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
+import { bundleFrames, original, registerSourceMap } from "aula-video";
+import type { FsCapability } from "aula-voice/node";
+
+import { SOURCE_PREFIX } from "../src/bundle.ts";
+import { writtenBundle } from "../src/node.ts";
+import { partFindings } from "../src/parts.ts";
+import { loadBuiltVideos, loadProject, workspaceHost } from "../src/workspace.ts";
+import { bundled, chapter, thumbnail, video } from "./root-tree.ts";
+import { runEngine } from "@beff/aula/run-engine";
+
+/** The engine of the tests. */
+const engine = runEngine();
+/** The engine as a capability. */
+const engineCapabilities = Capabilities.create<EngineCapability>({ getEngine: () => Promise.resolve(engine) });
+
+const DISK = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+
+/** The findings of the lazy parts of the video `demo` of a root with `files`, as `aula site` finds
+ * them: the files of its bundle are written and imported, in a temporary folder. */
+async function findingsOf(files: Record<string, string>): Promise<Diagnostic[]> {
+  await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-parts-"));
+  const bundle = await bundled(files);
+  const aula = import.meta.resolve("@beff/aula");
+  const modules = await writtenBundle(
+    DISK,
+    folder.path,
+    bundle.files,
+    { "@beff/aula": aula, "@beff/aula-method": aula },
+    (url) => import(/* @vite-ignore */ url),
+    // The frames of the files map to the files of the tree, as in `aula site`.
+    (at, map) => {
+      registerSourceMap(pathToFileURL(at).href, map, SOURCE_PREFIX);
+      registerSourceMap(at, map, SOURCE_PREFIX);
+    },
+  );
+  const host = workspaceHost(bundleFrames(engine, original));
+  const loaded = await loadBuiltVideos(engineCapabilities, bundle, host, modules, recommendedVoice);
+  if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
+  const projects = await Promise.all(loaded.right.videos.map((one) => loadProject(engine, one, host)));
+  const right = projects.flatMap((project) => (project._tag === "Right" ? [project.right] : []));
+  if (right.length !== projects.length) throw new Error("a video did not load its chapters");
+  return partFindings(bundle, right).get("demo") ?? [];
+}
+
+test("chapters that are import() of their modules give no finding", { timeout: 60_000 }, async () => {
+  expect(
+    await findingsOf({
+      "index.ts": video('[() => import("./one.ts")]', ""),
+      "one.ts": chapter(""),
+      "thumbnail.ts": thumbnail(""),
+    }),
+  ).toEqual([]);
+});
+
+test(
+  "a chapter that an import statement brings in is chapter-static-import at its AulaChapter call, naming the module that imports it",
+  { timeout: 60_000 },
+  async () => {
+    const [found, ...rest] = await findingsOf({
+      "index.ts": video("[() => Promise.resolve({ default: one })]", 'import one from "./one.ts";'),
+      "one.ts": chapter(""),
+      "thumbnail.ts": thumbnail(""),
+    });
+    expect(rest).toEqual([]);
+    expect(found).toMatchObject({
+      code: "chapter-static-import",
+      location: { file: "one.ts", line: 3 },
+      hint: 'write chapters: [() => import("./one.ts")], and import the chapter nowhere else',
+    });
+    expect(found?.message).toContain("index.ts");
+  },
+);
+
+test("a thumbnail module that imports a chapter module is chapter-static-import", { timeout: 60_000 }, async () => {
+  const found = await findingsOf({
+    "index.ts": video('[() => import("./one.ts")]', ""),
+    "one.ts": chapter("export const RADIUS = 2;"),
+    "thumbnail.ts": thumbnail('import { RADIUS } from "./one.ts";\nexport const size = RADIUS;'),
+  });
+  expect(found).toMatchObject([{ code: "chapter-static-import", location: { file: "one.ts" } }]);
+  expect(found[0]?.message).toContain("thumbnail.ts");
+});
+
+test("a thumbnail module that imports the video module gives no finding", { timeout: 60_000 }, async () => {
+  expect(
+    await findingsOf({
+      "index.ts": video('[() => import("./one.ts")]', ""),
+      "one.ts": chapter(""),
+      "thumbnail.ts": thumbnail('import demo from "./index.ts";\nexport const id = demo.id;'),
+    }),
+  ).toEqual([]);
+});

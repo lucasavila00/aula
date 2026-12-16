@@ -12,7 +12,8 @@ function inNode(body: string): unknown {
   const script = `
     import { createRequire } from "node:module";
     import { readFile } from "node:fs/promises";
-    import { compileEngine, engineClient, texGlyphs } from ${JSON.stringify(`${SRC}/index.ts`)};
+    import { engineClient, texGlyphs } from ${JSON.stringify(`${SRC}/index.ts`)};
+    import { compileEngine } from ${JSON.stringify(`${SRC}/capability.ts`)};
     import { lazyTex } from ${JSON.stringify(`${SRC}/node.ts`)};
     const mathjax = () =>
       Object.keys(createRequire(${JSON.stringify(`${SRC}/`)}).cache).some((file) => file.endsWith("tex-mathjax.ts"));

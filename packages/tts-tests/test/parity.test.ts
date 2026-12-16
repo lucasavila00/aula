@@ -11,7 +11,7 @@ import { expect, test } from "vitest";
 import { difference, integers, randomWeights, sha256 } from "../src/fixtures.ts";
 import { load, options } from "../src/narrator.ts";
 import { durations, encoderAndLogits, musl, weightsFrom } from "../src/reference.ts";
-import { runEngine } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 
 /** The engine of the tests. */
 const engine = runEngine();

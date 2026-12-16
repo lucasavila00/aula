@@ -4,14 +4,15 @@
 // with the same output, while cues are in work.
 import { fileURLToPath } from "node:url";
 
-import { initG2p, type EngineCapability } from "aula-engine";
+import { initG2p } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { oneNarrator, type Timing } from "aula-voice";
 import { Capabilities } from "@beff/diy";
 import { beforeAll, expect, test } from "vitest";
 
 import type { ClockCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import { runEngine } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check, timeline } from "../src/commands.ts";
 import errors from "./fixtures/errors/index.ts";
@@ -80,7 +81,7 @@ test("check: the first cue reaches the narrator before the order pass ends", asy
       capabilities(events, out, (words) => Promise.resolve(timing(words))),
       ROOT,
       ROOT,
-      resolvedVideo(notes),
+      await resolvedVideo(notes),
       [],
       false,
       [],
@@ -109,7 +110,15 @@ for (const [command, run] of [
       const events: string[] = [];
       const out: string[] = [];
       expect(
-        await run(capabilities(events, out, answer), ROOT, ROOT, resolvedVideo(errors), ["updater-throws"], false, []),
+        await run(
+          capabilities(events, out, answer),
+          ROOT,
+          ROOT,
+          await resolvedVideo(errors),
+          ["updater-throws"],
+          false,
+          [],
+        ),
       ).toBe(false);
       // The narrator got cues before the order pass found the error.
       expect(events).toContain("cue");

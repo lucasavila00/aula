@@ -34,8 +34,8 @@ import type {
   LogCapability,
 } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import { type EngineCapability } from "aula-engine";
-import { runEngine } from "@beff/aula";
+import type { EngineCapability } from "aula-engine/capability";
+import { runEngine } from "@beff/aula/run-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { checkRoot } from "../src/commands.ts";

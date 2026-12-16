@@ -27,8 +27,8 @@ import {
   show,
   withProjectFonts,
   AulaThumbnail,
-  runEngine,
 } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 import {
   fileAsset,
   type Host,
@@ -37,8 +37,8 @@ import {
   type Diagnostic,
   estimateNarration,
   narrationScript,
-  type EngineCapability,
 } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { texts } from "aula-video";
 import { loadEntry } from "aula-project/node";
 import { videoOf } from "./root-video.ts";
@@ -55,15 +55,15 @@ import clip from "./fixtures/assets/files/clip.mp4";
 import shot from "./fixtures/assets/files/shot.png";
 import subfolderWritten from "./fixtures/assets/subfolder/index.ts";
 import titleLogoWritten from "./fixtures/assets/title-logo/index.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { lazy, resolvedVideo } from "./test-inputs.ts";
 
 /** The engine of the tests. */
 const engine = runEngine();
 
 /** The fixture videos, each resolved as its root gives it (#1461). */
-const across = resolvedVideo(acrossWritten);
-const subfolder = resolvedVideo(subfolderWritten);
-const titleLogo = resolvedVideo(titleLogoWritten);
+const across = await resolvedVideo(acrossWritten);
+const subfolder = await resolvedVideo(subfolderWritten);
+const titleLogo = await resolvedVideo(titleLogoWritten);
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURES = "packages/aula-cli/test/fixtures/assets";
@@ -89,7 +89,7 @@ const CLI = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
  * `aula check --video <id>` loads it. */
 async function fixtureVideo(folder: string, id: string): Promise<ResolvedVideo> {
   const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder), [], undefined);
-  return videoOf(root, id);
+  return await videoOf(root, id);
 }
 
 /** The SHA-256 of each picture in the scene of chapter `index` of `project`, drawn on an estimated
@@ -157,7 +157,7 @@ describe("an import starts at the file that has it", () => {
 });
 
 /** A project whose one chapter has the timeline `timeline`. Its project file is this file. */
-const projectOf = (timeline: () => TimelineItem[]): ResolvedVideo =>
+const projectOf = (timeline: () => TimelineItem[]): Promise<ResolvedVideo> =>
   resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -166,13 +166,15 @@ const projectOf = (timeline: () => TimelineItem[]): ResolvedVideo =>
       title: say`Errors`,
       theme,
       chapters: [
-        AulaChapter({ id: "errors", heading: say`Errors`, metaphor: "a list of faults.", camera: "off", timeline }),
+        lazy(
+          AulaChapter({ id: "errors", heading: say`Errors`, metaphor: "a list of faults.", camera: "off", timeline }),
+        ),
       ],
     }),
   );
 
 /** A project whose one move runs `move`. */
-const moveProject = (move: () => void): ResolvedVideo =>
+const moveProject = (move: () => void): Promise<ResolvedVideo> =>
   projectOf(() => [
     paragraph({}, {}),
     say`A file loads.`,
@@ -222,34 +224,34 @@ describe("the errors of a file have the place of the line that uses it", () => {
     { code: "asset-file", line: here(), move: () => m.Image(broken), message: "has an unknown format" },
     { code: "asset-missing", line: here(), move: () => m.Image(none), message: `no file "${FILES}/none.png"` },
   ];
-  test.each(cases)("$code at line $line", ({ code, line, move, message }) => {
-    const found = onlyError(moveProject(move));
+  test.each(cases)("$code at line $line", async ({ code, line, move, message }) => {
+    const found = onlyError(await moveProject(move));
     expect(found).toMatchObject({ code, location: { file: THIS, line } });
     expect(found.message).toContain(message);
   });
 
-  test("a string has the fix: the import of the path", () => {
-    const found = onlyError(moveProject(() => m.Image(notAFile("pictures/photo.png"))));
+  test("a string has the fix: the import of the path", async () => {
+    const found = onlyError(await moveProject(() => m.Image(notAFile("pictures/photo.png"))));
     expect(found.hint).toContain('import file from "./pictures/photo.png"');
   });
 
-  test("a string in an embed is an error at the line of the embed, with the fix", () => {
-    const found = onlyError(projectOf(stringAsClip));
+  test("a string in an embed is an error at the line of the embed, with the fix", async () => {
+    const found = onlyError(await projectOf(stringAsClip));
     expect(found).toMatchObject({ location: { file: THIS, line: STRING_LINE } });
     expect(found.message).toContain('embed: give an imported file, not the string "clips/demo.mp4"');
     expect(found.hint).toContain('import file from "./clips/demo.mp4"');
   });
 
-  test("a picture as a clip is an error of the embed", () => {
-    expect(onlyError(projectOf(pictureAsClip))).toMatchObject({
+  test("a picture as a clip is an error of the embed", async () => {
+    expect(onlyError(await projectOf(pictureAsClip))).toMatchObject({
       code: "asset-kind",
       location: { file: THIS, line: CLIP_LINE },
     });
   });
 
-  test("a missing font file is an error at the line of the video", () => {
+  test("a missing font file is an error at the line of the video", async () => {
     const line = here() + 2;
-    const project = resolvedVideo(
+    const project = await resolvedVideo(
       AulaVideo({
         thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
         id: "fonts",

@@ -3,7 +3,8 @@ import { readFile } from "node:fs/promises";
 import { expect, test, vi } from "vitest";
 
 import { Lazy } from "../src/lazy.ts";
-import { compileEngine, engineClient, initG2p, initTagger, useTaggerFiles } from "../src/load.ts";
+import { engineClient, initG2p, initTagger, useTaggerFiles } from "../src/load.ts";
+import { compileEngine } from "../src/capability.ts";
 
 /** A source of the engine's files that counts the reads of each file. */
 function countingFiles(): { reads: Map<string, number>; file: (url: URL) => Promise<Uint8Array<ArrayBuffer>> } {
@@ -102,7 +103,7 @@ test("a pt-BR or es run reads no file of the English G2P data", { timeout: 60_00
       weights: await readFile(new URL(`tagger_${code[of]}.bin`, data)),
       labels: await readFile(new URL(`labels_${code[of]}.txt`, data)),
     }));
-    const client = await fresh.engineClient(await fresh.compileEngine((url) => readFile(url)));
+    const client = await fresh.engineClient(await compileEngine((url) => readFile(url)));
     await fresh.initText(client, language);
     await fresh.initTagger(client, language);
     expect(reads.length).toBeGreaterThan(0);

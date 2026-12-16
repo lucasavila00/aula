@@ -2,7 +2,7 @@
 // (test-engine.ts) to the authoring API (`setRunEngine`). A test reads it with `runEngine()`.
 import { readFile } from "node:fs/promises";
 
-import { setRunEngine } from "@beff/aula";
+import { setRunEngine } from "@beff/aula/run-engine";
 import { useTaggerFiles } from "aula-engine";
 import { lazyTex } from "aula-engine/node";
 

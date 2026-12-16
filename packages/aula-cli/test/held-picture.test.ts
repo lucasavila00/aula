@@ -3,14 +3,14 @@
 // not an estimate from the written words.
 import { fileURLToPath } from "node:url";
 
-import { type EngineCapability } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { Capabilities } from "@beff/diy";
 import { oneNarrator } from "aula-voice";
 import { beforeAll, expect, test } from "vitest";
 
 import type { ClockCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import { runEngine } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, fakeNarrator, testFs } from "./fixtures/capabilities.ts";
 import { check } from "../src/commands.ts";
@@ -53,7 +53,7 @@ test("the clock of a paragraph gives the start of each say from the narrator's w
       predict: (cue, text) => narrator.predict(cue, text),
     }),
   });
-  await check(capabilities, ROOT, ROOT, resolvedVideo(project), [], true, []);
+  await check(capabilities, ROOT, ROOT, await resolvedVideo(project), [], true, []);
   const parsed: unknown = JSON.parse(out.join(""));
   const findings: unknown = typeof parsed === "object" && parsed != null ? Reflect.get(parsed, "findings") : [];
   const messages = (Array.isArray(findings) ? findings : []).map((f: unknown) =>

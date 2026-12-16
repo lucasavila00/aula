@@ -12,7 +12,8 @@
 // (and `student_durations`, if the graph takes `given_durations`: then each cue also runs with them).
 import { readFile } from "node:fs/promises";
 
-import { compileEngine, engineClient } from "aula-engine";
+import { engineClient } from "aula-engine";
+import { compileEngine } from "aula-engine/capability";
 import * as ort from "onnxruntime-web";
 
 import { difference, sha256 } from "../src/fixtures.ts";

@@ -1,4 +1,4 @@
-// The out-of-date notice of the aula command (#1651). The latest version of `@beff/aula-cli` is
+// The out-of-date notice of the aula command. The latest version of `@beff/aula-cli` is
 // kept in a cache file of the install (`node_modules/.cache/aula/update.json`). A run gives one
 // line while the running CLI is older than the kept version (`outOfDate`). When the file is
 // missing or a day old, the run also asks the npm registry (`refreshLatest`) and writes the
@@ -9,6 +9,7 @@ import { inStep } from "aula-engine";
 import { type FsCapability, writeAtomic } from "aula-voice/node";
 
 import { Parsers, type UpdateCheck } from "./parsers.ts";
+import { INSTALL_COMMAND } from "./install.ts";
 import { newer } from "./version-order.ts";
 
 /** The npm registry's answer for the latest version of the CLI. */
@@ -38,7 +39,7 @@ export async function outOfDate(
 ): Promise<string | undefined | null> {
   const latest = (await kept(capabilities, file))?.latest;
   if (latest == null || !newer(latest, installed)) return undefined;
-  return `aula ${installed} is out of date: ${latest} is the latest. Update the three aula packages and read their changelogs.`;
+  return `aula ${installed} is out of date: ${latest} is the latest. Run ${INSTALL_COMMAND} and read the changelogs.`;
 }
 
 /** The latest version of the CLI on npm, or nothing: the registry is another server, so a request

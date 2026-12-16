@@ -13,8 +13,9 @@ import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { setRunEngine } from "@beff/aula";
-import { compileEngine, engineClient, initG2p } from "aula-engine";
+import { setRunEngine } from "@beff/aula/run-engine";
+import { engineClient, initG2p } from "aula-engine";
+import { compileEngine } from "aula-engine/capability";
 import { lazyTex } from "aula-engine/node";
 import { render } from "../aula-cli/src/generated/aula-render.js";
 import { type Built, CASES, type StressCase, baseline, caseNamed, draw } from "./stress-cases.ts";

@@ -7,14 +7,8 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
-import {
-  compileEngine,
-  type EngineCapability,
-  engineClient,
-  type EngineModules,
-  type EngineModulesCapability,
-  type LazyScope,
-} from "aula-engine";
+import { engineClient, type EngineModules, type LazyScope } from "aula-engine";
+import { compileEngine, type EngineCapability, type EngineModulesCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/node";
 
 import type { LogCapability, LogLike } from "./capabilities.ts";

@@ -6,25 +6,10 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import {
-  AulaChapter,
-  AulaThumbnail,
-  AulaVideo,
-  m,
-  paragraph,
-  readChapter,
-  renderChapter,
-  say,
-  show,
-  runEngine,
-} from "@beff/aula";
-import {
-  estimateNarration,
-  type Narration,
-  narrationScript,
-  paragraphFrames,
-  type EngineCapability,
-} from "aula-engine";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
+import { estimateNarration, type Narration, narrationScript, paragraphFrames } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import type { ThemePart } from "@beff/aula";
 
 import { render } from "../src/generated/aula-render.js";
@@ -42,7 +27,7 @@ import {
   picturePages,
   stillsOf,
 } from "aula-video";
-import { resolvedVideo } from "./test-inputs.ts";
+import { lazy, resolvedVideo } from "./test-inputs.ts";
 
 /** The engine of the tests. */
 const engine = runEngine();
@@ -63,7 +48,7 @@ const theme: ThemePart = {
 // The still of a move is its end state: the last frame before the next move of the chapter
 // starts (also in the next paragraph), or the end of the chapter. The tiles take 8 seconds, and
 // their still is after them, not 1.5 seconds in.
-test("the still of a move is just before the next move", () => {
+test("the still of a move is just before the next move", async () => {
   const chapter = AulaChapter({
     id: "tiles",
     heading: say`Tiles`,
@@ -83,14 +68,14 @@ test("the still of a move is just before the next move", () => {
       show`the floor dims``25%`,
     ],
   });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "floors",
       music: false,
       title: say`Floors`,
       theme,
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   const { value: text } = readChapter(project, 1, {});
@@ -117,7 +102,7 @@ test("the still of a move is just before the next move", () => {
 // The stills take the frame where each move started from the drawing (`ChapterRun.moves`): the
 // engine puts it on the frame grid, and a lead puts it before the word. Here the second move
 // starts at frame 120. The still of the first move is frame 119, the last frame before it.
-test("the still of a move is the frame before the next move starts in the drawing", () => {
+test("the still of a move is the frame before the next move starts in the drawing", async () => {
   const chapter = AulaChapter({
     id: "grid",
     heading: say`Grid`,
@@ -126,14 +111,14 @@ test("the still of a move is the frame before the next move starts in the drawin
     timeline: () => [paragraph({}, {}), say`First.`, show`a square``25%`, say`Then.`, show`a circle``25%`],
   });
   const { value: text } = readChapter(
-    resolvedVideo(
+    await resolvedVideo(
       AulaVideo({
         thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
         id: "grid",
         music: false,
         title: say`Grid`,
         theme,
-        chapters: [chapter],
+        chapters: [lazy(chapter)],
       }),
     ),
     1,
@@ -193,7 +178,7 @@ const cueAt = (cueText: string, start: number, end: number): Narration["cues"][n
 // The still of a paragraph (#1265) is the last frame of its window: the frame before the next
 // paragraph starts, or the last frame of the chapter for the last paragraph. A paragraph with
 // no move shows its held picture at that frame.
-test("the still of a paragraph is the last frame of its window, also for the last paragraph and a held picture", () => {
+test("the still of a paragraph is the last frame of its window, also for the last paragraph and a held picture", async () => {
   const chapter = AulaChapter({
     id: "paras",
     heading: say`Paras`,
@@ -210,14 +195,14 @@ test("the still of a paragraph is the last frame of its window, also for the las
       show`three``25%`,
     ],
   });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "paras",
       music: false,
       title: say`Paras`,
       theme,
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   const { value: text } = readChapter(project, 1, {});
@@ -250,7 +235,7 @@ test("the still of a paragraph is the last frame of its window, also for the las
 // (119): at 119 the next move is already on screen. When the next move is clamped to the end of
 // the move before it, or starts after its cue, the window's end is the cue and the still is the
 // frame before it.
-test("the still of a paragraph is before the next move, also when that move starts before its cue (a J-cut)", () => {
+test("the still of a paragraph is before the next move, also when that move starts before its cue (a J-cut)", async () => {
   const chapter = AulaChapter({
     id: "jcuts",
     heading: say`Jcuts`,
@@ -268,14 +253,14 @@ test("the still of a paragraph is before the next move, also when that move star
       show`three``25%`,
     ],
   });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "jcuts",
       music: false,
       title: say`Jcuts`,
       theme,
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   const { value: text } = readChapter(project, 1, {});
@@ -351,7 +336,7 @@ test(
 // guides (#1308) each still is the frame itself, as `png` draws it: the guide pixels of the
 // guided still are absent, and no other pixel changes.
 test("a still has the pixels of the frame of the scene at its move", { timeout: 60_000 }, async () => {
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "pixels",
@@ -359,19 +344,21 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
       title: say`Pixels`,
       theme,
       chapters: [
-        AulaChapter({
-          id: "pixels",
-          heading: say`Pixels`,
-          metaphor: "a square",
-          camera: "off",
-          timeline: () => [
-            paragraph({}, {}),
-            say`A square comes in.`,
-            show`a square fades in``25%`((s) => s.play(m.FadeIn(m.Square({ sideLength: 2 })))),
-            say`Then a circle comes in.`,
-            show`a circle fades in``25%`((s) => s.play(m.FadeIn(m.Circle({ radius: 1 }).shift([3, 0])))),
-          ],
-        }),
+        lazy(
+          AulaChapter({
+            id: "pixels",
+            heading: say`Pixels`,
+            metaphor: "a square",
+            camera: "off",
+            timeline: () => [
+              paragraph({}, {}),
+              say`A square comes in.`,
+              show`a square fades in``25%`((s) => s.play(m.FadeIn(m.Square({ sideLength: 2 })))),
+              say`Then a circle comes in.`,
+              show`a circle fades in``25%`((s) => s.play(m.FadeIn(m.Circle({ radius: 1 }).shift([3, 0])))),
+            ],
+          }),
+        ),
       ],
     }),
   );

@@ -10,13 +10,14 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { Problems, type EngineCapability } from "aula-engine";
+import { Problems } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { attempt } from "aula-project";
 import { declaredRoot } from "aula-project/node";
 
 import { parseArgs } from "../src/args.ts";
 import type { FsCapability } from "aula-voice/node";
-import { runEngine } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 import { testFs } from "./fixtures/capabilities.ts";
 import { rootOf } from "../src/run.ts";
 import { loadEntry } from "../src/video.ts";

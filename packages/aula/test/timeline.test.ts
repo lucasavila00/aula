@@ -18,11 +18,11 @@ import {
   type TimelineItem,
   type ThemePart,
   AulaThumbnail,
-  runEngine,
 } from "../src/index.ts";
+import { runEngine } from "../src/run-engine.ts";
 import { stackFrames, estimateNarration, narrationScript, phonemize, timeline as engineTimeline } from "aula-engine";
 import { theme as defaultTheme } from "../src/theme.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo, lazy } from "./test-inputs.ts";
 
 /** The engine of the tests. */
 const engine = runEngine();
@@ -49,16 +49,16 @@ const host = {
 
 /** Reads a one-chapter project with this timeline. The snapshots below have the line numbers of
  * this file. */
-const read = (timeline: () => TimelineItem[]) => {
+const read = async (timeline: () => TimelineItem[]) => {
   const chapter = AulaChapter({ id: "timeline", heading: say`Timeline`, metaphor: "a sheet", camera: "off", timeline });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "timeline",
       music: false,
       title: say`Timeline`,
       theme,
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   const options = { host };
@@ -68,8 +68,8 @@ const read = (timeline: () => TimelineItem[]) => {
 };
 
 /** The first diagnostic of reading this timeline, as `file:line: message`. */
-const failure = (timeline: () => TimelineItem[]): string => {
-  const d = read(timeline).diagnostics[0];
+const failure = async (timeline: () => TimelineItem[]): Promise<string> => {
+  const d = (await read(timeline)).diagnostics[0];
   return `${d?.location?.file ?? ""}:${String(d?.location?.line)}: ${d?.message ?? ""}`;
 };
 
@@ -93,26 +93,28 @@ test("the tags take only a template", () => {
   expect(() => show("a note", () => {})).toThrow("show: write the text as it is");
 });
 
-test("a line break in the text is an error at the item", () => {
-  expect(failure(() => [paragraph({}, {}), say`one\ntwo`])).toMatchInlineSnapshot(
+test("a line break in the text is an error at the item", async () => {
+  expect(await failure(() => [paragraph({}, {}), say`one\ntwo`])).toMatchInlineSnapshot(
     `"timeline.test.ts:89: video timeline, chapter timeline: say: write the text on one line"`,
   );
-  expect(failure(() => [paragraph({}, {}), say`ok`, show`one\rtwo``25%`])).toMatchInlineSnapshot(
+  expect(await failure(() => [paragraph({}, {}), say`ok`, show`one\rtwo``25%`])).toMatchInlineSnapshot(
     `"timeline.test.ts:92: video timeline, chapter timeline: show: write the text on one line"`,
   );
 });
 
-test("reading the text runs no move, and each item has the line of its call", () => {
+test("reading the text runs no move, and each item has the line of its call", async () => {
   let moves = 0;
-  const text = read(() => [
-    paragraph({}, {}),
-    say`A square, "one" and 'two'.`,
-    show`it fades in``25%`(() => {
-      moves += 1;
-    }),
-    say`It holds.`,
-    show`it holds``25%`,
-  ]).value;
+  const text = (
+    await read(() => [
+      paragraph({}, {}),
+      say`A square, "one" and 'two'.`,
+      show`it fades in``25%`(() => {
+        moves += 1;
+      }),
+      say`It holds.`,
+      show`it holds``25%`,
+    ])
+  ).value;
   expect(moves).toBe(0);
   // Vitest transforms the module, so the lines are counted from the paragraph item.
   const first = text?.paragraphs[0]?.place?.line ?? 0;
@@ -130,21 +132,23 @@ test("reading the text runs no move, and each item has the line of its call", ()
   `);
 });
 
-test("a say has one move at most", () => {
+test("a say has one move at most", async () => {
   expect(
-    failure(() => [paragraph({}, {}), say`A square.`, show`it fades in``25%`(() => {}), show`it holds``25%`]),
+    await failure(() => [paragraph({}, {}), say`A square.`, show`it fades in``25%`(() => {}), show`it holds``25%`]),
   ).toContain("show: the say above already has a move");
 });
 
-test("timeline gives each item with its line, its second and the notes of each paragraph", () => {
-  const text = read(() => [
-    paragraph({ mechanism: "a square tiles the plane.", sources: ["notes/a.md", "notes/b.md"] }, {}),
-    say`A square with sides of one unit has an area of one.`,
-    show`a unit square fades in``25%`(() => {}),
-    paragraph({}, {}),
-    say`So.`,
-    show`it holds``25%`,
-  ]).value;
+test("timeline gives each item with its line, its second and the notes of each paragraph", async () => {
+  const text = (
+    await read(() => [
+      paragraph({ mechanism: "a square tiles the plane.", sources: ["notes/a.md", "notes/b.md"] }, {}),
+      say`A square with sides of one unit has an area of one.`,
+      show`a unit square fades in``25%`(() => {}),
+      paragraph({}, {}),
+      say`So.`,
+      show`it holds``25%`,
+    ])
+  ).value;
   if (text == null) throw new Error("the chapter did not read");
   const items = engineTimeline(
     engine,
@@ -170,12 +174,12 @@ test("timeline gives each item with its line, its second and the notes of each p
     ),
   ).toMatchInlineSnapshot(`
     [
-      "timeline.test.ts:133 | 2.0 | paragraph |  |  | mechanism: a square tiles the plane. | sources: notes/a.md, notes/b.md",
-      "timeline.test.ts:134 | 2.0 | say | A square with sides of one unit has an area of one. | ",
-      "timeline.test.ts:135 | 2.0 | show | a unit square fades in | 25%",
-      "timeline.test.ts:136 | 6.6 | paragraph |  | ",
-      "timeline.test.ts:137 | 6.6 | say | So. | ",
-      "timeline.test.ts:138 | 6.6 | open | it holds | 25%",
+      "timeline.test.ts:136 | 2.0 | paragraph |  |  | mechanism: a square tiles the plane. | sources: notes/a.md, notes/b.md",
+      "timeline.test.ts:137 | 2.0 | say | A square with sides of one unit has an area of one. | ",
+      "timeline.test.ts:138 | 2.0 | show | a unit square fades in | 25%",
+      "timeline.test.ts:139 | 6.6 | paragraph |  | ",
+      "timeline.test.ts:140 | 6.6 | say | So. | ",
+      "timeline.test.ts:141 | 6.6 | open | it holds | 25%",
     ]
   `);
   // With no narration, every item is there with no second.
@@ -191,7 +195,8 @@ const loose = (...args: unknown[]): void => {
 };
 
 /** The severity and the message of each diagnostic of reading this timeline. */
-const errors = (timeline: () => TimelineItem[]) => read(timeline).diagnostics.map((d) => [d.severity, d.message]);
+const errors = async (timeline: () => TimelineItem[]) =>
+  (await read(timeline)).diagnostics.map((d) => [d.severity, d.message]);
 
 test("tagText takes only the value of pronounce, and gives the written text", () => {
   const gb = pronounce("GB", { say: "gigabytes" });
@@ -229,13 +234,15 @@ test("pronounce takes one written word and its reading: a say, phonemes or both"
   expect(() => loose(4, { say: "four" })).toThrow("pronounce: the written word must be a string");
 });
 
-test("a say keeps the written text and the spoken text", () => {
-  const text = read(() => [
-    paragraph({}, {}),
-    say`The file is 4 ${pronounce("GB", { phonemes: { aula: "ɡˈɪɡəbˌIts" } })}.`,
-    say`The base class is ${pronounce("Mobject", { phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } })}.`,
-    say`No change.`,
-  ]).value;
+test("a say keeps the written text and the spoken text", async () => {
+  const text = (
+    await read(() => [
+      paragraph({}, {}),
+      say`The file is 4 ${pronounce("GB", { phonemes: { aula: "ɡˈɪɡəbˌIts" } })}.`,
+      say`The base class is ${pronounce("Mobject", { phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } })}.`,
+      say`No change.`,
+    ])
+  ).value;
   expect(text?.paragraphs[0]?.says.map((s) => [s.text, s.spoken])).toEqual([
     ["The file is 4 GB.", "The file is 4 [GB](/ɡˈɪɡəbˌIts/)."],
     ["The base class is Mobject.", "The base class is [Mobject](/ˈɛm ˈɒbʤɪkt/)."],
@@ -257,29 +264,30 @@ test("a say keeps the written text and the spoken text", () => {
   ]);
 });
 
-test("a reading in words becomes phonemes with the front end of the narrator", () => {
-  const text = read(() => [paragraph({}, {}), say`Here ${pronounce("sin", { say: "sine" })} is a function.`]).value;
+test("a reading in words becomes phonemes with the front end of the narrator", async () => {
+  const text = (await read(() => [paragraph({}, {}), say`Here ${pronounce("sin", { say: "sine" })} is a function.`]))
+    .value;
   const spoken = text?.paragraphs[0]?.says[0]?.spoken;
   expect(spoken).toBe(`Here [sin](/${phonemize(engine, "sine", {})}/) is a function.`);
   expect(text?.paragraphs[0]?.says[0]?.text).toBe("Here sin is a function.");
 });
 
-test("aula check: a written part that is not one word, or a phoneme not in the token table, is an error", () => {
-  expect(errors(() => [paragraph({}, {}), say`It is ${pronounce("two words", { say: "two" })}.`])).toEqual([
+test("aula check: a written part that is not one word, or a phoneme not in the token table, is an error", async () => {
+  expect(await errors(() => [paragraph({}, {}), say`It is ${pronounce("two words", { say: "two" })}.`])).toEqual([
     ["error", 'pronounce: the written part must be one word: "two words"'],
   ]);
-  expect(errors(() => [paragraph({}, {}), say`It is 4${pronounce("GB", { say: "gigabytes" })}.`])).toEqual([
+  expect(await errors(() => [paragraph({}, {}), say`It is 4${pronounce("GB", { say: "gigabytes" })}.`])).toEqual([
     ["error", 'pronounce: the written part must be one word: "GB"'],
   ]);
   expect(
-    errors(() => [paragraph({}, {}), say`It is ${pronounce("GB", { phonemes: { aula: "gigabytes/" } })}.`]),
+    await errors(() => [paragraph({}, {}), say`It is ${pronounce("GB", { phonemes: { aula: "gigabytes/" } })}.`]),
   ).toEqual([["error", `pronounce: the reading of "GB" has symbols that are not in Kokoro's token table: "g/"`]]);
 });
 
-test("a lead below 0 or not a number is an error at its paragraph", () => {
+test("a lead below 0 or not a number is an error at its paragraph", async () => {
   for (const lead of [-0.1, Number.NaN, Number.POSITIVE_INFINITY]) {
-    const first = () => failure(() => [paragraph({}, { lead }), say`A square.`, show`it holds``25%`]);
-    expect(first()).toMatch(
+    const first = async () => await failure(() => [paragraph({}, { lead }), say`A square.`, show`it holds``25%`]);
+    expect(await first()).toMatch(
       /^timeline\.test\.ts:\d+: video timeline, chapter timeline: paragraph: lead must be a number of 0 or more$/,
     );
   }
@@ -289,7 +297,7 @@ test("a lead below 0 or not a number is an error at its paragraph", () => {
 const oneMove = (): TimelineItem[] => [paragraph({}, {}), say`A square.`, show`a square``25%`];
 
 /** The code and the hint of each diagnostic of reading a chapter with these extra fields. */
-const cameraCodes = (fields: Record<string, unknown>) => {
+const cameraCodes = async (fields: Record<string, unknown>) => {
   // @ts-expect-error a chapter of plain JavaScript can leave out `camera` or give another value
   const chapter = AulaChapter({
     id: "timeline",
@@ -298,38 +306,38 @@ const cameraCodes = (fields: Record<string, unknown>) => {
     timeline: oneMove,
     ...fields,
   });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "timeline",
       music: false,
       title: say`Timeline`,
       theme,
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   return readChapter(project, 1, { host }).diagnostics.map((d) => [d.code, d.hint ?? ""]);
 };
 
-test("a chapter needs a camera mode, and the error lists the modes", () => {
-  const [none] = cameraCodes({});
+test("a chapter needs a camera mode, and the error lists the modes", async () => {
+  const [none] = await cameraCodes({});
   expect(none?.[0]).toBe("chapter-no-camera");
   for (const mode of ["push-in", "drift", "breathe", "off"]) expect(none?.[1]).toContain(mode);
-  expect(cameraCodes({ camera: "zoom" }).map((c) => c[0])).toEqual(["chapter-bad-camera"]);
-  expect(cameraCodes({ camera: 3 }).map((c) => c[0])).toEqual(["chapter-bad-camera"]);
-  expect(cameraCodes({ camera: "drift" })).toEqual([]);
+  expect((await cameraCodes({ camera: "zoom" })).map((c) => c[0])).toEqual(["chapter-bad-camera"]);
+  expect((await cameraCodes({ camera: 3 })).map((c) => c[0])).toEqual(["chapter-bad-camera"]);
+  expect(await cameraCodes({ camera: "drift" })).toEqual([]);
 });
 
-test("paragraph with no argument, and with only its notes, is paragraph with the former defaults passed explicitly", () => {
-  const omitted = read(() => [paragraph(), say`A square.`]);
-  const empty = read(() => [paragraph({}), say`A square.`]);
-  const explicit = read(() => [paragraph({}, {}), say`A square.`]);
+test("paragraph with no argument, and with only its notes, is paragraph with the former defaults passed explicitly", async () => {
+  const omitted = await read(() => [paragraph(), say`A square.`]);
+  const empty = await read(() => [paragraph({}), say`A square.`]);
+  const explicit = await read(() => [paragraph({}, {}), say`A square.`]);
   for (const result of [omitted, empty, explicit]) expect(result.diagnostics).toEqual([]);
   expect(omitted.value?.paragraphs[0]?.notes).toEqual(explicit.value?.paragraphs[0]?.notes);
   expect(empty.value?.paragraphs[0]?.notes).toEqual(explicit.value?.paragraphs[0]?.notes);
   expect(omitted.value?.paragraphs[0]?.notes).toEqual([]);
-  const noted = read(() => [paragraph({ mechanism: "a square tiles the plane." }), say`A square.`]);
-  const notedExplicit = read(() => [paragraph({ mechanism: "a square tiles the plane." }, {}), say`A square.`]);
+  const noted = await read(() => [paragraph({ mechanism: "a square tiles the plane." }), say`A square.`]);
+  const notedExplicit = await read(() => [paragraph({ mechanism: "a square tiles the plane." }, {}), say`A square.`]);
   expect(noted.diagnostics).toEqual([]);
   expect(noted.value?.paragraphs[0]?.notes).toEqual(notedExplicit.value?.paragraphs[0]?.notes);
   expect(noted.value?.paragraphs[0]?.notes).toEqual([{ key: "mechanism", values: ["a square tiles the plane."] }]);

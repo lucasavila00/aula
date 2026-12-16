@@ -2,7 +2,8 @@
 // (aula-player's pool-browser.ts) in a page, as `window.poolHarness`. The test calls it with
 // `page.evaluate`.
 
-import { compileEngine, G2P_FILES, readG2pFile } from "aula-engine";
+import { G2P_FILES, readG2pFile } from "aula-engine";
+import { compileEngine } from "aula-engine/capability";
 import { g2pFileName } from "../../aula-player/src/pool/voice-files.ts";
 import { browserPool } from "../../aula-player/src/pool/pool-browser.ts";
 import { compileWasm, PHONON_WASM } from "../../aula-player/src/pool/phonon-wasm.ts";

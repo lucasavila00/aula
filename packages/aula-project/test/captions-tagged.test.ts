@@ -8,16 +8,18 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { setNarrationLanguage, type EngineCapability } from "aula-engine";
+import { setNarrationLanguage } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import type { Speech } from "aula-voice";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
 import type { BuildState, MusicCapability, VoiceCapability } from "aula-site";
-import { runEngine } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 import { host, loadVideo } from "../src/node.ts";
 import { localVideos, type NowCapability, type WorkspaceCapability } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
+import { listedOf } from "./listed.ts";
 
 /** The engine of the tests. */
 const engine = runEngine();
@@ -51,14 +53,7 @@ async function chapterLines(folder: string): Promise<string[][]> {
       now: () => 0,
       voice: { speak: (cue) => Promise.resolve(speak(cue.words)), workers: () => 1 },
       workspace: {
-        projects: () =>
-          Promise.resolve({
-            _tag: "Right",
-            right: {
-              site: { root: "series" as const, title: "", description: null, series: [] },
-              projects: [local],
-            },
-          }),
+        projects: () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
       },
     }),
   );

@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 import * as E from "../src/engine.ts";
 import { FPS } from "aula-engine";
-import { runEngine } from "../src/index.ts";
+import { runEngine } from "../src/run-engine.ts";
 
 test("the constants are the engine's", () => {
   const { engine } = runEngine();

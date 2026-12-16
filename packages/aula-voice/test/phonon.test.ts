@@ -3,7 +3,7 @@
 // and its `Timing.reference` is the reference's `tryTime`.
 import { narrationScript } from "aula-engine";
 import { expect, test } from "vitest";
-import { runEngine } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 
 import { phononLanguage, phononNarrator, type PhononModel } from "../src/phonon.ts";
 import { speechNarrator, timingOf } from "../src/speech-narrator.ts";

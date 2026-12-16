@@ -8,7 +8,8 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { narrationScript, stackFrames, type EngineCapability } from "aula-engine";
+import { narrationScript, stackFrames } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import {
   AulaChapter,
   AulaVideo,
@@ -21,15 +22,15 @@ import {
   say,
   show,
   AulaThumbnail,
-  runEngine,
 } from "@beff/aula";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
 
 import { CHUNK_WORDS, type NarratorParts, narratorsOf, VOICES } from "aula-voice";
 import { type FsCapability, narratorParts, narrators, pinnedFiles } from "aula-voice/node";
+import { runEngine } from "@beff/aula/run-engine";
 import { TEST_DOWNLOAD, PHONON_SECOND_VOICE, PHONON_TEST_VOICE } from "../assets.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { lazy, resolvedVideo } from "./test-inputs.ts";
 
 /** The engine of the tests. */
 const engine = runEngine();
@@ -145,13 +146,13 @@ test(
       camera: "off",
       timeline: () => [paragraph({}, {}), say`It takes 50 ms. Then it stops.`, show`a hold``25%`],
     });
-    const project = resolvedVideo(
+    const project = await resolvedVideo(
       AulaVideo({
         thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
         id: "pipes",
         music: false,
         title: say`Pipes`,
-        chapters: [chapter],
+        chapters: [lazy(chapter)],
       }),
     );
     const read = readChapter(project, 1, { host });
@@ -164,7 +165,7 @@ test(
 );
 
 /** The paragraph cue of a project with the say `item` and the lexicon `lexicon`. */
-const cueOf = (item: TimelineItem, lexicon: Lexicon) => {
+const cueOf = async (item: TimelineItem, lexicon: Lexicon) => {
   const host = {
     frames: (made: Error) => stackFrames(engine, made),
     name: (name: string) => path.basename(name),
@@ -172,14 +173,14 @@ const cueOf = (item: TimelineItem, lexicon: Lexicon) => {
   };
   const timeline = () => [paragraph({}, {}), item, show`a hold``25%`];
   const chapter = AulaChapter({ id: "names", heading: say`Names`, metaphor: "a card", camera: "off", timeline });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "names",
       music: false,
       title: say`Names`,
       theme: { narration: { lexicon } },
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   const read = readChapter(project, 1, { host });
@@ -193,10 +194,10 @@ const cueOf = (item: TimelineItem, lexicon: Lexicon) => {
 // the phonemes, and the voices of Phonon the say.
 test("each voice speaks the reading of the lexicon for its provider", { timeout: 600_000 }, async () => {
   const lexicon: Lexicon = { Felix: { say: "Fee-lix", phonemes: { aula: "fˈilɪks" } } };
-  const both = cueOf(say`Felix runs.`, lexicon);
-  const written = cueOf(say`Felix runs.`, {});
-  const aulaOnly = cueOf(say`${pronounce("Felix", { phonemes: { aula: "fˈilɪks" } })} runs.`, {});
-  const phononOnly = cueOf(say`Fee-lix runs.`, {});
+  const both = await cueOf(say`Felix runs.`, lexicon);
+  const written = await cueOf(say`Felix runs.`, {});
+  const aulaOnly = await cueOf(say`${pronounce("Felix", { phonemes: { aula: "fˈilɪks" } })} runs.`, {});
+  const phononOnly = await cueOf(say`Fee-lix runs.`, {});
   const speak = async (voice: "aula/aula" | typeof PHONON_TEST_VOICE, cue: typeof both) =>
     hash((await narrators(capabilities, options).of(voice, "en").speak(cue.words, cue)).samples);
   const aula = await Promise.all([both, aulaOnly, written].map((cue) => speak("aula/aula", cue)));

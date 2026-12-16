@@ -9,7 +9,7 @@
 // gives it to the page with its stack as the browser gives it.
 
 import type { Capabilities } from "@beff/diy";
-import type { EngineCapability } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import type { ModulesLike } from "aula-project";
 import type { VoiceChoice } from "aula-voice";
 

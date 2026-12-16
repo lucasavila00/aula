@@ -8,7 +8,8 @@ import { readFile } from "node:fs/promises";
 
 import { expect, test } from "vitest";
 
-import { compileEngine, type EngineClient, engineClient, initG2p } from "../src/load.ts";
+import { type EngineClient, engineClient, initG2p } from "../src/load.ts";
+import { compileEngine } from "../src/capability.ts";
 import { phonemize } from "../src/text.ts";
 
 const FIXTURES = new URL("../../../crates/aula-voice-g2p/tests/data/misaki.jsonl", import.meta.url);

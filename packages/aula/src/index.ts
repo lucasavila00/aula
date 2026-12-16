@@ -37,6 +37,7 @@ export {
   isAulaLibrary,
   isAulaSeries,
   isAulaVideo,
+  resolveChapters,
   recommendedVoice,
   resolveVideo,
   resolveVideos,
@@ -47,6 +48,7 @@ export type {
   AulaVideoFields,
   AulaVideoFieldsOf,
   FontFile,
+  LazyVideo,
   Music,
   ResolvedMusic,
   ResolvedRoot,
@@ -54,8 +56,8 @@ export type {
   ResolvedVideo,
   VideoInputs,
 } from "./video.ts";
-export { AulaThumbnail, isAulaThumbnail, thumbnailTheme, thumbnailThemeOf } from "./thumbnail.ts";
-export type { Lazy, ThumbnailTheme } from "./thumbnail.ts";
+export { AulaThumbnail, isAulaThumbnail } from "./thumbnail.ts";
+export type { Lazy } from "./thumbnail.ts";
 export {
   checkChapter,
   checkFonts,
@@ -67,7 +69,6 @@ export {
   renderThumbnail,
   withProjectFonts,
 } from "./chapter-run.ts";
-export { runEngine, setRunEngine } from "./run-engine.ts";
 export type { Asset } from "aula-engine";
 export {
   DEFAULT_NARRATION_LANGUAGE,

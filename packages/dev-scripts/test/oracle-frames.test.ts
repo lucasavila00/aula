@@ -17,7 +17,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { recommendedVoice, renderChapter, resolveVideos, runEngine } from "@beff/aula";
+import { resolveChapters, recommendedVoice, renderChapter, resolveVideos } from "@beff/aula";
 import {
   OP,
   type SceneInfo,
@@ -27,13 +27,14 @@ import {
   sceneLayers,
   estimateNarration,
   narrationScript,
-  type EngineCapability,
 } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, inputsOf, loadEntry } from "aula-project/node";
+import { runEngine } from "@beff/aula/run-engine";
 
 /** The engine of the tests. */
 const engine = runEngine();
@@ -438,7 +439,9 @@ function betweenTapeFrames(oracle: Uint8Array): Set<number> {
 test("each chapter of the fixtures draws the frames of the oracle", { timeout: 900_000 }, async () => {
   // The videos of fixtures/index.ts, drafts too.
   const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
-  const projects = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos;
+  const projects = await Promise.all(
+    resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos.map(resolveChapters),
+  );
   expect(projects.length).toBeGreaterThan(0);
   const sampler = await loadSampler();
   const problems: string[] = [];

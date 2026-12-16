@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { type EngineCapability } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { Capabilities } from "@beff/diy";
 import { type Narrators, oneNarrator, type TextCue, type Timing } from "aula-voice";
 import { keepingCueTimes, keptCueTimes, timeEachCue } from "aula-voice/node";
@@ -13,7 +13,7 @@ import { beforeAll, expect, test } from "vitest";
 
 import type { ClockCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import { runEngine } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, fakeNarrator, testFs } from "./fixtures/capabilities.ts";
 import { timeline } from "../src/commands.ts";
@@ -68,7 +68,7 @@ async function timelineIn(folder: string): Promise<{ text: string; timed: string
       narrator: narrators(folder, [], timed),
     }),
   );
-  await timeline(capabilities, ROOT, ROOT, resolvedVideo(project), CHAPTERS, false);
+  await timeline(capabilities, ROOT, ROOT, await resolvedVideo(project), CHAPTERS, false);
   return { text: out.join(""), timed };
 }
 

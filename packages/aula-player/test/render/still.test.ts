@@ -11,8 +11,8 @@ import {
   renderScene,
   say,
   show,
-  runEngine,
 } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 import {
   fileAsset,
   stackFrames,
@@ -27,7 +27,7 @@ import { expect, test } from "vitest";
 
 import { fitOf, paint, type ContextLike, type PathLike, type Scratch } from "../../src/render/paint.ts";
 import { paintStills, STILL_SIZE, type StillSurface } from "../../src/render/still.ts";
-import { resolvedVideo } from "../test-inputs.ts";
+import { lazy, resolvedVideo } from "../test-inputs.ts";
 
 /** The engine of the tests. */
 const engine = runEngine();
@@ -100,7 +100,7 @@ const photoHost: Host = {
 /** A scene with the photo in it, and the same scene with the photo's bytes after its PNG
  * signature zeroed, so the sampler's PNG decoder faults (#1326: the same bad scene is in
  * render-task.test.ts). */
-function photoScenes(): { good: Uint8Array; bad: Uint8Array<ArrayBuffer> } {
+async function photoScenes(): Promise<{ good: Uint8Array; bad: Uint8Array<ArrayBuffer> }> {
   const chapter = AulaChapter({
     id: "bank",
     heading: say`A bank in two columns`,
@@ -114,13 +114,13 @@ function photoScenes(): { good: Uint8Array; bad: Uint8Array<ArrayBuffer> } {
       }),
     ],
   });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "still",
       music: false,
       title: say`Still`,
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   const read = readChapter(project, 1, { host: photoHost });
@@ -176,13 +176,13 @@ test("a still has no docked heading: the title and its chapter number do not pai
       }),
     ],
   });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "still",
       music: false,
       title: say`Still`,
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   const read = readChapter(project, 1, {});
@@ -218,14 +218,14 @@ async function dotScene(notice: boolean): Promise<Uint8Array> {
       }),
     ],
   });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "still",
       music: false,
       title: say`Still`,
       ...(notice ? { theme: { picture: { notice: "Confidential — do not share" } } } : {}),
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   const read = readChapter(project, 1, {});
@@ -301,13 +301,13 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
       }),
     ],
   });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "still",
       music: false,
       title: say`Still`,
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   const read = readChapter(project, 1, {});
@@ -356,7 +356,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
 });
 
 test("a still whose picture does not decode fails with the decode message, instead of a PNG without the picture (#1326)", async () => {
-  const { good, bad } = photoScenes();
+  const { good, bad } = await photoScenes();
   const { made } = surface();
   // The good scene paints its picture (the fake bitmap), so the corruption is the cause.
   const last = sceneInfo(good).frames - 1;

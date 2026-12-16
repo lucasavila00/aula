@@ -7,15 +7,10 @@ The agent makes the video. The person watches it in `aula web` on their computer
 You need Node 26 or later. When `node --version` is older, put Node 26 first on `PATH`: `export PATH="$(dirname "$(npx -y node@26 -p process.execPath)"):$PATH"`. `aula export` also needs [ffmpeg](https://ffmpeg.org).
 
 ```bash
-pnpm add @beff/aula @beff/aula-cli @beff/aula-method
-pnpm add -D typescript @types/node
+npx -y @beff/aula-cli@latest install
 ```
 
-`tsconfig.json`:
-
-```json
-{ "compilerOptions": { "module": "nodenext", "target": "es2024", "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "types": ["node"] } }
-```
+It adds the three aula packages at one version, and `typescript` and `@types/node`, with the package manager of the lockfile (npm when there is none). It writes a `tsconfig.json` when there is none. It links the skills into `.claude/skills/` and `.agents/skills/`. Run it again to update. When a step fails (for example, the agent cannot write `.claude/`), the other steps still run, and the error tells what to do next.
 
 ## Make a first video
 
@@ -47,7 +42,6 @@ export default m.mergeTheme(method(), { music: { track: "major-125" } });
 
 ```ts
 import { AulaVideo, say } from "@beff/aula";
-import doubleTheSide from "./double-the-side.ts";
 
 export default AulaVideo({
   id: "first-video",
@@ -55,11 +49,11 @@ export default AulaVideo({
   music: { seed: "first-video" },
   storyboard: `The script and the storyboard notes, with no animation code.`,
   thumbnail: () => import("./thumbnail.ts"),
-  chapters: [doubleTheSide],
+  chapters: [() => import("./double-the-side.ts")],
 });
 ```
 
-`thumbnail.ts` draws the picture of the video in the lists of the site. The page loads it alone: it imports only what it draws.
+Each chapter and the thumbnail is an `import()`: the page loads a chapter only when it plays the video. `thumbnail.ts` draws the picture of the video in the lists of the site.
 
 ```ts
 import { AulaThumbnail, m } from "@beff/aula";

@@ -15,10 +15,11 @@ import { expect, test } from "vitest";
 import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../src/node.ts";
 import type { BuildState, MusicCapability, Tuning, VoiceCapability } from "aula-site";
-import { runEngine } from "@beff/aula";
-import { type EngineCapability } from "aula-engine";
+import { runEngine } from "@beff/aula/run-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { localVideos, type NowCapability, type WorkspaceCapability } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
+import { listedOf } from "./listed.ts";
 
 /** The engine of the tests. */
 const engine = runEngine();
@@ -75,14 +76,7 @@ async function build() {
         workers: () => 1,
       },
       workspace: {
-        projects: () =>
-          Promise.resolve({
-            _tag: "Right",
-            right: {
-              site: { root: "series" as const, title: "", description: null, series: [] },
-              projects: [local],
-            },
-          }),
+        projects: () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
       },
     }),
   );

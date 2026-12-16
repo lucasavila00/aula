@@ -5,8 +5,8 @@ import { readFileSync } from "node:fs";
 
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
-import { runEngine } from "@beff/aula";
-import type { EngineCapability } from "aula-engine";
+import { runEngine } from "@beff/aula/run-engine";
+import type { EngineCapability } from "aula-engine/capability";
 
 import { textTokens } from "../src/node.ts";
 

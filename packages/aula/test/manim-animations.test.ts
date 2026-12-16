@@ -2,7 +2,8 @@
 // Animation, and the animations that you write as a subclass of m.Animation.
 import { expect, test } from "vitest";
 
-import { AulaThumbnail, AulaVideo, m, renderChapter, say, runEngine } from "../src/index.ts";
+import { AulaThumbnail, AulaVideo, m, renderChapter, say } from "../src/index.ts";
+import { runEngine } from "../src/run-engine.ts";
 import { renderScene } from "../src/chapter-run.ts";
 import { estimateNarration, narrationScript } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
@@ -25,12 +26,12 @@ const theme: m.ThemePart = {
 
 /** Runs `move` in a scene outside a chapter (the card), where Manim's run times hold, and
  * returns the lines that it logs. */
-function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] {
+async function run(move: (s: m.Scene, log: (line: string) => void) => void): Promise<string[]> {
   const lines: string[] = [];
   const card = (s: m.Scene): void => {
     move(s, (line) => lines.push(line));
   };
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "moves",
@@ -49,8 +50,8 @@ function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] 
 const fix = (x: number): string => (Math.abs(x) < 5e-3 ? 0 : x).toFixed(2);
 const at = (p: m.Point): string => `[${fix(p[0])}, ${fix(p[1])}]`;
 
-test("each new animation has Manim CE's default run time", () => {
-  const lines = run((s, log) => {
+test("each new animation has Manim CE's default run time", async () => {
+  const lines = await run((s, log) => {
     const row = (name: string, make: () => m.Animation): void => {
       const start = s.time;
       s.play(make());
@@ -93,8 +94,8 @@ test("each new animation has Manim CE's default run time", () => {
   `);
 });
 
-test("the ApplyMethod family morphs into a target that it makes when it begins", () => {
-  const lines = run((s, log) => {
+test("the ApplyMethod family morphs into a target that it makes when it begins", async () => {
+  const lines = await run((s, log) => {
     const box = m.Square({ sideLength: 1 });
     s.add(box);
     // oxlint-disable-next-line typescript/unbound-method -- Manim's ApplyMethod, always and fAlways take a method of a Mobject
@@ -153,8 +154,8 @@ test("the ApplyMethod family morphs into a target that it makes when it begins",
   `);
 });
 
-test("ApplyComplexFunction moves the points in straight lines, as Manim CE 0.22.1 does (#328)", () => {
-  const lines = run((s, log) => {
+test("ApplyComplexFunction moves the points in straight lines, as Manim CE 0.22.1 does (#328)", async () => {
+  const lines = await run((s, log) => {
     const box = m.Square({ sideLength: 2, color: m.WHITE });
     const probe = m.Dot();
     const atAlpha = (alpha: number): void => {
@@ -172,8 +173,8 @@ test("ApplyComplexFunction moves the points in straight lines, as Manim CE 0.22.
   expect(lines).toEqual(["alpha 7/15: first point [0.1674, 1.0000], width 2.0000"]);
 });
 
-test("movement, rotation, numbers and updater animations end where Manim CE ends", () => {
-  const lines = run((s, log) => {
+test("movement, rotation, numbers and updater animations end where Manim CE ends", async () => {
+  const lines = await run((s, log) => {
     const dot = m.Dot();
     s.play(m.MoveAlongPath(dot, m.Line([0, 0], [3, 1])));
     log(`MoveAlongPath: ${at(dot.getCenter())}`);
@@ -222,8 +223,8 @@ test("movement, rotation, numbers and updater animations end where Manim CE ends
   `);
 });
 
-test("UntypeWithCursor leaves the cursor on the stage, as Manim CE does (#329)", () => {
-  const lines = run((s, log) => {
+test("UntypeWithCursor leaves the cursor on the stage, as Manim CE does (#329)", async () => {
+  const lines = await run((s, log) => {
     const text = m.Text("II", { color: m.WHITE });
     const cursor = m.Rectangle({ width: 0.05, height: 0.4, color: m.WHITE });
     s.add(text, cursor);
@@ -237,8 +238,8 @@ test("UntypeWithCursor leaves the cursor on the stage, as Manim CE does (#329)",
   expect(lines).toEqual(["text false, cursor true, fill 1.00, stroke 1.00"]);
 });
 
-test("creation and text animations show the parts as in Manim CE", () => {
-  const lines = run((s, log) => {
+test("creation and text animations show the parts as in Manim CE", async () => {
+  const lines = await run((s, log) => {
     const word = m.Text("abc");
     const anim = m.AddTextLetterByLetter(word, { timePerChar: 0.5 });
     s.play(anim);
@@ -289,8 +290,8 @@ test("creation and text animations show the parts as in Manim CE", () => {
   `);
 });
 
-test("updaters: always, fAlways, alwaysShift, alwaysRotate, turnAnimationIntoUpdater and TracedPath", () => {
-  const lines = run((s, log) => {
+test("updaters: always, fAlways, alwaysShift, alwaysRotate, turnAnimationIntoUpdater and TracedPath", async () => {
+  const lines = await run((s, log) => {
     const dot = m.Dot();
     const label = m.Text("x", { fontSize: 24 });
     // oxlint-disable-next-line typescript/unbound-method -- Manim's ApplyMethod, always and fAlways take a method of a Mobject
@@ -419,7 +420,7 @@ test("Animation options and members: name, remover, introducer, rate functions, 
   `);
 });
 
-test("an animation that you write: extend m.Animation or m.TransformAnimation", () => {
+test("an animation that you write: extend m.Animation or m.TransformAnimation", async () => {
   class Spin extends m.Animation {
     override interpolateMobject(alpha: number): void {
       const start = this.startingMobject;
@@ -432,7 +433,7 @@ test("an animation that you write: extend m.Animation or m.TransformAnimation", 
       return this.mobject?.copy().scale(2);
     }
   }
-  const lines = run((s, log) => {
+  const lines = await run((s, log) => {
     const bar = m.Rectangle({ width: 2, height: 0.2 });
     s.play(new Spin(bar, { runTime: 2, rateFunc: m.linear }));
     log(`Spin π: width ${fix(bar.width)}`);

@@ -18,13 +18,13 @@ import {
   type TimelineItem,
   type ThemePart,
   AulaThumbnail,
-  runEngine,
 } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 import { stackFrames } from "aula-engine";
 
 import { rules } from "../../src/rules/index.ts";
 import { embedNoSentence } from "../../src/rules/story.ts";
-import { resolvedVideo } from "../test-inputs.ts";
+import { lazy, resolvedVideo } from "../test-inputs.ts";
 
 /** The engine of the tests. */
 const engine = runEngine();
@@ -42,24 +42,24 @@ const host = {
 };
 
 /** The codes of `aula check` on a chapter with this timeline. */
-const codesOf = (timeline: () => TimelineItem[], metaphor: string): string[] => {
+const codesOf = async (timeline: () => TimelineItem[], metaphor: string): Promise<string[]> => {
   const chapter = AulaChapter({ id: "sparse", heading: say`Sparse`, metaphor, camera: "off", timeline });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "sparse",
       music: false,
       title: say`Sparse`,
       theme,
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   return checkChapter(project, 1, { host }).diagnostics.map((d) => d.code ?? "");
 };
 
-test("a chapter with one say per show has no sparse-picture warning", () => {
+test("a chapter with one say per show has no sparse-picture warning", async () => {
   expect(
-    codesOf(
+    await codesOf(
       () => [
         paragraph({}, {}),
         say`A square appears.`,
@@ -72,9 +72,9 @@ test("a chapter with one say per show has no sparse-picture warning", () => {
   ).toEqual([]);
 });
 
-test("more than two spoken lines per picture is sparse-pictures", () => {
+test("more than two spoken lines per picture is sparse-pictures", async () => {
   expect(
-    codesOf(
+    await codesOf(
       () => [
         paragraph({}, {}),
         say`One line names the square.`,
@@ -88,9 +88,9 @@ test("more than two spoken lines per picture is sparse-pictures", () => {
   ).toEqual(expect.arrayContaining(["sparse-pictures", "held-picture-says"]));
 });
 
-test("one bare say between shows is allowed", () => {
+test("one bare say between shows is allowed", async () => {
   expect(
-    codesOf(
+    await codesOf(
       () => [
         paragraph({}, {}),
         say`A square appears on the left of the screen.`,
@@ -104,9 +104,9 @@ test("one bare say between shows is allowed", () => {
   ).toEqual([]);
 });
 
-test("a paragraph with no move, and a chapter with no metaphor", () => {
+test("a paragraph with no move, and a chapter with no metaphor", async () => {
   expect(
-    codesOf(
+    await codesOf(
       () => [
         paragraph({}, {}),
         say`A square appears.`,
@@ -153,7 +153,7 @@ function embedFindings(p: ParagraphFacts): string[] {
   return out;
 }
 
-test("an embed after a say that does not end a sentence warns at the embed", () => {
+test("an embed after a say that does not end a sentence warns at the embed", async () => {
   expect(embedFindings(withEmbed(["A line ends there."], 0))).toEqual([]);
   expect(embedFindings(withEmbed(["Watch the clip!"], 0))).toEqual([]);
   expect(embedFindings(withEmbed(["A line ends,"], 0))).toEqual(["9: embed: the say above does not end a sentence"]);

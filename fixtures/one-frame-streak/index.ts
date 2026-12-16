@@ -1,6 +1,5 @@
 import { AulaVideo, say } from "@beff/aula";
 import { theme } from "example-kit";
-import aCupShrinks from "./a-cup-shrinks.ts";
 
 export default AulaVideo({
   id: "one-frame-streak",
@@ -9,5 +8,5 @@ export default AulaVideo({
   theme,
   storyboard: `A test fixture of issue #338: a cup grows by a pure scale, then morphs into a cup of another shape.`,
   thumbnail: () => import("./thumbnail.ts"),
-  chapters: [aCupShrinks],
+  chapters: [() => import("./a-cup-shrinks.ts")],
 });

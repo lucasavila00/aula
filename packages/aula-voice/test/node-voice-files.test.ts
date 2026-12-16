@@ -9,8 +9,8 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
-import { type EngineCapability } from "aula-engine";
-import { runEngine } from "@beff/aula";
+import type { EngineCapability } from "aula-engine/capability";
+import { runEngine } from "@beff/aula/run-engine";
 
 import { type FsCapability, narrators } from "../src/node.ts";
 

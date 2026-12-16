@@ -32,7 +32,7 @@ import { nodePool, POOL_WORKER } from "../../../src/pool-node.ts";
 import { createRender } from "../../../src/render.ts";
 import project from "./index.ts";
 import { oneNarrator } from "aula-voice";
-import { setRunEngine } from "@beff/aula";
+import { setRunEngine } from "@beff/aula/run-engine";
 import { nodeCapabilities } from "../../../src/node-capabilities.ts";
 import { resolvedVideo } from "../../test-inputs.ts";
 
@@ -75,7 +75,15 @@ const capabilities = Capabilities.extend(
     render: createRender(Capabilities.create<PoolCapability>({ pool })),
   }),
 );
-const ok = await preview(capabilities, ROOT, ROOT, resolvedVideo(project), `${work}/out`, ["lines-into-a-wave"], false);
+const ok = await preview(
+  capabilities,
+  ROOT,
+  ROOT,
+  await resolvedVideo(project),
+  `${work}/out`,
+  ["lines-into-a-wave"],
+  false,
+);
 /** The peak memory of this program, in bytes. */
 function peak(): number {
   if (process.platform !== "linux") return process.resourceUsage().maxRSS * 1024;

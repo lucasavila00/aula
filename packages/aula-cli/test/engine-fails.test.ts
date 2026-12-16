@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type { EngineCapability } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/node";
 
 import { testFs } from "./fixtures/capabilities.ts";

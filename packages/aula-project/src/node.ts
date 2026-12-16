@@ -11,11 +11,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import {
-  setRunEngine,
   isAulaVideo,
   isAulaLibrary,
   isAulaSeries,
   recommendedVoice,
+  resolveChapters,
   resolveVideo,
   resolveVideos,
   type AulaVideo,
@@ -26,8 +26,8 @@ import {
   type ThemePart,
   type VideoInputs,
 } from "@beff/aula";
+import { setRunEngine } from "@beff/aula/run-engine";
 import {
-  type EngineCapability,
   type EngineClient,
   type Host,
   importUserModule,
@@ -39,6 +39,7 @@ import {
   Problems,
   wrongArgument,
 } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { lazyTex } from "aula-engine/node";
 import { printErrors } from "@beff/client";
 import { type BundleFile, ENTRY_HINT, exportTarget, type ImportMap, linkBundle, noAulaJson } from "./bundle.ts";
@@ -60,6 +61,8 @@ export type { FsCapability };
 
 export { missingModuleError, type DeclaredRoot, type ResolveSpecifier };
 export { outOfDate, refreshLatest } from "./update.ts";
+export { INSTALL_COMMAND, install } from "./install.ts";
+export type { Outcome, RunCommandCapability } from "./effects.ts";
 
 /** Imports a module by its URL (`import()` of the caller). */
 export type LoadModule = (url: string) => Promise<unknown>;
@@ -326,8 +329,8 @@ export async function loadEntry(
 }
 
 /** Imports the entry module of `folder` (`loadEntry`) and resolves one of its videos for the
- * voice that it recommends, with no `--notice`: the video `video` (an id) of its series, or
- * its one video. */
+ * voice that it recommends, with no `--notice`, with its chapters (`resolveChapters`): the video
+ * `video` (an id) of its series, or its one video. */
 export async function loadVideo(
   capabilities: Capabilities<EngineCapability | FsCapability>,
   load: LoadModule,
@@ -341,13 +344,13 @@ export async function loadVideo(
   const { entry } = loaded;
   const shown = path.relative(root, loaded.file);
   if (video == null) {
-    if (isAulaVideo(entry)) return resolveVideo(entry, inputsOf(loaded, recommendedVoice, undefined));
+    if (isAulaVideo(entry)) return resolveChapters(resolveVideo(entry, inputsOf(loaded, recommendedVoice, undefined)));
     throw wrongArgument(`${shown} is a series, not one video`, "give the id of one of its videos");
   }
   const { videos } = resolveVideos(entry, inputsOf(loaded, recommendedVoice, undefined));
   const found = videos.find((each) => each.id === video);
   if (found == null) throw wrongArgument(`${shown} has no video ${video}`);
-  return found;
+  return resolveChapters(found);
 }
 
 /** `d` with its source line from the file under `root` (the workspace root), when it has a

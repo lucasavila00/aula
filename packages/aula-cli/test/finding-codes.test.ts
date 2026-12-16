@@ -8,7 +8,7 @@ import type { ClockCapability, LogCapability, NarratorCapability } from "../src/
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, runEngine } from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 import { check, timeline } from "../src/commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import errors from "./fixtures/errors/index.ts";
@@ -16,8 +16,9 @@ import notes from "./fixtures/notes/index.ts";
 import { missingGlyph } from "./fixtures/rules.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
 import { oneNarrator } from "aula-voice";
-import { type EngineCapability } from "aula-engine";
-import { resolvedVideo } from "./test-inputs.ts";
+import type { EngineCapability } from "aula-engine/capability";
+import { runEngine } from "@beff/aula/run-engine";
+import { lazy, resolvedVideo } from "./test-inputs.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -65,9 +66,9 @@ async function checkJson(project: Parameters<typeof check>[3], only: readonly st
 
 test("every finding of aula check --json has a code", async () => {
   const results = await Promise.all([
-    checkJson(resolvedVideo(errors), []),
-    checkJson(resolvedVideo(unloaded), []),
-    checkJson(resolvedVideo(notes), []),
+    checkJson(await resolvedVideo(errors), []),
+    checkJson(await resolvedVideo(unloaded), []),
+    checkJson(await resolvedVideo(notes), []),
   ]);
   const findings = results.flatMap(findingsOf);
   expect(findings.length).toBeGreaterThan(0);
@@ -81,11 +82,11 @@ test("every finding of aula check --json has a code", async () => {
 
 test("the text of aula check shows the code of each finding: the first line is severity[code]: message (#1141)", async () => {
   for (const project of [errors, unloaded, notes]) {
-    const fromJson = findingsOf(await checkJson(resolvedVideo(project), [])).map(
+    const fromJson = findingsOf(await checkJson(await resolvedVideo(project), [])).map(
       (finding) => `${String(finding.code)}: ${String(finding.message)}`,
     );
     const checked: string[] = [];
-    await check(capabilities(checked), ROOT, ROOT, resolvedVideo(project), [], false, []);
+    await check(capabilities(checked), ROOT, ROOT, await resolvedVideo(project), [], false, []);
     const fromText = checked.flatMap((text) => {
       const first = /^(?:error|warning)\[([a-z0-9-]+)\]: (.*)$/.exec(text.split("\n")[0] ?? "");
       return first == null ? [] : [`${first[1] ?? ""}: ${first[2] ?? ""}`];
@@ -108,14 +109,14 @@ test("an error of a rule of the theme fails aula check (#1330, #1392)", async ()
       }),
     ],
   });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "missing-glyph",
       music: false,
       title: say`Missing glyph`,
       theme: { ...theme, ruleSet: [missingGlyph] },
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   const message = "no glyph for 日本: ok 日本";
@@ -135,13 +136,13 @@ test("an error of a rule of the theme fails aula check (#1330, #1392)", async ()
 test("check and timeline give the same findings: the first line of each is the same, in the same order", async () => {
   for (const project of [errors, unloaded, notes]) {
     const checked: string[] = [];
-    await check(capabilities(checked), ROOT, ROOT, resolvedVideo(project), [], false, []);
+    await check(capabilities(checked), ROOT, ROOT, await resolvedVideo(project), [], false, []);
     const fromCheck = checked.flatMap((text) => {
       const first = text.split("\n")[0] ?? "";
       return /^(error|warning)\[[a-z0-9-]+\]: /.test(first) ? [first] : [];
     });
     const timed: string[] = [];
-    await timeline(capabilities(timed), ROOT, ROOT, resolvedVideo(project), [], false);
+    await timeline(capabilities(timed), ROOT, ROOT, await resolvedVideo(project), [], false);
     const fromTimeline = timed
       .join("")
       .split("\n")

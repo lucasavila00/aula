@@ -2,20 +2,23 @@
 // with the first word of its sentence, and each sentence that one opens starts a new sentence of
 // the cue. The script of this example has both.
 import { expect, test } from "vitest";
-import { readChapter, recommendedVoice, resolveVideo, runEngine } from "@beff/aula";
+import { resolveChapters, readChapter, recommendedVoice, resolveVideo } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 import { narrationScript } from "aula-engine";
 
 import video from "../index.ts";
 import theme from "../theme.ts";
 
-test("¿ and ¡ stay with the first word of their sentence", () => {
-  const project = resolveVideo(video, {
-    rootTheme: theme,
-    language: "es",
-    warningsAreErrors: false,
-    voice: recommendedVoice,
-    notice: undefined,
-  });
+test("¿ and ¡ stay with the first word of their sentence", async () => {
+  const project = await resolveChapters(
+    resolveVideo(video, {
+      rootTheme: theme,
+      language: "es",
+      warningsAreErrors: false,
+      voice: recommendedVoice,
+      notice: undefined,
+    }),
+  );
   const texts = project.chapters.map((_, index) => {
     const { value } = readChapter(project, index + 1, {});
     if (value == null) throw new Error(`chapter ${String(index + 1)} did not read`);

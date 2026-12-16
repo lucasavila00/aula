@@ -1,8 +1,5 @@
 import { AulaVideo, say } from "@beff/aula";
 import { theme } from "example-kit";
-import aQuietArrival from "./a-quiet-arrival.ts";
-import aSteadyPace from "./a-steady-pace.ts";
-import aLateFinish from "./a-late-finish.ts";
 
 export default AulaVideo({
   id: "a-late-video",
@@ -11,5 +8,9 @@ export default AulaVideo({
   theme,
   storyboard: `A test fixture: a short narrated video with no music bed.`,
   thumbnail: () => import("./thumbnail.ts"),
-  chapters: [aQuietArrival, aSteadyPace, aLateFinish],
+  chapters: [
+    () => import("./a-quiet-arrival.ts"),
+    () => import("./a-steady-pace.ts"),
+    () => import("./a-late-finish.ts"),
+  ],
 });

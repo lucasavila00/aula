@@ -14,8 +14,10 @@ import { Capabilities } from "@beff/diy";
 import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
-import { renderChapter, runEngine } from "@beff/aula";
-import { narrationScript, type ScriptCue, type EngineCapability } from "aula-engine";
+import { renderChapter } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
+import { narrationScript, type ScriptCue } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { bundleWorkspace, declaredEntryTree, ROOT_ENTRY, type Tree, type WorkspaceBundle } from "aula-project";
 import { timeChapter, type Timing } from "aula-voice";
 import { texts } from "aula-video";
@@ -24,7 +26,7 @@ import { host, loadVideo, writtenBundle } from "aula-project/node";
 
 import type { NarratorAnswer } from "../../src/narrator/protocol.ts";
 import { buildHost } from "../../src/build/host.ts";
-import type { FilesAnswer, FilesQuestion, FromBuild, ToBuild } from "../../src/build/protocol.ts";
+import type { FilesAnswer, FilesQuestion, ToBuild } from "../../src/build/protocol.ts";
 
 /** The engine of the tests. */
 const engine = runEngine();
@@ -120,7 +122,6 @@ test(
     const errors: string[] = [];
     let count = 0;
     let building = true;
-    const { promise: listed, resolve: list } = Promise.withResolvers<Extract<FromBuild, { kind: "listed" }>>();
     const channel = new MessageChannel();
     fakeNarrator(channel.port2);
     const bundled = await bundleWorkspace(esbuild, tree, NAME, ROOT_ENTRY);
@@ -136,9 +137,6 @@ test(
               const reply: ToBuild = { kind: "files", id: message.id, answer: given };
               send(reply);
             });
-            return;
-          case "listed":
-            list(message);
             return;
           case "state":
             building = message.state.building;
@@ -172,23 +170,6 @@ test(
       workers: { aulaVoice: 4, phonon: 1 },
       sendSlides: () => undefined,
       now: () => 0,
-    });
-
-    send({ kind: "list", id: 1 });
-    // A root video: a series of one, with its count of chapters.
-    expect((await listed).videos).toMatchObject({
-      _tag: "Right",
-      right: {
-        root: "video",
-        title: "Project Fonts",
-        series: [
-          {
-            id: NAME,
-            title: "Project Fonts",
-            videos: [{ id: NAME, title: "Project Fonts", chapters: 2, views: ["video", "article", "slides"] }],
-          },
-        ],
-      },
     });
 
     // The build draws the chapter at the place and the next one; a seek draws the last one.

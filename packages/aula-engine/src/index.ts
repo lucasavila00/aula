@@ -107,7 +107,6 @@ export type { Lexicon, ProviderPhonemes, Reading } from "./lexicon.ts";
 export { Lazy } from "./lazy.ts";
 export type { LazyScope } from "./lazy.ts";
 export {
-  compileEngine,
   engineClient,
   G2P_FILES,
   initG2p,
@@ -117,15 +116,7 @@ export {
   useG2pFiles,
   useTaggerFiles,
 } from "./load.ts";
-export type {
-  EngineCapability,
-  EngineClient,
-  EngineFile,
-  EngineModules,
-  EngineModulesCapability,
-  TaggerFiles,
-  TaggerLanguage,
-} from "./load.ts";
+export type { EngineClient, EngineModules, TaggerFiles, TaggerLanguage } from "./load.ts";
 export type { CuePhonemes, TokenBatch } from "./generated/interfaces/aula-engine-tts.js";
 export { faviconHref, faviconLink, inlineMark } from "./mark.ts";
 export { NARRATORS } from "./narrators.ts";

@@ -20,8 +20,9 @@ import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { renderChapter, runEngine } from "@beff/aula";
-import { narrationScript, type EngineCapability } from "aula-engine";
+import { renderChapter } from "@beff/aula";
+import { narrationScript } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { timeChapter, type Timing } from "aula-voice";
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
@@ -29,6 +30,7 @@ import { host, loadEntry } from "aula-project/node";
 import { videoOf } from "./root-video.ts";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
+import { runEngine } from "@beff/aula/run-engine";
 
 import { render } from "../src/generated/aula-render.js";
 import { testFs } from "./fixtures/capabilities.ts";
@@ -93,7 +95,7 @@ const clock = (words: readonly string[]): Timing => ({
 /** The scene of chapter `chapter` of the example `example`, on the clock of the fast narrator. */
 async function sceneOf(example: string, chapter: number): Promise<Uint8Array> {
   const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
-  const project = videoOf(root, example);
+  const project = await videoOf(root, example);
   const disk = host(capabilities, engine, ROOT, []);
   const cues = narrationScript(engine, project, texts(project, disk))[chapter] ?? [];
   const narration = timeChapter(

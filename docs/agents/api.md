@@ -85,7 +85,7 @@ export default AulaVideo({
   music: { seed: "inside-the-rust-engine" },
   theme: m.mergeTheme(theme, { picture: { bodyFont: "Inter" } }),
   thumbnail: () => import("./thumbnail.ts"),
-  chapters,
+  chapters: [() => import("./a-tree-of-shared-nodes.ts"), () => import("./whole-frames.ts")],
 });
 ```
 
@@ -98,7 +98,8 @@ export default AulaThumbnail((theme) => m.Circle({ radius: 2, color: theme.pictu
 
 - `id` is the URL of the video. aula never makes or changes it, and has no redirect.
 - `music` is required: `{ seed }` or `false`.
-- `thumbnail` is required: `() => import("./thumbnail.ts")`, the picture of the video in the lists of the site. The module exports `AulaThumbnail((theme) => m.Mobject)` as its default. The page loads that module alone, not the video ([ADR 16](../adr/16-lazy-entries.md)), so it imports only what it draws, never the video module or a chapter: move the shapes that both use to a module of their own. aula puts the one mobject (`m.VGroup` for more) on `theme.picture.background` in the 16:9 frame and draws one frame in the browser. It gets no scene: no `play`, no `wait`, no narration. Do not write the title in it. `aula check` runs it with the whole video, not with one chapter.
+- `chapters` lists the chapter modules in order, each as `() => import("./chapter.ts")` ([ADR 16](../adr/16-lazy-entries.md)). Do not import a chapter module with an `import` statement: the page then loads it to list the videos (`chapter-static-import`).
+- `thumbnail` is required: `() => import("./thumbnail.ts")`, the picture of the video in the lists of the site. The module exports `AulaThumbnail((theme) => m.Mobject)` as its default. It imports only what it draws, never a chapter: move the shapes that both use to a module of their own. aula puts the one mobject (`m.VGroup` for more) on `theme.picture.background` in the 16:9 frame and draws one frame in the browser. It gets no scene: no `play`, no `wait`, no narration. Do not write the title in it. `aula check` runs it with the whole video, not with one chapter.
 - `title` and `heading` are a ``say`…` ``, not a string.
 - A `draft` is hidden from the site, but its code stays in the site files. To keep a video out, remove its import.
 - Each chapter `id` is unique in the video.

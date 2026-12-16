@@ -19,7 +19,6 @@
 
 import type { Capabilities } from "@beff/diy";
 import {
-  type EngineCapability,
   type EngineClient,
   type FrameCommands,
   type Overlay,
@@ -28,6 +27,7 @@ import {
   type SamplerModule,
   type SceneSampler,
 } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 
 import { fitOf, type Fit, paint, type PaintedScene, type Scratch, type Tools } from "./paint.ts";
 import { paintStills, STILL_SIZE, type StillSurface, THUMBNAIL_SIZE } from "./still.ts";

@@ -1,6 +1,5 @@
 import { AulaVideo, m, say } from "@beff/aula";
 import { theme } from "example-kit";
-import aDotMoves from "./a-dot-moves.ts";
 
 // Its theme turns the article off (#1261): its player has no view switch, and the site has no
 // article page for it.
@@ -11,5 +10,5 @@ export default AulaVideo({
   theme: m.mergeTheme(theme, { page: { article: false } }),
   storyboard: `A test fixture of a series: the second video of the section "Series" (fixtures/series/index.ts).`,
   thumbnail: () => import("./thumbnail.ts"),
-  chapters: [aDotMoves],
+  chapters: [() => import("./a-dot-moves.ts")],
 });

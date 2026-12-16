@@ -27,13 +27,14 @@ import { commandHelp, parseArgs, usageLine } from "../src/args.ts";
 import { checkOptions } from "../src/run.ts";
 import { resolveRootProjects } from "../src/workspace-load.ts";
 import { oneNarrator } from "aula-voice";
-import { type EngineCapability } from "aula-engine";
-import { runEngine } from "@beff/aula";
+import type { EngineCapability } from "aula-engine/capability";
+import { runEngine } from "@beff/aula/run-engine";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const SERIES = path.join(ROOT, "fixtures/series");
 const DRAFT = path.join(ROOT, "packages/aula-cli/test/fixtures/draft");
 const FAILING = path.join(ROOT, "packages/aula-cli/test/fixtures/check-series");
+const STATIC_CHAPTER = path.join(ROOT, "packages/aula-cli/test/fixtures/static-chapter");
 // The shape of #1426 (in the method package, so its series root can give the theme of the
 // method in its theme.ts, #1433): the root gives the theme; neither video gives one.
 const CHECK_VIDEO = path.join(ROOT, "packages/aula-method/test/check-video");
@@ -146,11 +147,11 @@ async function kitSpecifierRoot() {
     JSON.stringify({ entry: "./index.ts", theme: "my-kit/theme", language: "en" }),
   );
   await fs.writeFile(
-    path.join(root, "index.ts"),
+    path.join(root, "chapter.ts"),
     [
-      'import { AulaChapter, AulaVideo, m, paragraph, say } from "@beff/aula";',
+      'import { AulaChapter, paragraph, say } from "@beff/aula";',
       "",
-      "const chapter = AulaChapter({",
+      "export default AulaChapter({",
       '  id: "one",',
       "  heading: say`One`,",
       '  metaphor: "a square.",',
@@ -158,7 +159,14 @@ async function kitSpecifierRoot() {
       "  timeline: () => [paragraph({}, {}), say`A square appears.`],",
       "});",
       "",
-      'export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "kit-video", music: false, title: say`Kit video`, chapters: [chapter] });',
+    ].join("\n"),
+  );
+  await fs.writeFile(
+    path.join(root, "index.ts"),
+    [
+      'import { AulaVideo, say } from "@beff/aula";',
+      "",
+      'export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "kit-video", music: false, title: say`Kit video`, chapters: [() => import("./chapter.ts")] });',
       "",
     ].join("\n"),
   );
@@ -488,6 +496,25 @@ test("singleton list: --include-drafts checks a draft project folder", async () 
   expect(err).toEqual([]);
 });
 
+test("a chapter that an import statement brings in is chapter-static-import, at the chapter (ADR 16)", async () => {
+  const { ok, out } = await withCaps(
+    (capabilities) => checkRoot(capabilities, ROOT, STATIC_CHAPTER, [], true, false, undefined),
+    () => 0,
+    4,
+  );
+  expect(ok).toBe(false);
+  const parsed: unknown = JSON.parse(out.join("\n"));
+  expect(parsed).toMatchObject({
+    findings: expect.arrayContaining([
+      expect.objectContaining({
+        code: "chapter-static-import",
+        location: expect.objectContaining({ file: "chapter.ts", line: 3 }),
+        hint: expect.stringContaining('() => import("./chapter.ts")'),
+      }),
+    ]),
+  });
+});
+
 test("multi list: --include-drafts keeps draft projects in the list", async () => {
   const { ok: resolved } = await withCaps(
     (capabilities) => resolveRootProjects(capabilities, SERIES, true),
@@ -709,12 +736,12 @@ test("with --json, a root that imports a file outside its folder is one JSON obj
   await fs.writeFile(path.join(root, "theme.ts"), "export default {};\n");
   await fs.writeFile(path.join(root, "thumbnail.ts"), THUMBNAIL_MODULE);
   await fs.writeFile(
-    path.join(root, "index.ts"),
+    path.join(root, "chapter.ts"),
     [
-      'import { AulaChapter, AulaVideo, paragraph, say } from "@beff/aula";',
+      'import { AulaChapter, paragraph, say } from "@beff/aula";',
       'import { word } from "../outside.ts";',
       "",
-      "const chapter = AulaChapter({",
+      "export default AulaChapter({",
       '  id: "one",',
       "  heading: say`One`,",
       "  metaphor: word,",
@@ -722,7 +749,14 @@ test("with --json, a root that imports a file outside its folder is one JSON obj
       "  timeline: () => [paragraph({}, {}), say`A square appears.`],",
       "});",
       "",
-      'export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "outside", music: false, title: say`Outside`, chapters: [chapter] });',
+    ].join("\n"),
+  );
+  await fs.writeFile(
+    path.join(root, "index.ts"),
+    [
+      'import { AulaVideo, say } from "@beff/aula";',
+      "",
+      'export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "outside", music: false, title: say`Outside`, chapters: [() => import("./chapter.ts")] });',
       "",
     ].join("\n"),
   );

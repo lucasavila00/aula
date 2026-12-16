@@ -22,8 +22,8 @@ import {
   type Rule,
   type Stage,
   AulaThumbnail,
-  runEngine,
 } from "../src/index.ts";
+import { runEngine } from "../src/run-engine.ts";
 import {
   LAYER,
   loadSampler,
@@ -34,8 +34,9 @@ import {
   estimateNarration,
   narrationScript,
 } from "aula-engine";
-import { EN, resolvedVideo } from "./test-inputs.ts";
+import { EN, resolvedVideo, lazy } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";
+import type { Lazy } from "../src/thumbnail.ts";
 
 /** The engine of the tests. */
 const engine = runEngine();
@@ -43,7 +44,7 @@ const engine = runEngine();
 const NOTICE = "Confidential — do not share";
 
 /** A video of one chapter whose one move shows `drawn`, with the part `picture` of a theme. */
-function video(drawn: () => m.Mobject, picture: NonNullable<m.ThemePart["picture"]>): ResolvedVideo {
+async function video(drawn: () => m.Mobject, picture: NonNullable<m.ThemePart["picture"]>): Promise<ResolvedVideo> {
   const chapter = AulaChapter({
     id: "notes",
     heading: say`Notes`,
@@ -57,14 +58,14 @@ function video(drawn: () => m.Mobject, picture: NonNullable<m.ThemePart["picture
       }),
     ],
   });
-  return resolvedVideo(
+  return await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "notes",
       music: false,
       title: say`Notes`,
       theme: { picture },
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
 }
@@ -84,7 +85,7 @@ function stages<T>(project: ResolvedVideo, index: number, read: (stage: Stage) =
 
 test("a notice is a text, { text } or false; a video takes the notice of its series, and false removes it", () => {
   expect(noticeText(m.theme.picture.notice)).toBeUndefined();
-  const chapters: AulaChapter[] = [];
+  const chapters: Lazy<AulaChapter>[] = [];
   const plain = AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     id: "plain",
@@ -137,9 +138,9 @@ test("a notice is a text, { text } or false; a video takes the notice of its ser
 /** The bottom of a text at the bottom edge and of a text in the bottom right corner, each with
  * a `buff` of 0.3, in a video with the part `picture` of a theme. `toEdge` and `toCorner` do not
  * use the caption band (#1356). The core has no finding for them. */
-function edges(picture: NonNullable<m.ThemePart["picture"]>): number[] {
+async function edges(picture: NonNullable<m.ThemePart["picture"]>): Promise<number[]> {
   const bottoms: number[] = [];
-  const project = video(() => {
+  const project = await video(() => {
     const down = m.Text("example values", { fontSize: 20 }).toEdge(m.DOWN, { buff: 0.3 });
     const corner = m.Text("schematic", { fontSize: 20 }).toCorner(m.DR, { buff: 0.3 });
     bottoms.push(down.getBottom()[1], corner.getBottom()[1]);
@@ -149,21 +150,21 @@ function edges(picture: NonNullable<m.ThemePart["picture"]>): number[] {
   return bottoms;
 }
 
-test("with a notice, toEdge and toCorner take the top of the band as the bottom edge", () => {
-  for (const y of edges({})) expect(y).toBeCloseTo(-m.FRAME_HEIGHT / 2 + 0.3, 6);
-  for (const y of edges({ notice: NOTICE })) expect(y).toBeCloseTo(-m.FRAME_HEIGHT / 2 + 0.4 + 0.3, 6);
+test("with a notice, toEdge and toCorner take the top of the band as the bottom edge", async () => {
+  for (const y of await edges({})) expect(y).toBeCloseTo(-m.FRAME_HEIGHT / 2 + 0.3, 6);
+  for (const y of await edges({ notice: NOTICE })) expect(y).toBeCloseTo(-m.FRAME_HEIGHT / 2 + 0.4 + 0.3, 6);
 });
 
 /** A note in the notice band, in the safe area of a video with no notice. */
 const low = (): m.Mobject => m.Text("too low", { fontSize: 20 }).moveTo([3, -3.6]);
 
 /** The top of the notice band and of the caption band, after the last play. */
-const bands = (picture: NonNullable<m.ThemePart["picture"]>) =>
-  stages(video(low, picture), 1, (stage) => [stage.noticeBand?.high[1], stage.captionBand.high[1]]).at(-1);
+const bands = async (picture: NonNullable<m.ThemePart["picture"]>) =>
+  stages(await video(low, picture), 1, (stage) => [stage.noticeBand?.high[1], stage.captionBand.high[1]]).at(-1);
 
-test("the stage gives the notice band of a video with a notice, and the caption band of every video (#1356)", () => {
-  expect(bands({})).toEqual([undefined, -2]);
-  expect(bands({ notice: NOTICE })).toEqual([-m.FRAME_HEIGHT / 2 + 0.4, -2]);
+test("the stage gives the notice band of a video with a notice, and the caption band of every video (#1356)", async () => {
+  expect(await bands({})).toEqual([undefined, -2]);
+  expect(await bands({ notice: NOTICE })).toEqual([-m.FRAME_HEIGHT / 2 + 0.4, -2]);
 });
 
 /** A card that puts a text where the notice is, with no heading. */
@@ -215,8 +216,8 @@ test("the notice is on every frame (#1344): the title and chapter cards, a frame
     s.wait(0.1);
   }, {});
   using words = module.load(text.scene);
-  const noticed = video(() => m.Dot(), { notice: NOTICE });
-  const plain = video(() => m.Dot(), {});
+  const noticed = await video(() => m.Dot(), { notice: NOTICE });
+  const plain = await video(() => m.Dot(), {});
   for (const [project, present] of [
     [noticed, true],
     [plain, false],
@@ -247,20 +248,16 @@ test("the notice is on every frame (#1344): the title and chapter cards, a frame
   }
 });
 
-test("the notice is on the title card and on each chapter card, as chrome: a text over it is a pair of near texts", () => {
+test("the notice is on the title card and on each chapter card, as chrome: a text over it is a pair of near texts", async () => {
   for (const index of [0, 1]) {
-    const near = (picture: NonNullable<m.ThemePart["picture"]>) =>
-      stages(
-        video(() => m.Dot(), picture),
-        index,
-        (stage) => ({
-          notice: stage.texts.filter((t) => t.chrome && t.text.includes("Confidential")).length > 0,
-          pairs: stage.textPairs(0.06).map(([a, b]) => [a.text, b.text].join(" / ")),
-        }),
-      ).at(-1);
-    const noticed = near({ notice: NOTICE, card: over });
+    const near = async (picture: NonNullable<m.ThemePart["picture"]>) =>
+      stages(await video(() => m.Dot(), picture), index, (stage) => ({
+        notice: stage.texts.filter((t) => t.chrome && t.text.includes("Confidential")).length > 0,
+        pairs: stage.textPairs(0.06).map(([a, b]) => [a.text, b.text].join(" / ")),
+      })).at(-1);
+    const noticed = await near({ notice: NOTICE, card: over });
     expect(noticed?.notice).toBe(true);
     expect(noticed?.pairs.some((pair) => pair.includes("Confidential") && pair.includes("overthenotice"))).toBe(true);
-    expect(near({ card: over })).toEqual({ notice: false, pairs: [] });
+    expect(await near({ card: over })).toEqual({ notice: false, pairs: [] });
   }
 });

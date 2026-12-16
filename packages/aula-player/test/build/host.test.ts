@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, test } from "vitest";
 
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, thumbnailTheme, runEngine } from "@beff/aula";
-import { sceneInfo } from "aula-engine";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
+import { error, sceneInfo } from "aula-engine";
 
 import type { BuiltWorkspace } from "../../src/capabilities.ts";
 import { buildHost } from "../../src/build/host.ts";
@@ -30,41 +31,16 @@ const ROOT_EXPORTS = {
 const BUNDLE: BuiltWorkspace = { name: "site", entry: "code/site-abc.js" };
 
 describe("buildHost", () => {
-  test("a prebuilt bundle: the engine loads, then the project, and the list has its root video in a series of one", async () => {
-    const stages: string[] = [];
-    const listed = Promise.withResolvers<Extract<FromBuild, { kind: "listed" }>>();
+  test("the diagnostics of a site bundle that is a Left get their texts, and the build reads no file", async () => {
+    const posted: string[] = [];
+    const shown = Promise.withResolvers<Extract<FromBuild, { kind: "shown" }>>();
     const send = buildHost({
       getEngine: () => Promise.resolve(runEngine()),
       post: (message) => {
-        if (message.kind === "stage") stages.push(message.stage);
-        if (message.kind === "files") {
-          const answer: FilesAnswer =
-            message.question.kind === "bundle"
-              ? { kind: "bundle", result: { _tag: "Right", right: BUNDLE } }
-              : { kind: "bytes", bytes: null };
-          const reply: ToBuild = { kind: "files", id: message.id, answer };
-          queueMicrotask(() => {
-            send(reply);
-          });
-        }
-        if (message.kind === "listed") listed.resolve(message);
+        posted.push(message.kind);
+        if (message.kind === "shown") shown.resolve(message);
       },
-      modules: {
-        load: () =>
-          Promise.resolve({
-            url: "blob:prebuilt",
-            exports: {
-              ...ROOT_EXPORTS,
-              default: AulaVideo({
-                thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-                id: "demo",
-                music: false,
-                title: say`Demo`,
-                chapters: [],
-              }),
-            },
-          }),
-      },
+      modules: { load: () => Promise.reject(new Error("no module loads to show diagnostics")) },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: new MessageChannel().port1,
       voices: { picked: null },
@@ -73,31 +49,30 @@ describe("buildHost", () => {
       now: () => 0,
     });
 
-    send({ kind: "list", id: 1 });
-    const result = await listed.promise;
-    expect(stages).toEqual(["engine", "project"]);
-    expect(result.videos).toEqual({
-      _tag: "Right",
-      right: {
-        root: "video",
-        title: "Demo",
-        description: null,
-        series: [
-          {
-            id: "demo",
-            title: "Demo",
-            description: null,
-            videos: [
-              { id: "demo", title: "Demo", description: null, chapters: 0, views: ["video", "article", "slides"] },
-            ],
-          },
-        ],
-      },
-    });
+    send({ kind: "show", id: 1, diagnostics: [error("the entry does not load", { code: "test" })] });
+    const result = await shown.promise;
+    expect(result.id).toBe(1);
+    expect(result.diagnostics.map((d) => d.message)).toEqual(["the entry does not load"]);
+    expect(result.diagnostics[0]?.text).toContain("the entry does not load");
+    expect(posted).toEqual(["shown"]);
   });
 
-  test("a thumbnail imports only the file that the site bundle names: it asks for no bundle, runs no video and posts no stage", async () => {
+  test("a thumbnail comes from the video of the entry file: it loads no chapter, runs no video and posts no stage", async () => {
     const questions: string[] = [];
+    let chapters = 0;
+    const video = AulaVideo({
+      thumbnail: () =>
+        Promise.resolve({ default: AulaThumbnail((theme) => m.Circle({ color: theme.picture.accent })) }),
+      id: "demo",
+      music: false,
+      title: say`Demo`,
+      chapters: [
+        () => {
+          chapters += 1;
+          return Promise.reject(new Error("a thumbnail loads no chapter"));
+        },
+      ],
+    });
     const posted: string[] = [];
     const loaded: string[] = [];
     const thumbnailed = Promise.withResolvers<Extract<FromBuild, { kind: "thumbnailed" }>>();
@@ -120,10 +95,7 @@ describe("buildHost", () => {
       modules: {
         load: (file) => {
           loaded.push(file);
-          return Promise.resolve({
-            url: "blob:thumbnail",
-            exports: { default: AulaThumbnail((theme) => m.Circle({ color: theme.picture.accent })) },
-          });
+          return Promise.resolve({ url: "blob:entry", exports: { default: video, ...ROOT_EXPORTS } });
         },
       },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
@@ -134,54 +106,16 @@ describe("buildHost", () => {
       now: () => 0,
     });
 
-    const theme = thumbnailTheme(m.theme);
-    send({
-      kind: "thumbnail",
-      id: 7,
-      name: "demo",
-      thumbnail: { file: "code/thumbnail-abc.js", theme, language: "en" },
-    });
+    send({ kind: "thumbnail", id: 7, name: "demo" });
     const result = await thumbnailed.promise;
     expect(result.problem).toBeNull();
     expect(sceneInfo(new Uint8Array(result.scene ?? new ArrayBuffer(0))).frames).toBeGreaterThanOrEqual(1);
-    // The file of the thumbnail and nothing else: not the entry file, so no video and no
-    // `script()` runs. The build waits for the engine and MathJax only: no load, so no stage
-    // and no question of the bundle (the G2P data waits for a load).
-    expect(loaded).toEqual(["code/thumbnail-abc.js"]);
-    expect(questions).not.toContain("bundle");
+    // The entry file and the thunk of the thumbnail: no chapter loads, and no `script()` runs.
+    // The build waits for the engine and MathJax only: no load of a video, so no stage.
+    expect(loaded).toEqual([BUNDLE.entry]);
+    expect(questions).toContain("bundle");
+    expect(chapters).toBe(0);
     expect(posted).not.toContain("stage");
-  });
-
-  test("no files (the page answers no bundle): the list is empty", async () => {
-    const listed = Promise.withResolvers<Extract<FromBuild, { kind: "listed" }>>();
-    const send = buildHost({
-      getEngine: () => Promise.resolve(runEngine()),
-      post: (message) => {
-        if (message.kind === "files") {
-          const answer: FilesAnswer =
-            message.question.kind === "bundle" ? { kind: "bundle", result: null } : { kind: "bytes", bytes: null };
-          const reply: ToBuild = { kind: "files", id: message.id, answer };
-          queueMicrotask(() => {
-            send(reply);
-          });
-        }
-        if (message.kind === "listed") listed.resolve(message);
-      },
-      modules: { load: () => Promise.reject(new Error("no bundle to load")) },
-      music: { stems: () => Promise.reject(new Error("no music in this test")) },
-      narrator: new MessageChannel().port1,
-      voices: { picked: null },
-      workers: { aulaVoice: 1, phonon: 1 },
-      sendSlides: () => undefined,
-      now: () => 0,
-    });
-
-    send({ kind: "list", id: 2 });
-    const result = await listed.promise;
-    expect(result.videos).toEqual({
-      _tag: "Right",
-      right: { root: "series", title: "", description: null, series: [] },
-    });
   });
 
   test("timing warnings are omitted from the page state message", async () => {
@@ -253,7 +187,7 @@ describe("buildHost", () => {
       id: "demo",
       music: false,
       title: say`Demo`,
-      chapters: [chapter],
+      chapters: [() => Promise.resolve({ default: chapter })],
     });
     const narrator = new MessageChannel();
     /** The requests that the narrator got: each one stays in work until the test answers it. */
@@ -326,7 +260,7 @@ describe("buildHost", () => {
       id: "demo",
       music: false,
       title: say`Demo`,
-      chapters: [chapter],
+      chapters: [() => Promise.resolve({ default: chapter })],
     });
     const stilled = new Map<number, Extract<FromBuild, { kind: "stilled" }>>();
     const send = buildHost({
@@ -383,7 +317,7 @@ describe("buildHost", () => {
       id: "demo",
       music: false,
       title: say`Demo`,
-      chapters: [chapter],
+      chapters: [() => Promise.resolve({ default: chapter })],
     });
     const sent: SlideChapterBytes[] = [];
     const slided = Promise.withResolvers<Extract<FromBuild, { kind: "slided" }>>();

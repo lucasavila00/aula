@@ -13,8 +13,8 @@ import { expect, test } from "vitest";
 
 import { type StemFile } from "../src/music.ts";
 import { cachedAsset, type Fetch, type FsCapability, narrators } from "aula-voice/node";
-import { type EngineCapability } from "aula-engine";
-import { runEngine } from "@beff/aula";
+import type { EngineCapability } from "aula-engine/capability";
+import { runEngine } from "@beff/aula/run-engine";
 import { musicStemFiles } from "../src/node.ts";
 
 const BYTES = new TextEncoder().encode("the bytes of a stem");

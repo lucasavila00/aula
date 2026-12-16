@@ -2,7 +2,8 @@
 // Circumscribe, CE's default run times, and the rateFunc and lagRatio of s.play.
 import { expect, test } from "vitest";
 
-import { AulaThumbnail, AulaVideo, m, renderChapter, say, runEngine } from "../src/index.ts";
+import { AulaThumbnail, AulaVideo, m, renderChapter, say } from "../src/index.ts";
+import { runEngine } from "../src/run-engine.ts";
 import { estimateNarration, narrationScript } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
 
@@ -24,12 +25,12 @@ const theme: m.ThemePart = {
 
 /** Runs `move` in a scene outside a chapter (the card), where Manim's run times hold, at 60
  * frames a second, and returns the lines that it logs. */
-function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] {
+async function run(move: (s: m.Scene, log: (line: string) => void) => void): Promise<string[]> {
   const lines: string[] = [];
   const card = (s: m.Scene): void => {
     move(s, (line) => lines.push(line));
   };
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "marks",
@@ -56,8 +57,8 @@ function seconds(
   return (s.time - start).toFixed(2);
 }
 
-test("each animation has Manim CE's default run time", () => {
-  const lines = run((s, log) => {
+test("each animation has Manim CE's default run time", async () => {
+  const lines = await run((s, log) => {
     const short = m.Text("short");
     const long = m.Text("a sentence of many letters");
     const box = m.Square();
@@ -91,8 +92,8 @@ test("each animation has Manim CE's default run time", () => {
   `);
 });
 
-test("FadeIn and FadeOut take several mobjects, which fade as one group", () => {
-  const lines = run((s, log) => {
+test("FadeIn and FadeOut take several mobjects, which fade as one group", async () => {
+  const lines = await run((s, log) => {
     const a = m.Square().shift(m.LEFT);
     const b = m.Circle().shift(m.RIGHT);
     s.play(m.FadeIn(a, b, { shift: m.UP }));
@@ -181,8 +182,8 @@ test("Indicate takes scaleFactor and color", () => {
   `);
 });
 
-test("s.play's rateFunc and lagRatio replace the values of each animation", () => {
-  const lines = run((s, log) => {
+test("s.play's rateFunc and lagRatio replace the values of each animation", async () => {
+  const lines = await run((s, log) => {
     const probe = (name: string) =>
       m.UpdateFromAlphaFunc(m.Dot(), (_, alpha) => {
         log(`${name} ${alpha.toFixed(2)}`);

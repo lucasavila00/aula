@@ -23,7 +23,6 @@ import type { Capabilities, Capability } from "@beff/diy";
 import type { Lexicon, NarrationLanguage, Voice } from "@beff/aula";
 import {
   type Either,
-  type EngineCapability,
   fault,
   initText,
   inStep,
@@ -33,6 +32,7 @@ import {
   type TaggerLanguage,
   type TokenBatch,
 } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 
 import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
 import { aulaVoiceOf, type NoSpokenKind, type Timing } from "./aula-voice.ts";
@@ -48,7 +48,17 @@ export type { Narrator, Narrators } from "./narrator.ts";
  * in one synchronous call). aula-video and the CLI take the same capability. */
 type FsLike = Pick<
   typeof fsPromises,
-  "readFile" | "writeFile" | "rename" | "rm" | "mkdir" | "mkdtemp" | "readdir" | "stat" | "realpath"
+  | "readFile"
+  | "writeFile"
+  | "rename"
+  | "rm"
+  | "mkdir"
+  | "mkdtemp"
+  | "readdir"
+  | "stat"
+  | "realpath"
+  | "symlink"
+  | "lstat"
 > & {
   existsSync: typeof existsSync;
   statSync: typeof statSync;

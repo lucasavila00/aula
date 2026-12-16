@@ -4,11 +4,11 @@ import { checkChapter, AulaChapter, AulaThumbnail, AulaVideo, m, say, show, type
 import { paragraph } from "@beff/aula-method";
 import { theme } from "example-kit";
 import { accounting } from "../accounting.ts";
-import { resolvedVideo } from "../../test/test-inputs.ts";
+import { lazy, resolvedVideo } from "../../test/test-inputs.ts";
 
 /** The findings of the accounting rule of `check` on a one-paragraph chapter with these open
  * moves, each under its own say: the rule runs when the chapter is checked. */
-function findings(...moves: OpenMove[]): string[] {
+async function findings(...moves: OpenMove[]): Promise<string[]> {
   const chapter = AulaChapter({
     id: "a-run",
     heading: say`A run`,
@@ -19,7 +19,7 @@ function findings(...moves: OpenMove[]): string[] {
       ...moves.flatMap((move) => [say`Savers take their money out of the bank, one after the other.`, move]),
     ],
   });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       id: "a-run",
       music: false,
@@ -29,20 +29,20 @@ function findings(...moves: OpenMove[]): string[] {
         Promise.resolve({
           default: AulaThumbnail((theme) => m.Square({ sideLength: 4, color: theme.picture.accent })),
         }),
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   return checkChapter(project, 1, {}).diagnostics.map((d) => d.message);
 }
 
-test("cash that leaves needs an equal liability or equity change", () => {
-  expect(findings(show`the cash slice drains``25%`)).toMatchInlineSnapshot(`
+test("cash that leaves needs an equal liability or equity change", async () => {
+  expect(await findings(show`the cash slice drains``25%`)).toMatchInlineSnapshot(`
     [
       "cash leaves and no liability or equity changes in this paragraph: show the equal change (the accounting rule of the bank project's GUIDE.md)",
     ]
   `);
-  expect(findings(show`the cash slice drains``25%`, show`the deposits block shrinks by the same amount``25%`)).toEqual(
-    [],
-  );
-  expect(findings(show`the cash slice grows``25%`)).toEqual([]);
+  expect(
+    await findings(show`the cash slice drains``25%`, show`the deposits block shrinks by the same amount``25%`),
+  ).toEqual([]);
+  expect(await findings(show`the cash slice grows``25%`)).toEqual([]);
 });

@@ -12,7 +12,8 @@
 // voice runs on a worker of its own with Phonon's thread build (`cue-threads`), so its first
 // sentence plays sooner; the other cues run on the pool with the one-thread build.
 
-import { compileEngine, G2P_FILES, Lazy, readG2pFile } from "aula-engine";
+import { G2P_FILES, Lazy, readG2pFile } from "aula-engine";
+import { compileEngine } from "aula-engine/capability";
 import type { Voice } from "@beff/aula";
 import { aulaVoiceOf, assetUrl, hasTagger, TAGGER_FILES, voiceHostOf, VOICES } from "aula-voice";
 import type { RunOptions } from "aula-project";

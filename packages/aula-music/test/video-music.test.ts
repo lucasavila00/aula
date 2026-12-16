@@ -1,4 +1,4 @@
-import { AulaThumbnail, AulaVideo, m, say, runEngine } from "@beff/aula";
+import { AulaThumbnail, AulaVideo, m, say } from "@beff/aula";
 import type { Rule, SayTimelineItem, VideoFacts } from "@beff/aula";
 import { type Host } from "aula-engine";
 import { bedName, pickBed } from "../src/music.ts";
@@ -6,6 +6,7 @@ import { beforeAll, expect, test } from "vitest";
 
 import { seriesChecks } from "../src/video-music.ts";
 import { resolvedVideo } from "./test-inputs.ts";
+import { runEngine } from "@beff/aula/run-engine";
 
 /** The engine of the tests. */
 const engine = runEngine();
@@ -46,14 +47,15 @@ const video = (id: string, title: SayTimelineItem, music: false | { seed: string
     }),
   );
 
-test("the series hook of each rule runs one time with the facts of every video", () => {
+test("the series hook of each rule runs one time with the facts of every video", async () => {
   const seen: VideoFacts[][] = [];
   const rule = keeping(seen);
-  const found = seriesChecks(
-    engine,
-    [video("a", say`a`, { seed: "video-22" }, rule), video("b", say`b`, false, rule), video("c", say`c`, false)],
-    host,
-  );
+  const videos = await Promise.all([
+    video("a", say`a`, { seed: "video-22" }, rule),
+    video("b", say`b`, false, rule),
+    video("c", say`c`, false),
+  ]);
+  const found = seriesChecks(engine, videos, host);
   expect(seen).toEqual([
     [
       {
@@ -68,8 +70,7 @@ test("the series hook of each rule runs one time with the facts of every video",
   expect(found.map((d) => [d.severity, d.code, d.message])).toEqual([["warning", "test-series", "3 videos"]]);
 });
 
-test("videos with no rule give no finding", () => {
-  expect(
-    seriesChecks(engine, [video("a", say`a`, { seed: "same" }), video("b", say`b`, { seed: "same" })], host),
-  ).toEqual([]);
+test("videos with no rule give no finding", async () => {
+  const videos = await Promise.all([video("a", say`a`, { seed: "same" }), video("b", say`b`, { seed: "same" })]);
+  expect(seriesChecks(engine, videos, host)).toEqual([]);
 });

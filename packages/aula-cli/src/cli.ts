@@ -13,8 +13,9 @@ import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 
-import type { ResolvedVideo } from "@beff/aula";
+import type { LazyVideo } from "@beff/aula";
 import type { PoolCapability } from "aula-project";
+import type { RunCommandCapability } from "aula-project/node";
 
 import type {
   ClockCapability,
@@ -212,6 +213,8 @@ async function main(argv: readonly string[]): Promise<number> {
   // The out-of-date notice is held before the command starts: it prints last, also after an error.
   const outdated = latest == null ? undefined : await outOfDate(capabilities, latest, version);
   if (outdated != null) output.notice(outdated);
+  // `install` puts the three aula packages at one version: it runs on any versions.
+  if (command === "install") return installAula(rootOf(cwd, args), version, args.flags.has("--dry-run"));
   // The three aula packages have one version, or the command does not run (ADR 15).
   await oneVersion(capabilities, rootOf(cwd, args), version);
   // A command that narrates starts one worker at once: its load overlaps the start of the command.
@@ -226,6 +229,28 @@ async function main(argv: readonly string[]): Promise<number> {
     refreshLatest(capabilities, fetch, Date.now(), latest, ended.signal),
   ]);
   return code;
+}
+
+/** Installs aula at `version` in `folder` (`aula install`): it prints each step that was done (or
+ * would be done, with `dryRun`), and throws an error for each step that failed. */
+async function installAula(folder: string, version: string, dryRun: boolean): Promise<number> {
+  const project = await import("aula-project/node");
+  const { runShown } = await import("./process.ts");
+  const { Problems } = await import("aula-engine");
+  const installed = await project.install(
+    Capabilities.extend(
+      capabilities,
+      Capabilities.create<RunCommandCapability>({
+        runCommand: (command, commandArgs, folderOf) => runShown(capabilities, command, commandArgs, folderOf),
+      }),
+    ),
+    folder,
+    version,
+    dryRun,
+  );
+  for (const line of installed.lines) capabilities.log.out(line);
+  if (installed.failed.length > 0) throw new Problems([...installed.failed]);
+  return 0;
 }
 
 /** Runs the command `command` with its arguments `args`: the exit code. */
@@ -262,7 +287,8 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
     const options = siteOptions(cwd, args);
     // The checks of `aula check` on the videos of the site first: an error means no site (ADR 10).
     const { checkRoot } = await import("./commands.ts");
-    if (!(await checkRoot(capabilities, cwd, options.folder, [], false, options.includeDrafts ?? false))) return 1;
+    const includeDrafts = options.includeDrafts ?? false;
+    if (!(await checkRoot(capabilities, cwd, options.folder, [], false, includeDrafts, null, true))) return 1;
     return (await site(Capabilities.extend(capabilities, hosted), options)) ? 0 : 1;
   }
   if (command === "check") {
@@ -288,6 +314,7 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
     refuseLanguageVideo(args.values.get("--video"), given);
     if (!args.values.has("--video"))
       return (await tokens(capabilities, tokensFor(capabilities, requiredLanguage(given), {}), readLines())) ? 0 : 1;
+    // The lexicon and the language of the video only: no chapter loads.
     const video = await pickVideo(args, command, rootOf(cwd, args));
     const read = tokensFor(capabilities, video.language, video.theme.narration.lexicon);
     return (await tokens(capabilities, read, readLines())) ? 0 : 1;
@@ -295,12 +322,15 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
   // The commands of one video: the video of the root, or `--video <id>` of its series.
   const root = rootOf(cwd, args);
   const picked = await pickVideo(args, command, root);
-  return (await run(capabilities, cwd, root, command, picked, args.positional, args.flags, args.values)) ? 0 : 1;
+  // Its chapters load one time, here: a lazy of the scope of the run (ADR 17).
+  const { resolveChapters } = await import("@beff/aula");
+  const video = await lazies.async(() => resolveChapters(picked))();
+  return (await run(capabilities, cwd, root, command, video, args.positional, args.flags, args.values)) ? 0 : 1;
 }
 
 /** The one video of a command: the video of the root `root`, or `--video <id>` of its series,
- * resolved for the run's `--voice` and `--notice` (#1461). */
-async function pickVideo(args: Args, command: string, root: string): Promise<ResolvedVideo> {
+ * resolved for the run's `--voice` and `--notice` (#1461). Its chapters are not loaded. */
+async function pickVideo(args: Args, command: string, root: string): Promise<LazyVideo> {
   const { isAulaVideo, recommendedVoice, resolveVideos } = await import("@beff/aula");
   const { oneVideo } = await import("aula-project");
   const { inputsOf } = await import("aula-project/node");
@@ -309,13 +339,14 @@ async function pickVideo(args: Args, command: string, root: string): Promise<Res
   const voice = given == null ? recommendedVoice : () => given;
   const { videos } = resolveVideos(loaded.entry, inputsOf(loaded, voice, noticeOption(args.values)));
   const video = args.values.get("--video");
-  return oneVideo(videos, {
+  const picked = oneVideo(videos, {
     command,
     entry: relative(cwd, loaded.file),
     series: !isAulaVideo(loaded.entry),
     video: video == null ? undefined : String(video),
     includeDrafts: args.flags.has("--include-drafts"),
   });
+  return picked;
 }
 
 try {

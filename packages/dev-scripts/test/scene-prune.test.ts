@@ -14,7 +14,8 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
 import { Capabilities } from "@beff/diy";
-import { renderChapter, runEngine } from "@beff/aula";
+import { renderChapter } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 import {
   KIND,
   LAYER,
@@ -25,8 +26,8 @@ import {
   sceneLayers,
   estimateNarration,
   narrationScript,
-  type EngineCapability,
 } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";

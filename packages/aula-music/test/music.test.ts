@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
-import { TRACKS, runEngine } from "@beff/aula";
+import { TRACKS } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 import { beforeAll, expect, test } from "vitest";
 
 import type { Timing } from "aula-voice";
