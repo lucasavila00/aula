@@ -10,9 +10,6 @@ import type { TaggerLanguage } from "aula-engine";
 import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
 import type { PinnedFile } from "./voices.ts";
 
-/** The languages with a tagger. */
-export const TAGGER_LANGUAGES: readonly TaggerLanguage[] = ["pt-BR", "es"];
-
 /** The host of the files of the tagger of each language: the asset host. */
 export const TAGGER_HOSTS: Readonly<Record<TaggerLanguage, string>> = {
   "pt-BR": "https://aula.lucasavila.com/aula-models/spacy/pt_core_news_sm-3.8.0/",

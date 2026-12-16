@@ -14,7 +14,7 @@ import {
   diagnosticOf,
   type Host,
   importUserModule,
-  initG2p,
+  initText,
   loadEngine,
   propertyOf,
   runUserCode,
@@ -313,6 +313,7 @@ export async function loadBuiltVideos(
     };
   }
   const { language, warningsAreErrors } = declared;
+  await initText(language);
   const inputs = { rootTheme: part.right, language, warningsAreErrors, voice, notice: undefined };
   const listed = runUserCode(() => Engine.resolveVideos(exported, inputs));
   if (listed._tag === "Left") return { _tag: "Left", left: [diagnosticOf(listed.left, at, host)] };
@@ -364,7 +365,7 @@ export async function loadVideos(
   const [bundled] = await Promise.all([
     bundleWorkspace(bundler, declaredEntryTree(files, declared), root, ROOT_ENTRY),
     loadEngine().then(async () => {
-      await initG2p();
+      await initText(language);
       engineLoaded?.();
     }),
   ]);

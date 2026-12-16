@@ -10,20 +10,20 @@
 // the module `cue-threads` runs Phonon's thread build; the others its one-thread build. The page
 // compiles each build one time and posts the module (phonon-wasm.ts). Before the first task of a module that
 // loads the engine (the build, the cues), the worker gets the core modules that the page compiled
-// one time (`compileEngineModules`) and the G2P data that the page read one time (`g2pData`): the
-// engine of this worker loads with no download and no compile of its own.
+// one time (`compileEngineModules`), and each G2P data file when its engine first needs it
+// (`readG2pFile` of the page): the engine of this worker loads with no compile of its own.
 
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
 import { Capabilities } from "@beff/diy";
-import { useEngineModules, useG2pData, useTaggerFiles } from "aula-engine";
+import { useEngineModules, useG2pFiles, useTaggerFiles } from "aula-engine";
 import { narratorsOf, TAGGER_FILES } from "aula-voice";
 import type { PinnedFile } from "aula-voice";
 
 import { plainFrames, workerCrash } from "../crash.ts";
 import type { NarratorCapability } from "./pool-browser.ts";
 import type { TaskModules } from "./tasks.ts";
-import { hostedFileName } from "./voice-files.ts";
+import { g2pFileName, hostedFileName } from "./voice-files.ts";
 import { serveWorker } from "./serve.ts";
 import { oneThreadRuntime, THREADS, threadRuntime } from "./phonon-runtime.ts";
 import { PHONON_WASM, sharedModule } from "./phonon-wasm.ts";
@@ -87,9 +87,10 @@ export function start(early: readonly MessageEvent[]): void {
       services: (shared) => {
         let given: Promise<void> | undefined | null;
         engineFiles = () => {
-          given ??= Promise.all([shared("engine"), shared("g2p")]).then(([modules, g2p]) => {
+          given ??= shared("engine").then((modules) => {
             useEngineModules(record(modules));
-            useG2pData(record(g2p));
+            // The G2P data files: the page reads each when the engine first needs it.
+            useG2pFiles(async (name) => bytesOf(await shared(g2pFileName(name))));
             // The tagger of a language: the page downloads its files when the engine first
             // needs the tags of the language (`initTagger`), not before.
             useTaggerFiles(async (language) => ({

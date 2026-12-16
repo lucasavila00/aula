@@ -28,7 +28,7 @@ import {
 import {
   type Host,
   importUserModule,
-  initG2p,
+  initText,
   loadEngine,
   propertyOf,
   v8Frames,
@@ -288,7 +288,7 @@ export async function loadEntry(
   const file = declared.entry;
   if (!capabilities.fs.existsSync(file)) throw missingModuleError(root, declared, "entry");
   await loadEngine();
-  await initG2p();
+  await initText(declared.language);
   lazyTex();
   const loaded = await importUserModule(() => load(pathToFileURL(file).href));
   if (loaded._tag === "Left") throw loaded.left;

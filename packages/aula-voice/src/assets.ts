@@ -5,7 +5,6 @@
 // layout (`<cache>/<sha256>/<file>`, node.ts), and `aula web` serves them at `SITE_ASSETS`.
 
 import type { NarrationLanguage, Voice } from "@beff/aula";
-import type { TaggerLanguage } from "aula-engine";
 
 /** A pinned file: its name on the host, its size and its SHA-256. */
 export interface AssetFile {
@@ -35,8 +34,9 @@ export interface Hosts {
   music: string;
   /** The files of the Phonon voices (#934). */
   phonon: string;
-  /** The files of the tagger of each language that has one. */
-  tagger: Readonly<Record<TaggerLanguage, string>>;
+  /** The files of the tagger of `language`, when it has one (pt-BR, es): `aula site`/`aula web`
+   * write it for a root of that language only. */
+  tagger?: string | null | undefined;
   /** The language of the root of the page, written by `aula site`/`aula web` from its
    * `aula.json` (required there since #1449): declared data, never assumed. The page loads the
    * weights and the text of this language. */

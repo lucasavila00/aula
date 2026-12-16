@@ -20,7 +20,6 @@ import { thumbnailThemeOf } from "@beff/aula";
 import {
   type Either,
   importUserModule,
-  initG2p,
   loadEngine,
   loadTex,
   type MediaSource,
@@ -128,10 +127,10 @@ function reader(files: { bytes(path: string): Promise<Uint8Array | null | undefi
   };
 }
 
-/** The engine, MathJax and the G2P data: what a read of the words of a chapter waits for. */
+/** The engine and MathJax: what a read of the words of a chapter waits for. The engine loads the
+ * G2P data and the taggers itself, on the first text of their language. */
 async function words(): Promise<void> {
   await Promise.all([loadEngine(), loadTex()]);
-  await initG2p();
 }
 
 /** The build over the page's workspace: give it each message of the page. */
@@ -178,12 +177,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     const { media, read } = reader(files);
     // Fetch any prebuilt bundle in parallel with loading the engine WASM. Loading the engine
     // before returning a Left guarantees `renderDiagnostic` in `shown` always has the engine ready.
-    // The G2P data starts to load after the engine: the load does not wait for it, and each read
-    // of the words of a chapter does (`words`).
     const [prebuilt] = await Promise.all([
       files.bundle(),
       loadEngine().then(() => {
-        void initG2p();
         env.post({ kind: "stage", stage: "engine" }, []);
       }),
     ]);
@@ -266,8 +262,8 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   };
   /** The thumbnail of the video `name` (ADR 16): the module of the entry file that the site
    * bundle names, drawn with the theme that it gives: the scene of one frame, or the message of
-   * its first error. It waits for the engine and MathJax only: not for a load, the main bundle or
-   * the G2P data. It reads the files that it asks for (the font files of the theme, the pictures
+   * its first error. It waits for the engine and MathJax only: not for a load or the main bundle.
+   * It reads the files that it asks for (the font files of the theme, the pictures
    * of `m.Image`). */
   const thumbnail = async (name: string, given: VideoThumbnail): Promise<Thumbnailed> => {
     await Promise.all([loadEngine(), loadTex()]);

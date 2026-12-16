@@ -24,7 +24,7 @@ import type { Lexicon, NarrationLanguage, Voice } from "@beff/aula";
 import {
   type Either,
   fault,
-  initG2p,
+  initText,
   inStep,
   lexiconEntries,
   loadEngine,
@@ -216,7 +216,7 @@ export async function taggerFiles(
 export function textTokens(lexicon: Lexicon, language: NarrationLanguage): (text: string) => Promise<TokenBatch[]> {
   return async (text) => {
     await loadEngine();
-    await initG2p();
+    await initText(language);
     setNarrationLanguage(language);
     return tts.tokenBatches(text, lexiconEntries(lexicon));
   };

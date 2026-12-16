@@ -9,7 +9,16 @@ import { Capabilities } from "@beff/diy";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { PROVIDED_IMPORTS } from "aula-project";
-import { AULA_VOICE_WEIGHTS, assetPath, assetUrl, aulaVoiceOf, HOSTS_ID, SITE_ASSETS, VOICES } from "aula-voice";
+import {
+  AULA_VOICE_WEIGHTS,
+  assetPath,
+  assetUrl,
+  aulaVoiceOf,
+  HOSTS_ID,
+  SITE_ASSETS,
+  TAGGER_FILES,
+  VOICES,
+} from "aula-voice";
 import { MUSIC_LIBRARY } from "aula-music";
 import { assetCache } from "aula-voice/node";
 import { appPages, type SiteBundleJson, VIEWS } from "aula-site";
@@ -91,6 +100,8 @@ describe("aula web", () => {
 
     const lines: string[] = [];
     const watched: string[] = [];
+    /** The paths of the hosted files that the server asked for. */
+    const hosted: string[] = [];
     const stop = new AbortController();
     const capabilities = Capabilities.create<
       | ClockCapability
@@ -110,7 +121,10 @@ describe("aula web", () => {
       },
       weights: () => Promise.resolve(new Uint8Array([1, 2])),
       musicFiles: (files) => Promise.resolve(files.map((f) => new TextEncoder().encode(`stem ${f.path}`))),
-      hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(`voice ${file.path}`))),
+      hostedFiles: (files) => {
+        hosted.push(...files.map((file) => file.path));
+        return Promise.resolve(files.map((file) => new TextEncoder().encode(`voice ${file.path}`)));
+      },
     });
 
     const running = serve(capabilities, { root, port: 0, stop: stop.signal });
@@ -187,6 +201,11 @@ describe("aula web", () => {
       const [weights] = VOICES["phonon/maeve"].files;
       if (!weights) throw new Error("no file");
       expect(await (await fetch(`${url}${LOCAL_ASSETS}${weights.path}`)).text()).toBe(`voice ${weights.path}`);
+
+      // An en root: no file of a tagger, and the server asks the asset cache for none.
+      const taggerFiles = [...Object.values(TAGGER_FILES["pt-BR"]), ...Object.values(TAGGER_FILES.es)];
+      for (const file of taggerFiles) expect((await fetch(`${url}${LOCAL_ASSETS}${file.path}`)).status).toBe(404);
+      expect(hosted.filter((file) => taggerFiles.some((tagger) => tagger.path === file))).toEqual([]);
 
       // Timing warnings are not a web route: use `aula check` / `aula preview`.
       expect((await fetch(`${url}/warnings`, { method: "POST", body: "[]" })).status).toBe(404);
