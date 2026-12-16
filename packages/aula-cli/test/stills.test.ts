@@ -13,7 +13,7 @@ import type { ThemePart } from "@beff/aula";
 import { render } from "../src/generated/aula-render.js";
 import type { LogCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import { decodePng } from "../src/png.ts";
+import { decodePng } from "./png.ts";
 import { testFs, lineLog } from "./fixtures/capabilities.ts";
 import { testRender } from "./fixtures/test-pool.ts";
 import { resolveRootProjects } from "../src/workspace-load.ts";

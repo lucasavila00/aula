@@ -8,6 +8,5 @@ export default AulaSeries({
   id: "aula-videos",
   title: "Aula videos",
   description: "How aula makes a narrated video from a request: the pipeline, the chapter module and the Rust engine.",
-  warningsAreErrors: true,
   videos: [fromRequestToVideo, fromChapterModuleToVideo, insideTheRustEngine],
 });

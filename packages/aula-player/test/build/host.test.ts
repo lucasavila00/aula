@@ -21,6 +21,7 @@ const ROOT_EXPORTS = {
     entryPath: "video.ts",
     themePath: "theme.ts",
     language: "en",
+    warningsAreErrors: false,
   },
   __aulaTheme: {},
 };

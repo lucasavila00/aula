@@ -1,11 +1,12 @@
-// The warnings-are-errors mode of `aula check` (#1409): when the resolved `warningsAreErrors`
-// of a video is true, each warning becomes an error in the text, in the JSON and in the exit
+// The warnings-are-errors mode of `aula check` (#1409): when the `warningsAreErrors` of the
+// root's `aula.json` is true (#1652), each warning becomes an error in the text, in the JSON and in the exit
 // code; without it, a warning stays a warning and the check passes. A note is not a warning and
 // does not change, and `aula timeline` keeps the warnings as warnings.
 import { fileURLToPath } from "node:url";
 
 import {
   AulaChapter,
+  AulaLibrary,
   AulaSeries,
   AulaVideo,
   m,
@@ -14,6 +15,7 @@ import {
   show,
   type Rule,
   type AulaVideo as AulaVideoType,
+  resolveVideo,
   resolveVideos,
   type ResolvedVideo,
 } from "@beff/aula";
@@ -139,32 +141,25 @@ test("the same warning without the field stays a warning and passes (#1409)", as
   expect(text.out).toContain("rule-warning: 0 errors, 1 warnings, 0 open moves");
 });
 
-test("a series with true and a video with false: the video's value wins (#1409)", async () => {
-  const root = AulaSeries({
-    id: "strict-series",
-    title: "Strict series",
-    warningsAreErrors: true,
-    videos: [warnVideo("own-off", false), warnVideo("inherits")],
+test("the field of aula.json applies to every video of a library (#1652)", async () => {
+  const root = AulaLibrary({
+    id: "strict-library",
+    title: "Strict library",
+    series: [
+      AulaSeries({ id: "strict-series", title: "Strict series", videos: [warnVideo("first")] }),
+      AulaSeries({ id: "other", title: "Other", videos: [warnVideo("second")] }),
+    ],
   });
-  const resolved = new Map(resolveVideos(root, EN).videos.map((each) => [each.id, each]));
-  expect(resolved.get("own-off")?.warningsAreErrors).toBe(false);
-  expect(resolved.get("inherits")?.warningsAreErrors).toBe(true);
-
-  const ownOff = resolved.get("own-off");
-  if (ownOff == null) throw new Error("no own-off video");
-  const offRun = await runCheck(ownOff, [], true);
-  expect(offRun.ok).toBe(true);
-  expect(jsonOf(offRun.out).findings).toEqual([
-    expect.objectContaining({ severity: "warning", code: "one-warning-rule" }),
-  ]);
-
-  const inherits = resolved.get("inherits");
-  if (inherits == null) throw new Error("no inherits video");
-  const onRun = await runCheck(inherits, [], true);
-  expect(onRun.ok).toBe(false);
-  expect(jsonOf(onRun.out).findings).toEqual([
-    expect.objectContaining({ severity: "error", code: "one-warning-rule" }),
-  ]);
+  const strict = resolveVideos(root, STRICT).videos;
+  expect(strict.map((each) => each.warningsAreErrors)).toEqual([true, true]);
+  for (const video of strict) {
+    const run = await runCheck(video, [], true);
+    expect(run.ok).toBe(false);
+    expect(jsonOf(run.out).findings).toEqual([
+      expect.objectContaining({ severity: "error", code: "one-warning-rule" }),
+    ]);
+  }
+  expect(resolveVideos(root, EN).videos.map((each) => each.warningsAreErrors)).toEqual([false, false]);
 });
 
 // A rule of the theme that warns once per chapter, in the order pass.
@@ -190,30 +185,27 @@ const warnChapter = AulaChapter({
   ],
 });
 
-const ruleProject = (warningsAreErrors?: boolean | null | undefined): ResolvedVideo =>
-  resolvedVideo(
-    AulaVideo({
-      thumbnail: () => m.Circle(),
-      id: "rule-warning",
-      title: say`Rule warning`,
-      music: false,
-      ...(warningsAreErrors == null ? {} : { warningsAreErrors }),
-      theme: m.mergeTheme(errorsTheme, { ruleSet: [rule] }),
-      chapters: [warnChapter],
-    }),
-  );
+/** The inputs of a root whose `aula.json` has `"warningsAreErrors": true`. */
+const STRICT = { ...EN, warningsAreErrors: true };
 
-/** A video with the warning rule and nothing else (for the series resolution test above). */
-const warnVideo = (id: string, warningsAreErrors?: boolean | null | undefined): AulaVideoType =>
+/** `video` alone, resolved for a root with `"warningsAreErrors": true`. */
+const strictVideo = (video: AulaVideoType): ResolvedVideo => resolveVideo(video, STRICT);
+
+/** A video with the warning rule and nothing else. */
+const warnVideo = (id: string): AulaVideoType =>
   AulaVideo({
     thumbnail: () => m.Circle(),
     id,
     title: say`Warn`,
     music: false,
-    ...(warningsAreErrors == null ? {} : { warningsAreErrors }),
     theme: m.mergeTheme(errorsTheme, { ruleSet: [rule] }),
     chapters: [warnChapter],
   });
+
+const ruleVideo = warnVideo("rule-warning");
+
+const ruleProject = (warningsAreErrors?: boolean | null | undefined): ResolvedVideo =>
+  warningsAreErrors === true ? strictVideo(ruleVideo) : resolvedVideo(ruleVideo);
 
 test("a warning of a rule of the theme becomes an error under the mode (#1409)", async () => {
   const off = await runCheck(ruleProject(), [], true);
@@ -233,7 +225,7 @@ test("a warning of a rule of the theme becomes an error under the mode (#1409)",
 test("a warning of s.warn in a move becomes an error under the mode (#1409)", async () => {
   // The unloaded fixture's good chapter warns once with `s.warn` (#1367 fixture); its broken
   // chapter is out of scope here, so it does not run.
-  const strict = resolvedVideo({ ...unloaded, warningsAreErrors: true });
+  const strict = strictVideo(unloaded);
   const on = await runCheck(strict, ["good"], true);
   expect(on.ok).toBe(false);
   const parsed = jsonOf(on.out);
@@ -249,7 +241,7 @@ test("a warning of s.warn in a move becomes an error under the mode (#1409)", as
 });
 
 test("notes are not warnings: under the mode they still only note and the check passes (#1409)", async () => {
-  const strict = resolvedVideo({ ...notes, warningsAreErrors: true });
+  const strict = strictVideo(notes);
   const run = await runCheck(strict, [], true);
   expect(run.ok).toBe(true);
   const parsed = jsonOf(run.out);

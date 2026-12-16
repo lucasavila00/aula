@@ -65,12 +65,6 @@ export interface AulaVideoFields {
   /** A project that is not complete. `aula check`, `aula web` and `aula site` skip it unless
    * you pass `--include-drafts`. The default is false. */
   draft?: boolean | null | undefined;
-  /** Whether `aula check` reports each warning of the video as an error: a finding of a
-   * rule of the theme or of a kit (`s.warn`) prints as `error[<code>]`, counts as an error and
-   * makes the exit code 1. The nearest value applies: the video's, else its series'. The default is false. A note (a word whose reading is not clear) is not a warning and
-   * does not change; a rule that is off gives no finding. Only `aula check` changes: `timeline`,
-   * `preview` and `export` keep the warnings as warnings. */
-  warningsAreErrors?: boolean | null | undefined;
   /** The music bed under the narration: `false` for no music, or `{ seed: "…" }` for aula's bed.
    * Required: there is no default. The seed picks one take of each instrument of aula's stem
    * library, with a fixed hash; it has no other meaning, so a change of the seed is safe. In one
@@ -108,7 +102,7 @@ export type AulaVideoFieldsOf<S extends string> = Omit<AulaVideoFields, "music">
 };
 
 /** What `AulaVideo` returns: a plain object with the tag `"AulaVideo"`. */
-export interface AulaVideo extends Required<Omit<AulaVideoFields, "theme" | "title" | "warningsAreErrors">> {
+export interface AulaVideo extends Required<Omit<AulaVideoFields, "theme" | "title">> {
   /** The part of a theme that the video gives itself (`AulaVideo({ theme })`), `{}` for none. */
   readonly theme: ThemePart;
   /** The title as written: the title card, the list of videos and `aula timeline` show it. */
@@ -117,8 +111,6 @@ export interface AulaVideo extends Required<Omit<AulaVideoFields, "theme" | "tit
   readonly titleParts: readonly SayPart[];
   /** The call of the title's `say` (its line). */
   readonly titleCall: Error;
-  /** The warnings-are-errors mode that the video gives itself, `undefined` for none. */
-  readonly warningsAreErrors: boolean | null | undefined;
   /** The kind of the value: aula recognizes a video only by this tag (`isAulaVideo`). */
   readonly _tag: "AulaVideo";
   /** The AulaVideo call: its second frame is the project module (`definedAt` in
@@ -136,18 +128,9 @@ const VIDEO_KEYS: readonly (keyof AulaVideoFields)[] = [
   "thumbnail",
   "draft",
   "music",
-  "warningsAreErrors",
 ];
 
-/** Faults when `warningsAreErrors` is given and is not a boolean: a project in JavaScript has no
- * type check. `name` is the function that takes it. */
-function checkWarningsAreErrors(name: "AulaVideo" | "AulaSeries", value: unknown): void {
-  if (value != null && typeof value !== "boolean") {
-    fault(`${name}: warningsAreErrors must be true or false`, "warningsAreErrors: true");
-  }
-}
-
-/** `export default AulaVideo({ id, title, storyboard, theme, draft, warningsAreErrors, music, thumbnail, chapters })`:
+/** `export default AulaVideo({ id, title, storyboard, theme, draft, music, thumbnail, chapters })`:
  * one project. Makes no engine call. */
 export function AulaVideo<S extends string>(fields: AulaVideoFieldsOf<S>): AulaVideo {
   const call = new Error("AulaVideo");
@@ -157,7 +140,6 @@ export function AulaVideo<S extends string>(fields: AulaVideoFieldsOf<S>): AulaV
       fault(`AulaVideo: a video has no field ${key}`, `give only ${VIDEO_KEYS.join(", ")}`);
     }
   }
-  checkWarningsAreErrors("AulaVideo", fields.warningsAreErrors);
   const title = spokenField("AulaVideo", "title", fields.title, call);
   checkMusic(fields.music);
   checkThumbnail(fields.thumbnail, call);
@@ -185,7 +167,6 @@ export function AulaVideo<S extends string>(fields: AulaVideoFieldsOf<S>): AulaV
     ...fields,
     _tag: "AulaVideo",
     theme: fields.theme ?? {},
-    warningsAreErrors: fields.warningsAreErrors,
     title: title.text,
     titleParts: title.parts,
     titleCall: title.call,
@@ -250,9 +231,6 @@ export interface AulaSeriesFields {
    * `aula.json`, else from `m.theme` (`resolveVideos`); the font files, the words of the lexicon
    * and the rules (`ruleSet`) add up. */
   theme?: ThemePart | null | undefined;
-  /** Whether `aula check` reports each warning of its videos as an error. The nearest value
-   * applies: a video's own, else its series'. The default is false. */
-  warningsAreErrors?: boolean | null | undefined;
 }
 
 /** What `AulaSeries` returns: a plain object with the tag `"AulaSeries"`. */
@@ -286,14 +264,7 @@ export interface AulaLibrary extends Readonly<AulaLibraryFields> {
 }
 
 /** The fields that a series has. */
-const SERIES_KEYS: readonly (keyof AulaSeriesFields)[] = [
-  "id",
-  "title",
-  "description",
-  "videos",
-  "theme",
-  "warningsAreErrors",
-];
+const SERIES_KEYS: readonly (keyof AulaSeriesFields)[] = ["id", "title", "description", "videos", "theme"];
 
 /** The fields that a library has. */
 const LIBRARY_KEYS: readonly (keyof AulaLibraryFields)[] = ["id", "title", "description", "series", "theme"];
@@ -327,13 +298,12 @@ function checkGroup(
   checkThemePart(name, fields.theme, call, "theme");
 }
 
-/** `export default AulaSeries({ id, title, description, videos, theme, warningsAreErrors })`: a
+/** `export default AulaSeries({ id, title, description, videos, theme })`: a
  * playlist of videos. The series gives its videos its part of a theme (`resolveVideos`). Makes no
  * engine call. */
 export function AulaSeries(fields: AulaSeriesFields): AulaSeries {
   const call = new Error("AulaSeries");
   checkGroup("AulaSeries", fields, SERIES_KEYS, call);
-  checkWarningsAreErrors("AulaSeries", fields.warningsAreErrors);
   const videos: unknown = fields.videos;
   if (!Array.isArray(videos) || videos.length === 0) {
     fault("AulaSeries: videos must be a list of videos", "videos: [firstVideo, secondVideo]");
@@ -392,6 +362,9 @@ export interface VideoInputs {
   readonly rootTheme: ThemePart;
   /** The language of the root. */
   readonly language: NarrationLanguage;
+  /** The `warningsAreErrors` field of the root's `aula.json`: `aula check` reports each warning
+   * as an error. False with no field. */
+  readonly warningsAreErrors: boolean;
   /** The voice that speaks a video that recommends `recommended` (its theme's narrator) in
    * `language`: the viewer's pick in the player, `--voice` in the CLI, else `recommended`. */
   readonly voice: (recommended: Voice, language: NarrationLanguage) => Voice;
@@ -403,7 +376,7 @@ export interface VideoInputs {
 export const recommendedVoice = (recommended: Voice): Voice => recommended;
 
 /** One video of a run, derived from what its author wrote and the inputs (`resolveVideos`). */
-export interface ResolvedVideo extends Omit<AulaVideo, "_tag" | "theme" | "warningsAreErrors" | "music"> {
+export interface ResolvedVideo extends Omit<AulaVideo, "_tag" | "theme" | "music"> {
   /** The kind of the value: a video that `resolveVideos` derived. */
   readonly _tag: "ResolvedVideo";
   /** The complete theme: `m.theme`, then the root's theme, then the part of its library and of
@@ -417,7 +390,7 @@ export interface ResolvedVideo extends Omit<AulaVideo, "_tag" | "theme" | "warni
   readonly recommended: Voice;
   /** The language of the narration: the root's. */
   readonly language: NarrationLanguage;
-  /** The warnings-are-errors mode: the video's own value, else its series', else false. */
+  /** The warnings-are-errors mode of the root's `aula.json`. */
   readonly warningsAreErrors: boolean;
   /** The id of its series. A root video is its own series: its id. */
   readonly series: string;
@@ -448,13 +421,7 @@ export interface ResolvedRoot {
 
 /** `video`, in the series `series`, under the theme parts `parts` from the root down, for
  * `inputs`. */
-function resolved(
-  video: AulaVideo,
-  series: string,
-  parts: readonly ThemePart[],
-  warningsAreErrors: boolean,
-  inputs: VideoInputs,
-): ResolvedVideo {
+function resolved(video: AulaVideo, series: string, parts: readonly ThemePart[], inputs: VideoInputs): ResolvedVideo {
   const notice: ThemePart = inputs.notice == null ? {} : { picture: { notice: inputs.notice } };
   const written = mergeTheme(defaultTheme, inputs.rootTheme, ...parts, video.theme, notice);
   const recommended = written.narration.narrator;
@@ -467,7 +434,7 @@ function resolved(
     music: video.music === false ? false : { seed: video.music.seed, track: trackOf(written, video.call) },
     recommended,
     language: inputs.language,
-    warningsAreErrors,
+    warningsAreErrors: inputs.warningsAreErrors,
     series,
   };
 }
@@ -522,10 +489,9 @@ export function resolveVideos(root: AulaVideo | AulaSeries | AulaLibrary, inputs
   const series = all.map((group): ResolvedSeries => {
     if (library != null) see(group);
     const parts = group.theme == null ? above : [...above, group.theme];
-    const warnings = group.warningsAreErrors;
     for (const video of group.videos) {
       see(video);
-      videos.push(resolved(video, group.id, parts, video.warningsAreErrors ?? warnings ?? false, inputs));
+      videos.push(resolved(video, group.id, parts, inputs));
     }
     return {
       id: group.id,
@@ -545,5 +511,5 @@ export function resolveVideos(root: AulaVideo | AulaSeries | AulaLibrary, inputs
 
 /** `video` alone (not in a series), derived for `inputs`. */
 export function resolveVideo(video: AulaVideo, inputs: VideoInputs): ResolvedVideo {
-  return resolved(video, video.id, [], video.warningsAreErrors ?? false, inputs);
+  return resolved(video, video.id, [], inputs);
 }

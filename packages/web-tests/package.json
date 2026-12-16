@@ -1,7 +1,7 @@
 {
   "name": "web-tests",
   "private": true,
-  "description": "Playwright tests of the aula web player, against this repository's videos and fixtures.",
+  "description": "Playwright tests of the aula web player, against this repository's fixtures.",
   "type": "module",
   "scripts": {
     "prepare": "beff -p beff.json",

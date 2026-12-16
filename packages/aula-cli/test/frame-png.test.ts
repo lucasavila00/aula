@@ -1,7 +1,7 @@
 import { m, renderScene } from "@beff/aula";
 import { expect, test } from "vitest";
 
-import { framePng } from "../src/frame-png.ts";
+import { framePng } from "./frame-png.ts";
 
 test("a circle fades in, with no narration", () => {
   const run = renderScene((s) => {

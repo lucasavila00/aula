@@ -112,7 +112,7 @@ The font files are in `theme.picture.fonts`: `{ family, file, weight?, style? }`
 
 ## A series and a library: `AulaSeries`, `AulaLibrary`
 
-`AulaSeries({ id, title, description?, videos, theme?, warningsAreErrors? })` lists its videos, in order. `AulaLibrary({ id, title, description?, series, theme? })` lists its series, in order ([The order of the videos](./web.md#the-order-of-the-videos)).
+`AulaSeries({ id, title, description?, videos, theme? })` lists its videos, in order. `AulaLibrary({ id, title, description?, series, theme? })` lists its series, in order ([The order of the videos](./web.md#the-order-of-the-videos)).
 
 The theme of a video is `m.theme`, then the theme of the root's `aula.json`, then the library, then the series, then the video. For each field, the nearest part wins. The font files, the lexicon and the rules add up ([Themes](./kits.md#themes)).
 

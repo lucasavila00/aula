@@ -119,7 +119,7 @@ export function findingsOf(model: VideoTimeline): Diagnostic[] {
   return [...model.findings, ...model.chapters.flatMap((c) => [...c.findings, ...c.items.flatMap((r) => r.findings)])];
 }
 
-/** The model with each warning as an error (#1409), for `aula check` when the video's resolved
+/** The model with each warning as an error (#1409), for `aula check` when the root's
  * `warningsAreErrors` is true: every finding of the model (the video's, each chapter's and each
  * item's, from the order pass and from the timed runs alike, rules and `s.warn` alike) becomes an
  * error, the counts move with them, and the notes are
@@ -140,7 +140,7 @@ export function warningsAsErrors(model: VideoTimeline): VideoTimeline {
 }
 
 /** The model of `aula check` of `project` for the targets `given` (every chapter when none):
- * `videoTimeline`, with each warning as an error when the video's resolved `warningsAreErrors` is
+ * `videoTimeline`, with each warning as an error when the root's `warningsAreErrors` is
  * true (#1409). `aula check` prints it, and every command that builds output (`site`, `export`)
  * runs it first and stops on an error (ADR 10). */
 export async function checkModel(

@@ -81,6 +81,7 @@ test(
       entryPath: "index.ts",
       themePath: "theme.ts",
       language: "en",
+      warningsAreErrors: false,
     } as const;
     const bundled = await bundleWorkspace(bundler, declaredEntryTree(tree, declared), FIXTURES, ROOT_ENTRY);
     if (bundled._tag === "Left") throw new Error(bundled.left.map((d) => d.message).join("\n"));

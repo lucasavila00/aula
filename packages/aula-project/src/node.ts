@@ -224,6 +224,8 @@ export interface LoadedEntry<T extends AulaVideo | AulaSeries | AulaLibrary = Au
   readonly file: string;
   readonly rootTheme: ThemePart;
   readonly language: NarrationLanguage;
+  /** The `warningsAreErrors` field of the root's `aula.json`, false when it has none. */
+  readonly warningsAreErrors: boolean;
 }
 
 /** The inputs of a run of `loaded`: its root's, the run's voice `voice` and the run's `notice`. */
@@ -232,7 +234,8 @@ export function inputsOf(
   voice: VideoInputs["voice"],
   notice: string | undefined | null,
 ): VideoInputs {
-  return { rootTheme: loaded.rootTheme, language: loaded.language, voice, notice };
+  const { rootTheme, language, warningsAreErrors } = loaded;
+  return { rootTheme, language, warningsAreErrors, voice, notice };
 }
 
 /** Imports the entry module that the `aula.json` of `folder` (an absolute path) names, with
@@ -281,7 +284,8 @@ export async function loadEntry(
     },
     propertyOf(themeLoaded.right, "default"),
   );
-  return { entry: exported, file, rootTheme: part, language: declared.language };
+  const { language, warningsAreErrors } = declared;
+  return { entry: exported, file, rootTheme: part, language, warningsAreErrors };
 }
 
 /** Imports the entry module of `folder` (`loadEntry`) and resolves one of its videos for the

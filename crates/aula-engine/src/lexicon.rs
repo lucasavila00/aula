@@ -625,7 +625,7 @@ fn aula_reading(phonemes: Option<String>, say: Option<&str>) -> Option<Pronuncia
 
 /// The front end of a narration language: the G2P that reads its words. The language set now
 /// (`text::front_end`) gives it for the project rules; each `phonemize-*` entry gives its own.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum FrontEnd {
     British,
     Portuguese,

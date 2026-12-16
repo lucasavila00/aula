@@ -80,9 +80,9 @@ async function temp(): Promise<fs.DisposableTempDir> {
 }
 
 /** The `aula.json` of a root whose entry is `index.ts`, and its theme module, with the `bundle`
- * field `bundle`. */
-const aulaJson = (bundle: unknown): Record<string, string> => ({
-  "aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", bundle }),
+ * field `bundle` and the `warningsAreErrors` field `warningsAreErrors`. */
+const aulaJson = (bundle: unknown, warningsAreErrors?: boolean | null | undefined): Record<string, string> => ({
+  "aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", bundle, warningsAreErrors }),
   "theme.ts": "export default {};\n",
 });
 
@@ -698,7 +698,7 @@ test("aula site runs aula check first: a check error means no site and exit 1", 
   const root = rootFolder.path;
   await using outFolder = await temp();
   const out = path.join(outFolder.path, "site");
-  // A warning of a move is an error under warningsAreErrors: only the check sees it.
+  // A warning of a move is an error under the warningsAreErrors of aula.json: only the check sees it.
   const strict = [
     'import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";',
     "const chapter = AulaChapter({",
@@ -708,10 +708,10 @@ test("aula site runs aula check first: a check error means no site and exit 1", 
     "    s.play(m.FadeIn(m.Square()));",
     "  })],",
     "});",
-    'export default AulaVideo({ thumbnail: () => m.Circle(), id: "strict", music: false, title: say`Strict`, warningsAreErrors: true, chapters: [chapter] });',
+    'export default AulaVideo({ thumbnail: () => m.Circle(), id: "strict", music: false, title: say`Strict`, chapters: [chapter] });',
     "",
   ].join("\n");
-  await write(root, { ...ROOT_FILES, "index.ts": strict });
+  await write(root, { ...aulaJson(undefined, true), "index.ts": strict });
   const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
   const ran = spawnSync("node", [cli, "site", out], { cwd: root, encoding: "utf8" });
   expect(ran.status).toBe(1);

@@ -248,7 +248,7 @@ export function checkFonts(project: FontProject, options: ReadOptions): Diagnost
 /** The slot of a run of `project`: chapter `index` (from 1), or the title card (0) with the
  * project file as its file. Every run of a project has its slot from here, so `m.Image`, `embed`
  * and the fonts find their files by one rule in each chapter and on the title card. */
-export function projectSlot(
+function projectSlot(
   project: Pick<ResolvedVideo, "chapters" | "theme" | "call">,
   index: number,
   host: Host,

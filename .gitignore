@@ -12,18 +12,14 @@ node_modules/
 generated/
 # The compiled npm packages (`pnpm --filter <package> build`).
 dist/
-# The build of the web app in an older layout (the build now writes web/site/).
-packages/aula-cli/web/app/
 # Claude Code's folder: whole checkouts that subagents made (.claude/worktrees/agent-*/).
 .claude/
 # Playwright results of the web tests.
 packages/web-tests/test-results/
 # The pictures of a golden frame of the export that changed (golden-frames.test.ts).
 /test-results/
-packages/web-tests/playwright-report/
 # The sites that the web tests make with `aula site`.
 packages/web-tests/site/
-/spikes
 packages/aula-engine/dist
 packages/aula/package.publish.json
 packages/aula-cli/package.publish.json

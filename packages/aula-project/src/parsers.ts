@@ -70,6 +70,8 @@ export interface AulaJson {
   theme: string;
   language: "en" | "pt-BR" | "es";
   bundle?: AulaJsonBundle | null | undefined;
+  /** `aula check` reports each warning of every video of the root as an error. */
+  warningsAreErrors?: boolean | null | undefined;
 }
 
 /** What `aula site --copy-assets` bundles into a site (#1560), the `bundle` field of `aula.json`:
@@ -81,7 +83,7 @@ export interface AulaJsonBundle {
 
 /** The `aula.json` a bundle was built from, as its synthetic entry exports it
  * (`__aulaJson`, `declaredEntryTree`): the file's display path, the `entry` and `theme` fields as
- * written, the display paths of both modules, and the language. A bundle may also be prebuilt
+ * written, the display paths of both modules, the language and the warnings-are-errors mode. A bundle may also be prebuilt
  * or served, so its record is parsed here, not read by hand. */
 export interface BundledAulaJson {
   file: string;
@@ -90,6 +92,7 @@ export interface BundledAulaJson {
   entryPath: string;
   themePath: string;
   language: "en" | "pt-BR" | "es";
+  warningsAreErrors: boolean;
 }
 
 export const Parsers = parse.buildParsers<{

@@ -50,6 +50,7 @@ const record = {
   entryPath: "main.ts",
   themePath: "theme.ts",
   language: "en",
+  warningsAreErrors: false,
 };
 
 /** The exports of a bundle of a root whose entry module exports `value`. */
@@ -237,6 +238,7 @@ describe("declaredModulesOf", () => {
       entryPath: "main.ts",
       themePath: "theme.ts",
       language: "en",
+      warningsAreErrors: false,
     });
     expect(declaredModulesOf({ __aulaJson: { ...record, language: "pt-BR" } })).toEqual({
       file: "aula.json",
@@ -245,6 +247,7 @@ describe("declaredModulesOf", () => {
       entryPath: "main.ts",
       themePath: "theme.ts",
       language: "pt-BR",
+      warningsAreErrors: false,
     });
   });
 
@@ -410,7 +413,7 @@ describe("localProject", () => {
         title: say`W`,
         chapters: [good, broken("first"), broken("second")],
       }),
-      { rootTheme: {}, language: "en", voice: recommendedVoice, notice: undefined },
+      { rootTheme: {}, language: "en", warningsAreErrors: false, voice: recommendedVoice, notice: undefined },
     );
     const root = fileURLToPath(new URL("../../..", import.meta.url));
     const files = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });

@@ -80,7 +80,6 @@ test("a hand-made object with the tag and the fields is accepted", () => {
     music: false,
     theme: {},
     thumbnail: () => m.Circle(),
-    warningsAreErrors: undefined,
     call,
   };
   const handSeries: AulaSeries = {
