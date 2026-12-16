@@ -2,20 +2,20 @@
 
 import type { Capabilities } from "@beff/diy";
 
-import { loadEngine, renderDiagnostic } from "aula-engine";
+import { renderDiagnostic } from "aula-engine";
 import type { Diagnostic } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { withSource } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 
 /** Prints each diagnostic in the engine's one text form, with its source line from the file
- * under `root`: each with `print`. It loads the engine if it is not loaded:
- * a wrong argument fails before the project loads it. */
+ * under `root`: each with `print`. */
 export async function printDiagnostics(
-  capabilities: Capabilities<FsCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability>,
   root: string,
   diagnostics: readonly Diagnostic[],
   print: (text: string) => void,
 ): Promise<void> {
-  await loadEngine();
-  for (const d of diagnostics) print(renderDiagnostic(await withSource(capabilities, root, d)));
+  const engine = await capabilities.getEngine();
+  for (const d of diagnostics) print(renderDiagnostic(engine, await withSource(capabilities, root, d)));
 }

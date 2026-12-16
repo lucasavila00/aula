@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { TRACKS } from "@beff/aula";
-import { loadEngine } from "aula-engine";
+import { runEngine } from "@beff/aula/run-engine";
 import { beforeAll, expect, test } from "vitest";
 
 import type { Timing } from "aula-voice";
@@ -19,9 +19,10 @@ import {
 import { timeChapter } from "aula-voice";
 import type { DrawnTimeline, Narration, ScriptCue } from "aula-engine";
 
-beforeAll(async () => {
-  await loadEngine();
-});
+/** The engine of the tests. */
+const engine = runEngine();
+
+beforeAll(async () => {});
 
 const RATE = MUSIC_LIBRARY.sampleRate;
 
@@ -68,7 +69,7 @@ const timings: Timing[] = CUES.map(() => ({
   sentences: null,
   words: [0, RATE / 2],
 }));
-const narration = timeChapter(CUES, timings);
+const narration = timeChapter(engine, CUES, timings);
 
 /** A WAV file of `samples` (mono, 16-bit) at `rate`. */
 function wavFile(samples: Int16Array, rate: number, channels: number): Uint8Array {
@@ -103,7 +104,7 @@ const stem = (offset: number): Int16Array =>
 
 test("the stems of a bed load from their WAV files, with the loop length of their track", () => {
   const samples = stem(0);
-  const [file] = pickBed("major-125", "x");
+  const [file] = pickBed(engine, "major-125", "x");
   const name = file?.path ?? "";
   expect(stemSamples(wavFile(samples, RATE, 1), name)).toEqual(samples);
   expect(() => stemSamples(wavFile(samples, 48_000, 1), name)).toThrow("not 24000 samples a second");
@@ -112,7 +113,7 @@ test("the stems of a bed load from their WAV files, with the loop length of thei
   );
   expect(() => stemSamples(new Uint8Array(10), name)).toThrow("not a WAV file");
   for (const track of TRACKS.filter((t) => t !== "major-125")) {
-    const [other] = pickBed(track, "x");
+    const [other] = pickBed(engine, track, "x");
     const otherLoop = MUSIC_LIBRARY.tracks[track].loopSamples;
     expect(otherLoop).not.toBe(LOOP);
     expect(() => stemSamples(wavFile(samples, RATE, 1), other?.path ?? "")).toThrow(
@@ -125,10 +126,10 @@ test("the stems of a bed load from their WAV files, with the loop length of thei
 test("a seed picks one take of each instrument of the track, the same each time", () => {
   for (const track of TRACKS) {
     const { instruments } = MUSIC_LIBRARY.tracks[track];
-    const files = pickBed(track, "my-video");
+    const files = pickBed(engine, track, "my-video");
     expect(files).toHaveLength(instruments.length);
     files.forEach((file, i) => expect(instruments[i]?.takes).toContain(file));
-    expect(pickBed(track, "my-video")).toEqual(files);
+    expect(pickBed(engine, track, "my-video")).toEqual(files);
     expect(bedName(track, files)).toMatch(new RegExp(`^${track}: pulse-\\d piano-\\d pad-\\d bass-\\d$`));
   }
   // The tracks have no stem in common, by content or by name.
@@ -161,26 +162,26 @@ const oneCue = (at: number, samples: number): DrawnTimeline => ({
 test("the music of a chapter is the same bytes on each run, and the last chapter has no tail", () => {
   const stems = MUSIC_LIBRARY.tracks["major-125"].instruments.map((_, i) => stem(i * 1000));
   const timeline = plain(narration);
-  const a = loadMusicBed("major-125", stems, MUSIC_MIX).chapter(timeline, 1, 3);
-  const b = loadMusicBed("major-125", stems, MUSIC_MIX).chapter(timeline, 1, 3);
+  const a = loadMusicBed(engine, "major-125", stems, MUSIC_MIX).chapter(timeline, 1, 3);
+  const b = loadMusicBed(engine, "major-125", stems, MUSIC_MIX).chapter(timeline, 1, 3);
   expect(hash(a)).toBe(hash(b));
   expect(a.length).toBe(narration.endFrame + 2 * RATE);
-  expect(loadMusicBed("major-125", stems, MUSIC_MIX).chapter(timeline, 2, 3).length).toBe(narration.endFrame);
+  expect(loadMusicBed(engine, "major-125", stems, MUSIC_MIX).chapter(timeline, 2, 3).length).toBe(narration.endFrame);
 });
 
 test("the mix of the bed is aula's mix by default, and another mix gives other music", () => {
   const stems = MUSIC_LIBRARY.tracks["major-125"].instruments.map((_, i) => stem(i * 1000));
   const timeline = plain(narration);
   const of = (bed: ReturnType<typeof loadMusicBed>): string => hash(bed.chapter(timeline, 1, 3));
-  const aula = of(loadMusicBed("major-125", stems, MUSIC_MIX));
-  expect(of(loadMusicBed("major-125", stems, MUSIC_MIX))).toBe(aula);
+  const aula = of(loadMusicBed(engine, "major-125", stems, MUSIC_MIX));
+  expect(of(loadMusicBed(engine, "major-125", stems, MUSIC_MIX))).toBe(aula);
   // The level of the bed: every sample 6 dB up.
-  const level = loadMusicBed("major-125", stems, { ...MUSIC_MIX, levelDb: MUSIC_MIX.levelDb + 6 }).chapter(
+  const level = loadMusicBed(engine, "major-125", stems, { ...MUSIC_MIX, levelDb: MUSIC_MIX.levelDb + 6 }).chapter(
     timeline,
     1,
     3,
   );
-  const base = loadMusicBed("major-125", stems, MUSIC_MIX).chapter(timeline, 1, 3);
+  const base = loadMusicBed(engine, "major-125", stems, MUSIC_MIX).chapter(timeline, 1, 3);
   const at = 3 * RATE;
   expect((level[at] ?? 0) / (base[at] ?? 1)).toBeCloseTo(10 ** (6 / 20), 5);
   // The duck of one instrument, and each time of the duck.
@@ -190,7 +191,7 @@ test("the mix of the bed is aula's mix by default, and another mix gives other m
     { ...MUSIC_MIX, releaseDelaySeconds: 2 },
     { ...MUSIC_MIX, duckReleaseSeconds: 1 },
   ])
-    expect({ mix, music: of(loadMusicBed("major-125", stems, mix)) }).not.toEqual({ mix, music: aula });
+    expect({ mix, music: of(loadMusicBed(engine, "major-125", stems, mix)) }).not.toEqual({ mix, music: aula });
   // The card duck and the lead: under the heading, and before the speech after it, when the pause
   // after the heading does not join them.
   const alone = { ...MUSIC_MIX, holdSeconds: 1 };
@@ -198,9 +199,9 @@ test("the mix of the bed is aula's mix by default, and another mix gives other m
     { ...alone, cardDuckDb: -1 },
     { ...alone, duckLeadSeconds: 0.25 },
   ])
-    expect({ mix, music: of(loadMusicBed("major-125", stems, mix)) }).not.toEqual({
+    expect({ mix, music: of(loadMusicBed(engine, "major-125", stems, mix)) }).not.toEqual({
       mix,
-      music: of(loadMusicBed("major-125", stems, alone)),
+      music: of(loadMusicBed(engine, "major-125", stems, alone)),
     });
 });
 
@@ -208,10 +209,11 @@ test("the heading joins its paragraph, and the music goes up only in a long paus
   const stems = MUSIC_LIBRARY.tracks["major-125"].instruments.map((_, i) => stem(i * 1000));
   // A pause of 8 s after the second cue: the music is at its full level 6 to 7 s after it.
   const long = timeChapter(
+    engine,
     CUES.map((cue, i) => (i === 1 ? { ...cue, pause: 8 } : cue)),
     timings,
   );
-  const a = loadMusicBed("major-125", stems, MUSIC_MIX).chapter(plain(long), 1, 3);
+  const a = loadMusicBed(engine, "major-125", stems, MUSIC_MIX).chapter(plain(long), 1, 3);
   const level = (from: number, to: number): number =>
     Math.sqrt(a.subarray(from, to).reduce((sum, x) => sum + x * x, 0) / (to - from));
   const heading = long.cues[0];
@@ -228,13 +230,13 @@ test("the heading joins its paragraph, and the music goes up only in a long paus
 test("the mix of a chapter is its music with each sound at its place", () => {
   const stems = MUSIC_LIBRARY.tracks["major-125"].instruments.map((_, i) => stem(i * 1000));
   const timeline = oneCue(RATE, RATE);
-  const bed = loadMusicBed("major-125", stems, MUSIC_MIX);
+  const bed = loadMusicBed(engine, "major-125", stems, MUSIC_MIX);
   const music = bed.chapter(timeline, 1, 3);
-  using mixer = chapterMixer(bed, timeline, 1, 3, 24_000);
+  using mixer = chapterMixer(engine, bed, timeline, 1, 3, 24_000);
   const sound = new Float32Array(RATE).fill(0.25);
   const out = mixer.mix([sound], 1);
   // With no music: the sounds in silence, at the gain of the mix, and no tail.
-  const silent = chapterMixer(null, oneCue(1, 2), 1, 3, 24_000).mix([new Float32Array([0.5, 1])], 1);
+  const silent = chapterMixer(engine, null, oneCue(1, 2), 1, 3, 24_000).mix([new Float32Array([0.5, 1])], 1);
   expect(silent.length).toBe(narration.endFrame);
   const gain = silent[2] ?? 0;
   // The gain of the mix is -2 dB (crates/aula-stage/src/mix.rs).
@@ -250,7 +252,7 @@ test("the mix of a chapter is its music with each sound at its place", () => {
 });
 
 test("a video is its chapters one after the other, each tail on the next chapter", () => {
-  const out = joinChapters([
+  const out = joinChapters(engine, [
     { samples: new Float32Array([1, 1, 1, 0.5]), length: 3 },
     { samples: new Float32Array([0.25, 0.25]), length: 2 },
   ]);
@@ -261,10 +263,10 @@ test("an error in the scope of a mixer frees its music in the engine", () => {
   const stems = MUSIC_LIBRARY.tracks["major-125"].instruments.map((_, i) => stem(i * 1000));
   const timeline = oneCue(0, 1);
   const sound = [new Float32Array([0.5])];
-  for (const bed of [loadMusicBed("major-125", stems, MUSIC_MIX), null]) {
+  for (const bed of [loadMusicBed(engine, "major-125", stems, MUSIC_MIX), null]) {
     let kept: ChapterMixer | undefined | null;
     expect(() => {
-      using mixer = chapterMixer(bed, timeline, 1, 3, 24_000);
+      using mixer = chapterMixer(engine, bed, timeline, 1, 3, 24_000);
       kept = mixer;
       mixer.mix(sound, 1);
       throw new Error("stopped");

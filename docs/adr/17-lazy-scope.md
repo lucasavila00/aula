@@ -20,4 +20,4 @@ The TypeScript of aula loads its large resources (the engine, the G2P data, the 
 
 - The sub-issues [#1687](https://github.com/lucasavila00/aula/issues/1687) to [#1692](https://github.com/lucasavila00/aula/issues/1692) move the places of #1674 to the scope.
 - A bag cannot refer to itself in TypeScript: `const bag = { getG2p: lazies.async(async () => g2p(await bag.getEngine())), ... }` does not compile. Use one `const` for each lazy, and make the bag from them.
-- Until the engine is a capability ([#1688](https://github.com/lucasavila00/aula/issues/1688)), `aula-engine/src/load.ts` has one scope for its one engine, which it never closes.
+- The engine is a capability: each entry makes `getEngine` from its scope. Until the G2P data and the taggers are capabilities too ([#1689](https://github.com/lucasavila00/aula/issues/1689)), `aula-engine/src/load.ts` has one scope for them, which it never closes. It keeps their data for each engine client.

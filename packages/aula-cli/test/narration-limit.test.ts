@@ -4,7 +4,9 @@
 import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say } from "@beff/aula";
-import { initG2p, loadEngine } from "aula-engine";
+import { runEngine } from "@beff/aula/run-engine";
+import { initG2p } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { Capabilities } from "@beff/diy";
 import { beforeAll, expect, test } from "vitest";
 
@@ -18,14 +20,16 @@ import { theme } from "./fixtures/errors/theme.ts";
 import { oneNarrator } from "aula-voice";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 
+/** The engine of the tests. */
+const engine = runEngine();
+
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FILE = "packages/aula-cli/test/fixtures/long-paragraph/long.ts";
 const MESSAGE =
   'this paragraph is too long to narrate: "It starts here, word word word word word…" has 4 203 words and 4 204 tokens (words and marks); the narrator reads at most 4 096 tokens at one time';
 
 beforeAll(async () => {
-  await loadEngine();
-  await initG2p();
+  await initG2p(engine);
 });
 
 /** The narrator of these tests fails: no command may give it the text. */
@@ -33,7 +37,8 @@ const never = () => Promise.reject(new Error("the narrator got a text"));
 
 /** Capabilities whose narrator fails, with the output in `out`. */
 function capabilities(out: string[]) {
-  return Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+  return Capabilities.create<EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    getEngine: () => Promise.resolve(runEngine()),
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, out),

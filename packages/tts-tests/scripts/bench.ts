@@ -9,7 +9,8 @@
 // The graph takes `given_durations`, and both runtimes get the cue's `student_durations`.
 import { readFile } from "node:fs/promises";
 
-import { loadEngine } from "aula-engine";
+import { engineClient } from "aula-engine";
+import { compileEngine } from "aula-engine/capability";
 import * as ort from "onnxruntime-web";
 
 import { load, options, type Call } from "../src/narrator.ts";
@@ -19,8 +20,8 @@ if (onnxPath == null || weightsPath == null || cuesPath == null) {
   throw new Error("usage: bench.ts <model.onnx> <weights.avw> <cues.json>");
 }
 ort.env.wasm.numThreads = 1;
-await loadEngine();
-const narrator = load(new Uint8Array(await readFile(weightsPath)));
+const engine = await engineClient(await compileEngine((url) => readFile(url)));
+const narrator = load(engine, new Uint8Array(await readFile(weightsPath)));
 narrator.setParity(false);
 const session = await ort.InferenceSession.create(onnxPath, {
   executionProviders: ["wasm"],

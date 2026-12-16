@@ -27,6 +27,8 @@ import { commandHelp, parseArgs, usageLine } from "../src/args.ts";
 import { checkOptions } from "../src/run.ts";
 import { resolveRootProjects } from "../src/workspace-load.ts";
 import { oneNarrator } from "aula-voice";
+import type { EngineCapability } from "aula-engine/capability";
+import { runEngine } from "@beff/aula/run-engine";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const SERIES = path.join(ROOT, "fixtures/series");
@@ -41,7 +43,13 @@ const STRICT_PLAYLIST = path.join(CHECK_VIDEO, "strict-playlist");
 const INTRO = path.join(CHECK_VIDEO, "intro");
 
 type Caps = Capabilities<
-  ClockCapability | CueGroupCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
+  | EngineCapability
+  | ClockCapability
+  | CueGroupCapability
+  | EnvCapability
+  | FsCapability
+  | LogCapability
+  | SpawnCapability
 >;
 
 async function withCaps<T>(
@@ -53,7 +61,10 @@ async function withCaps<T>(
   const err: string[] = [];
   await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-series-"));
   const work = workFolder.path;
-  const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+  const base = Capabilities.create<
+    EngineCapability | ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
+  >({
+    getEngine: () => Promise.resolve(runEngine()),
     clock: { now, timeout: () => new AbortController().signal, pause: () => Promise.resolve() },
     env: { variables: {}, temp: work, parallelism },
     fs: testFs,
@@ -222,7 +233,10 @@ async function gatedCheck(
     },
   };
   await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-gated-"));
-  const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+  const base = Capabilities.create<
+    EngineCapability | ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
+  >({
+    getEngine: () => Promise.resolve(runEngine()),
     clock: { now: () => now, timeout: () => new AbortController().signal, pause: () => Promise.resolve() },
     env: { variables: {}, temp: workFolder.path, parallelism: 4 },
     fs: testFs,

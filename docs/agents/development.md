@@ -25,13 +25,13 @@ pnpm install
 
 ## Layout
 
-| Folder | Contents |
-| --- | --- |
+| Folder      | Contents                                                                                        |
+| ----------- | ----------------------------------------------------------------------------------------------- |
 | `packages/` | aula's code: the published packages, the app and the tooling. Every lint and type rule applies. |
-| `examples/` | Example code for users, such as `example-kit`. |
-| `fixtures/` | The test fixture videos ([Fixtures](./fixtures.md)). |
-| `projects/` | The real videos: one root per language. |
-| `crates/` | The Rust crates. |
+| `examples/` | Example code for users, such as `example-kit`.                                                  |
+| `fixtures/` | The test fixture videos ([Fixtures](./fixtures.md)).                                            |
+| `projects/` | The real videos: one root per language.                                                         |
+| `crates/`   | The Rust crates.                                                                                |
 
 `examples/`, `fixtures/` and `projects/` are video code: `tsconfig.video.json`, the `VIDEO_CODE` override of `oxlint.config.ts`, no unused-export check. The boundary test fails on JS or TS code in any other folder.
 
@@ -46,21 +46,21 @@ The JS packages have four layers. Imports go down only.
 - **Userspace:** builds on the core. The core does not know about it.
 - **Tooling:** the scripts and tests of this repository. It can import all packages. No package imports it.
 
-| Package | Layer | Role | Can import |
-| --- | --- | --- | --- |
-| `@beff/aula-cli` | shell | The `aula` command and the `aula web` server. Its bundle inlines the private packages. | core |
-| `aula-player` | shell | The web app: the player, the page's worker pool and its tasks. | core |
-| `aula-homepage` | shell | The homepage and the docs pages of the public website. | core |
-| `@beff/aula` | core | The authoring API: the Manim CE API, `m`, `AulaChapter`, `AulaVideo`, the theme, the card, the rules API and the chapter runs. `./node` has `aulaFiles`; `./vitest` is the setup module of a kit's Vitest. | core |
-| `aula-engine` | core | The TypeScript side of the engine component: `loadEngine`, the run, the sampler, assets, errors, the lexicon, `mark.svg`. | core |
-| `aula-voice` | core | The narration pipeline and the voices. `./cue-task` is the cue task. | core |
-| `aula-music` | core | The music bed. | core |
-| `aula-video` | core | The operations on one video: `check`, `timeline`, `preview`, `export`. | core |
-| `aula-site` | core | The site bundle, the markdown and slides views, the UI strings. | core |
-| `aula-project` | core | Roots, series, the bundler of videos, the worker pool and the build loop. | core |
-| `@beff/aula-method` | userspace | The skills, METHOD.md, RULES.md, REVIEW.md and every style rule of `aula check`. | core |
-| `example-kit`, `projects/*`, `fixtures` | userspace | A kit, the real videos and the fixtures. | core, userspace |
-| `dev-scripts`, `web-tests`, `tts-tests`, `aula-storybook` | tooling | Tests, benchmarks, the lint plugin and the Storybook. | all |
+| Package                                                   | Layer     | Role                                                                                                                                                                                                       | Can import      |
+| --------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `@beff/aula-cli`                                          | shell     | The `aula` command and the `aula web` server. Its bundle inlines the private packages.                                                                                                                     | core            |
+| `aula-player`                                             | shell     | The web app: the player, the page's worker pool and its tasks.                                                                                                                                             | core            |
+| `aula-homepage`                                           | shell     | The homepage and the docs pages of the public website.                                                                                                                                                     | core            |
+| `@beff/aula`                                              | core      | The authoring API: the Manim CE API, `m`, `AulaChapter`, `AulaVideo`, the theme, the card, the rules API and the chapter runs. `./node` has `aulaFiles`; `./vitest` is the setup module of a kit's Vitest. | core            |
+| `aula-engine`                                             | core      | The TypeScript side of the engine component: `engineClient`, the run, the sampler, assets, errors, the lexicon, `mark.svg`.                                                                                | core            |
+| `aula-voice`                                              | core      | The narration pipeline and the voices. `./cue-task` is the cue task.                                                                                                                                       | core            |
+| `aula-music`                                              | core      | The music bed.                                                                                                                                                                                             | core            |
+| `aula-video`                                              | core      | The operations on one video: `check`, `timeline`, `preview`, `export`.                                                                                                                                     | core            |
+| `aula-site`                                               | core      | The site bundle, the markdown and slides views, the UI strings.                                                                                                                                            | core            |
+| `aula-project`                                            | core      | Roots, series, the bundler of videos, the worker pool and the build loop.                                                                                                                                  | core            |
+| `@beff/aula-method`                                       | userspace | The skills, METHOD.md, RULES.md, REVIEW.md and every style rule of `aula check`.                                                                                                                           | core            |
+| `example-kit`, `projects/*`, `fixtures`                   | userspace | A kit, the real videos and the fixtures.                                                                                                                                                                   | core, userspace |
+| `dev-scripts`, `web-tests`, `tts-tests`, `aula-storybook` | tooling   | Tests, benchmarks, the lint plugin and the Storybook.                                                                                                                                                      | all             |
 
 - The core packages go up in this order, and each imports only the ones before it: `aula-engine`, `@beff/aula`, `aula-voice`, `aula-music`, `aula-video`, `aula-site`, `aula-project`.
 - Import a package only by an entry of its `exports` (`.`, `./node`, `./vitest`). Only tooling imports files by path.
@@ -69,20 +69,20 @@ The JS packages have four layers. Imports go down only.
 
 ## The layers: engine, `m` and kits
 
-| Layer | Holds | Opinions |
-| --- | --- | --- |
-| Engine (Rust, `crates/`) | Drawing, the clock, narration placement, the facts of the stage. No card, no theme, no style rule. | None |
-| `m` (TypeScript, `@beff/aula`) | The Manim API, the card (`m.card`), the docked heading and the theme (`m.theme`). | Good defaults only |
-| Kits (userspace) | Palettes, recurring objects, theme rules. | Yes |
+| Layer                          | Holds                                                                                              | Opinions           |
+| ------------------------------ | -------------------------------------------------------------------------------------------------- | ------------------ |
+| Engine (Rust, `crates/`)       | Drawing, the clock, narration placement, the facts of the stage. No card, no theme, no style rule. | None               |
+| `m` (TypeScript, `@beff/aula`) | The Manim API, the card (`m.card`), the docked heading and the theme (`m.theme`).                  | Good defaults only |
+| Kits (userspace)               | Palettes, recurring objects, theme rules.                                                          | Yes                |
 
 - The card (`packages/aula/src/card.ts`) uses the same API as a chapter. The runner calls it after the `header` item (`playCard` in `engine.ts`).
 - The theme is plain data (`packages/aula/src/theme.ts`). `mergeTheme` lays a kit, a series and a video over it. `resolveVideos` (`video.ts`) makes each `ResolvedVideo`; the runner reads only resolved videos.
 - The engine gives the card two hooks. Keep hooks few and small:
 
-| Hook | WIT | Does |
-| --- | --- | --- |
-| The heading cue | `heading-cue` | The start and end seconds of cue 0. |
-| The chrome | `chrome` | Marks the card objects. `fadeAll`, `clear`, `canvas` and `mobjects` leave them. |
+| Hook            | WIT           | Does                                                                            |
+| --------------- | ------------- | ------------------------------------------------------------------------------- |
+| The heading cue | `heading-cue` | The start and end seconds of cue 0.                                             |
+| The chrome      | `chrome`      | Marks the card objects. `fadeAll`, `clear`, `canvas` and `mobjects` leave them. |
 
 - The engine takes only these theme values: the frame colour, the font of each role, the lexicon and the two narration pauses.
 - `aula check` draws no frame inside a play. To test the card, check its frames (`packages/aula/test/card.test.ts`).
@@ -101,7 +101,7 @@ Gotchas:
 - A change to the recorder or the sampler: run `packages/dev-scripts/test/oracle-frames.test.ts` (the full recording against the declared one) and `scene-prune.test.ts`.
 - A segment of a layer changes its path or its transform, not both (`fixtures/one-frame-streak`).
 - `RECORDING_BYTES` (1 GiB, `crates/aula-scene/src/record.rs`) stops a chapter that keeps too much `raw` data.
-- The engine loads on first use (`packages/aula-engine/src/load.ts`). An import of a core package does no async work and has no top-level await: a module worker would lose its first message. The boundary test checks it. Internal callers await `loadEngine` first.
+- The engine loads on first use (`packages/aula-engine/src/load.ts`). The capability and the compile of its wasm files are in `aula-engine/capability`, out of the index: the published types of `@beff/aula` do not name `@beff/diy`. An import of a core package does no async work and has no top-level await: a module worker would lose its first message. The boundary test checks it. Each entry makes the engine one time, on its first use (`getEngine`), and passes it in. Only `@beff/aula` keeps the engine of a run, in `src/run-engine.ts`. The workspace imports it as `@beff/aula/run-engine`, and the package does not publish that entry.
 - A large resource loads through `Lazy.scope()` of `packages/aula-engine/src/lazy.ts`: one scope for each entry, one lazy for each resource ([ADR 17](../adr/17-lazy-scope.md)). Do not write a cache or an `init` function by hand.
 - `test/export.test.ts` needs `ffmpeg` and `ffprobe`. It skips without them, but fails in CI.
 
@@ -210,11 +210,11 @@ To update, after an intended change: push the branch, then run `pnpm golden:upda
 
 ## Benchmarks
 
-| Command | Measures |
-| --- | --- |
-| `pnpm bench [<folder>]` | `aula check`, the scene build, `aula preview` and the narration of one video. CI: `gh workflow run bench.yml [-f video=<folder>]`. |
-| `pnpm bench:fps [<folder>...]` | Scene size and paint times at the built frame rate (`FPS`). To try another rate, change `FPS` in `crates/aula-stage/src/chapter.rs` and `packages/aula-engine/src/run.ts`, and do not commit it. |
-| `cargo run --release -p aula-bench` | The native Rust engine on a fixed workload: time and allocations. |
+| Command                             | Measures                                                                                                                                                                                         |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pnpm bench [<folder>]`             | `aula check`, the scene build, `aula preview` and the narration of one video. CI: `gh workflow run bench.yml [-f video=<folder>]`.                                                               |
+| `pnpm bench:fps [<folder>...]`      | Scene size and paint times at the built frame rate (`FPS`). To try another rate, change `FPS` in `crates/aula-stage/src/chapter.rs` and `packages/aula-engine/src/run.ts`, and do not commit it. |
+| `cargo run --release -p aula-bench` | The native Rust engine on a fixed workload: time and allocations.                                                                                                                                |
 
 None of them keeps a history: compare the artifacts of two runs.
 

@@ -12,7 +12,8 @@
 // voice runs on a worker of its own with Phonon's thread build (`cue-threads`), so its first
 // sentence plays sooner; the other cues run on the pool with the one-thread build.
 
-import { compileEngineModules, G2P_FILES, readG2pFile } from "aula-engine";
+import { G2P_FILES, Lazy, readG2pFile } from "aula-engine";
+import { compileEngine } from "aula-engine/capability";
 import type { Voice } from "@beff/aula";
 import { aulaVoiceOf, assetUrl, hasTagger, TAGGER_FILES, voiceHostOf, VOICES } from "aula-voice";
 import type { RunOptions } from "aula-project";
@@ -124,9 +125,13 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
   // --copy-assets`) is at the root of the site. A click on a video puts the URL of the video in the
   // history, and a page with no `<base>` (the list) then has the video's URL as its base.
   const hosts = pageHosts(platform.document);
+  // The lazies of the page: they live as long as the page.
+  const lazies = Lazy.scope();
+  // The compiled core modules of the engine, for the workers. The page never runs the engine.
+  const getEngineModules = lazies.async(() => compileEngine((url) => platform.fetch(url.href)));
   // The engine compiles at once, off the main thread (the browser compiles a wasm module on its
-  // own threads): the first worker that asks for it waits less, and the main thread runs no engine.
-  void compileEngineModules();
+  // own threads): the first worker that asks for it waits less.
+  void getEngineModules();
   /** The weight file of the narrator, once the page has its download. */
   const voice = Promise.withResolvers<Uint8Array<ArrayBuffer>>();
   /** The render worker's end of the port between the build and render workers (#1324), until
@@ -214,7 +219,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     // each G2P data file and the weight file one time, when a worker first asks for it. A page that is cross-origin isolated shares the bytes with each
     // worker (a SharedArrayBuffer); another page posts a copy to each worker that asks.
     shared: {
-      engine: compileEngineModules,
+      engine: getEngineModules,
       // Each G2P data file, read when a worker first needs it.
       ...Object.fromEntries(G2P_FILES.map((name) => [g2pFileName(name), async () => share(await readG2pFile(name))])),
       weights: async () => share(await voice.promise),
@@ -343,7 +348,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       if (checked._tag === "Left") throw new Error(checked.left);
       return bytes;
     },
-    // The first cue comes after the build's first project load (and `loadEngine`): so the workers
+    // The first cue comes after the build's first project load (and the engine's): so the workers
     // of the cues start then, and the engine's first load has the network and the CPU.
     narrator: (weights, progress, loading) => {
       void weights.then(voice.resolve);

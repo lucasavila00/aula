@@ -3,14 +3,20 @@
 // the language of the run, in the engine. It downloads nothing.
 
 import type { Lexicon, NarrationLanguage } from "@beff/aula";
+import type { Capabilities } from "@beff/diy";
 import type { TokenBatch } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { textTokens } from "aula-voice/node";
 import { isNarrationLanguage, NARRATION_LANGUAGES, wrongArgument } from "aula-engine";
 
 /** The token ids of each model run of a text in `language`, with the video lexicon `lexicon`
  * (an empty one for the training data): the G2P of the language, then Kokoro's token table. */
-export function tokensFor(language: NarrationLanguage, lexicon: Lexicon): (text: string) => Promise<TokenBatch[]> {
-  return textTokens(lexicon, language);
+export function tokensFor(
+  capabilities: Capabilities<EngineCapability>,
+  language: NarrationLanguage,
+  lexicon: Lexicon,
+): (text: string) => Promise<TokenBatch[]> {
+  return textTokens(capabilities, lexicon, language);
 }
 
 /** The language of `aula tokens` with no --video: `--language <tag>`, which it needs. No language is

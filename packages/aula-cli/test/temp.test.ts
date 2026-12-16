@@ -24,13 +24,18 @@ import { theme } from "./fixtures/errors/theme.ts";
 import { tempFolder } from "../src/temp.ts";
 import { resolveRootProjects } from "../src/workspace-load.ts";
 import { oneNarrator } from "aula-voice";
+import type { EngineCapability } from "aula-engine/capability";
+import { runEngine } from "@beff/aula/run-engine";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 test("an error in the scope of a temporary folder removes the folder", async () => {
   await using parent = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-"));
-  const capabilities = Capabilities.create<FsCapability>({ fs: testFs });
+  const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+    getEngine: () => Promise.resolve(runEngine()),
+    fs: testFs,
+  });
   let made = "";
   const fail = async (): Promise<void> => {
     await using work = await tempFolder(capabilities, path.join(parent.path, "work-"));
@@ -64,8 +69,15 @@ test("a preview that a render error stops removes its work folder", async () => 
     }),
   );
   const capabilities = Capabilities.create<
-    ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability
+    | EngineCapability
+    | ClockCapability
+    | EnvCapability
+    | FsCapability
+    | LogCapability
+    | NarratorCapability
+    | RenderCapability
   >({
+    getEngine: () => Promise.resolve(runEngine()),
     clock: stillClock,
     env: { variables: {}, temp: temp.path, parallelism: 1 },
     fs: testFs,
@@ -97,7 +109,8 @@ test("a project that does not load removes the folder of its loader", async () =
   );
   await fs.writeFile(path.join(root.path, "theme.ts"), "export default {};\n");
   const removed: string[] = [];
-  const capabilities = Capabilities.create<FsCapability | LogCapability>({
+  const capabilities = Capabilities.create<EngineCapability | FsCapability | LogCapability>({
+    getEngine: () => Promise.resolve(runEngine()),
     fs: {
       ...testFs,
       rm: (folder, options) => {

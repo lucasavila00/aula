@@ -1,5 +1,6 @@
 // Manim CE's braces: Brace (with CE's outline, in any direction), BraceBetweenPoints, ArcBrace,
 // BraceLabel and BraceText.
+import { engine } from "./run-engine.ts";
 import {
   type Animation,
   type MathTexMobject,
@@ -28,7 +29,6 @@ import {
 import type { Point, Mobject as RawMobject } from "aula-engine";
 import { FadeIn, GrowFromCenter, AnimationGroup } from "./animations.ts";
 import { Arc, Line } from "./geometry.ts";
-import { engine } from "aula-engine";
 
 /** Manim's brace outline, an SVG path; `{0}` and `{1}` are the lengths of the straight parts. */
 const BRACE_PATH =
@@ -358,7 +358,7 @@ export function BraceLabel(
   const label = labelConstructor(typeof text === "string" ? text : text.join(" "), { fontSize });
   brace.putAtTip(label);
   return new BraceLabelMobject(
-    engine.vGroup([raw(brace), raw(label)]),
+    engine().vGroup([raw(brace), raw(label)]),
     { brace, label },
     { braceDirection, labelConstructor, fontSize },
   );

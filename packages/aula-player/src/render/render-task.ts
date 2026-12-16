@@ -17,16 +17,17 @@
 // The `stills` task paints the stills of a chapter of an article (#1265, still.ts) on canvases of
 // its own, with the same sampler module: the page has one.
 
+import type { Capabilities } from "@beff/diy";
 import {
-  engine,
+  type EngineClient,
   type FrameCommands,
-  loadEngine,
   type Overlay,
   loadSampler,
   sceneInfo,
   type SamplerModule,
   type SceneSampler,
 } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 
 import { fitOf, type Fit, paint, type PaintedScene, type Scratch, type Tools } from "./paint.ts";
 import { paintStills, STILL_SIZE, type StillSurface, THUMBNAIL_SIZE } from "./still.ts";
@@ -142,8 +143,8 @@ function commandsOf(overlay: Overlay): FrameCommands {
 }
 
 /** Makes the picture of the wanted caption from the lines of its chapter, when it changed (the
- * engine loads on the first), and paints the frame again. */
-async function paintCaption(): Promise<void> {
+ * engine of the worker, `getEngine`, loads on the first), and paints the frame again. */
+async function paintCaption(getEngine: () => Promise<EngineClient>): Promise<void> {
   const want = captionWanted;
   const chapter = want == null ? null : chapters.get(want.index);
   const lines = want?.block == null ? null : chapter?.captions[want.block];
@@ -153,7 +154,7 @@ async function paintCaption(): Promise<void> {
     overKey = key;
     over = null;
     if (want && chapter && lines) {
-      await loadEngine();
+      const { engine } = await getEngine();
       // A later message changed the caption while the engine loaded.
       if (overKey !== key) return;
       const mark = want.mark == null ? undefined : want.mark;
@@ -259,6 +260,7 @@ function sceneBytes(id: number): Promise<Uint8Array<ArrayBuffer>> {
 }
 
 function apply(
+  getEngine: () => Promise<EngineClient>,
   message: ToRender,
   module: SamplerModule,
   scene: Uint8Array<ArrayBuffer> | null | undefined,
@@ -305,7 +307,7 @@ function apply(
       chapters.set(message.index, chapter);
       replan(chapter);
       // The caption of this chapter takes its new lines.
-      if (captionWanted?.index === message.index) return paintCaption().then(() => null);
+      if (captionWanted?.index === message.index) return paintCaption(getEngine).then(() => null);
       break;
     }
     case "remove":
@@ -321,7 +323,7 @@ function apply(
       return makeTexture();
     case "caption":
       captionWanted = message;
-      return paintCaption().then(() => null);
+      return paintCaption(getEngine).then(() => null);
     case "clear":
       for (const index of chapters.keys()) drop(index);
       wanted = { index: null, seconds: 0, camera: 0 };
@@ -335,10 +337,10 @@ function apply(
 
 /** Takes one message of the page: the frame shows when the task ends. It says whether textures
  * wait to be made (the page then asks for "texture" tasks), and the texture that it made. */
-export async function take(_worker: unknown, message: ToRender): Promise<Rendered> {
+export async function take(capabilities: Capabilities<EngineCapability>, message: ToRender): Promise<Rendered> {
   sampler ??= loadSampler();
   const scene = message.kind === "add" ? await sceneBytes(message.id) : null;
-  const made = await apply(message, await sampler, scene);
+  const made = await apply(capabilities.getEngine, message, await sampler, scene);
   return { made, more: planning.size > 0 };
 }
 

@@ -1,21 +1,20 @@
 {
   "name": "aula-engine",
   "version": "0.8.2",
-  "type": "module",
-  "description": "The TypeScript side of aula's engine component: loadEngine, the run of a chapter on the engine (stack frames, the host, diagnostics), the sampler, the assets, the errors, the text rules, the lexicon and the voice ids.",
+  "private": true,
+  "description": "The TypeScript side of aula's engine component: engineClient, the run of a chapter on the engine (stack frames, the host, diagnostics), the sampler, the assets, the errors, the text rules, the lexicon and the voice ids.",
   "license": "MIT AND GPL-3.0-or-later",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/lucasavila00/aula.git",
     "directory": "packages/aula-engine"
   },
+  "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./node": "./src/node.ts",
+    "./capability": "./src/capability.ts",
     "./mark.svg": "./src/mark.svg"
-  },
-  "engines": {
-    "node": ">=26"
   },
   "scripts": {
     "prepare": "node scripts/engine-build.ts",
@@ -24,7 +23,10 @@
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
+    "@beff/diy": "^0.0.36",
     "mathjax-full": "3.2.2"
   },
-  "private": true
+  "engines": {
+    "node": ">=26"
+  }
 }

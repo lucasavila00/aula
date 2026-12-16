@@ -6,17 +6,19 @@
 
 import type { Capabilities } from "@beff/diy";
 import { type NarratedChapter, type Narrator, narrateScript } from "aula-voice";
-import type { ScriptCue } from "aula-engine";
+import type { EngineClient, ScriptCue } from "aula-engine";
 
 import type { LogCapability } from "./capabilities.ts";
 
 /** Narrates the script `chapters` with `narrator`: the audio and the narration of each chapter. */
 export function narrate(
   capabilities: Capabilities<LogCapability>,
+  engine: EngineClient,
   narrator: Narrator,
   chapters: readonly (readonly ScriptCue[])[],
 ): Promise<NarratedChapter[]> {
   return narrateScript(
+    engine,
     (words, text) => narrator.speak(words, text),
     chapters,
     (spoken, count, cue) => {

@@ -13,13 +13,16 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { AulaSeries, AulaThumbnail, AulaVideo, m, recommendedVoice, resolveVideos, say, voices } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 
 import { Problems } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { declaredRoot, inputsOf, loadEntry, type LoadModule } from "../src/node.ts";
 import type { FsCapability } from "aula-voice/node";
 import { attempt } from "../src/pool.ts";
 
-const capabilities = Capabilities.create<FsCapability>({
+const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 

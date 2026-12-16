@@ -1,6 +1,7 @@
 // Manim CE's tables and matrices: Table, MathTable, MobjectTable, IntegerTable, DecimalTable,
 // Matrix, DecimalMatrix, IntegerMatrix, MobjectMatrix, matrixToTexString, matrixToMobject and
 // getDetText.
+import { engine } from "./run-engine.ts";
 import {
   type Animation,
   type DecimalNumberOptions,
@@ -25,7 +26,7 @@ import {
 import type { Color, Point, Mobject as RawMobject } from "aula-engine";
 import { AnimationGroup, Create, FadeIn, Write } from "./animations.ts";
 import { BackgroundRectangle, Line, Polygon } from "./geometry.ts";
-import { engine } from "aula-engine";
+
 import { Paragraph } from "./text-layouts.ts";
 
 /** Manim's `PURE_YELLOW`, the default colour of a highlighted cell. */
@@ -400,7 +401,7 @@ export function Table(table: readonly (readonly Entry[])[], opts: TableOptions =
     backgrounds: new Map(),
   };
   const t = new TableMobject(
-    engine.vGroup([raw(elements), ...[...horizontal, ...vertical].map(raw)]),
+    engine().vGroup([raw(elements), ...[...horizontal, ...vertical].map(raw)]),
     parts,
     hBuff,
     vBuff,
@@ -549,7 +550,7 @@ export function Matrix(matrix: readonly (readonly Entry[])[], opts: MatrixOption
   if (stretchBrackets) brackets.stretchToFitHeight(height + 2 * bracketVBuff);
   left.nextTo(elements, LEFT, { buff: bracketHBuff });
   right.nextTo(elements, RIGHT, { buff: bracketHBuff });
-  const m = new MatrixMobject(engine.vGroup([raw(elements), raw(left), raw(right)]), mobMatrix, elements, brackets);
+  const m = new MatrixMobject(engine().vGroup([raw(elements), raw(left), raw(right)]), mobMatrix, elements, brackets);
   m.center();
   if (addBackgroundRectanglesToEntries) m.addBackgroundToEntries();
   if (includeBackgroundRectangle) addBackground(m, BLACK);

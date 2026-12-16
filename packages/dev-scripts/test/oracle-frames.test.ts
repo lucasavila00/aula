@@ -28,14 +28,22 @@ import {
   estimateNarration,
   narrationScript,
 } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, inputsOf, loadEntry } from "aula-project/node";
+import { runEngine } from "@beff/aula/run-engine";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, readFileSync, statSync } });
+const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
+  fs: { ...fs, existsSync, readFileSync, statSync },
+});
 
 /** The errors of a number of a command, by what it is. */
 const ERROR = { point: 0.012, paint: 0.0011, width: 0.011 };
@@ -438,10 +446,10 @@ test("each chapter of the fixtures draws the frames of the oracle", { timeout: 9
   const sampler = await loadSampler();
   const problems: string[] = [];
   for (const project of projects) {
-    const h = host(capabilities, ROOT, []);
-    const script = narrationScript(project, texts(project, h));
+    const h = host(capabilities, engine, ROOT, []);
+    const script = narrationScript(engine, project, texts(project, h));
     for (const [index, cues] of script.entries()) {
-      const narration = estimateNarration(cues, "en");
+      const narration = estimateNarration(engine, cues, "en");
       const drawn = renderChapter(project, index, { host: h, narration })?.value?.scene;
       const kept = renderChapter(project, index, { host: h, narration, oracle: true })?.value?.scene;
       if (drawn == null || kept == null) throw new Error(`${project.id} chapter ${String(index)} did not draw`);

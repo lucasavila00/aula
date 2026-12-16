@@ -11,17 +11,22 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { Problems } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { attempt } from "aula-project";
 import { declaredRoot } from "aula-project/node";
 
 import { parseArgs } from "../src/args.ts";
 import type { FsCapability } from "aula-voice/node";
+import { runEngine } from "@beff/aula/run-engine";
 import { testFs } from "./fixtures/capabilities.ts";
 import { rootOf } from "../src/run.ts";
 import { loadEntry } from "../src/video.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const capabilities = Capabilities.create<FsCapability>({ fs: testFs });
+const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
+  fs: testFs,
+});
 
 /** The diagnostics that reading the `aula.json` of `folder` throws. */
 async function refused(folder: string) {

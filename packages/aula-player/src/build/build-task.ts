@@ -8,6 +8,8 @@
 // modules at their URLs in the site. An error that no code handles goes to the handler of the pool worker, which
 // gives it to the page with its stack as the browser gives it.
 
+import type { Capabilities } from "@beff/diy";
+import type { EngineCapability } from "aula-engine/capability";
 import type { ModulesLike } from "aula-project";
 import type { VoiceChoice } from "aula-voice";
 
@@ -38,7 +40,7 @@ export interface BuildStart {
 }
 
 /** Starts the build in this worker: it lives with the worker, on the ports of `start`. */
-export function open(_worker: unknown, start: BuildStart): Promise<void> {
+export function open(capabilities: Capabilities<EngineCapability>, start: BuildStart): Promise<void> {
   const { port, folder } = start;
   /** The stems of the music beds, from the host of the stems (`start.music`): the copy in the
    * Cache Storage, or a download that is checked and then kept (src/asset-cache.ts). */
@@ -65,6 +67,7 @@ export function open(_worker: unknown, start: BuildStart): Promise<void> {
     modules,
     music,
     now: () => performance.now(),
+    getEngine: capabilities.getEngine,
     narrator: start.narrator,
     voices: start.voices,
     workers: start.workers,

@@ -3,7 +3,7 @@
 // the engine: `stackFrames` of aula-engine), mapped to its original place through the source
 // map of its bundle.
 
-import { stackFrames, type StackFrame } from "aula-engine";
+import { type EngineClient, stackFrames, type StackFrame } from "aula-engine";
 import { originalPositionFor, TraceMap } from "@jridgewell/trace-mapping";
 
 /** The source map of each loaded bundle, by its URL, with the prefix to drop from its
@@ -33,13 +33,14 @@ type Original = (url: string, line: number, column: number) => { file: string; l
  * JavaScriptCore (`f@url:1:2`), each at the original place that `placeOf` gives (a bundle's
  * source map: `original`). */
 export const bundleFrames =
-  (placeOf: Original) =>
+  (engine: EngineClient, placeOf: Original) =>
   (error: Error): StackFrame[] =>
-    stackFrames(error).map((frame) => {
+    stackFrames(engine, error).map((frame) => {
       const place = placeOf(frame.file, frame.line, frame.col);
       return { function: frame.function, file: place.file, line: place.line, col: place.column };
     });
 
 /** The frames of an error in a worker of the browser, each at its place in its script, as the
  * browser gives it: no frame is mapped through a source map. */
-export const plainFrames = bundleFrames((file, line, column) => ({ file, line, column }));
+export const plainFrames = (engine: EngineClient): ((error: Error) => StackFrame[]) =>
+  bundleFrames(engine, (file, line, column) => ({ file, line, column }));

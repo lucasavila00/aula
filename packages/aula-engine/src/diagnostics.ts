@@ -1,6 +1,7 @@
 // Diagnostics, the one format of every problem the tools report, and `Problems`: the error that
 // carries them out of an operation that could not run.
 
+import type { EngineClient } from "./load.ts";
 import { diagnosticOf, error, type Host } from "./run.ts";
 import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
 
@@ -34,6 +35,6 @@ export function wrongArgument(message: string, hint?: string | null | undefined)
 /** The diagnostics of anything thrown: Problems as they are, any other error as one diagnostic
  * (an AulaError and an engine error with their own, an error of a workspace module at its line,
  * as `host` names files). */
-export function diagnosticsOf(e: unknown, host: Host): Diagnostic[] {
-  return e instanceof Problems ? e.diagnostics : [diagnosticOf(e, "", host)];
+export function diagnosticsOf(client: EngineClient, e: unknown, host: Host): Diagnostic[] {
+  return e instanceof Problems ? e.diagnostics : [diagnosticOf(client, e, "", host)];
 }

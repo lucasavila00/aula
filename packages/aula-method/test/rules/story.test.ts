@@ -19,11 +19,15 @@ import {
   type ThemePart,
   AulaThumbnail,
 } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 import { stackFrames } from "aula-engine";
 
 import { rules } from "../../src/rules/index.ts";
 import { embedNoSentence } from "../../src/rules/story.ts";
 import { lazy, resolvedVideo } from "../test-inputs.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 const theme: ThemePart = {
   ruleSet: rules,
@@ -31,7 +35,11 @@ const theme: ThemePart = {
   page: { slides: false },
 };
 
-const host = { frames: stackFrames, name: (file: string) => path.basename(file), exists: () => true };
+const host = {
+  frames: (made: Error) => stackFrames(engine, made),
+  name: (file: string) => path.basename(file),
+  exists: () => true,
+};
 
 /** The codes of `aula check` on a chapter with this timeline. */
 const codesOf = async (timeline: () => TimelineItem[], metaphor: string): Promise<string[]> => {
