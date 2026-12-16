@@ -111,15 +111,44 @@ pub(crate) enum Class {
     Other,
 }
 
-/// The grammar of a word for a line break, from the front end of the language: the class of its
-/// first and of its last part ("don't" is a verb and a negation), and the tagger's tags of those
-/// parts (English; empty with no tagger). Punctuation is not a part.
+/// The kind of a part of a word for the rules of two neighbour words: from the tagger of the
+/// language (a spaCy tag in English, a UD tag in Brazilian Portuguese).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Part {
+    /// A verb form (`MD`, `VB*`; `VERB`, `AUX`).
+    Verb,
+    /// An adverb (`RB`; `ADV`).
+    Adverb,
+    /// An adjective (`JJ*`; `ADJ`).
+    Adjective,
+    /// A noun (`NN*`; `NOUN`, `PROPN`).
+    Noun,
+    /// A particle (`RP`).
+    Particle,
+    Other,
+}
+
+/// The grammar of a word for a line break, from the front end of the language: the class and
+/// the part of its first and of its last part ("don't" is a verb and a negation), and whether a
+/// line may end after it. Punctuation is not a part.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Grammar {
     pub(crate) first: Class,
     pub(crate) last: Class,
-    pub(crate) first_tag: &'static str,
-    pub(crate) last_tag: &'static str,
+    pub(crate) first_part: Part,
+    pub(crate) last_part: Part,
+    /// True when a split after the word is forbidden: after a determiner, a link, a pronoun or a
+    /// negation, and after a Portuguese auxiliary (a copula, an auxiliary or a modal).
+    pub(crate) holds: bool,
+}
+
+impl Grammar {
+    /// The grammar of a word whose first part is `first` and last part is `last`.
+    fn new(first: (Class, Part), last: (Class, Part), auxiliary: bool) -> Grammar {
+        let holds = auxiliary
+            || matches!(last.0, Class::Determiner | Class::Link | Class::Pronoun | Class::Negation);
+        Grammar { first: first.0, last: last.0, first_part: first.1, last_part: last.1, holds }
+    }
 }
 
 /// The grammar of an English word from its tokens and their tags of the spaCy tagger.
@@ -128,35 +157,79 @@ pub(crate) fn english(tokens: &[(String, &'static str)]) -> Grammar {
         tokens.iter().filter(|(text, _)| text.chars().any(char::is_alphanumeric)).collect();
     let class = |(text, tag): &(String, &'static str)| {
         let lower = text.to_lowercase();
-        if matches!(lower.as_str(), "not" | "n't" | "n’t" | "never") {
-            return Class::Negation;
-        }
-        match *tag {
-            "MD" | "VBZ" | "VBP" | "VBD" => Class::Verb,
-            "CC" | "IN" | "TO" | "WDT" | "WP" | "WP$" | "WRB" => Class::Link,
-            "DT" | "PDT" | "PRP$" | "CD" => Class::Determiner,
-            "PRP" | "EX" => Class::Pronoun,
+        let class = if matches!(lower.as_str(), "not" | "n't" | "n’t" | "never") {
+            Class::Negation
+        } else {
+            match *tag {
+                "MD" | "VBZ" | "VBP" | "VBD" => Class::Verb,
+                "CC" | "IN" | "TO" | "WDT" | "WP" | "WP$" | "WRB" => Class::Link,
+                "DT" | "PDT" | "PRP$" | "CD" => Class::Determiner,
+                "PRP" | "EX" => Class::Pronoun,
+                _ => Class::Other,
+            }
+        };
+        let part = match *tag {
+            "MD" => Part::Verb,
+            "RB" => Part::Adverb,
+            "RP" => Part::Particle,
+            t if t.starts_with("VB") => Part::Verb,
+            t if t.starts_with("JJ") => Part::Adjective,
+            t if t.starts_with("NN") => Part::Noun,
+            _ => Part::Other,
+        };
+        (class, part)
+    };
+    match (parts.first(), parts.last()) {
+        (Some(first), Some(last)) => Grammar::new(class(first), class(last), false),
+        _ => Grammar::new((Class::Other, Part::Other), (Class::Other, Part::Other), false),
+    }
+}
+
+/// The words of the Brazilian Portuguese links that the tagger can tag as a pronoun or an adverb
+/// (a relative, `quando`, `como`): they are links. `se` is not one of them: its tag decides.
+const PT_LINKS: &[&str] = &[
+    "que", "porque", "pois", "quando", "enquanto", "embora", "como", "onde", "cujo", "cuja",
+    "cujos", "cujas", "portanto", "porém",
+];
+
+/// The grammar of a Brazilian Portuguese word from its UD tag of the tagger (`text::word_tags_pt`).
+pub(crate) fn portuguese(word: &str, tag: &'static str) -> Grammar {
+    let lower = word.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
+    let class = if matches!(lower.as_str(), "não" | "nunca") {
+        Class::Negation
+    } else if PT_LINKS.contains(&lower.as_str()) && matches!(tag, "PRON" | "ADV") {
+        Class::Link
+    } else if lower.starts_with(|c: char| c.is_ascii_digit()) {
+        Class::Determiner
+    } else {
+        match tag {
+            "VERB" | "AUX" => Class::Verb,
+            "CCONJ" | "SCONJ" | "ADP" => Class::Link,
+            "DET" | "NUM" => Class::Determiner,
+            "PRON" => Class::Pronoun,
             _ => Class::Other,
         }
     };
-    match (parts.first(), parts.last()) {
-        (Some(first), Some(last)) => {
-            Grammar { first: class(first), last: class(last), first_tag: first.1, last_tag: last.1 }
-        }
-        _ => Grammar { first: Class::Other, last: Class::Other, first_tag: "", last_tag: "" },
-    }
+    let part = match tag {
+        "VERB" | "AUX" => Part::Verb,
+        "ADV" => Part::Adverb,
+        "ADJ" => Part::Adjective,
+        "NOUN" | "PROPN" => Part::Noun,
+        _ => Part::Other,
+    };
+    Grammar::new((class, part), (class, part), tag == "AUX")
 }
 
 /// The words `from..to` as one or two lines, at the best split where both lines fit, else as
 /// many words as fit on the first line. The only line-break rule of the captions.
 ///
 /// With the grammar of the words (`grammar`, indexed as `w.words`), the best split is the best
-/// grammatical boundary (#1636). A split is forbidden after a determiner, a link, a pronoun or a
-/// negation; between two verb tags (`MD`, `VB*`), with or without `RB` words between them;
-/// between an adjective (`JJ*`) and a noun (`NN*`); before a particle (`RP`); and between two
-/// capitalized words of which none is the first of the block. The rank of a split: 1 after `,`
+/// grammatical boundary. A split is forbidden after a word that holds the next
+/// ([`Grammar::holds`]); between two verb forms, with or without adverbs between them; between an
+/// adjective and a noun; before a particle; and between two capitalized words of which none is
+/// the first of the block. The rank of a split: 1 after `,`
 /// `;` `:` or a dash; 2 before a verb, or before a negation that a verb follows; 3 before a link;
-/// 4 any other, and 2 or 3 whose shorter line is less than half of the longer. The best rank
+/// 4 any other, and 2 or 3 whose shorter line has less than half of the characters of the longer. The best rank
 /// wins, then the smallest difference of the widths of the lines, then the shorter first line;
 /// a forbidden split only when each split that fits is forbidden.
 ///
@@ -175,8 +248,7 @@ fn break_lines(
     if w.fits(from, to)? {
         return Ok(vec![words[from..to].join(" ")]);
     }
-    let verb_tag = |tag: &str| tag == "MD" || tag.starts_with("VB");
-    let adverb = |g: &Grammar| g.first_tag == "RB" && g.last_tag == "RB";
+    let adverb = |g: &Grammar| g.first_part == Part::Adverb && g.last_part == Part::Adverb;
     let capital =
         |word: &str| word.chars().find(|c| c.is_alphanumeric()).is_some_and(char::is_uppercase);
     let dash = |word: &str| {
@@ -208,14 +280,12 @@ fn break_lines(
             while adverb(&g[j]) && j + 1 < to {
                 j += 1;
             }
-            verb_tag(g[k].last_tag) && verb_tag(g[j].first_tag)
+            g[k].last_part == Part::Verb && g[j].first_part == Part::Verb
         };
-        let forbidden = matches!(
-            before.last,
-            Class::Determiner | Class::Link | Class::Pronoun | Class::Negation
-        ) || verbs
-            || (before.last_tag.starts_with("JJ") && after.first_tag.starts_with("NN"))
-            || after.first_tag == "RP"
+        let forbidden = before.holds
+            || verbs
+            || (before.last_part == Part::Adjective && after.first_part == Part::Noun)
+            || after.first_part == Part::Particle
             || (i - 1 > from && capital(words[i - 1]) && capital(words[i]));
         let (one, two) = (w.width(from, i)?, w.width(i, to)?);
         let rank = if soft_break(words[i - 1]) || dash(words[i - 1]) {
@@ -229,8 +299,10 @@ fn break_lines(
         } else {
             4
         };
-        let rank =
-            if (rank == 2 || rank == 3) && one.min(two) < one.max(two) / 2.0 { 4 } else { rank };
+        // The half rule counts characters, as the line limit of the guidelines does.
+        let chars = |range: Range<usize>| words[range].join(" ").chars().count();
+        let (a, b) = (chars(from..i), chars(i..to));
+        let rank = if (rank == 2 || rank == 3) && 2 * a.min(b) < a.max(b) { 4 } else { rank };
         let key = (forbidden, rank, (one - two).abs(), one);
         let better = best.is_none_or(|(b, _)| {
             (key.0, key.1).cmp(&(b.0, b.1)).then(key.2.total_cmp(&b.2)).then(key.3.total_cmp(&b.3))
@@ -763,7 +835,7 @@ mod tests {
         assert_eq!(tags[0].last, Class::Pronoun);
         assert_eq!(tags[4].last, Class::Determiner);
         assert_eq!(tags[2].first, Class::Negation);
-        assert_eq!((tags[1].first, tags[3].first_tag), (Class::Verb, "VB"));
+        assert_eq!((tags[1].first, tags[3].first_part), (Class::Verb, Part::Verb));
         // "don't" is a verb and a negation; the punctuation is not a part.
         let g = crate::lexicon::FrontEnd::British.caption_grammar(&["don't,"]).unwrap().unwrap();
         assert_eq!((g[0].first, g[0].last), (Class::Verb, Class::Negation));
@@ -774,9 +846,60 @@ mod tests {
         );
     }
 
+    /// The lines of the Brazilian Portuguese text `text` as one block.
+    fn portuguese_lines(text: &str) -> Vec<String> {
+        crate::text::load_test_tagger_pt();
+        let words = aula_stage::words(text);
+        let grammar = crate::lexicon::FrontEnd::Portuguese.caption_grammar(&words).unwrap();
+        let mut widths = Widths { words: &words, face: house(), known: HashMap::new() };
+        break_lines(&mut widths, grammar.as_deref(), 0, words.len()).unwrap()
+    }
+
+    #[test]
+    fn portuguese_lines_break_at_the_best_grammatical_boundary() {
+        for (one, two) in [
+            // Rank 2: before a verb.
+            ("Um quadrado com lados de uma unidade", "tem área igual a um."),
+            // Rank 3: before a link; before "cresce" the first line is twice the second.
+            ("O gráfico sobe devagar no começo", "e depois cresce muito rápido."),
+            // Rank 3: before a relative that the tagger tags as a pronoun.
+            ("A narração lê cada palavra", "que aparece na tela do vídeo."),
+            // Rank 1: after a comma.
+            ("Quando o ângulo cresce,", "o lado oposto cresce com ele."),
+        ] {
+            assert_eq!(portuguese_lines(&format!("{one} {two}")), [one, two]);
+        }
+    }
+
+    #[test]
+    fn portuguese_splits_that_are_forbidden() {
+        crate::text::load_test_tagger_pt();
+        let words = ["Ele", "não", "pode", "ser", "o", "maior", "do", "triângulo", "que", "é"];
+        let g = crate::lexicon::FrontEnd::Portuguese.caption_grammar(&words).unwrap().unwrap();
+        // After a pronoun, a negation, a determiner, a contraction and an auxiliary.
+        assert_eq!(g[0].first, Class::Pronoun);
+        assert_eq!(g[1].first, Class::Negation);
+        assert_eq!(g[4].first, Class::Determiner);
+        assert_eq!(g[6].first, Class::Link);
+        assert_eq!(g[8].first, Class::Link);
+        assert!([0, 1, 4, 6, 8].iter().all(|&i| g[i].holds));
+        assert!(g[9].holds && g[9].first == Class::Verb);
+        assert!(!g[7].holds);
+        // Two verbs stay on one line; the break before the negation that a verb follows wins.
+        assert_eq!(
+            portuguese_lines("O valor da área do quadrado não pode ser negativo em nenhum caso"),
+            ["O valor da área do quadrado", "não pode ser negativo em nenhum caso"]
+        );
+        // A first name and a last name stay on one line.
+        assert_eq!(
+            portuguese_lines("O primeiro programa foi escrito no ano de 1843 por Ada Lovelace"),
+            ["O primeiro programa foi escrito", "no ano de 1843 por Ada Lovelace"]
+        );
+    }
+
     #[test]
     fn with_no_grammar_the_lines_break_at_the_first_fit() {
-        // Portuguese and Spanish give no grammar yet: the break of the length alone.
+        // Spanish gives no grammar yet: the break of the length alone.
         let words = aula_stage::words("A square with sides of one unit has an area of one.");
         let mut widths = Widths { words: &words, face: house(), known: HashMap::new() };
         assert_eq!(

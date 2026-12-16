@@ -115,8 +115,8 @@ impl crate::lexicon::FrontEnd {
 
     /// The grammar of each word of `words` for the line break of a caption
     /// (`caption::break_lines`): the British front end tags the words with the tagger of
-    /// `initG2p`. Portuguese and Spanish give none yet (#1634, #1635): their lines break by
-    /// length alone.
+    /// `initG2p`, the Portuguese one with the tagger of `load-tagger-pt`. Spanish gives none
+    /// yet: its lines break by length alone.
     pub(crate) fn caption_grammar(
         self,
         words: &[&str],
@@ -131,6 +131,12 @@ impl crate::lexicon::FrontEnd {
                     )
                 })?;
                 Ok(Some(tags.iter().map(|t| crate::caption::english(t)).collect()))
+            }
+            crate::lexicon::FrontEnd::Portuguese => {
+                let tags = word_tags_pt(words)?;
+                Ok(Some(
+                    words.iter().zip(tags).map(|(w, t)| crate::caption::portuguese(w, t)).collect(),
+                ))
             }
             _ => Ok(None),
         }
@@ -652,7 +658,6 @@ pub(crate) fn load_tagger_pt(
 /// tagger: a UD UPOS tag. The tagger reads the words as one text. The tag of a word is the tag of
 /// its first token that is not `PUNCT` (of its first token when each is `PUNCT`). An error when
 /// `load-tagger-pt` has not run.
-#[cfg_attr(not(test), expect(dead_code, reason = "the caption breaks of pt-BR (#1634) read it"))]
 pub(crate) fn word_tags_pt(words: &[&str]) -> Result<Vec<&'static str>, Diagnostic> {
     TAGGER_PT.with(|t| {
         let borrowed = t.borrow();
@@ -689,6 +694,16 @@ fn word_tags(tagged: &[aula_voice_g2p::Tagged], n: usize) -> Vec<&'static str> {
     }
     out.extend(word.or(first));
     out
+}
+
+/// Loads the Brazilian Portuguese tagger of the data of `aula-voice-g2p` on this thread, for the
+/// tests.
+#[cfg(test)]
+pub(crate) fn load_test_tagger_pt() {
+    if TAGGER_PT.with(|t| t.borrow().is_none()) {
+        let tagger = aula_voice_g2p::PosTagger::pt().expect("the pt-BR tagger of aula-voice-g2p");
+        TAGGER_PT.with(|t| *t.borrow_mut() = Some(tagger));
+    }
 }
 
 /// Loads the G2P of the data of `aula-voice-g2p` on this thread, for the tests.
