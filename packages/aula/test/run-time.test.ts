@@ -2,7 +2,7 @@
 // own, groups combine them, and `s.play`'s `runTime` replaces the run time of every animation.
 import { expect, test } from "vitest";
 
-import { AulaVideo, m, renderChapter, say } from "../src/index.ts";
+import { AulaThumbnail, AulaVideo, m, renderChapter, say } from "../src/index.ts";
 import { estimateNarration, narrationScript } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
 
@@ -42,7 +42,7 @@ function timings(
   };
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "clocks",
       music: false,
       title: say`Clocks`,

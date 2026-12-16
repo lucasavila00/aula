@@ -1,7 +1,17 @@
 // The notes of `aula check` (#495): one for each word whose reading is not clear.
 import { fileURLToPath } from "node:url";
 
-import { AulaChapter, AulaVideo, m, paragraph, say, show, resolveVideo, type VideoInputs } from "@beff/aula";
+import {
+  AulaChapter,
+  AulaThumbnail,
+  AulaVideo,
+  m,
+  paragraph,
+  say,
+  show,
+  resolveVideo,
+  type VideoInputs,
+} from "@beff/aula";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
@@ -48,6 +58,7 @@ async function checkNotes(
     inputs === EN ? resolvedVideo(project) : resolveVideo(project, inputs),
     only,
     json,
+    [],
   );
   return { ok, out };
 }
@@ -116,7 +127,7 @@ test("check of a pt-BR video gives the missing-data note and the provider notes 
     ],
   });
   const ptVideo = AulaVideo({
-    thumbnail: () => m.Circle(),
+    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     id: "notes-pt",
     music: false,
     title: say`Título`,

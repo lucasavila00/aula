@@ -15,6 +15,7 @@ import {
   seriesFindings,
   show,
   type Rule,
+  AulaThumbnail,
 } from "../src/index.ts";
 import { estimateNarration, narrationScript } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
@@ -40,7 +41,7 @@ function video(ruleSet: readonly Rule[]): ResolvedVideo {
   });
   return resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "rules",
       music: false,
       title: say`Rules`,

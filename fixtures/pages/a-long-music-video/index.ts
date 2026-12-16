@@ -1,4 +1,4 @@
-import { AulaVideo, m, say } from "@beff/aula";
+import { AulaVideo, say } from "@beff/aula";
 import { theme } from "example-kit";
 import aSeedIsPlanted from "./a-seed-is-planted.ts";
 import rainFeedsThePlants from "./rain-feeds-the-plants.ts";
@@ -12,6 +12,6 @@ export default AulaVideo({
   title: say`A Long Music Video`,
   theme,
   storyboard: `A test fixture: a long narrated video with a music bed, made for the web tests and the audio tests.`,
-  thumbnail: (theme) => m.RegularPolygon(6, { radius: 2, color: theme.picture.accent }),
+  thumbnail: () => import("./thumbnail.ts"),
   chapters: [aSeedIsPlanted, rainFeedsThePlants, aRiverOnward, aGardenThroughTheSeason, theHarvestGathered],
 });

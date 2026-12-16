@@ -3,7 +3,17 @@ import path from "node:path";
 
 import { beforeEach, expect, test } from "vitest";
 
-import { AulaChapter, AulaVideo, m, paragraph, pronounce, readChapter, say, show } from "../src/index.ts";
+import {
+  AulaChapter,
+  AulaThumbnail,
+  AulaVideo,
+  m,
+  paragraph,
+  pronounce,
+  readChapter,
+  say,
+  show,
+} from "../src/index.ts";
 import type { Lexicon } from "aula-engine";
 import type { SayTimelineItem, TimelineItem } from "../src/engine.ts";
 import {
@@ -52,7 +62,7 @@ const ofProject = (
   const chapter = AulaChapter({ id: "words", heading, metaphor: "a sheet", camera: "off", timeline });
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "video",
       music: false,
       title,

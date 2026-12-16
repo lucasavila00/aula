@@ -2,7 +2,7 @@
 // the video that runs; a colour given on the call wins; outside a run the ink is white.
 import { expect, test } from "vitest";
 
-import { AulaVideo, m, say } from "../src/index.ts";
+import { AulaThumbnail, AulaVideo, m, say } from "../src/index.ts";
 import { type Host, v8Frames } from "aula-engine";
 import { withProjectFonts } from "../src/chapter-run.ts";
 import { resolvedVideo } from "./test-inputs.ts";
@@ -18,7 +18,7 @@ const host: Host = {
 
 const video = resolvedVideo(
   AulaVideo({
-    thumbnail: () => m.Circle(),
+    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     id: "light",
     title: say`Light`,
     music: false,

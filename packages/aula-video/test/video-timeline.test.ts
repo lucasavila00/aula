@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaVideo, DEFAULT_VOICE, m, say } from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, DEFAULT_VOICE, m, say } from "@beff/aula";
 import {
   chapterNarration,
   narrationScript,
@@ -275,7 +275,7 @@ test("formatDuration uses seconds under a minute and min s above", () => {
 test("title is not a chapter argument", () => {
   const video = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "t",
       music: false,
       title: say`T`,

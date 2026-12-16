@@ -3,7 +3,7 @@
 // of a run that ended is an error, not a picture of freed memory.
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaVideo, m, paragraph, readChapter, say, show } from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, show } from "@beff/aula";
 import type { SayTimelineItem } from "@beff/aula";
 import { engineMemoryBytes } from "aula-engine";
 
@@ -47,7 +47,7 @@ test("an object of a run that ended is an error", () => {
     });
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "runs",
       music: false,
       title: say`Runs`,
@@ -87,7 +87,7 @@ test("a run that an error stops also frees its objects", () => {
     });
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "runs",
       music: false,
       title: say`Runs`,

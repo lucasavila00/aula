@@ -13,6 +13,80 @@ test.beforeEach(async ({ page }) => {
   await fakeNarrator(page, fastNarrators, 50);
 });
 
+// The thumbnails of the landing page come from their own files (ADR 16): the page imports the
+// thumbnail module of each video, and never the code of the videos. The times are from the start
+// of the page, in a cold browser context.
+test("the landing page draws its thumbnails from their own files, with no download of the code of the videos", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "the times are of Chromium");
+  // The time of the load of each thumbnail image, by its video, from the start of the page.
+  await page.addInitScript(() => {
+    const loaded: Record<string, number> = {};
+    Reflect.set(window, "thumbnailTimes", loaded);
+    document.addEventListener(
+      "load",
+      (event) => {
+        const image = event.target;
+        if (!(image instanceof HTMLImageElement) || !image.src.startsWith("blob:") || image.naturalWidth !== 1280)
+          return;
+        const video = image.closest(".thumbnail")?.getAttribute("data-video");
+        if (video != null && !(video in loaded)) loaded[video] = event.timeStamp;
+      },
+      true,
+    );
+  });
+  const asked: string[] = [];
+  page.context().on("request", (request) => {
+    asked.push(new URL(request.url()).pathname);
+  });
+  await page.goto("");
+  const landing = page.locator(".landing");
+  await expect(landing.locator(".thumbnail img").first()).toHaveAttribute("src", /^blob:/, { timeout: 30_000 });
+  // The thumbnails of the first screen: the boxes that show in the viewport (a row of a series
+  // scrolls, and clips the boxes past its end).
+  const firstScreen = await landing.locator(".thumbnail").evaluateAll(
+    (boxes) =>
+      new Promise<string[]>((resolve) => {
+        const observer = new IntersectionObserver((entries) => {
+          observer.disconnect();
+          resolve(
+            entries
+              .filter((entry) => entry.isIntersecting)
+              .map((entry) => entry.target.getAttribute("data-video") ?? ""),
+          );
+        });
+        for (const box of boxes) observer.observe(box);
+      }),
+  );
+  expect(firstScreen.length).toBeGreaterThan(1);
+  const times = (): Promise<Record<string, number>> =>
+    page.evaluate((): Record<string, number> => Reflect.get(window, "thumbnailTimes"));
+  await expect
+    .poll(
+      async () => {
+        const loaded = await times();
+        return firstScreen.filter((id) => !(id in loaded));
+      },
+      { timeout: 30_000 },
+    )
+    .toEqual([]);
+  const loaded = await times();
+  const first = Math.min(...firstScreen.map((id) => loaded[id] ?? Infinity));
+  expect(first).toBeLessThanOrEqual(2000);
+  for (const id of firstScreen) expect((loaded[id] ?? Infinity) - first, id).toBeLessThanOrEqual(300);
+  // The entry file of the code, which the site bundle names, was never asked for: only the
+  // files of the thumbnails.
+  const bundle = asked.find((path) => /\/bundle-[0-9a-f]+\.json$/.test(path));
+  if (bundle == null) throw new Error("the page asked for no site bundle");
+  const json: unknown = await (await page.request.get(bundle)).json();
+  const code: unknown = Reflect.get(Object(Reflect.get(Object(json), "right")), "code");
+  if (typeof code !== "string") throw new Error("the site bundle names no code");
+  expect(asked.filter((path) => path.includes("/code/")).length).toBeGreaterThan(0);
+  expect(asked.filter((path) => path.endsWith(`/${code}`))).toEqual([]);
+});
+
 /** The videos of the series "Basics" of fixtures/index.ts, in its order. */
 const BASICS = ["bank-funding-and-solvency", "equity-formula", "first-video", "first-video-draft", "light-theme"];
 

@@ -124,7 +124,6 @@ import {
   type BuildWatcher,
   type Measure,
   type BuiltChapter,
-  type Listing,
   type MusicCapability,
   type Place,
   type PlayedVideo,
@@ -133,7 +132,7 @@ import {
   type VoiceCapability,
   paragraphText,
 } from "aula-site";
-import { type LocalVideo, playerTheme } from "./workspace.ts";
+import { type LoadedWorkspace, type LocalVideo, playerTheme, siteListing } from "./workspace.ts";
 
 /** The build error when the chosen name is not in the list (a draft that was skipped, a
  * rename, a removal, or an empty list). The player shows it and keeps the app running. */
@@ -142,9 +141,10 @@ export const NOT_LISTED_CODE = "not-listed";
 /** The message of {@link NOT_LISTED_CODE}. */
 const notListedMessage = (name: string): string => `This video is not in the list (${name}).`;
 
-/** The listed projects of a workspace and what its site lists (`siteListing`). */
+/** The listed projects of a workspace and what its root gives the site: the `list` request
+ * makes the listing of them (`siteListing`) only when it is asked for. */
 export interface ListedWorkspace {
-  listing: Listing;
+  site: Pick<LoadedWorkspace, "root" | "title" | "description" | "series">;
   projects: LocalVideo[];
 }
 
@@ -1207,7 +1207,7 @@ export function localVideos(capabilities: BuildCapabilities): {
       list: async () => {
         const projects = await loadVideos();
         if (projects._tag === "Left") return projects;
-        return { _tag: "Right", right: projects.right.listing };
+        return { _tag: "Right", right: siteListing(projects.right.site, projects.right.projects) };
       },
       watch: (name, watcher) => {
         if (stopped) return;

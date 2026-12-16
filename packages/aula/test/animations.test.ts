@@ -2,7 +2,7 @@
 // Circumscribe, CE's default run times, and the rateFunc and lagRatio of s.play.
 import { expect, test } from "vitest";
 
-import { AulaVideo, m, renderChapter, say } from "../src/index.ts";
+import { AulaThumbnail, AulaVideo, m, renderChapter, say } from "../src/index.ts";
 import { estimateNarration, narrationScript } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
 
@@ -28,7 +28,7 @@ function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] 
   };
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "marks",
       music: false,
       title: say`Marks`,

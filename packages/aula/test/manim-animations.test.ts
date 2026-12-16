@@ -2,7 +2,7 @@
 // Animation, and the animations that you write as a subclass of m.Animation.
 import { expect, test } from "vitest";
 
-import { AulaVideo, m, renderChapter, say } from "../src/index.ts";
+import { AulaThumbnail, AulaVideo, m, renderChapter, say } from "../src/index.ts";
 import { renderScene } from "../src/chapter-run.ts";
 import { estimateNarration, narrationScript } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
@@ -29,7 +29,7 @@ function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] 
   };
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "moves",
       music: false,
       title: say`Moves`,

@@ -16,6 +16,7 @@ import {
   isAulaVideo,
   recommendedVoice,
   resolveVideo,
+  AulaThumbnail,
 } from "@beff/aula";
 import { AulaError, engine, music } from "aula-engine";
 import { attempt } from "aula-project";
@@ -103,7 +104,7 @@ const chapter = AulaChapter({
 });
 const project = resolvedVideo(
   AulaVideo({
-    thumbnail: () => m.Circle(),
+    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     id: "export",
     music: false,
     title: say`Export`,
@@ -490,7 +491,7 @@ const shortChapter = AulaChapter({
 });
 const shortProject = resolvedVideo(
   AulaVideo({
-    thumbnail: () => m.Circle(),
+    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     id: "export-short",
     music: false,
     title: say`Export`,
@@ -872,7 +873,14 @@ test("export stops at check on an open move", async () => {
     ROOT,
     ROOT,
     resolvedVideo(
-      AulaVideo({ thumbnail: () => m.Circle(), id: "open", music: false, title: say`Open`, theme, chapters: [open] }),
+      AulaVideo({
+        thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+        id: "open",
+        music: false,
+        title: say`Open`,
+        theme,
+        chapters: [open],
+      }),
     ),
     "x.mp4",
     VIDEO,
@@ -922,7 +930,7 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
     ROOT,
     resolvedVideo(
       AulaVideo({
-        thumbnail: () => m.Circle(),
+        thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
         id: "missing-glyph",
         music: false,
         title: say`Missing glyph`,

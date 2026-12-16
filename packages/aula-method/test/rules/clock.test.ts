@@ -16,6 +16,7 @@ import {
   type TimelineItem,
   type TimedChapter,
   type TimedParagraph,
+  AulaThumbnail,
 } from "@beff/aula";
 import { chapterNarration, narrationScript, type ScriptCue } from "aula-engine";
 
@@ -42,7 +43,7 @@ function narrate(cues: readonly ScriptCue[]) {
 function drawn(timeline: () => TimelineItem[]): string[] {
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "clock",
       music: false,
       title: say`Clock`,

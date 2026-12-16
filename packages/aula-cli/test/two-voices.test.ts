@@ -113,7 +113,7 @@ test("check, timeline and preview of voice-phonon ask only for aula-voice and ne
   await using work = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-predictor-only-"));
 
   const checked = counting();
-  expect(await check(capabilities(checked, [], work.path), ROOT, ROOT, phonon, [], true)).toBe(true);
+  expect(await check(capabilities(checked, [], work.path), ROOT, ROOT, phonon, [], true, [])).toBe(true);
   expectPredictorOnly(checked);
 
   const timed = counting();
@@ -139,7 +139,7 @@ test("check and timeline give the same result with a Phonon narrator in the them
 
   const checkWith = async (project: ResolvedVideo): Promise<string> => {
     const out: string[] = [];
-    await check(capabilities(counting(), out, work.path), ROOT, ROOT, project, [], true);
+    await check(capabilities(counting(), out, work.path), ROOT, ROOT, project, [], true, []);
     return out.join("");
   };
   expect(await checkWith(noPhonon)).toBe(await checkWith(phonon));

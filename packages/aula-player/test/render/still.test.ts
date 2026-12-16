@@ -1,6 +1,17 @@
 import { readFileSync } from "node:fs";
 
-import { AulaChapter, AulaVideo, m, paragraph, readChapter, renderChapter, renderScene, say, show } from "@beff/aula";
+import {
+  AulaChapter,
+  AulaThumbnail,
+  AulaVideo,
+  m,
+  paragraph,
+  readChapter,
+  renderChapter,
+  renderScene,
+  say,
+  show,
+} from "@beff/aula";
 import {
   fileAsset,
   v8Frames,
@@ -100,7 +111,13 @@ function photoScenes(): { good: Uint8Array; bad: Uint8Array<ArrayBuffer> } {
     ],
   });
   const project = resolvedVideo(
-    AulaVideo({ thumbnail: () => m.Circle(), id: "still", music: false, title: say`Still`, chapters: [chapter] }),
+    AulaVideo({
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+      id: "still",
+      music: false,
+      title: say`Still`,
+      chapters: [chapter],
+    }),
   );
   const read = readChapter(project, 1, { host: photoHost });
   if (read.value == null) throw new Error("chapter 1 did not read");
@@ -156,7 +173,13 @@ test("a still has no docked heading: the title and its chapter number do not pai
     ],
   });
   const project = resolvedVideo(
-    AulaVideo({ thumbnail: () => m.Circle(), id: "still", music: false, title: say`Still`, chapters: [chapter] }),
+    AulaVideo({
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+      id: "still",
+      music: false,
+      title: say`Still`,
+      chapters: [chapter],
+    }),
   );
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("chapter 1 did not read");
@@ -193,7 +216,7 @@ async function dotScene(notice: boolean): Promise<Uint8Array> {
   });
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "still",
       music: false,
       title: say`Still`,
@@ -275,7 +298,13 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
     ],
   });
   const project = resolvedVideo(
-    AulaVideo({ thumbnail: () => m.Circle(), id: "still", music: false, title: say`Still`, chapters: [chapter] }),
+    AulaVideo({
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+      id: "still",
+      music: false,
+      title: say`Still`,
+      chapters: [chapter],
+    }),
   );
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("chapter 1 did not read");

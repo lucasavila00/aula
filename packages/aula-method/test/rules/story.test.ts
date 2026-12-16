@@ -17,6 +17,7 @@ import {
   type ParagraphFacts,
   type TimelineItem,
   type ThemePart,
+  AulaThumbnail,
 } from "@beff/aula";
 import { v8Frames } from "aula-engine";
 
@@ -37,7 +38,7 @@ const codesOf = (timeline: () => TimelineItem[], metaphor: string): string[] => 
   const chapter = AulaChapter({ id: "sparse", heading: say`Sparse`, metaphor, camera: "off", timeline });
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "sparse",
       music: false,
       title: say`Sparse`,

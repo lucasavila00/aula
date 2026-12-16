@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { AulaVideo, m, say } from "@beff/aula";
+import { AulaThumbnail, AulaVideo, m, say } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
@@ -28,9 +28,17 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 /** A narrator or a renderer that a thumbnail never asks. */
 const refuse = (): Promise<never> => Promise.reject(new Error("a thumbnail needs no narrator and no renderer"));
 
-/** A video with the thumbnail `thumbnail`. */
-const video = (thumbnail: AulaVideo["thumbnail"]) =>
-  resolvedVideo(AulaVideo({ id: "thumb", music: false, title: say`Thumb`, chapters: [], thumbnail }));
+/** A video whose thumbnail module exports `thumbnail`. */
+const video = (thumbnail: AulaThumbnail) =>
+  resolvedVideo(
+    AulaVideo({
+      id: "thumb",
+      music: false,
+      title: say`Thumb`,
+      chapters: [],
+      thumbnail: () => Promise.resolve({ default: thumbnail }),
+    }),
+  );
 
 /** The preview capabilities, with no narrator and no renderer: a thumbnail needs neither. */
 function capabilitiesOf(temp: string, lines: string[]) {
@@ -60,7 +68,7 @@ test("aula preview <out> thumbnail writes the thumbnail as one PNG, and an inval
     capabilitiesOf(temp.path, lines),
     ROOT,
     ROOT,
-    video((theme) => m.Circle({ radius: 2, color: theme.picture.accent })),
+    video(AulaThumbnail((theme) => m.Circle({ radius: 2, color: theme.picture.accent }))),
     out,
     ["thumbnail"],
     false,
@@ -75,7 +83,7 @@ test("aula preview <out> thumbnail writes the thumbnail as one PNG, and an inval
     ROOT,
     ROOT,
     // @ts-expect-error A thumbnail gives a mobject.
-    video(() => 3),
+    video(AulaThumbnail(() => 3)),
     out,
     ["thumbnail"],
     false,

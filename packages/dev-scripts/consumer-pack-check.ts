@@ -250,10 +250,10 @@ timeline: () => [
 );
 writeFileSync(
   join(install, "index.ts"),
-  `import { AulaVideo, m, say } from "@beff/aula";
+  `import { AulaThumbnail, AulaVideo, m, say } from "@beff/aula";
 import chapter from "./chapter.ts";
 export default AulaVideo({
-thumbnail: () => m.Circle(),
+thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
 id: "consumer",
 music: false,
 title: say\`Consumer\`,

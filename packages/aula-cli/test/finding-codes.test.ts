@@ -8,7 +8,7 @@ import type { ClockCapability, LogCapability, NarratorCapability } from "../src/
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
-import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 import { check, timeline } from "../src/commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import errors from "./fixtures/errors/index.ts";
@@ -56,7 +56,7 @@ function capabilities(out: string[]) {
 /** `aula check --json` on `project`: its parsed JSON. */
 async function checkJson(project: Parameters<typeof check>[3], only: readonly string[]): Promise<unknown> {
   const out: string[] = [];
-  await check(capabilities(out), ROOT, ROOT, project, only, true);
+  await check(capabilities(out), ROOT, ROOT, project, only, true, []);
   expect(out).toHaveLength(1);
   return JSON.parse(out[0] ?? "");
 }
@@ -83,7 +83,7 @@ test("the text of aula check shows the code of each finding: the first line is s
       (finding) => `${String(finding.code)}: ${String(finding.message)}`,
     );
     const checked: string[] = [];
-    await check(capabilities(checked), ROOT, ROOT, resolvedVideo(project), [], false);
+    await check(capabilities(checked), ROOT, ROOT, resolvedVideo(project), [], false, []);
     const fromText = checked.flatMap((text) => {
       const first = /^(?:error|warning)\[([a-z0-9-]+)\]: (.*)$/.exec(text.split("\n")[0] ?? "");
       return first == null ? [] : [`${first[1] ?? ""}: ${first[2] ?? ""}`];
@@ -108,7 +108,7 @@ test("an error of a rule of the theme fails aula check (#1330, #1392)", async ()
   });
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "missing-glyph",
       music: false,
       title: say`Missing glyph`,
@@ -118,7 +118,7 @@ test("an error of a rule of the theme fails aula check (#1330, #1392)", async ()
   );
   const message = "no glyph for 日本: ok 日本";
   const out: string[] = [];
-  expect(await check(capabilities(out), ROOT, ROOT, project, [], true)).toBe(false);
+  expect(await check(capabilities(out), ROOT, ROOT, project, [], true, [])).toBe(false);
   expect(out).toHaveLength(1);
   const result: unknown = JSON.parse(out[0] ?? "");
   if (typeof result !== "object" || result == null) throw new Error("check --json is not an object");
@@ -126,14 +126,14 @@ test("an error of a rule of the theme fails aula check (#1330, #1392)", async ()
   expect(findings).toContainEqual(expect.objectContaining({ severity: "error", code: "test-missing-glyph", message }));
   expect(Reflect.get(result, "errors")).toBeGreaterThan(0);
   const text: string[] = [];
-  expect(await check(capabilities(text), ROOT, ROOT, project, [], false)).toBe(false);
+  expect(await check(capabilities(text), ROOT, ROOT, project, [], false, [])).toBe(false);
   expect(text.join("\n")).toContain(`error[test-missing-glyph]: ${message}`);
 });
 
 test("check and timeline give the same findings: the first line of each is the same, in the same order", async () => {
   for (const project of [errors, unloaded, notes]) {
     const checked: string[] = [];
-    await check(capabilities(checked), ROOT, ROOT, resolvedVideo(project), [], false);
+    await check(capabilities(checked), ROOT, ROOT, resolvedVideo(project), [], false, []);
     const fromCheck = checked.flatMap((text) => {
       const first = text.split("\n")[0] ?? "";
       return /^(error|warning)\[[a-z0-9-]+\]: /.test(first) ? [first] : [];

@@ -123,6 +123,9 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
   // --copy-assets`) is at the root of the site. A click on a video puts the URL of the video in the
   // history, and a page with no `<base>` (the list) then has the video's URL as its base.
   const hosts = pageHosts(platform.document);
+  // The engine compiles at once, off the main thread (the browser compiles a wasm module on its
+  // own threads): the first worker that asks for it waits less, and the main thread runs no engine.
+  void compileEngineModules();
   /** The weight file of the narrator, once the page has its download. */
   const voice = Promise.withResolvers<Uint8Array<ArrayBuffer>>();
   /** The render worker's end of the port between the build and render workers (#1324), until

@@ -9,8 +9,10 @@
 //
 // The thumbnails of the lists of the site take the same path: the build draws the one
 // frame of a video's thumbnail, and the render task paints it. A box asks when it comes near the
-// view; the store draws one thumbnail at a time, in the order of the asks, and a box that leaves
-// before its turn leaves the queue. Each is kept in RAM until the files change.
+// view; the build draws one thumbnail at a time, in the order of the asks, and a box that leaves
+// before its turn leaves the queue. The build of the next one starts when the scene of the one
+// before it comes back, while the render task paints that scene: two thumbnails are in flight,
+// with one engine. Each is kept in RAM until the files change.
 
 import { createStore, type Readable } from "@tanstack/store";
 
@@ -114,13 +116,15 @@ interface Pending {
   drawing: boolean;
 }
 
-/** The thumbnails, drawn one at a time in the order of the asks, and kept by revision and video. */
+/** The thumbnails, built one at a time in the order of the asks, and kept by revision and video.
+ * The build of the next one starts when the scene of the one before it comes back: the render task
+ * paints that scene meanwhile. */
 function thumbnailQueue(env: StillsEnv): { ask(name: string, at: number): ThumbnailAsk; forget(): void } {
   const kept = new Map<string, Pending>();
   const queue: string[] = [];
   let busy = false;
-  const draw = async (name: string): Promise<ThumbnailImage> => {
-    const found = await env.thumbnail(name);
+  /** The picture of the scene `found`, or the message of its error. */
+  const paint = async (found: Thumbnailed): Promise<ThumbnailImage> => {
     if (found.scene == null) return { problem: found.problem ?? "the thumbnail has an error" };
     const [blob] = await env.paint(found.scene, [0]);
     if (blob == null) return { problem: "the thumbnail has no picture" };
@@ -134,12 +138,12 @@ function thumbnailQueue(env: StillsEnv): { ask(name: string, at: number): Thumbn
     busy = true;
     pending.drawing = true;
     // A thumbnail that the files changed under is dropped by `forget`, once it is painted.
-    void draw(pending.name)
-      .then(pending.resolve)
-      .finally(() => {
-        busy = false;
-        next();
-      });
+    const built = env.thumbnail(pending.name);
+    void built.finally(() => {
+      busy = false;
+      next();
+    });
+    void built.then(paint).then(pending.resolve);
   };
   return {
     ask: (name, at) => {

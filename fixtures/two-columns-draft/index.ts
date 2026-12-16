@@ -9,6 +9,6 @@ export default AulaVideo({
   // An animatic: its moves are open, so its slides would be empty.
   theme: m.mergeTheme(theme, { page: { slides: false } }),
   storyboard: `A tiny example project for tests: one balance sheet, a few seconds of video. Colours: assets teal, liabilities blue, equity gold.`,
-  thumbnail: (theme) => m.RoundedRectangle({ width: 8, height: 4, color: theme.picture.accent }),
+  thumbnail: () => import("./thumbnail.ts"),
   chapters: [aBankInTwoColumns],
 });

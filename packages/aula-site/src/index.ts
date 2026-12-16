@@ -4,7 +4,7 @@ export { chapterCount, listedVideos, nextOf, nextSeries, shownAt, titleOf } from
 export type { Shown } from "./library.ts";
 export { llmsTxt, paragraphText, videoMarkdown } from "./markdown.ts";
 export { contentType, pageTitle } from "./site.ts";
-export type { SiteBundle, SiteBundleJson } from "./site.ts";
+export type { SiteBundle, SiteBundleJson, VideoThumbnail } from "./site.ts";
 export {
   SLIDE_MOVE_SECONDS,
   SLIDE_TEXT_MAX_FONT_SIZE,

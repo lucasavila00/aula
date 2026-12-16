@@ -84,14 +84,21 @@ export default AulaVideo({
   title: say`Inside the Rust Engine`,
   music: { seed: "inside-the-rust-engine" },
   theme: m.mergeTheme(theme, { picture: { bodyFont: "Inter" } }),
-  thumbnail: (theme) => m.Circle({ radius: 2, color: theme.picture.accent }),
+  thumbnail: () => import("./thumbnail.ts"),
   chapters,
 });
 ```
 
+```ts
+// thumbnail.ts
+import { AulaThumbnail, m } from "@beff/aula";
+
+export default AulaThumbnail((theme) => m.Circle({ radius: 2, color: theme.picture.accent }));
+```
+
 - `id` is the URL of the video. aula never makes or changes it, and has no redirect.
 - `music` is required: `{ seed }` or `false`.
-- `thumbnail` is required: `(theme) => m.Mobject`, the picture of the video in the lists of the site. aula puts the one mobject (`m.VGroup` for more) on `theme.picture.background` in the 16:9 frame and draws one frame in the browser. It gets no scene: no `play`, no `wait`, no narration. Do not write the title in it. `aula check` runs it with the whole video, not with one chapter.
+- `thumbnail` is required: `() => import("./thumbnail.ts")`, the picture of the video in the lists of the site. The module exports `AulaThumbnail((theme) => m.Mobject)` as its default. The page loads that module alone, not the video ([ADR 16](../adr/16-lazy-entries.md)), so it imports only what it draws, never the video module or a chapter: move the shapes that both use to a module of their own. aula puts the one mobject (`m.VGroup` for more) on `theme.picture.background` in the 16:9 frame and draws one frame in the browser. It gets no scene: no `play`, no `wait`, no narration. Do not write the title in it. `aula check` runs it with the whole video, not with one chapter.
 - `title` and `heading` are a ``say`…` ``, not a string.
 - A `draft` is hidden from the site, but its code stays in the site files. To keep a video out, remove its import.
 - Each chapter `id` is unique in the video.

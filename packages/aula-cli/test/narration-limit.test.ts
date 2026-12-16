@@ -3,7 +3,7 @@
 // the same check as `aula check` (exportCheck).
 import { fileURLToPath } from "node:url";
 
-import { AulaChapter, AulaVideo, m, paragraph, readChapter, say } from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say } from "@beff/aula";
 import { initG2p, loadEngine } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { beforeAll, expect, test } from "vitest";
@@ -52,11 +52,11 @@ const LIMIT = {
 
 test("check: the long paragraph is an error at its line", async () => {
   const out: string[] = [];
-  expect(await check(capabilities(out), ROOT, ROOT, resolvedVideo(long), [], true)).toBe(false);
+  expect(await check(capabilities(out), ROOT, ROOT, resolvedVideo(long), [], true, [])).toBe(false);
   // The one error of the paragraph: not also "no spoken words".
   expect(JSON.parse(out.join(""))).toMatchObject({ errors: 1, findings: [LIMIT] });
   const text: string[] = [];
-  expect(await check(capabilities(text), ROOT, ROOT, resolvedVideo(long), [], false)).toBe(false);
+  expect(await check(capabilities(text), ROOT, ROOT, resolvedVideo(long), [], false, [])).toBe(false);
   expect(text.join("\n")).toContain(MESSAGE);
   expect(text.join("\n")).toContain(`${FILE}:16`);
 });
@@ -84,7 +84,14 @@ function codesOfSay(count: number): (string | undefined | null)[] {
     timeline: () => [paragraph({}, {}), say(text)],
   });
   const project = resolvedVideo(
-    AulaVideo({ thumbnail: () => m.Circle(), id: "edge", music: false, title: say`Edge`, theme, chapters: [chapter] }),
+    AulaVideo({
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+      id: "edge",
+      music: false,
+      title: say`Edge`,
+      theme,
+      chapters: [chapter],
+    }),
   );
   return readChapter(project, 1, {}).diagnostics.map((d) => d.code);
 }

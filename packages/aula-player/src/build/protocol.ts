@@ -6,9 +6,10 @@
 // Web Audio. Both sides are aula's code, in the same run: the messages are read as their types.
 
 import { type Either, type Diagnostic, renderDiagnostic } from "aula-engine";
-import type { WorkspaceBundle } from "aula-project";
-import type { BuildState, BuiltChapter, Listing, Place, Tuning } from "aula-site";
+import type { BuildState, BuiltChapter, Listing, Place, Tuning, VideoThumbnail } from "aula-site";
 import type { VoiceChoice } from "aula-voice";
+
+import type { BuiltWorkspace } from "../capabilities.ts";
 
 /** A diagnostic with its text, as `renderDiagnostic` of `aula-engine` writes it. The text
  * needs the engine, which only the build worker loads: so the build worker writes it, and the
@@ -31,7 +32,7 @@ export type FilesQuestion = { kind: "bundle" } | { kind: "bytes"; path: string }
 
 /** The answer to a `FilesQuestion`, by its kind. The bundle is null when the page has no files. */
 export type FilesAnswer =
-  | { kind: "bundle"; result: Either<Diagnostic[], WorkspaceBundle> | null | undefined }
+  | { kind: "bundle"; result: Either<Diagnostic[], BuiltWorkspace> | null | undefined }
   | { kind: "bytes"; bytes: Uint8Array | null | undefined };
 
 /** Page to build worker. */
@@ -67,8 +68,9 @@ export type ToBuild =
    * scene in the render worker (`slideChapterKey`): the build worker sends the scene and the text
    * scenes straight to the render worker under it (#1324), so the page carries no chapter bytes. */
   | { kind: "slides"; id: number; name: string; chapter: number; key: string }
-  /** The thumbnail of video `name`: it comes back with `thumbnailed` and this `id`. */
-  | { kind: "thumbnail"; id: number; name: string };
+  /** The thumbnail of video `name`, from the entry file of its module that the site bundle
+   * names (ADR 16): it comes back with `thumbnailed` and this `id`. */
+  | { kind: "thumbnail"; id: number; name: string; thumbnail: VideoThumbnail };
 
 /** A drawn thumbnail: the scene of its one frame, or the message of its error. */
 export interface Thumbnailed {

@@ -15,6 +15,7 @@ import {
   show,
   type Card,
   type Heading,
+  AulaThumbnail,
 } from "../src/index.ts";
 import { estimateNarration, narrationScript } from "aula-engine";
 
@@ -78,7 +79,7 @@ function frames(played: Card): Seen[] {
   // The default theme: the project gives none.
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "gaps",
       music: false,
       title: say`Gaps`,

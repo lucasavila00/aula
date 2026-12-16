@@ -232,6 +232,7 @@ export async function videoTimeline(
   host: Host,
   given: readonly string[],
   pause: Pause,
+  thumbnail: readonly Diagnostic[],
 ): Promise<VideoTimeline> {
   const targets = chapterTargets(project, given);
   const only = targetChapters(targets, given);
@@ -239,7 +240,14 @@ export async function videoTimeline(
     checked,
     cues,
     timed: clocked,
-  } = await checkTimed(project, host, only, pause, (script) => predictedClock(narrators, project, host, script, only));
+  } = await checkTimed(
+    project,
+    host,
+    only,
+    pause,
+    (script) => predictedClock(narrators, project, host, script, only),
+    thumbnail,
+  );
   const timed = clocked == null ? null : clockRuns(project, host, cues, only, clocked);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const names = chapterNames(project);

@@ -95,3 +95,38 @@ test("thumbnails are drawn one at a time in the order of the asks; a box that le
   void stills.thumbnail("a", 1);
   expect(drawn.map((one) => one.name)).toEqual(["a", "broken", "a"]);
 });
+
+test("the build of the next thumbnail starts when the scene of the one before it comes back, not after its paint", async () => {
+  const built: string[] = [];
+  const paints: (() => void)[] = [];
+  /** Settles when the paint of the third thumbnail starts. */
+  const third = Promise.withResolvers<void>();
+  const stills = articleStills({
+    ask: () => Promise.resolve(null),
+    thumbnail: (name) => {
+      built.push(name);
+      return Promise.resolve({ scene: new Uint8Array(new ArrayBuffer(4)), problem: null });
+    },
+    paint: (_scene, frames) => {
+      const { promise, resolve } = Promise.withResolvers<Blob[]>();
+      paints.push(() => {
+        resolve(frames.map((frame) => new Blob([String(frame)])));
+      });
+      if (paints.length === 3) third.resolve();
+      return promise;
+    },
+    url: (blob) => blob.text().then((text) => `blob:${text}`),
+    drop: () => {},
+  });
+  const first = stills.thumbnail("a", 0);
+  const second = stills.thumbnail("b", 0);
+  void stills.thumbnail("c", 0);
+  expect(built).toEqual(["a"]);
+  await third.promise;
+  // The paint of "a" has not ended, and the build has the next ones.
+  expect(paints.length).toBe(3);
+  expect(built).toEqual(["a", "b", "c"]);
+  for (const paint of paints) paint();
+  expect(await first.image).toEqual({ src: "blob:0" });
+  expect(await second.image).toEqual({ src: "blob:0" });
+});

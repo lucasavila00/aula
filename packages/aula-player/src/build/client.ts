@@ -8,7 +8,7 @@
 // loads only what changed). An error of the build stops its worker: the pool gives it to the page's
 // error handler (crash.ts), with its stack.
 
-import type { BuildLike, BuildWatcher, BuiltChapter, Listing, Place, Tuning } from "aula-site";
+import type { BuildLike, BuildWatcher, BuiltChapter, Listing, Place, Tuning, VideoThumbnail } from "aula-site";
 import type { VoiceChoice } from "aula-voice";
 import type { Either } from "aula-engine";
 
@@ -59,8 +59,8 @@ export interface BuildClient {
    * chapter's scene and text scenes go from the build worker to the render worker direct
    * (#1324), and only this metadata comes back to the page. */
   slides(name: string, chapter: number, key: string): Promise<ChapterSlidesMeta | null | undefined>;
-  /** The thumbnail of the video `name`. */
-  thumbnail(name: string): Promise<Thumbnailed>;
+  /** The thumbnail of the video `name`, from its entry file and its theme (`thumbnail`). */
+  thumbnail(name: string, thumbnail: VideoThumbnail): Promise<Thumbnailed>;
   /** Stops the build for good: an error stopped the app. */
   stop(): void;
 }
@@ -214,11 +214,11 @@ export function buildClient(
       post({ kind: "stills", id, name, chapter }, []);
       return promise;
     },
-    thumbnail: (name) => {
+    thumbnail: (name, thumbnail) => {
       const id = thumbnailing++;
       const { promise, resolve } = Promise.withResolvers<Thumbnailed>();
       thumbnailed.set(id, resolve);
-      post({ kind: "thumbnail", id, name }, []);
+      post({ kind: "thumbnail", id, name, thumbnail }, []);
       return promise;
     },
     slides: (name, chapter, key) => {

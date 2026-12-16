@@ -1,4 +1,4 @@
-import { AulaVideo, m, say } from "@beff/aula";
+import { AulaThumbnail, AulaVideo, m, say } from "@beff/aula";
 import type { Rule, SayTimelineItem, VideoFacts } from "@beff/aula";
 import { type Host, loadEngine } from "aula-engine";
 import { bedName, pickBed } from "../src/music.ts";
@@ -36,7 +36,7 @@ const keeping = (seen: VideoFacts[][]): Rule => ({
 const video = (id: string, title: SayTimelineItem, music: false | { seed: string }, rule?: Rule | null | undefined) =>
   resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id,
       title,
       music,

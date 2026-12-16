@@ -22,7 +22,7 @@ const files = {
   "videos/index.ts": [
     `import { AulaVideo, m, say } from "@beff/aula";`,
     `import first from "./first.ts";`,
-    `export default AulaVideo({ thumbnail: () => m.Circle(), id: "t", music: false, title: say\`T\`, chapters: [first] });`,
+    `export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "t", music: false, title: say\`T\`, chapters: [first] });`,
   ].join("\n"),
   "videos/first.ts": [
     `import { kit } from "example-kit";`,
@@ -32,6 +32,7 @@ const files = {
     `  return helper(x) + kit.size;`,
     `}`,
   ].join("\n"),
+  "videos/thumbnail.ts": `import { AulaThumbnail, m } from "@beff/aula";\nexport default AulaThumbnail(() => m.Circle());\n`,
   "shared/helper.ts": `export const helper = (x: number): number => {\n  throw new Error("boom " + String(x));\n};\n`,
 };
 
@@ -39,22 +40,34 @@ const files = {
 async function bundled(t: Tree, entry: string): Promise<Bundle> {
   const out = await bundle(esbuild, t, entry, imports);
   expect(out._tag).toBe("Right");
-  return out._tag === "Right" ? out.right : { code: "", map: "", inputs: [] };
+  return out._tag === "Right" ? out.right : { entry: "", files: [], outputs: {}, inputs: [] };
 }
+
+/** The code of the entry file of `out`. */
+const entryCode = (out: { entry: string; files: readonly { path: string; code: string }[] }): string =>
+  out.files.find((file) => file.path === out.entry)?.code ?? "";
 
 const imports = { "@beff/aula": "https://pages.test/assets/aula.js", "example-kit": "blob:https://pages.test/kit" };
 
 describe("bundle", () => {
   test("follows relative imports, strips types and keeps the import map external", async () => {
     const out = await bundled(tree(files, {}), "videos/index.ts");
-    expect(out.code).toContain(`from "https://pages.test/assets/aula.js"`);
-    expect(out.code).toContain(`from "blob:https://pages.test/kit"`);
-    expect(out.code).not.toContain("Unused");
-    expect(out.code).toContain("sourceMappingURL=data:application/json;base64,");
+    const code = entryCode(out);
+    expect(code).toContain(`from "https://pages.test/assets/aula.js"`);
+    expect(code).toContain(`from "blob:https://pages.test/kit"`);
+    expect(code).not.toContain("Unused");
+    // Each file names its map, next to it.
+    expect(code).toContain(`//# sourceMappingURL=${out.entry.split("/").at(-1) ?? ""}.map`);
+    const map = out.files.find((file) => file.path === out.entry)?.map ?? "";
     for (const file of ["shared/helper.ts", "videos/first.ts", "videos/index.ts"]) {
-      expect(out.map).toContain(`"tree:${file}"`);
+      expect(map).toContain(`"tree:${file}"`);
     }
-    expect(out.inputs.toSorted()).toEqual(["shared/helper.ts", "videos/first.ts", "videos/index.ts"]);
+    expect(out.inputs.toSorted()).toEqual([
+      "shared/helper.ts",
+      "videos/first.ts",
+      "videos/index.ts",
+      "videos/thumbnail.ts",
+    ]);
   });
 
   test("a syntax error names the original place", async () => {
@@ -90,7 +103,7 @@ describe("bundle", () => {
       "node_modules/@scope/lib/esm/runtime.js": "export const x = 42;\n",
     };
     const out = await bundled(tree(other, {}), "videos/index.ts");
-    expect(out.code).toContain("42");
+    expect(entryCode(out)).toContain("42");
     const missing = { ...files, "videos/first.ts": `import x from "lodash";\nexport default x;\n` };
     expect(await bundle(esbuild, tree(missing, {}), "videos/index.ts", imports)).toMatchInlineSnapshot(`
       {
@@ -217,7 +230,7 @@ describe("the import of a file (#1127)", () => {
     );
     const out = await bundled(t, "video/index.ts");
     expect(out.inputs.toSorted()).toEqual(["video/index.ts", "video/pictures/logo.svg"]);
-    const module: unknown = await import(`data:text/javascript,${encodeURIComponent(out.code)}`);
+    const module: unknown = await import(`data:text/javascript,${encodeURIComponent(entryCode(out))}`);
     const logo: unknown = typeof module === "object" && module != null ? Reflect.get(module, "default") : undefined;
     expect(isAsset(logo)).toBe(true);
     expect(logo).toEqual(fileAsset("video/pictures/logo.svg"));
@@ -281,8 +294,9 @@ describe("bundleWorkspace & linkBundle", () => {
         "01-demo/index.ts": [
           `import { AulaVideo, m } from "@beff/aula";`,
           `const note = 'example: import { AulaVideo } from "@beff/aula"';`,
-          `export default AulaVideo({ thumbnail: () => m.Circle(), id: "demo", music: false, title: note, chapters: [] });`,
+          `export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "demo", music: false, title: note, chapters: [] });`,
         ].join("\n"),
+        "01-demo/thumbnail.ts": `import { AulaThumbnail, m } from "@beff/aula";\nexport default AulaThumbnail(() => m.Circle());\n`,
       },
       {},
     );
@@ -290,10 +304,11 @@ describe("bundleWorkspace & linkBundle", () => {
     expect(out._tag).toBe("Right");
     if (out._tag !== "Right") return;
     expect(out.right.bundle.name).toBe("course");
-    expect(out.right.bundle.code).toContain(JSON.stringify(PROVIDED_IMPORTS["@beff/aula"]));
+    const code = entryCode(out.right.bundle);
+    expect(code).toContain(JSON.stringify(PROVIDED_IMPORTS["@beff/aula"]));
     expect(out.right.inputs).toContain("01-demo/index.ts");
 
-    const linked = linkBundle(out.right.bundle.code, {
+    const linked = linkBundle(code, {
       "@beff/aula": "https://pages.test/assets/1234abcd/aula.js",
       "@beff/aula-method": "https://pages.test/assets/1234abcd/aula-method.js",
     });
@@ -302,6 +317,6 @@ describe("bundleWorkspace & linkBundle", () => {
     // User string literal mentioning "@beff/aula" stays untouched.
     expect(linked).toContain('import { AulaVideo } from "@beff/aula"');
     // Line count is unchanged, preserving source-map line alignment.
-    expect(linked.split("\n").length).toBe(out.right.bundle.code.split("\n").length);
+    expect(linked.split("\n").length).toBe(code.split("\n").length);
   });
 });

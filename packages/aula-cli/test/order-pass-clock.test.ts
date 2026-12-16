@@ -79,6 +79,7 @@ test("check: the first cue reaches the narrator before the order pass ends", asy
       resolvedVideo(notes),
       [],
       false,
+      [],
     ),
   ).toBe(true);
   const first = events.indexOf("cue");
@@ -104,7 +105,7 @@ for (const [command, run] of [
       const events: string[] = [];
       const out: string[] = [];
       expect(
-        await run(capabilities(events, out, answer), ROOT, ROOT, resolvedVideo(errors), ["updater-throws"], false),
+        await run(capabilities(events, out, answer), ROOT, ROOT, resolvedVideo(errors), ["updater-throws"], false, []),
       ).toBe(false);
       // The narrator got cues before the order pass found the error.
       expect(events).toContain("cue");

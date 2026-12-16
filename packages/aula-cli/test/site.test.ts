@@ -32,6 +32,7 @@ import { recommendedVoice, renderChapter, resolveVideos, voices } from "@beff/au
 import type { HostedFilesCapability, LogCapability } from "../src/capabilities.ts";
 
 import { lineLog, testFs } from "./fixtures/capabilities.ts";
+import { withThumbnails } from "./fixtures/thumbnail-module.ts";
 import { host } from "../src/video.ts";
 import { inside, pageHtml, pageInLanguage, site, videoHtml, within } from "../src/site.ts";
 
@@ -90,8 +91,9 @@ const aulaJson = (bundle: unknown, warningsAreErrors?: boolean | null | undefine
 /** The `aula.json` of a root whose entry is `index.ts`, and its theme module. */
 const ROOT_FILES = aulaJson(undefined);
 
+/** Writes `files` in `root`, with the thumbnail module of each video that imports one. */
 async function write(root: string, files: Record<string, string>): Promise<void> {
-  for (const [file, text] of Object.entries(files)) {
+  for (const [file, text] of Object.entries(withThumbnails(files))) {
     await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
     await fs.writeFile(path.join(root, file), text);
   }
@@ -126,14 +128,14 @@ async function bundleJson(out: string): Promise<SiteBundle> {
 
 /** A project module that imports `lib` and puts `twice(1)` in its title, as the written word of a pronounce. */
 const project = (id: string, lib: string, title: string): string =>
-  `import { AulaVideo, m, pronounce, say } from "@beff/aula";\nimport { twice } from "${lib}";\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "${id}", music: false, title: say\`${title} \${pronounce(String(twice(1)), { say: String(twice(1)) })}\`, chapters: [] });\n`;
+  `import { AulaVideo, m, pronounce, say } from "@beff/aula";\nimport { twice } from "${lib}";\nexport default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "${id}", music: false, title: say\`${title} \${pronounce(String(twice(1)), { say: String(twice(1)) })}\`, chapters: [] });\n`;
 
 const emptyProject = (id: string, title: string, draft: boolean): string =>
-  `import { AulaVideo, m, say } from "@beff/aula";\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: ${JSON.stringify(id)}, music: false, title: say\`${title}\`,${draft ? " draft: true," : ""} chapters: [] });\n`;
+  `import { AulaVideo, m, say } from "@beff/aula";\nexport default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: ${JSON.stringify(id)}, music: false, title: say\`${title}\`,${draft ? " draft: true," : ""} chapters: [] });\n`;
 
 /** A project with the music bed of `seed`, in the track `major-125`. */
 const music = (id: string, seed: string): string =>
-  `import { AulaVideo, m, say } from "@beff/aula";\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: ${JSON.stringify(id)}, music: { seed: ${JSON.stringify(seed)} }, theme: { music: { track: "major-125" } }, title: say\`T\`, chapters: [] });\n`;
+  `import { AulaVideo, m, say } from "@beff/aula";\nexport default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: ${JSON.stringify(id)}, music: { seed: ${JSON.stringify(seed)} }, theme: { music: { track: "major-125" } }, title: say\`T\`, chapters: [] });\n`;
 
 /** A one-chapter, one-paragraph project module: with no theme, or with `page.article: false`
  * when `article` is given as false (and `page.slides: false` when `slides` is given as false). */
@@ -148,7 +150,7 @@ const chapterProject = (
     '  id: "one", heading: say`One`, metaphor: "a square", camera: "off",',
     "  timeline: () => [paragraph({}, {}), say`A square appears.`, show`a square``25%`((s) => s.play(m.FadeIn(m.Square())))],",
     "});",
-    `export default AulaVideo({ thumbnail: () => m.Circle(), id: "${id}", music: false, title: say\`Solo\`,${
+    `export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "${id}", music: false, title: say\`Solo\`,${
       article == null && slides == null
         ? ""
         : ` theme: { page: {${article == null ? "" : ` article: ${String(article)},`}${slides == null ? "" : ` slides: ${String(slides)},`} } },`
@@ -194,7 +196,7 @@ test(
   async () => {
     const { out, lines, ok } = await builtSeries();
     expect(ok).toBe(true);
-    const { name, code, map, root, title, description, series, media } = await bundleJson(out);
+    const { name, code, root, title, description, series, media, thumbnails } = await bundleJson(out);
     expect(name).toBe("series");
     // A root series is a site of one series, with no series page.
     expect({ root, title, description }).toEqual({
@@ -227,8 +229,20 @@ test(
       },
     ]);
     expect(existsSync(path.join(out, "series"))).toBe(false);
-    expect(code).toContain(JSON.stringify(PROVIDED_IMPORTS["@beff/aula"]));
-    expect(map).toContain('"tree:01-start-here/index.ts"');
+    // The code is files in code/: each imports the provided packages of this build, and the entry
+    // file maps to the files of the tree.
+    expect(code).toMatch(/^code\//);
+    const entry = await fs.readFile(path.join(out, code), "utf8");
+    expect(entry).not.toContain(PROVIDED_IMPORTS["@beff/aula"]);
+    expect(entry).toMatch(/from "(\.\.\/)+assets\/[^/]+\/aula\.js"/);
+    expect(await fs.readFile(path.join(out, `${code}.map`), "utf8")).toContain('"tree:01-start-here/index.ts"');
+    // The thumbnail of each listed video is a file of its own, with the theme of the video.
+    expect(Object.keys(thumbnails).toSorted()).toEqual(["next-steps", "start-here"]);
+    for (const thumbnail of Object.values(thumbnails)) {
+      expect(thumbnail.file).toMatch(/^code\//);
+      expect(existsSync(path.join(out, thumbnail.file))).toBe(true);
+      expect(thumbnail.theme.picture.background).toEqual(expect.any(String));
+    }
     expect(media).toEqual([]);
     expect(existsSync(path.join(out, "tree"))).toBe(false);
     expect(existsSync(path.join(out, "tree.json"))).toBe(false);
@@ -459,10 +473,9 @@ test(
     // No article.json, also of a video whose chapters make formulas (#1283).
     expect(existsSync(path.join(out, "equity-formula/article.json"))).toBe(false);
     const bundle = await bundleJson(out);
-    const { name, root, title, code, map, series, media } = bundle;
+    const { name, root, title, code, series, media } = bundle;
     expect({ name, root, title }).toEqual({ name: "fixtures", root: "library", title: "Aula fixtures" });
-    expect(code.length).toBeGreaterThan(0);
-    expect(map.length).toBeGreaterThan(0);
+    expect((await fs.readFile(path.join(out, code), "utf8")).length).toBeGreaterThan(0);
     expect(series.find((one) => one.id === "series")?.videos).toContainEqual({
       id: "start-here",
       title: "Start Here",
@@ -681,7 +694,7 @@ test("a video with a chapter that throws: no site is written, the error prints, 
     '  id: "setup", heading: say`Setup`, metaphor: "a draft", camera: "off",',
     '  timeline: () => { throw new ReferenceError("halfEditedSymbol is not defined"); },',
     "});",
-    'export default AulaVideo({ thumbnail: () => m.Circle(), id: "broken", music: false, title: say`Broken`, chapters: [chapter] });',
+    'export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "broken", music: false, title: say`Broken`, chapters: [chapter] });',
     "",
   ].join("\n");
   await write(root, {
@@ -710,7 +723,7 @@ test("aula site runs aula check first: a check error means no site and exit 1", 
     "    s.play(m.FadeIn(m.Square()));",
     "  })],",
     "});",
-    'export default AulaVideo({ thumbnail: () => m.Circle(), id: "strict", music: false, title: say`Strict`, chapters: [chapter] });',
+    'export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "strict", music: false, title: say`Strict`, chapters: [chapter] });',
     "",
   ].join("\n");
   await write(root, { ...aulaJson(undefined, true), "index.ts": strict });
@@ -1080,7 +1093,7 @@ test(
 
 /** A video that imports the linked kit `kit`. */
 const kitVideo = (id: string): string =>
-  `import { AulaVideo, m, say } from "@beff/aula";\nimport { logo } from "kit";\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "${id}", music: false, title: say\`Video\`, storyboard: String(logo !== undefined), chapters: [] });\n`;
+  `import { AulaVideo, m, say } from "@beff/aula";\nimport { logo } from "kit";\nexport default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "${id}", music: false, title: say\`Video\`, storyboard: String(logo !== undefined), chapters: [] });\n`;
 
 // A `file:` kit in the root, which 2 videos of a series use: node_modules/kit is a link to ./kit.
 test("a linked kit that 2 videos use: each file of the kit has one path in media/ and in the site bundle", async () => {
@@ -1113,7 +1126,7 @@ test("a linked kit that 2 videos use: each file of the kit has one path in media
 // that one video go through the same code path, so their sites have the same site bundle shape,
 // the same videos and the same media.
 test("a root that exports a video and a root that is a series of that video give the same site bundle shape and media", async () => {
-  const video = `import { AulaVideo, m, say } from "@beff/aula";\nimport a from "./pictures/a.svg";\nexport const picture = a;\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "solo", music: false, title: say\`Solo\`, chapters: [] });\n`;
+  const video = `import { AulaVideo, m, say } from "@beff/aula";\nimport a from "./pictures/a.svg";\nexport const picture = a;\nexport default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "solo", music: false, title: say\`Solo\`, chapters: [] });\n`;
   const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
   await using videoRoot = await temp();
   await write(videoRoot.path, { ...ROOT_FILES, "index.ts": video, "pictures/a.svg": picture });
@@ -1131,8 +1144,9 @@ test("a root that exports a video and a root that is a series of that video give
     const json: SiteBundleJson = JSON.parse(
       await fs.readFile(path.join(outFolder.path, await bundleFile(outFolder.path)), "utf8"),
     );
+    // The files of the code have the hashes of their code, which differs.
     const files = (await fs.readdir(outFolder.path, { recursive: true }))
-      .filter((file) => !file.startsWith("assets") && statSync(path.join(outFolder.path, file)).isFile())
+      .filter((file) => !/^(assets|code)\//.test(file) && statSync(path.join(outFolder.path, file)).isFile())
       .map((file) => file.split(path.sep).join("/"))
       .toSorted();
     sites.push({ json, files });

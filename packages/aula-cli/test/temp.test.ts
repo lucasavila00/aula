@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
@@ -54,7 +54,14 @@ test("a preview that a render error stops removes its work folder", async () => 
     timeline: () => [paragraph({}, {}), say`A square appears.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))],
   });
   const project = resolvedVideo(
-    AulaVideo({ thumbnail: () => m.Circle(), id: "temp", music: false, title: say`Temp`, theme, chapters: [chapter] }),
+    AulaVideo({
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+      id: "temp",
+      music: false,
+      title: say`Temp`,
+      theme,
+      chapters: [chapter],
+    }),
   );
   const capabilities = Capabilities.create<
     ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability

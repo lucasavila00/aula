@@ -18,6 +18,7 @@ import {
   resolveVideo,
   resolveVideos,
   type ResolvedVideo,
+  AulaThumbnail,
 } from "@beff/aula";
 import { EN, resolvedVideo } from "./test-inputs.ts";
 import { Capabilities } from "@beff/diy";
@@ -57,7 +58,7 @@ async function runCheck(
       }),
     }),
   });
-  const ok = await check(capabilities, ROOT, ROOT, project, only, json);
+  const ok = await check(capabilities, ROOT, ROOT, project, only, json, []);
   return { ok, out };
 }
 
@@ -194,7 +195,7 @@ const strictVideo = (video: AulaVideoType): ResolvedVideo => resolveVideo(video,
 /** A video with the warning rule and nothing else. */
 const warnVideo = (id: string): AulaVideoType =>
   AulaVideo({
-    thumbnail: () => m.Circle(),
+    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     id,
     title: say`Warn`,
     music: false,
