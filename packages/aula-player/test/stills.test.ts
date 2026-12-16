@@ -92,7 +92,8 @@ test("thumbnails go to the build 8 at a time in the order of the asks; a box tha
   const { stills, painted, drawn, closed } = stillsOf();
   const first = stills.thumbnail("a", 0);
   const broken = stills.thumbnail("broken", 0);
-  expect(stills.thumbnail("a", 0).image).toBe(first.image);
+  // A second box of the same video waits for the same build.
+  const twin = stills.thumbnail("a", 0);
   const more = ["c", "d", "e", "f", "g", "h"].map((name) => stills.thumbnail(name, 0));
   const gone = stills.thumbnail("gone", 0);
   void stills.thumbnail("last", 0);
@@ -101,6 +102,7 @@ test("thumbnails go to the build 8 at a time in the order of the asks; a box tha
   gone.leave();
   drawn[0]?.answer();
   expect((await first.image).picture?.width).toBe(0);
+  expect((await twin.image).picture?.width).toBe(0);
   // A thumbnail is a bitmap of the render task, with no PNG of `paint`.
   expect(painted).toEqual([]);
   // "gone" left: the next is "last".
@@ -109,12 +111,36 @@ test("thumbnails go to the build 8 at a time in the order of the asks; a box tha
   expect(await broken.image).toEqual({ problem: "no mobject" });
   drawn[2]?.answer();
   expect((await more[0]?.image)?.picture?.width).toBe(2);
-  // The files change: the bitmaps close, and the same video is drawn again.
+  // The files change: the same video is drawn again.
   stills.forget();
-  await Promise.resolve();
-  expect(closed).toEqual([0, 2]);
   void stills.thumbnail("a", 1);
   expect(drawn.at(-1)?.name).toBe("a");
+  expect(closed).toEqual([]);
+});
+
+test("a box that leaves the view closes its bitmap; when it comes back, the kept scene is painted again", async () => {
+  const { stills, drawn, closed } = stillsOf();
+  const first = stills.thumbnail("a", 0);
+  drawn[0]?.answer();
+  const shown = await first.image;
+  expect(shown.picture?.width).toBe(0);
+  expect(closed).toEqual([]);
+  first.leave();
+  await first.image;
+  await Promise.resolve();
+  expect(closed).toEqual([0]);
+  // Back in the view: a new bitmap of the same scene, with no new build.
+  const again = stills.thumbnail("a", 0);
+  const back = await again.image;
+  expect(back.picture).not.toBe(shown.picture);
+  expect(drawn.map((one) => one.name)).toEqual(["a"]);
+  // A box that leaves before its picture comes closes it when it comes.
+  const early = stills.thumbnail("b", 0);
+  early.leave();
+  drawn[1]?.answer();
+  await early.image;
+  await Promise.resolve();
+  expect(closed).toEqual([0, 1]);
 });
 
 test("the build of the next thumbnail starts when the scene of one in flight comes back, not after its paint", async () => {
