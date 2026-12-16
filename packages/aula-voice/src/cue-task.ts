@@ -18,7 +18,7 @@ type NarratorCapability = Capability<"narrator", Pick<Narrators, "of">>;
 type CueTaskCapabilities = Capabilities<NarratorCapability>;
 
 /** One cue: the words of a script cue (`ScriptCue.words`), the voice that speaks it, the
- * language of the video it belongs to (absent is English), and the text of the cue (`plain`,
+ * language of the video it belongs to, and the text of the cue (`plain`,
  * `sentences` and `sentencePause`). */
 export interface Cue {
   words: readonly string[];
