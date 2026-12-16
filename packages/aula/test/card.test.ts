@@ -21,7 +21,7 @@ import { estimateNarration, narrationScript } from "aula-engine";
 
 import { card, chapterCard, dockedHeading, NUMBER_GAP } from "../src/card.ts";
 import { theme } from "../src/theme.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { lazy, resolvedVideo } from "./test-inputs.ts";
 
 /** The heading of #333: 28 characters. */
 const LONG = say`A buffer for each column set`;
@@ -46,7 +46,7 @@ interface Seen {
 /** Draws chapter 3 of 4, with the heading `LONG`, with the card `played`. On each frame, a
  * scene updater measures the gap from the end of the heading to the number. The chrome of the
  * card gives the two objects: the card (its heading first) and the number. */
-function frames(played: Card): Seen[] {
+async function frames(played: Card): Promise<Seen[]> {
   const seen: Seen[] = [];
   const watched: Card = (s, heading) => {
     let chrome: m.Mobject[] = [];
@@ -77,7 +77,7 @@ function frames(played: Card): Seen[] {
     }),
   );
   // The default theme: the project gives none.
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "gaps",
@@ -85,7 +85,7 @@ function frames(played: Card): Seen[] {
       title: say`Gaps`,
       // No slides: the paragraph's move holds (the card is what is drawn here).
       theme: { picture: { card: watched }, page: { slides: false } },
-      chapters,
+      chapters: chapters.map(lazy),
     }),
   );
   const texts = [1, 2, 3, 4].map((i) => {
@@ -99,8 +99,8 @@ function frames(played: Card): Seen[] {
   return seen;
 }
 
-test("the number keeps its gap on each frame while a long heading docks", () => {
-  const seen = frames(card);
+test("the number keeps its gap on each frame while a long heading docks", async () => {
+  const seen = await frames(card);
   // The frames of the dock, where the number fades in.
   const docking = seen.filter((f) => f.opacity < 0.999);
   expect(docking.length).toBeGreaterThanOrEqual(3);
@@ -130,7 +130,7 @@ const before: Card = (s: m.Scene, heading: Heading) => {
   });
 };
 
-test("the test sees a number that fades in at its docked place (the card before #333)", () => {
-  const gaps = frames(before).map((f) => f.gap);
+test("the test sees a number that fades in at its docked place (the card before #333)", async () => {
+  const gaps = (await frames(before)).map((f) => f.gap);
   expect(Math.min(...gaps)).toBeLessThan(NUMBER_GAP - 0.05);
 });

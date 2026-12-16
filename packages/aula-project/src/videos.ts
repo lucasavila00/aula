@@ -1218,17 +1218,14 @@ export function localVideos(capabilities: BuildCapabilities): {
       list: async () => {
         const projects = await loadVideos();
         if (projects._tag === "Left") return projects;
-        const { site, ids, project } = projects.right;
-        const loaded = await Promise.all(ids.map((id) => project(id) ?? fault(`no video ${id} in the list`)));
-        const problems = loaded.flatMap((one) => (one._tag === "Left" ? one.left : []));
+        const listed = projects.right;
+        const opened = await Promise.all(
+          listed.ids.map((id) => listed.project(id) ?? fault(`no video ${id} in the list`)),
+        );
+        const problems = opened.flatMap((one) => (one._tag === "Left" ? one.left : []));
         if (problems.length > 0) return { _tag: "Left", left: problems };
-        return {
-          _tag: "Right",
-          right: siteListing(
-            site,
-            loaded.flatMap((one) => (one._tag === "Right" ? [one.right] : [])),
-          ),
-        };
+        const videos = opened.flatMap((one) => (one._tag === "Right" ? [one.right] : []));
+        return { _tag: "Right", right: siteListing(listed.site, videos) };
       },
       watch: (name, watcher) => {
         if (stopped) return;

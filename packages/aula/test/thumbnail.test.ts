@@ -8,7 +8,7 @@ import { resolvedVideo } from "./test-inputs.ts";
 
 const host = { frames: v8Frames, name: (file: string) => file, exists: () => true };
 
-const video = resolvedVideo(
+const video = await resolvedVideo(
   AulaVideo({
     id: "v",
     title: say`V`,

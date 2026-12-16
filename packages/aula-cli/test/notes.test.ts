@@ -9,6 +9,7 @@ import {
   paragraph,
   say,
   show,
+  loadChapters,
   resolveVideo,
   type VideoInputs,
 } from "@beff/aula";
@@ -22,7 +23,7 @@ import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check } from "../src/commands.ts";
 import notes from "./fixtures/notes/index.ts";
 import { oneNarrator } from "aula-voice";
-import { EN, resolvedVideo } from "./test-inputs.ts";
+import { EN, lazy, resolvedVideo } from "./test-inputs.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = "packages/aula-cli/test/fixtures/notes";
@@ -55,7 +56,7 @@ async function checkNotes(
     capabilities,
     ROOT,
     ROOT,
-    inputs === EN ? resolvedVideo(project) : resolveVideo(project, inputs),
+    inputs === EN ? await resolvedVideo(project) : await loadChapters(resolveVideo(project, inputs)),
     only,
     json,
     [],
@@ -134,7 +135,7 @@ test("check of a pt-BR video gives the missing-data note and the provider notes 
     theme: m.mergeTheme(notes.theme, {
       narration: { lexicon: { Docker: { phonemes: { aula: "dˈɔker" } } } },
     }),
-    chapters: [ptChapter],
+    chapters: [lazy(ptChapter)],
   });
   const { ok, out } = await checkNotes([], false, ptVideo, { ...EN, language: "pt-BR" });
   expect(ok).toBe(true);

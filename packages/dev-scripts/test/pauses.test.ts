@@ -21,7 +21,7 @@ import { beforeAll, expect, test } from "vitest";
 import { narrateScript } from "aula-voice";
 import { type FsCapability, narrators } from "aula-voice/node";
 import { TEST_DOWNLOAD, PHONON_TEST_VOICE } from "../assets.ts";
-import { resolvedVideo, spokenSamples } from "./test-inputs.ts";
+import { lazy, resolvedVideo, spokenSamples } from "./test-inputs.ts";
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 const options = TEST_DOWNLOAD;
@@ -69,13 +69,13 @@ async function paragraphs() {
       say`A loan becomes a new deposit. So the money supply grows.`,
     ],
   });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "banks",
       music: false,
       title: say`Banks`,
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   const read = readChapter(project, 1, { host });

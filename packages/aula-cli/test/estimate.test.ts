@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, show } from "@beff/aula";
 import { estimateNarration, narrationScript } from "aula-engine";
 import type { ThemePart } from "@beff/aula";
-import { resolvedVideo } from "./test-inputs.ts";
+import { lazy, resolvedVideo } from "./test-inputs.ts";
 
 const theme: ThemePart = {
   picture: {
@@ -22,7 +22,7 @@ const theme: ThemePart = {
 // pause after a heading (1.0 s) and a paragraph (1.0 s), at least 1.5 s at the end of a chapter
 // (the title card is a chapter, so 1.5 s after the title), none after the last cue. Frames are
 // hundredths of a second.
-test("the estimated narration pauses after each cue as the narration does", () => {
+test("the estimated narration pauses after each cue as the narration does", async () => {
   const chapter = AulaChapter({
     id: "a-bank",
     heading: say`A bank`,
@@ -37,14 +37,14 @@ test("the estimated narration pauses after each cue as the narration does", () =
       show`a deposits block slides in``25%`(() => {}),
     ],
   });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "banks",
       music: false,
       title: say`Banks`,
       theme,
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   // The estimate is from the text only.
@@ -74,7 +74,7 @@ test("the estimated narration pauses after each cue as the narration does", () =
 // second) is the rounded characters over the rate: 92, 115 and 115. This pins the branch per
 // language with no model run; `estimate-rate.test.ts` of dev-scripts measures the English rate
 // against the narrator's clock on each run.
-test("the estimate of a paragraph cue speaks at the rate of its language", () => {
+test("the estimate of a paragraph cue speaks at the rate of its language", async () => {
   const chapter = AulaChapter({
     id: "a-bank",
     heading: say`A bank`,
@@ -82,14 +82,14 @@ test("the estimate of a paragraph cue speaks at the rate of its language", () =>
     camera: "off",
     timeline: () => [paragraph({}, {}), say`A bank owns loans.`, show`the sheet appears``25%`(() => {})],
   });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "banks",
       music: false,
       title: say`Banks`,
       theme,
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   const { value: text } = readChapter(project, 1, {});

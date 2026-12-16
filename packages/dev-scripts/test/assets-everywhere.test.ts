@@ -15,9 +15,16 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { m, recommendedVoice, renderChapter, resolveVideos } from "@beff/aula";
+import { loadChapters, m, recommendedVoice, renderChapter, resolveVideos } from "@beff/aula";
 import { sceneInfo, estimateNarration, narrationScript } from "aula-engine";
-import { bundleWorkspace, declaredEntryTree, loadBuiltVideos, ROOT_ENTRY, workspaceHost } from "aula-project";
+import {
+  bundleWorkspace,
+  declaredEntryTree,
+  loadBuiltVideos,
+  loadProject,
+  ROOT_ENTRY,
+  workspaceHost,
+} from "aula-project";
 import { plainFrames } from "../../aula-player/src/crash.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { createNodeBundler, nodeTree } from "../../aula-cli/src/bundler.ts";
@@ -40,10 +47,11 @@ test(
   async () => {
     // The host of Node.
     const series = await loadEntry(capabilities, ROOT, path.join(ROOT, FIXTURES));
-    const project = resolveVideos(series.entry, inputsOf(series, recommendedVoice, undefined)).videos.find(
+    const listed = resolveVideos(series.entry, inputsOf(series, recommendedVoice, undefined)).videos.find(
       (video) => video.id === VIDEO,
     );
-    if (project == null) throw new Error(`${FIXTURES}/index.ts has no video ${VIDEO}`);
+    if (listed == null) throw new Error(`${FIXTURES}/index.ts has no video ${VIDEO}`);
+    const project = await loadChapters(listed);
     const disk = host(capabilities, ROOT);
     const narrations = narrationScript(project, texts(project, disk)).map((cues) =>
       estimateNarration(cues, project.language),
@@ -100,9 +108,10 @@ test(
       const found = new Uint8Array(readFileSync(at));
       return { size: found.length, read: () => found };
     };
+    const web = workspaceHost(plainFrames, media);
     const loaded = await loadBuiltVideos(
       bundled.right.bundle,
-      workspaceHost(plainFrames, media),
+      web,
       await writtenBundle(
         Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } }),
         modules,
@@ -113,8 +122,11 @@ test(
       recommendedVoice,
     );
     if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
-    const opened = loaded.right.projects.find((video) => video.id === VIDEO);
-    if (opened == null) throw new Error("the bundle has no project");
+    const video = loaded.right.videos.find((one) => one.id === VIDEO);
+    if (video == null) throw new Error("the bundle has no project");
+    const loadedProject = await loadProject(video, web);
+    if (loadedProject._tag === "Left") throw new Error(loadedProject.left.map((d) => d.message).join("\n"));
+    const opened = loadedProject.right;
     narrations.forEach((narration, index) => {
       const drawn = opened.render(index, narration);
       if (drawn._tag === "Left") throw new Error(drawn.left.map((d) => d.message).join("\n"));

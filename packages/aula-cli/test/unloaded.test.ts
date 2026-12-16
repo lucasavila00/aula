@@ -22,7 +22,7 @@ import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, fakeNarrator, testFs } from "./fixtures/capabilities.ts";
 import { check, preview, timeline } from "../src/commands.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { lazy, resolvedVideo } from "./test-inputs.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -44,7 +44,7 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
       }),
     }),
   });
-  const ok = await check(capabilities, ROOT, ROOT, resolvedVideo(unloaded), only, false, []);
+  const ok = await check(capabilities, ROOT, ROOT, await resolvedVideo(unloaded), only, false, []);
   return { ok, out };
 }
 
@@ -109,7 +109,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   });
 
   const outDir = path.join(work, "out");
-  expect(await preview(capabilities, ROOT, ROOT, resolvedVideo(unloaded), outDir, ["good"], false)).toBe(true);
+  expect(await preview(capabilities, ROOT, ROOT, await resolvedVideo(unloaded), outDir, ["good"], false)).toBe(true);
   expect(timed).toEqual(["Good.", "A square appears."]);
   // It writes only pictures, and ends with the count line of `check`.
   expect(out.slice(-2)).toEqual([
@@ -125,7 +125,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
     narrator: oneNarrator(recordingNarrator(timelineTimed)),
     log: collectingLog(timelineOut, timelineOut),
   });
-  expect(await timeline(timelineCaps, ROOT, ROOT, resolvedVideo(unloaded), ["good"], false)).toBe(true);
+  expect(await timeline(timelineCaps, ROOT, ROOT, await resolvedVideo(unloaded), ["good"], false)).toBe(true);
   expect(timelineTimed).toEqual(["Good.", "A square appears."]);
   expect(timelineOut.join("")).toContain("## good");
   expect(timelineOut.join("")).toMatch(/\nunloaded: 0 errors, 1 warnings, 0 open moves\n$/);
@@ -139,7 +139,7 @@ test("timeline of the whole video prints the chapter that does not load with its
     narrator: oneNarrator(recordingNarrator([])),
     log: collectingLog(out, null),
   });
-  expect(await timeline(capabilities, ROOT, ROOT, resolvedVideo(unloaded), [], false)).toBe(false);
+  expect(await timeline(capabilities, ROOT, ROOT, await resolvedVideo(unloaded), [], false)).toBe(false);
   const text = out.join("");
   const broken = text.slice(text.indexOf("## broken"));
   expect(broken.split("\n").slice(0, 3)).toEqual([
@@ -187,14 +187,14 @@ test("parallel previews of separate chapters on one project succeed while a thir
       throw new ReferenceError("halfEditedSymbol is not defined");
     },
   });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "parallel",
       music: false,
       title: say`Parallel`,
       theme,
-      chapters: [alpha, beta, broken],
+      chapters: [lazy(alpha), lazy(beta), lazy(broken)],
     }),
   );
   const outDir = path.join(work, "out");
@@ -248,14 +248,14 @@ test("check of a chapter by name does not call the timeline of another chapter",
       throw new ReferenceError("halfEditedSymbol is not defined");
     },
   });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "lazy",
       music: false,
       title: say`Lazy`,
       theme,
-      chapters: [named, other],
+      chapters: [lazy(named), lazy(other)],
     }),
   );
   const out: string[] = [];
@@ -278,14 +278,14 @@ test("timeline on a chapter with an unpronounceable paragraph prints the error u
     camera: "off",
     timeline: () => [paragraph({}, {}), say`...`, show`box``25%`],
   });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "silent",
       music: false,
       title: say`Silent`,
       theme,
-      chapters: [silent],
+      chapters: [lazy(silent)],
     }),
   );
   const out: string[] = [];

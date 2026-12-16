@@ -60,7 +60,7 @@ test("check and timeline give the narrator's count of the spoken words", async (
   // `aula check --json`: the facts of the clock that the rules read (long-paragraph and
   // fast-chapter of @beff/aula-method) give the narrator's count.
   const checked: string[] = [];
-  await check(capabilities(checked), ROOT, ROOT, resolvedVideo(project), [], true, []);
+  await check(capabilities(checked), ROOT, ROOT, await resolvedVideo(project), [], true, []);
   expect(JSON.parse(checked.join(""))).toMatchObject({
     findings: expect.arrayContaining([
       expect.objectContaining({
@@ -76,7 +76,7 @@ test("check and timeline give the narrator's count of the spoken words", async (
 
   // `aula timeline --json`: the pace report gives the same count.
   const timed: string[] = [];
-  await timeline(capabilities(timed), ROOT, ROOT, resolvedVideo(project), [], true);
+  await timeline(capabilities(timed), ROOT, ROOT, await resolvedVideo(project), [], true);
   expect(JSON.parse(timed.join(""))).toMatchObject({
     video: { words: chapterWords, longestParagraph: { words: paragraphWords } },
   });

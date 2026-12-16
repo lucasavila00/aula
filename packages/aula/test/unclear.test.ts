@@ -26,7 +26,7 @@ import {
   words,
 } from "aula-engine";
 import { type ThemePart } from "../src/index.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo, lazy } from "./test-inputs.ts";
 
 const theme: ThemePart = {
   picture: {
@@ -51,21 +51,21 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
 
 /** The unclear words of each cue of a one-chapter project with these timeline: the title, the
  * heading and the first paragraph. */
-const ofProject = (
+const ofProject = async (
   timeline: () => TimelineItem[],
   lexicon: Lexicon,
   title: SayTimelineItem,
   heading: SayTimelineItem,
 ) => {
   const chapter = AulaChapter({ id: "words", heading, metaphor: "a sheet", camera: "off", timeline });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "video",
       music: false,
       title,
       theme: m.mergeTheme(theme, { narration: { lexicon } }),
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   const read = readChapter(project, 1, { host });
@@ -75,8 +75,8 @@ const ofProject = (
 };
 
 /** The unclear words of the first paragraph of a one-chapter project with these timeline. */
-const ofTimeline = (timeline: () => TimelineItem[], lexicon: Lexicon) =>
-  ofProject(timeline, lexicon, say`Words`, say`Words`)[2];
+const ofTimeline = async (timeline: () => TimelineItem[], lexicon: Lexicon) =>
+  (await ofProject(timeline, lexicon, say`Words`, say`Words`))[2];
 
 /** Each unclear word of a text as `kind word: reading`. */
 const lines = (text: string) => unclearWords(words(text)).map((u) => `${u.kind} ${u.word}: ${u.reading}`);
@@ -142,13 +142,15 @@ const withPronounce = () => [
 const plain = () => [paragraph({}, {}), say`Manim's GB and Lottie, with sin and (Manim).`, show`a hold``25%`];
 const short = () => [paragraph({}, {}), say`A square.`, show`a hold``25%`];
 
-test("a word that pronounce decides is not in the list", () => {
+test("a word that pronounce decides is not in the list", async () => {
   // Only the use with no `pronounce`.
-  expect(ofTimeline(withPronounce, {})).toEqual([{ word: "Manim", kind: "unknown", reading: phonemize("Manim", {}) }]);
+  expect(await ofTimeline(withPronounce, {})).toEqual([
+    { word: "Manim", kind: "unknown", reading: phonemize("Manim", {}) },
+  ]);
 });
 
-test("a word that the video lexicon decides is not in the list", () => {
-  expect(ofTimeline(plain, {})?.map((u) => u.word)).toEqual(["Manim", "GB", "Lottie", "sin", "Manim"]);
+test("a word that the video lexicon decides is not in the list", async () => {
+  expect((await ofTimeline(plain, {}))?.map((u) => u.word)).toEqual(["Manim", "GB", "Lottie", "sin", "Manim"]);
   const lexicon: Lexicon = {
     Manim: { say: "man im" },
     // An entry with the reading that the word has now says that the reading is correct.
@@ -156,17 +158,17 @@ test("a word that the video lexicon decides is not in the list", () => {
     GB: { say: "gigabytes" },
     sin: { say: "sine" },
   };
-  expect(ofTimeline(plain, lexicon)).toEqual([]);
+  expect(await ofTimeline(plain, lexicon)).toEqual([]);
 });
 
 /** The words of each cue of a project with unclear words in its title and its heading. */
-const titleWords = (lexicon: Lexicon) =>
-  ofProject(short, lexicon, say`The lexicon of Manim`, say`Lottie in GB`).map((cue) => cue.map((u) => u.word));
+const titleWords = async (lexicon: Lexicon) =>
+  (await ofProject(short, lexicon, say`The lexicon of Manim`, say`Lottie in GB`)).map((cue) => cue.map((u) => u.word));
 
-test("the title and the headings: the video lexicon decides their words too", () => {
-  expect(titleWords({})).toEqual([["Manim"], ["Lottie", "GB"], []]);
+test("the title and the headings: the video lexicon decides their words too", async () => {
+  expect(await titleWords({})).toEqual([["Manim"], ["Lottie", "GB"], []]);
   const lexicon: Lexicon = { Manim: { say: "man im" }, Lottie: { say: "lotty" }, GB: { say: "Great Britain" } };
-  expect(titleWords(lexicon)).toEqual([[], [], []]);
+  expect(await titleWords(lexicon)).toEqual([[], [], []]);
 });
 
 test("a localized cue takes the same path, with its own data (#1462)", () => {

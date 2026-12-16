@@ -4,10 +4,21 @@
 // missing-data note names what is missing instead of a silent empty list.
 import path from "node:path";
 
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, resolveVideo, say, show } from "@beff/aula";
+import {
+  AulaChapter,
+  AulaThumbnail,
+  AulaVideo,
+  loadChapters,
+  m,
+  paragraph,
+  readChapter,
+  resolveVideo,
+  say,
+  show,
+} from "@beff/aula";
 import { v8Frames, narrationScript, setNarrationLanguage, type ScriptCue } from "aula-engine";
 import type { ThemePart } from "@beff/aula";
-import { EN } from "./test-inputs.ts";
+import { EN, lazy } from "./test-inputs.ts";
 import { oneNarrator } from "aula-voice";
 import { expect, test } from "vitest";
 
@@ -98,20 +109,22 @@ const chapter = AulaChapter({
 /** A pt-BR project whose lexicon gives Docker phonemes for aula and no say: Phonon pt-BR
  * voices exist (12 in the catalogue), so the provider note applies as in English. */
 const ptProject = () =>
-  resolveVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "casa-pt",
-      music: false,
-      title: say`Título`,
-      theme: m.mergeTheme(theme, { narration: { lexicon: { Docker: { phonemes: { aula: "dˈɔker" } } } } }),
-      chapters: [chapter],
-    }),
-    { ...EN, language: "pt-BR" },
+  loadChapters(
+    resolveVideo(
+      AulaVideo({
+        thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+        id: "casa-pt",
+        music: false,
+        title: say`Título`,
+        theme: m.mergeTheme(theme, { narration: { lexicon: { Docker: { phonemes: { aula: "dˈɔker" } } } } }),
+        chapters: [lazy(chapter)],
+      }),
+      { ...EN, language: "pt-BR" },
+    ),
   );
 
-test("the provider notes run for pt-BR: a phonemes-only reading has no reading for phonon", () => {
-  const project = ptProject();
+test("the provider notes run for pt-BR: a phonemes-only reading has no reading for phonon", async () => {
+  const project = await ptProject();
   const read = readChapter(project, 1, { host });
   if (read.value == null) throw new Error("the chapter did not read");
   const ptScript = narrationScript(project, [read.value]);
@@ -137,7 +150,7 @@ test("a pt-BR video timeline carries the missing-data note and the provider note
       right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
     }),
   });
-  const built = await videoTimeline(narrators, ptProject(), host, [], () => Promise.resolve(), []);
+  const built = await videoTimeline(narrators, await ptProject(), host, [], () => Promise.resolve(), []);
   try {
     const all = [...built.notes, ...built.chapters.flatMap((c) => [...c.notes, ...c.items.flatMap((i) => i.unclear)])];
     expect(all.map((n) => [n.word, n.kind, n.reading])).toEqual(

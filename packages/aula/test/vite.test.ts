@@ -9,7 +9,7 @@ import { expect, test } from "vitest";
 import photo from "./fixtures/photo.png";
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show } from "../src/index.ts";
 import { aulaFiles } from "../src/node.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo, lazy } from "./test-inputs.ts";
 
 /** The host of a test: the file of an asset is its absolute path on the disk. */
 const disk: Host = {
@@ -19,7 +19,7 @@ const disk: Host = {
   media: (file) => ({ size: statSync(file).size, read: () => new Uint8Array(readFileSync(file)) }),
 };
 
-test("an imported picture is an Asset that m.Image draws in a chapter", () => {
+test("an imported picture is an Asset that m.Image draws in a chapter", async () => {
   expect(isAsset(photo)).toBe(true);
   const widths: number[] = [];
   const chapter = AulaChapter({
@@ -37,13 +37,13 @@ test("an imported picture is an Asset that m.Image draws in a chapter", () => {
       }),
     ],
   });
-  const video = resolvedVideo(
+  const video = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "picture",
       music: false,
       title: say`Picture`,
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   expect(checkChapter(video, 1, { host: disk }).diagnostics.filter((d) => d.severity === "error")).toEqual([]);

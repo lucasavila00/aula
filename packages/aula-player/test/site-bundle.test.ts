@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
 
-import { m, thumbnailTheme } from "@beff/aula";
-import type { Listing, SiteBundle, SiteBundleJson, Video, VideoThumbnail } from "aula-site";
+import type { Listing, SiteBundle, SiteBundleJson, Video } from "aula-site";
 
 import type { BuiltWorkspace } from "../src/capabilities.ts";
 import { siteFiles, StaleBundleError } from "../src/site-bundle.ts";
@@ -29,18 +28,10 @@ const LISTING: Listing = {
   ],
 };
 
-/** The thumbnail of the video `a`: its own entry file, and its theme. */
-const THUMBNAIL: VideoThumbnail = {
-  file: "code/thumbnail-4567cdef.js",
-  theme: JSON.parse(JSON.stringify(thumbnailTheme(m.theme))),
-  language: "en",
-};
-
 const SITE: SiteBundle = {
   name: BUNDLE.name,
   ...LISTING,
   code: CODE_URL,
-  thumbnails: { a: THUMBNAIL },
   media: ["01-a/clips/demo.mp4", "02-s/03-b/my photo.png"],
 };
 
@@ -48,7 +39,7 @@ const RIGHT: SiteBundleJson = { _tag: "Right", right: SITE };
 
 /** A bundle with `right` in place of the fields of a listing, as JSON. */
 const shaped = (right: Record<string, unknown>): string =>
-  JSON.stringify({ _tag: "Right", right: { name: BUNDLE.name, code: CODE_URL, thumbnails: {}, media: [], ...right } });
+  JSON.stringify({ _tag: "Right", right: { name: BUNDLE.name, code: CODE_URL, media: [], ...right } });
 
 /** A listing of one series with the video `video`, as `right` of a bundle. */
 const withVideo = (video: Record<string, unknown>): Record<string, unknown> => ({
@@ -96,13 +87,6 @@ test("the bundle (the path of its entry file) and the media come from the site b
   expect(await files.bytes("02-s/03-b/my photo.png")).toEqual(bytes("png-bytes"));
   // The code is not downloaded here: the build worker imports its files.
   expect(asked).toEqual([BUNDLE_URL, "media/01-a/clips/demo.mp4", "media/02-s/03-b/my%20photo.png"]);
-});
-
-test("the thumbnail of a video is its entry file and its theme, from the site bundle alone", async () => {
-  const { files, asked } = site(RIGHT);
-  expect(await files.thumbnail("a")).toEqual(THUMBNAIL);
-  expect(await files.thumbnail("b")).toBeUndefined();
-  expect(asked).toEqual([BUNDLE_URL]);
 });
 
 test("repeated and concurrent reads download each file one time", async () => {

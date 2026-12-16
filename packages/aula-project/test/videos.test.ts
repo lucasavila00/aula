@@ -12,7 +12,7 @@ import {
 import { MUSIC_LIBRARY } from "aula-music";
 import { describe, expect, test } from "vitest";
 
-import { m, thumbnailTheme, type Voice } from "@beff/aula";
+import type { Voice } from "@beff/aula";
 import type { BuildState, Listing, MusicCapability, Place, VoiceCapability } from "aula-site";
 import { readyEnd, readyParts } from "../src/ready.ts";
 import {
@@ -24,6 +24,7 @@ import {
   type WorkspaceCapability,
 } from "../src/videos.ts";
 import type { LocalVideo } from "../src/workspace.ts";
+import { listedOf } from "./listed.ts";
 
 /** What the root of the fake workspace gives the site. */
 const SITE = {
@@ -203,10 +204,8 @@ function setup(options: {
       if (name === "demo") events.push(`read chapter ${String(index)}`);
       return Promise.resolve();
     },
-    modules: [`${name}/index.ts`],
-    at: { file: `${name}/index.ts`, line: 1, col: 1 },
+    chapterPlaces: [],
     thumbnailModule: () => Promise.resolve({ _tag: "Right", right: {} }),
-    thumbnailTheme: thumbnailTheme(m.theme),
     thumbnail: () => ({ _tag: "Right", right: new Uint8Array() }),
     render: (index, narration) => {
       if (name === "demo") events.push(`render ${String(index)}`);
@@ -276,10 +275,10 @@ function setup(options: {
         loads.count++;
         return Promise.resolve({
           _tag: "Right",
-          right: {
-            site: SITE,
-            projects: projects.map((each) => ({ ...each, voice: setting.picked ?? each.narrator })),
-          },
+          right: listedOf(
+            projects.map((each) => ({ ...each, voice: setting.picked ?? each.narrator })),
+            SITE,
+          ),
         });
       },
     },
@@ -961,7 +960,7 @@ describe("the app's build", () => {
         music: { stems: () => Promise.reject(new Error("no music")) },
         now: () => 0,
         workspace: {
-          projects: () => Promise.resolve({ _tag: "Right", right: { site: SITE, projects: [] } }),
+          projects: () => Promise.resolve({ _tag: "Right", right: listedOf([], SITE) }),
         },
         voice: {
           speak: () => Promise.reject(new Error("no voice")),

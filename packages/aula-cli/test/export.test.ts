@@ -15,6 +15,7 @@ import {
   show,
   isAulaVideo,
   recommendedVoice,
+  loadChapters,
   resolveVideo,
   AulaThumbnail,
 } from "@beff/aula";
@@ -46,7 +47,7 @@ import { inputsOf } from "aula-project/node";
 import { run } from "../src/process.ts";
 import { testRender } from "./fixtures/test-pool.ts";
 import { exportFormat, noticeOption, run as runCommand } from "../src/run.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { lazy, resolvedVideo } from "./test-inputs.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -102,14 +103,14 @@ const chapter = AulaChapter({
     }),
   ],
 });
-const project = resolvedVideo(
+const project = await resolvedVideo(
   AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     id: "export",
     music: false,
     title: say`Export`,
     theme,
-    chapters: [chapter],
+    chapters: [lazy(chapter)],
   }),
 );
 
@@ -489,14 +490,14 @@ const shortChapter = AulaChapter({
     }),
   ],
 });
-const shortProject = resolvedVideo(
+const shortProject = await resolvedVideo(
   AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     id: "export-short",
     music: false,
     title: say`Export`,
     theme,
-    chapters: [shortChapter],
+    chapters: [lazy(shortChapter)],
   }),
 );
 
@@ -779,7 +780,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     const loaded = await loadEntry(capabilities, ROOT, EMBED_ITEMS);
     const notice = "Internal — do not distribute";
     if (!isAulaVideo(loaded.entry)) throw new Error("not one video");
-    const example = resolveVideo(loaded.entry, inputsOf(loaded, recommendedVoice, notice));
+    const example = await loadChapters(resolveVideo(loaded.entry, inputsOf(loaded, recommendedVoice, notice)));
     const file = path.join(temp, "notice.mp4");
     // A track: no caption in the picture covers the rows that the test reads.
     expect(await exportVideo(capabilities, ROOT, ROOT, example, file, VIDEO, "track")).toBe(true);
@@ -821,7 +822,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       }),
     );
     // The clip is a WAV sound at 48 kHz: a tone at 16 kHz with the amplitude 0.5, for 1 second.
-    const example = videoOf(await loadEntry(capabilities, ROOT, path.join(ROOT, "fixtures")), "embed-top-band");
+    const example = await videoOf(await loadEntry(capabilities, ROOT, path.join(ROOT, "fixtures")), "embed-top-band");
     const file = path.join(temp, "embed.mp4");
     expect(await exportVideo(capabilities, ROOT, ROOT, example, file, VIDEO, "picture")).toBe(true);
     const rate = 48_000;
@@ -872,14 +873,14 @@ test("export stops at check on an open move", async () => {
     capabilities,
     ROOT,
     ROOT,
-    resolvedVideo(
+    await resolvedVideo(
       AulaVideo({
         thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
         id: "open",
         music: false,
         title: say`Open`,
         theme,
-        chapters: [open],
+        chapters: [lazy(open)],
       }),
     ),
     "x.mp4",
@@ -928,14 +929,14 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
     capabilities,
     ROOT,
     ROOT,
-    resolvedVideo(
+    await resolvedVideo(
       AulaVideo({
         thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
         id: "missing-glyph",
         music: false,
         title: say`Missing glyph`,
         theme: { ...theme, ruleSet: [missingGlyph] },
-        chapters: [glyph],
+        chapters: [lazy(glyph)],
       }),
     ),
     "x.mp4",

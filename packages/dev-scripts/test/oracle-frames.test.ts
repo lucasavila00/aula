@@ -17,7 +17,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { recommendedVoice, renderChapter, resolveVideos } from "@beff/aula";
+import { loadChapters, recommendedVoice, renderChapter, resolveVideos } from "@beff/aula";
 import {
   OP,
   type SceneInfo,
@@ -431,7 +431,9 @@ function betweenTapeFrames(oracle: Uint8Array): Set<number> {
 test("each chapter of the fixtures draws the frames of the oracle", { timeout: 900_000 }, async () => {
   // The videos of fixtures/index.ts, drafts too.
   const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
-  const projects = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos;
+  const projects = await Promise.all(
+    resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos.map(loadChapters),
+  );
   expect(projects.length).toBeGreaterThan(0);
   const sampler = await loadSampler();
   const problems: string[] = [];

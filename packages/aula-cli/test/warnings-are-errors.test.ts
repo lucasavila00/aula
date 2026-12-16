@@ -15,12 +15,13 @@ import {
   show,
   type Rule,
   type AulaVideo as AulaVideoType,
+  loadChapters,
   resolveVideo,
   resolveVideos,
   type ResolvedVideo,
   AulaThumbnail,
 } from "@beff/aula";
-import { EN, resolvedVideo } from "./test-inputs.ts";
+import { EN, lazy, resolvedVideo } from "./test-inputs.ts";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
@@ -115,28 +116,28 @@ function jsonOf(out: string[]): {
 // One warning and nothing else: the warning rule below (`ruleProject`, defined below with the
 // rule it exercises), replaced at #1433 the `theme-no-base` warning it used before.
 test("one warning with warningsAreErrors is an error in the JSON, the count line and the exit code (#1409)", async () => {
-  const json = await runCheck(ruleProject(true), [], true);
+  const json = await runCheck(await ruleProject(true), [], true);
   expect(json.ok).toBe(false);
   const parsed = jsonOf(json.out);
   expect(parsed.errors).toBe(1);
   expect(parsed.warnings).toBe(0);
   expect(parsed.findings).toEqual([expect.objectContaining({ severity: "error", code: "one-warning-rule" })]);
 
-  const text = await runCheck(ruleProject(true), [], false);
+  const text = await runCheck(await ruleProject(true), [], false);
   expect(text.ok).toBe(false);
   expect(text.out.join("\n")).toContain("error[one-warning-rule]: one warning from a rule");
   expect(text.out).toContain("rule-warning: 1 errors, 0 warnings, 0 open moves");
 });
 
 test("the same warning without the field stays a warning and passes (#1409)", async () => {
-  const json = await runCheck(ruleProject(), [], true);
+  const json = await runCheck(await ruleProject(), [], true);
   expect(json.ok).toBe(true);
   const parsed = jsonOf(json.out);
   expect(parsed.errors).toBe(0);
   expect(parsed.warnings).toBe(1);
   expect(parsed.findings).toEqual([expect.objectContaining({ severity: "warning", code: "one-warning-rule" })]);
 
-  const text = await runCheck(ruleProject(), [], false);
+  const text = await runCheck(await ruleProject(), [], false);
   expect(text.ok).toBe(true);
   expect(text.out.join("\n")).toContain("warning[one-warning-rule]: one warning from a rule");
   expect(text.out).toContain("rule-warning: 0 errors, 1 warnings, 0 open moves");
@@ -154,7 +155,7 @@ test("the field of aula.json applies to every video of a library (#1652)", async
   const strict = resolveVideos(root, STRICT).videos;
   expect(strict.map((each) => each.warningsAreErrors)).toEqual([true, true]);
   for (const video of strict) {
-    const run = await runCheck(video, [], true);
+    const run = await runCheck(await loadChapters(video), [], true);
     expect(run.ok).toBe(false);
     expect(jsonOf(run.out).findings).toEqual([
       expect.objectContaining({ severity: "error", code: "one-warning-rule" }),
@@ -190,7 +191,7 @@ const warnChapter = AulaChapter({
 const STRICT = { ...EN, warningsAreErrors: true };
 
 /** `video` alone, resolved for a root with `"warningsAreErrors": true`. */
-const strictVideo = (video: AulaVideoType): ResolvedVideo => resolveVideo(video, STRICT);
+const strictVideo = (video: AulaVideoType): Promise<ResolvedVideo> => loadChapters(resolveVideo(video, STRICT));
 
 /** A video with the warning rule and nothing else. */
 const warnVideo = (id: string): AulaVideoType =>
@@ -200,22 +201,22 @@ const warnVideo = (id: string): AulaVideoType =>
     title: say`Warn`,
     music: false,
     theme: m.mergeTheme(errorsTheme, { ruleSet: [rule] }),
-    chapters: [warnChapter],
+    chapters: [lazy(warnChapter)],
   });
 
 const ruleVideo = warnVideo("rule-warning");
 
-const ruleProject = (warningsAreErrors?: boolean | null | undefined): ResolvedVideo =>
+const ruleProject = (warningsAreErrors?: boolean | null | undefined): Promise<ResolvedVideo> =>
   warningsAreErrors === true ? strictVideo(ruleVideo) : resolvedVideo(ruleVideo);
 
 test("a warning of a rule of the theme becomes an error under the mode (#1409)", async () => {
-  const off = await runCheck(ruleProject(), [], true);
+  const off = await runCheck(await ruleProject(), [], true);
   expect(off.ok).toBe(true);
   expect(jsonOf(off.out).findings).toEqual([
     expect.objectContaining({ severity: "warning", code: "one-warning-rule" }),
   ]);
 
-  const on = await runCheck(ruleProject(true), [], true);
+  const on = await runCheck(await ruleProject(true), [], true);
   expect(on.ok).toBe(false);
   const parsed = jsonOf(on.out);
   expect(parsed.errors).toBe(1);
@@ -226,7 +227,7 @@ test("a warning of a rule of the theme becomes an error under the mode (#1409)",
 test("a warning of s.warn in a move becomes an error under the mode (#1409)", async () => {
   // The unloaded fixture's good chapter warns once with `s.warn` (#1367 fixture); its broken
   // chapter is out of scope here, so it does not run.
-  const strict = strictVideo(unloaded);
+  const strict = await strictVideo(unloaded);
   const on = await runCheck(strict, ["good"], true);
   expect(on.ok).toBe(false);
   const parsed = jsonOf(on.out);
@@ -234,7 +235,7 @@ test("a warning of s.warn in a move becomes an error under the mode (#1409)", as
   expect(parsed.warnings).toBe(0);
   expect(parsed.findings).toEqual([expect.objectContaining({ severity: "error", code: "fixture-good-ran" })]);
 
-  const off = await runCheck(resolvedVideo(unloaded), ["good"], true);
+  const off = await runCheck(await resolvedVideo(unloaded), ["good"], true);
   expect(off.ok).toBe(true);
   expect(jsonOf(off.out).findings).toEqual([
     expect.objectContaining({ severity: "warning", code: "fixture-good-ran" }),
@@ -242,7 +243,7 @@ test("a warning of s.warn in a move becomes an error under the mode (#1409)", as
 });
 
 test("notes are not warnings: under the mode they still only note and the check passes (#1409)", async () => {
-  const strict = strictVideo(notes);
+  const strict = await strictVideo(notes);
   const run = await runCheck(strict, [], true);
   expect(run.ok).toBe(true);
   const parsed = jsonOf(run.out);
@@ -253,7 +254,7 @@ test("notes are not warnings: under the mode they still only note and the check 
 });
 
 test("timeline does not take the mode: the same warning stays a warning there (#1409)", async () => {
-  const run = await runTimeline(ruleProject(true));
+  const run = await runTimeline(await ruleProject(true));
   expect(run.ok).toBe(true);
   expect(run.text).toContain("warning[one-warning-rule]: one warning from a rule");
   expect(run.text).toContain("rule-warning: 0 errors, 1 warnings, 0 open moves");

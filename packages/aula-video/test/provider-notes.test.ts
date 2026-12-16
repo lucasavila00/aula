@@ -10,7 +10,7 @@ import { v8Frames, narrationScript, phonemize, type ScriptCue } from "aula-engin
 import { expect, test } from "vitest";
 
 import { noteLine, providerNotes } from "../src/notes.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { lazy, resolvedVideo } from "./test-inputs.ts";
 
 const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
 
@@ -26,7 +26,7 @@ const chapter = AulaChapter({
     show`a hold``25%`,
   ],
 });
-const project = resolvedVideo(
+const project = await resolvedVideo(
   AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     id: "pipes",
@@ -40,7 +40,7 @@ const project = resolvedVideo(
         },
       },
     },
-    chapters: [chapter],
+    chapters: [lazy(chapter)],
   }),
 );
 const read = readChapter(project, 1, { host });

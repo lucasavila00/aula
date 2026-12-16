@@ -1,9 +1,7 @@
 // The inputs of a test run (#1461): an English root with no root theme, the voice that each video
 // recommends, and no `--notice`.
 import {
-  type AulaChapter,
   type AulaVideo,
-  type Lazy,
   loadChapters,
   recommendedVoice,
   resolveVideo,
@@ -22,9 +20,3 @@ const EN: VideoInputs = {
 
 /** `video` alone, resolved for `EN`, with its chapters. */
 export const resolvedVideo = (video: AulaVideo): Promise<ResolvedVideo> => loadChapters(resolveVideo(video, EN));
-
-/** `chapter` as a lazy part, for a video that a test makes in code. */
-export const lazy =
-  (chapter: AulaChapter): Lazy<AulaChapter> =>
-  () =>
-    Promise.resolve({ default: chapter });

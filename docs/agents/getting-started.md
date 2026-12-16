@@ -47,7 +47,6 @@ export default m.mergeTheme(method(), { music: { track: "major-125" } });
 
 ```ts
 import { AulaVideo, say } from "@beff/aula";
-import doubleTheSide from "./double-the-side.ts";
 
 export default AulaVideo({
   id: "first-video",
@@ -55,11 +54,11 @@ export default AulaVideo({
   music: { seed: "first-video" },
   storyboard: `The script and the storyboard notes, with no animation code.`,
   thumbnail: () => import("./thumbnail.ts"),
-  chapters: [doubleTheSide],
+  chapters: [() => import("./double-the-side.ts")],
 });
 ```
 
-`thumbnail.ts` draws the picture of the video in the lists of the site. The page loads it alone: it imports only what it draws.
+Each chapter and the thumbnail is an `import()`: the page loads a chapter only when it plays the video. `thumbnail.ts` draws the picture of the video in the lists of the site.
 
 ```ts
 import { AulaThumbnail, m } from "@beff/aula";

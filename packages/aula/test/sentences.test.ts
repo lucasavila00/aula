@@ -18,7 +18,7 @@ import {
   AulaThumbnail,
 } from "../src/index.ts";
 import { v8Frames, narrationScript } from "aula-engine";
-import { resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo, lazy } from "./test-inputs.ts";
 
 /** Diagnostics name this file by its base name. */
 const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
@@ -27,18 +27,18 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
 const CHUNK_WORDS = 22;
 
 /** The project of one chapter. */
-const project = (chapter: AulaChapter, title: SayTimelineItem) =>
-  resolvedVideo(
+const project = async (chapter: AulaChapter, title: SayTimelineItem) =>
+  await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "video",
       music: false,
       title,
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
 
-test("each cue has the text of each word for a text voice, and the first word of each sentence", () => {
+test("each cue has the text of each word for a text voice, and the first word of each sentence", async () => {
   const chapter = AulaChapter({
     id: "units",
     heading: say`Units`,
@@ -50,7 +50,7 @@ test("each cue has the text of each word for a text voice, and the first word of
       show`a hold``25%`,
     ],
   });
-  const p = project(chapter, say`Pipes`);
+  const p = await project(chapter, say`Pipes`);
   const read = readChapter(p, 1, { host });
   expect(read.diagnostics).toEqual([]);
   if (read.value == null) throw new Error("the chapter did not read");
@@ -75,7 +75,7 @@ test("each cue has the text of each word for a text voice, and the first word of
   expect(narrationScript(p, [read.value])[1]?.[0]?.plain).toEqual(["Units."]);
 });
 
-test("a sentence over the limit is an error at the line of its say; a sentence at the limit is not", () => {
+test("a sentence over the limit is an error at the line of its say; a sentence at the limit is not", async () => {
   // The says have 22 words (CHUNK_WORDS), then "Short." and 23 words.
   const sayLine = 89;
   const chapter = AulaChapter({
@@ -90,7 +90,7 @@ test("a sentence over the limit is an error at the line of its say; a sentence a
       show`a hold``25%`,
     ],
   });
-  const read = readChapter(project(chapter, say`Pipes`), 1, { host });
+  const read = readChapter(await project(chapter, say`Pipes`), 1, { host });
   expect(read.diagnostics.map((d) => [d.code, d.location?.file, d.location?.line])).toEqual([
     ["sentence-too-long", "sentences.test.ts", sayLine],
   ]);
@@ -99,7 +99,7 @@ test("a sentence over the limit is an error at the line of its say; a sentence a
   );
 });
 
-test("a word of the lexicon counts as its spoken words, and the error names it", () => {
+test("a word of the lexicon counts as its spoken words, and the error names it", async () => {
   // 21 written words; the lexicon reads "CPM" as "C P M": 22 + 1 spoken words.
   const chapter = AulaChapter({
     id: "lexicon",
@@ -112,14 +112,14 @@ test("a word of the lexicon counts as its spoken words, and the error names it",
       show`a hold``25%`,
     ],
   });
-  const video = resolvedVideo(
+  const video = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "video",
       music: false,
       title: say`Pipes`,
       theme: { narration: { lexicon: { CPM: { say: "C P M" } } } },
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   const read = readChapter(video, 1, { host });
@@ -128,7 +128,7 @@ test("a word of the lexicon counts as its spoken words, and the error names it",
   ]);
 });
 
-test("a number counts as its words", () => {
+test("a number counts as its words", async () => {
   // 19 words, and "250,000" is four more: "two hundred fifty thousand".
   const chapter = AulaChapter({
     id: "numbers",
@@ -141,15 +141,15 @@ test("a number counts as its words", () => {
       show`a hold``25%`,
     ],
   });
-  const read = readChapter(project(chapter, say`Pipes`), 1, { host });
+  const read = readChapter(await project(chapter, say`Pipes`), 1, { host });
   expect(read.diagnostics.map((d) => d.code)).toEqual(["sentence-too-long"]);
 });
 
-test("a title with a sentence over the limit is an error at the line of its say", () => {
+test("a title with a sentence over the limit is an error at the line of its say", async () => {
   // CHUNK_WORDS + 1 words.
   const title = say`Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word.`;
   const titleLine = 150;
-  const long = resolvedVideo(
+  const long = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "video",

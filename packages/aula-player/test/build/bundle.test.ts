@@ -40,7 +40,7 @@ const files = {
 async function bundled(t: Tree, entry: string): Promise<Bundle> {
   const out = await bundle(esbuild, t, entry, imports);
   expect(out._tag).toBe("Right");
-  return out._tag === "Right" ? out.right : { entry: "", files: [], outputs: {}, inputs: [] };
+  return out._tag === "Right" ? out.right : { entry: "", files: [], outputs: {}, statics: {}, inputs: [] };
 }
 
 /** The code of the entry file of `out`. */

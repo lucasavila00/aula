@@ -6,7 +6,7 @@ import { checkChapter, AulaChapter, AulaThumbnail, AulaVideo, m, say, show } fro
 import { v8Frames } from "aula-engine";
 
 import { paragraph, rules } from "../src/index.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { lazy, resolvedVideo } from "./test-inputs.ts";
 
 const theme: m.ThemePart = {
   ruleSet: rules,
@@ -22,8 +22,8 @@ const theme: m.ThemePart = {
   },
 };
 
-test("a paragraph with no mechanism has code method-no-mechanism", () => {
-  const project = resolvedVideo(
+test("a paragraph with no mechanism has code method-no-mechanism", async () => {
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "a-project",
@@ -31,19 +31,21 @@ test("a paragraph with no mechanism has code method-no-mechanism", () => {
       title: say`A project`,
       theme,
       chapters: [
-        AulaChapter({
-          id: "two-squares",
-          heading: say`Two squares`,
-          metaphor: "a square",
-          camera: "off",
-          timeline: () => [
-            paragraph``({ sources: [] }),
-            say`A square appears.`,
-            show`a square fades in``25%`((s) => {
-              s.play(m.FadeIn(m.Square({ sideLength: 1 })));
-            }),
-          ],
-        }),
+        lazy(
+          AulaChapter({
+            id: "two-squares",
+            heading: say`Two squares`,
+            metaphor: "a square",
+            camera: "off",
+            timeline: () => [
+              paragraph``({ sources: [] }),
+              say`A square appears.`,
+              show`a square fades in``25%`((s) => {
+                s.play(m.FadeIn(m.Square({ sideLength: 1 })));
+              }),
+            ],
+          }),
+        ),
       ],
     }),
   );
@@ -52,8 +54,8 @@ test("a paragraph with no mechanism has code method-no-mechanism", () => {
   expect(codes).toContain("method-no-mechanism");
 });
 
-test("a missing source path has code method-missing-source", () => {
-  const project = resolvedVideo(
+test("a missing source path has code method-missing-source", async () => {
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "a-project",
@@ -61,19 +63,21 @@ test("a missing source path has code method-missing-source", () => {
       title: say`A project`,
       theme,
       chapters: [
-        AulaChapter({
-          id: "two-squares",
-          heading: say`Two squares`,
-          metaphor: "a square",
-          camera: "off",
-          timeline: () => [
-            paragraph`the area grows.`({ sources: ["notes/missing.md"] }),
-            say`A square appears.`,
-            show`a square fades in``25%`((s) => {
-              s.play(m.FadeIn(m.Square({ sideLength: 1 })));
-            }),
-          ],
-        }),
+        lazy(
+          AulaChapter({
+            id: "two-squares",
+            heading: say`Two squares`,
+            metaphor: "a square",
+            camera: "off",
+            timeline: () => [
+              paragraph`the area grows.`({ sources: ["notes/missing.md"] }),
+              say`A square appears.`,
+              show`a square fades in``25%`((s) => {
+                s.play(m.FadeIn(m.Square({ sideLength: 1 })));
+              }),
+            ],
+          }),
+        ),
       ],
     }),
   );

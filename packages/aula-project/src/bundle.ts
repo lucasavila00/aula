@@ -307,10 +307,10 @@ export async function bundle(
   const read = Object.entries(result.metafile?.inputs ?? {});
   const inputs = read.flatMap(([input]) => treePath(input) ?? []);
   const statics: Record<string, string[]> = {};
-  for (const [input, { imports }] of read) {
+  for (const [input, module] of read) {
     const at = treePath(input);
     if (at == null) continue;
-    statics[at] = imports.flatMap((one) => (one.kind === "import-statement" ? (treePath(one.path) ?? []) : []));
+    statics[at] = module.imports.flatMap((one) => (one.kind === "import-statement" ? (treePath(one.path) ?? []) : []));
   }
   return { _tag: "Right", right: { entry: main, files, outputs, statics, inputs } };
 }

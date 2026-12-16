@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, test } from "vitest";
 
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, thumbnailTheme } from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 import { sceneInfo } from "aula-engine";
 
 import type { BuiltWorkspace } from "../../src/capabilities.ts";
@@ -95,8 +95,22 @@ describe("buildHost", () => {
     });
   });
 
-  test("a thumbnail imports only the file that the site bundle names: it asks for no bundle, runs no video and posts no stage", async () => {
+  test("a thumbnail comes from the video of the entry file: it loads no chapter, runs no video and posts no stage", async () => {
     const questions: string[] = [];
+    let chapters = 0;
+    const video = AulaVideo({
+      thumbnail: () =>
+        Promise.resolve({ default: AulaThumbnail((theme) => m.Circle({ color: theme.picture.accent })) }),
+      id: "demo",
+      music: false,
+      title: say`Demo`,
+      chapters: [
+        () => {
+          chapters += 1;
+          return Promise.reject(new Error("a thumbnail loads no chapter"));
+        },
+      ],
+    });
     const posted: string[] = [];
     const loaded: string[] = [];
     const thumbnailed = Promise.withResolvers<Extract<FromBuild, { kind: "thumbnailed" }>>();
@@ -118,10 +132,7 @@ describe("buildHost", () => {
       modules: {
         load: (file) => {
           loaded.push(file);
-          return Promise.resolve({
-            url: "blob:thumbnail",
-            exports: { default: AulaThumbnail((theme) => m.Circle({ color: theme.picture.accent })) },
-          });
+          return Promise.resolve({ url: "blob:entry", exports: { default: video, ...ROOT_EXPORTS } });
         },
       },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
@@ -132,21 +143,15 @@ describe("buildHost", () => {
       now: () => 0,
     });
 
-    const theme = thumbnailTheme(m.theme);
-    send({
-      kind: "thumbnail",
-      id: 7,
-      name: "demo",
-      thumbnail: { file: "code/thumbnail-abc.js", theme, language: "en" },
-    });
+    send({ kind: "thumbnail", id: 7, name: "demo" });
     const result = await thumbnailed.promise;
     expect(result.problem).toBeNull();
     expect(sceneInfo(new Uint8Array(result.scene ?? new ArrayBuffer(0))).frames).toBeGreaterThanOrEqual(1);
-    // The file of the thumbnail and nothing else: not the entry file, so no video and no
-    // `script()` runs. The build waits for the engine and MathJax only: no load, so no stage
-    // and no question of the bundle (the G2P data waits for a load).
-    expect(loaded).toEqual(["code/thumbnail-abc.js"]);
-    expect(questions).not.toContain("bundle");
+    // The entry file and the thunk of the thumbnail: no chapter loads, and no `script()` runs.
+    // The build waits for the engine and MathJax only: no load of a video, so no stage.
+    expect(loaded).toEqual([BUNDLE.entry]);
+    expect(questions).toContain("bundle");
+    expect(chapters).toBe(0);
     expect(posted).not.toContain("stage");
   });
 
@@ -249,7 +254,7 @@ describe("buildHost", () => {
       id: "demo",
       music: false,
       title: say`Demo`,
-      chapters: [chapter],
+      chapters: [() => Promise.resolve({ default: chapter })],
     });
     const narrator = new MessageChannel();
     /** The requests that the narrator got: each one stays in work until the test answers it. */
@@ -321,7 +326,7 @@ describe("buildHost", () => {
       id: "demo",
       music: false,
       title: say`Demo`,
-      chapters: [chapter],
+      chapters: [() => Promise.resolve({ default: chapter })],
     });
     const stilled = new Map<number, Extract<FromBuild, { kind: "stilled" }>>();
     const send = buildHost({
@@ -377,7 +382,7 @@ describe("buildHost", () => {
       id: "demo",
       music: false,
       title: say`Demo`,
-      chapters: [chapter],
+      chapters: [() => Promise.resolve({ default: chapter })],
     });
     const sent: SlideChapterBytes[] = [];
     const slided = Promise.withResolvers<Extract<FromBuild, { kind: "slided" }>>();

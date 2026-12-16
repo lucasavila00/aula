@@ -18,14 +18,14 @@ import {
   AulaThumbnail,
 } from "../src/index.ts";
 import { estimateNarration, narrationScript } from "aula-engine";
-import { resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo, lazy } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";
 
 const LINE = Number(new Error().stack?.match(/rules\.test\.ts:(\d+)/)?.[1]);
 
 /** A video of one chapter: one paragraph, one say and one move that fades a label in, with the
  * rules `ruleSet`. */
-function video(ruleSet: readonly Rule[]): ResolvedVideo {
+async function video(ruleSet: readonly Rule[]): Promise<ResolvedVideo> {
   const chapter = AulaChapter({
     id: "rules",
     heading: say`Rules`,
@@ -39,14 +39,14 @@ function video(ruleSet: readonly Rule[]): ResolvedVideo {
       }),
     ],
   });
-  return resolvedVideo(
+  return await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "rules",
       music: false,
       title: say`Rules`,
       theme: { ruleSet },
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
 }
@@ -77,9 +77,9 @@ const lines = (
   }[],
 ) => found.map((d) => `${d.severity} ${String(d.code)} ${String((d.location?.line ?? 0) - LINE)}: ${d.message}`);
 
-test("aula check calls play after each animation, paragraph after its last move and chapter at its end", () => {
+test("aula check calls play after each animation, paragraph after its last move and chapter at its end", async () => {
   // The card's plays come first: the heading and its number, then the move of the chapter.
-  const found = lines(checkChapter(video([every]), 1, {}).diagnostics);
+  const found = lines(checkChapter(await video([every]), 1, {}).diagnostics);
   expect(found.filter((f) => !f.includes("play"))).toEqual([
     "warning every-hook 11: paragraph 0 of chapter 1: a label",
     "warning every-hook 7: chapter Rules",
@@ -87,8 +87,8 @@ test("aula check calls play after each animation, paragraph after its last move 
   expect(found.at(-3)).toBe("warning every-hook 14: play chrome chrome chrome label");
 });
 
-test("the clock calls timedMove for each move and timedChapter for the chapter", () => {
-  const project = video([every]);
+test("the clock calls timedMove for each move and timedChapter for the chapter", async () => {
+  const project = await video([every]);
   const text = readChapter(project, 1, {}).value;
   if (text == null) throw new Error("the chapter did not read");
   const narration = estimateNarration(narrationScript(project, [text])[1] ?? [], "en");
@@ -98,7 +98,7 @@ test("the clock calls timedMove for each move and timedChapter for the chapter",
   ]);
 });
 
-test("a rule gives its severity; a finding at one place with one message is one finding", () => {
+test("a rule gives its severity; a finding at one place with one message is one finding", async () => {
   const twice: Rule = {
     id: "twice",
     severity: "error",
@@ -110,11 +110,11 @@ test("a rule gives its severity; a finding at one place with one message is one 
       },
     }),
   };
-  const found = checkChapter(video([twice]), 1, {}).diagnostics;
+  const found = checkChapter(await video([twice]), 1, {}).diagnostics;
   expect(found.map((d) => [d.severity, d.code, d.message, d.hint])).toEqual([["error", "twice", "one", "fix it"]]);
 });
 
-test("a hook that throws is an error at the line of the hook, and the other rules run", () => {
+test("a hook that throws is an error at the line of the hook, and the other rules run", async () => {
   const throws: Rule = {
     id: "throws",
     options: {},
@@ -124,12 +124,12 @@ test("a hook that throws is an error at the line of the hook, and the other rule
       },
     }),
   };
-  const found = lines(checkChapter(video([throws, every]), 1, {}).diagnostics);
+  const found = lines(checkChapter(await video([throws, every]), 1, {}).diagnostics);
   expect(found).toContain("error rule-threw 11: the rule throws threw in its paragraph hook: no notes");
   expect(found).toContain("warning every-hook 7: chapter Rules");
 });
 
-test("the options of a rule go to create", () => {
+test("the options of a rule go to create", async () => {
   const sized: Rule<{ least: number }> = {
     id: "sized",
     options: { least: 100 },
@@ -140,8 +140,8 @@ test("the options of a rule go to create", () => {
       },
     }),
   };
-  expect(checkChapter(video([sized]), 1, {}).diagnostics.map((d) => d.message)).toEqual(["label < 100"]);
-  expect(checkChapter(video([{ ...sized, options: { least: 10 } }]), 1, {}).diagnostics).toEqual([]);
+  expect(checkChapter(await video([sized]), 1, {}).diagnostics.map((d) => d.message)).toEqual(["label < 100"]);
+  expect(checkChapter(await video([{ ...sized, options: { least: 10 } }]), 1, {}).diagnostics).toEqual([]);
 });
 
 test("the series hook gets the videos of the folder", () => {

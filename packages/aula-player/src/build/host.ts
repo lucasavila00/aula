@@ -214,12 +214,12 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     // only while a clip is missing. A chapter reads its pictures (`m.Image`: a move makes them)
     // just before it is drawn (`readChapter` runs its moves with no clock). A path that was read
     // is not asked for again.
-    const projects = new Map<string, Promise<Either<Diagnostic[], LocalVideo>>>();
+    const opened = new Map<string, Promise<Either<Diagnostic[], LocalVideo>>>();
     const project = (id: string): Promise<Either<Diagnostic[], LocalVideo>> | null | undefined => {
       const video = listed.find((one) => one.id === id);
       if (video == null) return null;
-      const found = projects.get(id) ?? withReads(video);
-      projects.set(id, found);
+      const found = opened.get(id) ?? withReads(video);
+      opened.set(id, found);
       return found;
     };
     const withReads = async (video: LazyVideo): Promise<Either<Diagnostic[], LocalVideo>> => {

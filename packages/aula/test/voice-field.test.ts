@@ -11,30 +11,34 @@ import { m } from "../src/index.ts";
 import { say } from "../src/engine.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
-test("the default voice is aula/aula", () => {
+test("the default voice is aula/aula", async () => {
   expect(
-    resolvedVideo(
-      AulaVideo({
-        thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-        id: "no-voice",
-        title: say`No voice`,
-        music: false,
-        chapters: [],
-      }),
+    (
+      await resolvedVideo(
+        AulaVideo({
+          thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+          id: "no-voice",
+          title: say`No voice`,
+          music: false,
+          chapters: [],
+        }),
+      )
     ).theme.narration.narrator,
   ).toBe("aula/aula");
   expect(voices).toContain("aula/aula");
   for (const voice of voices) {
     expect(
-      resolvedVideo(
-        AulaVideo({
-          thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-          id: "voice",
-          title: say`Voice`,
-          music: false,
-          chapters: [],
-          theme: { narration: { narrator: voice } },
-        }),
+      (
+        await resolvedVideo(
+          AulaVideo({
+            thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+            id: "voice",
+            title: say`Voice`,
+            music: false,
+            chapters: [],
+            theme: { narration: { narrator: voice } },
+          }),
+        )
       ).theme.narration.narrator,
     ).toBe(voice);
   }

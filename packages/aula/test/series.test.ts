@@ -11,13 +11,14 @@ import {
   AulaThumbnail,
   AulaVideo,
   AulaSeries,
+  loadChapters,
   m,
   resolveVideo,
   resolveVideos,
   say,
 } from "../src/index.ts";
-import { EN, resolvedVideo } from "./test-inputs.ts";
-import type { ResolvedVideo, VideoInputs } from "../src/video.ts";
+import { EN, resolvedVideo, lazy } from "./test-inputs.ts";
+import type { LazyVideo, VideoInputs } from "../src/video.ts";
 import type { Card } from "../src/index.ts";
 
 const video = (id: string, more: Partial<Parameters<typeof AulaVideo>[0]>): AulaVideo =>
@@ -39,7 +40,7 @@ const series = (id: string, title: string): AulaSeries =>
   AulaSeries({ id, title, videos: [video(title.toLowerCase(), {})] });
 
 /** The project of the video `id` of `root`. */
-const of = (root: AulaVideo | AulaSeries | AulaLibrary, id: string, inputs: VideoInputs): ResolvedVideo => {
+const of = (root: AulaVideo | AulaSeries | AulaLibrary, id: string, inputs: VideoInputs): LazyVideo => {
   const found = resolveVideos(root, inputs).videos.find((each) => each.id === id);
   if (found == null) throw new Error(`no video ${id}`);
   return found;
@@ -152,7 +153,7 @@ test("the font files and the words of the lexicon add up from the root down; the
   expect(narration.lexicon).toEqual({ Phonon: { say: "foe non" }, Aula: { say: "ow la" } });
 });
 
-test("the theme of aula.json applies under the theme parts: series parts and the video's own win per field (#1433)", () => {
+test("the theme of aula.json applies under the theme parts: series parts and the video's own win per field (#1433)", async () => {
   const rootTheme: m.ThemePart = { picture: { background: "#101010", ink: "#111111" } };
   const root = AulaLibrary({
     id: "root",
@@ -190,7 +191,7 @@ test("the theme of aula.json applies under the theme parts: series parts and the
   const alone = resolveVideo(video("alone", { theme: { picture: { ink: "#333333" } } }), applied);
   expect(alone.theme.picture).toMatchObject({ background: "#101010", ink: "#333333" });
   // With no root theme, a video has only m.theme and its own part.
-  expect(resolvedVideo(video("plain-alone", {})).theme.picture.background).not.toBe("#101010");
+  expect((await resolvedVideo(video("plain-alone", {}))).theme.picture.background).not.toBe("#101010");
 });
 
 test("the rules add up from the root theme, the series and the video; the nearest part wins for one id", () => {
@@ -250,7 +251,7 @@ test("a video has no other field than its own", () => {
   ).toThrow("AulaVideo: a video has no field bogus");
 });
 
-test("a video alone has its own part over m.theme, and no part of a series", () => {
+test("a video alone has its own part over m.theme, and no part of a series", async () => {
   const alone = video("alone", { theme: { picture: { background: "#202020" } } });
   AulaSeries({ id: "root", title: "Root", theme: { narration: { narrator: "phonon/maeve" } }, videos: [alone] });
   const [only] = resolveVideos(alone, EN).videos;
@@ -258,7 +259,7 @@ test("a video alone has its own part over m.theme, and no part of a series", () 
   expect(only?.series).toBe("alone");
   expect(alone.theme).toEqual({ picture: { background: "#202020" } });
   expect(only?.theme).toEqual({ ...m.theme, picture: { ...m.theme.picture, background: "#202020" } });
-  expect(resolvedVideo(video("plain", {})).theme).toEqual(m.theme);
+  expect((await resolvedVideo(video("plain", {}))).theme).toEqual(m.theme);
 });
 
 test("a font file that is not an imported file is an error of the call, with the fix", () => {
@@ -344,19 +345,24 @@ test("a chapter has no field but its own: `rows` is not accepted (#1419)", () =>
   ).toThrow("AulaChapter: a chapter has no field bogus");
 });
 
-test("two chapters with one id, two videos or series with one id, or one video two times are errors", () => {
-  expect(() =>
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "v",
-      title: say`V`,
-      music: false,
-      chapters: [
-        AulaChapter({ id: "same", heading: say`One`, metaphor: "m", camera: "off", timeline }),
-        AulaChapter({ id: "same", heading: say`Two`, metaphor: "m", camera: "off", timeline }),
-      ],
-    }),
-  ).toThrow('AulaVideo: two chapters have the id "same": "One" and "Two"');
+test("two chapters with one id, two videos or series with one id, or one video two times are errors", async () => {
+  await expect(
+    loadChapters(
+      resolveVideo(
+        AulaVideo({
+          thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+          id: "v",
+          title: say`V`,
+          music: false,
+          chapters: [
+            lazy(AulaChapter({ id: "same", heading: say`One`, metaphor: "m", camera: "off", timeline })),
+            lazy(AulaChapter({ id: "same", heading: say`Two`, metaphor: "m", camera: "off", timeline })),
+          ],
+        }),
+        EN,
+      ),
+    ),
+  ).rejects.toThrow('AulaVideo: two chapters have the id "same": "One" and "Two"');
   expect(() =>
     resolveVideos(AulaSeries({ id: "s", title: "S", videos: [video("same", {}), video("same", {})] }), EN),
   ).toThrow('two parts of the site have the id "same"');
