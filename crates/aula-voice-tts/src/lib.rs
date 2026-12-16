@@ -20,7 +20,7 @@ mod tests;
 mod warp;
 mod weights;
 
-pub use engine::{Encoding, Engine, Error, MAX_FRAMES, MAX_TOKENS, Options, SAMPLE_RATE, Speech};
-pub use warp::{WARP_HOP, WarpError, warp};
+pub use engine::{Encoding, Engine, Error, MAX_TOKENS, Options, Speech};
+pub use warp::warp;
 #[doc(hidden)]
-pub use weights::{STUDENT_CONFIG, synthetic_weight_file, synthetic_weight_file_with};
+pub use weights::synthetic_weight_file;

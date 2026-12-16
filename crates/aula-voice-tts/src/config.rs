@@ -152,7 +152,7 @@ mod tests {
     }
 
     fn message(settings: &Value) -> String {
-        check(settings, 178, 8).unwrap_err().message().to_string()
+        check(settings, 178, 8).unwrap_err().to_string()
     }
 
     #[test]
@@ -234,7 +234,7 @@ mod tests {
             "the model's config.json has no source_phase; the engine has \"seeded\""
         );
         assert_eq!(
-            check(&json::parse(b"[]").unwrap(), 178, 8).unwrap_err().message(),
+            check(&json::parse(b"[]").unwrap(), 178, 8).unwrap_err().to_string(),
             "the model's config.json: student_config is not an object"
         );
     }

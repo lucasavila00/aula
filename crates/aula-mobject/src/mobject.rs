@@ -876,19 +876,6 @@ impl Mob {
         })
     }
 
-    /// The given parts of the fill of the family (Manim `set_fill(color, opacity)` with
-    /// either left out).
-    pub fn set_fill_parts(&self, color: Option<Color>, opacity: Option<f64>) -> Mob {
-        self.each_style(|s| {
-            if let Some(c) = color {
-                s.fill = c;
-            }
-            if let Some(o) = opacity {
-                s.fill_opacity = o;
-            }
-        })
-    }
-
     /// The given parts of the stroke of the family (Manim `set_stroke(color, width,
     /// opacity)` with any left out).
     pub fn set_stroke_parts(
@@ -1105,13 +1092,6 @@ impl Mob {
         self.clone()
     }
 
-    /// Adds a per-frame updater without running it now (Manim CE's `add_updater`
-    /// default, `call_updater=False`).
-    pub fn push_updater(&self, f: impl Fn(&Mob, f64) + 'static) -> Mob {
-        self.node_mut().updaters.push(Hook::new(None, Rc::new(f), Clock::Move));
-        self.clone()
-    }
-
     /// Adds a per-frame updater with `key`, which [`Mob::remove_updater`] removes, on `clock`;
     /// with `call_now`, runs it once now with dt 0.
     pub fn add_keyed_updater(
@@ -1136,11 +1116,6 @@ impl Mob {
         self.clone()
     }
 
-    /// Removes every updater of the family (Manim `clear_updaters`).
-    pub fn clear_updaters(&self) -> Mob {
-        self.clear_updaters_of(true)
-    }
-
     /// Removes the updaters of the family, or of the node only (Manim's `recursive`).
     pub fn clear_updaters_of(&self, recursive: bool) -> Mob {
         let members = if recursive { self.family() } else { vec![self.clone()] };
@@ -1150,14 +1125,8 @@ impl Mob {
         self.clone()
     }
 
-    /// Runs the updaters of the node, then of its children (Manim `update(dt)`); a
-    /// suspended node skips itself and its children.
-    pub fn update(&self, dt: f64) {
-        self.update_of(dt, true);
-    }
-
-    /// [`Mob::update`]; without `recursive`, the node's own updaters only (Manim's
-    /// `update(dt, recursive)`).
+    /// Runs the updaters of the node, then, with `recursive`, of its children (Manim
+    /// `update(dt, recursive)`); a suspended node skips itself and its children.
     pub fn update_of(&self, dt: f64, recursive: bool) {
         self.update_clock(dt, recursive, None);
     }
@@ -1317,13 +1286,6 @@ impl Mob {
         self.shift(v)
     }
 
-    /// Moves so that the critical point in `edge` lands on `point` (Manim
-    /// `move_to(point, aligned_edge=edge)`).
-    pub fn move_to_aligned(&self, point: P, edge: P) -> Mob {
-        let here = self.critical(edge);
-        self.shift(point.sub(here))
-    }
-
     /// Stretches to the bounding box of `other` and moves onto it (Manim
     /// `replace(other, stretch=True)`).
     pub fn replace_stretched(&self, other: &Mob) -> Mob {
@@ -1460,10 +1422,10 @@ mod tests {
         r.add_updater(|m, dt| {
             m.shift([dt, 0.0]);
         });
-        r.update(0.5);
+        r.update_of(0.5, true);
         assert!((r.x() - 0.5).abs() < 1e-9);
         r.suspend_updating();
-        r.update(0.5);
+        r.update_of(0.5, true);
         assert!((r.x() - 0.5).abs() < 1e-9);
         assert_eq!(r.copy().node().updaters.len(), 0);
     }
@@ -1487,96 +1449,5 @@ mod tests {
         let l = crate::shapes::line([0.0, 0.0], [1.0, 0.0])
             .put_start_and_end_on([1.0, 1.0], [1.0, 3.0]);
         assert!((l.end()[1] - 3.0).abs() < 1e-9 && (l.end()[0] - 1.0).abs() < 1e-9);
-    }
-}
-
-/// Manim's grid size of `arrange_in_grid` for `n` members: a missing count fits all the
-/// members, and with neither the grid is about square (`cols` first). An error when the
-/// grid has fewer cells than members or a count is 0.
-pub fn grid_size(
-    n: usize,
-    rows: Option<usize>,
-    cols: Option<usize>,
-) -> Result<(usize, usize), String> {
-    if rows == Some(0) || cols == Some(0) {
-        return Err("rows and cols must be at least 1".into());
-    }
-    let cols = match (rows, cols) {
-        (None, None) => Some((n as f64).sqrt().ceil().max(1.0) as usize),
-        _ => cols,
-    };
-    let (rows, cols) = match (rows, cols) {
-        (Some(r), Some(c)) => (r, c),
-        (None, Some(c)) => (n.div_ceil(c).max(1), c),
-        (Some(r), None) => (r, n.div_ceil(r).max(1)),
-        (None, None) => unreachable!("cols is set above"),
-    };
-    if rows * cols < n {
-        return Err(format!(
-            "{rows} rows and {cols} cols have room for {} of the {n} submobjects",
-            rows * cols
-        ));
-    }
-    Ok((rows, cols))
-}
-
-impl Mob {
-    /// Manim's `arrange_in_grid(rows, cols, buff=buff)`: children fill the grid row by
-    /// row; each row is as tall and each column as wide as its biggest member; members
-    /// are centred in their cells and the grid keeps the group's centre.
-    pub fn arrange_in_grid(&self, rows: usize, cols: usize, buff: f64) -> Mob {
-        let children = self.children();
-        let start = self.get_center();
-        let mut heights = vec![0.0f64; rows];
-        let mut widths = vec![0.0f64; cols];
-        for (i, c) in children.iter().enumerate() {
-            let (r, k) = (i / cols, i % cols);
-            if r >= rows {
-                break;
-            }
-            heights[r] = heights[r].max(c.height());
-            widths[k] = widths[k].max(c.width());
-        }
-        let mut y = 0.0;
-        for (i, c) in children.iter().enumerate() {
-            let (r, k) = (i / cols, i % cols);
-            if r >= rows {
-                break;
-            }
-            if k == 0 && r > 0 {
-                y -= heights[r - 1] / 2.0 + buff + heights[r] / 2.0;
-            }
-            let x: f64 = widths[..k].iter().map(|w| w + buff).sum::<f64>() + widths[k] / 2.0;
-            c.move_to([x, y]);
-        }
-        self.move_to(start)
-    }
-}
-
-#[cfg(test)]
-mod grid_tests {
-    use super::*;
-    use crate::shapes::rectangle;
-
-    #[test]
-    fn grid_rows_and_columns() {
-        let g = Mob::group((0..6).map(|_| rectangle(1.0, 0.5)));
-        g.arrange_in_grid(2, 3, 0.25);
-        assert!((g.width() - 3.5).abs() < 1e-9);
-        assert!((g.height() - 1.25).abs() < 1e-9);
-        assert_eq!(g.get_center(), [0.0, 0.0]);
-        // Row by row: child 1 is right of child 0, child 3 below child 0.
-        assert!((g.child(1).x() - g.child(0).x() - 1.25).abs() < 1e-9);
-        assert!((g.child(0).y() - g.child(3).y() - 0.75).abs() < 1e-9);
-    }
-
-    #[test]
-    fn grid_sizes_as_manim() {
-        assert_eq!(grid_size(6, None, None), Ok((2, 3)));
-        assert_eq!(grid_size(10, None, None), Ok((3, 4)));
-        assert_eq!(grid_size(6, Some(3), None), Ok((3, 2)));
-        assert_eq!(grid_size(5, None, Some(2)), Ok((3, 2)));
-        assert!(grid_size(7, Some(2), Some(3)).is_err());
-        assert!(grid_size(3, Some(0), None).is_err());
     }
 }

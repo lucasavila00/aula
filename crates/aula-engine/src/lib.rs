@@ -722,14 +722,6 @@ impl Guest for Component {
             equal_lengths,
         )))
     }
-    fn dashed_line(s: (f64, f64), e: (f64, f64), n: u32) -> Result<mobject::Handle, Diagnostic> {
-        let l = "DashedLine";
-        Ok(mobject::wrap(aula_mobject::shapes::dashed_line(
-            pt(l, "start", s)?,
-            pt(l, "end", e)?,
-            n as usize,
-        )))
-    }
     fn arrow(
         s: (f64, f64),
         e: (f64, f64),
@@ -751,16 +743,6 @@ impl Guest for Component {
         Ok(mobject::wrap(aula_mobject::shapes::double_arrow(
             pt(l, "start", s)?,
             pt(l, "end", e)?,
-            mobject::arrow_options(l, o)?,
-        )))
-    }
-    fn vector(
-        d: (f64, f64),
-        o: bindings::exports::aula::engine::engine::ArrowOptions,
-    ) -> Result<mobject::Handle, Diagnostic> {
-        let l = "Vector";
-        Ok(mobject::wrap(aula_mobject::shapes::vector(
-            pt(l, "direction", d)?,
             mobject::arrow_options(l, o)?,
         )))
     }

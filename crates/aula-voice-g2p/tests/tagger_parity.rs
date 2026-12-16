@@ -17,7 +17,7 @@ fn tags_match_spacy() {
             .iter()
             .map(|(text, norm, ws, _)| TagInput { text, norm, whitespace: *ws })
             .collect();
-        let mut scratch = TaggerScratch::with_tokens(inputs.len().max(1));
+        let mut scratch = TaggerScratch::with_limits(1, inputs.len().max(1));
         let tags = tagger.tag(&inputs, &mut scratch);
         docs += 1;
         tokens += rows.len();

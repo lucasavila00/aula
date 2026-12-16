@@ -526,7 +526,7 @@ mod tests {
         let png = big.into_png().expect("encodes");
         let raster = Player::load(moving(&png, "image/png", (80, 40), 2.0)).expect("loads");
         let plans = |p: &Player| {
-            let scene = aula_scene::SceneView::new(p.sampler_bytes()).unwrap();
+            let scene = p.scene();
             [1.0, 1.5, 2.25].map(|s| aula_texture::plan(&scene, s))
         };
         assert_eq!(plans(&svg), plans(&raster));
@@ -536,10 +536,10 @@ mod tests {
     #[test]
     fn a_picture_that_needs_more_than_the_side_limit_gets_the_limit() {
         let player = Player::load(moving(LOGO, "image/svg+xml", (80, 40), 120.0)).expect("loads");
-        let scene = aula_scene::SceneView::new(player.sampler_bytes()).unwrap();
+        let scene = player.scene();
         let plan = aula_texture::plan(&scene, 1.0)[0].expect("shows");
         assert_eq!((plan.width, plan.height), (8192, 4800));
-        assert!(plan.over() && plan.needed[0] > 9599.0, "{plan:?}");
+        assert!(plan.needed[0] > 9599.0, "{plan:?}");
     }
 
     /// The mean difference of a channel between two frames of RGBA pixels.

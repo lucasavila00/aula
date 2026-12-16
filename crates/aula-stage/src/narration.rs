@@ -59,11 +59,6 @@ pub struct Narration {
 }
 
 impl Narration {
-    /// The length of the audio in seconds.
-    pub fn seconds(&self) -> f64 {
-        self.clock().seconds(self.end_frame)
-    }
-
     /// The clock of the narration and of its picture.
     pub fn clock(&self) -> crate::clock::Clock {
         crate::clock::Clock { rate: self.sample_rate, fps: crate::chapter::FPS }

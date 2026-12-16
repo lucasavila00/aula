@@ -209,19 +209,19 @@ fn a_model_with_other_settings_does_not_load() {
     let other = STUDENT_CONFIG.replace("\"harmonic_limit\": 0.1042", "\"harmonic_limit\": 0.2083");
     let error = Engine::new(&synthetic_weight_file_with(&other, |_, _| {})).err().unwrap();
     assert_eq!(
-        error.message(),
+        error.to_string(),
         "the model's config.json has harmonic_limit 0.2083; the engine has 0.1042"
     );
     let missing = STUDENT_CONFIG.replace("\"source_aperiodic\": true, ", "");
     let error = Engine::new(&synthetic_weight_file_with(&missing, |_, _| {})).err().unwrap();
     assert_eq!(
-        error.message(),
+        error.to_string(),
         "the model's config.json has no source_aperiodic; the engine has true"
     );
     let new = STUDENT_CONFIG.replace("\"voiced_vowels\"", "\"new_setting\": 1, \"voiced_vowels\"");
     let error = Engine::new(&synthetic_weight_file_with(&new, |_, _| {})).err().unwrap();
     assert_eq!(
-        error.message(),
+        error.to_string(),
         "the model's config.json has new_setting 1, a setting that the engine does not know"
     );
 }

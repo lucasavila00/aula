@@ -34,7 +34,7 @@ fn tags_and_phonemes_on_large_word_list() {
     let mut espeak = PanicEspeak;
     let words = gold_words(3000);
     assert_eq!(words.len(), 3000);
-    let mut scratch = TaggerScratch::with_tokens(8);
+    let mut scratch = TaggerScratch::with_limits(1, 8);
 
     let mut tag_hash: u64 = 0;
     let mut phone_hash: u64 = 0;

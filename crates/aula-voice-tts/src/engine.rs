@@ -7,8 +7,8 @@
 //! Two builds:
 //!
 //! - the default (`optimized`) does the inverse DFT of the inverse STFT with an FFT;
-//! - the `parity` feature does it as the ONNX graph does: a matrix product. Its audio is the bytes
-//!   of ONNX Runtime Web (packages/tts-tests/scripts/compare.ts checks it).
+//! - the parity build ([`Engine::set_parity`]) does it as the ONNX graph does: a matrix product.
+//!   Its audio is the bytes of ONNX Runtime Web (packages/tts-tests/scripts/compare.ts checks it).
 //!
 //! Both give the same durations; the audio of the two builds is within 1e-5 of the peak (SNR above
 //! 100 dB) on the random weights of the tests.
@@ -32,11 +32,6 @@ pub struct Error {
 impl Error {
     pub(crate) fn new(message: impl Into<String>) -> Error {
         Error { message: message.into() }
-    }
-
-    /// The message.
-    pub fn message(&self) -> &str {
-        &self.message
     }
 }
 
@@ -110,7 +105,7 @@ impl Engine {
         // The duration path is sized for the longest token list. The matrix product is sized
         // for the longest frame list, because attention scores have one column per frame.
         scratch.prepare(MAX_TOKENS, MAX_FRAMES);
-        Ok(Engine { model: Model::new(weights, cfg!(feature = "parity")), scratch })
+        Ok(Engine { model: Model::new(weights), scratch })
     }
 
     /// Samples a frame: 300.
@@ -118,29 +113,13 @@ impl Engine {
         HOP
     }
 
-    /// The token ids are below this.
-    pub fn vocab(&self) -> usize {
-        self.model.vocab
-    }
-
-    /// The voices are below this.
-    pub fn voices(&self) -> usize {
-        self.model.voices
-    }
-
     /// The bytes that the engine holds: the weights and the work space.
     pub fn memory_bytes(&self) -> usize {
         self.model.weight_bytes() + self.scratch.bytes()
     }
 
-    /// Whether the engine does the inverse DFT as a matrix product, as ONNX Runtime does
-    /// (the `parity` feature), or with an FFT (the default).
-    pub fn parity(&self) -> bool {
-        self.model.parity()
-    }
-
-    /// Chooses the inverse DFT (see [`Engine::parity`]). For tests: the default comes
-    /// from the `parity` feature.
+    /// Chooses the inverse DFT: a matrix product, as ONNX Runtime does (`true`), or an FFT
+    /// (`false`, the default). For tests.
     #[doc(hidden)]
     pub fn set_parity(&mut self, parity: bool) {
         self.model.set_parity(parity);

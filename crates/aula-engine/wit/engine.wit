@@ -496,10 +496,8 @@ interface engine {
   line: func(start: point, end: point, buff: f64, path-arc: f64) -> result<mobject, diagnostic>;
   cubic-bezier: func(start: point, handle1: point, handle2: point, end: point) -> result<mobject, diagnostic>;
   dashed: func(m: borrow<mobject>, num-dashes: u32, dashed-ratio: f64, dash-offset: f64, equal-lengths: bool) -> result<mobject, diagnostic>;
-  dashed-line: func(start: point, end: point, num-dashes: u32) -> result<mobject, diagnostic>;
   arrow: func(start: point, end: point, options: arrow-options) -> result<mobject, diagnostic>;
   double-arrow: func(start: point, end: point, options: arrow-options) -> result<mobject, diagnostic>;
-  vector: func(direction: point, options: arrow-options) -> result<mobject, diagnostic>;
   background-rectangle: func(m: borrow<mobject>, color: color, fill-opacity: f64, buff: f64) -> result<mobject, diagnostic>;
   surrounding-rectangle: func(m: borrow<mobject>, color: color, buff: f64) -> result<mobject, diagnostic>;
   /// The format of `decimal-number` (Manim `DecimalNumber`'s keyword arguments).
@@ -1095,8 +1093,6 @@ interface tts {
     load: static func(weights: list<u8>) -> result<tts-model, diagnostic>;
     /// Samples per frame.
     hop: func() -> u32;
-    /// True when the calls follow ONNX Runtime's order of operations (the parity build).
-    parity: func() -> bool;
     /// The parity tests switch between the two builds.
     set-parity: func(parity: bool);
     /// Bytes of the weights and the work space.

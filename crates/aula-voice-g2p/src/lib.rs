@@ -125,10 +125,4 @@ impl G2p {
     pub fn token_count(&self, text: &str) -> Result<usize, Error> {
         self.inner.token_count(text)
     }
-
-    /// The words of `text` that the dictionaries cannot read, in the order of the text: each
-    /// text that `phonemize` gives to `espeak`.
-    pub fn unknown_words(&self, text: &str, espeak: &mut dyn Espeak) -> Result<Vec<String>, Error> {
-        Ok(self.phonemize_with_unknowns(text, espeak)?.1)
-    }
 }
