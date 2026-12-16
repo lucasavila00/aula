@@ -42,10 +42,11 @@ import {
   isError,
   wrongArgument,
   diagnosticsOf,
+  type TokenBatch,
   videoTimeline as timedVideo,
 } from "aula-engine";
 import { bedName, loadMusicBed, pickBed, seriesChecks, MUSIC_MIX } from "aula-music";
-import { type NarratedChapter, type TokenBatch, wav, projectNarrator } from "aula-voice";
+import { type NarratedChapter, wav, projectNarrator } from "aula-voice";
 import {
   checkTimed,
   clock,
@@ -719,7 +720,8 @@ export async function tokens(
     const parsed = Parsers.TokensLine.safeParse(JSON.parse(line));
     if (!parsed.success) throw wrongArgument(`stdin line ${String(number)}: expected {"id"?: string, "text": string}`);
     const { id, text } = parsed.data;
-    capabilities.log.out(JSON.stringify({ ...(id == null ? {} : { id }), batches: await tokensOf(text) }));
+    const batches = (await tokensOf(text)).map(({ phonemes, ids }) => ({ phonemes, ids: [...ids] }));
+    capabilities.log.out(JSON.stringify({ ...(id == null ? {} : { id }), batches }));
   }
   return true;
 }

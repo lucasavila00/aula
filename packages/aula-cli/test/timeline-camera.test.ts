@@ -2,33 +2,28 @@
 // `--json`: the text review checks the camera against the metaphor (REVIEW.md 3.7).
 import { fileURLToPath } from "node:url";
 
-import { initG2p, loadEngine } from "aula-engine";
+import { loadEngine } from "aula-engine";
 import { Capabilities } from "@beff/diy";
-import { predictAulaVoice, speakAulaVoice, speechNarrator, oneNarrator } from "aula-voice";
+import { oneNarrator } from "aula-voice";
 import { beforeAll, expect, test } from "vitest";
 
 import type { ClockCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
-import { collectingLog, fakeParts, testFs } from "./fixtures/capabilities.ts";
+import { collectingLog, fakeNarrator, testFs } from "./fixtures/capabilities.ts";
 import { timeline } from "../src/commands.ts";
 import project from "./fixtures/camera/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-const parts = fakeParts(1);
-const fakeNarrator = speechNarrator(
-  (words, text) => speakAulaVoice(parts, words, text),
-  (runStorage, words, text) => predictAulaVoice(runStorage, parts, words, text),
-);
+const narrator = fakeNarrator(300);
 
 beforeAll(async () => {
   await loadEngine();
-  await initG2p();
 });
 
-/** The capabilities of the CLI with the narrator of the real G2P and the fake model. */
+/** The capabilities of the CLI with the fake narrator. */
 function capabilities(
   out: string[],
 ): Capabilities<ClockCapability | FsCapability | LogCapability | NarratorCapability> {
@@ -40,7 +35,7 @@ function capabilities(
       speak: () => Promise.reject(new Error("timeline does not speak")),
       time: () => Promise.reject(new Error("timeline does not time the sound")),
       tryTime: () => Promise.reject(new Error("timeline does not time the sound")),
-      predict: (runStorage, words, text) => fakeNarrator.predict(runStorage, words, text),
+      predict: (words, text) => narrator.predict(words, text),
     }),
   });
 }

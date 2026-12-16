@@ -1,14 +1,16 @@
-// The phonemes and batches of real text, with misaki (in the engine) and Kokoro v1.0's token
-// table (vocab.ts).
-import { phonemize as engine, words as wordsOf } from "aula-engine";
+// The phonemes and batches of real text, with misaki and Kokoro v1.0's token table (in the
+// engine): the tokens of `aula tokens`, which the narrator reads.
+import { phonemize as engine } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { splitPhonemes, timesOfWords, tokenize, MAX_PHONEME_LENGTH } from "../src/tokens.ts";
 import { textTokens } from "../src/node.ts";
-import { britishPhonemizer } from "../src/phonemize.ts";
-import { KOKORO_VOCAB } from "../src/vocab.ts";
 
-const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()), {});
+/** The token batches of `text` in English. */
+const tokens = textTokens({}, "en");
+
+/** The phonemes of `text` that the narrator reads: those of the token table. */
+const phonemize = async (text: string): Promise<string> =>
+  (await tokens(text)).map((batch) => batch.phonemes).join(" ");
 
 test("British English phonemes keep the punctuation and the stress marks", async () => {
   expect(await phonemize("A bank lends the deposits of savers to borrowers, plus interest.")).toMatchInlineSnapshot(
@@ -39,9 +41,8 @@ test("a number is read whole, with its currency after it", async () => {
 
 test("long text splits into balanced batches at sentences", async () => {
   const sentence = "The bank keeps a small part of its deposits as reserves, and it lends the rest.";
-  const phonemes = await phonemize(Array.from({ length: 8 }, () => sentence).join(" "));
-  expect(splitPhonemes(phonemes, MAX_PHONEME_LENGTH).map((batch) => [batch.length, batch.slice(-3)]))
-    .toMatchInlineSnapshot(`
+  const batches = await tokens(Array.from({ length: 8 }, () => sentence).join(" "));
+  expect(batches.map(({ phonemes }) => [phonemes.length, phonemes.slice(-3)])).toMatchInlineSnapshot(`
     [
       [
         339,
@@ -55,55 +56,9 @@ test("long text splits into balanced batches at sentences", async () => {
   `);
 });
 
-test("phonemes outside the vocabulary are dropped before the model call", () => {
-  expect(
-    tokenize(
-      new Map([
-        ["a", 1],
-        ["b", 2],
-      ]),
-      "a?b",
-    ),
-  ).toMatchInlineSnapshot(`
-    {
-      "ids": [
-        1,
-        2,
-      ],
-      "known": [
-        "a",
-        "b",
-      ],
-    }
-  `);
-});
-
-test("each word gets the time of its own sounds, also where the reading depends on the next word", async () => {
-  // In context misaki reads "the" before a vowel as "ði", and alone as "ðə".
-  const text = "From the text, the engine draws the frame.";
-  const phonemes = await phonemize(text);
-  expect(phonemes).toMatchInlineSnapshot(`"fɹˌɒm ðə tˈɛkst, ði ˈɛnʤɪn dɹˈɔːz ðə fɹˈAm."`);
-  // One phoneme every 0.1 seconds: a word's time gives the phonemes that it covers.
-  const timings = Array.from(phonemes).map((phoneme, i) => ({ phoneme, start: i / 10, end: (i + 1) / 10 }));
-  const words = await timesOfWords(phonemize, wordsOf(text), timings);
-  expect(words.map((word) => `${word.text} ${phonemes.slice(Math.round(word.start * 10), Math.round(word.end * 10))}`))
-    .toMatchInlineSnapshot(`
-      [
-        "From fɹˌɒm",
-        "the ðə",
-        "text, tˈɛkst",
-        "the ði",
-        "engine ɛnʤɪn",
-        "draws dɹˈɔːz",
-        "the ðə",
-        "frame. fɹˈAm",
-      ]
-    `);
-});
-
 // aula's pronunciation lexicon (crates/aula-engine/src/lexicon.rs, issues #438 and #460). The CLI and the
-// browser's narrator worker both use `britishPhonemizer` over this same engine, so these
-// readings are the readings of both.
+// browser's narrator worker both read with this same engine, so these readings are the readings
+// of both.
 const LEXICON: Record<string, string> = {
   rustc: "ɹˈʌst sˈiː",
   kHz: "kˈɪlQhəːts",
@@ -128,8 +83,6 @@ test("each word of the lexicon gives its phonemes, and each phoneme is in Kokoro
     // The engine's own output: no phoneme is dropped by the token table.
     expect({ word, phonemes: engine(word, {}) }).toEqual({ word, phonemes: expected });
     expect({ word, phonemes: await phonemize(word) }).toEqual({ word, phonemes: expected });
-    const missing = Array.from(expected.replaceAll(" ", "")).filter((phoneme) => !KOKORO_VOCAB.has(phoneme));
-    expect({ word, missing }).toEqual({ word, missing: [] });
   }
 });
 
@@ -186,33 +139,6 @@ test("a word of the lexicon is read once in context: marks, a possessive, a new 
   `);
 });
 
-test("a word of the lexicon keeps its place in the word timings", async () => {
-  const text = "Run rustc on the ONNX file, then open package.json at 24 kHz.";
-  const phonemes = await phonemize(text);
-  expect(phonemes).toMatchInlineSnapshot(
-    `"ɹˈʌn ɹˈʌst sˈiː ˌɒn ði ˈɒnɪks fˈIl, ðˈɛn ˈQpᵊn pˈakɪʤ dˈɒt ʤˈAsᵊn at twˈɛnti fˈɔː kˈɪlQhəːts."`,
-  );
-  const timings = Array.from(phonemes).map((phoneme, i) => ({ phoneme, start: i / 10, end: (i + 1) / 10 }));
-  const words = await timesOfWords(phonemize, wordsOf(text), timings);
-  expect(words.map((word) => `${word.text} ${phonemes.slice(Math.round(word.start * 10), Math.round(word.end * 10))}`))
-    .toMatchInlineSnapshot(`
-      [
-        "Run ɹˈʌn",
-        "rustc ɹˈʌst sˈiː",
-        "on ɒn",
-        "the ði",
-        "ONNX ɒnɪks",
-        "file, fˈIl",
-        "then ðˈɛn",
-        "open Qpᵊn",
-        "package.json pˈakɪʤ dˈɒt ʤˈAsᵊn",
-        "at at",
-        "24 twˈɛnti fˈɔː",
-        "kHz. kˈɪlQhəːts",
-      ]
-    `);
-});
-
 // The rules of the lexicon (issue #460): symbols, units after a number, maths, times and dates.
 test("symbols, units, maths, times and dates are said as words", async () => {
   const cases = [
@@ -251,42 +177,6 @@ test("symbols, units, maths, times and dates are said as words", async () => {
       "∑": "sˈʌm",
     }
   `);
-});
-
-test("a unit after a number keeps its place in the word timings", async () => {
-  const text = "It waits 50 ms, then 2 s.";
-  const phonemes = await phonemize(text);
-  const timings = Array.from(phonemes).map((phoneme, i) => ({ phoneme, start: i / 10, end: (i + 1) / 10 }));
-  const words = await timesOfWords(phonemize, wordsOf(text), timings);
-  expect(words.map((word) => `${word.text} ${phonemes.slice(Math.round(word.start * 10), Math.round(word.end * 10))}`))
-    .toMatchInlineSnapshot(`
-    [
-      "It ɪt",
-      "waits wˈAts",
-      "50 fˈɪfti",
-      "ms, mˈɪlɪsˌɛkᵊndz",
-      "then ðˈɛn",
-      "2 tˈuː s",
-      "s. ɛkᵊndz",
-    ]
-  `);
-});
-
-test("the phonemizer cache returns the same string for the same text", async () => {
-  const first = await phonemize("A bank lends deposits.");
-  const second = await phonemize("A bank lends deposits.");
-  expect(second).toBe(first);
-  expect(second).toBe(await phonemize("A bank lends deposits."));
-});
-
-test("two lexicons keep separate cache entries for the same text", async () => {
-  const vocab = new Set(KOKORO_VOCAB.keys());
-  const plain = britishPhonemizer(vocab, {});
-  const withLexicon = britishPhonemizer(vocab, { aula: { phonemes: { aula: "ˈWlə" } } });
-  const text = "I like aula.";
-  expect(await withLexicon(text)).not.toBe(await plain(text));
-  expect(await withLexicon(text)).toBe(await withLexicon(text));
-  expect(await plain(text)).toBe(await plain(text));
 });
 
 test("the tokens of a text with the video lexicon are the reading of the narrator (aula tokens --video <id>)", async () => {

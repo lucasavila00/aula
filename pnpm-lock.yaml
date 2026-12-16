@@ -311,10 +311,6 @@ importers:
       aula-voice:
         specifier: workspace:*
         version: link:../aula-voice
-    devDependencies:
-      yaml:
-        specifier: 2.9.1
-        version: 2.9.1
 
   packages/aula-storybook:
     dependencies:
@@ -358,9 +354,6 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
-      '@beff/diy':
-        specifier: ^0.0.36
-        version: 0.0.36
       '@jridgewell/trace-mapping':
         specifier: ^0.3.31
         version: 0.3.31

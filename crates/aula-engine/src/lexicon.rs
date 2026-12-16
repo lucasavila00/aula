@@ -624,7 +624,7 @@ fn aula_reading(phonemes: Option<String>, say: Option<&str>) -> Option<Pronuncia
 }
 
 /// The front end of a narration language: the G2P that reads its words. The language set now
-/// (`text::front_end`) gives it for the project rules; each `phonemize-*` entry gives its own.
+/// (`text::front_end`) gives it for the project rules and for the speech of aula-voice.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum FrontEnd {
     British,
@@ -643,7 +643,7 @@ fn reading_phonemes(reading: Pronunciation, front_end: FrontEnd) -> Result<Strin
         Pronunciation::Words(words) => {
             let said = front_end.phonemize_words(&words)?;
             said.chars()
-                .filter(|c| aula_stage::PHONEMES.contains(*c))
+                .filter(|&c| aula_voice_tts::tokens::is_phoneme(c))
                 .collect::<String>()
                 .trim()
                 .to_string()
@@ -688,18 +688,6 @@ pub(crate) fn say_parts(
 /// a hint. A reading with a problem is left out of the lexicon.
 pub(crate) fn project(entries: Vec<LexiconEntry>) -> (Project, Vec<(String, String, String)>) {
     project_language(entries, crate::text::front_end())
-}
-
-/// [`project`] with its `say` readings phonemized with the Portuguese front end: the
-/// `phonemize-pt-br` entry, whose language is its own and does not read the language set now.
-pub(crate) fn project_pt(entries: Vec<LexiconEntry>) -> (Project, Vec<(String, String, String)>) {
-    project_language(entries, FrontEnd::Portuguese)
-}
-
-/// [`project`] with its `say` readings phonemized with the Spanish front end: the
-/// `phonemize-es` entry, whose language is its own and does not read the language set now.
-pub(crate) fn project_es(entries: Vec<LexiconEntry>) -> (Project, Vec<(String, String, String)>) {
-    project_language(entries, FrontEnd::Spanish)
 }
 
 fn project_language(
@@ -753,7 +741,8 @@ fn aula_phonemes(
     front_end: FrontEnd,
 ) -> Result<String, (String, String, String)> {
     if let Pronunciation::Phonemes(p) = &reading {
-        let unknown: String = p.chars().filter(|c| !aula_stage::PHONEMES.contains(*c)).collect();
+        let unknown: String =
+            p.chars().filter(|&c| !aula_voice_tts::tokens::is_phoneme(c)).collect();
         if !unknown.is_empty() {
             return Err((
                 "lexicon-symbols".into(),
@@ -1102,7 +1091,7 @@ mod tests {
                 assert_eq!(apply(&upper), format!("[{upper}](/{p}/)"), "{upper}");
             }
             let missing: Vec<char> =
-                p.chars().filter(|c| *c != ' ' && !aula_stage::PHONEMES.contains(*c)).collect();
+                p.chars().filter(|&c| c != ' ' && !aula_voice_tts::tokens::is_phoneme(c)).collect();
             assert!(missing.is_empty(), "{w}: {missing:?} is not in the token table");
         }
     }

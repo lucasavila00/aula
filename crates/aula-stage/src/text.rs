@@ -178,7 +178,7 @@ fn pronounce_problems(
     // A word with no reading for `aula` is read as written: it has no phonemes to check.
     let Some(phonemes) = phonemes else { return out };
     let mut unknown = String::new();
-    for c in phonemes.chars().filter(|c| !PHONEMES.contains(*c)) {
+    for c in phonemes.chars().filter(|&c| !aula_voice_tts::tokens::is_phoneme(c)) {
         if !unknown.contains(c) {
             unknown.push(c);
         }
@@ -200,14 +200,6 @@ fn pronounce_problems(
     }
     out
 }
-
-/// The phonemes of Kokoro v1.0's token table (its `tokenizer.json`), without the pad `$`:
-/// the symbols that a reading can use. The file is the keys of `KOKORO_VOCAB` in
-/// `packages/aula-voice/src/vocab.ts` (packages/dev-scripts/test/vocab.test.ts checks that).
-pub const PHONEMES: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../packages/aula-voice/src/kokoro-phonemes.txt"
-));
 
 /// The byte length of misaki's inline form (`[word](/phonemes/)`) at the start of `text`, if
 /// it starts with one. The word has no space and no square bracket; the phonemes have no `/`.
@@ -386,24 +378,6 @@ pub struct ChapterText {
 }
 
 impl ChapterText {
-    /// The chapter's script for people to read: its `##` heading, then each paragraph,
-    /// each after a comment with its `chapter.js` line. No tool parses it.
-    pub fn markdown(&self) -> String {
-        let at = |place: &Option<Place>| match place {
-            Some(p) => format!("<!-- {p} -->\n"),
-            None => String::new(),
-        };
-        let mut parts = vec![format!("{}## {}\n", at(&self.place), self.heading)];
-        for p in &self.paragraphs {
-            let mut part = format!("{}{}\n", at(&p.place), p.text());
-            for e in &p.embeds {
-                part.push_str(&format!("\n> embed: {} ({}, {})\n", e.note, e.path, e.length()));
-            }
-            parts.push(part);
-        }
-        parts.join("\n")
-    }
-
     /// The index of the paragraph that holds chapter line `line`: the last paragraph
     /// that starts at or before it.
     pub fn paragraph_at(&self, line: u32) -> Option<usize> {
@@ -539,29 +513,5 @@ mod tests {
         assert_eq!(p.text(), "A line ends there. It then restarts.");
         assert_eq!(p.first_word(1), 4);
         assert_eq!(p.first_word(2), 7);
-    }
-
-    #[test]
-    fn markdown_has_the_chapter_lines() {
-        let text = ChapterText {
-            place: Some(at()),
-            heading: "A line".into(),
-            heading_spoken: "A line".into(),
-            heading_plain: words("A line").into_iter().map(str::to_string).collect(),
-            heading_readers: Vec::new(),
-            metaphor: String::new(),
-            paragraphs: vec![
-                ParagraphText { says: vec![say("A line ends there.")], ..ParagraphText::default() },
-                ParagraphText {
-                    place: Some(at()),
-                    says: vec![say("So.")],
-                    ..ParagraphText::default()
-                },
-            ],
-        };
-        assert_eq!(
-            text.markdown(),
-            "<!-- chapter.js:3 -->\n## A line\n\nA line ends there.\n\n<!-- chapter.js:3 -->\nSo.\n"
-        );
     }
 }

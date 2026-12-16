@@ -5,6 +5,7 @@ import { type Lexicon, lexiconEntries } from "./lexicon.ts";
 import { type NarrationLanguage } from "./voices.ts";
 import type { ChapterText } from "./generated/interfaces/aula-engine-types.js";
 import type {
+  LlmsSection,
   Narration,
   Pace,
   SayPart,
@@ -19,6 +20,25 @@ import type {
 export function scriptMarkdown(title: string, texts: readonly ChapterText[]): string {
   return engine.scriptMarkdown(title, [...texts]);
 }
+
+/** The text of a video as Markdown (`<video>/index.md`): its notice (null for none) in a YAML
+ * front matter block, its `#` title, then per chapter its numbered `##` heading and the written
+ * words of each paragraph. No pictures, no notes for the author. */
+export function videoMarkdown(title: string, texts: readonly ChapterText[], notice: string | null | undefined): string {
+  return engine.videoMarkdown(title, [...texts], notice == null ? undefined : notice);
+}
+
+/** `llms.txt` of a site with the title `title`: a row per video linking its `index.md`, under the
+ * `##` heading of its section (a series of a library), with the notices marked as notices. */
+export function llmsTxt(title: string, sections: readonly LlmsSection[]): string {
+  return engine.llmsTxt(title, [...sections]);
+}
+
+/** The written words of each paragraph of `text`: the text of its `say` items joined with one
+ * space, with no notes for the author. The Markdown, the article and the slides read it. */
+export const paragraphTexts = (
+  ...args: Parameters<typeof engine.paragraphTexts>
+): ReturnType<typeof engine.paragraphTexts> => engine.paragraphTexts(...args);
 
 /** The narration script, one list of cues for each chapter: the title card (the title), then
  * each chapter (its heading and paragraphs). `project` is the project (`AulaVideo`), or the
@@ -132,33 +152,6 @@ export function phonemize(text: string, lexicon: Lexicon): string {
   return engine.phonemize(text, lexiconEntries(lexicon));
 }
 
-/** The phonemes of Brazilian Portuguese as Kokoro's `pt-br` voice reads it: the video lexicon
- * `lexicon`, aula's Portuguese lexicon rules, then misaki 0.9.4 `EspeakG2P("pt-br")` on eSpeak
- * NG, version left unset. No English tagger. The engine must be loaded (`loadEngine`). */
-export function phonemizePtBr(text: string, lexicon: Lexicon): string {
-  return engine.phonemizePtBr(text, lexiconEntries(lexicon));
-}
-
-/** The phonemes of Spanish as Kokoro's `es-419` voice reads it: the video lexicon `lexicon`,
- * aula's Spanish lexicon rules, then misaki 0.9.4 `EspeakG2P("es-419")` on eSpeak NG, version
- * left unset. No English tagger. The engine must be loaded (`loadEngine`). */
-export function phonemizeEs(text: string, lexicon: Lexicon): string {
-  return engine.phonemizeEs(text, lexiconEntries(lexicon));
-}
-
-/** The phonemes of many independent texts, in input order. Each string equals `phonemize` of
- * that text alone. The tagger batches its matrix products across the documents. */
-export function phonemizeMany(texts: readonly string[], lexicon: Lexicon): string[] {
-  return engine.phonemizeMany([...texts], lexiconEntries(lexicon));
-}
-
-/** One G2P pass of English text: its phonemes and the words that went to eSpeak NG. The caller
- * keeps this value and passes it (no process-wide store). The project lexicon `lexicon` is
- * applied as for `phonemize`. */
-export function phonemizeWithUnknowns(text: string, lexicon: Lexicon): { phonemes: string; unknowns: string[] } {
-  return engine.phonemizeWithUnknowns(text, lexiconEntries(lexicon));
-}
-
 /** The words of one narration text whose reading is not clear, in the order of the text: each
  * use. `given` is the words of a script cue (`ScriptCue.words`), or the `words` of a plain text.
  * A word is `ambiguous` when the context decides its reading and aula's lexicon gives it one
@@ -184,17 +177,6 @@ export function unclearWordsFrom(
 export const renderDiagnostic = (
   ...args: Parameters<typeof engine.renderDiagnostic>
 ): ReturnType<typeof engine.renderDiagnostic> => engine.renderDiagnostic(...args);
-
-/** The predicted clock of a cue from the sound of each of its sentences, with no audio
- * (crates/aula-script/src/pace.rs): the margins and the pauses of the engine. */
-export const paceCue = (...args: Parameters<typeof engine.paceCue>): ReturnType<typeof engine.paceCue> =>
-  engine.paceCue(...args);
-
-/** The speech of a cue from the audio of each sentence as the voice gave it (and the start of each
- * of its words in it): the engine finds the sound, keeps the margins, fades them and puts the
- * pauses. A sentence with no sound throws. */
-export const paceSpeech = (...args: Parameters<typeof engine.paceSpeech>): ReturnType<typeof engine.paceSpeech> =>
-  engine.paceSpeech(...args);
 
 /** The timeline of a video (crates/aula-stage/src/timeline.rs): the start of each chapter on the
  * frame grid, the scene frame of each video frame, and the cues and the clips in video time. */

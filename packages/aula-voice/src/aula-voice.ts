@@ -1,71 +1,14 @@
 // The aula-voice narrator (https://github.com/lucasavila00/aula-voice): Kokoro v1.0's British
 // voice bf_emma, distilled into a small model (about 8.5M parameters, v0.2.13, head convnext-src)
-// that gives a duration for each token. It owns its whole pipeline:
-//
-// 1. misaki's British G2P (in the engine: phonemize.ts) gives the phonemes of the text, and Kokoro's
-//    token table (vocab.ts) gives their ids: the tokens of `aula tokens`, which the model was
-//    trained on.
-// 2. Each sentence of the cue (`SentencePace.sentences`) is phonemized alone and cut into batches of at most
-//    `MAX_TOKENS`, at clauses first (`splitPhonemes`). No training clip is longer than 15 s, so a
-//    batch is about that long.
-// 3. One model call for each batch (aula's engine, aula-voice-tts: `aula-voice-tts.ts`), with the pad
-//    token 0 at both ends, gives its audio and the length of each token in frames of 300 samples.
-//    The calls of a sentence go one after the other, with their pads.
-// 4. The token lengths give each phoneme a start and an end: the frames of its own token. The model
-//    learned durations that put each token on its own sound (aula-voice issue #81). Each given
-//    word, read alone, is aligned to these phonemes (`timesOfWords`), so each word gets a start and
-//    an end. These times are for the captions only.
-// 5. The audio of each sentence goes to the one path of every voice (the engine's `paceSpeech`): it
-//    is cut to its sound (the -40 dBFS level scan) with a fixed margin on each side, and the
-//    sentences go one after the other with the set pause between them. Phonon does the same, so
-//    the pauses are the same for each voice.
-//
-// The narrator takes the words of a cue as the engine splits them (`ScriptCue.words`), joins the
-// words of each sentence with one space, and phonemizes each sentence in context. It gives the
-// time of each given word, in order.
-//
-// The model has no noise input, so every run gives the same audio. The clock of a cue (`time`) is
-// read from its speech, as for each voice (`speechNarrator` of speech-narrator.ts).
-//
-// The predicted clock (`predictAulaVoice`, #1362) is the same pipeline with no sound: the same
-// phonemes, the same calls and the same pacing, but the duration predictor alone gives the frames
-// of the tokens, so the frame transformers and the sound head do not run. `aula check`, `aula
-// timeline` and `aula preview` time the cues with it, whatever the voice of the run (#1384).
-//
-// This module is pure: the caller passes in the model and the phonemizer (node.ts in Node, the
-// narrator worker of the web app in the browser).
+// that gives a duration for each token, with one model for each narration language. The engine
+// speaks a cue in one call (`speakCue` and `timeCue` of `aula-voice-tts.ts`): the G2P of the
+// language, the token batches, the model, the word times from the frames of the tokens, and the
+// pace. This module has the pinned files of each language and the clock of a cue.
 
-import type { Capabilities } from "@beff/diy";
 import { DEFAULT_NARRATION_LANGUAGE, type NarrationLanguage } from "@beff/aula";
-import {
-  type Either,
-  type Lexicon,
-  phonemizeEs,
-  phonemizeMany,
-  phonemizePtBr,
-  paceCue,
-  paceSpeech,
-  phonemizeWithUnknowns,
-} from "aula-engine";
+import type { CuePhonemes } from "aula-engine";
 
-import type { PhonemeTime, WordTime } from "./align.ts";
 import type { AssetFile } from "./assets.ts";
-import { britishPhonemizer, portuguesePhonemizer, spanishPhonemizer } from "./phonemize.ts";
-import { type SentencePace, sentenceRanges } from "./pace.ts";
-import { type CuePhonemes, getOrCompute, type RunStorageCapability } from "./run-storage.ts";
-import {
-  batchesFromPhonemes,
-  isSound,
-  type Phonemize,
-  type Speech,
-  spokenWords,
-  timesOfWords,
-  tokenize,
-} from "./tokens.ts";
-import { KOKORO_VOCAB } from "./vocab.ts";
-
-/** Diy bag for per-run storage. Top-level alias for the diy analyzer. */
-type RunStorageCaps = Capabilities<RunStorageCapability>;
 
 /** The clock of one cue with no audio: the length of its speech, in samples at `sampleRate`,
  * and the sample where each of its words starts, or null for an estimate with no word times. */
@@ -76,7 +19,8 @@ export interface Timing {
   /** The number of words that the narrator speaks (`spokenWords` of the phonemes of the cue):
    * a number is its words. None for an estimate. */
   spoken?: number | null | undefined;
-  /** The G2P of this cue when `tryTime` or `predict` built it: the notes of `aula check` take this value. */
+  /** The G2P of this cue when `predict` timed it (the engine's `cue-phonemes`): the notes of
+   * `aula check` take this value. */
   cue?: CuePhonemes | null | undefined;
   /** The aula-voice clock of the same cue, set when the voice is not aula-voice: word times only,
    * so a Phonon cue brings both its clocks back in one result (#1365). */
@@ -87,7 +31,7 @@ export interface Timing {
   sounds?: number[] | null | undefined;
 }
 
-/** Why `prepare` refused a cue: no phonemes, or phonemes with no sound. */
+/** Why the engine has no speech for a cue: no phonemes, or phonemes with no sound. */
 export type NoSpokenKind = "no-phonemes" | "no-spoken";
 
 /** A file of the pinned model: its name, its size and its SHA-256. */
@@ -112,7 +56,7 @@ export const AULA_VOICE_FILES = {
   },
 } as const satisfies Record<string, ModelFile>;
 
-/** The engine's weight file that is made from the raw model (`studentWeightFile` of avw.ts).
+/** The engine's weight file that is made from the raw model (`tts.weightFile` of the engine).
  * The conversion gives the same bytes on every machine, so its SHA-256 is pinned:
  * tts-tests/test/release.test.ts makes the file from the release's `model.safetensors` and
  * `config.json` and checks it. All its tensors are float32. The CLI and the page download this
@@ -150,7 +94,7 @@ export const AULA_VOICE_FILES_PT = {
   },
 } as const satisfies Record<string, ModelFile>;
 
-/** The engine's weight file of the pt-BR model (`studentWeightFile` of avw.ts), beside
+/** The engine's weight file of the pt-BR model (`tts.weightFile`), beside
  * `AULA_VOICE_WEIGHTS`: tts-tests/test/release.test.ts makes it from the pt-BR raw files and
  * checks it against the release's ONNX export. */
 export const AULA_VOICE_WEIGHTS_PT: ModelFile = {
@@ -182,7 +126,7 @@ export const AULA_VOICE_FILES_ES = {
   },
 } as const satisfies Record<string, ModelFile>;
 
-/** The engine's weight file of the Spanish model (`studentWeightFile` of avw.ts), beside
+/** The engine's weight file of the Spanish model (`tts.weightFile`), beside
  * `AULA_VOICE_WEIGHTS`: tts-tests/test/release.test.ts makes it from the Spanish raw files and
  * checks it against the release's ONNX export. */
 export const AULA_VOICE_WEIGHTS_ES: ModelFile = {
@@ -194,46 +138,20 @@ export const AULA_VOICE_WEIGHTS_ES: ModelFile = {
 /** The host of the Spanish weight file: the asset host (`aula.lucasavila.com`), which holds the file of the release `models-avw-61bb1e4d`. */
 export const AULA_VOICE_HOST_ES = "https://aula.lucasavila.com/aula-voice/models/aula-voice-es-419/";
 
-/** One narration language's pipeline data (#1429, #1418): its aula-voice weight file and host,
- * its phonemizer factory, and its cue G2P for the notes of `aula check` (#1462). Every language
- * has its own aula-voice: a video never speaks with the model of another language. Dispatch on a
- * language is a lookup in `LANGUAGE_PIPES`, never a branch on its tag: a new language is a new
- * row here (and in `NARRATION_LANGUAGES` of `aula-engine`), with no new branch anywhere. */
+/** One narration language's aula-voice: its weight file and host. Every language has its own
+ * aula-voice: a video never speaks with the model of another language. Dispatch on a language is
+ * a lookup in `LANGUAGE_PIPES`, never a branch on its tag: a new language is a new row here (and
+ * in `NARRATION_LANGUAGES` of `aula-engine`). The engine reads the language of a cue
+ * (`setNarrationLanguage`). */
 export interface LanguagePipe {
   aulaVoice: { file: ModelFile; host: string };
-  phonemizer: (vocab: ReadonlySet<string>, lexicon: Lexicon) => Phonemize;
-  /** The cue phonemes of `words` with this language's pipe, beside the `spoken` text. */
-  cue(words: readonly string[]): Omit<CuePhonemes, "spoken">;
 }
 
-/** The pipeline data of each narration language, by tag. */
+/** The aula-voice of each narration language, by tag. */
 export const LANGUAGE_PIPES: Readonly<Record<NarrationLanguage, LanguagePipe>> = {
-  en: {
-    aulaVoice: { file: AULA_VOICE_WEIGHTS, host: AULA_VOICE_HOST },
-    phonemizer: britishPhonemizer,
-    cue: (words) => {
-      const { phonemes, unknowns } = phonemizeWithUnknowns(words.join(" "), {});
-      return { phonemes, unknowns, alonePhonemes: phonemizeMany(words, {}) };
-    },
-  },
-  "pt-BR": {
-    aulaVoice: { file: AULA_VOICE_WEIGHTS_PT, host: AULA_VOICE_HOST_PT },
-    phonemizer: portuguesePhonemizer,
-    cue: (words) => ({
-      phonemes: phonemizePtBr(words.join(" "), {}),
-      unknowns: [],
-      alonePhonemes: words.map((word) => phonemizePtBr(word, {})),
-    }),
-  },
-  es: {
-    aulaVoice: { file: AULA_VOICE_WEIGHTS_ES, host: AULA_VOICE_HOST_ES },
-    phonemizer: spanishPhonemizer,
-    cue: (words) => ({
-      phonemes: phonemizeEs(words.join(" "), {}),
-      unknowns: [],
-      alonePhonemes: words.map((word) => phonemizeEs(word, {})),
-    }),
-  },
+  en: { aulaVoice: { file: AULA_VOICE_WEIGHTS, host: AULA_VOICE_HOST } },
+  "pt-BR": { aulaVoice: { file: AULA_VOICE_WEIGHTS_PT, host: AULA_VOICE_HOST_PT } },
+  es: { aulaVoice: { file: AULA_VOICE_WEIGHTS_ES, host: AULA_VOICE_HOST_ES } },
 };
 
 /** The pipeline data of `language`: its row of `LANGUAGE_PIPES`, or the default language's row
@@ -256,247 +174,3 @@ export const AULA_VOICE_WEIGHT_FILES: readonly ModelFile[] = [
       .map((file) => [file.sha256, file] as const),
   ).values(),
 ];
-
-/** The voice of the narrator in the model's `voice` input: bf_emma, Kokoro's British female
- * voice. */
-const VOICE = 0;
-
-// The language of the narrator's speech is not a constant here (#1429): it is the `language`
-// of the root's `aula.json`, resolved onto the video (`AulaVideo.language` of aula-engine:
-// `"en"`, `"pt-BR"` or `"es"`). `aula export` writes it (mapped to ISO
-// 639-2) on the subtitle track of the MP4, and the narrator of a video speaks with the model
-// and the phonemizer of its language (`AulaVoiceParts.language`).
-
-/** Audio samples per second, and samples per frame of a token length (fixed by the model). */
-const SAMPLE_RATE = 24_000;
-const HOP = 300;
-/** Tokens of one model call: about 15 s of speech, the longest training clip. */
-export const MAX_TOKENS = 250;
-
-/** The model call, for the token ids of one batch (with the pads): its audio and the length of each
- * token in frames. The model always speaks at its normal speed (speed 1, in the
- * engine): another speed adds a vowel at the end of a short cue (issue #527). `durations` is the
- * same call with no audio: the duration predictor alone gives the length of each token (#1362). */
-export interface AulaVoiceModel {
-  speak(ids: readonly number[], voice: number): { audio: Float32Array; durations: ArrayLike<number> };
-  durations(ids: readonly number[], voice: number): ArrayLike<number>;
-}
-
-/** What the pipeline needs: the model and the phonemizer (misaki for English, eSpeak NG pt-br
- * for `"pt-BR"`, eSpeak NG es-419 for `"es"`), of one language. `language` is the language of the speech: the cue phonemes
- * of `aula check` are built with the phonemizer of `language`, for every language (#1462). */
-export interface AulaVoiceParts {
-  model: AulaVoiceModel;
-  phonemize: Phonemize;
-  language: NarrationLanguage;
-}
-
-/** The G2P of `words` in `language`, as one value for the notes of `aula check`: one pass for
- * the cue, one alone pass per word, with that language's own phonemes (#1462). English also
- * gives the words that went to eSpeak NG (`unknowns`); a localized pipe (pt-BR, es) has no
- * dictionary in it — eSpeak NG reads each word by its rules — so it gives no such parts: the
- * notes name that missing data instead of guessing it. The alone phonemes are there for every
- * language, from its own pipe. */
-function cuePhonemesOf(words: readonly string[], language: NarrationLanguage): CuePhonemes {
-  return { spoken: words.join(" "), ...languagePipe(language).cue(words) };
-}
-
-/** Cue G2P for `words` in `language` through diy `runStorage`. Key is the language and the cue
- * spoken text (pure input): the same text reads differently in each language. The clock of the
- * sound (`tryTime` of `narratorOf`) takes it from here too (#1365). */
-export function cuePhonemesFor(
-  capabilities: RunStorageCaps,
-  words: readonly string[],
-  language: NarrationLanguage,
-): CuePhonemes {
-  return getOrCompute(capabilities.runStorage.cuePhonemes, `${language}\0${words.join(" ")}`, () =>
-    cuePhonemesOf(words, language),
-  );
-}
-
-/** The sample of each word of `times` (seconds, on the 1 ms grid of `timesOfWords`). */
-const wordSamples = (times: readonly WordTime[]): Uint32Array =>
-  Uint32Array.from(times, (w) => Math.round(w.start * SAMPLE_RATE));
-
-/** The clock of a cue that the engine paced (`paceSpeech`, `paceCue`), as a voice gives it. */
-function clockOf(
-  clock: ReturnType<typeof paceCue>,
-  spoken: number,
-): { samples: number; words: number[]; sentences: number[]; sounds: number[]; spoken: number } {
-  return {
-    samples: clock.samples,
-    words: [...(clock.words ?? [])],
-    sentences: [...(clock.sentences ?? [])],
-    sounds: [...(clock.sounds ?? [])],
-    spoken,
-  };
-}
-
-/** One sentence of a cue, phonemized: its words, its phonemes, and the token ids of each of its
- * model calls. */
-interface Sentence {
-  own: string[];
-  phonemes: string;
-  batches: { ids: number[]; known: string[] }[];
-}
-
-/** The sentences of `words` at the pace `pace`: each one (`sentenceRanges`) phonemized in its own
- * pass and cut into calls of at most `MAX_TOKENS`. The caller gives the cue phonemes when its
- * clock carries them (only `predictAulaVoice` here; the sound clock's are added by `narratorOf`,
- * #1365), already built through its diy `runStorage`. A cue with no phonemes or no spoken sound
- * is a `Left`; a batch whose phonemes are not in the token table still throws. */
-async function prepare(
-  parts: AulaVoiceParts,
-  words: readonly string[],
-  pace: SentencePace,
-  cue?: CuePhonemes | null | undefined,
-): Promise<Either<NoSpokenKind, { cue?: CuePhonemes | null | undefined; sentences: Sentence[] }>> {
-  const text = words.join(" ");
-  const ranges = words.length ? sentenceRanges(pace.sentences, words.length) : [];
-  const sentences = await Promise.all(
-    ranges.map(async ([first, end]) => {
-      const own = words.slice(first, end);
-      const phonemes = await parts.phonemize(own.join(" "));
-      const batches = batchesFromPhonemes(phonemes, MAX_TOKENS).map((batch) => {
-        const { ids, known } = tokenize(KOKORO_VOCAB, batch);
-        if (!ids.length) {
-          throw new Error(
-            `No phonemes of ${JSON.stringify(text)} (${JSON.stringify(batch)}) are in the model's token table`,
-          );
-        }
-        return { ids, known };
-      });
-      return { own, phonemes, batches };
-    }),
-  );
-  if (!sentences.some(({ batches }) => batches.length)) return { _tag: "Left", left: "no-phonemes" };
-  if (!sentences.some(({ batches }) => batches.some(({ known }) => known.some(isSound)))) {
-    return { _tag: "Left", left: "no-spoken" };
-  }
-  return { _tag: "Right", right: { sentences, ...(cue == null ? {} : { cue }) } };
-}
-
-/** One phoneme of a call, with the samples of the start and of the end of its token, from the
- * start of its sentence. */
-interface PhonemeEdge {
-  phoneme: string;
-  start: number;
-  end: number;
-}
-
-/** The samples of every token of one call, from the start of its sentence (`offset` samples of the
- * calls before it): phoneme i is token i + 1 of the call (after the first pad), and it has the
- * frames of its own token. */
-function phonemeEdges(known: readonly string[], durations: ArrayLike<number>, offset: number): PhonemeEdge[] {
-  let edge = (durations[0] ?? 0) * HOP;
-  return known.map((phoneme, i) => {
-    const next = edge + (durations[i + 1] ?? 0) * HOP;
-    const at = { phoneme, start: offset + edge, end: offset + next };
-    edge = next;
-    return at;
-  });
-}
-
-/** The samples of every token of one call: the sum of its frames. */
-function samplesOf(durations: ArrayLike<number>): number {
-  let frames = 0;
-  for (let i = 0; i < durations.length; i++) frames += Number(durations[i]);
-  return frames * HOP;
-}
-
-/** The time of each phoneme of one call, in seconds from the start of its sentence. */
-function phonemeTimes(edges: readonly PhonemeEdge[]): PhonemeTime[] {
-  return edges.map(({ phoneme, start, end }) => ({ phoneme, start: start / SAMPLE_RATE, end: end / SAMPLE_RATE }));
-}
-
-/** The speech of `words` (the words of a cue) at the pace `pace`: each sentence is phonemized in
- * its own pass and spoken in its own calls (batches of at most `MAX_TOKENS`, whole, one after the
- * other), its words are timed from its token lengths, and the engine's `paceSpeech` joins the
- * sentences. A cue with no phonemes or no spoken sound is a `Left`. This is the `make` of
- * `narratorOf`: its `speak` / `time` throw the `Left`, its `tryTime` returns it. */
-export async function speakAulaVoice(
-  parts: AulaVoiceParts,
-  words: readonly string[],
-  pace: SentencePace,
-): Promise<Either<NoSpokenKind, Speech>> {
-  const prepared = await prepare(parts, words, pace);
-  if (prepared._tag === "Left") return prepared;
-  const { sentences } = prepared.right;
-  const sounds: Float32Array[] = [];
-  const times: Uint32Array[] = [];
-  for (const { own, batches } of sentences) {
-    const calls: Float32Array[] = [];
-    const timings: PhonemeTime[] = [];
-    let offset = 0;
-    for (const { ids, known } of batches) {
-      const spoken = parts.model.speak([0, ...ids, 0], VOICE);
-      timings.push(...phonemeTimes(phonemeEdges(known, spoken.durations, offset)));
-      calls.push(spoken.audio);
-      offset += spoken.audio.length;
-    }
-    const sound = new Float32Array(offset);
-    let at = 0;
-    for (const call of calls) {
-      sound.set(call, at);
-      at += call.length;
-    }
-    sounds.push(sound);
-    times.push(wordSamples(await timesOfWords(parts.phonemize, own, timings)));
-  }
-  const paced = paceSpeech(
-    sounds,
-    sentences.map(({ own }) => own.join(" ")),
-    times,
-    pace.sentencePause,
-    SAMPLE_RATE,
-  );
-  const spoken = sentences.reduce((sum, { phonemes }) => sum + spokenWords(phonemes), 0);
-  return {
-    _tag: "Right",
-    right: { ...clockOf(paced.clock, spoken), samples: paced.samples, sampleRate: SAMPLE_RATE },
-  };
-}
-
-/** The predicted clock of `words` as an Either (#1362): `Left` when the cue has no phonemes or no
- * spoken sound. It makes no sound: each sentence is phonemized and cut into calls as `speakAulaVoice`
- * does, and the duration predictor alone gives the frames of its tokens (`AulaVoiceModel.durations`).
- * The sound of a sentence is from the start of its first sound token to the end of its last one,
- * and the engine's `paceCue` puts the margins and the pauses around it, as `paceSpeech` does with
- * the measured sound. `aula check`, `aula timeline` and `aula preview` time every cue with it,
- * whatever the voice of the run (#1384). It builds
- * the cue phonemes once for the notes of `aula check`. Pass diy `runStorage` so the
- * same cue text can reuse pure G2P. */
-export async function predictAulaVoice(
-  capabilities: RunStorageCaps,
-  parts: AulaVoiceParts,
-  given: readonly string[],
-  pace: SentencePace,
-): Promise<Either<NoSpokenKind, Timing>> {
-  const prepared = await prepare(parts, given, pace, cuePhonemesFor(capabilities, given, parts.language));
-  if (prepared._tag === "Left") return prepared;
-  const { sentences, cue } = prepared.right;
-  const spans: { start: number; end: number; words: Uint32Array }[] = [];
-  for (const { own, batches } of sentences) {
-    const edges: PhonemeEdge[] = [];
-    let offset = 0;
-    for (const { ids, known } of batches) {
-      const durations = parts.model.durations([0, ...ids, 0], VOICE);
-      edges.push(...phonemeEdges(known, durations, offset));
-      offset += samplesOf(durations);
-    }
-    const sounds = edges.filter(({ phoneme }) => isSound(phoneme));
-    const first = sounds[0];
-    const last = sounds.at(-1);
-    if (first == null || last == null) {
-      throw new Error(`the voice gave no sound for the sentence ${JSON.stringify(own.join(" "))}`);
-    }
-    const words = wordSamples(await timesOfWords(parts.phonemize, own, phonemeTimes(edges)));
-    spans.push({ start: first.start, end: last.end, words });
-  }
-  const paced = paceCue(spans, pace.sentencePause, SAMPLE_RATE);
-  const spoken = sentences.reduce((sum, { phonemes }) => sum + spokenWords(phonemes), 0);
-  return {
-    _tag: "Right",
-    right: { ...clockOf(paced, spoken), sampleRate: SAMPLE_RATE, ...(cue == null ? {} : { cue }) },
-  };
-}

@@ -1,5 +1,5 @@
-// The one narrator path of every voice (#1009): a voice gives only the speech of a cue (each
-// voice paces it with the engine's `paceSpeech`), its check for `aula check` (`tryTime`) and its
+// The one narrator path of every voice (#1009): a voice gives only the speech of a cue (the
+// engine paces it), its check for `aula check` (`tryTime`) and its
 // predicted clock (`predict`, #1362: the duration predictor alone, with no speech). The clock of a
 // cue (`time`) is read from its speech, so a cue costs the same for its clock and for its speech:
 // the narrator keeps its last speeches, and the speech after the clock of a cue is not made again.
@@ -15,8 +15,7 @@
 import type { Either } from "aula-engine";
 
 import type { NoSpokenKind, Timing } from "./aula-voice.ts";
-import type { Narrator, TextCue } from "./narrator.ts";
-import type { Speech } from "./tokens.ts";
+import type { Narrator, Speech, TextCue } from "./narrator.ts";
 
 /** The speeches that a narrator keeps. */
 const KEPT = 16;
@@ -102,7 +101,7 @@ export function speechNarrator(
         : { ...rest, samples: said.samples.slice() };
     },
     time: async (words, text) => timingOf((await spoken(words, text)).said),
-    tryTime: async (_storage, words, text) => {
+    tryTime: async (words, text) => {
       const made = await speech(words, text).made;
       return made._tag === "Left" ? made : { _tag: "Right", right: timingOf(made.right) };
     },

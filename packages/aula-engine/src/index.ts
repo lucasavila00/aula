@@ -66,7 +66,6 @@ export type {
   RoleFont,
   SayPart,
   ScriptCue,
-  SentenceSound,
   SpokenCue,
   StageFacts,
   TextFact,
@@ -124,6 +123,7 @@ export {
   useTaggerFiles,
 } from "./load.ts";
 export type { TaggerFiles, TaggerLanguage } from "./load.ts";
+export type { CuePhonemes, TokenBatch } from "./generated/interfaces/aula-engine-tts.js";
 export { faviconHref, faviconLink, inlineMark } from "./mark.ts";
 export { NARRATORS } from "./narrators.ts";
 export type { Narrator } from "./narrators.ts";
@@ -149,16 +149,12 @@ export {
   chapterNarration,
   check,
   estimateNarration,
+  llmsTxt,
   narrationScript,
-  paceCue,
-  paceSpeech,
   paragraphAt,
   paragraphFrames,
+  paragraphTexts,
   phonemize,
-  phonemizeEs,
-  phonemizeMany,
-  phonemizePtBr,
-  phonemizeWithUnknowns,
   renderDiagnostic,
   scriptMarkdown,
   setNarrationLanguage,
@@ -166,6 +162,7 @@ export {
   timeline,
   unclearWords,
   unclearWordsFrom,
+  videoMarkdown,
   videoPace,
   videoTimeline,
   words,
