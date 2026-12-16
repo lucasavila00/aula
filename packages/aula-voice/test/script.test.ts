@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Speech } from "../src/tokens.ts";
+import type { Speech } from "../src/narrator.ts";
 import { narratedChapter, narrateScript, timeChapter } from "../src/script.ts";
 import type { ScriptCue } from "aula-engine";
 

@@ -56,11 +56,11 @@ function capabilities(
         events.push("cue");
         return answer(words);
       },
-      tryTime: async (_storage, words) => {
+      tryTime: async (words) => {
         events.push("cue");
         return { _tag: "Right" as const, right: await answer(words) };
       },
-      predict: async (_storage, words) => {
+      predict: async (words) => {
         events.push("cue");
         return { _tag: "Right" as const, right: await answer(words) };
       },

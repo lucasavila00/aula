@@ -46,12 +46,7 @@ fn word_count_espeak(
             if !number {
                 return 1;
             }
-            let phonemes = g2p(core, espeak);
-            phonemes
-                .split_whitespace()
-                .filter(|run| run.chars().any(|c| c.is_alphabetic() || c == 'ː'))
-                .count()
-                .max(1)
+            aula_voice_tts::tokens::spoken_words(&g2p(core, espeak)).max(1)
         })
         .sum()
 }

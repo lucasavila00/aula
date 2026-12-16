@@ -4,15 +4,11 @@
 import { loadEngine, narrationScript } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { languagePipe } from "../src/aula-voice.ts";
 import { phononLanguage, phononNarrator, type PhononModel } from "../src/phonon.ts";
 import { speechNarrator, timingOf } from "../src/speech-narrator.ts";
-import { InMemoryRunStorage, runStorageCapabilities } from "../src/run-storage.ts";
-import type { Speech } from "../src/tokens.ts";
-import { KOKORO_VOCAB } from "../src/vocab.ts";
+import type { Speech } from "../src/narrator.ts";
+import { textTokens } from "../src/node.ts";
 import { VOICES } from "../src/voices.ts";
-
-const storage = runStorageCapabilities(new InMemoryRunStorage());
 
 const words = ["Hi", "you."];
 const text = { plain: words, sentences: [0], sentencePause: 0 };
@@ -51,14 +47,14 @@ test("one tryTime makes the reference speech once, and Timing.reference is its t
   );
   const sounds = { count: 0 };
   const narrator = phononNarrator("phonon/hugh", voiceFile, fakeModel(sounds), () => reference);
-  const timed = await narrator.tryTime(storage, words, text);
+  const timed = await narrator.tryTime(words, text);
   expect(timed._tag).toBe("Right");
   if (timed._tag !== "Right") return;
   expect(makeCalls).toBe(1);
   expect(sounds.count).toBe(1);
   expect(timed.right.reference).toEqual(timingOf(referenceSpeech));
   // The same clock from the reference itself, and still one make.
-  expect(await reference.tryTime(storage, words, text)).toEqual({ _tag: "Right", right: timed.right.reference });
+  expect(await reference.tryTime(words, text)).toEqual({ _tag: "Right", right: timed.right.reference });
   expect(makeCalls).toBe(1);
   // `speak` after `tryTime` reuses the Phonon speech and the reference speech.
   const spoken = await narrator.speak(words, text);
@@ -90,7 +86,7 @@ test("a reference Left is the Phonon tryTime, with no Phonon sound", async () =>
   );
   const sounds = { count: 0 };
   const narrator = phononNarrator("phonon/hugh", voiceFile, fakeModel(sounds), () => reference);
-  await expect(narrator.tryTime(storage, ["."], { plain: ["."], sentences: [0], sentencePause: 0 })).resolves.toEqual({
+  await expect(narrator.tryTime(["."], { plain: ["."], sentences: [0], sentencePause: 0 })).resolves.toEqual({
     _tag: "Left",
     left: "no-spoken",
   });
@@ -128,7 +124,9 @@ const CASES: Record<"en" | "pt-BR" | "es", [string, string][]> = {
 test("Phonon and aula-voice say the same words for each case of #1541 (no digit gets to a voice)", async () => {
   await loadEngine();
   for (const language of ["en", "pt-BR", "es"] as const) {
-    const phonemize = languagePipe(language).phonemizer(new Set(KOKORO_VOCAB.keys()), {});
+    const tokens = textTokens({}, language);
+    const phonemize = async (spoken: string): Promise<string[]> =>
+      (await tokens(spoken)).map((batch) => batch.phonemes);
     for (const [written, said] of CASES[language]) {
       const theme = { narration: { lexicon: {}, paragraphPauseSeconds: 1, sentencePauseSeconds: 0.5 } };
       const cue = narrationScript({ titleParts: [{ text: written }], theme, language }, [])[0]?.[0];
@@ -158,7 +156,7 @@ test("Phonon and aula-voice say the same words for each case of #1541 (no digit 
       expect(heard, `${language} ${written}`).toEqual([`${said}.`]);
       expect(heard.join(" ")).not.toMatch(/\d/);
       // aula-voice phonemizes the words of the cue as the same words.
-      expect(await phonemize(cue.words.join(" ")), `${language} ${written}`).toBe(await phonemize(`${said}.`));
+      expect(await phonemize(cue.words.join(" ")), `${language} ${written}`).toEqual(await phonemize(`${said}.`));
     }
   }
 });

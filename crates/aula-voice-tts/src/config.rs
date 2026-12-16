@@ -2,7 +2,7 @@
 //!
 //! The engine has the settings of the aula-voice model as constants, so it stays fast and simple.
 //! The release's `config.json` has the same settings in `student_config`, and the weight file keeps
-//! that object in its header (avw.ts). When the engine loads a model, it checks each setting that it
+//! that object in its header (`weight_file`). When the engine loads a model, it checks each setting that it
 //! relies on against its constant. A model of another release with other settings would run with the
 //! wrong values and give wrong sound, so a difference is an error that names the key, the value of
 //! config.json and the value of the engine. Every checked key must be in config.json: a missing key

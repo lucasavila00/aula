@@ -358,9 +358,6 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
-      '@beff/diy':
-        specifier: ^0.0.36
-        version: 0.0.36
       '@jridgewell/trace-mapping':
         specifier: ^0.3.31
         version: 0.3.31

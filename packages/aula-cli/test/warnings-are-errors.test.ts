@@ -51,7 +51,7 @@ async function runCheck(
       speak: () => Promise.reject(new Error("check does not speak")),
       time: () => Promise.reject(new Error("check does not time the sound")),
       tryTime: () => Promise.reject(new Error("check does not time the sound")),
-      predict: async (_capabilities, words) => ({
+      predict: async (words) => ({
         _tag: "Right" as const,
         right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
       }),
@@ -72,7 +72,7 @@ async function runTimeline(project: ResolvedVideo): Promise<{ ok: boolean; text:
       speak: () => Promise.reject(new Error("timeline does not speak")),
       time: () => Promise.reject(new Error("timeline does not time the sound")),
       tryTime: () => Promise.reject(new Error("timeline does not time the sound")),
-      predict: async (_capabilities, words) => ({
+      predict: async (words) => ({
         _tag: "Right" as const,
         right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
       }),

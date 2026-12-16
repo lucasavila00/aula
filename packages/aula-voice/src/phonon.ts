@@ -4,12 +4,12 @@
 // workers (node.ts) and the player's workers give the runtime and the bytes of the files.
 //
 // - One call of the runtime for each sentence of the cue (the `sentences` of the script cue), with
-//   its `plain` words joined with one space. The sounds go to the one path of every voice
-//   (`pacedSpeech` of pace.ts, #1009). The inputs of the runtime are constants, so a cue gives the
-//   same samples on each run.
-// - Phonon gives no word times. aula-voice speaks the same cue (the reference), and `warp` of the
-//   engine maps the start of each word of the reference to the Phonon speech. The start of each
-//   sentence is an anchor: it is exact in both sounds.
+//   its `plain` words joined with one space (`sentenceTexts` of the engine). The inputs of the
+//   runtime are constants, so a cue gives the same samples on each run.
+// - Phonon gives no word times. aula-voice speaks the same cue (the reference), and the engine
+//   (`warpedSpeech`) paces the sounds as for every voice and maps the start of each word of the
+//   reference to the Phonon speech. The start of each sentence is an anchor: it is exact in both
+//   sounds.
 // - `time` is `speak` with no samples, as for each voice (`speechNarrator`).
 // - The predicted clock (`predict`, #1362) is the clock of the reference, aula-voice: Phonon does
 //   not run for it.
@@ -17,13 +17,11 @@
 //   reference speech that the call made (its work and its length): the cost of the same cue with
 //   aula-voice, on the same worker at the same time. A reference that was a kept speech has none.
 
-import { tts, fault, inStep, loadEngine, paceSpeech } from "aula-engine";
+import { tts, fault, inStep, loadEngine } from "aula-engine";
 import type * as Raw from "phonon-tts/raw";
 
-import type { Narrator, TextCue } from "./narrator.ts";
+import { cueText, type Narrator, type Speech, type TextCue } from "./narrator.ts";
 import { speechNarrator } from "./speech-narrator.ts";
-import { sentenceRanges } from "./pace.ts";
-import type { Speech } from "./tokens.ts";
 import type { PinnedFile } from "./voices.ts";
 
 /** The runtime: the raw module of `phonon-tts`, loaded. */
@@ -143,7 +141,7 @@ export function phononModel(files: readonly PinnedFile[], language: PhononLangua
 /** The narrator of the Phonon voice `name`, whose file is `voice`, on `model`, with the narrator
  * of aula-voice `reference` (the reference of the word times). Its `tryTime` (the clock of the
  * sound) runs the reference first: that call makes and keeps the aula-voice speech of the cue,
- * builds its cue phonemes in the run storage, and gives its clock as `Timing.reference`, so the
+ * and gives its clock as `Timing.reference`, so the
  * Phonon speech it then makes reuses the kept reference speech (one layout per cue in the worker,
  * #1365) and the result carries both clocks. A cue with no spoken sound is the reference's `Left`
  * for each voice. Its `predict` is the reference's, as it is (#1362). */
@@ -158,15 +156,15 @@ export function phononNarrator(
   const base = speechNarrator(
     async (words, text) => ({ _tag: "Right" as const, right: await speech(words, text, sound, reference()) }),
     // The predicted clock is aula-voice's, whatever the voice (#1362): Phonon does not run.
-    (storage, words, text) => reference().predict(storage, words, text),
+    (words, text) => reference().predict(words, text),
     now,
   );
   return {
     ...base,
-    tryTime: async (storage, words, text) => {
-      const checked = await reference().tryTime(storage, words, text);
+    tryTime: async (words, text) => {
+      const checked = await reference().tryTime(words, text);
       if (checked._tag === "Left") return checked;
-      const timed = await base.tryTime(storage, words, text);
+      const timed = await base.tryTime(words, text);
       if (timed._tag === "Left") return timed;
       return { _tag: "Right", right: { ...timed.right, reference: checked.right } };
     },
@@ -184,32 +182,29 @@ function join(frames: readonly Float32Array[]): Float32Array {
   return out;
 }
 
-/** The speech of a cue: each sentence by `sound`, paced (the engine's `paceSpeech`), and the start of each word
- * from the speech of the reference by the warp. */
+/** The speech of a cue: each sentence by `sound`, paced, and the start of each word from the
+ * speech of the reference by the warp (`warpedSpeech` of the engine). */
 async function speech(
   words: readonly string[],
   text: TextCue,
   sound: (text: string) => Promise<Float32Array>,
   reference: Narrator,
 ): Promise<Speech> {
-  const ranges = sentenceRanges(text.sentences, text.plain.length);
-  // A sign whose number has its words (`R$` of `R$ 20`) has no words of its own.
-  const sentences = ranges.map(([first, end]) =>
-    text.plain
-      .slice(first, end)
-      .filter((word) => word !== "")
-      .join(" "),
-  );
-  const sounds = await Promise.all(sentences.map((sentence) => sound(sentence)));
-  // The engine paces the speech: the voice worker loads it here, before the reference speaks.
+  // The engine has the sentences and paces the speech: the voice worker loads it here, before the
+  // reference speaks.
   await loadEngine();
-  const { samples, clock } = paceSpeech(sounds, sentences, undefined, text.sentencePause, RATE);
-  const starts = clock.sounds ?? new Uint32Array();
+  const cue = cueText(text.plain, text);
+  const sounds = await Promise.all(tts.sentenceTexts(cue).map((sentence) => sound(sentence)));
   const said = await reference.speak(words, text);
-  const marks = said.words.map((word) => Math.min(word, said.samples.length));
-  // The start of each sentence is the start of its first sound in both speeches.
-  const anchors = ranges.slice(1).map(([first], k): [number, number] => [marks[first] ?? 0, starts[k + 1] ?? 0]);
-  const warped = tts.warp(said.samples, samples, Uint32Array.from(marks), anchors);
+  const { samples, clock } = tts.warpedSpeech(sounds, cue, {
+    samples: said.samples,
+    clock: {
+      samples: said.samples.length,
+      words: Uint32Array.from(said.words),
+      ...(said.sentences == null ? {} : { sentences: Uint32Array.from(said.sentences) }),
+      ...(said.sounds == null ? {} : { sounds: Uint32Array.from(said.sounds) }),
+    },
+  });
   // The measure of the reference speech that this call made (`speechNarrator` adds the work of the
   // whole call).
   const work =
@@ -221,7 +216,7 @@ async function speech(
     samples,
     sampleRate: RATE,
     sentences: [...(clock.sentences ?? [])],
-    sounds: [...starts],
-    words: said.words.map((_, i) => warped[i] ?? 0),
+    sounds: [...(clock.sounds ?? [])],
+    words: [...(clock.words ?? [])],
   };
 }
