@@ -12,7 +12,6 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { draftSkipMessage } from "aula-project";
-import { wrongArgument } from "aula-engine";
 import type {
   ClockCapability,
   CueGroupCapability,
@@ -23,7 +22,8 @@ import type {
 import type { FsCapability } from "aula-voice/node";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { THUMBNAIL_MODULE } from "./fixtures/thumbnail-module.ts";
-import { checkRoot, jsonOutcome } from "../src/commands.ts";
+import { checkRoot } from "../src/commands.ts";
+import { runJson } from "../src/problems.ts";
 import { commandHelp, parseArgs, usageLine } from "../src/args.ts";
 import { checkOptions } from "../src/run.ts";
 import { resolveRootProjects } from "../src/workspace-load.ts";
@@ -79,6 +79,16 @@ async function withCaps<T>(
     }),
   );
   return { ok: await run(capabilities, out, err), out, err };
+}
+
+/** `aula check --json` on `root`, as the CLI runs it: its exit code. */
+function checkJson(
+  capabilities: Capabilities<ClockCapability | CueGroupCapability | FsCapability | LogCapability>,
+  root: string,
+): Promise<number> {
+  return runJson(capabilities, ROOT, "root", async () =>
+    (await checkRoot(capabilities, ROOT, root, [], true, false, undefined)) ? 0 : 1,
+  );
 }
 
 function jsonResults(out: string[]): { name: string; errors: number }[] {
@@ -350,7 +360,7 @@ test("a series with no --video still checks every video, with no chapters (#1426
 test("chapters on a series with no --video keep an error, with a hint to give --video and the ids (#1426)", async () => {
   await expect(
     withCaps(
-      (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, ["one"], false, false, undefined),
+      (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, ["one"], true, false, undefined),
       () => 0,
       4,
     ),
@@ -367,7 +377,7 @@ test("chapters on a series with no --video keep an error, with a hint to give --
 test("an unknown --video id is an error that lists the ids, on a series and on one video (#1426)", async () => {
   await expect(
     withCaps(
-      (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, [], false, false, "nope"),
+      (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, [], true, false, "nope"),
       () => 0,
       4,
     ),
@@ -383,7 +393,7 @@ test("an unknown --video id is an error that lists the ids, on a series and on o
   // On a folder that gives one video, --video must name that video, as in `timeline`.
   await expect(
     withCaps(
-      (capabilities) => checkRoot(capabilities, ROOT, INTRO, [], false, false, "outro"),
+      (capabilities) => checkRoot(capabilities, ROOT, INTRO, [], true, false, "outro"),
       () => 0,
       4,
     ),
@@ -418,7 +428,7 @@ test("warningsAreErrors of aula.json applies under --video (#1426, #1652)", asyn
 test("--video naming a draft needs --include-drafts, as in the commands of one video (#1426)", async () => {
   await expect(
     withCaps(
-      (capabilities) => checkRoot(capabilities, ROOT, SERIES, [], false, false, "wip"),
+      (capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true, false, "wip"),
       () => 0,
       4,
     ),
@@ -747,12 +757,12 @@ test("with --json, a root that imports a file outside its folder is one JSON obj
       "",
     ].join("\n"),
   );
-  const { ok, out } = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, root, [], true, false, undefined),
+  const { ok: code, out } = await withCaps(
+    (capabilities) => checkJson(capabilities, root),
     () => 0,
     4,
   );
-  expect(ok).toBe(false);
+  expect(code).toBe(1);
   expect(out).toHaveLength(1);
   const parsed: unknown = JSON.parse(out[0] ?? "");
   expect(parsed).toMatchObject({
@@ -792,12 +802,12 @@ test("with --json, a video module that throws an AulaError while it runs is one 
       "",
     ].join("\n"),
   );
-  const { ok, out } = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, root, [], true, false, undefined),
+  const { ok: code, out } = await withCaps(
+    (capabilities) => checkJson(capabilities, root),
     () => 0,
     4,
   );
-  expect(ok).toBe(false);
+  expect(code).toBe(1);
   expect(out).toHaveLength(1);
   const parsed: unknown = JSON.parse(out[0] ?? "");
   expect(parsed).toMatchObject({
@@ -814,26 +824,5 @@ test("with --json, a video module that throws an AulaError while it runs is one 
       },
     ],
     notes: [],
-  });
-});
-
-test("with --json, an error that stops aula timeline is one JSON object of the timeline model", async () => {
-  const { ok, out } = await withCaps(
-    (capabilities) =>
-      jsonOutcome(capabilities, ROOT, "timeline", "root", true, () =>
-        Promise.reject(wrongArgument("no video with the id intro", "the ids of the videos: outro")),
-      ),
-    () => 0,
-    4,
-  );
-  expect(ok).toBe(false);
-  expect(out).toHaveLength(1);
-  const parsed: unknown = JSON.parse(out[0] ?? "");
-  expect(parsed).toMatchObject({
-    name: "root",
-    errors: 1,
-    warnings: 0,
-    findings: [{ severity: "error", code: "wrong-argument", message: "no video with the id intro" }],
-    chapters: [],
   });
 });

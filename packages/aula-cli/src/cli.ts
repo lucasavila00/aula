@@ -199,6 +199,12 @@ async function main(argv: readonly string[]): Promise<number> {
     return 0;
   }
   const { command, args } = line;
+  // With --json, an error that stops the command is one JSON object on stdout, not text.
+  const running = async () => {
+    if (!args.flags.has("--json")) return await runCommand(command, args);
+    const { runJson } = await import("./problems.ts");
+    return await runJson(capabilities, cwd, basename(rootOf(cwd, args)), () => runCommand(command, args));
+  };
   const version = await cliVersion(capabilities, PACKAGE);
   const { oneVersion, outOfDate, refreshLatest } = await import("aula-project/node");
   // The cache file of the latest version. A source checkout of aula has no install: it has no
@@ -216,13 +222,13 @@ async function main(argv: readonly string[]): Promise<number> {
   await oneVersion(capabilities, rootOf(cwd, args), version);
   // A command that narrates starts one worker at once: its load overlaps the start of the command.
   if (NARRATES.has(command)) narrator.warm();
-  if (latest == null) return runCommand(command, args);
+  if (latest == null) return running();
   // `web` runs until it is stopped: its notice prints before it serves.
   if (command === "web") output.flush();
   // The request of the latest version runs next to the command, and ends when the command ends.
   const ended = new AbortController();
   const [code] = await Promise.all([
-    runCommand(command, args).finally(() => ended.abort()),
+    running().finally(() => ended.abort()),
     refreshLatest(capabilities, fetch, Date.now(), latest, ended.signal),
   ]);
   return code;
@@ -319,20 +325,12 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
   }
   // The commands of one video: the video of the root, or `--video <id>` of its series.
   const root = rootOf(cwd, args);
+  const picked = await pickVideo(args, command, root);
   // Its chapters load one time, here: a lazy of the scope of the command (ADR 17).
   const { resolveChapters } = await import("@beff/aula");
   await using lazies = Lazy.scope();
-  const runOne = async () => {
-    const picked = await pickVideo(args, command, root);
-    const video = await lazies.async(() => resolveChapters(picked))();
-    return await run(capabilities, cwd, root, command, video, args.positional, args.flags, args.values);
-  };
-  if (command === "timeline") {
-    // With --json, an error that stops it is one JSON object too.
-    const { jsonOutcome } = await import("./commands.ts");
-    return (await jsonOutcome(capabilities, cwd, "timeline", basename(root), args.flags.has("--json"), runOne)) ? 0 : 1;
-  }
-  return (await runOne()) ? 0 : 1;
+  const video = await lazies.async(() => resolveChapters(picked))();
+  return (await run(capabilities, cwd, root, command, video, args.positional, args.flags, args.values)) ? 0 : 1;
 }
 
 /** The one video of a command: the video of the root `root`, or `--video <id>` of its series,

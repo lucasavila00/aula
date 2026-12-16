@@ -46,7 +46,6 @@ import {
   isError,
   wrongArgument,
   diagnosticsOf,
-  loadEngine,
   type TokenBatch,
   videoTimeline as timedVideo,
 } from "aula-engine";
@@ -58,7 +57,6 @@ import {
   checkModel,
   exportAudio,
   exportCheck,
-  findingsModel,
   narrationAt,
   pictureGroups,
   picturePages,
@@ -89,7 +87,7 @@ import type {
 import { assemble, ffmpeg, hasAudio, type Placed, type VideoFormat } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import { Parsers } from "./parsers.ts";
-import { printDiagnostics } from "./problems.ts";
+import { findingsJson, printDiagnostics } from "./problems.ts";
 
 import { tempFolder } from "./temp.ts";
 import { host, loadEntry, rootHost } from "./video.ts";
@@ -289,46 +287,6 @@ async function checkCaptured(
   return { ok: await check(nested, cwd, folder, project, only, json, parts), lines, skipped: false };
 }
 
-/** The command of a `--json` model: `check` prints its counts, findings and notes, `timeline`
- * the whole model. */
-export type JsonCommand = "check" | "timeline";
-
-/** The JSON object of `command` for `model`. */
-function modelJson(command: JsonCommand, model: VideoTimeline): string {
-  return (command === "check" ? engine.checkJson(model) : engine.timelineJson(model)).trimEnd();
-}
-
-/** The JSON object of `command` for a check named `name` that stopped with `thrown`: its
- * diagnostics (`diagnosticsOf`, as the text output makes them) are the findings of the video. */
-async function thrownJson(
-  capabilities: Capabilities<FsCapability>,
-  cwd: string,
-  command: JsonCommand,
-  name: string,
-  thrown: unknown,
-): Promise<string> {
-  await loadEngine();
-  return modelJson(command, findingsModel(name, diagnosticsOf(thrown, host(capabilities, cwd))));
-}
-
-/** Runs `run`, a `--json` command (`json`) of `command` named `name`: with `json`, an error that
- * it throws prints as the one JSON object of `command` (`thrownJson`), and the result is false;
- * with no `json`, the error goes up to the CLI entry, which prints it as text. */
-export async function jsonOutcome(
-  capabilities: Capabilities<FsCapability | LogCapability>,
-  cwd: string,
-  command: JsonCommand,
-  name: string,
-  json: boolean,
-  run: () => Promise<boolean>,
-): Promise<boolean> {
-  if (!json) return await run();
-  const ran = await attempt(run());
-  if (ran._tag === "Right") return ran.right;
-  capabilities.log.out(await thrownJson(capabilities, cwd, command, name, ran.left));
-  return false;
-}
-
 /** A video `name` of a series whose check stopped with `error` (a cue that failed): a failed
  * check, with the diagnostics of the error as its lines (with `json`, one JSON object). */
 async function failedCheck(
@@ -338,11 +296,10 @@ async function failedCheck(
   json: boolean,
   error: Error,
 ): Promise<CheckSlot> {
-  if (json) return { ok: false, lines: [await thrownJson(capabilities, cwd, "check", name, error)], skipped: false };
+  const diagnostics = diagnosticsOf(error, host(capabilities, cwd));
+  if (json) return { ok: false, lines: [await findingsJson(name, diagnostics)], skipped: false };
   const text: string[] = [];
-  await printDiagnostics(capabilities, cwd, diagnosticsOf(error, host(capabilities, cwd)), (part) =>
-    text.push(part.trimEnd()),
-  );
+  await printDiagnostics(capabilities, cwd, diagnostics, (part) => text.push(part.trimEnd()));
   return { ok: false, lines: (text.length > 0 ? text.join("\n") : error.message).split("\n"), skipped: false };
 }
 
@@ -360,9 +317,7 @@ async function failedCheck(
  * prints as its video finishes (a draft's skip line at once), headed on stderr by its
  * `checked N/M <id>, <time>` line (or `skipped ...` for a draft), so a finished video is never
  * hidden behind an earlier one that is still running. With `site` (the checks of `aula site`), it
- * draws no thumbnail: the page draws them. With `json`, each result is one JSON object of a check:
- * an error that stops the check is one too (`jsonOutcome`), named as the folder, and so are the
- * findings of the series. */
+ * draws no thumbnail: the page draws them. */
 export async function checkRoot(
   capabilities: Capabilities<ClockCapability | CueGroupCapability | FsCapability | LogCapability>,
   cwd: string,
@@ -372,22 +327,6 @@ export async function checkRoot(
   includeDrafts: boolean,
   videoId?: string | null | undefined,
   site?: boolean | null | undefined,
-): Promise<boolean> {
-  return await jsonOutcome(capabilities, cwd, "check", path.basename(folder), json, () =>
-    checkRootRun(capabilities, cwd, folder, only, json, includeDrafts, videoId, site),
-  );
-}
-
-/** `checkRoot`, whose errors go up. */
-async function checkRootRun(
-  capabilities: Capabilities<ClockCapability | CueGroupCapability | FsCapability | LogCapability>,
-  cwd: string,
-  folder: string,
-  only: readonly string[],
-  json: boolean,
-  includeDrafts: boolean,
-  videoId: string | null | undefined,
-  site: boolean | null | undefined,
 ): Promise<boolean> {
   const root = await loadEntry(capabilities, cwd, folder);
   // `check` has no voice and no notice (#1384): each video as its root gives it (#1461).
@@ -510,7 +449,7 @@ async function checkRootRun(
     rootHost(capabilities, cwd, folder),
   );
   const series = root.warningsAreErrors ? asErrors(built) : built;
-  if (series.length > 0 && json) capabilities.log.out(modelJson("check", findingsModel(path.basename(folder), series)));
+  if (series.length > 0 && json) capabilities.log.out(await findingsJson(path.basename(folder), series));
   else if (series.length > 0) await printDiagnostics(capabilities, cwd, series, (text) => capabilities.log.out(text));
   if (series.some((d) => d.severity === "error")) ok = false;
   if (progress) {

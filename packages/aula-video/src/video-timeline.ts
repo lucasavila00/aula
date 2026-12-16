@@ -201,22 +201,3 @@ export function checkModel(
 ): Promise<VideoTimeline> {
   return videoTimeline(narrators, project, host, given, pause, parts, project.warningsAreErrors);
 }
-
-/** The model of a check that has only `findings` on the video, named `name`: what `aula check
- * --json` and `aula timeline --json` print for a check that stopped with an error (its
- * diagnostics, `diagnosticsOf`) and for the findings of a series. The engine counts them. */
-export function findingsModel(name: string, findings: readonly Diagnostic[]): VideoTimeline {
-  return engine.videoCheck([], {
-    name,
-    title: "",
-    storyboard: "",
-    voice: "",
-    findings: [...findings],
-    openMoves: 0,
-    targets: [],
-    script: [],
-    language: "",
-    wordData: true,
-    warningsAreErrors: false,
-  });
-}
