@@ -70,7 +70,7 @@ When you save a file, `aula web` rebuilds without a reload and keeps the positio
 
 The page runs aula-voice in a worker ([Narration](./narration.md)).
 
-- Only a page that plays a video downloads the weight file: the player, the article and the slides. On such a page, the download starts at the first byte of the HTML (`voiceScript` of `src/narrator/early.ts`). The landing page and the page of a series do not download it. A move from them to a video starts the download. The page downloads it once and shares it with the workers.
+- Only a page that plays a video downloads the weight file: the player, the article and the slides. On such a page, the download starts at the first byte of the HTML (`voiceScript` of `src/narrator/early.ts`: a lazy of a `Lazy.scope`, bundled into the head). The landing page and the page of a series do not download it. A move from them to a video starts the download. The page downloads it once and shares it with the workers.
 - Each cue is a task on the page's worker pool (`src/services.ts`, [The worker pool](./development.md#the-worker-pool)). The page uses at most 2 narrator workers.
 - The build compares each speech with the clock of its cue. A difference stops the app ([Reproducibility](./narration.md#reproducibility)).
 - A Phonon voice runs only on a [cross-origin isolated](#cross-origin-isolation) page. Its files download on first use and stay in Cache Storage. Its first cue runs on the thread build (`cue-threads`).

@@ -128,7 +128,8 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
   // The engine compiles at once, off the main thread (the browser compiles a wasm module on its
   // own threads): the first worker that asks for it waits less, and the main thread runs no engine.
   void compileEngineModules();
-  /** The weight file of the narrator: the app gives it with the narrator. */
+  /** The getter of the weight file, which the app gives with the narrator. It is a handoff, not a
+   * cache: the app's lazy keeps the bytes, and the pool's `weights` share reads them once. */
   const voice = Promise.withResolvers<() => Promise<Uint8Array<ArrayBuffer>>>();
   /** The render worker's end of the port between the build and render workers (#1324), until
    * the slide port task takes it: the build worker's end goes with `open`. The page holds the
