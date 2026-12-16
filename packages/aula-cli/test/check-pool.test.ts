@@ -32,10 +32,11 @@ import type {
   CueTimesCapability,
   EnvCapability,
   LogCapability,
+  TaggerPtCapability,
 } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
-import { collectingLog, testFs } from "./fixtures/capabilities.ts";
+import { collectingLog, noTaggerPt, testFs } from "./fixtures/capabilities.ts";
 import { checkRoot } from "../src/commands.ts";
 import { testPool } from "./fixtures/test-pool.ts";
 
@@ -69,10 +70,11 @@ async function checkOn(
   );
   const capabilities = Capabilities.extend(
     Capabilities.extend(files, log),
-    Capabilities.create<ClockCapability | CueGroupCapability | EnvCapability>({
+    Capabilities.create<ClockCapability | CueGroupCapability | EnvCapability | TaggerPtCapability>({
       clock: stillClock,
       env: { variables: {}, temp: os.tmpdir(), parallelism: 4 },
       cueGroup: () => narrators.group(),
+      taggerPt: noTaggerPt,
     }),
   );
   const ok = await checkRoot(capabilities, ROOT, folder, [], false, includeDrafts, video);

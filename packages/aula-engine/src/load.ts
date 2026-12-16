@@ -64,6 +64,7 @@ const G2PDATA: Readonly<Record<string, URL>> = {
   "spacy_en.bin": new URL("./generated/spacy_en.bin", import.meta.url),
   "tagger.bin": new URL("./generated/tagger.bin", import.meta.url),
   "symbols.bin": new URL("./generated/symbols.bin", import.meta.url),
+  "spacy_pt.bin": new URL("./generated/spacy_pt.bin", import.meta.url),
 };
 
 /** The engine before `loadEngine()`: each use fails with the fix. */
@@ -279,6 +280,34 @@ async function loadG2pIntoEngine(): Promise<void> {
 export function initG2p(): Promise<void> {
   data ??= loadG2pIntoEngine();
   return data;
+}
+
+/** The files of the Brazilian Portuguese tagger that the asset host serves (#1638):
+ * `tagger_pt.bin` and `labels_pt.txt`. */
+export interface TaggerPtFiles {
+  weights: Uint8Array;
+  labels: Uint8Array;
+}
+
+let taggerPt: Promise<void> | undefined | null;
+
+/** Gives the Brazilian Portuguese tagger to the engine. */
+async function loadTaggerPtIntoEngine(files: () => Promise<TaggerPtFiles>): Promise<void> {
+  const [{ weights, labels }, spacy, symbols] = await Promise.all([
+    files(),
+    g2pFile("spacy_pt.bin"),
+    g2pFile("symbols.bin"),
+  ]);
+  await loadEngine();
+  engine.loadTaggerPt(spacy, weights, labels, symbols);
+}
+
+/** Gives the Brazilian Portuguese tagger to the engine, on the first call only: every call gives
+ * the same promise. Call it for a pt-BR root. `files` gives the files of the asset host; the
+ * other files come with the G2P data. */
+export function initTaggerPt(files: () => Promise<TaggerPtFiles>): Promise<void> {
+  taggerPt ??= loadTaggerPtIntoEngine(files);
+  return taggerPt;
 }
 
 /** True when `value` is the error of a WIT `result` of the engine (jco's ComponentError). */

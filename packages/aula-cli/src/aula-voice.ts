@@ -4,7 +4,7 @@
 
 import type { Capabilities } from "@beff/diy";
 import { DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula";
-import { fault } from "aula-engine";
+import { fault, initTaggerPt } from "aula-engine";
 import { AULA_VOICE_WEIGHT_FILES, type PinnedFile, type TextCue, type Narrator, type Narrators } from "aula-voice";
 import type { StemFile } from "aula-music";
 import {
@@ -17,6 +17,7 @@ import {
   type AulaVoiceOptions,
   keepingCueTimes,
   pinnedFiles,
+  taggerPtFiles,
   type FsCapability,
 } from "aula-voice/node";
 import { musicStemFiles, musicStems } from "aula-music/node";
@@ -50,6 +51,15 @@ export function createNarrators(
   cache: string,
 ): Narrators {
   return narrators(capabilities, options(capabilities, fetch, cache, "aula-voice"));
+}
+
+/** Gives the Brazilian Portuguese tagger to the engine, with its files in the asset cache. */
+export function loadTaggerPt(
+  capabilities: Capabilities<FsCapability | LogCapability>,
+  fetch: Fetch,
+  cache: string,
+): Promise<void> {
+  return initTaggerPt(() => taggerPtFiles(capabilities, options(capabilities, fetch, cache, "the pt-BR tagger")));
 }
 
 /** aula-voice of `language` on aula-voice-tts, with its weight file in the asset cache. */

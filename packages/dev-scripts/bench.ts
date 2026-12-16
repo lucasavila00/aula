@@ -28,7 +28,8 @@ import { plainFrames } from "../aula-player/src/crash.ts";
 import { declaredRoot } from "aula-project/node";
 import { type FsCapability, assetCache } from "aula-voice/node";
 import { loadVideos, workspaceHost } from "aula-project";
-import { createAulaVoice } from "../aula-cli/src/aula-voice.ts";
+import { createAulaVoice, loadTaggerPt } from "../aula-cli/src/aula-voice.ts";
+import type { TaggerPtCapability } from "../aula-cli/src/capabilities.ts";
 import { loadEntry } from "../aula-cli/src/video.ts";
 import { narratedChapter } from "aula-voice";
 import { type AulaSeries, type AulaVideo, isAulaVideo, recommendedVoice } from "@beff/aula";
@@ -264,7 +265,10 @@ await fs.mkdir(profiles, { recursive: true });
 
 // The spawned commands run in the root, the parent folder of the video (as in `sceneBuild`), with
 // `--video` for the video whose `AulaVideo` call is in the folder given.
-const benchCaps = Capabilities.create<FsCapability>({ fs: effects.fs });
+const benchCaps = Capabilities.create<FsCapability | TaggerPtCapability>({
+  fs: effects.fs,
+  taggerPt: () => loadTaggerPt(effects, fetch, models),
+});
 const projectFolder = path.resolve(root, project);
 const rootFolder = path.dirname(projectFolder);
 const declared = await declaredRoot(benchCaps, root, rootFolder);

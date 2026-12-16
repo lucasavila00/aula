@@ -1,5 +1,6 @@
 //! The part-of-speech tagger of spaCy's `en_core_web_sm` 3.8.0 (the `tok2vec` and `tagger`
-//! components), computed as thinc computes them:
+//! components) and of `pt_core_news_sm` 3.8.0 (the `tok2vec` and `morphologizer` components),
+//! computed as thinc computes them. The two models have the same network:
 //!
 //! - six hash embeddings of each token (NORM, PREFIX, SUFFIX, SHAPE, SPACY, IS_SPACE): the
 //!   attribute's string id goes through MurmurHash3 (x86, 128 bits) with the seeds 8 to 13, and
@@ -8,7 +9,8 @@
 //! - four residual layers, each a maxout with layer norm over the window of three tokens. The
 //!   document has 4 rows of zeros at each end before these layers (thinc's `with_array(pad=4)`),
 //!   so the first and last tokens see the padding rows as they change;
-//! - a linear layer, and the tag with the highest score.
+//! - a linear layer, and the label with the highest score. The labels and their number come from
+//!   the labels file of the model (`tools/export_tagger.py`).
 //!
 //! The hot path uses float32 sums (thinc's numpy path). Tags and phonemes stay the same as the
 //! earlier float64 build on the gold-word and misaki fixtures.
@@ -29,13 +31,20 @@ const PACKED_K: usize = 256;
 /// with the old four-sum dot. If a tag changes, this becomes [`SumOrder::Four`].
 const ORDER: SumOrder = SumOrder::Block;
 
-/// The tag names, in the order of the tagger's outputs.
-pub const LABELS: [&str; 50] = [
-    "$", "''", ",", "-LRB-", "-RRB-", ".", ":", "ADD", "AFX", "CC", "CD", "DT", "EX", "FW", "HYPH",
-    "IN", "JJ", "JJR", "JJS", "LS", "MD", "NFP", "NN", "NNP", "NNPS", "NNS", "PDT", "POS", "PRP",
-    "PRP$", "RB", "RBR", "RBS", "RP", "SYM", "TO", "UH", "VB", "VBD", "VBG", "VBN", "VBP", "VBZ",
-    "WDT", "WP", "WP$", "WRB", "XX", "_SP", "``",
-];
+/// The tag of a label of the labels file: the value of its `POS` feature for a morphologizer
+/// label (`Gender=Masc|Number=Sing|POS=NOUN` is `NOUN`), else the label (`NN`).
+fn tag_of(label: &str) -> &str {
+    label.split('|').find_map(|feature| feature.strip_prefix("POS=")).unwrap_or(label)
+}
+
+/// The tag of each output of the linear layer, from the labels file (one label on each line).
+fn tags_of(labels: &'static str) -> Result<Vec<&'static str>, String> {
+    let tags: Vec<&'static str> = labels.lines().map(tag_of).collect();
+    if tags.is_empty() || tags.iter().any(|t| t.is_empty()) {
+        return Err("tagger labels: the file has no labels, or an empty label".into());
+    }
+    Ok(tags)
+}
 
 const WIDTH: usize = 96;
 const PIECES: usize = 3;
@@ -216,18 +225,19 @@ fn arena_f32(arena: &Arena, n: usize) -> Vec<f32, Arena> {
 }
 
 impl TaggerScratch {
-    /// A work space for one document of at most `max_tokens` tokens.
-    pub fn with_tokens(max_tokens: usize) -> Self {
-        Self::with_limits(1, max_tokens)
+    /// A work space of `tagger` for one document of at most `max_tokens` tokens.
+    pub fn with_tokens(tagger: &Tagger, max_tokens: usize) -> Self {
+        Self::with_limits(tagger, 1, max_tokens)
     }
 
-    /// A work space for at most `max_docs` documents and `max_tokens` tokens in total.
-    /// The bytes come from one block. A later call that does not fit is an error.
-    pub fn with_limits(max_docs: usize, max_tokens: usize) -> Self {
+    /// A work space of `tagger` for at most `max_docs` documents and `max_tokens` tokens in
+    /// total. The bytes come from one block. A later call that does not fit is an error.
+    pub fn with_limits(tagger: &Tagger, max_docs: usize, max_tokens: usize) -> Self {
         let max_docs = max_docs.max(1);
         let max_tokens = max_tokens.max(1);
         let padded = max_tokens + max_docs * 2 * PAD;
-        let wide = WIDTH * PIECES;
+        // The product holds a maxout layer or the scores of the labels, the wider of the two.
+        let wide = (WIDTH * PIECES).max(tagger.tags.len());
         let embed_k = WIDTH * ROWS.len();
         let strips = wide.div_ceil(aula_kernels::STRIP).max(1);
         // The layer window is (n + 8) * 288. A long document's reduce rows are wider than that,
@@ -257,7 +267,7 @@ impl TaggerScratch {
         }
     }
 
-    fn fit_batch(&self, n_docs: usize, n_tokens: usize, padded: usize) {
+    fn fit_batch(&self, n_docs: usize, n_tokens: usize, padded: usize, labels: usize) {
         let embed_k = WIDTH * ROWS.len();
         assert!(
             n_docs <= self.max_docs
@@ -265,14 +275,17 @@ impl TaggerScratch {
                 && padded <= self.padded
                 && self.windows.len() >= n_tokens * embed_k
                 && self.windows.len() >= padded * WIDTH * 3
-                && self.product.len() >= padded * WIDTH * PIECES,
+                && self.product.len() >= padded * WIDTH * PIECES
+                && self.product.len() >= n_tokens * labels,
             "the tagger work space is too small for {n_docs} documents and {n_tokens} tokens"
         );
     }
 }
 
-/// The tagger's weights and spaCy's symbol table.
+/// The tagger's weights, its tags and spaCy's symbol table.
 pub struct Tagger {
+    /// The tag of each output of the linear layer.
+    tags: Vec<&'static str>,
     /// Native float32 copy of `tagger.bin` (decoded once at load).
     weights: Vec<f32>,
     embed: Vec<F32Slice>,
@@ -317,6 +330,7 @@ impl Reader {
 impl Tagger {
     fn parse_layout(
         total_f32: usize,
+        n_labels: usize,
     ) -> Result<(Vec<F32Slice>, Maxout, Vec<Maxout>, F32Slice, F32Slice), String> {
         let mut reader = Reader { total_f32, at_f32: 0 };
         let embed =
@@ -324,16 +338,23 @@ impl Tagger {
         let reduce = reader.maxout(WIDTH * ROWS.len())?;
         let layers =
             (0..LAYERS).map(|_| reader.maxout(WIDTH * 3)).collect::<Result<Vec<_>, _>>()?;
-        let out_w = reader.take(LABELS.len() * WIDTH)?;
-        let out_b = reader.take(LABELS.len())?;
+        let out_w = reader.take(n_labels * WIDTH)?;
+        let out_b = reader.take(n_labels)?;
         if reader.at_f32 != total_f32 {
             return Err("tagger weights: the file is too long".into());
         }
         Ok((embed, reduce, layers, out_w, out_b))
     }
 
-    fn from_decoded(weights: Vec<f32>, symbols: Symbols) -> Result<Tagger, String> {
-        let (embed, mut reduce, mut layers, out_w, out_b) = Self::parse_layout(weights.len())?;
+    fn from_decoded(
+        weights: Vec<f32>,
+        symbols: Symbols,
+        labels: &'static str,
+    ) -> Result<Tagger, String> {
+        let tags = tags_of(labels)?;
+        let n_labels = tags.len();
+        let (embed, mut reduce, mut layers, out_w, out_b) =
+            Self::parse_layout(weights.len(), n_labels)?;
         let zeros = [0f32; WIDTH * 6];
         let reduce_inputs = reduce.inputs;
         fill_zero_out(&weights, &mut reduce, &zeros[..reduce_inputs]);
@@ -345,10 +366,11 @@ impl Tagger {
         for layer in &mut layers {
             pack_maxout(&weights, layer);
         }
-        let score_w = out_w.slice(&weights, 0, LABELS.len() * WIDTH);
-        let score_b = out_b.slice(&weights, 0, LABELS.len());
-        let scores = Product::from_rows(score_w, score_b, LABELS.len(), WIDTH);
+        let score_w = out_w.slice(&weights, 0, n_labels * WIDTH);
+        let score_b = out_b.slice(&weights, 0, n_labels);
+        let scores = Product::from_rows(score_w, score_b, n_labels, WIDTH);
         Ok(Tagger {
+            tags,
             weights,
             embed,
             reduce,
@@ -362,22 +384,24 @@ impl Tagger {
         })
     }
 
-    /// The tagger from `tagger.bin` (little-endian float32 weights, `tools/export_tagger.py`) and
-    /// `symbols.txt` (spaCy's symbol table, one string per line).
-    pub fn new(weights: &[u8], symbols: &str) -> Result<Tagger, String> {
+    /// The tagger from its weights (little-endian float32, `tools/export_tagger.py`), `symbols.txt`
+    /// (spaCy's symbol table, one string per line) and its labels file (one label per line).
+    pub fn new(weights: &[u8], symbols: &str, labels: &'static str) -> Result<Tagger, String> {
         let symbols = symbols.lines().enumerate().map(|(i, s)| (s.to_string(), i as u64)).collect();
-        Self::from_decoded(decode_weights(weights)?, Symbols::Owned(symbols))
+        Self::from_decoded(decode_weights(weights)?, Symbols::Owned(symbols), labels)
     }
 
-    /// The tagger from static little-endian float32 bytes (`tagger.bin`) and a zero-copy prebuilt
-    /// `symbols.bin`. Weights are decoded to native floats once at load.
+    /// The tagger from static little-endian float32 bytes, a zero-copy prebuilt `symbols.bin`
+    /// and its labels file. Weights are decoded to native floats once at load.
     pub fn from_static_symbols(
         weights: &'static [u8],
         symbols_bin: &'static [u8],
+        labels: &'static str,
     ) -> Result<Tagger, String> {
         Self::from_decoded(
             decode_weights(weights)?,
             Symbols::Static(BinSymbols::from_bytes(symbols_bin)?),
+            labels,
         )
     }
 
@@ -434,7 +458,7 @@ impl Tagger {
         let n_tokens: usize = documents.iter().map(|d| d.len()).sum();
         let padded: usize =
             documents.iter().map(|d| if d.is_empty() { 0 } else { d.len() + 2 * PAD }).sum();
-        scratch.fit_batch(n_docs, n_tokens, padded);
+        scratch.fit_batch(n_docs, n_tokens, padded, self.tags.len());
         let w = self.weights.as_slice();
         let mut row = 0usize;
         for doc in documents {
@@ -588,7 +612,7 @@ impl Tagger {
                         best = label;
                     }
                 }
-                scratch.tags.push(LABELS[best]);
+                scratch.tags.push(self.tags[best]);
                 tok += 1;
             }
             scratch.ends.push(scratch.tags.len());
@@ -853,8 +877,12 @@ mod tests {
     }
 
     fn tagger() -> Tagger {
-        Tagger::new(include_bytes!("../data/tagger.bin"), include_str!("../data/symbols.txt"))
-            .unwrap()
+        Tagger::new(
+            include_bytes!("../data/tagger.bin"),
+            include_str!("../data/symbols.txt"),
+            include_str!("../data/labels_en.txt"),
+        )
+        .unwrap()
     }
 
     fn one(text: &str) -> TagInput<'_> {
@@ -867,7 +895,7 @@ mod tests {
         let tagger = tagger();
         let words = gold_words(5000);
         assert_eq!(words.len(), 5000);
-        let mut scratch = TaggerScratch::with_tokens(8);
+        let mut scratch = TaggerScratch::with_tokens(&tagger, 8);
         let mut hash: u64 = 0;
         for w in &words {
             let tags = tagger.tag(&[one(w)], &mut scratch);
@@ -885,7 +913,7 @@ mod tests {
     fn tag_documents_match_one_tag_each() {
         let tagger = tagger();
         let words = gold_words(40);
-        let mut scratch = TaggerScratch::with_limits(8, 64);
+        let mut scratch = TaggerScratch::with_limits(&tagger, 8, 64);
         let docs: Vec<Vec<TagInput>> = vec![
             words[..1].iter().map(|w| one(w)).collect(),
             words[..2].iter().map(|w| one(w)).collect(),
@@ -902,7 +930,7 @@ mod tests {
         }
         let ones: Vec<[TagInput; 1]> = words.iter().take(32).map(|w| [one(w)]).collect();
         let one_refs: Vec<&[TagInput]> = ones.iter().map(|d| d.as_slice()).collect();
-        let mut wide = TaggerScratch::with_limits(32, 32);
+        let mut wide = TaggerScratch::with_limits(&tagger, 32, 32);
         let many = tagger.tag_documents(&one_refs, &mut wide);
         let got: Vec<Vec<&str>> = (0..many.len()).map(|i| many.get(i).to_vec()).collect();
         for (doc, want) in ones.iter().zip(got) {
@@ -916,7 +944,7 @@ mod tests {
     fn gemm_tags_match_four_sum_dot() {
         let tagger = tagger();
         let words = gold_words(5000);
-        let mut scratch = TaggerScratch::with_tokens(64);
+        let mut scratch = TaggerScratch::with_tokens(&tagger, 64);
         for w in &words {
             let got = tagger.tag(&[one(w)], &mut scratch).to_vec();
             let old = scalar_tags(&tagger, &[one(w)]);
@@ -1012,14 +1040,14 @@ mod tests {
         for i in 0..n {
             let row = &x[(PAD + i) * WIDTH..(PAD + i + 1) * WIDTH];
             let mut best = (f32::NEG_INFINITY, 0usize);
-            for label in 0..LABELS.len() {
+            for label in 0..tagger.tags.len() {
                 let weights = tagger.out_w.slice(w, label * WIDTH, WIDTH);
                 let score = dot(weights, row) + tagger.out_b.get(w, label);
                 if score > best.0 {
                     best = (score, label);
                 }
             }
-            tags.push(LABELS[best.1]);
+            tags.push(tagger.tags[best.1]);
         }
         tags
     }
@@ -1032,7 +1060,7 @@ mod tests {
     fn tagger_timing_smoke() {
         let tagger = tagger();
         let words = gold_words(2000);
-        let mut scratch = TaggerScratch::with_tokens(8);
+        let mut scratch = TaggerScratch::with_tokens(&tagger, 8);
         for w in words.iter().take(20) {
             let _ = tagger.tag(&[one(w)], &mut scratch);
         }

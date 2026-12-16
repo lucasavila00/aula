@@ -27,14 +27,17 @@ fn gold_words(limit: usize) -> Vec<&'static str> {
 
 #[test]
 fn tags_and_phonemes_on_large_word_list() {
-    let tagger =
-        Tagger::new(include_bytes!("../data/tagger.bin"), include_str!("../data/symbols.txt"))
-            .unwrap();
+    let tagger = Tagger::new(
+        include_bytes!("../data/tagger.bin"),
+        include_str!("../data/symbols.txt"),
+        include_str!("../data/labels_en.txt"),
+    )
+    .unwrap();
     let g2p = G2p::new().unwrap();
     let mut espeak = PanicEspeak;
     let words = gold_words(3000);
     assert_eq!(words.len(), 3000);
-    let mut scratch = TaggerScratch::with_tokens(8);
+    let mut scratch = TaggerScratch::with_tokens(&tagger, 8);
 
     let mut tag_hash: u64 = 0;
     let mut phone_hash: u64 = 0;
@@ -106,4 +109,37 @@ fn a_text_over_the_token_limit_is_an_error() {
     let want = format!("the text has 4097 tokens; the limit is {}", aula_voice_g2p::MAX_TOKENS);
     assert_eq!(g2p.phonemize(&over, &mut espeak).unwrap_err().0, want);
     assert_eq!(g2p.phonemize_many(&["a word", &over], &mut espeak).unwrap_err().0, want);
+}
+
+/// The Brazilian Portuguese tagger: the 200 sentences of `data/tagger_pt.jsonl` in one batch get
+/// the tags of one `tag` call each.
+#[test]
+fn pt_batch_matches_one_each() {
+    let tagger = Tagger::new(
+        include_bytes!("../data/tagger_pt.bin"),
+        include_str!("../data/symbols.txt"),
+        include_str!("../data/labels_pt.txt"),
+    )
+    .unwrap();
+    let rows: Vec<Vec<(String, String, bool, String)>> = include_str!("data/tagger_pt.jsonl")
+        .lines()
+        .map(|line| {
+            let row: serde_json::Value = serde_json::from_str(line).unwrap();
+            serde_json::from_value(row["tokens"].clone()).unwrap()
+        })
+        .collect();
+    let docs: Vec<Vec<TagInput>> = rows
+        .iter()
+        .map(|doc| {
+            doc.iter().map(|(text, norm, ws, _)| TagInput { text, norm, whitespace: *ws }).collect()
+        })
+        .collect();
+    let refs: Vec<&[TagInput]> = docs.iter().map(|d| d.as_slice()).collect();
+    let tokens = docs.iter().map(Vec::len).sum();
+    let mut scratch = TaggerScratch::with_limits(&tagger, docs.len(), tokens);
+    let batched = tagger.tag_documents(&refs, &mut scratch);
+    let batched: Vec<Vec<&str>> = (0..batched.len()).map(|i| batched.get(i).to_vec()).collect();
+    for (doc, want) in docs.iter().zip(batched) {
+        assert_eq!(tagger.tag(doc, &mut scratch), want.as_slice());
+    }
 }

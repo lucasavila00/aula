@@ -19,10 +19,11 @@ import type {
   LogCapability,
   NarratorCapability,
   RenderCapability,
+  TaggerPtCapability,
 } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
-import { collectingLog, testFs } from "./fixtures/capabilities.ts";
+import { collectingLog, noTaggerPt, testFs } from "./fixtures/capabilities.ts";
 import { check, preview, timeline } from "../src/commands.ts";
 import { loadEntry } from "../src/video.ts";
 import { videoOf } from "./root-video.ts";
@@ -33,7 +34,7 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
  * as the CLI loads a root: this shell package may not import the userspace example
  * (boundary.test.ts), so the root goes through `loadEntry` and no import names it. */
 async function voicePhonon(): Promise<ResolvedVideo> {
-  const caps = Capabilities.create<FsCapability>({ fs: testFs });
+  const caps = Capabilities.create<FsCapability | TaggerPtCapability>({ fs: testFs, taggerPt: noTaggerPt });
   const project = videoOf(await loadEntry(caps, ROOT, path.join(ROOT, "fixtures")), "voice-phonon");
   expect(project.theme.narration.narrator).toBe("phonon/maeve");
   return project;

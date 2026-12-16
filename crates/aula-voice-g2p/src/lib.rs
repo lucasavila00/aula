@@ -1,6 +1,7 @@
 //! English text to the phonemes of the narrator. It is a port of misaki's British path, the G2P of
 //! Kokoro, with the tokenizer and the part-of-speech tagger of spaCy. With it, aula gets the
-//! phonemes that Kokoro gets, with no Python.
+//! phonemes that Kokoro gets, with no Python. `PosTagger` is spaCy's tokenizer and tagger of
+//! Brazilian Portuguese (`pt_core_news_sm`), with no G2P.
 //!
 //! It is a separate crate because the front end of the narrator is a different job from the
 //! model: it has its own reference (misaki and spaCy) and its own parity tests. eSpeak NG is not in
@@ -17,6 +18,9 @@ pub mod tokenizer;
 
 pub use en::Error;
 pub use espeak::Espeak;
+
+/// The labels of the English tagger (`tools/export_tagger.py`): 180 bytes, compiled in.
+const LABELS_EN: &str = include_str!("../data/labels_en.txt");
 
 /// The most tagger tokens in one text: the work space of the tagger, sized once at load. A
 /// longer text is an error.
@@ -53,7 +57,7 @@ impl G2p {
     ) -> Result<G2p, String> {
         let lexicon = en::Lexicon::new(gold, silver)?;
         let tokenizer = tokenizer::Tokenizer::from_json(spacy)?;
-        let tagger = tagger::Tagger::new(tagger, symbols)?;
+        let tagger = tagger::Tagger::new(tagger, symbols, LABELS_EN)?;
         Ok(G2p { inner: en::G2p::new(lexicon, tokenizer, tagger) })
     }
 
@@ -68,7 +72,7 @@ impl G2p {
     ) -> Result<G2p, String> {
         let lexicon = en::Lexicon::from_bin(gold, silver)?;
         let tokenizer = tokenizer::Tokenizer::from_bin(spacy)?;
-        let tagger = tagger::Tagger::from_static_symbols(tagger, symbols)?;
+        let tagger = tagger::Tagger::from_static_symbols(tagger, symbols, LABELS_EN)?;
         Ok(G2p { inner: en::G2p::new(lexicon, tokenizer, tagger) })
     }
 
@@ -130,5 +134,73 @@ impl G2p {
     /// text that `phonemize` gives to `espeak`.
     pub fn unknown_words(&self, text: &str, espeak: &mut dyn Espeak) -> Result<Vec<String>, Error> {
         Ok(self.phonemize_with_unknowns(text, espeak)?.1)
+    }
+}
+
+/// spaCy's tokenizer and part-of-speech tagger of one language, with no G2P: the tagger of
+/// `pt_core_news_sm` 3.8.0 for Brazilian Portuguese. Its tags are the 17 UD UPOS tags and `SPACE`.
+pub struct PosTagger {
+    tokenizer: tokenizer::Tokenizer,
+    tagger: tagger::Tagger,
+    scratch: std::cell::RefCell<tagger::TaggerScratch>,
+}
+
+/// One token of [`PosTagger::tag`]: spaCy's token and its tag.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Tagged {
+    /// The token, as spaCy's tokenizer gives it.
+    pub token: tokenizer::Token,
+    /// The tag of the token.
+    pub tag: &'static str,
+}
+
+impl PosTagger {
+    /// The tagger from its prebuilt tokenizer table (`spacy_pt.bin` of `build.rs`), its weights
+    /// (`tagger_pt.bin`), its labels file (`labels_pt.txt`) and the prebuilt `symbols.bin`. Each
+    /// slice borrows the caller's memory for the life of the tagger.
+    pub fn from_static_parts(
+        spacy: &'static [u8],
+        weights: &'static [u8],
+        labels: &'static str,
+        symbols: &'static [u8],
+    ) -> Result<PosTagger, String> {
+        let tagger = tagger::Tagger::from_static_symbols(weights, symbols, labels)?;
+        let scratch = tagger::TaggerScratch::with_tokens(&tagger, MAX_TOKENS);
+        Ok(PosTagger {
+            tokenizer: tokenizer::Tokenizer::from_bin(spacy)?,
+            tagger,
+            scratch: std::cell::RefCell::new(scratch),
+        })
+    }
+
+    /// The Brazilian Portuguese tagger with the data of this crate (`data/`). The engine
+    /// (wasm32) gets the data from the host with [`PosTagger::from_static_parts`].
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn pt() -> Result<PosTagger, String> {
+        Self::from_static_parts(
+            include_bytes!(concat!(env!("OUT_DIR"), "/spacy_pt.bin")),
+            include_bytes!("../data/tagger_pt.bin"),
+            include_str!("../data/labels_pt.txt"),
+            include_bytes!(concat!(env!("OUT_DIR"), "/symbols.bin")),
+        )
+    }
+
+    /// The tokens of `text` and the tag of each. A text of more than [`MAX_TOKENS`] tokens is an
+    /// error.
+    pub fn tag(&self, text: &str) -> Result<Vec<Tagged>, Error> {
+        let tokens = self.tokenizer.tokenize(text);
+        if tokens.len() > MAX_TOKENS {
+            let n = tokens.len();
+            return Err(Error(format!("the text has {n} tokens; the limit is {MAX_TOKENS}")));
+        }
+        let inputs: Vec<tagger::TagInput> = tokens
+            .iter()
+            .map(|t| tagger::TagInput { text: &t.text, norm: &t.norm, whitespace: t.whitespace })
+            .collect();
+        let tags = {
+            let mut scratch = self.scratch.borrow_mut();
+            self.tagger.tag(&inputs, &mut scratch).to_vec()
+        };
+        Ok(tokens.into_iter().zip(tags).map(|(token, tag)| Tagged { token, tag }).collect())
     }
 }

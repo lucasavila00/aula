@@ -1239,14 +1239,16 @@ impl G2p {
         tokenizer: crate::tokenizer::Tokenizer,
         tagger: crate::tagger::Tagger,
     ) -> G2p {
+        let tag_scratch = crate::tagger::TaggerScratch::with_limits(
+            &tagger,
+            crate::tagger::SCRATCH_DOCS,
+            crate::tagger::SCRATCH_TOKENS,
+        );
         G2p {
             lexicon,
             tokenizer,
             tagger,
-            tag_scratch: RefCell::new(crate::tagger::TaggerScratch::with_limits(
-                crate::tagger::SCRATCH_DOCS,
-                crate::tagger::SCRATCH_TOKENS,
-            )),
+            tag_scratch: RefCell::new(tag_scratch),
             link: link_regex(),
             subtoken: subtoken_regex(),
         }
