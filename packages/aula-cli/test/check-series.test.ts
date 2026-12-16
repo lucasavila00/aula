@@ -646,7 +646,7 @@ test("a folder with no aula.json is no-aula-json, with the aula.json to create",
   const shown = path.relative(ROOT, root);
   await expect(
     withCaps(
-      (capabilities) => checkRoot(capabilities, ROOT, root, [], true, false, undefined),
+      (capabilities) => checkRoot(capabilities, ROOT, root, [], false, false, undefined),
       () => 0,
       4,
     ),
@@ -676,11 +676,58 @@ test("an entry module that exports something else is not-entry, naming the file 
   await fs.writeFile(path.join(root, "video.ts"), "export default 1;\n");
   await expect(
     withCaps(
-      (capabilities) => checkRoot(capabilities, ROOT, root, [], true, false, undefined),
+      (capabilities) => checkRoot(capabilities, ROOT, root, [], false, false, undefined),
       () => 0,
       4,
     ),
   ).rejects.toThrow(
     `the default export of ${path.relative(ROOT, path.join(root, "video.ts"))} is not an AulaVideo, an AulaSeries or an AulaLibrary, as ${path.relative(ROOT, path.join(root, "aula.json"))} declares it as entry`,
   );
+});
+
+test("with --json, a root that imports a file outside its folder is one JSON object with the bundle-error", async () => {
+  await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-outside-"));
+  const root = path.join(tempFolder.path, "root");
+  await fs.mkdir(path.join(root, "node_modules/@beff"), { recursive: true });
+  await fs.symlink(path.join(ROOT, "packages/aula"), path.join(root, "node_modules/@beff/aula"));
+  await fs.writeFile(path.join(tempFolder.path, "outside.ts"), "export const word = 'a square.';\n");
+  await fs.writeFile(path.join(root, "aula.json"), '{"entry": "./index.ts", "theme": "./theme.ts", "language": "en"}');
+  await fs.writeFile(path.join(root, "theme.ts"), "export default {};\n");
+  await fs.writeFile(path.join(root, "thumbnail.ts"), THUMBNAIL_MODULE);
+  await fs.writeFile(
+    path.join(root, "index.ts"),
+    [
+      'import { AulaChapter, AulaVideo, paragraph, say } from "@beff/aula";',
+      'import { word } from "../outside.ts";',
+      "",
+      "const chapter = AulaChapter({",
+      '  id: "one",',
+      "  heading: say`One`,",
+      "  metaphor: word,",
+      '  camera: "push-in",',
+      "  timeline: () => [paragraph({}, {}), say`A square appears.`],",
+      "});",
+      "",
+      'export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "outside", music: false, title: say`Outside`, chapters: [chapter] });',
+      "",
+    ].join("\n"),
+  );
+  const { ok, out } = await withCaps(
+    (capabilities) => checkRoot(capabilities, ROOT, root, [], true, false, undefined),
+    () => 0,
+    4,
+  );
+  expect(ok).toBe(false);
+  expect(out).toHaveLength(1);
+  const parsed: unknown = JSON.parse(out[0] ?? "");
+  expect(parsed).toMatchObject({
+    name: "root",
+    errors: 1,
+    warnings: 0,
+    openMoves: 0,
+    findings: [
+      { severity: "error", code: "bundle-error", message: '"../outside.ts" is outside the folder you opened' },
+    ],
+    notes: [],
+  });
 });

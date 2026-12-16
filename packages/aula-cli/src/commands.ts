@@ -42,6 +42,7 @@ import {
   isError,
   wrongArgument,
   diagnosticsOf,
+  Problems,
   type TokenBatch,
   videoTimeline as timedVideo,
 } from "aula-engine";
@@ -342,7 +343,18 @@ export async function checkRoot(
   includeDrafts: boolean,
   videoId?: string | null | undefined,
 ): Promise<boolean> {
-  const root = await loadEntry(capabilities, cwd, folder);
+  // With `json`, a root that does not load or bundle is one JSON object too, with its diagnostics.
+  const rootFailed = (error: unknown): false => {
+    if (!json || !(error instanceof Problems)) throw error;
+    const errors = error.diagnostics.filter((d) => d.severity === "error").length;
+    const findings = error.diagnostics;
+    const report = { name: path.basename(folder), errors, warnings: findings.length - errors, openMoves: 0 };
+    capabilities.log.out(JSON.stringify({ ...report, findings, notes: [] }, null, 2));
+    return false;
+  };
+  const loadedRoot = await attempt(loadEntry(capabilities, cwd, folder));
+  if (loadedRoot._tag === "Left") return rootFailed(loadedRoot.left);
+  const root = loadedRoot.right;
   // `check` has no voice and no notice (#1384): each video as its root gives it (#1461).
   const resolved = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos.map((video) => ({
     label: video.id,
@@ -404,8 +416,12 @@ export async function checkRoot(
 
   // A check of whole videos runs the thumbnails from the bundle of the root, as `aula site` does
   // (ADR 16): it bundles the root one time.
-  const thumbnails =
-    only.length > 0 ? new Map<string, Diagnostic[]>() : await thumbnailFindings(capabilities, folder, includeDrafts);
+  const found =
+    only.length > 0
+      ? { _tag: "Right" as const, right: new Map<string, Diagnostic[]>() }
+      : await attempt(thumbnailFindings(capabilities, folder, includeDrafts));
+  if (found._tag === "Left") return rootFailed(found.left);
+  const thumbnails = found.right;
   const checkOne = async (project: ResolvedVideo): Promise<CheckSlot> => {
     const narrator = Capabilities.create<NarratorCapability>({ narrator: capabilities.cueGroup() });
     const checking = checkCaptured(
