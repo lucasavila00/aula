@@ -34,7 +34,7 @@ import { declaredRoot, missingModuleError, writtenBundle } from "aula-project/no
 import type { FsCapability } from "aula-voice/node";
 import type { BundledVoices } from "aula-music";
 import { bundleFrames, original, registerSourceMap } from "aula-video";
-import { type Diagnostic, type Either, fault, initG2p, Lazy, Problems, type Host, type MediaSource } from "aula-engine";
+import { type Diagnostic, fault, initG2p, Lazy, Problems, type Host, type MediaSource } from "aula-engine";
 import { lazyTex } from "aula-engine/node";
 
 import { recommendedVoice } from "@beff/aula";

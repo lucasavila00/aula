@@ -24,7 +24,7 @@ import { host, loadVideo, writtenBundle } from "aula-project/node";
 
 import type { NarratorAnswer } from "../../src/narrator/protocol.ts";
 import { buildHost } from "../../src/build/host.ts";
-import type { FilesAnswer, FilesQuestion, FromBuild, ToBuild } from "../../src/build/protocol.ts";
+import type { FilesAnswer, FilesQuestion, ToBuild } from "../../src/build/protocol.ts";
 
 const ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/video-fonts");
