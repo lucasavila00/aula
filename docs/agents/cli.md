@@ -37,6 +37,7 @@ Do not use `export` for your own checks. It is the slowest command, and it shows
 ## Exit codes
 
 - Exit code 1: an error, or a command that cannot run.
+- The three aula packages have different versions: each command stops with `version-mismatch` ([ADR 15](../adr/15-one-version-of-aula.md)). `--help` and `--version` still print.
 - A warning does not change the exit code.
 - Exception: with `"warningsAreErrors": true` in `aula.json`, `check`, `export` and `site` report each warning as an error.
 - A note (a word with an unclear reading) is not a finding. It does not change the exit code.
@@ -139,7 +140,7 @@ A code that is not in this list comes from a kit or a rule of the theme.
 | Slides | `slide-empty` (off with `page.slides: false`) |
 | Narration | `empty-title`, `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `pronounce-word`, `pronounce-symbols`, `pronounce-empty`, `pronounce-error`, `lexicon-symbols`, `lexicon-no-phonemes`, `lexicon-reading`, `lexicon-shape`, `lexicon-key`, `lexicon-empty-reading`, `misaki-read-error` |
 | Video, files, fonts | `id-invalid`, `id-duplicate`, `voice-unknown`, `track-missing`, `track-unknown`, `voice-download`, `accent-contrast`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-entry`, `no-chapter`, `import-missing`, `import-kind`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
-| Commands | `wrong-argument`, `show-open-move`, `bundle-error`, `not-listed` |
+| Commands | `wrong-argument`, `show-open-move`, `bundle-error`, `not-listed`, `version-mismatch` |
 | Method: picture | `layout-frame`, `notice-overlap`, `caption-overlap`, `layout-overlap`, `layout-shape`, `layout-arrow`, `layout-tiny`, `layout-contrast`, `layout-glyph` (error), `layout-brief`, `picture-too-large`, `shared-object-play` |
 | Method: storyboard | `no-metaphor`, `paragraph-no-move`, `sparse-pictures`, `held-picture-says`, `embed-no-sentence` |
 | Method: clock | `narration-waits`, `slow-move`, `text-brief`, `long-paragraph`, `fast-chapter`, `held-picture-speech` |
