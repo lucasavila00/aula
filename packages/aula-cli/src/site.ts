@@ -18,7 +18,7 @@
 //   A view reads the loaded video, as the player does (#1283): the site writes no data file for
 //   the view, and an older run's `<video>/article.json` goes with the pages it replaces.
 // - `<video>/index.md` for each such video (#1263): all its text as Markdown, and `llms.txt` at
-//   the root listing them. Both are pure functions of aula-video (markdown.ts).
+//   the root listing them. The engine writes both (`videoMarkdown`, `llmsTxt`).
 // - `bundle-<id>.json`: a `SiteBundleJson` of aula-video: the canonical `WorkspaceBundle`,
 //   the site's title, the list of its videos (so the page lists them before the engine loads) and
 //   the paths of its static media files. In `aula web`, the diagnostics of the code, when it has
@@ -43,7 +43,17 @@ import { fileURLToPath } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
 
-import { type Either, fault, type Diagnostic, isAssetFile, loadEngine, Problems, wrongArgument } from "aula-engine";
+import {
+  type Either,
+  fault,
+  type Diagnostic,
+  isAssetFile,
+  llmsTxt,
+  loadEngine,
+  Problems,
+  videoMarkdown,
+  wrongArgument,
+} from "aula-engine";
 import type { Voice } from "@beff/aula";
 import { HOSTS_ID, type PinnedFile, SITE_ASSETS } from "aula-voice";
 import { type BundledVoices, projectFiles, siteVoices } from "aula-music";
@@ -59,7 +69,6 @@ import {
 } from "aula-project";
 import {
   escapeHtml,
-  llmsTxt,
   markdownHref,
   pageTitle,
   type SiteBundleJson,
@@ -68,7 +77,6 @@ import {
   uiStrings,
   viewOf,
   VIEWS,
-  videoMarkdown,
   viewsOf,
   viewTitle,
 } from "aula-site";
@@ -295,7 +303,7 @@ async function walk(capabilities: Capabilities<FsCapability>, folder: string, fr
 // Markdown (#1263): `<video>/index.md` and `llms.txt`. The text of a chapter that the engine
 // cannot read stops it with the diagnostics.
 
-/** `<video>/index.md` of `project`: all its text as Markdown (`videoMarkdown` of aula-video). */
+/** `<video>/index.md` of `project`: all its text as Markdown (`videoMarkdown` of the engine). */
 function markdownOf(project: LocalVideo): string {
   const texts = project.texts();
   if (texts._tag === "Left") throw new Problems(texts.left);
@@ -417,11 +425,19 @@ export async function siteFiles(
   if (withMarkdown.length > 0) {
     const series = listing.series
       .map((one) => ({
-        title: one.title,
-        videos: withMarkdown.filter((project) => one.videos.some((video) => video.id === project.id)),
+        heading: one.title,
+        videos: withMarkdown
+          .filter((project) => one.videos.some((video) => video.id === project.id))
+          .map((project) => ({
+            id: project.id,
+            title: project.title,
+            ...(project.notice == null ? {} : { notice: project.notice }),
+          })),
       }))
       .filter((one) => one.videos.length > 0);
-    files.set("llms.txt", text(llmsTxt({ root: listing.root, title, series })));
+    // In a library, the videos of each series are under its title; otherwise, one list.
+    const sections = listing.root === "library" ? series : [{ videos: series.flatMap((one) => one.videos) }];
+    files.set("llms.txt", () => text(llmsTxt(title, sections))());
   }
   // A file of a package out of the folder (`node_modules/<name>/…`) is read where the tree finds
   // the package.

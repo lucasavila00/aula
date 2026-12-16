@@ -5,6 +5,7 @@ import { type Lexicon, lexiconEntries } from "./lexicon.ts";
 import { type NarrationLanguage } from "./voices.ts";
 import type { ChapterText } from "./generated/interfaces/aula-engine-types.js";
 import type {
+  LlmsSection,
   Narration,
   Pace,
   SayPart,
@@ -19,6 +20,25 @@ import type {
 export function scriptMarkdown(title: string, texts: readonly ChapterText[]): string {
   return engine.scriptMarkdown(title, [...texts]);
 }
+
+/** The text of a video as Markdown (`<video>/index.md`): its notice (null for none) in a YAML
+ * front matter block, its `#` title, then per chapter its numbered `##` heading and the written
+ * words of each paragraph. No pictures, no notes for the author. */
+export function videoMarkdown(title: string, texts: readonly ChapterText[], notice: string | null | undefined): string {
+  return engine.videoMarkdown(title, [...texts], notice == null ? undefined : notice);
+}
+
+/** `llms.txt` of a site with the title `title`: a row per video linking its `index.md`, under the
+ * `##` heading of its section (a series of a library), with the notices marked as notices. */
+export function llmsTxt(title: string, sections: readonly LlmsSection[]): string {
+  return engine.llmsTxt(title, [...sections]);
+}
+
+/** The written words of each paragraph of `text`: the text of its `say` items joined with one
+ * space, with no notes for the author. The Markdown, the article and the slides read it. */
+export const paragraphTexts = (
+  ...args: Parameters<typeof engine.paragraphTexts>
+): ReturnType<typeof engine.paragraphTexts> => engine.paragraphTexts(...args);
 
 /** The narration script, one list of cues for each chapter: the title card (the title), then
  * each chapter (its heading and paragraphs). `project` is the project (`AulaVideo`), or the
