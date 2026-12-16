@@ -115,6 +115,7 @@ export {
   tts,
   useEngineModules,
   useG2pData,
+  useTaggerPtFiles,
 } from "./load.ts";
 export type { TaggerPtFiles } from "./load.ts";
 export { faviconHref, faviconLink, inlineMark } from "./mark.ts";

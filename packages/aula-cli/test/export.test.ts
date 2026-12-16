@@ -31,11 +31,10 @@ import type {
   LogCapability,
   RenderCapability,
   SpawnCapability,
-  TaggerPtCapability,
 } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
-import { collectingLog, noTaggerPt, testFs } from "./fixtures/capabilities.ts";
+import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { exportVideo } from "../src/commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { missingGlyph } from "./fixtures/rules.ts";
@@ -754,11 +753,10 @@ test.skipIf(!media && process.env["CI"] == null)(
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<MusicCapability | NarratorCapability | RenderCapability | TaggerPtCapability>({
+      Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
         narrator: oneNarrator(narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
         render: testRender(2),
-        taggerPt: noTaggerPt,
       }),
     );
     // The video has no notice in its theme: the run's notice (`--notice`) is an input of the
@@ -801,11 +799,10 @@ test.skipIf(!media && process.env["CI"] == null)(
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<MusicCapability | NarratorCapability | RenderCapability | TaggerPtCapability>({
+      Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
         narrator: oneNarrator(narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
         render: testRender(2),
-        taggerPt: noTaggerPt,
       }),
     );
     // The clip is a WAV sound at 48 kHz: a tone at 16 kHz with the amplitude 0.5, for 1 second.

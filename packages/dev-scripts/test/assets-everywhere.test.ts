@@ -24,17 +24,13 @@ import { createNodeBundler, nodeTree } from "../../aula-cli/src/bundler.ts";
 import type { FsCapability } from "aula-voice/node";
 import { render } from "../../aula-cli/src/generated/aula-render.js";
 import { host, loadEntry } from "../../aula-cli/src/video.ts";
-import type { TaggerPtCapability } from "../../aula-cli/src/capabilities.ts";
 import { inputsOf } from "aula-project/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
 const FIXTURES = "fixtures/kit-logo";
 const VIDEO = "talk";
 const KIT_LOGO = "fixtures/kit-logo/logo-kit/brand/logo.svg";
-const capabilities = Capabilities.create<FsCapability | TaggerPtCapability>({
-  fs: { ...fs, existsSync, statSync, readFileSync },
-  taggerPt: () => Promise.reject(new Error("the fixtures root is not pt-BR")),
-});
+const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 
 const sha = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 

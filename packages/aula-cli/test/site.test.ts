@@ -18,6 +18,7 @@ import {
   assetPath,
   HOSTS_ID,
   PHONON_HOST,
+  TAGGER_PT_HOST,
   SITE_ASSETS,
   VOICES,
 } from "aula-voice";
@@ -206,6 +207,7 @@ test(
       voiceEs: AULA_VOICE_HOST_ES,
       music: MUSIC_HOST,
       phonon: PHONON_HOST,
+      tagger: TAGGER_PT_HOST,
       language: "en",
     });
     expect(existsSync(path.join(out, SITE_ASSETS))).toBe(false);
@@ -725,6 +727,7 @@ test(
         voiceEs: SITE_ASSETS,
         music: SITE_ASSETS,
         phonon: SITE_ASSETS,
+        tagger: SITE_ASSETS,
         language: "en",
         voices: ["aula/aula"],
       });
@@ -740,6 +743,7 @@ test(
       voiceEs: AULA_VOICE_HOST_ES,
       music: MUSIC_HOST,
       phonon: PHONON_HOST,
+      tagger: TAGGER_PT_HOST,
       language: "en",
     });
   },
@@ -1049,6 +1053,7 @@ test("a pt-BR and an es page (#1459, #1418): the lang, the hosts language and th
     voice: "https://voice.example/",
     music: "https://music.example/",
     phonon: "https://phonon.example/",
+    tagger: "https://tagger.example/",
     language: "en",
   });
   const html = [
@@ -1071,6 +1076,7 @@ test("a pt-BR and an es page (#1459, #1418): the lang, the hosts language and th
     voice: "https://voice.example/",
     music: "https://music.example/",
     phonon: "https://phonon.example/",
+    tagger: "https://tagger.example/",
     language: "pt-BR",
   });
   expect(page).toContain("Carregando o aula…");
@@ -1093,6 +1099,7 @@ test("a pt-BR and an es page (#1459, #1418): the lang, the hosts language and th
     voice: "https://voice.example/",
     music: "https://music.example/",
     phonon: "https://phonon.example/",
+    tagger: "https://tagger.example/",
     language: "es",
   });
   expect(spanish).toContain("Cargando aula…");

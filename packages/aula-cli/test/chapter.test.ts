@@ -8,8 +8,7 @@ import { readChapter, renderChapter } from "@beff/aula";
 import { sceneInfo, sceneLayers } from "aula-engine";
 import type { ChapterText, Narration } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
-import type { TaggerPtCapability } from "../src/capabilities.ts";
-import { noTaggerPt, testFs } from "./fixtures/capabilities.ts";
+import { testFs } from "./fixtures/capabilities.ts";
 import { host, loadEntry } from "../src/video.ts";
 import { videoOf } from "./root-video.ts";
 
@@ -37,7 +36,7 @@ function narrate(text: ChapterText): Narration {
 
 // The two-columns example chapter runs in Node on the WebAssembly engine, as `aula web` builds it.
 test("the two-columns chapter compiles to a scene against a fake narration", async () => {
-  const capabilities = Capabilities.create<FsCapability | TaggerPtCapability>({ fs: testFs, taggerPt: noTaggerPt });
+  const capabilities = Capabilities.create<FsCapability>({ fs: testFs });
   const project = videoOf(await loadEntry(capabilities, ROOT, path.join(ROOT, "fixtures")), "two-columns");
   const h = host(capabilities, ROOT);
 

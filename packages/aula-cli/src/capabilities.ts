@@ -78,10 +78,6 @@ export interface RenderLike {
 }
 export type RenderCapability = Capability<"render", RenderLike>;
 
-/** Gives the Brazilian Portuguese tagger to the engine (src/aula-voice.ts, #1638): `loadEntry`
- * calls it for a pt-BR root. */
-export type TaggerPtCapability = Capability<"taggerPt", () => Promise<void>>;
-
 /** The narrators of each voice (src/aula-voice.ts): a command asks for the narrator of its
  * project's voice. */
 export type NarratorCapability = Capability<"narrator", Narrators>;

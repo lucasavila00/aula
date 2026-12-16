@@ -18,9 +18,6 @@ import {
  * takes. */
 export const testFs = { ...fs, existsSync, statSync, readFileSync };
 
-/** The tagger of a pt-BR root (`TaggerPtCapability`): the roots of the tests are not pt-BR. */
-export const noTaggerPt = (): Promise<void> => Promise.reject(new Error("the roots of the tests are not pt-BR"));
-
 /** A log that collects `out` and `write` in `lines`, and `err` in `errLines`: in `lines` by
  * default, or dropped when `errLines` is `null`. */
 export function collectingLog(lines: string[], errLines: string[] | null | undefined) {

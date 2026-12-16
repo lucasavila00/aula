@@ -11,8 +11,6 @@ import type { Host } from "aula-engine";
 import { host as nodeHost, type LoadedEntry, loadEntry as entry, loadVideo as load } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 
-import type { TaggerPtCapability } from "./capabilities.ts";
-
 import { loadUserModule } from "./load-user.ts";
 
 /** True when `file` exists. */
@@ -48,14 +46,12 @@ export function loadVideo(
 }
 
 /** Imports the entry module that the `aula.json` of `folder` (an absolute path) names: a video
- * or a series. For a pt-BR root, it gives the Brazilian Portuguese tagger to the engine. Throws
- * Problems for a folder with no `aula.json` or a wrong export; an import error goes up as it is. */
-export async function loadEntry(
-  capabilities: Capabilities<FsCapability | TaggerPtCapability>,
+ * or a series. Throws Problems for a folder with no `aula.json` or a wrong export; an import
+ * error goes up as it is. */
+export function loadEntry(
+  capabilities: Capabilities<FsCapability>,
   root: string,
   folder: string,
 ): Promise<LoadedEntry> {
-  const loaded = await entry(capabilities, loadUserModule(), root, folder, [SELF]);
-  if (loaded.language === "pt-BR") await capabilities.taggerPt();
-  return loaded;
+  return entry(capabilities, loadUserModule(), root, folder, [SELF]);
 }

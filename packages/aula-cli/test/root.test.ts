@@ -16,13 +16,12 @@ import { declaredRoot } from "aula-project/node";
 
 import { parseArgs } from "../src/args.ts";
 import type { FsCapability } from "aula-voice/node";
-import type { TaggerPtCapability } from "../src/capabilities.ts";
-import { noTaggerPt, testFs } from "./fixtures/capabilities.ts";
+import { testFs } from "./fixtures/capabilities.ts";
 import { rootOf } from "../src/run.ts";
 import { loadEntry } from "../src/video.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const capabilities = Capabilities.create<FsCapability | TaggerPtCapability>({ fs: testFs, taggerPt: noTaggerPt });
+const capabilities = Capabilities.create<FsCapability>({ fs: testFs });
 
 /** The diagnostics that reading the `aula.json` of `folder` throws. */
 async function refused(folder: string) {

@@ -34,7 +34,7 @@ The required `language` of the root's `aula.json` sets the language of every vid
 
 The root's `theme.ts` sets the limits in `method({ rules })`. A number counts as its spoken words.
 
-A pt-BR root also loads a part-of-speech tagger: spaCy's [`pt_core_news_sm` 3.8.0](https://github.com/explosion/spacy-models/releases/tag/pt_core_news_sm-3.8.0), CC BY-SA 4.0. The asset host serves its weights with their license files. No package has them. A failed download stops the command.
+pt-BR has a part-of-speech tagger: spaCy's [`pt_core_news_sm` 3.8.0](https://github.com/explosion/spacy-models/releases/tag/pt_core_news_sm-3.8.0), CC BY-SA 4.0. The engine loads it when it first needs pt-BR tags, in Node and in the browser workers. The asset host serves its weights with their license files. No package has them. A failed download stops the work.
 
 ### The Portuguese and Spanish rules
 

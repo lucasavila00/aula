@@ -18,10 +18,9 @@ import type {
   EnvCapability,
   LogCapability,
   SpawnCapability,
-  TaggerPtCapability,
 } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import { collectingLog, noTaggerPt, testFs } from "./fixtures/capabilities.ts";
+import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { checkRoot } from "../src/commands.ts";
 import { commandHelp, parseArgs, usageLine } from "../src/args.ts";
 import { checkOptions } from "../src/run.ts";
@@ -40,13 +39,7 @@ const STRICT_PLAYLIST = path.join(CHECK_VIDEO, "strict-playlist");
 const INTRO = path.join(CHECK_VIDEO, "intro");
 
 type Caps = Capabilities<
-  | ClockCapability
-  | CueGroupCapability
-  | EnvCapability
-  | FsCapability
-  | LogCapability
-  | SpawnCapability
-  | TaggerPtCapability
+  ClockCapability | CueGroupCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
 >;
 
 async function withCaps<T>(
@@ -58,9 +51,7 @@ async function withCaps<T>(
   const err: string[] = [];
   await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-series-"));
   const work = workFolder.path;
-  const base = Capabilities.create<
-    ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability | TaggerPtCapability
-  >({
+  const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
     clock: { now, timeout: () => new AbortController().signal, pause: () => Promise.resolve() },
     env: { variables: {}, temp: work, parallelism },
     fs: testFs,
@@ -68,7 +59,6 @@ async function withCaps<T>(
     spawn: () => {
       throw new Error("check-series tests do not spawn");
     },
-    taggerPt: noTaggerPt,
   });
   const capabilities = Capabilities.extend(
     base,
@@ -222,9 +212,7 @@ async function gatedCheck(
     },
   };
   await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-gated-"));
-  const base = Capabilities.create<
-    ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability | TaggerPtCapability
-  >({
+  const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
     clock: { now: () => now, timeout: () => new AbortController().signal, pause: () => Promise.resolve() },
     env: { variables: {}, temp: workFolder.path, parallelism: 4 },
     fs: testFs,
@@ -232,7 +220,6 @@ async function gatedCheck(
     spawn: () => {
       throw new Error("check-series tests do not spawn");
     },
-    taggerPt: noTaggerPt,
   });
   let groups = 0;
   const capabilities = Capabilities.extend(

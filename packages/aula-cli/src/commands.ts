@@ -81,7 +81,6 @@ import type {
   NarratorCapability,
   RenderCapability,
   SpawnCapability,
-  TaggerPtCapability,
 } from "./capabilities.ts";
 
 import { assemble, ffmpeg, hasAudio, type Placed, type VideoFormat } from "./media.ts";
@@ -324,7 +323,7 @@ async function failedCheck(capabilities: Capabilities<FsCapability>, cwd: string
  * `checked N/M <id>, <time>` line (or `skipped ...` for a draft), so a finished video is never
  * hidden behind an earlier one that is still running. */
 export async function checkRoot(
-  capabilities: Capabilities<ClockCapability | CueGroupCapability | FsCapability | LogCapability | TaggerPtCapability>,
+  capabilities: Capabilities<ClockCapability | CueGroupCapability | FsCapability | LogCapability>,
   cwd: string,
   folder: string,
   only: readonly string[],

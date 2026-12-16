@@ -28,7 +28,7 @@ import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
 import { aulaVoiceOf, languagePipe, type NoSpokenKind, type Timing } from "./aula-voice.ts";
 import { type Narrator, narratorsOf, type NarratorParts, type Narrators, type VoiceDownload } from "./narrator.ts";
 import { describeDecodeErrors, Parsers } from "./parsers.ts";
-import { TAGGER_PT_FILES, TAGGER_PT_HOST } from "./tagger-files.ts";
+import { TAGGER_PT_FILES } from "./tagger-files.ts";
 import { type PinnedFile, voiceFiles as pinnedVoiceFiles } from "./voices.ts";
 import { type TokenBatch, tokenBatches } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
@@ -193,11 +193,8 @@ export async function taggerPtFiles(
   capabilities: Capabilities<FsCapability>,
   options: AulaVoiceOptions,
 ): Promise<TaggerPtFiles> {
-  const [weights, labels] = await Promise.all([
-    hostedFile(capabilities, options, TAGGER_PT_HOST, TAGGER_PT_FILES.weights),
-    hostedFile(capabilities, options, TAGGER_PT_HOST, TAGGER_PT_FILES.labels),
-  ]);
-  return { weights: bytesOf(weights), labels: bytesOf(labels) };
+  const [weights, labels] = await pinnedFiles(capabilities, options, [TAGGER_PT_FILES.weights, TAGGER_PT_FILES.labels]);
+  return { weights: weights ?? fault("no tagger_pt.bin"), labels: labels ?? fault("no labels_pt.txt") };
 }
 
 /** The token path with no model (`tokenBatches`): the token ids of each model run of a text, with

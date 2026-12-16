@@ -155,7 +155,7 @@ The weight file and the music stems are not in the site or in the npm package. E
 - Stems: `https://aula.lucasavila.com/aula-ost/stems/` (`MUSIC_HOST`).
 
 - `aula web` serves them from the CLI's asset cache at `/aula-assets/<sha256>/<file>`, so it works offline after the first download.
-- `aula site --copy-assets` copies them into `aula-assets/`: aula-voice, the voices in `bundle.voices` of `aula.json`, and the stems of the videos. A voice that a video uses and that `bundle.voices` does not list stops the build.
+- `aula site --copy-assets` copies them into `aula-assets/`: aula-voice, the voices in `bundle.voices` of `aula.json`, the files of the pt-BR tagger for a pt-BR video, and the stems of the videos. A voice that a video uses and that `bundle.voices` does not list stops the build.
 - The page keeps each file in Cache Storage by its URL and checks its SHA-256 (`src/asset-cache.ts`, `src/asset-check.ts`). A new file gets a new URL.
 - A page that is not a secure context (http on a LAN address) has no Cache Storage and does not check the SHA-256.
 - The player loads all the stems of a video before its first play.

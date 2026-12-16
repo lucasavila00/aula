@@ -289,12 +289,23 @@ export interface TaggerPtFiles {
   labels: Uint8Array;
 }
 
+/** Where this process or worker gets the files of the tagger: given by `useTaggerPtFiles`. */
+let taggerPtSource: (() => Promise<TaggerPtFiles>) | undefined | null;
 let taggerPt: Promise<void> | undefined | null;
 
+/** Gives where this process or worker gets the files of the Brazilian Portuguese tagger: the CLI's
+ * asset cache, or the page's downloads in a worker of the page. It loads nothing:
+ * `initTaggerPt()` reads the files on its first call. */
+export function useTaggerPtFiles(source: () => Promise<TaggerPtFiles>): void {
+  taggerPtSource = source;
+}
+
 /** Gives the Brazilian Portuguese tagger to the engine. */
-async function loadTaggerPtIntoEngine(files: () => Promise<TaggerPtFiles>): Promise<void> {
+async function loadTaggerPtIntoEngine(): Promise<void> {
+  const source =
+    taggerPtSource ?? fault("no source of the files of the pt-BR tagger", "the host calls useTaggerPtFiles() first");
   const [{ weights, labels }, spacy, symbols] = await Promise.all([
-    files(),
+    source(),
     g2pFile("spacy_pt.bin"),
     g2pFile("symbols.bin"),
   ]);
@@ -303,10 +314,11 @@ async function loadTaggerPtIntoEngine(files: () => Promise<TaggerPtFiles>): Prom
 }
 
 /** Gives the Brazilian Portuguese tagger to the engine, on the first call only: every call gives
- * the same promise. Call it for a pt-BR root. `files` gives the files of the asset host; the
- * other files come with the G2P data. */
-export function initTaggerPt(files: () => Promise<TaggerPtFiles>): Promise<void> {
-  taggerPt ??= loadTaggerPtIntoEngine(files);
+ * the same promise. Call it where pt-BR tags are first needed (the caption breaks of pt-BR,
+ * #1634), not before: a root that never asks downloads nothing. A failed download rejects with
+ * its URL and its reason. */
+export function initTaggerPt(): Promise<void> {
+  taggerPt ??= loadTaggerPtIntoEngine();
   return taggerPt;
 }
 

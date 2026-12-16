@@ -28,7 +28,6 @@ import type {
   MusicCapability,
   MusicFilesCapability,
   NarratorCapability,
-  TaggerPtCapability,
   RenderCapability,
   SpawnCapability,
   ThreadCapability,
@@ -58,7 +57,7 @@ const { LOW_PRIORITY, nodePool, POOL_WORKER, physicalCores, WORKER_MEMORY } = aw
 // process that already runs at a lower priority keeps it.
 if (os.getPriority(0) < LOW_PRIORITY) os.setPriority(0, LOW_PRIORITY);
 const { createRender } = await import("./render.ts");
-const { aulaVoiceWeights, hostedFileBytes, loadTaggerPt, musicStemBytes, musicStemSamples, pooledNarrators } =
+const { aulaVoiceWeights, hostedFileBytes, musicStemBytes, musicStemSamples, pooledNarrators, useCachedTaggerPt } =
   await import("./aula-voice.ts");
 const { refuseLanguageVideo, requiredLanguage, tokensFor } = await import("./tokens.ts");
 
@@ -158,18 +157,17 @@ const cueTimes = Capabilities.create<CueTimesCapability>({
 // is unreachable).
 net.setDefaultAutoSelectFamily(false);
 const narrator = pooledNarrators(Capabilities.extend(Capabilities.extend(base, pool), cueTimes), fetch, cache);
+// The pt-BR tagger of the engine (#1638) loads from the asset cache on its first use only.
+useCachedTaggerPt(base, fetch, cache);
 const capabilities = Capabilities.extend(
   base,
   Capabilities.extend(
     pool,
-    Capabilities.create<
-      CueGroupCapability | MusicCapability | NarratorCapability | RenderCapability | TaggerPtCapability
-    >({
+    Capabilities.create<CueGroupCapability | MusicCapability | NarratorCapability | RenderCapability>({
       narrator,
       cueGroup: () => narrator.group(),
       render,
       music: musicStemSamples(base, fetch, cache),
-      taggerPt: () => loadTaggerPt(base, fetch, cache),
     }),
   ),
 );
