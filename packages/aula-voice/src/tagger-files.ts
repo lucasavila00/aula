@@ -1,4 +1,4 @@
-// The files of the Brazilian Portuguese tagger (#1638): the weights and the labels of spaCy's
+// The files of the Brazilian Portuguese tagger: the weights and the labels of spaCy's
 // `pt_core_news_sm` 3.8.0 (CC BY-SA 4.0), written by crates/aula-voice-g2p/tools/export_tagger.py,
 // and their license files. The asset host serves each file at `<sha256>/<file>`, and LICENSE,
 // LICENSES_SOURCES and NOTICE also beside the weights and the labels. No package has them: the

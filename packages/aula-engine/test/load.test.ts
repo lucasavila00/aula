@@ -15,7 +15,7 @@ test("each core file of the engine component compiles", { timeout: 30_000 }, asy
   );
 });
 
-// The pt-BR tagger (#1638) loads on its first use only: the source of its files is a plain
+// The pt-BR tagger loads on its first use only: the source of its files is a plain
 // function that counts its reads.
 test("the pt-BR tagger reads its files on the first initTaggerPt() only", { timeout: 30_000 }, async () => {
   const data = new URL("../../../crates/aula-voice-g2p/data/", import.meta.url);

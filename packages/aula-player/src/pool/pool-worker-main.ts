@@ -90,7 +90,7 @@ export function start(early: readonly MessageEvent[]): void {
           given ??= Promise.all([shared("engine"), shared("g2p")]).then(([modules, g2p]) => {
             useEngineModules(record(modules));
             useG2pData(record(g2p));
-            // The pt-BR tagger (#1638): the page downloads its files when the engine first needs
+            // The pt-BR tagger: the page downloads its files when the engine first needs
             // pt-BR tags (`initTaggerPt`), not before.
             useTaggerPtFiles(async () => ({
               weights: bytesOf(await shared(hostedFileName(TAGGER_PT_FILES.weights))),

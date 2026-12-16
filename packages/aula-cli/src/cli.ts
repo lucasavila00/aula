@@ -157,7 +157,7 @@ const cueTimes = Capabilities.create<CueTimesCapability>({
 // is unreachable).
 net.setDefaultAutoSelectFamily(false);
 const narrator = pooledNarrators(Capabilities.extend(Capabilities.extend(base, pool), cueTimes), fetch, cache);
-// The pt-BR tagger of the engine (#1638) loads from the asset cache on its first use only.
+// The pt-BR tagger of the engine loads from the asset cache on its first use only.
 useCachedTaggerPt(base, fetch, cache);
 const capabilities = Capabilities.extend(
   base,

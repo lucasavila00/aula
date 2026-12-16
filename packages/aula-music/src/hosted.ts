@@ -50,7 +50,7 @@ export function projectFiles(
       for (const file of voiceFiles(voice, project.language)) files.set(file.path, file);
     }
   }
-  // A pt-BR project has the files of the pt-BR tagger, with their license files (#1638).
+  // A pt-BR project has the files of the pt-BR tagger, with their license files.
   if (projects.some((project) => project.language === "pt-BR")) {
     for (const file of Object.values(TAGGER_PT_FILES)) files.set(file.path, file);
   }

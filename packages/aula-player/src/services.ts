@@ -165,7 +165,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     },
     share,
   });
-  /** The files of the pt-BR tagger (#1638), from its host: a worker asks for them when its engine
+  /** The files of the pt-BR tagger, from its host: a worker asks for them when its engine
    * first needs pt-BR tags. */
   const taggerFile = phononFiles({
     host: hosts.tagger,

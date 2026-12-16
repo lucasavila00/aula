@@ -44,7 +44,7 @@ const capabilities = Capabilities.extend(
   }),
 );
 
-// The pt-BR tagger of the engine (#1638) loads from the asset cache on its first use only.
+// The pt-BR tagger of the engine loads from the asset cache on its first use only.
 useCachedTaggerPt(base, fetch, cache);
 
 const port = parentPort ?? fault("pool-worker.ts runs only as a worker thread of the pool");

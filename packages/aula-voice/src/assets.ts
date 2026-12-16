@@ -34,7 +34,7 @@ export interface Hosts {
   music: string;
   /** The files of the Phonon voices (#934). */
   phonon: string;
-  /** The files of the pt-BR tagger (#1638). */
+  /** The files of the pt-BR tagger. */
   tagger: string;
   /** The language of the root of the page, written by `aula site`/`aula web` from its
    * `aula.json` (required there since #1449): declared data, never assumed. The page loads the

@@ -622,7 +622,7 @@ pub(crate) fn load_g2p_data(
 }
 
 thread_local! {
-    /// The Brazilian Portuguese tagger (#1638), once `load-tagger-pt` has run: the host gives it
+    /// The Brazilian Portuguese tagger, once `load-tagger-pt` has run: the host gives it
     /// for a pt-BR root.
     static TAGGER_PT: RefCell<Option<aula_voice_g2p::PosTagger>> = const { RefCell::new(None) };
 }

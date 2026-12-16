@@ -282,7 +282,7 @@ export function initG2p(): Promise<void> {
   return data;
 }
 
-/** The files of the Brazilian Portuguese tagger that the asset host serves (#1638):
+/** The files of the Brazilian Portuguese tagger that the asset host serves:
  * `tagger_pt.bin` and `labels_pt.txt`. */
 export interface TaggerPtFiles {
   weights: Uint8Array;
@@ -314,8 +314,8 @@ async function loadTaggerPtIntoEngine(): Promise<void> {
 }
 
 /** Gives the Brazilian Portuguese tagger to the engine, on the first call only: every call gives
- * the same promise. Call it where pt-BR tags are first needed (the caption breaks of pt-BR,
- * #1634), not before: a root that never asks downloads nothing. A failed download rejects with
+ * the same promise. Call it where pt-BR tags are first needed (the caption breaks of pt-BR),
+ * not before: a root that never asks downloads nothing. A failed download rejects with
  * its URL and its reason. */
 export function initTaggerPt(): Promise<void> {
   taggerPt ??= loadTaggerPtIntoEngine();

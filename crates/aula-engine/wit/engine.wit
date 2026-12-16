@@ -1046,10 +1046,10 @@ interface engine {
   load-g2p-data: func(
     gold: list<u8>, silver: list<u8>, spacy: list<u8>, tagger: list<u8>, symbols: list<u8>,
   ) -> result<_, diagnostic>;
-  /// The data of the Brazilian Portuguese tagger (spaCy's `pt_core_news_sm`, #1638): `spacy_pt.bin`
+  /// The data of the Brazilian Portuguese tagger (spaCy's `pt_core_news_sm`): `spacy_pt.bin`
   /// and `symbols.bin` of the G2P data, and `tagger_pt.bin` and `labels_pt.txt` of the asset
-  /// host. The host gives it once for a pt-BR root. Without this call, the tags of a pt-BR text
-  /// are an error.
+  /// host. The host gives it when the engine first needs pt-BR tags. Without this call, the tags
+  /// of a pt-BR text are an error.
   load-tagger-pt: func(spacy: list<u8>, tagger: list<u8>, labels: list<u8>, symbols: list<u8>) -> result<_, diagnostic>;
   /// The problems of a project lexicon, at `place` (the `AulaVideo` call): a key that is
   /// not one word, an empty `say`, and phonemes with a symbol that is not in Kokoro's token
