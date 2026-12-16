@@ -3,9 +3,10 @@ import startHere from "./01-start-here/index.ts";
 import nextSteps from "./02-next-steps/index.ts";
 import wip from "./03-wip/index.ts";
 
-// A nested series: the section "Series" of fixtures/index.ts. The order is the order of `videos`.
+// A series of fixtures/index.ts, and a root of its own. The order is the order of `videos`.
 export default AulaSeries({
   id: "series",
   title: "Series",
+  description: "A series of two videos and a draft.",
   videos: [startHere, nextSteps, wip],
 });

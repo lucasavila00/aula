@@ -1,5 +1,5 @@
 // A project of chapters that fail, one way each (runner.test.ts).
-import { AulaVideo, say } from "@beff/aula";
+import { AulaVideo, m, say } from "@beff/aula";
 import sayFirst from "./say-first.ts";
 import notFinite from "./not-finite.ts";
 import updaterThrows from "./updater-throws.ts";
@@ -12,6 +12,7 @@ import badHeading from "./bad-heading.ts";
 import { theme } from "./theme.ts";
 
 export default AulaVideo({
+  thumbnail: () => m.Circle(),
   id: "errors",
   music: false,
   title: say`Errors`,

@@ -1,7 +1,7 @@
 // The words whose reading is not clear (#495): `aula check` gives a note for each one.
 import path from "node:path";
 
-import { expect, test } from "vitest";
+import { beforeEach, expect, test } from "vitest";
 
 import { AulaChapter, AulaVideo, m, paragraph, pronounce, readChapter, say, show } from "../src/index.ts";
 import type { Lexicon } from "aula-engine";
@@ -33,6 +33,12 @@ const theme: ThemePart = {
   },
 };
 
+// The engine keeps the narration language between the files of a worker (Vitest's
+// `isolate: false`): each test reads English unless it sets another language.
+beforeEach(() => {
+  setNarrationLanguage("en");
+});
+
 const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
 
 /** The unclear words of each cue of a one-chapter project with these timeline: the title, the
@@ -46,6 +52,7 @@ const ofProject = (
   const chapter = AulaChapter({ id: "words", heading, metaphor: "a sheet", camera: "off", timeline });
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "video",
       music: false,
       title,

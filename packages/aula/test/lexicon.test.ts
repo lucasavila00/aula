@@ -39,6 +39,7 @@ const cue = (timeline: () => TimelineItem[], lexicon: Lexicon) => {
   const chapter = AulaChapter({ id: "words", heading: say`Words`, metaphor: "a sheet", camera: "off", timeline });
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "words",
       music: false,
       title: say`Words`,
@@ -124,6 +125,7 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
   // The AulaVideo call is on the next line.
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "words",
       music: false,
       title: say`Words`,
@@ -142,7 +144,7 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
       },
     }),
   );
-  const line = 126;
+  const line = 127;
   // Readings from JavaScript with no types.
   for (const [word, reading] of [
     ["bad", { words: "x" }],
@@ -180,6 +182,7 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
     checkLexicon(
       resolvedVideo(
         AulaVideo({
+          thumbnail: () => m.Circle(),
           id: "words",
           music: false,
           title: say`Words`,
@@ -203,6 +206,7 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
   });
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "aula-and-gb",
       music: false,
       title: say`Aula and GB`,
@@ -248,6 +252,7 @@ test("the provider tables of before #1132 are an error at AulaVideo", () => {
   const tables = { aula: { Felix: { say: "fee-lix" } } };
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "words",
       music: false,
       title: say`Words`,

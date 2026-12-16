@@ -100,6 +100,7 @@ const chapter = AulaChapter({
 const ptProject = () =>
   resolveVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "casa-pt",
       music: false,
       title: say`Título`,

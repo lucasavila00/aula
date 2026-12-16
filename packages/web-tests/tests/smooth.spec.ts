@@ -38,7 +38,7 @@ test("no long task on the main thread while a video plays, and its drawings and 
   test.skip(browserName !== "chromium", "the main-thread trace needs Chromium");
   test.setTimeout(4 * 60_000);
   await fakeNarrator(page, fastNarrators, SPEAK_MS);
-  await page.goto("/");
+  await page.goto("/a-long-music-video/");
   await videosTab(page);
   await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
   // During playback the test reads the page only with CSS selectors: a query by role reads the

@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { AulaVideo, AulaChapter, say } from "@beff/aula";
+import { AulaVideo, m, AulaChapter, say } from "@beff/aula";
 import { chapterNames, loadEngine, Problems } from "aula-engine";
 import type { ChapterText } from "aula-engine";
 import { chapterIndex, chapterIndexes, header, openCount, paragraphCue, chapterTargets } from "aula-video";
@@ -66,7 +66,9 @@ describe("aula CLI", () => {
 
   test("chapterIndexes and chapterTargets reject title; a full project still includes the title card", () => {
     const chapter = AulaChapter({ id: "a", heading: say`A`, metaphor: "m", camera: "off", timeline: () => [] });
-    const project = resolvedVideo(AulaVideo({ id: "t", music: false, title: say`T`, theme, chapters: [chapter] }));
+    const project = resolvedVideo(
+      AulaVideo({ thumbnail: () => m.Circle(), id: "t", music: false, title: say`T`, theme, chapters: [chapter] }),
+    );
     expect(chapterIndexes(project, [])).toBeNull();
     expect(chapterTargets(project, []).map((t) => t.index)).toEqual([0, 1]);
     expect(() => chapterIndexes(project, ["title"])).toThrow("title is not a chapter");
@@ -233,6 +235,7 @@ describe("aula CLI", () => {
     });
     const project = resolvedVideo(
       AulaVideo({
+        thumbnail: () => m.Circle(),
         id: "demo-two-columns",
         music: false,
         title: say`Démo: Two Columns`,

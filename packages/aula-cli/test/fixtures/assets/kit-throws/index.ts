@@ -6,6 +6,7 @@ import { throwing } from "asset-error-kit";
 import { theme } from "../../errors/theme.ts";
 
 export default AulaVideo({
+  thumbnail: () => m.Circle(),
   id: "kit-throws",
   music: false,
   title: say`A card that throws`,

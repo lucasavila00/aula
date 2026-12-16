@@ -37,6 +37,7 @@ function frames(move: (s: m.Scene) => void, look: () => string) {
   };
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "frames",
       music: false,
       title: say`Frames`,

@@ -34,6 +34,7 @@ function project(theme?: ThemePart | null | undefined) {
   });
   return resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "slides",
       music: false,
       title: say`Slides`,

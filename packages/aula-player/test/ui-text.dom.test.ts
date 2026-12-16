@@ -3,10 +3,10 @@
 // in Portuguese. An en page (the default of every other suite) shows the English text exactly
 // as before.
 
-import type { Video } from "aula-site";
 import { afterEach, expect, test } from "vitest";
 
 import { showCrash, showStale } from "../src/crash.ts";
+import { seriesListing, video } from "./fixtures/listing.ts";
 import { openPage, shown, type TestPage } from "./fixtures/page.ts";
 import { pageHosts } from "../src/hosts.ts";
 import { uiStrings } from "aula-site";
@@ -37,10 +37,10 @@ test("the language of the hosts element picks the text: pt-BR gets Portuguese, e
   expect(() => pageHosts(documentOf(JSON.stringify(base)))).toThrow(/\(language\) expected one of/);
 });
 
-const VIDEOS: Video[] = [
-  { id: "intro", title: "Intro", sections: [], views: ["video", "article"] },
-  { id: "rates", title: "Rates", sections: [], views: ["video"] },
-];
+const COURSE = seriesListing("Curso", [
+  video("intro", "Intro", ["video", "article"]),
+  video("rates", "Rates", ["video"]),
+]);
 
 test("a pt-BR page: Portuguese controls, settings, side column and view labels", async () => {
   open = await openPage("intro/", {}, undefined, [], "pt-BR");
@@ -57,7 +57,7 @@ test("a pt-BR page: Portuguese controls, settings, side column and view labels",
   shown(() => {
     page.send({ type: "video", name: "intro", theme });
     page.siteTitle("Curso");
-    page.videos(VIDEOS);
+    page.videos(COURSE);
     page.pick("intro");
     page.chapters(
       [

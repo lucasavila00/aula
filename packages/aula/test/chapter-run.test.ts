@@ -2,12 +2,13 @@
 // throws names the video and the chapter.
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaVideo, checkChapter, readChapter, say } from "../src/index.ts";
+import { AulaChapter, AulaVideo, m, checkChapter, readChapter, say } from "../src/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
 test("a timeline that throws gives a diagnostic that starts with its video and its chapter", () => {
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "course",
       music: false,
       title: say`Course`,

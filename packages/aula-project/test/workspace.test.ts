@@ -10,6 +10,7 @@ import { describe, expect, test } from "vitest";
 import {
   AulaChapter,
   AulaVideo,
+  AulaLibrary,
   AulaSeries,
   m,
   paragraph,
@@ -110,7 +111,7 @@ describe("loadBuiltVideos", () => {
   test("loads a prebuilt WorkspaceBundle without invoking any bundler and links player imports", async () => {
     const bundle: WorkspaceBundle = {
       name: "course",
-      code: `import { AulaVideo, say } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ id: "intro", music: false, title: say\`Intro\`, chapters: [] });\n`,
+      code: `import { AulaVideo, m, say } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "intro", music: false, title: say\`Intro\`, chapters: [] });\n`,
       map: '{"version":3,"sources":[],"mappings":""}',
     };
     const seen: string[] = [];
@@ -124,14 +125,23 @@ describe("loadBuiltVideos", () => {
           return Promise.resolve({
             url: "blob:test",
             exports: rooted(
-              AulaSeries({
+              AulaLibrary({
                 id: "course",
                 title: "Course",
-                videos: [
+                description: "All of it.",
+                series: [
                   AulaSeries({
                     id: "basics",
                     title: "Basics",
-                    videos: [AulaVideo({ id: "intro", music: false, title: say`Intro`, chapters: [] })],
+                    videos: [
+                      AulaVideo({
+                        thumbnail: () => m.Circle(),
+                        id: "intro",
+                        music: false,
+                        title: say`Intro`,
+                        chapters: [],
+                      }),
+                    ],
                   }),
                 ],
               }),
@@ -150,9 +160,10 @@ describe("loadBuiltVideos", () => {
     expect(seen[0]).not.toContain("aula-provide:");
     expect(loaded._tag).toBe("Right");
     if (loaded._tag !== "Right") return;
-    expect(loaded.right.title).toBe("Course");
-    expect(loaded.right.projects.map((p) => ({ id: p.id, sections: p.sections, title: p.title }))).toEqual([
-      { id: "intro", sections: [{ id: "basics", title: "Basics" }], title: "Intro" },
+    expect(loaded.right).toMatchObject({ root: "library", title: "Course", description: "All of it." });
+    expect(loaded.right.series).toEqual([{ id: "basics", title: "Basics", description: undefined, videos: ["intro"] }]);
+    expect(loaded.right.projects.map((p) => ({ id: p.id, series: p.series, title: p.title }))).toEqual([
+      { id: "intro", series: "basics", title: "Intro" },
     ]);
     expect(loaded.right.projects[0]?.draft).toBe(false);
   });
@@ -160,7 +171,7 @@ describe("loadBuiltVideos", () => {
   test("draft: true on AulaVideo is kept on the loaded project", async () => {
     const bundle: WorkspaceBundle = {
       name: "course",
-      code: `import { AulaVideo, say } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ id: "wip", music: false, title: say\`WIP\`, draft: true, chapters: [] });\n`,
+      code: `import { AulaVideo, m, say } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "wip", music: false, title: say\`WIP\`, draft: true, chapters: [] });\n`,
       map: '{"version":3,"sources":[],"mappings":""}',
     };
     const loaded = await loadBuiltVideos(
@@ -170,7 +181,16 @@ describe("loadBuiltVideos", () => {
         load: () =>
           Promise.resolve({
             url: "blob:test",
-            exports: rooted(AulaVideo({ id: "wip", music: false, title: say`WIP`, draft: true, chapters: [] })),
+            exports: rooted(
+              AulaVideo({
+                thumbnail: () => m.Circle(),
+                id: "wip",
+                music: false,
+                title: say`WIP`,
+                draft: true,
+                chapters: [],
+              }),
+            ),
           }),
       },
       PROVIDED_IMPORTS,
@@ -200,8 +220,8 @@ describe("loadBuiltVideos", () => {
         {
           code: "not-entry",
           message:
-            "the default export of main.ts is not an AulaVideo or an AulaSeries, as aula.json declares it as entry",
-          hint: "write `export default AulaVideo({ id, title, music, chapters })` or `export default AulaSeries({ id, title, videos })`",
+            "the default export of main.ts is not an AulaVideo, an AulaSeries or an AulaLibrary, as aula.json declares it as entry",
+          hint: "write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaSeries({ id, title, videos })` or `export default AulaLibrary({ id, title, series })`",
         },
       ],
     });
@@ -267,7 +287,13 @@ describe("declaredModulesOf", () => {
             Promise.resolve({
               url: "blob:bundle",
               exports: {
-                default: AulaVideo({ id: "intro", music: false, title: say`Intro`, chapters: [] }),
+                default: AulaVideo({
+                  thumbnail: () => m.Circle(),
+                  id: "intro",
+                  music: false,
+                  title: say`Intro`,
+                  chapters: [],
+                }),
                 __aulaJson: { ...record, themePath: 3 },
               },
             }),
@@ -283,7 +309,7 @@ describe("declaredModulesOf", () => {
 const listed = (name: string, draft: boolean): LocalVideo => ({
   id: name,
   file: `${name}/index.ts`,
-  sections: [],
+  series: "course",
   music: false,
   narrator: "aula/aula",
   voice: "aula/aula",
@@ -302,6 +328,7 @@ const listed = (name: string, draft: boolean): LocalVideo => ({
   script: () => ({ _tag: "Right", right: { script: [] } }),
   texts: () => ({ _tag: "Right", right: [] }),
   render: () => ({ _tag: "Left", left: [] }),
+  thumbnail: () => ({ _tag: "Left", left: [] }),
 });
 
 describe("listedProjects", () => {
@@ -379,7 +406,13 @@ describe("localProject", () => {
       ],
     });
     const video = resolveVideo(
-      AulaVideo({ id: "w", music: false, title: say`W`, chapters: [good, broken("first"), broken("second")] }),
+      AulaVideo({
+        thumbnail: () => m.Circle(),
+        id: "w",
+        music: false,
+        title: say`W`,
+        chapters: [good, broken("first"), broken("second")],
+      }),
       { rootTheme: {}, language: "en", warningsAreErrors: false, voice: recommendedVoice, notice: undefined },
     );
     const root = fileURLToPath(new URL("../../..", import.meta.url));

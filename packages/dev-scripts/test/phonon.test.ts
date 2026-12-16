@@ -12,6 +12,7 @@ import { narrationScript, v8Frames } from "aula-engine";
 import {
   AulaChapter,
   AulaVideo,
+  m,
   type Lexicon,
   paragraph,
   pronounce,
@@ -132,7 +133,9 @@ test(
       camera: "off",
       timeline: () => [paragraph({}, {}), say`It takes 50 ms. Then it stops.`, show`a hold``25%`],
     });
-    const project = resolvedVideo(AulaVideo({ id: "pipes", music: false, title: say`Pipes`, chapters: [chapter] }));
+    const project = resolvedVideo(
+      AulaVideo({ thumbnail: () => m.Circle(), id: "pipes", music: false, title: say`Pipes`, chapters: [chapter] }),
+    );
     const read = readChapter(project, 1, { host });
     if (read.value == null) throw new Error("the chapter did not read");
     const cue = narrationScript(project, [read.value])[1]?.[1];
@@ -149,6 +152,7 @@ const cueOf = (item: TimelineItem, lexicon: Lexicon) => {
   const chapter = AulaChapter({ id: "names", heading: say`Names`, metaphor: "a card", camera: "off", timeline });
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "names",
       music: false,
       title: say`Names`,

@@ -8,7 +8,7 @@
 // loads only what changed). An error of the build stops its worker: the pool gives it to the page's
 // error handler (crash.ts), with its stack.
 
-import type { BuildLike, BuildWatcher, BuiltChapter, Place, Tuning, Video } from "aula-site";
+import type { BuildLike, BuildWatcher, BuiltChapter, Listing, Place, Tuning } from "aula-site";
 import type { VoiceChoice } from "aula-voice";
 import type { Either } from "aula-engine";
 
@@ -16,6 +16,7 @@ import type { FilesLike } from "../capabilities.ts";
 import type {
   ChapterSlidesMeta,
   ChapterStills,
+  Thumbnailed,
   FilesAnswer,
   FilesQuestion,
   FromBuild,
@@ -35,7 +36,7 @@ export interface BuildPort {
 /** The build in the worker. Its `list` gives the worker's `shown` diagnostics (with their
  * texts), as a `BuildLike` gives diagnostics. */
 export interface BuildClient {
-  build: Omit<BuildLike, "list"> & { list(): Promise<Either<ShownDiagnostic[], Video[]>> };
+  build: Omit<BuildLike, "list"> & { list(): Promise<Either<ShownDiagnostic[], Listing>> };
   /** Files changed, with the player at `place` of its timeline: the build makes its chapters
    * again, from that chapter on. */
   refresh(place: Place): void;
@@ -58,6 +59,8 @@ export interface BuildClient {
    * chapter's scene and text scenes go from the build worker to the render worker direct
    * (#1324), and only this metadata comes back to the page. */
   slides(name: string, chapter: number, key: string): Promise<ChapterSlidesMeta | null | undefined>;
+  /** The thumbnail of the video `name`. */
+  thumbnail(name: string): Promise<Thumbnailed>;
   /** Stops the build for good: an error stopped the app. */
   stop(): void;
 }
@@ -73,7 +76,7 @@ export function buildClient(
     worker.postMessage(message, transfer);
   };
   let asked = 0;
-  const lists = new Map<number, (videos: Either<ShownDiagnostic[], Video[]>) => void>();
+  const lists = new Map<number, (videos: Either<ShownDiagnostic[], Listing>) => void>();
   /** The files snapshot bound to each load id, so a load in progress reads one set of files. */
   const trees = new Map<number, FilesLike | null | undefined>();
   /** The number of the current watch, and its watcher. */
@@ -86,6 +89,9 @@ export function buildClient(
   /** The requests of slides that wait for their answer, by their id. */
   let sliding = 0;
   const slided = new Map<number, (slides: ChapterSlidesMeta | null | undefined) => void>();
+  /** The requests of thumbnails that wait for their answer, by their id. */
+  let thumbnailing = 0;
+  const thumbnailed = new Map<number, (found: Thumbnailed) => void>();
 
   const snapshot = (tree: number): FilesLike | null | undefined => {
     if (!trees.has(tree)) {
@@ -156,6 +162,10 @@ export function buildClient(
         slided.get(message.id)?.(message.slides);
         slided.delete(message.id);
         return;
+      case "thumbnailed":
+        thumbnailed.get(message.id)?.({ scene: message.scene, problem: message.problem });
+        thumbnailed.delete(message.id);
+        return;
     }
   });
   worker.start();
@@ -164,7 +174,7 @@ export function buildClient(
     build: {
       list: () => {
         const id = asked++;
-        const { promise, resolve } = Promise.withResolvers<Either<ShownDiagnostic[], Video[]>>();
+        const { promise, resolve } = Promise.withResolvers<Either<ShownDiagnostic[], Listing>>();
         lists.set(id, resolve);
         post({ kind: "list", id }, []);
         return promise;
@@ -202,6 +212,13 @@ export function buildClient(
       const { promise, resolve } = Promise.withResolvers<ChapterStills | null | undefined>();
       stilled.set(id, resolve);
       post({ kind: "stills", id, name, chapter }, []);
+      return promise;
+    },
+    thumbnail: (name) => {
+      const id = thumbnailing++;
+      const { promise, resolve } = Promise.withResolvers<Thumbnailed>();
+      thumbnailed.set(id, resolve);
+      post({ kind: "thumbnail", id, name }, []);
       return promise;
     },
     slides: (name, chapter, key) => {

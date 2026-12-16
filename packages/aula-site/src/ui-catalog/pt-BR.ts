@@ -200,6 +200,18 @@ export const PORTUGUESE_CATALOG: UiCatalog = {
   title: {
     place: "Vídeo {place} de {total}",
   },
+  library: {
+    allVideos: "Todos os vídeos",
+    playFirst: "Reproduzir o primeiro vídeo",
+    play: "Reproduzir",
+    seeSeries: "Ver a série",
+    nextSeries: "Próxima série",
+    moreVideos: "Próximos vídeos de {series}",
+    trail: "Trilha",
+    seriesCount: { one: "{count} série", other: "{count} séries" },
+    videosCount: { one: "{count} vídeo", other: "{count} vídeos" },
+    chaptersCount: { one: "{count} capítulo", other: "{count} capítulos" },
+  },
   next: {
     label: "Próximo: {position}. {title}",
   },

@@ -77,7 +77,7 @@ describe("aula web", () => {
     await fs.mkdir(path.join(root, "01-demo", "pictures"), { recursive: true });
     await fs.writeFile(
       path.join(root, "01-demo", "index.ts"),
-      'import { AulaVideo, say } from "@beff/aula";\nimport a from "./pictures/a.png";\nexport const picture = a;\nexport default AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [] });\n',
+      'import { AulaVideo, m, say } from "@beff/aula";\nimport a from "./pictures/a.png";\nexport const picture = a;\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "demo", music: false, title: say`Demo`, chapters: [] });\n',
     );
     // The imported picture is a media file of the site.
     await fs.writeFile(path.join(root, "01-demo", "pictures", "a.png"), "png-bytes");
@@ -124,9 +124,12 @@ describe("aula web", () => {
       expect(bundled).toMatchObject({
         _tag: "Right",
         right: {
+          root: "series",
           title: "Site",
           code: expect.stringContaining(JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])),
-          videos: [{ id: "demo", title: "Demo", sections: [] }],
+          series: [
+            { id: "site", title: "Site", videos: [{ id: "demo", title: "Demo", description: null, chapters: 0 }] },
+          ],
           media: ["01-demo/pictures/a.png"],
         },
       });
@@ -137,6 +140,8 @@ describe("aula web", () => {
       expect(index.headers.get("content-type")).toBe("text/html; charset=utf-8");
       expect(await index.text()).toContain("<title>Site</title>");
       expect(await (await fetch(`${url}/demo/`)).text()).toContain("<title>Demo</title>");
+      // A root series has no page of a series.
+      expect((await fetch(`${url}/site/`)).status).toBe(404);
 
       // The media files of the list, and no other file of the folder.
       const mediaRes = await fetch(`${url}/media/01-demo/pictures/a.png`);
@@ -189,7 +194,7 @@ describe("aula web", () => {
     await fs.mkdir(path.join(root, "01-demo"), { recursive: true });
     await fs.writeFile(
       path.join(root, "01-demo", "index.ts"),
-      'import { AulaVideo, say } from "@beff/aula";\nexport default AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [] });\n',
+      'import { AulaVideo, m, say } from "@beff/aula";\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "demo", music: false, title: say`Demo`, chapters: [] });\n',
     );
     await writeRoot(root, "./01-demo/index.ts");
 
@@ -235,7 +240,7 @@ describe("aula web", () => {
       await fs.writeFile(path.join(root, folder, "intro.ts"), `export const intro = "${id}";\n`);
       await fs.writeFile(
         path.join(root, folder, "index.ts"),
-        `import { AulaVideo, say } from "@beff/aula";\nimport { intro } from "./intro.ts";\nexport const words = intro;\nexport default AulaVideo({ id: "${id}", music: false, title: say\`Video ${id}\`, chapters: [] });\n`,
+        `import { AulaVideo, m, say } from "@beff/aula";\nimport { intro } from "./intro.ts";\nexport const words = intro;\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "${id}", music: false, title: say\`Video ${id}\`, chapters: [] });\n`,
       );
     };
     /** Writes the series of the root with the videos of `folders`, in that order. */
@@ -496,7 +501,8 @@ describe("aula web in fixtures", () => {
   test("the app pages of the site are the pages of its views (`appPages`), on aula site and on aula web; each other path of a view of a video is 404 (#1281)", async () => {
     const json: SiteBundleJson = JSON.parse(await fs.readFile(path.join(out(), await bundleFileIn(out())), "utf8"));
     if (json._tag === "Left") throw new Error("the site bundle of fixtures has diagnostics");
-    const pages = appPages(json.right.videos).map((page) => page.path);
+    const pages = appPages(json.right).map((page) => page.path);
+    const videos = json.right.series.flatMap((series) => series.videos);
     const files = (await fs.readdir(out(), { recursive: true }))
       .map((file) => file.split(path.sep).join("/"))
       .filter((file) => file.endsWith(".html"))
@@ -509,13 +515,13 @@ describe("aula web in fixtures", () => {
       ),
     ).toEqual(Object.fromEntries(pages.map((page) => [`/${page}`, 200])));
     // Each view that a video does not have, and each path below a view: no page.
-    const others = json.right.videos.flatMap((video) =>
+    const others = videos.flatMap((video) =>
       VIEWS.flatMap((view) => [
         ...(video.views.includes(view.name) ? [] : [`/${video.id}/${view.path}`]),
         `/${video.id}/${view.path}x/`,
       ]),
     );
-    expect(others.length).toBeGreaterThan(json.right.videos.length);
+    expect(others.length).toBeGreaterThan(videos.length);
     expect(await statuses(others, "GET")).toEqual(Object.fromEntries(others.map((route) => [route, 404])));
   });
 

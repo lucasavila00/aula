@@ -3,9 +3,9 @@
 // oxlint-disable-next-line typescript/triple-slash-reference -- the engine classes are `Disposable`: a project with an older `lib` gets the type from here
 /// <reference lib="esnext.disposable" preserve="true" />
 // `@beff/aula`: the published authoring API. A chapter module imports `m`, `AulaChapter`
-// and the timeline items; a video module imports `AulaVideo`, and a series module `AulaSeries`. Each of
-// the three is a plain function that returns a plain object with a `_tag`; `isAulaVideo`,
-// `isAulaSeries` and `isAulaChapter` check the tag:
+// and the timeline items; a video module imports `AulaVideo`, a series module `AulaSeries` and a
+// library module `AulaLibrary`. Each is a plain function that returns a plain object with a `_tag`;
+// `isAulaVideo`, `isAulaSeries`, `isAulaLibrary` and `isAulaChapter` check the tag:
 //
 //   import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 //   import { AulaVideo } from "@beff/aula";
@@ -31,8 +31,10 @@ export {
   tagText,
 } from "./engine.ts";
 export {
+  AulaLibrary,
   AulaSeries,
   AulaVideo,
+  isAulaLibrary,
   isAulaSeries,
   isAulaVideo,
   recommendedVoice,
@@ -40,14 +42,16 @@ export {
   resolveVideos,
 } from "./video.ts";
 export type {
+  AulaLibraryFields,
   AulaSeriesFields,
   AulaVideoFields,
   AulaVideoFieldsOf,
   FontFile,
   Music,
   ResolvedMusic,
+  ResolvedRoot,
+  ResolvedSeries,
   ResolvedVideo,
-  SeriesSection,
   VideoInputs,
 } from "./video.ts";
 export {
@@ -58,6 +62,7 @@ export {
   readChapter,
   renderChapter,
   renderScene,
+  renderThumbnail,
   withProjectFonts,
 } from "./chapter-run.ts";
 export type { Asset } from "aula-engine";

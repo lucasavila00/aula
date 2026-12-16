@@ -37,7 +37,14 @@ const theme: m.ThemePart = {
  * are files. */
 function diagnostics(chapter: ReturnType<typeof AulaChapter>, exists: (path: string) => boolean): string[] {
   const project = resolvedVideo(
-    AulaVideo({ id: "a-project", music: false, title: say`A project`, theme, chapters: [chapter] }),
+    AulaVideo({
+      thumbnail: () => m.Circle(),
+      id: "a-project",
+      music: false,
+      title: say`A project`,
+      theme,
+      chapters: [chapter],
+    }),
   );
   const host = { frames: v8Frames, name: (file: string) => file, exists };
   const checked = checkChapter(project, 1, { host });
@@ -69,7 +76,7 @@ test("a paragraph with no mechanism is a warning", () => {
   );
   expect(diagnostics(broken, () => true)).toMatchInlineSnapshot(`
     [
-      "warning line 66: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
+      "warning line 73: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
     ]
   `);
 });
@@ -97,6 +104,7 @@ test("a kit adds its own rule beside the rules of the method", () => {
   const kitTheme: m.ThemePart = { ...theme, ruleSet: [...rules, nameTheUnit] };
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "a-project",
       music: false,
       title: say`A project`,
@@ -111,7 +119,7 @@ test("a kit adds its own rule beside the rules of the method", () => {
   expect(checked.map((d) => `${d.severity} ${String(d.code)} line ${String(d.location?.line)}: ${d.message}`))
     .toMatchInlineSnapshot(`
       [
-        "warning kit-name-unit line 105: name the unit",
+        "warning kit-name-unit line 113: name the unit",
       ]
     `);
 });
@@ -153,7 +161,7 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
   );
   expect(diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
     [
-      "warning line 148: "notes/squares.md": this path is not a file: correct the path or add the file",
+      "warning line 156: "notes/squares.md": this path is not a file: correct the path or add the file",
     ]
   `);
 });
@@ -163,6 +171,7 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
 function moveStarts(first: TimelineItem): number[] {
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "a-project",
       music: false,
       title: say`A project`,
@@ -215,7 +224,14 @@ const firstDiagnostic = (timeline: () => TimelineItem[]) => {
     timeline,
   });
   const project = resolvedVideo(
-    AulaVideo({ id: "a-project", music: false, title: say`A project`, theme, chapters: [bad] }),
+    AulaVideo({
+      thumbnail: () => m.Circle(),
+      id: "a-project",
+      music: false,
+      title: say`A project`,
+      theme,
+      chapters: [bad],
+    }),
   );
   const host = { frames: v8Frames, name: (file: string) => file, exists: () => true };
   return readChapter(project, 1, { host }).diagnostics[0];
@@ -232,10 +248,10 @@ test("a bad escape or a line break in the mechanism is the core tag error at its
   ]);
   expect(escape?.message).toBe("video a-project, chapter two-squares: paragraph: the text has an invalid escape");
   expect(escape?.hint).toBe("escape only a backtick, a backslash and ${ with a backslash");
-  expect(escape?.location?.line).toBe(230);
+  expect(escape?.location?.line).toBe(246);
   const broken = firstDiagnostic(() => [paragraph`one\rtwo`({ sources: [] }), say`So.`]);
   expect(broken?.message).toBe("video a-project, chapter two-squares: paragraph: write the text on one line");
-  expect(broken?.location?.line).toBe(236);
+  expect(broken?.location?.line).toBe(252);
 });
 
 test("method with no config is method with null or undefined passed: the config parameter is optional (?)", () => {

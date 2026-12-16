@@ -5,5 +5,7 @@ import fromRequestToVideo from "./01-from-request-to-video/index.ts";
 export default AulaSeries({
   id: "aula-videos-pt-br",
   title: "Vídeos do aula",
+  description:
+    "Como o aula faz um vídeo narrado a partir de um pedido: o processo, o módulo de capítulo e o motor em Rust.",
   videos: [fromRequestToVideo],
 });

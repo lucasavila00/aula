@@ -29,6 +29,7 @@ function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] 
   };
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "moves",
       music: false,
       title: say`Moves`,

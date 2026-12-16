@@ -162,7 +162,7 @@ test("the Speed row of the settings menu: 2× is kept, and the video plays 2 sec
 }) => {
   test.setTimeout(120_000);
   await fakeNarrator(page, toneAndRecorder, TONE);
-  await page.goto("/");
+  await page.goto("/bank-funding-and-solvency/");
   const main = page.locator("main");
   await expect(main).toHaveAttribute("data-playback", /^(paused|idle)$/);
   await videosTab(page);
@@ -232,7 +232,7 @@ test("a pick of 2× during play, away from the start, with the build done: playb
 }) => {
   test.setTimeout(120_000);
   await fakeNarrator(page, toneAndRecorder, TONE);
-  await page.goto("/");
+  await page.goto("/bank-funding-and-solvency/");
   const main = page.locator("main");
   await expect(main).toHaveAttribute("data-playback", /^(paused|idle)$/);
   await videosTab(page);

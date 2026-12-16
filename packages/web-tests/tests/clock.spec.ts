@@ -173,7 +173,7 @@ async function recorded(page: Page): Promise<void> {
     }
     Object.defineProperty(window, "AudioContext", { value: Recorded });
   }, TONE);
-  await page.goto("/");
+  await page.goto("/a-long-music-video/");
 }
 
 /** Plays the video until its sound plays. */

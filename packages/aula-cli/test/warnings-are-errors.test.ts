@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   AulaChapter,
+  AulaLibrary,
   AulaSeries,
   AulaVideo,
   m,
@@ -140,11 +141,14 @@ test("the same warning without the field stays a warning and passes (#1409)", as
   expect(text.out).toContain("rule-warning: 0 errors, 1 warnings, 0 open moves");
 });
 
-test("the field of aula.json applies to every video of a series (#1652)", async () => {
-  const root = AulaSeries({
-    id: "strict-series",
-    title: "Strict series",
-    videos: [warnVideo("first"), AulaSeries({ id: "nested", title: "Nested", videos: [warnVideo("second")] })],
+test("the field of aula.json applies to every video of a library (#1652)", async () => {
+  const root = AulaLibrary({
+    id: "strict-library",
+    title: "Strict library",
+    series: [
+      AulaSeries({ id: "strict-series", title: "Strict series", videos: [warnVideo("first")] }),
+      AulaSeries({ id: "other", title: "Other", videos: [warnVideo("second")] }),
+    ],
   });
   const strict = resolveVideos(root, STRICT).videos;
   expect(strict.map((each) => each.warningsAreErrors)).toEqual([true, true]);
@@ -190,6 +194,7 @@ const strictVideo = (video: AulaVideoType): ResolvedVideo => resolveVideo(video,
 /** A video with the warning rule and nothing else. */
 const warnVideo = (id: string): AulaVideoType =>
   AulaVideo({
+    thumbnail: () => m.Circle(),
     id,
     title: say`Warn`,
     music: false,

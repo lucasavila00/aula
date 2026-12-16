@@ -16,5 +16,6 @@ export default AulaVideo({
     narration: { lexicon: { Docker: { say: "dóquer" } } },
   }),
   storyboard: `Um exemplo curto da narração em português brasileiro: a voz, os números, os valores em reais e os nomes de arquivos lidos como palavras. Dois capítulos, um minuto de voz.`,
+  thumbnail: () => m.Text("Olá", { fontSize: 96 }),
   chapters: [soundOfTheLanguage, numbersOnScreen],
 });

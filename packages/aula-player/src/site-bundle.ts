@@ -3,8 +3,8 @@
 // build's id — the folder of the entry chunk (`assets/<id>/index.js`, vite.ts) — so a new entry
 // script never reads a bundle of another build by a fixed name (#1314, as #504 for the scripts):
 // `index.html` is the only fixed name that pairs them. The bundle is a `SiteBundleJson` of
-// aula-video: the canonical `WorkspaceBundle`, the site's title, the list of its videos (so
-// the list shows before the engine loads) and the paths of its static media files; or the
+// aula-video: the canonical `WorkspaceBundle`, what the site lists (its title, its series and
+// their videos, so the list shows before the engine loads) and the paths of its static media files; or the
 // diagnostics of the code, which only `aula web` serves. `aula web` sends an event on `changes`
 // after each change of the files; a static host has no `changes`, so the page gets no event there.
 // The article of a video reads the loaded video, as the player does (#1283): it waits for the
@@ -81,13 +81,22 @@ export function siteFiles(
     bundle: async () => {
       const { json } = await load();
       if (json._tag === "Left") return json;
-      const { title: _title, videos: _videos, media: _media, ...workspace } = json.right;
+      const {
+        root: _root,
+        title: _title,
+        description: _description,
+        series: _series,
+        media: _media,
+        ...workspace
+      } = json.right;
       return { _tag: "Right", right: workspace };
     },
     bytes: async (path) => ((await load()).media.has(path) ? media(path) : null),
     listing: async () => {
       const { json } = await load();
-      return json._tag === "Right" ? { title: json.right.title, videos: json.right.videos } : null;
+      if (json._tag === "Left") return null;
+      const { root, title, description, series } = json.right;
+      return { root, title, description, series };
     },
     watch: (changed) => {
       events("changes", () => {

@@ -105,6 +105,13 @@ let failure: string | null | undefined = null;
 /** Milliseconds that the fake narrator takes for each speech. */
 let speakMs = 0;
 
+/** The count of chapters of each fixture video of `fixtures/pages/`, as its rows show it. */
+const CHAPTERS = {
+  "a-long-music-video": "5 chapters",
+  "a-second-music-video": "4 chapters",
+  "a-late-video": "3 chapters",
+};
+
 /** The second fixture video of `fixtures/pages/`. */
 const VIDEO = { name: "a-second-music-video", title: "A Second Music Video", number: 2 };
 
@@ -312,7 +319,7 @@ test.beforeAll(async ({ browser }) => {
       },
     };
   });
-  await page.goto("/");
+  await page.goto("/a-long-music-video/");
 });
 
 test.afterAll(async () => {
@@ -323,26 +330,28 @@ test.afterAll(async () => {
 const videos = () => page.getByRole("list", { name: "Videos" }).getByRole("button");
 
 /** The fixture videos of `fixtures/pages/`, in the order of `videos` in its index.ts: the name of each
- * button (its number and its title) and the id that shows under its title. */
+ * button (its number and its title), its id, and its count of chapters, which shows under its
+ * title (#1642). */
 const LISTED = [
-  { name: "1. A Long Music Video", id: "a-long-music-video" },
-  { name: "2. A Second Music Video", id: "a-second-music-video" },
-  { name: "3. A Late Video Arrives Slowly", id: "a-late-video" },
+  { name: "1. A Long Music Video", id: "a-long-music-video", chapters: CHAPTERS["a-long-music-video"] },
+  { name: "2. A Second Music Video", id: "a-second-music-video", chapters: CHAPTERS["a-second-music-video"] },
+  { name: "3. A Late Video Arrives Slowly", id: "a-late-video", chapters: CHAPTERS["a-late-video"] },
 ];
 
-/** The list shows the fixture videos in the order of the code, each with its id. */
+/** The list shows the fixture videos in the order of the code, each with its count of chapters. */
 const expectListed = async () => {
   await videosTab(page);
+  await expect(page.locator(".playlist .series-name")).toHaveText("Pages fixtures");
   await expect(videos()).toHaveCount(LISTED.length);
-  for (const [index, { name, id }] of LISTED.entries()) {
+  for (const [index, { name, chapters }] of LISTED.entries()) {
     await expect(videos().nth(index)).toHaveAccessibleName(name);
-    await expect(videos().nth(index)).toHaveAccessibleDescription(id);
-    await expect(videos().nth(index).locator(".id")).toHaveText(id);
+    await expect(videos().nth(index)).toHaveAccessibleDescription(chapters);
+    await expect(videos().nth(index).locator(".chapters-count")).toHaveText(chapters);
   }
 };
 
 test("the page lists the fixture videos; one click narrates a video and plays it without loading esbuild", async () => {
-  await test.step("the page lists the fixture videos in the order of videos in fixtures/pages/index.ts, with numbers and their ids", async () => {
+  await test.step("the page lists the fixture videos in the order of videos in fixtures/pages/index.ts, with numbers and their counts of chapters", async () => {
     await expectListed();
     // Cold visit: the list needs no esbuild. (The page builds the first video when the engine
     // loads, and its chapters may load MathJax then: the test of the sidebar before the engine
@@ -452,9 +461,9 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
 /** The picture on the stage, if any: the canvas, when it shows a chapter. */
 const picture = () => page.locator(".stage > canvas[data-index]:not([hidden])");
 
-test("the page opens with the first video chosen and paused at 0:00, and builds it", async () => {
-  // The site root: a test before this one chose a video, and the URL is now the video's.
-  await page.goto("/");
+test("the player of a video opens with it chosen and paused at 0:00, and builds it", async () => {
+  // The URL of the first video: a test before this one chose another video.
+  await page.goto("/a-long-music-video/");
   const main = page.locator("main");
   await expect(main).toHaveAttribute("data-playback", "paused");
   await expect(page.locator("main button.play")).toBeEnabled();
@@ -496,7 +505,7 @@ test("a click on another video starts its sound without waiting for the rest of 
   //   WebKit in this file's sequence it is present but empty at this point, though the stems
   //   still come from the network — the eviction deletes nothing and the route below is the
   //   proof on its own; the count kept is logged, never asserted.
-  //   The page keeps the stems that it decoded (#1101), but since the load of "/" above it has
+  //   The page keeps the stems that it decoded (#1101), but since the load of the page above it has
   //   decoded only the bed of the first video, which has no take of this video's bed.
   // - The sound does not wait for the rest of the build. The fake narrator answers the first 3
   //   speeches of this video (its title and the first speeches after it fill the buffer playback
@@ -909,7 +918,7 @@ test("a page opened with a src parameter downloads nothing from it and shows the
     if (new URL(request.url()).pathname.includes("linked")) asked.push(request.url());
   };
   page.on("request", listen);
-  await page.goto("/?src=linked/equity-formula.zip");
+  await page.goto("/a-long-music-video/?src=linked/equity-formula.zip");
   await expectListed();
   await expect(page.locator("nav ol button[aria-current=true]")).toHaveAccessibleName("1. A Long Music Video");
   // The first video builds: its title card shows.
@@ -941,6 +950,10 @@ function buildId(): string {
 /** index.html as an old build made it: its entry script is a file that is not on the server. */
 const oldPage = (): string => builtPage().replace(`./assets/${buildId()}/index.js`, "./assets/0ld0b11d/index.js");
 
+/** The row of `VIDEO` in the list of the page of the series at the site root (#1642): the root of
+ * fixtures/pages is a series. */
+const seriesItem = (other: Page) => other.locator(`.series-page ol.videos .item[data-id="${VIDEO.name}"]`);
+
 /** A new page with an idle narrator. It counts its document requests, and the answers to the
  * inline script's fetch of the page (`checks`). */
 async function countingPage(browser: Browser): Promise<{ other: Page; documents: Request[]; checks: string[] }> {
@@ -967,8 +980,7 @@ test("an old page from the cache loads the page again one time", async ({ browse
     return route.fulfill({ contentType: "text/html; charset=utf-8", body: oldPage() });
   });
   await other.goto("/");
-  await videosTab(other);
-  await expect(other.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO.title })).toBeVisible();
+  await expect(seriesItem(other)).toBeVisible();
   expect(documents).toHaveLength(2);
 });
 
@@ -992,8 +1004,7 @@ test("a current page does not load again", async ({ browser }) => {
   await using opened = other;
   await other.goto("/");
   await expect.poll(() => checks.length).toBe(1);
-  await videosTab(other);
-  await expect(other.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO.title })).toBeVisible();
+  await expect(seriesItem(other)).toBeVisible();
   await other.waitForTimeout(1_000);
   expect(documents).toHaveLength(1);
 });
@@ -1054,7 +1065,7 @@ test("one held load: the splash paints before any script, the voice downloads fr
     await wasmGate.released;
     await route.continue();
   });
-  await other.goto("/", { waitUntil: "commit" });
+  await other.goto("/a-long-music-video/", { waitUntil: "commit" });
   // No script has run: the HTML alone shows the splash, over the whole window, with its rows.
   const splash = other.locator("#splash");
   await expect(splash).toBeVisible();
@@ -1085,9 +1096,9 @@ test("one held load: the splash paints before any script, the voice downloads fr
   await videosTab(other);
   const list = other.getByRole("list", { name: "Videos" }).getByRole("button");
   await expect(list).toHaveCount(LISTED.length);
-  for (const [index, { name, id: videoId }] of LISTED.entries()) {
+  for (const [index, { name, chapters }] of LISTED.entries()) {
     await expect(list.nth(index)).toHaveAccessibleName(name);
-    await expect(list.nth(index)).toHaveAccessibleDescription(videoId);
+    await expect(list.nth(index)).toHaveAccessibleDescription(chapters);
   }
   await expect(other.getByRole("navigation").getByRole("status")).toBeHidden();
   const before = await other.evaluate(() => window.workerUrls ?? []);
@@ -1156,8 +1167,8 @@ test("the MD segment of the view switch opens the Markdown of the video as text 
   await expect(markdown).not.toHaveAttribute("aria-current", /./);
   const box = await markdown.boundingBox();
   expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44);
-  // A move to the article in the app (the page does not load again, and this site's root page
-  // has no `<base>`): the MD href still resolves to the same file from the article's URL.
+  // A move to the article in the app (the page does not load again): the MD href still resolves
+  // to the same file from the article's URL.
   await page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: "Article" }).click();
   await expect(page).toHaveURL(/\/a-long-music-video\/article\/$/);
   await expect(page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: "Article" })).toHaveAttribute(

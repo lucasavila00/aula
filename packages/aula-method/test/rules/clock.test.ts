@@ -42,6 +42,7 @@ function narrate(cues: readonly ScriptCue[]) {
 function drawn(timeline: () => TimelineItem[]): string[] {
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "clock",
       music: false,
       title: say`Clock`,

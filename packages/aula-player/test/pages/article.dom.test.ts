@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "vitest";
 
-import type { Video } from "aula-site";
+import { seriesListing, video } from "../fixtures/listing.ts";
 import { type LoadedText, openPage, shown, type TestPage } from "../fixtures/page.ts";
 
 // The article (#1261, #1283): it ends the splash when it shows, and scrolls to the section of
@@ -17,7 +17,7 @@ const LOADED: LoadedText = {
   paragraphs: [[], ["A dot appears.", "It moves."], ["Two dots."]],
 };
 
-const VIDEOS: Video[] = [{ id: "intro", title: "Intro", sections: [], views: ["video", "article"] }];
+const COURSE = seriesListing("Course", [video("intro", "Intro", ["video", "article"])]);
 
 /** Records the ids of the elements scrolled into view, in place of happy-dom's `scrollIntoView`,
  * which does nothing; the disposal puts it back. */
@@ -45,7 +45,7 @@ function scrolls(): { ids: string[] } & Disposable {
 const load = (page: TestPage): void => {
   shown(() => {
     page.page.siteTitle("Course");
-    page.page.videos(VIDEOS);
+    page.page.videos(COURSE);
     page.page.pick("intro");
     page.page.chapters(
       LOADED.titles.map((title, at) => ({ title, start: at })),

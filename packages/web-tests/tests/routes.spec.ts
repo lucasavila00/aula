@@ -24,6 +24,30 @@ test.beforeEach(async ({ page }) => {
 // gone. The switch moves themselves are in deep-links.spec.ts.
 const views = (page: Page) => page.getByRole("navigation", { name: "Views" });
 
+test("the root of a root series is the page of the series: no trail, its list, Play; All videos of the player goes back to it", async ({
+  page,
+}) => {
+  await page.goto("");
+  const series = page.locator(".series-page");
+  await expect(series.getByRole("heading", { level: 1 })).toHaveText("Series");
+  await expect(page.locator("main")).toHaveAttribute("data-view", "list");
+  await expect(page.locator("main > .player")).toBeHidden();
+  await expect(series.locator(".trail")).toHaveCount(0);
+  await expect(series.locator(".counts")).toHaveText("2 videos · 2 chapters");
+  // The draft (wip) is not in the list; the series is the only one: no next series.
+  await expect(series.locator("ol.videos .item")).toHaveCount(2);
+  await expect(series.locator("ol.videos .item").nth(0)).toHaveAttribute("data-id", "start-here");
+  await expect(series.locator("ol.videos .item").nth(1)).toHaveAttribute("data-id", "next-steps");
+  await expect(series.locator(".next-series")).toHaveCount(0);
+  await series.locator(".play").click();
+  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/`);
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  await page.locator(".all-videos").click();
+  await expect(page).toHaveURL((url) => url.pathname === BASE_PATH);
+  await expect(page.locator(".series-page h1")).toHaveText("Series");
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "paused");
+});
+
 test("the article has the playlist box of the player: its header opens the list of videos with the focus on the current one, and a video with no article opens its player", async ({
   page,
 }) => {

@@ -38,6 +38,7 @@ const theme = {
 /** A project with one slow move: a 0.3 s FadeIn on 25% of a long say (~1.5 s). */
 function slowProject() {
   return AulaVideo({
+    thumbnail: () => m.Circle(),
     id: "slow",
     music: false,
     title: say`Slow`,

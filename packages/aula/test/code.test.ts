@@ -84,6 +84,7 @@ test("a language with no grammar is an error at the Code call", () => {
   const sizes = { headingSize: 52, kickerSize: 20, dockedSize: 24, numberSize: 16 };
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "code",
       music: false,
       title: say`Code`,

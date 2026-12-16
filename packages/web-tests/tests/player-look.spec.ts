@@ -45,7 +45,7 @@ test.afterAll(async () => {
 /** Opens the video; it plays. */
 async function open(target: Page): Promise<void> {
   await fakeNarrator(target, fastNarrators, 50);
-  await target.goto("/");
+  await target.goto("/a-long-music-video/");
   await videosTab(target);
   await target.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
   const main = target.locator("main");
@@ -171,7 +171,12 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
       bg: "nav .row:not([aria-current])",
       least: text,
     },
-    { name: "video list: video id", fg: ["nav .row:not([aria-current]) .id", "color"], bg: ".playlist", least: text },
+    {
+      name: "video list: chapters",
+      fg: ["nav .row:not([aria-current]) .chapters-count", "color"],
+      bg: ".playlist",
+      least: text,
+    },
     {
       name: "video list: chosen video",
       fg: ["nav .row[aria-current=true]", "color"],
@@ -197,7 +202,7 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
       bg: ".chapters .row[aria-current=true]",
       least: text,
     },
-    { name: "title block: sections and place", fg: [".video-meta", "color"], bg: "main", least: text },
+    { name: "playlist header: series and place", fg: [".video-meta", "color"], bg: "main", least: text },
     { name: "view switch: view", fg: [".views a:not([aria-current])", "color"], bg: ".views", least: text },
     {
       name: "view switch: open view",
@@ -205,6 +210,7 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
       bg: '.views a[aria-current="page"]',
       least: text,
     },
+    { name: "all videos link", fg: [".all-videos", "color"], bg: "main", least: text },
     { name: "playlist: series", fg: [".playlist .series-name", "color"], bg: ".playlist", least: text },
     { name: "playlist: place", fg: [".playlist .video-meta", "color"], bg: ".playlist", least: text },
     { name: "build tag", fg: [".build-tag", "color"], bg: ".build-tag", least: text },

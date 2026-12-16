@@ -203,6 +203,7 @@ test("parallel previews of separate chapters on one project succeed while a thir
   });
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "parallel",
       music: false,
       title: say`Parallel`,
@@ -262,7 +263,14 @@ test("check of a chapter by name does not call the timeline of another chapter",
     },
   });
   const project = resolvedVideo(
-    AulaVideo({ id: "lazy", music: false, title: say`Lazy`, theme, chapters: [named, other] }),
+    AulaVideo({
+      thumbnail: () => m.Circle(),
+      id: "lazy",
+      music: false,
+      title: say`Lazy`,
+      theme,
+      chapters: [named, other],
+    }),
   );
   const out: string[] = [];
   const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
@@ -285,7 +293,14 @@ test("timeline on a chapter with an unpronounceable paragraph prints the error u
     timeline: () => [paragraph({}, {}), say`...`, show`box``25%`],
   });
   const project = resolvedVideo(
-    AulaVideo({ id: "silent", music: false, title: say`Silent`, theme, chapters: [silent] }),
+    AulaVideo({
+      thumbnail: () => m.Circle(),
+      id: "silent",
+      music: false,
+      title: say`Silent`,
+      theme,
+      chapters: [silent],
+    }),
   );
   const out: string[] = [];
   const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({

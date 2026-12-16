@@ -3,7 +3,7 @@
 // the same check as `aula check` (exportCheck).
 import { fileURLToPath } from "node:url";
 
-import { AulaChapter, AulaVideo, paragraph, readChapter, say } from "@beff/aula";
+import { AulaChapter, AulaVideo, m, paragraph, readChapter, say } from "@beff/aula";
 import { initG2p, loadEngine } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { beforeAll, expect, test } from "vitest";
@@ -83,7 +83,9 @@ function codesOfSay(count: number): (string | undefined | null)[] {
     camera: "off",
     timeline: () => [paragraph({}, {}), say(text)],
   });
-  const project = resolvedVideo(AulaVideo({ id: "edge", music: false, title: say`Edge`, theme, chapters: [chapter] }));
+  const project = resolvedVideo(
+    AulaVideo({ thumbnail: () => m.Circle(), id: "edge", music: false, title: say`Edge`, theme, chapters: [chapter] }),
+  );
   return readChapter(project, 1, {}).diagnostics.map((d) => d.code);
 }
 
