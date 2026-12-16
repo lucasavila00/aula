@@ -156,7 +156,7 @@ export interface BuildState {
    * 1 second or more. */
   warnings: Diagnostic[];
   /** The text of each paragraph of each chapter, by index (the title card first, with none): the
-   * written words of its `say` items (`paragraphText` of markdown.ts). There for every chapter as
+   * written words of its `say` items (`paragraphTexts` of the engine). There for every chapter as
    * soon as the project is read. The article of the app shows them (#1283): it
    * waits for this, as the player waits for its timeline. */
   paragraphs: string[][];
