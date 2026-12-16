@@ -284,7 +284,7 @@ export default defineConfig({
   },
   // `examples/`, `fixtures/` and `projects/` are video code: the video profile (VIDEO_CODE, the
   // last override) lints them.
-  ignorePatterns: ["**/generated/**", "crates/**", "**/.claude/**", "packages/aula-cli/web/app/**"],
+  ignorePatterns: ["**/generated/**", "crates/**", "**/.claude/**"],
   overrides: [
     REACT,
     {

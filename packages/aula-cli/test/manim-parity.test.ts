@@ -12,8 +12,8 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vitest";
 
-import { aulaPixels, aulaReport, bitmapMiss, misses, pixelMiss, type ParityReport } from "../src/manim-parity.ts";
-import type { Bitmap } from "../src/png.ts";
+import { aulaPixels, aulaReport, bitmapMiss, misses, pixelMiss, type ParityReport } from "./manim-parity.ts";
+import type { Bitmap } from "./png.ts";
 
 const script = fileURLToPath(new URL("manim_parity.py", import.meta.url));
 

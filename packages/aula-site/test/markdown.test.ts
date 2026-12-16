@@ -56,8 +56,7 @@ test("the Markdown: the title as #, a numbered ## per chapter, one paragraph per
 });
 
 test("the notice of a video is in the YAML front matter of its Markdown, not a bare first line (#1346)", () => {
-  // The title and notice of the fixture `packages/aula-cli/test/fixtures/notice` (its
-  // `index.md` is this Markdown): the file starts with the front matter, then its `#` title.
+  // The Markdown of a video with a notice starts with the front matter, then its `#` title.
   expect(
     videoMarkdown(
       "A video with a notice",
