@@ -1,18 +1,11 @@
 // The capabilities of the tests: the files of Node, the logs that collect their lines, and a fake
-// aula-voice model with the real G2P. A test gives the lines it collects; a line it does not
+// narrator with no model and no G2P. A test gives the lines it collects; a line it does not
 // collect is dropped, as the copies this replaces did.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
-import {
-  type AulaVoiceModel,
-  type AulaVoiceParts,
-  britishPhonemizer,
-  KOKORO_VOCAB,
-  processRunStorage,
-  runStorageCapabilities,
-} from "aula-voice";
+import { type Narrator, speechNarrator, timingOf } from "aula-voice";
 
 /** The files of a test (`FsCapability`): Node's promises, with the sync reads the capability
  * takes. */
@@ -46,26 +39,47 @@ export const silentLog = {
   err: () => undefined,
 };
 
-/** A fake aula-voice model: each token lasts `frames` frames (300 samples each), with a flat
- * audio of 0.25. The words and their times come from the real G2P in `fakeParts`. */
-function fakeModel(frames: number): AulaVoiceModel {
-  return {
-    speak: (ids) => ({
-      audio: new Float32Array(ids.length * 300 * frames).fill(0.25),
-      durations: ids.map(() => frames),
-    }),
-    durations: (ids) => ids.map(() => frames),
+/** The sample rate of `fakeNarrator`. */
+const RATE = 24_000;
+
+/** The words that the fake narrator speaks for `word`: two for a word with a digit or a dot
+ * ("Node.js", "1,024"), one for another word. A dot that ends the word does not count. */
+const spokenOf = (word: string): number => (/[\d.]/.test(word.replace(/[.,;:!?]+$/, "")) ? 2 : 1);
+
+/** A fake narrator, with no model and no G2P: each word lasts `samplesPerWord` samples, and the
+ * cue waits `text.sentencePause` seconds before each sentence after the first. Its audio is a flat
+ * 0.25, and `predict` gives the clock of the same speech. */
+export function fakeNarrator(samplesPerWord: number): Narrator {
+  const make: Parameters<typeof speechNarrator>[0] = (words, text) => {
+    if (words.length === 0) return Promise.resolve({ _tag: "Left", left: "no-phonemes" });
+    const firsts = new Set(Array.from(text.sentences));
+    const pause = Math.round(text.sentencePause * RATE);
+    const starts: number[] = [];
+    const sentences: number[] = [];
+    let at = 0;
+    words.forEach((_, i) => {
+      if (firsts.has(i)) {
+        if (i > 0) at += pause;
+        sentences.push(at);
+      }
+      starts.push(at);
+      at += samplesPerWord;
+    });
+    const spoken = words.reduce((sum, word) => sum + spokenOf(word), 0);
+    return Promise.resolve({
+      _tag: "Right",
+      right: {
+        samples: new Float32Array(at).fill(0.25),
+        sampleRate: RATE,
+        words: starts,
+        spoken,
+        sentences,
+        sounds: sentences,
+      },
+    });
   };
+  return speechNarrator(make, async (words, text) => {
+    const made = await make(words, text);
+    return made._tag === "Left" ? made : { _tag: "Right", right: timingOf(made.right) };
+  });
 }
-
-/** The phonemizer of the fake narrator: the real British G2P, keeping Kokoro's tokens. */
-export const testPhonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()), {});
-
-/** The parts of the fake narrator `speakAulaVoice` takes: `fakeModel(frames)` and the real G2P. */
-export function fakeParts(frames: number): AulaVoiceParts {
-  return { model: fakeModel(frames), phonemize: testPhonemize, language: "en" };
-}
-
-/** The run storage of the fake narrator: the process store, as the tests that timed cues with it
- * had. */
-export const fakeStorage = runStorageCapabilities(processRunStorage);

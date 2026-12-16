@@ -8,9 +8,9 @@ const { AUDIO, CODE, ENGINE, GREY, HOST, INK, TEXT, arrow, box, code, label, tic
 
 const SCRIPT = "../../packages/aula-voice/src/script.ts";
 const AULA_VOICE = "../../packages/aula-voice/src/aula-voice.ts";
-const FRONT_END = "../../packages/aula-voice/src/phonemize.ts";
-const ALIGN = "../../packages/aula-voice/src/align.ts";
-const TOKENS = "../../packages/aula-voice/src/tokens.ts";
+const FRONT_END = "../../crates/aula-engine/src/speech.rs";
+const ALIGN = "../../crates/aula-voice-tts/src/align.rs";
+const TOKENS = "../../crates/aula-voice-tts/src/tokens.rs";
 const TTS = "../../packages/aula-voice/src/aula-voice-tts.ts";
 const G2P = "../../crates/aula-voice-g2p/src/lib.rs";
 const NARRATION = "../../docs/agents/narration.md";
@@ -169,7 +169,7 @@ function folder(name: string, center: m.Point): { group: m.Mobject; frame: m.Mob
 
 /** The model call and the speak call of the narrator, as the CLI (packages/aula-voice/src/node.ts)
  * and the page's worker (packages/aula-voice/src/narrator.ts) make them, shortened. */
-const SPEAK_CALL = ["const model = await aulaVoiceModel(…);", "speakAulaVoice({ model, … }, words, text);"].join("\n");
+const SPEAK_CALL = ["const model = await aulaVoiceModel(…);", "speakCue(model, language, words, text);"].join("\n");
 
 export default AulaChapter({
   id: "words-become-times",

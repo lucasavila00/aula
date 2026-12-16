@@ -74,8 +74,8 @@ function fakeClock(): Narrator {
   return {
     speak: () => Promise.reject(new Error("does not speak")),
     time: (words) => Promise.resolve(fakeTiming(words)),
-    tryTime: async (_capabilities, words) => ({ _tag: "Right" as const, right: fakeTiming(words) }),
-    predict: async (_capabilities, words) => ({ _tag: "Right" as const, right: fakeTiming(words) }),
+    tryTime: async (words) => ({ _tag: "Right" as const, right: fakeTiming(words) }),
+    predict: async (words) => ({ _tag: "Right" as const, right: fakeTiming(words) }),
   };
 }
 

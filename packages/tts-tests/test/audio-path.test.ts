@@ -3,7 +3,7 @@
 // export:
 // - (a) ONNX → (b) the engine's `tts`: the same gain, a residual far under the speech, and no
 //   band of the residual that stands out (a filter, a resample or a ring would make one);
-// - (b) → (c) the paced speech (`speakAulaVoice`): the same samples, cut with the fixed margins,
+// - (b) → (c) the paced speech (`speakCue`): the same samples, cut with the fixed margins,
 //   and only the outer 10 ms of each margin fade;
 // - (c) → (d) the mixer with no music: each sample times the gain of the mix (`GAIN_DB`, -2 dB),
 //   with nothing else.
@@ -13,16 +13,8 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
-import { music } from "aula-engine";
-import {
-  AULA_VOICE_RELEASE,
-  batchesOf,
-  britishPhonemizer,
-  KOKORO_VOCAB,
-  MAX_TOKENS,
-  speakAulaVoice,
-  tokenize,
-} from "aula-voice";
+import { initG2p, music, setNarrationLanguage, tts } from "aula-engine";
+import { AULA_VOICE_RELEASE, speakCue } from "aula-voice";
 import { aulaVoiceWeightFile, type FsCapability, pinnedFiles } from "aula-voice/node";
 import * as ort from "onnxruntime-web";
 import { expect, test } from "vitest";
@@ -55,10 +47,11 @@ test(
   async () => {
     const avw = await aulaVoiceWeightFile(capabilities, TEST_DOWNLOAD, "en");
     const model = load(avw);
-    const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()), {});
-    const batches = await batchesOf(phonemize, TEXT, MAX_TOKENS);
+    await initG2p();
+    setNarrationLanguage("en");
+    const batches = tts.tokenBatches(TEXT, []);
     expect(batches).toHaveLength(1);
-    const ids = [0, ...tokenize(KOKORO_VOCAB, batches[0] ?? "").ids, 0];
+    const ids = [0, ...(batches[0]?.ids ?? []), 0];
 
     // (a) The reference: ONNX Runtime Web.
     ort.env.wasm.numThreads = 1;
@@ -88,18 +81,7 @@ test(
     expect(Math.max(...ab.bands)).toBeLessThan(-65);
 
     // (c) The paced speech: (b) from its place, with the fades at the outer 10 ms only.
-    const laid = await speakAulaVoice(
-      {
-        model: {
-          speak: (call, voice) => model.speak(Uint32Array.from(call), { voice }),
-          durations: (call, voice) => model.durations(Uint32Array.from(call), { voice }),
-        },
-        phonemize,
-        language: "en",
-      },
-      TEXT.split(" "),
-      { sentences: [0], sentencePause: 0.5 },
-    );
+    const laid = speakCue(model, "en", TEXT.split(" "), { sentences: [0], sentencePause: 0.5 });
     if (laid._tag === "Left") throw new Error("no speech");
     const speech = laid.right;
     const c = speech.samples;

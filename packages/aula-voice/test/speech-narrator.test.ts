@@ -3,10 +3,7 @@
 import { expect, test } from "vitest";
 
 import { speechNarrator, timingOf } from "../src/speech-narrator.ts";
-import { InMemoryRunStorage, runStorageCapabilities } from "../src/run-storage.ts";
-import type { Speech } from "../src/tokens.ts";
-
-const storage = runStorageCapabilities(new InMemoryRunStorage());
+import type { Speech } from "../src/narrator.ts";
 
 const speech: Speech = {
   samples: new Float32Array(4800).fill(0.25),
@@ -27,7 +24,7 @@ test("tryTime and then speak of the same cue call make once", async () => {
     },
     async () => ({ _tag: "Right" as const, right: timingOf(speech) }),
   );
-  expect(await narrator.tryTime(storage, words, text)).toEqual({ _tag: "Right", right: timingOf(speech) });
+  expect(await narrator.tryTime(words, text)).toEqual({ _tag: "Right", right: timingOf(speech) });
   const spoken = await narrator.speak(words, text);
   expect(spoken.samples).toEqual(speech.samples);
   expect(await narrator.time(words, text)).toEqual(timingOf(speech));
@@ -44,7 +41,7 @@ test("a Left is returned by tryTime and thrown by speak and time", async () => {
     async () => ({ _tag: "Left" as const, left: "no-spoken" as const }),
   );
   const text = { plain: ["."], sentences: [0], sentencePause: 0 };
-  await expect(narrator.tryTime(storage, ["."], text)).resolves.toEqual({ _tag: "Left", left: "no-spoken" });
+  await expect(narrator.tryTime(["."], text)).resolves.toEqual({ _tag: "Left", left: "no-spoken" });
   await expect(narrator.speak(["."], text)).rejects.toThrow('Nothing to say: "." has no spoken sounds');
   await expect(narrator.time(["."], text)).rejects.toThrow('Nothing to say: "." has no spoken sounds');
   expect(calls).toBe(1);

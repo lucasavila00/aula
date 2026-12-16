@@ -10,9 +10,7 @@ import { DEFAULT_NARRATION_LANGUAGE, DEFAULT_VOICE, type NarrationLanguage, type
 import type { Either } from "aula-engine";
 
 import type { NoSpokenKind, Timing } from "./aula-voice.ts";
-import type { Narrators, TextCue } from "./narrator.ts";
-import { processRunStorage, runStorageCapabilities } from "./run-storage.ts";
-import type { Speech } from "./tokens.ts";
+import type { Narrators, Speech, TextCue } from "./narrator.ts";
 
 /** The narrators of the worker of a cue task: one for each voice, loaded on its first cue. */
 type NarratorCapability = Capability<"narrator", Pick<Narrators, "of">>;
@@ -39,21 +37,16 @@ export function time(capabilities: CueTaskCapabilities, cue: Cue): Promise<Timin
   return capabilities.narrator.of(cue.voice, cue.language).time(cue.words, cue.text);
 }
 
-/** The clock of a cue for `aula check`: `Left` when it has no spoken sound. The G2P of the cue
- * is kept in the run storage of the worker. */
+/** The clock of a cue for `aula check`: `Left` when it has no spoken sound. */
 export function tryTime(capabilities: CueTaskCapabilities, cue: Cue): Promise<Either<NoSpokenKind, Timing>> {
-  return capabilities.narrator
-    .of(cue.voice, cue.language)
-    .tryTime(runStorageCapabilities(processRunStorage), cue.words, cue.text);
+  return capabilities.narrator.of(cue.voice, cue.language).tryTime(cue.words, cue.text);
 }
 
 /** The predicted clock of a cue for `aula check` (#1362): aula-voice's duration predictor alone,
  * whatever the voice of the cue, in the language of the cue. `Left` when it has no spoken sound.
- * The G2P of the cue is kept in the run storage of the worker. */
+ * The engine keeps the readings of the worker. */
 export function predict(capabilities: CueTaskCapabilities, cue: Cue): Promise<Either<NoSpokenKind, Timing>> {
-  return capabilities.narrator
-    .of(DEFAULT_VOICE, cue.language)
-    .predict(runStorageCapabilities(processRunStorage), cue.words, cue.text);
+  return capabilities.narrator.of(DEFAULT_VOICE, cue.language).predict(cue.words, cue.text);
 }
 
 /** Loads aula-voice in the worker (the engine, the G2P data and the model) with no cue: the warm
@@ -64,9 +57,5 @@ export function predict(capabilities: CueTaskCapabilities, cue: Cue): Promise<Ei
 export async function prepare(capabilities: CueTaskCapabilities): Promise<void> {
   await capabilities.narrator
     .of(DEFAULT_VOICE, DEFAULT_NARRATION_LANGUAGE)
-    .predict(runStorageCapabilities(processRunStorage), ["Ready."], {
-      plain: ["Ready."],
-      sentences: [0],
-      sentencePause: 0,
-    });
+    .predict(["Ready."], { plain: ["Ready."], sentences: [0], sentencePause: 0 });
 }

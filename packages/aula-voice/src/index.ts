@@ -1,9 +1,11 @@
-// aula-voice: the narration pipeline around one model call: phonemes, batches, alignment, the
-// join of a chapter and of a script, the voices and their pinned files, the cue task. `./node` has
-// the parts that need Node: the asset cache and the download, aula-voice in Node.
+// aula-voice: the narration glue around the engine: the narrators of the voices (the engine speaks
+// a cue of aula-voice in one call; the Phonon runtime speaks the others), the join of a chapter and
+// of a script, the voices and their pinned files, the cue task. `./node` has the parts that need
+// Node: the asset cache and the download, aula-voice in Node.
 export { HOSTS_ID, SITE_ASSETS, VOICE_HOST_FIELDS, assetPath, assetUrl, voiceHostOf } from "./assets.ts";
 export type { AssetFile, Hosts } from "./assets.ts";
-export { aulaVoiceModel } from "./aula-voice-tts.ts";
+export { aulaVoiceModel, speakCue } from "./aula-voice-tts.ts";
+export type { AulaVoiceModel } from "./aula-voice-tts.ts";
 export {
   AULA_VOICE_FILES,
   AULA_VOICE_FILES_ES,
@@ -19,28 +21,18 @@ export {
   AULA_VOICE_WEIGHTS_PT,
   AULA_VOICE_WEIGHT_FILES,
   LANGUAGE_PIPES,
-  MAX_TOKENS,
   aulaVoiceOf,
   aulaVoiceUrl,
-  predictAulaVoice,
-  speakAulaVoice,
 } from "./aula-voice.ts";
-export type { AulaVoiceModel, AulaVoiceParts, ModelFile, Timing } from "./aula-voice.ts";
-export { studentWeightFile } from "./avw.ts";
-export { narratorsOf, oneNarrator, phonemize } from "./narrator.ts";
-export type { Narrator, NarratorParts, Narrators, TextCue } from "./narrator.ts";
-export { britishPhonemizer, portuguesePhonemizer, spanishPhonemizer } from "./phonemize.ts";
+export type { ModelFile, Timing } from "./aula-voice.ts";
+export { narratorsOf, oneNarrator } from "./narrator.ts";
+export type { Narrator, NarratorParts, Narrators, Speech, TextCue } from "./narrator.ts";
 export { PHONON_HOST } from "./phonon-files.ts";
 export { phononLanguage, phononModel } from "./phonon.ts";
 export type { PhononRuntime } from "./phonon.ts";
-export { processRunStorage, runStorageCapabilities } from "./run-storage.ts";
-export type { RunStorageCapability } from "./run-storage.ts";
 export { inScriptOrder, narrateScript, narratedChapter, spokenCue, timeChapter } from "./script.ts";
 export type { NarratedChapter } from "./script.ts";
 export { speechNarrator, timingOf } from "./speech-narrator.ts";
-export { batchesOf, tokenize } from "./tokens.ts";
-export type { Speech, TokenBatch } from "./tokens.ts";
-export { KOKORO_PHONEMES, KOKORO_VOCAB, TOKEN_TABLE } from "./vocab.ts";
 export { effectiveVoice, projectNarrator, voiceArgument } from "./voice.ts";
 export type { VoiceChoice } from "./voice.ts";
 export { CHUNK_WORDS, VOICES, voiceFiles, voiceKey } from "./voices.ts";

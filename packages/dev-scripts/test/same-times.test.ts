@@ -1,9 +1,10 @@
 // aula-voice gives the same word times in the CLI and in the browser, so the clock that `aula
 // preview` draws on is the clock that plays. This test runs both on the same texts:
 // - the CLI's narrator (`aulaVoice` of node.ts: the weight file from aula-voice's release)
-//   and the browser's parts (the same engine, aula-voice-tts, and the same phonemizer, misaki). The word
-//   times and the length must be equal (`time` is `speak` without the samples), and the word
-//   times are kept as a snapshot. The times come from the model's own durations (`alignWords`).
+//   and the browser's call (`speakCue`: the same engine call of a cue, on the same weight file).
+//   The word times and the length must be equal (`time` is `speak` without the samples), and the
+//   word times are kept as a snapshot. The times come from the model's own durations (the word
+//   alignment of the engine), in samples.
 // It gets the weight file as the CLI does (assets.ts: the asset cache, downloaded on first use).
 // It runs the model. `pnpm test` runs it with the narration tests.
 
@@ -18,11 +19,7 @@ import {
   AULA_VOICE_WEIGHTS,
   AULA_VOICE_WEIGHTS_ES,
   AULA_VOICE_WEIGHTS_PT,
-  britishPhonemizer,
-  KOKORO_VOCAB,
-  portuguesePhonemizer,
-  spanishPhonemizer,
-  speakAulaVoice,
+  speakCue,
   timingOf,
   aulaVoiceModel,
 } from "aula-voice";
@@ -58,13 +55,9 @@ const weights = path.join(ASSETS, AULA_VOICE_WEIGHTS.sha256, AULA_VOICE_WEIGHTS.
 
 test("aula-voice gives the same word times in the CLI and in the browser", { timeout: 600_000 }, async () => {
   const cli = aulaVoice(capabilities, options, "en");
-  // The CLI's narrator makes the weight file from the kept raw files; the browser's parts read it.
+  // The CLI's narrator makes the weight file from the kept raw files; the browser's call reads it.
   await cli.time(["Warm", "up."], { plain: ["Warm", "up."], sentences: [0], sentencePause: 1 });
-  const parts = {
-    model: await aulaVoiceModel(new Uint8Array(readFileSync(weights))),
-    phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys()), {}),
-    language: "en" as const,
-  };
+  const model = await aulaVoiceModel(new Uint8Array(readFileSync(weights)));
   const clocks = [];
   for (const text of TEXTS) {
     const words = wordsOf(text);
@@ -72,7 +65,7 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
     const cue = { plain: words, sentences: [0], sentencePause: 1 };
     const a = await cli.time(words, cue);
     // `time` is `speak` without the samples, in the CLI and in the browser.
-    const spoken = await speakAulaVoice(parts, words, cue);
+    const spoken = speakCue(model, "en", words, cue);
     if (spoken._tag === "Left") throw new Error("no speech");
     expect({ text, clock: timingOf(spoken.right) }).toEqual({ text, clock: a });
     // Each word starts inside the speech (a sample), and the words are in order.
@@ -89,36 +82,32 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
   expect(clocks).toMatchSnapshot();
 
   // One short cue for each other language (pt-BR #1429, es #1418): its CLI narrator and
-  // the browser's parts (its model and its phonemizer) give the same word times on the pipe of
-  // that language. The full text pass above is English; what differs in pt-BR and es is the
-  // phonemizer and the model, and one cue through each proves that pipe end to end.
-  for (const { language, weightFile, phonemizer, warm, text } of [
+  // the browser's call (its model) give the same word times in that language. The full text pass
+  // above is English; what differs in pt-BR and es is the G2P and the model, and one cue through
+  // each proves that language end to end.
+  for (const { language, weightFile, warm, text } of [
     {
       language: "pt-BR" as const,
       weightFile: AULA_VOICE_WEIGHTS_PT,
-      phonemizer: portuguesePhonemizer,
       warm: ["Aquecer", "a", "voz."],
       text: "Por que o backend demora 50 ms para responder?",
     },
     {
       language: "es" as const,
       weightFile: AULA_VOICE_WEIGHTS_ES,
-      phonemizer: spanishPhonemizer,
       warm: ["Calentar", "la", "voz."],
       text: "¿Por qué el backend tarda 50 ms en responder?",
     },
   ]) {
     const localCli = aulaVoice(capabilities, options, language);
     await localCli.time(warm, { plain: warm, sentences: [0], sentencePause: 1 });
-    const localParts = {
-      model: await aulaVoiceModel(new Uint8Array(readFileSync(path.join(ASSETS, weightFile.sha256, weightFile.path)))),
-      phonemize: phonemizer(new Set(KOKORO_VOCAB.keys()), {}),
-      language,
-    };
+    const localModel = await aulaVoiceModel(
+      new Uint8Array(readFileSync(path.join(ASSETS, weightFile.sha256, weightFile.path))),
+    );
     const words = wordsOf(text);
     const cue = { plain: words, sentences: [0], sentencePause: 1 };
     const a = await localCli.time(words, cue);
-    const spoken = await speakAulaVoice(localParts, words, cue);
+    const spoken = speakCue(localModel, language, words, cue);
     if (spoken._tag === "Left") throw new Error("no speech");
     expect({ text, clock: timingOf(spoken.right) }).toEqual({ text, clock: a });
     let last = 0;

@@ -1,10 +1,9 @@
 // aula-voice in Node, for the aula command, with the parts that need Node:
 // - The asset cache: the first use downloads each pinned file from its host into the cache
 //   (`<cache>/<sha256>/<file>`, the layout of the hosts) and checks its SHA-256.
-// - The token path of `aula tokens` (tokens.ts), with Kokoro v1.0's token table (vocab.ts) and
-//   misaki (in the engine).
-// - aula-voice on aula's engine, aula-voice-tts (`aula-voice-tts.ts`, the model of the browser too), with
-//   misaki: `speak` for `aula export`, and `time` for the commands that draw with no sound. Its
+// - The token path of `aula tokens` (`tokenBatches` of the engine).
+// - aula-voice on aula's engine, aula-voice-tts (`aula-voice-tts.ts`, the model of the browser too):
+//   `speak` for `aula export`, and `time` for the commands that draw with no sound. Its
 //   weight file comes from `AULA_VOICE_HOST`. `aula web` serves it to its page, which narrates in
 //   the browser.
 // - The cue task (cue-task.ts, `CUE_TASK`): one cue on a worker of aula's worker pool, with the
@@ -22,15 +21,22 @@ import path from "node:path";
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { Lexicon, NarrationLanguage, Voice } from "@beff/aula";
-import { type Either, fault, inStep } from "aula-engine";
+import {
+  type Either,
+  fault,
+  initG2p,
+  inStep,
+  lexiconEntries,
+  loadEngine,
+  setNarrationLanguage,
+  tts,
+} from "aula-engine";
 
 import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
-import { aulaVoiceOf, languagePipe, type NoSpokenKind, type Timing } from "./aula-voice.ts";
+import { aulaVoiceOf, type NoSpokenKind, type Timing } from "./aula-voice.ts";
 import { type Narrator, narratorsOf, type NarratorParts, type Narrators, type VoiceDownload } from "./narrator.ts";
 import { describeDecodeErrors, Parsers } from "./parsers.ts";
 import { type PinnedFile, voiceFiles as pinnedVoiceFiles } from "./voices.ts";
-import { type TokenBatch, tokenBatches } from "./tokens.ts";
-import { KOKORO_VOCAB } from "./vocab.ts";
 
 export type { Narrator, Narrators } from "./narrator.ts";
 
@@ -186,13 +192,24 @@ export function hostedFile(
   return download(capabilities, options, destination, assetUrl(host, file), file.sha256);
 }
 
-/** The token path with no model (`tokenBatches`): the token ids of each model run of a text, with
- * Kokoro v1.0's token table and misaki (in the engine). With the video lexicon `lexicon`
- * (`theme.narration.lexicon`), the phonemes are the ones that the narrator reads in that video:
- * `aula tokens --video <id>` tests a reading with it (#1131). */
+/** One model run of a text: its phonemes, and their token ids without the pad tokens. */
+export interface TokenBatch {
+  phonemes: string;
+  ids: number[];
+}
+
+/** The token path with no model (`tokenBatches` of the engine): the token ids of each model run of
+ * a text in `language`, with Kokoro v1.0's token table and the G2P of the language. With the video
+ * lexicon `lexicon` (`theme.narration.lexicon`), the phonemes are the ones that the narrator reads
+ * in that video: `aula tokens --video <id>` tests a reading with it (#1131). Training data that
+ * must match the narration at run time takes its tokens from here. */
 export function textTokens(lexicon: Lexicon, language: NarrationLanguage): (text: string) => Promise<TokenBatch[]> {
-  const phonemize = languagePipe(language).phonemizer(new Set(KOKORO_VOCAB.keys()), lexicon);
-  return (text) => tokenBatches(KOKORO_VOCAB, phonemize, text);
+  return async (text) => {
+    await loadEngine();
+    await initG2p();
+    setNarrationLanguage(language);
+    return tts.tokenBatches(text, lexiconEntries(lexicon)).map(({ phonemes, ids }) => ({ phonemes, ids: [...ids] }));
+  };
 }
 
 /** The engine's weight file of aula-voice for `language` (`aulaVoiceOf`: its pin), from its host through the asset cache. A Left is a file that could not be had. */
@@ -378,7 +395,7 @@ export function keepingCueTimes(given: Narrators, cueTimes: CueTimes): Narrators
       const narrator = given.of(voice, language);
       return {
         ...narrator,
-        tryTime: (storage, words, text) => {
+        tryTime: (words, text) => {
           const { plain, sentences, sentencePause } = text;
           const keyOf = (each: Voice): string =>
             JSON.stringify({ voice: each, language, words, plain, sentences: Array.from(sentences), sentencePause });
@@ -386,9 +403,9 @@ export function keepingCueTimes(given: Narrators, cueTimes: CueTimes): Narrators
           if (voice === "aula/aula") {
             const kept = aulaClocks.get(key);
             if (kept != null) return kept;
-            return cueTimes(key, () => narrator.tryTime(storage, words, text));
+            return cueTimes(key, () => narrator.tryTime(words, text));
           }
-          const result = cueTimes(key, () => narrator.tryTime(storage, words, text));
+          const result = cueTimes(key, () => narrator.tryTime(words, text));
           aulaClocks.set(
             keyOf("aula/aula"),
             result.then((timed) => {
@@ -401,7 +418,7 @@ export function keepingCueTimes(given: Narrators, cueTimes: CueTimes): Narrators
           );
           return result;
         },
-        predict: (storage, words, text) => {
+        predict: (words, text) => {
           const { plain, sentences, sentencePause } = text;
           const key = JSON.stringify({
             predicted: true,
@@ -411,7 +428,7 @@ export function keepingCueTimes(given: Narrators, cueTimes: CueTimes): Narrators
             sentences: Array.from(sentences),
             sentencePause,
           });
-          return cueTimes(key, () => narrator.predict(storage, words, text));
+          return cueTimes(key, () => narrator.predict(words, text));
         },
       };
     },

@@ -5,26 +5,30 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
 
-import { britishPhonemizer, portuguesePhonemizer } from "../src/phonemize.ts";
-import { tokenBatches, type TokenBatch } from "../src/tokens.ts";
-import { KOKORO_VOCAB } from "../src/vocab.ts";
+import { textTokens, type TokenBatch } from "../src/node.ts";
 
 interface Fixture {
   probes: { text: string; batches: TokenBatch[] }[];
 }
 
 const fixture: Fixture = JSON.parse(readFileSync(new URL("portuguese-probes.json", import.meta.url), "utf8"));
-const phonemize = portuguesePhonemizer(new Set(KOKORO_VOCAB.keys()), {});
+/** The phonemes of `text` that the narrator reads with the video lexicon `lexicon`. */
+const reader =
+  (lexicon: Parameters<typeof textTokens>[0], language: Parameters<typeof textTokens>[1]) =>
+  async (text: string): Promise<string> =>
+    (await textTokens(lexicon, language)(text)).map((batch) => batch.phonemes).join(" ");
+const tokenBatches = textTokens({}, "pt-BR");
+const phonemize = reader({}, "pt-BR");
 
 test("the nine probes give the tokens of Kokoro's pt-br front end", async () => {
   expect(fixture.probes).toHaveLength(9);
   for (const { text, batches } of fixture.probes) {
-    expect(await tokenBatches(KOKORO_VOCAB, phonemize, text)).toEqual(batches);
+    expect(await tokenBatches(text)).toEqual(batches);
   }
 });
 
 test("coração keeps its nasal vowel and its tap", async () => {
-  expect(await tokenBatches(KOKORO_VOCAB, phonemize, "coração")).toEqual([
+  expect(await tokenBatches("coração")).toEqual([
     { phonemes: "kˌoɾasˈɐ̃ʊ̃", ids: [53, 157, 57, 125, 43, 61, 156, 70, 17, 135, 17] },
   ]);
 });
@@ -65,15 +69,14 @@ test("the spoken step writes the numbers as words before eSpeak NG: 3,5 and 1.02
 });
 
 test("a word of the project lexicon is read with its Portuguese say", async () => {
-  const withLexicon = portuguesePhonemizer(new Set(KOKORO_VOCAB.keys()), { Docker: { say: "dóquer" } });
+  const withLexicon = reader({ Docker: { say: "dóquer" } }, "pt-BR");
   expect(await withLexicon("o Docker roda")).toContain("dˈɔkɛr");
   expect(await withLexicon("o Docker roda")).not.toBe(await phonemize("o Docker roda"));
 });
 
 test("a pt-BR read leaves the British eSpeak voice as it was", async () => {
-  const vocab = new Set(KOKORO_VOCAB.keys());
   const word = "Kolmogorov"; // a name that the dictionaries do not have: eSpeak NG reads it
-  await tokenBatches(KOKORO_VOCAB, phonemize, "coração");
+  await tokenBatches("coração");
   // A fresh British read, after the pt-BR calls above: the literal is a British-only read.
-  expect(await britishPhonemizer(vocab, {})(word)).toBe("kˈɒlməɡˌɔːɹɒv");
+  expect(await reader({}, "en")(word)).toBe("kˈɒlməɡˌɔːɹɒv");
 });

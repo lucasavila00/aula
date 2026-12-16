@@ -7,8 +7,7 @@
 import { chapterNarration, type Narration, type ScriptCue, type SpokenCue } from "aula-engine";
 
 import type { Timing } from "./aula-voice.ts";
-import type { TextCue } from "./narrator.ts";
-import type { Speech } from "./tokens.ts";
+import type { Speech, TextCue } from "./narrator.ts";
 
 /** The narration of a chapter and the speech of each of its cues. */
 export interface NarratedChapter {

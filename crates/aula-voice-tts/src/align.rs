@@ -46,8 +46,8 @@ pub fn align_words(spoken: &[Phone], read: &[Vec<char>]) -> Vec<Span> {
     for i in 0..=n {
         cost[i * width] = i as u32;
     }
-    for j in 0..=m {
-        cost[j] = j as u32;
+    for (j, first) in cost.iter_mut().take(width).enumerate() {
+        *first = j as u32;
     }
     for i in 1..=n {
         for j in 1..=m {

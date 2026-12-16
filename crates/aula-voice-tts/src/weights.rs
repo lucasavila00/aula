@@ -237,7 +237,7 @@ impl Weights {
 /// safetensors file: the student's state dict by its PyTorch names, each tensor F32) and `config`
 /// (its `config.json`, format "aula-voice-raw" 1: the student's settings, `student_config`, and
 /// the facts of the token table, `tokens`, with the vowel ids). The file gives the same bytes on
-/// every machine: the callers pin its SHA-256. The tensors go in the order of [`tensor_list`], in
+/// every machine: the callers pin its SHA-256. The tensors go in the order of the engine's tensor list, in
 /// the engine's layouts; the vowel table, a buffer of the model and not a parameter, comes from
 /// `config`. The header keeps `student_config` as JavaScript's `JSON.stringify` writes it.
 pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {

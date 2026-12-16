@@ -95,7 +95,7 @@ struct Call<'a> {
 }
 
 impl Engine {
-    /// An engine from the bytes of a weight file ("AVW1", written by aula-voice's avw.ts). The
+    /// An engine from the bytes of a weight file ("AVW1", written by `weight_file`). The
     /// file is checked: its header, the model's settings against the engine's constants (each key
     /// that the engine relies on must be in the header's `student_config` with the engine's value),
     /// the names and shapes of its tensors, its size and its values.

@@ -10,8 +10,6 @@ import {
   v8Frames,
   narrationScript,
   phonemize,
-  phonemizeEs,
-  phonemizePtBr,
   setNarrationLanguage,
   unclearWords,
   unclearWordsFrom,
@@ -171,10 +169,9 @@ test("a localized cue takes the same path, with its own data (#1462)", () => {
       expect(lines("Em GB, sin, às 3:00.")).toEqual([]);
       // A caller that supplies the parts and the alone-phonemes of its language gets the
       // unknown notes of that language, as English does.
-      const alone = language === "pt-BR" ? phonemizePtBr : phonemizeEs;
-      expect(
-        unclearWordsFrom(words("O Docker aqui"), ["Docker"], [alone("O", {}), alone("Docker", {}), alone("aqui", {})]),
-      ).toEqual([{ word: "Docker", kind: "unknown", reading: alone("Docker", {}) }]);
+      expect(unclearWordsFrom(words("O Docker aqui"), ["Docker"], ["u", "dˈɔkeɾ", "akˈi"])).toEqual([
+        { word: "Docker", kind: "unknown", reading: "dˈɔkeɾ" },
+      ]);
     } finally {
       setNarrationLanguage("en");
     }

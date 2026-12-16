@@ -44,7 +44,7 @@ import {
   videoTimeline as timedVideo,
 } from "aula-engine";
 import { bedName, loadMusicBed, pickBed, seriesChecks, MUSIC_MIX } from "aula-music";
-import { type NarratedChapter, type TokenBatch, wav, projectNarrator } from "aula-voice";
+import { type NarratedChapter, wav, projectNarrator } from "aula-voice";
 import {
   checkTimed,
   clock,
@@ -74,7 +74,7 @@ import {
 import { draftSkipMessage, oneVideo, attempt } from "aula-project";
 import { stillPng } from "./still-png.ts";
 import { diskPath, inputsOf } from "aula-project/node";
-import type { FsCapability } from "aula-voice/node";
+import type { FsCapability, TokenBatch } from "aula-voice/node";
 import type {
   ClockCapability,
   CueGroupCapability,
