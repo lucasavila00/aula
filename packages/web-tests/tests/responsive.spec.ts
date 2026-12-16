@@ -119,19 +119,22 @@ const parts = async (page: Page) => ({
   panel: await box(shownPanel(page)),
 });
 
-/** Checks the levels of the side column (#1260, #1393) and the panel: the playlist box (open:
- * its header, `control` px high or more, then the list of videos in the box) first, then the title block, then the tab bar;
+/** Checks the levels of the side column (#1260, #1393) and the panel: the playlist box (its
+ * header, `control` px high or more; open in the wide layout (`listOpen`), with the list of videos in
+ * the box, else closed) first, then the title block, then the tab bar;
  * exactly one panel shows, 240 px high or more; the two tabs of the video fit in the bar, each
  * `control` px high or more (to half a pixel), with its name whole. */
-async function tabsAndPanel(page: Page, control: number): Promise<void> {
+async function tabsAndPanel(page: Page, control: number, listOpen: boolean): Promise<void> {
   const title = await box(page.locator(".title-block"));
   const playlist = await box(page.locator(".playlist"));
   const header = await box(page.locator(".playlist .series"));
   expect(header.height).toBeGreaterThanOrEqual(control - 0.5);
   expect(inside(header, playlist)).toBe(true);
   const videos = page.getByRole("region", { name: "Videos" });
-  await expect(videos).toBeVisible();
-  expect(inside(await box(videos), playlist)).toBe(true);
+  if (listOpen) {
+    await expect(videos).toBeVisible();
+    expect(inside(await box(videos), playlist)).toBe(true);
+  } else await expect(videos).toBeHidden();
   expect(playlist.y + playlist.height).toBeLessThanOrEqual(title.y + 0.5);
   expect(title.y + title.height).toBeLessThanOrEqual((await box(page.getByRole("tablist"))).y + 0.5);
   await expect(page.locator(".side .panel")).toHaveCount(2);
@@ -162,7 +165,7 @@ async function oneColumn(page: Page, shaped: boolean): Promise<Awaited<ReturnTyp
   expect(found.playlist.y + found.playlist.height).toBeLessThanOrEqual(found.title.y);
   expect(found.title.y + found.title.height).toBeLessThanOrEqual(found.tabs.y);
   expect(found.tabs.y + found.tabs.height).toBeLessThanOrEqual(found.panel.y + 0.5);
-  await tabsAndPanel(page, 44);
+  await tabsAndPanel(page, 44, false);
   if (shaped) await sceneShape(page);
   await noScroll(page, "at the start");
   return found;
@@ -491,7 +494,7 @@ test.describe("on a desktop, 1280 × 800, with a mouse", () => {
       expect(found.playlist.y + found.playlist.height).toBeLessThanOrEqual(found.title.y);
       expect(found.title.y + found.title.height).toBeLessThanOrEqual(found.tabs.y);
       expect(found.tabs.y + found.tabs.height).toBeLessThanOrEqual(found.panel.y + 0.5);
-      await tabsAndPanel(page, 40);
+      await tabsAndPanel(page, 40, true);
       await sceneShape(page);
       const { scroll } = await page.evaluate(() => ({ scroll: document.documentElement.scrollHeight }));
       expect(scroll, "the page does not scroll").toBeLessThanOrEqual(800);

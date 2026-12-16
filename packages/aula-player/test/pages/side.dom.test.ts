@@ -477,11 +477,7 @@ test("the list of the playlist box opens on the chosen video (useReveal, #1554)"
   });
   const list = element("#panel-videos");
   layout(list, [...list.querySelectorAll<HTMLElement>("li > button")]);
-  // The box starts open: a click closes it, and the next one opens it on the chosen video.
-  shown(() => {
-    element(".side .series").click();
-  });
-  list.scrollTop = 0;
+  expect(list.scrollTop).toBe(0);
   shown(() => {
     element(".side .series").click();
   });

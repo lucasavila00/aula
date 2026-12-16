@@ -434,11 +434,13 @@ export class Page implements View {
     });
     this.ui = createUi(dom, edge, startState(language, voices), this.strings);
     // A page with no hover is touch until the first pointer says otherwise. A browser that does
-    // not allow full screen (an iPhone) has no full screen button.
+    // not allow full screen (an iPhone) has no full screen button. The playlist box starts open
+    // in the wide layout (the `columns` variant of app.css), where the side column has room.
     this.send({
       type: "browser",
       touch: view?.matchMedia("(hover: none)").matches ?? false,
       fullscreen: document.fullscreenEnabled,
+      columns: view?.matchMedia("(width >= 1100px) and ((orientation: portrait) or (height > 500px))").matches ?? false,
     });
     // The browser's mode: Auto of the Appearance setting (#1214), at the start and at each change.
     const dark = view?.matchMedia("(prefers-color-scheme: dark)");

@@ -166,7 +166,7 @@ test("the start state: the menu closed, each setting at the video's value (the c
     },
     tab: "chapters",
     manyVideos: true,
-    playlist: true,
+    playlist: false,
     canFullscreen: false,
     chosen: false,
   });
@@ -894,7 +894,7 @@ class Clock {
 /** A page with a mouse and full screen, where a video is chosen and plays. */
 const playing = (touch: boolean): Clock =>
   new Clock(start("en"))
-    .send({ type: "browser", touch, fullscreen: true })
+    .send({ type: "browser", touch, fullscreen: true, columns: false })
     .send({ type: "chosen" })
     .send({ type: "playing", playing: true });
 
@@ -1025,7 +1025,7 @@ test("the shortcut keys do nothing before a video is chosen; F does nothing wher
   expect(none.effects).toEqual([]);
   expect(none.state.controls.timer).toBe(false);
   const noScreen = new Clock(start("en"))
-    .send({ type: "browser", touch: true, fullscreen: false })
+    .send({ type: "browser", touch: true, fullscreen: false, columns: false })
     .send({ type: "chosen" })
     .send({ type: "shortcut", key: "f", at: 0 });
   expect(noScreen.effects).toEqual([]);
@@ -1058,20 +1058,28 @@ test("the keys of the tab list select at once and move the focus between the two
   expect(tabStep("chapters", "End")).toEqual(["transcript", [{ kind: "focus", target: "tab:transcript" }]]);
 });
 
-test("the playlist box starts open; its header closes the list with the focus on the header, and a second click opens it with the focus on the current video; the tab stays (#1260)", () => {
+test("the header of the playlist box opens its list with the focus on the current video, and a second click closes it with the focus on the header; the tab stays (#1260)", () => {
   const onTranscript = reduce(start("en"), { type: "tab click", tab: "transcript" }).state;
-  expect(onTranscript.playlist).toBe(true);
-  const closed = reduce(onTranscript, { type: "playlist click" });
-  expect(closed.state.playlist).toBe(false);
-  expect(closed.state.tab).toBe("transcript");
-  expect(closed.effects).toEqual([{ kind: "focus", target: "playlist" }]);
-  const open = reduce(closed.state, { type: "playlist click" });
+  const open = reduce(onTranscript, { type: "playlist click" });
   expect(open.state.playlist).toBe(true);
+  expect(open.state.tab).toBe("transcript");
   expect(open.effects).toEqual([{ kind: "focus", target: "current video" }]);
+  const closed = reduce(open.state, { type: "playlist click" });
+  expect(closed.state.playlist).toBe(false);
+  expect(closed.effects).toEqual([{ kind: "focus", target: "playlist" }]);
+});
+
+/** The playlist box after the first "browser" event, in the wide layout (`columns`) or not. */
+const startedOpen = (columns: boolean): boolean =>
+  reduce(start("en"), { type: "browser", touch: false, fullscreen: true, columns }).state.playlist;
+
+test("the playlist box starts open in the wide layout, and closed in the others", () => {
+  expect(startedOpen(true)).toBe(true);
+  expect(startedOpen(false)).toBe(false);
 });
 
 test("a list of one video has no playlist box: an open box closes", () => {
-  const open = start("en");
+  const open = reduce(start("en"), { type: "playlist click" }).state;
   const one = reduce(open, { type: "videos", many: false }).state;
   expect(one.manyVideos).toBe(false);
   expect(one.playlist).toBe(false);
