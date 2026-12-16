@@ -14,33 +14,52 @@ test.beforeEach(async ({ page }) => {
 });
 
 // The thumbnails of the landing page come from their own files (ADR 16): the page imports the
-// thumbnail module of each video, and never the code of the videos. The times are from the start
-// of the page, in a cold browser context.
-test("the landing page draws its thumbnails from their own files, with no download of the code of the videos", async ({
+// thumbnail module of each video, and never the code of the videos. The thumbnails of the first
+// screen show together because of how they are made, which the test checks in place of a clock:
+// their modules are asked for together, before the first thumbnail shows (up to the asks in
+// flight of stills.ts), and each is one bitmap of the render task, painted on one canvas, with no
+// PNG. The clock is only a loose guard, against a queue that makes them one after the other.
+test("the landing page draws its thumbnails from their own files, together, with no download of the code of the videos", async ({
   page,
   browserName,
 }) => {
   test.skip(browserName !== "chromium", "the times are of Chromium");
-  // The time of the frame that first shows each thumbnail's canvas, by its video, from the start
-  // of the page.
+  /** The requests of the page and the first show of each thumbnail, in their order. */
+  const events: ({ request: string } | { shown: string })[] = [];
+  page.context().on("request", (request) => {
+    events.push({ request: new URL(request.url()).pathname });
+  });
+  await page.exposeFunction("thumbnailShown", (video: string) => {
+    events.push({ shown: video });
+  });
+  // Each canvas that a thumbnail adds, by its video, the time of the frame that first shows it,
+  // and the blob URLs of the page.
   await page.addInitScript(() => {
+    const canvases: Record<string, number> = {};
     const shown: Record<string, number> = {};
-    Reflect.set(window, "thumbnailTimes", shown);
+    const blobs = { count: 0 };
+    Reflect.set(window, "thumbnails", { canvases, shown, blobs });
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (object) => {
+      blobs.count += 1;
+      return create(object);
+    };
     new MutationObserver((changes) => {
       for (const change of changes)
         for (const added of change.addedNodes) {
           if (!(added instanceof HTMLCanvasElement)) continue;
           const video = added.closest(".thumbnail")?.getAttribute("data-video");
-          if (video != null && !(video in shown))
+          if (video == null) continue;
+          canvases[video] = (canvases[video] ?? 0) + 1;
+          if (!(video in shown)) {
+            const call: unknown = Reflect.get(window, "thumbnailShown");
+            if (typeof call === "function") call(video);
             requestAnimationFrame((time) => {
               shown[video] ??= time;
             });
+          }
         }
     }).observe(document, { childList: true, subtree: true });
-  });
-  const asked: string[] = [];
-  page.context().on("request", (request) => {
-    asked.push(new URL(request.url()).pathname);
   });
   await page.goto("");
   const landing = page.locator(".landing");
@@ -62,30 +81,50 @@ test("the landing page draws its thumbnails from their own files, with no downlo
       }),
   );
   expect(firstScreen.length).toBeGreaterThan(1);
-  const times = (): Promise<Record<string, number>> =>
-    page.evaluate((): Record<string, number> => Reflect.get(window, "thumbnailTimes"));
+  interface Thumbnails {
+    canvases: Record<string, number>;
+    shown: Record<string, number>;
+    blobs: { count: number };
+  }
+  const state = (): Promise<Thumbnails> => page.evaluate((): Thumbnails => Reflect.get(window, "thumbnails"));
   await expect
     .poll(
       async () => {
-        const loaded = await times();
-        return firstScreen.filter((id) => !(id in loaded));
+        const { shown } = await state();
+        return firstScreen.filter((id) => !(id in shown));
       },
       { timeout: 30_000 },
     )
     .toEqual([]);
-  const loaded = await times();
-  const first = Math.min(...firstScreen.map((id) => loaded[id] ?? Infinity));
-  expect(first).toBeLessThanOrEqual(2000);
-  for (const id of firstScreen) expect((loaded[id] ?? Infinity) - first, id).toBeLessThanOrEqual(100);
-  // The entry file of the code, which the site bundle names, was never asked for: only the
-  // files of the thumbnails.
-  const bundle = asked.find((path) => /\/bundle-[0-9a-f]+\.json$/.test(path));
+  const { canvases, shown, blobs } = await state();
+  // One paint for each thumbnail: one canvas each, never made again; a bitmap, with no PNG blob.
+  for (const id of firstScreen) expect(canvases[id], id).toBe(1);
+  expect(blobs.count).toBe(0);
+  await expect(landing.locator(".thumbnail img")).toHaveCount(0);
+  const sizes = await landing
+    .locator(".thumbnail canvas")
+    .evaluateAll((all) => all.map((canvas) => (canvas instanceof HTMLCanvasElement ? canvas.width : 0)));
+  expect(new Set(sizes)).toEqual(new Set([640]));
+  // The modules of the thumbnails, which the site bundle names: the page asks for them together,
+  // before the first thumbnail shows. It never asks for the entry file of the code.
+  const requests = events.flatMap((event) => ("request" in event ? [event.request] : []));
+  const bundle = requests.find((path) => /\/bundle-[0-9a-f]+\.json$/.test(path));
   if (bundle == null) throw new Error("the page asked for no site bundle");
   const json: unknown = await (await page.request.get(bundle)).json();
-  const code: unknown = Reflect.get(Object(Reflect.get(Object(json), "right")), "code");
+  const right = Object(Reflect.get(Object(json), "right"));
+  const code: unknown = Reflect.get(right, "code");
   if (typeof code !== "string") throw new Error("the site bundle names no code");
-  expect(asked.filter((path) => path.includes("/code/")).length).toBeGreaterThan(0);
-  expect(asked.filter((path) => path.endsWith(`/${code}`))).toEqual([]);
+  const files = Object.values(Object(Reflect.get(right, "thumbnails"))).map((thumbnail) =>
+    String(Reflect.get(Object(thumbnail), "file")),
+  );
+  const isThumbnail = (path: string): boolean => files.some((file) => path.endsWith(`/${file}`));
+  const firstShown = events.findIndex((event) => "shown" in event);
+  const before = events.slice(0, firstShown).flatMap((event) => ("request" in event ? [event.request] : []));
+  expect(before.filter(isThumbnail).length).toBeGreaterThanOrEqual(Math.min(8, firstScreen.length));
+  expect(requests.filter((path) => path.endsWith(`/${code}`))).toEqual([]);
+  // The loose guard: the thumbnails of the first screen show within a second of the first.
+  const first = Math.min(...firstScreen.map((id) => shown[id] ?? Infinity));
+  for (const id of firstScreen) expect((shown[id] ?? Infinity) - first, id).toBeLessThanOrEqual(1000);
 });
 
 /** The videos of the series "Basics" of fixtures/index.ts, in its order. */
