@@ -52,16 +52,9 @@ import {
   checkTimed,
   clock,
   checkModel,
-  countLine,
   exportAudio,
   exportCheck,
-  findingsOf,
-  formatDuration,
-  formatTimeline,
   narrationAt,
-  noteLine,
-  notesLine,
-  notesOf,
   pictureGroups,
   picturePages,
   pictureStills,
@@ -70,7 +63,6 @@ import {
   chapterTargets,
   targetChapters,
   type TileGroup,
-  timelineJson,
   type VideoTimeline,
   videoTimeline,
 } from "aula-video";
@@ -190,9 +182,17 @@ const onDisk = (capabilities: Capabilities<FsCapability>, root: string, groups: 
     }),
   }));
 
+/** The counts of a check. */
+interface Counts {
+  name: string;
+  errors: number;
+  warnings: number;
+  openMoves: number;
+}
+
 /** Prints the count line. */
-function printCounts(capabilities: Capabilities<LogCapability>, counts: Parameters<typeof countLine>[0]): void {
-  capabilities.log.out(countLine(counts));
+function printCounts(capabilities: Capabilities<LogCapability>, counts: Counts): void {
+  capabilities.log.out(engine.countLine(counts.name, counts.errors, counts.warnings, counts.openMoves));
 }
 
 /** The model of `project` for the targets `given` (`<chapter>` or `<chapter>:<line>`; every
@@ -212,6 +212,7 @@ function modelOf(
     given,
     capabilities.clock.pause,
     [],
+    false,
   );
 }
 
@@ -242,40 +243,13 @@ export async function check(
     capabilities.clock.pause,
     thumbnail,
   );
-  const findings = findingsOf(model);
-  const notes = notesOf(model);
   if (json) {
-    const { name, errors, warnings, openMoves } = model;
-    capabilities.log.out(JSON.stringify({ name, errors, warnings, openMoves, findings, notes }, null, 2));
-    return errors === 0;
+    capabilities.log.out(engine.checkJson(model).trimEnd());
+    return model.errors === 0;
   }
-  await printDiagnostics(capabilities, root, findings, (text) => capabilities.log.out(text));
-  for (const note of notes) capabilities.log.out(noteLine(note));
-  if (notes.length > 0) capabilities.log.out(notesLine(notes));
-  printCounts(capabilities, model);
+  await printDiagnostics(capabilities, root, engine.checkFindings(model), (text) => capabilities.log.out(text));
+  for (const line of engine.checkText(model).trimEnd().split("\n")) capabilities.log.out(line);
   return model.errors === 0;
-}
-
-/** The total time of a series check, for the summary line on stderr. */
-function checkElapsed(ms: number): string {
-  return formatDuration(Math.max(0, ms) / 1000);
-}
-
-/** One progress line before a project of a series check (stderr). */
-function checkProgressLine(index: number, total: number, label: string): string {
-  return `checking ${String(index)}/${String(total)} ${label}`;
-}
-
-/** One line when a project of a series check ends (stderr): its number, its id and its time.
- * A skipped draft ends at once, so it reads `skipped`, not `checked`. */
-function checkDoneLine(index: number, total: number, label: string, skipped: boolean, ms: number): string {
-  const verb = skipped ? "skipped" : "checked";
-  return `${verb} ${String(index)}/${String(total)} ${label}, ${checkElapsed(ms)}`;
-}
-
-/** The short summary after a series check (stderr). */
-function checkSummaryLine(passed: number, failed: number, skipped: number, ms: number): string {
-  return `${String(passed)} passed, ${String(failed)} failed, ${String(skipped)} skipped, ${checkElapsed(ms)}`;
 }
 
 /** One project's captured check: its exit sense and the stdout lines to print when it finishes. */
@@ -403,7 +377,7 @@ export async function checkRoot(
   const publish = (slot: CheckSlot, index: number, label: string, projectStarted: number): void => {
     if (progress) {
       const elapsed = capabilities.clock.now() - projectStarted;
-      capabilities.log.err(checkDoneLine(index + 1, loaded.length, label, slot.skipped, elapsed));
+      capabilities.log.err(engine.checkDoneLine(index + 1, loaded.length, label, slot.skipped, elapsed / 1000));
     }
     for (const line of slot.lines) capabilities.log.out(line);
     if (slot.skipped) skipped += 1;
@@ -445,7 +419,7 @@ export async function checkRoot(
   await Promise.all(
     loaded.map(async (entry, index) => {
       const projectStarted = capabilities.clock.now();
-      if (progress) capabilities.log.err(checkProgressLine(index + 1, loaded.length, entry.label));
+      if (progress) capabilities.log.err(engine.checkProgressLine(index + 1, loaded.length, entry.label));
       const slot: CheckSlot =
         entry.video.draft && !includeDrafts
           ? { ok: true, lines: [draftSkipMessage(entry.label)], skipped: true }
@@ -466,7 +440,8 @@ export async function checkRoot(
   if (series.length > 0) await printDiagnostics(capabilities, cwd, series, (text) => capabilities.log.out(text));
   if (series.some((d) => d.severity === "error")) ok = false;
   if (progress) {
-    capabilities.log.err(checkSummaryLine(passed, failed, skipped, capabilities.clock.now() - started));
+    const seconds = (capabilities.clock.now() - started) / 1000;
+    capabilities.log.err(engine.checkSummaryLine(passed, failed, skipped, seconds));
   }
   return ok;
 }
@@ -487,7 +462,7 @@ export async function timeline(
   json: boolean,
 ): Promise<boolean> {
   const model = await modelOf(capabilities, root, folder, project, given);
-  capabilities.log.write(json ? timelineJson(model) : formatTimeline(model));
+  capabilities.log.write(json ? engine.timelineJson(model) : engine.timelineText(model));
   return model.errors === 0;
 }
 

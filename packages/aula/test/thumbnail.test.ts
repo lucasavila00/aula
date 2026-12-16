@@ -2,11 +2,11 @@
 // mobject)`, drawn as one frame on the background of the theme of the video.
 import { expect, test } from "vitest";
 
-import { AulaError, diagnosticOf, runUserCode, v8Frames } from "aula-engine";
+import { AulaError, diagnosticOf, runUserCode, stackFrames } from "aula-engine";
 import { AulaThumbnail, AulaVideo, m, renderThumbnail, say } from "../src/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
-const host = { frames: v8Frames, name: (file: string) => file, exists: () => true };
+const host = { frames: stackFrames, name: (file: string) => file, exists: () => true };
 
 const video = resolvedVideo(
   AulaVideo({

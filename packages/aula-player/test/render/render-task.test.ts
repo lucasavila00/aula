@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula";
-import { fileAsset, v8Frames, type Host, sceneInfo, estimateNarration, narrationScript } from "aula-engine";
+import { fileAsset, stackFrames, type Host, sceneInfo, estimateNarration, narrationScript } from "aula-engine";
 import { beforeAll, expect, test } from "vitest";
 import { resolvedVideo } from "../test-inputs.ts";
 
@@ -22,7 +22,7 @@ const PHOTO = new Uint8Array(
 
 /** A host whose one file is `photo.png`, as in picture.test.ts of the core. */
 const photoHost: Host = {
-  frames: v8Frames,
+  frames: stackFrames,
   name: (file) => file,
   exists: () => true,
   media: (file) => (file === "photo.png" ? { size: PHOTO.length, read: () => PHOTO } : undefined),

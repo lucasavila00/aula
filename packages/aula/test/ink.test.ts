@@ -3,14 +3,14 @@
 import { expect, test } from "vitest";
 
 import { AulaThumbnail, AulaVideo, m, say } from "../src/index.ts";
-import { type Host, v8Frames } from "aula-engine";
+import { type Host, stackFrames } from "aula-engine";
 import { withProjectFonts } from "../src/chapter-run.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
 const INK = "#1E2630";
 
 const host: Host = {
-  frames: v8Frames,
+  frames: stackFrames,
   name: (file) => file,
   exists: () => true,
   media: () => undefined,

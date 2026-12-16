@@ -5,8 +5,7 @@ export { chapterIndex, header, openCount, paragraphCue, texts } from "./chapters
 export { chapterIndexes, checkTimed, clock, narrationAt } from "./check.ts";
 export type { Checked } from "./check.ts";
 export { exportAudio, exportCheck } from "./export.ts";
-export { bundleFrames, original, registerSourceMap } from "./frames.ts";
-export { noteLine, notesLine } from "./notes.ts";
+export { bundleFrames, original, plainFrames, registerSourceMap } from "./frames.ts";
 export {
   chapterTargets,
   pictureGroups,
@@ -18,15 +17,5 @@ export {
 } from "./preview.ts";
 export type { PicturePage, TileGroup } from "./preview.ts";
 export { paragraphStillFrame, paragraphStillFrames, paragraphWindow, stillsOf } from "./stills.ts";
-export {
-  checkModel,
-  countLine,
-  findingsOf,
-  formatDuration,
-  formatTimeline,
-  notesOf,
-  timelineJson,
-  warningsAsErrors,
-} from "./timeline-text.ts";
-export { videoTimeline } from "./video-timeline.ts";
+export { checkModel, videoTimeline } from "./video-timeline.ts";
 export type { VideoTimeline } from "./video-timeline.ts";

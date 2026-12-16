@@ -105,7 +105,7 @@ impl Line {
 /// period when the written text has no final mark.
 fn with_stop(text: &str, spoken: &str) -> (String, String) {
     let (text, spoken) = (text.trim(), spoken.trim());
-    if text.is_empty() || text.ends_with(['.', '!', '?']) {
+    if text.is_empty() || crate::sentences::ends_sentence(text) {
         (text.to_string(), spoken.to_string())
     } else {
         (format!("{text}."), format!("{spoken}."))

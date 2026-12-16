@@ -18,10 +18,9 @@ import { Capabilities } from "@beff/diy";
 import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
-import { narrationScript, phonemize, type ScriptCue, words } from "aula-engine";
-import { plainFrames } from "../../aula-player/src/crash.ts";
+import { engine, narrationScript, phonemize, type ScriptCue, words } from "aula-engine";
+import { plainFrames } from "../../aula-video/src/frames.ts";
 import { checkProject } from "../../aula-video/src/check.ts";
-import { wordNotes } from "../../aula-video/src/notes.ts";
 import { loadVideos, workspaceHost } from "aula-project";
 import { writtenBundle } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
@@ -91,9 +90,25 @@ async function browser(): Promise<ScriptCue[][]> {
 /** The spoken text of each cue. */
 const spoken = (script: ScriptCue[][]): string[][] => script.map((cues) => cues.map((c) => c.words.join(" ")));
 
-/** The notes of `aula check` on a script, with no place: each one names the files in its way. */
+/** The word notes of `aula check` on a script (the engine's model of a check of no chapter), with
+ * no place: each one names the files in its way. */
 const notes = (script: ScriptCue[][]): string[] =>
-  wordNotes(script, null, null, "en").map((n) => `${n.kind} ${n.word} ${String(n.uses)}: ${n.reading}`);
+  engine
+    .videoCheck([], {
+      name: "",
+      title: "",
+      storyboard: "",
+      voice: "aula/aula",
+      findings: [],
+      openMoves: 0,
+      targets: [],
+      script,
+      language: "en",
+      wordData: true,
+      warningsAreErrors: false,
+    })
+    .notes.filter((n) => n.kind !== "provider")
+    .map((n) => `${n.kind} ${n.word} ${String(n.uses)}: ${n.reading}`);
 
 /** The script with no reading from `pronounce` or the video lexicon. */
 const written = (script: ScriptCue[][]): ScriptCue[][] =>

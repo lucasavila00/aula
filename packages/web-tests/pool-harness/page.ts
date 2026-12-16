@@ -76,7 +76,7 @@ function pool(url: string, size: number, weights: string | null | undefined, fil
         Object.entries(files).map(([name, at]) => [name, async () => (await fetch(at)).arrayBuffer()]),
       ),
     },
-    crashed: (message) => crashes.push(message),
+    crashed: (crash) => crashes.push(crash.message),
     log: () => undefined,
   });
   return { pool: made, started, crashes, compiles };

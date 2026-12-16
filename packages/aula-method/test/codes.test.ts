@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
 import { checkChapter, AulaChapter, AulaThumbnail, AulaVideo, m, say, show } from "@beff/aula";
-import { v8Frames } from "aula-engine";
+import { stackFrames } from "aula-engine";
 
 import { paragraph, rules } from "../src/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
@@ -47,7 +47,7 @@ test("a paragraph with no mechanism has code method-no-mechanism", () => {
       ],
     }),
   );
-  const host = { frames: v8Frames, name: (file: string) => file, exists: () => true };
+  const host = { frames: stackFrames, name: (file: string) => file, exists: () => true };
   const codes = checkChapter(project, 1, { host }).diagnostics.map((d) => d.code);
   expect(codes).toContain("method-no-mechanism");
 });
@@ -77,7 +77,7 @@ test("a missing source path has code method-missing-source", () => {
       ],
     }),
   );
-  const host = { frames: v8Frames, name: (file: string) => file, exists: () => false };
+  const host = { frames: stackFrames, name: (file: string) => file, exists: () => false };
   const codes = checkChapter(project, 1, { host }).diagnostics.map((d) => d.code);
   expect(codes).toContain("method-missing-source");
 });

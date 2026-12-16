@@ -14,7 +14,7 @@ import {
   type Rule,
   AulaThumbnail,
 } from "@beff/aula";
-import { v8Frames, estimateNarration, narrationScript } from "aula-engine";
+import { stackFrames, estimateNarration, narrationScript } from "aula-engine";
 
 import { method, paragraph, rules } from "../src/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
@@ -47,7 +47,7 @@ function diagnostics(chapter: ReturnType<typeof AulaChapter>, exists: (path: str
       chapters: [chapter],
     }),
   );
-  const host = { frames: v8Frames, name: (file: string) => file, exists };
+  const host = { frames: stackFrames, name: (file: string) => file, exists };
   const checked = checkChapter(project, 1, { host });
   return checked.diagnostics.map((d) => `${d.severity} line ${String(d.location?.line)}: ${d.message}`);
 }
@@ -115,7 +115,7 @@ test("a kit adds its own rule beside the rules of the method", () => {
       ],
     }),
   );
-  const host = { frames: v8Frames, name: (file: string) => file, exists: () => true };
+  const host = { frames: stackFrames, name: (file: string) => file, exists: () => true };
   const checked = checkChapter(project, 1, { host }).diagnostics;
   expect(checked.map((d) => `${d.severity} ${String(d.code)} line ${String(d.location?.line)}: ${d.message}`))
     .toMatchInlineSnapshot(`
@@ -198,7 +198,7 @@ function moveStarts(first: TimelineItem): number[] {
       ],
     }),
   );
-  const host = { frames: v8Frames, name: (file: string) => file, exists: () => true };
+  const host = { frames: stackFrames, name: (file: string) => file, exists: () => true };
   const text = readChapter(project, 1, { host }).value;
   if (text == null) throw new Error("the chapter did not read");
   const narration = estimateNarration(narrationScript(project, [text])[1] ?? [], "en");
@@ -234,7 +234,7 @@ const firstDiagnostic = (timeline: () => TimelineItem[]) => {
       chapters: [bad],
     }),
   );
-  const host = { frames: v8Frames, name: (file: string) => file, exists: () => true };
+  const host = { frames: stackFrames, name: (file: string) => file, exists: () => true };
   return readChapter(project, 1, { host }).diagnostics[0];
 };
 

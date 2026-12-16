@@ -4,7 +4,7 @@
 // wins, and the font files and the words of the lexicon add up.
 import { expect, test } from "vitest";
 
-import { AulaError, fileAsset, diagnosticOf, v8Frames, runUserCode } from "aula-engine";
+import { AulaError, fileAsset, diagnosticOf, stackFrames, runUserCode } from "aula-engine";
 import {
   AulaChapter,
   AulaLibrary,
@@ -273,10 +273,10 @@ test("a narrator that is not a voice is voice-unknown at the AulaSeries call", (
     // @ts-expect-error "nope" is not a voice.
     AulaSeries({ id: "s", title: "S", theme: { narration: { narrator: "nope" } }, videos: [video("v")] }),
   );
-  const line = v8Frames(new Error("the line"))[0]?.line ?? 0;
+  const line = stackFrames(new Error("the line"))[0]?.line ?? 0;
   const thrown = run._tag === "Left" ? run.left : undefined;
   expect(thrown).toBeInstanceOf(AulaError);
-  const diagnostic = diagnosticOf(thrown, "", { frames: v8Frames, name: (file) => file, exists: () => true });
+  const diagnostic = diagnosticOf(thrown, "", { frames: stackFrames, name: (file) => file, exists: () => true });
   expect(diagnostic.code).toBe("voice-unknown");
   expect(diagnostic.message).toContain("AulaSeries: theme.narration.narrator");
   expect(diagnostic.location?.line).toBe(line - 2);
@@ -300,7 +300,7 @@ test("a pause that is below 0 or not a finite number is pause-invalid at the def
       const run = runUserCode(make);
       const thrown = run._tag === "Left" ? run.left : undefined;
       expect(thrown).toBeInstanceOf(AulaError);
-      const diagnostic = diagnosticOf(thrown, "", { frames: v8Frames, name: (file) => file, exists: () => true });
+      const diagnostic = diagnosticOf(thrown, "", { frames: stackFrames, name: (file) => file, exists: () => true });
       expect(diagnostic.code).toBe("pause-invalid");
     }
   }
@@ -328,7 +328,7 @@ test("an id is required, lowercase letters and digits in words joined by one -, 
   );
   const thrown = title._tag === "Left" ? title.left : undefined;
   expect(thrown).toBeInstanceOf(AulaError);
-  const diagnostic = diagnosticOf(thrown, "", { frames: v8Frames, name: (file) => file, exists: () => true });
+  const diagnostic = diagnosticOf(thrown, "", { frames: stackFrames, name: (file) => file, exists: () => true });
   expect(diagnostic.code).toBe("id-invalid");
   expect(diagnostic.message).toBe('AulaChapter: the id "title" is the name of the title card');
 });

@@ -14,6 +14,13 @@ fn has_final_mark(word: &str) -> bool {
     word.trim_end_matches(CLOSING).ends_with(['.', '!', '?', '…'])
 }
 
+/// True when `text` ends a sentence: its last word ends with `.`, `!`, `?` or `…`, with closing
+/// marks after it allowed (`It ends."`). A heading or a title that does not gets a period in the
+/// narration, and an `embed` goes after a `say` that does.
+pub fn ends_sentence(text: &str) -> bool {
+    text.split_whitespace().next_back().is_some_and(has_final_mark)
+}
+
 /// True when written word `word` can start a sentence: its first letter or digit is a capital
 /// letter or a digit.
 fn starts_sentence(word: &str) -> bool {
@@ -46,7 +53,7 @@ pub fn sentence_starts(words: &[&str]) -> Vec<usize> {
 
 #[cfg(test)]
 mod tests {
-    use super::sentence_starts;
+    use super::{ends_sentence, sentence_starts};
 
     fn split(text: &str) -> Vec<usize> {
         sentence_starts(&text.split_whitespace().collect::<Vec<_>>())
@@ -61,6 +68,18 @@ mod tests {
         // A sentence that starts with a small letter.
         assert_eq!(split("It ends. aula starts."), [0, 2]);
         assert_eq!(split(""), Vec::<usize>::new());
+    }
+
+    #[test]
+    fn a_text_ends_a_sentence_at_a_final_mark_with_closing_marks_after_it() {
+        assert!(ends_sentence("It ends."));
+        assert!(ends_sentence("It ends.\""));
+        assert!(ends_sentence("Wait…"));
+        assert!(ends_sentence("Why? "));
+        assert!(ends_sentence("(Fine!)"));
+        assert!(!ends_sentence("It goes on"));
+        assert!(!ends_sentence("It goes on,"));
+        assert!(!ends_sentence(""));
     }
 
     #[test]

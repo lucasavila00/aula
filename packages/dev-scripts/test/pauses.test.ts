@@ -13,7 +13,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { narrationScript, v8Frames } from "aula-engine";
+import { narrationScript, stackFrames } from "aula-engine";
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say } from "@beff/aula";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
@@ -56,7 +56,7 @@ function silences(samples: Float32Array, rate: number, shortest: number): number
 
 /** The two paragraphs of the test, two sentences each, with the default pauses. */
 async function paragraphs() {
-  const host = { frames: v8Frames, name: (name: string) => path.basename(name), exists: () => true };
+  const host = { frames: stackFrames, name: (name: string) => path.basename(name), exists: () => true };
   const chapter = AulaChapter({
     id: "banks",
     heading: say`Banks`,

@@ -2,19 +2,18 @@
 // to the one handler of the page (the
 // `error` and `unhandledrejection` events of the window, and the errors of the narrator workers).
 // The handler stops the app and puts this screen in place of the page: the message with its
-// `cause` chain (one `caused by:` line for each cause, #990), the place (`file:line:col`, as the
-// browser gives it: a frame in a bundle names the bundle's URL, not the user's file) and the stack
-// of the deepest cause, a "Reload" button, and a "Copy a bug report" button with the same report in a
-// closed block, for a browser that refuses the clipboard (report.ts, #991). The app does not go
-// on in a broken state.
+// `cause` chain (one `caused by:` line for each cause), the place (`file:line:col`; a frame in a
+// bundle names the bundle's URL, not the user's file) and the stack, a "Reload" button, and a "Copy a bug report" button with the same report in a
+// closed block, for a browser that refuses the clipboard (report.ts). The app does not go on in a
+// broken state.
+//
+// A worker with the engine (the build, the cues, the frames) makes the diagnostic of its error
+// with the engine, as Node does (pool/worker-crash.ts), and posts the crash to the page
+// (`CrashError`). The page has no engine: an error of its own has the place that the browser's
+// `error` event gives, and the stack as the browser wrote it.
 
-import type { StackFrame } from "aula-engine";
-import { bundleFrames } from "aula-video";
+import type { Diagnostic, Location } from "aula-engine";
 import { fill, type UiStrings } from "aula-site";
-
-/** The frames of an error in the browser, each at its place in its script, as the browser gives
- * it. The app maps no frame through a source map. */
-export const plainFrames = bundleFrames((file, line, column) => ({ file, line, column }));
 
 /** An error that comes from outside the page's own code (a worker, a script that did not load):
  * its message, and its stack as the browser gave it. */
@@ -34,14 +33,38 @@ export function placeStack(url: string, line: number, column: number): string {
 export interface Crash {
   /** The message, then one `caused by: <message>` line for each cause. */
   message: string;
-  /** `file:line:col` of the top frame of the deepest cause, or null when it has no stack. */
+  /** `file:line:col` of the error, or null when it has none. */
   place: string | null | undefined;
-  /** Each frame of the deepest cause, `at function (file:line:col)`. */
+  /** Each frame of the stack, `at function (file:line:col)`, or each line of the stack as the
+   * browser wrote it. */
   stack: string[];
 }
 
-/** `file:line:col` of `frame`. */
-const at = (frame: StackFrame): string => `${frame.file}:${String(frame.line)}:${String(frame.col)}`;
+/** A crash that a worker described: the page's handler shows it as it is. */
+export class CrashError extends Error {
+  readonly crash: Crash;
+  constructor(crash: Crash) {
+    super(crash.message);
+    this.crash = crash;
+  }
+}
+
+/** `file:line:col` of a place, or null when there is no file. */
+export function placeText(file: string, line: number, column: number): string | null | undefined {
+  return file === "" ? null : `${file}:${String(line)}:${String(column)}`;
+}
+
+const at = (place: Location): string => `${place.file}:${String(place.line)}:${String(place.col)}`;
+
+/** The crash of `d`, the engine's diagnostic of an error: its message (with its causes), its
+ * place, and its place and the frames under it as the stack. */
+export function diagnosticCrash(d: Diagnostic): Crash {
+  const place = d.location == null ? null : at(d.location);
+  const frames = d.stack.map((frame) =>
+    frame.function === "" ? `at ${at(frame.location)}` : `at ${frame.function} (${at(frame.location)})`,
+  );
+  return { message: d.message, place, stack: place == null ? frames : [`at ${place}`, ...frames] };
+}
 
 /** The message of one error of the chain. */
 const messageOf = (error: unknown): string => {
@@ -49,8 +72,22 @@ const messageOf = (error: unknown): string => {
   return error.name === "Error" || error.name === "" ? error.message : `${error.name}: ${error.message}`;
 };
 
-/** The screen's text of `error` (any thrown value), with `frames` (the frames of an error). */
-export function crashOf(error: unknown, frames: (error: Error) => StackFrame[]): Crash {
+/** The lines of the stack of `error` after its message (V8 starts the stack with
+ * `<name>: <message>`; the other browsers give only the frames). */
+const stackLines = (error: Error): string[] => {
+  const stack = error.stack ?? "";
+  const head = String(error);
+  const frames = stack.startsWith(head) ? stack.slice(head.length) : stack;
+  return frames
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+};
+
+/** The screen's text of `error` (any thrown value) on the page, where `place` is the place that
+ * the browser gave (the `error` event), or null. A `CrashError` is the crash of a worker. */
+export function crashOf(error: unknown, place: string | null | undefined): Crash {
+  if (error instanceof CrashError) return error.crash;
   // The error and its causes, in order: a cause that is in the chain already ends it.
   const chain: unknown[] = [error];
   let last: unknown = error;
@@ -60,24 +97,7 @@ export function crashOf(error: unknown, frames: (error: Error) => StackFrame[]):
   }
   const message = chain.map((link, i) => (i === 0 ? messageOf(link) : `caused by: ${messageOf(link)}`)).join("\n");
   const deepest = chain.findLast((link) => link instanceof Error);
-  if (!(deepest instanceof Error)) return { message, place: null, stack: [] };
-  const all = frames(deepest);
-  const [top] = all;
-  return {
-    message,
-    place: top ? at(top) : null,
-    stack: all.map((frame) => (frame.function === "" ? `at ${at(frame)}` : `at ${frame.function} (${at(frame)})`)),
-  };
-}
-
-/** The crash of a worker, for the page (`describe` of the pool's worker side): the message with
- * its cause chain, and the stack text of the deepest cause. The page shows it as a `ForeignError`. */
-export function workerCrash(
-  error: unknown,
-  frames: (error: Error) => StackFrame[],
-): { message: string; stack: string } {
-  const crash = crashOf(error, frames);
-  return { message: crash.message, stack: crash.stack.map((line) => `    ${line}`).join("\n") };
+  return { message, place, stack: deepest instanceof Error ? stackLines(deepest) : [] };
 }
 
 /** Puts the stale-bundle screen in place of the whole page (#1314): the site bundle did not

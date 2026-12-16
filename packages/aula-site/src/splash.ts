@@ -3,9 +3,10 @@
 // follow from it. A state only moves forward: a message that comes late, or a second load of the
 // projects after an edit, never takes a stage back.
 
-import { megabytes } from "aula-engine";
-
 import { fill, plural, type UiStrings } from "./ui-catalog/index.ts";
+
+/** `bytes` in MB (1024² bytes), with one decimal: the splash draws while the engine downloads. */
+export const megabytes = (bytes: number): string => (bytes / (1024 * 1024)).toFixed(1);
 
 /** The stages of the engine row, in order. `engine`: the engine's WebAssembly loads; `project`:
  * the project's code runs. */

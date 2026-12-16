@@ -10,8 +10,8 @@
 //   asks. A `WebAssembly.Module` and a `SharedArrayBuffer` go with no copy; an `ArrayBuffer` is
 //   copied for each worker (a page that is not cross-origin isolated has no `SharedArrayBuffer`).
 // - A worker with an error that no code handled (an `error` event, or a rejection) is stopped: its
-//   task fails with the error, and the next task starts a new worker. `crashed` gets the message and
-//   the stack.
+//   task fails with the error, and the next task starts a new worker. `crashed` gets its crash (the
+//   worker describes it with the engine: worker-crash.ts).
 // - The size is at most 2 workers (#1517), and otherwise one worker for each CPU less the page's
 //   thread, and not more than half the device memory holds, where the browser gives it
 //   (`browserSize`): the narrator workers must not crowd out the page, the render worker and the
@@ -26,6 +26,7 @@ import { createPool, poolSize, type Pool, type WorkerMessage } from "aula-projec
 
 import type { FromWorker, ToWorker } from "./messages.ts";
 import { transferables } from "./transfer.ts";
+import { type Crash, placeText } from "../crash.ts";
 
 /** The narrators of the worker of a task: one for each voice, loaded on its first cue. */
 export type NarratorCapability = Capability<"narrator", Pick<Narrators, "of">>;
@@ -78,8 +79,8 @@ export interface BrowserPoolOptions {
   size: number;
   /** The values that a worker can ask for, by name: each is made once, on the first question. */
   shared: Readonly<Record<string, () => Promise<unknown>>>;
-  /** A worker stopped with an error that no code handled: its message and its stack. */
-  crashed(message: string, stack: string): void;
+  /** A worker stopped with an error that no code handled: its crash. */
+  crashed(crash: Crash): void;
   /** Writes a line about the pool (a bad message of a worker). */
   log(line: string): void;
 }
@@ -124,8 +125,8 @@ export function browserPool(options: BrowserPoolOptions): Pool {
               });
               return;
             case "crash":
-              end({ type: "error", message: message.message });
-              options.crashed(message.message, message.stack);
+              end({ type: "error", message: message.crash.message });
+              options.crashed(message.crash);
               return;
             case "ready":
             case "result":
@@ -140,10 +141,9 @@ export function browserPool(options: BrowserPoolOptions): Pool {
         worker.addEventListener("error", (event) => {
           event.preventDefault();
           const message = event.message || "the worker did not load";
-          const place =
-            event.filename === "" ? "" : `    at ${event.filename}:${String(event.lineno)}:${String(event.colno)}`;
+          const place = placeText(event.filename, event.lineno, event.colno);
           end({ type: "error", message });
-          options.crashed(message, place);
+          options.crashed({ message, place, stack: place == null ? [] : [`at ${place}`] });
         });
         return {
           send(message) {

@@ -14,7 +14,7 @@ import {
 } from "@beff/aula";
 import {
   fileAsset,
-  v8Frames,
+  stackFrames,
   type Host,
   loadSampler,
   sceneInfo,
@@ -87,7 +87,7 @@ const PHOTO = new Uint8Array(
 
 /** A host whose one file is `photo.png`, as in picture.test.ts of the core. */
 const photoHost: Host = {
-  frames: v8Frames,
+  frames: stackFrames,
   name: (file) => file,
   exists: () => true,
   media: (file) => (file === "photo.png" ? { size: PHOTO.length, read: () => PHOTO } : undefined),

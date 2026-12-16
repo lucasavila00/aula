@@ -1,0 +1,11 @@
+[package]
+name = "aula-media"
+description = "What a picture or a clip file is, from the bytes of its header: its format, its size or its length, and why aula cannot use it."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true

@@ -4,7 +4,16 @@
 // JavaScript, or a bundle) with `voice-unknown` at the AulaVideo call.
 import { expect, test } from "vitest";
 
-import { AulaError, isVoice, NARRATORS, type Narrator, voices, diagnosticOf, v8Frames, runUserCode } from "aula-engine";
+import {
+  AulaError,
+  isVoice,
+  NARRATORS,
+  type Narrator,
+  voices,
+  diagnosticOf,
+  stackFrames,
+  runUserCode,
+} from "aula-engine";
 import { AulaVideo } from "../src/video.ts";
 import { AulaThumbnail } from "../src/thumbnail.ts";
 import { m } from "../src/index.ts";
@@ -78,13 +87,13 @@ const nope = (): unknown =>
     // @ts-expect-error "nope" is not a voice.
     theme: { narration: { narrator: "nope" } },
   });
-const nopeLine = v8Frames(new Error("the line of nope"))[0]?.line ?? 0;
+const nopeLine = stackFrames(new Error("the line of nope"))[0]?.line ?? 0;
 
 test("a voice that is not in the list is voice-unknown at the AulaVideo call", () => {
   const run = runUserCode(nope);
   const thrown = run._tag === "Left" ? run.left : undefined;
   expect(thrown).toBeInstanceOf(AulaError);
-  const diagnostic = diagnosticOf(thrown, "", { frames: v8Frames, name: (file) => file, exists: () => true });
+  const diagnostic = diagnosticOf(thrown, "", { frames: stackFrames, name: (file) => file, exists: () => true });
   expect(diagnostic.code).toBe("voice-unknown");
   expect(diagnostic.message).toContain('"nope"');
   expect(diagnostic.hint).toContain('"aula/aula"');
