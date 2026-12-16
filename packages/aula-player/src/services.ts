@@ -212,7 +212,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     shared: {
       engine: compileEngineModules,
       // Each G2P data file, read when a worker first needs it.
-      ...Object.fromEntries(G2P_FILES.map((name) => [g2pFileName(name), () => readG2pFile(name, isolated)])),
+      ...Object.fromEntries(G2P_FILES.map((name) => [g2pFileName(name), async () => share(await readG2pFile(name))])),
       weights: async () => share(await voice.promise),
       // Each build of Phonon's runtime, compiled one time for all the Phonon workers.
       [PHONON_WASM.one]: () => compileWasm(phononOneThread, (url) => platform.fetch(url)),

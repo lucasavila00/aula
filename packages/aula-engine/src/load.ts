@@ -11,7 +11,7 @@ import type * as MusicExports from "./generated/interfaces/aula-engine-music.js"
 import type * as TtsExports from "./generated/interfaces/aula-engine-tts.js";
 import * as host from "./host.ts";
 import { fault } from "./errors.ts";
-import { lazyKeyed } from "./lazy.ts";
+import { Lazy } from "./lazy.ts";
 import type { NarrationLanguage } from "./voices.ts";
 
 type Engine = typeof EngineExports;
@@ -212,7 +212,7 @@ export function engineMemoryBytes(): number {
 }
 
 /** The bytes at `url`: a file in Node, else a download. */
-async function bytes(url: URL): Promise<Uint8Array> {
+async function bytes(url: URL): Promise<Uint8Array<ArrayBuffer>> {
   if (url.protocol === "file:") {
     const { readFile } = await import("node:fs/promises");
     return readFile(url);
@@ -227,19 +227,13 @@ const G2P_ORDER = ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin", "tagger.bin",
 /** The names of the G2P data files: the files of `generated/` that the engine reads on demand. */
 export const G2P_FILES: readonly string[] = Object.keys(G2PDATA);
 
-/** Reads the G2P data file `name`. With `shared`, it is in a `SharedArrayBuffer`, which every
- * worker of a pool reads with no copy (a page that is cross-origin isolated); else a worker gets a
- * copy. */
-export async function readG2pFile(name: string, shared: boolean): Promise<Uint8Array> {
-  const read = await bytes(G2PDATA[name] ?? fault(`the G2P data has no file ${name}`));
-  if (!shared) return read;
-  const copy = new Uint8Array(new SharedArrayBuffer(read.byteLength));
-  copy.set(read);
-  return copy;
+/** Reads the G2P data file `name`. */
+export function readG2pFile(name: string): Promise<Uint8Array<ArrayBuffer>> {
+  return bytes(G2PDATA[name] ?? fault(`the G2P data has no file ${name}`));
 }
 
 /** Where this process or worker gets a G2P data file: read here, or given by `useG2pFiles`. */
-let g2pSource = (name: string): Promise<Uint8Array> => readG2pFile(name, false);
+let g2pSource: (name: string) => Promise<Uint8Array> = readG2pFile;
 
 /** Gives where this worker gets each G2P data file by its name (the page read it one time). It
  * loads nothing: a file is asked for when the engine first needs it. */
@@ -312,15 +306,19 @@ const LANGUAGES: Readonly<Record<NarrationLanguage, { text: () => Promise<void>;
   es: { text: () => Promise.resolve(), tags: () => loadTagger("es", "spacy_es.bin") },
 };
 
+/** The lazies of this module's one engine: it lives as long as the process or the worker, so its
+ * scope is never closed, and what it makes (the data in the engine) has nothing to close. */
+const lazies = Lazy.scope();
+
 /** Gives the engine what it reads the text of `language` with, on the first call for the
  * language only. Call it where text of the language is first read (the load of a root, a
  * narrator), not before. */
-export const initText = lazyKeyed((language: NarrationLanguage) => LANGUAGES[language].text());
+export const initText = lazies.keyed((language: NarrationLanguage) => LANGUAGES[language].text());
 
 /** Gives the tagger of `language` to the engine, on the first call for the language only. Call
  * it where the tags of the language are first needed (the captions of a video), not before. A
  * failed download rejects with its URL and its reason. */
-export const initTagger = lazyKeyed((language: NarrationLanguage) => LANGUAGES[language].tags());
+export const initTagger = lazies.keyed((language: NarrationLanguage) => LANGUAGES[language].tags());
 
 /** True when `value` is the error of a WIT `result` of the engine (jco's ComponentError). */
 export function isComponentError(value: unknown): value is Error & { readonly payload: unknown } {

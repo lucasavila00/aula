@@ -55,7 +55,7 @@ test("a pt-BR or es run reads no file of the English G2P data", { timeout: 60_00
     const reads: string[] = [];
     fresh.useG2pFiles(async (name) => {
       reads.push(name);
-      return fresh.readG2pFile(name, false);
+      return fresh.readG2pFile(name);
     });
     const code = { "pt-BR": "pt", es: "es" } as const;
     fresh.useTaggerFiles(async (of) => ({

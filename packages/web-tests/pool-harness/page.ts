@@ -55,7 +55,7 @@ function pool(url: string, size: number, weights: string | null | undefined, fil
     size,
     shared: {
       engine: compileEngineModules,
-      ...Object.fromEntries(G2P_FILES.map((name) => [g2pFileName(name), () => readG2pFile(name, false)])),
+      ...Object.fromEntries(G2P_FILES.map((name) => [g2pFileName(name), async () => (await readG2pFile(name)).buffer])),
       weights: async () => {
         if (weights == null) throw new Error("no weight file in this test");
         const response = await fetch(weights);
