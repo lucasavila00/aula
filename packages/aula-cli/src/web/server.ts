@@ -50,7 +50,6 @@ import type {
   ClockCapability,
   LogCapability,
   MusicFilesCapability,
-  NarratorCapability,
   WatchCapability,
   HostedFilesCapability,
   WeightsCapability,
@@ -68,7 +67,6 @@ type WebCapabilities = Capabilities<
   | LogCapability
   | MusicFilesCapability
   | HostedFilesCapability
-  | NarratorCapability
   | WatchCapability
   | WeightsCapability
 >;

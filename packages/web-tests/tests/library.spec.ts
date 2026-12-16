@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
 /** The videos of the series "Basics" of fixtures/index.ts, in its order. */
 const BASICS = ["bank-funding-and-solvency", "equity-formula", "first-video", "first-video-draft", "light-theme"];
 
-test("the page of a series: a trail to the landing page, its posters, its title and counts, Play, the numbered list of its videos, and a link to the next series", async ({
+test("the page of a series: a trail to the landing page, its picture areas, its title and counts, Play, the numbered list of its videos, and a link to the next series", async ({
   page,
 }) => {
   await page.goto("basics/");
@@ -32,13 +32,9 @@ test("the page of a series: a trail to the landing page, its posters, its title 
   await expect(series).toContainText(
     "Whole videos with the kit: a first video, a formula and a bank, and a light theme.",
   );
-  await test.step("the posters of its first four videos: the poster.png of each video, 640 × 360", async () => {
-    const posters = series.locator(".mosaic img");
-    await expect(posters).toHaveCount(4);
-    await expect(posters.first()).toHaveAttribute("src", "/bank-funding-and-solvency/poster.png");
-    await expect
-      .poll(() => posters.first().evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]))
-      .toEqual([640, 360]);
+  await test.step("the picture areas of its first four videos", async () => {
+    await expect(series.locator(".mosaic .poster")).toHaveCount(4);
+    await expect(series.locator(".mosaic .poster").first()).toHaveAttribute("data-video", "bank-funding-and-solvency");
   });
   await test.step("the list: a row for each video, with its number, its title and its count of chapters", async () => {
     const items = series.locator("ol.videos .item");

@@ -10,8 +10,6 @@ import {
   type AulaVoiceParts,
   britishPhonemizer,
   KOKORO_VOCAB,
-  type Narrators,
-  oneNarrator,
   processRunStorage,
   runStorageCapabilities,
 } from "aula-voice";
@@ -71,16 +69,3 @@ export function fakeParts(frames: number): AulaVoiceParts {
 /** The run storage of the fake narrator: the process store, as the tests that timed cues with it
  * had. */
 export const fakeStorage = runStorageCapabilities(processRunStorage);
-
-/** Narrators that only predict: six samples a letter at 100 a second, with no word times. A
- * command that draws on the predicted clock (`aula site` draws the posters) has the clock it
- * needs, and no sound. */
-export const predictNarrators: Narrators = oneNarrator({
-  speak: () => Promise.reject(new Error("the predicted clock does not speak")),
-  time: () => Promise.reject(new Error("the predicted clock does not time the sound")),
-  tryTime: () => Promise.reject(new Error("the predicted clock does not time the sound")),
-  predict: async (_storage, words) => ({
-    _tag: "Right" as const,
-    right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
-  }),
-});

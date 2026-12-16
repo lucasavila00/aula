@@ -502,11 +502,6 @@ pub(crate) fn paragraph_frames(n: Narration, t: ChapterText) -> Vec<u32> {
         .collect()
 }
 
-pub(crate) fn cue_end_frames(n: Narration) -> Vec<u32> {
-    let n = crate::convert::narration(n);
-    storyboard::cue_end_frames(&n).into_iter().map(|f| f.max(0) as u32).collect()
-}
-
 /// Characters a second of the pt-BR aula-voice on the paragraphs of `fixtures/language-pt-br/`
 /// (#1429): 637 characters over 40.58 s of sound (46.68 s measured, less 4 s of pauses between
 /// sentences and 2.1 s of margins), measured with the pinned narrator's clock on those

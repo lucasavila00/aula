@@ -2,8 +2,8 @@
 // drawn, its frame window and its stills. The drawing of the PNG files is the caller's.
 
 import type { ResolvedVideo } from "@beff/aula";
-import { chapterNames, cueEndFrames, engine, type ChapterText, type DrawnTimeline } from "aula-engine";
-import { chapterIndex, openMoves, paragraphCue } from "./chapters.ts";
+import { chapterNames, engine, type ChapterText, type DrawnTimeline } from "aula-engine";
+import { chapterIndex, paragraphCue } from "./chapters.ts";
 import { paragraphWindow, type Still, stillsOf } from "./stills.ts";
 
 /** One chapter that `preview` draws: the whole chapter, or the paragraph of a line. */
@@ -134,27 +134,4 @@ export function pictureGroups(window: readonly [number, number], stills: readonl
     },
     { folder: "motion", cols: 4, rows: 4, tiles: motion },
   ];
-}
-
-/** The poster of a video (#1642), `<video>/poster.png`: the last frame of chapter 1, the first
- * chapter after the title card (a title card would repeat the title under the poster, and every
- * poster would look the same), at `width`×`height`. A video with only its title card has the last
- * frame of the title card. The picture is drawn on the predicted clock, as `preview` draws. */
-export const POSTER = { file: "poster.png", width: 640, height: 360 } as const;
-
-/** The chapter of the poster of a video whose chapters (the title card not included) have the
- * texts `chapters`: the first chapter with no open move. A chapter with an open move is not drawn
- * yet (an animatic holds an empty picture), so a video with no such chapter has the title card. */
-export const posterChapter = (chapters: readonly ChapterText[]): number => {
-  const at = chapters.findIndex((text) => openMoves(text).length === 0);
-  return at === -1 ? 0 : at + 1;
-};
-
-/** The frame of the poster in the chapter `chapter` drawn with `timeline`: its last frame; in the
- * title card, the frame where its heading cue ends (`cueEndFrames` of the engine), when the title
- * is big in the middle (it docks after). */
-export function posterFrame(chapter: number, timeline: DrawnTimeline): number {
-  const last = Math.max(timeline.frames - 1, 0);
-  const [heading] = cueEndFrames(timeline.narration);
-  return chapter === 0 && heading != null ? Math.min(heading, last) : last;
 }

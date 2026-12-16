@@ -1156,9 +1156,6 @@ impl Guest for Component {
     ) -> Vec<u32> {
         text::paragraph_frames(narration, t)
     }
-    fn cue_end_frames(narration: bindings::exports::aula::engine::engine::Narration) -> Vec<u32> {
-        text::cue_end_frames(narration)
-    }
     fn estimate_narration(
         cues: Vec<bindings::exports::aula::engine::engine::ScriptCue>,
     ) -> bindings::exports::aula::engine::engine::Narration {

@@ -150,7 +150,6 @@ export {
   paceSpeech,
   paragraphAt,
   paragraphFrames,
-  cueEndFrames,
   phonemize,
   phonemizeEs,
   phonemizeMany,

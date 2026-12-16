@@ -2,9 +2,7 @@
 
 import { expect, test } from "vitest";
 
-import { type ChapterText, type DrawnTimeline, FPS, type Narration } from "aula-engine";
-
-import { picturePages, posterChapter, posterFrame, type TileGroup } from "../src/preview.ts";
+import { picturePages, type TileGroup } from "../src/preview.ts";
 
 const tiles = (prefix: string, count: number): TileGroup["tiles"] =>
   Array.from({ length: count }, (_, k) => ({ name: `${prefix}${String(k)}`, frame: k * 30 }));
@@ -44,57 +42,4 @@ test("the sheets are numbered from 00, with two digits", () => {
     "sheet-10.png",
     "sheet-11.png",
   ]);
-});
-
-/** A chapter text whose moves are done (`done`), with no other content. */
-const chapterWith = (...done: boolean[]): ChapterText => ({
-  heading: "H",
-  headingSpoken: "H",
-  headingPlain: ["H"],
-  headingReaders: [],
-  metaphor: "m",
-  paragraphs: [
-    {
-      notes: [],
-      says: [],
-      embeds: [],
-      moves: done.map((one) => ({
-        place: { file: "c.ts", line: 1, col: 0 },
-        note: "n",
-        timing: "25%",
-        done: one,
-        say: 0,
-      })),
-    },
-  ],
-});
-
-test("the poster is in the first chapter with no open move, else in the title card (#1642)", () => {
-  expect(posterChapter([chapterWith(true), chapterWith(true)])).toBe(1);
-  // An animatic chapter (an open move) holds an empty picture: the poster is not there.
-  expect(posterChapter([chapterWith(true, false), chapterWith(true)])).toBe(2);
-  expect(posterChapter([chapterWith(false)])).toBe(0);
-  expect(posterChapter([])).toBe(0);
-});
-
-test("the poster frame is the last frame of a chapter, and the end of the heading cue in the title card (#1642)", () => {
-  // 1 s of sound at 24 kHz: the heading cue ends at frame FPS of the engine's grid.
-  const narration: Narration = {
-    sampleRate: 24_000,
-    endFrame: 48_000,
-    cues: [{ text: "T.", startFrame: 0, speechStartFrame: 0, endFrame: 24_000, words: [], sentences: [] }],
-  };
-  const timeline = (frames: number): DrawnTimeline => ({
-    sampleRate: 24_000,
-    samples: 48_000,
-    frames,
-    narration,
-    cues: [],
-    clips: [],
-    moves: new Uint32Array(),
-  });
-  expect(posterFrame(1, timeline(100))).toBe(99);
-  expect(posterFrame(0, timeline(100))).toBe(FPS);
-  expect(posterFrame(0, timeline(10))).toBe(9);
-  expect(posterFrame(1, timeline(0))).toBe(0);
 });

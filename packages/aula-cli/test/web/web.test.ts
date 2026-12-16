@@ -18,13 +18,12 @@ import type {
   LogCapability,
   MusicFilesCapability,
   HostedFilesCapability,
-  NarratorCapability,
   WatchCapability,
   WeightsCapability,
 } from "../../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "../fixtures/clock.ts";
-import { lineLog, predictNarrators, testFs } from "../fixtures/capabilities.ts";
+import { lineLog, testFs } from "../fixtures/capabilities.ts";
 import { aulaVoiceWeights, hostedFileBytes, musicStemBytes } from "../../src/aula-voice.ts";
 import { site } from "../../src/site.ts";
 import { openHost, serve, sitePath } from "../../src/web/server.ts";
@@ -97,14 +96,12 @@ describe("aula web", () => {
       | LogCapability
       | MusicFilesCapability
       | HostedFilesCapability
-      | NarratorCapability
       | WatchCapability
       | WeightsCapability
     >({
       clock: stillClock,
       fs: testFs,
       log: lineLog(lines, null),
-      narrator: predictNarrators,
       watch: (folder) => {
         watched.push(folder);
         return { close: () => undefined };
@@ -143,10 +140,7 @@ describe("aula web", () => {
       expect(index.headers.get("content-type")).toBe("text/html; charset=utf-8");
       expect(await index.text()).toContain("<title>Site</title>");
       expect(await (await fetch(`${url}/demo/`)).text()).toContain("<title>Demo</title>");
-      // The poster of the video (#1642), drawn at its first request; a root series has no series page.
-      const poster = await fetch(`${url}/demo/poster.png`);
-      expect(poster.status).toBe(200);
-      expect(poster.headers.get("content-type")).toBe("image/png");
+      // A root series has no page of a series.
       expect((await fetch(`${url}/site/`)).status).toBe(404);
 
       // The media files of the list, and no other file of the folder.
@@ -212,14 +206,12 @@ describe("aula web", () => {
       | LogCapability
       | MusicFilesCapability
       | HostedFilesCapability
-      | NarratorCapability
       | WatchCapability
       | WeightsCapability
     >({
       clock: stillClock,
       fs: testFs,
       log: lineLog(lines, null),
-      narrator: predictNarrators,
       watch: () => ({ close: () => undefined }),
       weights: () => Promise.resolve(new Uint8Array([1, 2])),
       musicFiles: (files) => Promise.resolve(files.map((f) => new TextEncoder().encode(`stem ${f.path}`))),
@@ -274,7 +266,6 @@ describe("aula web", () => {
       | LogCapability
       | MusicFilesCapability
       | HostedFilesCapability
-      | NarratorCapability
       | WatchCapability
       | WeightsCapability
     >({
@@ -288,7 +279,6 @@ describe("aula web", () => {
       },
       fs: testFs,
       log: lineLog(lines, lines),
-      narrator: predictNarrators,
       watch: (_folder, listener) => {
         changed = listener;
         return { close: () => undefined };
@@ -393,15 +383,9 @@ describe("aula web in fixtures", () => {
     const capabilities = Capabilities.extend(
       base,
       Capabilities.create<
-        | ClockCapability
-        | MusicFilesCapability
-        | HostedFilesCapability
-        | NarratorCapability
-        | WatchCapability
-        | WeightsCapability
+        ClockCapability | MusicFilesCapability | HostedFilesCapability | WatchCapability | WeightsCapability
       >({
         clock: stillClock,
-        narrator: predictNarrators,
         watch: () => ({ close: () => undefined }),
         weights: aulaVoiceWeights(base, fetch, CACHE, "en"),
         musicFiles: musicStemBytes(base, fetch, CACHE),

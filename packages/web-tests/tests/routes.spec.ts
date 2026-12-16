@@ -39,10 +39,6 @@ test("the root of a root series is the page of the series: no trail, its list, P
   await expect(series.locator("ol.videos .item").nth(0)).toHaveAttribute("data-id", "start-here");
   await expect(series.locator("ol.videos .item").nth(1)).toHaveAttribute("data-id", "next-steps");
   await expect(series.locator(".next-series")).toHaveCount(0);
-  // The posters come from the site under its base path.
-  const poster = series.locator(".mosaic img").first();
-  await expect(poster).toHaveAttribute("src", `${BASE_PATH}start-here/poster.png`);
-  await expect.poll(() => poster.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(640);
   await series.locator(".play").click();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/`);
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });

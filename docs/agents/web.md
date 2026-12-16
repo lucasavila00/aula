@@ -53,7 +53,6 @@ export default AulaLibrary({ id: "course", title: "A Course", series: [basics, e
 - The `id` of a video or a series is its URL. The ids of a root are one namespace: two with one id are an error. Titles can repeat.
 - The number of a video is its place in its series. Do not write a number in a title.
 - The player shows the series of its video. "Next" is the next video of the series, then the first video of the next series.
-- Each video has a poster, `<video>/poster.png`: the last frame of its first chapter with no open move, else of the title card.
 
 ## Draft videos
 
@@ -142,7 +141,7 @@ Phonon needs a cross-origin isolated page. The code is in `packages/aula-player/
 - Anchors are `#c<n>` (chapter) and `#c<n>p<m>` (paragraph).
 - A path that is not a file gets the host's 404. There is no fallback page.
 - `--base <path>` sets the `<base>` of the page. URLs are relative, so no base is needed on most hosts.
-- Cache headers: send `Cache-Control: no-cache` for `index.html`, `bundle-<id>.json`, `media/`, `<video>/index.md`, `<video>/poster.png`, `llms.txt` and `isolation.js`. Send a long `max-age` with `immutable` for `assets/`.
+- Cache headers: send `Cache-Control: no-cache` for `index.html`, `bundle-<id>.json`, `media/`, `<video>/index.md`, `llms.txt` and `isolation.js`. Send a long `max-age` with `immutable` for `assets/`.
 
 ## The model file
 

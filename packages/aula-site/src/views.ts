@@ -102,7 +102,7 @@ export const escapeHtml = (text: string): string =>
 export const markdownHref = (video: string, from: Pick<AppPage, "video" | "view"> | null | undefined): string =>
   videoFileHref(video, "index.md", from);
 
-/** The URL of the file `file` of the folder of the video `video` (`index.md`, `poster.png`),
+/** The URL of the file `file` of the folder of the video `video` (`index.md`),
  * relative to the route `from`, as `markdownHref` gives it. */
 export const videoFileHref = (
   video: string,

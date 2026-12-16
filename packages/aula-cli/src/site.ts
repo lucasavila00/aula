@@ -10,10 +10,6 @@
 //   path.
 // - `<series>/index.html` for each series of a library (#1642): the same app page, with the
 //   title of the series. The app shows the page of the series there.
-// - `<video>/poster.png` for each video (#1642): the last frame of its first chapter with no open move, 640×360
-//   (`POSTER` of aula-video), drawn on the predicted clock as `aula preview` draws. `aula site`
-//   writes it, and `aula web` draws it at its first request. It is the `og:image` of the pages
-//   of the video.
 // - `<video>/<path>index.html` for each view of each video that its theme leaves on (`VIEWS` of
 //   aula-video, the one list of the views and their paths; #904, #1261, #1281): the same app
 //   page, with a `<base href>` at the site root (`../`, `../../`, or the `--base` path), the title
@@ -42,14 +38,13 @@
 // The page loads the narrator's weight file and the stems from their hosts (#956); with
 // `--copy-assets` (#958) and in `aula web`, from the site's `aula-assets/` (`siteHosts`).
 
-import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
 
 import { type Either, fault, type Diagnostic, isAssetFile, loadEngine, Problems, wrongArgument } from "aula-engine";
-import { DEFAULT_VOICE, type Voice } from "@beff/aula";
+import type { Voice } from "@beff/aula";
 import { HOSTS_ID, type PinnedFile, SITE_ASSETS } from "aula-voice";
 import { type BundledVoices, projectFiles, siteVoices } from "aula-music";
 import { printErrors } from "@beff/client";
@@ -71,19 +66,16 @@ import {
   seriesHref,
   type ViewName,
   uiStrings,
-  videoFileHref,
   viewOf,
   VIEWS,
   videoMarkdown,
   viewsOf,
   viewTitle,
 } from "aula-site";
-import { clock, narrationAt, POSTER, posterChapter, posterFrame } from "aula-video";
 
-import type { HostedFilesCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import type { HostedFilesCapability, LogCapability } from "./capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { nodeTree } from "./bundler.ts";
-import { posterPng } from "./frame-png.ts";
 import { PACKAGE, packageFile, sharedFiles } from "./package.ts";
 import { printDiagnostics } from "./problems.ts";
 import { resolveRootProjects } from "./workspace-load.ts";
@@ -243,20 +235,19 @@ export function pageInLanguage(html: string, language: string): string {
   return pairs.reduce((page, [from, to]) => page.replaceAll(from, to), hosted);
 }
 
-/** The Open Graph tags of a video page: its title, the text of its first paragraph when it has
- * one, and its poster (`image`, an href). */
-const openGraph = (title: string, description: string | null | undefined, image: string): string =>
+/** The Open Graph tags of a video page: its title and, when it has one, the text of its first
+ * paragraph. */
+const openGraph = (title: string, description: string | null | undefined): string =>
   [
     `<meta property="og:title" content="${escapeHtml(title)}" />`,
     ...(description == null ? [] : [`<meta property="og:description" content="${escapeHtml(description)}" />`]),
-    `<meta property="og:image" content="${escapeHtml(image)}" />`,
   ]
     .map((tag) => `\n    ${tag}`)
     .join("");
 
 /** `<video>/<path>index.html` of the view `view` (the player by default) of a video, on the site with
  * the title `siteTitle`: the title of the view (`viewTitle`, as the app sets it after a click) and
- * the video's Open Graph tags (with its poster, `poster`: an href as `markdown` is), and a `<base href>` at the site root (`base`, or `../` for each
+ * the video's Open Graph tags, and a `<base href>` at the site root (`base`, or `../` for each
  * folder of its path with no base path). With `markdown` (the href of its Markdown file, #1263:
  * absolute from `base` when there is one, else relative to this page, whose deployment prefix
  * the build does not know), a `<link rel="alternate">` to it, for an agent that reads the head
@@ -264,12 +255,7 @@ const openGraph = (title: string, description: string | null | undefined, image:
 export function videoHtml(
   html: string,
   siteTitle: string,
-  video: {
-    title: string;
-    description: string | null | undefined;
-    poster: string;
-    markdown?: string | null | undefined;
-  },
+  video: { title: string; description: string | null | undefined; markdown?: string | null | undefined },
   base: string | null | undefined,
   view: ViewName,
   labelFor: (view: ViewName) => string,
@@ -281,7 +267,7 @@ export function videoHtml(
       : `\n    <link rel="alternate" type="text/markdown" href="${escapeHtml(video.markdown)}" />`;
   return setTitle(html, title, base ?? rootOf(view)).replace(
     /<\/title>/,
-    () => `</title>${openGraph(title, video.description, video.poster)}${alternate}`,
+    () => `</title>${openGraph(title, video.description)}${alternate}`,
   );
 }
 
@@ -315,57 +301,6 @@ function markdownOf(project: LocalVideo): string {
   return videoMarkdown(project.title, texts.right, project.notice);
 }
 
-/** `<video>/poster.png` of `project` (`POSTER` of aula-video): the last frame of its first chapter with no open move (`posterChapter`, `posterFrame`),
- * drawn on the predicted clock of the aula voice, as `aula preview` draws. A chapter that does not
- * read or draw stops it with the diagnostics. */
-async function posterOf(capabilities: Capabilities<NarratorCapability>, project: LocalVideo): Promise<Uint8Array> {
-  const texts = project.texts();
-  if (texts._tag === "Left") throw new Problems(texts.left);
-  const index = posterChapter(texts.right);
-  const script = project.script();
-  if (script._tag === "Left") throw new Problems(script.left);
-  const voiceFiles = await capabilities.narrator.files(DEFAULT_VOICE, project.language);
-  if (voiceFiles._tag === "Left") fault(`cannot download the voice ${DEFAULT_VOICE}: ${voiceFiles.left.url}`);
-  const narrator = capabilities.narrator.of(DEFAULT_VOICE, project.language);
-  const narrations = await clock(narrator, script.right.script, [index], project.names);
-  const narration = narrationAt(narrations, index);
-  const drawn = project.render(index, narration);
-  if (drawn._tag === "Left") throw new Problems(drawn.left);
-  const frame = posterFrame(index, drawn.right.timeline);
-  return posterPng(drawn.right.scene, frame, POSTER.width, POSTER.height);
-}
-
-/** The key of the posters of a build: a hash of its code (the videos, the kits and `aula.json`) and
- * of the bytes of its media files, the inputs of a poster. */
-async function posterKey(
-  capabilities: Capabilities<FsCapability>,
-  code: string,
-  media: readonly string[],
-): Promise<string> {
-  const hash = createHash("sha256").update(code);
-  for (const file of media) hash.update(file).update(await capabilities.fs.readFile(file));
-  return hash.digest("hex");
-}
-
-/** The posters of the last two builds, by the key of their build (`posterKey`): `aula site` and
- * `aula web` of one root, and `aula web` before and after an edit, share them. */
-const posterBuilds = new Map<string, Map<string, Promise<Uint8Array>>>();
-
-/** The posters of the build `key`: a poster is drawn (`draw`) at its first read. */
-function posterCache(key: string): (id: string, draw: () => Promise<Uint8Array>) => Promise<Uint8Array> {
-  const own = posterBuilds.get(key) ?? new Map<string, Promise<Uint8Array>>();
-  posterBuilds.delete(key);
-  posterBuilds.set(key, own);
-  for (const older of [...posterBuilds.keys()].slice(0, -2)) posterBuilds.delete(older);
-  return (id, draw) => {
-    const found = own.get(id);
-    if (found != null) return found;
-    const made = draw();
-    own.set(id, made);
-    return made;
-  };
-}
-
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm
  * package ships a file of the page that is the same as another file of the package one time
  * (`packageFile`). */
@@ -391,7 +326,7 @@ const text = (content: string) => (): Promise<Uint8Array> => Promise.resolve(new
  * (`bundle-<id>.json`), the media files and, with `copyAssets`, the hosted files. With
  * diagnostics, the site has only the page and the bundle, which carries them. */
 export async function siteFiles(
-  capabilities: Capabilities<FsCapability | HostedFilesCapability | NarratorCapability>,
+  capabilities: Capabilities<FsCapability | HostedFilesCapability>,
   folder: string,
   resolved: Resolved,
   options: SiteFilesOptions,
@@ -442,19 +377,8 @@ export async function siteFiles(
       );
     }
   }
-  // The posters of the same code and media files are the same bytes: a run draws each one time,
-  // also when `aula site` and `aula web` make the files of one root (#1642).
-  const drawn = posterCache(
-    await posterKey(
-      capabilities,
-      bundle.code,
-      media.map((file) => tree.diskPath(file)),
-    ),
-  );
   for (const project of projects) {
     const description = firstParagraph(project);
-    // The poster (#1642): drawn at the first read of its bytes.
-    files.set(`${project.id}/${POSTER.file}`, () => drawn(project.id, () => posterOf(capabilities, project)));
     // Each view that its theme leaves on: the same app page at its path.
     const on = viewsOf(project.page);
     for (const view of VIEWS) {
@@ -462,10 +386,6 @@ export async function siteFiles(
       const video = {
         title: project.title,
         description,
-        poster:
-          options.base == null
-            ? videoFileHref(project.id, POSTER.file, { video: project.id, view: view.name })
-            : `${options.base}${videoFileHref(project.id, POSTER.file, null)}`,
         markdown: !project.page.article
           ? null
           : options.base == null
@@ -577,7 +497,7 @@ export const inside = (outer: string, inner: string): boolean => within(outer, i
  * of any video fails, it writes nothing: it prints the diagnostics of every failed chapter on
  * stderr, and the result is false. */
 export async function site(
-  capabilities: Capabilities<FsCapability | HostedFilesCapability | LogCapability | NarratorCapability>,
+  capabilities: Capabilities<FsCapability | HostedFilesCapability | LogCapability>,
   options: SiteOptions,
 ): Promise<boolean> {
   const { folder, out, base, includeDrafts: includeDraftsValue = false, copyAssets: copyAssetsValue = false } = options;
@@ -623,7 +543,6 @@ export async function site(
   for (const name of older.videos) {
     const videoFolder = path.join(out, name);
     await capabilities.fs.rm(path.join(videoFolder, "index.md"), { force: true });
-    await capabilities.fs.rm(path.join(videoFolder, POSTER.file), { force: true });
     // The data file that an older run wrote for the article (#1283: the article reads the loaded
     // video now, and no run writes it).
     await capabilities.fs.rm(path.join(videoFolder, "article.json"), { force: true });

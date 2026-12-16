@@ -62,13 +62,6 @@ pub fn paragraph_frames(narration: &Narration, text: &ChapterText) -> Vec<i64> {
         .collect()
 }
 
-/// The frame where each cue of `narration` ends, in order, from the chapter start on the engine's
-/// frame grid.
-pub fn cue_end_frames(narration: &Narration) -> Vec<i64> {
-    let clock = narration.clock();
-    narration.cues.iter().map(|cue| clock.frame(cue.end_frame)).collect()
-}
-
 /// Seconds on the picture frame grid for audio sample `sample`.
 fn seconds_at(narration: &Narration, sample: i64) -> f64 {
     let clock = narration.clock();

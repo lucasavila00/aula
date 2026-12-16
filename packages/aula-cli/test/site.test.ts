@@ -28,29 +28,27 @@ import { inputsOf, loadEntry } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import { ASSET_EXTENSIONS, faviconHref, type Host, loadEngine, estimateNarration, narrationScript } from "aula-engine";
 import { recommendedVoice, renderChapter, resolveVideos, voices } from "@beff/aula";
-import type { HostedFilesCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
+import type { HostedFilesCapability, LogCapability } from "../src/capabilities.ts";
 
-import { lineLog, predictNarrators, testFs } from "./fixtures/capabilities.ts";
+import { lineLog, testFs } from "./fixtures/capabilities.ts";
 import { host } from "../src/video.ts";
 import { inside, pageHtml, pageInLanguage, site, videoHtml, within } from "../src/site.ts";
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures", import.meta.url));
 const SERIES = path.join(FIXTURES, "series");
-type SiteCapabilities = FsCapability | HostedFilesCapability | LogCapability | NarratorCapability;
+type SiteCapabilities = FsCapability | HostedFilesCapability | LogCapability;
 
-/** The capabilities of a site: the files, the lines it prints in `lines`, hosted files whose
- * bytes are their own path (the asset cache is not used), and narrators that only predict (the
- * posters are drawn on the predicted clock). */
 /** The sorted keys of the bundle `right`, with `description` whether the root gives one or not. */
 const withDescription = (right: SiteBundle): string[] =>
   [...new Set([...Object.keys(right), "description"])].toSorted();
 
+/** The capabilities of a site: the files, the lines it prints in `lines`, and hosted files whose
+ * bytes are their own path (the asset cache is not used). */
 function capabilities(lines: string[], errLines?: string[] | null | undefined): Capabilities<SiteCapabilities> {
   return Capabilities.create<SiteCapabilities>({
     fs: testFs,
     hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(file.path))),
     log: lineLog(lines, errLines),
-    narrator: predictNarrators,
   });
 }
 
@@ -385,9 +383,8 @@ test(
     const out = outFolder.path;
     expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
     expect(existsSync(path.join(out, "solo", "article", "index.html"))).toBe(true);
-    // The one picture file is the poster of the video (#1642), not a still.
     const pictures = (await fs.readdir(out, { recursive: true })).filter((file) => file.endsWith(".png"));
-    expect(pictures.map((file) => file.split(path.sep).join("/"))).toEqual(["solo/poster.png"]);
+    expect(pictures).toEqual([]);
     const slidesHtml = await fs.readFile(path.join(out, "solo", "slides", "index.html"), "utf8");
     expect(slidesHtml).toContain("<title>Solo · Slides</title>");
     expect(videosOf(await bundleJson(out))).toEqual([
@@ -588,46 +585,6 @@ test("a library: the order of the code, a series page for each series, nested pa
   expect(html).toContain("<title>My videos</title>");
 });
 
-// The poster of a video (#1642): `<video>/poster.png`, a 640×360 PNG of the last frame of its
-// chapter 1, and the `og:image` of the pages of the video.
-test(
-  "each video has its poster.png, a 640×360 PNG, and its pages name it as og:image",
-  { timeout: 60_000 },
-  async () => {
-    await using rootFolder = await temp();
-    const root = rootFolder.path;
-    await write(root, { ...ROOT_FILES, "index.ts": chapterProject("solo") });
-    await using outFolder = await temp();
-    const out = outFolder.path;
-    expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
-    const png = await fs.readFile(path.join(out, "solo/poster.png"));
-    expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-    expect(png.subarray(12, 16).toString("latin1")).toBe("IHDR");
-    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([640, 360]);
-    const image = (page: string): Promise<string | null | undefined> =>
-      fs
-        .readFile(path.join(out, page), "utf8")
-        .then((html) => /<meta property="og:image" content="([^"]+)" \/>/.exec(html)?.[1]);
-    // Relative to each page, it resolves to the poster.
-    for (const [page, at] of [
-      ["solo/index.html", "https://host.example/solo/"],
-      ["solo/article/index.html", "https://host.example/solo/article/"],
-      ["solo/slides/index.html", "https://host.example/solo/slides/"],
-    ] as const) {
-      const href = await image(page);
-      expect(href == null ? null : new URL(href, at).pathname).toBe("/solo/poster.png");
-    }
-    // With a base path, it is absolute from the base path.
-    await using baseFolder = await temp();
-    expect(await site(capabilities([]), { folder: root, out: baseFolder.path, base: "/videos/" })).toBe(true);
-    expect(
-      /<meta property="og:image" content="([^"]+)" \/>/.exec(
-        await fs.readFile(path.join(baseFolder.path, "solo/article/index.html"), "utf8"),
-      )?.[1],
-    ).toBe("/videos/solo/poster.png");
-  },
-);
-
 // llms.txt of a library (#1642): the videos under the title of each series, as `##`; a series
 // root lists them with no heading (the site of fixtures/series).
 test("llms.txt of a library lists the videos under the title of each series", { timeout: 60_000 }, async () => {
@@ -673,7 +630,6 @@ test("a series root has no series page; a rerun as a library writes them, and a 
   expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
   expect(existsSync(path.join(out, "s"))).toBe(false);
   expect(existsSync(path.join(out, "a/index.html"))).toBe(true);
-  expect(existsSync(path.join(out, "a/poster.png"))).toBe(true);
 });
 
 test("two videos with one id are an error that names both titles", async () => {
@@ -1001,13 +957,13 @@ test("the title and the base path go into the page, escaped", () => {
     videoHtml(
       html,
       "Site",
-      { title: "A & B", description: 'Say "hi" <now>.', poster: "a&b/poster.png" },
+      { title: "A & B", description: 'Say "hi" <now>.' },
       null,
       "video",
       (view) => uiStrings("en").views[view],
     ),
   ).toBe(
-    '<html><head>\n    <base href="../" />\n<title>A &amp; B</title>\n    <meta property="og:title" content="A &amp; B" />\n    <meta property="og:description" content="Say &quot;hi&quot; &lt;now&gt;." />\n    <meta property="og:image" content="a&amp;b/poster.png" /></head></html>',
+    '<html><head>\n    <base href="../" />\n<title>A &amp; B</title>\n    <meta property="og:title" content="A &amp; B" />\n    <meta property="og:description" content="Say &quot;hi&quot; &lt;now&gt;." /></head></html>',
   );
 });
 
@@ -1279,7 +1235,7 @@ test("a pt-BR and an es page (#1459, #1418): the lang, the hosts language and th
   const titled = videoHtml(
     html,
     "Site",
-    { title: "Start Here", description: null, poster: "poster.png" },
+    { title: "Start Here", description: null },
     null,
     "article",
     (view) => uiStrings("pt-BR").views[view],
@@ -1288,7 +1244,7 @@ test("a pt-BR and an es page (#1459, #1418): the lang, the hosts language and th
   const english = videoHtml(
     html,
     "Site",
-    { title: "Start Here", description: null, poster: "poster.png" },
+    { title: "Start Here", description: null },
     null,
     "article",
     (view) => uiStrings("en").views[view],

@@ -99,12 +99,6 @@ export function paragraphFrames(narration: Narration, text: ChapterText): number
   return [...engine.paragraphFrames(narration, text)];
 }
 
-/** The frame where each cue of `narration` ends, in order: scene frames from the chapter start,
- * on the engine's frame grid. */
-export function cueEndFrames(narration: Narration): number[] {
-  return [...engine.cueEndFrames(narration)];
-}
-
 /** The pace of a video from the pace of its chapters (`ChapterRun.pace`): the sums, and the
  * longest stretch of each kind, with the time and the item in its chapter. */
 export function videoPace(chapters: readonly Pace[]): Pace {

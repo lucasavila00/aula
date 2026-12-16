@@ -97,10 +97,9 @@ test("the landing page of a library: its title, its description, Play the first 
     ["/site/short/", "2. Short"],
   ]);
   expect(cards.map((card) => card.querySelector(".title + span")?.textContent)).toEqual(["3 chapters", "1 chapter"]);
-  expect(cards.map((card) => card.querySelector(".poster img")?.getAttribute("src"))).toEqual([
-    "/site/first/poster.png",
-    "/site/short/poster.png",
-  ]);
+  // The picture area of each card: an empty box for its video, with no image file.
+  expect(cards.map((card) => card.querySelector<HTMLElement>(".poster")?.dataset["video"])).toEqual(["first", "short"]);
+  expect(landing.querySelector("img")).toBeNull();
   expect(texts(".title", rows[1])).toEqual(["1. Clip"]);
   // A card shows no text of its video: only the list of the series page has it.
   expect(landing.textContent).not.toContain("The text of the first video.");
@@ -164,10 +163,10 @@ test("the page of a series of a library: the trail, the posters of its first vid
     ["Aula fixtures", "/site/"],
   ]);
   expect(trail.querySelector('[aria-current="page"]')?.textContent).toBe("Basics");
-  // The mosaic: the posters of its first four videos.
-  expect([...page.querySelectorAll(".mosaic img")].map((img) => img.getAttribute("src"))).toEqual([
-    "/site/first/poster.png",
-    "/site/short/poster.png",
+  // The mosaic: the picture areas of its first four videos.
+  expect([...page.querySelectorAll<HTMLElement>(".mosaic .poster")].map((box) => box.dataset["video"])).toEqual([
+    "first",
+    "short",
   ]);
   expect(texts("h1", page)).toEqual(["Basics"]);
   expect(page.querySelector(".counts")?.textContent).toBe("2 videos · 4 chapters");
@@ -181,14 +180,14 @@ test("the page of a series of a library: the trail, the posters of its first vid
     items.map((item) => [
       item.getAttribute("href"),
       item.querySelector(".number")?.textContent,
-      item.querySelector(".poster img")?.getAttribute("src"),
+      item.querySelector<HTMLElement>(".poster")?.dataset["video"],
       item.querySelector(".title")?.textContent,
       item.querySelector(".description")?.textContent,
       item.querySelector(".title")?.parentElement?.lastElementChild?.textContent,
     ]),
   ).toEqual([
-    ["/site/first/", "1.", "/site/first/poster.png", "First", "The text of the first video.", "3 chapters"],
-    ["/site/short/", "2.", "/site/short/poster.png", "Short", undefined, "1 chapter"],
+    ["/site/first/", "1.", "first", "First", "The text of the first video.", "3 chapters"],
+    ["/site/short/", "2.", "short", "Short", undefined, "1 chapter"],
   ]);
   // A row plays its video too.
   const chosen: string[] = [];

@@ -1001,9 +1001,6 @@ interface engine {
   /// last narrated one: scene frames from the chapter start, on the engine's frame grid. The
   /// frame where each move starts is the drawing's (`move-starts` of the chapter).
   paragraph-frames: func(narration: narration, text: chapter-text) -> list<u32>;
-  /// The frame where each cue of a narration ends, in order: scene frames from the chapter
-  /// start, on the engine's frame grid.
-  cue-end-frames: func(narration: narration) -> list<u32>;
   /// The pace of a video from the pace of its chapters: the sums, and the longest stretch of
   /// each kind (the first of equal ones), with the time and the item in its chapter.
   video-pace: func(chapters: list<pace>) -> pace;

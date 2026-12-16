@@ -7,8 +7,8 @@
 // aula-site), because a series and a video share the one namespace of `<site>/<id>/`.
 //
 // A card of a row and a row of the list of a series are links to the player of their video, and a
-// plain click plays it there. The poster of a video is `<video>/poster.png` (`POSTER` of
-// aula-video), with the corners of the player box. A row scrolls sideways only when its series
+// plain click plays it there. The picture of a video is an empty 16:9 box until its thumbnail
+// is drawn in the page. A row scrolls sideways only when its series
 // has more videos than fit: then a round arrow on its edge moves it. A phone has no arrow: the
 // row moves with the finger.
 
@@ -29,7 +29,6 @@ import {
   type UiStrings,
   type Video,
 } from "aula-site";
-import { POSTER } from "aula-video";
 
 import { useShell } from "./context.ts";
 import type { ViewData } from "./router.ts";
@@ -82,22 +81,10 @@ function PlayLink(props: { video: string; className: string; children: ReactNode
   );
 }
 
-/** The poster of the video `video` (`<video>/poster.png`), in a 16:9 box of the colour of the
- * player box: the box has its size before the picture comes. */
+/** The picture area of the video `video`: an empty 16:9 box of the page surface, where its
+ * thumbnail goes. */
 function Poster({ video, className }: { video: string; className: string }) {
-  const root = useSiteRoot();
-  return (
-    <span className={`poster block aspect-video overflow-hidden bg-stage ${className}`}>
-      <img
-        src={`${root}${encodeURIComponent(video)}/${POSTER.file}`}
-        alt=""
-        width={POSTER.width}
-        height={POSTER.height}
-        loading="lazy"
-        className="block size-full object-cover"
-      />
-    </span>
-  );
+  return <span className={`poster block aspect-video bg-page-hover ${className}`} data-video={video} />;
 }
 
 /** The look of the round button of the list: "Play the first video" and "Play". */
