@@ -357,8 +357,9 @@ async function settled(target: Page): Promise<Buffer> {
 /** The caption that the render worker draws on the picture: the box of the pixels where `on`
  * differs from `off` (the stage with the captions on and off), in CSS pixels of the stage, as the
  * half of the picture that it is in, whether its bottom edge is 8 % of the picture or more above
- * the picture's bottom edge, whether it is above the seek bar, and the most common bright colour
- * of its pixels (its text). The row of the buttons under the seek bar is not compared: the
+ * the picture's bottom edge, whether it is above the seek bar, and the most common colour of its
+ * pixels with a channel at 250 or more (its text, where a glyph covers the whole pixel; not a
+ * focus ring). The row of the buttons under the seek bar is not compared: the
  * captions button shows its state. Null when no pixel differs. */
 async function captionLook(
   target: Page,
@@ -399,7 +400,7 @@ async function captionLook(
         if (row >= buttons * x.height) break;
         top = Math.min(top, row);
         bottom = Math.max(bottom, row + 1);
-        if (Math.max(...rgb) > 200) {
+        if (Math.max(...rgb) >= 250) {
           const key = `rgb(${rgb.join(", ")})`;
           counts.set(key, (counts.get(key) ?? 0) + 1);
         }
@@ -425,6 +426,9 @@ async function captionLook(
 
 test("the captions are drawn on the picture 8 % of it above its bottom edge, above the bar while the controls show, and white by default; the settings menu makes them yellow", async () => {
   test.setTimeout(3 * 60_000);
+  // A desktop player: the caption sizes are pixels of a picture 860 pixels high, so the text has
+  // whole pixels of its colour.
+  await page.setViewportSize({ width: 1920, height: 1080 });
   const main = page.locator("main");
   // Chapter 1, with its words: a caption shows; the pause keeps it, and shows the controls.
   await chaptersTab(page);
@@ -477,10 +481,11 @@ test("the captions are drawn on the picture 8 % of it above its bottom edge, abo
     const narrowOff = await settled(page);
     await captions.click();
     await expect(text).toHaveText(/\S/u);
-    // Two lines at most of 24 pixels of the 480 of the picture: 2 × 1.35 × 24 + the padding of 8.
+    // Two lines at most of 24 pixels of the 860 of a desktop player: lower than three lines,
+    // 3 × 1.35 × 24 + the padding of 8 (on this small picture, a pixel is 0.004 of its height).
     await expect
       .poll(async () => (await captionLook(page, await settled(page), narrowOff))?.height, poll)
-      .toBeLessThanOrEqual((2 * 1.35 * 24 + 8) / 480 + 0.01);
+      .toBeLessThan((3 * 1.35 * 24 + 8) / 860);
     await expect
       .poll(async () => (await captionLook(page, await settled(page), narrowOff))?.height, poll)
       .toBeGreaterThan(0);
