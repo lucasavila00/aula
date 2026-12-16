@@ -32,7 +32,7 @@ import {
 import {
   chapterNames,
   engine,
-  initCaptions,
+  initTagger,
   narrationScript,
   type DrawnTimeline,
   type Narration,
@@ -644,7 +644,7 @@ export async function exportVideo(
     const { samples, sampleRate } = await videoAudio(capabilities, project, narrated, drawn);
     await capabilities.fs.writeFile(audio, wav(samples, sampleRate));
     capabilities.log.out(`Narrated ${(samples.length / sampleRate / 60).toFixed(1)} minutes`);
-    await initCaptions(project.language);
+    await initTagger(project.language);
     const video = timedVideo(
       drawn.map((val) => ({ tag: "drawn", val })),
       format.fps,

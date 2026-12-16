@@ -66,7 +66,7 @@ test("a voice that a video recommends or uses and that the site does not bundle 
   );
 });
 
-test("a pt-BR or an es video adds the files of the tagger of its language, with their license files; an en video does not", () => {
+test("a pt-BR or an es video adds the files of the tagger of its language only, with their license files; an en video adds none", () => {
   const taggerPaths = (language: "pt-BR" | "es") => paths(Object.values(TAGGER_FILES[language]));
   for (const language of ["pt-BR", "es"] as const) {
     const project = { ...video("p", "aula/aula", null, "major-125"), language } as const;
@@ -74,6 +74,9 @@ test("a pt-BR or an es video adds the files of the tagger of its language, with 
       [...new Set([...paths(voiceFiles("aula/aula", language)), ...taggerPaths(language)])].toSorted(),
     );
   }
+  // A pt-BR video has no file of the Spanish tagger.
+  const pt = paths(projectFiles([{ ...video("p", "aula/aula", null, "major-125"), language: "pt-BR" }], []));
+  expect(pt.filter((file) => taggerPaths("es").includes(file))).toEqual([]);
   const en = paths(projectFiles([video("e", "aula/aula", null, "major-125")], []));
   expect(en.filter((file) => [...taggerPaths("pt-BR"), ...taggerPaths("es")].includes(file))).toEqual([]);
 });

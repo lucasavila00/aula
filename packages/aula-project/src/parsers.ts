@@ -36,7 +36,7 @@ export interface Hosts {
   voiceEs?: string | null | undefined;
   music: string;
   phonon: string;
-  tagger: { "pt-BR": string; es: string };
+  tagger?: string | null | undefined;
   language: "en" | "pt-BR" | "es";
   voices?: Voice[] | null | undefined;
 }

@@ -29,7 +29,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { dirname, join } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
-import { isNarrationLanguage } from "@beff/aula";
+import { isNarrationLanguage, type NarrationLanguage } from "@beff/aula";
 import { AulaError, Problems } from "aula-engine";
 import {
   aulaVoiceOf,
@@ -38,6 +38,7 @@ import {
   LANGUAGE_PIPES,
   type PinnedFile,
   SITE_ASSETS,
+  hasTagger,
   TAGGER_FILES,
   VOICES,
   voiceFiles,
@@ -97,11 +98,12 @@ const voiceFileAt = (path: string): PinnedFile | undefined | null =>
     .flatMap((voice) => (voice.provider === "aula" ? [] : voice.files))
     .find((file) => `/${siteAssetPath(file)}` === path);
 
-/** The pinned file of a tagger at `path` from the server's root, if there is one. */
-const taggerFileAt = (path: string): PinnedFile | undefined | null =>
-  Object.values(TAGGER_FILES)
-    .flatMap((files) => Object.values(files))
-    .find((file) => `/${siteAssetPath(file)}` === path);
+/** The pinned file of the tagger of `language` (the root's `aula.json`) at `path` from the
+ * server's root, if there is one. The server serves no file of the tagger of another language. */
+const taggerFileAt = (path: string, language: NarrationLanguage | undefined | null): PinnedFile | undefined | null =>
+  language == null || !hasTagger(language)
+    ? null
+    : Object.values(TAGGER_FILES[language]).find((file) => `/${siteAssetPath(file)}` === path);
 
 /** The change events: the open `GET /changes` streams, and the folders watched on disk. */
 interface Changes {
@@ -290,13 +292,19 @@ export async function serve(
   };
   /** The list of videos of the last build that had no diagnostics. */
   let listed: Listed[] = [];
+  /** The language of the root (its `aula.json`) at the last build that had no diagnostics: the
+   * server serves the files of the tagger of this language only. */
+  let language: NarrationLanguage | undefined | null;
   /** The files of the site (`siteFiles`), as `aula site` makes them, with the hosts of
    * the page at the site's `aula-assets/`. Its media files are inputs of the bundle: `resolve`
    * watches them. After a change of `paths` (null at the start), it prints what changed. */
   const make = async (paths: readonly string[] | null | undefined): Promise<SiteFiles> => {
     const resolved = await resolve();
     const before = listed;
-    if (resolved._tag === "Right") listed = listedOf(options.root, resolved.right.projects);
+    if (resolved._tag === "Right") {
+      listed = listedOf(options.root, resolved.right.projects);
+      language = resolved.right.language;
+    }
     for (const line of paths == null ? [] : changeLines(options.root, before, listed, paths)) {
       capabilities.log.out(`aula web: ${line}`);
     }
@@ -317,7 +325,7 @@ export async function serve(
   const files = (): Promise<SiteFiles> => site;
   const weights = shared(capabilities.weights);
   const server = createServer((request, response) => {
-    answer(capabilities, watching, weights, files, request, response).catch((error: unknown) => {
+    answer(capabilities, watching, weights, files, () => language, request, response).catch((error: unknown) => {
       const fix = error instanceof AulaError && error.hint != null ? `: ${error.hint}` : "";
       const message = `${error instanceof Error ? error.message : String(error)}${fix}`;
       capabilities.log.err(`aula web: ${request.url ?? ""}: ${message}`);
@@ -390,6 +398,7 @@ async function answer(
   watching: Changes,
   weights: () => Promise<Uint8Array>,
   files: () => Promise<SiteFiles>,
+  rootLanguage: () => NarrationLanguage | undefined | null,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {
@@ -418,7 +427,7 @@ async function answer(
     send(request, response, bytes ?? new Uint8Array(), "application/octet-stream", 200);
     return;
   }
-  const taggerFile = taggerFileAt(path);
+  const taggerFile = taggerFileAt(path, rootLanguage());
   if (taggerFile) {
     const [bytes] = await capabilities.hostedFiles([taggerFile]);
     send(request, response, bytes ?? new Uint8Array(), "application/octet-stream", 200);
