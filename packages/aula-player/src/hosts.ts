@@ -32,7 +32,7 @@ export function pageHosts(document: {
     voice: resolve(voice),
     music: resolve(music),
     phonon: resolve(phonon),
-    tagger: resolve(tagger),
+    tagger: { "pt-BR": resolve(tagger["pt-BR"]), es: resolve(tagger.es) },
     ...(voicePt == null ? {} : { voicePt: resolve(voicePt) }),
     ...(voiceEs == null ? {} : { voiceEs: resolve(voiceEs) }),
     language,

@@ -4,7 +4,7 @@
 
 import type { Capabilities } from "@beff/diy";
 import { DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula";
-import { fault, useTaggerPtFiles } from "aula-engine";
+import { fault, useTaggerFiles } from "aula-engine";
 import { AULA_VOICE_WEIGHT_FILES, type PinnedFile, type TextCue, type Narrator, type Narrators } from "aula-voice";
 import type { StemFile } from "aula-music";
 import {
@@ -17,7 +17,7 @@ import {
   type AulaVoiceOptions,
   keepingCueTimes,
   pinnedFiles,
-  taggerPtFiles,
+  taggerFiles,
   type FsCapability,
 } from "aula-voice/node";
 import { musicStemFiles, musicStems } from "aula-music/node";
@@ -53,14 +53,17 @@ export function createNarrators(
   return narrators(capabilities, options(capabilities, fetch, cache, "aula-voice"));
 }
 
-/** Gives the engine of this process or worker the files of the Brazilian Portuguese tagger from
- * the asset cache. Nothing downloads until the engine first needs pt-BR tags (`initTaggerPt`). */
-export function useCachedTaggerPt(
+/** Gives the engine of this process or worker the files of the tagger of each language from the
+ * asset cache. Nothing downloads until the engine first needs the tags of a language
+ * (`initTagger`). */
+export function useCachedTaggers(
   capabilities: Capabilities<FsCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
 ): void {
-  useTaggerPtFiles(() => taggerPtFiles(capabilities, options(capabilities, fetch, cache, "the pt-BR tagger")));
+  useTaggerFiles((language) =>
+    taggerFiles(capabilities, options(capabilities, fetch, cache, `the ${language} tagger`), language),
+  );
 }
 
 /** aula-voice of `language` on aula-voice-tts, with its weight file in the asset cache. */
