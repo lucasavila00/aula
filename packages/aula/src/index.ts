@@ -114,7 +114,7 @@ export type {
   VideoFacts,
 } from "./rules.ts";
 export type { ArrowFact, PictureFact, RegionFact, Rect, TextFact, TimedMove, TimedParagraph } from "aula-engine";
-export { seriesFindings } from "./rules.ts";
+export { endsSentence, seriesFindings } from "./rules.ts";
 export type { ChapterResult, Host, StackFrame } from "aula-engine";
 export type {
   ChapterClip,

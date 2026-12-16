@@ -25,7 +25,7 @@ import type {
   Location,
   ParagraphText as RawParagraphText,
 } from "aula-engine";
-import { runUserCode } from "aula-engine";
+import { engine, runUserCode } from "aula-engine";
 
 /** The notes of a paragraph: plain data that a kit gives and `aula timeline` prints, in order. */
 export type Notes = Readonly<Record<string, string | readonly string[]>>;
@@ -86,6 +86,13 @@ export interface ChapterFacts extends RawChapterText {
 export interface ParagraphFacts extends Omit<RawParagraphText, "notes"> {
   index: number;
   notes: Notes;
+}
+
+/** True when the say `say` of a paragraph ends a sentence: its last word ends with `.`, `!`, `?`
+ * or `…`, with closing marks after it allowed (`It ends."`). The narration's own rule: the narration
+ * stops after a say that ends a sentence. */
+export function endsSentence(say: RawParagraphText["says"][number]): boolean {
+  return engine.endsSentence(say.text);
 }
 
 /** A chapter on the narrator's clock: its pace (undefined when the narrator did not count its

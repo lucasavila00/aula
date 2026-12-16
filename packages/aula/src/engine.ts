@@ -4053,8 +4053,8 @@ export interface Pronounce {
   readonly [PRONOUNCE]: true;
   readonly written: string;
   readonly reading: Reading;
-  /** `reading` in the engine's form. */
-  readonly read: WordReading;
+  /** `reading` in the engine's form, read by the engine at the first call. */
+  readonly read: () => WordReading;
 }
 
 /** ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``: one word that the screen,
@@ -4067,11 +4067,24 @@ export interface Pronounce {
  * `AulaChapter`. `aula check` gives an error when the written part is not one word, or when a
  * phoneme is not in Kokoro's token table. */
 export function pronounce(written: string, reading: Reading): Pronounce {
-  const read = engineCall(() =>
-    engine.pronounceReading(typeof written === "string" ? written : undefined, jsJson(reading)),
-  );
-  if (read._tag === "Left") throw new AulaError(read.left);
-  return { [PRONOUNCE]: true, written, reading, read: read.right };
+  // A `say` at the top of a module runs before the engine loads: the engine reads the shape of the
+  // reading at its first use, and an error is at the line of this call.
+  const call = new Error("pronounce");
+  let read: WordReading | undefined | null;
+  return {
+    [PRONOUNCE]: true,
+    written,
+    reading,
+    read: () => {
+      if (read != null) return read;
+      const shaped = engineCall(() =>
+        engine.pronounceReading(typeof written === "string" ? written : undefined, jsJson(reading)),
+      );
+      if (shaped._tag === "Left") throw new AulaError(shaped.left, call);
+      read = shaped.right;
+      return read;
+    },
+  };
 }
 
 /** True for a value that `pronounce` made. */
@@ -4102,7 +4115,13 @@ function tagParts(name: string, strings: TemplateStringsArray, values: readonly 
         "the text in the source is the text that is spoken",
       );
     }
-    parts.push({ text: value.written, reading: value.read });
+    // The engine's form of the reading, when the engine reads the part.
+    parts.push({
+      text: value.written,
+      get reading() {
+        return value.read();
+      },
+    });
   });
   return parts;
 }
