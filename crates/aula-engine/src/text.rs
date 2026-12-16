@@ -113,6 +113,29 @@ impl crate::lexicon::FrontEnd {
         }
     }
 
+    /// The grammar of each word of `words` for the line break of a caption
+    /// (`caption::break_lines`): the British front end tags the words with the tagger of
+    /// `initG2p`. Portuguese and Spanish give none yet (#1634, #1635): their lines break by
+    /// length alone.
+    pub(crate) fn caption_grammar(
+        self,
+        words: &[&str],
+    ) -> Result<Option<Vec<crate::caption::Grammar>>, Diagnostic> {
+        match self {
+            crate::lexicon::FrontEnd::British => {
+                let tags = with_g2p(|g2p| g2p.word_tags(words))?.map_err(|e| {
+                    crate::convert::err_code(
+                        format!("the tagger cannot read a caption: {}", e.0),
+                        None,
+                        "misaki-read-error",
+                    )
+                })?;
+                Ok(Some(tags.iter().map(|t| crate::caption::english(t)).collect()))
+            }
+            _ => Ok(None),
+        }
+    }
+
     /// True when this front end's G2P pass names the texts that went to eSpeak NG (a dictionary
     /// miss): the British pass does; a localized pipe (pt-BR, es) has no dictionary in it.
     pub(crate) fn has_dictionary_misses(self) -> bool {
@@ -596,6 +619,15 @@ pub(crate) fn load_g2p_data(
     .map_err(|e| crate::convert::err_code(e, None, "g2p-load-error"))?;
     G2P.with(|g| *g.borrow_mut() = Some(g2p));
     Ok(())
+}
+
+/// Loads the G2P of the data of `aula-voice-g2p` on this thread, for the tests.
+#[cfg(test)]
+pub(crate) fn load_test_g2p() {
+    if G2P.with(|g| g.borrow().is_none()) {
+        let g2p = aula_voice_g2p::G2p::new().expect("the G2P data of aula-voice-g2p");
+        G2P.with(|g| *g.borrow_mut() = Some(g2p));
+    }
 }
 
 /// One G2P pass: phonemes and the texts that went to eSpeak NG. No process-wide store: the

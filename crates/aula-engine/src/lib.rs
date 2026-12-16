@@ -487,8 +487,7 @@ impl Guest for Component {
             .iter()
             .zip(&video.chapters)
             .map(|(c, v)| caption::blocks(c.narration(), v, &video.clock))
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(caption_error)?;
+            .collect::<Result<Vec<_>, _>>()?;
         Ok(convert::video_record(video, captions))
     }
     fn motion_frames(from: u32, to: u32) -> Vec<(u32, f64)> {
@@ -1276,6 +1275,6 @@ pub(crate) fn redrawn() -> Mob {
 }
 
 /// The diagnostic of a font error of the captions.
-fn caption_error(e: aula_mobject::text::FontError) -> Diagnostic {
+pub(crate) fn caption_error(e: aula_mobject::text::FontError) -> Diagnostic {
     convert::err_code(format!("caption: {e}"), Some(&e.hint()), e.code())
 }
