@@ -123,14 +123,26 @@ function Thumbnail({ video, className }: { video: string; className: string }) {
       className={`thumbnail block aspect-video overflow-hidden bg-stage ${className}`}
       data-video={video}
     >
-      {image?.src != null ? (
-        <img src={image.src} alt="" width={1280} height={720} className="block size-full" />
+      {image?.picture != null ? (
+        <canvas
+          ref={drawn(image.picture)}
+          width={image.picture.width}
+          height={image.picture.height}
+          className="block size-full"
+        />
       ) : image?.problem != null ? (
         <span className="block p-aula-2 text-sm text-error">{image.problem}</span>
       ) : null}
     </span>
   );
 }
+
+/** Draws the bitmap `picture` of a thumbnail on its canvas: the bitmap stays, for the next box. */
+const drawn =
+  (picture: ImageBitmap) =>
+  (canvas: HTMLCanvasElement | null | undefined): void => {
+    canvas?.getContext("2d")?.drawImage(picture, 0, 0);
+  };
 
 /** The look of the round button of the list: "Play the first video" and "Play". */
 const BUTTON =

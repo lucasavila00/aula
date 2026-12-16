@@ -25,7 +25,7 @@ import { SLIDE_TEXT_MAX_FONT_SIZE, slideTextScene, slideWrapChars } from "aula-s
 import { expect, test } from "vitest";
 
 import { fitOf, paint, type ContextLike, type PathLike, type Scratch } from "../../src/render/paint.ts";
-import { paintStills, type StillSurface } from "../../src/render/still.ts";
+import { paintStills, STILL_SIZE, type StillSurface } from "../../src/render/still.ts";
 import { resolvedVideo } from "../test-inputs.ts";
 
 /** A path that records its calls, as in paint.test.ts. */
@@ -42,11 +42,11 @@ class Path implements PathLike {
   }
 }
 
-/** A fake surface: canvases whose context records what it paints, and whose blob is the record. */
-function surface(): { made: StillSurface<Path, string>; painted: string[][]; closed: string[] } {
+/** A fake surface: canvases whose context records what it paints, and whose picture is a blob of the record. */
+function surface(): { made: StillSurface<Path, string, Blob>; painted: string[][]; closed: string[] } {
   const painted: string[][] = [];
   const closed: string[] = [];
-  const made: StillSurface<Path, string> = {
+  const made: StillSurface<Path, string, Blob> = {
     makeCanvas: () => {
       const ops: string[] = [];
       painted.push(ops);
@@ -70,7 +70,7 @@ function surface(): { made: StillSurface<Path, string>; painted: string[][]; clo
       return {
         context: ctx,
         image: "canvas",
-        blob: () => Promise.resolve(new Blob([ops.join("\n")], { type: "image/png" })),
+        picture: () => Promise.resolve(new Blob([ops.join("\n")], { type: "image/png" })),
       };
     },
     newPath: () => new Path(),
@@ -144,7 +144,7 @@ test("paintStills paints each frame of a scene on its canvas, a frame two times 
     s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
   }, {});
   const { made, painted, closed } = surface();
-  const blobs = await paintStills(await loadSampler(), run.scene, [0, 0, 9999], made);
+  const blobs = await paintStills(await loadSampler(), run.scene, [0, 0, 9999], STILL_SIZE, made);
   expect(blobs).toHaveLength(3);
   const [first, again, past] = blobs;
   expect(first?.type).toBe("image/png");
@@ -190,7 +190,7 @@ test("a still has no docked heading: the title and its chapter number do not pai
   const scene = drawn.value?.scene;
   if (scene == null) throw new Error("chapter 1 did not draw");
   const { made } = surface();
-  const blobs = await paintStills(await loadSampler(), scene, [sceneInfo(scene).frames - 1], made);
+  const blobs = await paintStills(await loadSampler(), scene, [sceneInfo(scene).frames - 1], STILL_SIZE, made);
   const text = await blobs[0]?.text();
   // No docked heading (the title, in the docked colour) and no chapter number (in the accent).
   expect(text).not.toContain(`fill ${cssRgb(m.theme.picture.docked)}`);
@@ -237,7 +237,7 @@ async function dotScene(notice: boolean): Promise<Uint8Array> {
 test("a still of a video with a notice paints the notice, in the docked colour, with the picture of the paragraph (#1344)", async () => {
   const scene = await dotScene(true);
   const { made } = surface();
-  const blobs = await paintStills(await loadSampler(), scene, [sceneInfo(scene).frames - 1], made);
+  const blobs = await paintStills(await loadSampler(), scene, [sceneInfo(scene).frames - 1], STILL_SIZE, made);
   const text = await blobs[0]?.text();
   // Without the chrome, a still has no docked heading ("a still has no docked heading"
   // above): the fills in the docked colour are the notice, which every frame draws.
@@ -270,7 +270,7 @@ test("a paragraph slide of a video with a notice paints the notice with its pict
       },
     },
   );
-  const text = await canvas.blob().then((blob) => blob.text());
+  const text = await canvas.picture().then((blob) => blob.text());
   // The notice, in the docked colour, is scaled with the picture in the top part: it paints
   // before the solid band, as the picture does — and no docked heading paints with it (the
   // slide above, of a video with no notice, has no fill in that colour at all).
@@ -336,7 +336,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
       },
     },
   );
-  const text = await canvas.blob().then((blob) => blob.text());
+  const text = await canvas.picture().then((blob) => blob.text());
   // The picture in the top part, the solid band (the scene's background colour) across the
   // bottom, and the text in the ink of the theme in the band — one frame, with no shadow.
   expect(text).toContain("fill rgb(255 0 0)");
@@ -356,7 +356,7 @@ test("a still whose picture does not decode fails with the decode message, inste
   const { made } = surface();
   // The good scene paints its picture (the fake bitmap), so the corruption is the cause.
   const last = sceneInfo(good).frames - 1;
-  const goodBlobs = await paintStills(await loadSampler(), good, [last], made);
+  const goodBlobs = await paintStills(await loadSampler(), good, [last], STILL_SIZE, made);
   expect(await goodBlobs[0]?.text()).toContain("picture bitmap");
-  await expect(paintStills(await loadSampler(), bad, [last], made)).rejects.toThrow(/^picture 0: PNG:/);
+  await expect(paintStills(await loadSampler(), bad, [last], STILL_SIZE, made)).rejects.toThrow(/^picture 0: PNG:/);
 });

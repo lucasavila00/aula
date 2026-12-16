@@ -74,6 +74,8 @@ export interface Services {
   /** The PNG of each frame of `frames` of `scene`: the stills of an article (#1265), painted by the
    * render task. */
   paintStills(scene: Uint8Array<ArrayBuffer>, frames: number[]): Promise<Blob[]>;
+  /** The bitmap of the thumbnail scene `scene`, painted by the render task (ADR 16). */
+  paintThumbnail(scene: Uint8Array<ArrayBuffer>): Promise<ImageBitmap>;
   /** Gives `message` to the slide task of the render worker (#1262): it paints one slide
    * frame live on the slides page's canvas. */
   slidePaint(message: ToSlide): Promise<{ frame: number }>;
@@ -429,6 +431,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
       return built.thumbnail(name, found);
     },
     paint: (scene, frames) => services.paintStills(scene, frames),
+    paintThumbnail: (scene) => services.paintThumbnail(scene),
     url: (blob) => services.blobUrl(blob),
     drop: (url) => {
       services.dropUrl(url);

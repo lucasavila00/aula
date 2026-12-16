@@ -2,16 +2,31 @@ import { expect, test } from "vitest";
 
 import { articleStills } from "../src/stills.ts";
 
+/** A bitmap of a thumbnail, as wide as its scene's first byte, that records its close in
+ * `closed`. */
+const bitmap = (scene: Uint8Array, closed: number[]): ImageBitmap => {
+  const width = scene[0] ?? 0;
+  return {
+    width,
+    height: 720,
+    close: () => {
+      closed.push(width);
+    },
+  };
+};
+
 // The stills of the article (#1265): each chapter is drawn and painted one time, and a change of
 // the files drops the kept pictures.
 
 /** The stills over a build whose chapter 1 is not drawn, with what each part was asked. */
 function stillsOf() {
   const asked: string[] = [];
-  /** The thumbnails that the build was asked for, each answered at its `answer`. */
+  /** The thumbnails that the build was asked for, each answered at its `answer`: its scene's first
+   * byte is its place in this list. */
   const drawn: { name: string; answer: () => void }[] = [];
   const painted: number[][] = [];
   const dropped: string[] = [];
+  const closed: number[] = [];
   let made = 0;
   const stills = articleStills({
     ask: (name, chapter) => {
@@ -24,13 +39,14 @@ function stillsOf() {
         scene: Uint8Array<ArrayBuffer> | null | undefined;
         problem: string | null | undefined;
       }>();
+      const at = drawn.length;
       drawn.push({
         name,
         answer: () => {
           resolve(
             name === "broken"
               ? { scene: null, problem: "no mobject" }
-              : { scene: new Uint8Array(new ArrayBuffer(4)), problem: null },
+              : { scene: new Uint8Array([at, 0, 0, 0]), problem: null },
           );
         },
       });
@@ -40,12 +56,13 @@ function stillsOf() {
       painted.push(frames);
       return Promise.resolve(frames.map((frame) => new Blob([String(frame)])));
     },
+    paintThumbnail: (scene) => Promise.resolve(bitmap(scene, closed)),
     url: () => Promise.resolve(`blob:${String((made += 1))}`),
     drop: (url) => {
       dropped.push(url);
     },
   });
-  return { stills, asked, painted, dropped, drawn };
+  return { stills, asked, painted, dropped, drawn, closed };
 }
 
 test("a still is its chapter's picture with its alt text; the same request is the same promise, and each chapter is asked for and painted one time", async () => {
@@ -71,62 +88,64 @@ test("a change of the files drops the URLs of the kept stills and adds one to th
   expect(asked).toEqual(["intro/0", "intro/0"]);
 });
 
-test("thumbnails are drawn one at a time in the order of the asks; a box that leaves before its turn leaves the queue; an error is its message", async () => {
-  const { stills, painted, drawn, dropped } = stillsOf();
+test("thumbnails go to the build 8 at a time in the order of the asks; a box that leaves before its turn leaves the queue; an error is its message", async () => {
+  const { stills, painted, drawn, closed } = stillsOf();
   const first = stills.thumbnail("a", 0);
-  const gone = stills.thumbnail("b", 0);
   const broken = stills.thumbnail("broken", 0);
   expect(stills.thumbnail("a", 0).image).toBe(first.image);
-  // One request in flight.
-  expect(drawn.map((one) => one.name)).toEqual(["a"]);
+  const more = ["c", "d", "e", "f", "g", "h"].map((name) => stills.thumbnail(name, 0));
+  const gone = stills.thumbnail("gone", 0);
+  void stills.thumbnail("last", 0);
+  // Eight in flight; "gone" and "last" wait.
+  expect(drawn.map((one) => one.name)).toEqual(["a", "broken", "c", "d", "e", "f", "g", "h"]);
   gone.leave();
   drawn[0]?.answer();
-  expect(await first.image).toEqual({ src: "blob:1" });
-  expect(painted).toEqual([[0]]);
-  await Promise.resolve();
-  // "b" left: the next is "broken".
-  expect(drawn.map((one) => one.name)).toEqual(["a", "broken"]);
+  expect((await first.image).picture?.width).toBe(0);
+  // A thumbnail is a bitmap of the render task, with no PNG of `paint`.
+  expect(painted).toEqual([]);
+  // "gone" left: the next is "last".
+  expect(drawn.map((one) => one.name)).toEqual(["a", "broken", "c", "d", "e", "f", "g", "h", "last"]);
   drawn[1]?.answer();
   expect(await broken.image).toEqual({ problem: "no mobject" });
-  // The files change: the pictures go, and the same video is drawn again.
+  drawn[2]?.answer();
+  expect((await more[0]?.image)?.picture?.width).toBe(2);
+  // The files change: the bitmaps close, and the same video is drawn again.
   stills.forget();
   await Promise.resolve();
-  expect(dropped).toEqual(["blob:1"]);
+  expect(closed).toEqual([0, 2]);
   void stills.thumbnail("a", 1);
-  expect(drawn.map((one) => one.name)).toEqual(["a", "broken", "a"]);
+  expect(drawn.at(-1)?.name).toBe("a");
 });
 
-test("the build of the next thumbnail starts when the scene of the one before it comes back, not after its paint", async () => {
+test("the build of the next thumbnail starts when the scene of one in flight comes back, not after its paint", async () => {
   const built: string[] = [];
   const paints: (() => void)[] = [];
-  /** Settles when the paint of the third thumbnail starts. */
-  const third = Promise.withResolvers<void>();
+  /** Settles when the paint of the first thumbnail starts. */
+  const painting = Promise.withResolvers<void>();
   const stills = articleStills({
     ask: () => Promise.resolve(null),
     thumbnail: (name) => {
       built.push(name);
-      return Promise.resolve({ scene: new Uint8Array(new ArrayBuffer(4)), problem: null });
+      return Promise.resolve({ scene: new Uint8Array([built.length]), problem: null });
     },
-    paint: (_scene, frames) => {
-      const { promise, resolve } = Promise.withResolvers<Blob[]>();
+    paint: () => Promise.resolve([]),
+    paintThumbnail: (scene) => {
+      const { promise, resolve } = Promise.withResolvers<ImageBitmap>();
       paints.push(() => {
-        resolve(frames.map((frame) => new Blob([String(frame)])));
+        resolve(bitmap(scene, []));
       });
-      if (paints.length === 3) third.resolve();
+      painting.resolve();
       return promise;
     },
     url: (blob) => blob.text().then((text) => `blob:${text}`),
     drop: () => {},
   });
-  const first = stills.thumbnail("a", 0);
-  const second = stills.thumbnail("b", 0);
-  void stills.thumbnail("c", 0);
-  expect(built).toEqual(["a"]);
-  await third.promise;
-  // The paint of "a" has not ended, and the build has the next ones.
-  expect(paints.length).toBe(3);
-  expect(built).toEqual(["a", "b", "c"]);
+  const names = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
+  const asks = names.map((name) => stills.thumbnail(name, 0));
+  expect(built).toEqual(names.slice(0, 8));
+  await painting.promise;
+  // The paint of "a" has not ended, and the build has the ninth.
+  expect(built).toEqual(names);
   for (const paint of paints) paint();
-  expect(await first.image).toEqual({ src: "blob:0" });
-  expect(await second.image).toEqual({ src: "blob:0" });
+  expect((await asks[0]?.image)?.picture?.width).toBe(1);
 });

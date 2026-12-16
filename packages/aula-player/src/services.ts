@@ -105,6 +105,7 @@ const OPEN_BUILD = browserTask("build", "open");
 const PHONON_WORKERS = ["phonon-threads", "phonon-1"] as const;
 const RENDER = browserTask("render", "take");
 const STILLS = browserTask("render", "stills");
+const THUMBNAIL = browserTask("render", "thumbnail");
 const SLIDE = browserTask("render", "slide");
 const SLIDE_PORT = browserTask("render", "slidePort");
 const SCENE_PORT = browserTask("render", "scenePort");
@@ -287,6 +288,8 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     },
     // The stills of an article (#1265): on the worker of the render task, with its sampler.
     paintStills: (scene, frames) => pool.run(STILLS, { scene, frames }, { affinity: "render" }),
+    // A thumbnail (ADR 16): on the same worker, a bitmap that moves to the page.
+    paintThumbnail: (scene) => pool.run(THUMBNAIL, { scene }, { affinity: "render" }),
     // A slide frame, live (#1262): on the same worker, with the same sampler module. The
     // first slide task also gives that worker its end of the build-to-render port (#1324),
     // queued before this task on the same affinity worker.

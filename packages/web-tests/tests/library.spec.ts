@@ -21,21 +21,22 @@ test("the landing page draws its thumbnails from their own files, with no downlo
   browserName,
 }) => {
   test.skip(browserName !== "chromium", "the times are of Chromium");
-  // The time of the load of each thumbnail image, by its video, from the start of the page.
+  // The time of the frame that first shows each thumbnail's canvas, by its video, from the start
+  // of the page.
   await page.addInitScript(() => {
-    const loaded: Record<string, number> = {};
-    Reflect.set(window, "thumbnailTimes", loaded);
-    document.addEventListener(
-      "load",
-      (event) => {
-        const image = event.target;
-        if (!(image instanceof HTMLImageElement) || !image.src.startsWith("blob:") || image.naturalWidth !== 1280)
-          return;
-        const video = image.closest(".thumbnail")?.getAttribute("data-video");
-        if (video != null && !(video in loaded)) loaded[video] = event.timeStamp;
-      },
-      true,
-    );
+    const shown: Record<string, number> = {};
+    Reflect.set(window, "thumbnailTimes", shown);
+    new MutationObserver((changes) => {
+      for (const change of changes)
+        for (const added of change.addedNodes) {
+          if (!(added instanceof HTMLCanvasElement)) continue;
+          const video = added.closest(".thumbnail")?.getAttribute("data-video");
+          if (video != null && !(video in shown))
+            requestAnimationFrame((time) => {
+              shown[video] ??= time;
+            });
+        }
+    }).observe(document, { childList: true, subtree: true });
   });
   const asked: string[] = [];
   page.context().on("request", (request) => {
@@ -43,7 +44,7 @@ test("the landing page draws its thumbnails from their own files, with no downlo
   });
   await page.goto("");
   const landing = page.locator(".landing");
-  await expect(landing.locator(".thumbnail img").first()).toHaveAttribute("src", /^blob:/, { timeout: 30_000 });
+  await expect(landing.locator(".thumbnail canvas").first()).toBeVisible({ timeout: 30_000 });
   // The thumbnails of the first screen: the boxes that show in the viewport (a row of a series
   // scrolls, and clips the boxes past its end).
   const firstScreen = await landing.locator(".thumbnail").evaluateAll(
@@ -75,7 +76,7 @@ test("the landing page draws its thumbnails from their own files, with no downlo
   const loaded = await times();
   const first = Math.min(...firstScreen.map((id) => loaded[id] ?? Infinity));
   expect(first).toBeLessThanOrEqual(2000);
-  for (const id of firstScreen) expect((loaded[id] ?? Infinity) - first, id).toBeLessThanOrEqual(300);
+  for (const id of firstScreen) expect((loaded[id] ?? Infinity) - first, id).toBeLessThanOrEqual(100);
   // The entry file of the code, which the site bundle names, was never asked for: only the
   // files of the thumbnails.
   const bundle = asked.find((path) => /\/bundle-[0-9a-f]+\.json$/.test(path));
