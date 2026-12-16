@@ -120,6 +120,7 @@ export async function openPage(
     },
     thumbnail: () => Promise.resolve({ scene: new Uint8Array(new ArrayBuffer(0)), problem: null }),
     paint: (_scene, frames) => Promise.resolve(frames.map((frame) => new Blob([String(frame)]))),
+    paintThumbnail: () => Promise.resolve({ width: 640, height: 360, close: () => undefined }),
     url: () => Promise.resolve(`still:${String((painted.count += 1))}`),
     drop: () => undefined,
   });

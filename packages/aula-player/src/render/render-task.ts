@@ -359,10 +359,10 @@ const surfaceOf = <O>(picture: (canvas: OffscreenCanvas) => Promise<O>): StillSu
 });
 
 /** The stills of the articles: a PNG blob each, for an `img` with its alt text. */
-const STILLS = surfaceOf((canvas) => canvas.convertToBlob({ type: "image/png" }));
+const STILLS = surfaceOf((made) => made.convertToBlob({ type: "image/png" }));
 /** The thumbnails: the bitmap of the canvas, which moves to the page with no PNG to make and
  * decode. */
-const THUMBNAILS = surfaceOf((canvas) => Promise.resolve(canvas.transferToImageBitmap()));
+const THUMBNAILS = surfaceOf((made) => Promise.resolve(made.transferToImageBitmap()));
 
 /** Paints the still of each frame of `frames` of `scene` (#1265): a PNG blob each, in order. */
 export async function stills(
