@@ -37,7 +37,7 @@ const BROKE: ShownDiagnostic[] = [
     text: "error broke",
   },
 ];
-const CRASH: Crash = { message: "boom", stack: [] };
+const CRASH: Crash = { message: "boom", place: null, stack: [] };
 const EN_LABELS = (view: ViewName): string => uiStrings("en").views[view];
 
 const listed = (right: Listing, site: string | null | undefined): WorkspaceEvent => ({

@@ -11,11 +11,12 @@ test("the report of a crash with a cause has the build, the page, the voice, the
     browser: "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0",
     crash: {
       message: "phonon/zoey: runtime load failed: thread pool start failed\ncaused by: called `Result::unwrap_throw()`",
+      place: "phonon_tts.js:10:4",
       stack: ["at build (phonon_tts.js:10:4)", "at start (pool.js:2:1)"],
     },
     later: [
-      { message: "PoolFailure: the worker pool stopped\ncaused by: a worker crashed", stack: [] },
-      { message: "the narrator stopped", stack: [] },
+      { message: "PoolFailure: the worker pool stopped\ncaused by: a worker crashed", place: null, stack: [] },
+      { message: "the narrator stopped", place: null, stack: [] },
     ],
   });
   expect(report).toBe(
@@ -32,6 +33,7 @@ test("the report of a crash with a cause has the build, the page, the voice, the
       "```text",
       "phonon/zoey: runtime load failed: thread pool start failed",
       "caused by: called `Result::unwrap_throw()`",
+      "at phonon_tts.js:10:4",
       "at build (phonon_tts.js:10:4)",
       "at start (pool.js:2:1)",
       "```",
@@ -52,7 +54,7 @@ test("a build with no commit says so, and a report with one error has no list of
     url: "http://localhost:8765/",
     voice: "aula-voice (setting: recommended)",
     browser: "a browser",
-    crash: { message: "boom", stack: [] },
+    crash: { message: "boom", place: null, stack: [] },
     later: [],
   });
   expect(report).toContain("- aula: aula v0.15.2 · aula-voice v1.0.0, commit none (an npm or a local build)\n");

@@ -19,7 +19,7 @@ import type { RunOptions } from "aula-project";
 
 import { runApp, type Services } from "./app.ts";
 import { keepAsset } from "./asset-cache.ts";
-import { crashOf, ForeignError, placeStack } from "./crash.ts";
+import { CrashError, crashOf, ForeignError, placeStack, placeText } from "./crash.ts";
 import { StaleBundleError } from "./site-bundle.ts";
 import type { FilesModule } from "./capabilities.ts";
 import { pageHosts } from "./hosts.ts";
@@ -212,8 +212,8 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       ...taggerFiles,
     },
     // A worker that stopped with an error stops the app: the error goes to the page's handler.
-    crashed: (message, stack) => {
-      throw new ForeignError(message, stack);
+    crashed: (crash) => {
+      throw new CrashError(crash);
     },
     log: (line) => {
       console.warn(`aula: ${line}`);
@@ -398,12 +398,12 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
             ? event.error
             : new ForeignError(event.message, placeStack(event.filename, event.lineno, event.colno));
         if (error instanceof StaleBundleError) stale();
-        else crash(crashOf(error));
+        else crash(crashOf(error, placeText(event.filename, event.lineno, event.colno)));
       });
       platform.addEventListener("unhandledrejection", (event) => {
         if (reloading()) return;
         if (event.reason instanceof StaleBundleError) stale();
-        else crash(crashOf(event.reason));
+        else crash(crashOf(event.reason, null));
       });
     },
     reload: () => {

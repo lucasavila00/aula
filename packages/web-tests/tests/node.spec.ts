@@ -184,6 +184,7 @@ test("an error thrown in a build step stops the app with the error screen and it
   await Promise.all(changed);
   engine.resolve();
   const screen = await crashScreen(other, "postMessage is not a function");
+  await expect(screen.locator(".place")).toHaveText(/^at \S+:\d+:\d+$/);
   await expect(screen.locator(".stack")).toContainText(/assets\/\S+\.js:\d+:\d+/);
   // The splash goes with the page it covered.
   await expect(other.locator("#splash")).toHaveCount(0);

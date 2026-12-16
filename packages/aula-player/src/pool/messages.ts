@@ -4,6 +4,8 @@
 
 import type { ParentMessage, WorkerMessage } from "aula-project";
 
+import type { Crash } from "../crash.ts";
+
 /** Page to worker: a task or a shutdown, or the value of a shared name that the worker asked for. */
 export type ToWorker = ParentMessage | { readonly kind: "shared"; readonly name: string; readonly value: unknown };
 
@@ -12,4 +14,4 @@ export type ToWorker = ParentMessage | { readonly kind: "shared"; readonly name:
 export type FromWorker =
   | WorkerMessage
   | { readonly kind: "want"; readonly name: string }
-  | { readonly kind: "crash"; readonly message: string; readonly stack: string };
+  | { readonly kind: "crash"; readonly crash: Crash };

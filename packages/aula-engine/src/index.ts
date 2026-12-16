@@ -115,6 +115,7 @@ export {
   initG2p,
   initTagger,
   isComponentError,
+  engineLoaded,
   loadEngine,
   music,
   tts,

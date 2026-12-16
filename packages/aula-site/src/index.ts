@@ -16,7 +16,7 @@ export {
   slideWrapChars,
 } from "./slides.ts";
 export type { SlideRef } from "./slides.ts";
-export { START, megabytes, progress, rows, status, withEngine, withVideos, withVoice } from "./splash.ts";
+export { START, progress, rows, status, withEngine, withVideos, withVoice } from "./splash.ts";
 export type { EnginePhase, Row, SplashState, VoicePhase } from "./splash.ts";
 export { fill, plural, uiStrings } from "./ui-catalog/index.ts";
 export type { UiStrings } from "./ui-catalog/index.ts";

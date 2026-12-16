@@ -9,6 +9,7 @@
 
 import { serveTasks } from "aula-project";
 
+import type { Crash } from "../crash.ts";
 import type { FromWorker, ToWorker } from "./messages.ts";
 import { markWorker } from "./pool-browser.ts";
 import { transferables } from "./transfer.ts";
@@ -28,8 +29,8 @@ export interface ServeOptions {
   load(module: string): Promise<Record<string, unknown>>;
   /** The capabilities of a task, made once; `shared` gives a value of the page by its name. */
   services(shared: (name: string) => Promise<unknown>): unknown;
-  /** The message and the stack of an error that no code handled. */
-  describe(error: unknown): { message: string; stack: string };
+  /** The crash of an error that no code handled. */
+  describe(error: unknown): Crash;
 }
 
 /** Serves the tasks of the page in the worker of `scope`. */
@@ -39,7 +40,7 @@ export function serveWorker(scope: WorkerScope, options: ServeOptions): void {
     scope.postMessage(message, transferables(message));
   };
   const crash = (error: unknown): void => {
-    post({ kind: "crash", ...options.describe(error) });
+    post({ kind: "crash", crash: options.describe(error) });
   };
   scope.addEventListener("error", (event) => {
     event.preventDefault();

@@ -1,33 +1,32 @@
 import { describe, expect, it } from "vitest";
 
-import { crashOf, ForeignError, placeStack, workerCrash } from "../src/crash.ts";
+import { CrashError, crashOf, diagnosticCrash, ForeignError, placeStack, placeText } from "../src/crash.ts";
 
 describe("crashOf", () => {
-  it("gives the message and each line of the stack, as the browser wrote it", () => {
+  it("gives the message, the place that the browser gave and each line of the stack", () => {
     const error = new ForeignError(
       "the narrator stopped: boom",
       `${placeStack("a.ts", 3, 7)}\n${placeStack("b.ts", 9, 1)}`,
     );
-    expect(crashOf(error)).toEqual({ message: "the narrator stopped: boom", stack: ["at a.ts:3:7", "at b.ts:9:1"] });
+    expect(crashOf(error, placeText("a.ts", 3, 7))).toEqual({
+      message: "the narrator stopped: boom",
+      place: "a.ts:3:7",
+      stack: ["at a.ts:3:7", "at b.ts:9:1"],
+    });
   });
 
   it("leaves out the message at the head of a V8 stack", () => {
     const error = new TypeError("x is not a function");
     error.stack = "TypeError: x is not a function\n    at draw (https://a.test/app.js:1:2)";
-    expect(crashOf(error)).toEqual({
+    expect(crashOf(error, null)).toEqual({
       message: "TypeError: x is not a function",
+      place: null,
       stack: ["at draw (https://a.test/app.js:1:2)"],
     });
   });
 
-  it("names an error that is not a plain Error", () => {
-    const error = new TypeError("x is not a function");
-    error.stack = "";
-    expect(crashOf(error)).toEqual({ message: "TypeError: x is not a function", stack: [] });
-  });
-
   it("shows a thrown value that is not an Error as text", () => {
-    expect(crashOf("lost")).toEqual({ message: "lost", stack: [] });
+    expect(crashOf("lost", null)).toEqual({ message: "lost", place: null, stack: [] });
   });
 
   it("writes each cause after the message, in order, with the stack of the deepest cause", () => {
@@ -37,12 +36,13 @@ describe("crashOf", () => {
     });
     const error = new Error("phonon/zoey: runtime load failed: thread pool start failed", { cause: middle });
     error.stack = placeStack("top.ts", 1, 1);
-    expect(crashOf(error)).toEqual({
+    expect(crashOf(error, null)).toEqual({
       message: [
         "phonon/zoey: runtime load failed: thread pool start failed",
         "caused by: thread pool start failed: called `Result::unwrap_throw()` on an `Err` value",
         "caused by: called `Result::unwrap_throw()` on an `Err` value",
       ].join("\n"),
+      place: null,
       stack: ["at wasm.js:5:2"],
     });
   });
@@ -50,21 +50,42 @@ describe("crashOf", () => {
   it("writes a cause that is not an Error as text, and stops at a cause seen before", () => {
     const error = new Error("outer", { cause: "the disk is full" });
     error.stack = placeStack("a.ts", 2, 3);
-    expect(crashOf(error)).toEqual({ message: "outer\ncaused by: the disk is full", stack: ["at a.ts:2:3"] });
+    expect(crashOf(error, null).message).toBe("outer\ncaused by: the disk is full");
     const loop = new Error("again");
     loop.cause = loop;
     loop.stack = "";
-    expect(crashOf(loop).message).toBe("again");
+    expect(crashOf(loop, null).message).toBe("again");
+  });
+
+  it("gives the crash of a worker as the worker described it", () => {
+    const crash = { message: "boom", place: "w.js:4:4", stack: ["at w.js:4:4"] };
+    expect(crashOf(new CrashError(crash), null)).toEqual(crash);
   });
 
   it("has no place when the browser gives none", () => {
     expect(placeStack("", 0, 0)).toBe("");
+    expect(placeText("", 0, 0)).toBeNull();
   });
 });
 
-describe("workerCrash", () => {
-  it("gives the page the message with its causes and the stack of the deepest cause", () => {
-    const error = new Error("the task failed", { cause: new ForeignError("boom", placeStack("w.js", 4, 4)) });
-    expect(workerCrash(error)).toEqual({ message: "the task failed\ncaused by: boom", stack: "    at w.js:4:4" });
+describe("diagnosticCrash", () => {
+  it("has the place of the diagnostic, and the place and the frames under it as the stack", () => {
+    expect(
+      diagnosticCrash({
+        severity: "error",
+        code: "type-error",
+        message: "x is not a function\ncaused by: boom",
+        location: { file: "https://a.test/build.js", line: 3, col: 9 },
+        stack: [
+          { function: "run", location: { file: "https://a.test/build.js", line: 10, col: 2 } },
+          { function: "", location: { file: "https://a.test/pool.js", line: 1, col: 1 } },
+        ],
+        related: [],
+      }),
+    ).toEqual({
+      message: "x is not a function\ncaused by: boom",
+      place: "https://a.test/build.js:3:9",
+      stack: ["at https://a.test/build.js:3:9", "at run (https://a.test/build.js:10:2)", "at https://a.test/pool.js:1:1"],
+    });
   });
 });

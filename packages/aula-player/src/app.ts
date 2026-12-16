@@ -161,7 +161,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
       },
       // The load of a picked voice failed (#1315): the error screen, as a worker crash.
       crash: (message) => {
-        send({ type: "crashed", crash: { message, stack: [] } });
+        send({ type: "crashed", crash: { message, place: null, stack: [] } });
       },
       useSpeed: (speed) => {
         useSpeed(speed);
@@ -341,7 +341,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   // error screen as each other crash, before the list comes or a video plays. There is no
   // fallback voice.
   if (services.isolationFailed) {
-    send({ type: "crashed", crash: { message: strings.app.isolationError, stack: [] } });
+    send({ type: "crashed", crash: { message: strings.app.isolationError, place: null, stack: [] } });
   }
   /** The slides of the videos (#1262): the build draws a chapter's slides on demand, and the
    * render task paints the current slide live. The slide show follows the URL and the keys. */

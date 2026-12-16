@@ -20,7 +20,7 @@ import { useEngineModules, useG2pData, useTaggerFiles } from "aula-engine";
 import { narratorsOf, TAGGER_FILES } from "aula-voice";
 import type { PinnedFile } from "aula-voice";
 
-import { workerCrash } from "../crash.ts";
+import { workerCrash } from "./worker-crash.ts";
 import type { NarratorCapability } from "./pool-browser.ts";
 import type { TaskModules } from "./tasks.ts";
 import { hostedFileName } from "./voice-files.ts";
