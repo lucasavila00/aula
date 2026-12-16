@@ -179,8 +179,10 @@ pub struct PosTagger {
 pub struct Tagged {
     /// The token, as spaCy's tokenizer gives it.
     pub token: tokenizer::Token,
-    /// The tag of the token.
+    /// The tag of the token: its UD part of speech (`VERB`).
     pub tag: &'static str,
+    /// The label of the token, with its features (`Mood=Ind|...|POS=VERB|...|VerbForm=Fin`).
+    pub label: &'static str,
 }
 
 impl PosTagger {
@@ -239,6 +241,10 @@ impl PosTagger {
             let mut scratch = self.scratch.borrow_mut();
             self.tagger.tag(&inputs, &mut scratch).to_vec()
         };
-        Ok(tokens.into_iter().zip(tags).map(|(token, tag)| Tagged { token, tag }).collect())
+        Ok(tokens
+            .into_iter()
+            .zip(tags)
+            .map(|(token, label)| Tagged { token, tag: tagger::tag_of(label), label })
+            .collect())
     }
 }

@@ -11,6 +11,7 @@ import type * as MusicExports from "./generated/interfaces/aula-engine-music.js"
 import type * as TtsExports from "./generated/interfaces/aula-engine-tts.js";
 import * as host from "./host.ts";
 import { fault } from "./errors.ts";
+import type { NarrationLanguage } from "./voices.ts";
 
 type Engine = typeof EngineExports;
 type Tts = typeof TtsExports;
@@ -333,6 +334,13 @@ export function initTagger(language: TaggerLanguage): Promise<void> {
     taggers.set(language, load);
   }
   return load;
+}
+
+/** Loads what the caption line breaks of `language` need, before the engine makes the captions
+ * of a video in that language (`videoTimeline`): the tagger of pt-BR or es (`initTagger`),
+ * nothing for English, whose tagger is in the G2P data. */
+export function initCaptions(language: NarrationLanguage): Promise<void> {
+  return language === "en" ? Promise.resolve() : initTagger(language);
 }
 
 /** True when `value` is the error of a WIT `result` of the engine (jco's ComponentError). */

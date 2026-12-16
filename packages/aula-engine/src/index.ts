@@ -107,6 +107,7 @@ export {
   engineMemoryBytes,
   engineModules,
   g2pData,
+  initCaptions,
   initG2p,
   initTagger,
   isComponentError,
