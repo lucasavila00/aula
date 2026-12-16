@@ -55,6 +55,8 @@ import {
 export type { FsCapability };
 
 export { missingModuleError, type DeclaredRoot, type ResolveSpecifier };
+export { refreshLatest, updateNotice, type DateCapability, type FetchCapability } from "./update.ts";
+export { oneVersion } from "./versions.ts";
 
 /** Imports a module by its URL (`import()` of the caller). */
 export type LoadModule = (url: string) => Promise<unknown>;
