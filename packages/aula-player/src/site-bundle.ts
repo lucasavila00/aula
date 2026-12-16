@@ -57,17 +57,18 @@ function decode(bytes: Uint8Array): SiteBundleJson {
  * throws); `events` calls `message` at each server-sent event of a URL from the site root;
  * `bundle` is the URL of the site bundle from the site root (`bundle-<build id>.json`, named from
  * the entry chunk by the entry file). Each file is downloaded at most one time until the next
- * change. */
+ * change. A change closes the downloads of the files before it; `await using` closes the last. */
 export function siteFiles(
   download: (url: string) => Promise<Uint8Array>,
-  events: (url: string, message: () => void) => void,
+  events: (url: string, message: () => Promise<void>) => void,
   bundle: string,
-): FilesLike {
+): FilesLike & AsyncDisposable {
   /** The downloads of the files as they are now: a change makes new ones (a lazy does not
-   * forget). They hold only bytes, so nothing closes them. */
+   * forget). */
   const downloads = () => {
     const lazies = Lazy.scope();
     return {
+      lazies,
       site: lazies.async(async () => {
         const json = decode(await download(bundle));
         return { json, media: new Set(json._tag === "Right" ? json.right.media : []) };
@@ -92,10 +93,8 @@ export function siteFiles(
       } = json.right;
       return { _tag: "Right", right: { ...workspace, entry: code } };
     },
-    bytes: async (path) => {
-      const { site, media } = now;
-      return (await site()).media.has(path) ? media(path) : null;
-    },
+    // `now` again after the wait: a change may have closed the downloads of before.
+    bytes: async (path) => ((await now.site()).media.has(path) ? now.media(path) : null),
     listing: async () => {
       const { json } = await now.site();
       if (json._tag === "Left") return null;
@@ -107,10 +106,13 @@ export function siteFiles(
       return json._tag === "Left" ? null : json.right.thumbnails[id];
     },
     watch: (changed) => {
-      events("changes", () => {
+      events("changes", async () => {
+        const before = now;
         now = downloads();
         changed();
+        await before.lazies[Symbol.asyncDispose]();
       });
     },
+    [Symbol.asyncDispose]: () => now.lazies[Symbol.asyncDispose](),
   };
 }
