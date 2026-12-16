@@ -318,7 +318,7 @@ describe("aula check of a card on the title card", () => {
     const { status, findings } = withKit("kit-throws", (folder) => check(folder));
     expect(status).toBe(1);
     expect(findings[0]).toMatchObject({
-      message: expect.stringMatching(/^video [^,]+, chapter title: the card failed$/),
+      message: expect.stringMatching(/^video [^,]+, chapter 0: the card failed$/),
       location: { file: "node_modules/asset-error-kit/card.js", line: 8 },
     });
   });

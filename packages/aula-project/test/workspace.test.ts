@@ -404,8 +404,8 @@ describe("localProject", () => {
     const files = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
     const project = localProject(video, host(files, root, []));
     const expected = [
-      "video w, chapter first: halfEditedSymbol is not defined",
-      "video w, chapter second: halfEditedSymbol is not defined",
+      "video w, chapter 2: halfEditedSymbol is not defined",
+      "video w, chapter 3: halfEditedSymbol is not defined",
     ];
     const script = project.script();
     if (script._tag === "Right") throw new Error("the script did not fail");

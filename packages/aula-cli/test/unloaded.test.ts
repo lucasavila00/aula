@@ -144,7 +144,7 @@ test("timeline of the whole video prints the chapter that does not load with its
   const broken = text.slice(text.indexOf("## broken"));
   expect(broken.split("\n").slice(0, 3)).toEqual([
     "## broken",
-    "              error[type-error]: video unloaded, chapter broken: m.Nothing is not a function",
+    "              error[type-error]: video unloaded, chapter 2: m.Nothing is not a function",
     "                --> packages/aula-cli/test/fixtures/unloaded/broken.ts:10:11",
   ]);
   // With an error, nothing is timed: the items of the good chapter have no second, and there is no pace.

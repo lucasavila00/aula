@@ -46,14 +46,16 @@ function cueLocation(place: string | undefined | null): Location | undefined | n
 }
 
 /** The cue-no-spoken finding of `cue` in chapter `index`. */
-function cueNoSpoken(cue: ScriptCue, index: number, names: readonly string[]): Diagnostic {
-  const chapter = names[index] ?? `chapter ${String(index)}`;
+function cueNoSpoken(cue: ScriptCue, index: number): Diagnostic {
   const location = cueLocation(cue.place);
-  return error(`cannot narrate ${cue.kind} in ${chapter}: ${JSON.stringify(cue.text)} has no spoken words`, {
-    code: "cue-no-spoken",
-    ...(location == null ? {} : { location }),
-    hint: `give the ${cue.kind} words that the narrator can say`,
-  });
+  return error(
+    `cannot narrate ${cue.kind} in chapter ${String(index)}: ${JSON.stringify(cue.text)} has no spoken words`,
+    {
+      code: "cue-no-spoken",
+      ...(location == null ? {} : { location }),
+      hint: `give the ${cue.kind} words that the narrator can say`,
+    },
+  );
 }
 
 /** How one cue is timed: its clock, or null for a cue with no words. */
@@ -67,7 +69,6 @@ async function timeCues(
   timeCue: TimeCue,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
-  names: readonly string[],
 ): Promise<{ timings: Map<number, Timing[]>; unspoken: Map<number, Diagnostic[]> }> {
   const cues = [...chapters.entries()]
     .filter(([index]) => only == null || only.includes(index))
@@ -82,7 +83,7 @@ async function timeCues(
   for (const [i, { index, cue }] of cues.entries()) {
     const time = timed[i];
     if (time == null || time._tag === "Left") {
-      unspoken.set(index, [...(unspoken.get(index) ?? []), cueNoSpoken(cue, index, names)]);
+      unspoken.set(index, [...(unspoken.get(index) ?? []), cueNoSpoken(cue, index)]);
       continue;
     }
     const list = timings.get(index) ?? [];
@@ -105,9 +106,8 @@ export async function clock(
   source: PredictClock,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
-  names: readonly string[],
 ): Promise<ReadonlyMap<number, Narration>> {
-  const { timings, unspoken } = await timeCues(predictOf(source), chapters, only, names);
+  const { timings, unspoken } = await timeCues(predictOf(source), chapters, only);
   const first = [...unspoken.values()].flat()[0];
   if (first != null) throw new Problems([first]);
   const narrations = new Map<number, Narration>();
@@ -142,9 +142,8 @@ async function clockedWith(
   time: TimeCue,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
-  names: readonly string[],
 ): Promise<Clocked> {
-  const { timings, unspoken } = await timeCues(time, chapters, only, names);
+  const { timings, unspoken } = await timeCues(time, chapters, only);
   const narrations = new Map<number, Narration>();
   const unclear: UnclearWord[][][] = chapters.map((cues) => cues.map(() => []));
   if (unspoken.size > 0) return { narrations, unclear, unspoken };
@@ -168,9 +167,8 @@ export async function clockPredicted(
   source: PredictClock,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
-  names: readonly string[],
 ): Promise<Clocked> {
-  return clockedWith(predictOf(source), chapters, only, names);
+  return clockedWith(predictOf(source), chapters, only);
 }
 
 /** The narration of chapter `index`. */

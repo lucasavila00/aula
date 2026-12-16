@@ -511,7 +511,6 @@ export async function preview(
   if (wanted.only) return previewThumbnail(capabilities, root, folder, project, out);
   const targets = chapterTargets(project, wanted.chapters);
   const only = targetChapters(targets, wanted.chapters);
-  const names = chapterNames(project);
   // The cues go to the narrator during the order pass.
   const { checked, timed: n } = await checkTimed(
     project,
@@ -523,7 +522,6 @@ export async function preview(
         await projectNarrator(capabilities.narrator, project, DEFAULT_VOICE, rootHost(capabilities, root, folder)),
         cues,
         only,
-        names,
       ),
     // The thumbnail is drawn last, from its module (`previewThumbnail`).
     [],

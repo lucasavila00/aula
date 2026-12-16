@@ -126,7 +126,7 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens --language en
 Each command prints each problem in one format:
 
 ```text
-error[before-first-paragraph]: video errors, chapter say-first: say: called before the first paragraph()
+error[before-first-paragraph]: video errors, chapter 1: say: called before the first paragraph()
  --> packages/aula-cli/test/fixtures/errors/say-first.ts:8:23
   |
 8 |   timeline: () => [say`Words before the paragraph.`],

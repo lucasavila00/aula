@@ -252,11 +252,11 @@ test("a bad escape or a line break in the mechanism is the core tag error at its
     paragraph(badEscape as unknown as TemplateStringsArray)({ sources: [] }),
     say`So.`,
   ]);
-  expect(escape?.message).toBe("video a-project, chapter two-squares: paragraph: the text has an invalid escape");
+  expect(escape?.message).toBe("video a-project, chapter 1: paragraph: the text has an invalid escape");
   expect(escape?.hint).toBe("escape only a backtick, a backslash and ${ with a backslash");
   expect(escape?.location?.line).toBe(252);
   const broken = await firstDiagnostic(() => [paragraph`one\rtwo`({ sources: [] }), say`So.`]);
-  expect(broken?.message).toBe("video a-project, chapter two-squares: paragraph: write the text on one line");
+  expect(broken?.message).toBe("video a-project, chapter 1: paragraph: write the text on one line");
   expect(broken?.location?.line).toBe(258);
 });
 
