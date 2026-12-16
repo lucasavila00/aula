@@ -14,7 +14,7 @@ export interface Target {
   line: number | null | undefined;
 }
 
-/** The target of `preview` that draws the thumbnail of the video (#1642): `<out>/thumbnail.png`. */
+/** The target of `preview` that draws the thumbnail of the video: `<out>/thumbnail.png`. */
 const THUMBNAIL = "thumbnail";
 
 /** The targets of `preview`: the chapters that it draws (`given` without `thumbnail`), and whether

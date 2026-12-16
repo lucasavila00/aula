@@ -369,7 +369,7 @@ export function checkTitle(
   return engine.checkTitle(location, [...project.titleParts]);
 }
 
-/** Draws the thumbnail of `project` (#1642): the scene of one frame, with the fonts and the files
+/** Draws the thumbnail of `project`: the scene of one frame, with the fonts and the files
  * of the video, as its title card runs. An error that its code throws has the prefix
  * `video <id>, thumbnail: `. */
 export function renderThumbnail(

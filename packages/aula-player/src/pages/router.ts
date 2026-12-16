@@ -2,7 +2,7 @@
 // site root is its base path, so a site works under any path on any static host. The routes:
 //
 // - `<root>/`: the landing page of a library, the page of a root series, or the player of a root
-//   video (#1642);
+//   video;
 // - `<root>/<series>/`: the page of a series of a library. It is the route of the player of a
 //   video: a series and a video share the one namespace of the ids, and the list of the site
 //   tells which one an id is (`useListPage` of library.tsx);

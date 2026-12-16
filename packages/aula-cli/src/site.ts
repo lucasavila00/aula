@@ -8,7 +8,7 @@
 //   build inlines and the notices of its wasm and data files (#1603).
 //   `index.html` has the site's title (the title of the entry module), and `<base>` with a base
 //   path.
-// - `<series>/index.html` for each series of a library (#1642): the same app page, with the
+// - `<series>/index.html` for each series of a library: the same app page, with the
 //   title of the series. The app shows the page of the series there.
 // - `<video>/<path>index.html` for each view of each video that its theme leaves on (`VIEWS` of
 //   aula-video, the one list of the views and their paths; #904, #1261, #1281): the same app
@@ -367,7 +367,7 @@ export async function siteFiles(
   const listing = siteListing(resolved.right, projects);
   const json: SiteBundleJson = { _tag: "Right", right: { ...bundle, ...listing, media } };
   files.set(bundleFileName, text(JSON.stringify(json)));
-  // The page of each series of a library (#1642): the same app page, with the title of the
+  // The page of each series of a library: the same app page, with the title of the
   // series, one folder below the root.
   if (listing.root === "library") {
     for (const series of listing.series) {

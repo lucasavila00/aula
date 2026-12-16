@@ -1,4 +1,4 @@
-// The pages of a site and their order (#1642): the root of a site is a library (the landing page,
+// The pages of a site and their order: the root of a site is a library (the landing page,
 // one row for each series), a series (its page) or a video (its player). A library has a page for
 // each series at `<site>/<series>/`. A video is at `<site>/<video>/` in each root. The number of a
 // video is its place in its series. "Next" is the next video of its series, then the first video

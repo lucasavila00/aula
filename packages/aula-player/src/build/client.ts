@@ -59,7 +59,7 @@ export interface BuildClient {
    * chapter's scene and text scenes go from the build worker to the render worker direct
    * (#1324), and only this metadata comes back to the page. */
   slides(name: string, chapter: number, key: string): Promise<ChapterSlidesMeta | null | undefined>;
-  /** The thumbnail of the video `name` (#1642). */
+  /** The thumbnail of the video `name`. */
   thumbnail(name: string): Promise<Thumbnailed>;
   /** Stops the build for good: an error stopped the app. */
   stop(): void;

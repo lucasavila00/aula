@@ -305,7 +305,7 @@ export async function checkTimed<T>(
   }
   const byChapter = [...unloaded, ...[...own].toSorted(([a], [b]) => a - b)];
   // The lexicon, the title and the fonts are the project's: their problems are in each check, once.
-  // The thumbnail is checked with the whole video, not with a chapter alone (#1642).
+  // The thumbnail is checked with the whole video, not with a chapter alone.
   const video = [
     ...checkFonts(project, { host }),
     ...checkLexicon(project, { host }),

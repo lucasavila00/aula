@@ -67,10 +67,10 @@ export type ToBuild =
    * scene in the render worker (`slideChapterKey`): the build worker sends the scene and the text
    * scenes straight to the render worker under it (#1324), so the page carries no chapter bytes. */
   | { kind: "slides"; id: number; name: string; chapter: number; key: string }
-  /** The thumbnail of video `name` (#1642): it comes back with `thumbnailed` and this `id`. */
+  /** The thumbnail of video `name`: it comes back with `thumbnailed` and this `id`. */
   | { kind: "thumbnail"; id: number; name: string };
 
-/** A drawn thumbnail (#1642): the scene of its one frame, or the message of its error. */
+/** A drawn thumbnail: the scene of its one frame, or the message of its error. */
 export interface Thumbnailed {
   scene: Uint8Array<ArrayBuffer> | null | undefined;
   problem: string | null | undefined;

@@ -9,7 +9,7 @@
 // The rules:
 //
 // - Only the first list counts: a list that comes after it is dropped.
-// - The URL is a video, or a page of the list (#1642): the landing page of a library, or the page
+// - The URL is a video, or a page of the list: the landing page of a library, or the page
 //   of a series (`shownAt` of aula-site). On a page of the list the player hides, and no video is
 //   chosen until the viewer picks one: no video builds there.
 // - When the list comes, the video of the URL is chosen. A page of the list, an empty list or a

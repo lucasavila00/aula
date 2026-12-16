@@ -7,7 +7,7 @@
 // The article asks for each still in the order of the page, and each chapter is asked for one time:
 // the first stills show when their chapter is drawn, before the chapters after them.
 //
-// The thumbnails of the lists of the site (#1642) take the same path: the build draws the one
+// The thumbnails of the lists of the site take the same path: the build draws the one
 // frame of a video's thumbnail, and the render task paints it. A box asks when it comes near the
 // view; the store draws one thumbnail at a time, in the order of the asks, and a box that leaves
 // before its turn leaves the queue. Each is kept in RAM until the files change.

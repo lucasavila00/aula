@@ -131,7 +131,7 @@ export interface LocalVideo {
   texts(): Either<Diagnostic[], ChapterText[]>;
   /** Chapter `index` drawn against its narration; a Left has the diagnostics. */
   render(index: number, narration: Narration): Either<Diagnostic[], DrawnChapter>;
-  /** The thumbnail of the video (#1642): the scene of one frame; a Left has the diagnostics. */
+  /** The thumbnail of the video: the scene of one frame; a Left has the diagnostics. */
   thumbnail(): Either<Diagnostic[], Uint8Array<ArrayBuffer>>;
   /** `thumbnail` after it reads the files that it asks for (the pictures of `m.Image`, in the
    * web build). A host with synchronous files has none: the build calls `thumbnail`. */

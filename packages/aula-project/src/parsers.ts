@@ -45,7 +45,7 @@ interface OlderVideo {
   id: string;
 }
 
-/** One series of an older run's site bundle (#1642): its id, the folder of its page in a
+/** One series of an older run's site bundle: its id, the folder of its page in a
  * library, and its videos. */
 interface OlderSeries {
   id: string;
@@ -53,7 +53,7 @@ interface OlderSeries {
 }
 
 /** The site bundle that an older run wrote (`bundle-<id>.json`, or `bundle.json` before
- * #1314), as `olderVideos` reads it: the series and their videos under `right` (#1642), the
+ * #1314), as `olderVideos` reads it: the series and their videos under `right`, the
  * videos under `right` before, or at the top level in a bundle written before the `Right`
  * wrapper. */
 export type OlderSiteBundle =

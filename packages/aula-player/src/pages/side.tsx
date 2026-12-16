@@ -1,5 +1,5 @@
 // The side column of the page (#1202, #1260, #1281, #1393): one set of components for each view. It has
-// the link "All videos" (#1642: back to the root of the site), the playlist box (the videos of the
+// the link "All videos" (back to the root of the site), the playlist box (the videos of the
 // series of the video), then the title block of the video (its title, its notice when it has one (`theme.picture.notice`),
 // then the view switch with its MD segment), the errors, then the parts of the video: in the player, the tabs
 // (Chapters, Transcript) and the panel of the selected tab; in the article, the list of its
@@ -216,7 +216,7 @@ function ViewSwitch(props: { video: Video }) {
   );
 }
 
-/** The playlist box (#1260): the series of the chosen video (#1642). Its header (the title of the
+/** The playlist box (#1260): the series of the chosen video. Its header (the title of the
  * series and the place of the video in it) opens and closes the list of its videos, in the box,
  * under it, with its own scroll. A series of one video has no box. */
 function Playlist({ view, series, meta }: { view: ViewName; series: string; meta: string }) {

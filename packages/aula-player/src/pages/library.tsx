@@ -1,4 +1,4 @@
-// The pages of the list (#1642): the landing page of a library (its title, its description, a
+// The pages of the list: the landing page of a library (its title, its description, a
 // "Play the first video" button, and one row for each series) and the page of a series (the
 // thumbnails of its first four videos, its title, its counts, its description, "Play", then the
 // numbered list of its videos and a link to the next series). They are routes of the app, as the
@@ -82,7 +82,7 @@ function PlayLink(props: { video: string; className: string; children: ReactNode
   );
 }
 
-/** The thumbnail of the video `video` (#1642): a 16:9 box of the colour of the player box. It
+/** The thumbnail of the video `video`: a 16:9 box of the colour of the player box. It
  * asks for its picture when it comes less than one screen from the view, and leaves the queue
  * when it goes away first. Its picture is drawn in the page (stills.ts); an error shows its text. */
 function Thumbnail({ video, className }: { video: string; className: string }) {

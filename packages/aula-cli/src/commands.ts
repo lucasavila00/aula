@@ -546,7 +546,7 @@ export async function preview(
   });
 }
 
-/** `aula preview <out> thumbnail`: draws the thumbnail of the video (#1642) into
+/** `aula preview <out> thumbnail`: draws the thumbnail of the video into
  * `<out>/thumbnail.png` and prints its path, or prints its errors. */
 async function previewThumbnail(
   capabilities: Capabilities<FsCapability | LogCapability>,

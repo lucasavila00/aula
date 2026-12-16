@@ -247,7 +247,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       alts: text.paragraphs.map((paragraph) => paragraph.moves.map((move) => move.note).join(" ")),
     };
   };
-  /** The thumbnail of the video `name` (#1642), from the videos of the last load: the scene of
+  /** The thumbnail of the video `name`, from the videos of the last load: the scene of
    * one frame, or the message of its first error. */
   const thumbnail = async (name: string): Promise<Thumbnailed> => {
     const loaded = await (last ?? projects());

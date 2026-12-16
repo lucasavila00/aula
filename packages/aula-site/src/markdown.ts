@@ -53,7 +53,7 @@ interface LlmsVideo {
   notice?: string | null | undefined;
 }
 
-/** `llms.txt` of a site (#1263, #1347, #1642): the site's title as `#`, then one row per video
+/** `llms.txt` of a site (#1263, #1347): the site's title as `#`, then one row per video
  * (in list order), linking its `index.md`; in a library, the rows of each series are under its
  * title as `##`. A notice is marked as a notice, never as the description of its link: when every
  * video has the same notice, it is written once as a `> Notice: …` blockquote under the title and

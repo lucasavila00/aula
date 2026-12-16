@@ -1,4 +1,4 @@
-// The video, the series and the library (#1003, #1642): `AulaVideo`, one project, `AulaSeries`, a
+// The video, the series and the library (#1003): `AulaVideo`, one project, `AulaSeries`, a
 // playlist of videos, and `AulaLibrary`, the series of a site. Each keeps only what its author
 // wrote (#1461).
 // Everything else is derived in one place, `resolveVideos`, from them and the inputs of the run

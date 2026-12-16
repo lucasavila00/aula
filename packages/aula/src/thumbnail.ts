@@ -1,4 +1,4 @@
-// The thumbnail of a video (#1642): the picture of the video in the lists of the site. The
+// The thumbnail of a video: the picture of the video in the lists of the site. The
 // `thumbnail` function of `AulaVideo` gives one mobject from the theme of the video; aula puts it
 // on the background of the theme in the 16:9 frame of a chapter and draws one frame. The function
 // gets no scene: a thumbnail has no move, no narration and no heading. The browser paints the

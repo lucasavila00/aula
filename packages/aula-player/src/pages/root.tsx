@@ -1,6 +1,6 @@
 // The root route of the page (#1281): it mounts one time and never unmounts. The player island is
 // in `main` (the app made it before React), and the root puts the view of the URL and the side
-// column beside it, in `main`, with a portal. A page of the list (#1642: the landing page or the
+// column beside it, in `main`, with a portal. A page of the list (the landing page or the
 // page of a series) takes the whole of `main`: it has no side column. The settings menu and its dialogs
 // (settings.tsx) are the one React part in the player box, in their own portal into it.
 
