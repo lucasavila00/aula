@@ -11,6 +11,7 @@ import type * as MusicExports from "./generated/interfaces/aula-engine-music.js"
 import type * as TtsExports from "./generated/interfaces/aula-engine-tts.js";
 import * as host from "./host.ts";
 import { fault } from "./errors.ts";
+import { lazyKeyed } from "./lazy.ts";
 import type { NarrationLanguage } from "./voices.ts";
 
 type Engine = typeof EngineExports;
@@ -284,15 +285,11 @@ export function initG2p(): Promise<void> {
   return data;
 }
 
-/** A narration language with a part-of-speech tagger: spaCy's `pt_core_news_sm` for pt-BR and
- * `es_core_news_sm` for es. */
+/** A narration language whose tagger is a file of the asset host: spaCy's `pt_core_news_sm` for
+ * pt-BR and `es_core_news_sm` for es. */
 export type TaggerLanguage = "pt-BR" | "es";
 
-/** The tokenizer table of the tagger of each language, in the G2P data. */
-const TAGGER_SPACY: Readonly<Record<TaggerLanguage, string>> = { "pt-BR": "spacy_pt.bin", es: "spacy_es.bin" };
-
-/** The files of the tagger of a language that the asset host serves: its weights
- * (`tagger_pt.bin`, `tagger_es.bin`) and its labels (`labels_pt.txt`, `labels_es.txt`). */
+/** The files of the tagger of a language that the asset host serves: its weights and its labels. */
 export interface TaggerFiles {
   weights: Uint8Array;
   labels: Uint8Array;
@@ -300,71 +297,40 @@ export interface TaggerFiles {
 
 /** Where this process or worker gets the files of the taggers: given by `useTaggerFiles`. */
 let taggerSource: ((language: TaggerLanguage) => Promise<TaggerFiles>) | undefined | null;
-/** The load of the tagger of each language, from its first `initTagger`. */
-const taggers = new Map<TaggerLanguage, Promise<void>>();
-/** The language of the narration that the host set last: the `language` of the root's
- * `aula.json`. `initTagger` loads only the tagger of this language. */
-let narrationLanguage: NarrationLanguage | undefined | null;
-
-/** Sets the language of the narration in the engine: the text rules that read a `say`
- * (the lexicon of its language, the plain text of a text voice, the word count of a sentence,
- * the estimate's rate) follow it. `narrationScript` and `estimateNarration` set it from their
- * project; the chapter runs set it from theirs. Only the tagger of this language can load. */
-export function setNarrationLanguage(language: NarrationLanguage): void {
-  narrationLanguage = language;
-  engine.setNarrationLanguage(language);
-}
 
 /** Gives where this process or worker gets the files of the tagger of a language: the CLI's
- * asset cache, or the page's downloads in a worker of the page. It loads nothing:
- * `initTagger(language)` reads the files of the language on its first call. */
+ * asset cache, or the page's downloads in a worker of the page. It loads nothing. */
 export function useTaggerFiles(source: (language: TaggerLanguage) => Promise<TaggerFiles>): void {
   taggerSource = source;
 }
 
-/** Gives the tagger of `language` to the engine. */
-async function loadTaggerIntoEngine(language: TaggerLanguage): Promise<void> {
+/** Gives the tagger of `language` (its asset-host files, and its tokenizer table and the symbol
+ * table of the G2P data) to the engine. */
+async function loadTagger(language: TaggerLanguage, spacy: string): Promise<void> {
   const source =
     taggerSource ?? fault(`no source of the files of the ${language} tagger`, "the host calls useTaggerFiles() first");
-  const [{ weights, labels }, spacy, symbols] = await Promise.all([
+  const [{ weights, labels }, spacyBytes, symbols] = await Promise.all([
     source(language),
-    g2pFile(TAGGER_SPACY[language]),
+    g2pFile(spacy),
     g2pFile("symbols.bin"),
   ]);
   await loadEngine();
-  engine.loadTagger(language, spacy, weights, labels, symbols);
+  engine.loadTagger(language, spacyBytes, weights, labels, symbols);
 }
 
-/** Gives the tagger of `language` to the engine, on the first call for the language only: every
- * call gives the same promise. Call it where the tags of the language are first needed (its
- * caption breaks), not before: a root that never asks downloads nothing. A failed download
- * rejects with its URL and its reason. A language that is not the narration language (the
- * root's `aula.json`) is an error, and nothing loads: each tagger loads only for its own
- * language. */
-export function initTagger(language: TaggerLanguage): Promise<void> {
-  if (narrationLanguage !== language) {
-    fault(
-      `the ${language} tagger loads only for a root whose aula.json language is "${language}"; the narration language is "${narrationLanguage ?? "not set"}"`,
-    );
-  }
-  let load = taggers.get(language);
-  if (load == null) {
-    load = loadTaggerIntoEngine(language);
-    taggers.set(language, load);
-  }
-  return load;
-}
+/** How the tagger of each language loads. English's is in the G2P data: misaki tags each English
+ * text that it reads, so it loads with the G2P. */
+const TAGGERS: Readonly<Record<NarrationLanguage, () => Promise<void>>> = {
+  en: () => initG2p(),
+  "pt-BR": () => loadTagger("pt-BR", "spacy_pt.bin"),
+  es: () => loadTagger("es", "spacy_es.bin"),
+};
 
-/** Loads what the caption line breaks of `language` need, before the engine makes the captions
- * of a video in that language (`videoTimeline`): the tagger of pt-BR or es (`initTagger`),
- * nothing for English, whose tagger is in the G2P data. `language` is the video's language, the
- * `language` of its root's `aula.json`: it becomes the narration language, so only the tagger of
- * that language loads. */
-export function initCaptions(language: NarrationLanguage): Promise<void> {
-  if (language === "en") return Promise.resolve();
-  setNarrationLanguage(language);
-  return initTagger(language);
-}
+/** Gives the tagger of `language` to the engine, on the first call for the language only. Call
+ * it where the tags of the language are first needed (the captions of a video), not before: no
+ * tagger loads before its language needs tags. A failed download rejects with its URL and its
+ * reason. */
+export const initTagger = lazyKeyed((language: NarrationLanguage) => TAGGERS[language]());
 
 /** True when `value` is the error of a WIT `result` of the engine (jco's ComponentError). */
 export function isComponentError(value: unknown): value is Error & { readonly payload: unknown } {

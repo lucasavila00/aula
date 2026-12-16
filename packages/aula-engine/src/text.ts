@@ -1,6 +1,6 @@
 // The engine's pure text rules (crates/aula-script): script, narration script, check,
 // timeline items, narration estimate, and the one diagnostic text format.
-import { engine, setNarrationLanguage } from "./load.ts";
+import { engine } from "./load.ts";
 import { type Lexicon, lexiconEntries } from "./lexicon.ts";
 import { type NarrationLanguage } from "./voices.ts";
 import type { ChapterText } from "./generated/interfaces/aula-engine-types.js";
@@ -29,6 +29,13 @@ export function scriptMarkdown(title: string, texts: readonly ChapterText[]): st
  * `sentencePause`. The CLI and the browser make the script with this call. A `pronounce` word of
  * the title whose reading the narrator cannot read throws that error: no title part is spoken as
  * written or dropped. */
+/** Sets the language of the narration in the engine: the text rules that read a `say`
+ * (the lexicon of its language, the plain text of a text voice, the word count of a sentence,
+ * the estimate's rate) follow it. `narrationScript` and `estimateNarration` set it from their
+ * project; the chapter runs of `run.ts` set it from theirs. */
+export function setNarrationLanguage(language: NarrationLanguage): void {
+  engine.setNarrationLanguage(language);
+}
 
 export function narrationScript(
   project: {

@@ -1106,8 +1106,7 @@ interface engine {
   /// the G2P data, and the weights and the labels of the asset host (`tagger_pt.bin` and
   /// `labels_pt.txt`, or `tagger_es.bin` and `labels_es.txt`). The host gives it when the engine
   /// first needs the tags of the language. Without this call, the tags of a text of the language
-  /// are an error. A language that is not the narration language
-  /// (`set-narration-language`, the root's `aula.json`) is an error.
+  /// are an error. Another language is an error.
   load-tagger: func(language: string, spacy: list<u8>, tagger: list<u8>, labels: list<u8>, symbols: list<u8>) -> result<_, diagnostic>;
   /// The problems of a project lexicon, at `place` (the `AulaVideo` call): a key that is
   /// not one word, an empty `say`, and phonemes with a symbol that is not in Kokoro's token

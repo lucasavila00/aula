@@ -97,7 +97,7 @@ import {
   type Diagnostic,
   type DrawnTimeline,
   estimateNarration,
-  initCaptions,
+  initTagger,
   type Narration,
   type ScriptCue,
   soundStart,
@@ -961,7 +961,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     if (!fresh()) return null;
     if (script._tag === "Left") return script;
     // The video timeline of the build has the captions, whose line breaks may need a tagger.
-    await initCaptions(project.language);
+    await initTagger(project.language);
     if (!fresh()) return null;
     return { _tag: "Right", right: [project, script.right.script] };
   };

@@ -662,8 +662,7 @@ fn tagger_language(language: &str) -> Result<PosLanguage, Diagnostic> {
 }
 
 /// The data of the tagger of `language` (`load-tagger` of the WIT): the host gives it once, when
-/// the engine first needs its tags. A language that is not the narration language (the root's
-/// `aula.json`) is an error: each tagger loads only for its own language. The buffers are leaked into `&'static [u8]`, as for
+/// the engine first needs its tags. The buffers are leaked into `&'static [u8]`, as for
 /// [`load_g2p_data`].
 pub(crate) fn load_tagger(
     language: &str,
@@ -672,16 +671,6 @@ pub(crate) fn load_tagger(
     labels: Vec<u8>,
     symbols: Vec<u8>,
 ) -> Result<(), Diagnostic> {
-    let narration = LANGUAGE.with(|l| l.borrow().clone());
-    if narration != language {
-        return Err(crate::convert::err_code(
-            format!(
-                "the {language} tagger loads only for a root whose aula.json language is \"{language}\"; the narration language is \"{narration}\""
-            ),
-            None,
-            "tagger-language-error",
-        ));
-    }
     let language = tagger_language(language)?;
     let code = format!("tagger-{}-load-error", language.code());
     let fail = |e: String| crate::convert::err_code(e, None, &code);
@@ -1187,15 +1176,7 @@ mod tests {
     /// A language with no tagger is an error.
     #[test]
     fn load_tagger_of_another_language_is_an_error() {
-        super::set_language("en-GB");
         let error = super::load_tagger("en-GB", vec![], vec![], vec![], vec![]).unwrap_err();
         assert_eq!(error.code.as_deref(), Some("tagger-language-error"));
-        // The Spanish tagger loads only when the narration language is Spanish.
-        for narration in ["en-GB", "pt-BR"] {
-            super::set_language(narration);
-            let error = super::load_tagger("es", vec![], vec![], vec![], vec![]).unwrap_err();
-            assert_eq!(error.code.as_deref(), Some("tagger-language-error"));
-        }
-        super::set_language("");
     }
 }
