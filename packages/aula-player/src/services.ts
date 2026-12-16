@@ -14,7 +14,7 @@
 
 import { compileEngineModules, g2pData } from "aula-engine";
 import type { Voice } from "@beff/aula";
-import { aulaVoiceOf, assetUrl, TAGGER_FILES, TAGGER_LANGUAGES, voiceHostOf, VOICES } from "aula-voice";
+import { aulaVoiceOf, assetUrl, hasTagger, TAGGER_FILES, voiceHostOf, VOICES } from "aula-voice";
 import type { RunOptions } from "aula-project";
 
 import { runApp, type Services } from "./app.ts";
@@ -166,23 +166,31 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     },
     share,
   });
-  /** The weights and the labels of the tagger of each language, by their shared name, from the
-   * host of the language: a worker asks for them when its engine first needs the tags of the
-   * language. */
-  const taggerFiles = Object.fromEntries(
-    TAGGER_LANGUAGES.flatMap((language) => {
-      const pinned = TAGGER_FILES[language];
-      const taggerFile = phononFiles({
-        host: hosts.tagger[language],
-        store,
-        fetch: (url) => platform.fetch(url),
-        now: () => platform.performance.now(),
-        progress: () => {},
-        share,
-      });
-      return [pinned.weights, pinned.labels].map((file) => [hostedFileName(file), () => taggerFile(file)]);
-    }),
-  );
+  /** The weights and the labels of the tagger of the page's language, by their shared name, from
+   * its host: a worker asks for them when its engine first needs the tags of the language. A page
+   * of another language (en) has no tagger host and no tagger files. */
+  const taggerHost = hosts.tagger;
+  const pageLanguage = hosts.language;
+  const taggerFile =
+    taggerHost == null
+      ? null
+      : phononFiles({
+          host: taggerHost,
+          store,
+          fetch: (url) => platform.fetch(url),
+          now: () => platform.performance.now(),
+          progress: () => {},
+          share,
+        });
+  const taggerFiles =
+    taggerFile == null || !hasTagger(pageLanguage)
+      ? {}
+      : Object.fromEntries(
+          [TAGGER_FILES[pageLanguage].weights, TAGGER_FILES[pageLanguage].labels].map((file) => [
+            hostedFileName(file),
+            () => taggerFile(file),
+          ]),
+        );
   /** The files of each voice that is not aula-voice, by their shared name. */
   const voiceFiles = Object.fromEntries(
     Object.values(VOICES).flatMap((entry) =>

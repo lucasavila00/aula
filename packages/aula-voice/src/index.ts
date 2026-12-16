@@ -31,7 +31,7 @@ export { narratorsOf, oneNarrator, phonemize } from "./narrator.ts";
 export type { Narrator, NarratorParts, Narrators, TextCue } from "./narrator.ts";
 export { britishPhonemizer, portuguesePhonemizer, spanishPhonemizer } from "./phonemize.ts";
 export { PHONON_HOST } from "./phonon-files.ts";
-export { hasTagger, TAGGER_FILES, TAGGER_HOSTS, TAGGER_LANGUAGES } from "./tagger-files.ts";
+export { hasTagger, TAGGER_FILES, TAGGER_HOSTS } from "./tagger-files.ts";
 export type { TaggerPinnedFiles } from "./tagger-files.ts";
 export { phononLanguage, phononModel } from "./phonon.ts";
 export type { PhononRuntime } from "./phonon.ts";

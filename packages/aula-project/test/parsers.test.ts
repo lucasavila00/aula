@@ -41,7 +41,7 @@ test("the optional hosts parse absent, as null and as undefined", () => {
     voice: "a/",
     music: "b/",
     phonon: "c/",
-    tagger: { "pt-BR": "t/", es: "t/" },
+    tagger: "t/",
     language: "en" as const,
   };
   for (const value of [undefined, null] as const) {

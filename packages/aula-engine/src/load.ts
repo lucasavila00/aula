@@ -11,6 +11,7 @@ import type * as MusicExports from "./generated/interfaces/aula-engine-music.js"
 import type * as TtsExports from "./generated/interfaces/aula-engine-tts.js";
 import * as host from "./host.ts";
 import { fault } from "./errors.ts";
+import type { NarrationLanguage } from "./voices.ts";
 
 type Engine = typeof EngineExports;
 type Tts = typeof TtsExports;
@@ -301,6 +302,18 @@ export interface TaggerFiles {
 let taggerSource: ((language: TaggerLanguage) => Promise<TaggerFiles>) | undefined | null;
 /** The load of the tagger of each language, from its first `initTagger`. */
 const taggers = new Map<TaggerLanguage, Promise<void>>();
+/** The language of the narration that the host set last: the `language` of the root's
+ * `aula.json`. `initTagger` loads only the tagger of this language. */
+let narrationLanguage: NarrationLanguage | undefined | null;
+
+/** Sets the language of the narration in the engine: the text rules that read a `say`
+ * (the lexicon of its language, the plain text of a text voice, the word count of a sentence,
+ * the estimate's rate) follow it. `narrationScript` and `estimateNarration` set it from their
+ * project; the chapter runs set it from theirs. Only the tagger of this language can load. */
+export function setNarrationLanguage(language: NarrationLanguage): void {
+  narrationLanguage = language;
+  engine.setNarrationLanguage(language);
+}
 
 /** Gives where this process or worker gets the files of the tagger of a language: the CLI's
  * asset cache, or the page's downloads in a worker of the page. It loads nothing:
@@ -325,8 +338,15 @@ async function loadTaggerIntoEngine(language: TaggerLanguage): Promise<void> {
 /** Gives the tagger of `language` to the engine, on the first call for the language only: every
  * call gives the same promise. Call it where the tags of the language are first needed (its
  * caption breaks), not before: a root that never asks downloads nothing. A failed download
- * rejects with its URL and its reason. */
+ * rejects with its URL and its reason. A language that is not the narration language (the
+ * root's `aula.json`) is an error, and nothing loads: each tagger loads only for its own
+ * language. */
 export function initTagger(language: TaggerLanguage): Promise<void> {
+  if (narrationLanguage !== language) {
+    fault(
+      `the ${language} tagger loads only for a root whose aula.json language is "${language}"; the narration language is "${narrationLanguage ?? "not set"}"`,
+    );
+  }
   let load = taggers.get(language);
   if (load == null) {
     load = loadTaggerIntoEngine(language);

@@ -44,8 +44,8 @@ import { fileURLToPath } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import { type Either, fault, type Diagnostic, isAssetFile, loadEngine, Problems, wrongArgument } from "aula-engine";
-import type { Voice } from "@beff/aula";
-import { HOSTS_ID, type PinnedFile, SITE_ASSETS } from "aula-voice";
+import type { NarrationLanguage, Voice } from "@beff/aula";
+import { hasTagger, HOSTS_ID, type PinnedFile, SITE_ASSETS, TAGGER_HOSTS } from "aula-voice";
 import { type BundledVoices, projectFiles, siteVoices } from "aula-music";
 import { printErrors } from "@beff/client";
 import {
@@ -102,6 +102,8 @@ export type Resolved = Either<
     bundle: WorkspaceBundle;
     inputs: readonly string[];
     bundled: BundledVoices;
+    /** The `language` of the root's `aula.json`. */
+    language: NarrationLanguage;
   }
 >;
 
@@ -198,7 +200,7 @@ function siteHosts(html: string, voices: readonly Voice[] | null | undefined): s
     ...(hosts.voiceEs == null ? {} : { voiceEs: SITE_ASSETS }),
     music: SITE_ASSETS,
     phonon: SITE_ASSETS,
-    tagger: { "pt-BR": SITE_ASSETS, es: SITE_ASSETS },
+    ...(hosts.tagger == null ? {} : { tagger: SITE_ASSETS }),
     language: hosts.language,
     ...(voices == null ? {} : { voices }),
   });
@@ -212,8 +214,13 @@ function siteHosts(html: string, voices: readonly Voice[] | null | undefined): s
  * each of its strings replaced by the language's own. */
 export function pageInLanguage(html: string, language: string): string {
   const lang = html.replace('<html lang="en"', () => `<html lang="${language}"`);
-  const hosts = hostsOf(lang);
-  const withLanguage = JSON.stringify({ ...hosts, language });
+  // The host of the tagger of the language, for a pt-BR or es root only: another page has none
+  // (JSON.stringify drops an undefined field).
+  const withLanguage = JSON.stringify({
+    ...hostsOf(lang),
+    tagger: hasTagger(language) ? TAGGER_HOSTS[language] : undefined,
+    language,
+  });
   const hosted = lang.replace(
     HOSTS,
     (_, open: string, _json: string, close: string) => `${open}${withLanguage}${close}`,

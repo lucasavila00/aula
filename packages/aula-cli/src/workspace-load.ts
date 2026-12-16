@@ -11,6 +11,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
+import type { NarrationLanguage } from "@beff/aula";
 
 import {
   bundleWorkspace,
@@ -152,6 +153,8 @@ export async function resolveRootProjects(
   includeDrafts: boolean,
 ): Promise<{
   root: LoadedWorkspace["root"];
+  /** The `language` of the root's `aula.json`. */
+  language: NarrationLanguage;
   title: string;
   description: LoadedWorkspace["description"];
   series: LoadedWorkspace["series"];
@@ -198,5 +201,16 @@ export async function resolveRootProjects(
   // root's aula.json.
   const bundledVoices = declared.bundle?.voices ?? [];
   const { root: kind, title, description, series } = workspace;
-  return { root: kind, title, description, series, loaded, projects, bundle, inputs, bundled: bundledVoices };
+  return {
+    root: kind,
+    language: declared.language,
+    title,
+    description,
+    series,
+    loaded,
+    projects,
+    bundle,
+    inputs,
+    bundled: bundledVoices,
+  };
 }

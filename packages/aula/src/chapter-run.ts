@@ -24,6 +24,7 @@ import { type Theme, theme as defaultTheme } from "./theme.ts";
 import {
   engine,
   runUserCode,
+  setNarrationLanguage,
   badReadings,
   lexiconEntries,
   assetName,
@@ -52,7 +53,7 @@ import {
 /** Sets the language of the narration in the engine from `project` (#1429), before its chapter
  * runs: the text rules under a `say` follow it. */
 const setLanguage = (project: { readonly language: NarrationLanguage }): void => {
-  engine.setNarrationLanguage(project.language);
+  setNarrationLanguage(project.language);
 };
 
 // The frames of this module are never the line of a use of a file.
