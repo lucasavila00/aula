@@ -127,7 +127,7 @@ export const COMMANDS = {
     options: ["--video", "--include-drafts", "--json"],
     summary: "The gate: every check that draws no frames, on each video.",
     description:
-      "The gate: every check that draws no frames, on each video in order. It prints only the findings, a note for each word whose reading is not clear, and the count line. A series prints its progress and a short summary on stderr, and checks its videos at the same time. With --video <id>, it checks only that video, loaded from its series, so the base and warningsAreErrors of the series apply, and chapters are allowed with it; with no --video, a series is checked every video, with no chapters.",
+      "The gate: every check that draws no frames, on each video in order. It prints only the findings, a note for each word whose reading is not clear, and the count line. A series prints its progress and a short summary on stderr, and checks its videos at the same time. With --video <id>, it checks only that video, loaded from its series, so the theme of the series applies, and chapters are allowed with it; with no --video, a series is checked every video, with no chapters.",
   },
   timeline: {
     arguments: [CHAPTER_LINE],
@@ -176,9 +176,6 @@ export type CommandName = keyof typeof COMMANDS;
 
 const isCommand = (name: string): name is CommandName => Object.hasOwn(COMMANDS, name);
 const NAMES: readonly CommandName[] = Object.keys(COMMANDS).filter(isCommand);
-
-/** The names of the commands, in the order of the table. */
-export const commandNames = (): readonly CommandName[] => NAMES;
 
 const isOption = (name: string): name is OptionName => Object.hasOwn(OPTIONS, name);
 

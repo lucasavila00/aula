@@ -730,11 +730,6 @@ impl<'a> SceneView<'a> {
         self.head[10] as usize
     }
 
-    /// The byte offset of the words section: the painter reads the outlines of the scene there.
-    pub fn words_at(&self) -> usize {
-        self.head[at::WORDS] as usize
-    }
-
     /// The number of words.
     pub fn words(&self) -> usize {
         self.head[12] as usize

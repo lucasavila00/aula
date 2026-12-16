@@ -1,5 +1,6 @@
 {
   "entry": "./index.ts",
   "theme": "./theme.ts",
-  "language": "pt-BR"
+  "language": "pt-BR",
+  "warningsAreErrors": true
 }

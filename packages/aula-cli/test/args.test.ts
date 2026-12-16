@@ -9,11 +9,11 @@ import { describe, expect, test } from "vitest";
 
 import {
   type CommandLine,
+  type CommandName,
   COMMANDS,
   commandHelp,
   commandLine,
   commandList,
-  commandNames,
   type OptionName,
   OPTIONS,
   parseArgs,
@@ -21,6 +21,9 @@ import {
 } from "../src/args.ts";
 
 const ROOT = new URL("../../../", import.meta.url);
+
+/** The names of the commands, in the order of the table. */
+const NAMES = Object.keys(COMMANDS).filter((name): name is CommandName => Object.hasOwn(COMMANDS, name));
 
 /** Expects that the command line `argv` fails with one wrong-argument error: `message` and `hint`. */
 function expectFails(argv: readonly string[], message: string, hint: string): void {
@@ -40,9 +43,9 @@ const withValue = (option: OptionName): string[] => {
   return [option, "choices" in entry ? (entry.choices[0] ?? "1") : "1"];
 };
 
-const ALL_OPTIONS = [...new Set(commandNames().flatMap((name): readonly OptionName[] => COMMANDS[name].options))];
+const ALL_OPTIONS = [...new Set(NAMES.flatMap((name): readonly OptionName[] => COMMANDS[name].options))];
 
-describe.each(commandNames())("aula %s", (command) => {
+describe.each(NAMES)("aula %s", (command) => {
   const hint = `run \`aula ${command} --help\``;
 
   test("--help, -h and help <command> print the usage of the command", () => {
@@ -90,7 +93,7 @@ describe.each(commandNames())("aula %s", (command) => {
 });
 
 /** The commands with no repeated argument: they take at most one value for each argument. */
-const BOUNDED = commandNames().filter((name) =>
+const BOUNDED = NAMES.filter((name) =>
   COMMANDS[name].arguments.every((argument) => !("kind" in argument) || argument.kind !== "repeated"),
 );
 
@@ -105,12 +108,12 @@ describe("aula", () => {
     expect(commandLine([])).toEqual({ kind: "print", text: commandList(), error: true });
     for (const help of ["help", "--help", "-h"])
       expect(commandLine([help])).toEqual({ kind: "print", text: commandList(), error: false });
-    for (const name of commandNames()) expect(commandList()).toContain(`${usageLine(name)}\n`);
+    for (const name of NAMES) expect(commandList()).toContain(`${usageLine(name)}\n`);
   });
 
   test("every usage line gives its options in the order of OPTIONS", () => {
     const order = Object.keys(OPTIONS);
-    for (const name of commandNames()) {
+    for (const name of NAMES) {
       const options: readonly string[] = COMMANDS[name].options;
       expect(options).toEqual(order.filter((option) => options.includes(option)));
     }
@@ -147,7 +150,7 @@ describe("aula", () => {
   });
 
   test("no command takes a folder: --root <folder> names the root", () => {
-    for (const command of commandNames()) {
+    for (const command of NAMES) {
       expect(usageLine(command)).not.toContain("<folder>");
       expect(commandHelp(command)).toContain("  --root <folder>");
       expect(parseArgs(command, [...required(command), "--root", "fixtures"]).values.get("--root")).toBe("fixtures");
@@ -190,7 +193,7 @@ describe("aula", () => {
       .split("\n")
       .filter((line) => line.startsWith("| [`"))
       .map((line) => /^\| \[`([^`]+)`\]/.exec(line)?.[1]);
-    expect(lines).toEqual(commandNames().map(usageLine));
+    expect(lines).toEqual(NAMES.map(usageLine));
   });
 
   test("the entry point: bare aula, --version and check --help", { timeout: 60_000 }, async () => {

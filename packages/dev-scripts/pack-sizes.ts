@@ -19,7 +19,7 @@ export const MAX_BYTES = 5_000_000;
 /** The files that can be over `MAX_BYTES`: the engine's WebAssembly (with SIMD), the G2P tagger of the engine, the source map
  * of @beff/aula, and the SIMD WebAssembly of Phonon's runtime (one thread and threads, #934; the
  * builds without SIMD are not shipped). */
-export const ALLOWED: readonly RegExp[] = [
+const ALLOWED: readonly RegExp[] = [
   /\/aula\.core5(-[\w-]+)?\.wasm$/,
   /\/tagger(-[\w-]+)?\.bin$/,
   /\.js\.map$/,

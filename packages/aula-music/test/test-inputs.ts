@@ -3,7 +3,13 @@
 import { type AulaVideo, recommendedVoice, resolveVideo, type ResolvedVideo, type VideoInputs } from "@beff/aula";
 
 /** The inputs of an English root with no `aula.json` theme. */
-const EN: VideoInputs = { rootTheme: {}, language: "en", voice: recommendedVoice, notice: undefined };
+const EN: VideoInputs = {
+  rootTheme: {},
+  language: "en",
+  warningsAreErrors: false,
+  voice: recommendedVoice,
+  notice: undefined,
+};
 
 /** `video` alone, resolved for `EN`. */
 export const resolvedVideo = (video: AulaVideo): ResolvedVideo => resolveVideo(video, EN);

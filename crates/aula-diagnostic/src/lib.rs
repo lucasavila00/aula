@@ -121,11 +121,6 @@ impl Diagnostic {
         Diagnostic::new(Severity::Error, message)
     }
 
-    /// A warning.
-    pub fn warning(message: impl Into<String>) -> Diagnostic {
-        Diagnostic::new(Severity::Warning, message)
-    }
-
     /// With a stable `code` (kebab-case), for tests and for `aula check --json`.
     pub fn code(mut self, code: impl Into<String>) -> Diagnostic {
         self.code = Some(code.into());
@@ -264,8 +259,8 @@ mod tests {
 
     #[test]
     fn shows_the_code_after_the_severity() {
-        let d =
-            Diagnostic::warning("the narration waits 2.1 s for this move").code("narration-waits");
+        let d = Diagnostic::new(Severity::Warning, "the narration waits 2.1 s for this move")
+            .code("narration-waits");
         assert_eq!(
             d.render(),
             "warning[narration-waits]: the narration waits 2.1 s for this move\n"

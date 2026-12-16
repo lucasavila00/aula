@@ -196,14 +196,22 @@ async function main(argv: readonly string[]): Promise<number> {
     return 0;
   }
   const { command, args } = line;
+  const version = await cliVersion(capabilities, PACKAGE);
+  const { oneVersion, outOfDate, refreshLatest } = await import("aula-project/node");
+  // The cache file of the latest version. A source checkout of aula has no install: it has no
+  // cache file, and it asks nothing.
+  const latest =
+    install < 0 || !NOTICES.has(command)
+      ? undefined
+      : join(here.slice(0, install), "node_modules", ".cache", "aula", "update.json");
+  // The out-of-date notice is held before the command starts: it prints last, also after an error.
+  const outdated = latest == null ? undefined : await outOfDate(capabilities, latest, version);
+  if (outdated != null) output.notice(outdated);
+  // The three aula packages have one version, or the command does not run (ADR 15).
+  await oneVersion(capabilities, rootOf(cwd, args), version);
   // A command that narrates starts one worker at once: its load overlaps the start of the command.
   if (NARRATES.has(command)) narrator.warm();
-  // A source checkout of aula has no install: it has no cache file, and it asks nothing.
-  if (install < 0 || !NOTICES.has(command)) return runCommand(command, args);
-  const { outOfDate, refreshLatest } = await import("aula-project/node");
-  const latest = join(here.slice(0, install), "node_modules", ".cache", "aula", "update.json");
-  const outdated = await outOfDate(capabilities, latest, await cliVersion(capabilities, PACKAGE));
-  if (outdated != null) output.notice(outdated);
+  if (latest == null) return runCommand(command, args);
   // `web` runs until it is stopped: its notice prints before it serves.
   if (command === "web") output.flush();
   // The request of the latest version runs next to the command, and ends when the command ends.

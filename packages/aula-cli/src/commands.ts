@@ -213,7 +213,7 @@ function modelOf(
  * waits, slow moves, long paragraphs and fast chapters). After the findings, it prints a note for
  * each word of the narration of those chapters whose reading is not clear: a note does not change
  * the result. With `json`, it prints one JSON object in place of the text: the counts, the findings
- * and the notes. When the resolved `warningsAreErrors` of `project` is true (#1409), each warning
+ * and the notes. When the `warningsAreErrors` of the root's `aula.json` is true (#1409, #1652), each warning
  * of the model becomes an error here — this one funnel for the text, the JSON and the exit code —
  * after every pass has run; `timeline`, `preview` and `export` do not take this form. */
 export async function check(
@@ -312,8 +312,8 @@ async function failedCheck(capabilities: Capabilities<FsCapability>, cwd: string
  * the order of its `videos`), skips drafts unless `includeDrafts`, prints each result, and is
  * false when any fail. Chapters need one video: the root gives one, or `videoId` (`--video <id>`)
  * picks one of its series, as `oneVideo` picks it for `timeline`, `preview` and `export`; the
- * picked video is the one `resolveVideos` derived from the series module, so the theme parts and
- * `warningsAreErrors` of the series apply to it. With no `videoId`, it checks every video of a
+ * picked video is the one `resolveVideos` derived from the series module, so the theme parts of the series
+ * apply to it. With no `videoId`, it checks every video of a
  * series, and takes no chapters. A series of more than one video prints progress
  * and a short summary on stderr. All the videos run `check` in this process at the same time, and
  * each cue is one task of the pool: the queue of the pool is the only limit (ADR 02, rule 3).
@@ -417,13 +417,13 @@ export async function checkRoot(
 
   // The series hooks of the rules: one call with every video of the check (two videos with the
   // same music bed). An error of a rule fails the check. A series finding is one finding for the
-  // whole folder, not for one video: when any video of the check has the resolved
-  // warnings-are-errors mode (#1409), its warnings become errors here too, as in `check`.
+  // whole folder, not for one video: with the warnings-are-errors mode of the root's
+  // aula.json (#1409, #1652), its warnings become errors here too, as in `check`.
   const built = seriesChecks(
     projects.map((each) => each.video),
     rootHost(capabilities, cwd, folder),
   );
-  const series = projects.some((each) => each.video.warningsAreErrors) ? asErrors(built) : built;
+  const series = root.warningsAreErrors ? asErrors(built) : built;
   if (series.length > 0) await printDiagnostics(capabilities, cwd, series, (text) => capabilities.log.out(text));
   if (series.some((d) => d.severity === "error")) ok = false;
   if (progress) {

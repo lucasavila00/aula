@@ -42,47 +42,14 @@ pub fn char_is_space(c: char) -> bool {
 pub fn char_is_upper(c: char) -> bool {
     if c.is_ascii() { c.is_ascii_uppercase() } else { in_ranges(&tables::UPPER, c) }
 }
-/// `c.islower()`.
-pub fn char_is_lower(c: char) -> bool {
-    if c.is_ascii() { c.is_ascii_lowercase() } else { in_ranges(&tables::LOWER, c) }
-}
-fn char_is_title(c: char) -> bool {
-    !c.is_ascii() && in_ranges(&tables::TITLE, c)
-}
 
 /// `s.isalpha()`.
 pub fn is_alpha(s: &str) -> bool {
     !s.is_empty() && s.chars().all(char_is_alpha)
 }
-/// `s.isdigit()`.
-pub fn is_digit(s: &str) -> bool {
-    !s.is_empty() && s.chars().all(char_is_digit)
-}
 /// `s.isspace()`.
 pub fn is_space(s: &str) -> bool {
     !s.is_empty() && s.chars().all(char_is_space)
-}
-/// `s.isupper()`: a cased character, and no lower or title case one.
-pub fn is_upper(s: &str) -> bool {
-    let mut cased = false;
-    for c in s.chars() {
-        if char_is_lower(c) || char_is_title(c) {
-            return false;
-        }
-        cased |= char_is_upper(c);
-    }
-    cased
-}
-/// `s.islower()`.
-pub fn is_lower(s: &str) -> bool {
-    let mut cased = false;
-    for c in s.chars() {
-        if char_is_upper(c) || char_is_title(c) {
-            return false;
-        }
-        cased |= char_is_lower(c);
-    }
-    cased
 }
 
 fn push_lower(out: &mut String, c: char) {
@@ -173,8 +140,7 @@ mod tests {
     #[test]
     fn python_rules() {
         assert!(is_alpha("café") && !is_alpha("a1") && !is_alpha(""));
-        assert!(is_digit("²3") && !is_digit("½"));
-        assert!(is_upper("ABC1") && !is_upper("1") && !is_upper("Ab"));
+        assert!(char_is_digit('²') && !char_is_digit('½'));
         assert_eq!(lower("ÀB"), "àb");
         assert_eq!(lower("ΟΔΟΣ ΣΑ Σ"), "οδος σα σ");
         assert_eq!(lower("\u{10d64}Σ"), "\u{10d64}σ");

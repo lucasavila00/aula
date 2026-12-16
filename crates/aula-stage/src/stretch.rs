@@ -68,11 +68,6 @@ impl Stretch {
         })
     }
 
-    /// The speed.
-    pub fn speed(&self) -> f64 {
-        self.speed
-    }
-
     /// True at speed 1: the output is the input.
     pub fn identity(&self) -> bool {
         self.speed == 1.0
@@ -249,8 +244,10 @@ fn correlation(a: &[f32], b: &[f32]) -> f32 {
     if aa > 0.0 && bb > 0.0 { (dot / (aa.sqrt() * bb.sqrt())).clamp(0.0, 1.0) } else { 1.0 }
 }
 
-/// The stretch of `input` (audio at `rate` samples per second) to `speed`, in one step.
-pub fn stretch(input: &[f32], rate: u32, speed: f64) -> Result<Vec<f32>, String> {
+/// The stretch of `input` (audio at `rate` samples per second) to `speed`, in one step: the
+/// reference of the tests.
+#[cfg(test)]
+pub(crate) fn stretch(input: &[f32], rate: u32, speed: f64) -> Result<Vec<f32>, String> {
     let s = Stretch::new(rate, speed)?;
     let padded = s.padded(input);
     let mut progress = Progress::default();

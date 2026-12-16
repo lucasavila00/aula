@@ -22,17 +22,15 @@ pub mod trace;
 
 pub use aula_diagnostic::{Diagnostic, Location, Severity};
 pub use aula_mobject::Anim;
-pub use camera::{CameraMode, MODES};
 pub use chapter::{
-    Chapter, ClipFile, FrameSink, Header, IntoAnims, Length, MIN_PART, Options, Play, Played,
-    Timed, TimedMove, TimedParagraph, TimedText,
+    Chapter, ClipFile, FrameSink, Header, Options, Play, TimedMove, TimedParagraph, TimedText,
 };
 pub use clock::Clock;
 pub use facts::{ArrowFact, Bounds, Object, PictureFact, RegionFact, StageFacts, TextFact};
 pub use narration::Narration;
 pub use pace::Pace;
 pub use text::{
-    ChapterText, EMBED_TAIL, Embed, EmbedKind, Move, PHONEMES, ParagraphText, Place, Readers, Say,
-    SayPart, SayTexts, has_inline_form, say_texts, words,
+    ChapterText, Embed, EmbedKind, Move, PHONEMES, ParagraphText, Place, Readers, Say, SayPart,
+    SayTexts, has_inline_form, say_texts, words,
 };
-pub use trace::{Leaf, Trace};
+pub use trace::Trace;

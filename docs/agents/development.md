@@ -240,7 +240,7 @@ Each allocation check is its own Cargo test target with `harness = false` in the
 
 ## Releases
 
-npm has three packages in one fixed version group: `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method` ([changesets](../../.changeset/README.md)). A change to a private package that the CLI bundles is a change to `@beff/aula-cli`.
+npm has three packages in one fixed version group: `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method` ([changesets](../../.changeset/README.md)). Each command of the CLI stops when the three installed versions are different ([ADR 15](../adr/15-one-version-of-aula.md)). A change to a private package that the CLI bundles is a change to `@beff/aula-cli`.
 
 1. Each PR that changes a published package has a changeset (`pnpm changeset`), for the user, in STE100.
 2. Open a "Version packages" PR off `main` and run `pnpm changeset version` in it. The owner merges it.

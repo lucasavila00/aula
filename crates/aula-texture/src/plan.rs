@@ -16,13 +16,6 @@ pub struct Plan {
     pub needed: [f64; 2],
 }
 
-impl Plan {
-    /// True when the picture needs more than [`MAX_SIDE`] pixels for a side.
-    pub fn over(&self) -> bool {
-        self.needed.iter().any(|&n| n > f64::from(MAX_SIDE))
-    }
-}
-
 /// The plan of each picture of `scene` for an output of `scale` pixels for each pixel of the
 /// scene: the largest size at which the picture shows in the chapter. A picture that never shows
 /// has none.

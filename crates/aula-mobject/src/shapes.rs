@@ -271,11 +271,6 @@ pub fn dashed_pattern(
     g
 }
 
-/// A dashed straight line.
-pub fn dashed_line(start: P, end: P, num_dashes: usize) -> Mob {
-    dashed(&line(start, end), num_dashes)
-}
-
 /// Options of [`arrow`], with Manim's `Arrow` defaults.
 #[derive(Clone, Copy, Debug)]
 pub struct ArrowOpts {
@@ -396,11 +391,6 @@ pub fn double_arrow(start: P, end: P, o: ArrowOpts) -> Mob {
     let back = tip.rotate_about(std::f64::consts::PI, mid);
     a.add(&back);
     a.named("DoubleArrow")
-}
-
-/// Manim `Vector(direction)`: an arrow from the origin, without gaps.
-pub fn vector(direction: P, o: ArrowOpts) -> Mob {
-    arrow([0.0, 0.0], direction, ArrowOpts { buff: 0.0, ..o }).named("Vector")
 }
 
 /// Manim `Ellipse(width, height)`, centred on the origin.

@@ -60,14 +60,4 @@ impl Texture {
         }
         Texture { levels }
     }
-
-    /// The size in pixels of level 0.
-    pub fn size(&self) -> (u32, u32) {
-        self.levels.first().map_or((0, 0), |l| (l.width, l.height))
-    }
-
-    /// The bytes of all the levels.
-    pub fn bytes(&self) -> usize {
-        self.levels.iter().map(|l| l.pixels.len()).sum()
-    }
 }

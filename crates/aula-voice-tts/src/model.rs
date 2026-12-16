@@ -349,8 +349,8 @@ fn time_noise(n: i64) -> f32 {
 }
 
 impl Model {
-    /// A model from checked weights. `parity`: the DFT as a matrix product, as the graph does it.
-    pub fn new(w: Weights, parity: bool) -> Model {
+    /// A model from checked weights, with the FFT (see [`Model::set_parity`]).
+    pub fn new(w: Weights) -> Model {
         let l = layout();
         let mut t = w.tensors;
         // The weights of the linear layers, packed for `gemm`.
@@ -376,7 +376,7 @@ impl Model {
         let conv1 = im2col_weight(&t[l.duration], 3, CHANNELS, 128);
         let conv2 = im2col_weight(&t[l.duration + 4], 3, 128, 128);
         let embed = im2col_weight(&t[l.after], HEAD_KERNEL, CHANNELS + 3, HEAD);
-        let mut model = Model {
+        Model {
             vocab: w.vocab,
             voices: w.voices,
             head_blocks: w.head_blocks,
@@ -389,19 +389,12 @@ impl Model {
             basis: None,
             forward: forward_basis(),
             seeded_phases: seeded_phases(),
-        };
-        model.set_parity(parity);
-        model
+        }
     }
 
     /// Chooses the DFT: a matrix product (parity) or the FFT.
     pub fn set_parity(&mut self, parity: bool) {
         self.basis = parity.then(student_basis);
-    }
-
-    /// Whether the DFT is a matrix product.
-    pub fn parity(&self) -> bool {
-        self.basis.is_some()
     }
 
     /// The weight file's tensors and the work space, in bytes.
@@ -883,7 +876,7 @@ mod tests {
                 .map(|(_, s)| vec![0.0; s.iter().product()])
                 .collect(),
         };
-        let model = Model::new(weights, false);
+        let model = Model::new(weights);
         let mut s = Scratch::default();
         (0..frames)
             .map(|t| {

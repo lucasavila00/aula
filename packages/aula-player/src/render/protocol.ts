@@ -12,10 +12,10 @@ export type ToRender =
   | { kind: "canvas"; canvas: OffscreenCanvas; width: number; height: number }
   /** The stage has a new size in pixels. */
   | { kind: "size"; width: number; height: number }
-  /** The scene of chapter `index` (a copy, transferred), in place of the one it had, and the lines
-   * of each of its caption blocks (`captions` of the video timeline). `id` names this scene. The
-   * worker plans the textures of its pictures. */
-  | { kind: "add"; index: number; id: number; scene: Uint8Array<ArrayBuffer>; captions: readonly (readonly string[])[] }
+  /** The scene `id` (its bytes come on the scene port: `RenderScene`) is chapter `index`, in place
+   * of the one it had, with the lines of each of its caption blocks (`captions` of the video
+   * timeline). The worker plans the textures of its pictures. */
+  | { kind: "add"; index: number; id: number; captions: readonly (readonly string[])[] }
   /** Chapter `index` is gone. */
   | { kind: "remove"; index: number }
   /** Shows chapter `index` at its second `seconds`, with the camera at its second `camera`
@@ -39,6 +39,16 @@ export type ToRender =
   | { kind: "texture" }
   /** Every chapter is gone. */
   | { kind: "clear" };
+
+/** The bytes of the player's scene `id` (a copy, transferred), from the page to the render worker
+ * over a `MessagePort` of their own (the scene port of render-task.ts), posted at once when the
+ * page gets the scene: a task of the pool waits on the page while the render worker is busy, and
+ * the bytes would wait there with it and cross the page's thread later (#1324). The `add` task
+ * of the same `id` waits in the worker for them. */
+export interface RenderScene {
+  id: number;
+  scene: Uint8Array<ArrayBuffer>;
+}
 
 /** A message from the page to the slide task (render-task.ts, #1262): the same sampler and
  * painter as the player, on the slides page's own canvas, one slide at a time. `show` paints

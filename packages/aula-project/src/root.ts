@@ -51,6 +51,9 @@ export interface DeclaredRoot {
   /** What `aula site --copy-assets` bundles (#1560): the `bundle` field of `aula.json`, or null
    * when it has none. */
   bundle: AulaJsonBundle | null | undefined;
+  /** The `warningsAreErrors` field of `aula.json`, false when it has none: `aula check` reports
+   * each warning of every video of the root as an error. */
+  warningsAreErrors: boolean;
 }
 
 /** The `bad-aula-json` error of an `aula.json` that is not
@@ -127,6 +130,7 @@ async function declared(
     themeSpecifier,
     language: parsed.data.language,
     bundle: parsed.data.bundle,
+    warningsAreErrors: parsed.data.warningsAreErrors ?? false,
   };
 }
 
