@@ -50,7 +50,7 @@ export class CrashError extends Error {
 }
 
 /** `file:line:col` of a place, or null when there is no file. */
-export function placeText(file: string, line: number, column: number): string | null {
+export function placeText(file: string, line: number, column: number): string | null | undefined {
   return file === "" ? null : `${file}:${String(line)}:${String(column)}`;
 }
 

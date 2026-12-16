@@ -85,7 +85,11 @@ describe("diagnosticCrash", () => {
     ).toEqual({
       message: "x is not a function\ncaused by: boom",
       place: "https://a.test/build.js:3:9",
-      stack: ["at https://a.test/build.js:3:9", "at run (https://a.test/build.js:10:2)", "at https://a.test/pool.js:1:1"],
+      stack: [
+        "at https://a.test/build.js:3:9",
+        "at run (https://a.test/build.js:10:2)",
+        "at https://a.test/pool.js:1:1",
+      ],
     });
   });
 });

@@ -67,9 +67,7 @@ test("the voice row shows the share of the download", () => {
 });
 
 test("a download that is longer than its length does not show more than the length", () => {
-  expect(rows(withVoice(started, "download", 40_000_000, 33_000_000), ENGLISH)[3]?.detail).toBe(
-    "Downloading… 100%",
-  );
+  expect(rows(withVoice(started, "download", 40_000_000, 33_000_000), ENGLISH)[3]?.detail).toBe("Downloading… 100%");
   expect(progress(withVoice(started, "download", 40_000_000, 33_000_000))).toBeLessThanOrEqual(1);
 });
 
@@ -106,9 +104,7 @@ test("in Portuguese (#1459), the rows and the status line say the same loads in 
   expect(rows(START, PORTUGUESE).map((row) => row.label)).toEqual(["Aplicativo", "Mecanismo", "Vídeos", "Voz"]);
   expect(status(START, PORTUGUESE)).toBe("Carregando o aula…");
   expect(status(started, PORTUGUESE)).toBe("Carregando o mecanismo…");
-  expect(rows(withVoice(started, "download", 5_300_000, 33_228_000), PORTUGUESE)[3]?.detail).toBe(
-    "Baixando… 15%",
-  );
+  expect(rows(withVoice(started, "download", 5_300_000, 33_228_000), PORTUGUESE)[3]?.detail).toBe("Baixando… 15%");
   expect(rows(withVideos(started, 3), PORTUGUESE)[2]?.detail).toBe("3 vídeos");
   expect(rows(withVideos(started, 1), PORTUGUESE)[2]?.detail).toBe("1 vídeo");
 });

@@ -82,11 +82,6 @@ const unloaded = new Proxy({} as Engine, {
 /** The engine's functions: `unloaded` until `loadEngine()` is done. A live binding: the modules
  * that import it see the loaded engine. */
 export let engine: Engine = unloaded;
-
-/** True after `loadEngine()` (or the modules of a worker) loaded the engine. */
-export function engineLoaded(): boolean {
-  return engine !== unloaded;
-}
 /** The narrator's inference engine (crates/aula-voice-tts): `unloaded` until `loadEngine()` is done. */
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same proxy: each use throws
 export let tts: Tts = unloaded as unknown as Tts;

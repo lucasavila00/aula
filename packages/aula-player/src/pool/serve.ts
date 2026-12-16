@@ -30,7 +30,7 @@ export interface ServeOptions {
   /** The capabilities of a task, made once; `shared` gives a value of the page by its name. */
   services(shared: (name: string) => Promise<unknown>): unknown;
   /** The crash of an error that no code handled. */
-  describe(error: unknown): Crash;
+  describe(error: unknown): Promise<Crash>;
 }
 
 /** Serves the tasks of the page in the worker of `scope`. */
@@ -40,7 +40,9 @@ export function serveWorker(scope: WorkerScope, options: ServeOptions): void {
     scope.postMessage(message, transferables(message));
   };
   const crash = (error: unknown): void => {
-    post({ kind: "crash", crash: options.describe(error) });
+    void options.describe(error).then((described) => {
+      post({ kind: "crash", crash: described });
+    });
   };
   scope.addEventListener("error", (event) => {
     event.preventDefault();

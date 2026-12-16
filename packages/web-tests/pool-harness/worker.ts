@@ -1,7 +1,7 @@
 // The worker entry of the harness of tests/pool.spec.ts: the worker side of the browser transport
 // (aula-player's serve.ts), with the test tasks (tasks.ts), and the player's text of a crash.
 
-import { workerCrash } from "../../aula-player/src/pool/worker-crash.ts";
+import { crashOf } from "../../aula-player/src/crash.ts";
 import { serveWorker } from "../../aula-player/src/pool/serve.ts";
 import * as tasks from "./tasks.ts";
 
@@ -23,6 +23,7 @@ serveWorker(
       return { ...tasks };
     },
     services: () => ({}),
-    describe: (error) => workerCrash(error),
+    // The harness has no engine: the crash keeps the stack as the browser wrote it.
+    describe: (error) => Promise.resolve(crashOf(error, null)),
   },
 );
