@@ -20,7 +20,6 @@ aula-media.workspace = true
 aula-scene = { workspace = true, features = ["svg"] }
 aula-script.workspace = true
 aula-voice-tts.workspace = true
-serde = "1"
 serde_json.workspace = true
 wit-bindgen = "0.46"
 

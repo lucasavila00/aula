@@ -19,6 +19,9 @@ import {
   type ResolvedAsset,
   type Reading,
   engineCall,
+  READING_FORM,
+  rawReading,
+  readingProblem,
   register,
   texGlyphs,
   type Animation as RawAnimation,
@@ -34,7 +37,6 @@ import {
   type CapStyle as RawCapStyle,
   type JointType as RawJointType,
   type LexiconEntry,
-  type WordReading,
   type SayPart,
   type ClipFile,
   type Result,
@@ -4052,8 +4054,6 @@ export interface Pronounce {
   readonly [PRONOUNCE]: true;
   readonly written: string;
   readonly reading: Reading;
-  /** `reading` in the engine's form. */
-  readonly read: WordReading;
 }
 
 /** ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``: one word that the screen,
@@ -4068,44 +4068,9 @@ export interface Pronounce {
 export function pronounce(written: string, reading: Reading): Pronounce {
   const usage = `pronounce("word", ${READING_FORM})`;
   if (typeof written !== "string") fault("pronounce: the written word must be a string", usage);
-  const read = readingOf(reading);
-  if (typeof read === "string") fault(`pronounce: the reading of ${JSON.stringify(written)}: ${read}`, usage);
-  return { [PRONOUNCE]: true, written, reading, read };
-}
-
-/** The forms of a reading, for the hint of an error. */
-const READING_FORM = '{ say: "words" }, { phonemes: { aula: "fˈQnimz" } } or both';
-
-/** True for an object that is not an array. */
-const isPlainObject = (v: unknown): v is object => typeof v === "object" && v != null && !Array.isArray(v);
-
-/** The argument `reading` of `pronounce` (a value from JavaScript with no types) in the engine's
- * form, or the problem of its shape: a key that is not `say` or `phonemes`, a `say` that is not
- * a string, a provider in `phonemes` that does not read phonemes (`phonon` reads text), and a
- * reading with no `say` and no phonemes. A type guard of the API, at the call: the engine checks
- * the phonemes when it reads them. */
-function readingOf(reading: unknown): WordReading | string {
-  if (!isPlainObject(reading)) return "it is not an object";
-  for (const key of Object.keys(reading)) {
-    if (key !== "say" && key !== "phonemes")
-      return `${JSON.stringify(key)} is not a key of a reading (say or phonemes)`;
-  }
-  const text: unknown = "say" in reading ? reading.say : undefined;
-  if ("say" in reading && typeof text !== "string") return "its say is not a string";
-  const phonemes: unknown = "phonemes" in reading ? reading.phonemes : undefined;
-  let aula: string | undefined | null;
-  if ("phonemes" in reading) {
-    if (!isPlainObject(phonemes)) return "its phonemes are not an object of providers, { aula: string }";
-    for (const [provider, value] of Object.entries(phonemes)) {
-      if (provider === "phonon") return `${provider} reads text, not phonemes: its voices say the say of the reading`;
-      if (provider !== "aula")
-        return `${JSON.stringify(provider)} is not a provider of voices that reads phonemes (aula)`;
-      if (typeof value !== "string") return `its phonemes for ${provider} are not a string`;
-      aula = value;
-    }
-  }
-  if (typeof text !== "string" && aula == null) return "it has no say and no phonemes";
-  return { ...(typeof text === "string" && { say: text }), ...(aula != null && { phonemes: aula }) };
+  const problem = readingProblem(reading);
+  if (problem != null) fault(`pronounce: the reading of ${JSON.stringify(written)}: ${problem}`, usage);
+  return { [PRONOUNCE]: true, written, reading };
 }
 
 /** True for a value that `pronounce` made. */
@@ -4136,7 +4101,8 @@ function tagParts(name: string, strings: TemplateStringsArray, values: readonly 
         "the text in the source is the text that is spoken",
       );
     }
-    parts.push({ text: value.written, reading: value.read });
+    const reading = rawReading(value.reading);
+    parts.push({ text: value.written, ...(reading != null && { reading }) });
   });
   return parts;
 }

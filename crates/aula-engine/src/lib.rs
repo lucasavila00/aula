@@ -13,7 +13,6 @@ mod convert;
 mod lexicon;
 mod mobject;
 mod music;
-mod reading;
 mod sentences;
 mod speech;
 mod text;
@@ -541,7 +540,7 @@ impl Guest for Component {
     fn image(path: String, bytes: Vec<u8>) -> Result<mobject::Handle, Diagnostic> {
         let picture = aula_media::probe_picture(&bytes).map_err(|problem| {
             convert::err_code(
-                format!("m.Image: {} {problem}", reading::quoted(&path)),
+                format!("m.Image: {} {problem}", check::quoted(&path)),
                 None,
                 "asset-file",
             )
@@ -556,7 +555,7 @@ impl Guest for Component {
         with_image: bool,
     ) -> Result<bindings::exports::aula::engine::engine::ClipFile, Diagnostic> {
         use bindings::exports::aula::engine::engine::ClipFile;
-        let quoted = reading::quoted(&path);
+        let quoted = check::quoted(&path);
         let kind = |message: String| convert::err_code(message, None, "asset-kind");
         match aula_media::probe_clip(&bytes) {
             Err(problem) => {
@@ -577,7 +576,7 @@ impl Guest for Component {
         }
     }
     fn probe_clip_image(path: String, bytes: Vec<u8>) -> Result<(), Diagnostic> {
-        let quoted = reading::quoted(&path);
+        let quoted = check::quoted(&path);
         match aula_media::probe_clip(&bytes) {
             Err(problem) => {
                 Err(convert::err_code(format!("embed: {quoted} {problem}"), None, "asset-file"))
@@ -1458,26 +1457,17 @@ impl Guest for Component {
     }
     fn check_lexicon(
         at: bindings::aula::engine::types::Location,
-        lexicon: String,
+        entries: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
     ) -> Vec<Diagnostic> {
         let at = crate::convert::place(&at);
-        let lexicon = reading::Json::parse(&lexicon);
-        let shapes = reading::lexicon_shapes(&lexicon)
+        crate::lexicon::project(entries)
+            .1
             .into_iter()
-            .map(|(message, hint)| ("lexicon-shape".to_string(), message, hint));
-        let rules = crate::lexicon::project(reading::lexicon_entries(&lexicon)).1;
-        shapes
-            .chain(rules)
             .map(|(code, message, hint)| {
                 let d = aula_diagnostic::Diagnostic::error(message).code(code).at(at.clone());
                 crate::convert::diagnostic(&if hint.is_empty() { d } else { d.hint(hint) })
             })
             .collect()
-    }
-    fn lexicon_entries(
-        lexicon: String,
-    ) -> Vec<bindings::exports::aula::engine::engine::LexiconEntry> {
-        reading::lexicon_entries(&reading::Json::parse(&lexicon))
     }
     fn check_title(
         at: bindings::aula::engine::types::Location,

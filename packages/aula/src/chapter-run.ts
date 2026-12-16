@@ -24,7 +24,7 @@ import { type Theme, theme as defaultTheme } from "./theme.ts";
 import {
   engine,
   runUserCode,
-  jsJson,
+  badReadings,
   lexiconEntries,
   assetName,
   type AssetPlace,
@@ -346,7 +346,11 @@ export function checkLexicon(
   const host = options.host ?? NODE;
   const frame = definedAt(project, host);
   const location = { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
-  return engine.checkLexicon(location, jsJson(project.theme.narration.lexicon));
+  const { lexicon } = project.theme.narration;
+  const shapes = badReadings(lexicon).map(({ message, hint }) =>
+    error(message, { code: "lexicon-shape", location, hint }),
+  );
+  return [...shapes, ...engine.checkLexicon(location, lexiconEntries(lexicon))];
 }
 
 /** The problems of the `pronounce` words of the project title (``AulaVideo({ id: "video", title: say`…` })``),

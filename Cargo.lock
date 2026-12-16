@@ -81,7 +81,6 @@ dependencies = [
  "aula-stage",
  "aula-voice-g2p",
  "aula-voice-tts",
- "serde",
  "serde_json",
  "wit-bindgen",
 ]

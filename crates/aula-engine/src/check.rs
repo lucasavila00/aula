@@ -12,7 +12,6 @@ use crate::bindings::exports::aula::engine::engine::{
     DrawnTimeline, ItemKind, NoteKind, Pace, PaceStretch, ScriptCue, TimelineEntry, UnclearKind,
     UnclearWord, WordNote,
 };
-use crate::reading::quoted;
 
 // --- the model ------------------------------------------------------------------------------
 
@@ -1007,6 +1006,11 @@ pub(crate) fn timeline_json(v: &CheckedVideo) -> String {
         ("video", Some(pace_json(v.video.as_ref()))),
     ])
     .text()
+}
+
+/// `s` as a JSON string (`JSON.stringify`).
+pub(crate) fn quoted(s: &str) -> String {
+    serde_json::to_string(s).unwrap_or_default()
 }
 
 #[cfg(test)]

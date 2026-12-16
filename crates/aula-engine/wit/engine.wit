@@ -1247,11 +1247,7 @@ interface engine {
   /// The problems of a project lexicon, at `place` (the `AulaVideo` call): a key that is
   /// not one word, an empty `say`, and phonemes with a symbol that is not in Kokoro's token
   /// table, or a reading with no phonemes for `aula`.
-  check-lexicon: func(place: location, lexicon: string) -> list<diagnostic>;
-  /// The entries of a project lexicon (`lexicon` is its JSON, with `undefined` as `null`), in
-  /// its order, with each reading in the engine's form. An entry whose reading has the wrong
-  /// shape is left out: `check-lexicon` gives it.
-  lexicon-entries: func(lexicon: string) -> list<lexicon-entry>;
+  check-lexicon: func(place: location, entries: list<lexicon-entry>) -> list<diagnostic>;
   /// The problems of the `pronounce` words of the title, at `place` (the line of its `say`): the
   /// problems that a `say` item with the same parts gives.
   check-title: func(place: location, parts: list<say-part>) -> list<diagnostic>;

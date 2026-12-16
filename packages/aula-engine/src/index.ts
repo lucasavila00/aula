@@ -102,7 +102,7 @@ export type {
   Severity,
 } from "./generated/interfaces/aula-engine-types.js";
 export { hasPending, register, takePending } from "./host.ts";
-export { jsJson, lexiconEntries } from "./lexicon.ts";
+export { READING_FORM, badReadings, lexiconEntries, rawReading, readingProblem } from "./lexicon.ts";
 export type { Lexicon, ProviderPhonemes, Reading } from "./lexicon.ts";
 export {
   compileEngineModules,
