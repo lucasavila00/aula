@@ -10,6 +10,7 @@ pub mod camera;
 pub mod chapter;
 pub mod clock;
 pub mod facts;
+pub mod markdown;
 pub mod mix;
 pub mod music;
 pub mod narration;

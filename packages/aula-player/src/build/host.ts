@@ -16,7 +16,15 @@
 // still. The render task paints them (render-task.ts). So the page has one engine.
 
 import { Capabilities } from "@beff/diy";
-import { type Either, loadEngine, loadTex, type MediaSource, type Diagnostic, estimateNarration } from "aula-engine";
+import {
+  type Either,
+  loadEngine,
+  loadTex,
+  type MediaSource,
+  type Diagnostic,
+  estimateNarration,
+  paragraphTexts,
+} from "aula-engine";
 import {
   type ImportMap,
   type WorkspaceBundle,
@@ -35,7 +43,6 @@ import {
   type BuiltChapter,
   type MusicCapability,
   type MusicLike,
-  paragraphText,
   type Pauses,
   type VoiceCapability,
 } from "aula-site";
@@ -283,8 +290,8 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       windows: text.paragraphs.map((_, at) => paragraphWindow(narration, text, at + 1, frames, moves)),
       alts: text.paragraphs.map((paragraph) => paragraph.moves.map((move) => move.note).join(" ")),
       embeds: text.paragraphs.map((paragraph) => paragraph.embeds.length > 0),
-      texts: text.paragraphs.map((paragraph) => {
-        const made = project.slideText?.(paragraphText(paragraph));
+      texts: paragraphTexts(text).map((paragraph) => {
+        const made = project.slideText?.(paragraph);
         return made == null ? null : new Uint8Array(made);
       }),
     };
