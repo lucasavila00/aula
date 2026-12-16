@@ -49,9 +49,6 @@ impl GuestTtsModel for TtsModelRes {
     fn hop(&self) -> u32 {
         self.0.borrow().hop() as u32
     }
-    fn parity(&self) -> bool {
-        self.0.borrow().parity()
-    }
     fn set_parity(&self, parity: bool) {
         self.0.borrow_mut().set_parity(parity);
     }

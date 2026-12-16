@@ -404,11 +404,6 @@ impl ChapterText {
         parts.join("\n")
     }
 
-    /// The moves that have no animation yet.
-    pub fn open_moves(&self) -> Vec<&Move> {
-        self.paragraphs.iter().flat_map(|p| &p.moves).filter(|m| !m.done).collect()
-    }
-
     /// The index of the paragraph that holds chapter line `line`: the last paragraph
     /// that starts at or before it.
     pub fn paragraph_at(&self, line: u32) -> Option<usize> {

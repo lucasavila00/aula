@@ -189,11 +189,6 @@ impl ChapterMix {
         })
     }
 
-    /// The samples of the chapter with its waits, without the tail, at the rate of the narration.
-    pub fn length(&self) -> usize {
-        self.length
-    }
-
     /// True when the music of a mix at `speed` is under the sounds before the resample and the
     /// stretch: at speed 1, and with no music. At another speed the mixer stretches the sounds
     /// alone, then adds the music of that speed.

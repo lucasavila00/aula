@@ -8,9 +8,8 @@ use std::rc::Rc;
 use aula_mobject::Mob;
 use aula_mobject::color::BLACK;
 use aula_stage::narration::{Cue, Sentence, Word};
-use aula_stage::{
-    Chapter, Diagnostic, EMBED_TAIL, EmbedKind, FrameSink, Header, Narration, Options, Severity,
-};
+use aula_stage::text::EMBED_TAIL;
+use aula_stage::{Chapter, Diagnostic, EmbedKind, FrameSink, Header, Narration, Options, Severity};
 
 macro_rules! here {
     () => {

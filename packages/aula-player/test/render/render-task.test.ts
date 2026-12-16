@@ -13,7 +13,7 @@ import { resolvedVideo } from "../test-inputs.ts";
 // Node has no `self`. Give it the worker scope's self (this realm) before importing it.
 // oxlint-disable-next-line no-restricted-globals -- the test is the worker scope of render-task.ts, a task module that touches its globals (oxlint.config.ts)
 Reflect.set(globalThis, "self", globalThis);
-const { slide, slidePort, take } = await import("../../src/render/render-task.ts");
+const { scenePort, slide, slidePort, take } = await import("../../src/render/render-task.ts");
 
 /** The photo of the image-scene example, as the one file of `photoHost` (as in still.test.ts). */
 const PHOTO = new Uint8Array(
@@ -80,12 +80,17 @@ function fakeCanvas(): OffscreenCanvas {
 
 test("the player's texture task fails with the decode message, and fails again instead of never retrying the picture (#1326)", async () => {
   if (bad == null) throw new Error("the bad scene was not made");
+  const channel = new MessageChannel();
+  await scenePort(null, { port: channel.port2 });
   await take(null, { kind: "canvas", canvas: fakeCanvas(), width: 1280, height: 720 });
-  await take(null, { kind: "add", index: 0, id: 1, scene: bad, captions: [] });
+  channel.port1.postMessage({ id: 1, scene: bad.slice() });
+  await take(null, { kind: "add", index: 0, id: 1, captions: [] });
   await expect(take(null, { kind: "texture" })).rejects.toThrow(/^picture 0: PNG:/);
   // No `serves` of Infinity: the next texture task meets the same fault, not silence.
   await expect(take(null, { kind: "texture" })).rejects.toThrow(/^picture 0: PNG:/);
   await take(null, { kind: "clear" });
+  channel.port1.close();
+  channel.port2.close();
 });
 
 // Before the slide decode test below gives one: this module's slide canvas is still none here.

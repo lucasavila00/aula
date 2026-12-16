@@ -1252,47 +1252,6 @@ pub fn wait() -> Anim {
     Anim::new(Box::new(Pause))
 }
 
-/// Manim `UpdateFromAlphaFunc(mob, f)`: calls `f(mob, rate(alpha))` every frame.
-pub(crate) struct UpdateFromAlpha {
-    pub(crate) mob: Mob,
-    pub(crate) update: Box<dyn FnMut(&Mob, f64)>,
-    pub(crate) rate: Rate,
-    /// The run time when none is set.
-    pub(crate) run_time: f64,
-}
-
-impl Animation for UpdateFromAlpha {
-    fn begin(&mut self, _stage: &mut Stage) {
-        (self.update)(&self.mob, self.rate.at(0.0));
-    }
-    fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
-        (self.update)(&self.mob, self.rate.at(alpha));
-    }
-    fn finish(&mut self, stage: &mut Stage) {
-        self.interpolate(1.0, stage);
-    }
-    fn mobject(&self) -> Option<Mob> {
-        Some(self.mob.clone())
-    }
-    fn set_rate(&mut self, rate: Rate) {
-        self.rate = rate;
-    }
-    fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
-    fn default_run_time(&self) -> f64 {
-        self.run_time
-    }
-}
-
-/// Manim `UpdateFromAlphaFunc(mob, update)` (rate `smooth`).
-pub fn update_from_alpha(mob: &Mob, update: impl FnMut(&Mob, f64) + 'static) -> Anim {
-    Anim::new(Box::new(UpdateFromAlpha {
-        mob: mob.clone(),
-        update: Box::new(update),
-        rate: Rate::Named(Named::Smooth),
-        run_time: RUN_TIME,
-    }))
-}
-
 /// An animation that the host drives (Manim's `Animation` with its own `begin`,
 /// `interpolate` and `finish`). The engine adds the object to the stage at the start and
 /// gives `step` the linear progress; the host applies the rate function.
@@ -1836,21 +1795,6 @@ mod tests {
         let c = rectangle(1.0, 1.0);
         play(succession(vec![create(&b), fade_out(&c)]), &mut stage, 6);
         assert_eq!(stage.mobjects(), [b]);
-    }
-
-    #[test]
-    fn update_from_alpha_calls_every_frame() {
-        let mut stage = Stage::default();
-        let a = rectangle(1.0, 1.0);
-        play(
-            update_from_alpha(&a, |m, t| {
-                m.move_to([t, 0.0]);
-            }),
-            &mut stage,
-            4,
-        );
-        assert_eq!(a.get_center(), [1.0, 0.0]);
-        assert_eq!(stage.mobjects(), [a]);
     }
 
     #[test]

@@ -30,7 +30,7 @@ import {
 
 import { fitOf, type Fit, paint, type PaintedScene, type Scratch, type Tools } from "./paint.ts";
 import { paintStills, type StillSurface } from "./still.ts";
-import type { Rendered, SlideChapterBytes, ToRender, ToSlide, TextureMade } from "./protocol.ts";
+import type { Rendered, RenderScene, SlideChapterBytes, ToRender, ToSlide, TextureMade } from "./protocol.ts";
 
 type Image = ImageBitmap | OffscreenCanvas;
 
@@ -232,7 +232,37 @@ async function makeTexture(): Promise<TextureMade | null | undefined> {
   return null;
 }
 
-function apply(message: ToRender, module: SamplerModule): Promise<TextureMade | null | undefined> | null | undefined {
+/** The bytes of the player's scenes that came on the scene port, by their id, and the `add`
+ * tasks that wait for theirs (protocol.ts `RenderScene`). An `add` takes its bytes out. */
+const scenes = new Map<number, Uint8Array<ArrayBuffer>>();
+const sceneWaiters = new Map<number, (scene: Uint8Array<ArrayBuffer>) => void>();
+
+/** Installs the listener of the page's scene port. */
+export function scenePort(_worker: unknown, { port }: { port: MessagePort }): Promise<void> {
+  port.addEventListener("message", ({ data }: MessageEvent<RenderScene>) => {
+    const wake = sceneWaiters.get(data.id);
+    sceneWaiters.delete(data.id);
+    if (wake) wake(data.scene);
+    else scenes.set(data.id, data.scene);
+  });
+  port.start();
+  return Promise.resolve();
+}
+
+/** The bytes of scene `id`, when they arrive: the page posts them before the `add`, but on
+ * another channel. */
+function sceneBytes(id: number): Promise<Uint8Array<ArrayBuffer>> {
+  const found = scenes.get(id);
+  scenes.delete(id);
+  if (found) return Promise.resolve(found);
+  return new Promise((resolve) => sceneWaiters.set(id, resolve));
+}
+
+function apply(
+  message: ToRender,
+  module: SamplerModule,
+  scene: Uint8Array<ArrayBuffer> | null | undefined,
+): Promise<TextureMade | null | undefined> | null | undefined {
   tools ??= {
     newPath: () => new Path2D(),
     pick: (...args) => module.pick(...args),
@@ -256,8 +286,9 @@ function apply(message: ToRender, module: SamplerModule): Promise<TextureMade | 
       }
       break;
     case "add": {
+      if (scene == null) throw new Error(`the scene ${String(message.id)} came without its bytes`);
       drop(message.index);
-      const info = sceneInfo(message.scene);
+      const info = sceneInfo(scene);
       const chapter: Loaded = {
         index: message.index,
         id: message.id,
@@ -268,7 +299,7 @@ function apply(message: ToRender, module: SamplerModule): Promise<TextureMade | 
         serves: [],
         made: 0,
         live: true,
-        sampler: module.load(message.scene),
+        sampler: module.load(scene),
         captions: message.captions,
       };
       chapters.set(message.index, chapter);
@@ -306,7 +337,8 @@ function apply(message: ToRender, module: SamplerModule): Promise<TextureMade | 
  * wait to be made (the page then asks for "texture" tasks), and the texture that it made. */
 export async function take(_worker: unknown, message: ToRender): Promise<Rendered> {
   sampler ??= loadSampler();
-  const made = await apply(message, await sampler);
+  const scene = message.kind === "add" ? await sceneBytes(message.id) : null;
+  const made = await apply(message, await sampler, scene);
   return { made, more: planning.size > 0 };
 }
 

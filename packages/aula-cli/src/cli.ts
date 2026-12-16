@@ -189,6 +189,9 @@ async function main(argv: readonly string[]): Promise<number> {
     return 0;
   }
   const { command, args } = line;
+  // The three aula packages have one version, or the command does not run (ADR 15).
+  const { oneVersion } = await import("aula-project/node");
+  await oneVersion(capabilities, rootOf(cwd, args), await cliVersion(capabilities, PACKAGE));
   // A command that narrates starts one worker at once: its load overlaps the start of the command.
   if (NARRATES.has(command)) narrator.warm();
   if (command === "web") {

@@ -548,8 +548,9 @@ export class Page implements View {
     const info = sceneInfo(scene);
     // The picture takes the aspect ratio of the scene (app.css).
     this.writes.style(this.main, "--aula-ratio", `${String(info.width)} / ${String(info.height)}`);
-    const copy = new Uint8Array(scene);
-    this.post({ kind: "add", index, id, scene: copy, captions });
+    // The bytes leave the page now, on the scene port; the `add` task may wait for the worker.
+    this.renderer?.scene({ id, scene: new Uint8Array(scene) });
+    this.post({ kind: "add", index, id, captions });
     this.loaded.set(index, id);
     this.textures.delete(index);
     this.mark();
