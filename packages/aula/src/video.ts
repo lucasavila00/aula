@@ -10,7 +10,16 @@
 // input resolves again: no derived value is kept and patched.
 // Apart from `engine.ts`: the default theme holds the default card, which is made of the classes
 // of the engine.
-import { type Asset, ownModule, AulaError, fault, type SayPart, type NarrationLanguage, type Voice } from "aula-engine";
+import {
+  type Asset,
+  ownModule,
+  AulaError,
+  fault,
+  propertyOf,
+  type SayPart,
+  type NarrationLanguage,
+  type Voice,
+} from "aula-engine";
 import {
   type AulaChapter,
   checkId,
@@ -54,14 +63,15 @@ export interface AulaVideoFields {
    * then `m.theme` (`resolveVideos`). The font files, the words of
    * the lexicon and the rules (`ruleSet`) add up. */
   theme?: ThemePart | null | undefined;
-  /** The chapters, in order: the default exports of their chapter modules. */
-  chapters: readonly AulaChapter[];
+  /** The chapters, in order, as lazy parts (ADR 16): `() => import("./chapter.ts")` for each, a
+   * module whose default export is an `AulaChapter`. The page loads a chapter only when it plays
+   * the video. */
+  chapters: readonly Lazy<AulaChapter>[];
   /** The picture of the video in the lists of the site, as a lazy part (ADR 16):
    * `() => import("./thumbnail.ts")`, a module whose default export is
-   * `AulaThumbnail((theme) => m.Mobject)`. The page loads that module alone, without the
-   * chapters, so it imports only what it draws, never the video module or a chapter. aula puts
-   * the one mobject on `theme.picture.background` in the 16:9 frame of a chapter and draws one
-   * frame, in the browser, when its card shows. Required. */
+   * `AulaThumbnail((theme) => m.Mobject)`. It imports only what it draws, never a chapter. aula
+   * puts the one mobject on `theme.picture.background` in the 16:9 frame of a chapter and draws
+   * one frame, in the browser, when its card shows. Required. */
   thumbnail: Lazy<AulaThumbnail>;
   /** A project that is not complete. `aula check`, `aula web` and `aula site` skip it unless
    * you pass `--include-drafts`. The default is false. */
@@ -146,22 +156,9 @@ export function AulaVideo<S extends string>(fields: AulaVideoFieldsOf<S>): AulaV
   checkThumbnail(fields.thumbnail, call);
   checkThemePart("AulaVideo", fields.theme, call, "theme");
   const given: unknown = fields.chapters;
-  if (!Array.isArray(given))
-    fault("AulaVideo: chapters must be a list of chapters", "chapters: [firstChapter, secondChapter]");
-  for (const [i, chapter] of (given as readonly unknown[]).entries()) {
-    if (!isAulaChapter(chapter)) {
-      fault(
-        `AulaVideo: chapters[${String(i)}] is not an AulaChapter`,
-        "import the default export of the chapter module",
-      );
-    }
+  if (!Array.isArray(given) || !(given as readonly unknown[]).every((chapter) => typeof chapter === "function")) {
+    fault("AulaVideo: chapters must be a list of functions that import a chapter module", CHAPTERS_HINT);
   }
-  checkUnique(
-    "AulaVideo",
-    "chapters",
-    fields.chapters.map((c) => ({ id: c.id, title: c.heading })),
-    call,
-  );
   return {
     storyboard: "",
     draft: false,
@@ -174,6 +171,9 @@ export function AulaVideo<S extends string>(fields: AulaVideoFieldsOf<S>): AulaV
     call,
   };
 }
+
+/** How to write the chapters of a video. */
+const CHAPTERS_HINT = 'chapters: [() => import("./first-chapter.ts"), () => import("./second-chapter.ts")]';
 
 /** The error `thumbnail-missing` at the `AulaVideo` call when `thumbnail` is not a function. */
 function checkThumbnail(thumbnail: unknown, call: Error): void {
@@ -376,10 +376,11 @@ export interface VideoInputs {
 /** The voice of a run that gives none: the voice that the video recommends. */
 export const recommendedVoice = (recommended: Voice): Voice => recommended;
 
-/** One video of a run, derived from what its author wrote and the inputs (`resolveVideos`). */
-export interface ResolvedVideo extends Omit<AulaVideo, "_tag" | "theme" | "music"> {
+/** One video of a run, derived from what its author wrote and the inputs (`resolveVideos`), with
+ * its chapters not loaded: `loadChapters` gives the `ResolvedVideo`. */
+export interface LazyVideo extends Omit<AulaVideo, "_tag" | "theme" | "music"> {
   /** The kind of the value: a video that `resolveVideos` derived. */
-  readonly _tag: "ResolvedVideo";
+  readonly _tag: "LazyVideo";
   /** The complete theme: `m.theme`, then the root's theme, then the part of its library and of
    * its series, then its own part, then the notice of the run. Its narrator is the voice that
    * speaks, and a non-commercial voice puts its notice first. */
@@ -395,6 +396,42 @@ export interface ResolvedVideo extends Omit<AulaVideo, "_tag" | "theme" | "music
   readonly warningsAreErrors: boolean;
   /** The id of its series. A root video is its own series: its id. */
   readonly series: string;
+}
+
+/** One video of a run with its chapters loaded (`loadChapters`): the chapter runs take it. */
+export interface ResolvedVideo extends Omit<LazyVideo, "_tag" | "chapters"> {
+  readonly _tag: "ResolvedVideo";
+  /** The chapters, in order: the default exports of their chapter modules. */
+  readonly chapters: readonly AulaChapter[];
+}
+
+/** `video` with its chapters: it calls each thunk of `chapters`. A module whose default export is
+ * not an `AulaChapter`, or two chapters with one id, throw at the `AulaVideo` call. An error of
+ * an import goes up as it is. */
+export async function loadChapters(video: LazyVideo): Promise<ResolvedVideo> {
+  const modules = await Promise.all(video.chapters.map((chapter) => chapter()));
+  const chapters = modules.map((module, i) => {
+    const chapter = propertyOf(module, "default");
+    if (isAulaChapter(chapter)) return chapter;
+    throw new AulaError(
+      {
+        severity: "error",
+        code: "api-error",
+        message: `AulaVideo ${video.id}: the module of chapters[${String(i)}] has no AulaChapter as its default export`,
+        hint: `write \`export default AulaChapter({ ... })\` in the chapter module, and ${CHAPTERS_HINT}`,
+        stack: [],
+        related: [],
+      },
+      video.call,
+    );
+  });
+  checkUnique(
+    "AulaVideo",
+    "chapters",
+    chapters.map((c) => ({ id: c.id, title: c.heading })),
+    video.call,
+  );
+  return { ...video, _tag: "ResolvedVideo", chapters };
 }
 
 /** A series of a run: its id, its title, its description (null: none) and the ids of its videos,
@@ -417,12 +454,12 @@ export interface ResolvedRoot {
   /** The series, in order. A root series or a root video is one series. */
   readonly series: readonly ResolvedSeries[];
   /** Every video, in the order of the series, then of `videos`. */
-  readonly videos: ResolvedVideo[];
+  readonly videos: LazyVideo[];
 }
 
 /** `video`, in the series `series`, under the theme parts `parts` from the root down, for
  * `inputs`. */
-function resolved(video: AulaVideo, series: string, parts: readonly ThemePart[], inputs: VideoInputs): ResolvedVideo {
+function resolved(video: AulaVideo, series: string, parts: readonly ThemePart[], inputs: VideoInputs): LazyVideo {
   const notice: ThemePart = inputs.notice == null ? {} : { picture: { notice: inputs.notice } };
   const written = mergeTheme(defaultTheme, inputs.rootTheme, ...parts, video.theme, notice);
   const recommended = written.narration.narrator;
@@ -430,7 +467,7 @@ function resolved(video: AulaVideo, series: string, parts: readonly ThemePart[],
   const theme = withVoiceNotice({ ...written, narration: { ...written.narration, narrator: voice } });
   return {
     ...video,
-    _tag: "ResolvedVideo",
+    _tag: "LazyVideo",
     theme,
     music: video.music === false ? false : { seed: video.music.seed, track: trackOf(written, video.call) },
     recommended,
@@ -480,7 +517,7 @@ export function resolveVideos(root: AulaVideo | AulaSeries | AulaLibrary, inputs
   const library = isAulaLibrary(root) ? root : null;
   const all = isAulaLibrary(root) ? root.series : [root];
   const above = library?.theme == null ? [] : [library.theme];
-  const videos: ResolvedVideo[] = [];
+  const videos: LazyVideo[] = [];
   const seen = new Map<string, AulaVideo | AulaSeries>();
   const see = (one: AulaVideo | AulaSeries): void => {
     const first = seen.get(one.id);
@@ -511,6 +548,6 @@ export function resolveVideos(root: AulaVideo | AulaSeries | AulaLibrary, inputs
 }
 
 /** `video` alone (not in a series), derived for `inputs`. */
-export function resolveVideo(video: AulaVideo, inputs: VideoInputs): ResolvedVideo {
+export function resolveVideo(video: AulaVideo, inputs: VideoInputs): LazyVideo {
   return resolved(video, video.id, [], inputs);
 }

@@ -18,6 +18,8 @@ import { Capabilities } from "@beff/diy";
 import {
   DEFAULT_VOICE,
   isAulaVideo,
+  type LazyVideo,
+  loadChapters,
   m,
   noticeBand,
   noticeText,
@@ -96,7 +98,7 @@ import { printDiagnostics } from "./problems.ts";
 
 import { tempFolder } from "./temp.ts";
 import { host, loadEntry, rootHost } from "./video.ts";
-import { thumbnailFindings } from "./workspace-load.ts";
+import { rootPartFindings } from "./workspace-load.ts";
 
 /** The capabilities of the commands that draw frames. */
 type Draw = ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability;
@@ -223,8 +225,8 @@ function modelOf(
  * the result. With `json`, it prints one JSON object in place of the text: the counts, the findings
  * and the notes. When the `warningsAreErrors` of the root's `aula.json` is true (#1409, #1652), each warning
  * of the model becomes an error here — this one funnel for the text, the JSON and the exit code —
- * after every pass has run; `timeline`, `preview` and `export` do not take this form. `thumbnail`
- * has the diagnostics of the thumbnail module, which the caller runs (ADR 16). */
+ * after every pass has run; `timeline`, `preview` and `export` do not take this form. `parts`
+ * has the diagnostics of the lazy parts, which the caller runs (ADR 16). */
 export async function check(
   capabilities: Capabilities<ClockCapability | FsCapability | LogCapability | NarratorCapability>,
   root: string,
@@ -232,7 +234,7 @@ export async function check(
   project: ResolvedVideo,
   only: readonly string[],
   json: boolean,
-  thumbnail: readonly Diagnostic[],
+  parts: readonly Diagnostic[],
 ): Promise<boolean> {
   const model = await checkModel(
     capabilities.narrator,
@@ -240,7 +242,7 @@ export async function check(
     rootHost(capabilities, root, folder),
     only,
     capabilities.clock.pause,
-    thumbnail,
+    parts,
   );
   const findings = findingsOf(model);
   const notes = notesOf(model);
@@ -293,7 +295,7 @@ async function checkCaptured(
   project: ResolvedVideo,
   only: readonly string[],
   json: boolean,
-  thumbnail: readonly Diagnostic[],
+  parts: readonly Diagnostic[],
 ): Promise<CheckSlot> {
   const lines: string[] = [];
   // Capture stdout for printing at the end: a fresh log bag, not the parent's.
@@ -307,7 +309,7 @@ async function checkCaptured(
       },
     }),
   );
-  return { ok: await check(nested, cwd, folder, project, only, json, thumbnail), lines, skipped: false };
+  return { ok: await check(nested, cwd, folder, project, only, json, parts), lines, skipped: false };
 }
 
 /** A video of a series whose check stopped with `error` (a cue that failed): a failed check, with
@@ -414,24 +416,26 @@ export async function checkRoot(
     }
   };
 
-  // A check of whole videos runs the thumbnails from the bundle of the root, as `aula site` does
+  // A check of whole videos runs the lazy parts from the bundle of the root, as `aula site` does
   // (ADR 16): it bundles the root one time.
   const found =
     only.length > 0
       ? { _tag: "Right" as const, right: new Map<string, Diagnostic[]>() }
-      : await attempt(thumbnailFindings(capabilities, folder, includeDrafts));
+      : await attempt(rootPartFindings(capabilities, folder, includeDrafts));
   if (found._tag === "Left") return rootFailed(found.left);
-  const thumbnails = found.right;
-  const checkOne = async (project: ResolvedVideo): Promise<CheckSlot> => {
+  const parts = found.right;
+  const checkOne = async (video: LazyVideo): Promise<CheckSlot> => {
     const narrator = Capabilities.create<NarratorCapability>({ narrator: capabilities.cueGroup() });
-    const checking = checkCaptured(
-      Capabilities.extend(capabilities, narrator),
-      cwd,
-      folder,
-      project,
-      only,
-      json,
-      thumbnails.get(project.id) ?? [],
+    const checking = loadChapters(video).then((project) =>
+      checkCaptured(
+        Capabilities.extend(capabilities, narrator),
+        cwd,
+        folder,
+        project,
+        only,
+        json,
+        parts.get(project.id) ?? [],
+      ),
     );
     // One video: its error goes up as it is.
     if (!progress) return await checking;

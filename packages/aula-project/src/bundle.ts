@@ -68,14 +68,17 @@ export interface BundleOutput {
 }
 
 /** A bundle, split at each `import()` (ADR 16): its entry file, one entry file for each
- * `import()`, and the chunks of the code that they share; the outputs as the metafile gives them;
- * and the paths of the files it read. */
+ * `import()`, and the chunks of the code that they share; the outputs and the `import` statements
+ * of the modules as the metafile gives them; and the paths of the files it read. */
 export interface Bundle {
   /** The path of the entry file in `files`. */
   entry: string;
   files: BundleFile[];
   /** Each output file, by its path. */
   outputs: Record<string, BundleOutput>;
+  /** Each module of the tree, by its path from the root: the modules of the tree that it imports
+   * with an `import` statement. */
+  statics: Record<string, string[]>;
   inputs: string[];
 }
 
@@ -301,8 +304,15 @@ export async function bundle(
     };
   }
   if (main == null || files.length === 0) throw new Error("esbuild wrote no bundle");
-  const inputs = Object.keys(result.metafile?.inputs ?? {}).flatMap((input) => treePath(input) ?? []);
-  return { _tag: "Right", right: { entry: main, files, outputs, inputs } };
+  const read = Object.entries(result.metafile?.inputs ?? {});
+  const inputs = read.flatMap(([input]) => treePath(input) ?? []);
+  const statics: Record<string, string[]> = {};
+  for (const [input, { imports }] of read) {
+    const at = treePath(input);
+    if (at == null) continue;
+    statics[at] = imports.flatMap((one) => (one.kind === "import-statement" ? (treePath(one.path) ?? []) : []));
+  }
+  return { _tag: "Right", right: { entry: main, files, outputs, statics, inputs } };
 }
 
 /** The inputs of the output `output` of `outputs` and of each output that it imports with an

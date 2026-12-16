@@ -16,7 +16,7 @@ import type { Capability } from "@beff/diy";
 import type { Either, Diagnostic } from "aula-engine";
 import type { WorkspaceBundle } from "aula-project";
 import type { Speech as NarrationSpeech } from "aula-voice";
-import type { Listing, VideoThumbnail } from "aula-site";
+import type { Listing } from "aula-site";
 import type { FromProcessor, ToProcessor } from "./worklet.ts";
 
 /** A prebuilt workspace as the page has it: its name, the path of its entry file from the site
@@ -38,9 +38,6 @@ export interface FilesLike {
    * list shows before the engine loads; null when the bundle has diagnostics, and the build
    * worker lists them. */
   listing(): Promise<Listing | null | undefined>;
-  /** The thumbnail of the video `id` (ADR 16), from the site bundle: the entry file of its
-   * module and its theme; null when the site bundle has none. */
-  thumbnail(id: string): Promise<VideoThumbnail | null | undefined>;
   /** Calls `changed` each time the workspace changes. */
   watch(changed: () => void): void;
 }

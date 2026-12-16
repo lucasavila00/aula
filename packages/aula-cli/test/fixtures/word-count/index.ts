@@ -11,5 +11,5 @@ export default AulaVideo({
   music: false,
   title: say`Word counts`,
   theme: { ...theme, ruleSet: [clock] },
-  chapters: [spoken],
+  chapters: [() => import("./spoken.ts")],
 });

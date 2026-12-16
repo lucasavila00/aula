@@ -232,15 +232,15 @@ export interface CheckedAndTimed<T> {
  * dropped (a failed clock too: the error of the order pass is the one to report), and `timed` is
  * null. It counts the open moves of chapters `only`. A chapter that does not load is an error
  * finding and is not run. The findings and the counts are those of chapters `only`. With every
- * chapter, the findings have `thumbnail` too: the diagnostics of the thumbnail module, which the
- * caller runs from the bundle (ADR 16). */
+ * chapter, the findings have `parts` too: the diagnostics of the lazy parts (the thumbnail, and a
+ * chapter that loads with the entry), which the caller runs from the bundle (ADR 16). */
 export async function checkTimed<T>(
   project: ResolvedVideo,
   host: Host,
   only: readonly number[] | null | undefined,
   pause: Pause,
   time: (cues: ScriptCue[][]) => Promise<T>,
-  thumbnail: readonly Diagnostic[],
+  parts: readonly Diagnostic[],
 ): Promise<CheckedAndTimed<T>> {
   setNarrationLanguage(project.language);
   const inScope = (index: number): boolean => only == null || only.includes(index);
@@ -281,13 +281,13 @@ export async function checkTimed<T>(
   }
   const byChapter = [...unloaded, ...[...own].toSorted(([a], [b]) => a - b)];
   // The lexicon, the title and the fonts are the project's: their problems are in each check, once.
-  // The thumbnail is checked with the whole video, not with a chapter alone: the caller ran its
-  // module (`thumbnail`, ADR 16).
+  // The lazy parts are checked with the whole video, not with a chapter alone: the caller ran them
+  // (`parts`, ADR 16).
   const video = [
     ...checkFonts(project, { host }),
     ...checkLexicon(project, { host }),
     ...checkTitle(project, { host }),
-    ...(only == null ? thumbnail : []),
+    ...(only == null ? parts : []),
   ];
   const reported = [...video, ...byChapter.flatMap(([, d]) => d)];
   const errors = reported.filter(isError).length;

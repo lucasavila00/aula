@@ -12,7 +12,8 @@ export {
   resolvePackage,
 } from "./bundle.ts";
 export type { Bundle, Bundler, BundleFile, BundleOutput, ImportMap, Tree, WorkspaceBundle } from "./bundle.ts";
-export { thumbnailFiles, thumbnailModule, thumbnailScene } from "./thumbnail.ts";
+export { partFindings } from "./parts.ts";
+export { thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 export { Parsers } from "./parsers.ts";
 export type { Hosts } from "./parsers.ts";
 export {
@@ -44,10 +45,13 @@ export type { ListedWorkspace, NowCapability, WorkspaceCapability } from "./vide
 export {
   declaredEntryTree,
   draftSkipMessage,
+  entryVideos,
   firstParagraph,
   listedProjects,
   listedVideo,
   loadBuiltVideos,
+  loadedVideo,
+  loadProject,
   loadVideos,
   oneVideo,
   ROOT_ENTRY,

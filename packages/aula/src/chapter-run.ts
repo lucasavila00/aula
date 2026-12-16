@@ -372,10 +372,10 @@ export function checkTitle(
 /** Draws the thumbnail of a video: `module` is the module that its `thumbnail` imports (its
  * default export is an `AulaThumbnail`), drawn for the theme and the language of `video`, with
  * the font files of the theme: the scene of one frame. A module that gives no `AulaThumbnail` is
- * `thumbnail-invalid` at the `AulaVideo` call `video.call` (none in the page, which has no video).
- * An error that its code throws has the prefix `video <id>, thumbnail: `. */
+ * `thumbnail-invalid` at the `AulaVideo` call `video.call`. An error that its code throws has the
+ * prefix `video <id>, thumbnail: `. */
 export function renderThumbnail(
-  video: Pick<ResolvedVideo, "id" | "theme" | "language"> & { readonly call?: Error | null | undefined },
+  video: Pick<ResolvedVideo, "id" | "theme" | "language" | "call">,
   module: unknown,
   options: ReadOptions,
 ): ChapterResult<SceneRun> {
@@ -385,9 +385,7 @@ export function renderThumbnail(
     const { diagnostic } = invalidThumbnail(null);
     return {
       ok: false,
-      diagnostics: [
-        { ...diagnostic, ...(video.call == null ? {} : { location: placeOf({ call: video.call }, host) }) },
-      ],
+      diagnostics: [{ ...diagnostic, location: placeOf({ call: video.call }, host) }],
     };
   }
   // The thumbnail runs as the title card of a video with no chapter, at the `AulaThumbnail` call:

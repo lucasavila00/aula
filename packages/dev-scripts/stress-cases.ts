@@ -15,6 +15,7 @@ import {
   paragraph,
   readChapter,
   renderChapter,
+  resolveVideo,
   say,
   show,
   type Asset,
@@ -33,7 +34,7 @@ import {
   chapterNarration,
   narrationScript,
 } from "aula-engine";
-import { resolvedVideo } from "./test/test-inputs.ts";
+import { EN } from "./test/test-inputs.ts";
 
 type TimelineItems = ReturnType<Parameters<typeof AulaChapter>[0]["timeline"]>;
 type TimelineItem = TimelineItems[number];
@@ -111,17 +112,21 @@ export const host: Host = {
 const clip = (name: string): Asset => fileAsset(path.join(CLIPS, name));
 
 /** A project of the cases with `chapters`. */
-const project = (chapters: ResolvedVideo["chapters"]): ResolvedVideo =>
-  resolvedVideo(
+const project = (chapters: ResolvedVideo["chapters"]): ResolvedVideo => ({
+  ...resolveVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "stress",
       music: false,
       title: say`Stress`,
       theme,
-      chapters,
+      chapters: [],
     }),
-  );
+    EN,
+  ),
+  _tag: "ResolvedVideo",
+  chapters,
+});
 
 /** The chapters made so far: each has its own id. */
 let chapters = 0;

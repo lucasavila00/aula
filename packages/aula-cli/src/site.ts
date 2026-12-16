@@ -116,8 +116,6 @@ export type Resolved = Either<
     bundle: WorkspaceBundle;
     inputs: readonly string[];
     bundled: BundledVoices;
-    /** The entry file of the thumbnail of each listed video, by its id (`thumbnailFiles`). */
-    thumbnails: ReadonlyMap<string, string>;
     /** The `language` of the root's `aula.json`. */
     language: NarrationLanguage;
   }
@@ -405,12 +403,6 @@ export async function siteFiles(
     files.set(`${CODE}${file.path}`, text(linkBundle(file.code, player)));
     files.set(`${CODE}${file.path}.map`, text(file.map));
   }
-  const thumbnails = Object.fromEntries(
-    projects.map((project) => {
-      const file = resolved.right.thumbnails.get(project.id) ?? fault(`no thumbnail file of the video ${project.id}`);
-      return [project.id, { file: `${CODE}${file}`, theme: project.thumbnailTheme, language: project.language }];
-    }),
-  );
   const json: SiteBundleJson = {
     _tag: "Right",
     right: {
@@ -418,7 +410,6 @@ export async function siteFiles(
       ...(bundle.includeDrafts == null ? {} : { includeDrafts: bundle.includeDrafts }),
       ...listing,
       code: `${CODE}${bundle.entry}`,
-      thumbnails,
       media,
     },
   };

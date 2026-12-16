@@ -6,7 +6,7 @@
 // Web Audio. Both sides are aula's code, in the same run: the messages are read as their types.
 
 import { type Either, type Diagnostic, renderDiagnostic } from "aula-engine";
-import type { BuildState, BuiltChapter, Listing, Place, Tuning, VideoThumbnail } from "aula-site";
+import type { BuildState, BuiltChapter, Listing, Place, Tuning } from "aula-site";
 import type { VoiceChoice } from "aula-voice";
 
 import type { BuiltWorkspace } from "../capabilities.ts";
@@ -68,9 +68,9 @@ export type ToBuild =
    * scene in the render worker (`slideChapterKey`): the build worker sends the scene and the text
    * scenes straight to the render worker under it (#1324), so the page carries no chapter bytes. */
   | { kind: "slides"; id: number; name: string; chapter: number; key: string }
-  /** The thumbnail of video `name`, from the entry file of its module that the site bundle
-   * names (ADR 16): it comes back with `thumbnailed` and this `id`. */
-  | { kind: "thumbnail"; id: number; name: string; thumbnail: VideoThumbnail };
+  /** The thumbnail of video `name`, from the entry file of the bundle (ADR 16): it comes back
+   * with `thumbnailed` and this `id`. */
+  | { kind: "thumbnail"; id: number; name: string };
 
 /** A drawn thumbnail: the scene of its one frame, or the message of its error. */
 export interface Thumbnailed {

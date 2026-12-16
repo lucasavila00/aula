@@ -9,5 +9,5 @@ export default AulaVideo({
   music: false,
   title: say`A chapter in a subfolder`,
   theme,
-  chapters: [one],
+  chapters: [() => import("./chapters/one.ts")],
 });

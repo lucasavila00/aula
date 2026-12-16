@@ -142,11 +142,15 @@ export const NOT_LISTED_CODE = "not-listed";
 /** The message of {@link NOT_LISTED_CODE}. */
 const notListedMessage = (name: string): string => `This video is not in the list (${name}).`;
 
-/** The listed projects of a workspace and what its root gives the site: the `list` request
+/** The listed videos of a workspace and what its root gives the site: the `list` request
  * makes the listing of them (`siteListing`) only when it is asked for. */
 export interface ListedWorkspace {
   site: Pick<LoadedWorkspace, "root" | "title" | "description" | "series">;
-  projects: LocalVideo[];
+  /** The ids of the listed videos, in order. */
+  ids: readonly string[];
+  /** The listed video `id` with its chapters loaded (`loadProject`), one time for each id; null
+   * when the list does not have it. */
+  project(id: string): Promise<Either<Diagnostic[], LocalVideo>> | null | undefined;
 }
 
 /** The workspace's projects, loaded from the files now on each call; a Left has the diagnostics of
@@ -939,23 +943,27 @@ export function localVideos(capabilities: BuildCapabilities): {
     const projects = await (loaded ?? loadVideos());
     if (!fresh()) return null;
     if (projects._tag === "Left") return projects;
-    const project = projects.right.projects.find((p) => p.id === build.name);
+    const loading = projects.right.project(build.name);
     // A bad route alone must not crash the app: a draft that the list skipped, a rename, a
     // removal, or an empty list. The player shows the diagnostic and keeps running.
-    if (!project) {
+    if (loading == null) {
       return {
         _tag: "Left",
         left: [
           error(notListedMessage(build.name), {
             code: NOT_LISTED_CODE,
             hint:
-              projects.right.projects.length === 0
+              projects.right.ids.length === 0
                 ? "The list has no video. Pass --include-drafts when every video is a draft."
                 : "Choose a video in the list, or pass --include-drafts when the video is a draft.",
           }),
         ],
       };
     }
+    const loadedProject = await loading;
+    if (!fresh()) return null;
+    if (loadedProject._tag === "Left") return loadedProject;
+    const project = loadedProject.right;
     const pauses = tuning.pauses;
     const script = await (project.readScript?.(pauses) ?? project.script(pauses));
     if (!fresh()) return null;
@@ -1210,7 +1218,17 @@ export function localVideos(capabilities: BuildCapabilities): {
       list: async () => {
         const projects = await loadVideos();
         if (projects._tag === "Left") return projects;
-        return { _tag: "Right", right: siteListing(projects.right.site, projects.right.projects) };
+        const { site, ids, project } = projects.right;
+        const loaded = await Promise.all(ids.map((id) => project(id) ?? fault(`no video ${id} in the list`)));
+        const problems = loaded.flatMap((one) => (one._tag === "Left" ? one.left : []));
+        if (problems.length > 0) return { _tag: "Left", left: problems };
+        return {
+          _tag: "Right",
+          right: siteListing(
+            site,
+            loaded.flatMap((one) => (one._tag === "Right" ? [one.right] : [])),
+          ),
+        };
       },
       watch: (name, watcher) => {
         if (stopped) return;

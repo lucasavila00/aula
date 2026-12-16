@@ -423,13 +423,8 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   /** The stills of the articles (#1265): the build draws them, and the render task paints them. */
   const stills = articleStills({
     ask: (name, chapter) => built.stills(name, chapter),
-    // The thumbnail of a video comes from the entry file of its module that the site bundle
-    // names (ADR 16), with no load of the videos.
-    thumbnail: async (name) => {
-      const found = await files.files()?.thumbnail(name);
-      if (found == null) return { scene: null, problem: `the site bundle has no thumbnail of the video ${name}` };
-      return built.thumbnail(name, found);
-    },
+    // The thumbnail of a video comes from the entry file of the bundle (ADR 16): no chapter loads.
+    thumbnail: (name) => built.thumbnail(name),
     paint: (scene, frames) => services.paintStills(scene, frames),
     paintThumbnail: (scene) => services.paintThumbnail(scene),
     url: (blob) => services.blobUrl(blob),

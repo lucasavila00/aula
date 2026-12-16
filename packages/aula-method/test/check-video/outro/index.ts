@@ -9,5 +9,5 @@ export default AulaVideo({
   music: false,
   title: say`Outro`,
   storyboard: "x",
-  chapters: [one],
+  chapters: [() => import("./one.ts")],
 });

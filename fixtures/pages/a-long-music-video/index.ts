@@ -1,10 +1,5 @@
 import { AulaVideo, say } from "@beff/aula";
 import { theme } from "example-kit";
-import aSeedIsPlanted from "./a-seed-is-planted.ts";
-import rainFeedsThePlants from "./rain-feeds-the-plants.ts";
-import aRiverOnward from "./a-river-onward.ts";
-import aGardenThroughTheSeason from "./a-garden-through-the-season.ts";
-import theHarvestGathered from "./the-harvest-gathered.ts";
 
 export default AulaVideo({
   id: "a-long-music-video",
@@ -13,5 +8,11 @@ export default AulaVideo({
   theme,
   storyboard: `A test fixture: a long narrated video with a music bed, made for the web tests and the audio tests.`,
   thumbnail: () => import("./thumbnail.ts"),
-  chapters: [aSeedIsPlanted, rainFeedsThePlants, aRiverOnward, aGardenThroughTheSeason, theHarvestGathered],
+  chapters: [
+    () => import("./a-seed-is-planted.ts"),
+    () => import("./rain-feeds-the-plants.ts"),
+    () => import("./a-river-onward.ts"),
+    () => import("./a-garden-through-the-season.ts"),
+    () => import("./the-harvest-gathered.ts"),
+  ],
 });

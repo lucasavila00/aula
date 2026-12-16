@@ -1,9 +1,5 @@
 import { AulaVideo, say } from "@beff/aula";
 import { theme } from "example-kit";
-import aWorkshopBegins from "./a-workshop-begins.ts";
-import toolsOnTheBench from "./tools-on-the-bench.ts";
-import framesAndJoints from "./frames-and-joints.ts";
-import theFinishedWork from "./the-finished-work.ts";
 
 export default AulaVideo({
   id: "a-second-music-video",
@@ -12,5 +8,10 @@ export default AulaVideo({
   theme,
   storyboard: `A test fixture: a second narrated video with a music bed and four chapters.`,
   thumbnail: () => import("./thumbnail.ts"),
-  chapters: [aWorkshopBegins, toolsOnTheBench, framesAndJoints, theFinishedWork],
+  chapters: [
+    () => import("./a-workshop-begins.ts"),
+    () => import("./tools-on-the-bench.ts"),
+    () => import("./frames-and-joints.ts"),
+    () => import("./the-finished-work.ts"),
+  ],
 });

@@ -10,5 +10,5 @@ export default AulaVideo({
   music: false,
   title: say`Intro`,
   storyboard: "x",
-  chapters: [one, two],
+  chapters: [() => import("./one.ts"), () => import("./two.ts")],
 });

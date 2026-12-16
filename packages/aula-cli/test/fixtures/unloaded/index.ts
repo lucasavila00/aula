@@ -10,5 +10,5 @@ export default AulaVideo({
   music: false,
   title: say`Unloaded`,
   theme,
-  chapters: [good, broken],
+  chapters: [() => import("./good.ts"), () => import("./broken.ts")],
 });
