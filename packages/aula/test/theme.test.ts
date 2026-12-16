@@ -256,7 +256,7 @@ test("the accent of the page needs 4.5:1 on the page of its mode, and on its cho
   expect(codeOf(() => videoWith({ mode: "dark", page: { accent: "#FF0000" } }))).toBe("accent-contrast");
   expect(codeOf(() => videoWith({ mode: "light", page: { accent: "#FF0000" } }))).toBe("accent-contrast");
   expect(() => videoWith({ mode: "light", page: { accent: "#E9B04A" } })).toThrow(
-    "AulaVideo: theme.page.accent: #E9B04A is 1.81:1 on the light page; the text of the page needs 4.5:1",
+    "AulaVideo: theme.page.accent: #E9B04A is 1.80:1 on the light page; the text of the page needs 4.5:1",
   );
   expect(codeOf(() => m.mergeTheme({ page: { accent: { light: "#FFFF00" } } }))).toBe("accent-contrast");
 });

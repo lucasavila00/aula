@@ -196,7 +196,7 @@ export class CurvesAsSubmobjectsMobject extends Mobject {
     const last = parts.at(-1);
     if (last == null) return wrong("pointFromProportion", "the CurvesAsSubmobjects has no curves");
     if (alpha === 1) return last.getEnd();
-    const lengths = parts.map(arcLength);
+    const lengths = parts.map((p) => engine.pathLength(p.getPoints()));
     const target = alpha * lengths.reduce((a, b) => a + b, 0);
     let run = 0;
     for (const [i, part] of parts.entries()) {
@@ -209,25 +209,6 @@ export class CurvesAsSubmobjectsMobject extends Mobject {
   override copy(): CurvesAsSubmobjectsMobject {
     return new CurvesAsSubmobjectsMobject(raw(this).copy());
   }
-}
-
-/** The arc length of the own path, from 32 samples of each curve. */
-function arcLength(m: Mobject): number {
-  let total = 0;
-  for (const [a, h1, h2, b] of m.getCubicBezierTuples()) {
-    let prev = a;
-    for (let i = 1; i <= 32; i++) {
-      const t = i / 32;
-      const u = 1 - t;
-      const p: Point = [
-        u * u * u * a[0] + 3 * u * u * t * h1[0] + 3 * u * t * t * h2[0] + t * t * t * b[0],
-        u * u * u * a[1] + 3 * u * u * t * h1[1] + 3 * u * t * t * h2[1] + t * t * t * b[1],
-      ];
-      total += Math.hypot(p[0] - prev[0], p[1] - prev[1]);
-      prev = p;
-    }
-  }
-  return total;
 }
 
 /** One submobject for each cubic curve of `vmobject`, in its style (Manim `CurvesAsSubmobjects`). */

@@ -29,37 +29,84 @@ pub(crate) fn straight(a: P, b: P) -> [P; 3] {
     [a.lerp(b, 1.0 / 3.0), a.lerp(b, 2.0 / 3.0), b]
 }
 
-fn cubic_point(c: &[P; 4], t: f64) -> P {
-    let u = 1.0 - t;
-    let mut out = [0.0; 2];
-    for (k, o) in out.iter_mut().enumerate() {
-        *o = u * u * u * c[0][k]
-            + 3.0 * u * u * t * c[1][k]
-            + 3.0 * u * t * t * c[2][k]
-            + t * t * t * c[3][k];
+/// De Casteljau's split at `t` of the control points `c` of a curve of any degree: the left
+/// half goes into `left`, and `c` becomes the right half.
+fn de_casteljau(c: &mut [P], t: f64, left: &mut [P]) {
+    let n = c.len();
+    for (i, l) in left.iter_mut().enumerate().take(n) {
+        *l = c[0];
+        for j in 0..n - 1 - i {
+            c[j] = c[j].lerp(c[j + 1], t);
+        }
     }
-    out
+}
+
+fn cubic_point(c: &[P; 4], t: f64) -> P {
+    let (mut right, mut left) = (*c, [[0.0; 2]; 4]);
+    de_casteljau(&mut right, t, &mut left);
+    left[3]
 }
 
 /// The part of the cubic `c` between parameters `t0` and `t1` (de Casteljau).
-/// TypeScript and the wasm free function call this one copy.
 pub fn cubic_partial(c: &[P; 4], t0: f64, t1: f64) -> [P; 4] {
-    fn split(c: &[P; 4], t: f64) -> ([P; 4], [P; 4]) {
-        let ab = c[0].lerp(c[1], t);
-        let bc = c[1].lerp(c[2], t);
-        let cd = c[2].lerp(c[3], t);
-        let abc = ab.lerp(bc, t);
-        let bcd = bc.lerp(cd, t);
-        let m = abc.lerp(bcd, t);
-        ([c[0], ab, abc, m], [m, bcd, cd, c[3]])
-    }
+    let mut right = *c;
     if t1 <= t0 {
-        let p = cubic_point(c, t0);
-        return [p; 4];
+        return [cubic_point(c, t0); 4];
     }
-    let (_, right) = split(c, t0);
-    let (left, _) = split(&right, if t0 >= 1.0 { 0.0 } else { (t1 - t0) / (1.0 - t0) });
+    let mut left = [[0.0; 2]; 4];
+    de_casteljau(&mut right, t0, &mut left);
+    de_casteljau(&mut right, if t0 >= 1.0 { 0.0 } else { (t1 - t0) / (1.0 - t0) }, &mut left);
     left
+}
+
+/// The point at `t` of the Bézier curve of the control points `curve`, of any degree (Manim
+/// `bezier`). `curve` has one or more points.
+pub fn curve_point(curve: &[P], t: f64) -> P {
+    let (mut right, mut left) = (curve.to_vec(), curve.to_vec());
+    de_casteljau(&mut right, t, &mut left);
+    left[left.len() - 1]
+}
+
+/// The control points of the two halves of `curve` at `t`, the left one first (Manim
+/// `split_bezier`).
+pub fn curve_split(curve: &[P], t: f64) -> Vec<P> {
+    let (mut right, mut left) = (curve.to_vec(), curve.to_vec());
+    de_casteljau(&mut right, t, &mut left);
+    left.extend(right);
+    left
+}
+
+/// The part of `curve`, of any degree, between parameters `t0` and `t1` (Manim
+/// `partial_bezier_points`): the point at `t0`, repeated, when `t1 <= t0`.
+pub fn curve_partial(curve: &[P], t0: f64, t1: f64) -> Vec<P> {
+    if t1 <= t0 {
+        return vec![curve_point(curve, t0); curve.len()];
+    }
+    let (mut right, mut left) = (curve.to_vec(), curve.to_vec());
+    de_casteljau(&mut right, t0, &mut left);
+    de_casteljau(&mut right, if t0 >= 1.0 { 0.0 } else { (t1 - t0) / (1.0 - t0) }, &mut left);
+    left
+}
+
+/// The curves split into `n` curves (Manim `bezier_remap`): curve `i` is cut into as many
+/// equal pieces of its parameter as there are `k < n` with `k * count / n == i`, so the
+/// earlier curves get more. The curves are of any degree.
+pub fn remap(curves: &[Vec<P>], n: usize) -> Vec<Vec<P>> {
+    let count = curves.len();
+    if count == 0 {
+        return vec![];
+    }
+    let mut factors = vec![0usize; count];
+    for i in 0..n {
+        factors[i * count / n] += 1;
+    }
+    curves
+        .iter()
+        .zip(factors)
+        .flat_map(|(c, sf)| {
+            (0..sf).map(move |k| curve_partial(c, k as f64 / sf as f64, (k + 1) as f64 / sf as f64))
+        })
+        .collect()
 }
 
 fn cubic_length(c: &[P; 4]) -> f64 {
@@ -71,6 +118,45 @@ fn cubic_length(c: &[P; 4]) -> f64 {
         last = p;
     }
     length
+}
+
+/// The cubics of control points, four for each curve; a rest of fewer than four is dropped.
+fn cubics(points: &[P]) -> impl Iterator<Item = [P; 4]> + Clone + '_ {
+    points.as_chunks::<4>().0.iter().copied()
+}
+
+/// The arc length of control points, four for each curve.
+pub fn path_length(points: &[P]) -> f64 {
+    cubics(points).map(|c| cubic_length(&c)).sum()
+}
+
+/// The part of control points (four for each curve) from proportion `a` to `b` of their
+/// curves, counted by curve as `Path::partial` counts them (Manim's
+/// `pointwise_become_partial`). An empty part has no points.
+pub fn path_part(points: &[P], a: f64, b: f64) -> Vec<P> {
+    let curves: Vec<[P; 4]> = cubics(points).collect();
+    let Some(range) = part_range(curves.len(), a, b) else {
+        return vec![];
+    };
+    curves.iter().enumerate().filter_map(|(i, c)| part_piece(i, c, range)).flatten().collect()
+}
+
+/// The proportion of the curves (counted by curve) at proportion `x` of the arc length of
+/// curves of `lengths`. With no length, `x` itself.
+fn by_length(lengths: &[f64], x: f64) -> f64 {
+    let total: f64 = lengths.iter().sum();
+    if total <= 0.0 {
+        return x;
+    }
+    let mut run = 0.0;
+    for (i, l) in lengths.iter().enumerate() {
+        if run + l >= x * total || i + 1 == lengths.len() {
+            let local = if *l > 0.0 { ((x * total - run) / l).clamp(0.0, 1.0) } else { 0.0 };
+            return (i as f64 + local) / lengths.len() as f64;
+        }
+        run += l;
+    }
+    1.0
 }
 
 /// The curves `(lo, hi)` of the part from proportion `a` to `b` of a path of `total` curves,
@@ -182,24 +268,8 @@ pub fn insert_n_curves(points: &[P], n: usize) -> Vec<P> {
         let p = points.first().copied().unwrap_or([0.0, 0.0]);
         return vec![p; 4 * n];
     }
-    let target = count + n;
-    let mut factors = vec![0usize; count];
-    for i in 0..target {
-        factors[i * count / target] += 1;
-    }
-    let mut out = Vec::with_capacity(4 * target);
-    for (i, &sf) in factors.iter().enumerate() {
-        if sf == 0 {
-            continue;
-        }
-        let base = 4 * i;
-        let tuple = [points[base], points[base + 1], points[base + 2], points[base + 3]];
-        for k in 0..sf {
-            let piece = cubic_partial(&tuple, k as f64 / sf as f64, (k + 1) as f64 / sf as f64);
-            out.extend(piece);
-        }
-    }
-    out
+    let curves: Vec<Vec<P>> = cubics(points).map(|c| c.to_vec()).collect();
+    remap(&curves, count + n).concat()
 }
 
 impl Path {
@@ -418,26 +488,8 @@ impl Path {
     /// The part between proportions `a` and `b` of the path's arc length (Manim's
     /// `get_subcurve` with equal lengths, used for dashes).
     pub(crate) fn subcurve(&self, a: f64, b: f64) -> Path {
-        let tuples = self.tuples();
-        let lengths: Vec<f64> = tuples.iter().map(cubic_length).collect();
-        let total: f64 = lengths.iter().sum();
-        if total <= 0.0 {
-            return self.partial(a, b);
-        }
-        // Map arc-length proportions to curve-count proportions.
-        let to_index = |x: f64| {
-            let mut run = 0.0;
-            for (i, l) in lengths.iter().enumerate() {
-                if run + l >= x * total || i + 1 == lengths.len() {
-                    let local =
-                        if *l > 0.0 { ((x * total - run) / l).clamp(0.0, 1.0) } else { 0.0 };
-                    return (i as f64 + local) / lengths.len() as f64;
-                }
-                run += l;
-            }
-            1.0
-        };
-        let mut piece = self.partial(to_index(a), to_index(b));
+        let lengths: Vec<f64> = self.tuples().iter().map(cubic_length).collect();
+        let mut piece = self.partial(by_length(&lengths, a), by_length(&lengths, b));
         for s in &mut piece.subpaths {
             s.closed = false;
         }
@@ -503,5 +555,51 @@ mod tests {
         let most = p.partial(0.0, 0.75);
         assert_eq!(most.subpaths[0].curves.len(), 4);
         assert_eq!(most.subpaths[0].curves[3], [[1.0, -1.0]; 3]);
+    }
+
+    #[test]
+    fn curves_of_any_degree() {
+        let quad = [[0.0, 0.0], [1.0, 2.0], [2.0, 0.0]];
+        assert_eq!(curve_point(&quad, 0.5), [1.0, 1.0]);
+        let halves = curve_split(&quad, 0.5);
+        assert_eq!(
+            halves,
+            [[0.0, 0.0], [0.5, 1.0], [1.0, 1.0], [1.0, 1.0], [1.5, 1.0], [2.0, 0.0]]
+        );
+        assert_eq!(curve_partial(&quad, 0.0, 0.5), halves[..3]);
+        assert_eq!(curve_partial(&quad, 1.0, 1.0), [[2.0, 0.0]; 3]);
+        let cubic = [[0.0, 0.0], [1.0, 1.0], [2.0, 1.0], [3.0, 0.0]];
+        assert_eq!(curve_partial(&cubic, 0.25, 0.75), cubic_partial(&cubic, 0.25, 0.75));
+    }
+
+    #[test]
+    fn remap_gives_the_earlier_curves_more() {
+        let a = vec![[0.0, 0.0], [1.0, 0.0]];
+        let b = vec![[1.0, 0.0], [1.0, 1.0]];
+        let out = remap(&[a, b], 3);
+        assert_eq!(
+            out,
+            [
+                vec![[0.0, 0.0], [0.5, 0.0]],
+                vec![[0.5, 0.0], [1.0, 0.0]],
+                vec![[1.0, 0.0], [1.0, 1.0]]
+            ]
+        );
+    }
+
+    #[test]
+    fn length_and_part_by_curves() {
+        // A line of length 1, then one of length 3.
+        let line = |a: P, b: P| [a, a.lerp(b, 1.0 / 3.0), a.lerp(b, 2.0 / 3.0), b];
+        let points: Vec<P> = [line([0.0, 0.0], [1.0, 0.0]), line([1.0, 0.0], [4.0, 0.0])].concat();
+        assert!((path_length(&points) - 4.0).abs() < 1e-12);
+        // Half of two curves is the first one, and a point curve at the start of the second.
+        let part = path_part(&points, 0.0, 0.5);
+        assert_eq!(part.len(), 8);
+        assert_eq!(part[3], [1.0, 0.0]);
+        assert_eq!(part[4..], [[1.0, 0.0]; 4]);
+        let late = path_part(&points, 0.75, 1.0);
+        assert!((late[0][0] - 2.5).abs() < 1e-12 && late[3] == [4.0, 0.0]);
+        assert!(path_part(&points, 0.5, 0.5).is_empty());
     }
 }

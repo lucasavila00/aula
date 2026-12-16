@@ -3,7 +3,7 @@
 
 use aula_mobject::color::{BLACK, WHITE, YELLOW};
 use aula_mobject::shapes::ArrowOpts;
-use aula_mobject::{Color, Mob, P, motion};
+use aula_mobject::{Color, Mob, motion};
 
 use crate::bindings::aula::engine::host;
 use crate::bindings::aula::engine::types::Diagnostic;
@@ -13,6 +13,7 @@ use crate::bindings::exports::aula::engine::engine::{
     MobjectBorrow, NumberLineSettings, NumberSettings, ShapedText, TextRole, TextSettings,
     TextSlant,
 };
+use crate::point;
 use crate::{AnimationRes, Callback, color, hex, num, pt, pts, run, threw};
 
 /// An owned `mobject` handle.
@@ -33,10 +34,6 @@ pub(crate) fn wrap(m: Mob) -> Handle {
 /// The node of a borrowed handle.
 pub(crate) fn of(b: &Borrow<'_>) -> Mob {
     b.get::<MobjectRes>().0.clone()
-}
-
-fn point(p: P) -> (f64, f64) {
-    (p[0], p[1])
 }
 
 /// Text in its family.

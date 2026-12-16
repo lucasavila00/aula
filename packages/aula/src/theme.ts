@@ -14,6 +14,7 @@ import {
   type Voice,
   voices,
   AulaError,
+  engine,
   fault,
   PAGE_TOKENS,
 } from "aula-engine";
@@ -253,29 +254,12 @@ const SOFT_SHARE = 0.12;
 /** The contrast that the accent needs on the page: it is the colour of text (WCAG 2.2 AA). */
 const ACCENT_CONTRAST = 4.5;
 
-/** The channels of a colour "#RRGGBB", from 0 to 255. */
-const channels = (hex: Color): number[] => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
-
-/** The relative luminance of the channels `rgb` (WCAG 2.2). */
-const luminance = (rgb: readonly number[]): number => {
-  const [r = 0, g = 0, b = 0] = rgb.map((c) => {
-    const v = c / 255;
-    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-
-/** The contrast ratio of two luminances (WCAG 2.2). */
-const ratio = (a: number, b: number): number => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-
 /** The least contrast of the accent `accent` on the page of the mode `mode`: on the page background
  * and on the soft accent (the chosen row), where the accent is the colour of text. */
 function accentContrast(accent: Color, mode: Mode): number {
-  const rgb = channels(accent);
-  const page = channels(PAGE_BACKGROUND[mode]);
-  const soft = page.map((c, i) => (rgb[i] ?? 0) * SOFT_SHARE + c * (1 - SOFT_SHARE));
-  const own = luminance(rgb);
-  return Math.min(ratio(own, luminance(page)), ratio(own, luminance(soft)));
+  const page = PAGE_BACKGROUND[mode];
+  const soft = engine.colorMix(page, accent, SOFT_SHARE);
+  return Math.min(engine.colorContrast(accent, page), engine.colorContrast(accent, soft));
 }
 
 const hexColor: FieldCheck = (at, value) => {

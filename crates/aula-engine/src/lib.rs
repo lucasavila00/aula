@@ -180,10 +180,51 @@ pub(crate) fn color(label: &str, param: &str, s: &str) -> Result<Color, Diagnost
     }
 }
 
-/// The hex form of a colour.
+/// The hex form of a colour, each channel truncated as Manim's `to_hex` does.
 pub(crate) fn hex(c: Color) -> String {
-    let byte = |x: f64| (x * 255.0).round().clamp(0.0, 255.0) as u8;
-    format!("#{:02X}{:02X}{:02X}", byte(c.r), byte(c.g), byte(c.b))
+    c.to_hex()
+}
+
+/// A colour in one of Manim's hex forms (`color-channels`).
+fn parsed(label: &str, c: &str) -> Result<Color, Diagnostic> {
+    Color::parse(c).map_err(|e| bad_color(label, &e))
+}
+
+fn bad_color(label: &str, e: &str) -> Diagnostic {
+    crate::convert::err_code(
+        format!("{label}: {e}"),
+        Some("a colour such as \"#58C4DD\""),
+        "bad-color",
+    )
+}
+
+/// A Bézier curve of one or more control points, and a finite parameter `t`.
+fn curve_of(label: &str, curve: &[(f64, f64)], t: f64) -> Result<(Vec<P>, f64), Diagnostic> {
+    let c = pts(label, "points", curve)?;
+    if c.is_empty() {
+        return Err(bad_curve(label, 0));
+    }
+    Ok((c, num(label, "t", t)?))
+}
+
+fn bad_curve(label: &str, i: usize) -> Diagnostic {
+    crate::convert::err_code(
+        format!("{label}: curve {i} must have one or more control points of finite numbers"),
+        None,
+        "bad-curve",
+    )
+}
+
+pub(crate) fn point(p: P) -> (f64, f64) {
+    (p[0], p[1])
+}
+
+fn points(ps: Vec<P>) -> Vec<(f64, f64)> {
+    ps.into_iter().map(point).collect()
+}
+
+fn triple(c: [f64; 3]) -> (f64, f64, f64) {
+    (c[0], c[1], c[2])
 }
 
 // --- animations ----------------------------------------------------------------------
@@ -535,6 +576,17 @@ impl Guest for Component {
         aula_mobject::limits::curves(&m, "Polygon").map_err(crate::convert::breach)?;
         Ok(mobject::wrap(m))
     }
+    fn polygram(groups: Vec<Vec<(f64, f64)>>) -> Result<mobject::Handle, Diagnostic> {
+        let l = "Polygram";
+        let groups = groups
+            .iter()
+            .enumerate()
+            .map(|(i, g)| pts(l, &format!("vertexGroups[{i}]"), g))
+            .collect::<Result<Vec<_>, _>>()?;
+        let m = aula_mobject::shapes::polygram(&groups);
+        aula_mobject::limits::curves(&m, l).map_err(crate::convert::breach)?;
+        Ok(mobject::wrap(m))
+    }
     fn polyline(points: Vec<(f64, f64)>) -> Result<mobject::Handle, Diagnostic> {
         let m = aula_mobject::shapes::polyline(&pts("Polyline", "points", &points)?);
         aula_mobject::limits::curves(&m, "Polyline").map_err(crate::convert::breach)?;
@@ -572,22 +624,100 @@ impl Guest for Component {
         let to = |p: P| (p[0], p[1]);
         Ok((h1.into_iter().map(to).collect(), h2.into_iter().map(to).collect()))
     }
-    fn cubic_partial(
+    fn curve_point(curve: Vec<(f64, f64)>, t: f64) -> Result<(f64, f64), Diagnostic> {
+        let (c, t) = curve_of("bezier", &curve, t)?;
+        Ok(point(aula_mobject::path::curve_point(&c, t)))
+    }
+    fn curve_split(curve: Vec<(f64, f64)>, t: f64) -> Result<Vec<(f64, f64)>, Diagnostic> {
+        let (c, t) = curve_of("splitBezier", &curve, t)?;
+        Ok(points(aula_mobject::path::curve_split(&c, t)))
+    }
+    fn curve_partial(
         curve: Vec<(f64, f64)>,
         t0: f64,
         t1: f64,
     ) -> Result<Vec<(f64, f64)>, Diagnostic> {
-        let l = "cubicPartial";
-        let c = pts(l, "curve", &curve)?;
-        if c.len() != 4 {
-            return Err(crate::convert::err_code(
-                format!("{l}: curve must have four control points; got {}", c.len()),
-                Some("each cubic is [anchor, handle, handle, anchor]"),
-                "cubic-partial-bad-curve",
-            ));
-        }
-        let part = aula_mobject::path::cubic_partial(&[c[0], c[1], c[2], c[3]], t0, t1);
-        Ok(part.into_iter().map(|p| (p[0], p[1])).collect())
+        let l = "partialBezierPoints";
+        let (c, t0) = curve_of(l, &curve, t0)?;
+        Ok(points(aula_mobject::path::curve_partial(&c, t0, num(l, "b", t1)?)))
+    }
+    fn curves_remap(
+        curves: Vec<Vec<(f64, f64)>>,
+        n: u32,
+    ) -> Result<Vec<Vec<(f64, f64)>>, Diagnostic> {
+        let l = "bezierRemap";
+        let c = curves
+            .iter()
+            .enumerate()
+            .map(|(i, c)| curve_of(l, c, 0.0).map(|(c, _)| c).map_err(|_| bad_curve(l, i)))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(aula_mobject::path::remap(&c, n as usize).into_iter().map(points).collect())
+    }
+    fn path_part(points_: Vec<(f64, f64)>, a: f64, b: f64) -> Result<Vec<(f64, f64)>, Diagnostic> {
+        let l = "pointwiseBecomePartial";
+        let ps = pts(l, "points", &points_)?;
+        Ok(points(aula_mobject::path::path_part(&ps, num(l, "a", a)?, num(l, "b", b)?)))
+    }
+    fn path_length(points_: Vec<(f64, f64)>) -> Result<f64, Diagnostic> {
+        Ok(aula_mobject::path::path_length(&pts("arcLength", "points", &points_)?))
+    }
+    fn svg_path(d: String) -> Result<Vec<Vec<(f64, f64)>>, Diagnostic> {
+        let subpaths = aula_mobject::svg::svg_points(&d).map_err(|e| {
+            crate::convert::err_code(
+                format!("SVG path data: {e}"),
+                Some("give the path data of an SVG <path d=\"...\">"),
+                "svg-path-bad",
+            )
+        })?;
+        Ok(subpaths.into_iter().map(points).collect())
+    }
+    fn line_intersection(
+        a: ((f64, f64), (f64, f64)),
+        b: ((f64, f64), (f64, f64)),
+    ) -> Option<(f64, f64)> {
+        let p = |q: (f64, f64)| [q.0, q.1];
+        aula_mobject::geometry::line_intersection((p(a.0), p(a.1)), (p(b.0), p(b.1))).map(point)
+    }
+    fn color_channels(c: String, alpha: f64) -> Result<(f64, f64, f64, f64), Diagnostic> {
+        let l = "ManimColor";
+        let alpha = num(l, "alpha", alpha)?;
+        let [r, g, b, a] =
+            aula_mobject::color::channels(&c, alpha).map_err(|e| bad_color(l, &e))?;
+        Ok((r, g, b, a))
+    }
+    fn color_hex(c: (f64, f64, f64, f64), with_alpha: bool) -> Result<String, Diagnostic> {
+        let l = "toHex";
+        let c = [num(l, "r", c.0)?, num(l, "g", c.1)?, num(l, "b", c.2)?, num(l, "alpha", c.3)?];
+        Ok(aula_mobject::color::hex_of(c, with_alpha))
+    }
+    fn color_mix(a: String, b: String, alpha: f64) -> Result<String, Diagnostic> {
+        let l = "interpolateColor";
+        let (a, b) = (parsed(l, &a)?, parsed(l, &b)?);
+        Ok(a.lerp(b, num(l, "alpha", alpha)?).to_hex())
+    }
+    fn color_gradient(colors: Vec<String>, n: u32) -> Result<Vec<String>, Diagnostic> {
+        let l = "colorGradient";
+        let c = colors.iter().map(|c| parsed(l, c)).collect::<Result<Vec<_>, _>>()?;
+        let g = aula_mobject::color::gradient(&c, n as usize).map_err(|e| {
+            crate::convert::err_code(format!("{l}: {e}; got 0"), None, "bad-argument")
+        })?;
+        Ok(g.into_iter().map(Color::to_hex).collect())
+    }
+    fn color_contrast(a: String, b: String) -> Result<f64, Diagnostic> {
+        let l = "colorContrast";
+        Ok(aula_mobject::color::contrast(parsed(l, &a)?, parsed(l, &b)?))
+    }
+    fn rgb_to_hsv(c: (f64, f64, f64)) -> (f64, f64, f64) {
+        triple(aula_mobject::color::rgb_to_hsv([c.0, c.1, c.2]))
+    }
+    fn hsv_to_rgb(c: (f64, f64, f64)) -> (f64, f64, f64) {
+        triple(aula_mobject::color::hsv_to_rgb([c.0, c.1, c.2]))
+    }
+    fn rgb_to_hsl(c: (f64, f64, f64)) -> (f64, f64, f64) {
+        triple(aula_mobject::color::rgb_to_hsl([c.0, c.1, c.2]))
+    }
+    fn hsl_to_rgb(c: (f64, f64, f64)) -> (f64, f64, f64) {
+        triple(aula_mobject::color::hsl_to_rgb([c.0, c.1, c.2]))
     }
     fn insert_curves(points: Vec<(f64, f64)>, n: u32) -> Result<Vec<(f64, f64)>, Diagnostic> {
         let ps = pts("insertNCurves", "points", &points)?;
@@ -657,25 +787,45 @@ impl Guest for Component {
             num(l, "startAngle", start)?,
         )))
     }
-    fn regular_polygon(n: u32) -> Result<mobject::Handle, Diagnostic> {
+    fn regular_polygon(
+        n: u32,
+        radius: f64,
+        start_angle: Option<f64>,
+    ) -> Result<mobject::Handle, Diagnostic> {
+        let l = "RegularPolygon";
         if n < 3 {
-            return Err(wrong(
-                "RegularPolygon",
-                "n",
-                "a whole number >= 3",
-                format!("the number {n}"),
-            ));
+            return Err(wrong(l, "n", "a whole number >= 3", format!("the number {n}")));
         }
-        Ok(mobject::wrap(aula_mobject::shapes::regular_polygon(n as usize)))
+        let start = start_angle.map(|a| num(l, "startAngle", a)).transpose()?;
+        let m = aula_mobject::shapes::regular_polygon(n as usize, num(l, "radius", radius)?, start);
+        Ok(mobject::wrap(m))
     }
-    fn triangle() -> mobject::Handle {
-        mobject::wrap(aula_mobject::shapes::triangle())
+    fn triangle(radius: f64, start_angle: Option<f64>) -> Result<mobject::Handle, Diagnostic> {
+        let l = "Triangle";
+        let start = start_angle.map(|a| num(l, "startAngle", a)).transpose()?;
+        Ok(mobject::wrap(aula_mobject::shapes::triangle(num(l, "radius", radius)?, start)))
     }
-    fn star(n: u32, outer: f64) -> Result<mobject::Handle, Diagnostic> {
-        Ok(mobject::wrap(aula_mobject::shapes::star(
+    fn star(
+        n: u32,
+        outer: f64,
+        inner: Option<f64>,
+        density: f64,
+        start_angle: f64,
+    ) -> Result<mobject::Handle, Diagnostic> {
+        let l = "Star";
+        if n < 2 {
+            return Err(wrong(l, "n", "a whole number >= 2", format!("the number {n}")));
+        }
+        let inner = inner.map(|r| num(l, "innerRadius", r)).transpose()?;
+        let m = aula_mobject::shapes::star(
             n as usize,
-            num("Star", "outerRadius", outer)?,
-        )))
+            num(l, "outerRadius", outer)?,
+            inner,
+            num(l, "density", density)?,
+            num(l, "startAngle", start_angle)?,
+        )
+        .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))?;
+        Ok(mobject::wrap(m))
     }
     fn line(
         start: (f64, f64),
@@ -936,15 +1086,10 @@ impl Guest for Component {
             mismatches_of(mismatches),
         ))
     }
-    fn rate_at(name: RateName, t: f64) -> f64 {
-        let zero = matches!(name, RateName::ThereAndBack | RateName::ThereAndBackWithPause);
-        match t {
-            t if (0.0..=1.0).contains(&t) => named(name).function()(t),
-            _ if zero => 0.0,
-            t if t < 0.0 => 0.0,
-            t if t > 1.0 => 1.0,
-            _ => f64::NAN,
-        }
+    fn rate_at(name: RateName, t: f64, argument: Option<f64>) -> Result<f64, Diagnostic> {
+        named(name)
+            .at(t, argument)
+            .map_err(|e| crate::convert::err_code(format!("rateFunc: {e}"), None, "bad-argument"))
     }
     fn draw_border_then_fill(
         m: mobject::Borrow<'_>,

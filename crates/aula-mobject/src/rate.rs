@@ -155,21 +155,40 @@ pub fn linear(t: f64) -> f64 {
     t
 }
 
-/// Manim's default: slow start and end (`smooth`, inflection 10).
-pub fn smooth(t: f64) -> f64 {
-    let inflection = 10.0;
+/// Manim's default inflection of `smooth` and of the rates made from it.
+pub const INFLECTION: f64 = 10.0;
+/// Manim's default `pause_ratio` of `there_and_back_with_pause`.
+pub const PAUSE_RATIO: f64 = 1.0 / 3.0;
+
+/// Manim's `smooth(t, inflection)`: slow start and end.
+pub fn smooth_with(t: f64, inflection: f64) -> f64 {
     let error = sigmoid(-inflection / 2.0);
     ((sigmoid(inflection * (t - 0.5)) - error) / (1.0 - 2.0 * error)).clamp(0.0, 1.0)
 }
 
+/// Manim's default: slow start and end (`smooth`, inflection 10).
+pub fn smooth(t: f64) -> f64 {
+    smooth_with(t, INFLECTION)
+}
+
+/// Manim's `rush_into(t, inflection)`: the first half of `smooth`, stretched.
+pub fn rush_into_with(t: f64, inflection: f64) -> f64 {
+    2.0 * smooth_with(t / 2.0, inflection)
+}
+
 /// Starts slow, ends fast.
 pub fn rush_into(t: f64) -> f64 {
-    2.0 * smooth(t / 2.0)
+    rush_into_with(t, INFLECTION)
+}
+
+/// Manim's `rush_from(t, inflection)`: the second half of `smooth`, stretched.
+pub fn rush_from_with(t: f64, inflection: f64) -> f64 {
+    2.0 * smooth_with(t / 2.0 + 0.5, inflection) - 1.0
 }
 
 /// Starts fast, ends slow.
 pub fn rush_from(t: f64) -> f64 {
-    2.0 * smooth(t / 2.0 + 0.5) - 1.0
+    rush_from_with(t, INFLECTION)
 }
 
 /// Decelerates into the end.
@@ -182,14 +201,19 @@ pub fn double_smooth(t: f64) -> f64 {
     if t < 0.5 { 0.5 * smooth(2.0 * t) } else { 0.5 * (1.0 + smooth(2.0 * t - 1.0)) }
 }
 
-/// Goes to the end and back (`Indicate`).
-pub fn there_and_back(t: f64) -> f64 {
-    smooth(if t < 0.5 { 2.0 * t } else { 2.0 * (1.0 - t) })
+/// Manim's `there_and_back(t, inflection)`: `smooth` to the end at the middle, then back.
+pub fn there_and_back_with(t: f64, inflection: f64) -> f64 {
+    smooth_with(if t < 0.5 { 2.0 * t } else { 2.0 * (1.0 - t) }, inflection)
 }
 
-/// Goes to the end, stays for the middle third, and comes back (`pause_ratio` 1/3).
-pub fn there_and_back_with_pause(t: f64) -> f64 {
-    let pause_ratio = 1.0 / 3.0;
+/// Goes to the end and back (`Indicate`).
+pub fn there_and_back(t: f64) -> f64 {
+    there_and_back_with(t, INFLECTION)
+}
+
+/// Manim's `there_and_back_with_pause(t, pause_ratio)`: to the end, a pause of `pause_ratio`
+/// of the time there, and back.
+pub fn there_and_back_with_pause_ratio(t: f64, pause_ratio: f64) -> f64 {
     let a = 2.0 / (1.0 - pause_ratio);
     if t < 0.5 - pause_ratio / 2.0 {
         smooth(a * t)
@@ -197,6 +221,49 @@ pub fn there_and_back_with_pause(t: f64) -> f64 {
         1.0
     } else {
         smooth(a - a * t)
+    }
+}
+
+/// Goes to the end, stays for the middle third, and comes back (`pause_ratio` 1/3).
+pub fn there_and_back_with_pause(t: f64) -> f64 {
+    there_and_back_with_pause_ratio(t, PAUSE_RATIO)
+}
+
+impl Named {
+    /// Manim's value at any `t`: inside 0..=1 the function, outside it 0 for `there-and-back`
+    /// and `there-and-back-with-pause` (Manim's `zero`), else 0 below and 1 above (Manim's
+    /// `unit_interval`). `argument` is the inflection of `smooth`, `rush-into`, `rush-from` and
+    /// `there-and-back`, or the pause ratio of `there-and-back-with-pause`; None is Manim's
+    /// default. An argument for another rate, or one that is not finite, is an error.
+    pub fn at(self, t: f64, argument: Option<f64>) -> Result<f64, String> {
+        let f = self.with(argument)?;
+        let zero = matches!(self, Named::ThereAndBack | Named::ThereAndBackWithPause);
+        Ok(match t {
+            t if (0.0..=1.0).contains(&t) => f(t),
+            _ if zero => 0.0,
+            t if t < 0.0 => 0.0,
+            t if t > 1.0 => 1.0,
+            _ => f64::NAN,
+        })
+    }
+
+    /// The function with `argument` ([`Named::at`]), on 0..=1.
+    pub fn with(self, argument: Option<f64>) -> Result<Rc<dyn Fn(f64) -> f64>, String> {
+        let Some(x) = argument else {
+            return Ok(Rc::new(self.function()));
+        };
+        if !x.is_finite() {
+            return Err(format!("the argument of {self:?} must be a finite number; got {x}"));
+        }
+        let f: Rc<dyn Fn(f64) -> f64> = match self {
+            Named::Smooth => Rc::new(move |t| smooth_with(t, x)),
+            Named::RushInto => Rc::new(move |t| rush_into_with(t, x)),
+            Named::RushFrom => Rc::new(move |t| rush_from_with(t, x)),
+            Named::ThereAndBack => Rc::new(move |t| there_and_back_with(t, x)),
+            Named::ThereAndBackWithPause => Rc::new(move |t| there_and_back_with_pause_ratio(t, x)),
+            _ => return Err(format!("{self:?} takes no argument")),
+        };
+        Ok(f)
     }
 }
 
@@ -420,5 +487,34 @@ mod tests {
         assert!(paused(0.0).abs() < 1e-9 && paused(1.0).abs() < 1e-9 && paused(0.5) == 1.0);
         assert!(there_and_back(1.0).abs() < 1e-9 && (there_and_back(0.5) - 1.0).abs() < 1e-9);
         assert!((smooth(0.5) - 0.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn arguments_as_manim() {
+        // Manim's `smooth(0.25, inflection=4)`, `rush_into(0.5, 4)`, `rush_from(0.5, 4)`,
+        // `there_and_back(0.25, 4)` and `there_and_back_with_pause(0.2, 0.5)`.
+        let at = |n: Named, t: f64, x: f64| n.at(t, Some(x)).unwrap();
+        assert!((at(Named::Smooth, 0.25, 4.0) - 0.19661193324).abs() < 1e-7);
+        assert!((at(Named::RushInto, 0.5, 4.0) - 2.0 * 0.19661193324).abs() < 1e-7);
+        assert!((at(Named::RushFrom, 0.5, 4.0) - (2.0 * 0.80338806676 - 1.0)).abs() < 1e-7);
+        assert!((at(Named::ThereAndBack, 0.25, 4.0) - 0.5).abs() < 1e-9);
+        assert!((at(Named::ThereAndBackWithPause, 0.2, 0.5) - smooth(0.8)).abs() < 1e-12);
+        assert_eq!(at(Named::ThereAndBackWithPause, 0.5, 0.5), 1.0);
+        // None is the default, and 10 is the default inflection.
+        assert_eq!(Named::Smooth.at(0.3, None).unwrap(), at(Named::Smooth, 0.3, 10.0));
+        assert!(Named::Linear.at(0.5, Some(2.0)).is_err());
+        assert!(Named::Smooth.at(0.5, Some(f64::NAN)).is_err());
+    }
+
+    #[test]
+    fn outside_the_unit_interval_as_manim() {
+        // Manim's `unit_interval`: rush_into(1.5) is 1, not 2 * smooth(0.75) (about 1.86).
+        assert_eq!(Named::RushInto.at(1.5, None).unwrap(), 1.0);
+        assert_eq!(Named::RushFrom.at(-0.5, Some(4.0)).unwrap(), 0.0);
+        assert_eq!(Named::Smooth.at(2.0, None).unwrap(), 1.0);
+        assert_eq!(Named::EaseInCubic.at(1.2, None).unwrap(), 1.0);
+        // Manim's `zero`: there and back is 0 outside.
+        assert_eq!(Named::ThereAndBack.at(1.5, Some(4.0)).unwrap(), 0.0);
+        assert_eq!(Named::ThereAndBackWithPause.at(-1.0, None).unwrap(), 0.0);
     }
 }

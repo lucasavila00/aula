@@ -48,6 +48,7 @@ import {
 import { BLUE_B, BLUE_D, BLUE_E, GREY, GREY_BROWN } from "./colors-palette.ts";
 import { Circle, Dot, Line, Rectangle } from "./geometry.ts";
 import { squishRateFunc, wiggle } from "./rates.ts";
+import { interpolate } from "./utils.ts";
 
 // --- helpers ----------------------------------------------------------------------------
 
@@ -69,14 +70,10 @@ function withPoints(m: Mobject): Mobject[] {
 /** One cubic curve: `[anchor, handle, handle, anchor]`. */
 type Cubic = [Point, Point, Point, Point];
 
-function lerpPoint(p: Point, r: Point, t: number): Point {
-  return [p[0] + (r[0] - p[0]) * t, p[1] + (r[1] - p[1]) * t];
-}
-
 /** The part of cubic `q` from `a` to `b`. Uses the engine's one cubic split. Keeps the
  * old curve count with point-curve padding (do not swap for `path.partial`). */
 function partialCubic(q: Cubic, a: number, b: number): Cubic {
-  const part = engine.cubicPartial([...q], a, b);
+  const part = engine.curvePartial([...q], a, b);
   return [part[0] ?? q[0], part[1] ?? q[1], part[2] ?? q[2], part[3] ?? q[3]];
 }
 
@@ -144,7 +141,7 @@ function centerOf(pointOrMobject: Point | Mobject): Point {
 function blend(m: Mobject, a: Mobject, b: Mobject, t: number): void {
   const pa = a.getPoints();
   const pb = b.getPoints();
-  if (pa.length === pb.length) m.setPoints(pa.map((p, i) => lerpPoint(p, pb[i] ?? p, t)));
+  if (pa.length === pb.length) m.setPoints(pa.map((p, i) => interpolate(p, pb[i] ?? p, t)));
   m.setFill({ opacity: mix(a.getFillOpacity(), b.getFillOpacity(), t) });
   m.setStroke({
     width: mix(a.getStrokeWidth(), b.getStrokeWidth(), t),
