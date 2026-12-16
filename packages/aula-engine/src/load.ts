@@ -64,6 +64,7 @@ const G2PDATA: Readonly<Record<string, URL>> = {
   "spacy_en.bin": new URL("./generated/spacy_en.bin", import.meta.url),
   "tagger.bin": new URL("./generated/tagger.bin", import.meta.url),
   "symbols.bin": new URL("./generated/symbols.bin", import.meta.url),
+  "spacy_pt.bin": new URL("./generated/spacy_pt.bin", import.meta.url),
 };
 
 /** The engine before `loadEngine()`: each use fails with the fix. */
@@ -279,6 +280,46 @@ async function loadG2pIntoEngine(): Promise<void> {
 export function initG2p(): Promise<void> {
   data ??= loadG2pIntoEngine();
   return data;
+}
+
+/** The files of the Brazilian Portuguese tagger that the asset host serves:
+ * `tagger_pt.bin` and `labels_pt.txt`. */
+export interface TaggerPtFiles {
+  weights: Uint8Array;
+  labels: Uint8Array;
+}
+
+/** Where this process or worker gets the files of the tagger: given by `useTaggerPtFiles`. */
+let taggerPtSource: (() => Promise<TaggerPtFiles>) | undefined | null;
+let taggerPt: Promise<void> | undefined | null;
+
+/** Gives where this process or worker gets the files of the Brazilian Portuguese tagger: the CLI's
+ * asset cache, or the page's downloads in a worker of the page. It loads nothing:
+ * `initTaggerPt()` reads the files on its first call. */
+export function useTaggerPtFiles(source: () => Promise<TaggerPtFiles>): void {
+  taggerPtSource = source;
+}
+
+/** Gives the Brazilian Portuguese tagger to the engine. */
+async function loadTaggerPtIntoEngine(): Promise<void> {
+  const source =
+    taggerPtSource ?? fault("no source of the files of the pt-BR tagger", "the host calls useTaggerPtFiles() first");
+  const [{ weights, labels }, spacy, symbols] = await Promise.all([
+    source(),
+    g2pFile("spacy_pt.bin"),
+    g2pFile("symbols.bin"),
+  ]);
+  await loadEngine();
+  engine.loadTaggerPt(spacy, weights, labels, symbols);
+}
+
+/** Gives the Brazilian Portuguese tagger to the engine, on the first call only: every call gives
+ * the same promise. Call it where pt-BR tags are first needed (the caption breaks of pt-BR),
+ * not before: a root that never asks downloads nothing. A failed download rejects with
+ * its URL and its reason. */
+export function initTaggerPt(): Promise<void> {
+  taggerPt ??= loadTaggerPtIntoEngine();
+  return taggerPt;
 }
 
 /** True when `value` is the error of a WIT `result` of the engine (jco's ComponentError). */

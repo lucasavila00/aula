@@ -4,7 +4,7 @@
 import { loadEngine } from "aula-engine";
 import { beforeAll, expect, test } from "vitest";
 
-import { assetPath, voiceFiles, VOICES } from "aula-voice";
+import { assetPath, TAGGER_PT_FILES, voiceFiles, VOICES } from "aula-voice";
 import { type Track, voices } from "@beff/aula";
 
 import { pickBed } from "../src/music.ts";
@@ -64,4 +64,14 @@ test("a voice that a video recommends or uses and that the site does not bundle 
   ).toThrow(
     'video "intro" uses "phonon/maeve", but --copy-assets bundles only the voices in bundle.voices of aula.json, and "phonon/maeve" is not there',
   );
+});
+
+test("a pt-BR video adds the files of the pt-BR tagger, with their license files; an en video does not", () => {
+  const pt = { ...video("p", "aula/aula", null, "major-125"), language: "pt-BR" } as const;
+  const files = paths(projectFiles([pt], []));
+  expect(files).toEqual(
+    [...new Set([...paths(voiceFiles("aula/aula", "pt-BR")), ...paths(Object.values(TAGGER_PT_FILES))])].toSorted(),
+  );
+  const en = paths(projectFiles([video("e", "aula/aula", null, "major-125")], []));
+  expect(en.filter((file) => files.includes(file) && paths(Object.values(TAGGER_PT_FILES)).includes(file))).toEqual([]);
 });

@@ -1,5 +1,5 @@
-//! Prebuilds `gb_gold.bin`, `gb_silver.bin`, `spacy_en.bin` and `symbols.bin` into zero-copy binary
-//! tables at compile time.
+//! Prebuilds `gb_gold.bin`, `gb_silver.bin`, `spacy_en.bin`, `spacy_pt.bin` and `symbols.bin` into
+//! zero-copy binary tables at compile time.
 
 use std::collections::BTreeMap;
 use std::env;
@@ -169,8 +169,8 @@ fn convert_pattern(pattern: &str, not_space: &str, word: &str) -> String {
 }
 
 fn build_spacy_bin(json_path: &Path, out_path: &Path) {
-    let json = fs::read_to_string(json_path).expect("read spacy_en.json");
-    let data: Value = serde_json::from_str(&json).expect("parse spacy_en.json");
+    let json = fs::read_to_string(json_path).expect("read the spaCy json");
+    let data: Value = serde_json::from_str(&json).expect("parse the spaCy json");
     let not_space = class_of(pyunicode::char_is_space, 0xFFFF, true);
     let word = class_of(
         |c| {
@@ -399,7 +399,7 @@ fn build_spacy_bin(json_path: &Path, out_path: &Path) {
     out.extend_from_slice(&(pat_buf.len() as u32).to_le_bytes());
     out.extend_from_slice(&pat_buf);
 
-    fs::write(out_path, out).expect("write spacy_en.bin");
+    fs::write(out_path, out).expect("write the spaCy bin");
 }
 
 fn build_symbols_bin(txt_path: &Path, out_path: &Path) {
@@ -428,7 +428,7 @@ fn build_symbols_bin(txt_path: &Path, out_path: &Path) {
 fn main() {
     let data_dir = Path::new("data");
     let out_dir = Path::new(&env::var("OUT_DIR").unwrap()).to_path_buf();
-    for f in ["gb_gold.json", "gb_silver.json", "spacy_en.json", "symbols.txt"] {
+    for f in ["gb_gold.json", "gb_silver.json", "spacy_en.json", "spacy_pt.json", "symbols.txt"] {
         println!("cargo:rerun-if-changed=data/{f}");
     }
     println!("cargo:rerun-if-changed=src/pyunicode.rs");
@@ -437,14 +437,16 @@ fn main() {
     build_front_dict(&data_dir.join("gb_gold.json"), &out_dir.join("gb_gold.bin"));
     build_front_dict(&data_dir.join("gb_silver.json"), &out_dir.join("gb_silver.bin"));
     build_spacy_bin(&data_dir.join("spacy_en.json"), &out_dir.join("spacy_en.bin"));
+    build_spacy_bin(&data_dir.join("spacy_pt.json"), &out_dir.join("spacy_pt.bin"));
     build_symbols_bin(&data_dir.join("symbols.txt"), &out_dir.join("symbols.bin"));
     // The engine build (`packages/aula-engine/scripts/engine-build.ts`) places a copy of the data
     // files in `generated/` for the host to download (#600): the data is not compiled into
-    // `aula.core5.wasm` any more.
+    // `aula.core5.wasm` any more. The Portuguese tagger's weights and labels are not copied: the
+    // asset host serves them (`packages/aula-voice/src/tagger-files.ts`).
     if let Ok(dir) = env::var("AULA_G2P_DATA_OUT") {
         let dir = Path::new(&dir);
         fs::create_dir_all(dir).expect("create the data download directory");
-        for f in ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin", "symbols.bin"] {
+        for f in ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin", "spacy_pt.bin", "symbols.bin"] {
             fs::copy(out_dir.join(f), dir.join(f))
                 .expect("copy the data to the download directory");
         }

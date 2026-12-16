@@ -69,7 +69,7 @@ function pool(url: string, size: number, weights: string | null | undefined, fil
           },
         ]),
       ),
-      // The files of a Phonon voice, by their shared name (aula-player's `voiceFileName`).
+      // The files of a Phonon voice, by their shared name (aula-player's `hostedFileName`).
       ...Object.fromEntries(
         Object.entries(files).map(([name, at]) => [name, async () => (await fetch(at)).arrayBuffer()]),
       ),

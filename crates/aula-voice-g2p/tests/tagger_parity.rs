@@ -7,9 +7,12 @@ use aula_voice_g2p::tagger::{TagInput, Tagger, TaggerScratch};
 #[ignore = "needs a reference file from spaCy"]
 fn tags_match_spacy() {
     let path = std::env::var("AULA_G2P_TAGS").expect("AULA_G2P_TAGS");
-    let tagger =
-        Tagger::new(include_bytes!("../data/tagger.bin"), include_str!("../data/symbols.txt"))
-            .unwrap();
+    let tagger = Tagger::new(
+        include_bytes!("../data/tagger.bin"),
+        include_str!("../data/symbols.txt"),
+        include_str!("../data/labels_en.txt"),
+    )
+    .unwrap();
     let (mut docs, mut bad, mut tokens) = (0, 0, 0);
     for line in std::fs::read_to_string(path).unwrap().lines() {
         let rows: Vec<(String, String, bool, String)> = serde_json::from_str(line).unwrap();
@@ -17,7 +20,7 @@ fn tags_match_spacy() {
             .iter()
             .map(|(text, norm, ws, _)| TagInput { text, norm, whitespace: *ws })
             .collect();
-        let mut scratch = TaggerScratch::with_limits(1, inputs.len().max(1));
+        let mut scratch = TaggerScratch::with_limits(&tagger, 1, inputs.len().max(1));
         let tags = tagger.tag(&inputs, &mut scratch);
         docs += 1;
         tokens += rows.len();

@@ -1,9 +1,10 @@
-"""Writes data/spacy_en.json: the tokenizer data of spaCy's `en_core_web_sm` 3.8.0, for
-src/tokenizer.rs.
+"""Writes the tokenizer data of a spaCy model, for src/tokenizer.rs: data/spacy_en.json of
+`en_core_web_sm` 3.8.0, and data/spacy_pt.json of `pt_core_news_sm` 3.8.0.
 
-    uv run --frozen --project tools python -I tools/export_spacy.py data/spacy_en.json
+    uv run --frozen --project tools python -I tools/export_spacy.py en_core_web_sm data/spacy_en.json
+    uv run --frozen --project tools python -I tools/export_spacy.py pt_core_news_sm data/spacy_pt.json
 
-Run it from crates/aula-voice-g2p. tools/uv.lock has spaCy 3.8 and `en_core_web_sm` 3.8.0. The file has:
+Run it from crates/aula-voice-g2p. tools/uv.lock has spaCy 3.8 and the models. The file has:
 
 - `prefix`, `suffix`, `infix`, `url`: the patterns of the tokenizer, in Python's syntax (the Rust
   side converts what differs);
@@ -22,7 +23,8 @@ import spacy
 from spacy.attrs import NORM, ORTH
 from spacy.lang.norm_exceptions import BASE_NORMS
 
-nlp = spacy.load("en_core_web_sm", enable=["tok2vec", "tagger"])
+nlp = spacy.load(sys.argv[1], enable=["tok2vec"])
+assert nlp.meta["version"] == "3.8.0", nlp.meta["version"]
 tokenizer = nlp.tokenizer
 assert tokenizer.token_match is None
 for name in ("prefix_search", "suffix_search", "infix_finditer", "url_match"):
@@ -53,5 +55,5 @@ data = {
     "norms": norms,
     "base_norms": BASE_NORMS,
 }
-with open(sys.argv[1], "w", encoding="utf-8") as out:
+with open(sys.argv[2], "w", encoding="utf-8") as out:
     json.dump(data, out, ensure_ascii=False, separators=(",", ":"))

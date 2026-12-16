@@ -29,7 +29,12 @@ const documentOf = (hosts: string) => ({
 });
 
 test("the language of the hosts element picks the text: pt-BR gets Portuguese, en gets English, absent is an error", () => {
-  const base = { voice: "https://voice.example/", music: "https://music.example/", phonon: "https://phonon.example/" };
+  const base = {
+    voice: "https://voice.example/",
+    music: "https://music.example/",
+    phonon: "https://phonon.example/",
+    tagger: "https://tagger.example/",
+  };
   expect(pageHosts(documentOf(JSON.stringify({ ...base, language: "pt-BR" })))).toMatchObject({ language: "pt-BR" });
   expect(uiStrings(pageHosts(documentOf(JSON.stringify({ ...base, language: "pt-BR" }))).language)).toEqual(PORTUGUESE);
   expect(uiStrings(pageHosts(documentOf(JSON.stringify({ ...base, language: "en" }))).language)).toEqual(ENGLISH);

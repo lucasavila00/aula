@@ -10,7 +10,7 @@ import { expect, test } from "@playwright/test";
 import type * as cue from "aula-voice/cue-task";
 import { CUE_TASK } from "aula-voice/node";
 import { assetUrl, SITE_ASSETS, AULA_VOICE_WEIGHTS, VOICES } from "aula-voice";
-import { voiceFileName } from "../../aula-player/src/pool/voice-files.ts";
+import { hostedFileName } from "../../aula-player/src/pool/voice-files.ts";
 import { PHONON_WASM } from "../../aula-player/src/pool/phonon-wasm.ts";
 import { taskRef } from "aula-project";
 import type {
@@ -117,7 +117,7 @@ test("a sentence of Phonon gives the same bytes in Node, and with the one-thread
   await waitForPage(page, () => "poolHarness" in window, undefined);
   const voice = "phonon/maeve";
   const files = Object.fromEntries(
-    VOICES[voice].files.map((file) => [voiceFileName(file), `${LOCAL_ASSETS}${file.path}`]),
+    VOICES[voice].files.map((file) => [hostedFileName(file), `${LOCAL_ASSETS}${file.path}`]),
   );
   // Each request for a WebAssembly file of Phonon, by the page or by a worker.
   const wasm: string[] = [];
