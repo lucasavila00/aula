@@ -35,7 +35,7 @@ test("a missing still is an error that names the aula preview command to run", a
   expect(code).not.toBe(0);
   expect(stderr).toContain("no still 6");
   expect(stderr).toContain(
-    `cd projects/en && pnpm aula preview ${join(temp.path, "posters", "en")} watch-then-ask --video from-request-to-video --no-guides`,
+    `cd projects/en && pnpm aula preview ${join(temp.path, "posters", "en")} 6 --video from-request-to-video --no-guides`,
   );
 });
 

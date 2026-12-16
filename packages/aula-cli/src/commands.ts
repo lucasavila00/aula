@@ -64,6 +64,7 @@ import {
   pictureStills,
   previewJobs,
   previewTargets,
+  chapterIndexes,
   chapterTargets,
   targetChapters,
   type TileGroup,
@@ -413,9 +414,10 @@ export async function checkRoot(
   const parts = found.right;
   // The chapters of a video load one time, when its check starts (a keyed lazy, ADR 17).
   await using lazies = Lazy.scope();
-  const chapters = lazies.keyed((id: string) =>
-    resolveChapters(projects.find((each) => each.video.id === id)?.video ?? fault(`no checked video ${id}`)),
-  );
+  const chapters = lazies.keyed((id: string) => {
+    const video = projects.find((each) => each.video.id === id)?.video ?? fault(`no checked video ${id}`);
+    return resolveChapters(video, chapterIndexes(video.chapters.length, only));
+  });
   const checkOne = async (video: LazyVideo): Promise<CheckSlot> => {
     const narrator = Capabilities.create<NarratorCapability>({ narrator: capabilities.cueGroup() });
     const checking = chapters(video.id).then((project) =>

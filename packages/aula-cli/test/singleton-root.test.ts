@@ -22,7 +22,7 @@ test("options of one video: --video and --include-drafts", () => {
   expect(parseArgs("export", ["out.mp4", "--video", "talk"]).values.get("--video")).toBe("talk");
   // `check` takes --video too (#1426): with it, it checks only that video of the series.
   expect(COMMANDS.check.options).toContain("--video");
-  expect(parseArgs("check", ["one", "--video", "intro"]).values.get("--video")).toBe("intro");
+  expect(parseArgs("check", ["1", "--video", "intro"]).values.get("--video")).toBe("intro");
 });
 
 test("aula site has no --title and no --voice: the entry module gives them", () => {

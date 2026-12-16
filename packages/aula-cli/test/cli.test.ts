@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { AulaThumbnail, AulaVideo, m, AulaChapter, say } from "@beff/aula";
 import { chapterNames, loadEngine, Problems } from "aula-engine";
 import type { ChapterText } from "aula-engine";
-import { chapterIndex, chapterIndexes, header, openCount, paragraphCue, chapterTargets } from "aula-video";
+import { chapterIndex, header, openCount, paragraphCue, chapterTargets } from "aula-video";
 import { beforeAll, describe, expect, test } from "vitest";
 
 import { theme } from "./fixtures/errors/theme.ts";
@@ -33,38 +33,21 @@ const web = (argv: string[]) => webOptions("/work", parseArgs("web", argv));
 const check = (argv: string[]) => checkOptions("/work", parseArgs("check", argv));
 
 describe("aula CLI", () => {
-  test("a chapter id resolves; title is not a chapter argument", () => {
-    const names = ["title", "01-a", "02-b"];
-    expect(chapterIndex(names, "02-b")).toBe(2);
-    expect(() => chapterIndex(names, "title")).toThrowErrorMatchingInlineSnapshot(`
+  test("a chapter is its number: 0 is the title card, k is chapters[k - 1]", async () => {
+    expect(chapterIndex(2, "2")).toBe(2);
+    expect(chapterIndex(2, "0")).toBe(0);
+    expect(() => chapterIndex(2, "02-b")).toThrowErrorMatchingInlineSnapshot(`
       [
         {
           "code": "wrong-argument",
-          "hint": "omit <chapter> to check or preview the whole video, including the title card",
-          "message": "title is not a chapter: give a chapter id such as double-the-side",
+          "hint": "the number of a chapter is its place in chapters, as the chapter list of the page numbers it",
+          "message": "no chapter '02-b': give the number of the chapter, from 1 to 2 (0 is the title card)",
           "related": [],
           "severity": "error",
           "stack": [],
         },
       ]
     `);
-  });
-
-  test("a wrong chapter id is the message and the hint, without title in the list", () => {
-    expect(() => chapterIndex(["title", "01-a", "02-b"], "02-nope")).toThrowErrorMatchingInlineSnapshot(`
-      [
-        {
-          "code": "wrong-argument",
-          "message": "no chapter '02-nope': use one of [01-a, 02-b]",
-          "related": [],
-          "severity": "error",
-          "stack": [],
-        },
-      ]
-    `);
-  });
-
-  test("chapterIndexes and chapterTargets reject title; a full project still includes the title card", async () => {
     const chapter = AulaChapter({ id: "a", heading: say`A`, metaphor: "m", camera: "off", timeline: () => [] });
     const project = await resolvedVideo(
       AulaVideo({
@@ -76,11 +59,12 @@ describe("aula CLI", () => {
         chapters: [lazy(chapter)],
       }),
     );
-    expect(chapterIndexes(project, [])).toBeNull();
     expect(chapterTargets(project, []).map((t) => t.index)).toEqual([0, 1]);
-    expect(() => chapterIndexes(project, ["title"])).toThrow("title is not a chapter");
-    expect(() => chapterTargets(project, ["title"])).toThrow("title is not a chapter");
-    expect(() => chapterTargets(project, ["title:1"])).toThrow("title is not a chapter");
+    expect(chapterTargets(project, ["1:3", "0"]).map((t) => [t.index, t.name, t.line])).toEqual([
+      [1, "a", 3],
+      [0, "title", null],
+    ]);
+    expect(() => chapterTargets(project, ["a"])).toThrow("no chapter 'a'");
   });
 
   test("check counts the open moves of the given chapters only", () => {
@@ -260,7 +244,7 @@ describe("aula CLI", () => {
     () => {
       // The sources of the bank fixture are paths from fixtures/; the command runs in the repository root.
       const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
-      const argv = ["check", "a-bank-in-two-columns", "--video", "bank-funding-and-solvency", "--json"];
+      const argv = ["check", "1", "--video", "bank-funding-and-solvency", "--json"];
       const ran = spawnSync("node", [cli, ...argv, "--root", "fixtures"], {
         cwd: fileURLToPath(new URL("../../..", import.meta.url)),
         encoding: "utf8",

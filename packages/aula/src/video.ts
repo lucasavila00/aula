@@ -439,7 +439,7 @@ async function loadChapter(video: LazyVideo, index: number): Promise<AulaChapter
       {
         severity: "error",
         code: "api-error",
-        message: `AulaVideo ${video.id}: the module of chapters[${String(index - 1)}] has no AulaChapter as its default export`,
+        message: "the chapter module has no AulaChapter as its default export",
         hint: `write \`export default AulaChapter({ ... })\` in the chapter module, and ${CHAPTERS_HINT}`,
         stack: [],
         related: [],

@@ -50,7 +50,9 @@ test("the clock of each cue of fixtures/ is the clock of its speech", { timeout:
   // The videos of fixtures/index.ts, drafts too.
   const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
   const found = await Promise.all(
-    resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos.map(resolveChapters),
+    resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos.map((video) =>
+      resolveChapters(video),
+    ),
   );
   expect(found.length).toBeGreaterThan(5);
   let cues = 0;

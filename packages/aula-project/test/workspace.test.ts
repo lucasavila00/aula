@@ -417,7 +417,7 @@ describe("localProject", () => {
 });
 
 describe("loadProject", () => {
-  test("a chapter module with no AulaChapter as its default export is a Left, and no chapter runs", async () => {
+  test("a chapter module with no AulaChapter as its default export is an error of that chapter, at the AulaVideo call", async () => {
     await loadEngine();
     const video = resolveVideo(
       AulaVideo({
@@ -434,10 +434,11 @@ describe("loadProject", () => {
       video,
       workspaceHost(() => []),
     );
-    expect(loaded._tag).toBe("Left");
-    if (loaded._tag !== "Left") return;
-    expect(loaded.left.map((d) => d.message)).toEqual([
-      "AulaVideo w: the module of chapters[0] has no AulaChapter as its default export",
+    if (loaded._tag !== "Right") throw new Error("the video loads");
+    const texts = loaded.right.texts();
+    if (texts._tag !== "Left") throw new Error("its chapter does not read");
+    expect(texts.left.map((d) => d.message)).toEqual([
+      "video w, chapter 1: the chapter module has no AulaChapter as its default export",
     ]);
   });
 });

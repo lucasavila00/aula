@@ -4,7 +4,7 @@
 
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaThumbnail, AulaVideo, DEFAULT_VOICE, m, say } from "@beff/aula";
+import { DEFAULT_VOICE } from "@beff/aula";
 import {
   engine,
   error,
@@ -15,8 +15,7 @@ import {
   type Diagnostic,
   type Pace,
 } from "aula-engine";
-import { chapterIndexes } from "../src/check.ts";
-import { lazy, resolvedVideo } from "./test-inputs.ts";
+import { chapterIndexes } from "../src/chapters.ts";
 
 const place = (line: number) => ({ file: "chapter.ts", line, col: 1 });
 
@@ -238,19 +237,14 @@ test("durations use seconds under a minute and min s above", () => {
   expect(engine.durationText(119.6)).toBe("2 min 0 s");
 });
 
-test("title is not a chapter argument", async () => {
-  const video = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "t",
-      music: false,
-      title: say`T`,
-      chapters: [lazy(AulaChapter({ id: "a", heading: say`A`, metaphor: "m", camera: "off", timeline: () => [] }))],
-    }),
-  );
-  expect(() => chapterIndexes(video, ["title"])).toThrow(
-    "title is not a chapter: give a chapter id such as double-the-side",
-  );
+test("a chapter argument is the number of the chapter: 0 is the title card", () => {
+  expect(chapterIndexes(1, ["0", "1", "1:4"])).toEqual([0, 1]);
+  expect(chapterIndexes(1, [])).toBeNull();
+  for (const wrong of ["2", "a", "title", "01", "-1"]) {
+    expect(() => chapterIndexes(1, [wrong])).toThrow(
+      `no chapter '${wrong}': give the number of the chapter, from 1 to 1 (0 is the title card)`,
+    );
+  }
 });
 
 test("an embed item has its clip and the name of its still", () => {

@@ -49,7 +49,7 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
 }
 
 test("check of a chapter by name: it prints the findings of that chapter, and does not run the chapter that does not load", async () => {
-  expect(await checkUnloaded(["good"])).toMatchSnapshot();
+  expect(await checkUnloaded(["1"])).toMatchSnapshot();
 });
 
 test("check of the whole video: it reports the chapter that does not load, and checks the others", async () => {
@@ -109,7 +109,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   });
 
   const outDir = path.join(work, "out");
-  expect(await preview(capabilities, ROOT, ROOT, await resolvedVideo(unloaded), outDir, ["good"], false)).toBe(true);
+  expect(await preview(capabilities, ROOT, ROOT, await resolvedVideo(unloaded), outDir, ["1"], false)).toBe(true);
   expect(timed).toEqual(["Good.", "A square appears."]);
   // It writes only pictures, and ends with the count line of `check`.
   expect(out.slice(-2)).toEqual([
@@ -125,7 +125,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
     narrator: oneNarrator(recordingNarrator(timelineTimed)),
     log: collectingLog(timelineOut, timelineOut),
   });
-  expect(await timeline(timelineCaps, ROOT, ROOT, await resolvedVideo(unloaded), ["good"], false)).toBe(true);
+  expect(await timeline(timelineCaps, ROOT, ROOT, await resolvedVideo(unloaded), ["1"], false)).toBe(true);
   expect(timelineTimed).toEqual(["Good.", "A square appears."]);
   expect(timelineOut.join("")).toContain("## good");
   expect(timelineOut.join("")).toMatch(/\nunloaded: 0 errors, 1 warnings, 0 open moves\n$/);
@@ -219,7 +219,7 @@ test("parallel previews of separate chapters on one project succeed while a thir
     return { ok, out, timed };
   };
 
-  const [first, second] = await Promise.all([runPreview("alpha"), runPreview("beta")]);
+  const [first, second] = await Promise.all([runPreview("1"), runPreview("2")]);
   expect(first.ok).toBe(true);
   expect(second.ok).toBe(true);
   expect(first.timed).toEqual(["Alpha.", "Alpha draws a square."]);
@@ -265,7 +265,7 @@ test("check of a chapter by name does not call the timeline of another chapter",
     narrator: oneNarrator(recordingNarrator([])),
     log: collectingLog(out, out),
   });
-  expect(await check(capabilities, ROOT, ROOT, project, ["named"], false, [])).toBe(true);
+  expect(await check(capabilities, ROOT, ROOT, project, ["1"], false, [])).toBe(true);
   expect(called).toBe(0);
   expect(out.at(-1)).toBe("lazy: 0 errors, 0 warnings, 0 open moves");
 });
@@ -295,7 +295,7 @@ test("timeline on a chapter with an unpronounceable paragraph prints the error u
     narrator: oneNarrator(recordingNarrator([])),
     log: collectingLog(out, null),
   });
-  expect(await timeline(capabilities, ROOT, ROOT, project, ["silent"], false)).toBe(false);
+  expect(await timeline(capabilities, ROOT, ROOT, project, ["1"], false)).toBe(false);
   const lines = out.join("").split("\n");
   // The three items are on one line of this file: the error goes to the last of them.
   const printed = lines.filter((line) => /^ +\d+ +- /.test(line));

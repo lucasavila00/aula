@@ -28,7 +28,7 @@ import {
 } from "aula-engine";
 
 import { inScriptOrder, type TextCue, type Timing, timeChapter } from "aula-voice";
-import { chapterIndex, openCount } from "./chapters.ts";
+import { openCount } from "./chapters.ts";
 
 /** The predicted clock of `check`, `timeline` and `preview` (#1362, #1384): the times of the
  * words of a cue from aula-voice's duration predictor alone, whatever the voice of the run, with
@@ -313,10 +313,4 @@ export async function checkProject(
   pause: Pause,
 ): Promise<Checked> {
   return (await checkTimed(project, host, only, pause, () => Promise.resolve(null), [])).checked;
-}
-
-/** The chapter indexes of the chapter names `only`: null (every chapter) when none is given. */
-export function chapterIndexes(project: ResolvedVideo, only: readonly string[]): number[] | null | undefined {
-  const names = chapterNames(project);
-  return only.length === 0 ? null : only.map((name) => chapterIndex(names, name));
 }

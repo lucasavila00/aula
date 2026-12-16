@@ -6,7 +6,7 @@ The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `aul
 
 - The root is the current folder. Its `aula.json` names the entry module, the theme module and the narration language: `{ "entry": "./video.ts", "theme": "./theme.ts", "language": "en" }`. The language is `en`, `pt-BR` or `es`. The optional `bundle` field is for [`site`](#site). The optional `"warningsAreErrors": true` makes each warning of each video an error ([Exit codes](#exit-codes)). A missing or unknown field is `bad-aula-json`. The theme can be a package specifier, such as `"my-kit/theme"` ([Kits](./kits.md#the-theme-of-the-root-and-the-two-contracts)).
 - `--root <folder>` reads the `aula.json` of `<folder>` in place of the current folder.
-- A chapter name is the `id` of `AulaChapter({ id })`. `title` is not a chapter.
+- `<chapter>` is the number of the chapter in the chapter list of the page: `1` is the first item of `chapters`, and `0` is the title card. A command loads only the chapters that it names.
 - On a series, `timeline`, `preview` and `export` need `--video <id>`.
 
 ## Commands
@@ -56,7 +56,7 @@ Do not use `export` for your own checks. It is the slowest command, and it shows
 ## check
 
 - It checks each video of the root, or the one that `--video` names.
-- With chapter names, it runs only those chapters. Another chapter can be half-written.
+- With chapter numbers, it loads and runs only those chapters. Another chapter can be half-written.
 - It ends with the count line: `<name>: N errors, M warnings, T open moves`.
 - An open move (a `show` with no function) is a hold. It is not a finding.
 - The core has only error rules. The style warnings come from the rules of the theme (`method()` of `@beff/aula-method`, [Kits](./kits.md#editorial-rules)).
@@ -74,7 +74,7 @@ Do not use `export` for your own checks. It is the slowest command, and it shows
 ## preview
 
 - It runs the order pass of `check` first, and stops on an error. It prints no warnings: run `timeline`.
-- It writes `<out>/<chapter>/` (or `<out>/<chapter>-L<line>/`) and deletes its old contents.
+- It writes `<out>/<id>/` (or `<out>/<id>-L<line>/`), with the `id` of the chapter, and deletes its old contents.
 - `stills/L<line>.png` is the end state of each move. `stills/sheet-*.png` are their contact sheets.
 - `motion/t<seconds>s.png` is one frame each 0.5 seconds. `motion/sheet-*.png` are their contact sheets.
 - `<chapter>:<line>` draws only the paragraph that holds that line. It is the fastest picture of one move.

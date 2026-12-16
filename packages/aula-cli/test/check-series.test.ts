@@ -33,6 +33,9 @@ const SERIES = path.join(ROOT, "fixtures/series");
 const DRAFT = path.join(ROOT, "packages/aula-cli/test/fixtures/draft");
 const FAILING = path.join(ROOT, "packages/aula-cli/test/fixtures/check-series");
 const STATIC_CHAPTER = path.join(ROOT, "packages/aula-cli/test/fixtures/static-chapter");
+// A series whose `beta` throws when any of its parts loads, and whose `alpha` has a chapter 2
+// that throws when it loads.
+const ISOLATED = path.join(ROOT, "packages/aula-cli/test/fixtures/isolated");
 // The shape of #1426 (in the method package, so its series root can give the theme of the
 // method in its theme.ts, #1433): the root gives the theme; neither video gives one.
 const CHECK_VIDEO = path.join(ROOT, "packages/aula-method/test/check-video");
@@ -291,9 +294,9 @@ test("check options: the root, chapters, --video, --json, --include-drafts, --ro
     includeDrafts: true,
     video: undefined,
   });
-  expect(checkArgs(["one", "--video", "intro"])).toEqual({
+  expect(checkArgs(["1", "--video", "intro"])).toEqual({
     root: "/work",
-    only: ["one"],
+    only: ["1"],
     json: false,
     includeDrafts: false,
     video: "intro",
@@ -305,7 +308,7 @@ test("check options: the root, chapters, --video, --json, --include-drafts, --ro
 
 test("--video <id> <chapter> on a series checks only that video and chapter, with the theme of the series root (#1426, #1433)", async () => {
   const { ok, out, err } = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, ["one"], false, false, "intro"),
+    (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, ["1"], false, false, "intro"),
     () => 0,
     4,
   );
@@ -323,7 +326,7 @@ test("--video <id> <chapter> on a series checks only that video and chapter, wit
   expect(err).toEqual([]);
 
   const json = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, ["one"], true, false, "intro"),
+    (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, ["1"], true, false, "intro"),
     () => 0,
     4,
   );
@@ -349,7 +352,7 @@ test("a series with no --video still checks every video, with no chapters (#1426
 test("chapters on a series with no --video keep an error, with a hint to give --video and the ids (#1426)", async () => {
   await expect(
     withCaps(
-      (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, ["one"], true, false, undefined),
+      (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, ["1"], true, false, undefined),
       () => 0,
       4,
     ),
@@ -391,7 +394,7 @@ test("an unknown --video id is an error that lists the ids, on a series and on o
 
 test("--video naming the one video of a folder works, with only its own theme (#1426, #1433)", async () => {
   const { ok, out } = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, INTRO, ["one"], false, false, "intro"),
+    (capabilities) => checkRoot(capabilities, ROOT, INTRO, ["1"], false, false, "intro"),
     () => 0,
     4,
   );
@@ -405,7 +408,7 @@ test("--video naming the one video of a folder works, with only its own theme (#
 
 test("warningsAreErrors of aula.json applies under --video (#1426, #1652)", async () => {
   const { ok, out } = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, STRICT_PLAYLIST, ["one"], false, false, "intro"),
+    (capabilities) => checkRoot(capabilities, ROOT, STRICT_PLAYLIST, ["1"], false, false, "intro"),
     () => 0,
     4,
   );
@@ -764,4 +767,38 @@ test("with --json, a root that imports a file outside its folder is one JSON obj
     ],
     notes: [],
   });
+});
+
+test("a check of the whole root reports each part that does not load at its place, and checks the rest", async () => {
+  const { ok, out } = await withCaps(
+    (capabilities) => checkRoot(capabilities, ROOT, ISOLATED, [], false, false, undefined),
+    () => 0,
+    4,
+  );
+  expect(ok).toBe(false);
+  const text = out.join("\n");
+  expect(text).toContain("error[thrown]: video alpha, chapter 2: this chapter is half-written");
+  expect(text).toContain("--> packages/aula-cli/test/fixtures/isolated/alpha/unimported.ts:5:9");
+  expect(text).toContain("warning[fixture-good-ran]: the good chapter ran");
+  expect(text).toContain("error[thrown]: video beta, chapter 1: beta/chapter.ts loaded");
+  expect(text).toContain("error[thrown]: video beta, thumbnail: beta/thumbnail.ts loaded");
+  expect(out).toContain("alpha: 1 errors, 1 warnings, 0 open moves");
+  expect(out).toContain("beta: 2 errors, 0 warnings, 0 open moves");
+});
+
+test("--video <id> loads no part of another video, and <chapter> loads no other chapter", async () => {
+  for (const [only, count] of [
+    [[], "alpha: 1 errors, 1 warnings, 0 open moves"],
+    [["1"], "alpha: 0 errors, 1 warnings, 0 open moves"],
+    [["0"], "alpha: 0 errors, 0 warnings, 0 open moves"],
+  ] as const) {
+    const { ok, out } = await withCaps(
+      (capabilities) => checkRoot(capabilities, ROOT, ISOLATED, only, false, false, "alpha"),
+      () => 0,
+      4,
+    );
+    expect(ok).toBe(only.length > 0);
+    expect(out.join("\n")).not.toContain("beta");
+    expect(out.at(-1)).toBe(count);
+  }
 });

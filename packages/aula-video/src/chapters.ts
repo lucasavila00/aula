@@ -1,30 +1,27 @@
-// The chapters of a project: their names, their text (readChapter of @beff/aula) and the review
-// views made from it. A command names a chapter by its chapter id. The title card is the first
-// scene of the video. It is not a chapter and it has no chapter id.
+// The chapters of a project: their places, their text (readChapter of @beff/aula) and the review
+// views made from it. A command names a chapter by its number (0 is the title card, 1 the first
+// of `chapters`), so it loads only the module of that chapter.
 
 import { readChapter, type ResolvedVideo } from "@beff/aula";
-import { TITLE, type Host, paragraphAt, type ChapterText, Problems, wrongArgument } from "aula-engine";
+import { type Host, paragraphAt, type ChapterText, Problems, wrongArgument } from "aula-engine";
 
-/** Rejects the CLI value `title`: the title card is not a chapter and has no chapter id. */
-function rejectTitleChapter(name: string): void {
-  if (name !== TITLE) return;
+/** The chapter index of `name` in a video of `count` chapters: the number of its row in the
+ * chapter list of the page (`chapterNumber` of aula-site), 0 for the title card and `k` for
+ * `chapters[k - 1]`. */
+export function chapterIndex(count: number, name: string): number {
+  const at = /^(0|[1-9][0-9]*)$/.test(name) ? Number(name) : -1;
+  if (at >= 0 && at <= count) return at;
   throw wrongArgument(
-    "title is not a chapter: give a chapter id such as double-the-side",
-    "omit <chapter> to check or preview the whole video, including the title card",
+    `no chapter '${name}': give the number of the chapter, from 1 to ${String(count)} (0 is the title card)`,
+    "the number of a chapter is its place in chapters, as the chapter list of the page numbers it",
   );
 }
 
-/** Chapter ids for a "use one of […]" hint: the internal title-card name stays out. */
-function chapterHintNames(names: readonly string[]): string {
-  return names.filter((name) => name !== TITLE).join(", ");
-}
-
-/** The chapter index of `name`: a chapter id such as `02-the-run`. Rejects `title`. */
-export function chapterIndex(names: readonly string[], name: string): number {
-  rejectTitleChapter(name);
-  const at = names.indexOf(name);
-  if (at >= 0) return at;
-  throw wrongArgument(`no chapter '${name}': use one of [${chapterHintNames(names)}]`);
+/** The chapter indexes of the targets `given` (`<chapter>` or `<chapter>:<line>`) of a video of
+ * `count` chapters: null (every chapter) when none is given. */
+export function chapterIndexes(count: number, given: readonly string[]): number[] | null | undefined {
+  if (given.length === 0) return null;
+  return [...new Set(given.map((target) => chapterIndex(count, /^(.*):([0-9]+)$/.exec(target)?.[1] ?? target)))];
 }
 
 /** The storyboard header: `# <title>`, then the project's storyboard. */

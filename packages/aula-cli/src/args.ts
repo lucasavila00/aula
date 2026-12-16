@@ -112,7 +112,8 @@ const ONE_VIDEO =
 const CHAPTER_LINE: Argument = {
   name: "<chapter>[:<line>]",
   kind: "repeated",
-  about: "a chapter id, such as double-the-side; with :<line>, only the paragraph that holds that line",
+  about:
+    "the number of a chapter (1 is the first, 0 the title card); with :<line>, only the paragraph that holds that line",
 };
 
 /** The commands, in the order of the list and of docs/agents/cli.md. */
@@ -129,7 +130,7 @@ export const COMMANDS = {
       {
         name: "<chapter>",
         kind: "repeated",
-        about: "a chapter id, such as double-the-side: only the findings of these chapters (title is not a chapter)",
+        about: "the number of a chapter (1 is the first, 0 the title card): only the findings of these chapters",
       },
     ],
     options: ["--video", "--include-drafts", "--json"],
@@ -271,7 +272,7 @@ export function commandList(): string {
     "aula: storyboard-first narrated aula videos.",
     "",
     ...wrap(
-      "Each command reads the entry module that aula.json names: one video or a series of videos. <chapter> is a chapter id, such as double-the-side. Messages name the lines of the chapter modules (file:line:col).",
+      "Each command reads the entry module that aula.json names: one video or a series of videos. <chapter> is the number of a chapter in the chapter list of the page: 1 is the first, 0 the title card. Messages name the lines of the chapter modules (file:line:col).",
       WIDTH,
       "",
     ),
