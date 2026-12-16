@@ -21,7 +21,9 @@
 // - `npx aula tokens --video consumer` reads a text with the lexicon of the video (a test of a
 //   reading), and `npx aula tokens --language en` without it
 // - `npx aula check --json` on that chapter gives findings, and the imported picture and the
-//   formula have no error. With an older @beff/aula version, it stops with `version-mismatch`
+//   formula have no error. Its stdout is one JSON object, and its stderr ends with the out-of-date
+//   line of the cache file. With an older @beff/aula version, it stops with `version-mismatch`,
+//   and the out-of-date line is still the last line
 // It checks no list of export names: the package can add or remove exports on v0.
 // types-pack-check.ts checks that the types of the tarball match its JS.
 import { execFileSync, spawnSync } from "node:child_process";
@@ -394,11 +396,25 @@ if (read !== tokensOf(["--language", "en"], "ow la") || read === tokensOf(["--la
     `aula tokens --video consumer read "aula" as ${JSON.stringify(read)}, not with the lexicon of the video`,
   );
 
+// The cache file of the install says that a newer aula is on npm, checked now: `check` asks
+// nothing, and prints the out-of-date line as the last line of stderr (#1651).
+mkdirSync(join(install, "node_modules/.cache/aula"), { recursive: true });
+writeFileSync(
+  join(install, "node_modules/.cache/aula/update.json"),
+  JSON.stringify({ checked: Date.now(), latest: "999.0.0" }),
+);
 const check = spawnSync("npx", ["aula", "check", "--json"], {
   cwd: install,
   encoding: "utf8",
   env: process.env,
 });
+/** The text ends with the out-of-date line of the cache file. */
+const endsOutOfDate = (text: string): boolean =>
+  /^aula \S+ is out of date: 999\.0\.0 is the latest\./.test(text.trimEnd().split("\n").at(-1) ?? "");
+if (!endsOutOfDate(check.stderr ?? "")) {
+  process.stderr.write(check.stderr ?? "");
+  throw new Error("aula check --json did not end stderr with the out-of-date line");
+}
 if (check.status !== 0 && (check.stdout ?? "") === "") {
   process.stderr.write((check.stdout ?? "") + (check.stderr ?? ""));
   throw new Error("aula check --json failed with no stdout");
@@ -422,7 +438,8 @@ writeFileSync(
   join(install, "node_modules/@beff/aula/package.json"),
   JSON.stringify({ ...installedRaw, version: "0.0.0-old" }, null, 2) + "\n",
 );
-// Another version of @beff/aula stops the command with version-mismatch (#1651).
+// Another version of @beff/aula stops the command with version-mismatch (#1651). The out-of-date
+// line is still the last line.
 const skewed = spawnSync("npx", ["aula", "check", "--json"], {
   cwd: install,
   encoding: "utf8",
@@ -434,10 +451,11 @@ if (
   (skewed.stdout ?? "") !== "" ||
   !skewedErr.includes("version-mismatch") ||
   !skewedErr.includes("@beff/aula 0.0.0-old") ||
-  !/@beff\/aula-cli \d+\.\d+\.\d+/.test(skewedErr)
+  !/@beff\/aula-cli \d+\.\d+\.\d+/.test(skewedErr) ||
+  !endsOutOfDate(skewedErr)
 ) {
   process.stderr.write((skewed.stdout ?? "") + skewedErr);
-  throw new Error("aula check --json did not stop with version-mismatch under version skew");
+  throw new Error("aula check --json did not stop with version-mismatch and the out-of-date line under version skew");
 }
 
 console.log("consumer pack check ok");

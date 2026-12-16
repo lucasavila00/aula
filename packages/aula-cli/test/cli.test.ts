@@ -260,6 +260,8 @@ describe("aula CLI", () => {
       });
       expect(ran.stdout).toContain('"findings"');
       expect(ran.stdout).not.toContain("method-missing-source");
+      // A source checkout has no out-of-date line (#1651).
+      expect(ran.stderr).not.toContain("out of date");
     },
   );
 

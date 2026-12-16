@@ -108,7 +108,7 @@ export type HostedFilesCapability = Capability<"hostedFiles", (files: readonly P
 export type WeightsCapability = Capability<"weights", () => Promise<Uint8Array>>;
 
 /** Output lines: `out` and `write` to stdout, `err` to stderr. */
-interface LogLike {
+export interface LogLike {
   out(line: string): void;
   write(text: string): void;
   err(line: string): void;

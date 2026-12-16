@@ -70,7 +70,7 @@ const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes)
 
 /** Writes `bytes` to `destination` atomically through a unique sibling temporary folder, so
  * concurrent processes never race on one `.part` path. */
-async function writeAtomic(
+export async function writeAtomic(
   capabilities: Capabilities<FsCapability>,
   destination: string,
   bytes: Uint8Array,

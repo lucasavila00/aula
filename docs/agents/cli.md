@@ -21,6 +21,8 @@ The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `aul
 | [`aula site <out> [--include-drafts] [--base <path>] [--copy-assets]`](#site) | A static website of the videos. |
 | [`aula tokens [--video <id>] [--include-drafts] [--language <language>]`](#tokens) | Kokoro token ids of texts. |
 
+When a newer aula is on npm, `check`, `timeline`, `preview`, `export`, `site` and `web` print one line on stderr: `aula <version> is out of date`. Refer to [Update aula](../../packages/aula-method/METHOD.md#update-aula).
+
 `check`, `timeline` and `preview` make no sound. They time the moves on aula-voice's predicted clock, whatever the voice. `export` and `aula web` narrate with the real voice, so a timing finding near a limit can move a little.
 
 ## What to use for each check

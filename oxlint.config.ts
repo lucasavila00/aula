@@ -276,6 +276,7 @@ export default defineConfig({
           "packages/aula-engine/src/errors.ts",
           "packages/aula-voice/src/node.ts",
           "packages/aula-project/src/pool.ts",
+          "packages/aula-project/src/update.ts",
           "packages/web-tests/pool-harness/tasks.ts",
           "packages/web-tests/pool-harness/page.ts",
         ],
