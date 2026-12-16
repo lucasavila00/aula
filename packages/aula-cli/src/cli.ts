@@ -199,12 +199,16 @@ async function main(argv: readonly string[]): Promise<number> {
     return 0;
   }
   const { command, args } = line;
-  // With --json, an error that stops the command is one JSON object on stdout, not text.
-  const running = async () => {
-    if (!args.flags.has("--json")) return await runCommand(command, args);
-    const { runJson } = await import("./problems.ts");
-    return await runJson(capabilities, cwd, basename(rootOf(cwd, args)), () => runCommand(command, args));
-  };
+  // With --json, an error that stops the command, from here on, is one JSON object on stdout, not
+  // text. Arguments that do not parse print text: there, --json is not known.
+  if (!args.flags.has("--json")) return await start(command, args);
+  const { runJson } = await import("./problems.ts");
+  return await runJson(capabilities, cwd, basename(rootOf(cwd, args)), () => start(command, args));
+}
+
+/** Runs the command `command` with its arguments `args` after the checks of the version: the
+ * exit code. */
+async function start(command: CommandName, args: Args): Promise<number> {
   const version = await cliVersion(capabilities, PACKAGE);
   const { oneVersion, outOfDate, refreshLatest } = await import("aula-project/node");
   // The cache file of the latest version. A source checkout of aula has no install: it has no
@@ -222,13 +226,13 @@ async function main(argv: readonly string[]): Promise<number> {
   await oneVersion(capabilities, rootOf(cwd, args), version);
   // A command that narrates starts one worker at once: its load overlaps the start of the command.
   if (NARRATES.has(command)) narrator.warm();
-  if (latest == null) return running();
+  if (latest == null) return runCommand(command, args);
   // `web` runs until it is stopped: its notice prints before it serves.
   if (command === "web") output.flush();
   // The request of the latest version runs next to the command, and ends when the command ends.
   const ended = new AbortController();
   const [code] = await Promise.all([
-    running().finally(() => ended.abort()),
+    runCommand(command, args).finally(() => ended.abort()),
     refreshLatest(capabilities, fetch, Date.now(), latest, ended.signal),
   ]);
   return code;

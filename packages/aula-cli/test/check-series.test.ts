@@ -826,3 +826,22 @@ test("with --json, a video module that throws an AulaError while it runs is one 
     notes: [],
   });
 });
+
+test("with --json, a wrong argument is one JSON object with the wrong-argument finding", async () => {
+  const { ok: code, out } = await withCaps(
+    (capabilities) =>
+      runJson(capabilities, ROOT, "check-video", async () =>
+        (await checkRoot(capabilities, ROOT, PLAYLIST, [], true, false, "nope")) ? 0 : 1,
+      ),
+    () => 0,
+    4,
+  );
+  expect(code).toBe(1);
+  expect(out).toHaveLength(1);
+  const parsed: unknown = JSON.parse(out[0] ?? "");
+  expect(parsed).toMatchObject({
+    name: "check-video",
+    errors: 1,
+    findings: [{ severity: "error", code: "wrong-argument", hint: "the ids of the videos: intro, outro" }],
+  });
+});
