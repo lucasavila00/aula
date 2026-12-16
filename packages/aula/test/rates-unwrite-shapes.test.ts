@@ -2,7 +2,7 @@
 // TransformMatchingShapes (issue #149).
 import { expect, test } from "vitest";
 
-import { AulaVideo, m, renderChapter, say } from "../src/index.ts";
+import { AulaThumbnail, AulaVideo, m, renderChapter, say } from "../src/index.ts";
 import { estimateNarration, narrationScript } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
 
@@ -37,7 +37,7 @@ function frames(move: (s: m.Scene) => void, look: () => string) {
   };
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "frames",
       music: false,
       title: say`Frames`,

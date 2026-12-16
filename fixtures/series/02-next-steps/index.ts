@@ -10,6 +10,6 @@ export default AulaVideo({
   title: say`Next Steps`,
   theme: m.mergeTheme(theme, { page: { article: false } }),
   storyboard: `A test fixture of a series: the second video of the section "Series" (fixtures/series/index.ts).`,
-  thumbnail: (theme) => m.Arrow([-3, 0], [3, 0], { color: theme.picture.accent }),
+  thumbnail: () => import("./thumbnail.ts"),
   chapters: [aDotMoves],
 });

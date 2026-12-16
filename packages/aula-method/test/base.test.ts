@@ -2,7 +2,7 @@
 // `ruleSet` as `rules` and every field of `m.theme` but the three content fields; with a
 // config, "off" removes a rule, "warn"/"error" set its severity, and an option changes one
 // limit. A wrong id, severity or option throws at the call.
-import { AulaVideo, m, say, type Rule, resolveVideo } from "@beff/aula";
+import { AulaThumbnail, AulaVideo, m, say, type Rule, resolveVideo } from "@beff/aula";
 import { expect, test } from "vitest";
 
 import { method, rules, type MethodConfig } from "../src/index.ts";
@@ -64,7 +64,7 @@ test("method() as the theme of a root applies under a video's theme part (#1433)
   const part = method();
   const video = resolveVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "v",
       title: say`V`,
       music: false,

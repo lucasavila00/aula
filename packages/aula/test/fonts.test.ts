@@ -22,6 +22,7 @@ import {
   type TimelineItem,
   type Rule,
   type ThemePart,
+  AulaThumbnail,
 } from "../src/index.ts";
 import type { Mobject } from "../src/engine.ts";
 import { withProjectFonts } from "../src/chapter-run.ts";
@@ -85,7 +86,7 @@ function project(make: () => Mobject, fonts: readonly FontFile[], projectTheme: 
   const chapter = AulaChapter({ id: "fonts", heading: say`Fonts`, metaphor: "a page", camera: "off", timeline });
   return resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "fonts",
       music: false,
       title: say`Fonts`,

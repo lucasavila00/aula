@@ -121,6 +121,7 @@ export async function videoTimeline(
   host: Host,
   given: readonly string[],
   pause: Pause,
+  thumbnail: readonly Diagnostic[],
   warningsAreErrors: boolean,
 ): Promise<VideoTimeline> {
   const targets = chapterTargets(project, given);
@@ -129,7 +130,14 @@ export async function videoTimeline(
     checked,
     cues,
     timed: clocked,
-  } = await checkTimed(project, host, only, pause, (script) => predictedClock(narrators, project, host, script, only));
+  } = await checkTimed(
+    project,
+    host,
+    only,
+    pause,
+    (script) => predictedClock(narrators, project, host, script, only),
+    thumbnail,
+  );
   const timed = clocked == null ? null : clockRuns(project, host, cues, only, clocked);
   // The length of a drawn chapter comes with its captions, whose line breaks may need a tagger.
   if (timed != null) await initTagger(project.language);
@@ -189,6 +197,7 @@ export function checkModel(
   host: Host,
   given: readonly string[],
   pause: Pause,
+  thumbnail: readonly Diagnostic[],
 ): Promise<VideoTimeline> {
-  return videoTimeline(narrators, project, host, given, pause, project.warningsAreErrors);
+  return videoTimeline(narrators, project, host, given, pause, thumbnail, project.warningsAreErrors);
 }

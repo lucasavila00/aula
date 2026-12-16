@@ -10,6 +10,6 @@ export default AulaVideo({
     narration: { lexicon: { aula: { say: "ow la", phonemes: { aula: "ˈWlə" } }, GB: { say: "Great Britain" } } },
   }),
   storyboard: `A small example of the project lexicon: the words that have one reading in all of the video. The kit gives the Manim names; the project adds its own words, with a say for every provider of voices and phonemes for aula. The title and the heading use pronounce for a word whose reading changes with the context. One white Mobject label on the default background.`,
-  thumbnail: () => m.Text("Lexicon", { fontSize: 96 }),
+  thumbnail: () => import("./thumbnail.ts"),
   chapters: [oneReading],
 });

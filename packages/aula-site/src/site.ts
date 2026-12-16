@@ -2,24 +2,35 @@
 // (`bundle-<build id>.json`, #1314) and the title of each page. The CLI writes them, and the page
 // reads them: one shape, one function.
 
+import type { NarrationLanguage, ThumbnailTheme } from "@beff/aula";
 import type { Either, Diagnostic } from "aula-engine";
 
 import type { Listing } from "./video-types.ts";
 
-/** The workspace of a site: the fields of the canonical `WorkspaceBundle` (aula-project), what
- * the site lists (`Listing`: the kind of its root, its title and description, its series and
- * their videos, so the page lists them before the engine loads) and the path of each static media
- * file (`media/<path>`). */
+/** The workspace of a site: the name of the canonical `WorkspaceBundle` (aula-project) and the
+ * path of its entry file, what the site lists (`Listing`: the kind of its root, its title and
+ * description, its series and their videos, so the page lists them before the engine loads), the
+ * thumbnail of each video, and the path of each static media file (`media/<path>`). */
 export interface SiteBundle extends Listing {
   /** The workspace folder or zip name. */
   name: string;
-  /** Bundled ESM module of the workspace index. */
+  /** The path of the entry file of the code of the workspace from the site root
+   * (`code/<name>-<hash>.js`): the page imports it only when the build loads a video. */
   code: string;
-  /** Source map JSON of `code`. */
-  map: string;
   /** When true, `draft: true` projects stay in the list (`--include-drafts`). */
   includeDrafts?: boolean | null | undefined;
+  /** The thumbnail of each listed video, by its id. */
+  thumbnails: Record<string, VideoThumbnail>;
   media: string[];
+}
+
+/** The thumbnail of a video in the site bundle (ADR 16): the entry file of its module from the
+ * site root, which the page imports alone, and what it is drawn with: the theme of the video as
+ * plain data and the language of the root. */
+export interface VideoThumbnail {
+  file: string;
+  theme: ThumbnailTheme;
+  language: NarrationLanguage;
 }
 
 /** The site bundle (`bundle-<build id>.json`): the site's workspace, or the diagnostics of its

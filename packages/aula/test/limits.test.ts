@@ -2,7 +2,17 @@
 // limit at the author's call, with its fix, and not a wasm trap. A scene at the limit draws.
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaVideo, m, paragraph, readChapter, renderChapter, say, show } from "../src/index.ts";
+import {
+  AulaChapter,
+  AulaThumbnail,
+  AulaVideo,
+  m,
+  paragraph,
+  readChapter,
+  renderChapter,
+  say,
+  show,
+} from "../src/index.ts";
 import type { TimelineItem } from "../src/index.ts";
 import { chapterNarration, narrationScript } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
@@ -32,7 +42,7 @@ function here(): number {
 function firstError(timeline: () => TimelineItem[], seconds: number) {
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "limits",
       music: false,
       title: say`Limits`,

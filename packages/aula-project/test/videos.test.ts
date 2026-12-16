@@ -12,7 +12,7 @@ import {
 import { MUSIC_LIBRARY } from "aula-music";
 import { describe, expect, test } from "vitest";
 
-import type { Voice } from "@beff/aula";
+import { m, thumbnailTheme, type Voice } from "@beff/aula";
 import type { BuildState, Listing, MusicCapability, Place, VoiceCapability } from "aula-site";
 import { readyEnd, readyParts } from "../src/ready.ts";
 import {
@@ -25,7 +25,15 @@ import {
 } from "../src/videos.ts";
 import type { LocalVideo } from "../src/workspace.ts";
 
-/** The list of the site that the fake workspace gives: `build.list` passes it on. */
+/** What the root of the fake workspace gives the site. */
+const SITE = {
+  root: "series" as const,
+  title: "Course",
+  description: null,
+  series: [{ id: "course", title: "Course", description: null, videos: ["demo"] }],
+};
+
+/** The list of the site that `build.list` makes of the fake workspace. */
 const LISTING: Listing = {
   root: "series",
   title: "Course",
@@ -35,7 +43,10 @@ const LISTING: Listing = {
       id: "course",
       title: "Course",
       description: null,
-      videos: [{ id: "demo", title: "demo", description: null, chapters: 2, views: ["video", "article", "slides"] }],
+      videos: [
+        { id: "demo", title: "demo", description: "A one.", chapters: 3, views: ["video", "article", "slides"] },
+        { id: "other", title: "other", description: null, chapters: 0, views: ["video", "article", "slides"] },
+      ],
     },
   ],
 };
@@ -192,6 +203,10 @@ function setup(options: {
       if (name === "demo") events.push(`read chapter ${String(index)}`);
       return Promise.resolve();
     },
+    modules: [`${name}/index.ts`],
+    at: { file: `${name}/index.ts`, line: 1, col: 1 },
+    thumbnailModule: () => Promise.resolve({ _tag: "Right", right: {} }),
+    thumbnailTheme: thumbnailTheme(m.theme),
     thumbnail: () => ({ _tag: "Right", right: new Uint8Array() }),
     render: (index, narration) => {
       if (name === "demo") events.push(`render ${String(index)}`);
@@ -262,7 +277,7 @@ function setup(options: {
         return Promise.resolve({
           _tag: "Right",
           right: {
-            listing: LISTING,
+            site: SITE,
             projects: projects.map((each) => ({ ...each, voice: setting.picked ?? each.narrator })),
           },
         });
@@ -946,7 +961,7 @@ describe("the app's build", () => {
         music: { stems: () => Promise.reject(new Error("no music")) },
         now: () => 0,
         workspace: {
-          projects: () => Promise.resolve({ _tag: "Right", right: { listing: LISTING, projects: [] } }),
+          projects: () => Promise.resolve({ _tag: "Right", right: { site: SITE, projects: [] } }),
         },
         voice: {
           speak: () => Promise.reject(new Error("no voice")),

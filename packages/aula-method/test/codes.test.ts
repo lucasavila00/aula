@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
-import { checkChapter, AulaChapter, AulaVideo, m, say, show } from "@beff/aula";
+import { checkChapter, AulaChapter, AulaThumbnail, AulaVideo, m, say, show } from "@beff/aula";
 import { stackFrames } from "aula-engine";
 
 import { paragraph, rules } from "../src/index.ts";
@@ -25,7 +25,7 @@ const theme: m.ThemePart = {
 test("a paragraph with no mechanism has code method-no-mechanism", () => {
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "a-project",
       music: false,
       title: say`A project`,
@@ -55,7 +55,7 @@ test("a paragraph with no mechanism has code method-no-mechanism", () => {
 test("a missing source path has code method-missing-source", () => {
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "a-project",
       music: false,
       title: say`A project`,

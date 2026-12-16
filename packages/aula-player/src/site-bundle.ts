@@ -3,9 +3,11 @@
 // build's id — the folder of the entry chunk (`assets/<id>/index.js`, vite.ts) — so a new entry
 // script never reads a bundle of another build by a fixed name (#1314, as #504 for the scripts):
 // `index.html` is the only fixed name that pairs them. The bundle is a `SiteBundleJson` of
-// aula-video: the canonical `WorkspaceBundle`, what the site lists (its title, its series and
-// their videos, so the list shows before the engine loads) and the paths of its static media files; or the
-// diagnostics of the code, which only `aula web` serves. `aula web` sends an event on `changes`
+// aula-video: the name of the canonical `WorkspaceBundle` and the path of its entry file, what the
+// site lists (its title, its series and their videos, so the list shows before the engine loads),
+// the thumbnail of each video and the paths of its static media files; or the diagnostics of the
+// code, which only `aula web` serves. The code is in `code/` (ADR 16): the build worker imports the
+// entry file only when it loads a video, and the entry file of a thumbnail alone. `aula web` sends an event on `changes`
 // after each change of the files; a static host has no `changes`, so the page gets no event there.
 // The article of a video reads the loaded video, as the player does (#1283): it waits for the
 // engine with the player.
@@ -87,9 +89,11 @@ export function siteFiles(
         description: _description,
         series: _series,
         media: _media,
+        thumbnails: _thumbnails,
+        code,
         ...workspace
       } = json.right;
-      return { _tag: "Right", right: workspace };
+      return { _tag: "Right", right: { ...workspace, entry: code } };
     },
     bytes: async (path) => ((await load()).media.has(path) ? media(path) : null),
     listing: async () => {
@@ -97,6 +101,10 @@ export function siteFiles(
       if (json._tag === "Left") return null;
       const { root, title, description, series } = json.right;
       return { root, title, description, series };
+    },
+    thumbnail: async (id) => {
+      const { json } = await load();
+      return json._tag === "Left" ? null : json.right.thumbnails[id];
     },
     watch: (changed) => {
       events("changes", () => {

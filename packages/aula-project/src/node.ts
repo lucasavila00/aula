@@ -39,12 +39,12 @@ import {
 } from "aula-engine";
 import { lazyTex } from "aula-engine/node";
 import { printErrors } from "@beff/client";
-import { ENTRY_HINT, exportTarget, noAulaJson } from "./bundle.ts";
+import { type BundleFile, ENTRY_HINT, exportTarget, type ImportMap, linkBundle, noAulaJson } from "./bundle.ts";
 import { Parsers } from "./parsers.ts";
 import type { FsCapability } from "aula-voice/node";
 
 import { attempt } from "./pool.ts";
-import { themePartOf } from "./workspace.ts";
+import { type ModulesLike, themePartOf } from "./workspace.ts";
 import {
   declaredRoot as coreDeclaredRoot,
   missingModuleError,
@@ -61,6 +61,34 @@ export { outOfDate, refreshLatest } from "./update.ts";
 
 /** Imports a module by its URL (`import()` of the caller). */
 export type LoadModule = (url: string) => Promise<unknown>;
+
+/** Writes `files` (the files of a `WorkspaceBundle`) into `folder`, each linked to the provided
+ * packages `player`, and gives the modules that import them by their paths in the bundle, with
+ * `load`. A file names no source map: a test runner maps the frames of a file through the map
+ * that it names, and the frames of a bundle stay plain, as in the app. `written` gets the path and
+ * the source map of each file. */
+export async function writtenBundle(
+  capabilities: Capabilities<FsCapability>,
+  folder: string,
+  files: readonly BundleFile[],
+  player: ImportMap,
+  load: LoadModule,
+  written?: ((at: string, map: string) => void) | null | undefined,
+): Promise<ModulesLike> {
+  const at = (file: string): string => path.join(folder, ...file.split("/"));
+  for (const file of files) {
+    await capabilities.fs.mkdir(path.dirname(at(file.path)), { recursive: true });
+    const code = linkBundle(file.code, player).replace(/^\/\/# sourceMappingURL=.*$/m, "");
+    await capabilities.fs.writeFile(at(file.path), code);
+    written?.(at(file.path), file.map);
+  }
+  return {
+    load: async (file) => {
+      const url = pathToFileURL(at(file)).href;
+      return { url, exports: await load(url) };
+    },
+  };
+}
 
 /** A bare specifier's package name and subpath: `@a/b/c` is `@a/b` and `./c` (as the bundler reads it). */
 function packageOf(specifier: string): { name: string; subpath: string } {

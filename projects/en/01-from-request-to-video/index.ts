@@ -6,7 +6,6 @@ import wordsAndPicturesTogether from "./words-and-pictures-together.ts";
 import codeDrawsEachNote from "./code-draws-each-note.ts";
 import theVoiceIsTheClock from "./the-voice-is-the-clock.ts";
 import watchThenAsk from "./watch-then-ask.ts";
-import { chain } from "./objects.ts";
 
 export default AulaVideo({
   id: "from-request-to-video",
@@ -29,7 +28,7 @@ Recurring objects:
 Colours: teal is text (the request, say words and notes), amber is code that runs (the animation), green is narration audio, blue is the browser, violet is aula, red is a finding, white is an actor (the person, the agents). Grey is structure.
 
 The spoken numbers are exact: four assets, a tenth of a second before the first word, a wait of one second.`,
-  thumbnail: () => chain({ made: 4, named: true }).group,
+  thumbnail: () => import("./thumbnail.ts"),
   chapters: [
     aRequestBecomesAVideo,
     sourcesComeFirst,

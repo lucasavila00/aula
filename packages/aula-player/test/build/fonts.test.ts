@@ -20,7 +20,7 @@ import { bundleWorkspace, declaredEntryTree, ROOT_ENTRY, type Tree, type Workspa
 import { timeChapter, type Timing } from "aula-voice";
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
-import { host, loadVideo } from "aula-project/node";
+import { host, loadVideo, writtenBundle } from "aula-project/node";
 
 import type { NarratorAnswer } from "../../src/narrator/protocol.ts";
 import { buildHost } from "../../src/build/host.ts";
@@ -116,7 +116,6 @@ test(
     const scenes = new Map<number, Uint8Array>();
     const errors: string[] = [];
     let count = 0;
-    let loads = 0;
     let building = true;
     const { promise: listed, resolve: list } = Promise.withResolvers<Extract<FromBuild, { kind: "listed" }>>();
     const channel = new MessageChannel();
@@ -149,21 +148,17 @@ test(
             return;
         }
       },
-      // Each bundle is a module file. The test runner maps the frames of a file through its
-      // inline source map: so the file has none, and its frames stay plain, as in the app.
-      modules: {
-        load: async ({ code }) => {
-          loads += 1;
-          const file = path.join(scratch, `bundle-${String(loads)}.mjs`);
-          await fs.writeFile(file, code.replace(/^\/\/# sourceMappingURL=.*$/m, ""));
-          const url = pathToFileURL(file).href;
-          return { url, exports: (await import(/* @vite-ignore */ url)) as unknown };
+      // The files of the bundle, written with the provided packages, as `aula site` writes them.
+      modules: await writtenBundle(
+        Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } }),
+        path.join(scratch, "bundle"),
+        bundle.files,
+        {
+          "@beff/aula": import.meta.resolve("@beff/aula"),
+          "@beff/aula-method": pathToFileURL(path.join(ROOT, "packages/aula-method/src/index.ts")).href,
         },
-      },
-      player: {
-        "@beff/aula": import.meta.resolve("@beff/aula"),
-        "@beff/aula-method": pathToFileURL(path.join(ROOT, "packages/aula-method/src/index.ts")).href,
-      },
+        (url) => import(/* @vite-ignore */ url),
+      ),
       music: { stems: () => Promise.reject(new Error("the example has no music")) },
       narrator: channel.port1,
       voices: { picked: null },

@@ -10,7 +10,7 @@ import type { Narrator } from "aula-voice";
 import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
-import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 
 import type { ClockCapability, LogCapability, NarratorCapability } from "../../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
@@ -38,7 +38,7 @@ const theme = {
 /** A project with one slow move: a 0.3 s FadeIn on 25% of a long say (~1.5 s). */
 function slowProject() {
   return AulaVideo({
-    thumbnail: () => m.Circle(),
+    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     id: "slow",
     music: false,
     title: say`Slow`,
@@ -97,7 +97,7 @@ describe("aula check timing warnings", () => {
       log: collectingLog(checkOut, checkOut),
       narrator: oneNarrator(fakeClock()),
     });
-    expect(await check(capabilities, work, work, resolvedVideo(project), [], false)).toBe(true);
+    expect(await check(capabilities, work, work, resolvedVideo(project), [], false, [])).toBe(true);
     const checkText = checkOut.join("\n");
     // The move runs 1.5 s, a quarter of its say, for 0.3 s in Manim.
     expect(checkText).toMatch(/warning\[test-clock\]: the move runs 1\.5 s, 0\.3 s in Manim/);

@@ -20,6 +20,7 @@ import {
   type TimelineItem,
   say,
   show,
+  AulaThumbnail,
 } from "@beff/aula";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
@@ -134,7 +135,13 @@ test(
       timeline: () => [paragraph({}, {}), say`It takes 50 ms. Then it stops.`, show`a hold``25%`],
     });
     const project = resolvedVideo(
-      AulaVideo({ thumbnail: () => m.Circle(), id: "pipes", music: false, title: say`Pipes`, chapters: [chapter] }),
+      AulaVideo({
+        thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+        id: "pipes",
+        music: false,
+        title: say`Pipes`,
+        chapters: [chapter],
+      }),
     );
     const read = readChapter(project, 1, { host });
     if (read.value == null) throw new Error("the chapter did not read");
@@ -152,7 +159,7 @@ const cueOf = (item: TimelineItem, lexicon: Lexicon) => {
   const chapter = AulaChapter({ id: "names", heading: say`Names`, metaphor: "a card", camera: "off", timeline });
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "names",
       music: false,
       title: say`Names`,

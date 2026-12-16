@@ -7,7 +7,7 @@ import { isAsset, type Host, stackFrames } from "aula-engine";
 import { expect, test } from "vitest";
 
 import photo from "./fixtures/photo.png";
-import { AulaChapter, AulaVideo, m, paragraph, say, show } from "../src/index.ts";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show } from "../src/index.ts";
 import { aulaFiles } from "../src/node.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
@@ -38,7 +38,13 @@ test("an imported picture is an Asset that m.Image draws in a chapter", () => {
     ],
   });
   const video = resolvedVideo(
-    AulaVideo({ thumbnail: () => m.Circle(), id: "picture", music: false, title: say`Picture`, chapters: [chapter] }),
+    AulaVideo({
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+      id: "picture",
+      music: false,
+      title: say`Picture`,
+      chapters: [chapter],
+    }),
   );
   expect(checkChapter(video, 1, { host: disk }).diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   expect(widths).toHaveLength(1);

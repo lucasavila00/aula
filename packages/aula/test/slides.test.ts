@@ -4,7 +4,7 @@
 
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaVideo, m, paragraph, say, show, type ThemePart } from "../src/index.ts";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, type ThemePart } from "../src/index.ts";
 import { checkChapter } from "../src/chapter-run.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
@@ -34,7 +34,7 @@ function project(theme?: ThemePart | null | undefined) {
   });
   return resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "slides",
       music: false,
       title: say`Slides`,

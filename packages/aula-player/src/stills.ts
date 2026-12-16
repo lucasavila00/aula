@@ -8,9 +8,13 @@
 // the first stills show when their chapter is drawn, before the chapters after them.
 //
 // The thumbnails of the lists of the site take the same path: the build draws the one
-// frame of a video's thumbnail, and the render task paints it. A box asks when it comes near the
-// view; the store draws one thumbnail at a time, in the order of the asks, and a box that leaves
-// before its turn leaves the queue. Each is kept in RAM until the files change.
+// frame of a video's thumbnail, and the render task paints it: a bitmap that moves to the page,
+// with no PNG to make and decode, for the box's canvas. A box asks when it comes near the
+// view, and the asks go to the build in their order, `THUMBNAILS_IN_FLIGHT` at a time: the build
+// fetches their modules at the same time (while the engine loads, for the first ones) and draws
+// them one after the other on its one engine, while the render task paints the scenes that came
+// back. A box that leaves before its turn leaves the queue. The scene of each is kept until the
+// files change; its bitmap only while its box is near the view: a box that comes back paints again.
 
 import { createStore, type Readable } from "@tanstack/store";
 
@@ -23,11 +27,11 @@ interface StillImage {
   alt: string;
 }
 
-/** A painted thumbnail: the URL of its picture, or the message of its error. */
-export type ThumbnailImage = { src: string; problem?: undefined } | { src?: undefined; problem: string };
+/** A painted thumbnail: its bitmap, or the message of its error. */
+export type ThumbnailImage = { picture: ImageBitmap; problem?: undefined } | { picture?: undefined; problem: string };
 
 /** An ask for a thumbnail: its picture, once it is painted, and `leave` for a box that leaves the
- * view first (its picture then may never come). */
+ * view: it closes the bitmap (a box that comes back asks again), or the picture may never come. */
 export interface ThumbnailAsk {
   image: Promise<ThumbnailImage>;
   leave(): void;
@@ -41,6 +45,8 @@ export interface StillsEnv {
   thumbnail(name: string): Promise<Thumbnailed>;
   /** The PNG of each frame of `frames` of `scene` (render-task.ts). */
   paint(scene: Uint8Array<ArrayBuffer>, frames: number[]): Promise<Blob[]>;
+  /** The bitmap of the thumbnail scene `scene` (render-task.ts). */
+  paintThumbnail(scene: Uint8Array<ArrayBuffer>): Promise<ImageBitmap>;
   /** A URL of `blob` for an `img`, until it is dropped, once its picture is decoded: an `img`
    * with it paints the picture at once, and never its alt text first. */
   url(blob: Blob): Promise<string>;
@@ -55,8 +61,8 @@ export interface Stills {
    * of the video `name`, with the files of `revision`; null when the chapter is not drawn. The
    * same request gives the same promise, until the files change. */
   still(name: string, chapter: number, paragraph: number, revision: number): Promise<StillImage | null | undefined>;
-  /** The thumbnail of the video `name` with the files of `revision`. The same request gives the
-   * same picture, until the files change. */
+  /** The thumbnail of the video `name` with the files of `revision`: a bitmap of its own, from
+   * one scene for the same request, until the files change. */
   thumbnail(name: string, revision: number): ThumbnailAsk;
   /** The files changed: the kept stills go, and `revision` grows. */
   forget(): void;
@@ -105,49 +111,56 @@ export function articleStills(env: StillsEnv): Stills {
   };
 }
 
-/** One thumbnail of the queue: its picture, the boxes that wait for it, and its state. */
+/** One thumbnail of the queue: its scene, the boxes that wait for it, and its state. */
 interface Pending {
   name: string;
-  image: Promise<ThumbnailImage>;
-  resolve: (image: ThumbnailImage) => void;
+  scene: Promise<Thumbnailed>;
+  resolve: (scene: Thumbnailed) => void;
   waiters: number;
   drawing: boolean;
 }
 
-/** The thumbnails, drawn one at a time in the order of the asks, and kept by revision and video. */
+/** The asks for thumbnails that are at the build at one time: enough for the thumbnails of a
+ * screen, so their modules download together, and few enough that a box that leaves the view
+ * before its turn is not built. */
+const THUMBNAILS_IN_FLIGHT = 8;
+
+/** The thumbnails, asked of the build in the order of the asks, `THUMBNAILS_IN_FLIGHT` at a time.
+ * The scenes are kept by revision and video; the bitmaps are not: each ask has its own, painted
+ * when the scene comes back and closed when its box leaves the view. */
 function thumbnailQueue(env: StillsEnv): { ask(name: string, at: number): ThumbnailAsk; forget(): void } {
   const kept = new Map<string, Pending>();
   const queue: string[] = [];
-  let busy = false;
-  const draw = async (name: string): Promise<ThumbnailImage> => {
-    const found = await env.thumbnail(name);
+  let inFlight = 0;
+  /** The picture of the scene `found`, or the message of its error. */
+  const paint = async (found: Thumbnailed): Promise<ThumbnailImage> => {
     if (found.scene == null) return { problem: found.problem ?? "the thumbnail has an error" };
-    const [blob] = await env.paint(found.scene, [0]);
-    if (blob == null) return { problem: "the thumbnail has no picture" };
-    return { src: await env.url(blob) };
+    // A copy: the render task takes the bytes it is given, and the kept scene paints again when
+    // its box comes back.
+    return { picture: await env.paintThumbnail(found.scene.slice()) };
   };
   const next = (): void => {
-    if (busy) return;
+    if (inFlight >= THUMBNAILS_IN_FLIGHT) return;
     const key = queue.shift();
     const pending = key == null ? undefined : kept.get(key);
     if (key == null || pending == null) return;
-    busy = true;
+    inFlight++;
     pending.drawing = true;
-    // A thumbnail that the files changed under is dropped by `forget`, once it is painted.
-    void draw(pending.name)
-      .then(pending.resolve)
-      .finally(() => {
-        busy = false;
-        next();
-      });
+    const built = env.thumbnail(pending.name);
+    void built.finally(() => {
+      inFlight--;
+      next();
+    });
+    void built.then(pending.resolve);
+    next();
   };
   return {
     ask: (name, at) => {
       const key = JSON.stringify([at, name]);
       let pending = kept.get(key);
       if (pending == null) {
-        const { promise, resolve } = Promise.withResolvers<ThumbnailImage>();
-        pending = { name, image: promise, resolve, waiters: 0, drawing: false };
+        const { promise, resolve } = Promise.withResolvers<Thumbnailed>();
+        pending = { name, scene: promise, resolve, waiters: 0, drawing: false };
         kept.set(key, pending);
         queue.push(key);
       }
@@ -155,11 +168,16 @@ function thumbnailQueue(env: StillsEnv): { ask(name: string, at: number): Thumbn
       asked.waiters++;
       next();
       let left = false;
+      const image = asked.scene.then(paint);
       return {
-        image: asked.image,
+        image,
         leave: () => {
           if (left) return;
           left = true;
+          // The bitmap goes with the box: now, or when it is painted.
+          void image.then((painted) => {
+            painted.picture?.close();
+          });
           asked.waiters--;
           if (asked.waiters > 0 || asked.drawing || kept.get(key) !== asked) return;
           queue.splice(queue.indexOf(key), 1);
@@ -168,10 +186,6 @@ function thumbnailQueue(env: StillsEnv): { ask(name: string, at: number): Thumbn
       };
     },
     forget: () => {
-      for (const pending of kept.values())
-        void pending.image.then((image) => {
-          if (image.src != null) env.drop(image.src);
-        });
       kept.clear();
       queue.length = 0;
     },

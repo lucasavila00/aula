@@ -22,18 +22,19 @@ import { engine, narrationScript, phonemize, type ScriptCue, words } from "aula-
 import { plainFrames } from "../../aula-video/src/frames.ts";
 import { checkProject } from "../../aula-video/src/check.ts";
 import { loadVideos, workspaceHost } from "aula-project";
+import { writtenBundle } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../../aula-cli/src/video.ts";
 import { recommendedVoice } from "@beff/aula";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
 const FIXTURE = "fixtures/video-lexicon";
+const DISK = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 
 /** The cues of the CLI's script. */
 async function cli(): Promise<ScriptCue[][]> {
-  const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-  const project = await loadVideo(capabilities, ROOT, path.join(ROOT, path.dirname(FIXTURE)), path.basename(FIXTURE));
-  const checked = await checkProject(project, host(capabilities, ROOT), null, () => Promise.resolve());
+  const project = await loadVideo(DISK, ROOT, path.join(ROOT, path.dirname(FIXTURE)), path.basename(FIXTURE));
+  const checked = await checkProject(project, host(DISK, ROOT), null, () => Promise.resolve());
   expect(checked.findings).toEqual([]);
   return narrationScript(project, checked.texts);
 }
@@ -43,7 +44,6 @@ async function cli(): Promise<ScriptCue[][]> {
 async function browser(): Promise<ScriptCue[][]> {
   await using modulesFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-lexicon-"));
   const modules = modulesFolder.path;
-  let count = 0;
   const parent = path.join(ROOT, path.dirname(FIXTURE));
   const at = (file: string): string => path.join(parent, file);
   const files = {
@@ -66,22 +66,19 @@ async function browser(): Promise<ScriptCue[][]> {
     },
     watch: () => undefined,
   };
-  const loader = {
-    load: async (bundle: { code: string }) => {
-      count += 1;
-      const file = path.join(modules, `bundle-${String(count)}.mjs`);
-      await fs.writeFile(file, bundle.code);
-      const url = pathToFileURL(file).href;
-      return { url, exports: (await import(url)) as unknown };
-    },
-  };
   const source = (file: string): string => pathToFileURL(path.join(ROOT, file)).href;
   // The packages that the page provides, from their sources.
   const player = {
     "@beff/aula": source("packages/aula/src/index.ts"),
     "@beff/aula-method": source("packages/aula-method/src/index.ts"),
   };
-  const loaded = await loadVideos(files, workspaceHost(plainFrames), loader, esbuild, player, recommendedVoice);
+  const loaded = await loadVideos(
+    files,
+    workspaceHost(plainFrames),
+    (bundle) => writtenBundle(DISK, modules, bundle.files, player, (url) => import(url)),
+    esbuild,
+    recommendedVoice,
+  );
   if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
   const [project] = loaded.right.projects;
   if (project == null) throw new Error(`${FIXTURE} has no video`);

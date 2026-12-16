@@ -48,7 +48,7 @@ const out: string[] = [];
 for (const chapter of errors.chapters) {
   const alone = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => import("./thumbnail.ts"),
       id: "errors",
       music: false,
       title: say`Errors`,

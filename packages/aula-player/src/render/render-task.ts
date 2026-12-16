@@ -29,7 +29,7 @@ import {
 } from "aula-engine";
 
 import { fitOf, type Fit, paint, type PaintedScene, type Scratch, type Tools } from "./paint.ts";
-import { paintStills, type StillSurface } from "./still.ts";
+import { paintStills, STILL_SIZE, type StillSurface, THUMBNAIL_SIZE } from "./still.ts";
 import type { Rendered, RenderScene, SlideChapterBytes, ToRender, ToSlide, TextureMade } from "./protocol.ts";
 
 type Image = ImageBitmap | OffscreenCanvas;
@@ -342,20 +342,27 @@ export async function take(_worker: unknown, message: ToRender): Promise<Rendere
   return { made, more: planning.size > 0 };
 }
 
-/** The surface of the stills: canvases of the worker, and the bitmaps of the textures. */
-const STILLS: StillSurface<Path2D, Image> = {
+/** A surface of canvases of the worker and bitmaps of the textures, whose canvas gives the picture
+ * `picture` makes of it. */
+const surfaceOf = <O>(picture: (canvas: OffscreenCanvas) => Promise<O>): StillSurface<Path2D, Image, O> => ({
   makeCanvas: (width, height) => {
     const made = new OffscreenCanvas(width, height);
     const found = made.getContext("2d");
     if (found == null) throw new Error("the worker has no Canvas 2D");
-    return { context: found, image: made, blob: () => made.convertToBlob({ type: "image/png" }) };
+    return { context: found, image: made, picture: () => picture(made) };
   },
   newPath: () => new Path2D(),
   bitmap: (level) => createImageBitmap(new ImageData(level.pixels, level.width, level.height)),
   close: (image) => {
     if (image instanceof ImageBitmap) image.close();
   },
-};
+});
+
+/** The stills of the articles: a PNG blob each, for an `img` with its alt text. */
+const STILLS = surfaceOf((made) => made.convertToBlob({ type: "image/png" }));
+/** The thumbnails: the bitmap of the canvas, which moves to the page with no PNG to make and
+ * decode. */
+const THUMBNAILS = surfaceOf((made) => Promise.resolve(made.transferToImageBitmap()));
 
 /** Paints the still of each frame of `frames` of `scene` (#1265): a PNG blob each, in order. */
 export async function stills(
@@ -363,7 +370,15 @@ export async function stills(
   { scene, frames }: { scene: Uint8Array<ArrayBuffer>; frames: number[] },
 ): Promise<Blob[]> {
   sampler ??= loadSampler();
-  return paintStills(await sampler, scene, frames, STILLS);
+  return paintStills(await sampler, scene, frames, STILL_SIZE, STILLS);
+}
+
+/** Paints the thumbnail scene `scene` (ADR 16): the bitmap of its one frame, at `THUMBNAIL_SIZE`. */
+export async function thumbnail(_worker: unknown, { scene }: { scene: Uint8Array<ArrayBuffer> }): Promise<ImageBitmap> {
+  sampler ??= loadSampler();
+  const [picture] = await paintStills(await sampler, scene, [0], THUMBNAIL_SIZE, THUMBNAILS);
+  if (picture == null) throw new Error("the thumbnail has no picture");
+  return picture;
 }
 
 // The slides of a video (#1262): the slide task paints one slide at a time, live, on the

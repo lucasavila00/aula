@@ -21,6 +21,7 @@ import type {
 } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
+import { THUMBNAIL_MODULE } from "./fixtures/thumbnail-module.ts";
 import { checkRoot } from "../src/commands.ts";
 import { commandHelp, parseArgs, usageLine } from "../src/args.ts";
 import { checkOptions } from "../src/run.ts";
@@ -34,7 +35,7 @@ const FAILING = path.join(ROOT, "packages/aula-cli/test/fixtures/check-series");
 // The shape of #1426 (in the method package, so its series root can give the theme of the
 // method in its theme.ts, #1433): the root gives the theme; neither video gives one.
 const CHECK_VIDEO = path.join(ROOT, "packages/aula-method/test/check-video");
-const PLAYLIST = path.join(CHECK_VIDEO, "playlist");
+const PLAYLIST = CHECK_VIDEO;
 const STRICT_PLAYLIST = path.join(CHECK_VIDEO, "strict-playlist");
 const INTRO = path.join(CHECK_VIDEO, "intro");
 
@@ -146,10 +147,11 @@ async function kitSpecifierRoot() {
       "  timeline: () => [paragraph({}, {}), say`A square appears.`],",
       "});",
       "",
-      'export default AulaVideo({ thumbnail: () => m.Circle(), id: "kit-video", music: false, title: say`Kit video`, chapters: [chapter] });',
+      'export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "kit-video", music: false, title: say`Kit video`, chapters: [chapter] });',
       "",
     ].join("\n"),
   );
+  await fs.writeFile(path.join(root, "thumbnail.ts"), THUMBNAIL_MODULE);
   return temp;
 }
 
@@ -504,7 +506,7 @@ test("a theme from a package specifier bundles (site/web) from the declared root
   expect(resolved.projects.map((p) => p.id)).toEqual(["kit-video"]);
   // The kit theme is in the bundle (the synthetic entry imports the specifier from the root)
   // and laid under the video: its background is the project's.
-  expect(resolved.bundle.code).toContain("kit-only-rule");
+  expect(resolved.bundle.files.map((file) => file.code).join("\n")).toContain("kit-only-rule");
   expect(resolved.projects[0]?.background).toBe("#102030");
 });
 
@@ -644,7 +646,7 @@ test("a folder with no aula.json is no-aula-json, with the aula.json to create",
   const shown = path.relative(ROOT, root);
   await expect(
     withCaps(
-      (capabilities) => checkRoot(capabilities, ROOT, root, [], true, false, undefined),
+      (capabilities) => checkRoot(capabilities, ROOT, root, [], false, false, undefined),
       () => 0,
       4,
     ),
@@ -674,11 +676,58 @@ test("an entry module that exports something else is not-entry, naming the file 
   await fs.writeFile(path.join(root, "video.ts"), "export default 1;\n");
   await expect(
     withCaps(
-      (capabilities) => checkRoot(capabilities, ROOT, root, [], true, false, undefined),
+      (capabilities) => checkRoot(capabilities, ROOT, root, [], false, false, undefined),
       () => 0,
       4,
     ),
   ).rejects.toThrow(
     `the default export of ${path.relative(ROOT, path.join(root, "video.ts"))} is not an AulaVideo, an AulaSeries or an AulaLibrary, as ${path.relative(ROOT, path.join(root, "aula.json"))} declares it as entry`,
   );
+});
+
+test("with --json, a root that imports a file outside its folder is one JSON object with the bundle-error", async () => {
+  await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-outside-"));
+  const root = path.join(tempFolder.path, "root");
+  await fs.mkdir(path.join(root, "node_modules/@beff"), { recursive: true });
+  await fs.symlink(path.join(ROOT, "packages/aula"), path.join(root, "node_modules/@beff/aula"));
+  await fs.writeFile(path.join(tempFolder.path, "outside.ts"), "export const word = 'a square.';\n");
+  await fs.writeFile(path.join(root, "aula.json"), '{"entry": "./index.ts", "theme": "./theme.ts", "language": "en"}');
+  await fs.writeFile(path.join(root, "theme.ts"), "export default {};\n");
+  await fs.writeFile(path.join(root, "thumbnail.ts"), THUMBNAIL_MODULE);
+  await fs.writeFile(
+    path.join(root, "index.ts"),
+    [
+      'import { AulaChapter, AulaVideo, paragraph, say } from "@beff/aula";',
+      'import { word } from "../outside.ts";',
+      "",
+      "const chapter = AulaChapter({",
+      '  id: "one",',
+      "  heading: say`One`,",
+      "  metaphor: word,",
+      '  camera: "push-in",',
+      "  timeline: () => [paragraph({}, {}), say`A square appears.`],",
+      "});",
+      "",
+      'export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "outside", music: false, title: say`Outside`, chapters: [chapter] });',
+      "",
+    ].join("\n"),
+  );
+  const { ok, out } = await withCaps(
+    (capabilities) => checkRoot(capabilities, ROOT, root, [], true, false, undefined),
+    () => 0,
+    4,
+  );
+  expect(ok).toBe(false);
+  expect(out).toHaveLength(1);
+  const parsed: unknown = JSON.parse(out[0] ?? "");
+  expect(parsed).toMatchObject({
+    name: "root",
+    errors: 1,
+    warnings: 0,
+    openMoves: 0,
+    findings: [
+      { severity: "error", code: "bundle-error", message: '"../outside.ts" is outside the folder you opened' },
+    ],
+    notes: [],
+  });
 });

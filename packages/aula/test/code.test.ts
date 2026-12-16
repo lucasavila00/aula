@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaVideo, m, paragraph, readChapter, say, show } from "../src/index.ts";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, show } from "../src/index.ts";
 import { stackFrames } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
 
@@ -84,7 +84,7 @@ test("a language with no grammar is an error at the Code call", () => {
   const sizes = { headingSize: 52, kickerSize: 20, dockedSize: 24, numberSize: 16 };
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "code",
       music: false,
       title: say`Code`,

@@ -105,6 +105,7 @@ const OPEN_BUILD = browserTask("build", "open");
 const PHONON_WORKERS = ["phonon-threads", "phonon-1"] as const;
 const RENDER = browserTask("render", "take");
 const STILLS = browserTask("render", "stills");
+const THUMBNAIL = browserTask("render", "thumbnail");
 const SLIDE = browserTask("render", "slide");
 const SLIDE_PORT = browserTask("render", "slidePort");
 const SCENE_PORT = browserTask("render", "scenePort");
@@ -123,6 +124,9 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
   // --copy-assets`) is at the root of the site. A click on a video puts the URL of the video in the
   // history, and a page with no `<base>` (the list) then has the video's URL as its base.
   const hosts = pageHosts(platform.document);
+  // The engine compiles at once, off the main thread (the browser compiles a wasm module on its
+  // own threads): the first worker that asks for it waits less, and the main thread runs no engine.
+  void compileEngineModules();
   /** The weight file of the narrator, once the page has its download. */
   const voice = Promise.withResolvers<Uint8Array<ArrayBuffer>>();
   /** The render worker's end of the port between the build and render workers (#1324), until
@@ -299,6 +303,8 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     },
     // The stills of an article (#1265): on the worker of the render task, with its sampler.
     paintStills: (scene, frames) => pool.run(STILLS, { scene, frames }, { affinity: "render" }),
+    // A thumbnail (ADR 16): on the same worker, a bitmap that moves to the page.
+    paintThumbnail: (scene) => pool.run(THUMBNAIL, { scene }, { affinity: "render" }),
     // A slide frame, live (#1262): on the same worker, with the same sampler module. The
     // first slide task also gives that worker its end of the build-to-render port (#1324),
     // queued before this task on the same affinity worker.

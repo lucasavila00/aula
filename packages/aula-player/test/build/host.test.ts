@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, test } from "vitest";
 
-import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, thumbnailTheme } from "@beff/aula";
 import { sceneInfo } from "aula-engine";
-import { PROVIDED_IMPORTS, type WorkspaceBundle } from "aula-project";
 
+import type { BuiltWorkspace } from "../../src/capabilities.ts";
 import { buildHost } from "../../src/build/host.ts";
 import type { NarratorAnswer } from "../../src/narrator/protocol.ts";
 import type { SlideChapterBytes } from "../../src/render/protocol.ts";
@@ -26,11 +26,8 @@ const ROOT_EXPORTS = {
   __aulaTheme: {},
 };
 
-const BUNDLE: WorkspaceBundle = {
-  name: "site",
-  code: `import { AulaVideo, m, say } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "demo", music: false, title: say\`Demo\`, chapters: [] });\n`,
-  map: '{"version":3,"sources":[],"mappings":""}',
-};
+/** A prebuilt workspace: its entry file, which the fake modules give. */
+const BUNDLE: BuiltWorkspace = { name: "site", entry: "code/site-abc.js" };
 
 describe("buildHost", () => {
   test("a prebuilt bundle: the engine loads, then the project, and the list has its root video in a series of one", async () => {
@@ -58,7 +55,7 @@ describe("buildHost", () => {
             exports: {
               ...ROOT_EXPORTS,
               default: AulaVideo({
-                thumbnail: () => m.Circle(),
+                thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
                 id: "demo",
                 music: false,
                 title: say`Demo`,
@@ -67,7 +64,6 @@ describe("buildHost", () => {
             },
           }),
       },
-      player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: new MessageChannel().port1,
       voices: { picked: null },
@@ -99,6 +95,61 @@ describe("buildHost", () => {
     });
   });
 
+  test("a thumbnail imports only the file that the site bundle names: it asks for no bundle, runs no video and posts no stage", async () => {
+    const questions: string[] = [];
+    const posted: string[] = [];
+    const loaded: string[] = [];
+    const thumbnailed = Promise.withResolvers<Extract<FromBuild, { kind: "thumbnailed" }>>();
+    const send = buildHost({
+      post: (message) => {
+        posted.push(message.kind);
+        if (message.kind === "files") {
+          questions.push(message.question.kind);
+          const answer: FilesAnswer =
+            message.question.kind === "bundle"
+              ? { kind: "bundle", result: { _tag: "Right", right: BUNDLE } }
+              : { kind: "bytes", bytes: null };
+          queueMicrotask(() => {
+            send({ kind: "files", id: message.id, answer });
+          });
+        }
+        if (message.kind === "thumbnailed") thumbnailed.resolve(message);
+      },
+      modules: {
+        load: (file) => {
+          loaded.push(file);
+          return Promise.resolve({
+            url: "blob:thumbnail",
+            exports: { default: AulaThumbnail((theme) => m.Circle({ color: theme.picture.accent })) },
+          });
+        },
+      },
+      music: { stems: () => Promise.reject(new Error("no music in this test")) },
+      narrator: new MessageChannel().port1,
+      voices: { picked: null },
+      workers: { aulaVoice: 1, phonon: 1 },
+      sendSlides: () => undefined,
+      now: () => 0,
+    });
+
+    const theme = thumbnailTheme(m.theme);
+    send({
+      kind: "thumbnail",
+      id: 7,
+      name: "demo",
+      thumbnail: { file: "code/thumbnail-abc.js", theme, language: "en" },
+    });
+    const result = await thumbnailed.promise;
+    expect(result.problem).toBeNull();
+    expect(sceneInfo(new Uint8Array(result.scene ?? new ArrayBuffer(0))).frames).toBeGreaterThanOrEqual(1);
+    // The file of the thumbnail and nothing else: not the entry file, so no video and no
+    // `script()` runs. The build waits for the engine and MathJax only: no load, so no stage
+    // and no question of the bundle (the G2P data waits for a load).
+    expect(loaded).toEqual(["code/thumbnail-abc.js"]);
+    expect(questions).not.toContain("bundle");
+    expect(posted).not.toContain("stage");
+  });
+
   test("no files (the page answers no bundle): the list is empty", async () => {
     const listed = Promise.withResolvers<Extract<FromBuild, { kind: "listed" }>>();
     const send = buildHost({
@@ -114,7 +165,6 @@ describe("buildHost", () => {
         if (message.kind === "listed") listed.resolve(message);
       },
       modules: { load: () => Promise.reject(new Error("no bundle to load")) },
-      player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: new MessageChannel().port1,
       voices: { picked: null },
@@ -154,7 +204,7 @@ describe("buildHost", () => {
             exports: {
               ...ROOT_EXPORTS,
               default: AulaVideo({
-                thumbnail: () => m.Circle(),
+                thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
                 id: "demo",
                 music: false,
                 title: say`Demo`,
@@ -163,7 +213,6 @@ describe("buildHost", () => {
             },
           }),
       },
-      player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: new MessageChannel().port1,
       voices: { picked: null },
@@ -196,7 +245,7 @@ describe("buildHost", () => {
       ],
     });
     const project = AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "demo",
       music: false,
       title: say`Demo`,
@@ -225,7 +274,6 @@ describe("buildHost", () => {
       modules: {
         load: () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
       },
-      player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: narrator.port1,
       voices: { picked: voice },
@@ -269,7 +317,7 @@ describe("buildHost", () => {
       ],
     });
     const project = AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "demo",
       music: false,
       title: say`Demo`,
@@ -293,7 +341,6 @@ describe("buildHost", () => {
       modules: {
         load: () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
       },
-      player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: new MessageChannel().port1,
       voices: { picked: null },
@@ -326,7 +373,7 @@ describe("buildHost", () => {
       timeline: () => [paragraph({}, {}), say`A dot appears.`, paragraph({}, {}), say`It stays.`],
     });
     const project = AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "demo",
       music: false,
       title: say`Demo`,
@@ -354,7 +401,6 @@ describe("buildHost", () => {
       modules: {
         load: () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
       },
-      player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: new MessageChannel().port1,
       voices: { picked: null },

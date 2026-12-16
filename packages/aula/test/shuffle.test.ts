@@ -12,6 +12,7 @@ import {
   renderChapter,
   say,
   show,
+  AulaThumbnail,
 } from "../src/index.ts";
 import { estimateNarration, narrationScript } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
@@ -33,7 +34,7 @@ test("shuffle gives the same order in each run of a chapter", () => {
   const orders: string[] = [];
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "shuffle",
       music: false,
       title: say`Shuffle`,

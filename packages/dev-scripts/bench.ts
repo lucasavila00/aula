@@ -25,7 +25,7 @@ import { Capabilities } from "@beff/diy";
 import { definedAt, NODE, type Diagnostic, type Narration, renderDiagnostic, type ScriptCue } from "aula-engine";
 import { lazyTex } from "aula-engine/node";
 import { plainFrames } from "../aula-video/src/frames.ts";
-import { declaredRoot } from "aula-project/node";
+import { declaredRoot, writtenBundle } from "aula-project/node";
 import { type FsCapability, assetCache } from "aula-voice/node";
 import { loadVideos, workspaceHost } from "aula-project";
 import { createAulaVoice } from "../aula-cli/src/aula-voice.ts";
@@ -160,7 +160,6 @@ async function sceneBuild(
   await using stopped = { [Symbol.asyncDispose]: () => esbuild.stop() };
   const modules = path.join(out, "modules");
   await fs.mkdir(modules, { recursive: true });
-  let count = 0;
   const parent = path.dirname(path.resolve(root, folder));
   const at = (file: string): string => path.join(parent, file);
   const files = {
@@ -178,15 +177,6 @@ async function sceneBuild(
     list: async (sub: string) => (sub === "" ? [path.basename(folder)] : existsSync(at(sub)) ? folders(at(sub)) : []),
     watch: () => undefined,
   };
-  const loader = {
-    load: async (bundle: { code: string }) => {
-      count += 1;
-      const file = path.join(modules, `bundle-${String(count)}.mjs`);
-      await fs.writeFile(file, bundle.code);
-      const url = pathToFileURL(file).href;
-      return { url, exports: (await import(url)) as unknown };
-    },
-  };
   const source = (file: string): string => pathToFileURL(path.join(root, file)).href;
   // The packages that the page provides, from their sources.
   const player = {
@@ -195,7 +185,20 @@ async function sceneBuild(
   };
   log.out("\n== Scene build of the watch path");
   let start = performance.now();
-  const loaded = await loadVideos(files, workspaceHost(plainFrames), loader, esbuild, player, recommendedVoice);
+  const loaded = await loadVideos(
+    files,
+    workspaceHost(plainFrames),
+    (bundle) =>
+      writtenBundle(
+        Capabilities.create<FsCapability>({ fs: effects.fs }),
+        modules,
+        bundle.files,
+        player,
+        (url) => import(url),
+      ),
+    esbuild,
+    recommendedVoice,
+  );
   lazyTex();
   if (loaded._tag === "Left") throw failure(loaded.left);
   const load = since(start);

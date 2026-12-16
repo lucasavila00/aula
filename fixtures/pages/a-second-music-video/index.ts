@@ -1,4 +1,4 @@
-import { AulaVideo, m, say } from "@beff/aula";
+import { AulaVideo, say } from "@beff/aula";
 import { theme } from "example-kit";
 import aWorkshopBegins from "./a-workshop-begins.ts";
 import toolsOnTheBench from "./tools-on-the-bench.ts";
@@ -11,6 +11,6 @@ export default AulaVideo({
   title: say`A Second Music Video`,
   theme,
   storyboard: `A test fixture: a second narrated video with a music bed and four chapters.`,
-  thumbnail: (theme) => m.Star(5, { outerRadius: 2, color: theme.picture.accent }),
+  thumbnail: () => import("./thumbnail.ts"),
   chapters: [aWorkshopBegins, toolsOnTheBench, framesAndJoints, theFinishedWork],
 });

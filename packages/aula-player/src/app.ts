@@ -74,6 +74,8 @@ export interface Services {
   /** The PNG of each frame of `frames` of `scene`: the stills of an article (#1265), painted by the
    * render task. */
   paintStills(scene: Uint8Array<ArrayBuffer>, frames: number[]): Promise<Blob[]>;
+  /** The bitmap of the thumbnail scene `scene`, painted by the render task (ADR 16). */
+  paintThumbnail(scene: Uint8Array<ArrayBuffer>): Promise<ImageBitmap>;
   /** Gives `message` to the slide task of the render worker (#1262): it paints one slide
    * frame live on the slides page's canvas. */
   slidePaint(message: ToSlide): Promise<{ frame: number }>;
@@ -421,8 +423,15 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   /** The stills of the articles (#1265): the build draws them, and the render task paints them. */
   const stills = articleStills({
     ask: (name, chapter) => built.stills(name, chapter),
-    thumbnail: (name) => built.thumbnail(name),
+    // The thumbnail of a video comes from the entry file of its module that the site bundle
+    // names (ADR 16), with no load of the videos.
+    thumbnail: async (name) => {
+      const found = await files.files()?.thumbnail(name);
+      if (found == null) return { scene: null, problem: `the site bundle has no thumbnail of the video ${name}` };
+      return built.thumbnail(name, found);
+    },
     paint: (scene, frames) => services.paintStills(scene, frames),
+    paintThumbnail: (scene) => services.paintThumbnail(scene),
     url: (blob) => services.blobUrl(blob),
     drop: (url) => {
       services.dropUrl(url);

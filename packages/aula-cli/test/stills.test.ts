@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaVideo, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula";
 import { estimateNarration, type Narration, narrationScript, paragraphFrames } from "aula-engine";
 import type { ThemePart } from "@beff/aula";
 
@@ -65,7 +65,7 @@ test("the still of a move is just before the next move", () => {
   });
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "floors",
       music: false,
       title: say`Floors`,
@@ -105,7 +105,7 @@ test("the still of a move is the frame before the next move starts in the drawin
   const { value: text } = readChapter(
     resolvedVideo(
       AulaVideo({
-        thumbnail: () => m.Circle(),
+        thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
         id: "grid",
         music: false,
         title: say`Grid`,
@@ -189,7 +189,7 @@ test("the still of a paragraph is the last frame of its window, also for the las
   });
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "paras",
       music: false,
       title: say`Paras`,
@@ -247,7 +247,7 @@ test("the still of a paragraph is before the next move, also when that move star
   });
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "jcuts",
       music: false,
       title: say`Jcuts`,
@@ -329,7 +329,7 @@ test(
 test("a still has the pixels of the frame of the scene at its move", { timeout: 60_000 }, async () => {
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "pixels",
       music: false,
       title: say`Pixels`,

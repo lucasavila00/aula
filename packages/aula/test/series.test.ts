@@ -5,13 +5,30 @@
 import { expect, test } from "vitest";
 
 import { AulaError, fileAsset, diagnosticOf, stackFrames, runUserCode } from "aula-engine";
-import { AulaChapter, AulaLibrary, AulaVideo, AulaSeries, m, resolveVideo, resolveVideos, say } from "../src/index.ts";
+import {
+  AulaChapter,
+  AulaLibrary,
+  AulaThumbnail,
+  AulaVideo,
+  AulaSeries,
+  m,
+  resolveVideo,
+  resolveVideos,
+  say,
+} from "../src/index.ts";
 import { EN, resolvedVideo } from "./test-inputs.ts";
 import type { ResolvedVideo, VideoInputs } from "../src/video.ts";
 import type { Card } from "../src/index.ts";
 
 const video = (id: string, more: Partial<Parameters<typeof AulaVideo>[0]>): AulaVideo =>
-  AulaVideo({ thumbnail: () => m.Circle(), id, title: say`Video`, music: false, chapters: [], ...more });
+  AulaVideo({
+    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+    id,
+    title: say`Video`,
+    music: false,
+    chapters: [],
+    ...more,
+  });
 
 const card: Card = () => undefined;
 const own: Card = () => undefined;
@@ -202,7 +219,14 @@ test("base is no longer a field: AulaVideo and AulaSeries reject it (#1433)", ()
 test("warningsAreErrors is a field of aula.json, not of a video or a series (#1652)", () => {
   expect(() =>
     Reflect.apply(AulaVideo, undefined, [
-      { thumbnail: () => m.Circle(), id: "v", title: say`V`, music: false, chapters: [], warningsAreErrors: true },
+      {
+        thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+        id: "v",
+        title: say`V`,
+        music: false,
+        chapters: [],
+        warningsAreErrors: true,
+      },
     ]),
   ).toThrow("AulaVideo: a video has no field warningsAreErrors");
   expect(() =>
@@ -283,10 +307,15 @@ test("a pause that is below 0 or not a finite number is pause-invalid at the def
 });
 
 test("an id is required, lowercase letters and digits in words joined by one -, for a video, a series and a chapter; a chapter is not title", () => {
-  // @ts-expect-error The id is required.
-  expect(() => AulaVideo({ thumbnail: () => m.Circle(), title: say`T`, music: false, chapters: [] })).toThrow(
-    "AulaVideo: the id is required",
-  );
+  expect(() =>
+    // @ts-expect-error The id is required.
+    AulaVideo({
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+      title: say`T`,
+      music: false,
+      chapters: [],
+    }),
+  ).toThrow("AulaVideo: the id is required");
   expect(() => video("Bad Id", {})).toThrow(
     'AulaVideo: the id "Bad Id" is not lowercase letters and digits, in words joined by one "-"',
   );
@@ -318,7 +347,7 @@ test("a chapter has no field but its own: `rows` is not accepted (#1419)", () =>
 test("two chapters with one id, two videos or series with one id, or one video two times are errors", () => {
   expect(() =>
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "v",
       title: say`V`,
       music: false,

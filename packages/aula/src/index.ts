@@ -54,6 +54,8 @@ export type {
   ResolvedVideo,
   VideoInputs,
 } from "./video.ts";
+export { AulaThumbnail, isAulaThumbnail, thumbnailTheme, thumbnailThemeOf } from "./thumbnail.ts";
+export type { Lazy, ThumbnailTheme } from "./thumbnail.ts";
 export {
   checkChapter,
   checkFonts,

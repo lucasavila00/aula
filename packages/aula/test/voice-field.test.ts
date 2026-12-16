@@ -15,6 +15,7 @@ import {
   runUserCode,
 } from "aula-engine";
 import { AulaVideo } from "../src/video.ts";
+import { AulaThumbnail } from "../src/thumbnail.ts";
 import { m } from "../src/index.ts";
 import { say } from "../src/engine.ts";
 import { resolvedVideo } from "./test-inputs.ts";
@@ -22,7 +23,13 @@ import { resolvedVideo } from "./test-inputs.ts";
 test("the default voice is aula/aula", () => {
   expect(
     resolvedVideo(
-      AulaVideo({ thumbnail: () => m.Circle(), id: "no-voice", title: say`No voice`, music: false, chapters: [] }),
+      AulaVideo({
+        thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+        id: "no-voice",
+        title: say`No voice`,
+        music: false,
+        chapters: [],
+      }),
     ).theme.narration.narrator,
   ).toBe("aula/aula");
   expect(voices).toContain("aula/aula");
@@ -30,7 +37,7 @@ test("the default voice is aula/aula", () => {
     expect(
       resolvedVideo(
         AulaVideo({
-          thumbnail: () => m.Circle(),
+          thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
           id: "voice",
           title: say`Voice`,
           music: false,
@@ -72,7 +79,7 @@ test("an old id that has no provider is not a voice", () => {
 /** A project of this file whose voice is "nope", and the frame of the line of its call. */
 const nope = (): unknown =>
   AulaVideo({
-    thumbnail: () => m.Circle(),
+    thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     id: "nope",
     title: say`Nope`,
     music: false,

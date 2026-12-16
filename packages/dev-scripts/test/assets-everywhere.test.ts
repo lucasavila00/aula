@@ -24,7 +24,7 @@ import { createNodeBundler, nodeTree } from "../../aula-cli/src/bundler.ts";
 import type { FsCapability } from "aula-voice/node";
 import { render } from "../../aula-cli/src/generated/aula-render.js";
 import { host, loadEntry } from "../../aula-cli/src/video.ts";
-import { inputsOf } from "aula-project/node";
+import { inputsOf, writtenBundle } from "aula-project/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
 const FIXTURES = "fixtures/kit-logo";
@@ -89,17 +89,6 @@ test(
     // The web app loads the bundle, and reads the files that the server reads (`/media/…`).
     await using modulesFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-assets-"));
     const modules = modulesFolder.path;
-    let count = 0;
-    const loader = {
-      load: async (bundle: { code: string }) => {
-        count += 1;
-        const file = path.join(modules, `bundle-${String(count)}.mjs`);
-        // Without its inline source map: Node would map the frames itself. The web app maps none.
-        await fs.writeFile(file, bundle.code.replace(/\n\/\/# sourceMappingURL=[^\n]*\s*$/, "\n"));
-        const url = pathToFileURL(file).href;
-        return { url, exports: (await import(url)) as unknown };
-      },
-    };
     const source = (file: string): string => pathToFileURL(path.join(ROOT, file)).href;
     const player = {
       "@beff/aula": source("packages/aula/src/index.ts"),
@@ -114,8 +103,13 @@ test(
     const loaded = await loadBuiltVideos(
       bundled.right.bundle,
       workspaceHost(plainFrames, media),
-      loader,
-      player,
+      await writtenBundle(
+        Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } }),
+        modules,
+        bundled.right.bundle.files,
+        player,
+        (url) => import(url),
+      ),
       recommendedVoice,
     );
     if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));

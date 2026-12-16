@@ -1,8 +1,8 @@
-import { AulaVideo, m, say } from "@beff/aula";
+import { AulaVideo, say } from "@beff/aula";
 
 // A video that the series does not import: it is not part of it.
 export default AulaVideo({
-  thumbnail: () => m.Circle(),
+  thumbnail: () => import("./thumbnail.ts"),
   id: "unlisted",
   music: false,
   title: say`Unlisted`,

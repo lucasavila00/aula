@@ -17,6 +17,7 @@ import {
   show,
   type TimelineItem,
   type ThemePart,
+  AulaThumbnail,
 } from "../src/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
@@ -70,7 +71,7 @@ function diagnostics(timeline: () => TimelineItem[]): string[] {
   const chapter = AulaChapter({ id: "timeline", heading: say`Timeline`, metaphor: "a sheet", camera: "off", timeline });
   const project = resolvedVideo(
     AulaVideo({
-      thumbnail: () => m.Circle(),
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "timeline",
       music: false,
       title: say`Timeline`,
@@ -97,22 +98,22 @@ test("a clip after a say is read with its length, and a sound with a picture or 
 test("a file that is missing, or that is not a clip, is an error at the embed line", () => {
   expect(diagnostics(clipRows("clips/missing.mp4"))).toMatchInlineSnapshot(`
     [
-      "error 65: embed: no file "clips/missing.mp4"",
+      "error 66: embed: no file "clips/missing.mp4"",
     ]
   `);
   expect(diagnostics(clipRows("notes.txt"))).toMatchInlineSnapshot(`
     [
-      "error 65: embed: "notes.txt" is not a clip: MP4 or WebM video, WAV or MP3 sound",
+      "error 66: embed: "notes.txt" is not a clip: MP4 or WebM video, WAV or MP3 sound",
     ]
   `);
   expect(diagnostics(clipRows("clips/demo.mp4", "samples/tone.png"))).toMatchInlineSnapshot(`
     [
-      "error 65: embed: "clips/demo.mp4" is a video, which has its own picture: leave out { image }",
+      "error 66: embed: "clips/demo.mp4" is a video, which has its own picture: leave out { image }",
     ]
   `);
   expect(diagnostics(clipRows("samples/tone.png"))).toMatchInlineSnapshot(`
     [
-      "error 65: embed: "samples/tone.png" is not a clip: MP4 or WebM video, WAV or MP3 sound",
+      "error 66: embed: "samples/tone.png" is not a clip: MP4 or WebM video, WAV or MP3 sound",
     ]
   `);
 });
@@ -121,7 +122,7 @@ test("an embed with no say before it, or a second embed after one say, is an err
   expect(diagnostics(() => [paragraph({}, {}), embed`a clip`(file("clips/demo.mp4")), say`Late.`]))
     .toMatchInlineSnapshot(`
       [
-        "error 121: video timeline, chapter timeline: embed: called before the first say of its paragraph",
+        "error 122: video timeline, chapter timeline: embed: called before the first say of its paragraph",
       ]
     `);
   expect(
@@ -133,7 +134,7 @@ test("an embed with no say before it, or a second embed after one say, is an err
     ]),
   ).toMatchInlineSnapshot(`
     [
-      "error 132: video timeline, chapter timeline: embed: the say above already has an embed",
+      "error 133: video timeline, chapter timeline: embed: the say above already has an embed",
     ]
   `);
   expect(
@@ -145,7 +146,7 @@ test("an embed with no say before it, or a second embed after one say, is an err
     ]),
   ).toMatchInlineSnapshot(`
     [
-      "error 144: video timeline, chapter timeline: show: the say above has an embed",
+      "error 145: video timeline, chapter timeline: show: the say above has an embed",
     ]
   `);
 });

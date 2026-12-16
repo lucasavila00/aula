@@ -40,13 +40,13 @@
     },
     "packages/aula-method": {
       // `aula check` loads the fixtures by their folder paths; no module imports them. The
-      // check-video playlist and strict-playlist series import intro and outro; intro also runs
-      // alone, as a folder of one video.
+      // check-video root (the playlist) and strict-playlist series import intro and outro; intro
+      // also runs alone, as a folder of one video.
       "entry": [
         "test/fixture/index.ts",
         "test/fixture/theme.ts",
-        "test/check-video/playlist/index.ts",
-        "test/check-video/playlist/theme.ts",
+        "test/check-video/index.ts",
+        "test/check-video/theme.ts",
         "test/check-video/strict-playlist/index.ts",
         "test/check-video/strict-playlist/theme.ts",
         "test/check-video/intro/index.ts",

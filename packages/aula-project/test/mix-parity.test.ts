@@ -75,7 +75,7 @@ async function webAudio(project: Parameters<typeof localProject>[0]): Promise<Fl
           Promise.resolve({
             _tag: "Right",
             right: {
-              listing: { root: "series" as const, title: "", description: null, series: [] },
+              site: { root: "series" as const, title: "", description: null, series: [] },
               projects: [local],
             },
           }),

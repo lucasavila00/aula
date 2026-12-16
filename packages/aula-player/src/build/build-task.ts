@@ -4,8 +4,8 @@
 // page for the clock and the speech of each cue on a second port (narrator/port.ts): the page runs
 // each cue as a task on the pool. So the build never puts a task on the pool and waits for it.
 //
-// It makes the capabilities of the build from the worker's globals: Blob-URL modules for workspace
-// bundles. An error that no code handles goes to the handler of the pool worker, which
+// It makes the capabilities of the build from the worker's globals: the files of the bundle are
+// modules at their URLs in the site. An error that no code handles goes to the handler of the pool worker, which
 // gives it to the page with its stack as the browser gives it.
 
 import type { ModulesLike } from "aula-project";
@@ -16,14 +16,6 @@ import type { NarratorWorkers } from "../narrator/port.ts";
 import { buildHost } from "./host.ts";
 import type { FromBuild, ToBuild } from "./protocol.ts";
 import { hostedStems } from "./stems.ts";
-
-/** Bundles as modules: a Blob URL each. */
-const modules: ModulesLike = {
-  load: async ({ code }) => {
-    const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
-    return { url, exports: (await import(/* @vite-ignore */ url)) as unknown };
-  },
-};
 
 /** What the page gives the build. */
 export interface BuildStart {
@@ -52,6 +44,17 @@ export function open(_worker: unknown, start: BuildStart): Promise<void> {
    * Cache Storage, or a download that is checked and then kept (src/asset-cache.ts). */
   const store = { caches: typeof caches === "undefined" ? undefined : caches, subtle: crypto.subtle };
   const music = hostedStems(store, start.music, (at) => fetch(at));
+  // The files of the bundle, by their paths from the site root (`code/…`, ADR 16): the site root
+  // is two folders above the build's folder, `assets/<id>/`. Each file imports the provided
+  // packages of this build by a relative URL (`aula site` links them), so it shares this
+  // worker's engine.
+  const root = new URL("../../", folder);
+  const modules: ModulesLike = {
+    load: async (path) => {
+      const url = new URL(path, root).href;
+      return { url, exports: (await import(/* @vite-ignore */ url)) as unknown };
+    },
+  };
   const host = buildHost({
     post: (message: FromBuild, transfer: Transferable[]) => {
       port.postMessage(message, transfer);
@@ -60,12 +63,6 @@ export function open(_worker: unknown, start: BuildStart): Promise<void> {
       start.slidePort.postMessage(message, transfer);
     },
     modules,
-    // The packages that the page provides: the workspace's bundles import them by these URLs, so
-    // they share this worker's engine.
-    player: {
-      "@beff/aula": new URL("./aula.js", folder).href,
-      "@beff/aula-method": new URL("./aula-method.js", folder).href,
-    },
     music,
     now: () => performance.now(),
     narrator: start.narrator,
