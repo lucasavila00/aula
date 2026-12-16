@@ -44,7 +44,7 @@ test("an empty folder gets the packages with npm, a tsconfig.json and a link to 
   const installed = await install(capabilities, folder.path, "0.40.0");
   expect(installed.failed).toEqual([]);
   expect(manager.calls).toEqual([
-    "npm install @beff/aula@0.40.0 @beff/aula-cli@0.40.0 @beff/aula-method@0.40.0",
+    "npm install --save-exact @beff/aula@0.40.0 @beff/aula-cli@0.40.0 @beff/aula-method@0.40.0",
     "npm install -D typescript @types/node",
   ]);
   expect(installed.done).toContain("wrote tsconfig.json");
@@ -69,17 +69,38 @@ test("an empty folder gets the packages with npm, a tsconfig.json and a link to 
   expect(await fs.readFile(path.join(link, "SKILL.md"), "utf8")).toBe("aula-video @beff/aula-method@0.41.0\n");
 });
 
-test("a copied skill folder is replaced with a link", async () => {
+test("a file or a folder at the path of a link is kept, and that link is an error", async () => {
   await using folder = await temp();
   const copy = path.join(folder.path, ".claude/skills/aula-video");
   await fs.mkdir(copy, { recursive: true });
   await fs.writeFile(path.join(copy, "SKILL.md"), "an old copy\n");
+  const file = path.join(folder.path, ".agents/skills/aula-video-research");
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file, "a file of the person\n");
   const capabilities = Capabilities.create<FsCapability | RunCommandCapability>({
     fs: realFs,
     runCommand: fakeManager(0).runCommand,
   });
-  expect((await install(capabilities, folder.path, "0.40.0")).failed).toEqual([]);
-  expect((await fs.lstat(copy)).isSymbolicLink()).toBe(true);
+  const installed = await install(capabilities, folder.path, "0.40.0");
+  expect(installed.failed.map(({ code, message, hint }) => ({ code, message, hint }))).toEqual([
+    {
+      code: "install-failed",
+      message:
+        "cannot link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: .claude/skills/aula-video is a folder, not a link",
+      hint: "remove or rename .claude/skills/aula-video, then run npx -y @beff/aula-cli@latest install again",
+    },
+    {
+      code: "install-failed",
+      message:
+        "cannot link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: .agents/skills/aula-video-research is a file, not a link",
+      hint: "remove or rename .agents/skills/aula-video-research, then run npx -y @beff/aula-cli@latest install again",
+    },
+  ]);
+  expect(await fs.readFile(path.join(copy, "SKILL.md"), "utf8")).toBe("an old copy\n");
+  expect(await fs.readFile(file, "utf8")).toBe("a file of the person\n");
+  expect(installed.done).toContain(
+    "linked .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video",
+  );
 });
 
 test("the lockfile in the folder or a parent folder names the package manager", async () => {
@@ -103,7 +124,7 @@ test("the lockfile in the folder or a parent folder names the package manager", 
   });
   await install(capabilities, child, "0.40.0");
   expect(manager.calls).toEqual([
-    "pnpm add @beff/aula@0.40.0 @beff/aula-cli@0.40.0 @beff/aula-method@0.40.0",
+    "pnpm add --save-exact @beff/aula@0.40.0 @beff/aula-cli@0.40.0 @beff/aula-method@0.40.0",
     "pnpm add -D typescript @types/node",
   ]);
 });
@@ -123,7 +144,7 @@ test("a folder that refuses links in .claude is an error for each of its links, 
   });
   const installed = await install(capabilities, folder.path, "0.40.0");
   expect(installed.done).toEqual([
-    "npm install @beff/aula@0.40.0 @beff/aula-cli@0.40.0 @beff/aula-method@0.40.0",
+    "npm install --save-exact @beff/aula@0.40.0 @beff/aula-cli@0.40.0 @beff/aula-method@0.40.0",
     "npm install -D typescript @types/node",
     "wrote tsconfig.json",
     "linked .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video",
@@ -152,7 +173,7 @@ test("a package manager that fails or cannot start is an error, and the skills t
   const installed = await install(failing, folder.path, "0.40.0");
   expect(installed.done).toEqual(["wrote tsconfig.json"]);
   expect(installed.failed.map(({ message }) => message)).toEqual([
-    "npm install @beff/aula@0.40.0 @beff/aula-cli@0.40.0 @beff/aula-method@0.40.0 stopped with exit code 1",
+    "npm install --save-exact @beff/aula@0.40.0 @beff/aula-cli@0.40.0 @beff/aula-method@0.40.0 stopped with exit code 1",
     "npm install -D typescript @types/node stopped with exit code 1",
     expect.stringContaining("cannot read the skills in node_modules/@beff/aula-method/skills: ENOENT"),
   ]);
@@ -162,6 +183,6 @@ test("a package manager that fails or cannot start is an error, and the skills t
   });
   const [first] = (await install(missing, folder.path, "0.40.0")).failed;
   expect(first?.message).toBe(
-    "cannot run npm install @beff/aula@0.40.0 @beff/aula-cli@0.40.0 @beff/aula-method@0.40.0: npm is not on the PATH",
+    "cannot run npm install --save-exact @beff/aula@0.40.0 @beff/aula-cli@0.40.0 @beff/aula-method@0.40.0: npm is not on the PATH",
   );
 });

@@ -71,12 +71,21 @@ export function packageManager(capabilities: Capabilities<FsCapability>, folder:
   }
 }
 
-/** Makes `at` a link to the folder `target`, with a relative path. What was at `at` goes. */
+/** Makes `at` a link to the folder `target`, with a relative path, in place of the link that is
+ * there. */
 async function link(capabilities: Capabilities<FsCapability>, at: string, target: string): Promise<void> {
   await capabilities.fs.mkdir(path.dirname(at), { recursive: true });
-  await capabilities.fs.rm(at, { recursive: true, force: true });
+  await capabilities.fs.rm(at, { force: true });
   await capabilities.fs.symlink(path.relative(path.dirname(at), target), at, "dir");
 }
+
+/** The flag that saves the exact version, for each package manager. */
+const EXACT: Readonly<Record<PackageManager, string>> = {
+  npm: "--save-exact",
+  pnpm: "--save-exact",
+  yarn: "--exact",
+  bun: "--exact",
+};
 
 const failure = (message: string, hint: string): Diagnostic => error(message, { code: "install-failed", hint });
 
@@ -92,7 +101,11 @@ export async function install(
   const verb = manager === "npm" ? "install" : "add";
   const again = `fix it and run ${INSTALL_COMMAND} again`;
   for (const args of [
-    [verb, ...["@beff/aula", "@beff/aula-cli", "@beff/aula-method"].map((name) => `${name}@${version}`)],
+    [
+      verb,
+      EXACT[manager],
+      ...["@beff/aula", "@beff/aula-cli", "@beff/aula-method"].map((name) => `${name}@${version}`),
+    ],
     [verb, "-D", "typescript", "@types/node"],
   ]) {
     const line = `${manager} ${args.join(" ")}`;
@@ -127,9 +140,20 @@ export async function install(
   for (const skill of read.right.filter((entry) => entry.isDirectory()).map((entry) => entry.name)) {
     for (const skillFolder of SKILL_FOLDERS) {
       const name = `${skillFolder}/${skill}`;
-      const linked = await attempt(
-        link(capabilities, path.join(folder, skillFolder, skill), path.join(folder, SKILLS, skill)),
-      );
+      const at = path.join(folder, skillFolder, skill);
+      // A file or a folder of the person is never removed: only a link is replaced.
+      const there = await attempt(capabilities.fs.lstat(at));
+      if (there._tag === "Right" && !there.right.isSymbolicLink()) {
+        const kind = there.right.isDirectory() ? "a folder" : "a file";
+        failed.push(
+          failure(
+            `cannot link ${name} to ${SKILLS}/${skill}: ${name} is ${kind}, not a link`,
+            `remove or rename ${name}, then run ${INSTALL_COMMAND} again`,
+          ),
+        );
+        continue;
+      }
+      const linked = await attempt(link(capabilities, at, path.join(folder, SKILLS, skill)));
       if (linked._tag === "Right") done.push(`linked ${name} to ${SKILLS}/${skill}`);
       else
         failed.push(
