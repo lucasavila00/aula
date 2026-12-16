@@ -255,7 +255,14 @@ function check(given: string): string[] {
   ];
   const chapter = AulaChapter({ id: "pictures", heading: say`Pictures`, metaphor: "a frame", camera: "off", timeline });
   const project = resolvedVideo(
-    AulaVideo({ id: "pictures", music: false, title: say`Pictures`, theme, chapters: [chapter] }),
+    AulaVideo({
+      thumbnail: () => m.Circle(),
+      id: "pictures",
+      music: false,
+      title: say`Pictures`,
+      theme,
+      chapters: [chapter],
+    }),
   );
   return checkChapter(project, 1, { host }).diagnostics.map(
     (d) => `${d.severity} ${String(d.location?.line)}: ${d.message}`,
@@ -294,6 +301,7 @@ function sized(scale: number): string[] {
   });
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "pictures",
       music: false,
       title: say`Pictures`,

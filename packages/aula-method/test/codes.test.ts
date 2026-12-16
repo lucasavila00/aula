@@ -25,6 +25,7 @@ const theme: m.ThemePart = {
 test("a paragraph with no mechanism has code method-no-mechanism", () => {
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "a-project",
       music: false,
       title: say`A project`,
@@ -54,6 +55,7 @@ test("a paragraph with no mechanism has code method-no-mechanism", () => {
 test("a missing source path has code method-missing-source", () => {
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "a-project",
       music: false,
       title: say`A project`,

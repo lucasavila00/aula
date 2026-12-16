@@ -421,6 +421,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   /** The stills of the articles (#1265): the build draws them, and the render task paints them. */
   const stills = articleStills({
     ask: (name, chapter) => built.stills(name, chapter),
+    thumbnail: (name) => built.thumbnail(name),
     paint: (scene, frames) => services.paintStills(scene, frames),
     url: (blob) => services.blobUrl(blob),
     drop: (url) => {

@@ -52,6 +52,7 @@ const ofProject = (
   const chapter = AulaChapter({ id: "words", heading, metaphor: "a sheet", camera: "off", timeline });
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "video",
       music: false,
       title,

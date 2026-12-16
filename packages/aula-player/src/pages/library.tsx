@@ -1,14 +1,14 @@
 // The pages of the list (#1642): the landing page of a library (its title, its description, a
 // "Play the first video" button, and one row for each series) and the page of a series (the
-// posters of its first four videos, its title, its counts, its description, "Play", then the
+// thumbnails of its first four videos, its title, its counts, its description, "Play", then the
 // numbered list of its videos and a link to the next series). They are routes of the app, as the
 // article is: the player is hidden there (`main` has `data-view="list"`), and no video builds
 // until the viewer picks one. What a path shows comes from the list of the site (`shownAt` of
 // aula-site), because a series and a video share the one namespace of `<site>/<id>/`.
 //
 // A card of a row and a row of the list of a series are links to the player of their video, and a
-// plain click plays it there. The picture of a video is an empty 16:9 box until its thumbnail
-// is drawn in the page. A row scrolls sideways only when its series
+// plain click plays it there. The thumbnail of a video is drawn in the page when its box comes
+// near the view (stills.ts). A row scrolls sideways only when its series
 // has more videos than fit: then a round arrow on its edge moves it. A phone has no arrow: the
 // row moves with the finger.
 
@@ -30,6 +30,7 @@ import {
   type Video,
 } from "aula-site";
 
+import type { ThumbnailAsk, ThumbnailImage } from "../stills.ts";
 import { useShell } from "./context.ts";
 import type { ViewData } from "./router.ts";
 
@@ -81,10 +82,54 @@ function PlayLink(props: { video: string; className: string; children: ReactNode
   );
 }
 
-/** The picture area of the video `video`: an empty 16:9 box of the page surface, where its
- * thumbnail goes. */
-function Poster({ video, className }: { video: string; className: string }) {
-  return <span className={`poster block aspect-video bg-page-hover ${className}`} data-video={video} />;
+/** The thumbnail of the video `video` (#1642): a 16:9 box of the colour of the player box. It
+ * asks for its picture when it comes less than one screen from the view, and leaves the queue
+ * when it goes away first. Its picture is drawn in the page (stills.ts); an error shows its text. */
+function Thumbnail({ video, className }: { video: string; className: string }) {
+  const { stills } = useShell();
+  const revision = useSelector(stills.revision, (now) => now);
+  const [shown, setShown] = useState<{ key: string; image: ThumbnailImage } | null | undefined>(null);
+  const key = JSON.stringify([revision, video]);
+  const image = shown?.key === key ? shown.image : undefined;
+  const watched = (box: HTMLElement | null | undefined): (() => void) => {
+    const view = box?.ownerDocument.defaultView;
+    if (box == null || view == null || image != null) return () => undefined;
+    let ask: ThumbnailAsk | null | undefined = null;
+    const near = new view.IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting === true && ask == null) {
+          const asked = stills.thumbnail(video, revision);
+          ask = asked;
+          void asked.image.then((painted) => {
+            if (ask === asked) setShown({ key, image: painted });
+          });
+        } else if (entry?.isIntersecting === false && ask != null) {
+          ask.leave();
+          ask = null;
+        }
+      },
+      { rootMargin: "100%" },
+    );
+    near.observe(box);
+    return () => {
+      near.disconnect();
+      ask?.leave();
+      ask = null;
+    };
+  };
+  return (
+    <span
+      ref={watched}
+      className={`thumbnail block aspect-video overflow-hidden bg-stage ${className}`}
+      data-video={video}
+    >
+      {image?.src != null ? (
+        <img src={image.src} alt="" width={1280} height={720} className="block size-full" />
+      ) : image?.problem != null ? (
+        <span className="block p-aula-2 text-sm text-error">{image.problem}</span>
+      ) : null}
+    </span>
+  );
 }
 
 /** The look of the round button of the list: "Play the first video" and "Play". */
@@ -113,7 +158,7 @@ function Chevron({ right, className }: { right: boolean; className: string }) {
   );
 }
 
-/** The card of a video in a row: its poster, its number in its series and its title, and its count
+/** The card of a video in a row: its thumbnail, its number in its series and its title, and its count
  * of chapters. */
 function Card({ video, at }: { video: Video; at: number }) {
   const { strings } = useShell();
@@ -121,7 +166,7 @@ function Card({ video, at }: { video: Video; at: number }) {
   return (
     <li className="flex w-60 flex-none snap-start medium:w-72">
       <PlayLink video={video.id} className="card flex w-full flex-col gap-aula-2 text-page-fg no-underline">
-        <Poster video={video.id} className="rounded-l" />
+        <Thumbnail video={video.id} className="rounded-l" />
         <span className="flex flex-col gap-aula-1">
           <span className="title text-row leading-title font-semibold">{title}</span>
           <span className="text-meta text-page-fg-2">
@@ -257,7 +302,7 @@ function Landing({ listing }: { listing: Listing }) {
   );
 }
 
-/** The row of a video in the list of a series: its number, its poster, its title, the text of its
+/** The row of a video in the list of a series: its number, its thumbnail, its title, the text of its
  * first paragraph and its count of chapters. */
 function SeriesItem({ video, at }: { video: Video; at: number }) {
   const { strings } = useShell();
@@ -268,7 +313,7 @@ function SeriesItem({ video, at }: { video: Video; at: number }) {
         className="item grid grid-cols-[1.5rem_minmax(96px,200px)_minmax(0,1fr)] items-center gap-aula-4 rounded-l p-aula-3 text-page-fg no-underline hover:bg-page-hover max-medium:grid-cols-[1.5rem_96px_minmax(0,1fr)] max-medium:gap-aula-3"
       >
         <span className="number text-right text-row text-page-fg-2 tabular-nums">{`${String(at + 1)}.`}</span>
-        <Poster video={video.id} className="rounded-m" />
+        <Thumbnail video={video.id} className="rounded-m" />
         <span className="flex min-w-0 flex-col gap-aula-1">
           <span className="title text-reading leading-title font-semibold">{video.title}</span>
           {video.description == null ? null : (
@@ -286,7 +331,7 @@ function SeriesItem({ video, at }: { video: Video; at: number }) {
 }
 
 /** The page of a series: a trail to the landing page (none when the root is the series), the
- * posters of its first four videos, its title, its counts, its description and "Play", then the
+ * thumbnails of its first four videos, its title, its counts, its description and "Play", then the
  * numbered list of its videos and a link to the next series. One column on a phone. */
 function SeriesPage({ listing, series }: { listing: Listing; series: Series }) {
   const { strings } = useShell();
@@ -318,7 +363,7 @@ function SeriesPage({ listing, series }: { listing: Listing; series: Series }) {
         <div className="flex max-w-[360px] flex-[1_1_300px] flex-col gap-aula-4 max-medium:max-w-none">
           <div className="mosaic grid grid-cols-2 gap-0.5 overflow-hidden rounded-l bg-page-line">
             {series.videos.slice(0, 4).map((video) => (
-              <Poster key={video.id} video={video.id} className="" />
+              <Thumbnail key={video.id} video={video.id} className="" />
             ))}
           </div>
           <div className="flex flex-col gap-aula-2">

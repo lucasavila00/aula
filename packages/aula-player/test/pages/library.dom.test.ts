@@ -88,7 +88,7 @@ test("the landing page of a library: its title, its description, Play the first 
     ["See the series", "/site/basics/"],
     ["See the series", "/site/embeds/"],
   ]);
-  // A card: a link to the player of its video, with its poster, its number in its series, its
+  // A card: a link to the player of its video, with its thumbnail, its number in its series, its
   // title and its count of chapters.
   const [basics] = rows;
   const cards = [...(basics?.querySelectorAll<HTMLAnchorElement>("a.card") ?? [])];
@@ -98,7 +98,10 @@ test("the landing page of a library: its title, its description, Play the first 
   ]);
   expect(cards.map((card) => card.querySelector(".title + span")?.textContent)).toEqual(["3 chapters", "1 chapter"]);
   // The picture area of each card: an empty box for its video, with no image file.
-  expect(cards.map((card) => card.querySelector<HTMLElement>(".poster")?.dataset["video"])).toEqual(["first", "short"]);
+  expect(cards.map((card) => card.querySelector<HTMLElement>(".thumbnail")?.dataset["video"])).toEqual([
+    "first",
+    "short",
+  ]);
   expect(landing.querySelector("img")).toBeNull();
   expect(texts(".title", rows[1])).toEqual(["1. Clip"]);
   // A card shows no text of its video: only the list of the series page has it.
@@ -152,7 +155,7 @@ test("a click on a card plays its video in the player (`choose`); a click with a
   expect(chosen).toEqual(["short", "first"]);
 });
 
-test("the page of a series of a library: the trail, the posters of its first videos, its title, counts and description, Play, the numbered list of its videos and the next series", async () => {
+test("the page of a series of a library: the trail, the thumbnails of its first videos, its title, counts and description, Play, the numbered list of its videos and the next series", async () => {
   open = await listed("basics/", LIBRARY, "list");
   expect(document.querySelector("main > .side")).toBeNull();
   const page = element("main > .series-page");
@@ -164,7 +167,7 @@ test("the page of a series of a library: the trail, the posters of its first vid
   ]);
   expect(trail.querySelector('[aria-current="page"]')?.textContent).toBe("Basics");
   // The mosaic: the picture areas of its first four videos.
-  expect([...page.querySelectorAll<HTMLElement>(".mosaic .poster")].map((box) => box.dataset["video"])).toEqual([
+  expect([...page.querySelectorAll<HTMLElement>(".mosaic .thumbnail")].map((box) => box.dataset["video"])).toEqual([
     "first",
     "short",
   ]);
@@ -173,14 +176,14 @@ test("the page of a series of a library: the trail, the posters of its first vid
   expect(page.textContent).toContain("The first steps.");
   const play = element(".series-page a.play");
   expect([play.textContent, play.dataset["id"], play.getAttribute("href")]).toEqual(["Play", "first", "/site/first/"]);
-  // The numbered list: each row a link to its player, with its number, its poster, its title, the
+  // The numbered list: each row a link to its player, with its number, its thumbnail, its title, the
   // text of its first paragraph (when it has one) and its count of chapters.
   const items = [...page.querySelectorAll<HTMLAnchorElement>("ol.videos a.item")];
   expect(
     items.map((item) => [
       item.getAttribute("href"),
       item.querySelector(".number")?.textContent,
-      item.querySelector<HTMLElement>(".poster")?.dataset["video"],
+      item.querySelector<HTMLElement>(".thumbnail")?.dataset["video"],
       item.querySelector(".title")?.textContent,
       item.querySelector(".description")?.textContent,
       item.querySelector(".title")?.parentElement?.lastElementChild?.textContent,

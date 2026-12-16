@@ -47,6 +47,7 @@ test("an object of a run that ended is an error", () => {
     });
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "runs",
       music: false,
       title: say`Runs`,
@@ -86,6 +87,7 @@ test("a run that an error stops also frees its objects", () => {
     });
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "runs",
       music: false,
       title: say`Runs`,

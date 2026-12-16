@@ -6,6 +6,7 @@ import wordsAndPicturesTogether from "./words-and-pictures-together.ts";
 import codeDrawsEachNote from "./code-draws-each-note.ts";
 import theVoiceIsTheClock from "./the-voice-is-the-clock.ts";
 import watchThenAsk from "./watch-then-ask.ts";
+import { chain } from "./objects.ts";
 
 export default AulaVideo({
   id: "from-request-to-video",
@@ -40,6 +41,7 @@ Objetos recurrentes:
 Colores: el verde azulado es texto (la petición, las palabras del say y las notas), el ámbar es código que se ejecuta (la animación), el verde es audio de narración, el azul es el navegador, el violeta es aula, el rojo es un hallazgo, el blanco es un actor (la persona, los agentes). El gris es estructura.
 
 Los números hablados son exactos: cuatro recursos, una décima de segundo antes de la primera palabra, una espera de un segundo.`,
+  thumbnail: () => chain({ made: 4, named: true }).group,
   chapters: [
     aRequestBecomesAVideo,
     sourcesComeFirst,

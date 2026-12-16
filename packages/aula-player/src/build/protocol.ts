@@ -66,7 +66,15 @@ export type ToBuild =
    * slides page (#1262): they come back with `slided` and this `id`. `key` names this chapter's
    * scene in the render worker (`slideChapterKey`): the build worker sends the scene and the text
    * scenes straight to the render worker under it (#1324), so the page carries no chapter bytes. */
-  | { kind: "slides"; id: number; name: string; chapter: number; key: string };
+  | { kind: "slides"; id: number; name: string; chapter: number; key: string }
+  /** The thumbnail of video `name` (#1642): it comes back with `thumbnailed` and this `id`. */
+  | { kind: "thumbnail"; id: number; name: string };
+
+/** A drawn thumbnail (#1642): the scene of its one frame, or the message of its error. */
+export interface Thumbnailed {
+  scene: Uint8Array<ArrayBuffer> | null | undefined;
+  problem: string | null | undefined;
+}
 
 /** What the article needs to paint the stills of a chapter (#1265): its scene, drawn on the
  * estimated clock of its script, and for each paragraph the frame of its still
@@ -144,4 +152,6 @@ export type FromBuild =
    * chapter's scene and text scenes went straight from the build worker to the render worker
    * (#1324). Null when the chapter has no text, or its script or its drawing has errors (the
    * player shows them). */
-  | { kind: "slided"; id: number; slides: ChapterSlidesMeta | null | undefined };
+  | { kind: "slided"; id: number; slides: ChapterSlidesMeta | null | undefined }
+  /** The thumbnail of the request `id` (its scene transferred). */
+  | ({ kind: "thumbnailed"; id: number } & Thumbnailed);

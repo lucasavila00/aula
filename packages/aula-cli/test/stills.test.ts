@@ -64,7 +64,14 @@ test("the still of a move is just before the next move", () => {
     ],
   });
   const project = resolvedVideo(
-    AulaVideo({ id: "floors", music: false, title: say`Floors`, theme, chapters: [chapter] }),
+    AulaVideo({
+      thumbnail: () => m.Circle(),
+      id: "floors",
+      music: false,
+      title: say`Floors`,
+      theme,
+      chapters: [chapter],
+    }),
   );
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
@@ -96,7 +103,16 @@ test("the still of a move is the frame before the next move starts in the drawin
     timeline: () => [paragraph({}, {}), say`First.`, show`a square``25%`, say`Then.`, show`a circle``25%`],
   });
   const { value: text } = readChapter(
-    resolvedVideo(AulaVideo({ id: "grid", music: false, title: say`Grid`, theme, chapters: [chapter] })),
+    resolvedVideo(
+      AulaVideo({
+        thumbnail: () => m.Circle(),
+        id: "grid",
+        music: false,
+        title: say`Grid`,
+        theme,
+        chapters: [chapter],
+      }),
+    ),
     1,
     {},
   );
@@ -172,7 +188,14 @@ test("the still of a paragraph is the last frame of its window, also for the las
     ],
   });
   const project = resolvedVideo(
-    AulaVideo({ id: "paras", music: false, title: say`Paras`, theme, chapters: [chapter] }),
+    AulaVideo({
+      thumbnail: () => m.Circle(),
+      id: "paras",
+      music: false,
+      title: say`Paras`,
+      theme,
+      chapters: [chapter],
+    }),
   );
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
@@ -223,7 +246,14 @@ test("the still of a paragraph is before the next move, also when that move star
     ],
   });
   const project = resolvedVideo(
-    AulaVideo({ id: "jcuts", music: false, title: say`Jcuts`, theme, chapters: [chapter] }),
+    AulaVideo({
+      thumbnail: () => m.Circle(),
+      id: "jcuts",
+      music: false,
+      title: say`Jcuts`,
+      theme,
+      chapters: [chapter],
+    }),
   );
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
@@ -299,6 +329,7 @@ test(
 test("a still has the pixels of the frame of the scene at its move", { timeout: 60_000 }, async () => {
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "pixels",
       music: false,
       title: say`Pixels`,

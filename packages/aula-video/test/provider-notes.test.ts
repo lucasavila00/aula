@@ -5,7 +5,7 @@
 // has no reading for aula.
 import path from "node:path";
 
-import { AulaChapter, AulaVideo, paragraph, pronounce, readChapter, say, show } from "@beff/aula";
+import { AulaChapter, AulaVideo, m, paragraph, pronounce, readChapter, say, show } from "@beff/aula";
 import { v8Frames, narrationScript, phonemize, type ScriptCue } from "aula-engine";
 import { expect, test } from "vitest";
 
@@ -28,6 +28,7 @@ const chapter = AulaChapter({
 });
 const project = resolvedVideo(
   AulaVideo({
+    thumbnail: () => m.Circle(),
     id: "pipes",
     music: false,
     title: say`Pipes`,

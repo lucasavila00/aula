@@ -8,6 +8,7 @@ import {
   AulaLibrary,
   AulaSeries,
   AulaVideo,
+  m,
   isAulaChapter,
   isAulaSeries,
   isAulaVideo,
@@ -20,7 +21,7 @@ const chapter = (id: string): AulaChapter =>
   AulaChapter({ id, heading: say`Heading`, metaphor: "a box", camera: "off", timeline: () => [] });
 
 const video = (id: string, chapters: readonly AulaChapter[]): AulaVideo =>
-  AulaVideo({ id, title: say`Video`, music: false, chapters });
+  AulaVideo({ thumbnail: () => m.Circle(), id, title: say`Video`, music: false, chapters });
 
 test("each value is a plain object with its tag and no symbol key", () => {
   const values = [
@@ -78,6 +79,7 @@ test("a hand-made object with the tag and the fields is accepted", () => {
     draft: false,
     music: false,
     theme: {},
+    thumbnail: () => m.Circle(),
     warningsAreErrors: undefined,
     call,
   };

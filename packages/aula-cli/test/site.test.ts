@@ -125,14 +125,14 @@ async function bundleJson(out: string): Promise<SiteBundle> {
 
 /** A project module that imports `lib` and puts `twice(1)` in its title, as the written word of a pronounce. */
 const project = (id: string, lib: string, title: string): string =>
-  `import { AulaVideo, pronounce, say } from "@beff/aula";\nimport { twice } from "${lib}";\nexport default AulaVideo({ id: "${id}", music: false, title: say\`${title} \${pronounce(String(twice(1)), { say: String(twice(1)) })}\`, chapters: [] });\n`;
+  `import { AulaVideo, m, pronounce, say } from "@beff/aula";\nimport { twice } from "${lib}";\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "${id}", music: false, title: say\`${title} \${pronounce(String(twice(1)), { say: String(twice(1)) })}\`, chapters: [] });\n`;
 
 const emptyProject = (id: string, title: string, draft: boolean): string =>
-  `import { AulaVideo, say } from "@beff/aula";\nexport default AulaVideo({ id: ${JSON.stringify(id)}, music: false, title: say\`${title}\`,${draft ? " draft: true," : ""} chapters: [] });\n`;
+  `import { AulaVideo, m, say } from "@beff/aula";\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: ${JSON.stringify(id)}, music: false, title: say\`${title}\`,${draft ? " draft: true," : ""} chapters: [] });\n`;
 
 /** A project with the music bed of `seed`, in the track `major-125`. */
 const music = (id: string, seed: string): string =>
-  `import { AulaVideo, say } from "@beff/aula";\nexport default AulaVideo({ id: ${JSON.stringify(id)}, music: { seed: ${JSON.stringify(seed)} }, theme: { music: { track: "major-125" } }, title: say\`T\`, chapters: [] });\n`;
+  `import { AulaVideo, m, say } from "@beff/aula";\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: ${JSON.stringify(id)}, music: { seed: ${JSON.stringify(seed)} }, theme: { music: { track: "major-125" } }, title: say\`T\`, chapters: [] });\n`;
 
 /** A one-chapter, one-paragraph project module: with no theme, or with `page.article: false`
  * when `article` is given as false (and `page.slides: false` when `slides` is given as false). */
@@ -147,7 +147,7 @@ const chapterProject = (
     '  id: "one", heading: say`One`, metaphor: "a square", camera: "off",',
     "  timeline: () => [paragraph({}, {}), say`A square appears.`, show`a square``25%`((s) => s.play(m.FadeIn(m.Square())))],",
     "});",
-    `export default AulaVideo({ id: "${id}", music: false, title: say\`Solo\`,${
+    `export default AulaVideo({ thumbnail: () => m.Circle(), id: "${id}", music: false, title: say\`Solo\`,${
       article == null && slides == null
         ? ""
         : ` theme: { page: {${article == null ? "" : ` article: ${String(article)},`}${slides == null ? "" : ` slides: ${String(slides)},`} } },`
@@ -674,12 +674,12 @@ test("a video with a chapter that throws: no site is written, the error prints, 
   const out = outFolder.path;
   const errs: string[] = [];
   const broken = [
-    'import { AulaChapter, AulaVideo, say } from "@beff/aula";',
+    'import { AulaChapter, AulaVideo, m, say } from "@beff/aula";',
     "const chapter = AulaChapter({",
     '  id: "setup", heading: say`Setup`, metaphor: "a draft", camera: "off",',
     '  timeline: () => { throw new ReferenceError("halfEditedSymbol is not defined"); },',
     "});",
-    'export default AulaVideo({ id: "broken", music: false, title: say`Broken`, chapters: [chapter] });',
+    'export default AulaVideo({ thumbnail: () => m.Circle(), id: "broken", music: false, title: say`Broken`, chapters: [chapter] });',
     "",
   ].join("\n");
   await write(root, {
@@ -708,7 +708,7 @@ test("aula site runs aula check first: a check error means no site and exit 1", 
     "    s.play(m.FadeIn(m.Square()));",
     "  })],",
     "});",
-    'export default AulaVideo({ id: "strict", music: false, title: say`Strict`, warningsAreErrors: true, chapters: [chapter] });',
+    'export default AulaVideo({ thumbnail: () => m.Circle(), id: "strict", music: false, title: say`Strict`, warningsAreErrors: true, chapters: [chapter] });',
     "",
   ].join("\n");
   await write(root, { ...ROOT_FILES, "index.ts": strict });
@@ -1076,7 +1076,7 @@ test(
 
 /** A video that imports the linked kit `kit`. */
 const kitVideo = (id: string): string =>
-  `import { AulaVideo, say } from "@beff/aula";\nimport { logo } from "kit";\nexport default AulaVideo({ id: "${id}", music: false, title: say\`Video\`, storyboard: String(logo !== undefined), chapters: [] });\n`;
+  `import { AulaVideo, m, say } from "@beff/aula";\nimport { logo } from "kit";\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "${id}", music: false, title: say\`Video\`, storyboard: String(logo !== undefined), chapters: [] });\n`;
 
 // A `file:` kit in the root, which 2 videos of a series use: node_modules/kit is a link to ./kit.
 test("a linked kit that 2 videos use: each file of the kit has one path in media/ and in the site bundle", async () => {
@@ -1109,7 +1109,7 @@ test("a linked kit that 2 videos use: each file of the kit has one path in media
 // that one video go through the same code path, so their sites have the same site bundle shape,
 // the same videos and the same media.
 test("a root that exports a video and a root that is a series of that video give the same site bundle shape and media", async () => {
-  const video = `import { AulaVideo, say } from "@beff/aula";\nimport a from "./pictures/a.svg";\nexport const picture = a;\nexport default AulaVideo({ id: "solo", music: false, title: say\`Solo\`, chapters: [] });\n`;
+  const video = `import { AulaVideo, m, say } from "@beff/aula";\nimport a from "./pictures/a.svg";\nexport const picture = a;\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "solo", music: false, title: say\`Solo\`, chapters: [] });\n`;
   const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
   await using videoRoot = await temp();
   await write(videoRoot.path, { ...ROOT_FILES, "index.ts": video, "pictures/a.svg": picture });

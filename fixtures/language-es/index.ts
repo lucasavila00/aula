@@ -16,5 +16,6 @@ export default AulaVideo({
     narration: { lexicon: { Docker: { say: "dóquer" } } },
   }),
   storyboard: `Un ejemplo corto de la narración en español latinoamericano: la voz, los números, los montos y los nombres de archivos leídos como palabras. Dos capítulos, un minuto de voz.`,
+  thumbnail: () => m.Text("Hola", { fontSize: 96 }),
   chapters: [soundOfTheLanguage, numbersOnScreen],
 });

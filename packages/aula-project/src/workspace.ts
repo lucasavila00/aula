@@ -131,6 +131,11 @@ export interface LocalVideo {
   texts(): Either<Diagnostic[], ChapterText[]>;
   /** Chapter `index` drawn against its narration; a Left has the diagnostics. */
   render(index: number, narration: Narration): Either<Diagnostic[], DrawnChapter>;
+  /** The thumbnail of the video (#1642): the scene of one frame; a Left has the diagnostics. */
+  thumbnail(): Either<Diagnostic[], Uint8Array<ArrayBuffer>>;
+  /** `thumbnail` after it reads the files that it asks for (the pictures of `m.Image`, in the
+   * web build). A host with synchronous files has none: the build calls `thumbnail`. */
+  readThumbnail?: (() => Promise<Either<Diagnostic[], Uint8Array<ArrayBuffer>>>) | null | undefined;
   /** The scene of a paragraph's slide text (#1262): its words, centred for the band, shaped with
    * the fonts of this video at the one size of the video (#1349). Undefined in a host that
    * gives none (the slides then have no text scene: the page falls back to no text over the
@@ -505,6 +510,11 @@ export function localProject(definition: Engine.ResolvedVideo, host: Host): Loca
         }
         return slideTextScene(text, definition.theme, slideLayout.fontSize, slideLayout.chars);
       }),
+    thumbnail: () => {
+      const run = Engine.renderThumbnail(definition, { host });
+      if (!run.ok || run.value == null) return { _tag: "Left", left: run.diagnostics };
+      return { _tag: "Right", right: new Uint8Array(run.value.scene) };
+    },
     render: (index, narration) => {
       const run = Engine.renderChapter(definition, index, { host, narration });
       if (!run.ok || run.value == null) return { _tag: "Left", left: run.diagnostics };

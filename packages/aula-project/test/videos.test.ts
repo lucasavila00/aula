@@ -192,6 +192,7 @@ function setup(options: {
       if (name === "demo") events.push(`read chapter ${String(index)}`);
       return Promise.resolve();
     },
+    thumbnail: () => ({ _tag: "Right", right: new Uint8Array() }),
     render: (index, narration) => {
       if (name === "demo") events.push(`render ${String(index)}`);
       if (index === options.fail) return { _tag: "Left", left: [broke(index)] };

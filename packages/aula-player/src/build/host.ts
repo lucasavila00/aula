@@ -55,6 +55,7 @@ import { type NarratorWorkers, portNarrator } from "../narrator/port.ts";
 import {
   type ChapterMessage,
   type ChapterStills,
+  type Thumbnailed,
   type FilesAnswer,
   type FilesQuestion,
   type FromBuild,
@@ -202,6 +203,10 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
           await loadTex();
           return read(() => project.script(pauses));
         },
+        readThumbnail: async () => {
+          await loadTex();
+          return read(() => project.thumbnail());
+        },
         readChapter: async (index: number): Promise<void> => {
           if (walked.has(index)) return;
           await loadTex();
@@ -241,6 +246,17 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       frames: text.paragraphs.map((_, at) => byCue[Math.min(at, byCue.length - 1)] ?? 0),
       alts: text.paragraphs.map((paragraph) => paragraph.moves.map((move) => move.note).join(" ")),
     };
+  };
+  /** The thumbnail of the video `name` (#1642), from the videos of the last load: the scene of
+   * one frame, or the message of its first error. */
+  const thumbnail = async (name: string): Promise<Thumbnailed> => {
+    const loaded = await (last ?? projects());
+    if (loaded._tag === "Left") return { scene: null, problem: loaded.left[0]?.message ?? "the videos do not load" };
+    const project = loaded.right.projects.find((one) => one.id === name);
+    if (project == null) throw new Error(`the thumbnail of the video ${name}, which the workspace does not have`);
+    const drawn = await (project.readThumbnail?.() ?? project.thumbnail());
+    if (drawn._tag === "Left") return { scene: null, problem: drawn.left[0]?.message ?? "the thumbnail has an error" };
+    return { scene: drawn.right, problem: null };
   };
   /** The slides of timeline chapter `chapter` of the video `name` (#1262), from the videos of
    * the last load: like the stills, and for each paragraph its window, whether it has an
@@ -381,6 +397,11 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       case "stills":
         void stills(message.name, message.chapter).then((found) => {
           env.post({ kind: "stilled", id: message.id, stills: found }, found == null ? [] : [found.scene.buffer]);
+        });
+        return;
+      case "thumbnail":
+        void thumbnail(message.name).then((found) => {
+          env.post({ kind: "thumbnailed", id: message.id, ...found }, found.scene == null ? [] : [found.scene.buffer]);
         });
         return;
       case "slides":

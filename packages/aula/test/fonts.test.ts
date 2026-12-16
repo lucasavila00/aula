@@ -85,6 +85,7 @@ function project(make: () => Mobject, fonts: readonly FontFile[], projectTheme: 
   const chapter = AulaChapter({ id: "fonts", heading: say`Fonts`, metaphor: "a page", camera: "off", timeline });
   return resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "fonts",
       music: false,
       title: say`Fonts`,

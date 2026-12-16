@@ -17,6 +17,7 @@ import {
   checkUnique,
   hasTag,
   isAulaChapter,
+  type Mobject,
   type SayTimelineItem,
   spokenField,
   type Weight,
@@ -55,6 +56,12 @@ export interface AulaVideoFields {
   theme?: ThemePart | null | undefined;
   /** The chapters, in order: the default exports of their chapter modules. */
   chapters: readonly AulaChapter[];
+  /** The picture of the video in the lists of the site: one mobject (`m.VGroup` for more), made
+   * from the theme of the video. aula puts it on `theme.picture.background` in the 16:9 frame of
+   * a chapter and draws one frame, in the browser, when its card shows. It gets no scene: no
+   * `play`, no `wait`, no narration and no heading. Do not write the title in it: the card shows
+   * the title below. Required. */
+  thumbnail: (theme: Theme) => Mobject;
   /** A project that is not complete. `aula check`, `aula web` and `aula site` skip it unless
    * you pass `--include-drafts`. The default is false. */
   draft?: boolean | null | undefined;
@@ -126,6 +133,7 @@ const VIDEO_KEYS: readonly (keyof AulaVideoFields)[] = [
   "storyboard",
   "theme",
   "chapters",
+  "thumbnail",
   "draft",
   "music",
   "warningsAreErrors",
@@ -139,7 +147,7 @@ function checkWarningsAreErrors(name: "AulaVideo" | "AulaSeries", value: unknown
   }
 }
 
-/** `export default AulaVideo({ id, title, storyboard, theme, draft, warningsAreErrors, music, chapters })`:
+/** `export default AulaVideo({ id, title, storyboard, theme, draft, warningsAreErrors, music, thumbnail, chapters })`:
  * one project. Makes no engine call. */
 export function AulaVideo<S extends string>(fields: AulaVideoFieldsOf<S>): AulaVideo {
   const call = new Error("AulaVideo");
@@ -152,6 +160,7 @@ export function AulaVideo<S extends string>(fields: AulaVideoFieldsOf<S>): AulaV
   checkWarningsAreErrors("AulaVideo", fields.warningsAreErrors);
   const title = spokenField("AulaVideo", "title", fields.title, call);
   checkMusic(fields.music);
+  checkThumbnail(fields.thumbnail, call);
   checkThemePart("AulaVideo", fields.theme, call, "theme");
   const given: unknown = fields.chapters;
   if (!Array.isArray(given))
@@ -182,6 +191,22 @@ export function AulaVideo<S extends string>(fields: AulaVideoFieldsOf<S>): AulaV
     titleCall: title.call,
     call,
   };
+}
+
+/** The error `thumbnail-missing` at the `AulaVideo` call when `thumbnail` is not a function. */
+function checkThumbnail(thumbnail: unknown, call: Error): void {
+  if (typeof thumbnail === "function") return;
+  throw new AulaError(
+    {
+      severity: "error",
+      code: "thumbnail-missing",
+      message: "AulaVideo: the thumbnail field is required, and it is a function",
+      hint: "thumbnail: (theme) => m.Circle({ color: theme.picture.accent }): the picture of the video in the lists of the site",
+      stack: [],
+      related: [],
+    },
+    call,
+  );
 }
 
 /** Faults when `music` is not `false` or `{ seed }` with a seed that is not empty. A project in

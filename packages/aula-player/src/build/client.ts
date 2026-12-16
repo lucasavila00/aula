@@ -16,6 +16,7 @@ import type { FilesLike } from "../capabilities.ts";
 import type {
   ChapterSlidesMeta,
   ChapterStills,
+  Thumbnailed,
   FilesAnswer,
   FilesQuestion,
   FromBuild,
@@ -58,6 +59,8 @@ export interface BuildClient {
    * chapter's scene and text scenes go from the build worker to the render worker direct
    * (#1324), and only this metadata comes back to the page. */
   slides(name: string, chapter: number, key: string): Promise<ChapterSlidesMeta | null | undefined>;
+  /** The thumbnail of the video `name` (#1642). */
+  thumbnail(name: string): Promise<Thumbnailed>;
   /** Stops the build for good: an error stopped the app. */
   stop(): void;
 }
@@ -86,6 +89,9 @@ export function buildClient(
   /** The requests of slides that wait for their answer, by their id. */
   let sliding = 0;
   const slided = new Map<number, (slides: ChapterSlidesMeta | null | undefined) => void>();
+  /** The requests of thumbnails that wait for their answer, by their id. */
+  let thumbnailing = 0;
+  const thumbnailed = new Map<number, (found: Thumbnailed) => void>();
 
   const snapshot = (tree: number): FilesLike | null | undefined => {
     if (!trees.has(tree)) {
@@ -156,6 +162,10 @@ export function buildClient(
         slided.get(message.id)?.(message.slides);
         slided.delete(message.id);
         return;
+      case "thumbnailed":
+        thumbnailed.get(message.id)?.({ scene: message.scene, problem: message.problem });
+        thumbnailed.delete(message.id);
+        return;
     }
   });
   worker.start();
@@ -202,6 +212,13 @@ export function buildClient(
       const { promise, resolve } = Promise.withResolvers<ChapterStills | null | undefined>();
       stilled.set(id, resolve);
       post({ kind: "stills", id, name, chapter }, []);
+      return promise;
+    },
+    thumbnail: (name) => {
+      const id = thumbnailing++;
+      const { promise, resolve } = Promise.withResolvers<Thumbnailed>();
+      thumbnailed.set(id, resolve);
+      post({ kind: "thumbnail", id, name }, []);
       return promise;
     },
     slides: (name, chapter, key) => {

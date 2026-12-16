@@ -62,6 +62,7 @@ export {
   readChapter,
   renderChapter,
   renderScene,
+  renderThumbnail,
   withProjectFonts,
 } from "./chapter-run.ts";
 export type { Asset } from "aula-engine";

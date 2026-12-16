@@ -275,6 +275,7 @@ test("formatDuration uses seconds under a minute and min s above", () => {
 test("title is not a chapter argument", () => {
   const video = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "t",
       music: false,
       title: say`T`,

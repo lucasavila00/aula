@@ -193,6 +193,7 @@ const warnChapter = AulaChapter({
 const ruleProject = (warningsAreErrors?: boolean | null | undefined): ResolvedVideo =>
   resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "rule-warning",
       title: say`Rule warning`,
       music: false,
@@ -205,6 +206,7 @@ const ruleProject = (warningsAreErrors?: boolean | null | undefined): ResolvedVi
 /** A video with the warning rule and nothing else (for the series resolution test above). */
 const warnVideo = (id: string, warningsAreErrors?: boolean | null | undefined): AulaVideoType =>
   AulaVideo({
+    thumbnail: () => m.Circle(),
     id,
     title: say`Warn`,
     music: false,

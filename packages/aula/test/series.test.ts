@@ -11,7 +11,7 @@ import type { ResolvedVideo, VideoInputs } from "../src/video.ts";
 import type { Card } from "../src/index.ts";
 
 const video = (id: string, more: Partial<Parameters<typeof AulaVideo>[0]>): AulaVideo =>
-  AulaVideo({ id, title: say`Video`, music: false, chapters: [], ...more });
+  AulaVideo({ thumbnail: () => m.Circle(), id, title: say`Video`, music: false, chapters: [], ...more });
 
 const card: Card = () => undefined;
 const own: Card = () => undefined;
@@ -310,7 +310,9 @@ test("a pause that is below 0 or not a finite number is pause-invalid at the def
 
 test("an id is required, lowercase letters and digits in words joined by one -, for a video, a series and a chapter; a chapter is not title", () => {
   // @ts-expect-error The id is required.
-  expect(() => AulaVideo({ title: say`T`, music: false, chapters: [] })).toThrow("AulaVideo: the id is required");
+  expect(() => AulaVideo({ thumbnail: () => m.Circle(), title: say`T`, music: false, chapters: [] })).toThrow(
+    "AulaVideo: the id is required",
+  );
   expect(() => video("Bad Id", {})).toThrow(
     'AulaVideo: the id "Bad Id" is not lowercase letters and digits, in words joined by one "-"',
   );
@@ -342,6 +344,7 @@ test("a chapter has no field but its own: `rows` is not accepted (#1419)", () =>
 test("two chapters with one id, two videos or series with one id, or one video two times are errors", () => {
   expect(() =>
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "v",
       title: say`V`,
       music: false,

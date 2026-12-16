@@ -110,7 +110,7 @@ describe("loadBuiltVideos", () => {
   test("loads a prebuilt WorkspaceBundle without invoking any bundler and links player imports", async () => {
     const bundle: WorkspaceBundle = {
       name: "course",
-      code: `import { AulaVideo, say } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ id: "intro", music: false, title: say\`Intro\`, chapters: [] });\n`,
+      code: `import { AulaVideo, m, say } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "intro", music: false, title: say\`Intro\`, chapters: [] });\n`,
       map: '{"version":3,"sources":[],"mappings":""}',
     };
     const seen: string[] = [];
@@ -132,7 +132,15 @@ describe("loadBuiltVideos", () => {
                   AulaSeries({
                     id: "basics",
                     title: "Basics",
-                    videos: [AulaVideo({ id: "intro", music: false, title: say`Intro`, chapters: [] })],
+                    videos: [
+                      AulaVideo({
+                        thumbnail: () => m.Circle(),
+                        id: "intro",
+                        music: false,
+                        title: say`Intro`,
+                        chapters: [],
+                      }),
+                    ],
                   }),
                 ],
               }),
@@ -162,7 +170,7 @@ describe("loadBuiltVideos", () => {
   test("draft: true on AulaVideo is kept on the loaded project", async () => {
     const bundle: WorkspaceBundle = {
       name: "course",
-      code: `import { AulaVideo, say } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ id: "wip", music: false, title: say\`WIP\`, draft: true, chapters: [] });\n`,
+      code: `import { AulaVideo, m, say } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "wip", music: false, title: say\`WIP\`, draft: true, chapters: [] });\n`,
       map: '{"version":3,"sources":[],"mappings":""}',
     };
     const loaded = await loadBuiltVideos(
@@ -172,7 +180,16 @@ describe("loadBuiltVideos", () => {
         load: () =>
           Promise.resolve({
             url: "blob:test",
-            exports: rooted(AulaVideo({ id: "wip", music: false, title: say`WIP`, draft: true, chapters: [] })),
+            exports: rooted(
+              AulaVideo({
+                thumbnail: () => m.Circle(),
+                id: "wip",
+                music: false,
+                title: say`WIP`,
+                draft: true,
+                chapters: [],
+              }),
+            ),
           }),
       },
       PROVIDED_IMPORTS,
@@ -267,7 +284,13 @@ describe("declaredModulesOf", () => {
             Promise.resolve({
               url: "blob:bundle",
               exports: {
-                default: AulaVideo({ id: "intro", music: false, title: say`Intro`, chapters: [] }),
+                default: AulaVideo({
+                  thumbnail: () => m.Circle(),
+                  id: "intro",
+                  music: false,
+                  title: say`Intro`,
+                  chapters: [],
+                }),
                 __aulaJson: { ...record, themePath: 3 },
               },
             }),
@@ -302,6 +325,7 @@ const listed = (name: string, draft: boolean): LocalVideo => ({
   script: () => ({ _tag: "Right", right: { script: [] } }),
   texts: () => ({ _tag: "Right", right: [] }),
   render: () => ({ _tag: "Left", left: [] }),
+  thumbnail: () => ({ _tag: "Left", left: [] }),
 });
 
 describe("listedProjects", () => {
@@ -379,7 +403,13 @@ describe("localProject", () => {
       ],
     });
     const video = resolveVideo(
-      AulaVideo({ id: "w", music: false, title: say`W`, chapters: [good, broken("first"), broken("second")] }),
+      AulaVideo({
+        thumbnail: () => m.Circle(),
+        id: "w",
+        music: false,
+        title: say`W`,
+        chapters: [good, broken("first"), broken("second")],
+      }),
       { rootTheme: {}, language: "en", voice: recommendedVoice, notice: undefined },
     );
     const root = fileURLToPath(new URL("../../..", import.meta.url));

@@ -63,7 +63,14 @@ test("method() gives every field of m.theme but picture.fonts, picture.notice, n
 test("method() as the theme of a root applies under a video's theme part (#1433)", () => {
   const part = method();
   const video = resolveVideo(
-    AulaVideo({ id: "v", title: say`V`, music: false, theme: { picture: { ink: "#000000" } }, chapters: [] }),
+    AulaVideo({
+      thumbnail: () => m.Circle(),
+      id: "v",
+      title: say`V`,
+      music: false,
+      theme: { picture: { ink: "#000000" } },
+      chapters: [],
+    }),
     { ...EN, rootTheme: part },
   );
   expect(video.theme.ruleSet).toEqual(rules);

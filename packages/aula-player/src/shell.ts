@@ -104,7 +104,7 @@ export interface Shell {
   /** The viewer clicked a chapter, a block or a word: the player plays from `seconds`. */
   seek(seconds: number): void;
   /** The stills of the paragraphs of the articles (stills.ts, #1265). */
-  stills: Pick<Stills, "revision" | "still">;
+  stills: Pick<Stills, "revision" | "still" | "thumbnail">;
   /** The slides of the videos (slides.ts, #1262): their chapters' scenes and text scenes,
    * and the live painting of the current slide. */
   slides: Slides;

@@ -37,7 +37,9 @@ test("an imported picture is an Asset that m.Image draws in a chapter", () => {
       }),
     ],
   });
-  const video = resolvedVideo(AulaVideo({ id: "picture", music: false, title: say`Picture`, chapters: [chapter] }));
+  const video = resolvedVideo(
+    AulaVideo({ thumbnail: () => m.Circle(), id: "picture", music: false, title: say`Picture`, chapters: [chapter] }),
+  );
   expect(checkChapter(video, 1, { host: disk }).diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   expect(widths).toHaveLength(1);
   expect(widths[0]).toBeGreaterThan(0);

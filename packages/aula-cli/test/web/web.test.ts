@@ -77,7 +77,7 @@ describe("aula web", () => {
     await fs.mkdir(path.join(root, "01-demo", "pictures"), { recursive: true });
     await fs.writeFile(
       path.join(root, "01-demo", "index.ts"),
-      'import { AulaVideo, say } from "@beff/aula";\nimport a from "./pictures/a.png";\nexport const picture = a;\nexport default AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [] });\n',
+      'import { AulaVideo, m, say } from "@beff/aula";\nimport a from "./pictures/a.png";\nexport const picture = a;\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "demo", music: false, title: say`Demo`, chapters: [] });\n',
     );
     // The imported picture is a media file of the site.
     await fs.writeFile(path.join(root, "01-demo", "pictures", "a.png"), "png-bytes");
@@ -194,7 +194,7 @@ describe("aula web", () => {
     await fs.mkdir(path.join(root, "01-demo"), { recursive: true });
     await fs.writeFile(
       path.join(root, "01-demo", "index.ts"),
-      'import { AulaVideo, say } from "@beff/aula";\nexport default AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [] });\n',
+      'import { AulaVideo, m, say } from "@beff/aula";\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "demo", music: false, title: say`Demo`, chapters: [] });\n',
     );
     await writeRoot(root, "./01-demo/index.ts");
 
@@ -240,7 +240,7 @@ describe("aula web", () => {
       await fs.writeFile(path.join(root, folder, "intro.ts"), `export const intro = "${id}";\n`);
       await fs.writeFile(
         path.join(root, folder, "index.ts"),
-        `import { AulaVideo, say } from "@beff/aula";\nimport { intro } from "./intro.ts";\nexport const words = intro;\nexport default AulaVideo({ id: "${id}", music: false, title: say\`Video ${id}\`, chapters: [] });\n`,
+        `import { AulaVideo, m, say } from "@beff/aula";\nimport { intro } from "./intro.ts";\nexport const words = intro;\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "${id}", music: false, title: say\`Video ${id}\`, chapters: [] });\n`,
       );
     };
     /** Writes the series of the root with the videos of `folders`, in that order. */

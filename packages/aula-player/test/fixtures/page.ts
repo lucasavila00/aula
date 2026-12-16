@@ -118,6 +118,7 @@ export async function openPage(
       const scene = new Uint8Array(new ArrayBuffer(0));
       return Promise.resolve({ scene, frames: at, alts: at.map((p) => `notes of ${String(chapter)}.${String(p)}`) });
     },
+    thumbnail: () => Promise.resolve({ scene: new Uint8Array(new ArrayBuffer(0)), problem: null }),
     paint: (_scene, frames) => Promise.resolve(frames.map((frame) => new Blob([String(frame)]))),
     url: () => Promise.resolve(`still:${String((painted.count += 1))}`),
     drop: () => undefined,

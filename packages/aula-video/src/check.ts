@@ -5,7 +5,15 @@
 // `check`, `timeline` and `preview` time the cues only on the predicted clock (#1362, #1384,
 // `clockPredicted`): the duration predictor of aula-voice alone, whatever the voice of the run.
 
-import { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, type ResolvedVideo } from "@beff/aula";
+import {
+  checkChapter,
+  checkFonts,
+  checkLexicon,
+  checkTitle,
+  readChapter,
+  renderThumbnail,
+  type ResolvedVideo,
+} from "@beff/aula";
 import {
   type Either,
   settled,
@@ -297,10 +305,12 @@ export async function checkTimed<T>(
   }
   const byChapter = [...unloaded, ...[...own].toSorted(([a], [b]) => a - b)];
   // The lexicon, the title and the fonts are the project's: their problems are in each check, once.
+  // The thumbnail is checked with the whole video, not with a chapter alone (#1642).
   const video = [
     ...checkFonts(project, { host }),
     ...checkLexicon(project, { host }),
     ...checkTitle(project, { host }),
+    ...(only == null ? renderThumbnail(project, { host }).diagnostics : []),
   ];
   const reported = [...video, ...byChapter.flatMap(([, d]) => d)];
   const errors = reported.filter(isError).length;

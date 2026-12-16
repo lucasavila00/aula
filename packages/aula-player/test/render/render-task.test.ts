@@ -46,7 +46,9 @@ beforeAll(() => {
       }),
     ],
   });
-  const project = resolvedVideo(AulaVideo({ id: "still", music: false, title: say`Still`, chapters: [chapter] }));
+  const project = resolvedVideo(
+    AulaVideo({ thumbnail: () => m.Circle(), id: "still", music: false, title: say`Still`, chapters: [chapter] }),
+  );
   const read = readChapter(project, 1, { host: photoHost });
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {

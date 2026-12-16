@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { checkChapter, AulaChapter, AulaVideo, say, show, type OpenMove } from "@beff/aula";
+import { checkChapter, AulaChapter, AulaVideo, m, say, show, type OpenMove } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 import { theme } from "example-kit";
@@ -25,6 +25,7 @@ function findings(...moves: OpenMove[]): string[] {
       music: false,
       title: say`A run`,
       theme: { ...theme, ruleSet: [accounting] },
+      thumbnail: (theme) => m.Square({ sideLength: 4, color: theme.picture.accent }),
       chapters: [chapter],
     }),
   );

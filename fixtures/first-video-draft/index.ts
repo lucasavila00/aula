@@ -9,5 +9,6 @@ export default AulaVideo({
   // An animatic: its moves are open, so its slides would be empty.
   theme: m.mergeTheme(theme, { page: { slides: false } }),
   storyboard: `The script and the storyboard notes of the first fixture, with no animation code.`,
+  thumbnail: (theme) => m.Square({ sideLength: 2, color: theme.picture.accent }),
   chapters: [doubleTheSide],
 });

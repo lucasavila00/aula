@@ -1,0 +1,85 @@
+// `aula preview <out> thumbnail` (#1642): the thumbnail of the video as `<out>/thumbnail.png`,
+// with no chapter drawn.
+import * as fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { AulaVideo, m, say } from "@beff/aula";
+import { Capabilities } from "@beff/diy";
+import { expect, test } from "vitest";
+
+import type {
+  ClockCapability,
+  EnvCapability,
+  LogCapability,
+  NarratorCapability,
+  RenderCapability,
+} from "../src/capabilities.ts";
+import type { FsCapability } from "aula-voice/node";
+import { stillClock } from "./fixtures/clock.ts";
+import { testFs } from "./fixtures/capabilities.ts";
+import { preview } from "../src/commands.ts";
+import { oneNarrator } from "aula-voice";
+import { resolvedVideo } from "./test-inputs.ts";
+
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+
+/** A narrator or a renderer that a thumbnail never asks. */
+const refuse = (): Promise<never> => Promise.reject(new Error("a thumbnail needs no narrator and no renderer"));
+
+/** A video with the thumbnail `thumbnail`. */
+const video = (thumbnail: AulaVideo["thumbnail"]) =>
+  resolvedVideo(AulaVideo({ id: "thumb", music: false, title: say`Thumb`, chapters: [], thumbnail }));
+
+/** The preview capabilities, with no narrator and no renderer: a thumbnail needs neither. */
+function capabilitiesOf(temp: string, lines: string[]) {
+  return Capabilities.create<
+    ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability
+  >({
+    clock: stillClock,
+    env: { variables: {}, temp, parallelism: 1 },
+    fs: testFs,
+    log: {
+      out: (line: string) => {
+        lines.push(line);
+      },
+      write: () => undefined,
+      err: () => undefined,
+    },
+    narrator: oneNarrator({ speak: refuse, time: refuse, tryTime: refuse, predict: refuse }),
+    render: { pictures: refuse, clip: refuse },
+  });
+}
+
+test("aula preview <out> thumbnail writes the thumbnail as one PNG, and an invalid thumbnail is its error", async () => {
+  await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-thumb-"));
+  const lines: string[] = [];
+  const out = path.join(temp.path, "out");
+  const ok = await preview(
+    capabilitiesOf(temp.path, lines),
+    ROOT,
+    ROOT,
+    video((theme) => m.Circle({ radius: 2, color: theme.picture.accent })),
+    out,
+    ["thumbnail"],
+    false,
+  );
+  expect(ok).toBe(true);
+  expect(lines).toEqual([path.join(out, "thumbnail.png")]);
+  const png = await fs.readFile(path.join(out, "thumbnail.png"));
+  expect([...png.subarray(1, 4)].map((c) => String.fromCodePoint(c)).join("")).toBe("PNG");
+  expect(png.readUInt32BE(16)).toBeGreaterThan(0);
+  const bad = await preview(
+    capabilitiesOf(temp.path, lines),
+    ROOT,
+    ROOT,
+    // @ts-expect-error A thumbnail gives a mobject.
+    video(() => 3),
+    out,
+    ["thumbnail"],
+    false,
+  );
+  expect(bad).toBe(false);
+  expect(lines.join("\n")).toContain("thumbnail-invalid");
+});

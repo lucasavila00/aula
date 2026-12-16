@@ -27,7 +27,7 @@ const ROOT_EXPORTS = {
 
 const BUNDLE: WorkspaceBundle = {
   name: "site",
-  code: `import { AulaVideo, say } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ id: "demo", music: false, title: say\`Demo\`, chapters: [] });\n`,
+  code: `import { AulaVideo, m, say } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ thumbnail: () => m.Circle(), id: "demo", music: false, title: say\`Demo\`, chapters: [] });\n`,
   map: '{"version":3,"sources":[],"mappings":""}',
 };
 
@@ -56,7 +56,13 @@ describe("buildHost", () => {
             url: "blob:prebuilt",
             exports: {
               ...ROOT_EXPORTS,
-              default: AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [] }),
+              default: AulaVideo({
+                thumbnail: () => m.Circle(),
+                id: "demo",
+                music: false,
+                title: say`Demo`,
+                chapters: [],
+              }),
             },
           }),
       },
@@ -146,7 +152,13 @@ describe("buildHost", () => {
             url: "blob:prebuilt",
             exports: {
               ...ROOT_EXPORTS,
-              default: AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [] }),
+              default: AulaVideo({
+                thumbnail: () => m.Circle(),
+                id: "demo",
+                music: false,
+                title: say`Demo`,
+                chapters: [],
+              }),
             },
           }),
       },
@@ -182,7 +194,13 @@ describe("buildHost", () => {
         say`Three goes.`,
       ],
     });
-    const project = AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [chapter] });
+    const project = AulaVideo({
+      thumbnail: () => m.Circle(),
+      id: "demo",
+      music: false,
+      title: say`Demo`,
+      chapters: [chapter],
+    });
     const narrator = new MessageChannel();
     /** The requests that the narrator got: each one stays in work until the test answers it. */
     const requests: { id: number; words: string[] }[] = [];
@@ -249,7 +267,13 @@ describe("buildHost", () => {
         say`It stays.`,
       ],
     });
-    const project = AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [chapter] });
+    const project = AulaVideo({
+      thumbnail: () => m.Circle(),
+      id: "demo",
+      music: false,
+      title: say`Demo`,
+      chapters: [chapter],
+    });
     const stilled = new Map<number, Extract<FromBuild, { kind: "stilled" }>>();
     const send = buildHost({
       post: (message) => {
@@ -300,7 +324,13 @@ describe("buildHost", () => {
       camera: "off",
       timeline: () => [paragraph({}, {}), say`A dot appears.`, paragraph({}, {}), say`It stays.`],
     });
-    const project = AulaVideo({ id: "demo", music: false, title: say`Demo`, chapters: [chapter] });
+    const project = AulaVideo({
+      thumbnail: () => m.Circle(),
+      id: "demo",
+      music: false,
+      title: say`Demo`,
+      chapters: [chapter],
+    });
     const sent: SlideChapterBytes[] = [];
     const slided = Promise.withResolvers<Extract<FromBuild, { kind: "slided" }>>();
     const send = buildHost({

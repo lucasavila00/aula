@@ -39,7 +39,14 @@ function video(ruleSet: readonly Rule[]): ResolvedVideo {
     ],
   });
   return resolvedVideo(
-    AulaVideo({ id: "rules", music: false, title: say`Rules`, theme: { ruleSet }, chapters: [chapter] }),
+    AulaVideo({
+      thumbnail: () => m.Circle(),
+      id: "rules",
+      music: false,
+      title: say`Rules`,
+      theme: { ruleSet },
+      chapters: [chapter],
+    }),
   );
 }
 

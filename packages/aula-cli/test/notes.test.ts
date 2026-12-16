@@ -116,6 +116,7 @@ test("check of a pt-BR video gives the missing-data note and the provider notes 
     ],
   });
   const ptVideo = AulaVideo({
+    thumbnail: () => m.Circle(),
     id: "notes-pt",
     music: false,
     title: say`Título`,

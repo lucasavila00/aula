@@ -32,6 +32,7 @@ function here(): number {
 function firstError(timeline: () => TimelineItem[], seconds: number) {
   const project = resolvedVideo(
     AulaVideo({
+      thumbnail: () => m.Circle(),
       id: "limits",
       music: false,
       title: say`Limits`,

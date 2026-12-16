@@ -136,7 +136,7 @@ async function kitSpecifierRoot() {
   await fs.writeFile(
     path.join(root, "index.ts"),
     [
-      'import { AulaChapter, AulaVideo, paragraph, say } from "@beff/aula";',
+      'import { AulaChapter, AulaVideo, m, paragraph, say } from "@beff/aula";',
       "",
       "const chapter = AulaChapter({",
       '  id: "one",',
@@ -146,7 +146,7 @@ async function kitSpecifierRoot() {
       "  timeline: () => [paragraph({}, {}), say`A square appears.`],",
       "});",
       "",
-      'export default AulaVideo({ id: "kit-video", music: false, title: say`Kit video`, chapters: [chapter] });',
+      'export default AulaVideo({ thumbnail: () => m.Circle(), id: "kit-video", music: false, title: say`Kit video`, chapters: [chapter] });',
       "",
     ].join("\n"),
   );

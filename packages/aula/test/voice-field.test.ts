@@ -6,19 +6,22 @@ import { expect, test } from "vitest";
 
 import { AulaError, isVoice, NARRATORS, type Narrator, voices, diagnosticOf, v8Frames, runUserCode } from "aula-engine";
 import { AulaVideo } from "../src/video.ts";
+import { m } from "../src/index.ts";
 import { say } from "../src/engine.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
 test("the default voice is aula/aula", () => {
   expect(
-    resolvedVideo(AulaVideo({ id: "no-voice", title: say`No voice`, music: false, chapters: [] })).theme.narration
-      .narrator,
+    resolvedVideo(
+      AulaVideo({ thumbnail: () => m.Circle(), id: "no-voice", title: say`No voice`, music: false, chapters: [] }),
+    ).theme.narration.narrator,
   ).toBe("aula/aula");
   expect(voices).toContain("aula/aula");
   for (const voice of voices) {
     expect(
       resolvedVideo(
         AulaVideo({
+          thumbnail: () => m.Circle(),
           id: "voice",
           title: say`Voice`,
           music: false,
@@ -59,8 +62,15 @@ test("an old id that has no provider is not a voice", () => {
 
 /** A project of this file whose voice is "nope", and the frame of the line of its call. */
 const nope = (): unknown =>
-  // @ts-expect-error "nope" is not a voice.
-  AulaVideo({ id: "nope", title: say`Nope`, music: false, chapters: [], theme: { narration: { narrator: "nope" } } });
+  AulaVideo({
+    thumbnail: () => m.Circle(),
+    id: "nope",
+    title: say`Nope`,
+    music: false,
+    chapters: [],
+    // @ts-expect-error "nope" is not a voice.
+    theme: { narration: { narrator: "nope" } },
+  });
 const nopeLine = v8Frames(new Error("the line of nope"))[0]?.line ?? 0;
 
 test("a voice that is not in the list is voice-unknown at the AulaVideo call", () => {
@@ -71,5 +81,5 @@ test("a voice that is not in the list is voice-unknown at the AulaVideo call", (
   expect(diagnostic.code).toBe("voice-unknown");
   expect(diagnostic.message).toContain('"nope"');
   expect(diagnostic.hint).toContain('"aula/aula"');
-  expect(diagnostic.location?.line).toBe(nopeLine - 1);
+  expect(diagnostic.location?.line).toBe(nopeLine - 9);
 });
