@@ -1,4 +1,4 @@
-// The Node bundler: `await using` stops esbuild at the end of the scope, also after an error.
+// The Node bundler: the lazy scope stops esbuild when it closes, also after an error.
 // And `nodeTree`: its `diskPath` is the one of aula-project/node, so `aula site`/`web`
 // and `aula export` read the same copy of a nested package.
 import * as fs from "node:fs/promises";
@@ -6,10 +6,11 @@ import os from "node:os";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
+import { Lazy } from "aula-engine";
 import { diskPath, host } from "aula-project/node";
 import { expect, test } from "vitest";
 
-import { createNodeBundler, nodeTree } from "../src/bundler.ts";
+import { nodeBundler, nodeTree, stoppable } from "../src/bundler.ts";
 import type { FsCapability } from "aula-voice/node";
 import { testFs } from "./fixtures/capabilities.ts";
 
@@ -23,7 +24,8 @@ test("a build error in the scope of a bundler stops esbuild", async () => {
     },
   };
   const bundle = async (): Promise<void> => {
-    await using bundler = createNodeBundler(() => Promise.resolve(esbuild));
+    await using lazies = Lazy.scope();
+    const bundler = nodeBundler(lazies.async(() => Promise.resolve(stoppable(esbuild))));
     await bundler.build({ entryPoints: ["index.ts"], write: false });
   };
   await expect(bundle()).rejects.toThrow("the build stopped");

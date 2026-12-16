@@ -68,7 +68,7 @@ function site(bundle: SiteBundleJson | string) {
     "media/02-s/03-b/my%20photo.png": "png-bytes",
   };
   const asked: string[] = [];
-  const listeners: (() => void)[] = [];
+  const listeners: (() => Promise<void>)[] = [];
   const files = siteFiles(
     (url) => {
       asked.push(url);
@@ -81,8 +81,8 @@ function site(bundle: SiteBundleJson | string) {
     },
     BUNDLE_URL,
   );
-  const change = (): void => {
-    for (const listener of listeners) listener();
+  const change = async (): Promise<void> => {
+    await Promise.all(listeners.map((listener) => listener()));
   };
   return { files, asked, served, change };
 }
@@ -147,10 +147,17 @@ test("after a change event, the files download again", async () => {
   });
   expect(await files.bytes("01-a/clips/demo.mp4")).toEqual(bytes("mp4-bytes"));
   served["media/01-a/clips/demo.mp4"] = "new-bytes";
-  change();
+  await change();
   expect(changes).toBe(1);
   expect(await files.bytes("01-a/clips/demo.mp4")).toEqual(bytes("new-bytes"));
   expect(asked).toEqual([BUNDLE_URL, "media/01-a/clips/demo.mp4", BUNDLE_URL, "media/01-a/clips/demo.mp4"]);
+});
+
+test("closing the files closes their downloads", async () => {
+  const { files } = site(RIGHT);
+  expect(await files.listing()).toEqual(LISTING);
+  await files[Symbol.asyncDispose]();
+  await expect(files.listing()).rejects.toThrow("Lazy value used after its scope closed");
 });
 
 // An old bundle (#1314, #1642): a flat list of `videos` with their sections, and no `series`, the

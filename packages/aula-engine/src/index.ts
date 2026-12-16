@@ -104,6 +104,7 @@ export type {
 export { hasPending, register, takePending } from "./host.ts";
 export { READING_FORM, badReadings, lexiconEntries, rawReading, readingProblem } from "./lexicon.ts";
 export type { Lexicon, ProviderPhonemes, Reading } from "./lexicon.ts";
+export { Lazy } from "./lazy.ts";
 export {
   compileEngineModules,
   engine,
