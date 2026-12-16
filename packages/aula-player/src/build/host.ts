@@ -175,7 +175,14 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     last = load();
     return last;
   };
+  /** The lazies of the last load (ADR 17): a new load makes new ones, then closes these. The
+   * worker has no stop: the page ends it with its last load. */
+  let scope: ReturnType<typeof Lazy.scope> | null | undefined = null;
   const load = async (): Promise<Either<Diagnostic[], ListedWorkspace>> => {
+    const lazies = Lazy.scope();
+    const before = scope;
+    scope = lazies;
+    await before?.[Symbol.asyncDispose]();
     const files = filesOf(trees++);
     const { media, read } = reader(files);
     // Fetch any prebuilt bundle in parallel with loading the engine WASM. Loading the engine
@@ -214,9 +221,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     // narrator goes at once: `readScript` runs it, reads the clips that the `embed` items asked for,
     // and runs it again only while a clip is missing. A chapter reads its pictures (`m.Image`: a
     // move makes them) just before it is drawn (`readChapter` runs its moves with no clock). A path
-    // that was read is not asked for again. The made values hold nothing to close: the scope of a
-    // load goes with it.
-    const lazies = Lazy.scope();
+    // that was read is not asked for again.
     const opened = lazies.keyed((id: string) =>
       withReads(listed.find((one) => one.id === id) ?? fault(`no listed video ${id}`)),
     );
