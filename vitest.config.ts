@@ -27,13 +27,7 @@ const NARRATION_TESTS = [
   "packages/dev-scripts/test/phonon.test.ts",
   "packages/dev-scripts/test/sound-margins.test.ts",
 ];
-const EXCLUDE = [
-  "**/node_modules/**",
-  "packages/web-tests/**",
-  "**/dist/**",
-  "**/.claude/**",
-  "packages/aula-cli/web/app/**",
-];
+const EXCLUDE = ["**/node_modules/**", "packages/web-tests/**", "**/dist/**", "**/.claude/**"];
 
 /** An import with `?raw` is the text of its file, as in the app's Vite build: the app imports the
  * source of aula's mark so (`aula-engine/mark.svg?raw`, #1532). Before `aulaFiles()`, which

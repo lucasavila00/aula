@@ -125,4 +125,10 @@ impl G2p {
     pub fn token_count(&self, text: &str) -> Result<usize, Error> {
         self.inner.token_count(text)
     }
+
+    /// The tagger's tokens of each word of `words`, tagged as one text: the text and the tag of
+    /// each token (spaCy's fine-grained tag, as `PRP` or `VBZ`).
+    pub fn word_tags(&self, words: &[&str]) -> Result<Vec<Vec<(String, &'static str)>>, Error> {
+        self.inner.word_tags(words)
+    }
 }

@@ -57,7 +57,7 @@ pub struct Options<'a> {
 /// The output of [`Engine::speak`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct Speech {
-    /// The audio at [`SAMPLE_RATE`]: the sum of the durations times [`Engine::hop`] samples.
+    /// The audio at 24 kHz (`SAMPLE_RATE`): the sum of the durations times [`Engine::hop`] samples.
     pub audio: Vec<f32>,
     /// The frames of each token.
     pub durations: Vec<u32>,

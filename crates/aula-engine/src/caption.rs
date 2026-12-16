@@ -34,6 +34,9 @@ use aula_stage::Clock;
 use aula_stage::narration::Narration;
 use aula_stage::timeline::{Time, VideoChapter};
 
+use crate::bindings::aula::engine::types::Diagnostic;
+use crate::lexicon::FrontEnd;
+
 /// The widest line of a caption block, in ems of the house font: about 42 characters.
 pub(crate) const LINE_EMS: f64 = 21.0;
 
@@ -64,13 +67,16 @@ struct Widths<'a> {
 }
 
 impl Widths<'_> {
-    fn fits(&mut self, from: usize, to: usize) -> Result<bool, FontError> {
+    fn width(&mut self, from: usize, to: usize) -> Result<f64, FontError> {
         if let Some(w) = self.known.get(&(from, to)) {
-            return Ok(*w <= LINE_EMS);
+            return Ok(*w);
         }
         let w = text_width(&self.words[from..to].join(" "), &self.face)?;
         self.known.insert((from, to), w);
-        Ok(w <= LINE_EMS)
+        Ok(w)
+    }
+    fn fits(&mut self, from: usize, to: usize) -> Result<bool, FontError> {
+        Ok(self.width(from, to)? <= LINE_EMS)
     }
     /// True when the words `from..to` fit on one line, or on two: on two when the longest first
     /// line that fits leaves a second line that fits.
@@ -94,10 +100,74 @@ fn soft_break(word: &str) -> bool {
     word.trim_end_matches(CLOSING).ends_with([',', ';', ':'])
 }
 
-/// The words `from..to` as one or two lines: the last soft break (`,`, `;`, `:`) where both
-/// lines fit, else the first place where both fit, else as many words as fit on the first line.
-/// The only line-break rule of the captions.
-fn break_lines(w: &mut Widths, from: usize, to: usize) -> Result<Vec<String>, FontError> {
+/// The class of a word for a line break (#1633).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Class {
+    Verb,
+    Link,
+    Determiner,
+    Pronoun,
+    Negation,
+    Other,
+}
+
+/// The grammar of a word for a line break, from the front end of the language: the class of its
+/// first and of its last part ("don't" is a verb and a negation), and the tagger's tags of those
+/// parts (English; empty with no tagger). Punctuation is not a part.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Grammar {
+    pub(crate) first: Class,
+    pub(crate) last: Class,
+    pub(crate) first_tag: &'static str,
+    pub(crate) last_tag: &'static str,
+}
+
+/// The grammar of an English word from its tokens and their tags of the spaCy tagger.
+pub(crate) fn english(tokens: &[(String, &'static str)]) -> Grammar {
+    let parts: Vec<&(String, &'static str)> =
+        tokens.iter().filter(|(text, _)| text.chars().any(char::is_alphanumeric)).collect();
+    let class = |(text, tag): &(String, &'static str)| {
+        let lower = text.to_lowercase();
+        if matches!(lower.as_str(), "not" | "n't" | "n’t" | "never") {
+            return Class::Negation;
+        }
+        match *tag {
+            "MD" | "VBZ" | "VBP" | "VBD" => Class::Verb,
+            "CC" | "IN" | "TO" | "WDT" | "WP" | "WP$" | "WRB" => Class::Link,
+            "DT" | "PDT" | "PRP$" | "CD" => Class::Determiner,
+            "PRP" | "EX" => Class::Pronoun,
+            _ => Class::Other,
+        }
+    };
+    match (parts.first(), parts.last()) {
+        (Some(first), Some(last)) => {
+            Grammar { first: class(first), last: class(last), first_tag: first.1, last_tag: last.1 }
+        }
+        _ => Grammar { first: Class::Other, last: Class::Other, first_tag: "", last_tag: "" },
+    }
+}
+
+/// The words `from..to` as one or two lines, at the best split where both lines fit, else as
+/// many words as fit on the first line. The only line-break rule of the captions.
+///
+/// With the grammar of the words (`grammar`, indexed as `w.words`), the best split is the best
+/// grammatical boundary (#1636). A split is forbidden after a determiner, a link, a pronoun or a
+/// negation; between two verb tags (`MD`, `VB*`), with or without `RB` words between them;
+/// between an adjective (`JJ*`) and a noun (`NN*`); before a particle (`RP`); and between two
+/// capitalized words of which none is the first of the block. The rank of a split: 1 after `,`
+/// `;` `:` or a dash; 2 before a verb, or before a negation that a verb follows; 3 before a link;
+/// 4 any other, and 2 or 3 whose shorter line is less than half of the longer. The best rank
+/// wins, then the smallest difference of the widths of the lines, then the shorter first line;
+/// a forbidden split only when each split that fits is forbidden.
+///
+/// With no grammar (a language whose front end gives none), the last soft break (`,`, `;`, `:`)
+/// where both lines fit, else the first place where both fit.
+fn break_lines(
+    w: &mut Widths,
+    grammar: Option<&[Grammar]>,
+    from: usize,
+    to: usize,
+) -> Result<Vec<String>, FontError> {
     let words = w.words;
     if from == to {
         return Ok(Vec::new());
@@ -105,18 +175,72 @@ fn break_lines(w: &mut Widths, from: usize, to: usize) -> Result<Vec<String>, Fo
     if w.fits(from, to)? {
         return Ok(vec![words[from..to].join(" ")]);
     }
+    let verb_tag = |tag: &str| tag == "MD" || tag.starts_with("VB");
+    let adverb = |g: &Grammar| g.first_tag == "RB" && g.last_tag == "RB";
+    let capital =
+        |word: &str| word.chars().find(|c| c.is_alphanumeric()).is_some_and(char::is_uppercase);
+    let dash = |word: &str| {
+        let word = word.trim_end_matches(CLOSING);
+        word == "-" || word.ends_with(['—', '–'])
+    };
+    // The best split: (forbidden, rank, difference, first line) and its index.
+    let mut best: Option<((bool, u8, f64, f64), usize)> = None;
     let (mut soft, mut any) = (None, None);
     for i in from + 1..to {
         if !w.fits(from, i)? || !w.fits(i, to)? {
             continue;
         }
-        if soft_break(words[i - 1]) {
-            soft = Some(i);
-        } else if any.is_none() {
-            any = Some(i);
+        let Some(g) = grammar else {
+            if soft_break(words[i - 1]) {
+                soft = Some(i);
+            } else if any.is_none() {
+                any = Some(i);
+            }
+            continue;
+        };
+        let (before, after) = (&g[i - 1], &g[i]);
+        let verbs = {
+            let mut k = i - 1;
+            while adverb(&g[k]) && k > from {
+                k -= 1;
+            }
+            let mut j = i;
+            while adverb(&g[j]) && j + 1 < to {
+                j += 1;
+            }
+            verb_tag(g[k].last_tag) && verb_tag(g[j].first_tag)
+        };
+        let forbidden = matches!(
+            before.last,
+            Class::Determiner | Class::Link | Class::Pronoun | Class::Negation
+        ) || verbs
+            || (before.last_tag.starts_with("JJ") && after.first_tag.starts_with("NN"))
+            || after.first_tag == "RP"
+            || (i - 1 > from && capital(words[i - 1]) && capital(words[i]));
+        let (one, two) = (w.width(from, i)?, w.width(i, to)?);
+        let rank = if soft_break(words[i - 1]) || dash(words[i - 1]) {
+            1
+        } else if after.first == Class::Verb
+            || (after.first == Class::Negation && i + 1 < to && g[i + 1].first == Class::Verb)
+        {
+            2
+        } else if after.first == Class::Link {
+            3
+        } else {
+            4
+        };
+        let rank =
+            if (rank == 2 || rank == 3) && one.min(two) < one.max(two) / 2.0 { 4 } else { rank };
+        let key = (forbidden, rank, (one - two).abs(), one);
+        let better = best.is_none_or(|(b, _)| {
+            (key.0, key.1).cmp(&(b.0, b.1)).then(key.2.total_cmp(&b.2)).then(key.3.total_cmp(&b.3))
+                == std::cmp::Ordering::Less
+        });
+        if better {
+            best = Some((key, i));
         }
     }
-    let at = match soft.or(any) {
+    let at = match best.map(|(_, i)| i).or(soft).or(any) {
         Some(at) => at,
         None => {
             let mut i = from + 1;
@@ -169,33 +293,53 @@ fn group(w: &mut Widths) -> Result<Vec<std::ops::Range<usize>>, FontError> {
 type Layout = Rc<Vec<(Range<usize>, Vec<String>)>>;
 
 thread_local! {
-    /// The layout of each cue text, for the fonts of `fonts_id`: the video timeline is made again
-    /// on each change of the build, and the text of most cues has not changed.
-    static LAYOUTS: RefCell<(u64, HashMap<String, Layout>)> = RefCell::new((0, HashMap::new()));
+    /// The layout of each cue text in each language, for the fonts of `fonts_id`: the video
+    /// timeline is made again on each change of the build, and the text of most cues has not
+    /// changed.
+    static LAYOUTS: RefCell<(u64, HashMap<(FrontEnd, String), Layout>)> =
+        RefCell::new((0, HashMap::new()));
 }
 
 /// The blocks of the words of the cue text `text` and their lines (`group`, `break_lines`), laid
-/// out once for each text and fonts.
-fn layout(text: &str, words: &[&str], face: &FaceStyle) -> Result<Layout, FontError> {
+/// out once for each text, language and fonts. The grammar of the words comes from the front end
+/// of the language, only when a block has two lines.
+fn layout(text: &str, words: &[&str], face: &FaceStyle) -> Result<Layout, Diagnostic> {
     let fonts = aula_mobject::fonts::fonts_id();
+    let front_end = crate::text::front_end();
+    let key = (front_end, text.to_string());
     let known = LAYOUTS.with(|cell| {
         let mut cache = cell.borrow_mut();
         if cache.0 != fonts {
             *cache = (fonts, HashMap::new());
         }
-        cache.1.get(text).cloned()
+        cache.1.get(&key).cloned()
     });
     if let Some(found) = known {
         return Ok(found);
     }
     let mut widths = Widths { words, face: face.clone(), known: HashMap::new() };
+    let ranges = group(&mut widths).map_err(crate::caption_error)?;
+    let mut grammar = None;
+    for range in &ranges {
+        if grammar.is_none()
+            && !widths.fits(range.start, range.end).map_err(crate::caption_error)?
+        {
+            grammar = Some(front_end.caption_grammar(words)?);
+        }
+    }
     let mut laid = Vec::new();
-    for range in group(&mut widths)? {
-        let lines = break_lines(&mut widths, range.start, range.end)?;
+    for range in ranges {
+        let lines = break_lines(
+            &mut widths,
+            grammar.as_ref().and_then(|g| g.as_deref()),
+            range.start,
+            range.end,
+        )
+        .map_err(crate::caption_error)?;
         laid.push((range, lines));
     }
     let laid = Rc::new(laid);
-    LAYOUTS.with(|cell| cell.borrow_mut().1.insert(text.to_string(), laid.clone()));
+    LAYOUTS.with(|cell| cell.borrow_mut().1.insert(key, laid.clone()));
     Ok(laid)
 }
 
@@ -206,7 +350,7 @@ pub(crate) fn blocks(
     narration: &Narration,
     chapter: &VideoChapter,
     clock: &Clock,
-) -> Result<Vec<Block>, FontError> {
+) -> Result<Vec<Block>, Diagnostic> {
     let own = Clock { rate: narration.sample_rate, fps: clock.fps };
     let time = |sample: i64| {
         let sample = chapter.start.sample + clock.of(&own, sample);
@@ -586,8 +730,64 @@ mod tests {
         assert_eq!(alone[1].words[0].1, None);
     }
 
+    /// The lines of the English text `text` as one block.
+    fn english_lines(text: &str) -> Vec<String> {
+        crate::text::load_test_g2p();
+        let words = aula_stage::words(text);
+        let grammar = crate::lexicon::FrontEnd::British.caption_grammar(&words).unwrap();
+        let mut widths = Widths { words: &words, face: house(), known: HashMap::new() };
+        break_lines(&mut widths, grammar.as_deref(), 0, words.len()).unwrap()
+    }
+
+    #[test]
+    fn english_lines_break_at_the_best_grammatical_boundary() {
+        for (one, two) in [
+            // Rank 2: before a verb.
+            ("A square with sides of one unit", "has an area of one."),
+            ("The area of the square", "equals the sum of the two smaller squares."),
+            // Rank 3: before a link; before "has" the second line does not fit.
+            ("The square has sides of one unit", "and an area of exactly one."),
+            // Rank 1: after a comma.
+            ("When the angle grows,", "the opposite side grows with it."),
+        ] {
+            assert_eq!(english_lines(&format!("{one} {two}")), [one, two]);
+        }
+    }
+
+    #[test]
+    fn english_splits_that_are_forbidden() {
+        crate::text::load_test_g2p();
+        let words = ["It", "can", "never", "be", "a", "big", "square", "for", "Ada", "Lovelace"];
+        let tags = crate::lexicon::FrontEnd::British.caption_grammar(&words).unwrap().unwrap();
+        // After a pronoun, a determiner, a negation; between verbs with an adverb between them.
+        assert_eq!(tags[0].last, Class::Pronoun);
+        assert_eq!(tags[4].last, Class::Determiner);
+        assert_eq!(tags[2].first, Class::Negation);
+        assert_eq!((tags[1].first, tags[3].first_tag), (Class::Verb, "VB"));
+        // "don't" is a verb and a negation; the punctuation is not a part.
+        let g = crate::lexicon::FrontEnd::British.caption_grammar(&["don't,"]).unwrap().unwrap();
+        assert_eq!((g[0].first, g[0].last), (Class::Verb, Class::Negation));
+        // A first name and a last name stay on one line.
+        assert_eq!(
+            english_lines("The first program was written in the year 1843 by Ada Lovelace"),
+            ["The first program was written", "in the year 1843 by Ada Lovelace"]
+        );
+    }
+
+    #[test]
+    fn with_no_grammar_the_lines_break_at_the_first_fit() {
+        // Portuguese and Spanish give no grammar yet: the break of the length alone.
+        let words = aula_stage::words("A square with sides of one unit has an area of one.");
+        let mut widths = Widths { words: &words, face: house(), known: HashMap::new() };
+        assert_eq!(
+            break_lines(&mut widths, None, 0, words.len()).unwrap(),
+            ["A square", "with sides of one unit has an area of one."]
+        );
+    }
+
     #[test]
     fn a_long_sentence_is_in_blocks_of_two_lines_that_fit_and_break_at_a_comma() {
+        crate::text::load_test_g2p();
         let text = "The first part of this sentence is long, and the second part of it is long too, and then it goes on with more words for a third line";
         let starts: Vec<i64> = (0..aula_stage::words(text).len() as i64).collect();
         let (c, clock) = chapter(0, 40);

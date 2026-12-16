@@ -2,8 +2,6 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   // Only entry points that knip cannot see. Each has its reason.
   "ignoreBinaries": [
-    // A system program that `aula export` starts; it is not an npm package.
-    "ffmpeg",
     // The Manim comparison starts uv; it is not an npm package.
     "uv",
     // The cargo commands of the scripts use sccache when it is installed (cargo-env.ts).
@@ -11,9 +9,9 @@
     // The engine build asks rustc for its sysroot, to remap the paths of the standard library.
     "rustc"
   ],
-  // What Git ignores too (.gitignore): Claude Code's checkouts and the web app build of an older
-  // layout. Knip reads .gitignore by default; listing them keeps them out even without it.
-  "ignore": ["**/.claude/**", "packages/aula-cli/web/app/**"],
+  // What Git ignores too (.gitignore): Claude Code's checkouts. Knip reads .gitignore by default;
+  // listing them keeps them out even without it.
+  "ignore": ["**/.claude/**"],
   "workspaces": {
     // Video code (the top-level folders examples/, fixtures/ and projects/): every file is an entry, so
     // knip reports no unused export or file there. A command loads a video by its folder path,
@@ -32,8 +30,9 @@
       "entry": ["**/*.ts"]
     },
     "packages/dev-scripts": {
-      // The root package.json and oxlint.config.ts run these files by their paths.
-      "entry": ["*.ts"]
+      // pack-check.sh runs these files by their paths, and a person runs phonon-voices.ts. Knip finds
+      // the files that the root package.json and oxlint.config.ts run.
+      "entry": ["consumer-pack-check.ts", "pack-sizes-check.ts", "types-pack-check.ts", "phonon-voices.ts"]
     },
     "packages/tts-tests": {
       // Scripts that a person runs by their paths, on the model files.
@@ -56,26 +55,20 @@
       ]
     },
     "packages/aula": {
-      // Public shim entries (the JS bundle and the type rollup both read them), and the build scripts.
-      "entry": ["src/*.ts", "scripts/*.ts"]
+      // The build scripts. Knip finds the public entries in the exports of package.json.
+      "entry": ["scripts/*.ts"]
     },
     "packages/aula-engine": {
       // The generated engine component imports it for the WIT interface `aula:engine/host`. The
-      // setup action of CI runs scripts/components-cache.ts by its path, and pack-check.sh runs
-      // scripts/rust-licenses.ts.
-      "entry": ["src/host.ts", "scripts/components-cache.ts", "scripts/rust-licenses.ts"]
+      // pack-check.sh runs scripts/rust-licenses.ts by its path.
+      "entry": ["src/host.ts", "scripts/rust-licenses.ts"]
     },
     "packages/aula-player": {
       // The service worker of cross-origin isolation: vite.ts builds it by its path as
       // isolation.js, and the page registers it by URL.
       "entry": ["src/isolation/isolation-worker.ts"],
-      // The generated Beff validators (generated/, ignored by Git) import @beff/client. The module
-      // `virtual:polyfills` of vite.ts imports the modules of core-js by their paths.
-      "ignoreDependencies": ["@beff/client", "core-js"]
-    },
-    "packages/aula-project": {
-      // The generated Beff validators (generated/, ignored by Git) import it.
-      "ignoreDependencies": ["@beff/client"]
+      // The module `virtual:polyfills` of vite.ts imports the modules of core-js by their paths.
+      "ignoreDependencies": ["core-js"]
     },
     "packages/aula-cli": {
       // The worker process of the pool: pool-node.ts starts it by its path. The task modules: a
@@ -105,10 +98,9 @@
         // The theme modules that the aula.json of a fixture root names.
         "test/fixtures/**/root-theme.ts"
       ],
-      // @beff/client: the generated Beff validators (generated/, ignored by Git) import it.
       // phonon-tts: the bundle in dist/ (built, ignored by Git) imports it.
       // asset-error-kit: assets.test.ts installs it in node_modules of its fixtures.
-      "ignoreDependencies": ["@beff/client", "asset-error-kit", "phonon-tts"]
+      "ignoreDependencies": ["asset-error-kit", "phonon-tts"]
     },
     "packages/web-tests": {
       // The harness of pool.spec.ts: pool-harness/serve.ts bundles the page and the worker by their

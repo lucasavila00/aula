@@ -9,7 +9,7 @@
 //
 // This module is pure: the caller passes in the phonemizer (phonemize.ts) and the token table.
 
-import { alignWords, type PhonemeTime, roundHalfEven, type WordTime } from "./align.ts";
+import { alignWords, type PhonemeTime, type WordTime } from "./align.ts";
 
 /** The context of a model run, without its two pad tokens. */
 export const MAX_PHONEME_LENGTH = 510;
@@ -102,46 +102,6 @@ export function splitPhonemes(phonemes: string, maxLength: number): string[] {
     else low = middle + 1;
   }
   return pack(lengths, low).map(([start, end]) => all.slice(start, end).join(" "));
-}
-
-/** The sample offset of every token boundary, the leading pad included. */
-export function tokenEdges(durations: ArrayLike<number>, samples: number): number[] {
-  const frames = [0];
-  for (let i = 0; i < durations.length; i++) frames.push((frames[i] ?? 0) + Number(durations[i]));
-  const total = frames.at(-1) ?? 0;
-  return frames.map((frame) => (total ? roundHalfEven(frame * (samples / total)) : 0));
-}
-
-/** The non-silent span `[start, end)` of `audio`: librosa's `trim` with its defaults (60 dB
- * below the loudest frame's RMS, frames of 2048, hop 512, centred). */
-export function trimSpan(audio: Float32Array): [number, number] {
-  const frameLength = 2048;
-  const hop = 512;
-  const half = frameLength / 2;
-  const count = 1 + Math.floor(audio.length / hop);
-  const rms = new Float64Array(count);
-  for (let f = 0; f < count; f++) {
-    let sum = 0;
-    for (let i = f * hop - half; i < f * hop + half; i++) {
-      const sample = i >= 0 && i < audio.length ? (audio[i] ?? 0) : 0;
-      sum += sample * sample;
-    }
-    rms[f] = Math.sqrt(sum / frameLength);
-  }
-  const loudest = Math.max(...rms);
-  const floor = 1e-5;
-  const db = (value: number): number => 20 * Math.log10(Math.max(value, floor));
-  const reference = db(loudest);
-  let first = -1;
-  let last = -1;
-  rms.forEach((value, f) => {
-    if (db(value) - reference > -60) {
-      if (first < 0) first = f;
-      last = f;
-    }
-  });
-  if (first < 0) return [0, 0];
-  return [first * hop, Math.min(audio.length, (last + 1) * hop)];
 }
 
 /** Ids of the phonemes in the vocabulary, and those phonemes (one to one). */
