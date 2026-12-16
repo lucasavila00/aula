@@ -4562,7 +4562,7 @@ function placeIn(call: Error, slot: ChapterSlot): Location {
 
 /** Where a chapter runs: its number (from 1, 0 for the title card), the number of chapters of
  * the project, its file (the project file for the title card), how the host reads the frames of
- * a call, and how it finds the files of the calls. `projectSlot` (run.ts) makes it. */
+ * a call, and how it finds the files of the calls. `projectSlot` (chapter-run.ts) makes it. */
 export interface ChapterSlot {
   number: number;
   count: number;

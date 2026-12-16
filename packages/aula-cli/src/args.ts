@@ -177,9 +177,6 @@ export type CommandName = keyof typeof COMMANDS;
 const isCommand = (name: string): name is CommandName => Object.hasOwn(COMMANDS, name);
 const NAMES: readonly CommandName[] = Object.keys(COMMANDS).filter(isCommand);
 
-/** The names of the commands, in the order of the table. */
-export const commandNames = (): readonly CommandName[] => NAMES;
-
 const isOption = (name: string): name is OptionName => Object.hasOwn(OPTIONS, name);
 
 /** The parsed command line after the command. */

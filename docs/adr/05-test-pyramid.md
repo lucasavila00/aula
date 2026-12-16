@@ -9,7 +9,7 @@ Each check runs at the lowest level that can see what it checks. A check that do
 | State | The rules of the UI and of the workspace: what an event changes, and which effects it asks for | `reduce(state, event)` gives `{ state, effects }`, a pure function. Vitest in Node (`state.test.ts`, `workspace.test.ts`, `player.test.ts`). |
 | Render | That a state writes the right DOM: text, ARIA attributes, the elements that show | `render` and `Page.render(moment)` on `MARKUP`, in happy-dom. Files `*.dom.test.ts`, in the Vitest project `dom`. |
 | Edge | That an effect calls the right browser API, and a DOM event gives the right UI event | `UiEdge` with plain fakes, in happy-dom. |
-| HTTP | Routes, headers, the files of a site, 404s | `aula web` in the test process on port 0, and `aula site` to a temporary folder, read with `fetch` (`web/web.test.ts`, `site.test.ts` in `packages/aula-cli/src`). |
+| HTTP | Routes, headers, the files of a site, 404s | `aula web` in the test process on port 0, and `aula site` to a temporary folder, read with `fetch` (`web/web.test.ts`, `site.test.ts` in `packages/aula-cli/test`). |
 | End to end | Only what needs a real browser | Playwright, Chromium, Firefox and WebKit. |
 
 **What stays end to end:**
