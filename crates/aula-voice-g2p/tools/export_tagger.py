@@ -2,12 +2,15 @@
 
     uv run --frozen --project tools python -I tools/export_tagger.py en_core_web_sm data
     uv run --frozen --project tools python -I tools/export_tagger.py pt_core_news_sm data
+    uv run --frozen --project tools python -I tools/export_tagger.py es_core_news_sm data
 
 Run it from crates/aula-voice-g2p. The models (tools/uv.lock) and their files:
 
 - `en_core_web_sm` 3.8.0, components `tok2vec` and `tagger`: tagger.bin and labels_en.txt;
 - `pt_core_news_sm` 3.8.0, components `tok2vec` and `morphologizer`: tagger_pt.bin and
-  labels_pt.txt.
+  labels_pt.txt;
+- `es_core_news_sm` 3.8.0, components `tok2vec` and `morphologizer`: tagger_es.bin and
+  labels_es.txt.
 
 The weights file is little-endian float32, in this order: the six hash-embedding tables (NORM,
 PREFIX, SUFFIX, SHAPE, SPACY, IS_SPACE), the maxout and layer norm of the embedding (W, b, G, b),
@@ -28,6 +31,7 @@ from spacy.symbols import IDS
 MODELS = {
     "en_core_web_sm": ("tagger", "tagger.bin", "labels_en.txt"),
     "pt_core_news_sm": ("morphologizer", "tagger_pt.bin", "labels_pt.txt"),
+    "es_core_news_sm": ("morphologizer", "tagger_es.bin", "labels_es.txt"),
 }
 
 name, out = sys.argv[1], Path(sys.argv[2])

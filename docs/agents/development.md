@@ -21,7 +21,7 @@ pnpm install
 - CI and the scripts use them frozen (`--locked`, `--frozen-lockfile`, `--frozen`). To change a dependency, change the manifest, update the lock file and commit it.
 - GitHub Actions are pinned to a commit SHA.
 - `node packages/dev-scripts/phonon-voices.ts` writes the Phonon voice tables from `packages/dev-scripts/phonon/files.tsv`. Do not edit the tables. To add a file: add its row to `files.tsv`, upload it to `aula-models/phonon/<sha256>/<file>` with `Cache-Control: public, max-age=31536000, immutable`, and run the script.
-- `packages/aula-voice/src/tagger-files.ts` pins the files of the pt-BR tagger. `crates/aula-voice-g2p/tools/export_tagger.py` writes them. Upload each to `aula-models/spacy/pt_core_news_sm-3.8.0/<sha256>/<file>` with the same `Cache-Control`.
+- `packages/aula-voice/src/tagger-files.ts` pins the files of the pt-BR and es taggers. `crates/aula-voice-g2p/tools/export_tagger.py` writes them. Upload each to `aula-models/spacy/<model>-3.8.0/<sha256>/<file>` (`pt_core_news_sm`, `es_core_news_sm`) with the same `Cache-Control`.
 
 ## Layout
 

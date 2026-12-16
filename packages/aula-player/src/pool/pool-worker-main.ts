@@ -16,8 +16,8 @@
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
 import { Capabilities } from "@beff/diy";
-import { useEngineModules, useG2pData, useTaggerPtFiles } from "aula-engine";
-import { narratorsOf, TAGGER_PT_FILES } from "aula-voice";
+import { useEngineModules, useG2pData, useTaggerFiles } from "aula-engine";
+import { narratorsOf, TAGGER_FILES } from "aula-voice";
 import type { PinnedFile } from "aula-voice";
 
 import { plainFrames, workerCrash } from "../crash.ts";
@@ -90,11 +90,11 @@ export function start(early: readonly MessageEvent[]): void {
           given ??= Promise.all([shared("engine"), shared("g2p")]).then(([modules, g2p]) => {
             useEngineModules(record(modules));
             useG2pData(record(g2p));
-            // The pt-BR tagger: the page downloads its files when the engine first needs
-            // pt-BR tags (`initTaggerPt`), not before.
-            useTaggerPtFiles(async () => ({
-              weights: bytesOf(await shared(hostedFileName(TAGGER_PT_FILES.weights))),
-              labels: bytesOf(await shared(hostedFileName(TAGGER_PT_FILES.labels))),
+            // The tagger of a language: the page downloads its files when the engine first
+            // needs the tags of the language (`initTagger`), not before.
+            useTaggerFiles(async (language) => ({
+              weights: bytesOf(await shared(hostedFileName(TAGGER_FILES[language].weights))),
+              labels: bytesOf(await shared(hostedFileName(TAGGER_FILES[language].labels))),
             }));
           });
           return given;
