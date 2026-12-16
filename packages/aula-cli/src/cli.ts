@@ -16,7 +16,6 @@ import { createInterface } from "node:readline";
 
 import type { ResolvedVideo } from "@beff/aula";
 import type { PoolCapability } from "aula-project";
-import type { DateCapability, FetchCapability } from "aula-project/node";
 
 import type {
   ClockCapability,
@@ -86,6 +85,14 @@ function workers(): { readonly size: number; readonly cores: number } {
 
 const sizedWorkers = workers();
 
+// The output of this run (run-log.ts). It is declared first, so it is closed last: the held
+// notices are the last lines of the run, after the error of a failed command.
+const { runLog } = await import("./run-log.ts");
+using output = runLog(
+  (text) => process.stdout.write(text),
+  (text) => process.stderr.write(text),
+);
+
 const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
   clock: {
     now: () => performance.now(),
@@ -94,11 +101,7 @@ const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability 
   },
   env: { variables: process.env, temp: os.tmpdir(), parallelism: sizedWorkers.size },
   fs: { ...fs, existsSync, statSync, readFileSync },
-  log: {
-    out: (line) => process.stdout.write(`${line}\n`),
-    write: (text) => process.stdout.write(text),
-    err: (line) => process.stderr.write(`${line}\n`),
-  },
+  log: output.log,
   spawn,
 });
 
@@ -180,9 +183,6 @@ const NOTICES = new Set(["check", "timeline", "preview", "export", "site", "web"
 /** The working directory: the CLI names files from it. */
 const cwd = process.cwd();
 
-/** The out-of-date line of this run, printed on stderr as the last line. */
-let notice: string | undefined | null;
-
 async function main(argv: readonly string[]): Promise<number> {
   const line = commandLine(argv);
   if (line.kind === "print") {
@@ -198,23 +198,21 @@ async function main(argv: readonly string[]): Promise<number> {
   const { command, args } = line;
   // A command that narrates starts one worker at once: its load overlaps the start of the command.
   if (NARRATES.has(command)) narrator.warm();
-  // The out-of-date notice comes from the cache file of the install, and the request of the
-  // latest version runs for the time of the command. A source checkout of aula has no install.
+  // A source checkout of aula has no install: it has no cache file, and it asks nothing.
   if (install < 0 || !NOTICES.has(command)) return runCommand(command, args);
-  const { refreshLatest, updateNotice } = await import("aula-project/node");
-  const updateFile = join(here.slice(0, install), "node_modules", ".cache", "aula", "update.json");
-  using latest = refreshLatest(
-    Capabilities.extend(
-      capabilities,
-      Capabilities.create<DateCapability | FetchCapability>({ date: () => Date.now(), fetch }),
-    ),
-    updateFile,
-  );
-  const outdated = await updateNotice(capabilities, updateFile, await cliVersion(capabilities, PACKAGE));
-  // `web` runs until it is stopped: it prints the line before it serves.
-  if (command === "web" && outdated != null) capabilities.log.err(outdated);
-  else notice = outdated;
-  return await runCommand(command, args);
+  const { outOfDate, refreshLatest } = await import("aula-project/node");
+  const latest = join(here.slice(0, install), "node_modules", ".cache", "aula", "update.json");
+  const outdated = await outOfDate(capabilities, latest, await cliVersion(capabilities, PACKAGE));
+  if (outdated != null) output.notice(outdated);
+  // `web` runs until it is stopped: its notice prints before it serves.
+  if (command === "web") output.flush();
+  // The request of the latest version runs next to the command, and ends when the command ends.
+  const ended = new AbortController();
+  const [code] = await Promise.all([
+    runCommand(command, args).finally(() => ended.abort()),
+    refreshLatest(capabilities, fetch, Date.now(), latest, ended.signal),
+  ]);
+  return code;
 }
 
 /** Runs the command `command` with its arguments `args`: the exit code. */
@@ -315,4 +313,3 @@ try {
   );
   process.exitCode = 1;
 }
-if (notice != null) capabilities.log.err(notice);

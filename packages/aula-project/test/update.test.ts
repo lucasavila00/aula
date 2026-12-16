@@ -1,5 +1,5 @@
 // The out-of-date notice (#1651): the line from the cache file, and the request of the latest
-// version, with a fake date, a fake `fetch` that counts its calls, and a temporary folder.
+// version, with a fake `fetch` that keeps its calls, and a temporary folder.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -9,38 +9,26 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
-import {
-  CHECK_EVERY,
-  type DateCapability,
-  type FetchCapability,
-  LATEST_URL,
-  refreshLatest,
-  updateNotice,
-} from "../src/update.ts";
+import { CHECK_EVERY, type FetchLatest, LATEST_URL, outOfDate, refreshLatest } from "../src/update.ts";
 
 const files = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 
 const NOW = 1_800_000_000_000;
 
-/** A fake `fetch` that counts its calls, gives `answer` to each, and keeps the signal of the last. */
+/** A fake `fetch` that keeps the URL of each call and gives `answer` to each. */
 function fakeFetch(answer: (signal: AbortSignal) => Promise<Response>) {
   const calls: string[] = [];
-  let signal: AbortSignal | undefined | null;
-  const capabilities = Capabilities.extend(
-    files,
-    Capabilities.create<DateCapability | FetchCapability>({
-      date: () => NOW,
-      fetch: (url, init) => {
-        calls.push(url);
-        signal = init.signal;
-        return answer(init.signal);
-      },
-    }),
-  );
-  return { capabilities, calls, signal: () => signal };
+  const fetch: FetchLatest = (url, init) => {
+    calls.push(url);
+    return answer(init.signal);
+  };
+  return { fetch, calls };
 }
 
 const answer = (body: unknown, status: number) => () => Promise.resolve(Response.json(body, { status }));
+
+/** A signal that nothing ends. */
+const open = new AbortController().signal;
 
 async function folder() {
   const temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-update-"));
@@ -58,52 +46,55 @@ test("a cache file with a higher latest gives the line on each run, with no requ
   await writeCache(cache, JSON.stringify({ checked: NOW - 1000, latest: "0.35.0" }));
   const line =
     "aula 0.33.0 is out of date: 0.35.0 is the latest. Update the three aula packages and read their changelogs.";
-  const fetch = fakeFetch(answer({ version: "0.36.0" }, 200));
+  const { fetch, calls } = fakeFetch(answer({ version: "0.36.0" }, 200));
   for (let run = 0; run < 2; run++) {
-    using request = refreshLatest(fetch.capabilities, cache);
-    expect(await updateNotice(files, cache, "0.33.0")).toBe(line);
-    await request.done;
+    expect(await outOfDate(files, cache, "0.33.0")).toBe(line);
+    await refreshLatest(files, fetch, NOW, cache, open);
   }
-  expect(fetch.calls).toEqual([]);
+  expect(calls).toEqual([]);
   // A higher number, not a higher text: 0.10.0 is higher than 0.9.0.
   await writeCache(cache, JSON.stringify({ checked: NOW, latest: "0.10.0" }));
-  expect(await updateNotice(files, cache, "0.9.0")).toContain("0.10.0 is the latest");
+  expect(await outOfDate(files, cache, "0.9.0")).toContain("0.10.0 is the latest");
 });
 
-test("the same or a lower latest, no file, a file that does not parse and another form give no line", async () => {
+test("the same or a lower latest, no file, a file of another shape and a version of another form give no line", async () => {
   const { temp, cache } = await folder();
   await using _ = temp;
-  expect(await updateNotice(files, cache, "0.33.0")).toBeUndefined();
-  for (const text of [
-    JSON.stringify({ checked: NOW, latest: "0.33.0" }),
-    JSON.stringify({ checked: NOW, latest: "0.32.9" }),
-    JSON.stringify({ checked: NOW, latest: "0.35.0-next.1" }),
-    JSON.stringify({ checked: NOW }),
-    "{",
+  expect(await outOfDate(files, cache, "0.33.0")).toBeUndefined();
+  for (const kept of [
+    { checked: NOW, latest: "0.33.0" },
+    { checked: NOW, latest: "0.32.9" },
+    { checked: NOW, latest: "0.35.0-next.1" },
+    { checked: NOW },
   ]) {
-    await writeCache(cache, text);
-    expect(await updateNotice(files, cache, "0.33.0")).toBeUndefined();
+    await writeCache(cache, JSON.stringify(kept));
+    expect(await outOfDate(files, cache, "0.33.0")).toBeUndefined();
   }
   await writeCache(cache, JSON.stringify({ checked: NOW, latest: "0.35.0" }));
-  expect(await updateNotice(files, cache, "0.0.0-dev")).toBeUndefined();
+  expect(await outOfDate(files, cache, "0.0.0-dev")).toBeUndefined();
 });
 
-test("no file, or a file a day old, asks one time: a good answer writes the file, and that run gives no line", async () => {
-  for (const before of [undefined, NOW - CHECK_EVERY]) {
+test("a cache file that is not JSON is an error with its path", async () => {
+  const { temp, cache } = await folder();
+  await using _ = temp;
+  await writeCache(cache, "{");
+  await expect(outOfDate(files, cache, "0.33.0")).rejects.toThrow(`read ${cache} failed`);
+});
+
+test("no file, a file a day old and a file of another shape ask one time, and a good answer writes the file", async () => {
+  for (const before of [undefined, { checked: NOW - CHECK_EVERY, latest: "0.33.0" }, { latest: 35 }]) {
     const { temp, cache } = await folder();
     await using _ = temp;
-    if (before != null) await writeCache(cache, JSON.stringify({ checked: before, latest: "0.33.0" }));
-    const fetch = fakeFetch(answer({ version: "0.35.0", name: "@beff/aula-cli" }, 200));
-    using request = refreshLatest(fetch.capabilities, cache);
-    expect(await updateNotice(files, cache, "0.33.0")).toBeUndefined();
-    await request.done;
-    expect(fetch.calls).toEqual([LATEST_URL]);
+    if (before != null) await writeCache(cache, JSON.stringify(before));
+    const { fetch, calls } = fakeFetch(answer({ version: "0.35.0", name: "@beff/aula-cli" }, 200));
+    await refreshLatest(files, fetch, NOW, cache, open);
+    expect(calls).toEqual([LATEST_URL]);
     expect(JSON.parse(await fs.readFile(cache, "utf8"))).toEqual({ checked: NOW, latest: "0.35.0" });
-    expect(await updateNotice(files, cache, "0.33.0")).toContain("0.35.0 is the latest");
+    expect(await outOfDate(files, cache, "0.33.0")).toContain("0.35.0 is the latest");
   }
 });
 
-test("a failed request, a 404 and an answer with no version write nothing and do not throw", async () => {
+test("a failed request, a 404, an answer with no version and an answer that is not JSON write nothing", async () => {
   for (const failing of [
     () => Promise.reject(new TypeError("fetch failed")),
     answer({ error: "Not found" }, 404),
@@ -112,34 +103,26 @@ test("a failed request, a 404 and an answer with no version write nothing and do
   ]) {
     const { temp, cache } = await folder();
     await using _ = temp;
-    const fetch = fakeFetch(failing);
-    using request = refreshLatest(fetch.capabilities, cache);
-    await request.done;
-    expect(fetch.calls).toHaveLength(1);
+    const { fetch, calls } = fakeFetch(failing);
+    await refreshLatest(files, fetch, NOW, cache, open);
+    expect(calls).toHaveLength(1);
     expect(existsSync(cache)).toBe(false);
   }
 });
 
-test("the end of the command aborts a request that has no answer yet, and nothing is written", async () => {
+test("the end of the command ends a request that has no answer yet, and nothing is written", async () => {
   const { temp, cache } = await folder();
   await using _ = temp;
-  // The test holds the answer, and knows when the request starts (after the cache file is read).
-  const held = Promise.withResolvers<Response>();
+  // The fake keeps the request open, as `fetch` does, until its signal ends it.
   const started = Promise.withResolvers<void>();
-  const fetch = fakeFetch(() => {
+  const { fetch } = fakeFetch((signal) => {
     started.resolve();
-    return held.promise;
+    return new Promise((_answer, fail) => signal.addEventListener("abort", () => fail(signal.reason)));
   });
-  let done: Promise<void>;
-  {
-    using request = refreshLatest(fetch.capabilities, cache);
-    done = request.done;
-    await started.promise;
-    expect(fetch.signal()?.aborted).toBe(false);
-  }
-  expect(fetch.signal()?.aborted).toBe(true);
-  // The answer arrives after the end: it is dropped.
-  held.resolve(Response.json({ version: "0.35.0" }));
-  await done;
+  const ended = new AbortController();
+  const refreshed = refreshLatest(files, fetch, NOW, cache, ended.signal);
+  await started.promise;
+  ended.abort();
+  await refreshed;
   expect(existsSync(cache)).toBe(false);
 });
