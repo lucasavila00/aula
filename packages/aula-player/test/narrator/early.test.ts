@@ -7,6 +7,7 @@ import { runInNewContext } from "node:vm";
 
 import { expect, test } from "vitest";
 
+import { VIDEO_PAGE_MARK } from "aula-site";
 import { HOSTS_ID } from "aula-voice";
 
 import { voiceScript } from "../../src/narrator/early.ts";
@@ -17,21 +18,24 @@ const BY_LANGUAGE = {
 };
 const SCRIPT = voiceScript("ensha/aula-voice.avw", BY_LANGUAGE);
 
-/** The fake page of a run: an isolated window (so the download starts at once) and the request. */
+/** The fake page of a run: an isolated window (so the download can start at once) and the
+ * request. */
 interface FakeWindow {
   crossOriginIsolated: boolean;
   navigator: Record<string, never>;
-  aulaVoice?: Promise<unknown> | null | undefined;
+  aulaVoice?: (() => Promise<unknown>) | null | undefined;
 }
 
-/** Runs `script` against a page whose hosts element declares `hosts`: the URL it fetches. */
-async function fetchedUrl(script: string, hosts: Record<string, unknown>): Promise<string> {
+/** Runs `script` on a page whose hosts element declares `hosts`, and whose root element has the
+ * attributes `marks`: the window and the URLs that the page fetched. */
+function run(script: string, hosts: Record<string, unknown>, marks: readonly string[]) {
   const fetched: string[] = [];
   const window: FakeWindow = { crossOriginIsolated: true, navigator: {} };
   const sandbox = {
     window,
     document: {
       baseURI: "https://site.example/any/page/",
+      documentElement: { hasAttribute: (name: string): boolean => marks.includes(name) },
       getElementById: (id: string): { textContent: string } | null | undefined =>
         id === HOSTS_ID ? { textContent: JSON.stringify(hosts) } : null,
     },
@@ -42,8 +46,18 @@ async function fetchedUrl(script: string, hosts: Record<string, unknown>): Promi
     URL,
   };
   runInNewContext(script, sandbox, { filename: "voice-script.js" });
-  // The isolated page downloads at once: the request is the page's `window.aulaVoice`.
-  await window.aulaVoice;
+  const aulaVoice = window.aulaVoice;
+  if (aulaVoice == null) throw new Error("the script set no window.aulaVoice");
+  return { aulaVoice, fetched };
+}
+
+/** Runs `script` on a page that plays a video, whose hosts element declares `hosts`: the URL it
+ * fetches. */
+async function fetchedUrl(script: string, hosts: Record<string, unknown>): Promise<string> {
+  const { aulaVoice, fetched } = run(script, hosts, [VIDEO_PAGE_MARK]);
+  // The isolated page of a video downloads at once, before the app asks.
+  expect(fetched).toHaveLength(1);
+  await aulaVoice();
   expect(fetched).toHaveLength(1);
   return fetched[0]!;
 }
@@ -90,4 +104,13 @@ test("with no rows at all, every page downloads the default file", async () => {
   expect(script).not.toContain("language===");
   const url = await fetchedUrl(script, { ...BASE, voicePt: "https://pt.example/voice/", language: "pt-BR" });
   expect(url).toBe("https://en.example/voice/ensha/aula-voice.avw");
+});
+
+test("a page that plays no video downloads only when the app asks, one time", async () => {
+  const { aulaVoice, fetched } = run(SCRIPT, { ...BASE, language: "en" }, []);
+  expect(fetched).toEqual([]);
+  const first = aulaVoice();
+  expect(aulaVoice()).toBe(first);
+  await first;
+  expect(fetched).toEqual(["https://en.example/voice/ensha/aula-voice.avw"]);
 });

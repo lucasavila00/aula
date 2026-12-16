@@ -74,9 +74,10 @@ export interface Platform {
    * WebAssembly threads (`SharedArrayBuffer`), and a page that stays not isolated shows the
    * error screen instead of playing (#1315). */
   crossOriginIsolated: boolean;
-  /** The request for aula-voice's weight file, which the inline script in the page's head started
-   * at the first byte of the HTML (`voiceScript`, src/narrator/early.ts, written by vite.ts). */
-  aulaVoice?: Promise<Response> | null | undefined;
+  /** The request for aula-voice's weight file: the inline script in the page's head
+   * (`voiceScript`, src/narrator/early.ts, written by vite.ts) starts it on the first call, or at
+   * the first byte of the HTML on a page that plays a video. Each call gives the same request. */
+  aulaVoice?: (() => Promise<Response>) | null | undefined;
   /** The page's Cache Storage and SubtleCrypto (src/asset-cache.ts): undefined when the page is
    * not a secure context. */
   caches?: CacheStorage | null | undefined;
@@ -91,7 +92,7 @@ export interface Platform {
 
 declare global {
   interface Window {
-    aulaVoice?: Promise<Response> | null | undefined;
+    aulaVoice?: (() => Promise<Response>) | null | undefined;
   }
 }
 
@@ -127,8 +128,8 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
   // The engine compiles at once, off the main thread (the browser compiles a wasm module on its
   // own threads): the first worker that asks for it waits less, and the main thread runs no engine.
   void compileEngineModules();
-  /** The weight file of the narrator, once the page has its download. */
-  const voice = Promise.withResolvers<Uint8Array<ArrayBuffer>>();
+  /** The weight file of the narrator: the app gives it with the narrator. */
+  const voice = Promise.withResolvers<() => Promise<Uint8Array<ArrayBuffer>>>();
   /** The render worker's end of the port between the build and render workers (#1324), until
    * the slide port task takes it: the build worker's end goes with `open`. The page holds the
    * port one moment, between making the channel and giving each end away, and carries no
@@ -217,7 +218,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       engine: compileEngineModules,
       // Each G2P data file, read when a worker first needs it.
       ...Object.fromEntries(G2P_FILES.map((name) => [g2pFileName(name), async () => share(await readG2pFile(name))])),
-      weights: async () => share(await voice.promise),
+      weights: async () => share(await (await voice.promise)()),
       // Each build of Phonon's runtime, compiled one time for all the Phonon workers.
       [PHONON_WASM.one]: () => compileWasm(phononOneThread, (url) => platform.fetch(url)),
       [PHONON_WASM.threads]: () => compileWasm(phononThreads, (url) => platform.fetch(url)),
@@ -322,9 +323,10 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     dropUrl: (url) => {
       platform.URL.revokeObjectURL(url);
     },
-    // The weight file (34 MB) downloads from the first byte of the HTML, in parallel with the
-    // engine: the page reads that request here, checks the SHA-256 of the bytes, keeps
-    // them in its Cache Storage (src/asset-cache.ts), and gives them to the workers of the cues.
+    // The weight file (34 MB): on a page that plays a video, it downloads from the first byte of
+    // the HTML, in parallel with the engine. The page reads that request here (and starts it on
+    // another page), checks the SHA-256 of the bytes, keeps them in its Cache Storage
+    // (src/asset-cache.ts), and gives them to the workers of the cues.
     weights: async (progress) => {
       const request = platform.aulaVoice;
       if (!request) throw new Error("the page has no request for aula-voice's weight file");
@@ -333,7 +335,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       const weights = aulaVoiceOf(hosts.language).file;
       const url = assetUrl(voiceHostOf(hosts, hosts.language), weights);
       // One try, with no retry (#1530): a failure is the error screen, with the URL of the file.
-      const response = await namedByUrl(url, request);
+      const response = await namedByUrl(url, request());
       if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
       const bytes = await namedByUrl(
         url,
@@ -346,7 +348,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     // The first cue comes after the build's first project load (and `loadEngine`): so the workers
     // of the cues start then, and the engine's first load has the network and the CPU.
     narrator: (weights, progress, loading) => {
-      void weights.then(voice.resolve);
+      voice.resolve(weights);
       showLoad = loading;
       const channel = new MessageChannel();
       /** The cues of the Phonon voices that wait or run on each of their workers. */

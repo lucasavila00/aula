@@ -84,6 +84,11 @@ export const appPages = (listing: Pick<Listing, "root" | "series">): AppPage[] =
   ),
 ];
 
+/** The attribute of the root element of a page that plays a video: the player, the article and
+ * the slides of a video, and the root of a site whose root is a video. `aula site` writes it, and
+ * the script in the head of the page starts the download of the voice only on such a page. */
+export const VIDEO_PAGE_MARK = "data-aula-video";
+
 /** The path of the page of the series `series` of a library, from the site root. */
 export const seriesHref = (series: string): string => `${encodeURIComponent(series)}/`;
 

@@ -20,6 +20,7 @@
 // to the page (src/build/).
 
 import { Capabilities } from "@beff/diy";
+import { Lazy } from "aula-engine";
 
 import type { NarrationLanguage, Voice } from "@beff/aula";
 import { type BuildPort, buildClient } from "./build/client.ts";
@@ -82,15 +83,17 @@ export interface Services {
   /** A URL of `blob` (`URL.createObjectURL`) once its picture is decoded, and its end. */
   blobUrl(blob: Blob): Promise<string>;
   dropUrl(url: string): void;
-  /** The download of aula-voice's weight file, which the page's HTML started before this script
-   * ran. `progress` gets the bytes that arrived and the length of the pinned file. */
+  /** The download of aula-voice's weight file: the request of the page's HTML, which started
+   * before this script ran on a page that plays a video. Call it one time. `progress` gets the
+   * bytes that arrived and the length of the pinned file. */
   weights(progress: (received: number, total: number) => void): Promise<Uint8Array<ArrayBuffer>>;
   /** The narrator of the build: each cue is a task on the worker pool, whose workers get the
-   * downloaded `weights`. The port to give to the build. `progress` gets the start of the first cue
+   * downloaded `weights` (a call starts the download, and each call gives the same bytes). The
+   * port to give to the build. `progress` gets the start of the first cue
    * and its end. `loading` gets the load of a voice that is not aula-voice, and null when no voice
    * loads. */
   narrator(
-    weights: Promise<Uint8Array<ArrayBuffer>>,
+    weights: () => Promise<Uint8Array<ArrayBuffer>>,
     progress: (report: NarratorProgress) => void,
     loading: (load: VoiceLoad | null | undefined) => void,
   ): MessagePort;
@@ -134,16 +137,18 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   const tag = typeof tagEnv === "string" ? tagEnv : "";
   const commit = typeof commitEnv === "string" ? commitEnv : "";
   splash.start();
-  // The weight file has been downloading since the first byte of the HTML, in parallel with this
-  // script and the engine. The workers of the cues, which start with the first cue of the
-  // build (after its first project load), take it.
-  splash.voice("download", 0, null);
-  const weights = services
-    .weights((received, total) => splash.voice("download", received, total))
-    .then((bytes) => {
-      splash.voice("downloaded", bytes.length, bytes.length);
-      return bytes;
-    });
+  /** The app's lazies: the app lives as long as the page, so the scope is never closed. */
+  const lazies = Lazy.scope();
+  /** The weight file, read when the app opens a video (`choose`). On a page that plays a video it
+   * has been downloading since the first byte of the HTML, in parallel with this script and the
+   * engine. The workers of the cues, which start with the first cue of the build (after its first
+   * project load), take it. */
+  const weights = lazies.async(async () => {
+    splash.voice("download", 0, null);
+    const bytes = await services.weights((received, total) => splash.voice("download", received, total));
+    splash.voice("downloaded", bytes.length, bytes.length);
+    return bytes;
+  });
   /** The list of videos and the chosen video: `send` changes it. */
   const place = router.current();
   let state: Workspace = start(place.video, place.view);
@@ -256,6 +261,8 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
         show(effect.list);
         return;
       case "choose":
+        // A failed download goes up to the page's handler.
+        void weights();
         page.pick(effect.name);
         player.choose(effect.name, effect.play);
         return;

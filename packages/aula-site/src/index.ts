@@ -50,6 +50,7 @@ export {
   escapeHtml,
   markdownHref,
   seriesHref,
+  VIDEO_PAGE_MARK,
   videoFileHref,
   viewLabel,
   viewOf,
