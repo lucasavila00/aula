@@ -25,7 +25,7 @@ import {
 } from "@beff/aula";
 import {
   fileAsset,
-  v8Frames,
+  stackFrames,
   type ChapterText,
   type Diagnostic,
   type Narration,
@@ -95,7 +95,7 @@ const CLIPS = fileURLToPath(new URL("../../fixtures/embed-clip/", import.meta.ur
 /** The host of the cases: V8 frames, and the files of an `embed` from `fixtures/embed-clip`
  * (the video folder of a case is this folder, which has no clips). */
 export const host: Host = {
-  frames: v8Frames,
+  frames: stackFrames,
   name: (file) => file,
   exists: () => true,
   media: (file) => {

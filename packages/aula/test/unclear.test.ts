@@ -7,7 +7,7 @@ import { AulaChapter, AulaVideo, m, paragraph, pronounce, readChapter, say, show
 import type { Lexicon } from "aula-engine";
 import type { SayTimelineItem, TimelineItem } from "../src/engine.ts";
 import {
-  v8Frames,
+  stackFrames,
   narrationScript,
   phonemize,
   phonemizeEs,
@@ -39,7 +39,7 @@ beforeEach(() => {
   setNarrationLanguage("en");
 });
 
-const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
+const host = { frames: stackFrames, name: (file: string) => path.basename(file), exists: () => true };
 
 /** The unclear words of each cue of a one-chapter project with these timeline: the title, the
  * heading and the first paragraph. */

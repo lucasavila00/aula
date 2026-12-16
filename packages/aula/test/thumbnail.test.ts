@@ -2,11 +2,11 @@
 // the background of the theme.
 import { expect, test } from "vitest";
 
-import { AulaError, diagnosticOf, runUserCode, v8Frames } from "aula-engine";
+import { AulaError, diagnosticOf, runUserCode, stackFrames } from "aula-engine";
 import { AulaVideo, m, renderThumbnail, say } from "../src/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
-const host = { frames: v8Frames, name: (file: string) => file, exists: () => true };
+const host = { frames: stackFrames, name: (file: string) => file, exists: () => true };
 
 /** A video with the thumbnail `thumbnail`. */
 const withThumbnail = (thumbnail: AulaVideo["thumbnail"]): AulaVideo =>

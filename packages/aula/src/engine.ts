@@ -17,12 +17,9 @@ import {
   notAsset,
   ownModule,
   type ResolvedAsset,
-  READING_FORM,
   type Reading,
-  rawReading,
-  readingProblem,
-  probeMedia,
-  probePicture,
+  engineCall,
+  jsJson,
   register,
   texGlyphs,
   type Animation as RawAnimation,
@@ -38,6 +35,7 @@ import {
   type CapStyle as RawCapStyle,
   type JointType as RawJointType,
   type LexiconEntry,
+  type WordReading,
   type SayPart,
   type ClipFile,
   type Result,
@@ -3223,11 +3221,10 @@ export function Image(file: Asset, opts: ImageOptions = {}): Mobject {
   }
   const found = placing.asset(file, used, "m.Image");
   if (isDiagnostic(found)) throw new AulaError(found);
-  const probed = probePicture(found);
-  if (typeof probed === "string") {
-    throw new AulaError(found.fail("asset-file", `m.Image: ${JSON.stringify(found.path)} ${probed}`));
-  }
-  const mob = wrap(engine.image(found.path, probed.mime, probed.width, probed.height, probed.bytes));
+  // A file that aula cannot draw is at the line of the call, as the other problems of a file.
+  const drawn = engineCall(() => engine.image(found.path, found.read()));
+  if (drawn._tag === "Left") throw new AulaError(drawn.left.code === "asset-file" ? found.at(drawn.left) : drawn.left);
+  const mob = wrap(drawn.right);
   if (height != null) mob.scaleToFitHeight(height);
   if (width != null) mob.scaleToFitWidth(width);
   return mob;
@@ -4056,6 +4053,8 @@ export interface Pronounce {
   readonly [PRONOUNCE]: true;
   readonly written: string;
   readonly reading: Reading;
+  /** `reading` in the engine's form. */
+  readonly read: WordReading;
 }
 
 /** ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``: one word that the screen,
@@ -4068,11 +4067,11 @@ export interface Pronounce {
  * `AulaChapter`. `aula check` gives an error when the written part is not one word, or when a
  * phoneme is not in Kokoro's token table. */
 export function pronounce(written: string, reading: Reading): Pronounce {
-  const usage = `pronounce("word", ${READING_FORM})`;
-  if (typeof written !== "string") fault("pronounce: the written word must be a string", usage);
-  const problem = readingProblem(reading);
-  if (problem != null) fault(`pronounce: the reading of ${JSON.stringify(written)}: ${problem}`, usage);
-  return { [PRONOUNCE]: true, written, reading };
+  const read = engineCall(() =>
+    engine.pronounceReading(typeof written === "string" ? written : undefined, jsJson(reading)),
+  );
+  if (read._tag === "Left") throw new AulaError(read.left);
+  return { [PRONOUNCE]: true, written, reading, read: read.right };
 }
 
 /** True for a value that `pronounce` made. */
@@ -4103,8 +4102,7 @@ function tagParts(name: string, strings: TemplateStringsArray, values: readonly 
         "the text in the source is the text that is spoken",
       );
     }
-    const reading = rawReading(value.reading);
-    parts.push({ text: value.written, ...(reading != null && { reading }) });
+    parts.push({ text: value.written, reading: value.read });
   });
   return parts;
 }
@@ -4524,42 +4522,17 @@ function clipFile(
     }
     return failed(main);
   }
-  const quoted = JSON.stringify(main.path);
-  const probed = probeMedia(main);
-  if (typeof probed === "string") return failed(main.fail("asset-file", `embed: ${quoted} ${probed}`));
-  if (probed.kind === "image") {
-    return failed(
-      main.fail(
-        "asset-kind",
-        `embed: ${quoted} is a picture, and a picture goes with a sound: embed\`note\`(sound, { image: picture })`,
-      ),
-    );
-  }
+  const probed = engineCall(() => engine.probeClip(main.path, main.read(), image != null));
+  if (probed._tag === "Left") return failed(main.at(probed.left));
   let picture: string | undefined | null;
   if (image != null) {
-    if (probed.kind === "video") {
-      return failed(
-        main.fail("asset-kind", `embed: ${quoted} is a video, which has its own picture: leave out { image }`),
-      );
-    }
     const found = slot.asset(image, call, "embed image");
     if (isDiagnostic(found)) return failed(found);
-    const shown = probeMedia(found);
-    if (typeof shown === "string")
-      return failed(found.fail("asset-file", `embed: ${JSON.stringify(found.path)} ${shown}`));
-    if (shown.kind !== "image") {
-      return failed(
-        found.fail("asset-kind", `embed: the image ${JSON.stringify(found.path)} is not a PNG or JPEG file`),
-      );
-    }
+    const shown = engineCall(() => engine.probeClipImage(found.path, found.read()));
+    if (shown._tag === "Left") return failed(found.at(shown.left));
     picture = found.path;
   }
-  return {
-    path: main.path,
-    image: picture,
-    file: { tag: "ok", val: { kind: probed.kind, seconds: probed.seconds } },
-    problems: [],
-  };
+  return { path: main.path, image: picture, file: { tag: "ok", val: probed.right }, problems: [] };
 }
 
 // The frames of this module are never the line of a use of a file.

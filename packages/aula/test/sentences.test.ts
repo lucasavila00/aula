@@ -16,11 +16,11 @@ import {
   type SayTimelineItem,
   show,
 } from "../src/index.ts";
-import { v8Frames, narrationScript } from "aula-engine";
+import { stackFrames, narrationScript } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
 
 /** Diagnostics name this file by its base name. */
-const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
+const host = { frames: stackFrames, name: (file: string) => path.basename(file), exists: () => true };
 
 /** The most words of one sentence (`CHUNK_WORDS` of the engine). */
 const CHUNK_WORDS = 22;

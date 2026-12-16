@@ -23,9 +23,8 @@ export interface ReportFacts {
   later: readonly Crash[];
 }
 
-/** The text of `crash`: its message with its causes, its place and its stack. */
-const errorText = (crash: Crash): string =>
-  [crash.message, ...(crash.place == null ? [] : [`at ${crash.place}`]), ...crash.stack].join("\n");
+/** The text of `crash`: its message with its causes, and its stack. */
+const errorText = (crash: Crash): string => [crash.message, ...crash.stack].join("\n");
 
 /** The bug report of `facts`, in Markdown. */
 export function bugReport(facts: ReportFacts): string {

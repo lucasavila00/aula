@@ -76,7 +76,6 @@ export const SPANISH_CATALOG: UiCatalog = {
     reload: "Recargar",
     copyBugReport: "Copiar un informe de error",
     copied: "Copiado",
-    atPlace: "en {place}",
     staleTitle: "Esta página cambió.",
     staleMessage: "Los archivos de esta página no coinciden. Recarga para obtener la página nueva.",
   },

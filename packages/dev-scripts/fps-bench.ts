@@ -29,7 +29,7 @@ import { chromium } from "@playwright/test";
 
 import { sceneLayers, type Diagnostic, type Narration, renderDiagnostic } from "aula-engine";
 import { lazyTex } from "aula-engine/node";
-import { plainFrames } from "../aula-player/src/crash.ts";
+import { plainFrames } from "../aula-video/src/frames.ts";
 import { loadVideos, workspaceHost } from "aula-project";
 import { createAulaVoice } from "../aula-cli/src/aula-voice.ts";
 import { narratedChapter } from "aula-voice";

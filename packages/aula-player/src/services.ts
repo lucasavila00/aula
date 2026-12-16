@@ -19,7 +19,7 @@ import type { RunOptions } from "aula-project";
 
 import { runApp, type Services } from "./app.ts";
 import { keepAsset } from "./asset-cache.ts";
-import { crashOf, ForeignError, placeStack, plainFrames } from "./crash.ts";
+import { crashOf, ForeignError, placeStack } from "./crash.ts";
 import { StaleBundleError } from "./site-bundle.ts";
 import type { FilesModule } from "./capabilities.ts";
 import { pageHosts } from "./hosts.ts";
@@ -398,12 +398,12 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
             ? event.error
             : new ForeignError(event.message, placeStack(event.filename, event.lineno, event.colno));
         if (error instanceof StaleBundleError) stale();
-        else crash(crashOf(error, plainFrames));
+        else crash(crashOf(error));
       });
       platform.addEventListener("unhandledrejection", (event) => {
         if (reloading()) return;
         if (event.reason instanceof StaleBundleError) stale();
-        else crash(crashOf(event.reason, plainFrames));
+        else crash(crashOf(event.reason));
       });
     },
     reload: () => {

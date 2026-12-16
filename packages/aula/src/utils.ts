@@ -441,3 +441,11 @@ export function perpendicularBisector(line: readonly [Point, Point]): [Point, Po
     [m[0] - d[0], m[1] - d[1]],
   ];
 }
+
+/** True when `text` ends a sentence: its last word ends with `.`, `!`, `?` or `…`, with
+ * closing marks after it allowed (`It ends."`). The narration's own rule: the engine gives a
+ * heading or a title that does not end one a period. */
+// oxlint-disable-next-line aula/no-useless-function-forwarder -- the engine loads after this module, so the call reads it
+export function endsSentence(text: string): boolean {
+  return engine.endsSentence(text);
+}

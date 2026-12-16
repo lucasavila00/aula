@@ -1209,11 +1209,6 @@
     color: var(--aula-error);
     white-space: pre-wrap;
   }
-  .crash .place {
-    font-family: ui-monospace, monospace;
-    font-size: 0.9rem;
-    margin-top: var(--aula-space-2);
-  }
   .crash .stack {
     white-space: pre-wrap;
     font-size: 0.8rem;

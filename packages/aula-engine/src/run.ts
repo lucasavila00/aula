@@ -1,18 +1,20 @@
 // The engine side of a run, for the CLI's runner (in Node) and the web app's in-browser build
 // alike: stack frames, the host, and every failure turned into a diagnostic at its chapter line
-// (an engine rule, a kit error, a JS error).
+// (an engine rule, a kit error, a JS error). The engine reads the stacks and makes the
+// diagnostics; this module gives it what the host reads.
 //
 // The core keeps an Error at each call that needs a place, and the host reads its frames
-// (`frames`) when the chapter runs: in Node, from the V8 text of its stack (`v8Frames`, the
+// (`frames`) when the chapter runs: in Node, from the text of its stack (`stackFrames`, the
 // default); in the browser, the app maps the bundle's frames back to the checkout's files. The
 // host also says how a frame's file is named in diagnostics (`name`). Frames that `name` drops
 // (the engine, the runner) are glue, never a chapter place. It also says if a file exists
 // (`exists`), for the paragraph checks.
-import { AulaError } from "./errors.ts";
-import { isComponentError } from "./load.ts";
+import { AulaError, type Either } from "./errors.ts";
+import { runUserCode } from "./user-code.ts";
+import { engine, isComponentError } from "./load.ts";
 import { hasPending, takePending } from "./host.ts";
 import type { Diagnostic, Frame, Location } from "./generated/interfaces/aula-engine-types.js";
-import type { MediaSource } from "./media.ts";
+import type { Thrown } from "./generated/interfaces/aula-engine-engine.js";
 import { ownModule } from "./asset.ts";
 
 /** One frame of a call stack: its function, and its file as the host names it, line and
@@ -42,6 +44,12 @@ export interface Host {
   media?: ((path: string) => MediaSource | undefined | null) | null | undefined;
 }
 
+/** A file of the project that the host can read: its size, and its bytes. */
+export interface MediaSource {
+  readonly size: number;
+  read(): Uint8Array;
+}
+
 // The frames of this module are never the line of a use of a file.
 ownModule(new Error("run.ts"));
 
@@ -58,70 +66,22 @@ export function chapterNames(project: { readonly chapters: readonly { readonly i
   return [TITLE, ...project.chapters.map((c) => c.id)];
 }
 
-/** The hint of a wrong name: `tsc` names the name and its line. */
-const TSC = "run tsc: it finds wrong names before aula runs";
-
-/** A frame's file: a `file:` URL as its path. A module loader names a file of an import with it, as
- * the frames name it. */
-export function framePath(at: string): string {
-  return at.startsWith("file:") ? decodeURIComponent(new URL(at).pathname) : at;
+/** The frames of an error from the text of its stack (V8, SpiderMonkey or JavaScriptCore), read
+ * by the engine (`stack-frames`), with `file:` URLs as paths. */
+export function stackFrames(made: Error): StackFrame[] {
+  return engine.stackFrames(made.stack ?? "").map((f) => ({ function: f.function, ...place(f.location) }));
 }
 
-/** One line of a stack, as a frame: V8 (`at f (url:1:2)`) or SpiderMonkey/JavaScriptCore
- * (`f@url:1:2`), with `file:` URLs as paths. Null for a line that is not a frame. */
-export function parseFrame(raw: string): StackFrame | null | undefined {
-  const text = raw.trim();
-  let fn = "";
-  let at: string;
-  if (text.startsWith("at ")) {
-    const body = text.slice(3);
-    const paren = /^(.*) \((.*)\)$/.exec(body);
-    fn = paren?.[1] ?? "";
-    at = paren?.[2] ?? body;
-  } else {
-    const place = text.search(/:\d+:\d+$/);
-    if (place < 0) return null;
-    const sign = text.lastIndexOf("@", place);
-    if (sign < 0) return null;
-    fn = text.slice(0, sign);
-    at = text.slice(sign + 1);
-  }
-  const m = /^(.*):(\d+):(\d+)$/.exec(at);
-  if (m?.[1] == null || m[2] == null || m[3] == null) return null;
-  return {
-    function: fn.replace(/^(async |new )/, ""),
-    file: framePath(m[1]),
-    line: Number(m[2]),
-    col: Number(m[3]),
-  };
-}
+/** A location as the fields of a frame. */
+const place = (at: Location): Omit<StackFrame, "function"> => ({ file: at.file, line: at.line, col: at.col });
 
-/** The frames of an error from the text of its stack (Node), with `file:` URLs as paths. */
-export function v8Frames(made: Error): StackFrame[] {
-  const out: StackFrame[] = [];
-  for (const raw of (made.stack ?? "").split("\n")) {
-    const frame = parseFrame(raw);
-    if (frame != null) out.push(frame);
-  }
-  return out;
-}
-
-/** The host of Node: V8 frames, each file named by its path, and each path taken as a file. */
-export const NODE: Host = { frames: v8Frames, name: (file) => file, exists: () => true };
+/** The host of Node: the frames of the stack text, each file named by its path, and each path taken as a file. */
+export const NODE: Host = { frames: stackFrames, name: (file) => file, exists: () => true };
 
 /** The place of a define call (`AulaChapter`, `AulaVideo`): the frame of its caller, as
  * `host` reads it. */
 export function definedAt(definition: { readonly call: Error }, host: Host): StackFrame {
   return host.frames(definition.call)[1] ?? { function: "", file: "", line: 0, col: 0 };
-}
-
-/** The location of a syntax error in an imported module: V8 and Node's TypeScript parser start
- * the stack with `file:line` (either a `file:` URL or an absolute path). */
-function syntaxLocation(stack: string): { file: string; line: number } | undefined | null {
-  const first = stack.split("\n")[0] ?? "";
-  const m = /^((?:file:|\/)\S+?):(\d+)(?::\d+)?$/.exec(first);
-  if (m?.[1] == null || m[2] == null) return undefined;
-  return { file: framePath(m[1]), line: Number(m[2]) };
 }
 
 /** The value of `key` of `e`, when `e` is an object; undefined otherwise. */
@@ -164,86 +124,67 @@ function engineDiagnostic(thrown: unknown): Diagnostic | undefined | null {
   return undefined;
 }
 
-/** The diagnostic of a thrown value: the first frame in the chapter file `chapterFile` (as the stack names
- * it) is the location, the workspace frames before it are the stack. When a callback threw inside
- * the engine call, that error is the one reported, with its own stack. */
+/** Runs an engine call: its value, or the diagnostic of the error of its WIT `result` (which jco
+ * throws). Any other throw goes up. */
+export function engineCall<T>(run: () => T): Either<Diagnostic, T> {
+  const ran = runUserCode(run);
+  if (ran._tag === "Right") return ran;
+  if (isComponentError(ran.left) && isDiagnostic(ran.left.payload)) return { _tag: "Left", left: ran.left.payload };
+  throw ran.left;
+}
+
+/** `value` and its causes, in order: a cause that is in the chain already ends it. */
+function causeChain(value: unknown): unknown[] {
+  const chain: unknown[] = [value];
+  let last: unknown = value;
+  while (last instanceof Error && last.cause != null && !chain.includes(last.cause)) {
+    last = last.cause;
+    chain.push(last);
+  }
+  return chain;
+}
+
+/** One value of a thrown chain as the engine takes it: its frames as `host` reads and names
+ * them (the frames of files that `host` does not name are left out). */
+function thrownOf(value: unknown, host: Host): Thrown {
+  if (!(value instanceof Error)) {
+    return { error: false, name: "", message: typeof value === "string" ? value : String(value), frames: [] };
+  }
+  const named = (at: { file: string; line: number; col: number }): Location => ({
+    file: host.name(at.file) ?? at.file,
+    line: at.line,
+    col: at.col,
+  });
+  const frames: Frame[] = host
+    .frames(value)
+    .filter((f) => host.name(f.file) != null)
+    .map((f) => ({ function: f.function, location: named(f) }));
+  const syntax = engine.syntaxPlace(value.stack ?? "");
+  const own = engineDiagnostic(value);
+  // An error of a define call with no place of its own is at the caller of that call. An error
+  // that a module loader found is at its place (`AulaError.at`).
+  const defined = value instanceof AulaError ? (value.call != null ? host.frames(value.call)[1] : value.at) : undefined;
+  const hint = stringOf(value, "hint");
+  return {
+    error: true,
+    name: value.name,
+    message: value.message,
+    frames,
+    ...(hint == null ? {} : { hint }),
+    ...(syntax == null ? {} : { place: named(syntax) }),
+    ...(own == null ? {} : { diagnostic: own }),
+    ...(defined == null ? {} : { defined: named(defined) }),
+  };
+}
+
+/** The diagnostic of a thrown value and its causes (`thrown-diagnostic` of the engine): the first
+ * frame in the chapter file `chapterFile` (as the stack names it) is the location, the workspace
+ * frames before it are the stack. When a callback threw inside the engine call, that error is the
+ * one reported, with its own stack. */
 export function diagnosticOf(value: unknown, chapterFile: string, host: Host): Diagnostic {
   const thrown = hasPending() ? takePending() : value;
-  if (!(thrown instanceof Error)) {
-    return error(`threw ${typeof thrown === "string" ? thrown : String(thrown)}, not an Error`, {
-      code: "thrown",
-      hint: "throw an Error: throw new Error(message)",
-    });
-  }
-  const stack = thrown.stack ?? "";
-  const named = (file: string): string => host.name(file) ?? file;
-  const all = host.frames(thrown).filter((f) => host.name(f.file) != null);
-  const primary = all.findIndex((f) => f.file === chapterFile);
-  const own = engineDiagnostic(thrown);
-  // An error of a define call with no place of its own is at the caller of that call.
-  // An error that a module loader found is at its place (`AulaError.at`).
-  const defined =
-    thrown instanceof AulaError ? (thrown.call != null ? host.frames(thrown.call)[1] : thrown.at) : undefined;
-  const at = primary >= 0 ? all[primary] : own != null ? defined : all[0];
-  const kit: Frame[] = (primary >= 0 ? all.slice(0, primary) : all.slice(1)).map((f) => ({
-    function: f.function,
-    location: { file: named(f.file), line: f.line, col: f.col },
-  }));
-  let location: Location | undefined | null =
-    at == null ? undefined : { file: named(at.file), line: at.line, col: at.col };
-  let message = thrown.message;
-  let hint = stringOf(thrown, "hint");
-  let code = "thrown";
-  const related: { label: string; location: Location }[] = [];
-  if (own != null) {
-    message = own.message;
-    hint = own.hint;
-    code = own.code ?? "engine-error";
-    if (own.location != null) {
-      if (location != null && (own.location.line !== location.line || own.location.file !== location.file)) {
-        related.push({ label: "called at", location });
-      }
-      location = own.location;
-    }
-    related.push(...own.related);
-  } else {
-    if (thrown.name === "SyntaxError") {
-      code = "syntax-error";
-      const where = syntaxLocation(stack);
-      if (where != null) location = { file: named(where.file), line: where.line, col: 0 };
-      if (/does not provide an export named/.test(message)) {
-        hint = TSC;
-      } else {
-        message = `syntax error: ${message}`;
-      }
-    } else if (thrown.name === "ReferenceError") {
-      code = "reference-error";
-      hint = TSC;
-    } else if (thrown.name === "TypeError") {
-      code = "type-error";
-      if (/ is not a function/.test(message)) {
-        hint = TSC;
-      } else if (message.startsWith("Cannot read properties of")) {
-        hint =
-          "the value before the dot is undefined or null: check that it was made, or returned by the function that made it";
-      }
-    } else if (thrown.name === "RangeError") {
-      code = "range-error";
-      if (message.includes("call stack")) hint = "too much recursion or a loop that never ends";
-    } else if (message.startsWith("unreachable")) {
-      code = "unreachable";
-      hint = "an engine bug, not a chapter error: report it with the chapter line";
-    }
-  }
-  return {
-    severity: "error",
-    code,
-    message,
-    ...(location == null ? {} : { location }),
-    stack: kit,
-    ...(hint == null ? {} : { hint }),
-    related,
-  };
+  const chain = causeChain(thrown).map((link) => thrownOf(link, host));
+  return engine.thrownDiagnostic(chain, host.name(chapterFile) ?? chapterFile);
 }
 
 /** The result of a read or a drawing: `ok` is false when there are errors; `value` is there when the chapter

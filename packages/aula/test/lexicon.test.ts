@@ -7,7 +7,7 @@ import { expect, test } from "vitest";
 import { checkLexicon, AulaChapter, AulaVideo, m, paragraph, pronounce, readChapter, say, show } from "../src/index.ts";
 import type { Lexicon } from "aula-engine";
 import type { TimelineItem } from "../src/engine.ts";
-import { v8Frames, chapterNarration, narrationScript, phonemize } from "aula-engine";
+import { stackFrames, chapterNarration, narrationScript, phonemize } from "aula-engine";
 import { theme as defaultTheme } from "../src/theme.ts";
 import { type ThemePart } from "../src/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
@@ -26,7 +26,7 @@ const theme: ThemePart = {
 };
 
 /** Diagnostics name this file by its base name. */
-const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
+const host = { frames: stackFrames, name: (file: string) => path.basename(file), exists: () => true };
 
 const LEXICON: Lexicon = {
   aula: { phonemes: { aula: "ˈWlə" } },

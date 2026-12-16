@@ -1517,10 +1517,10 @@ impl Guest for Component {
         reading::lexicon_entries(&reading::Json::parse(&lexicon))
     }
     fn pronounce_reading(
-        written: String,
+        written: Option<String>,
         reading: String,
     ) -> Result<bindings::exports::aula::engine::engine::WordReading, Diagnostic> {
-        reading::pronounce_reading(&written, &reading::Json::parse(&reading))
+        reading::pronounce_reading(written.as_deref(), &reading::Json::parse(&reading))
             .map_err(|(message, hint)| convert::err_code(message, Some(&hint), "api-error"))
     }
     fn check_title(

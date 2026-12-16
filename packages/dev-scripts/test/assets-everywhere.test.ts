@@ -18,7 +18,7 @@ import { expect, test } from "vitest";
 import { m, recommendedVoice, renderChapter, resolveVideos } from "@beff/aula";
 import { sceneInfo, estimateNarration, narrationScript } from "aula-engine";
 import { bundleWorkspace, declaredEntryTree, loadBuiltVideos, ROOT_ENTRY, workspaceHost } from "aula-project";
-import { plainFrames } from "../../aula-player/src/crash.ts";
+import { plainFrames } from "../../aula-video/src/frames.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { createNodeBundler, nodeTree } from "../../aula-cli/src/bundler.ts";
 import type { FsCapability } from "aula-voice/node";

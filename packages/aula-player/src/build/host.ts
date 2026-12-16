@@ -48,9 +48,7 @@ import {
   type VoiceCapability,
 } from "aula-site";
 import { effectiveVoice, type VoiceChoice } from "aula-voice";
-import { paragraphStillFrames, paragraphWindow } from "aula-video";
-
-import { plainFrames } from "../crash.ts";
+import { paragraphStillFrames, paragraphWindow, plainFrames } from "aula-video";
 import { type NarratorWorkers, portNarrator } from "../narrator/port.ts";
 import {
   type ChapterMessage,

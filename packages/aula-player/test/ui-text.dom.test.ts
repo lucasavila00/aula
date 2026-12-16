@@ -102,12 +102,12 @@ test("a pt-BR page: the stale and error screens in Portuguese", async () => {
   expect(document.querySelector(".crash .reload")?.textContent).toBe("Recarregar");
   showCrash(
     document,
-    { message: "boom", place: "a.ts:1:1", stack: ["at a.ts:1:1"] },
+    { message: "boom", stack: ["at a.ts:1:1"] },
     { reload: () => undefined, report: () => "report", copy: () => Promise.resolve() },
     PORTUGUESE,
   );
   expect(document.querySelector(".crash h1")?.textContent).toBe("O aplicativo parou por causa de um erro.");
   expect(document.querySelector(".crash summary")?.textContent).toBe("Relatório de bug");
   expect(document.querySelector(".crash .copy")?.textContent).toBe("Copiar um relatório de bug");
-  expect(document.querySelector(".crash .place")?.textContent).toBe("em a.ts:1:1");
+  expect(document.querySelector(".crash .stack")?.textContent).toBe("at a.ts:1:1");
 });

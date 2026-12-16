@@ -20,7 +20,7 @@ import type { Card } from "../src/engine.ts";
 import type { Lexicon } from "aula-engine";
 import {
   diagnosticOf,
-  v8Frames,
+  stackFrames,
   runUserCode,
   chapterNarration,
   check,
@@ -45,7 +45,7 @@ const theme: ThemePart = {
 };
 
 /** Diagnostics name this file by its base name. */
-const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
+const host = { frames: stackFrames, name: (file: string) => path.basename(file), exists: () => true };
 
 const timeline = () => [paragraph({}, {}), say`The pipes are old.`, show`a hold``25%`];
 

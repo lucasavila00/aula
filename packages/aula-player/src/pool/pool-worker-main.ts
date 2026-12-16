@@ -20,7 +20,7 @@ import { useEngineModules, useG2pData, useTaggerFiles } from "aula-engine";
 import { narratorsOf, TAGGER_FILES } from "aula-voice";
 import type { PinnedFile } from "aula-voice";
 
-import { plainFrames, workerCrash } from "../crash.ts";
+import { workerCrash } from "../crash.ts";
 import type { NarratorCapability } from "./pool-browser.ts";
 import type { TaskModules } from "./tasks.ts";
 import { hostedFileName } from "./voice-files.ts";
@@ -118,7 +118,7 @@ export function start(early: readonly MessageEvent[]): void {
         };
         return Capabilities.create<NarratorCapability>({ narrator: narratorsOf(parts) });
       },
-      describe: (error) => workerCrash(error, plainFrames),
+      describe: (error) => workerCrash(error),
     },
   );
 }

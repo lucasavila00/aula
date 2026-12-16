@@ -18,7 +18,7 @@ import {
   type TimelineItem,
   type ThemePart,
 } from "@beff/aula";
-import { v8Frames } from "aula-engine";
+import { stackFrames } from "aula-engine";
 
 import { rules } from "../../src/rules/index.ts";
 import { embedNoSentence } from "../../src/rules/story.ts";
@@ -30,7 +30,7 @@ const theme: ThemePart = {
   page: { slides: false },
 };
 
-const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
+const host = { frames: stackFrames, name: (file: string) => path.basename(file), exists: () => true };
 
 /** The codes of `aula check` on a chapter with this timeline. */
 const codesOf = (timeline: () => TimelineItem[], metaphor: string): string[] => {
