@@ -21,7 +21,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./node": "./src/node.ts",
-    "./vitest": "./src/vitest.ts"
+    "./vitest": "./src/vitest.ts",
+    "./run-engine": "./src/run-engine.ts"
   },
   "files": [
     "dist",

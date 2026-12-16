@@ -12,7 +12,7 @@
 // `.cache/bench/bench.json` and the profiles to `.cache/bench/profiles/`. The workflow
 // `.github/workflows/bench.yml` runs it by hand.
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { type Profiler, Session } from "node:inspector/promises";
 import os from "node:os";
@@ -22,13 +22,22 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 
-import { definedAt, NODE, type Diagnostic, type Narration, renderDiagnostic, type ScriptCue } from "aula-engine";
+import {
+  definedAt,
+  type Diagnostic,
+  Lazy,
+  type Narration,
+  nodeHost,
+  renderDiagnostic,
+  type ScriptCue,
+} from "aula-engine";
 import { lazyTex } from "aula-engine/node";
 import { plainFrames } from "../aula-video/src/frames.ts";
 import { declaredRoot, writtenBundle } from "aula-project/node";
 import { type FsCapability, assetCache } from "aula-voice/node";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
 import { createAulaVoice } from "../aula-cli/src/aula-voice.ts";
+import { nodeCapabilities } from "../aula-cli/src/node-capabilities.ts";
 import { loadEntry } from "../aula-cli/src/video.ts";
 import { narratedChapter } from "aula-voice";
 import {
@@ -40,22 +49,23 @@ import {
   recommendedVoice,
 } from "@beff/aula";
 
-/** The error of diagnostics of the project's code: their text. */
-const failure = (diagnostics: readonly Diagnostic[]): Error =>
-  new Error(diagnostics.map((d) => renderDiagnostic(d)).join("\n"));
-
 const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
 const CLI = path.join(root, "packages/aula-cli/src/cli.ts");
 const out = path.join(root, ".cache/bench");
 const profiles = path.join(out, "profiles");
 const log = { out: console.log, write: (text: string) => process.stdout.write(text), err: console.error };
 const models = assetCache(process.env, os.homedir());
+await using lazies = Lazy.scope();
 const effects = {
+  ...nodeCapabilities(lazies, log),
   clock: { now: () => performance.now(), timeout: (s: number) => AbortSignal.timeout(s * 1000) },
-  fs: { ...fs, existsSync, statSync, readFileSync },
-  log,
   spawn,
 };
+const engine = await effects.getEngine();
+
+/** The error of diagnostics of the project's code: their text. */
+const failure = (diagnostics: readonly Diagnostic[]): Error =>
+  new Error(diagnostics.map((d) => renderDiagnostic(engine, d)).join("\n"));
 /** The narrator of the CLI: aula-voice on WebAssembly. */
 const NARRATOR = "aula-voice, WebAssembly";
 const narrator = createAulaVoice(effects, fetch, models, "en");
@@ -186,8 +196,9 @@ async function sceneBuild(
   log.out("\n== Scene build of the watch path");
   let start = performance.now();
   const loaded = await loadVideos(
+    effects,
     files,
-    workspaceHost(plainFrames),
+    workspaceHost(plainFrames(engine)),
     (bundle) =>
       writtenBundle(
         Capabilities.create<FsCapability>({ fs: effects.fs }),
@@ -204,7 +215,7 @@ async function sceneBuild(
   const load = since(start);
   const [video] = loaded.right.videos;
   if (video == null) throw new Error(`${folder} has no video`);
-  const opened = await loadProject(video, workspaceHost(plainFrames));
+  const opened = await loadProject(engine, video, workspaceHost(plainFrames(engine)));
   if (opened._tag === "Left") throw failure(opened.left);
   const project = opened.right;
   start = performance.now();
@@ -217,7 +228,7 @@ async function sceneBuild(
     const cues = script.right.script[index] ?? [];
     const speeches = [];
     for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
-    metas.push(narratedChapter(cues, speeches).narration);
+    metas.push(narratedChapter(engine, cues, speeches).narration);
   }
   const session = new Session();
   session.connect();
@@ -267,7 +278,7 @@ async function narrate(cues: ScriptCue[]): Promise<{ seconds: number; audioSecon
   const start = performance.now();
   const speeches = [];
   for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
-  const narrated = narratedChapter(cues, speeches);
+  const narrated = narratedChapter(engine, cues, speeches);
   return { seconds: since(start), audioSeconds: narrated.narration.endFrame / narrated.narration.sampleRate };
 }
 
@@ -277,7 +288,7 @@ await fs.mkdir(profiles, { recursive: true });
 
 // The spawned commands run in the root, the parent folder of the video (as in `sceneBuild`), with
 // `--video` for the video whose `AulaVideo` call is in the folder given.
-const benchCaps = Capabilities.create<FsCapability>({ fs: effects.fs });
+const benchCaps = effects;
 const projectFolder = path.resolve(root, project);
 const rootFolder = path.dirname(projectFolder);
 const declared = await declaredRoot(benchCaps, root, rootFolder);
@@ -287,7 +298,7 @@ const videoId = async (): Promise<string> => {
   const videos = (one: AulaVideo | AulaSeries | AulaLibrary): readonly AulaVideo[] =>
     isAulaVideo(one) ? [one] : isAulaLibrary(one) ? one.series.flatMap(videos) : one.videos;
   const found = videos(entry).find(
-    (video) => !path.relative(projectFolder, definedAt(video, NODE).file).startsWith(".."),
+    (video) => !path.relative(projectFolder, definedAt(video, nodeHost(engine)).file).startsWith(".."),
   );
   if (found == null) throw new Error(`${project} has no AulaVideo of ${path.relative(root, declared.file)}`);
   return found.id;

@@ -50,7 +50,7 @@ import {
   AULA_VOICE_RELEASE,
   type ModelFile,
 } from "aula-voice";
-import { initG2p, setNarrationLanguage, tts } from "aula-engine";
+import { initG2p, setNarrationLanguage } from "aula-engine";
 import { aulaVoiceWeightFile, type FsCapability, pinnedFiles } from "aula-voice/node";
 import * as ort from "onnxruntime-web";
 import { expect, test } from "vitest";
@@ -59,6 +59,10 @@ import { difference, sha256 } from "../src/fixtures.ts";
 import { TEST_DOWNLOAD } from "../../dev-scripts/assets.ts";
 import { AULA_VOICE_ONNX, AULA_VOICE_ONNX_ES, AULA_VOICE_ONNX_PT, releaseFile } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
+import { runEngine } from "@beff/aula/run-engine";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 /** Real cues: a heading, and paragraphs with numbers and a question; the last one is
  * longer than one model call. */
@@ -165,7 +169,7 @@ test(
       // The conversion is deterministic: the raw files of the release give the hosted file's bytes.
       const rawModel = await releaseBytes(kase.files.model, kase.release);
       const rawConfig = await releaseBytes(kase.files.config, kase.release);
-      const again = tts.weightFile(rawModel, rawConfig);
+      const again = engine.tts.weightFile(rawModel, rawConfig);
       expect(hex(again)).toBe(kase.weights.sha256);
       expect(hex(avw)).toBe(kase.weights.sha256);
 
@@ -198,12 +202,12 @@ test(
       }
       for (const built of concurrent) expect(hex(built)).toBe(kase.weights.sha256);
 
-      await initG2p();
-      setNarrationLanguage(kase.language);
-      const calls = kase.cues.flatMap((text) => tts.tokenBatches(text, []).map(({ ids }) => [0, ...ids, 0]));
+      await initG2p(engine);
+      setNarrationLanguage(engine, kase.language);
+      const calls = kase.cues.flatMap((text) => engine.tts.tokenBatches(text, []).map(({ ids }) => [0, ...ids, 0]));
 
       ort.env.wasm.numThreads = 1;
-      const model = load(avw);
+      const model = load(engine, avw);
       const reference = await releaseBytes(kase.onnxFile, kase.release);
       const results = [];
       for (const parity of [true, false]) {

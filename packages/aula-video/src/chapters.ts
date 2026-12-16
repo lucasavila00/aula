@@ -3,7 +3,15 @@
 // scene of the video. It is not a chapter and it has no chapter id.
 
 import { readChapter, type ResolvedVideo } from "@beff/aula";
-import { TITLE, type Host, paragraphAt, type ChapterText, Problems, wrongArgument } from "aula-engine";
+import {
+  TITLE,
+  type EngineClient,
+  type Host,
+  paragraphAt,
+  type ChapterText,
+  Problems,
+  wrongArgument,
+} from "aula-engine";
 
 /** Rejects the CLI value `title`: the title card is not a chapter and has no chapter id. */
 function rejectTitleChapter(name: string): void {
@@ -35,8 +43,8 @@ export function header(project: ResolvedVideo): string {
 
 /** The local cue (1 is the first paragraph) of the paragraph of chapter `name` that holds its line
  * `line`. Throws when the line is in no paragraph, with the lines where the paragraphs start. */
-export function paragraphCue(text: ChapterText, name: string, line: number): number {
-  const p = paragraphAt(text, line);
+export function paragraphCue(engine: EngineClient, text: ChapterText, name: string, line: number): number {
+  const p = paragraphAt(engine, text, line);
   if (p != null) return p + 1;
   const starts = text.paragraphs.flatMap((q) => (q.place ? [String(q.place.line)] : []));
   const list = starts.length > 1 ? `${starts.slice(0, -1).join(", ")} and ${starts.at(-1) ?? ""}` : starts.join("");

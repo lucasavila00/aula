@@ -13,7 +13,9 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { renderChapter, TRACKS } from "@beff/aula";
-import { loadEngine, narrationScript } from "aula-engine";
+import { runEngine } from "@beff/aula/run-engine";
+import { narrationScript } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { expect, test } from "vitest";
 
 import { narratedChapter, type Speech } from "aula-voice";
@@ -26,17 +28,22 @@ import { exportAudio } from "../../aula-video/src/export.ts";
 import { host, loadVideo } from "aula-project/node";
 import { loudness, truePeak } from "../loudness.ts";
 
+/** The engine of the tests. */
+const engine = runEngine();
+
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PROJECT = path.join(ROOT, "fixtures/pages/a-long-music-video");
 
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
 const options = TEST_DOWNLOAD;
 
 test(
   "the whole mixed audio of the long music fixture has a true peak of -1 dBTP or lower in each track",
   { timeout: 1_800_000 },
   async () => {
-    await loadEngine();
     const project = await loadVideo(
       capabilities,
       (url) => import(url),
@@ -47,22 +54,22 @@ test(
       path.basename(PROJECT),
     );
     if (project.music === false) throw new Error("the long music fixture has no music");
-    const hosted = host(capabilities, ROOT, []);
-    const script = narrationScript(project, texts(project, hosted));
+    const hosted = host(capabilities, engine, ROOT, []);
+    const script = narrationScript(engine, project, texts(project, hosted));
     const narrator = aulaVoice(capabilities, options, "en");
     const chapters = [];
     for (const [index, cues] of script.entries()) {
       const speeches: Speech[] = [];
       for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
-      const narrated = narratedChapter(cues, speeches);
+      const narrated = narratedChapter(engine, cues, speeches);
       const drawn = renderChapter(project, index, { host: hosted, narration: narrated.narration });
       if (!drawn.ok || !drawn.value) throw new Error(`chapter ${String(index)} did not draw`);
       chapters.push({ timeline: drawn.value.timeline, speeches });
     }
     for (const track of TRACKS) {
-      const files = pickBed(track, project.music.seed);
-      const bed = loadMusicBed(track, await musicStems(capabilities, options, files), MUSIC_MIX);
-      const { samples, sampleRate } = exportAudio(bed, chapters);
+      const files = pickBed(engine, track, project.music.seed);
+      const bed = loadMusicBed(engine, track, await musicStems(capabilities, options, files), MUSIC_MIX);
+      const { samples, sampleRate } = exportAudio(engine, bed, chapters);
       const peak = truePeak(samples);
       console.log(
         `true-peak: ${track}: ${String(chapters.length)} chapters, ${(samples.length / sampleRate).toFixed(1)} s, ` +

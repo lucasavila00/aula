@@ -23,12 +23,17 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { estimateNarration, narrationScript } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { expect, test } from "vitest";
 
 import { aulaVoice, type FsCapability } from "aula-voice/node";
 import { TEST_DOWNLOAD } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";
+import { runEngine } from "@beff/aula/run-engine";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 /** The seconds of sound that the engine keeps before the first sound and after the last sound of a
  * cue (`LEAD_MARGIN` and `TRAIL_MARGIN` of crates/aula-script/src/pace.rs). */
@@ -36,7 +41,10 @@ const MARGINS = 0.15 + 0.2;
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
 const options = TEST_DOWNLOAD;
 
 // The one folder: the bank fixture, whose paragraphs are written as a real video's are (the
@@ -68,14 +76,14 @@ test(
         undefined,
         path.basename(folder),
       );
-      const script = narrationScript(project, texts(project, host(capabilities, ROOT, [])));
+      const script = narrationScript(engine, project, texts(project, host(capabilities, engine, ROOT, [])));
       for (const cue of script.flat()) {
         if (cue.kind !== "paragraph") continue;
         const timing = await narrator.time(cue.words, cue);
         measured += timing.samples / timing.sampleRate;
         pauses += (cue.sentences.length - 1) * cue.sentencePause;
         margins += MARGINS;
-        const estimate = estimateNarration([cue], "en");
+        const estimate = estimateNarration(engine, [cue], "en");
         const [one] = estimate.cues;
         if (!one) throw new Error(`no estimate of ${JSON.stringify(cue.text)}`);
         estimated += (one.endFrame - one.startFrame) / estimate.sampleRate;

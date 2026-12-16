@@ -1,6 +1,7 @@
 // Manim CE's groups, points, frames, trackers and debug helpers that the engine draws with its
 // own shapes: Group, VDict, VectorizedPoint, CurvesAsSubmobjects, ScreenRectangle,
 // FullScreenRectangle, ComplexValueTracker, Variable, printFamily and indexLabels.
+import { engine } from "./run-engine.ts";
 import {
   type AnimationOptions,
   type DecimalNumberMobject,
@@ -27,7 +28,6 @@ import {
 import type { Color, Point, Mobject as RawMobject } from "aula-engine";
 import { AnimationGroup } from "./animations.ts";
 import { Rectangle } from "./geometry.ts";
-import { engine } from "aula-engine";
 
 /** Manim's `Group`: any mobjects as one. aula draws every mobject as vectors, so it is a VGroup. */
 export function Group(...mobjects: Mobjects[]): Mobject {
@@ -119,7 +119,7 @@ export function VDict(
   mappingOrIterable: VDictEntries = {},
   opts: { showKeys?: boolean | null | undefined } = {},
 ): VDictMobject {
-  const d = new VDictMobject(engine.vGroup([]));
+  const d = new VDictMobject(engine().vGroup([]));
   d.showKeys = opts.showKeys ?? false;
   return d.add(mappingOrIterable);
 }
@@ -196,7 +196,7 @@ export class CurvesAsSubmobjectsMobject extends Mobject {
     const last = parts.at(-1);
     if (last == null) return wrong("pointFromProportion", "the CurvesAsSubmobjects has no curves");
     if (alpha === 1) return last.getEnd();
-    const lengths = parts.map((p) => engine.pathLength(p.getPoints()));
+    const lengths = parts.map((p) => engine().pathLength(p.getPoints()));
     const target = alpha * lengths.reduce((a, b) => a + b, 0);
     let run = 0;
     for (const [i, part] of parts.entries()) {
@@ -213,7 +213,7 @@ export class CurvesAsSubmobjectsMobject extends Mobject {
 
 /** One submobject for each cubic curve of `vmobject`, in its style (Manim `CurvesAsSubmobjects`). */
 export function CurvesAsSubmobjects(vmobject: Mobject): CurvesAsSubmobjectsMobject {
-  const group = new CurvesAsSubmobjectsMobject(engine.vGroup([]));
+  const group = new CurvesAsSubmobjectsMobject(engine().vGroup([]));
   for (const tuple of vmobject.getCubicBezierTuples()) {
     const part = polyline(tuple[0], tuple[3]).setPoints(tuple);
     part.setFill(vmobject.getFillColor(), { opacity: vmobject.getFillOpacity() });
@@ -358,7 +358,7 @@ export function Variable(
   const value =
     varType === Integer ? Integer(tracker.getValue()) : DecimalNumber(tracker.getValue(), { numDecimalPlaces });
   value.addUpdater((v) => v.setValue(tracker.getValue())).nextTo(labelMob, RIGHT);
-  return new VariableMobject(engine.vGroup([raw(labelMob), raw(value)]), labelMob, value, tracker);
+  return new VariableMobject(engine().vGroup([raw(labelMob), raw(value)]), labelMob, value, tracker);
 }
 
 /** The tree of `mobject`, one line for each node, indented by depth (Manim `print_family`).

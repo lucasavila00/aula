@@ -27,8 +27,10 @@ import { type SiteBundle, type SiteBundleJson, type Video, uiStrings, contentTyp
 import { texts } from "aula-video";
 import { inputsOf, loadEntry } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
-import { ASSET_EXTENSIONS, faviconHref, type Host, loadEngine, estimateNarration, narrationScript } from "aula-engine";
+import { ASSET_EXTENSIONS, faviconHref, type Host, estimateNarration, narrationScript } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { resolveChapters, recommendedVoice, renderChapter, resolveVideos, voices } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 import type { HostedFilesCapability, LogCapability } from "../src/capabilities.ts";
 
 import { lineLog, testFs } from "./fixtures/capabilities.ts";
@@ -36,9 +38,12 @@ import { withThumbnails } from "./fixtures/thumbnail-module.ts";
 import { host } from "../src/video.ts";
 import { inside, pageHtml, pageInLanguage, site, videoHtml, within } from "../src/site.ts";
 
+/** The engine of the tests. */
+const engine = runEngine();
+
 const FIXTURES = fileURLToPath(new URL("../../../fixtures", import.meta.url));
 const SERIES = path.join(FIXTURES, "series");
-type SiteCapabilities = FsCapability | HostedFilesCapability | LogCapability;
+type SiteCapabilities = EngineCapability | FsCapability | HostedFilesCapability | LogCapability;
 
 /** The sorted keys of the bundle `right`, with `description` whether the root gives one or not. */
 const withDescription = (right: SiteBundle): string[] =>
@@ -47,7 +52,8 @@ const withDescription = (right: SiteBundle): string[] =>
 /** The capabilities of a site: the files, the lines it prints in `lines`, and hosted files whose
  * bytes are their own path (the asset cache is not used). */
 function capabilities(lines: string[], errLines?: string[] | null | undefined): Capabilities<SiteCapabilities> {
-  return Capabilities.create<SiteCapabilities>({
+  return Capabilities.create<EngineCapability | SiteCapabilities>({
+    getEngine: () => Promise.resolve(runEngine()),
     fs: testFs,
     hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(file.path))),
     log: lineLog(lines, errLines),
@@ -888,15 +894,16 @@ test(
     });
     const lines: string[] = [];
     await site(capabilities(lines), { folder: root, out, base: "/videos/", copyAssets: true });
-    await loadEngine();
-    const files = [AULA_VOICE_WEIGHTS, ...pickBed("major-125", "a"), ...pickBed("major-125", "b")].map(assetPath);
+    const files = [AULA_VOICE_WEIGHTS, ...pickBed(engine, "major-125", "a"), ...pickBed(engine, "major-125", "b")].map(
+      assetPath,
+    );
     const kept = (await fs.readdir(path.join(out, SITE_ASSETS), { recursive: true })).filter((name) =>
       statSync(path.join(out, SITE_ASSETS, name)).isFile(),
     );
     expect(kept.toSorted()).toEqual([...new Set(files)].toSorted());
     for (const file of files) expect(await fs.readFile(path.join(out, SITE_ASSETS, file), "utf8")).toBe(file);
     // The draft's bed is not in the site.
-    for (const stem of pickBed("major-125", "d").filter((file) => !files.includes(assetPath(file))))
+    for (const stem of pickBed(engine, "major-125", "d").filter((file) => !files.includes(assetPath(file))))
       expect(existsSync(path.join(out, SITE_ASSETS, assetPath(stem)))).toBe(false);
     for (const page of ["index.html", "a/index.html"]) {
       expect(hostsOf(await fs.readFile(path.join(out, page), "utf8"))).toEqual({
@@ -1095,7 +1102,7 @@ test(
     }
 
     // `aula check` in the folder: the host of Node names each file that the videos read.
-    const disk = host(capabilities([]), folder);
+    const disk = host(capabilities([]), engine, folder);
     const asked = new Set<string>();
     const reading: Host = {
       ...disk,
@@ -1107,8 +1114,8 @@ test(
     const kitLogo = await loadEntry(capabilities([]), (url) => import(url), folder, folder, [], undefined);
     for (const lazy of resolveVideos(kitLogo.entry, inputsOf(kitLogo, recommendedVoice, undefined)).videos) {
       const video = await resolveChapters(lazy);
-      narrationScript(video, texts(video, reading)).forEach((cues, index) => {
-        const drawn = renderChapter(video, index, { host: reading, narration: estimateNarration(cues, "en") });
+      narrationScript(engine, video, texts(video, reading)).forEach((cues, index) => {
+        const drawn = renderChapter(video, index, { host: reading, narration: estimateNarration(engine, cues, "en") });
         expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
       });
     }

@@ -16,6 +16,8 @@ import notes from "./fixtures/notes/index.ts";
 import { missingGlyph } from "./fixtures/rules.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
 import { oneNarrator } from "aula-voice";
+import type { EngineCapability } from "aula-engine/capability";
+import { runEngine } from "@beff/aula/run-engine";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -33,7 +35,8 @@ function findingsOf(result: unknown): readonly { code: unknown; message: unknown
 
 /** The capabilities of a command, with a fake clock, that write its output to `out`. */
 function capabilities(out: string[]) {
-  return Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+  return Capabilities.create<EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    getEngine: () => Promise.resolve(runEngine()),
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, out),

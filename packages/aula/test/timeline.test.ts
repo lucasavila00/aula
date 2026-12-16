@@ -19,9 +19,13 @@ import {
   type ThemePart,
   AulaThumbnail,
 } from "../src/index.ts";
+import { runEngine } from "../src/run-engine.ts";
 import { stackFrames, estimateNarration, narrationScript, phonemize, timeline as engineTimeline } from "aula-engine";
 import { theme as defaultTheme } from "../src/theme.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 const theme: ThemePart = {
   picture: {
@@ -37,7 +41,11 @@ const theme: ThemePart = {
 };
 
 /** Diagnostics name this file by its base name. */
-const host = { frames: stackFrames, name: (file: string) => path.basename(file), exists: () => true };
+const host = {
+  frames: (made: Error) => stackFrames(engine, made),
+  name: (file: string) => path.basename(file),
+  exists: () => true,
+};
 
 /** Reads a one-chapter project with this timeline. The snapshots below have the line numbers of
  * this file. */
@@ -143,8 +151,11 @@ test("timeline gives each item with its line, its second and the notes of each p
   ).value;
   if (text == null) throw new Error("the chapter did not read");
   const items = engineTimeline(
+    engine,
     estimateNarration(
-      narrationScript({ titleParts: [{ text: "Timeline" }], theme: defaultTheme, language: "en" }, [text])[1] ?? [],
+      engine,
+      narrationScript(engine, { titleParts: [{ text: "Timeline" }], theme: defaultTheme, language: "en" }, [text])[1] ??
+        [],
       "en",
     ),
     text,
@@ -172,7 +183,7 @@ test("timeline gives each item with its line, its second and the notes of each p
     ]
   `);
   // With no narration, every item is there with no second.
-  expect(engineTimeline(undefined, text, []).map((r) => r.seconds)).toEqual(items.map(() => undefined));
+  expect(engineTimeline(engine, undefined, text, []).map((r) => r.seconds)).toEqual(items.map(() => undefined));
 });
 
 /** An item tag of a kit: the written text of its template. */
@@ -238,6 +249,7 @@ test("a say keeps the written text and the spoken text", async () => {
     ["No change.", "No change."],
   ]);
   const cue = narrationScript(
+    engine,
     { titleParts: [{ text: "Timeline" }], theme: defaultTheme, language: "en" },
     text == null ? [] : [text],
   )[1]?.[1];
@@ -256,7 +268,7 @@ test("a reading in words becomes phonemes with the front end of the narrator", a
   const text = (await read(() => [paragraph({}, {}), say`Here ${pronounce("sin", { say: "sine" })} is a function.`]))
     .value;
   const spoken = text?.paragraphs[0]?.says[0]?.spoken;
-  expect(spoken).toBe(`Here [sin](/${phonemize("sine", {})}/) is a function.`);
+  expect(spoken).toBe(`Here [sin](/${phonemize(engine, "sine", {})}/) is a function.`);
   expect(text?.paragraphs[0]?.says[0]?.text).toBe("Here sin is a function.");
 });
 

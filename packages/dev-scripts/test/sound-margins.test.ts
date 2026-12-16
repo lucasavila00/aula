@@ -16,16 +16,23 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
-import { initG2p, setNarrationLanguage, tts } from "aula-engine";
+import { initG2p, setNarrationLanguage, type ScriptCue } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { expect, test } from "vitest";
 
 import { narratedChapter, VOICES, aulaVoiceModel, phononLanguage, phononModel } from "aula-voice";
-import type { ScriptCue } from "aula-engine";
 import { type FsCapability, narratorParts, narrators } from "aula-voice/node";
+import { runEngine } from "@beff/aula/run-engine";
 import { TEST_DOWNLOAD, PHONON_TEST_VOICE } from "../assets.ts";
 import { spokenSamples } from "./test-inputs.ts";
 
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+/** The engine of the tests. */
+const engine = runEngine();
+
+const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
 const options = TEST_DOWNLOAD;
 
 /** Sentences with soft onsets and soft ends. */
@@ -87,11 +94,11 @@ async function rawSound(
 ): Promise<(text: string) => Promise<Float32Array>> {
   const parts = narratorParts(capabilities, options);
   if (voice === "aula/aula") {
-    await initG2p();
-    const model = await aulaVoiceModel(await parts.aulaVoice("en"));
+    await initG2p(engine);
+    const model = aulaVoiceModel(engine, await parts.aulaVoice("en"));
     return async (text) => {
-      setNarrationLanguage("en");
-      const calls = tts
+      setNarrationLanguage(engine, "en");
+      const calls = engine.tts
         .tokenBatches(text, [])
         .map(({ ids }) => model.speak(Uint32Array.from([0, ...ids, 0]), {}).audio);
       const out = new Float32Array(calls.reduce((sum, call) => sum + call.length, 0));
@@ -184,7 +191,7 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
         pause: 0,
       };
       const speech = await narrator.speak(words, cue);
-      const narrated = narratedChapter([cue], [speech]);
+      const narrated = narratedChapter(engine, [cue], [speech]);
       const { narration } = narrated;
       const samples = spokenSamples(narrated);
       const start = narration.cues[0]?.sentences[1];

@@ -18,7 +18,9 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { renderChapter } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 import { narrationScript } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { narratedChapter, type Speech } from "aula-voice";
 import { loadMusicBed, MUSIC_LIBRARY, MUSIC_MIX } from "aula-music";
 import { expect, test } from "vitest";
@@ -31,9 +33,15 @@ import { localVideos, type NowCapability, type WorkspaceCapability } from "../sr
 import { localProject } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
 
+/** The engine of the tests. */
+const engine = runEngine();
+
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = MUSIC_LIBRARY.sampleRate;
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
 
 /** A number from 0 to 1 from `text` and `n`: the same on each call. */
 const noise = (text: string, n: number): number => {
@@ -61,10 +69,11 @@ const stems = MUSIC_LIBRARY.tracks["major-125"].instruments.map((_, i) =>
 
 /** The audio of each chapter in the web app: the build of the video, with a seek to each chapter,
  * until every cue of the chapter is spoken. */
-async function webAudio(project: Parameters<typeof localProject>[0]): Promise<Float32Array[]> {
-  const local = localProject(project, host(capabilities, ROOT, []));
+async function webAudio(project: Parameters<typeof localProject>[1]): Promise<Float32Array[]> {
+  const local = localProject(engine, project, host(capabilities, engine, ROOT, []));
   const built = localVideos(
-    Capabilities.create<MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
+    Capabilities.create<EngineCapability | MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
+      getEngine: () => Promise.resolve(runEngine()),
       music: { stems: () => Promise.resolve({ _tag: "Right", right: stems }) },
       now: () => 0,
       voice: {
@@ -103,11 +112,12 @@ async function webAudio(project: Parameters<typeof localProject>[0]): Promise<Fl
 }
 
 /** The audio of each chapter of `aula export`. */
-function exportedAudio(project: Parameters<typeof localProject>[0]): Float32Array[] {
-  const hosted = host(capabilities, ROOT, []);
-  const script = narrationScript(project, texts(project, hosted));
+function exportedAudio(project: Parameters<typeof localProject>[1]): Float32Array[] {
+  const hosted = host(capabilities, engine, ROOT, []);
+  const script = narrationScript(engine, project, texts(project, hosted));
   const chapters = script.map((cues, index) => {
     const narrated = narratedChapter(
+      engine,
       cues,
       cues.map((cue) => speak(cue.words)),
     );
@@ -115,7 +125,7 @@ function exportedAudio(project: Parameters<typeof localProject>[0]): Float32Arra
     if (!drawn.ok || !drawn.value) throw new Error(`chapter ${String(index)} did not draw`);
     return { timeline: drawn.value.timeline, speeches: narrated.speeches };
   });
-  return exportAudio(loadMusicBed("major-125", stems, MUSIC_MIX), chapters).chapters;
+  return exportAudio(engine, loadMusicBed(engine, "major-125", stems, MUSIC_MIX), chapters).chapters;
 }
 
 /** The instruments that play in chapter `index` of `count`, in the order of the library: the arc

@@ -19,7 +19,11 @@ import {
   type ThemePart,
   AulaThumbnail,
 } from "../src/index.ts";
+import { runEngine } from "../src/run-engine.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 const theme: ThemePart = {
   picture: {
@@ -46,7 +50,7 @@ const files = new Map<string, Uint8Array>([
 ]);
 
 const host: Host = {
-  frames: stackFrames,
+  frames: (made: Error) => stackFrames(engine, made),
   // A frame's file is an absolute path; a file of `files` keeps its name.
   name: (file) => (file.startsWith("/") ? path.basename(file) : file),
   exists: () => true,
