@@ -16,7 +16,7 @@ import {
   type Pace,
 } from "aula-engine";
 import { chapterIndexes } from "../src/check.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { lazy, resolvedVideo } from "./test-inputs.ts";
 
 const place = (line: number) => ({ file: "chapter.ts", line, col: 1 });
 
@@ -238,14 +238,14 @@ test("durations use seconds under a minute and min s above", () => {
   expect(engine.durationText(119.6)).toBe("2 min 0 s");
 });
 
-test("title is not a chapter argument", () => {
-  const video = resolvedVideo(
+test("title is not a chapter argument", async () => {
+  const video = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "t",
       music: false,
       title: say`T`,
-      chapters: [AulaChapter({ id: "a", heading: say`A`, metaphor: "m", camera: "off", timeline: () => [] })],
+      chapters: [lazy(AulaChapter({ id: "a", heading: say`A`, metaphor: "m", camera: "off", timeline: () => [] }))],
     }),
   );
   expect(() => chapterIndexes(video, ["title"])).toThrow(

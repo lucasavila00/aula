@@ -51,7 +51,7 @@ test("a voice file that answers 404 is voice-download at the AulaVideo call", as
     readFileSync(path.join(ROOT, FIXTURE), "utf8")
       .split("\n")
       .findIndex((l) => l.includes("AulaVideo({")) + 1;
-  const checked = check(capabilities, ROOT, ROOT, resolvedVideo(notes), [], false, []);
+  const checked = check(capabilities, ROOT, ROOT, await resolvedVideo(notes), [], false, []);
   await expect(checked).rejects.toBeInstanceOf(Problems);
   await expect(checked).rejects.toMatchObject({
     diagnostics: [{ code: "voice-download", location: { file: FIXTURE, line } }],

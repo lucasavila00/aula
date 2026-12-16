@@ -18,7 +18,7 @@ import {
   type Rule,
   AulaThumbnail,
 } from "../src/index.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo, lazy } from "./test-inputs.ts";
 
 const FIXTURE = new URL("../../../fixtures/image-scene/pictures/", import.meta.url);
 const example = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, FIXTURE)));
@@ -65,7 +65,7 @@ const host: Host = {
 
 /** What `aula check` says of a one-chapter project whose move makes the picture `given`, as
  * `severity line: message`. */
-function check(given: string): string[] {
+async function check(given: string): Promise<string[]> {
   const timeline = (): TimelineItem[] => [
     paragraph({}, {}),
     say`A picture shows.`,
@@ -74,14 +74,14 @@ function check(given: string): string[] {
     }),
   ];
   const chapter = AulaChapter({ id: "pictures", heading: say`Pictures`, metaphor: "a frame", camera: "off", timeline });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "pictures",
       music: false,
       title: say`Pictures`,
       theme,
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   return checkChapter(project, 1, { host }).diagnostics.map(
@@ -91,7 +91,7 @@ function check(given: string): string[] {
 
 /** The pixels of each side in the export of the pictures of the stage that a rule sees, after
  * each play of a chapter whose move scales the SVG logo by `scale`. */
-function sized(scale: number): string[] {
+async function sized(scale: number): Promise<string[]> {
   const seen: string[] = [];
   const pixels: Rule = {
     id: "pixels",
@@ -119,14 +119,14 @@ function sized(scale: number): string[] {
     camera: "push-in",
     timeline,
   });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "pictures",
       music: false,
       title: say`Pictures`,
       theme: { ...theme, ruleSet: [pixels] },
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   checkChapter(project, 1, { host });
@@ -134,44 +134,44 @@ function sized(scale: number): string[] {
 }
 
 describe("aula check", () => {
-  test("a picture of the video folder is checked with no problem", () => {
-    expect(check("pictures/photo.png")).toEqual([]);
-    expect(check("pictures/diagram.svg")).toEqual([]);
+  test("a picture of the video folder is checked with no problem", async () => {
+    expect(await check("pictures/photo.png")).toEqual([]);
+    expect(await check("pictures/diagram.svg")).toEqual([]);
   });
 
-  test("an SVG with a linear gradient is a picture", () => {
-    expect(check("pictures/logo.svg")).toEqual([]);
+  test("an SVG with a linear gradient is a picture", async () => {
+    expect(await check("pictures/logo.svg")).toEqual([]);
   });
 
-  test("an SVG that resvg cannot read, or that draws nothing, is an error at the call", () => {
-    const [broken] = check("broken.svg");
+  test("an SVG that resvg cannot read, or that draws nothing, is an error at the call", async () => {
+    const [broken] = await check("broken.svg");
     expect(broken).toMatch(/^error 73: video pictures, chapter pictures: Image: "broken\.svg" does not parse as SVG: /);
-    const [empty] = check("empty.svg");
+    const [empty] = await check("empty.svg");
     expect(empty).toMatch(/^error 73: video pictures, chapter pictures: Image: "empty\.svg" draws nothing: /);
   });
 
-  test("a missing file, a file that is not a picture and a file that is too large are errors at the call", () => {
-    expect(check("pictures/missing.png")).toMatchInlineSnapshot(`
+  test("a missing file, a file that is not a picture and a file that is too large are errors at the call", async () => {
+    expect(await check("pictures/missing.png")).toMatchInlineSnapshot(`
       [
         "error 73: video pictures, chapter pictures: m.Image: no file "pictures/missing.png"",
       ]
     `);
-    expect(check("notes.txt")).toMatchInlineSnapshot(`
+    expect(await check("notes.txt")).toMatchInlineSnapshot(`
       [
         "error 73: video pictures, chapter pictures: m.Image: "notes.txt" is not a picture: PNG, JPEG, WebP, GIF or SVG",
       ]
     `);
-    expect(check("huge.png")).toMatchInlineSnapshot(`
+    expect(await check("huge.png")).toMatchInlineSnapshot(`
       [
         "error 73: video pictures, chapter pictures: m.Image: "huge.png" is 10.0 MB, and the limit is 10.0 MB",
       ]
     `);
   });
 
-  test("the facts of a picture give the pixels of each side in the export, with the most zoom of the camera", () => {
+  test("the facts of a picture give the pixels of each side in the export, with the most zoom of the camera", async () => {
     // 2 units high and 4 wide: 360 pixels across in the 720p export (60.05 a unit), times 1.04 for
     // the most zoom of the camera. The rule picture-too-large of @beff/aula-method reads them.
-    expect(sized(30)).toEqual(["pictures/logo.svg: 11241×5620"]);
+    expect(await sized(30)).toEqual(["pictures/logo.svg: 11241×5620"]);
   });
 
   test("a picture made where no chapter runs is an error", () => {

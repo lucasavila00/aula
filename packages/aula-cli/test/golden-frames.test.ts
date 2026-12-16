@@ -87,7 +87,7 @@ const clock = (words: readonly string[]): Timing => ({
 /** The scene of chapter `chapter` of the example `example`, on the clock of the fast narrator. */
 async function sceneOf(example: string, chapter: number): Promise<Uint8Array> {
   const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
-  const project = videoOf(root, example);
+  const project = await videoOf(root, example);
   const disk = host(capabilities, ROOT, []);
   const cues = narrationScript(project, texts(project, disk))[chapter] ?? [];
   const narration = timeChapter(

@@ -20,9 +20,9 @@ const theme: m.ThemePart = {
 };
 
 /** Draws a chapter with `move` as its one move. */
-function runMove(move: (s: m.Scene) => void): void {
+async function runMove(move: (s: m.Scene) => void): Promise<void> {
   // The card is a scene outside a chapter: Manim's run times hold there.
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "ergonomics",
@@ -114,10 +114,10 @@ test("a mobject with points of its own is item 0 of itself, as Manim's split()",
   expect([dot.length, dot[0] === dot, [...dot].length]).toEqual([1, true, 1]);
 });
 
-test("tracker.animate takes the animation options, as mob.animate does", () => {
+test("tracker.animate takes the animation options, as mob.animate does", async () => {
   const level = m.ValueTracker(0);
   const values: string[] = [];
-  runMove((s) => {
+  await runMove((s) => {
     s.add(m.Dot().addUpdater(() => values.push(level.getValue().toFixed(2))));
     s.play(level.animate({ rateFunc: m.linear }).setValue(3));
   });
@@ -131,12 +131,12 @@ test("tracker.animate takes the animation options, as mob.animate does", () => {
   expect(level.getValue()).toBe(4);
 });
 
-test("bringToFront and bringToBack change the drawing order", () => {
+test("bringToFront and bringToBack change the drawing order", async () => {
   const [a, b, c] = [m.Square(), m.Circle(), m.Triangle()];
   const order: string[][] = [];
   const names = (s: m.Scene) =>
     s.getTopLevelMobjects().map((x) => (x === a ? "a" : x === b ? "b" : x === c ? "c" : "?"));
-  runMove((s) => {
+  await runMove((s) => {
     s.add(a, b, c);
     order.push(names(s));
     s.bringToFront(a);

@@ -3,25 +3,27 @@
 import { expect, test } from "vitest";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, checkChapter, readChapter, say } from "../src/index.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo, lazy } from "./test-inputs.ts";
 
-test("a timeline that throws gives a diagnostic that starts with its video and its chapter", () => {
-  const project = resolvedVideo(
+test("a timeline that throws gives a diagnostic that starts with its video and its chapter", async () => {
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "course",
       music: false,
       title: say`Course`,
       chapters: [
-        AulaChapter({
-          id: "setup",
-          heading: say`Setup`,
-          metaphor: "a draft",
-          camera: "off",
-          timeline: () => {
-            throw new ReferenceError("halfEditedSymbol is not defined");
-          },
-        }),
+        lazy(
+          AulaChapter({
+            id: "setup",
+            heading: say`Setup`,
+            metaphor: "a draft",
+            camera: "off",
+            timeline: () => {
+              throw new ReferenceError("halfEditedSymbol is not defined");
+            },
+          }),
+        ),
       ],
     }),
   );

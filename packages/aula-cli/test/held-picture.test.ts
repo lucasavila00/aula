@@ -51,7 +51,7 @@ test("the clock of a paragraph gives the start of each say from the narrator's w
       predict: (cue, text) => narrator.predict(cue, text),
     }),
   });
-  await check(capabilities, ROOT, ROOT, resolvedVideo(project), [], true, []);
+  await check(capabilities, ROOT, ROOT, await resolvedVideo(project), [], true, []);
   const parsed: unknown = JSON.parse(out.join(""));
   const findings: unknown = typeof parsed === "object" && parsed != null ? Reflect.get(parsed, "findings") : [];
   const messages = (Array.isArray(findings) ? findings : []).map((f: unknown) =>

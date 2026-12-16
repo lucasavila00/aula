@@ -17,6 +17,7 @@ import type { BuildState, MusicCapability, VoiceCapability } from "aula-site";
 import { host, loadVideo } from "../src/node.ts";
 import { localVideos, type NowCapability, type WorkspaceCapability } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
+import { listedOf } from "./listed.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = 24_000;
@@ -43,14 +44,7 @@ async function chapterLines(folder: string): Promise<string[][]> {
       now: () => 0,
       voice: { speak: (cue) => Promise.resolve(speak(cue.words)), workers: () => 1 },
       workspace: {
-        projects: () =>
-          Promise.resolve({
-            _tag: "Right",
-            right: {
-              site: { root: "series" as const, title: "", description: null, series: [] },
-              projects: [local],
-            },
-          }),
+        projects: () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
       },
     }),
   );

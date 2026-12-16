@@ -68,7 +68,7 @@ test("aula preview <out> thumbnail writes the thumbnail as one PNG, and an inval
     capabilitiesOf(temp.path, lines),
     ROOT,
     ROOT,
-    video(AulaThumbnail((theme) => m.Circle({ radius: 2, color: theme.picture.accent }))),
+    await video(AulaThumbnail((theme) => m.Circle({ radius: 2, color: theme.picture.accent }))),
     out,
     ["thumbnail"],
     false,
@@ -83,7 +83,7 @@ test("aula preview <out> thumbnail writes the thumbnail as one PNG, and an inval
     ROOT,
     ROOT,
     // @ts-expect-error A thumbnail gives a mobject.
-    video(AulaThumbnail(() => 3)),
+    await video(AulaThumbnail(() => 3)),
     out,
     ["thumbnail"],
     false,

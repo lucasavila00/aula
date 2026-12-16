@@ -10,7 +10,7 @@ This rule applies to each picture of the site:
 
 - **The article** (#1265): one still for each paragraph.
 - **The slides** (#1262): one slide for each paragraph.
-- **The thumbnails** (#1642): the cards of the landing page and of the series pages. A video gives its thumbnail as code, `AulaVideo({ thumbnail: () => import("./thumbnail.ts") })`: a module whose `AulaThumbnail` gives one mobject, drawn as one frame. The page loads that module alone ([ADR 16](16-lazy-entries.md)).
+- **The thumbnails** (#1642): the cards of the landing page and of the series pages. A video gives its thumbnail as code, `AulaVideo({ thumbnail: () => import("./thumbnail.ts") })`: a module whose `AulaThumbnail` gives one mobject, drawn as one frame. The page imports the entry and calls the thunk ([ADR 16](16-lazy-entries.md)).
 - **Each later picture.** A new kind of picture is a new request to the build worker and a call to `paintStills`. It is never a file that a build writes.
 
 Thus a page has no `og:image`. A crawler runs no JavaScript, so that tag needs a picture file, and the site has none. `og:title` and `og:description` are text, and they stay.
@@ -34,4 +34,4 @@ A build that draws pictures is slow in proportion to the size of the library: ea
 - The site output holds no picture files to clean up, name or keep the same as the bundle.
 - The time of `aula site` and of `aula web` does not grow with the number of pictures.
 - A link to a page shows a title and a text in a preview, and no picture.
-- `aula check` runs the code of each thumbnail, so Node catches its defects (ADR 10). It draws no file.
+- `aula check` runs the code of each thumbnail, so Node catches its defects (ADR 10). It draws no file. `aula site` and `aula web` do not run it.

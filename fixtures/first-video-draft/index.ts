@@ -1,6 +1,5 @@
 import { AulaVideo, m, say } from "@beff/aula";
 import { theme } from "example-kit";
-import doubleTheSide from "./double-the-side.ts";
 
 export default AulaVideo({
   id: "first-video-draft",
@@ -10,5 +9,5 @@ export default AulaVideo({
   theme: m.mergeTheme(theme, { page: { slides: false } }),
   storyboard: `The script and the storyboard notes of the first fixture, with no animation code.`,
   thumbnail: () => import("./thumbnail.ts"),
-  chapters: [doubleTheSide],
+  chapters: [() => import("./double-the-side.ts")],
 });

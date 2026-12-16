@@ -18,6 +18,8 @@ import { Capabilities } from "@beff/diy";
 import {
   DEFAULT_VOICE,
   isAulaVideo,
+  type LazyVideo,
+  resolveChapters,
   m,
   noticeBand,
   noticeText,
@@ -37,6 +39,8 @@ import {
   type Narration,
   type TimedVideo,
   asErrors,
+  fault,
+  Lazy,
   type Diagnostic,
   type Either,
   isError,
@@ -89,7 +93,7 @@ import { printDiagnostics } from "./problems.ts";
 
 import { tempFolder } from "./temp.ts";
 import { host, loadEntry, rootHost } from "./video.ts";
-import { thumbnailFindings } from "./workspace-load.ts";
+import { rootPartFindings } from "./workspace-load.ts";
 
 /** The capabilities of the commands that draw frames. */
 type Draw = ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability;
@@ -225,8 +229,8 @@ function modelOf(
  * the result. With `json`, it prints one JSON object in place of the text: the counts, the findings
  * and the notes. When the `warningsAreErrors` of the root's `aula.json` is true (#1409, #1652), each warning
  * of the model becomes an error here — this one funnel for the text, the JSON and the exit code —
- * after every pass has run; `timeline`, `preview` and `export` do not take this form. `thumbnail`
- * has the diagnostics of the thumbnail module, which the caller runs (ADR 16). */
+ * after every pass has run; `timeline`, `preview` and `export` do not take this form. `parts`
+ * has the diagnostics of the lazy parts, which the caller runs (ADR 16). */
 export async function check(
   capabilities: Capabilities<ClockCapability | FsCapability | LogCapability | NarratorCapability>,
   root: string,
@@ -234,7 +238,7 @@ export async function check(
   project: ResolvedVideo,
   only: readonly string[],
   json: boolean,
-  thumbnail: readonly Diagnostic[],
+  parts: readonly Diagnostic[],
 ): Promise<boolean> {
   const model = await checkModel(
     capabilities.narrator,
@@ -242,7 +246,7 @@ export async function check(
     rootHost(capabilities, root, folder),
     only,
     capabilities.clock.pause,
-    thumbnail,
+    parts,
   );
   if (json) {
     capabilities.log.out(engine.checkJson(model).trimEnd());
@@ -268,7 +272,7 @@ async function checkCaptured(
   project: ResolvedVideo,
   only: readonly string[],
   json: boolean,
-  thumbnail: readonly Diagnostic[],
+  parts: readonly Diagnostic[],
 ): Promise<CheckSlot> {
   const lines: string[] = [];
   // Capture stdout for printing at the end: a fresh log bag, not the parent's.
@@ -282,7 +286,7 @@ async function checkCaptured(
       },
     }),
   );
-  return { ok: await check(nested, cwd, folder, project, only, json, thumbnail), lines, skipped: false };
+  return { ok: await check(nested, cwd, folder, project, only, json, parts), lines, skipped: false };
 }
 
 /** The command of a `--json` model: `check` prints its counts, findings and notes, `timeline`
@@ -355,9 +359,10 @@ async function failedCheck(
  * video, and the other videos give their results. A pool that fails stops the check. Each result
  * prints as its video finishes (a draft's skip line at once), headed on stderr by its
  * `checked N/M <id>, <time>` line (or `skipped ...` for a draft), so a finished video is never
- * hidden behind an earlier one that is still running. With `json`, each result is one JSON object
- * of a check: an error that stops the check is one too (`jsonOutcome`), named as the folder, and
- * so are the findings of the series. */
+ * hidden behind an earlier one that is still running. With `site` (the checks of `aula site`), it
+ * draws no thumbnail: the page draws them. With `json`, each result is one JSON object of a check:
+ * an error that stops the check is one too (`jsonOutcome`), named as the folder, and so are the
+ * findings of the series. */
 export async function checkRoot(
   capabilities: Capabilities<ClockCapability | CueGroupCapability | FsCapability | LogCapability>,
   cwd: string,
@@ -366,9 +371,10 @@ export async function checkRoot(
   json: boolean,
   includeDrafts: boolean,
   videoId?: string | null | undefined,
+  site?: boolean | null | undefined,
 ): Promise<boolean> {
   return await jsonOutcome(capabilities, cwd, "check", path.basename(folder), json, () =>
-    checkRootRun(capabilities, cwd, folder, only, json, includeDrafts, videoId),
+    checkRootRun(capabilities, cwd, folder, only, json, includeDrafts, videoId, site),
   );
 }
 
@@ -381,6 +387,7 @@ async function checkRootRun(
   json: boolean,
   includeDrafts: boolean,
   videoId: string | null | undefined,
+  site: boolean | null | undefined,
 ): Promise<boolean> {
   const root = await loadEntry(capabilities, cwd, folder);
   // `check` has no voice and no notice (#1384): each video as its root gives it (#1461).
@@ -442,26 +449,42 @@ async function checkRootRun(
     }
   };
 
-  // A check of whole videos runs the thumbnails from the bundle of the root, as `aula site` does
-  // (ADR 16): it bundles the root one time.
-  const thumbnails =
-    only.length > 0 ? new Map<string, Diagnostic[]>() : await thumbnailFindings(capabilities, folder, includeDrafts);
-  const checkOne = async (project: ResolvedVideo): Promise<CheckSlot> => {
+  // A check of whole videos reads the lazy parts from the bundle of the root, as `aula site` does
+  // (ADR 16): it bundles the root one time. `aula check` also draws each thumbnail, so Node finds a
+  // thumbnail that throws; the checks of `aula site` (`site`) draw none: the page draws them.
+  const parts =
+    only.length > 0
+      ? new Map<string, Diagnostic[]>()
+      : await rootPartFindings(
+          capabilities,
+          folder,
+          includeDrafts,
+          projects.map((each) => each.video.id),
+          site !== true,
+        );
+  // The chapters of a video load one time, when its check starts (a keyed lazy, ADR 17).
+  await using lazies = Lazy.scope();
+  const chapters = lazies.keyed((id: string) =>
+    resolveChapters(projects.find((each) => each.video.id === id)?.video ?? fault(`no checked video ${id}`)),
+  );
+  const checkOne = async (video: LazyVideo): Promise<CheckSlot> => {
     const narrator = Capabilities.create<NarratorCapability>({ narrator: capabilities.cueGroup() });
-    const checking = checkCaptured(
-      Capabilities.extend(capabilities, narrator),
-      cwd,
-      folder,
-      project,
-      only,
-      json,
-      thumbnails.get(project.id) ?? [],
+    const checking = chapters(video.id).then((project) =>
+      checkCaptured(
+        Capabilities.extend(capabilities, narrator),
+        cwd,
+        folder,
+        project,
+        only,
+        json,
+        parts.get(project.id) ?? [],
+      ),
     );
     // One video: its error goes up as it is.
     if (!progress) return await checking;
     // A failure of the pool itself goes up (`attempt`).
     const ran = await attempt(checking);
-    return ran._tag === "Right" ? ran.right : await failedCheck(capabilities, cwd, project.id, json, ran.left);
+    return ran._tag === "Right" ? ran.right : await failedCheck(capabilities, cwd, video.id, json, ran.left);
   };
 
   // Every video starts now, in the order of the series, so its cues go into the queue of the pool

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { press } from "../controls.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
@@ -13,13 +13,56 @@ test.beforeEach(async ({ page }) => {
   await fakeNarrator(page, fastNarrators, 50);
 });
 
-// The thumbnails of the landing page come from their own files (ADR 16): the page imports the
-// thumbnail module of each video, and never the code of the videos. The thumbnails of the first
-// screen show together because of how they are made, which the test checks in place of a clock:
-// their modules are asked for together, before the first thumbnail shows (up to the asks in
-// flight of stills.ts), and each is one bitmap of the render task, painted on one canvas, with no
-// PNG. The clock is only a loose guard, against a queue that makes them one after the other.
-test("the landing page draws its thumbnails from their own files, together, with no download of the code of the videos", async ({
+/** The text of the code file at `path`. The bundler names the file of an `import()` by a hash
+ * only, so a test tells a file by what it holds: a chapter file calls `AulaChapter`, the file of a
+ * thumbnail module calls `AulaThumbnail`. */
+async function codeText(page: Page, path: string): Promise<string> {
+  return await (await page.request.get(path)).text();
+}
+const isChapter = (text: string): boolean => /\bAulaChapter\d*\(/.test(text);
+const isThumbnail = (text: string): boolean => /\bAulaThumbnail\d*\(/.test(text);
+
+/** The modules of the tree in the code file at `path`, from its source map. */
+async function modulesIn(page: Page, path: string): Promise<string[]> {
+  const map: unknown = await (await page.request.get(`${path}.map`)).json();
+  const sources: unknown = Reflect.get(Object(map), "sources");
+  if (!Array.isArray(sources)) return [];
+  return sources.flatMap((source) =>
+    typeof source === "string" && source.startsWith("tree:") ? [source.slice(5)] : [],
+  );
+}
+
+/** The paths of the code files that the page asked for among `requests`, and that its workers
+ * imported. The build worker imports the code, and WebKit does not report the requests of a
+ * worker to Playwright: the resource entries of each worker have them in every browser. */
+async function codeFiles(page: Page, requests: readonly string[]): Promise<string[]> {
+  const asked = [...requests];
+  for (const worker of page.workers()) {
+    const names = await worker.evaluate(() => self.performance.getEntriesByType("resource").map((entry) => entry.name));
+    asked.push(...names.map((name) => new URL(name).pathname));
+  }
+  return [...new Set(asked.filter((path) => path.startsWith("/code/") && path.endsWith(".js")))];
+}
+
+/** The path of the entry file of the code (`code/<name>-<hash>.js`), from the site bundle that the
+ * page asked for among `requests`. */
+async function codeOf(page: Page, requests: readonly string[]): Promise<string> {
+  const bundle = requests.find((path) => /\/bundle-[0-9a-f]+\.json$/.test(path));
+  if (bundle == null) throw new Error("the page asked for no site bundle");
+  const json: unknown = await (await page.request.get(bundle)).json();
+  const code: unknown = Reflect.get(Object(Reflect.get(Object(json), "right")), "code");
+  if (typeof code !== "string") throw new Error("the site bundle names no code");
+  return code;
+}
+
+// The page imports the entry file of the code and calls the thunk of each thumbnail (ADR 16): the
+// bundler split the code at each `import()`, so the page loads the thumbnail files and the chunks
+// that they share, and no chapter file. The thumbnails of the first screen show together because
+// of how they are made, which the test checks in place of a clock: their modules are asked for
+// together, before the first thumbnail shows (up to the asks in flight of stills.ts), and each is
+// one bitmap of the render task, painted on one canvas, with no PNG. The clock is only a loose
+// guard, against a queue that makes them one after the other.
+test("the landing page draws its thumbnails from the entry and the thumbnail files, together, with no chapter file", async ({
   page,
   browserName,
 }) => {
@@ -105,26 +148,40 @@ test("the landing page draws its thumbnails from their own files, together, with
     .locator(".thumbnail canvas")
     .evaluateAll((all) => all.map((canvas) => (canvas instanceof HTMLCanvasElement ? canvas.width : 0)));
   expect(new Set(sizes)).toEqual(new Set([640]));
-  // The modules of the thumbnails, which the site bundle names: the page asks for them together,
-  // before the first thumbnail shows. It never asks for the entry file of the code.
+  // The page imports the entry file and the thumbnail files, together, before the first thumbnail
+  // shows. No file of the code that it loads is a chapter file.
   const requests = events.flatMap((event) => ("request" in event ? [event.request] : []));
-  const bundle = requests.find((path) => /\/bundle-[0-9a-f]+\.json$/.test(path));
-  if (bundle == null) throw new Error("the page asked for no site bundle");
-  const json: unknown = await (await page.request.get(bundle)).json();
-  const right = Object(Reflect.get(Object(json), "right"));
-  const code: unknown = Reflect.get(right, "code");
-  if (typeof code !== "string") throw new Error("the site bundle names no code");
-  const files = Object.values(Object(Reflect.get(right, "thumbnails"))).map((thumbnail) =>
-    String(Reflect.get(Object(thumbnail), "file")),
-  );
-  const isThumbnail = (path: string): boolean => files.some((file) => path.endsWith(`/${file}`));
+  const code = await codeOf(page, requests);
+  const loaded = await codeFiles(page, requests);
+  expect(loaded).toContain(`/${code}`);
+  const texts = new Map(await Promise.all(loaded.map(async (path) => [path, await codeText(page, path)] as const)));
+  expect(loaded.filter((path) => isChapter(texts.get(path) ?? ""))).toEqual([]);
   const firstShown = events.findIndex((event) => "shown" in event);
   const before = events.slice(0, firstShown).flatMap((event) => ("request" in event ? [event.request] : []));
-  expect(before.filter(isThumbnail).length).toBeGreaterThanOrEqual(Math.min(8, firstScreen.length));
-  expect(requests.filter((path) => path.endsWith(`/${code}`))).toEqual([]);
+  const thumbnails = new Set(before.filter((path) => isThumbnail(texts.get(path) ?? "")));
+  expect(thumbnails.size).toBeGreaterThanOrEqual(Math.min(8, firstScreen.length));
   // The loose guard: the thumbnails of the first screen show within a second of the first.
   const first = Math.min(...firstScreen.map((id) => shown[id] ?? Infinity));
   for (const id of firstScreen) expect((shown[id] ?? Infinity) - first, id).toBeLessThanOrEqual(1000);
+});
+
+// The player of one video calls the thunks of its chapters (ADR 16): the page loads the chapter
+// files of that video only. The source map of a chapter file names its module, in the folder of
+// its video.
+test("the player of one video loads the chapter files of that video only", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    requests.push(new URL(request.url()).pathname);
+  });
+  await page.goto("bank-funding-and-solvency/");
+  await press(page.locator("main button.play"));
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  const chapters: string[] = [];
+  for (const path of await codeFiles(page, requests)) {
+    if (isChapter(await codeText(page, path))) chapters.push(...(await modulesIn(page, path)));
+  }
+  expect(chapters.length).toBeGreaterThan(0);
+  expect(chapters.filter((module) => !module.startsWith("bank-funding-and-solvency/"))).toEqual([]);
 });
 
 /** The videos of the series "Basics" of fixtures/index.ts, in its order. */

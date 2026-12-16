@@ -79,7 +79,15 @@ const capabilities = Capabilities.extend(
     render: createRender(Capabilities.create<PoolCapability>({ pool })),
   }),
 );
-const ok = await preview(capabilities, ROOT, ROOT, resolvedVideo(project), `${work}/out`, ["lines-into-a-wave"], false);
+const ok = await preview(
+  capabilities,
+  ROOT,
+  ROOT,
+  await resolvedVideo(project),
+  `${work}/out`,
+  ["lines-into-a-wave"],
+  false,
+);
 /** The peak memory of this program, in bytes. */
 function peak(): number {
   if (process.platform !== "linux") return process.resourceUsage().maxRSS * 1024;

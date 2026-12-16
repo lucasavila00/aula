@@ -127,7 +127,7 @@ To add a task:
 - The engine speaks a cue of aula-voice in one call (`crates/aula-engine/src/speech.rs`): the G2P, the token batches, the model, the word starts in samples and the pace. The engine splits text into words (`words` of `crates/aula-stage/src/text.rs`).
 - `chapterNarration` (engine) puts the cues of a chapter on its timeline. The number of word starts must match the words.
 - The engine has the one clock and the one timeline ([ADR 13](../adr/13-one-clock-and-one-timeline.md)): `Clock` of `crates/aula-stage/src/clock.rs` does every sample and frame conversion, and `videoTimeline` gives each time of a video. TypeScript adds no lengths and divides by no rate.
-- A root is module-based, and a part that the page loads alone is a dynamic `import()` ([ADR 16](../adr/16-lazy-entries.md)): `bundleWorkspace` splits the code at each `import()`, and Node finds the entry file of each thumbnail and checks that it loads no module of its video.
+- A root is module-based, and a lazy part (a chapter, the thumbnail) is `() => import()` ([ADR 16](../adr/16-lazy-entries.md)): `bundleWorkspace` splits the code at each `import()`, and the page imports the entry and calls the thunk. `chapter-static-import` reads the metafile.
 - The engine lays out and draws the captions ([ADR 14](../adr/14-captions-from-the-engine.md)): the blocks are `captions` of each chapter of `videoTimeline`, and `captionPicture` gives the draw commands of one block. `captionAt` (aula-engine) finds the block and the word at a second.
 - The model's `speed` is always 1 (`SPEED` in `crates/aula-voice-tts/src/model.rs`).
 

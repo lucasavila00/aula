@@ -19,7 +19,7 @@ import { collectingLog, testFs } from "../fixtures/capabilities.ts";
 import { clock } from "../fixtures/rules.ts";
 import { check } from "../../src/commands.ts";
 import { oneNarrator } from "aula-voice";
-import { resolvedVideo } from "../test-inputs.ts";
+import { lazy, resolvedVideo } from "../test-inputs.ts";
 
 const theme = {
   ruleSet: [clock],
@@ -44,18 +44,20 @@ function slowProject() {
     title: say`Slow`,
     theme,
     chapters: [
-      AulaChapter({
-        id: "slow",
-        heading: say`Slow`,
-        metaphor: "a clock",
-        camera: "off",
-        timeline: () => [
-          paragraph({}, {}),
-          say`A square fades in on the left, and then a circle grows beside it on the right of the screen.`,
-          show`a square``25%`((s) => s.play(m.FadeIn(m.Square(), { runTime: 0.3 }))),
-          say`It stays.`,
-        ],
-      }),
+      lazy(
+        AulaChapter({
+          id: "slow",
+          heading: say`Slow`,
+          metaphor: "a clock",
+          camera: "off",
+          timeline: () => [
+            paragraph({}, {}),
+            say`A square fades in on the left, and then a circle grows beside it on the right of the screen.`,
+            show`a square``25%`((s) => s.play(m.FadeIn(m.Square(), { runTime: 0.3 }))),
+            say`It stays.`,
+          ],
+        }),
+      ),
     ],
   });
 }
@@ -97,7 +99,7 @@ describe("aula check timing warnings", () => {
       log: collectingLog(checkOut, checkOut),
       narrator: oneNarrator(fakeClock()),
     });
-    expect(await check(capabilities, work, work, resolvedVideo(project), [], false, [])).toBe(true);
+    expect(await check(capabilities, work, work, await resolvedVideo(project), [], false, [])).toBe(true);
     const checkText = checkOut.join("\n");
     // The move runs 1.5 s, a quarter of its say, for 0.3 s in Manim.
     expect(checkText).toMatch(/warning\[test-clock\]: the move runs 1\.5 s, 0\.3 s in Manim/);

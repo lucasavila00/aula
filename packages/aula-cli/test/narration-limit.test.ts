@@ -16,7 +16,7 @@ import { check, timeline } from "../src/commands.ts";
 import long from "./fixtures/long-paragraph/index.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { oneNarrator } from "aula-voice";
-import { resolvedVideo } from "./test-inputs.ts";
+import { lazy, resolvedVideo } from "./test-inputs.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FILE = "packages/aula-cli/test/fixtures/long-paragraph/long.ts";
@@ -52,28 +52,28 @@ const LIMIT = {
 
 test("check: the long paragraph is an error at its line", async () => {
   const out: string[] = [];
-  expect(await check(capabilities(out), ROOT, ROOT, resolvedVideo(long), [], true, [])).toBe(false);
+  expect(await check(capabilities(out), ROOT, ROOT, await resolvedVideo(long), [], true, [])).toBe(false);
   // The one error of the paragraph: not also "no spoken words".
   expect(JSON.parse(out.join(""))).toMatchObject({ errors: 1, findings: [LIMIT] });
   const text: string[] = [];
-  expect(await check(capabilities(text), ROOT, ROOT, resolvedVideo(long), [], false, [])).toBe(false);
+  expect(await check(capabilities(text), ROOT, ROOT, await resolvedVideo(long), [], false, [])).toBe(false);
   expect(text.join("\n")).toContain(MESSAGE);
   expect(text.join("\n")).toContain(`${FILE}:16`);
 });
 
 test("timeline: the long paragraph is its one error", async () => {
   const out: string[] = [];
-  expect(await timeline(capabilities(out), ROOT, ROOT, resolvedVideo(long), [], true)).toBe(false);
+  expect(await timeline(capabilities(out), ROOT, ROOT, await resolvedVideo(long), [], true)).toBe(false);
   const model: unknown = JSON.parse(out.join(""));
   expect(model).toMatchObject({ errors: 1 });
   expect(out.join("")).toContain('"code": "limit-narration-text"');
   const text: string[] = [];
-  expect(await timeline(capabilities(text), ROOT, ROOT, resolvedVideo(long), [], false)).toBe(false);
+  expect(await timeline(capabilities(text), ROOT, ROOT, await resolvedVideo(long), [], false)).toBe(false);
   expect(text.join("")).toContain(`error[limit-narration-text]: ${MESSAGE}`);
 });
 
 /** The codes of the read of a one-paragraph chapter whose say has `count` words. */
-function codesOfSay(count: number): (string | undefined | null)[] {
+async function codesOfSay(count: number): Promise<(string | undefined | null)[]> {
   const words = Array.from({ length: count }, () => "word").join(" ");
   const text = Object.assign([words], { raw: [words] }) as TemplateStringsArray;
   const chapter = AulaChapter({
@@ -83,20 +83,20 @@ function codesOfSay(count: number): (string | undefined | null)[] {
     camera: "off",
     timeline: () => [paragraph({}, {}), say(text)],
   });
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "edge",
       music: false,
       title: say`Edge`,
       theme,
-      chapters: [chapter],
+      chapters: [lazy(chapter)],
     }),
   );
   return readChapter(project, 1, {}).diagnostics.map((d) => d.code);
 }
 
-test("a paragraph of 4 096 tokens is read; one more token is the error", () => {
-  expect(codesOfSay(4096)).not.toContain("limit-narration-text");
-  expect(codesOfSay(4097)).toEqual(["limit-narration-text"]);
+test("a paragraph of 4 096 tokens is read; one more token is the error", async () => {
+  expect(await codesOfSay(4096)).not.toContain("limit-narration-text");
+  expect(await codesOfSay(4097)).toEqual(["limit-narration-text"]);
 });

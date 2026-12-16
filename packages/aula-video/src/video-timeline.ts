@@ -121,7 +121,7 @@ export async function videoTimeline(
   host: Host,
   given: readonly string[],
   pause: Pause,
-  thumbnail: readonly Diagnostic[],
+  parts: readonly Diagnostic[],
   warningsAreErrors: boolean,
 ): Promise<VideoTimeline> {
   const targets = chapterTargets(project, given);
@@ -136,7 +136,7 @@ export async function videoTimeline(
     only,
     pause,
     (script) => predictedClock(narrators, project, host, script, only),
-    thumbnail,
+    parts,
   );
   const timed = clocked == null ? null : clockRuns(project, host, cues, only, clocked);
   // The length of a drawn chapter comes with its captions, whose line breaks may need a tagger.
@@ -197,9 +197,9 @@ export function checkModel(
   host: Host,
   given: readonly string[],
   pause: Pause,
-  thumbnail: readonly Diagnostic[],
+  parts: readonly Diagnostic[],
 ): Promise<VideoTimeline> {
-  return videoTimeline(narrators, project, host, given, pause, thumbnail, project.warningsAreErrors);
+  return videoTimeline(narrators, project, host, given, pause, parts, project.warningsAreErrors);
 }
 
 /** The model of a check that has only `findings` on the video, named `name`: what `aula check

@@ -29,7 +29,7 @@ import {
   type ScriptCue,
   FPS,
 } from "aula-engine";
-import { resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo, lazy } from "./test-inputs.ts";
 
 const theme: m.ThemePart = {
   picture: {
@@ -57,17 +57,17 @@ function narrate(cues: readonly ScriptCue[]) {
 
 /** A one-chapter project with these timeline, drawn on a fake narration, and the clock of each of
  * its moves, as a rule sees it (`timedMove`). */
-function draw(timeline: () => TimelineItem[]) {
+async function draw(timeline: () => TimelineItem[]) {
   const moves: TimedMove[] = [];
   const clock: Rule = { id: "clock", options: {}, create: () => ({ timedMove: (move) => moves.push(move) }) };
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "sync",
       music: false,
       title: say`Sync`,
       theme: { ...theme, ruleSet: [clock] },
-      chapters: [AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", camera: "off", timeline })],
+      chapters: [lazy(AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", camera: "off", timeline }))],
     }),
   );
   const read = readChapter(project, 1, {});
@@ -105,14 +105,14 @@ function waitedAt(run: ChapterRun | undefined | null, narration: Narration, text
   return shift(i) - (i > 0 ? shift(i - 1) : 0);
 }
 
-function twoPlays(item: (move: (s: m.Scene) => void) => TimelineItem, runTime?: number | null | undefined) {
+async function twoPlays(item: (move: (s: m.Scene) => void) => TimelineItem, runTime?: number | null | undefined) {
   let start = 0;
   const move = (s: m.Scene) => {
     start = s.time;
     s.play(m.FadeIn(m.Square()));
     s.play(m.GrowFromCenter(m.Circle().shift([2, 0])), runTime == null ? {} : { runTime });
   };
-  const drawn = draw(() => [
+  const drawn = await draw(() => [
     paragraph({}, {}),
     say`A square fades in on the left, and then a circle grows beside it on the right of the screen.`,
     item(move),
@@ -122,8 +122,14 @@ function twoPlays(item: (move: (s: m.Scene) => void) => TimelineItem, runTime?: 
   return { ...drawn, ends, start, say: 6 };
 }
 
-test("a move takes its share of its say, its parts split it, and the picture holds to the next say", () => {
-  const { run, narration, ends, start, say: length } = twoPlays((move) => show`a square, then a circle``25%`(move));
+test("a move takes its share of its say, its parts split it, and the picture holds to the next say", async () => {
+  const {
+    run,
+    narration,
+    ends,
+    start,
+    say: length,
+  } = await twoPlays((move) => show`a square, then a circle``25%`(move));
   expect(waitedAt(run.value, narration, "They")).toBe(0);
   expect(run.diagnostics).toEqual([]);
   // A quarter of 6 s is 1.5 s, in two equal parts.
@@ -131,51 +137,51 @@ test("a move takes its share of its say, its parts split it, and the picture hol
   expect(Math.abs((ends[0] ?? 0) - start - length / 8)).toBeLessThan(0.1);
 });
 
-test("a share of its say scales with the say, and seconds do not", () => {
-  const shared = twoPlays((move) => show`a square, then a circle``50%`(move));
+test("a share of its say scales with the say, and seconds do not", async () => {
+  const shared = await twoPlays((move) => show`a square, then a circle``50%`(move));
   expect(Math.abs((shared.ends[1] ?? 0) - shared.start - shared.say / 2)).toBeLessThan(0.1);
-  const timed = twoPlays((move) => show`a square, then a circle``1.5s`(move));
+  const timed = await twoPlays((move) => show`a square, then a circle``1.5s`(move));
   expect(Math.abs((timed.ends[1] ?? 0) - timed.start - 1.5)).toBeLessThan(0.1);
   expect(Math.abs((timed.ends[0] ?? 0) - timed.start - 0.75)).toBeLessThan(0.1);
 });
 
-test("the parts of a move split it by their Manim lengths (#398)", () => {
+test("the parts of a move split it by their Manim lengths (#398)", async () => {
   // A play of 1 s and a play of 2 s in 1.5 s: 0.5 s and 1 s.
-  const { ends, start } = twoPlays((move) => show`a square, then a circle``1.5s`(move), 2);
+  const { ends, start } = await twoPlays((move) => show`a square, then a circle``1.5s`(move), 2);
   expect(Math.abs((ends[0] ?? 0) - start - 0.5)).toBeLessThan(0.1);
   expect(Math.abs((ends[1] ?? 0) - start - 1.5)).toBeLessThan(0.1);
   // When the Manim lengths add up to the seconds of the move, each run time is in seconds.
-  const exact = twoPlays((move) => show`a square, then a circle``3s`(move), 2);
+  const exact = await twoPlays((move) => show`a square, then a circle``3s`(move), 2);
   expect(Math.abs((exact.ends[0] ?? 0) - exact.start - 1)).toBeLessThan(0.1);
   expect(Math.abs((exact.ends[1] ?? 0) - exact.start - 3)).toBeLessThan(0.1);
 });
 
 /** The diagnostics of reading a chapter with `timeline`. */
-function readTimeline(timeline: () => TimelineItem[]) {
-  const project = resolvedVideo(
+async function readTimeline(timeline: () => TimelineItem[]) {
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "sync",
       music: false,
       title: say`Sync`,
       theme,
-      chapters: [AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", camera: "off", timeline })],
+      chapters: [lazy(AulaChapter({ id: "sync", heading: say`Sync`, metaphor: "a clock", camera: "off", timeline }))],
     }),
   );
   return readChapter(project, 1, {}).diagnostics;
 }
 
-test("a move with no timing, or a wrong one, stops at its item", () => {
+test("a move with no timing, or a wrong one, stops at its item", async () => {
   const fix = "add a share of the say (`25%`) or seconds (`3s`) after the note; see How long a move takes";
   const line = new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1];
   // @ts-expect-error -- `show`note`` with no timing is not an item.
-  const none = readTimeline(() => [paragraph({}, {}), say`A square.`, show`a square`]);
+  const none = await readTimeline(() => [paragraph({}, {}), say`A square.`, show`a square`]);
   expect(none.map((d) => [d.message, d.hint, d.location?.line])).toEqual([
     ["video sync, chapter sync: show: the move has no timing", fix, Number(line) + 2],
   ]);
   // The form of #374, a function right after the note: a type error, and the same error.
   // @ts-expect-error -- a function is not a timing.
-  const old = readTimeline(() => [paragraph({}, {}), say`A square.`, show`a square`(() => {})]);
+  const old = await readTimeline(() => [paragraph({}, {}), say`A square.`, show`a square`(() => {})]);
   expect(old.map((d) => d.message)).toEqual(["video sync, chapter sync: show: the move has no timing"]);
   for (const [item, text] of [
     [() => show`a square``fast`, "fast"],
@@ -184,15 +190,15 @@ test("a move with no timing, or a wrong one, stops at its item", () => {
     [() => show`a square``0s`, "0s"],
     [() => show`a square`` 25%`, " 25%"],
   ] as const) {
-    const wrong = readTimeline(() => [paragraph({}, {}), say`A square.`, item()]);
+    const wrong = await readTimeline(() => [paragraph({}, {}), say`A square.`, item()]);
     expect(wrong.map((d) => [d.message, d.hint])).toEqual([
       [`video sync, chapter sync: show: \`${text}\` is not a timing`, fix],
     ]);
   }
 });
 
-test("a move longer than its say makes the narration wait, and its clock gives the wait", () => {
-  const { run, narration, moves } = draw(() => [
+test("a move longer than its say makes the narration wait, and its clock gives the wait", async () => {
+  const { run, narration, moves } = await draw(() => [
     paragraph({}, {}),
     say`A slow build.`,
     show`the square builds slowly``6s`((s) => {
@@ -213,26 +219,30 @@ test("a move longer than its say makes the narration wait, and its clock gives t
 
 /** The clock of the move of a draw of a fade of 0.3 s on a say of 6 s; `item` makes its show:
  * its seconds, its Manim length and whether each play is at the floor of 0.5 s. */
-const fade = (item: (move: (s: m.Scene) => void) => TimelineItem) =>
-  draw(() => [
-    paragraph({}, {}),
-    say`A square fades in on the left, and then a circle grows beside it on the right of the screen.`,
-    item((s) => s.play(m.FadeIn(m.Square(), { runTime: 0.3 }))),
-    say`It stays.`,
-  ]).moves.map((move) => [Number(move.seconds.toFixed(1)), move.manim, move.atFloor]);
+const fade = async (item: (move: (s: m.Scene) => void) => TimelineItem) =>
+  (
+    await draw(() => [
+      paragraph({}, {}),
+      say`A square fades in on the left, and then a circle grows beside it on the right of the screen.`,
+      item((s) => s.play(m.FadeIn(m.Square(), { runTime: 0.3 }))),
+      say`It stays.`,
+    ])
+  ).moves.map((move) => [Number(move.seconds.toFixed(1)), move.manim, move.atFloor]);
 
-test("the clock of a move gives its seconds and its Manim length (slow-move of @beff/aula-method)", () => {
+test("the clock of a move gives its seconds and its Manim length (slow-move of @beff/aula-method)", async () => {
   // A quarter of 6 s is 1.5 s, for a fade of 0.3 s.
-  expect(fade((move) => show`a square``25%`(move))).toEqual([[1.5, 0.3, false]]);
+  expect(await fade((move) => show`a square``25%`(move))).toEqual([[1.5, 0.3, false]]);
   // 10% is 0.6 s.
-  expect(fade((move) => show`a square``10%`(move))).toEqual([[0.6, 0.3, false]]);
+  expect(await fade((move) => show`a square``10%`(move))).toEqual([[0.6, 0.3, false]]);
   // Two parts of 0.75 s for animations of 1 s.
-  expect(twoPlays((move) => show`a square, then a circle``25%`(move)).moves.map((move) => move.manim)).toEqual([2]);
+  expect((await twoPlays((move) => show`a square, then a circle``25%`(move))).moves.map((move) => move.manim)).toEqual([
+    2,
+  ]);
 });
 
 /** The first finding of `check` on a chapter with `move` as its one move. */
-function first(move: (s: m.Scene) => void): string | null | undefined {
-  const project = resolvedVideo(
+async function first(move: (s: m.Scene) => void): Promise<string | null | undefined> {
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "sync",
@@ -240,13 +250,15 @@ function first(move: (s: m.Scene) => void): string | null | undefined {
       title: say`Sync`,
       theme,
       chapters: [
-        AulaChapter({
-          id: "sync",
-          heading: say`Sync`,
-          metaphor: "a clock",
-          camera: "off",
-          timeline: () => [paragraph({}, {}), say`A square.`, show`a square``25%`(move)],
-        }),
+        lazy(
+          AulaChapter({
+            id: "sync",
+            heading: say`Sync`,
+            metaphor: "a clock",
+            camera: "off",
+            timeline: () => [paragraph({}, {}), say`A square.`, show`a square``25%`(move)],
+          }),
+        ),
       ],
     }),
   );
@@ -256,17 +268,17 @@ function first(move: (s: m.Scene) => void): string | null | undefined {
 /** A dot that runs on the real clock: its updater takes dt. */
 const runner = () => m.Dot().addUpdater((d, dt) => d.shift([dt, 0]));
 
-test("a move does not read an object on the real clock after its first part", () => {
+test("a move does not read an object on the real clock after its first part", async () => {
   // Before the first part, the move reads it: the move starts now on both clocks.
   expect(
-    first((s) => {
+    await first((s) => {
       const dot = runner();
       s.add(dot);
       dot.getCenter();
       s.play(m.FadeIn(m.Square()));
     }),
   ).toBeUndefined();
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "sync",
@@ -274,28 +286,30 @@ test("a move does not read an object on the real clock after its first part", ()
       title: say`Sync`,
       theme,
       chapters: [
-        AulaChapter({
-          id: "sync",
-          heading: say`Sync`,
-          metaphor: "a clock",
-          camera: "off",
-          timeline: () => {
-            const dot = runner();
-            return [
-              paragraph({}, {}),
-              say`A square.`,
-              show`a square, and the dot runs``25%`((s) => {
-                s.add(dot);
-                s.play(m.FadeIn(m.Square()));
-                dot.getCenter();
-              }),
-            ];
-          },
-        }),
+        lazy(
+          AulaChapter({
+            id: "sync",
+            heading: say`Sync`,
+            metaphor: "a clock",
+            camera: "off",
+            timeline: () => {
+              const dot = runner();
+              return [
+                paragraph({}, {}),
+                say`A square.`,
+                show`a square, and the dot runs``25%`((s) => {
+                  s.add(dot);
+                  s.play(m.FadeIn(m.Square()));
+                  dot.getCenter();
+                }),
+              ];
+            },
+          }),
+        ),
       ],
     }),
   );
-  const line = Number(new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1]) - 8;
+  const line = Number(new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1]) - 9;
   const closedFix =
     "Animate a ValueTracker that its updater reads (for example a rate or an opacity), then `s.remove` the object. If the object does not move by itself in a hold, give it an updater without `dt`.";
   const found = checkChapter(project, 1, {}).diagnostics[0];
@@ -306,7 +320,7 @@ test("a move does not read an object on the real clock after its first part", ()
   ]);
   // On the clock of the move, it is not closed.
   expect(
-    first((s) => {
+    await first((s) => {
       const dot = m.Dot().addUpdater((d, dt) => d.shift([dt, 0]), { clock: "move" });
       s.add(dot);
       s.play(m.FadeIn(m.Square()));
@@ -314,7 +328,7 @@ test("a move does not read an object on the real clock after its first part", ()
     }),
   ).toBeUndefined();
   // An animation of it in a move is an error of the engine, with the same fix.
-  const fadeProject = resolvedVideo(
+  const fadeProject = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "sync",
@@ -322,23 +336,25 @@ test("a move does not read an object on the real clock after its first part", ()
       title: say`Sync`,
       theme,
       chapters: [
-        AulaChapter({
-          id: "sync",
-          heading: say`Sync`,
-          metaphor: "a clock",
-          camera: "off",
-          timeline: () => {
-            const dot = runner();
-            return [
-              paragraph({}, {}),
-              say`A square.`,
-              show`the dot fades``25%`((s) => {
-                s.add(dot);
-                s.play(m.FadeOut(dot));
-              }),
-            ];
-          },
-        }),
+        lazy(
+          AulaChapter({
+            id: "sync",
+            heading: say`Sync`,
+            metaphor: "a clock",
+            camera: "off",
+            timeline: () => {
+              const dot = runner();
+              return [
+                paragraph({}, {}),
+                say`A square.`,
+                show`the dot fades``25%`((s) => {
+                  s.add(dot);
+                  s.play(m.FadeOut(dot));
+                }),
+              ];
+            },
+          }),
+        ),
       ],
     }),
   );
@@ -349,16 +365,16 @@ test("a move does not read an object on the real clock after its first part", ()
   ]);
 });
 
-test("a runTime of a play and the seconds of a wait in a move are numbers above 0", () => {
-  expect(first((s) => s.play(m.FadeIn(m.Square()), { runTime: 2 }))).toBeUndefined();
-  expect(first((s) => s.wait(0.5))).toBeUndefined();
-  expect(first((s) => s.wait())).toBeUndefined();
-  expect(first((s) => s.play(m.FadeIn(m.Square()), { runTime: Number.NaN }))).toBe(
+test("a runTime of a play and the seconds of a wait in a move are numbers above 0", async () => {
+  expect(await first((s) => s.play(m.FadeIn(m.Square()), { runTime: 2 }))).toBeUndefined();
+  expect(await first((s) => s.wait(0.5))).toBeUndefined();
+  expect(await first((s) => s.wait())).toBeUndefined();
+  expect(await first((s) => s.play(m.FadeIn(m.Square()), { runTime: Number.NaN }))).toBe(
     "video sync, chapter sync: s.play: runTime must be a number above 0",
   );
-  expect(first((s) => s.wait(0))).toBe("video sync, chapter sync: s.wait: duration must be a number above 0");
+  expect(await first((s) => s.wait(0))).toBe("video sync, chapter sync: s.wait: duration must be a number above 0");
   // The error is at the line of the call.
-  const project = resolvedVideo(
+  const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "sync",
@@ -366,23 +382,25 @@ test("a runTime of a play and the seconds of a wait in a move are numbers above 
       title: say`Sync`,
       theme,
       chapters: [
-        AulaChapter({
-          id: "sync",
-          heading: say`Sync`,
-          metaphor: "a clock",
-          camera: "off",
-          timeline: () => [
-            paragraph({}, {}),
-            say`A square.`,
-            show`a square``25%`((s) => {
-              s.play(m.FadeIn(m.Square()), { runTime: -1 });
-            }),
-          ],
-        }),
+        lazy(
+          AulaChapter({
+            id: "sync",
+            heading: say`Sync`,
+            metaphor: "a clock",
+            camera: "off",
+            timeline: () => [
+              paragraph({}, {}),
+              say`A square.`,
+              show`a square``25%`((s) => {
+                s.play(m.FadeIn(m.Square()), { runTime: -1 });
+              }),
+            ],
+          }),
+        ),
       ],
     }),
   );
-  const line = Number(new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1]) - 7;
+  const line = Number(new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1]) - 8;
   const found = checkChapter(project, 1, {}).diagnostics[0];
   expect([found?.message, found?.location?.line]).toEqual([
     "video sync, chapter sync: s.play: runTime must be a number above 0",
@@ -390,11 +408,11 @@ test("a runTime of a play and the seconds of a wait in a move are numbers above 
   ]);
 });
 
-test("ambient real-clock stream flows through holds and reads animated ValueTrackers per frame", () => {
+test("ambient real-clock stream flows through holds and reads animated ValueTrackers per frame", async () => {
   const seenRates: number[] = [];
   const seenOpacities: number[] = [];
   const seenPhases: number[] = [];
-  const { project, run } = draw(() => {
+  const { project, run } = await draw(() => {
     let rate: m.ValueTracker;
     let opacity: m.ValueTracker;
     let stream: m.Mobject;
@@ -459,10 +477,10 @@ test("ambient real-clock stream flows through holds and reads animated ValueTrac
   expect(checkChapter(project, 1, {}).diagnostics).toEqual([]);
 });
 
-test("ambient real-clock stream fades while another object animates in the same move", () => {
+test("ambient real-clock stream fades while another object animates in the same move", async () => {
   const seenRates: number[] = [];
   const seenOpacities: number[] = [];
-  const { project, run } = draw(() => {
+  const { project, run } = await draw(() => {
     let rate: m.ValueTracker;
     let opacity: m.ValueTracker;
     let stream: m.Mobject;
@@ -515,8 +533,8 @@ test("ambient real-clock stream fades while another object animates in the same 
   expect(checkChapter(project, 1, {}).diagnostics).toEqual([]);
 });
 
-test("a rope with alwaysRedraw fades in the second part of a move with no diagnostics", () => {
-  const { project, run } = draw(() => {
+test("a rope with alwaysRedraw fades in the second part of a move with no diagnostics", async () => {
+  const { project, run } = await draw(() => {
     const a = m.Dot([-1, 0]);
     const b = m.Dot([1, 0]);
     const rope = m.alwaysRedraw(() => m.Line(a.getCenter(), b.getCenter()));
@@ -534,9 +552,9 @@ test("a rope with alwaysRedraw fades in the second part of a move with no diagno
   expect(checkChapter(project, 1, {}).diagnostics).toEqual([]);
 });
 
-test("an object that the make function of alwaysRedraw made is freed after its frame", () => {
+test("an object that the make function of alwaysRedraw made is freed after its frame", async () => {
   let made: m.Mobject | undefined | null;
-  const { run } = draw(() => {
+  const { run } = await draw(() => {
     const ring = m.alwaysRedraw(() => {
       made = m.Circle();
       return made;
@@ -556,8 +574,8 @@ test("an object that the make function of alwaysRedraw made is freed after its f
   ]);
 });
 
-test("a real-clock updater that becomes a group of the same shape moves its dot during a move", () => {
-  const { run } = draw(() => [
+test("a real-clock updater that becomes a group of the same shape moves its dot during a move", async () => {
+  const { run } = await draw(() => [
     paragraph({}, {}),
     say`A redrawn real clock group moves across the whole move without freezing.`,
     show`fade in a label while holder redraws``25%`((s) => {

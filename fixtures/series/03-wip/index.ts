@@ -1,6 +1,5 @@
 import { AulaVideo, say } from "@beff/aula";
 import { theme } from "example-kit";
-import aDotAppears from "./a-dot-appears.ts";
 
 export default AulaVideo({
   id: "wip",
@@ -10,5 +9,5 @@ export default AulaVideo({
   draft: true,
   storyboard: `A draft video in the series fixture: AulaVideo({ id: "wip", draft: true }). aula check, aula web and aula site skip it unless you pass --include-drafts.`,
   thumbnail: () => import("./thumbnail.ts"),
-  chapters: [aDotAppears],
+  chapters: [() => import("./a-dot-appears.ts")],
 });

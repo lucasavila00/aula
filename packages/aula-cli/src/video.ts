@@ -32,9 +32,8 @@ export function rootHost(capabilities: Capabilities<FsCapability>, root: string,
   return { ...host(capabilities, root), exists: (file) => capabilities.fs.existsSync(path.resolve(folder, file)) };
 }
 
-/** Imports the entry module of `folder` (an absolute path), and with it every chapter module,
- * and resolves its video `video` (an id; its one video when none) for the voice that it
- * recommends. Throws Problems for a folder with no `aula.json` or a wrong export; an import
+/** Imports the entry module of `folder` (an absolute path), and resolves its video `video` (an
+ * id; its one video when none) for the voice that it recommends, with its chapter modules. Throws Problems for a folder with no `aula.json` or a wrong export; an import
  * error goes up as it is. */
 export function loadVideo(
   capabilities: Capabilities<FsCapability>,
