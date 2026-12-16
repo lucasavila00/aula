@@ -19,9 +19,11 @@
   --color-accent-soft: var(--aula-accent-soft);
   --color-error: var(--aula-error);
   --color-stage: var(--aula-stage);
+  --color-stage-line: var(--aula-stage-line);
   --radius-s: var(--aula-radius-s);
   --radius-m: var(--aula-radius-m);
-  --radius-l: var(--aula-radius-l);
+  /* `lg`, not `l`: Tailwind reads `rounded-l` as the left corners. */
+  --radius-lg: var(--aula-radius-l);
   --radius-round: var(--aula-radius-round);
   --spacing-aula-1: var(--aula-space-1);
   --spacing-aula-2: var(--aula-space-2);
@@ -109,6 +111,8 @@
     /* The player box: the default `theme.picture.background`; the UI sets the one of the theme of
      * the video (#1157), so the bars around the picture have its colour. */
     --aula-stage: #0f1318;
+    /* The lines between the thumbnails of the block of a series page. */
+    --aula-stage-line: #2a2e35;
     --aula-bar: #000;
     --aula-fg: #fff; /* 21:1 on the bar */
     --aula-fg-2: #b8bcc4; /* 11:1 on the bar: time, values in the menu */
