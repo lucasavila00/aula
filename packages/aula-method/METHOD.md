@@ -252,9 +252,7 @@ The project's kit can add checks in code: its theme gives its own rules in `rule
 
 ## Set up a repository
 
-aula needs Node 26 or later. aula does not install Node. When `node --version` is older, put Node 26 first on `PATH`: `export PATH="$(dirname "$(npx -y node@26 -p process.execPath)"):$PATH"`. Install the packages with the package manager of the repository, for example `pnpm add @beff/aula @beff/aula-cli @beff/aula-method` and `pnpm add -D typescript @types/node`. Add the `tsconfig.json` of [Getting started](https://github.com/lucasavila00/aula/blob/main/docs/agents/getting-started.md#install-the-packages). The three aula packages must have one version. When a command stops with `version-mismatch`, install the three again at the version of its hint.
-
-The skills are the two folders `skills/aula-video-research/` and `skills/aula-video/` of `@beff/aula-method`. To let the agent find them, link each folder into the skills folder of the agent, for example `ln -s ../../node_modules/@beff/aula-method/skills/aula-video .claude/skills/aula-video`. A skill reads METHOD.md, RULES.md and REVIEW.md from the package, so keep the folders in the package: a link, not a copy.
+aula needs Node 26 or later. aula does not install Node. When `node --version` is older, put Node 26 first on `PATH`: `export PATH="$(dirname "$(npx -y node@26 -p process.execPath)"):$PATH"`. Then run `npx -y @beff/aula-cli@latest install`. It installs the three aula packages at one version, writes a `tsconfig.json` and links the skills into `.claude/skills/` and `.agents/skills/`. When a step fails, the error tells why and what to do next. Give it to the person.
 
 A repository has these files:
 
@@ -273,8 +271,8 @@ For the setup, read [Getting started](https://github.com/lucasavila00/aula/blob/
 ## Update aula
 
 1. The line `aula <version> is out of date` prints on each run until the packages are updated. An agent that another agent started does not update. It puts the line in its report. The agent that talks to the person updates.
-2. Write down the version now (`pnpm list @beff/aula-cli`).
-3. Update the three packages to one version with the package manager of the repository, for example `pnpm add @beff/aula@latest @beff/aula-cli@latest @beff/aula-method@latest`.
+2. Write down the version now (`npx aula --version`).
+3. Run `npx -y @beff/aula-cli@latest install`.
 4. Read `node_modules/@beff/aula/CHANGELOG.md`, `node_modules/@beff/aula-cli/CHANGELOG.md` and `node_modules/@beff/aula-method/CHANGELOG.md`: each section above the section of the old version.
 5. Change the code of the root as the entries say. Change nothing else in a video that exists.
 6. Read the skill, METHOD.md and RULES.md again: they changed too. Run `aula check` in each root, and fix the new errors with the changelogs.

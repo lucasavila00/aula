@@ -49,7 +49,7 @@ test("another version of @beff/aula or of @beff/aula-method is version-mismatch,
     [
       {
         "code": "version-mismatch",
-        "hint": "install the three at one version, for example pnpm add @beff/aula@0.35.0 @beff/aula-cli@0.35.0 @beff/aula-method@0.35.0",
+        "hint": "run npx -y @beff/aula-cli@latest install",
         "message": "the aula packages have different versions: @beff/aula 0.33.0, @beff/aula-cli 0.35.0, @beff/aula-method 0.35.0",
         "related": [],
         "severity": "error",
@@ -57,12 +57,10 @@ test("another version of @beff/aula or of @beff/aula-method is version-mismatch,
       },
     ]
   `);
-  // The hint gives the highest version of the three.
   await using method = await installed({ "@beff/aula": "0.33.0", "@beff/aula-method": "0.36.0" });
   const [found] = (await mismatch(method.path, "0.33.0")) ?? [];
   expect(found?.code).toBe("version-mismatch");
   expect(found?.message).toContain("@beff/aula-method 0.36.0");
-  expect(found?.hint).toContain("pnpm add @beff/aula@0.36.0 @beff/aula-cli@0.36.0 @beff/aula-method@0.36.0");
 });
 
 test("the packages in a parent folder of the root are found", async () => {

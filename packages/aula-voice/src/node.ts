@@ -49,7 +49,7 @@ export type { Narrator, Narrators } from "./narrator.ts";
  * in one synchronous call). aula-video and the CLI take the same capability. */
 type FsLike = Pick<
   typeof fsPromises,
-  "readFile" | "writeFile" | "rename" | "rm" | "mkdir" | "mkdtemp" | "readdir" | "stat" | "realpath"
+  "readFile" | "writeFile" | "rename" | "rm" | "mkdir" | "mkdtemp" | "readdir" | "stat" | "realpath" | "symlink"
 > & {
   existsSync: typeof existsSync;
   statSync: typeof statSync;

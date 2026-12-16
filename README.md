@@ -13,7 +13,7 @@ Watch the videos made with aula at https://lucasavila00.github.io/aula/, in [Eng
 Tell your agent (for example Claude Code on your computer, or Claude in a chat):
 
 ```text
-Install the aula skills from https://github.com/lucasavila00/aula/tree/main/packages/aula-method
+Install aula: npx -y @beff/aula-cli@latest install
 ```
 
 The agent installs the packages and the tools that aula needs.
