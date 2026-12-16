@@ -116,6 +116,13 @@ const CHAPTER_LINE: Argument = {
 
 /** The commands, in the order of the list and of docs/agents/cli.md. */
 export const COMMANDS = {
+  install: {
+    arguments: [],
+    options: [],
+    summary: "Installs or updates aula in this folder, and links its skills.",
+    description:
+      "Installs or updates aula in this folder: it adds @beff/aula, @beff/aula-cli and @beff/aula-method at the version of this command, and typescript and @types/node, with the package manager of the lockfile (npm when there is none). It writes a tsconfig.json when there is none. It links each skill of node_modules/@beff/aula-method/skills/ into .claude/skills/ and .agents/skills/. Run it as npx -y @beff/aula-cli@latest install. When a step fails, the other steps still run, and the command gives an error for each failed step and exits with 1.",
+  },
   check: {
     arguments: [
       {

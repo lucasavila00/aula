@@ -13,6 +13,7 @@ The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `aul
 
 | Command | Use |
 | --- | --- |
+| [`aula install`](#install) | Installs or updates aula, and links the skills. |
 | [`aula check [<chapter> ...] [--video <id>] [--include-drafts] [--json]`](#check) | The gate. CI runs it. |
 | [`aula timeline [<chapter>[:<line>] ...] [--video <id>] [--include-drafts] [--json]`](#timeline) | The video as text, with each finding under its item. |
 | [`aula preview <out> [<chapter>[:<line>] ...] [--video <id>] [--include-drafts] [--no-guides]`](#preview) | PNG stills and contact sheets. |
@@ -44,6 +45,12 @@ Do not use `export` for your own checks. It is the slowest command, and it shows
 - Exception: with `"warningsAreErrors": true` in `aula.json`, `check`, `export` and `site` report each warning as an error.
 - A note (a word with an unclear reading) is not a finding. It does not change the exit code.
 - A root where each video is a draft exits with 0.
+
+## install
+
+- Run it as `npx -y @beff/aula-cli@latest install`. It installs and updates. It saves the exact version of the three aula packages.
+- The skills are links to `node_modules/@beff/aula-method/skills/`, never copies. It replaces a link that is there. It does not touch a file or a folder at that path: that step fails.
+- A failed step does not stop the other steps. Each failed step is an `install-failed` error with the path, the reason and what to do next. The exit code is then 1.
 
 ## check
 
