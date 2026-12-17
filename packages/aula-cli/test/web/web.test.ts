@@ -477,7 +477,12 @@ describe("aula web in fixtures", () => {
       if (/^bundle-[0-9a-f]+\.json$/.test(file)) {
         const sameSite = (bytes: Buffer): unknown => {
           const right = rightOf(JSON.parse(bytes.toString("utf8")));
-          return { ...right, paths: { ...right.paths, hosted: right.paths.hosted.map((one) => one.path) } };
+          return {
+            ...right,
+            paths: { ...right.paths, hosted: right.paths.hosted.map((one) => one.path) },
+            // aula web has the copies of the hosted files; this site does not.
+            files: right.files.filter((one) => !one.startsWith("aula-assets/")),
+          };
         };
         return JSON.stringify(sameSite(served)) === JSON.stringify(sameSite(own)) ? "same" : "other bytes";
       }

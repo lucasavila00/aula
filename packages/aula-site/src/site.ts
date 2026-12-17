@@ -22,6 +22,9 @@ export interface SiteBundle extends Listing {
    * of each series, the Markdown file of each video, and the URL of each hosted file that the
    * page can load. The page reads its paths here and builds none. */
   paths: SitePaths;
+  /** The path of every file of the site, this bundle too: the next `aula site` into the same
+   * folder removes them (`earlier-files` of the engine). */
+  files: string[];
 }
 
 /** The id of the element of a page's HTML that holds its `PageData` (aula-project) as JSON:

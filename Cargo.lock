@@ -156,6 +156,7 @@ name = "aula-site"
 version = "0.1.0"
 dependencies = [
  "aula-diagnostic",
+ "serde_json",
 ]
 
 [[package]]

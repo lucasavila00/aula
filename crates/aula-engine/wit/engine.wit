@@ -1755,9 +1755,9 @@ interface site {
   /// A file of the code: its path in the bundle, and the folder of the page's build from its
   /// folder (`../…/assets/<build>/`), where it imports the packages that the page provides.
   record code-file { path: string, assets: string }
-  /// The paths of the site, and the path of the entry file of its code (none: a site of
-  /// diagnostics).
-  record bundle-paths { paths: paths, code: option<string> }
+  /// The paths of the site, the path of the entry file of its code (none: a site of
+  /// diagnostics), and the path of every file of the site, the site bundle too.
+  record bundle-paths { paths: paths, code: option<string>, files: list<string> }
   /// A file that the shell makes from the root's bundle: the site bundle, a file of the code, the
   /// source map of the file of the code at a path, the Markdown file of a video (by its id), and
   /// `llms.txt`.
@@ -1774,6 +1774,10 @@ interface site {
   /// the template of this version, when a splash string is missing, or when a video needs a voice
   /// that the site does not bundle.
   site-files: func(videos: list<page-video>, page: string, page-files: list<string>, options: site-files-options) -> result<list<site-file>, diagnostic>;
+  /// The files that an earlier `aula site` wrote in a folder, read from its site bundle (the text
+  /// of its `bundle-<build>.json`): the path of each from the folder, the site bundle too. An
+  /// error when it is not a site bundle of this version or names a file out of the folder.
+  earlier-files: func(bundle: string) -> result<list<string>, diagnostic>;
   /// The headers of a cross-origin isolated page: `aula web` sends them, and the service worker
   /// of a static site adds them to each response.
   isolation-headers: func() -> list<tuple<string, string>>;

@@ -16,8 +16,8 @@ mod files;
 
 pub use files::{
     BundleFile, BundlePaths, CodeFile, CopyFile, FileRoot, LanguageFiles, PageVideo, SiteCode,
-    SiteContent, SiteFile, SiteFilesOptions, SiteSeries, SiteVoice, content_type, escape_html,
-    site_files,
+    SiteContent, SiteFile, SiteFilesOptions, SiteSeries, SiteVoice, content_type, earlier_files,
+    escape_html, site_files,
 };
 
 /// The folder of the hosted files in a site that has copies of them (`aula site --copy-assets`)
