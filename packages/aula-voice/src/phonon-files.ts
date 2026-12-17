@@ -1,7 +1,8 @@
 // Written by packages/dev-scripts/phonon-voices.ts from the pinned catalogue. Do not edit.
 
-import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
-import type { PinnedFile, VoiceEntry } from "./voices.ts";
+import { type AssetFile, assetPath, assetUrl, type PinnedFile } from "aula-engine";
+
+import type { VoiceEntry } from "./voices.ts";
 
 /** The host of the Phonon files: the asset host (`aula.lucasavila.com`, #956). */
 export const PHONON_HOST = "https://aula.lucasavila.com/aula-models/phonon/";

@@ -71,7 +71,7 @@ const theme: ThemePart = {
 // starts (also in the next paragraph), or the end of the chapter. The tiles take 8 seconds, and
 // their still is after them, not 1.5 seconds in.
 test("the still of a move is just before the next move", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const chapter = AulaChapter({
     id: "tiles",
     heading: say`Tiles`,
@@ -126,7 +126,7 @@ test("the still of a move is just before the next move", async () => {
 // engine puts it on the frame grid, and a lead puts it before the word. Here the second move
 // starts at frame 120. The still of the first move is frame 119, the last frame before it.
 test("the still of a move is the frame before the next move starts in the drawing", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const chapter = AulaChapter({
     id: "grid",
     heading: say`Grid`,
@@ -203,7 +203,7 @@ const cueAt = (cueText: string, start: number, end: number): Narration["cues"][n
 // paragraph starts, or the last frame of the chapter for the last paragraph. A paragraph with
 // no move shows its held picture at that frame.
 test("the still of a paragraph is the last frame of its window, also for the last paragraph and a held picture", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const chapter = AulaChapter({
     id: "paras",
     heading: say`Paras`,
@@ -261,7 +261,7 @@ test("the still of a paragraph is the last frame of its window, also for the las
 // the move before it, or starts after its cue, the window's end is the cue and the still is the
 // frame before it.
 test("the still of a paragraph is before the next move, also when that move starts before its cue (a J-cut)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const chapter = AulaChapter({
     id: "jcuts",
     heading: say`Jcuts`,
@@ -323,7 +323,7 @@ test(
   "the still frames computed by the CLI exclude the next move: its clock keeps the method lead",
   { timeout: 180_000 },
   async () => {
-    await using opened = await videoRun(nodeEngine());
+    await using opened = await videoRun(await nodeEngine());
     const fixtures = fileURLToPath(new URL("../../../fixtures", import.meta.url));
     const capabilities = Capabilities.create<
       EngineCapability | TexCapability | FsCapability | LogCapability | G2pCapability | TaggerCapability
@@ -365,7 +365,7 @@ test(
 // guides (#1308) each still is the frame itself, as `png` draws it: the guide pixels of the
 // guided still are absent, and no other pixel changes.
 test("a still has the pixels of the frame of the scene at its move", { timeout: 60_000 }, async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),

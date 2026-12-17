@@ -25,12 +25,12 @@ const video = (theme: m.ThemePart, id: string) =>
 const notice = async (theme: m.ThemePart) => (await resolvedVideo(video(theme, "v"))).theme.picture.notice;
 
 test("a video with a Phonon 40M voice shows the voice notice", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(await notice({ narration: { narrator: "phonon/debora" } })).toBe(VOICE_NOTICE);
 });
 
 test("the voice notice comes first, before the notice of the video, and false does not remove it", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(await notice({ picture: { notice: "Draft" }, narration: { narrator: "phonon/debora" } })).toBe(
     `${VOICE_NOTICE} · Draft`,
   );
@@ -38,7 +38,7 @@ test("the voice notice comes first, before the notice of the video, and false do
 });
 
 test("a series gives the notice to each video whose voice is non-commercial", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const series = AulaSeries({
     id: "s",
     title: "S",
@@ -51,7 +51,7 @@ test("a series gives the notice to each video whose voice is non-commercial", as
 });
 
 test("the run's voice gives the notice: a pick of a Phonon 40M voice adds it, and --notice keeps it", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(await notice({ narration: { narrator: "phonon/zoey" } })).toBe(false);
   expect(await notice({})).toBe(false);
   const picked = resolveVideo(video({}, "v"), { ...EN, language: "pt-BR", voice: () => "phonon/debora" });

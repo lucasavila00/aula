@@ -60,7 +60,7 @@ const clockOf = (speech: Speech): Timing => ({
 });
 
 test("the clock of each cue of fixtures/ is the clock of its speech", { timeout: 1_200_000 }, async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using lazies = Lazy.scope();
   const narrator = aulaVoice({ ...capabilities, lazies }, options, "en");
   // The videos of fixtures/index.ts, drafts too.

@@ -37,7 +37,7 @@ async function findings(...moves: OpenMove[]): Promise<string[]> {
 }
 
 test("cash that leaves needs an equal liability or equity change", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(await findings(show`the cash slice drains``25%`)).toMatchInlineSnapshot(`
     [
       "cash leaves and no liability or equity changes in this paragraph: show the equal change (the accounting rule of the bank project's GUIDE.md)",

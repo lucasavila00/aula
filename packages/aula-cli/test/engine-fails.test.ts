@@ -29,7 +29,7 @@ const capabilities = Capabilities.extend(
 );
 
 test("each operation rejects with the error of the engine load", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await expect(loadEntry(capabilities, ROOT, path.join(ROOT, "fixtures"))).rejects.toBe(failed);
   await expect(printDiagnostics(capabilities, ROOT, [], () => undefined)).rejects.toBe(failed);
   await expect(tokensFor(capabilities, "en", {})("Hello.")).rejects.toBe(failed);

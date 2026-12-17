@@ -20,7 +20,6 @@ import type * as Raw from "phonon-tts/raw";
 
 import { cueText, type Narrator, type Speech, type TextCue } from "./narrator.ts";
 import { speechNarrator } from "./speech-narrator.ts";
-import type { PinnedFile } from "./voices.ts";
 
 /** The runtime: the raw module of `phonon-tts`, loaded. */
 export type PhononRuntime = Pick<typeof Raw, "Model">;

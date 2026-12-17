@@ -19,7 +19,7 @@ const up = (d: m.Mobject, dt: number) => {
 };
 
 test("TransformFromCopy leaves the source; MoveToTarget and Restore", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const source = m.Square({ sideLength: 1 });
   const target = m.Circle({ radius: 2 }).moveTo([3, 0]);
   const copy = m.TransformFromCopy(source, target);
@@ -60,7 +60,7 @@ test("TransformFromCopy leaves the source; MoveToTarget and Restore", async () =
 });
 
 test("center, setX, setY, getCorner, getEdgeCenter and the Line getters", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const box = m.Rectangle({ width: 2, height: 1 }).shift([3, 2]);
   expect([round(box.getCorner(m.UR)), round(box.getEdgeCenter(m.LEFT))]).toMatchInlineSnapshot(`
     [
@@ -109,7 +109,7 @@ test("center, setX, setY, getCorner, getEdgeCenter and the Line getters", async 
 });
 
 test("removeUpdater removes one updater", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const dot = m.Dot();
   dot.addUpdater(right).addUpdater(up);
   dot.update(1);
@@ -124,7 +124,7 @@ test("removeUpdater removes one updater", async () => {
 });
 
 test("points, setPointsSmoothly, CubicBezier and addTip", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const faded = m.Line([0, 0], [1, 0]).setStroke({ opacity: 0.3 });
   faded.setPoints(m.Square({ sideLength: 2 }).getPoints());
   expect([faded.width, faded.isClosed(), faded.getStrokeOpacity()]).toMatchInlineSnapshot(`
@@ -161,7 +161,7 @@ test("points, setPointsSmoothly, CubicBezier and addTip", async () => {
 });
 
 test("Brace buff, getText, getTex and putAtTip", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const box = m.Rectangle({ width: 2, height: 1 });
   const brace = m.Brace(box, m.DOWN, { buff: 0.5 });
   expect([(box.bottom() - brace.top()).toFixed(3), round(brace.getTip()), round(brace.getDirection())])
@@ -188,7 +188,7 @@ test("Brace buff, getText, getTex and putAtTip", async () => {
 });
 
 test("DecimalNumber and Integer", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const price = m.DecimalNumber(1234.5, { unit: " kg" });
   expect([price.text(), price.getValue()]).toMatchInlineSnapshot(`
     [
@@ -222,7 +222,7 @@ test("DecimalNumber and Integer", async () => {
 });
 
 test("NumberLine maps numbers to points and back", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const line = m.NumberLine({ xRange: [0, 10, 2], length: 5, includeNumbers: true, includeTip: true });
   expect([round(line.n2p(4)), line.p2n([0, 1]), line.getUnitSize()]).toMatchInlineSnapshot(`
     [
@@ -261,7 +261,7 @@ test("NumberLine maps numbers to points and back", async () => {
 });
 
 test("Axes: c2p, p2c, plot and axis labels", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const axes = m.Axes({ xRange: [0, 10, 1], yRange: [0, 100, 10], xLength: 10, yLength: 5 });
   expect([round(axes.c2p(0, 0)), round(axes.c2p(10, 100)), round(axes.p2c(axes.c2p(3, 40)))]).toMatchInlineSnapshot(`
     [

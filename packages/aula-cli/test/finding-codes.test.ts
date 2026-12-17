@@ -74,7 +74,7 @@ async function checkJson(project: Parameters<typeof check>[3], only: readonly st
 }
 
 test("every finding of aula check --json has a code", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const results = await Promise.all([
     checkJson(await resolvedVideo(errors), []),
     checkJson(await resolvedVideo(unloaded), []),
@@ -91,7 +91,7 @@ test("every finding of aula check --json has a code", async () => {
 });
 
 test("the text of aula check shows the code of each finding: the first line is severity[code]: message (#1141)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   for (const project of [errors, unloaded, notes]) {
     const fromJson = findingsOf(await checkJson(await resolvedVideo(project), [])).map(
       (finding) => `${String(finding.code)}: ${String(finding.message)}`,
@@ -107,7 +107,7 @@ test("the text of aula check shows the code of each finding: the first line is s
 });
 
 test("an error of a rule of the theme fails aula check (#1330, #1392)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const chapter = AulaChapter({
     id: "missing-glyph",
     heading: say`Missing glyph`,
@@ -146,7 +146,7 @@ test("an error of a rule of the theme fails aula check (#1330, #1392)", async ()
 });
 
 test("check and timeline give the same findings: the first line of each is the same, in the same order", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   for (const project of [errors, unloaded, notes]) {
     const checked: string[] = [];
     await check(capabilities(checked), ROOT, ROOT, await resolvedVideo(project), [], false, []);

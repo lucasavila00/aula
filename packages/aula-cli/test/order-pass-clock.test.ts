@@ -85,7 +85,7 @@ function capabilities(
 }
 
 test("check: the first cue reaches the narrator before the order pass ends", async () => {
-  await using opened = await videoRun(nodeEngine());
+  await using opened = await videoRun(await nodeEngine());
   const events: string[] = [];
   const out: string[] = [];
   expect(
@@ -117,7 +117,7 @@ for (const [command, run] of [
   ["timeline", timeline],
 ] as const) {
   test(`${command}: an error of the order pass is the result, with the same output, while cues are in work`, async () => {
-    await using opened = await videoRun(nodeEngine());
+    await using opened = await videoRun(await nodeEngine());
     const outputs = new Map<string, string>();
     for (const [name, answer] of Object.entries(answers)) {
       const events: string[] = [];

@@ -8,7 +8,7 @@
 import { DEFAULT_NARRATION_LANGUAGE, type NarrationLanguage } from "@beff/aula";
 import type { CuePhonemes } from "aula-engine";
 
-import type { AssetFile } from "./assets.ts";
+import type { AssetFile } from "aula-engine";
 
 /** The clock of one cue with no audio: the length of its speech, in samples at `sampleRate`,
  * and the sample where each of its words starts, or null for an estimate with no word times. */

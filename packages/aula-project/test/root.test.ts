@@ -52,7 +52,7 @@ async function base(files: ReadonlyMap<string, string>, dirs: readonly string[])
 const AULA_JSON = `{"entry": "./main.ts", "theme": "./theme.ts", "language": "en"}`;
 
 test("found at the folder given, never at a parent: the folder is the root, entry and theme resolve from it", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using temp = await base(new Map([["aula.json", AULA_JSON]]), []);
   const repo = temp.path;
   expect(await declaredRoot(capabilities, repo, repo)).toEqual({
@@ -70,7 +70,7 @@ test("found at the folder given, never at a parent: the folder is the root, entr
 });
 
 test("entry and theme resolve from the folder of the file, in subfolders and above it", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using temp = await base(
     new Map([
       ["aula.json", `{"entry": "src/main.ts", "theme": "./theme.ts", "language": "en"}`],
@@ -88,7 +88,7 @@ test("entry and theme resolve from the folder of the file, in subfolders and abo
 });
 
 test("a trailing slash or a . segment of the folder given resolves the same", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using temp = await base(new Map([["aula.json", AULA_JSON]]), []);
   const repo = temp.path;
   expect((await declaredRoot(capabilities, repo, `${repo}/./`))?.folder).toBe(repo);
@@ -96,7 +96,7 @@ test("a trailing slash or a . segment of the folder given resolves the same", as
 });
 
 test("a theme specifier resolves through the injected resolver, from the folder of aula.json (#1444)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using temp = await base(
     new Map([["aula.json", `{"entry": "./main.ts", "theme": "my-kit/theme", "language": "en"}`]]),
     [],
@@ -122,7 +122,7 @@ test("a theme specifier resolves through the injected resolver, from the folder 
 });
 
 test("relative theme values are never treated as specifiers (#1444)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using temp = await base(
     new Map([
       ["aula.json", AULA_JSON],
@@ -144,7 +144,7 @@ test("relative theme values are never treated as specifiers (#1444)", async () =
 });
 
 test("an unresolvable theme specifier is bad-entry, naming the specifier (#1444)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using temp = await base(
     new Map([["aula.json", `{"entry": "./main.ts", "theme": "my-kit/theme", "language": "en"}`]]),
     [],
@@ -173,7 +173,7 @@ test("an unresolvable theme specifier is bad-entry, naming the specifier (#1444)
 });
 
 test("the host resolver resolves a specifier by its exports, an import-only exports included (#1444)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   // A plain exports target, by Node resolution anchored at the folder of aula.json.
   await using plain = await base(
     new Map<string, string>([
@@ -222,7 +222,7 @@ test("the host resolver resolves a specifier by its exports, an import-only expo
 });
 
 test("a theme package that gives no target is bad-entry, naming the specifier", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using temp = await base(
     new Map<string, string>([
       ["aula.json", `{"entry": "./main.ts", "theme": "kit-empty", "language": "en"}`],
@@ -253,7 +253,7 @@ async function badOf(text: string) {
 }
 
 test("a malformed aula.json is bad-aula-json, with the error of its format, before anything runs", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const message = async (text: string): Promise<string | undefined | null> => (await badOf(text))[0]?.message;
   expect(await badOf("not json")).toEqual([
     expect.objectContaining({ severity: "error", code: "bad-aula-json", message: "aula.json: invalid JSON" }),
@@ -294,7 +294,7 @@ const declared = async (bundle: string) => {
 };
 
 test('bundle.voices of aula.json is "all" or a list of voice ids; a wrong id lists every known id (#1560)', async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect((await declared(`{"voices": "all"}`))?.bundle).toEqual({ voices: "all" });
   expect((await declared(`{"voices": ["phonon/hugh"]}`))?.bundle).toEqual({ voices: ["phonon/hugh"] });
   const wrong = await attempt(declared(`{"voices": ["phonon/nope"]}`));
@@ -319,7 +319,7 @@ const declaredWith = async (field: string) => {
 };
 
 test("warningsAreErrors of aula.json is true or false, and false when it is not set (#1652)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect((await declaredWith(""))?.warningsAreErrors).toBe(false);
   expect((await declaredWith(`, "warningsAreErrors": true`))?.warningsAreErrors).toBe(true);
   expect((await declaredWith(`, "warningsAreErrors": false`))?.warningsAreErrors).toBe(false);
@@ -356,7 +356,7 @@ const aVideo = (id: string) =>
 const kitThemeFile = (folder: string): string => path.join(folder, "node_modules/my-kit/theme.ts");
 
 test("loadEntry loads the entry by its declared name (main.ts) and applies the root theme under the series part", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using temp = await base(
     new Map([
       ["aula.json", AULA_JSON],
@@ -391,7 +391,7 @@ test("loadEntry loads the entry by its declared name (main.ts) and applies the r
 });
 
 test("loadEntry with no aula.json is no-aula-json, with the aula.json to create", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using temp = await base(new Map([["index.ts", ""]]), []);
   const repo = temp.path;
   const result = await attempt(
@@ -410,7 +410,7 @@ test("loadEntry with no aula.json is no-aula-json, with the aula.json to create"
 });
 
 test("a missing entry file is bad-entry, naming aula.json", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using temp = await base(
     new Map([["aula.json", `{"entry": "./gone.ts", "theme": "./theme.ts", "language": "en"}`]]),
     [],
@@ -431,7 +431,7 @@ test("a missing entry file is bad-entry, naming aula.json", async () => {
 });
 
 test("a missing theme file is bad-entry, naming aula.json", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using temp = await base(
     new Map([
       ["aula.json", AULA_JSON],
@@ -454,7 +454,7 @@ test("a missing theme file is bad-entry, naming aula.json", async () => {
 });
 
 test("loadEntry loads a theme specifier through the injected resolver and applies it (#1444)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using temp = await base(
     new Map<string, string>([
       ["aula.json", `{"entry": "./main.ts", "theme": "my-kit/theme", "language": "en"}`],
@@ -487,7 +487,7 @@ test("loadEntry loads a theme specifier through the injected resolver and applie
 });
 
 test("a theme specifier module that is not a theme part is bad-entry, naming the specifier (#1444)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using temp = await base(
     new Map<string, string>([
       ["aula.json", `{"entry": "./main.ts", "theme": "my-kit/theme", "language": "en"}`],
@@ -534,7 +534,7 @@ test("a theme specifier module that is not a theme part is bad-entry, naming the
 });
 
 test("an entry whose default export is not a video or series is not-entry, naming aula.json", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using temp = await base(
     new Map([
       ["aula.json", AULA_JSON],
@@ -558,7 +558,7 @@ test("an entry whose default export is not a video or series is not-entry, namin
 });
 
 test("a theme module that is not a theme part is bad-entry, naming aula.json", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using temp = await base(
     new Map([
       ["aula.json", AULA_JSON],
@@ -618,7 +618,7 @@ test("a theme module that is not a theme part is bad-entry, naming aula.json", a
 });
 
 test("an entry module that fails to load throws its error as it is", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using temp = await base(
     new Map([
       ["aula.json", AULA_JSON],

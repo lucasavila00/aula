@@ -22,7 +22,7 @@ const methodOf = (config: unknown): ReturnType<typeof method> =>
   Reflect.apply(method, undefined, [config]) as ReturnType<typeof method>;
 
 test("method() with no config gives the same ruleSet as rules, in the same order", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const part = method();
   expect(part.ruleSet).toEqual(rules);
   expect(part.ruleSet?.map((rule) => rule.id)).toEqual(rules.map((rule) => rule.id));
@@ -30,7 +30,7 @@ test("method() with no config gives the same ruleSet as rules, in the same order
 });
 
 test("method() gives every field of m.theme but picture.fonts, picture.notice, narration.lexicon and the music track, with the same values", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const part = method();
   expect(part.mode).toBe(m.theme.mode);
   // The music track has no default: each root gives its own (#1629).
@@ -64,7 +64,7 @@ test("method() gives every field of m.theme but picture.fonts, picture.notice, n
 });
 
 test("method() as the theme of a root applies under a video's theme part (#1433)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const part = method();
   const video = resolveVideo(
     AulaVideo({
@@ -83,7 +83,7 @@ test("method() as the theme of a root applies under a video's theme part (#1433)
 });
 
 test('method({ rules }): "off" removes a rule, "warn"/"error" set the severity, an option changes one limit', async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const part = method({
     rules: {
       "music-same-bed": "off",
@@ -110,7 +110,7 @@ test('method({ rules }): "off" removes a rule, "warn"/"error" set the severity, 
 });
 
 test("method({ rules }) throws for a wrong id (naming the nearest), severity or option", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(() => methodOf({ rules: { "slow-mov": "off" } })).toThrow(
     'method: unknown rule id "slow-mov"; did you mean "slow-move"?',
   );
@@ -136,7 +136,7 @@ test("method({ rules }) throws for a wrong id (naming the nearest), severity or 
 });
 
 test("the type of the config completes each id with its options, and rejects another id, severity or option", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const config: MethodConfig = {
     rules: {
       "slow-move": ["warn", { factor: 4 }],

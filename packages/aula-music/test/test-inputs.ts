@@ -22,6 +22,6 @@ const EN: VideoInputs = {
 
 /** `video` alone, resolved for `EN` in an aula run, with its chapters. */
 export async function resolvedVideo(video: AulaVideo): Promise<ResolvedVideo> {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   return await resolveChapters(resolveVideo(video, EN));
 }

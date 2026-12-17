@@ -1,10 +1,18 @@
 // The engine of a run. The constructors of the authoring API are sync (ADR 08), so they cannot
-// await `getEngine()`: they read the engine of the open run here, as React's hooks read the
+// await `engine(capabilities)`: they read the engine of the open run here, as React's hooks read the
 // dispatcher of the renderer. The first formula calls the `tex` of the run here too, and the run
 // holds the state of `randomColor`, so each run starts it from its seed. Only `videoRun` opens a
 // run, and no other package sees this value.
 import type { Capabilities } from "@beff/diy";
-import { type EngineClient, fault, type EngineCapability, type TexCapability, type TexClient } from "aula-engine";
+import {
+  type AssetsCapability,
+  engine as engineOf,
+  type EngineClient,
+  fault,
+  type LaziesCapability,
+  type TexCapability,
+  type TexClient,
+} from "aula-engine";
 
 /** A seeded generator of numbers from 0 to 1: mulberry32. */
 export function seededRandom(seed: number): () => number {
@@ -30,18 +38,24 @@ interface OpenRun {
 let run: OpenRun | undefined | null;
 
 const OUTSIDE_HINT =
-  "open a run first: await using run = await videoRun(capabilities); a test takes nodeEngine() of @beff/aula/node";
+  "open a run first: await using run = await videoRun(capabilities); a test takes await nodeEngine() of @beff/aula/node";
 
 /** Opens an aula run on the engine and the MathJax of `capabilities` (it awaits an `async`
  * MathJax before it opens): the authoring API (`m.*`) and the run functions (`readChapter`,
  * `checkChapter`, `renderChapter`, …) work only while it is open. Close it with `await using run = await videoRun(capabilities)`. A run inside a run of the
  * same engine is permitted; a run of another engine while one is open is a fault. */
-export async function videoRun(capabilities: Capabilities<EngineCapability | TexCapability>): Promise<AsyncDisposable> {
-  const given = await capabilities.getEngine();
+export async function videoRun(
+  capabilities: Capabilities<AssetsCapability | LaziesCapability | TexCapability>,
+): Promise<AsyncDisposable> {
+  const given = await engineOf(capabilities);
   if (run != null && run.engine !== given) {
     fault("an aula run started with a second engine while a run of another engine is open", "report it");
   }
-  const tex = "sync" in capabilities.tex ? capabilities.tex.sync : constant(await capabilities.tex.async());
+  const source = capabilities.tex;
+  const tex =
+    "sync" in source
+      ? () => capabilities.lazies.once(videoRun, source.sync)
+      : constant(await capabilities.lazies.once(videoRun, source.async));
   run ??= { engine: given, tex, open: 0, random: seededRandom(0) };
   const opened = run;
   opened.open += 1;

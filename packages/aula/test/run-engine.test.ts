@@ -10,22 +10,22 @@ test("the authoring API works only in an open aula run", async () => {
   const outside = "the authoring API (m.*) ran outside an aula run";
   expect(() => m.Circle()).toThrow(outside);
   {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     expect(m.Circle().width).toBeCloseTo(2);
   }
   expect(() => m.Circle()).toThrow(outside);
 });
 
 test("a run inside a run of the same engine keeps the engine until the outer run closes", async () => {
-  await using outer = await videoRun(nodeEngine());
+  await using outer = await videoRun(await nodeEngine());
   {
-    await using inner = await videoRun(nodeEngine());
+    await using inner = await videoRun(await nodeEngine());
   }
   expect(m.Square().width).toBeCloseTo(2);
 });
 
 test("a run of a second engine while a run is open is a fault", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const other = Capabilities.create<EngineCapability | TexCapability>({
     getEngine: async () => ({ ...(await nodeEngine().getEngine()) }),
     tex: nodeEngine().tex,

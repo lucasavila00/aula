@@ -8,18 +8,10 @@
 
 import type { NarrationLanguage, Provider, Voice } from "@beff/aula";
 
-import { assetPath, assetUrl } from "./assets.ts";
+import { assetPath, assetUrl, type PinnedFile } from "aula-engine";
+
 import { aulaVoiceOf, AULA_VOICE_HOST, AULA_VOICE_RELEASE, AULA_VOICE_WEIGHTS } from "./aula-voice.ts";
 import { PHONON_VOICES } from "./phonon-files.ts";
-
-/** A file of a voice: its path in the asset cache (`<sha256>/<file>`), its URL on the voice's host
- * (`assetUrl`), its size and its SHA-256. Each voice has its own host (#956). */
-export interface PinnedFile {
-  path: string;
-  url: string;
-  bytes: number;
-  sha256: string;
-}
 
 /** One voice of the table. */
 export interface VoiceEntry {

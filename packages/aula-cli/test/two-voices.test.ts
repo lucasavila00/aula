@@ -122,7 +122,7 @@ function expectPredictorOnly(state: ReturnType<typeof counting>): void {
 }
 
 test("check, timeline and preview of voice-phonon ask only for aula-voice and never speak", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const phonon = await voicePhonon();
   await using work = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-predictor-only-"));
 
@@ -142,7 +142,7 @@ test("check, timeline and preview of voice-phonon ask only for aula-voice and ne
 });
 
 test("check and timeline give the same result with a Phonon narrator in the theme and with none", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const phonon = await voicePhonon();
   // The example recommends `phonon/maeve` in its theme. With no narrator in the theme, the voice
   // is aula-voice, the default of `m.theme`: the same theme with `aula/aula` in that place.

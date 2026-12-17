@@ -78,7 +78,7 @@ function stages<T>(project: ResolvedVideo, index: number, read: (stage: Stage) =
 }
 
 test("a notice is a text, { text } or false; a video takes the notice of its series, and false removes it", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(noticeText(m.theme.picture.notice)).toBeUndefined();
   const chapters: Lazy<AulaChapter>[] = [];
   const plain = AulaVideo({
@@ -146,7 +146,7 @@ async function edges(picture: NonNullable<m.ThemePart["picture"]>): Promise<numb
 }
 
 test("with a notice, toEdge and toCorner take the top of the band as the bottom edge", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   for (const y of await edges({})) expect(y).toBeCloseTo(-m.FRAME_HEIGHT / 2 + 0.3, 6);
   for (const y of await edges({ notice: NOTICE })) expect(y).toBeCloseTo(-m.FRAME_HEIGHT / 2 + 0.4 + 0.3, 6);
 });
@@ -159,7 +159,7 @@ const bands = async (picture: NonNullable<m.ThemePart["picture"]>) =>
   stages(await video(low, picture), 1, (stage) => [stage.noticeBand?.high[1], stage.captionBand.high[1]]).at(-1);
 
 test("the stage gives the notice band of a video with a notice, and the caption band of every video (#1356)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(await bands({})).toEqual([undefined, -2]);
   expect(await bands({ notice: NOTICE })).toEqual([-m.FRAME_HEIGHT / 2 + 0.4, -2]);
 });
@@ -207,7 +207,7 @@ function dockedFills(frame: FrameCommands): number {
 }
 
 test("the notice is on every frame (#1344): the title and chapter cards, a frame without the chrome (the article stills), a paragraph slide and a move frame; a video with no notice has none there", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const module = await compileSampler((url) => readFile(url));
   const text = renderScene((s) => {
     s.add(m.Text("Hello", { color: m.WHITE }));
@@ -247,7 +247,7 @@ test("the notice is on every frame (#1344): the title and chapter cards, a frame
 });
 
 test("the notice is on the title card and on each chapter card, as chrome: a text over it is a pair of near texts", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   for (const index of [0, 1]) {
     const near = async (picture: NonNullable<m.ThemePart["picture"]>) =>
       stages(await video(() => m.Dot(), picture), index, (stage) => ({

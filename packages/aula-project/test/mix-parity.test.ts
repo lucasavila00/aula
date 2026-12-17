@@ -170,7 +170,7 @@ test.each(FIXTURES)(
   "%s: the web app and aula export give the same samples for each chapter",
   { timeout: 120_000 },
   async (folder, want) => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const loaded = await loadVideo(
       capabilities,
       (url) => import(url),

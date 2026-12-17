@@ -107,19 +107,12 @@ export { READING_FORM, badReadings, lexiconEntries, rawReading, readingProblem }
 export type { Lexicon, ProviderPhonemes, Reading } from "./lexicon.ts";
 export { Lazy } from "./lazy.ts";
 export type { LaziesCapability, LazyScope } from "./lazy.ts";
-export { engineClient, taggers, textData, textEngine } from "./load.ts";
-export type {
-  EngineCapability,
-  EngineClient,
-  EngineModules,
-  EngineModulesCapability,
-  G2pCapability,
-  TaggerCapability,
-  TaggerFiles,
-  TaggerLanguage,
-  TextFiles,
-  TextFilesCapability,
-} from "./load.ts";
+export { engine, engineClient, engineModules, g2p, tagger, textEngine } from "./load.ts";
+export type { CoreModule, EngineClient, EngineModules, TaggerLanguage } from "./load.ts";
+export { assetPath, assetUrl } from "./files.ts";
+export type { AssetFile, Assets, AssetsCapability, FileUrl, PinnedFile } from "./files.ts";
+export { hasTagger, TAGGER_FILES, TAGGER_HOSTS } from "./tagger-files.ts";
+export type { TaggerPinnedFiles } from "./tagger-files.ts";
 export type { CuePhonemes, TokenBatch } from "./generated/interfaces/aula-engine-tts.js";
 export { faviconHref, faviconLink, inlineMark } from "./mark.ts";
 export { NARRATORS } from "./narrators.ts";
@@ -139,8 +132,8 @@ export {
   stackFrames,
 } from "./run.ts";
 export type { ChapterResult, Host, MediaSource, StackFrame } from "./run.ts";
-export { KIND, LAYER, OP, SLOT, SamplerModule, SceneSampler, sceneInfo, sceneLayers } from "./sampler.ts";
-export type { FrameCommands, SamplerCapability, SceneInfo, SceneKey, SceneLayer, TextureLevel } from "./sampler.ts";
+export { KIND, LAYER, OP, SLOT, SamplerModule, SceneSampler, sampler, sceneInfo, sceneLayers } from "./sampler.ts";
+export type { FrameCommands, SceneInfo, SceneKey, SceneLayer, TextureLevel } from "./sampler.ts";
 export { importTex } from "./tex.ts";
 export type { TexCapability, TexClient, TexSource } from "./tex.ts";
 export {

@@ -33,7 +33,7 @@ const capabilities = Capabilities.create<
 });
 
 test("aula-voice gives the same word times on each run", { timeout: 600_000 }, async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using lazies = Lazy.scope();
   const first = await cachedNarrators({ ...capabilities, lazies }, fetch, ASSETS)
     .of("aula/aula", "en")

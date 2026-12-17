@@ -88,7 +88,7 @@ test(
   "the bed is under the narration in loudness, in the voice band, after the heading and in true peak",
   { timeout: 1_200_000 },
   async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     await using lazies = Lazy.scope();
     const project = await loadVideo(
       capabilities,

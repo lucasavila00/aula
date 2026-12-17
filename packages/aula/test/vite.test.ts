@@ -23,7 +23,7 @@ const disk: Host = {
 };
 
 test("an imported picture is an Asset that m.Image draws in a chapter", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(isAsset(photo)).toBe(true);
   const widths: number[] = [];
   const chapter = AulaChapter({
@@ -56,7 +56,7 @@ test("an imported picture is an Asset that m.Image draws in a chapter", async ()
 });
 
 test("the plugin makes the module of each file that aula loads, and leaves every other module", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const plugin = aulaFiles();
   expect(plugin.load("/kit/brand/logo.svg?import")).toContain('file: "/kit/brand/logo.svg"');
   expect(plugin.load("/kit/fonts/Mono.TTF")).toContain('file: "/kit/fonts/Mono.TTF"');

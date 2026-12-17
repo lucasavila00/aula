@@ -85,7 +85,7 @@ async function timelineIn(folder: string): Promise<{ text: string; timed: string
 const textOf = (words: readonly string[]): TextCue => ({ plain: [words.join(" ")], sentences: [0], sentencePause: 0 });
 
 test("a second run of timeline times no cue and prints the same text", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
   const first = await timelineIn(folder.path);
   expect(first.timed.length).toBeGreaterThan(0);
@@ -95,7 +95,7 @@ test("a second run of timeline times no cue and prints the same text", async () 
 });
 
 test("a changed word times only its cue", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
   const time = async (cues: string[][]): Promise<string[]> => {
     const timed: string[] = [];
@@ -116,7 +116,7 @@ test("a changed word times only its cue", async () => {
 });
 
 test("the predicted clock of a cue is kept apart from the clock of its sound", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
   const words = ["A", "square."];
   const first: string[] = [];
@@ -139,7 +139,7 @@ test("the predicted clock of a cue is kept apart from the clock of its sound", a
 });
 
 test("a damaged entry fails with its path", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
   const words = ["A", "square."];
   await narrators(folder.path, [], []).of("aula/aula", "en").tryTime(words, textOf(words));
@@ -153,7 +153,7 @@ test("a damaged entry fails with its path", async () => {
 });
 
 test("a cache entry of another shape fails with its path and is not timed from it", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
   const words = ["A", "square."];
   await narrators(folder.path, [], []).of("aula/aula", "en").tryTime(words, textOf(words));
@@ -171,7 +171,7 @@ test("a cache entry of another shape fails with its path and is not timed from i
 });
 
 test("concurrent writes of one key leave a valid entry", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
   const words = ["A", "square."];
   const timed: string[] = [];
@@ -216,7 +216,7 @@ function countingNarrators(calls: { count: number }): Narrators {
 }
 
 test("tryTime of phonon/hugh then of aula/aula on the same cue calls the inner narrator once", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const calls = { count: 0 };
   const kept = keepingCueTimes(countingNarrators(calls), timeEachCue);
   const words = ["A", "square."];
@@ -228,7 +228,7 @@ test("tryTime of phonon/hugh then of aula/aula on the same cue calls the inner n
 });
 
 test("warm kept cue times serve the aula clock from the Phonon entry", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-cues-"));
   const words = ["A", "square."];
   const firstCalls = { count: 0 };

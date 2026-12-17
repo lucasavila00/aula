@@ -133,7 +133,7 @@ test(
   "fixtures/video-fonts: aula check passes, and with no fonts each chapter draws another scene",
   { timeout: 120_000 },
   async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const project = await loadVideo(
       capabilities,
       (url) => import(url),
@@ -167,7 +167,7 @@ test(
 );
 
 test("fixtures/video-fonts: no kind of text has a glyph of a built-in face", { timeout: 120_000 }, async () => {
-  await using opened = await videoRun(nodeEngine());
+  await using opened = await videoRun(await nodeEngine());
   const project = await loadVideo(
     capabilities,
     (url) => import(url),

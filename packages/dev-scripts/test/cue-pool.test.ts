@@ -165,7 +165,7 @@ test(
   "the cues of a video give the same bytes with 1 and 4 workers, and 4 workers run cues at the same time",
   { timeout: 900_000 },
   async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     await using lazies = Lazy.scope();
     const chapters = [(await script()).flat().slice(0, 8)];
     expect(chapters.flat().length).toBe(8);
@@ -189,7 +189,7 @@ test(
 );
 
 test("a cue that fails stops the narration with its error, and no worker is left", { timeout: 300_000 }, async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const chapters = await script();
   const cues = chapters.flat();
   // A cue with no phonemes: the narrator cannot say it.

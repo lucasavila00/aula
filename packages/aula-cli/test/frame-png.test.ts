@@ -5,7 +5,7 @@ import { framePng } from "./frame-png.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 test("a circle fades in, with no narration", async () => {
-  await using opened = await videoRun(nodeEngine());
+  await using opened = await videoRun(await nodeEngine());
   const run = renderScene((s) => {
     s.play(m.FadeIn(m.Circle({ radius: 1 })), { runTime: 1 });
   }, {});

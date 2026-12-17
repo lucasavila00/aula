@@ -25,7 +25,7 @@ import { nodeEngine } from "../src/node.ts";
 const engine = await nodeEngine().getEngine();
 
 test("the default voice is aula/aula", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(
     (
       await resolvedVideo(
@@ -59,7 +59,7 @@ test("the default voice is aula/aula", async () => {
 });
 
 test("NARRATORS has the facts of each voice, and the type Narrator rejects an id that is not in it", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const hugh: Narrator = "phonon/hugh";
   expect(NARRATORS[hugh]).toMatchObject({ provider: "phonon", language: "en-gb", name: "Hugh", gender: "male" });
   expect(NARRATORS["phonon/zoey"]).toMatchObject({ provider: "phonon", language: "en-us" });
@@ -70,7 +70,7 @@ test("NARRATORS has the facts of each voice, and the type Narrator rejects an id
 });
 
 test("every id is <provider>/<voice>, with the provider of its row", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(voices.length).toBe(Object.keys(NARRATORS).length);
   for (const voice of voices) {
     const [provider, name, ...rest] = voice.split("/");
@@ -81,7 +81,7 @@ test("every id is <provider>/<voice>, with the provider of its row", async () =>
 });
 
 test("an old id that has no provider is not a voice", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(isVoice("aula-voice")).toBe(false);
   // @ts-expect-error "aula-voice" is not an id of NARRATORS.
   const old: Narrator = "aula-voice";
@@ -102,7 +102,7 @@ const nope = (): unknown =>
 const nopeLine = stackFrames(engine, new Error("the line of nope"))[0]?.line ?? 0;
 
 test("a voice that is not in the list is voice-unknown at the AulaVideo call", async () => {
-  await using opened = await videoRun(nodeEngine());
+  await using opened = await videoRun(await nodeEngine());
   const run = runUserCode(nope);
   const thrown = run._tag === "Left" ? run.left : undefined;
   expect(thrown).toBeInstanceOf(AulaError);

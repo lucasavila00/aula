@@ -78,7 +78,7 @@ const chapter = (first: TimelineItem, line: TimelineItem, note: OpenMove) =>
   });
 
 test("a paragraph with no mechanism is a warning", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const broken = chapter(
     paragraph``({ sources: [] }),
     say`A square with sides of one unit has an area of one.`,
@@ -92,7 +92,7 @@ test("a paragraph with no mechanism is a warning", async () => {
 });
 
 test("a paragraph with a mechanism passes", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const clean = chapter(
     paragraph`the area grows four times.`({ sources: ["a book on squares"] }),
     say`So the square with sides of two holds four unit squares.`,
@@ -102,7 +102,7 @@ test("a paragraph with a mechanism passes", async () => {
 });
 
 test("a kit adds its own rule beside the rules of the method", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const nameTheUnit: Rule = {
     id: "kit-name-unit",
     options: {},
@@ -151,7 +151,7 @@ const onScreen = (move: (s: m.Scene) => void) =>
   });
 
 test("a text on screen may have more than three words", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const texts = onScreen((s) => {
     s.play(
       m.FadeIn(m.Text("area 4", { fontSize: 28 }).moveTo([-4, 2])),
@@ -164,7 +164,7 @@ test("a text on screen may have more than three words", async () => {
 });
 
 test("a path in sources that is not a file is a warning at the paragraph's line; free text and a URL are not paths", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const files = new Set(["notes/square.md"]);
   const sourced = chapter(
     paragraph`the area grows four times.`({
@@ -223,7 +223,7 @@ async function moveStarts(first: TimelineItem): Promise<number[]> {
 }
 
 test("the method starts each move 0.1 s before its words", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const core = await moveStarts(coreParagraph({}, {}));
   const methodStarts = await moveStarts(paragraph`a square doubles its area`({ sources: [] }));
   // Each move starts 6 frames (0.1 s at 60 frames a second) before its word. The first word comes
@@ -255,7 +255,7 @@ const firstDiagnostic = async (timeline: () => TimelineItem[]) => {
 };
 
 test("a bad escape or a line break in the mechanism is the core tag error at its line", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   // A template with an invalid escape: the JS engine gives its cooked part as undefined
   // (Vitest's transform would cook the escape away, so the test builds the strings by hand).
   const badEscape = Object.assign([undefined], { raw: ["the area \\d grows."] });
@@ -273,7 +273,7 @@ test("a bad escape or a line break in the mechanism is the core tag error at its
 });
 
 test("method with no config is method with null or undefined passed: the config parameter is optional (?)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(method()).toEqual(method(null));
   expect(method()).toEqual(method(undefined));
   expect(method().ruleSet?.map((rule) => rule.id)).toEqual(rules.map((rule) => rule.id));
@@ -283,7 +283,7 @@ test("method with no config is method with null or undefined passed: the config 
 const exportName = (id: string) => id.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
 
 test("the index exports each rule of the method by name", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const index: Record<string, unknown> = await import("../src/index.ts");
   expect(rules.filter((rule) => index[exportName(rule.id)] !== rule).map((rule) => rule.id)).toEqual([]);
 });

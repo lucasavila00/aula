@@ -20,7 +20,7 @@ import { nodeEngine } from "@beff/aula/node";
 const engine = await nodeEngine().getEngine();
 
 test("a build error in the scope of a bundler stops esbuild", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   let stops = 0;
   const esbuild = {
     build: () => Promise.reject(new Error("the build stopped")),
@@ -39,7 +39,7 @@ test("a build error in the scope of a bundler stops esbuild", async () => {
 });
 
 test("a nested package is the copy the host loaded, in the tree and in diskPath", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-diskpath-"));
   const root = folder.path;
   const nested = path.join(root, "node_modules", "kit-a", "node_modules", "nested-copy-pkg");

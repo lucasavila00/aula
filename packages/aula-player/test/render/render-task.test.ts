@@ -74,7 +74,7 @@ const photoHost: Host = {
 let bad: Uint8Array<ArrayBuffer> | undefined | null;
 
 beforeAll(async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const chapter = AulaChapter({
     id: "bank",
     heading: say`A bank in two columns`,
@@ -127,7 +127,7 @@ function fakeCanvas(): OffscreenCanvas {
 }
 
 test("the player's texture task fails with the decode message, and fails again instead of never retrying the picture (#1326)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   if (bad == null) throw new Error("the bad scene was not made");
   const channel = new MessageChannel();
   await scenePort(null, { port: channel.port2 });
@@ -147,7 +147,7 @@ test("the player's texture task fails with the decode message, and fails again i
 // its chapter loaded, #1386) paints nothing, as a `show` whose bytes never came does, instead
 // of failing with "the slide canvas is not given yet".
 test("a slide show before any canvas is given paints nothing instead of failing (#1386)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   if (bad == null) throw new Error("the bad scene was not made");
   const channel = new MessageChannel();
   await slidePort(null, { port: channel.port2 });
@@ -161,7 +161,7 @@ test("a slide show before any canvas is given paints nothing instead of failing 
 });
 
 test("a slide whose picture does not decode fails the slide task with the decode message (#1326)", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   if (bad == null) throw new Error("the bad scene was not made");
   const channel = new MessageChannel();
   await slidePort(null, { port: channel.port2 });
@@ -176,7 +176,7 @@ test("a slide whose picture does not decode fails the slide task with the decode
 });
 
 test("the take and slide tasks load the sampler module one time, from the getSampler of their worker", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   for (let i = 0; i < 3; i++) {
     await take(taskCapabilities, { kind: "clear" });
     await slide(taskCapabilities, { kind: "forget" });

@@ -72,7 +72,7 @@ async function point(name: string, n: number, t: number, above: boolean): Promis
   const engine = await nodeEngine().getEngine();
   const c = caseNamed(name);
   let stills = 0;
-  await using opened = await videoRun(nodeEngine());
+  await using opened = await videoRun(await nodeEngine());
   let built: Built;
   if (name === "baseline") built = baseline();
   else if (c == null) throw new Error(`no stress case ${name}`);

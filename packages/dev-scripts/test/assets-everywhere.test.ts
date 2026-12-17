@@ -68,7 +68,7 @@ test(
   "the web app's load and the host of Node draw the same scenes with the kit's logo",
   { timeout: 120_000 },
   async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     // The host of Node.
     const series = await loadEntry(capabilities, ROOT, path.join(ROOT, FIXTURES));
     const listed = resolveVideos(series.entry, inputsOf(series, recommendedVoice, undefined)).videos.find(

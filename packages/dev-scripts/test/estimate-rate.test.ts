@@ -67,7 +67,7 @@ test(
   "the estimate of the paragraphs of the fixture videos is within 2 % of the narrator's clock",
   { timeout: 1_200_000 },
   async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     await using lazies = Lazy.scope();
     const narrator = aulaVoice({ ...capabilities, lazies }, options, "en");
     const found = projects();

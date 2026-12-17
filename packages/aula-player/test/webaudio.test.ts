@@ -200,7 +200,7 @@ const flush = async (): Promise<void> => {
 
 describe("webAudio", () => {
   test("the messages to the worklet wait for its module, then go to its node in order, with their buffers", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const fake = fakeContext(16.001451247165534, 44_100, true);
     const { nodes, worklet } = fakeWorklet();
     const audio = webAudio(
@@ -237,7 +237,7 @@ describe("webAudio", () => {
   });
 
   test("a page with no audio worklet (not secure): an error that says so", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const fake = fakeContext(16, 44_100, false);
     const audio = webAudio(
       () => fake.context,
@@ -248,7 +248,7 @@ describe("webAudio", () => {
   });
 
   test("the context plays at the rate of the device with the playback latency, and gives that rate when it is made", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const asked: AudioContextOptions[] = [];
     const fake = fakeContext(0, 44_100, true);
     const audio = webAudio(
@@ -270,7 +270,7 @@ describe("webAudio", () => {
   });
 
   test("the heard time is the audio time at the speaker: from the output timestamp, never back", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     // No timestamp yet: the clock less the latency of the output.
     expect(
       webAudio(
@@ -298,7 +298,7 @@ describe("webAudio", () => {
   });
 
   test("while interrupted, resume() calls context.resume() inside the click (Safari #394)", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const fake = fakeContext(16.001451247165534, 44_100, true);
     fake.setState("interrupted", false);
     const audio = webAudio(
@@ -323,7 +323,7 @@ describe("webAudio", () => {
   });
 
   test("while interrupted, a rejected resume waits and tries again after the interruption", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const fake = fakeContext(16.001451247165534, 44_100, true);
     fake.setState("interrupted", false);
     const audio = webAudio(
@@ -350,7 +350,7 @@ describe("webAudio", () => {
   });
 
   test("the interruption ends with no statechange: check() sees it, and resume asks again (#862)", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const fake = fakeContext(16.001451247165534, 44_100, true);
     fake.setState("interrupted", false);
     const audio = webAudio(
@@ -390,7 +390,7 @@ describe("webAudio", () => {
   });
 
   test("concurrent resume() calls share one browser resume from the click", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const fake = fakeContext(16.001451247165534, 44_100, true);
     fake.setState("suspended", false);
     const audio = webAudio(
@@ -409,7 +409,7 @@ describe("webAudio", () => {
   });
 
   test("a later resume() starts a new browser resume after an out-of-gesture wait", async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const fake = fakeContext(16.001451247165534, 44_100, true);
     fake.setState("suspended", false);
     const audio = webAudio(

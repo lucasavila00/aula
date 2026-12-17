@@ -6,7 +6,7 @@ import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
 test("glyphs build", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const f = kit.figure({ color: kit.LIAB, label: "depositor" });
   expect(f.submobjects.length).toBe(2);
   expect(f.submobjects[0]?.width).toBeCloseTo(0.48, 6);

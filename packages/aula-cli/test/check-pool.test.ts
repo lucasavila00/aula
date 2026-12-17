@@ -137,7 +137,7 @@ async function heldReaches(held: () => number, count: number): Promise<void> {
 }
 
 test("a series: every cue of every video is in the pool before any task ends", { timeout: 60_000 }, async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const first = await oneVideo(VIDEOS[0] ?? "");
   const second = await oneVideo(VIDEOS[1] ?? "");
   const all = [...first.cues, ...second.cues].toSorted();
@@ -165,7 +165,7 @@ test("a series: every cue of every video is in the pool before any task ends", {
 });
 
 test("a series: a cue that fails fails only its video", { timeout: 60_000 }, async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const first = await oneVideo(VIDEOS[0] ?? "");
   const second = await oneVideo(VIDEOS[1] ?? "");
   const failing = first.cues.find((cue) => !second.cues.includes(cue));
@@ -189,7 +189,7 @@ test(
   "a series on a real pool of 1 and of 4 workers: the same lines each time, and the same as each video",
   { timeout: 300_000 },
   async () => {
-    await using run = await videoRun(nodeEngine());
+    await using run = await videoRun(await nodeEngine());
     const pool = testPool(4, () => undefined);
     const each: string[] = [];
     for (const video of VIDEOS) {

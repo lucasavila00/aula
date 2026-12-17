@@ -83,7 +83,7 @@ const lines = (
 ) => found.map((d) => `${d.severity} ${String(d.code)} ${String((d.location?.line ?? 0) - LINE)}: ${d.message}`);
 
 test("aula check calls play after each animation, paragraph after its last move and chapter at its end", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   // The card's plays come first: the heading and its number, then the move of the chapter.
   const found = lines(checkChapter(await video([every]), 1, {}).diagnostics);
   expect(found.filter((f) => !f.includes("play"))).toEqual([
@@ -94,7 +94,7 @@ test("aula check calls play after each animation, paragraph after its last move 
 });
 
 test("the clock calls timedMove for each move and timedChapter for the chapter", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const project = await video([every]);
   const text = readChapter(project, 1, {}).value;
   if (text == null) throw new Error("the chapter did not read");
@@ -106,7 +106,7 @@ test("the clock calls timedMove for each move and timedChapter for the chapter",
 });
 
 test("a rule gives its severity; a finding at one place with one message is one finding", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const twice: Rule = {
     id: "twice",
     severity: "error",
@@ -123,7 +123,7 @@ test("a rule gives its severity; a finding at one place with one message is one 
 });
 
 test("a hook that throws is an error at the line of the hook, and the other rules run", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const throws: Rule = {
     id: "throws",
     options: {},
@@ -139,7 +139,7 @@ test("a hook that throws is an error at the line of the hook, and the other rule
 });
 
 test("the options of a rule go to create", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const sized: Rule<{ least: number }> = {
     id: "sized",
     options: { least: 100 },
@@ -155,7 +155,7 @@ test("the options of a rule go to create", async () => {
 });
 
 test("the series hook gets the videos of the folder", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const place = { file: "index.ts", line: 1, col: 1 };
   const counted: Rule = {
     id: "counted",

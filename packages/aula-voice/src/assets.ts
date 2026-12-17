@@ -6,19 +6,6 @@
 
 import type { NarrationLanguage, Voice } from "@beff/aula";
 
-/** A pinned file: its name on the host, its size and its SHA-256. */
-export interface AssetFile {
-  path: string;
-  bytes: number;
-  sha256: string;
-}
-
-/** The path of `file` from its host or its cache folder: `<sha256>/<file>`. */
-export const assetPath = (file: AssetFile): string => `${file.sha256}/${file.path}`;
-
-/** The URL of `file` on `host` (a base URL that ends with `/`). */
-export const assetUrl = (host: string, file: AssetFile): string => `${host}${assetPath(file)}`;
-
 /** The folder of the hosted files in a site of `aula site --copy-assets` (#958): the page loads
  * each file from `<site>/aula-assets/<sha256>/<file>`, so the site works with no host of aula.
  * `aula web` serves each file from the CLI's cache at the same path. */

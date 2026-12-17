@@ -35,7 +35,7 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = "packages/aula-cli/test/fixtures/notes/index.ts";
 
 test("--voice with a name that is not a voice is voice-unknown, and lists the voices", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   expect(voiceOption(new Map())).toBeUndefined();
   expect(voiceOption(new Map([["--voice", "aula/aula"]]))).toBe("aula/aula");
   expect(() => voiceOption(new Map([["--voice", "nope"]]))).toThrow(Problems);
@@ -43,7 +43,7 @@ test("--voice with a name that is not a voice is voice-unknown, and lists the vo
 });
 
 test("a voice file that answers 404 is voice-download at the AulaVideo call", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using lazies = Lazy.scope();
   const cache = await fs.mkdtemp(path.join(os.tmpdir(), "aula-voice-download-"));
   const asked: string[] = [];

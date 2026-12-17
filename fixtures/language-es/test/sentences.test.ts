@@ -10,7 +10,7 @@ import theme from "../theme.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 test("¿ and ¡ stay with the first word of their sentence", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const project = await resolveChapters(
     resolveVideo(video, {
       rootTheme: theme,

@@ -12,7 +12,7 @@ export async function videoOf(
   id: string,
   notice?: string | null | undefined,
 ): Promise<ResolvedVideo> {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const { videos } = resolveVideos(loaded.entry, inputsOf(loaded, recommendedVoice, notice));
   const video = videos.find((each) => each.id === id);
   if (video == null) throw new Error(`the root has no video ${id}`);

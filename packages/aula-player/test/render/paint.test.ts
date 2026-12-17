@@ -53,7 +53,7 @@ function context() {
 }
 
 test("the painter clears the frame, then strokes a circle that fades in, and keeps its path", async () => {
-  await using opened = await videoRun(nodeEngine());
+  await using opened = await videoRun(await nodeEngine());
   const run = renderScene((s) => {
     s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
   }, {});
@@ -98,7 +98,7 @@ function pictureFrame(transform: number[], opacity: number): FrameCommands {
 }
 
 test("a picture draws the level at its size, or blends the two levels around it, as the export picks them", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const module = await compileSampler((url) => readFile(url));
   const info: SceneInfo = {
     width: 854,

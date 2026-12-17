@@ -26,7 +26,7 @@ const FILE: StemFile = {
 const URL_OF_FILE = `https://aula.lucasavila.com/aula-ost/stems/${FILE.sha256}/pulse-0.wav`;
 
 test("an HTTP 404 logs the start line, asks once, and fails with the file and its URL", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-log-"));
   const errLines: string[] = [];
   const capabilities = Capabilities.create<FsCapability | LogCapability>({
@@ -46,7 +46,7 @@ test("an HTTP 404 logs the start line, asks once, and fails with the file and it
 });
 
 test("a download that succeeds logs only the start line", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-log-"));
   const errLines: string[] = [];
   const capabilities = Capabilities.create<FsCapability | LogCapability>({

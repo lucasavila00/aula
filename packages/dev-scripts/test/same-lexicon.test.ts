@@ -140,7 +140,7 @@ const written = (script: ScriptCue[][]): ScriptCue[][] =>
   script.map((cues) => cues.map((c) => ({ ...c, words: words(engine, c.text) })));
 
 test("the CLI and the browser give the same phonemes for the video lexicon and pronounce", async () => {
-  await using run = await videoRun(nodeEngine());
+  await using run = await videoRun(await nodeEngine());
   const [nodeCues, browserCues] = [await cli(), await browser()];
   const [inNode, inBrowser] = [spoken(nodeCues), spoken(browserCues)];
   expect(inBrowser).toEqual(inNode);

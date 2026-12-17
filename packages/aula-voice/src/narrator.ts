@@ -19,7 +19,7 @@ import {
   phononModel,
   phononNarrator,
 } from "./phonon.ts";
-import { type PinnedFile, VOICES } from "./voices.ts";
+import { VOICES } from "./voices.ts";
 
 /** Speech of one cue: mono samples at `sampleRate`, and its clock in samples from its start (the
  * engine paces it). */
