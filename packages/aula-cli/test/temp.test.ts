@@ -7,15 +7,11 @@ import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRun } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
+import type { PoolCapability } from "aula-project";
+import { fakePool, renderReply } from "./fixtures/test-pool.ts";
 import { expect, test } from "vitest";
 
-import type {
-  ClockCapability,
-  EnvCapability,
-  LogCapability,
-  NarratorCapability,
-  RenderCapability,
-} from "../src/capabilities.ts";
+import type { ClockCapability, EnvCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { silentLog, testFs } from "./fixtures/capabilities.ts";
@@ -77,7 +73,7 @@ test("a preview that a render error stops removes its work folder", async () => 
     | FsCapability
     | LogCapability
     | NarratorCapability
-    | RenderCapability
+    | PoolCapability
   >({
     getEngine: nodeEngine().getEngine,
     clock: stillClock,
@@ -93,10 +89,9 @@ test("a preview that a render error stops removes its work folder", async () => 
         right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
       }),
     }),
-    render: {
-      pictures: () => Promise.reject(new Error("the renderer stopped")),
-      clip: () => Promise.resolve(),
-    },
+    pool: fakePool((request) =>
+      request.name === "pictures" ? { kind: "fail", message: "the renderer stopped" } : renderReply(request),
+    ).pool,
   });
   await expect(preview(capabilities, ROOT, ROOT, project, out.path, [], false)).rejects.toThrow("the renderer stopped");
   expect(await fs.readdir(temp.path)).toEqual([]);

@@ -1,6 +1,6 @@
 // The app, the same in `aula web` and on a site: the player and its page, the build of the workspace's videos
-// on the worker pool, and the narrator of the build (cue tasks on the same pool). `pageApp` takes the browser's services
-// (src/services.ts), the entry's files module and the lazies of the page.
+// on the worker pool, and the narrator of the build (cue tasks on the same pool). `pageApp` takes the bag of the
+// browser's capabilities (src/services.ts), the entry's files module and the lazies of the page.
 //
 // The list of videos, the chosen video and the video and the view of the URL are one state
 // (src/workspace.ts): each event goes through its function `next`, and `send` here runs the effects
@@ -20,9 +20,10 @@
 // it with the engine, asks for the speech of each cue, and gives each drawing and each cue sound
 // to the page (src/build/).
 
-import { Capabilities } from "@beff/diy";
+import { Capabilities, type Capability } from "@beff/diy";
 
 import type { LazyScope, EngineModulesCapability } from "aula-engine";
+import type { PoolCapability } from "aula-project";
 
 import type { NarrationLanguage, Voice } from "@beff/aula";
 import { type BuildPort, buildClient } from "./build/client.ts";
@@ -47,12 +48,11 @@ import type { Splash } from "./splash/splash.ts";
 import type { VoiceWeightsCapability } from "./pool/pool-browser.ts";
 import { videoSlides } from "./slides.ts";
 import { articleStills } from "./stills.ts";
-import type { RenderLike } from "./render/client.ts";
-import type { ToSlide } from "./render/protocol.ts";
+import { paintSlide, paintStills, paintThumbnail, poolRenderer, type SlidePortCapability } from "./render/client.ts";
 import { readSettings, type SettingStore } from "./settings.ts";
 import { setting, tuning, voiceChoice } from "./ui/state.ts";
 import { Page } from "./view.ts";
-import type { WakeCapability, WakeLike } from "./wake.ts";
+import type { WakeCapability } from "./wake.ts";
 import {
   type Effect,
   type List,
@@ -62,77 +62,85 @@ import {
   type WorkspaceEvent,
 } from "./workspace.ts";
 
-/** The browser's services (src/services.ts). */
-export interface Services {
-  document: Document;
-  /** The language of the root of the page (#1459), required declared data from its hosts
-   * element (`Parsers.Hosts` rejects a page without it): the text of the whole app is resolved
-   * from it (uiStrings, with fallback to English for a tag with no catalog). */
-  language: NarrationLanguage;
-  /** The voices that the site bundles (`aula site --copy-assets`, #1560), from the page's hosts
-   * element: the dialog of the voices lists only these. Absent: every voice. */
-  voices?: readonly Voice[] | null | undefined;
-  /** The page will not be cross-origin isolated and will not load again to become so (#1315,
-   * src/isolation/register.ts): the app shows the error screen and plays no video. */
-  isolationFailed: boolean;
-  /** The store of the player's settings (src/settings.ts, #1024): the page's `localStorage`, for
-   * the page's site (`siteStore`). */
-  settings: SettingStore;
-  /** `requestAnimationFrame`: the callback gets the time of the frame, in milliseconds. */
-  frame(callback: (time: number) => void): void;
-  audio: Capabilities<AudioCapability>["audio"];
-  /** The screen wake lock: the player holds it while it plays (src/wake.ts). */
-  wake: WakeLike;
-  /** Starts the build (src/build/build-task.ts) on the worker pool, with the port to the narrator
-   * (`narrator`): the page's port to it, and the player's setting of the voice at the start. */
-  build(narrator: MessagePort, voices: VoiceChoice): BuildPort;
-  /** The render task (src/render/render-task.ts) on the worker pool. */
-  renderer(): RenderLike;
-  /** The PNG of each frame of `frames` of `scene`: the stills of an article (#1265), painted by the
-   * render task. */
-  paintStills(scene: Uint8Array<ArrayBuffer>, frames: number[]): Promise<Blob[]>;
-  /** The bitmap of the thumbnail scene `scene`, painted by the render task (ADR 16). */
-  paintThumbnail(scene: Uint8Array<ArrayBuffer>): Promise<ImageBitmap>;
-  /** Gives `message` to the slide task of the render worker (#1262): it paints one slide
-   * frame live on the slides page's canvas. */
-  slidePaint(message: ToSlide): Promise<{ frame: number }>;
-  /** A URL of `blob` (`URL.createObjectURL`) once its picture is decoded, and its end. */
-  blobUrl(blob: Blob): Promise<string>;
-  dropUrl(url: string): void;
-  /** The narrator of the build: each cue is a task on the worker pool, whose workers get the
-   * weight file (`getVoiceWeights`). The port to give to the build. `progress` gets the start of
-   * the first cue and its end. `loading` gets the load of a voice that is not aula-voice, and null
-   * when no voice loads. */
-  narrator(
-    progress: (report: NarratorProgress) => void,
-    loading: (load: VoiceLoad | null | undefined) => void,
-  ): MessagePort;
-  /** The viewer cancelled the load of a voice: its indicator goes. */
-  cancelLoad(): void;
-  /** Downloads and checks the files of `voice` (a pick in the cog menu). The load of the voice
-   * (`loading` of `narrator`) shows from now: the download, then the start of the voice, until its
-   * first answer. It rejects with what failed: the file and the cause. */
-  prepare(voice: Voice, signal: AbortSignal): Promise<void>;
-  /** Stops every worker of the pool: an error stopped the app. */
-  stop(): void;
-  /** Calls `crash` with each error that went up to the page (its `error` and
-   * `unhandledrejection` events): its message and its place. Calls `stale` for a stale site
-   * bundle (#1314), which the page shows with the reload screen, not the error screen. */
-  onError(crash: (crash: Crash) => void, stale: () => void): void;
-  /** Loads the page again. */
-  reload(): void;
-  /** The browser, for the bug report: `navigator.userAgent`. */
-  browser: string;
-  /** Puts `text` on the clipboard. */
-  copy(text: string): Promise<void>;
-  /** The compiled core modules of the engine, for the workers: the page never runs the engine. */
-  getEngineModules: Capabilities<EngineModulesCapability>["getEngineModules"];
-  /** The splash of the page's HTML (src/splash/): it shows the load of the page. */
-  splash: Splash;
-  /** aula-voice's weight file, read when the app opens a video (`choose`) and by the workers of
-   * the cues. */
-  getVoiceWeights: Capabilities<VoiceWeightsCapability>["getVoiceWeights"];
-}
+/** The page's document. */
+type DocumentCapability = Capability<"document", Document>;
+/** The language of the root of the page (#1459), required declared data from its hosts element
+ * (`Parsers.Hosts` rejects a page without it): the text of the whole app is resolved from it
+ * (uiStrings, with fallback to English for a tag with no catalog). */
+type LanguageCapability = Capability<"language", NarrationLanguage>;
+/** The voices that the site bundles (`aula site --copy-assets`, #1560), from the page's hosts
+ * element: the dialog of the voices lists only these. Absent: every voice. */
+type SiteVoicesCapability = Capability<"voices", readonly Voice[] | null | undefined>;
+/** The page will not be cross-origin isolated and will not load again to become so (#1315,
+ * src/isolation/register.ts): the app shows the error screen and plays no video. */
+type IsolationFailedCapability = Capability<"isolationFailed", boolean>;
+/** The store of the player's settings (src/settings.ts, #1024): the page's `localStorage`, for the
+ * page's site (`siteStore`). */
+type SettingsCapability = Capability<"settings", SettingStore>;
+/** `requestAnimationFrame`: the callback gets the time of the frame, in milliseconds. */
+type FrameCapability = Capability<"frame", (callback: (time: number) => void) => void>;
+/** Starts the build (src/build/build-task.ts) on the worker pool, with the port to the narrator
+ * (`narrator`): the page's port to it, and the player's setting of the voice at the start. */
+type OpenBuildCapability = Capability<"openBuild", (narrator: MessagePort, voices: VoiceChoice) => BuildPort>;
+/** A URL of `blob` (`URL.createObjectURL`) once its picture is decoded. */
+type BlobUrlCapability = Capability<"blobUrl", (blob: Blob) => Promise<string>>;
+/** The end of a URL of `blobUrl`. */
+type DropUrlCapability = Capability<"dropUrl", (url: string) => void>;
+/** The narrator of the build: each cue is a task on the worker pool, whose workers get the weight
+ * file (`getVoiceWeights`). The port to give to the build. `progress` gets the start of the first
+ * cue and its end. `loading` gets the load of a voice that is not aula-voice, and null when no
+ * voice loads. */
+type NarratorPortCapability = Capability<
+  "narratorPort",
+  (progress: (report: NarratorProgress) => void, loading: (load: VoiceLoad | null | undefined) => void) => MessagePort
+>;
+/** The viewer cancelled the load of a voice: its indicator goes. */
+type CancelLoadCapability = Capability<"cancelLoad", () => void>;
+/** Downloads and checks the files of `voice` (a pick in the cog menu). The load of the voice
+ * (`loading` of `narratorPort`) shows from now: the download, then the start of the voice, until
+ * its first answer. It rejects with what failed: the file and the cause. */
+type PrepareCapability = Capability<"prepare", (voice: Voice, signal: AbortSignal) => Promise<void>>;
+/** Calls `crash` with each error that went up to the page (its `error` and `unhandledrejection`
+ * events): its message and its place. Calls `stale` for a stale site bundle (#1314), which the
+ * page shows with the reload screen, not the error screen. */
+type OnErrorCapability = Capability<"onError", (crash: (crash: Crash) => void, stale: () => void) => void>;
+/** Loads the page again. */
+type ReloadCapability = Capability<"reload", () => void>;
+/** The browser, for the bug report: `navigator.userAgent`. */
+type BrowserCapability = Capability<"browser", string>;
+/** Puts `text` on the clipboard. */
+type CopyCapability = Capability<"copy", (text: string) => Promise<void>>;
+/** The splash of the page's HTML (src/splash/): it shows the load of the page. */
+type SplashScreenCapability = Capability<"splash", Splash>;
+
+/** The browser's capabilities of the app (src/services.ts). The worker pool runs the build, the
+ * render task and the cues: an error that stops the app closes it. The compiled core modules of
+ * the engine are for the workers: the page never runs the engine. aula-voice's weight file is read
+ * when the app opens a video (`choose`) and by the workers of the cues. */
+export type AppCapability =
+  | AudioCapability
+  | BlobUrlCapability
+  | BrowserCapability
+  | CancelLoadCapability
+  | CopyCapability
+  | DocumentCapability
+  | DropUrlCapability
+  | EngineModulesCapability
+  | FrameCapability
+  | IsolationFailedCapability
+  | LanguageCapability
+  | NarratorPortCapability
+  | OnErrorCapability
+  | OpenBuildCapability
+  | PoolCapability
+  | PrepareCapability
+  | ReloadCapability
+  | SettingsCapability
+  | SiteVoicesCapability
+  | SlidePortCapability
+  | SplashScreenCapability
+  | VoiceWeightsCapability
+  | WakeCapability;
 
 /** The app of a page: the bag of capabilities of its React part, and its start on the URL. */
 export interface App {
@@ -144,16 +152,14 @@ export interface App {
 /** The list of a page with no files. */
 const NO_VIDEOS: Listing = { root: "series", title: "", description: null, series: [] };
 
-/** Makes the app in `services.document`, with the lazies of the page. At its start, the page opens
+/** Makes the app in `capabilities.document`, with the lazies of the page. At its start, the page opens
  * the video and the view of its URL, a click on a video puts the URL of its player in the history,
  * and a link, back and forward choose the video of the URL (the first video for the list) and show
  * its view. */
-export function pageApp(services: Services, files: FilesModule, lazies: LazyScope): App {
-  const document = services.document;
-  const strings: UiStrings = uiStrings(services.language);
+export function pageApp(capabilities: Capabilities<AppCapability>, files: FilesModule, lazies: LazyScope): App {
+  const strings: UiStrings = uiStrings(capabilities.language);
   // The splash stays: the app's markup goes beside it.
-  const splash = services.splash;
-  document.body.insertAdjacentHTML("afterbegin", markup(strings));
+  capabilities.document.body.insertAdjacentHTML("afterbegin", markup(strings));
   // Vite's `appBuild` inlines the version tag and an optional commit SHA (Pages sets
   // `AULA_COMMIT_SHA`; npm and local builds leave it empty). The React part shows them in the
   // build tag of the Info dialog, through the bag of the page (`build`).
@@ -161,7 +167,7 @@ export function pageApp(services: Services, files: FilesModule, lazies: LazyScop
   const commitEnv = import.meta.env.AULA_COMMIT_SHA;
   const tag = typeof tagEnv === "string" ? tagEnv : "";
   const commit = typeof commitEnv === "string" ? commitEnv : "";
-  splash.start();
+  capabilities.splash.start();
   /** The list of videos and the chosen video: `send` changes it. `start` gives it the place of
    * the URL. */
   let state: Workspace = startWorkspace(null, "video");
@@ -169,13 +175,11 @@ export function pageApp(services: Services, files: FilesModule, lazies: LazyScop
   // The UI (src/ui/) does the effects of the voice setting through the app: the downloads of a
   // pick, the player's wait for the new voice, and the build with the new setting.
   const page = new Page(
-    document,
+    capabilities.document,
     {
-      settings: services.settings,
-      prepare: (voice, signal) => services.prepare(voice, signal),
-      cancelLoad: () => {
-        services.cancelLoad();
-      },
+      settings: capabilities.settings,
+      prepare: capabilities.prepare,
+      cancelLoad: capabilities.cancelLoad,
       expect: (voice) => {
         player.expect(voice);
       },
@@ -193,10 +197,10 @@ export function pageApp(services: Services, files: FilesModule, lazies: LazyScop
         built.tune(value, player.place());
       },
     },
-    () => services.renderer(),
+    () => poolRenderer(capabilities),
     strings,
-    services.language,
-    services.voices,
+    capabilities.language,
+    capabilities.voices,
   );
   page.showView("video");
   /** The voice of the video that plays, for the bug report: null before its first build. */
@@ -204,31 +208,31 @@ export function pageApp(services: Services, files: FilesModule, lazies: LazyScop
   // The kept settings (#1024), read once before the first build.
   page.send({
     type: "kept",
-    settings: readSettings(services.settings, services.language),
+    settings: readSettings(capabilities.settings, capabilities.language),
   });
-  const narrator = services.narrator(
+  const narrator = capabilities.narratorPort(
     (report) => {
-      splash.voice(report.kind === "ready" ? "done" : "start", 0, null);
+      capabilities.splash.voice(report.kind === "ready" ? "done" : "start", 0, null);
     },
     (load) => {
       player.voice(load);
     },
   );
-  const built = buildClient(services.build(narrator, voiceChoice(page.ui.state)), current, (stage) => {
-    splash.engine(stage === "engine" ? "project" : "done");
+  const built = buildClient(capabilities.openBuild(narrator, voiceChoice(page.ui.state)), current, (stage) => {
+    capabilities.splash.engine(stage === "engine" ? "project" : "done");
   });
   // The build mixes the sound at the rate of the audio context (#1110): it gets the rate when the
   // page makes the context, on its first use.
-  services.audio.made((rate) => {
+  capabilities.audio.made((rate) => {
     built.rate(rate);
   });
   // The first video is drawn, or the load failed and the page shows why: the splash ends.
   page.onSettled = () => {
-    splash.end();
+    capabilities.splash.end();
   };
   page.reads(async (path) => await current()?.bytes(path));
   const all = Capabilities.create<AudioCapability | BuildCapability | WakeCapability>({
-    audio: services.audio,
+    audio: capabilities.audio,
     // The build tag names the voice that speaks the video.
     build: {
       ...built.build,
@@ -244,7 +248,7 @@ export function pageApp(services: Services, files: FilesModule, lazies: LazyScop
         });
       },
     },
-    wake: services.wake,
+    holdWake: capabilities.holdWake,
   });
   const player = createPlayer(all, page, strings);
   /** The player and the build play at `speed` (#1151): the player waits at its place until the
@@ -274,7 +278,7 @@ export function pageApp(services: Services, files: FilesModule, lazies: LazyScop
         return;
       case "choose":
         // A failed download goes up to the page's handler.
-        void services.getVoiceWeights();
+        void capabilities.getVoiceWeights();
         page.pick(effect.name);
         player.choose(effect.name, effect.play);
         return;
@@ -282,7 +286,7 @@ export function pageApp(services: Services, files: FilesModule, lazies: LazyScop
         player.play();
         return;
       case "title":
-        document.title = effect.text;
+        capabilities.document.title = effect.text;
         return;
       case "view":
         // The player plays only in its own view.
@@ -300,16 +304,8 @@ export function pageApp(services: Services, files: FilesModule, lazies: LazyScop
         // workspace is stale, so they get no effect.
         player.pause();
         built.stop();
-        services.stop();
-        showStale(
-          document,
-          {
-            reload: () => {
-              services.reload();
-            },
-          },
-          strings,
-        );
+        void capabilities.pool.close();
+        showStale(capabilities.document, { reload: capabilities.reload }, strings);
         return;
       }
       default: {
@@ -317,26 +313,24 @@ export function pageApp(services: Services, files: FilesModule, lazies: LazyScop
         // the place of the page. The first error wins.
         player.pause();
         built.stop();
-        services.stop();
+        void capabilities.pool.close();
         const first = effect.crash;
         reported = showCrash(
-          document,
+          capabilities.document,
           first,
           {
-            reload: () => {
-              services.reload();
-            },
+            reload: capabilities.reload,
             report: () =>
               bugReport({
                 tag,
                 commit,
-                url: document.URL,
+                url: capabilities.document.URL,
                 voice: `${voiceInUse ?? "none yet"} (setting: ${voiceChoice(page.ui.state).picked ?? "recommended"})`,
-                browser: services.browser,
+                browser: capabilities.browser,
                 crash: first,
                 later,
               }),
-            copy: (report) => services.copy(report),
+            copy: capabilities.copy,
           },
           strings,
         );
@@ -350,7 +344,7 @@ export function pageApp(services: Services, files: FilesModule, lazies: LazyScop
     for (const effect of step.effects) run(effect);
   };
   // The one handler of the page: an error that went up stops the app.
-  services.onError(
+  capabilities.onError(
     (crash) => {
       send({ type: "crashed", crash });
     },
@@ -361,7 +355,7 @@ export function pageApp(services: Services, files: FilesModule, lazies: LazyScop
   // A page that is not cross-origin isolated after its one isolation reload (#1315): the same
   // error screen as each other crash, before the list comes or a video plays. There is no
   // fallback voice.
-  if (services.isolationFailed) {
+  if (capabilities.isolationFailed) {
     send({ type: "crashed", crash: { message: strings.app.isolationError, place: null, stack: [] } });
   }
   /** The slides of the videos (#1262): the build draws a chapter's slides on demand, and the
@@ -369,14 +363,14 @@ export function pageApp(services: Services, files: FilesModule, lazies: LazyScop
   const getSlides = lazies.sync(() =>
     videoSlides({
       ask: (name, chapter, key) => built.slides(name, chapter, key),
-      paint: (message) => services.slidePaint(message),
+      paint: (message) => paintSlide(capabilities, message),
       frame: () =>
         new Promise((resolve) => {
-          services.frame(resolve);
+          capabilities.frame(resolve);
         }),
       side: page.side,
       settled: () => {
-        splash.end();
+        capabilities.splash.end();
       },
     }),
   );
@@ -387,29 +381,29 @@ export function pageApp(services: Services, files: FilesModule, lazies: LazyScop
   // page). So each click on the page starts the sound clock.
   // The listener is on the document, after the controls: a control sees the clock as it was
   // before the click.
-  document.addEventListener("click", () => {
+  capabilities.document.addEventListener("click", () => {
     player.unlock();
   });
   // A wait for speech in a hidden page does not count for the button of a slow voice: the state
   // of the document at the start first.
-  player.visible(document.visibilityState === "visible");
-  document.addEventListener("visibilitychange", () => {
-    player.visible(document.visibilityState === "visible");
+  player.visible(capabilities.document.visibilityState === "visible");
+  capabilities.document.addEventListener("visibilitychange", () => {
+    player.visible(capabilities.document.visibilityState === "visible");
   });
   // Left, Right, Home and End walk the slides while they show (slides.ts).
-  document.addEventListener("keydown", (event) => {
+  capabilities.document.addEventListener("keydown", (event) => {
     getSlides().key(event);
   });
   const tick = (): void => {
     if (state.kind !== "open") return;
-    services.frame(tick);
+    capabilities.frame(tick);
     const moment = player.tick();
     if (moment) page.render(moment);
   };
-  services.frame(tick);
+  capabilities.frame(tick);
   // The header shows the site's title: the title of the page's HTML until the site bundle gives
   // it, and on a page with no site bundle.
-  page.siteTitle(document.title);
+  page.siteTitle(capabilities.document.title);
   /** Lists the videos: from the site bundle, which Node writes, so the list shows at once and no
    * chapter loads. When it has diagnostics, the build worker writes their texts. With no files,
    * the list is empty. A stale bundle (#1314) rejects here and goes up to the page's one handler,
@@ -428,8 +422,8 @@ export function pageApp(services: Services, files: FilesModule, lazies: LazyScop
     if (listed.kind === "failed") page.fail(strings.app.videosCouldNotLoad, listed.errors);
     const listing = listed.kind === "listed" ? listed.listing : null;
     const count = listing == null ? 0 : listedVideos(listing).length;
-    splash.videos(count);
-    if (count === 0) splash.end();
+    capabilities.splash.videos(count);
+    if (count === 0) capabilities.splash.end();
     page.videos(listing);
   }
   /** The stills of the articles (#1265): the build draws them, and the render task paints them. */
@@ -438,12 +432,10 @@ export function pageApp(services: Services, files: FilesModule, lazies: LazyScop
       ask: (name, chapter) => built.stills(name, chapter),
       // The thumbnail of a video comes from the entry file of the bundle (ADR 16): no chapter loads.
       thumbnail: (name) => built.thumbnail(name),
-      paint: (scene, frames) => services.paintStills(scene, frames),
-      paintThumbnail: (scene) => services.paintThumbnail(scene),
-      url: (blob) => services.blobUrl(blob),
-      drop: (url) => {
-        services.dropUrl(url);
-      },
+      paint: (scene, frames) => paintStills(capabilities, scene, frames),
+      paintThumbnail: (scene) => paintThumbnail(capabilities, scene),
+      url: capabilities.blobUrl,
+      drop: capabilities.dropUrl,
     }),
   );
   /** The listeners of the changes of the files: the React part of the page (`changes`). */
@@ -454,7 +446,7 @@ export function pageApp(services: Services, files: FilesModule, lazies: LazyScop
     getSlides().forget();
     for (const changed of changes) changed();
   });
-  const capabilities = page.shell(
+  const shell = page.shell(
     Capabilities.create<
       StillsCapability | SlidesCapability | SplashCapability | ChangesCapability | EngineModulesCapability
     >({
@@ -462,7 +454,7 @@ export function pageApp(services: Services, files: FilesModule, lazies: LazyScop
       getSlides,
       splash: {
         settled: () => {
-          splash.end();
+          capabilities.splash.end();
         },
       },
       changes: {
@@ -470,12 +462,12 @@ export function pageApp(services: Services, files: FilesModule, lazies: LazyScop
           changes.push(listener);
         },
       },
-      getEngineModules: services.getEngineModules,
+      getEngineModules: capabilities.getEngineModules,
     }),
     { tag, commit },
   );
   return {
-    capabilities,
+    capabilities: shell,
     start: (router) => {
       /** The URL is at `place`: the workspace and the slides follow it. */
       const placed = (place: Place): void => {
@@ -495,7 +487,7 @@ export function pageApp(services: Services, files: FilesModule, lazies: LazyScop
       getSlides().moved((video, id) => {
         router.slide(video, id);
       });
-      if (!services.isolationFailed) {
+      if (!capabilities.isolationFailed) {
         page.listing(true);
         void list();
       }

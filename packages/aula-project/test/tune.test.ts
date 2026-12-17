@@ -67,7 +67,7 @@ async function build() {
   const built = localVideos(
     Capabilities.create<EngineCapability | MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
       getEngine: nodeEngine().getEngine,
-      music: { stems: () => Promise.resolve({ _tag: "Right", right: stems }) },
+      musicStems: () => Promise.resolve({ _tag: "Right", right: stems }),
       now: () => 0,
       voice: {
         speak: (cue) => {
@@ -76,9 +76,7 @@ async function build() {
         },
         workers: () => 1,
       },
-      workspace: {
-        projects: () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
-      },
+      getProjects: () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
     }),
   );
   built.rate(RATE);

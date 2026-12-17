@@ -437,9 +437,9 @@ describe("aula web in fixtures", () => {
         getEngine: nodeEngine().getEngine,
         clock: stillClock,
         watch: () => ({ close: () => undefined }),
-        weights: aulaVoiceWeights(base, fetch, CACHE, "en"),
-        musicFiles: musicStemBytes(base, fetch, CACHE),
-        hostedFiles: hostedFileBytes(base, fetch, CACHE),
+        weights: () => aulaVoiceWeights(base, fetch, CACHE, "en"),
+        musicFiles: (files) => musicStemBytes(base, fetch, CACHE, files),
+        hostedFiles: (files) => hostedFileBytes(base, fetch, CACHE, files),
       }),
     );
     written = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-fixtures-"));

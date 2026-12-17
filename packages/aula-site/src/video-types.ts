@@ -225,9 +225,9 @@ export type VoiceCapability = Capability<"voice", VoiceLike>;
 
 /** The stems of the music library for the build: the samples of each file (`stemSamples` of
  * aula-voice), fetched from the server or the site. A Left is why a file is not there
- * (for example an HTTP status): the build shows it as an error. */
-export interface MusicLike {
-  /** `loaded` gets the count of the files that are loaded, after each one. */
-  stems(files: readonly StemFile[], loaded: (done: number) => void): Promise<Either<string, Int16Array[]>>;
-}
-export type MusicCapability = Capability<"music", MusicLike>;
+ * (for example an HTTP status): the build shows it as an error. `loaded` gets the count of the
+ * files that are loaded, after each one. */
+export type MusicCapability = Capability<
+  "musicStems",
+  (files: readonly StemFile[], loaded: (done: number) => void) => Promise<Either<string, Int16Array[]>>
+>;

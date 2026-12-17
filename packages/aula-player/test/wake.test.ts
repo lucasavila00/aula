@@ -67,36 +67,36 @@ const settle = async (): Promise<void> => {
 describe("the screen wake lock", () => {
   test("hold takes one lock, and a second hold takes no other; release releases it", async () => {
     const { host, log } = page(true);
-    const wake = screenWake(host);
-    wake.hold(true);
-    wake.hold(true);
+    const holdWake = screenWake(host);
+    holdWake(true);
+    holdWake(true);
     await settle();
     expect(log).toEqual(["request"]);
-    wake.hold(false);
-    wake.hold(false);
+    holdWake(false);
+    holdWake(false);
     await settle();
     expect(log).toEqual(["request", "release"]);
   });
 
   test("a lock that comes after the release is released at once", async () => {
     const { host, log } = page(true);
-    const wake = screenWake(host);
-    wake.hold(true);
-    wake.hold(false);
+    const holdWake = screenWake(host);
+    holdWake(true);
+    holdWake(false);
     await settle();
     expect(log).toEqual(["request", "release"]);
   });
 
   test("a page that is visible again takes a new lock while it holds, and none after a release", async () => {
     const { host, log, visibility } = page(true);
-    const wake = screenWake(host);
-    wake.hold(true);
+    const holdWake = screenWake(host);
+    holdWake(true);
     await settle();
     await visibility("hidden");
     expect(log).toEqual(["request", "release"]);
     await visibility("visible");
     expect(log).toEqual(["request", "release", "request"]);
-    wake.hold(false);
+    holdWake(false);
     await visibility("hidden");
     await visibility("visible");
     expect(log).toEqual(["request", "release", "request", "release"]);
@@ -105,29 +105,29 @@ describe("the screen wake lock", () => {
   test("a refusal is not an error, and the module does not ask again until the next hold", async () => {
     const { host, log, browser } = page(true);
     browser.refuse = true;
-    const wake = screenWake(host);
-    wake.hold(true);
+    const holdWake = screenWake(host);
+    holdWake(true);
     await settle();
-    wake.hold(true);
+    holdWake(true);
     await settle();
     expect(log).toEqual(["request"]);
     browser.refuse = false;
-    wake.hold(false);
-    wake.hold(true);
+    holdWake(false);
+    holdWake(true);
     await settle();
     expect(log).toEqual(["request", "request"]);
   });
 
   test("with no API, hold does nothing", async () => {
     const { host, visibility } = page(false);
-    const wake = screenWake(host);
+    const holdWake = screenWake(host);
     expect(() => {
-      wake.hold(true);
+      holdWake(true);
     }).not.toThrow();
     await visibility("hidden");
     await visibility("visible");
     expect(() => {
-      wake.hold(false);
+      holdWake(false);
     }).not.toThrow();
   });
 });

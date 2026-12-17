@@ -301,10 +301,8 @@ function setup() {
   /** The screen wake lock: true while the player holds it. */
   const wake = { on: false };
   const capabilities = Capabilities.create<AudioCapability | BuildCapability | WakeCapability>({
-    wake: {
-      hold: (on) => {
-        wake.on = on;
-      },
+    holdWake: (on) => {
+      wake.on = on;
     },
     build: {
       watch: (_name, watching) => {

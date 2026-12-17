@@ -5,8 +5,24 @@
 //
 // While a task says that textures of the pictures wait to be made, the client asks for one
 // "texture" task at a time: the frames go between them.
+//
+// The stills of an article, a thumbnail and a slide frame are tasks on the same worker.
 
-import type { Rendered, RenderScene, TextureMade, ToRender } from "./protocol.ts";
+import type { Capabilities, Capability } from "@beff/diy";
+import type { PoolCapability } from "aula-project";
+
+import { browserTask } from "../pool/tasks.ts";
+import type { Rendered, RenderScene, TextureMade, ToRender, ToSlide } from "./protocol.ts";
+
+const RENDER = browserTask("render", "take");
+const STILLS = browserTask("render", "stills");
+const THUMBNAIL = browserTask("render", "thumbnail");
+const SLIDE = browserTask("render", "slide");
+const SCENE_PORT = browserTask("render", "scenePort");
+
+/** Gives the render worker its end of the build-to-render port (#1324), one time, before the
+ * first slide task. */
+export type SlidePortCapability = Capability<"installSlidePort", () => Promise<void>>;
 
 /** The part of the render task that the page uses (view.ts). */
 export interface RenderLike {
@@ -71,4 +87,48 @@ export function renderClient(
       listener = found;
     },
   };
+}
+
+/** The render task on the worker pool. The scene bytes of the player go on a port of their own
+ * (protocol.ts `RenderScene`): its task, the first of the render worker, gives the worker its end. */
+export function poolRenderer(capabilities: Capabilities<PoolCapability>): RenderLike {
+  const scenes = new MessageChannel();
+  void capabilities.pool.run(SCENE_PORT, { port: scenes.port2 }, { affinity: "render" });
+  return renderClient(
+    (message) => capabilities.pool.run(RENDER, message, { affinity: "render" }),
+    (scene) => {
+      scenes.port1.postMessage(scene, [scene.scene.buffer]);
+    },
+  );
+}
+
+/** The PNG of each frame of `frames` of `scene`: the stills of an article (#1265), on the worker
+ * of the render task, with its sampler. */
+export function paintStills(
+  capabilities: Capabilities<PoolCapability>,
+  scene: Uint8Array<ArrayBuffer>,
+  frames: number[],
+): Promise<Blob[]> {
+  return capabilities.pool.run(STILLS, { scene, frames }, { affinity: "render" });
+}
+
+/** The bitmap of the thumbnail scene `scene` (ADR 16), on the worker of the render task: a bitmap
+ * that moves to the page. */
+export function paintThumbnail(
+  capabilities: Capabilities<PoolCapability>,
+  scene: Uint8Array<ArrayBuffer>,
+): Promise<ImageBitmap> {
+  return capabilities.pool.run(THUMBNAIL, { scene }, { affinity: "render" });
+}
+
+/** Gives `message` to the slide task of the render worker (#1262): it paints one slide frame live
+ * on the slides page's canvas, with the sampler module of the render task. The first slide task
+ * also gives that worker its end of the build-to-render port (#1324), queued before this task on
+ * the same worker. */
+export function paintSlide(
+  capabilities: Capabilities<PoolCapability | SlidePortCapability>,
+  message: ToSlide,
+): Promise<{ frame: number }> {
+  void capabilities.installSlidePort();
+  return capabilities.pool.run(SLIDE, message, { affinity: "render" });
 }

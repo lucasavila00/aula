@@ -48,7 +48,7 @@ import { Parsers } from "./parsers.ts";
 import type { FsCapability } from "aula-voice/node";
 
 import { attempt } from "./pool.ts";
-import { type ModulesLike, themePartOf } from "./workspace.ts";
+import { type LoadFile, themePartOf } from "./workspace.ts";
 import {
   declaredRoot as coreDeclaredRoot,
   missingModuleError,
@@ -69,7 +69,7 @@ export type { Outcome, RunCommandCapability } from "./effects.ts";
 export type LoadModule = (url: string) => Promise<unknown>;
 
 /** Writes `files` (the files of a `WorkspaceBundle`) into `folder`, each linked to the provided
- * packages `player`, and gives the modules that import them by their paths in the bundle, with
+ * packages `player`, and gives the function that imports them by their paths in the bundle, with
  * `load`. A file names no source map: a test runner maps the frames of a file through the map
  * that it names, and the frames of a bundle stay plain, as in the app. `written` gets the path and
  * the source map of each file. */
@@ -80,7 +80,7 @@ export async function writtenBundle(
   player: ImportMap,
   load: LoadModule,
   written?: ((at: string, map: string) => void) | null | undefined,
-): Promise<ModulesLike> {
+): Promise<LoadFile> {
   const at = (file: string): string => path.join(folder, ...file.split("/"));
   for (const file of files) {
     await capabilities.fs.mkdir(path.dirname(at(file.path)), { recursive: true });
@@ -88,11 +88,9 @@ export async function writtenBundle(
     await capabilities.fs.writeFile(at(file.path), code);
     written?.(at(file.path), file.map);
   }
-  return {
-    load: async (file) => {
-      const url = pathToFileURL(at(file)).href;
-      return { url, exports: await load(url) };
-    },
+  return async (file) => {
+    const url = pathToFileURL(at(file)).href;
+    return { url, exports: await load(url) };
   };
 }
 

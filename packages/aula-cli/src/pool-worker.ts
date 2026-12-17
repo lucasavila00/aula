@@ -17,7 +17,7 @@ import { assetCache } from "aula-voice/node";
 import { importModule, type ParentMessage, serveTasks, transferables, type WorkerMessage } from "aula-project";
 
 import type { FfmpegCapability, NarratorCapability, SpawnCapability } from "./capabilities.ts";
-import { createNarrators, useCachedTaggers } from "./aula-voice.ts";
+import { cachedNarrators, useCachedTaggers } from "./aula-voice.ts";
 import { ffmpegFed } from "./media.ts";
 import { nodeCapabilities } from "./node-capabilities.ts";
 import { LOW_PRIORITY } from "./pool-node.ts";
@@ -48,7 +48,7 @@ const cache = assetCache(process.env, os.homedir());
 const capabilities = Capabilities.extend(
   base,
   Capabilities.create<FfmpegCapability | NarratorCapability>({
-    narrator: createNarrators(base, fetch, cache),
+    narrator: cachedNarrators(base, fetch, cache),
     ffmpeg: (args, input) => ffmpegFed(spawning, args, input),
   }),
 );

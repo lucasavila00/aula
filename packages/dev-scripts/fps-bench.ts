@@ -32,7 +32,7 @@ import { Lazy, sceneLayers, type Diagnostic, type Narration, renderDiagnostic } 
 import { lazyTex } from "aula-engine/node";
 import { plainFrames } from "../aula-video/src/frames.ts";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
-import { createAulaVoice } from "../aula-cli/src/aula-voice.ts";
+import { cachedNarrators } from "../aula-cli/src/aula-voice.ts";
 import { nodeCapabilities } from "../aula-cli/src/node-capabilities.ts";
 import { narratedChapter } from "aula-voice";
 import { assetCache, type FsCapability } from "aula-voice/node";
@@ -49,7 +49,7 @@ const effects = {
   spawn,
 };
 const engine = await effects.getEngine();
-const narrator = createAulaVoice(effects, fetch, assetCache(process.env, os.homedir()), "en");
+const narrator = cachedNarrators(effects, fetch, assetCache(process.env, os.homedir())).of("aula/aula", "en");
 /** The seconds of playback of each chapter that the browser measures. */
 const WINDOW = 6;
 /** The time of one frame of a 60 Hz display, in milliseconds. */

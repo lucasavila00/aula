@@ -236,22 +236,18 @@ function setup(options: {
   >({
     getEngine: nodeEngine().getEngine,
     now: () => time.ms,
-    music: {
-      stems: (files, loaded) => {
-        events.push(`music ${files.map((f) => f.path).join(" ")}`);
-        options.music?.loaded?.(loaded);
-        return options.music?.stems ?? Promise.reject(new Error("this project has no music"));
-      },
+    musicStems: (files, loaded) => {
+      events.push(`music ${files.map((f) => f.path).join(" ")}`);
+      options.music?.loaded?.(loaded);
+      return options.music?.stems ?? Promise.reject(new Error("this project has no music"));
     },
-    workspace: {
-      // Each load resolves the videos for the player's setting, as the page's load does (#1461).
-      projects: () => {
-        loads.count++;
-        return Promise.resolve({
-          _tag: "Right",
-          right: listedOf(projects.map((each) => ({ ...each, voice: setting.picked ?? each.narrator }))),
-        });
-      },
+    // Each load resolves the videos for the player's setting, as the page's load does (#1461).
+    getProjects: () => {
+      loads.count++;
+      return Promise.resolve({
+        _tag: "Right",
+        right: listedOf(projects.map((each) => ({ ...each, voice: setting.picked ?? each.narrator }))),
+      });
     },
     voice: {
       workers: () => options.workers ?? 1,
@@ -940,11 +936,9 @@ describe("the app's build", () => {
     const empty = localVideos(
       Capabilities.create<EngineCapability | MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
         getEngine: nodeEngine().getEngine,
-        music: { stems: () => Promise.reject(new Error("no music")) },
+        musicStems: () => Promise.reject(new Error("no music")),
         now: () => 0,
-        workspace: {
-          projects: () => Promise.resolve({ _tag: "Right", right: listedOf([]) }),
-        },
+        getProjects: () => Promise.resolve({ _tag: "Right", right: listedOf([]) }),
         voice: {
           speak: () => Promise.reject(new Error("no voice")),
           workers: () => 1,

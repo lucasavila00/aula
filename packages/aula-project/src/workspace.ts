@@ -1,7 +1,7 @@
 // The videos of a tree of files, as the web app runs them: the entry module of its root, a video
 // (`AulaVideo`) or a series (`AulaSeries`), in the order of `videos`. Each load bundles the
 // modules afresh from the files (aula-project), imports the bundle with the caller's
-// `ModulesLike`, and runs the chapters on the engine with the same functions as the CLI.
+// `LoadFile`, and runs the chapters on the engine with the same functions as the CLI.
 
 import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
@@ -57,13 +57,11 @@ export interface WorkspaceFiles extends Tree {
   name(): Promise<string>;
 }
 
-/** Imports the output files of a bundle: the host has written them (`linkBundle` gives each
- * its URLs of the provided packages). `load` imports the file `path` (a path from the folder of
- * the bundle): its exports, and the URL its stack frames carry (the caller maps them back through
- * the file's source map). */
-export interface ModulesLike {
-  load(path: string): Promise<{ url: string; exports: unknown }>;
-}
+/** Imports an output file of a bundle: the host has written them (`linkBundle` gives each its
+ * URLs of the provided packages). It imports the file `path` (a path from the folder of the
+ * bundle): its exports, and the URL its stack frames carry (the caller maps them back through the
+ * file's source map). */
+export type LoadFile = (path: string) => Promise<{ url: string; exports: unknown }>;
 
 /** One project of the workspace, as the engine runs it. `walk`, `script`, `texts`, `render`,
  * `thumbnail` and `slideText` run the code of the video: call them in an open `videoRun`. */
@@ -276,31 +274,31 @@ export async function loadBuiltVideos(
   capabilities: Capabilities<EngineCapability>,
   bundled: Pick<WorkspaceBundle, "entry">,
   host: Host,
-  modules: ModulesLike,
+  load: LoadFile,
   voice: Engine.VideoInputs["voice"],
   engineLoaded?: (() => void) | null | undefined,
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
   const engine = await capabilities.getEngine();
   engineLoaded?.();
-  const loaded = await entryVideos(capabilities, bundled, host, modules, voice);
+  const loaded = await entryVideos(capabilities, bundled, host, load, voice);
   if (loaded._tag === "Right")
     await Promise.all([...new Set(loaded.right.videos.map((v) => v.language))].map((l) => initText(engine, l)));
   return loaded;
 }
 
 /** The videos of the entry file of an already-built `WorkspaceBundle`: it imports the file through
- * `modules` (the host has written its files), and resolves each video for the voice of the run
+ * `load` (the host has written its files), and resolves each video for the voice of the run
  * `voice` (the viewer's pick, #1461). It loads no chapter. It imports the file outside an aula run,
  * and resolves the videos in an aula run (`videoRun`). */
 export async function entryVideos(
   capabilities: Capabilities<EngineCapability>,
   bundled: Pick<WorkspaceBundle, "entry">,
   host: Host,
-  modules: ModulesLike,
+  load: LoadFile,
   voice: Engine.VideoInputs["voice"],
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
   const engine = await capabilities.getEngine();
-  const loaded = await importUserModule(() => modules.load(bundled.entry));
+  const loaded = await importUserModule(() => load(bundled.entry));
   if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(engine, loaded.left, ROOT_ENTRY, host)] };
   const exported = propertyOf(loaded.right.exports, "default");
   const declared = declaredModulesOf(loaded.right.exports);
@@ -352,7 +350,7 @@ export async function entryVideos(
 const relative = (written: string): string => written.replace(/^\.\//, "");
 
 /** Bundles `files` with `bundler` into a `WorkspaceBundle` from the entry module that its
- * `aula.json` names, and loads its projects on the engine (`modules` imports the files of the
+ * `aula.json` names, and loads its projects on the engine (`load` imports the files of the
  * bundle), getting the engine (`getEngine`) in parallel
  * with bundling. A tree with no `aula.json` is `no-aula-json`. `engineLoaded` is called when the engine is
  * loaded, before the projects run. */
@@ -360,7 +358,7 @@ export async function loadVideos(
   capabilities: Capabilities<EngineCapability>,
   files: WorkspaceFiles,
   host: Host,
-  modules: (bundle: WorkspaceBundle) => Promise<ModulesLike>,
+  load: (bundle: WorkspaceBundle) => Promise<LoadFile>,
   bundler: Bundler,
   voice: Engine.VideoInputs["voice"],
   engineLoaded?: (() => void) | null | undefined,
@@ -394,7 +392,7 @@ export async function loadVideos(
     }),
   ]);
   if (bundled._tag === "Left") return bundled;
-  return loadBuiltVideos(capabilities, bundled.right.bundle, host, await modules(bundled.right.bundle), voice);
+  return loadBuiltVideos(capabilities, bundled.right.bundle, host, await load(bundled.right.bundle), voice);
 }
 
 /** The text of the first paragraph of `project`, or null when it has none (or its text does not

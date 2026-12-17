@@ -161,10 +161,7 @@ export interface ListedWorkspace {
 
 /** The workspace's projects, loaded from the files now on each call; a Left has the diagnostics of
  * the workspace's code. */
-interface WorkspaceLike {
-  projects(): Promise<Either<Diagnostic[], ListedWorkspace>>;
-}
-export type WorkspaceCapability = Capability<"workspace", WorkspaceLike>;
+export type WorkspaceCapability = Capability<"getProjects", () => Promise<Either<Diagnostic[], ListedWorkspace>>>;
 
 /** The time now, in milliseconds of a clock that only goes forward (`performance.now`): the build
  * measures the time of each request to the narrator with it. */
@@ -859,7 +856,7 @@ class Build {
   }
 }
 
-/** The build over the projects of `capabilities.workspace`. It mixes the sound of each chapter at
+/** The build over the projects of `capabilities.getProjects`. It mixes the sound of each chapter at
  * the rate of the player's sound (`rate`, #1110): the chapters have no sound before it. */
 export function localVideos(capabilities: BuildCapabilities): {
   build: BuildLike;
@@ -903,7 +900,7 @@ export function localVideos(capabilities: BuildCapabilities): {
   /** The projects of the last load: `list` loads them again, `refresh` drops them. */
   let loaded: Promise<Either<Diagnostic[], ListedWorkspace>> | null | undefined = null;
   const loadVideos = (): Promise<Either<Diagnostic[], ListedWorkspace>> => {
-    loaded = capabilities.workspace.projects();
+    loaded = capabilities.getProjects();
     return loaded;
   };
 
@@ -1152,8 +1149,8 @@ export function localVideos(capabilities: BuildCapabilities): {
     build.loading = key;
     const files = pickBed(build.engine(), track, seed);
     build.stems = { done: 0, total: files.length };
-    void capabilities.music
-      .stems(files, (done) => {
+    void capabilities
+      .musicStems(files, (done) => {
         build.stems = { done, total: files.length };
         if (build.loading === key) build.changed();
       })
