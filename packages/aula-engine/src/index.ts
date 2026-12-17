@@ -47,6 +47,7 @@ export type {
   FaceStyle,
   FontDefaults,
   Glyph,
+  GraphLayout,
   JointType,
   LexiconEntry,
   LoadedFont,

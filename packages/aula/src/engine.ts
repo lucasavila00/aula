@@ -6,7 +6,7 @@
 // callback table (host.ts). index.ts exports it: the Manim names on the namespace `m`
 // (manim.ts), AulaVideo and AulaChapter.
 
-import { engine, runEngine, runTex } from "./run-engine.ts";
+import { engine, runEngine, runTex, seededRandom } from "./run-engine.ts";
 import {
   AulaError,
   fault,
@@ -280,22 +280,14 @@ function setSubmobjects(m: Mobject, list: readonly Mobject[]): void {
   for (const c of list) raw(m).add(raw(c));
 }
 
-/** The start value of `seed`. */
+/** The seed of `random`. */
 const SEED = 0x6d2b79f5;
-/** The state of `random`. Each chapter run sets it to `SEED` (`freshSeed`). */
-let seed = SEED;
+/** The numbers of `shuffle`. Each chapter run starts them again from `SEED` (`freshSeed`). */
+let random = seededRandom(SEED);
 /** Starts `random` again from `SEED`: a run of a chapter or of the title card calls it before
  * it runs user code, so `shuffle` gives the same order in each run. */
 function freshSeed(): void {
-  seed = SEED;
-}
-/** A number from 0 to 1 that is the same in each run (a fixed seed), for `shuffle`. */
-function random(): number {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = seed;
-  t = Math.imul(t ^ (t >>> 15), t | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  random = seededRandom(SEED);
 }
 
 /** The curves of control points, four for each curve. */
@@ -303,17 +295,6 @@ function curvesOf(controls: readonly Point[]): Point[][] {
   const out: Point[][] = [];
   for (let i = 0; i + 3 < controls.length; i += 4) out.push(controls.slice(i, i + 4));
   return out;
-}
-
-/** The point of cubic `c` at `t`. */
-function bezierAt(c: readonly Point[], t: number): Point {
-  const [a = ORIGIN, b = ORIGIN, d = ORIGIN, e = ORIGIN] = c;
-  const u = 1 - t;
-  const k = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
-  return [
-    (k[0] ?? 0) * a[0] + (k[1] ?? 0) * b[0] + (k[2] ?? 0) * d[0] + (k[3] ?? 0) * e[0],
-    (k[0] ?? 0) * a[1] + (k[1] ?? 0) * b[1] + (k[2] ?? 0) * d[1] + (k[3] ?? 0) * e[1],
-  ];
 }
 
 /** The points with `n` more curves: each curve is cut into equal pieces, the first curves
@@ -811,7 +792,8 @@ export class Mobject {
     const steps = 64;
     const lengths = curves.map((c) => {
       let length = 0;
-      for (let i = 0; i < steps; i++) length += norm(sub(bezierAt(c, (i + 1) / steps), bezierAt(c, i / steps)));
+      for (let i = 0; i < steps; i++)
+        length += norm(sub(engine().curvePoint(c, (i + 1) / steps), engine().curvePoint(c, i / steps)));
       return length;
     });
     const total = lengths.reduce((a, b) => a + b, 0);
@@ -825,14 +807,15 @@ export class Mobject {
           h /= 2;
           const [a, b] = [Math.max(0, t - h), Math.min(1, t + h)];
           const best = [a, t, b].reduce((x, y) =>
-            norm(sub(bezierAt(c, y), point)) < norm(sub(bezierAt(c, x), point)) ? y : x,
+            norm(sub(engine().curvePoint(c, y), point)) < norm(sub(engine().curvePoint(c, x), point)) ? y : x,
           );
           t = best;
         }
-        if (norm(sub(bezierAt(c, t), point)) < 1e-6) {
+        if (norm(sub(engine().curvePoint(c, t), point)) < 1e-6) {
           let partial = 0;
           const n = Math.max(1, Math.round(t * steps));
-          for (let j = 0; j < n; j++) partial += norm(sub(bezierAt(c, ((j + 1) * t) / n), bezierAt(c, (j * t) / n)));
+          for (let j = 0; j < n; j++)
+            partial += norm(sub(engine().curvePoint(c, ((j + 1) * t) / n), engine().curvePoint(c, (j * t) / n)));
           return total === 0 ? 0 : (before + partial) / total;
         }
       }
@@ -2093,7 +2076,7 @@ export class Mobject {
   /** Curve `n` as a function of `t` from 0 to 1 (Manim `get_nth_curve_function`). */
   getNthCurveFunction(n: number): (t: number) => Point {
     const c = this.getNthCurvePoints(n);
-    return (t) => bezierAt(c, t);
+    return (t) => engine().curvePoint(c, t);
   }
   /** The lengths of the `samplePoints - 1` straight pieces of curve `n` (default 10 samples)
    * (Manim `get_nth_curve_length_pieces`). */

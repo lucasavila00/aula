@@ -1767,57 +1767,6 @@ export function LabeledArrow(label: string | Mobject, opts: LabeledLineOptions =
   return putLabel(Arrow(start, end, rest), label, labelPosition, opts);
 }
 
-/** The pole of inaccessibility of rings (the inside point farthest from the edges), to
- * `precision` (Manim's `polylabel`). */
-function polylabel(shape: readonly (readonly Point[])[], precision: number): Point {
-  const outer = shape[0] ?? [];
-  const xs = outer.map((p) => p[0]);
-  const ys = outer.map((p) => p[1]);
-  const [minX, minY, maxX, maxY] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-  const distance = (p: Point): number => {
-    let within = false;
-    let best = Infinity;
-    for (const ring of shape) {
-      ring.forEach((a, i) => {
-        const b = ring[(i + 1) % ring.length] ?? a;
-        if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0])
-          within = !within;
-        const ab = sub(b, a);
-        const t = Math.max(0, Math.min(1, dot(sub(p, a), ab) / (dot(ab, ab) || 1)));
-        best = Math.min(best, norm(sub(p, add(a, mul(ab, t)))));
-      });
-    }
-    return (within ? 1 : -1) * best;
-  };
-  type Cell = { c: Point; h: number; d: number; max: number };
-  const cell = (c: Point, h: number): Cell => {
-    const d = distance(c);
-    return { c, h, d, max: d + h * Math.SQRT2 };
-  };
-  const size = Math.min(maxX - minX, maxY - minY);
-  if (size === 0) return [minX, minY];
-  let h = size / 2;
-  const queue: Cell[] = [];
-  for (let x = minX; x < maxX; x += size) for (let y = minY; y < maxY; y += size) queue.push(cell([x + h, y + h], h));
-  let best = cell([(minX + maxX) / 2, (minY + maxY) / 2], 0);
-  while (queue.length > 0) {
-    queue.sort((a, b) => a.max - b.max);
-    const c = queue.pop();
-    if (c == null) break;
-    if (c.d > best.d) best = c;
-    if (c.max - best.d <= precision) continue;
-    h = c.h / 2;
-    for (const [dx, dy] of [
-      [-1, -1],
-      [1, -1],
-      [-1, 1],
-      [1, 1],
-    ] as const)
-      queue.push(cell([c.c[0] + dx * h, c.c[1] + dy * h], h));
-  }
-  return best.c;
-}
-
 /** A polygram with a label at its pole of inaccessibility (Manim `LabeledPolygram`):
  * `LabeledPolygram(group1, group2, { label })`. */
 export function LabeledPolygram(
@@ -1835,7 +1784,12 @@ export function LabeledPolygram(
   const precision = precisionValue ?? 0.01;
   const m = Polygram(...groups, style);
   const l = Label(label, labelOptions(o));
-  l.moveTo(polylabel(groups, precision));
+  l.moveTo(
+    engine().labelPoint(
+      groups.map((g) => [...g]),
+      precision,
+    ),
+  );
   return m.add(l);
 }
 
