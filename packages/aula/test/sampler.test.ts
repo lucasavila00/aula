@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import { m, videoRun } from "../src/index.ts";
 import { renderScene } from "../src/chapter-run.ts";
-import { OP, getSamplerMemoized, sceneInfo, type FrameCommands, type SceneSampler, memoryStorage } from "aula-engine";
+import { OP, getSamplerMemoized, type FrameCommands, type SceneSampler, memoryStorage } from "aula-engine";
 import { nodeEngine } from "../src/node.ts";
 
 /** The root bag of a test. */
@@ -99,7 +99,7 @@ test("a slide frame splits in two: its picture scaled into the top, its text in 
   const module = await getSamplerMemoized(await nodeEngine());
   using pic = module.load(picture.scene);
   using words = module.load(text.scene);
-  const info = sceneInfo(picture.scene);
+  const { info } = pic;
   const last = Math.max(info.frames - 1, 0);
   const settled = fills(pic.frameWithoutChrome(last, last));
   const slide = fills(pic.slide(last, last, false, words));

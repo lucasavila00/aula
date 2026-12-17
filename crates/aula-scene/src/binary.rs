@@ -95,6 +95,20 @@ pub mod kind {
     pub const BORDER_FILL: u32 = 5;
     /// One outline along a route.
     pub const ALONG: u32 = 6;
+
+    /// The word of the paint at the start in the data of a segment of kind `kind` (of a
+    /// `BORDER_FILL` segment, the paint of the border); an animation has the paint at its end
+    /// after it. None for `RAW`, whose paint is in its tracks.
+    pub const fn paint_at(kind: u32) -> Option<u32> {
+        match kind {
+            HOLD | BORDER_FILL => Some(3),
+            TRANSFORM => Some(13),
+            MORPH => Some(7),
+            PARTIAL => Some(5),
+            ALONG => Some(8),
+            _ => None,
+        }
+    }
 }
 
 /// The windows of a `partial` segment ([`aula_mobject::declare::Window`]).
@@ -853,6 +867,13 @@ impl<'a> SceneView<'a> {
             value: u32_at(self.bytes, at + 8),
             hold: u32_at(self.bytes, at + 12) != 0,
         }
+    }
+
+    /// The bytes of the words section: the outlines, the data of the segments and the values of
+    /// the keys, `u32` little-endian.
+    pub fn words_bytes(&self) -> &'a [u8] {
+        let at = self.head[at::WORDS] as usize;
+        &self.bytes[at..at + 4 * self.words()]
     }
 
     /// Word `i` of the words section.

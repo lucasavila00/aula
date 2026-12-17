@@ -159,9 +159,13 @@ export type PlayerCapabilities = Capabilities<AudioCapability | BuildCapability 
 
 /** What the player shows: the pictures, the chapters and errors. */
 export interface View {
-  /** Adds chapter `index`'s scene (the bytes of aula-engine), hidden, with the lines of each of
+  /** Adds chapter `index`'s scene (the bytes of aula-engine) and its size, hidden, with the lines of each of
    * its caption blocks: the render worker draws the caption from them. */
-  add(index: number, scene: Uint8Array, captions: readonly (readonly string[])[]): void;
+  add(
+    index: number,
+    chapter: Pick<BuiltChapter, "scene" | "width" | "height">,
+    captions: readonly (readonly string[])[],
+  ): void;
   /** Removes chapter `index`'s scene, if loaded. */
   remove(index: number): void;
   /** Shows chapter `index` at second `seconds` of the chapter with the camera at its second
@@ -619,7 +623,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
       const blocks = current.video.chapters[index]?.captions ?? [];
       view.add(
         index,
-        chapter.scene,
+        chapter,
         blocks.map((block) => block.lines),
       );
     }

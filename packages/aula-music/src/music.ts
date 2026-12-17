@@ -26,7 +26,7 @@
 // app mix with these functions only, so they give the same samples.
 
 import type { Track } from "@beff/aula";
-import type { DrawnTimeline, EngineClient, PinnedFile } from "aula-engine";
+import { type DrawnTimeline, type EngineClient, engineCall, type PinnedFile } from "aula-engine";
 
 /** The music bed of the engine. */
 type Music = EngineClient["music"];
@@ -517,50 +517,18 @@ export function bedName(track: Track, files: readonly StemFile[]): string {
   return `${track}: ${picked.join(" ")}`;
 }
 
-/** The loop length of the stem file named `name`: the `loopSamples` of its track, or undefined
- * for a name that is not a stem of the library. */
-function loopOf(name: string): number | null | undefined {
-  return Object.values(MUSIC_LIBRARY.tracks).find((t) =>
-    t.instruments.some((instrument) => instrument.takes.some((file) => file.name === name)),
-  )?.loopSamples;
-}
-
 /** The samples of the stem file named `name`: a mono 16-bit PCM WAV at the library's rate with
- * the loop length of its track. Any other file is an error. */
-export function stemSamples(bytes: Uint8Array, name: string): Int16Array {
-  const loopSamples = loopOf(name);
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const text = (at: number): string => String.fromCharCode(...bytes.subarray(at, at + 4));
-  const fail = (why: string): never => {
-    throw new Error(`the stem ${name} is not a stem of the music library: ${why}`);
-  };
-  if (loopSamples == null) fail("no track of the library has it");
-  if (bytes.length < 44 || text(0) !== "RIFF" || text(8) !== "WAVE") fail("not a WAV file");
-  let at = 12;
-  let format: { channels: number; rate: number; bits: number; code: number } | undefined | null;
-  while (at + 8 <= bytes.length) {
-    const id = text(at);
-    const size = view.getUint32(at + 4, true);
-    const body = at + 8;
-    if (id === "fmt ") {
-      format = {
-        code: view.getUint16(body, true),
-        channels: view.getUint16(body + 2, true),
-        rate: view.getUint32(body + 4, true),
-        bits: view.getUint16(body + 14, true),
-      };
-    } else if (id === "data") {
-      if (!format || format.code !== 1 || format.channels !== 1 || format.bits !== 16) fail("not mono 16-bit PCM");
-      if (format?.rate !== MUSIC_LIBRARY.sampleRate) fail(`not ${String(MUSIC_LIBRARY.sampleRate)} samples a second`);
-      const count = Math.floor(Math.min(size, bytes.length - body) / 2);
-      if (count !== loopSamples) fail(`${String(count)} samples, not ${String(loopSamples)}`);
-      const out = new Int16Array(count);
-      for (let i = 0; i < count; i++) out[i] = view.getInt16(body + i * 2, true);
-      return out;
-    }
-    at = body + size + (size % 2);
-  }
-  return fail("no data");
+ * the loop length of its track, read and checked by the engine. Any other file, and a name that no
+ * track of the library has, is an error. */
+export function stemSamples(client: EngineClient, bytes: Uint8Array, name: string): Int16Array {
+  const track = Object.values(MUSIC_LIBRARY.tracks).find((t) =>
+    t.instruments.some((instrument) => instrument.takes.some((file) => file.name === name)),
+  );
+  const read = engineCall(client, () =>
+    client.music.stemSamples(bytes, name, MUSIC_LIBRARY.sampleRate, track?.loopSamples),
+  );
+  if (read._tag === "Left") throw new Error(read.left.message);
+  return read.right;
 }
 
 /** A bed, loaded in the engine: the music of each chapter. */

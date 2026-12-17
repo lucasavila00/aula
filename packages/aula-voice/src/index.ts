@@ -35,4 +35,3 @@ export { effectiveVoice, projectNarrator, voiceArgument } from "./voice.ts";
 export type { VoiceChoice } from "./voice.ts";
 export { CHUNK_WORDS, VOICES, voiceFiles, voiceKey } from "./voices.ts";
 export type { PinnedFile } from "aula-engine";
-export { wav } from "./wav.ts";

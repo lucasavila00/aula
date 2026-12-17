@@ -72,27 +72,26 @@ const timings: Timing[] = CUES.map(() => ({
 }));
 const narration = timeChapter(engine, CUES, timings);
 
-/** A WAV file of `samples` (mono, 16-bit) at `rate`. */
-function wavFile(samples: Int16Array, rate: number, channels: number): Uint8Array {
-  const bytes = new Uint8Array(44 + samples.length * 2);
-  const view = new DataView(bytes.buffer);
-  const text = (at: number, value: string): void => {
-    for (let i = 0; i < 4; i++) view.setUint8(at + i, value.charCodeAt(i));
-  };
-  text(0, "RIFF");
-  view.setUint32(4, 36 + samples.length * 2, true);
-  text(8, "WAVE");
-  text(12, "fmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, channels, true);
-  view.setUint32(24, rate, true);
-  view.setUint32(28, rate * 2 * channels, true);
-  view.setUint16(32, 2 * channels, true);
-  view.setUint16(34, 16, true);
-  text(36, "data");
-  view.setUint32(40, samples.length * 2, true);
-  samples.forEach((s, i) => view.setInt16(44 + i * 2, s, true));
+/** A WAV file of `samples` (mono, 16-bit) at `rate`: its header as words (the tests run on a
+ * little-endian machine), then the samples. */
+function wavFile(samples: Int16Array, rate: number): Uint8Array {
+  const data = samples.length * 2;
+  const head = Uint32Array.of(
+    0x4646_4952,
+    36 + data,
+    0x4556_4157,
+    0x2074_6d66,
+    16,
+    0x1_0001,
+    rate,
+    rate * 2,
+    0x10_0002,
+    0x6174_6164,
+    data,
+  );
+  const bytes = new Uint8Array(44 + data);
+  bytes.set(new Uint8Array(head.buffer));
+  bytes.set(new Uint8Array(samples.buffer, samples.byteOffset, data), 44);
   return bytes;
 }
 
@@ -104,24 +103,24 @@ const stem = (offset: number): Int16Array =>
   Int16Array.from({ length: LOOP }, (_, i) => ((i * 7 + offset) % 20_000) - 10_000);
 
 test("the stems of a bed load from their WAV files, with the loop length of their track", () => {
+  // The engine reads the file and checks it (crates/aula-media): this checks the rate and the
+  // loop length that each stem gets.
   const samples = stem(0);
   const [file] = pickBed(engine, "major-125", "x");
   const name = file?.name ?? "";
-  expect(stemSamples(wavFile(samples, RATE, 1), name)).toEqual(samples);
-  expect(() => stemSamples(wavFile(samples, 48_000, 1), name)).toThrow("not 24000 samples a second");
-  expect(() => stemSamples(wavFile(samples.subarray(1), RATE, 1), name)).toThrow(
-    `${String(LOOP - 1)} samples, not ${String(LOOP)}`,
+  expect(stemSamples(engine, wavFile(samples, RATE), name)).toEqual(samples);
+  expect(() => stemSamples(engine, new Uint8Array(10), name)).toThrow(
+    `the stem ${name} is not a stem of the music library: not a WAV file`,
   );
-  expect(() => stemSamples(new Uint8Array(10), name)).toThrow("not a WAV file");
   for (const track of TRACKS.filter((t) => t !== "major-125")) {
     const [other] = pickBed(engine, track, "x");
     const otherLoop = MUSIC_LIBRARY.tracks[track].loopSamples;
     expect(otherLoop).not.toBe(LOOP);
-    expect(() => stemSamples(wavFile(samples, RATE, 1), other?.name ?? "")).toThrow(
+    expect(() => stemSamples(engine, wavFile(samples, RATE), other?.name ?? "")).toThrow(
       `${String(LOOP)} samples, not ${String(otherLoop)}`,
     );
   }
-  expect(() => stemSamples(wavFile(samples, RATE, 1), "x.wav")).toThrow("no track of the library has it");
+  expect(() => stemSamples(engine, wavFile(samples, RATE), "x.wav")).toThrow("no track of the library has it");
 });
 
 test("a seed picks one take of each instrument of the track, the same each time", () => {
@@ -152,6 +151,8 @@ const plain = (n: Narration): DrawnTimeline => ({
   }),
   clips: [],
   moves: new Uint32Array(),
+  width: 854,
+  height: 480,
   cardFrame: 0,
   stills: [],
   paragraphs: [],

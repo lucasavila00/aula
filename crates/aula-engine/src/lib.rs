@@ -14,6 +14,7 @@ mod lexicon;
 mod mobject;
 mod music;
 mod plan;
+mod scene;
 mod sentences;
 mod site;
 mod speech;
@@ -494,6 +495,11 @@ impl Guest for Component {
             commands: drawn.commands,
             geometry: drawn.geometry,
         })
+    }
+    fn read_scene(
+        scene: Vec<u8>,
+    ) -> Result<bindings::exports::aula::engine::engine::SceneParts, Diagnostic> {
+        scene::parts(&scene)
     }
     fn srt_text(blocks: Vec<bindings::exports::aula::engine::engine::CaptionBlock>) -> String {
         caption::srt(&blocks.into_iter().map(convert::caption_block).collect::<Vec<_>>())

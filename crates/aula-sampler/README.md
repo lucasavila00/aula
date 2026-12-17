@@ -26,6 +26,18 @@ The exports, in the order of use:
   at `commands_ptr(handle)`.
 - `release(handle)`: frees the sampler.
 
+The header of a loaded scene, read here so that no caller reads the offsets of its file:
+
+- `width(handle)`, `height(handle)`: the size of its frame in pixels. `frames(handle)`: its
+  output frames, one more than the last. `background(handle, k)`: component `k` (red, green,
+  blue, each 0..=1) of the colour behind everything.
+- `words_ptr(handle)`: the address of the words of the scene (its outlines, the data of its
+  segments and the values of its keys), a multiple of 4. A command whose path id is not 0
+  draws the outline at that word of them; the address stays while the sampler is loaded.
+- `pictures(handle)`: its number of pictures. `picture_width(handle, i)` and
+  `picture_height(handle, i)`: the size of picture `i` in pixels. `picture_at(handle, i)` and
+  `picture_len(handle, i)`: the place of its file in the bytes of the scene.
+
 The textures of the pictures (`aula-texture`, #896), with the same code as the export:
 
 - `plan(handle, scale) -> pictures`: plans the texture of each picture of the scene for an

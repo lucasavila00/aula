@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRun } from "@beff/aula";
-import { error, sceneInfo } from "aula-engine";
+import { error, getSamplerMemoized } from "aula-engine";
 
 import type { BuiltWorkspace } from "../../src/capabilities.ts";
 import { buildHost } from "../../src/build/host.ts";
@@ -11,6 +11,12 @@ import type { NarratorAnswer } from "../../src/narrator/protocol.ts";
 import type { SlideChapterBytes } from "../../src/render/protocol.ts";
 import type { FilesAnswer, FromBuild, ToBuild } from "../../src/build/protocol.ts";
 import { nodeEngine } from "@beff/aula/node";
+
+/** The output frames of the scene `scene`, read by the sampler. */
+async function framesOf(scene: Uint8Array): Promise<number> {
+  using loaded = (await getSamplerMemoized(await nodeEngine())).load(scene);
+  return loaded.info.frames;
+}
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -123,7 +129,7 @@ describe("buildHost", () => {
     send({ kind: "thumbnail", id: 7, name: "demo" });
     const result = await thumbnailed.promise;
     expect(result.problem).toBeNull();
-    expect(sceneInfo(new Uint8Array(result.scene ?? new ArrayBuffer(0))).frames).toBeGreaterThanOrEqual(1);
+    expect(await framesOf(new Uint8Array(result.scene ?? new ArrayBuffer(0)))).toBeGreaterThanOrEqual(1);
     // The entry file and the thunk of the thumbnail: no chapter loads, and no `script()` runs.
     // The build waits for the engine and MathJax only: no load of a video, so no stage.
     expect(loaded).toEqual([BUNDLE.entry]);
@@ -308,7 +314,7 @@ describe("buildHost", () => {
     const stills = stilled.get(1)?.stills;
     if (!stills) throw new Error("no stills of chapter 1");
     expect(stills.alts).toEqual(["a dot fades in", ""]);
-    const frames = sceneInfo(stills.scene).frames;
+    const frames = await framesOf(stills.scene);
     const [first, second] = stills.frames;
     if (first == null || second == null) throw new Error("no frame of a paragraph");
     // The first still is in the scene, before the second, which is its last frame.

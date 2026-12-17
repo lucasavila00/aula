@@ -9,8 +9,8 @@ import {
   type ChapterText,
   getG2pMemoized,
   type Narration,
-  sceneInfo,
-  sceneLayers,
+  readScene,
+  getSamplerMemoized,
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
@@ -85,7 +85,7 @@ test("the two-columns chapter compiles to a scene against a fake narration", asy
   // The video covers the fake narration: 22 words at a quarter second.
   expect(frames).toBeGreaterThanOrEqual(Math.ceil(5.5 * 60));
 
-  const scene = sceneInfo(built.value?.scene ?? new Uint8Array());
-  expect(scene).toMatchObject({ frames, width: 854, height: 480 });
-  expect(sceneLayers(built.value?.scene ?? new Uint8Array()).length).toBeGreaterThan(0);
+  using scene = (await getSamplerMemoized(tested)).load(built.value?.scene ?? new Uint8Array());
+  expect(scene.info).toMatchObject({ frames, width: 854, height: 480 });
+  expect(readScene(engine, built.value?.scene ?? new Uint8Array()).layers.length).toBeGreaterThan(0);
 });

@@ -33,6 +33,8 @@ function audioAt(rate: number): { audio: AudioLike; sent: ToProcessor[] } {
 /** A chapter with its sound at `soundRate` (`sound`) and the cues `cues`. */
 const chapter = (soundRate: number, cues: Cue[], sound: Float32Array<ArrayBuffer>): BuiltChapter => ({
   scene: new Uint8Array(1),
+  width: 854,
+  height: 480,
   soundRate,
   cues,
   sound,
