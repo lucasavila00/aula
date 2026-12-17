@@ -8,8 +8,8 @@
 //
 // The navigation of the slide show lives here, made one time for the app (#1526): the view
 // (pages/slides.tsx) reads `state`, gives its canvas with the ref callback `canvas`, and calls
-// `go` and `step`; the app gives each keydown of the document to `key` and each change of the
-// URL to `placed`.
+// `go` and `step`; the app gives each keydown of the document to `key` and the place of the URL
+// to `placed` (at its start and after each change), and moves the URL with the slide (`moved`).
 //
 // The target slide moves at the click (#1324): one variable holds it, `at` follows it at once —
 // before any await — so the current dot shows the new slide on the click, and the buttons,
@@ -27,11 +27,11 @@ import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideOf, slideRefs, type SlideRef }
 import { type ChapterSlidesMeta, slideChapterKey } from "./build/protocol.ts";
 import { DELAY } from "./playback.ts";
 import type { ToSlide } from "./render/protocol.ts";
-import type { Place, Router } from "./route.ts";
+import type { Place } from "./route.ts";
 import type { SideState } from "./shell.ts";
 
 /** What the slides need of the app: the build, the slide task of the render worker, the loaded
- * video, the URL and the splash. */
+ * video and the splash. */
 export interface SlidesEnv {
   /** What the slides page shows of timeline chapter `chapter` of the video `name`, under
    * `key` in the render worker (build/client.ts). */
@@ -44,8 +44,6 @@ export interface SlidesEnv {
   frame(): Promise<number>;
   /** What the side column shows (view.ts): the slides are the `slideRefs` of its `paragraphs`. */
   side: Readable<SideState>;
-  /** The URL of the page: the slide of its fragment, and the replace of it. */
-  router: Pick<Router, "current" | "slide">;
   /** A slide settled: the view shows its content, and the loading splash goes. */
   settled(): void;
 }
@@ -93,8 +91,11 @@ export interface Slides {
   step: (delta: number) => void;
   /** A keydown of the document: Left, Right, Home and End walk the slides while they show. */
   key: (event: KeyboardEvent) => void;
-  /** The URL changed to `place`: the slides go to the slide of its fragment. */
+  /** The URL is at `place`: the slides go to the slide of its fragment. */
   placed: (place: Place) => void;
+  /** Calls `listener` with the video and the id of each slide that the show moves to: the
+   * fragment of the URL follows it, by replace. */
+  moved(listener: (video: string, id: string) => void): void;
 }
 
 /** The backing size of the slide canvas: its CSS size times the device pixel ratio, at
@@ -168,6 +169,10 @@ export function videoSlides(env: SlidesEnv): Slides {
   let waitTimer: number | null | undefined = null;
   /** The fragment the last navigation replaced the URL with: its own change is no navigation. */
   let replaced: string | null | undefined = null;
+  /** The place of the URL that the app last gave to `placed`. */
+  let place: Place = { video: null, view: "video", hash: "" };
+  /** The listeners of `moved`. */
+  const movedListeners: ((video: string, id: string) => void)[] = [];
 
   const set = (change: Partial<SlidesState>): void => {
     state.setState((now) => ({ ...now, ...change }));
@@ -315,7 +320,7 @@ export function videoSlides(env: SlidesEnv): Slides {
     }
     if (navigate) {
       replaced = dest.id;
-      env.router.slide(video, dest.id);
+      for (const listener of movedListeners) listener(video, dest.id);
     }
     void paint(video, slides, dest, from, seq);
   };
@@ -323,7 +328,7 @@ export function videoSlides(env: SlidesEnv): Slides {
   /** The slide of the URL `place`: on a cold load it lands settled (nothing shown yet, so no
    * move); a change of the fragment from outside (a Chapters link, Back and Forward) navigates
    * there. The fragment this show replaced the URL with is its own navigation, already run. */
-  const follow = (place: Place): void => {
+  const follow = (): void => {
     const here = loaded(place.video);
     if (canvasNow == null || place.view !== "slides" || here == null) return;
     const dest = slideOf(here.slides, place.hash === "" ? "c0" : place.hash);
@@ -343,14 +348,14 @@ export function videoSlides(env: SlidesEnv): Slides {
   };
 
   const go = (index: number): void => {
-    const here = loaded(env.router.current().video);
+    const here = loaded(place.video);
     if (canvasNow == null || here == null) return;
     const dest = here.slides[Math.min(Math.max(index, 0), here.slides.length - 1)];
     if (dest != null) goTo(here.video, here.slides, dest, true);
   };
 
   const step = (delta: number): void => {
-    const here = loaded(env.router.current().video);
+    const here = loaded(place.video);
     if (canvasNow == null || here == null) return;
     const current = here.slides[Math.min(state.state.at, here.slides.length - 1)] ?? here.slides[0];
     const base = target ?? shown?.slide ?? current;
@@ -383,7 +388,7 @@ export function videoSlides(env: SlidesEnv): Slides {
               void env.paint({ kind: "size", ...backingSize(element) });
             });
       observer?.observe(element);
-      follow(env.router.current());
+      follow();
       return () => {
         observer?.disconnect();
         if (waitTimer != null) element.ownerDocument.defaultView?.clearTimeout(waitTimer);
@@ -409,13 +414,17 @@ export function videoSlides(env: SlidesEnv): Slides {
         step(event.key === "ArrowLeft" ? -1 : 1);
       } else if (event.key === "Home" || event.key === "End") {
         if (inControl(event.target)) return;
-        const here = loaded(env.router.current().video);
+        const here = loaded(place.video);
         go(event.key === "Home" ? 0 : (here?.slides.length ?? 1) - 1);
       } else return;
       event.preventDefault();
     },
-    placed: (place) => {
-      follow(place);
+    placed: (now) => {
+      place = now;
+      follow();
+    },
+    moved: (listener) => {
+      movedListeners.push(listener);
     },
   };
 }

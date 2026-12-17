@@ -2,13 +2,18 @@
 // the DOM (view.ts), and React renders the rest (src/pages/): the side column, the article, and
 // the settings menu and its dialogs in the player box (a portal). The
 // island keeps what the side column shows in a store of TanStack Store, and React reads it with
-// `useSelector` of `@tanstack/react-store`; React sends the viewer's events back to the app through `Shell`. A value
+// `useSelector` of `@tanstack/react-store`. The page gives React one bag of DIY capabilities
+// (`PageCapability`), and each component takes the capabilities that it uses as its `capabilities`
+// prop. React sends the viewer's events back to the app through them. A value
 // that changes on each frame (the seek bar, the clock) stays in the island: the store changes only
 // when the current chapter, block or word changes.
 
 import type { Readable } from "@tanstack/store";
 
+import type { Capability } from "@beff/diy";
+
 import type { Voice } from "@beff/aula";
+import type { EngineModulesCapability } from "aula-engine/capability";
 import type { Listing, TimelineChapter, UiStrings } from "aula-site";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
@@ -69,47 +74,45 @@ export const SIDE_START: SideState = {
   busy: null,
 };
 
-/** The build tag of the Info dialog (build-tag.ts): the aula and aula-voice versions this page
- * was built with, and the commit of a Pages build ("" outside one). */
-interface BuildTag {
-  tag: string;
-  commit: string;
-}
+/** The parts of the page that React renders into: `main`, where the views and the side column
+ * go beside the player, and the player box (`.player`), where the settings menu and its dialogs go
+ * with a portal, so they show in full screen. */
+export type MountsCapability = Capability<"mounts", { main: HTMLElement; player: HTMLElement }>;
+/** The strings of the page in the language of its root, resolved from its hosts. */
+export type StringsCapability = Capability<"strings", UiStrings>;
+/** What the side column shows: the island writes it. */
+export type SideCapability = Capability<"side", Readable<SideState>>;
+/** The UI state of the controls (src/ui/), which the island writes, and the events of the viewer
+ * for it: a click or a key on a tab, a click on the playlist box, a pick in the settings menu. */
+export type UiCapability = Capability<"ui", { state: Readable<UiState>; send(event: UiEvent): void }>;
+/** The player: `choose` plays the video that the viewer clicked, and `seek` plays from the chapter,
+ * the block or the word that the viewer clicked. */
+export type PlaybackCapability = Capability<"playback", { choose(name: string): void; seek(seconds: number): void }>;
+/** The stills of the paragraphs of the articles and the thumbnails of the lists (stills.ts). */
+export type StillsCapability = Capability<"getStills", () => Pick<Stills, "revision" | "still" | "thumbnail">>;
+/** The slides of the videos (slides.ts): their chapters and the live painting of the slide. */
+export type SlidesCapability = Capability<"getSlides", () => Slides>;
+/** The view of the URL shows its content: the loading splash goes. */
+export type SplashCapability = Capability<"splash", { settled(): void }>;
+/** The build tag of the Info dialog: the aula and aula-voice versions of the page, the commit of a
+ * Pages build ("" outside one), and the voice that speaks the video (null before its first build). */
+export type BuildTagCapability = Capability<
+  "build",
+  { tag: string; commit: string; voice: Readable<Voice | null | undefined> }
+>;
+/** Calls `listener` after each change of the files of the site (`aula web`). */
+export type ChangesCapability = Capability<"changes", { changed(listener: () => void): void }>;
 
-/** The app, as the React part of the page sees it. */
-export interface Shell {
-  /** The `main` element of the page: the player is in it, and React renders the views and the side
-   * column beside it. */
-  main: HTMLElement;
-  /** The player box (`.player`): the container element of the settings menu and its dialogs
-   * (pages/settings.tsx puts them there with a portal, so they show in full screen). */
-  player: HTMLElement;
-  /** The build tag of the Info dialog, from the build of the page. */
-  buildTag: BuildTag;
-  /** The strings of the page in the language of its root (#1459), resolved from its hosts. */
-  strings: UiStrings;
-  /** The voice that speaks the video, for the build tag of the Info dialog: null before its
-   * first build. */
-  playingVoice: Readable<Voice | null | undefined>;
-  side: Readable<SideState>;
-  /** The UI state of the controls (src/ui/): the one store of it, which the island writes. The side
-   * column reads the tab, the playlist box and the number of videos; the settings menu and its
-   * dialogs (pages/settings.tsx) read the menu, the settings and the dialogs. */
-  ui: Readable<UiState>;
-  /** Gives `event` to the UI state: a click or a key on a tab, a click on the playlist box. */
-  send(event: UiEvent): void;
-  /** The viewer clicked the video `name` (a card of the list, a row of the playlist box): it
-   * plays in the player. */
-  choose(name: string): void;
-  /** The viewer clicked a chapter, a block or a word: the player plays from `seconds`. */
-  seek(seconds: number): void;
-  /** The stills of the paragraphs of the articles (stills.ts, #1265). */
-  stills: Pick<Stills, "revision" | "still" | "thumbnail">;
-  /** The slides of the videos (slides.ts, #1262): their chapters' scenes and text scenes,
-   * and the live painting of the current slide. */
-  slides: Slides;
-  /** The view of the URL shows its content: the loading splash goes. */
-  settled(): void;
-  /** Calls `listener` after each change of the files of the site (`aula web`). */
-  changed(listener: () => void): void;
-}
+/** The capabilities of the page: the island and what the app gives (`Page.shell` of view.ts). */
+export type PageCapability =
+  | MountsCapability
+  | StringsCapability
+  | SideCapability
+  | UiCapability
+  | PlaybackCapability
+  | StillsCapability
+  | SlidesCapability
+  | SplashCapability
+  | BuildTagCapability
+  | ChangesCapability
+  | EngineModulesCapability;

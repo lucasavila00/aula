@@ -54,6 +54,44 @@ const NO_REACT_EFFECT_PROPERTIES = ["useEffect", "useLayoutEffect", "useInsertio
   message: NO_REACT_EFFECTS_MESSAGE,
 }));
 
+/** No React context of aula: a component gets the DIY capabilities that it uses as a `capabilities`
+ * prop, so its signature names them. `use` stays: it reads a promise. It goes beside each setting
+ * of the React effects rule. */
+const NO_REACT_CONTEXT_MESSAGE =
+  "No React context: give the component a `capabilities` prop with the DIY capabilities that it uses.";
+const NO_REACT_CONTEXT = {
+  name: "react",
+  importNames: ["createContext", "useContext"],
+  message: NO_REACT_CONTEXT_MESSAGE,
+};
+const NO_REACT_CONTEXT_PROPERTIES = ["createContext", "useContext"].map((property) => ({
+  object: "React",
+  property,
+  message: NO_REACT_CONTEXT_MESSAGE,
+}));
+
+/** Mocks are forbidden (AGENTS.md): the properties of `vi` that mock. */
+const NO_MOCK_PROPERTIES = ["mock", "doMock", "doUnmock", "unmock", "hoisted", "spyOn", "stubGlobal", "stubEnv", "useFakeTimers", "importMock", "importActual", "fn", "mocked"].map((property) => ({
+  object: "vi",
+  property,
+  message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
+}));
+
+/** No manual memoization in the page code: the React Compiler compiles src/pages (vite.ts) and
+ * memoizes it. `useRef` stays: it holds DOM elements. */
+const NO_MANUAL_MEMO_MESSAGE =
+  "No manual memoization in src/pages: the React Compiler memoizes the page code (vite.ts).";
+const NO_MANUAL_MEMO = {
+  name: "react",
+  importNames: ["useCallback", "useMemo", "memo"],
+  message: NO_MANUAL_MEMO_MESSAGE,
+};
+const NO_MANUAL_MEMO_PROPERTIES = ["useCallback", "useMemo", "memo"].map((property) => ({
+  object: "React",
+  property,
+  message: NO_MANUAL_MEMO_MESSAGE,
+}));
+
 /** The core never imports the framework: the restricted imports of the core packages and the app. */
 const NO_AULA_METHOD_MESSAGE =
   "The core never imports the framework (@beff/aula-method): dependencies go project -> framework -> core.";
@@ -89,7 +127,7 @@ const VIDEO_CODE = {
   files: ["examples/**", "fixtures/**", "projects/**"],
   rules: {
     "typescript/no-explicit-any": "off",
-    "no-restricted-properties": ["error", ...NO_REACT_EFFECT_PROPERTIES],
+    "no-restricted-properties": ["error", ...NO_REACT_EFFECT_PROPERTIES, ...NO_REACT_CONTEXT_PROPERTIES],
     "no-restricted-globals": "off",
     "no-empty": "off",
     "no-underscore-dangle": "off",
@@ -134,74 +172,11 @@ export default defineConfig({
     ],
     "no-restricted-properties": [
       "error",
-      {
-        object: "vi",
-        property: "mock",
-        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
-      },
-      {
-        object: "vi",
-        property: "doMock",
-        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
-      },
-      {
-        object: "vi",
-        property: "doUnmock",
-        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
-      },
-      {
-        object: "vi",
-        property: "unmock",
-        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
-      },
-      {
-        object: "vi",
-        property: "hoisted",
-        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
-      },
-      {
-        object: "vi",
-        property: "spyOn",
-        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
-      },
-      {
-        object: "vi",
-        property: "stubGlobal",
-        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
-      },
-      {
-        object: "vi",
-        property: "stubEnv",
-        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
-      },
-      {
-        object: "vi",
-        property: "useFakeTimers",
-        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
-      },
-      {
-        object: "vi",
-        property: "importMock",
-        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
-      },
-      {
-        object: "vi",
-        property: "importActual",
-        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
-      },
-      {
-        object: "vi",
-        property: "fn",
-        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
-      },
-      {
-        object: "vi",
-        property: "mocked",
-        message: "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md).",
-      },
+      ...NO_MOCK_PROPERTIES,
       ...NO_REACT_EFFECT_PROPERTIES,
+      ...NO_REACT_CONTEXT_PROPERTIES,
     ],
-    "no-restricted-imports": ["error", { paths: [NO_REACT_EFFECTS] }],
+    "no-restricted-imports": ["error", { paths: [NO_REACT_EFFECTS, NO_REACT_CONTEXT] }],
     "no-global-assign": "error",
     "no-extend-native": "error",
     "no-restricted-globals": [
@@ -309,92 +284,92 @@ export default defineConfig({
           {
             name: "process",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "globalThis",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "Date",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "performance",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "window",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "document",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "fetch",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "requestAnimationFrame",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "setTimeout",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "setInterval",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "AudioContext",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "navigator",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "location",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "localStorage",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "Worker",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "indexedDB",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "crypto",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
           {
             name: "self",
             message:
-              "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
+              "Take it as a DIY capability or from the Platform that the entry file passes to createApp; only the build package (aula-player) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals.",
           },
         ],
       },
@@ -548,18 +523,41 @@ export default defineConfig({
         "no-restricted-imports": [
           "error",
           {
-            paths: [NO_REACT_EFFECTS, NO_AULA_METHOD],
+            paths: [NO_REACT_EFFECTS, NO_REACT_CONTEXT, NO_AULA_METHOD],
             patterns: NO_AULA_METHOD_PATTERNS,
           },
         ],
       },
     },
+    // The page code that the React Compiler compiles (vite.ts): no manual memoization.
+    {
+      files: ["packages/aula-player/src/pages/**/*.ts", "packages/aula-player/src/pages/**/*.tsx"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: [NO_REACT_EFFECTS, NO_REACT_CONTEXT, NO_MANUAL_MEMO, NO_AULA_METHOD],
+            patterns: NO_AULA_METHOD_PATTERNS,
+          },
+        ],
+        "no-restricted-properties": [
+          "error",
+          ...NO_MOCK_PROPERTIES,
+          ...NO_REACT_EFFECT_PROPERTIES,
+          ...NO_REACT_CONTEXT_PROPERTIES,
+          ...NO_MANUAL_MEMO_PROPERTIES,
+        ],
+      },
+    },
     // The one file with React effects (#1554): the DOM hooks of the pages. It keeps the other
-    // restricted imports of the app.
+    // restricted imports of the page code.
     {
       files: ["packages/aula-player/src/pages/dom-effects.ts"],
       rules: {
-        "no-restricted-imports": ["error", { paths: [NO_AULA_METHOD], patterns: NO_AULA_METHOD_PATTERNS }],
+        "no-restricted-imports": [
+          "error",
+          { paths: [NO_REACT_CONTEXT, NO_MANUAL_MEMO, NO_AULA_METHOD], patterns: NO_AULA_METHOD_PATTERNS },
+        ],
       },
     },
     {
@@ -575,6 +573,7 @@ export default defineConfig({
           {
             paths: [
               NO_REACT_EFFECTS,
+              NO_REACT_CONTEXT,
               {
                 name: "node:child_process",
                 message:

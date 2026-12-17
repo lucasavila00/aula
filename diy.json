@@ -8,6 +8,9 @@
     "packages/aula-music/**/*.ts",
     "packages/aula-site/**/*.ts",
     "packages/aula-player/**/*.ts",
+    "packages/aula-player/**/*.tsx",
+    "packages/aula-storybook/**/*.ts",
+    "packages/aula-storybook/**/*.tsx",
     "packages/web-tests/**/*.ts"
   ],
   "ignore": [

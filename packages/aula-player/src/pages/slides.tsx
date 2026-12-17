@@ -30,27 +30,32 @@ import { useRef } from "react";
 import { slideRefs, type SlideRef } from "aula-site";
 
 import { waitText } from "../view.ts";
-import { useShell } from "./context.ts";
+import type { Capabilities } from "@beff/diy";
+
+import type { SideCapability, SlidesCapability, StringsCapability } from "../shell.ts";
 
 /** A swipe is a touch that moves at least this many pixels sideways on the canvas. */
 const SWIPE_PX = 40;
 
-export function Slides() {
-  const shell = useShell();
+/** What the slides view uses. */
+export type SlidesViewCapability = SideCapability | SlidesCapability | StringsCapability;
+
+export function Slides({ capabilities }: { capabilities: Capabilities<SlidesViewCapability> }) {
+  const show = capabilities.getSlides();
   const video = useParams({ strict: false }).video;
   const { chapters, paragraphs, chosen } = useSelector(
-    shell.side,
+    capabilities.side,
     (side) => ({ chapters: side.chapters, paragraphs: side.paragraphs, chosen: side.chosen }),
     { compare: shallow },
   );
-  const { at, settled, info, waiting, showWaiting } = useSelector(shell.slides.state, (now) => now, {
+  const { at, settled, info, waiting, showWaiting } = useSelector(show.state, (now) => now, {
     compare: shallow,
   });
   const ready = video != null && chosen === video && chapters.length > 0 && paragraphs.length === chapters.length;
   const slides = slideRefs(paragraphs.map((paragraph) => paragraph.length));
   const touch = useRef<{ x: number; y: number } | null | undefined>(null);
   const current = slides[Math.min(at, slides.length - 1)] ?? slides[0];
-  const { go, step, canvas } = shell.slides;
+  const { go, step, canvas } = show;
 
   if (!ready || video == null || current == null) return null;
   const title = chapters[0]?.title ?? "";
@@ -83,7 +88,7 @@ export function Slides() {
     <div className="pr-gutter-right pb-end-6 pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:col-start-1 wide:row-start-1 wide:w-full wide:pt-aula-6 wide:pr-aula-6 wide:pl-wide-left">
       <section
         className="slides mx-auto w-full wide:max-w-none"
-        aria-label={shell.strings.views.slides}
+        aria-label={capabilities.strings.views.slides}
         data-slide={current.id}
         data-settled={settled ?? ""}
         onPointerDown={(event) => {
@@ -112,7 +117,7 @@ export function Slides() {
               has not passed the player's delay yet. */}
           <div className="waits">
             <p className="busy" role="status" aria-live="polite">
-              {showWaiting && waiting != null ? waitText({ kind: "draw", chapter: waiting }, shell.strings) : ""}
+              {showWaiting && waiting != null ? waitText({ kind: "draw", chapter: waiting }, capabilities.strings) : ""}
             </p>
           </div>
         </div>
@@ -122,14 +127,14 @@ export function Slides() {
           </span>
         )}
         {embed ? (
-          <p className="embed-note mt-aula-2 text-body text-page-fg-2">{shell.strings.slides.embedNote}</p>
+          <p className="embed-note mt-aula-2 text-body text-page-fg-2">{capabilities.strings.slides.embedNote}</p>
         ) : null}
         <div className="slides-controls mt-aula-3 flex items-center gap-aula-2">
           <button
             type="button"
             className="previous-slide flex h-control w-control shrink-0 cursor-pointer items-center justify-center rounded-round border border-page-line text-title font-semibold text-page-fg hover:bg-page-hover disabled:cursor-default disabled:opacity-40"
             disabled={index === 0}
-            aria-label={shell.strings.slides.previous}
+            aria-label={capabilities.strings.slides.previous}
             onClick={() => {
               step(-1);
             }}
@@ -176,7 +181,7 @@ export function Slides() {
             type="button"
             className="next-slide flex h-control w-control shrink-0 cursor-pointer items-center justify-center rounded-round border border-page-line text-title font-semibold text-page-fg hover:bg-page-hover disabled:cursor-default disabled:opacity-40"
             disabled={index === slides.length - 1}
-            aria-label={shell.strings.slides.next}
+            aria-label={capabilities.strings.slides.next}
             onClick={() => {
               step(1);
             }}

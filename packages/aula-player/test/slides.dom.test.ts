@@ -52,16 +52,15 @@ function fakeShow(hash: string, held: number[]) {
       return Promise.resolve(clock);
     },
     side,
-    router: {
-      current: () => ({ ...place }),
-      slide: (_video, id) => {
-        replaced.push(id);
-        place.hash = id;
-      },
-    },
     settled: () => {
       done.settled += 1;
     },
+  });
+  // The URL: the show is at `place`, and its moves replace the fragment.
+  slides.placed(place);
+  slides.moved((_video, id) => {
+    replaced.push(id);
+    place.hash = id;
   });
   const canvas = document.createElement("canvas");
   document.body.append(canvas);

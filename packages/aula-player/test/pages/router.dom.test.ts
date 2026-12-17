@@ -3,8 +3,8 @@ import { afterEach, expect, test } from "vitest";
 
 import { appPages, VIEWS } from "aula-site";
 import { library, series, seriesListing, video } from "../fixtures/listing.ts";
-import { type LoadedText, openPage, shown as showSync, type TestPage } from "../fixtures/page.ts";
-import { placeOf, type ScrollPlatform, siteRouter } from "../../src/pages/router.ts";
+import { type LoadedText, openPage, pageBag, shown as showSync, type TestPage } from "../fixtures/page.ts";
+import { placeOf, type ScrollPlatform, siteRouter } from "../../src/pages/router.tsx";
 
 // The routes of the site (#1281): each URL form of a site, under a base path, opened cold.
 
@@ -12,7 +12,11 @@ const ROOT = new URL("https://host.example/videos/");
 
 /** The router of the site at `path` (from the host), loaded. */
 async function at(path: string) {
-  const router = siteRouter(ROOT, createMemoryHistory({ initialEntries: [path] }));
+  const router = siteRouter(
+    pageBag({}, null, [], "en").capabilities,
+    ROOT,
+    createMemoryHistory({ initialEntries: [path] }),
+  );
   await router.load();
   return router;
 }
