@@ -56,18 +56,19 @@ export const AULA_VOICE_FILES = {
   },
 } as const satisfies Record<string, ModelFile>;
 
-/** The engine's weight file that is made from the raw model (`tts.weightFile` of the engine).
- * The conversion gives the same bytes on every machine, so its SHA-256 is pinned:
- * tts-tests/test/release.test.ts makes the file from the release's `model.safetensors` and
- * `config.json` and checks it. All its tensors are float32. The CLI and the page download this
- * file from `AULA_VOICE_HOST` (#956). */
+/** The engine's weight file of the model: aula-voice's quantized file ("AVW2": int8 for the
+ * acoustic stack and the head blocks, f16 for three head tensors, the rest float32). aula-voice's
+ * `aula_voice.avw2` writes it from the float32 file that `tts.weightFile` of the engine makes from
+ * the release's `model.safetensors` and `config.json`. tts-tests/test/release.test.ts checks its
+ * audio against that float32 file. The CLI and the page download this file from
+ * `AULA_VOICE_HOST`. */
 export const AULA_VOICE_WEIGHTS: ModelFile = {
   path: "aula-voice.avw",
-  bytes: 34_099_104,
-  sha256: "62dc1918e2c0124c673400985ff139ae98705583cc57f2b019b0cdd62c4c042f",
+  bytes: 17_204_864,
+  sha256: "1c1077cbeb8b63c356eb7eded3829e568d9b3408d724fa96cb43b54c4fce2e89",
 };
 
-/** The host of aula-voice's weight file: the asset host (`aula.lucasavila.com`), which holds the file of the release `models-avw-62dc1918`. */
+/** The host of aula-voice's weight file: the asset host (`aula.lucasavila.com`), at the file's SHA-256. */
 export const AULA_VOICE_HOST = "https://aula.lucasavila.com/aula-voice/models/aula-voice/";
 
 /** The URL of a raw file of the release. */
@@ -94,13 +95,11 @@ export const AULA_VOICE_FILES_PT = {
   },
 } as const satisfies Record<string, ModelFile>;
 
-/** The engine's weight file of the pt-BR model (`tts.weightFile`), beside
- * `AULA_VOICE_WEIGHTS`: tts-tests/test/release.test.ts makes it from the pt-BR raw files and
- * checks it against the release's ONNX export. */
+/** The engine's weight file of the pt-BR model, as `AULA_VOICE_WEIGHTS`. */
 export const AULA_VOICE_WEIGHTS_PT: ModelFile = {
   path: "aula-voice.avw",
-  bytes: 34_099_104,
-  sha256: "6d322126e41cbc04151633d312d9e6d16d56a98fc704ff8005f2eff59587d1ea",
+  bytes: 17_204_864,
+  sha256: "b9ce01b0f64ce783b2b36bdcef521df4c48e45e4d7e47aa7b21ed6c264a4f86e",
 };
 
 /** The host of the pt-BR weight file: the asset host (`aula.lucasavila.com`). */
@@ -126,16 +125,14 @@ export const AULA_VOICE_FILES_ES = {
   },
 } as const satisfies Record<string, ModelFile>;
 
-/** The engine's weight file of the Spanish model (`tts.weightFile`), beside
- * `AULA_VOICE_WEIGHTS`: tts-tests/test/release.test.ts makes it from the Spanish raw files and
- * checks it against the release's ONNX export. */
+/** The engine's weight file of the Spanish model, as `AULA_VOICE_WEIGHTS`. */
 export const AULA_VOICE_WEIGHTS_ES: ModelFile = {
   path: "aula-voice.avw",
-  bytes: 34_099_104,
-  sha256: "61bb1e4db2a17cd1305a54ffdb28a9072b01a56fd05e1bce720b2461b141b2e4",
+  bytes: 17_204_864,
+  sha256: "5b7fc1a583981923788a02a1e5f8ba47376510d6cca2b0699f55673fcc8452ff",
 };
 
-/** The host of the Spanish weight file: the asset host (`aula.lucasavila.com`), which holds the file of the release `models-avw-61bb1e4d`. */
+/** The host of the Spanish weight file: the asset host (`aula.lucasavila.com`), at the file's SHA-256. */
 export const AULA_VOICE_HOST_ES = "https://aula.lucasavila.com/aula-voice/models/aula-voice-es-419/";
 
 /** One narration language's aula-voice: its weight file and host. Every language has its own
