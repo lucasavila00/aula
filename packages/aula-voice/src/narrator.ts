@@ -4,7 +4,7 @@
 // downloaded) make their narrator here, so a cue gives the same bytes in Node and in the browser.
 
 import { type NarrationLanguage, speaks, type Voice } from "@beff/aula";
-import type { Either } from "aula-engine";
+import type { EngineClient, Either } from "aula-engine";
 import { initText } from "aula-engine";
 
 import type { NoSpokenKind, Timing } from "./aula-voice.ts";
@@ -90,6 +90,7 @@ export interface Narrator {
 
 /** The model of aula-voice and the calls that speak with it, loaded. */
 interface Loaded {
+  engine: EngineClient;
   model: AulaVoiceTts.AulaVoiceModel;
   speakCue: typeof AulaVoiceTts.speakCue;
   timeCue: typeof AulaVoiceTts.timeCue;
@@ -99,6 +100,7 @@ interface Loaded {
  * gives. The model loads on the first text; its import loads only then. The engine speaks each
  * cue (`speakCue`) and times it with the duration predictor alone (`timeCue`). */
 function narratorOf(
+  getEngine: NarratorParts["getEngine"],
   weights: () => Promise<Uint8Array>,
   language: NarrationLanguage,
   now: NarratorParts["now"],
@@ -107,18 +109,19 @@ function narratorOf(
   /** Loads the engine's speech, what it reads the text of `language` with, and the model. */
   async function load(): Promise<Loaded> {
     const { aulaVoiceModel, speakCue, timeCue } = await import("./aula-voice-tts.ts");
-    await initText(language);
-    return { model: await aulaVoiceModel(await weights()), speakCue, timeCue };
+    const engine = await getEngine();
+    await initText(engine, language);
+    return { engine, model: aulaVoiceModel(engine, await weights()), speakCue, timeCue };
   }
   const loaded = (): Promise<Loaded> => (loading ??= load());
   return speechNarrator(
     async (words, text) => {
-      const { model, speakCue } = await loaded();
-      return speakCue(model, language, words, text);
+      const { engine, model, speakCue } = await loaded();
+      return speakCue(engine, model, language, words, text);
     },
     async (words, text) => {
-      const { model, timeCue } = await loaded();
-      return timeCue(model, language, words, text);
+      const { engine, model, timeCue } = await loaded();
+      return timeCue(engine, model, language, words, text);
     },
     now,
   );
@@ -128,6 +131,8 @@ function narratorOf(
  * it: aula-voice is the reference and the fallback), and the bytes of a pinned file of the voice.
  * The CLI gets them from the models folder, and the page from its downloads. */
 export interface NarratorParts {
+  /** The engine of this process or worker (`getEngine` of `EngineCapability`). */
+  getEngine: () => Promise<EngineClient>;
   /** The weight file of aula-voice for `language`: the model of that language (`aulaVoiceOf`). */
   aulaVoice(language: NarrationLanguage): Promise<Uint8Array>;
   file(file: PinnedFile): Promise<Uint8Array>;
@@ -190,8 +195,9 @@ export function narratorsOf(parts: NarratorParts): Pick<Narrators, "of"> {
     const kept =
       made.get(key) ??
       (entry.provider === "aula" || !voiceFile
-        ? narratorOf(() => parts.aulaVoice(language), language, parts.now)
+        ? narratorOf(parts.getEngine, () => parts.aulaVoice(language), language, parts.now)
         : phononNarrator(
+            parts.getEngine,
             voice,
             voiceFile,
             modelOf(entry.files.slice(0, 3), phononLanguage(entry.language)),

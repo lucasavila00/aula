@@ -56,7 +56,7 @@ export default defineConfig({
     teardownTimeout: 10_000,
     // Each worker keeps its modules from file to file (Vitest's "Improving Performance" guide):
     // the engine, the G2P data and MathJax load one time for each worker, not for each file
-    // (`loadEngine` and `initG2p` keep their promise; the first formula loads MathJax).
+    // (packages/dev-scripts/test-engine.ts; the first formula loads MathJax).
     isolate: false,
     projects: [
       {
@@ -65,7 +65,7 @@ export default defineConfig({
           name: "node",
           include: ["packages/*/**/*.test.ts", "projects/**/*.test.ts", "fixtures/**/*.test.ts"],
           exclude: [...EXCLUDE, DOM_TESTS, ...NARRATION_TESTS],
-          // The engine loads on its first use (`loadEngine()`), not at its import.
+          // The engine of the tests, for the authoring API (`runEngine()`).
           setupFiles: ["packages/dev-scripts/engine-setup.ts"],
         },
       },

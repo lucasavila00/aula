@@ -15,7 +15,9 @@ import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
 import { renderChapter } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 import { narrationScript, type ScriptCue } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { bundleWorkspace, declaredEntryTree, ROOT_ENTRY, type Tree, type WorkspaceBundle } from "aula-project";
 import { timeChapter, type Timing } from "aula-voice";
 import { texts } from "aula-video";
@@ -25,6 +27,9 @@ import { host, loadVideo, writtenBundle } from "aula-project/node";
 import type { NarratorAnswer } from "../../src/narrator/protocol.ts";
 import { buildHost } from "../../src/build/host.ts";
 import type { FilesAnswer, FilesQuestion, ToBuild } from "../../src/build/protocol.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 const ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/video-fonts");
@@ -124,6 +129,7 @@ test(
     const bundle = bundled.right.bundle;
 
     const send = buildHost({
+      getEngine: () => Promise.resolve(runEngine()),
       post: (message) => {
         switch (message.kind) {
           case "files":
@@ -146,7 +152,10 @@ test(
       },
       // The files of the bundle, written with the provided packages, as `aula site` writes them.
       modules: await writtenBundle(
-        Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } }),
+        Capabilities.create<EngineCapability | FsCapability>({
+          getEngine: () => Promise.resolve(runEngine()),
+          fs: { ...fs, existsSync, statSync, readFileSync },
+        }),
         path.join(scratch, "bundle"),
         bundle.files,
         {
@@ -180,7 +189,10 @@ test(
     ]);
 
     // aula export: the same project from the disk, on the same clock of each cue.
-    const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+    const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+      getEngine: () => Promise.resolve(runEngine()),
+      fs: { ...fs, existsSync, statSync, readFileSync },
+    });
     const project = await loadVideo(
       capabilities,
       (url) => import(/* @vite-ignore */ url),
@@ -190,11 +202,12 @@ test(
       undefined,
       path.basename(FIXTURE),
     );
-    const disk = host(capabilities, ROOT, []);
-    const script = narrationScript(project, texts(project, disk));
+    const disk = host(capabilities, engine, ROOT, []);
+    const script = narrationScript(engine, project, texts(project, disk));
     expect(script.length).toBe(count);
     script.forEach((cues: ScriptCue[], index) => {
       const narration = timeChapter(
+        engine,
         cues,
         cues.map((cue) => clock(cue.words)),
       );

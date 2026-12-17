@@ -1,15 +1,17 @@
 import { AulaThumbnail, AulaVideo, m, say } from "@beff/aula";
 import type { Rule, SayTimelineItem, VideoFacts } from "@beff/aula";
-import { type Host, loadEngine } from "aula-engine";
+import { type Host } from "aula-engine";
 import { bedName, pickBed } from "../src/music.ts";
 import { beforeAll, expect, test } from "vitest";
 
 import { seriesChecks } from "../src/video-music.ts";
 import { resolvedVideo } from "./test-inputs.ts";
+import { runEngine } from "@beff/aula/run-engine";
 
-beforeAll(async () => {
-  await loadEngine();
-});
+/** The engine of the tests. */
+const engine = runEngine();
+
+beforeAll(async () => {});
 
 /** A host that puts each project at line 1 of `index.ts`. */
 const host: Host = {
@@ -53,13 +55,13 @@ test("the series hook of each rule runs one time with the facts of every video",
     video("b", say`b`, false, rule),
     video("c", say`c`, false),
   ]);
-  const found = seriesChecks(videos, host);
+  const found = seriesChecks(engine, videos, host);
   expect(seen).toEqual([
     [
       {
         id: "a",
         place: { file: "index.ts", line: 1, col: 1 },
-        music: { seed: "video-22", bed: bedName("major-125", pickBed("major-125", "video-22")) },
+        music: { seed: "video-22", bed: bedName("major-125", pickBed(engine, "major-125", "video-22")) },
       },
       { id: "b", place: { file: "index.ts", line: 1, col: 1 }, music: undefined },
       { id: "c", place: { file: "index.ts", line: 1, col: 1 }, music: undefined },
@@ -70,5 +72,5 @@ test("the series hook of each rule runs one time with the facts of every video",
 
 test("videos with no rule give no finding", async () => {
   const videos = await Promise.all([video("a", say`a`, { seed: "same" }), video("b", say`b`, { seed: "same" })]);
-  expect(seriesChecks(videos, host)).toEqual([]);
+  expect(seriesChecks(engine, videos, host)).toEqual([]);
 });

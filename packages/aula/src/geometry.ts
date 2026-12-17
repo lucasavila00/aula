@@ -2,8 +2,9 @@
 // `.labeled`, `.shape_matchers` and `.boolean_ops`, and `graphing.functions`. The shapes are
 // engine nodes; the classes add CE's methods. The tips, the arcs from points, the boolean
 // operations and the function graphs make their points here, in TypeScript.
+import { engine } from "./run-engine.ts";
 import { BLUE, RED } from "./colors-palette.ts";
-import { engine } from "aula-engine";
+
 import type { Mobject as RawMobject, Color, Point } from "aula-engine";
 import {
   BLACK,
@@ -81,7 +82,7 @@ function boundaryPoint(m: Mobject, direction: Point): Point {
 }
 /** A new path node with these control points and the default shape style. */
 function pathNode(controlPoints: readonly Point[]): RawMobject {
-  const h = engine.polyline([
+  const h = engine().polyline([
     [0, 0],
     [1, 0],
   ]);
@@ -93,7 +94,7 @@ function pathNode(controlPoints: readonly Point[]): RawMobject {
 function smoothPaths(lines: readonly (readonly Point[])[]): Point[] {
   return lines.flatMap((anchors) => {
     if (anchors.length < 2) return [];
-    const h = engine.polyline([
+    const h = engine().polyline([
       [0, 0],
       [1, 0],
     ]);
@@ -207,7 +208,7 @@ export function ArrowCircleTip(opts: TipOptions | null | undefined = {}): ArrowT
   const strokeWidth = strokeWidthValue ?? 3;
   const length = lengthValue ?? 0.35;
   const _ = _Value ?? PI;
-  const t = new ArrowTipMobject(engine.circle(1));
+  const t = new ArrowTipMobject(engine().circle(1));
   styled(t, { color: RED, fillOpacity, strokeWidth, ...style });
   return t.stretchToFitWidth(length).stretchToFitHeight(length);
 }
@@ -470,7 +471,7 @@ export class ArcMobject extends TipableVMobjectMobject {
     if (norm(sub(a1, a2)) <= 0) return a1;
     const n1 = rotateVector(sub(h1, a1), TAU / 4);
     const n2 = rotateVector(sub(h2, a2), TAU / 4);
-    return engine.lineIntersection([a1, add(a1, n1)], [a2, add(a2, n2)]) ?? ORIGIN;
+    return engine().lineIntersection([a1, add(a1, n1)], [a2, add(a2, n2)]) ?? ORIGIN;
   }
   moveArcCenterTo(point: Point): this {
     return this.shift(sub(point, this.getArcCenter()));
@@ -508,7 +509,7 @@ export function Arc(opts: ArcOptions = {}): ArcMobject {
   const angle = angleNullish ?? TAU / 4;
   const numComponents = numComponentsNullish ?? 9;
   const arcCenter = arcCenterNullish ?? ORIGIN;
-  const m = new ArcMobject(engine.arc(radius, startAngle, angle, Math.max(2, Math.round(numComponents))));
+  const m = new ArcMobject(engine().arc(radius, startAngle, angle, Math.max(2, Math.round(numComponents))));
   m.angle = angle;
   return tipable(m.shift(arcCenter), rest);
 }
@@ -601,7 +602,7 @@ function bisector(a: Point, b: Point): [Point, Point] {
   return [m, add(m, rotateVector(sub(b, a), TAU / 4))];
 }
 function circleThrough(p1: Point, p2: Point, p3: Point, opts: StyleOptions): CircleMobject {
-  const center = engine.lineIntersection(bisector(p1, p2), bisector(p2, p3));
+  const center = engine().lineIntersection(bisector(p1, p2), bisector(p2, p3));
   if (center == null) return wrong("Circle.fromThreePoints", "the three points are on one line");
   return Circle({ ...opts, radius: norm(sub(p1, center)) }).shift(center);
 }
@@ -610,7 +611,7 @@ function circleThrough(p1: Point, p2: Point, p3: Point, opts: StyleOptions): Cir
 export function Circle(opts: StyleOptions & { radius?: number | null | undefined } = {}): CircleMobject {
   const { radius: radiusValue = 1, ...style } = opts;
   const radius = radiusValue ?? 1;
-  return styled(new CircleMobject(engine.circle(radius)), { color: RED, ...style });
+  return styled(new CircleMobject(engine().circle(radius)), { color: RED, ...style });
 }
 /** The circle through three points (Manim `Circle.from_three_points`). */
 Circle.fromThreePoints = (p1: Point, p2: Point, p3: Point, opts: StyleOptions = {}): CircleMobject =>
@@ -624,7 +625,7 @@ export function Dot(
 ): CircleMobject {
   const { radius: radiusValue = 0.08, ...style } = opts;
   const radius = radiusValue ?? 0.08;
-  return styled(new CircleMobject(engine.dot(point, radius, ink())), style);
+  return styled(new CircleMobject(engine().dot(point, radius, ink())), style);
 }
 /** A dot with a white ring (Manim `AnnotationDot`). */
 export function AnnotationDot(
@@ -667,7 +668,7 @@ export function Ellipse(
   const { width: widthValue = 2, height: heightValue = 1, ...style } = opts;
   const width = widthValue ?? 2;
   const height = heightValue ?? 1;
-  return styled(new CircleMobject(engine.ellipse(width, height)), { color: RED, ...style });
+  return styled(new CircleMobject(engine().ellipse(width, height)), { color: RED, ...style });
 }
 /** The options of AnnularSector (Manim's keyword arguments). */
 export type AnnularSectorOptions = StyleOptions & {
@@ -692,7 +693,7 @@ export function AnnularSector(opts: AnnularSectorOptions = {}): ArcMobject {
   const angle = angleNullish ?? TAU / 4;
   const startAngle = startAngleNullish ?? 0;
   const arcCenter = arcCenterNullish ?? ORIGIN;
-  const m = new ArcMobject(engine.annularSector(innerRadius, outerRadius, angle, startAngle));
+  const m = new ArcMobject(engine().annularSector(innerRadius, outerRadius, angle, startAngle));
   m.angle = angle;
   return styled(m, style).shift(arcCenter);
 }
@@ -721,8 +722,8 @@ export function Annulus(
   const innerRadius = innerRadiusValue ?? 1;
   const outerRadius = outerRadiusValue ?? 2;
   const arcCenter = arcCenterValue ?? ORIGIN;
-  const m = new CircleMobject(engine.circle(outerRadius));
-  const inner = new CircleMobject(engine.circle(innerRadius)).getPoints().toReversed();
+  const m = new CircleMobject(engine().circle(outerRadius));
+  const inner = new CircleMobject(engine().circle(innerRadius)).getPoints().toReversed();
   m.setPoints([...m.getPoints(), ...inner]);
   styled(m, { fillOpacity: 1, strokeWidth: 0, color: ink() });
   return styled(m, style).shift(arcCenter);
@@ -784,7 +785,7 @@ export function ArcPolygonFromArcs(...args: (Mobject | StyleOptions)[]): ArcPoly
     const own = a1.getPoints();
     ps.push(...own);
     const [from, to] = [a1.getEnd(), a2.getStart()];
-    const ratio = norm(sub(to, from)) / engine.pathLength(own);
+    const ratio = norm(sub(to, from)) / engine().pathLength(own);
     if (!Number.isFinite(ratio)) return;
     const n = Math.max(1, Math.floor((own.length / 4) * ratio) + 1);
     for (let k = 0; k < n; k++) ps.push(...straight(interpolate(from, to, k / n), interpolate(from, to, (k + 1) / n)));
@@ -804,7 +805,7 @@ export function TangentialArc(
 ): ArcMobject {
   const { corner: cornerValue = [1, 1], ...rest } = opts;
   const corner = cornerValue ?? [1, 1];
-  const at = engine.lineIntersection([line1.getStart(), line1.getEnd()], [line2.getStart(), line2.getEnd()]);
+  const at = engine().lineIntersection([line1.getStart(), line1.getEnd()], [line2.getStart(), line2.getEnd()]);
   if (at == null) return wrong("TangentialArc", "the lines are parallel");
   const u1 = mul(line1.getUnitVector(), corner[0]);
   const u2 = mul(line2.getUnitVector(), corner[1]);
@@ -840,7 +841,7 @@ export class LineMobject extends TipableVMobjectMobject {
     opts: { buff?: number | null | undefined; pathArc?: number | null | undefined } = {},
   ): this {
     const [s, e] = ends(start, end);
-    const h = engine.line(s, e, opts.buff ?? 0, opts.pathArc ?? 0);
+    const h = engine().line(s, e, opts.buff ?? 0, opts.pathArc ?? 0);
     return this.setPoints(h.getPoints());
   }
   /** Bends the line into an arc of `newValue` between its ends (Manim `set_path_arc`). */
@@ -874,7 +875,7 @@ export function Line(start: Point | Mobject = LEFT, end: Point | Mobject = RIGHT
   const buff = buffValue ?? 0;
   const pathArc = pathArcValue ?? 0;
   const [s, e] = ends(start, end);
-  return tipable(new LineMobject(engine.line(s, e, buff, pathArc)), rest);
+  return tipable(new LineMobject(engine().line(s, e, buff, pathArc)), rest);
 }
 
 /** A dashed line: Manim's `DashedLine`. Its dashes are its submobjects. */
@@ -918,10 +919,10 @@ export function DashedLine(
   const buff = buffValue ?? 0;
   const pathArc = pathArcValue ?? 0;
   const [s, e] = ends(start, end);
-  const line = engine.line(s, e, buff, pathArc);
+  const line = engine().line(s, e, buff, pathArc);
   const length = norm(sub(e, s));
   const n = Math.max(2, Math.ceil((length / dashLength) * dashedRatio));
-  const m = new DashedLineMobject(engine.dashed(line, n, dashedRatio, 0, true));
+  const m = new DashedLineMobject(engine().dashed(line, n, dashedRatio, 0, true));
   return tipable(m, rest);
 }
 
@@ -1055,13 +1056,13 @@ function makeArrow<T extends ArrowMobject>(
   let m: T;
   if (plain) {
     const options = { color, strokeWidth, buff, tipLength, maxTipLengthToLengthRatio, maxStrokeWidthToLengthRatio };
-    m = make(double ? engine.doubleArrow(s, e, options) : engine.arrow(s, e, options));
+    m = make(double ? engine().doubleArrow(s, e, options) : engine().arrow(s, e, options));
     const endTip = child(m, 0, (h) => new ArrowTipMobject(h));
     if (endTip) m.assignTipAttr(endTip, false);
     const back = double ? child(m, -1, (h) => new ArrowTipMobject(h)) : undefined;
     if (back) m.assignTipAttr(back, true);
   } else {
-    m = make(engine.line(s, e, buff, pathArc));
+    m = make(engine().line(s, e, buff, pathArc));
     m.setColor(color).setStroke({ width: strokeWidth });
   }
   m.tipLength = tipLength;
@@ -1190,7 +1191,7 @@ export function Angle(line1: Mobject, line2: Mobject, opts: AngleOptions = {}): 
   const elbow = elbowValue ?? false;
   const m = styled(new AngleMobject(pathNode([])), style);
   m.lines = [line1, line2];
-  const inter = engine.lineIntersection([line1.getStart(), line1.getEnd()], [line2.getStart(), line2.getEnd()]);
+  const inter = engine().lineIntersection([line1.getStart(), line1.getEnd()], [line2.getStart(), line2.getEnd()]);
   if (inter == null) return m;
   const dist = (l: Mobject, q: number): number => norm(sub(q === 1 ? l.getEnd() : l.getStart(), inter));
   const nearest = Math.min(dist(line1, quadrant[0]), dist(line2, quadrant[1]));
@@ -1297,7 +1298,7 @@ export class PolygramMobject extends Mobject {
       const real = arcs.filter((a) => a.getPoints().length > 4);
       const average =
         real.length > 0
-          ? real.reduce((s, a) => s + engine.pathLength(a.getPoints()), 0) /
+          ? real.reduce((s, a) => s + engine().pathLength(a.getPoints()), 0) /
             (real.reduce((s, a) => s + a.getPoints().length, 0) / 4)
           : 1;
       const ordered = [arcs.at(-1), ...arcs.slice(0, -1)].filter((a) => a != null);
@@ -1317,12 +1318,12 @@ export class PolygramMobject extends Mobject {
 /** Closed polygons, one for each list of vertices (Manim `Polygram`): `Polygram(group1, group2, opts)`. */
 export function Polygram(...args: (readonly Point[] | StyleOptions)[]): PolygramMobject {
   const [groups, style] = split<readonly Point[], StyleOptions>(args);
-  return styled(new PolygramMobject(engine.polygram(groups.map((g) => [...g]))), { color: BLUE, ...style });
+  return styled(new PolygramMobject(engine().polygram(groups.map((g) => [...g]))), { color: BLUE, ...style });
 }
 /** `Polygon(...vertices, opts)`: the vertices are points or arrays of points. */
 export function Polygon(...args: (Points | StyleOptions)[]): PolygramMobject {
   const [vertices, style] = split<Points, StyleOptions>(args);
-  return styled(new PolygramMobject(engine.polygon(flatPoints(vertices))), { color: BLUE, ...style });
+  return styled(new PolygramMobject(engine().polygon(flatPoints(vertices))), { color: BLUE, ...style });
 }
 /** The vertex groups of a regular star polygon {numVertices/density} (Manim `RegularPolygram`). */
 function regularGroups(
@@ -1369,7 +1370,7 @@ export function RegularPolygon(
 ): PolygramMobject {
   const { radius, startAngle, ...style } = opts;
   return styled(
-    new PolygramMobject(engine.regularPolygon(n, radius ?? 1, startAngle == null ? undefined : startAngle)),
+    new PolygramMobject(engine().regularPolygon(n, radius ?? 1, startAngle == null ? undefined : startAngle)),
     {
       color: BLUE,
       ...style,
@@ -1380,7 +1381,7 @@ export function Triangle(
   opts: StyleOptions & { radius?: number | null | undefined; startAngle?: number | null | undefined } = {},
 ): PolygramMobject {
   const { radius, startAngle, ...style } = opts;
-  return styled(new PolygramMobject(engine.triangle(radius ?? 1, startAngle == null ? undefined : startAngle)), {
+  return styled(new PolygramMobject(engine().triangle(radius ?? 1, startAngle == null ? undefined : startAngle)), {
     color: BLUE,
     ...style,
   });
@@ -1402,7 +1403,7 @@ export function Star(n = 5, opts: StarOptions = {}): PolygramMobject {
     startAngle: startAngleValue = TAU / 4,
     ...style
   } = opts;
-  const star = engine.star(
+  const star = engine().star(
     n,
     outerRadiusValue ?? 1,
     innerRadius == null ? undefined : innerRadius,
@@ -1448,7 +1449,7 @@ export function Rectangle(
   const { width: widthValue = 4, height: heightValue = 2, gridXstep, gridYstep, ...style } = o;
   const width = widthValue ?? 4;
   const height = heightValue ?? 2;
-  const m = styled(new PolygramMobject(engine.rectangle(width, height)), style);
+  const m = styled(new PolygramMobject(engine().rectangle(width, height)), style);
   addGrid(m, width, height, {
     ...(gridXstep == null ? {} : { gridXstep }),
     ...(gridYstep == null ? {} : { gridYstep }),
@@ -1468,7 +1469,7 @@ export function RoundedRectangle(
   const height = heightValue ?? 2;
   const cornerRadius = cornerRadiusValue ?? 0.5;
   if (typeof cornerRadius === "number") {
-    return styled(new PolygramMobject(engine.roundedRectangle(width, height, cornerRadius)), style);
+    return styled(new PolygramMobject(engine().roundedRectangle(width, height, cornerRadius)), style);
   }
   return Rectangle({ width, height, ...style }).roundCorners({ radius: cornerRadius });
 }
@@ -1489,7 +1490,7 @@ export function Square(
 ): SquareMobject {
   const { sideLength: sideLengthValue = 2, gridXstep, gridYstep, ...style } = opts;
   const sideLength = sideLengthValue ?? 2;
-  const m = styled(new SquareMobject(engine.square(sideLength)), style);
+  const m = styled(new SquareMobject(engine().square(sideLength)), style);
   addGrid(m, sideLength, sideLength, {
     ...(gridXstep == null ? {} : { gridXstep }),
     ...(gridYstep == null ? {} : { gridYstep }),
@@ -1562,7 +1563,7 @@ function boxAround(ms: readonly Mobject[], buff: Buff, cornerRadius: number): Po
   const [bx, by] = typeof buff === "number" ? [buff, buff] : buff;
   const [lo, hi] = boundsOf(ms);
   const [w, h] = [hi[0] - lo[0] + 2 * bx, hi[1] - lo[1] + 2 * by];
-  const box = cornerRadius > 0 ? engine.roundedRectangle(w, h, cornerRadius) : engine.rectangle(w, h);
+  const box = cornerRadius > 0 ? engine().roundedRectangle(w, h, cornerRadius) : engine().rectangle(w, h);
   box.moveTo(interpolate(lo, hi, 0.5));
   return box.getPoints();
 }
@@ -1585,7 +1586,7 @@ export function SurroundingRectangle(
   const buff = buffValue ?? SMALL_BUFF;
   const cornerRadius = cornerRadiusValue ?? 0;
   const first = ms[0] ?? wrong("SurroundingRectangle", "give at least one Mobject");
-  const m = new PolygramMobject(engine.surroundingRectangle(raw(first), color, 0));
+  const m = new PolygramMobject(engine().surroundingRectangle(raw(first), color, 0));
   m.setPoints(boxAround(ms, buff, cornerRadius));
   return styled(m, style);
 }
@@ -1635,7 +1636,7 @@ export function BackgroundRectangle(
   const strokeWidth = strokeWidthValue ?? 0;
   const strokeOpacity = strokeOpacityValue ?? 0;
   const first = ms[0] ?? wrong("BackgroundRectangle", "give at least one Mobject");
-  const m = new BackgroundRectangleMobject(engine.backgroundRectangle(raw(first), color, fillOpacity, 0));
+  const m = new BackgroundRectangleMobject(engine().backgroundRectangle(raw(first), color, fillOpacity, 0));
   m.setPoints(boxAround(ms, buff, cornerRadius));
   m.originalFillOpacity = fillOpacity;
   styled(m, { strokeWidth, strokeOpacity, ...style });
@@ -1859,7 +1860,7 @@ function fold(
   const op = (
     { Union: "union", Intersection: "intersection", Difference: "difference", Exclusion: "exclusion" } as const
   )[label];
-  return styled(wrap(pathNode(engine.pathBoolean(op, shapes))), style);
+  return styled(wrap(pathNode(engine().pathBoolean(op, shapes))), style);
 }
 /** The area inside any of the mobjects (Manim `Union`): `Union(a, b, opts)`. */
 export function Union(...args: (Mobject | StyleOptions)[]): Mobject {

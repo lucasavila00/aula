@@ -6,8 +6,8 @@
 // callback table (host.ts). index.ts exports it: the Manim names on the namespace `m`
 // (manim.ts), AulaVideo and AulaChapter.
 
+import { engine, runEngine } from "./run-engine.ts";
 import {
-  engine,
   AulaError,
   fault,
   type Asset,
@@ -64,7 +64,7 @@ import {
 
 // --- constants -------------------------------------------------------------------------
 
-// The engine's constants (`engine.constants()`), as values here: an import of @beff/aula does
+// The engine's constants (`constants()` of the engine), as values here: an import of @beff/aula does
 // not load the engine. `constants.test.ts` checks that they are the engine's.
 export const ORIGIN: Point = [0, 0];
 export const UP: Point = [0, 1];
@@ -83,7 +83,7 @@ export const PIXEL_WIDTH = 854;
 export const WHITE: Color = "#FFFFFF";
 /** The colour of a text and a shape that gives none: the theme's `picture.ink` of the video
  * that runs, white outside a run. */
-export const ink = (..._args: Parameters<typeof engine.ink>): ReturnType<typeof engine.ink> => engine.ink();
+export const ink = (): Color => engine().ink();
 export const BLACK: Color = "#000000";
 /** Manim's `YELLOW` (`YELLOW_C`). */
 export const YELLOW: Color = "#F7D96F";
@@ -107,7 +107,7 @@ export type RateFunc = (t: number) => number;
 const rateNames = new WeakMap<RateFunc, RateName>();
 
 function builtin(name: RateName): RateFunc {
-  const f = (t: number): number => engine.rateAt(name, t, undefined);
+  const f = (t: number): number => engine().rateAt(name, t, undefined);
   rateNames.set(f, name);
   return f;
 }
@@ -121,29 +121,29 @@ export function rawRate(f: RateFunc): RawRate {
 export const linear: RateFunc = builtin("linear");
 /** Slow at the start and the end (Manim `smooth`). */
 export function smooth(t: number, inflection = 10): number {
-  return engine.rateAt("smooth", t, inflection);
+  return engine().rateAt("smooth", t, inflection);
 }
 rateNames.set(smooth, "smooth");
 /** Manim `rush_into`: the first half of `smooth`, stretched. */
 export function rushInto(t: number, inflection = 10): number {
-  return engine.rateAt("rush-into", t, inflection);
+  return engine().rateAt("rush-into", t, inflection);
 }
 rateNames.set(rushInto, "rush-into");
 /** Manim `rush_from`: the second half of `smooth`, stretched. */
 export function rushFrom(t: number, inflection = 10): number {
-  return engine.rateAt("rush-from", t, inflection);
+  return engine().rateAt("rush-from", t, inflection);
 }
 rateNames.set(rushFrom, "rush-from");
 export const slowInto: RateFunc = builtin("slow-into");
 export const doubleSmooth: RateFunc = builtin("double-smooth");
 /** Manim `there_and_back`: `smooth` to 1 at the middle, then back to 0. */
 export function thereAndBack(t: number, inflection = 10): number {
-  return engine.rateAt("there-and-back", t, inflection);
+  return engine().rateAt("there-and-back", t, inflection);
 }
 rateNames.set(thereAndBack, "there-and-back");
 /** Manim `there_and_back_with_pause`: there, a pause of `pauseRatio` of the time at 1, back. */
 export function thereAndBackWithPause(t: number, pauseRatio = 1 / 3): number {
-  return engine.rateAt("there-and-back-with-pause", t, pauseRatio);
+  return engine().rateAt("there-and-back-with-pause", t, pauseRatio);
 }
 rateNames.set(thereAndBackWithPause, "there-and-back-with-pause");
 export const easeInSine: RateFunc = builtin("ease-in-sine");
@@ -320,7 +320,7 @@ function bezierAt(c: readonly Point[], t: number): Point {
  * into more (Manim `insert_n_curves_to_point_list` with `bezier_remap`). The Rust engine
  * owns the insert. */
 function insertCurves(n: number, controls: readonly Point[]): Point[] {
-  return engine.insertCurves([...controls], n);
+  return engine().insertCurves([...controls], n);
 }
 
 /** The subpaths of control points: a curve that does not start where the last one ended
@@ -367,7 +367,7 @@ export interface StyleSettings {
 
 /** `#RRGGBB` to channels 0..1. */
 function rgbUnit(c: Color): [number, number, number] {
-  const [r, g, b] = engine.colorChannels(c, 1);
+  const [r, g, b] = engine().colorChannels(c, 1);
   return [r, g, b];
 }
 
@@ -393,7 +393,7 @@ function copySettings(from: Mobject, to: Mobject): void {
 
 /** An invisible mobject with one point (Manim `VectorizedPoint`). */
 function pointMobject(location: Point): Mobject {
-  const p = wrap(engine.vGroup([]));
+  const p = wrap(engine().vGroup([]));
   p.setPoints([location]);
   raw(p).setFill(undefined, 0, true);
   raw(p).setStroke(undefined, 0, 0, true);
@@ -491,7 +491,7 @@ function redraw(make: () => Mobject): void {
   const made: Mobject[] = [];
   redrawing = made;
   try {
-    engine.redrawn(raw(make()));
+    engine().redrawn(raw(make()));
   } finally {
     redrawing = outer;
     for (const m of made) {
@@ -1506,7 +1506,7 @@ export class Mobject {
   /** Mixes the colour of each member with points `alpha` of the way to `color` (Manim
    * `fade_to`). */
   fadeTo(color: Color, alpha: number, opts: { family?: boolean | null | undefined } = {}): this {
-    if (this.hasPoints()) this.setColor(engine.colorMix(this.getColor(), color, alpha), { family: false });
+    if (this.hasPoints()) this.setColor(engine().colorMix(this.getColor(), color, alpha), { family: false });
     if (opts.family ?? true) for (const c of this.submobjects) c.fadeTo(color, alpha);
     return this;
   }
@@ -1533,7 +1533,7 @@ export class Mobject {
     if (colors.length === 0) return wrong("setColorByGradient", "give at least one colour");
     if (colors.length === 1) return this.setColor(colors[0]);
     const mobs = this.familyMembersWithPoints();
-    const list = engine.colorGradient(colors, mobs.length);
+    const list = engine().colorGradient(colors, mobs.length);
     mobs.forEach((m, i) => m.setColor(list[i], { family: false }));
     return this;
   }
@@ -1557,7 +1557,7 @@ export class Mobject {
     const outerColor = outerColorValue ?? BLACK;
     for (const m of this.familyMembersWithPoints()) {
       const t = Math.min(norm(sub(m.getCenter(), center)) / radius, 1);
-      m.setColor(engine.colorMix(innerColor, outerColor, t), { family: false });
+      m.setColor(engine().colorMix(innerColor, outerColor, t), { family: false });
     }
     return this;
   }
@@ -1568,7 +1568,7 @@ export class Mobject {
     const opacity = opacityValue ?? 0.75;
     const buff = buffValue ?? 0;
     // m.BackgroundRectangle(this, { color, fillOpacity: opacity, buff }); geometry.ts imports this file.
-    const rect = styled(wrap(engine.backgroundRectangle(raw(this), color, opacity, buff)), {
+    const rect = styled(wrap(engine().backgroundRectangle(raw(this), color, opacity, buff)), {
       strokeWidth: 0,
       strokeOpacity: 0,
     });
@@ -1591,12 +1591,12 @@ export class Mobject {
   interpolateColor(mobject1: Mobject, mobject2: Mobject, alpha: number): this {
     const mix = (a: number, b: number): number => a + (b - a) * alpha;
     raw(this).setFill(
-      engine.colorMix(mobject1.getFillColor(), mobject2.getFillColor(), alpha),
+      engine().colorMix(mobject1.getFillColor(), mobject2.getFillColor(), alpha),
       mix(mobject1.getFillOpacity(), mobject2.getFillOpacity()),
       false,
     );
     raw(this).setStroke(
-      engine.colorMix(mobject1.getStrokeColor(), mobject2.getStrokeColor(), alpha),
+      engine().colorMix(mobject1.getStrokeColor(), mobject2.getStrokeColor(), alpha),
       mix(mobject1.getStrokeWidth(), mobject2.getStrokeWidth()),
       mix(mobject1.getStrokeOpacity(), mobject2.getStrokeOpacity()),
       false,
@@ -2555,7 +2555,7 @@ export class Animation {
     if (engineMade == null) {
       this.#driven = true;
       drivenAnimations.add(this);
-      this[ANIMATION] = engine.driven(
+      this[ANIMATION] = engine().driven(
         mobject == null ? undefined : raw(mobject),
         register(() => {
           this.begin();
@@ -2735,7 +2735,7 @@ export interface MobjectOptions {
 export const callableMobject = new Proxy(Mobject, {
   apply(target, _this, args: [(MobjectOptions | null | undefined)?]) {
     const o = args[0] ?? {};
-    const mob = new target(engine.vGroup([]));
+    const mob = new target(engine().vGroup([]));
     if (o.color != null) mob.setColor(o.color);
     if (o.name != null) mob.name = o.name;
     if (o.target != null) mob.target = o.target;
@@ -2824,7 +2824,7 @@ function configure(a: Animation, o: AnimationOptions & { pathArc?: number | null
 
 function builder(m: Mobject): AnimationBuilder {
   const target = m.copy();
-  const animation = engineAnimation(Animation, engine.animateTo(raw(m), raw(target)), m, {}, {});
+  const animation = engineAnimation(Animation, engine().animateTo(raw(m), raw(target)), m, {}, {});
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a Proxy has the type of its target; the traps make it a builder
   const self = new Proxy(() => undefined, {
     apply(_t, _this, args: unknown[]) {
@@ -2917,7 +2917,7 @@ export class ValueTrackerObject {
   readonly #raw: RawTracker;
 
   constructor(value = 0) {
-    this.#raw = new engine.Tracker(value);
+    this.#raw = new (engine().Tracker)(value);
   }
 
   getValue(): number {
@@ -3140,7 +3140,9 @@ function textGradients(
   const index = glyphIndexes(text);
   const paint = (from: number, to: number, colors: readonly Color[]): void => {
     const ids = index.slice(from, to).filter((i) => i >= 0);
-    engine.colorGradient([...colors], ids.length).forEach((c, k) => glyphs[ids[k] ?? -1]?.setColor(c));
+    engine()
+      .colorGradient([...colors], ids.length)
+      .forEach((c, k) => glyphs[ids[k] ?? -1]?.setColor(c));
   };
   if (gradient != null) paint(0, index.length, gradient);
   for (const [key, colors] of Object.entries(t2g)) {
@@ -3178,7 +3180,7 @@ export function Text(text: string, opts: TextOptions = {}): Mobject {
   const tabWidth = tabWidthValue ?? 4;
   const content = text.replaceAll("\t", " ".repeat(tabWidth));
   const mob = wrap(
-    engine.text(content, {
+    engine().text(content, {
       size: fontSize,
       color,
       face: faceStyle("Text", opts, "body"),
@@ -3223,7 +3225,7 @@ export function Image(file: Asset, opts: ImageOptions = {}): Mobject {
   const found = placing.asset(file, used, "m.Image");
   if (isDiagnostic(found)) throw new AulaError(found);
   // A file that aula cannot draw is at the line of the call, as the other problems of a file.
-  const drawn = engineCall(() => engine.image(found.path, found.read()));
+  const drawn = engineCall(runEngine(), () => engine().image(found.path, found.read()));
   if (drawn._tag === "Left") throw new AulaError(drawn.left.code === "asset-file" ? found.at(drawn.left) : drawn.left);
   const mob = wrap(drawn.right);
   if (height != null) mob.scaleToFitHeight(height);
@@ -3306,7 +3308,7 @@ export function Code(opts: CodeOptions): CodeMobject {
   const text = opts.paragraphConfig ?? {};
   const from = opts.lineNumbersFrom ?? 1;
   if (!Number.isSafeInteger(from)) wrong("Code", `lineNumbersFrom must be an integer; got ${String(from)}`);
-  const block = engine.code(opts.codeString, {
+  const block = engine().code(opts.codeString, {
     ...(opts.language == null ? {} : { language: opts.language }),
     formatterStyle: style,
     tabWidth: opts.tabWidth ?? 4,
@@ -3522,6 +3524,7 @@ function formula(name: "MathTex" | "Tex", strings: readonly string[], opts: TexO
     p.runs.map((r, j) => ({ ...r, after: j === p.runs.length - 1 && i < parts.length - 1 ? argSeparator : "" })),
   );
   const glyphs = texGlyphs(
+    runEngine(),
     name,
     runs.map((r) => r.tex),
     runs.map((r) => r.after),
@@ -3529,7 +3532,7 @@ function formula(name: "MathTex" | "Tex", strings: readonly string[], opts: TexO
   );
   let next = 0;
   const parted = parts.map((p) => p.runs.map(() => glyphs[next++] ?? []));
-  const handle = engine.tex(
+  const handle = engine().tex(
     name,
     parted.map((part) => part.flat()),
     color,
@@ -3604,7 +3607,7 @@ export function VMobject(opts: VMobjectOptions = {}): Mobject {
   if (nPointsPerCubicCurve !== 4) {
     wrong("VMobject", `nPointsPerCubicCurve must be 4; got ${String(nPointsPerCubicCurve)}`, "aula draws cubic curves");
   }
-  const mob = shape(() => engine.polyline([]), style);
+  const mob = shape(() => engine().polyline([]), style);
   if (jointType != null) mob.jointType = jointType;
   if (capStyle != null) mob.setCapStyle(capStyle);
   mob.closeNewPoints = closeNewPoints;
@@ -3615,7 +3618,7 @@ export function VMobject(opts: VMobjectOptions = {}): Mobject {
 }
 
 export function VGroup(...items: Mobjects[]): Mobject {
-  return wrap(engine.vGroup(mobjects(items)));
+  return wrap(engine().vGroup(mobjects(items)));
 }
 /** Points of rest arguments: points, or arrays of them nested to any depth. */
 export type Points = Point | readonly Points[];
@@ -3634,7 +3637,7 @@ export function flatPoints(items: readonly Points[]): Point[] {
  * `m.VMobject().setPointsAsCorners(points)` (Manim). */
 export function polyline(...args: (Points | StyleOptions)[]): Mobject {
   const [items, style] = split<Points, StyleOptions>(args);
-  return shape(() => engine.polyline(flatPoints(items)), style ?? {});
+  return shape(() => engine().polyline(flatPoints(items)), style ?? {});
 }
 export function CubicBezier(
   startAnchor: Point,
@@ -3643,7 +3646,7 @@ export function CubicBezier(
   endAnchor: Point,
   opts: StyleOptions = {},
 ): Mobject {
-  return shape(() => engine.cubicBezier(startAnchor, startHandle, endHandle, endAnchor), opts);
+  return shape(() => engine().cubicBezier(startAnchor, startHandle, endHandle, endAnchor), opts);
 }
 /** The options of DashedVMobject (Manim's keyword arguments). */
 export interface DashedVMobjectOptions {
@@ -3673,7 +3676,7 @@ export function DashedVMobject(vmobject: Mobject, opts: DashedVMobjectOptions = 
   if (!Number.isSafeInteger(numDashes) || numDashes < 0) {
     wrong("DashedVMobject", `numDashes must be a whole number; got ${String(numDashes)}`);
   }
-  return wrap(engine.dashed(raw(vmobject), numDashes, dashedRatio, dashOffset, equalLengths));
+  return wrap(engine().dashed(raw(vmobject), numDashes, dashedRatio, dashOffset, equalLengths));
 }
 /** The options of DecimalNumber and Integer (Manim's keyword arguments). */
 /** The options of DecimalNumber and Integer. The face options are those of `Text`: the body
@@ -3750,7 +3753,7 @@ function numberSettings(label: string, o: DecimalNumberOptions, places: number):
 
 /** A number in its face, the body role by default (Manim `DecimalNumber`): `DecimalNumber(3.14159, { numDecimalPlaces: 3 })`. */
 export function DecimalNumber(number = 0, opts: DecimalNumberOptions = {}): DecimalNumberMobject {
-  const n = new DecimalNumberMobject(engine.decimalNumber(number, numberSettings("DecimalNumber", opts, 2)));
+  const n = new DecimalNumberMobject(engine().decimalNumber(number, numberSettings("DecimalNumber", opts, 2)));
   return numberStyle(n, opts);
 }
 
@@ -3762,7 +3765,7 @@ function numberStyle<T extends Mobject>(n: T, o: DecimalNumberOptions): T {
 }
 /** A whole number (Manim `Integer`): `DecimalNumber` with no decimal places. */
 export function Integer(number = 0, opts: DecimalNumberOptions = {}): IntegerMobject {
-  return numberStyle(new IntegerMobject(engine.decimalNumber(number, numberSettings("Integer", opts, 0))), opts);
+  return numberStyle(new IntegerMobject(engine().decimalNumber(number, numberSettings("Integer", opts, 0))), opts);
 }
 
 /** Rebuilt by `func` on every frame (Manim `always_redraw`). The objects that `func` makes live
@@ -3771,7 +3774,7 @@ export function alwaysRedraw(func: () => Mobject): Mobject {
   const id = register(() => {
     redraw(func);
   });
-  return shape(() => engine.alwaysRedraw(id), {});
+  return shape(() => engine().alwaysRedraw(id), {});
 }
 
 // --- chapters --------------------------------------------------------------------------
@@ -4522,13 +4525,13 @@ function clipFile(
     }
     return failed(main);
   }
-  const probed = engineCall(() => engine.probeClip(main.path, main.read(), image != null));
+  const probed = engineCall(runEngine(), () => engine().probeClip(main.path, main.read(), image != null));
   if (probed._tag === "Left") return failed(main.at(probed.left));
   let picture: string | undefined | null;
   if (image != null) {
     const found = slot.asset(image, call, "embed image");
     if (isDiagnostic(found)) return failed(found);
-    const shown = engineCall(() => engine.probeClipImage(found.path, found.read()));
+    const shown = engineCall(runEngine(), () => engine().probeClipImage(found.path, found.read()));
     if (shown._tag === "Left") return failed(found.at(shown.left));
     picture = found.path;
   }
@@ -4678,7 +4681,7 @@ function textOf(
   items: readonly TimelineItemData[],
   slot: ChapterSlot,
 ): { text: RawChapterText; problems: Diagnostic[] } {
-  const handle = ofRun(engine.Chapter.textPass(slot.number, slot.count + 1));
+  const handle = ofRun(engine().Chapter.textPass(slot.number, slot.count + 1));
   const files = write(handle, chapter, items, slot);
   handle.finish();
   return { text: handle.text(), problems: [...files, ...handle.problems()] };
@@ -4709,7 +4712,7 @@ export function checkTimeline(
 ): { diagnostics: Diagnostic[] } {
   const items = timelineOf(chapter, slot);
   const { text } = textOf(chapter, items, slot);
-  const handle = ofRun(engine.Chapter.orderPass(slot.number, slot.count + 1, theme.picture.background));
+  const handle = ofRun(engine().Chapter.orderPass(slot.number, slot.count + 1, theme.picture.background));
   const rules = new OrderRules(theme.ruleSet, handle, text.place);
   const scene = Scene.of(handle, slot, undefined, rules);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
@@ -4752,7 +4755,7 @@ export function checkTitleCard(
   at: Location,
 ): { diagnostics: Diagnostic[] } {
   freshSeed();
-  const handle = ofRun(engine.Chapter.orderPass(0, slot.count + 1, theme.picture.background));
+  const handle = ofRun(engine().Chapter.orderPass(0, slot.count + 1, theme.picture.background));
   const rules = new OrderRules(theme.ruleSet, handle, at);
   const scene = playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme }, rules);
   handle.finish();
@@ -4828,7 +4831,7 @@ function finished(
 export function drawTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSlot, drawing: Drawing): ChapterRun {
   const items = timelineOf(chapter, slot);
   const handle = ofRun(
-    engine.Chapter.render(
+    engine().Chapter.render(
       drawing.narration,
       theme.picture.background,
       slot.number,
@@ -4856,7 +4859,7 @@ export function drawTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSl
 export function drawTitle(title: string, theme: Theme, slot: ChapterSlot, at: Location, drawing: Drawing): ChapterRun {
   freshSeed();
   const handle = ofRun(
-    engine.Chapter.render(
+    engine().Chapter.render(
       drawing.narration,
       theme.picture.background,
       0,
@@ -4900,7 +4903,7 @@ export interface SceneRun {
  * the slot of the run (`renderScene` in run.ts makes it): its host finds the files of
  * `m.Image`. */
 export function drawScene(draw: (s: Scene) => void, slot: ChapterSlot): SceneRun {
-  const handle = engine.Chapter.scene();
+  const handle = engine().Chapter.scene();
   draw(Scene.of(handle, slot));
   handle.finish();
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- aula wrote this trace in this run: the handle is this scene's, made above, and no caller can give a trace

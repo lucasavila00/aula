@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { narrationScript, words as wordsOf } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { resolveChapters, recommendedVoice, resolveVideos } from "@beff/aula";
 import { expect, test } from "vitest";
 
@@ -27,10 +28,17 @@ import { aulaVoice, type FsCapability } from "aula-voice/node";
 import { TEST_DOWNLOAD } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, inputsOf, loadEntry } from "aula-project/node";
+import { runEngine } from "@beff/aula/run-engine";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
 /** The download and the files of the model, as the CLI gives them. */
 const options = TEST_DOWNLOAD;
 
@@ -55,7 +63,7 @@ test("the clock of each cue of fixtures/ is the clock of its speech", { timeout:
   expect(found.length).toBeGreaterThan(5);
   let cues = 0;
   for (const project of found) {
-    const script = narrationScript(project, texts(project, host(capabilities, ROOT, [])));
+    const script = narrationScript(engine, project, texts(project, host(capabilities, engine, ROOT, [])));
     for (const [index, chapter] of script.entries()) {
       const timings: Timing[] = [];
       const speeches: Speech[] = [];
@@ -71,9 +79,9 @@ test("the clock of each cue of fixtures/ is the clock of its speech", { timeout:
         cues++;
       }
       const place = `${project.id}, chapter ${String(index)}`;
-      expect({ place, narration: timeChapter(chapter, timings) }).toEqual({
+      expect({ place, narration: timeChapter(engine, chapter, timings) }).toEqual({
         place,
-        narration: narratedChapter(chapter, speeches).narration,
+        narration: narratedChapter(engine, chapter, speeches).narration,
       });
     }
   }
@@ -92,7 +100,7 @@ test("the clock of each cue of fixtures/ is the clock of its speech", { timeout:
     },
   ]) {
     const localNarrator = aulaVoice(capabilities, options, language);
-    const words = wordsOf(text);
+    const words = wordsOf(engine, text);
     const cue = { plain: words, sentences: [0], sentencePause: 1 };
     const timing = await localNarrator.time(words, cue);
     const speech = await localNarrator.speak(words, cue);

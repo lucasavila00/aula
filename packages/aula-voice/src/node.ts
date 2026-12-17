@@ -27,13 +27,12 @@ import {
   initText,
   inStep,
   lexiconEntries,
-  loadEngine,
   setNarrationLanguage,
   type TaggerFiles,
   type TaggerLanguage,
   type TokenBatch,
-  tts,
 } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 
 import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
 import { aulaVoiceOf, type NoSpokenKind, type Timing } from "./aula-voice.ts";
@@ -223,12 +222,16 @@ export async function taggerFiles(
  * lexicon `lexicon` (`theme.narration.lexicon`), the phonemes are the ones that the narrator reads
  * in that video: `aula tokens --video <id>` tests a reading with it (#1131). Training data that
  * must match the narration at run time takes its tokens from here. */
-export function textTokens(lexicon: Lexicon, language: NarrationLanguage): (text: string) => Promise<TokenBatch[]> {
+export function textTokens(
+  capabilities: Capabilities<EngineCapability>,
+  lexicon: Lexicon,
+  language: NarrationLanguage,
+): (text: string) => Promise<TokenBatch[]> {
   return async (text) => {
-    await loadEngine();
-    await initText(language);
-    setNarrationLanguage(language);
-    return tts.tokenBatches(text, lexiconEntries(lexicon));
+    const engine = await capabilities.getEngine();
+    await initText(engine, language);
+    setNarrationLanguage(engine, language);
+    return engine.tts.tokenBatches(text, lexiconEntries(lexicon));
   };
 }
 
@@ -276,8 +279,12 @@ export async function pinnedFiles(
 }
 
 /** The files that a narrator of a voice needs (`NarratorParts`), from the asset cache. */
-export function narratorParts(capabilities: Capabilities<FsCapability>, options: AulaVoiceOptions): NarratorParts {
+export function narratorParts(
+  capabilities: Capabilities<EngineCapability | FsCapability>,
+  options: AulaVoiceOptions,
+): NarratorParts {
   return {
+    getEngine: capabilities.getEngine,
     aulaVoice: (language) => aulaVoiceWeightFile(capabilities, options, language),
     file: async (file) => bytesOf(await voiceFile(capabilities, options, file)),
     phonon: async () => {
@@ -340,7 +347,10 @@ export function voiceFiles(
 /** The narrators of each voice, with their files in the asset cache (`narratorParts`): one
  * narrator for each voice, made on first use. Each model loads on its first cue. The browser runs
  * the same code on the same files (`narrator`), so both give the same audio and word times. */
-export function narrators(capabilities: Capabilities<FsCapability>, options: AulaVoiceOptions): Narrators {
+export function narrators(
+  capabilities: Capabilities<EngineCapability | FsCapability>,
+  options: AulaVoiceOptions,
+): Narrators {
   return {
     ...narratorsOf(narratorParts(capabilities, options)),
     files: voiceFileChecks(capabilities, options),
@@ -349,7 +359,7 @@ export function narrators(capabilities: Capabilities<FsCapability>, options: Aul
 
 /** aula-voice in Node speaking `language`: the narrator of `narrators(…).of("aula/aula", language)`. */
 export function aulaVoice(
-  capabilities: Capabilities<FsCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability>,
   options: AulaVoiceOptions,
   language: NarrationLanguage,
 ): Narrator {

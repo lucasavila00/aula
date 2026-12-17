@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
@@ -13,6 +14,7 @@ import { assetUrl, SITE_ASSETS, AULA_VOICE_WEIGHTS, VOICES } from "aula-voice";
 import { hostedFileName } from "../../aula-player/src/pool/voice-files.ts";
 import { PHONON_WASM } from "../../aula-player/src/pool/phonon-wasm.ts";
 import { taskRef } from "aula-project";
+import { compileEngine, type EngineModulesCapability } from "aula-engine/capability";
 import type {
   FreeMemoryCapability,
   LogCapability,
@@ -78,7 +80,10 @@ const WORDS = ["The", "same", "cue,", "in", "Node", "and", "in", "the", "browser
 
 /** The same cue in a worker thread of the CLI's pool (Node's transport), with `voice`. */
 async function nodeSpeech(voice: "aula/aula" | "phonon/maeve"): Promise<Hashed> {
-  const capabilities = Capabilities.create<FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability>({
+  const capabilities = Capabilities.create<
+    EngineModulesCapability | FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability
+  >({
+    getEngineModules: () => compileEngine((url) => readFile(url)),
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
     thread: (entry, options) => new Worker(entry, options),
     freeMemory: () => Number.POSITIVE_INFINITY,

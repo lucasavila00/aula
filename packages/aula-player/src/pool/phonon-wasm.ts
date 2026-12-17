@@ -1,6 +1,6 @@
 // The compiled WebAssembly of Phonon's runtime (#1048): the page compiles each build of
 // `phonon-tts` one time, and posts the `WebAssembly.Module` to each worker of the pool that asks
-// (a shared value of pool-browser.ts), as it does for the engine (`compileEngineModules`). A
+// (a shared value of pool-browser.ts), as it does for the engine (`compileEngine`). A
 // worker does not fetch or compile the 5 MB file itself. The page gives the file of each build
 // (services.ts); phonon-runtime.ts loads the module that the worker gets.
 

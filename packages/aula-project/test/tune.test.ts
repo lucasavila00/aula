@@ -15,13 +15,21 @@ import { expect, test } from "vitest";
 import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../src/node.ts";
 import type { BuildState, MusicCapability, Tuning, VoiceCapability } from "aula-site";
+import { runEngine } from "@beff/aula/run-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { localVideos, type NowCapability, type WorkspaceCapability } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
 
+/** The engine of the tests. */
+const engine = runEngine();
+
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = MUSIC_LIBRARY.sampleRate;
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
 
 /** The fake narrator: 0.3 s of a constant for each word. */
 const speak = (words: readonly string[]): Speech => {
@@ -48,11 +56,16 @@ async function build() {
     undefined,
     "two-columns",
   );
-  const local = localProject({ ...loaded, music: { seed: "tune", track: "major-125" } }, host(capabilities, ROOT, []));
+  const local = localProject(
+    engine,
+    { ...loaded, music: { seed: "tune", track: "major-125" } },
+    host(capabilities, engine, ROOT, []),
+  );
   /** The pause between the sentences of each cue that the narrator was asked for. */
   const asked: { sentencePause: number }[] = [];
   const built = localVideos(
-    Capabilities.create<MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
+    Capabilities.create<EngineCapability | MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
+      getEngine: () => Promise.resolve(runEngine()),
       music: { stems: () => Promise.resolve({ _tag: "Right", right: stems }) },
       now: () => 0,
       voice: {

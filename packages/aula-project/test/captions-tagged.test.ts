@@ -9,19 +9,27 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { setNarrationLanguage } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import type { Speech } from "aula-voice";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
 import type { BuildState, MusicCapability, VoiceCapability } from "aula-site";
+import { runEngine } from "@beff/aula/run-engine";
 import { host, loadVideo } from "../src/node.ts";
 import { localVideos, type NowCapability, type WorkspaceCapability } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
 
+/** The engine of the tests. */
+const engine = runEngine();
+
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = 24_000;
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
 
 /** The fake narrator: 0.3 s of a constant for each word. */
 const speak = (words: readonly string[]): Speech => {
@@ -37,9 +45,10 @@ const speak = (words: readonly string[]): Speech => {
 /** The lines of each caption block of chapter 1 of the fixture `folder`, when its build is idle. */
 async function chapterLines(folder: string): Promise<string[][]> {
   const loaded = await loadVideo(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder), []);
-  const local = localProject(loaded, host(capabilities, ROOT, []));
+  const local = localProject(engine, loaded, host(capabilities, engine, ROOT, []));
   const built = localVideos(
-    Capabilities.create<MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
+    Capabilities.create<EngineCapability | MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
+      getEngine: () => Promise.resolve(runEngine()),
       music: { stems: () => Promise.reject(new Error("the video has no music")) },
       now: () => 0,
       voice: { speak: (cue) => Promise.resolve(speak(cue.words)), workers: () => 1 },
@@ -61,7 +70,7 @@ async function chapterLines(folder: string): Promise<string[][]> {
     for (let i = 0; i < 100; i++) await Promise.resolve();
     return (last.state?.video.chapters[1]?.captions ?? []).map((block) => block.lines);
   } finally {
-    setNarrationLanguage("en");
+    setNarrationLanguage(engine, "en");
   }
 }
 

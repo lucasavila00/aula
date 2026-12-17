@@ -11,9 +11,9 @@ import { DEFAULT_VOICE, renderChapter, type ResolvedVideo } from "@beff/aula";
 import {
   chapterNames,
   type Host,
+  type EngineClient,
   initTagger,
   isError,
-  engine,
   NARRATION_LANGUAGES,
   type NarrationLanguage,
   type NarrationLanguageInfo,
@@ -71,6 +71,7 @@ function timedChapters(project: ResolvedVideo, only: readonly number[] | null | 
  * only aula-voice's weight file is needed. `check`, `timeline` and `preview` time the cues with
  * it, and the narrator of the theme is not read. Null when no chapter has a clock. */
 async function predictedClock(
+  engine: EngineClient,
   narrators: Narrators,
   project: ResolvedVideo,
   host: Host,
@@ -80,7 +81,7 @@ async function predictedClock(
   if (timedChapters(project, only).length === 0) return null;
   const names = chapterNames(project);
   const narrator = await projectNarrator(narrators, project, DEFAULT_VOICE, host);
-  return clockPredicted(narrator, cues, only, names);
+  return clockPredicted(engine, narrator, cues, only, names);
 }
 
 /** The runs of chapters `only` (all when null) on one clock, and the unclear words of each cue. */
@@ -116,6 +117,7 @@ function clockRuns(
  * The counts are those of the chapters of the targets. Throws Problems for a wrong target. The cues
  * go to the narrator during the order pass, which calls `pause` before each chapter. */
 export async function videoTimeline(
+  engine: EngineClient,
   narrators: Narrators,
   project: ResolvedVideo,
   host: Host,
@@ -131,16 +133,17 @@ export async function videoTimeline(
     cues,
     timed: clocked,
   } = await checkTimed(
+    engine,
     project,
     host,
     only,
     pause,
-    (script) => predictedClock(narrators, project, host, script, only),
+    (script) => predictedClock(engine, narrators, project, host, script, only),
     parts,
   );
   const timed = clocked == null ? null : clockRuns(project, host, cues, only, clocked);
   // The length of a drawn chapter comes with its captions, whose line breaks may need a tagger.
-  if (timed != null) await initTagger(project.language);
+  if (timed != null) await initTagger(engine, project.language);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const names = chapterNames(project);
   const indexes = [...new Set(targets.map((t) => t.index).filter((i) => i > 0))];
@@ -167,10 +170,10 @@ export async function videoTimeline(
     if (chapter < 0) return [];
     const text = chapters[chapter]?.text;
     if (target.line == null || text == null) return [{ chapter }];
-    return [{ chapter, line: target.line, cue: paragraphCue(text, target.name, target.line) }];
+    return [{ chapter, line: target.line, cue: paragraphCue(engine, text, target.name, target.line) }];
   });
   const unclear = timed?.unclear;
-  return engine.videoCheck(chapters, {
+  return engine.engine.videoCheck(chapters, {
     name: project.id,
     title: project.title,
     storyboard: project.storyboard ?? "",
@@ -192,6 +195,7 @@ export async function videoTimeline(
  * `aula check` prints it, and every command that builds output (`site`, `export`) runs it first
  * and stops on an error (ADR 10). */
 export function checkModel(
+  engine: EngineClient,
   narrators: Narrators,
   project: ResolvedVideo,
   host: Host,
@@ -199,5 +203,5 @@ export function checkModel(
   pause: Pause,
   parts: readonly Diagnostic[],
 ): Promise<VideoTimeline> {
-  return videoTimeline(narrators, project, host, given, pause, parts, project.warningsAreErrors);
+  return videoTimeline(engine, narrators, project, host, given, pause, parts, project.warningsAreErrors);
 }

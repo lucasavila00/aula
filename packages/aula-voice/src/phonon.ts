@@ -17,7 +17,7 @@
 //   reference speech that the call made (its work and its length): the cost of the same cue with
 //   aula-voice, on the same worker at the same time. A reference that was a kept speech has none.
 
-import { tts, fault, inStep, loadEngine } from "aula-engine";
+import { type EngineClient, fault, inStep } from "aula-engine";
 import type * as Raw from "phonon-tts/raw";
 
 import { cueText, type Narrator, type Speech, type TextCue } from "./narrator.ts";
@@ -146,6 +146,7 @@ export function phononModel(files: readonly PinnedFile[], language: PhononLangua
  * #1365) and the result carries both clocks. A cue with no spoken sound is the reference's `Left`
  * for each voice. Its `predict` is the reference's, as it is (#1362). */
 export function phononNarrator(
+  getEngine: () => Promise<EngineClient>,
   name: string,
   voice: PinnedFile,
   model: PhononModel,
@@ -154,7 +155,10 @@ export function phononNarrator(
 ): Narrator {
   const sound = async (text: string): Promise<Float32Array> => model.sound(await model.voice(voice, name), text, name);
   const base = speechNarrator(
-    async (words, text) => ({ _tag: "Right" as const, right: await speech(words, text, sound, reference()) }),
+    async (words, text) => ({
+      _tag: "Right" as const,
+      right: await speech(await getEngine(), words, text, sound, reference()),
+    }),
     // The predicted clock is aula-voice's, whatever the voice (#1362): Phonon does not run.
     (words, text) => reference().predict(words, text),
     now,
@@ -185,14 +189,13 @@ function join(frames: readonly Float32Array[]): Float32Array {
 /** The speech of a cue: each sentence by `sound`, paced, and the start of each word from the
  * speech of the reference by the warp (`warpedSpeech` of the engine). */
 async function speech(
+  { tts }: EngineClient,
   words: readonly string[],
   text: TextCue,
   sound: (text: string) => Promise<Float32Array>,
   reference: Narrator,
 ): Promise<Speech> {
-  // The engine has the sentences and paces the speech: the voice worker loads it here, before the
-  // reference speaks.
-  await loadEngine();
+  // The engine has the sentences and paces the speech.
   const cue = cueText(text.plain, text);
   const sounds = await Promise.all(tts.sentenceTexts(cue).map((sentence) => sound(sentence)));
   const said = await reference.speak(words, text);

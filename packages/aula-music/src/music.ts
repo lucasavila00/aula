@@ -26,9 +26,11 @@
 // app mix with these functions only, so they give the same samples.
 
 import type { Track } from "@beff/aula";
-import { type DrawnTimeline, music } from "aula-engine";
-
+import type { DrawnTimeline, EngineClient } from "aula-engine";
 import type { AssetFile } from "aula-voice";
+
+/** The music bed of the engine. */
+type Music = EngineClient["music"];
 
 /** A file of the stem library: its name in the release, its size and its SHA-256. */
 export type StemFile = AssetFile;
@@ -444,8 +446,8 @@ export const MUSIC_LIBRARY: {
 };
 
 /** The take of each instrument of the track `track` for `seed` (the engine's fixed hash), as
- * files, in the order of the instruments of the track. Load the engine first. */
-export function pickBed(track: Track, seed: string): StemFile[] {
+ * files, in the order of the instruments of the track. */
+export function pickBed({ music }: EngineClient, track: Track, seed: string): StemFile[] {
   const { instruments } = MUSIC_LIBRARY.tracks[track];
   const picks = music.pick(
     seed,
@@ -543,10 +545,10 @@ export interface ChapterMixer extends Disposable {
 }
 
 /** The speech of each cue of a chapter, for the mixer: null for a cue that is not spoken. */
-type Speeches = Parameters<ReturnType<typeof music.ChapterMix.silent>["mix"]>[0];
+type Speeches = Parameters<ReturnType<Music["ChapterMix"]["silent"]>["mix"]>[0];
 
 /** The engine's mixer as a `ChapterMixer`. */
-function mixerOf(mixer: ReturnType<typeof music.ChapterMix.silent>): ChapterMixer {
+function mixerOf(mixer: ReturnType<Music["ChapterMix"]["silent"]>): ChapterMixer {
   return {
     mix: (speeches, speed) => new Float32Array(mixer.mix([...speeches], speed)),
     start: (speeches, speed) => {
@@ -563,8 +565,9 @@ function mixerOf(mixer: ReturnType<typeof music.ChapterMix.silent>): ChapterMixe
 /** The mixer of chapter `index` of `count` on `timeline`: with the music of `bed`, or with no
  * music when `bed` is null. It gives the audio at `rate` samples per second: the export asks for
  * the rate of the narration, and the web app for the rate of its audio context (#1110). The
- * sounds that it mixes are at the rate of the narration. Load the engine first. */
+ * sounds that it mixes are at the rate of the narration. */
 export function chapterMixer(
+  { music }: EngineClient,
   bed: LoadedBed | null | undefined,
   timeline: DrawnTimeline,
   index: number,
@@ -577,14 +580,21 @@ export function chapterMixer(
 /** The audio of a video: the audio of each chapter (`mix` of its mixer) after the one before it,
  * at the sum of the lengths before it (`length`: the samples of the chapter without its tail).
  * The tail of a chapter adds to the start of the next. The engine joins them. */
-export function joinChapters(parts: readonly { samples: Float32Array; length: number }[]): Float32Array<ArrayBuffer> {
+export function joinChapters(
+  { music }: EngineClient,
+  parts: readonly { samples: Float32Array; length: number }[],
+): Float32Array<ArrayBuffer> {
   return new Float32Array(music.join(parts.map(({ samples, length }) => ({ samples, length }))));
 }
 
 /** The bed of the stems `stems` of the track `track` (one take of each instrument, in the order
- * of the track), in the engine, with the levels of the track and the mix `mix`. Load the engine
- * first. */
-export function loadMusicBed(track: Track, stems: readonly Int16Array[], mix: MusicMix): LoadedBed {
+ * of the track), in the engine, with the levels of the track and the mix `mix`. */
+export function loadMusicBed(
+  { music }: EngineClient,
+  track: Track,
+  stems: readonly Int16Array[],
+  mix: MusicMix,
+): LoadedBed {
   const { sampleRate } = MUSIC_LIBRARY;
   const { instruments } = MUSIC_LIBRARY.tracks[track];
   if (stems.length !== instruments.length) throw new Error("a music bed has one stem for each instrument");

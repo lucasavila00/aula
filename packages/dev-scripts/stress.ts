@@ -13,7 +13,9 @@ import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { engineMemoryBytes, initG2p, loadEngine } from "aula-engine";
+import { setRunEngine } from "@beff/aula/run-engine";
+import { engineClient, initG2p } from "aula-engine";
+import { compileEngine } from "aula-engine/capability";
 import { lazyTex } from "aula-engine/node";
 import { render } from "../aula-cli/src/generated/aula-render.js";
 import { type Built, CASES, type StressCase, baseline, caseNamed, draw } from "./stress-cases.ts";
@@ -69,8 +71,9 @@ const expectedOf = (c: StressCase) => ({
 
 /** Runs one point in this process and writes its JSON line. */
 async function point(name: string, n: number, t: number, above: boolean): Promise<void> {
-  await loadEngine();
-  await initG2p();
+  const engine = await engineClient(await compileEngine((url) => fs.readFile(url)));
+  setRunEngine(engine);
+  await initG2p(engine);
   lazyTex();
   const c = caseNamed(name);
   let built: Built;
@@ -97,7 +100,7 @@ async function point(name: string, n: number, t: number, above: boolean): Promis
     drawn.error == null ? { kind: "ok" } : outcomeOf(drawn.error.code ?? "", drawn.error.message);
   const measured: Measured = {
     outcome,
-    memory: engineMemoryBytes(),
+    memory: engine.memoryBytes(),
     scene: Math.max(0, ...drawn.scenes),
     seconds: drawn.seconds,
     stills,

@@ -17,11 +17,15 @@ import {
   type Heading,
   AulaThumbnail,
 } from "../src/index.ts";
+import { runEngine } from "../src/run-engine.ts";
 import { estimateNarration, narrationScript } from "aula-engine";
 
 import { card, chapterCard, dockedHeading, NUMBER_GAP } from "../src/card.ts";
 import { theme } from "../src/theme.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 /** The heading of #333: 28 characters. */
 const LONG = say`A buffer for each column set`;
@@ -93,7 +97,7 @@ async function frames(played: Card): Promise<Seen[]> {
     if (read.value == null) throw new Error(`chapter ${i} did not read`);
     return read.value;
   });
-  const narration = estimateNarration(narrationScript(project, texts)[3] ?? [], "en");
+  const narration = estimateNarration(engine, narrationScript(engine, project, texts)[3] ?? [], "en");
   const drawn = renderChapter(project, 3, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   return seen;

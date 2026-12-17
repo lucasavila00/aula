@@ -2,6 +2,7 @@
 // CoordinateSystem, Axes, NumberPlane, PolarPlane, ComplexPlane, BarChart and SampleSpace.
 // The engine draws a number line (its line, ticks, numbers and tip); the rest is built here
 // from engine shapes.
+import { engine } from "./run-engine.ts";
 import {
   type DecimalNumberMobject,
   type DecimalNumberOptions,
@@ -59,7 +60,7 @@ import {
 } from "./geometry.ts";
 import { type ParsableManimColor, invertColor, interpolateColor } from "./colors.ts";
 import { interpolate } from "./utils.ts";
-import { engine } from "aula-engine";
+
 import { VDict, type VDictMobject } from "./mobjects.ts";
 
 // --- scales ------------------------------------------------------------------------------
@@ -478,7 +479,7 @@ export function NumberLine(opts: NumberLineOptions = {}): NumberLineMobject {
     scaling,
     labelConstructor: opts.labelConstructor ?? defaultLabel,
   };
-  const handle = engine.numberLine({
+  const handle = engine().numberLine({
     xRange,
     ...(opts.length == null ? {} : { length: opts.length }),
     unitSize: opts.unitSize ?? 1,
@@ -1002,7 +1003,7 @@ export abstract class CoordinateSystem extends Mobject {
         ? [graph.tMin, graph.tMax]
         : [Math.max(graph.tMin, boundedGraph.tMin), Math.min(graph.tMax, boundedGraph.tMax)]);
     const xs = arange(range[0], range[1], dx);
-    const colors = engine.colorGradient(typeof color === "string" ? [color] : [...color], xs.length);
+    const colors = engine().colorGradient(typeof color === "string" ? [color] : [...color], xs.length);
     const offset = { left: 0, right: dx, center: dx / 2 }[inputSampleType];
     const rects = xs.map((x, i) => {
       const graphPoint = this.inputToGraphPoint(x + offset, graph);
@@ -1439,7 +1440,7 @@ export function Axes(opts: AxesOptions = {}): AxesMobject {
   const lengths: [number, number] = [opts.xLength ?? 12, opts.yLength ?? 6];
   const axes = axesOf(opts, lengths);
   return centred(
-    new AxesMobject(engine.vGroup(axes.map(raw)), axes, { ...opts, xLength: lengths[0], yLength: lengths[1] }),
+    new AxesMobject(engine().vGroup(axes.map(raw)), axes, { ...opts, xLength: lengths[0], yLength: lengths[1] }),
   );
 }
 
@@ -1517,7 +1518,7 @@ function prepareForNonlinear<T extends Mobject>(mob: T, numInsertedCurves: numbe
     const points = part.getPoints();
     const curves = points.length / 4;
     if (curves > 0 && numInsertedCurves > curves)
-      part.setPoints(engine.insertCurves([...points], numInsertedCurves - curves));
+      part.setPoints(engine().insertCurves([...points], numInsertedCurves - curves));
   }
   return mob;
 }
@@ -1564,7 +1565,7 @@ function withLines(
   const fadedLines = VGroup(lines[1]);
   lineStyle(background, bg);
   lineStyle(fadedLines, faded ?? halved(bg));
-  return engine.vGroup([raw(fadedLines), raw(background), ...axes.map(raw)]);
+  return engine().vGroup([raw(fadedLines), raw(background), ...axes.map(raw)]);
 }
 
 /** Manim's `NumberPlane(opts)`: the frame's grid by default, blue background lines every step. */
@@ -2027,7 +2028,7 @@ function createBar(chart: BarChartMobject, barNumber: number, value: number): Mo
 
 /** Colours the bars with a gradient of `barColors` (Manim's private `_update_colors`). */
 function updateBarColors(chart: BarChartMobject): void {
-  const colors = engine.colorGradient([...chart.barColors], chart.bars.length);
+  const colors = engine().colorGradient([...chart.barColors], chart.bars.length);
   chart.bars.submobjects.forEach((bar, i) => bar.setColor(colors[i] ?? WHITE));
 }
 
@@ -2073,7 +2074,7 @@ export function BarChart(values: readonly number[], opts: BarChartOptions = {}):
     yAxisConfig: { includeNumbers: true, ...axesOptions.yAxisConfig },
   };
   const axes = axesOf(o, [xLength, yLength]);
-  const chart = centred(new BarChartMobject(engine.vGroup(axes.map(raw)), axes, o));
+  const chart = centred(new BarChartMobject(engine().vGroup(axes.map(raw)), axes, o));
   chart.values = [...values];
   chart.barColors = barColors;
   chart.barWidth = barWidth;
@@ -2134,7 +2135,7 @@ export class SampleSpaceMobject extends Mobject {
     vect: Point,
   ): Mobject {
     const list = this.completePList(pList);
-    const palette = engine.colorGradient([...colors], list.length);
+    const palette = engine().colorGradient([...colors], list.length);
     let last = this.getEdgeCenter(mul(vect, -1));
     const parts = list.map((factor, i) => {
       const part = SampleSpace().setFill(palette[i] ?? WHITE, { opacity: 1 });

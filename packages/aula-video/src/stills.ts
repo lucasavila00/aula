@@ -2,6 +2,7 @@
 // gives.
 
 import {
+  type EngineClient,
   paragraphFrames,
   type ChapterText,
   type DrawnTimeline,
@@ -31,12 +32,12 @@ export interface Still {
  * the chapter starts, or the last frame of the chapter. The title card gets one at 60 % of its
  * frames, while the title is big. Each `embed` item, in `timeline.clips` (the clips that play,
  * in the order of the timeline), gets one too, at the first frame of its clip. */
-export function stillsOf(timeline: DrawnTimeline, text: ChapterText | null | undefined): Still[] {
+export function stillsOf(engine: EngineClient, timeline: DrawnTimeline, text: ChapterText | null | undefined): Still[] {
   const { narration, frames, moves: starts, clips: played } = timeline;
   if (text == null) {
     return [{ name: "title", cue: 0, place: null, note: "title card", frame: Math.floor(0.6 * frames) }];
   }
-  const narrated = paragraphFrames(narration, text).length;
+  const narrated = paragraphFrames(engine, narration, text).length;
   const entries = text.paragraphs.slice(0, narrated).flatMap((p, k) => p.moves.map((move) => ({ cue: k + 1, move })));
   const moves = entries.flatMap((entry, i) => {
     const start = starts[i];
@@ -81,13 +82,14 @@ export function stillsOf(timeline: DrawnTimeline, text: ChapterText | null | und
  * paragraph. The last paragraph's still is the last frame of the chapter. A paragraph with no
  * move shows its held picture at that frame. */
 export function paragraphStillFrame(
+  engine: EngineClient,
   narration: Narration,
   text: ChapterText,
   cue: number,
   frames: number,
   starts: readonly number[],
 ): number {
-  const [, to] = paragraphWindow(narration, text, cue, frames, starts);
+  const [, to] = paragraphWindow(engine, narration, text, cue, frames, starts);
   const beforeNext = text.paragraphs.slice(0, cue).reduce((n, p) => n + p.moves.length, 0);
   const nextStart = text.paragraphs[cue]?.moves.length === 0 ? undefined : starts[beforeNext];
   return Math.max(0, Math.min(to - 1, ...(nextStart == null ? [] : [nextStart - 1])));
@@ -96,14 +98,15 @@ export function paragraphStillFrame(
 /** The still of each narrated paragraph of a chapter (#1265): its cue (1 is the first paragraph)
  * and the frame of `paragraphStillFrame`. */
 export function paragraphStillFrames(
+  engine: EngineClient,
   narration: Narration,
   text: ChapterText,
   frames: number,
   starts: readonly number[],
 ): { cue: number; frame: number }[] {
-  return Array.from({ length: paragraphFrames(narration, text).length }, (_, at) => ({
+  return Array.from({ length: paragraphFrames(engine, narration, text).length }, (_, at) => ({
     cue: at + 1,
-    frame: paragraphStillFrame(narration, text, at + 1, frames, starts),
+    frame: paragraphStillFrame(engine, narration, text, at + 1, frames, starts),
   }));
 }
 
@@ -112,13 +115,14 @@ export function paragraphStillFrames(
  * starts at its cue, or at its first move when the lead of the move starts it earlier (`starts`:
  * the frame where each move started, `ChapterRun.moves`). */
 export function paragraphWindow(
+  engine: EngineClient,
   narration: Narration,
   text: ChapterText,
   cue: number,
   frames: number,
   starts: readonly number[],
 ): [number, number] {
-  const cues = paragraphFrames(narration, text);
+  const cues = paragraphFrames(engine, narration, text);
   const startOf = (k: number): number | undefined | null => {
     const at = cues[k];
     if (at == null) return undefined;

@@ -92,8 +92,8 @@
 import type { Capabilities, Capability } from "@beff/diy";
 import {
   type Either,
+  type EngineClient,
   fault,
-  engine,
   error,
   type Diagnostic,
   type DrawnTimeline,
@@ -105,6 +105,7 @@ import {
   soundStart,
   videoTimeline,
 } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { DEFAULT_VOICE, type NarrationLanguage, type ResolvedMusic, type Track, type Voice } from "@beff/aula";
 import {
   type ChapterMixer,
@@ -163,7 +164,9 @@ export type WorkspaceCapability = Capability<"workspace", WorkspaceLike>;
  * measures the time of each request to the narrator with it. */
 export type NowCapability = Capability<"now", () => number>;
 
-export type BuildCapabilities = Capabilities<MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>;
+export type BuildCapabilities = Capabilities<
+  EngineCapability | MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability
+>;
 
 /** The answer of the narrator to a request that the build no longer needs: the voice of the
  * request is not the voice of the build now (the viewer chose another voice). The build drops it. */
@@ -326,6 +329,12 @@ class Build {
   loop: Loop = IDLE;
   /** The loaded project of this build: null before the first load. */
   project: LocalVideo | null | undefined = null;
+  /** The engine of the build: null before the first load. */
+  client: EngineClient | null | undefined = null;
+  /** The engine of the build, after the first load. */
+  engine(): EngineClient {
+    return this.client ?? fault("the engine of a video that has not loaded", "report it");
+  }
   /** The voice that speaks the video (`VoiceLike.effective`), set at each load. */
   voice: Voice = DEFAULT_VOICE;
   /** The language of the loaded video (#1429): the root's `aula.json` language. */
@@ -460,11 +469,12 @@ class Build {
     if (this.estimates.length === 0) return { sampleRate: 1, end: { sample: 0, seconds: 0 }, chapters: [] };
     if (this.timed == null) {
       const { sampleRate, end, chapters } = videoTimeline(
+        this.engine(),
         this.estimates.map((estimate, index) => {
           const timeline = this.timelines[index];
           return timeline ? { tag: "drawn", val: timeline } : { tag: "estimate", val: estimate };
         }),
-        engine.fps(),
+        this.engine().engine.fps(),
       );
       this.timed = {
         sampleRate,
@@ -637,7 +647,7 @@ class Build {
       if (!kept) throw new Error(`no clock of the cue ${keyOf(cue, this.voice, this.language())}`);
       return kept.timing;
     });
-    return timeChapter(cues, timings);
+    return timeChapter(this.engine(), cues, timings);
   }
 
   /** Draws chapter `index` of `project` on the clocks of its cues, and publishes the drawing when
@@ -744,7 +754,14 @@ class Build {
         const kept = drawing.mixer;
         const mixer =
           kept ??
-          chapterMixer(bed._tag === "ready" ? bed.bed : null, drawing.timeline, index, this.script.length, rate);
+          chapterMixer(
+            this.engine(),
+            bed._tag === "ready" ? bed.bed : null,
+            drawing.timeline,
+            index,
+            this.script.length,
+            rate,
+          );
         const { cues, speeches } = this.spokenOf(drawing);
         const speed = this.speed;
         mixer.start(speeches, speed);
@@ -827,7 +844,7 @@ class Build {
       timeline: video.chapters.map(({ start }, i) => ({ title: this.titles[i] ?? "", start: start.seconds })),
       duration: video.end.seconds,
       soundStarts: video.chapters.map(({ start }) =>
-        soundRate == null ? 0 : soundStart(start.sample, video.sampleRate, soundRate, speed),
+        soundRate == null ? 0 : soundStart(this.engine(), start.sample, video.sampleRate, soundRate, speed),
       ),
       errors: this.musicError ? [...errorsOf(this.loop), this.musicError] : errorsOf(this.loop),
       stems: this.musicBed()._tag === "loading" ? { ...this.stems } : null,
@@ -968,7 +985,8 @@ export function localVideos(capabilities: BuildCapabilities): {
     if (!fresh()) return null;
     if (script._tag === "Left") return script;
     // The video timeline of the build has the captions, whose line breaks may need a tagger.
-    await initTagger(project.language);
+    build.client = await capabilities.getEngine();
+    await initTagger(build.client, project.language);
     if (!fresh()) return null;
     return { _tag: "Right", right: [project, script.right.script] };
   };
@@ -1004,13 +1022,14 @@ export function localVideos(capabilities: BuildCapabilities): {
     build.workers = Math.max(1, capabilities.voice.workers(voice));
     build.titles = project.titles;
     build.script = script;
-    build.estimates = script.map((cues) => estimateNarration(cues, project.language));
+    build.estimates = script.map((cues) => estimateNarration(build.engine(), cues, project.language));
     build.timed = null;
     // The paragraphs of the article (#1283), from the same chapter texts as the script, with the
     // one helper that `index.md` uses. A script that loaded has its texts (the script reads the
     // same chapters); a Left here has none to show.
     const texts = project.texts();
-    build.paragraphs = texts._tag === "Right" ? [[], ...texts.right.map((chapter) => paragraphTexts(chapter))] : [];
+    build.paragraphs =
+      texts._tag === "Right" ? [[], ...texts.right.map((chapter) => paragraphTexts(build.engine(), chapter))] : [];
     if (build.drawings.length !== script.length) {
       build.free();
       build.drawings = Array.from({ length: script.length }, () => undefined);
@@ -1127,14 +1146,19 @@ export function localVideos(capabilities: BuildCapabilities): {
     if (bed?.key === key) {
       // Another mix: the same stems make the bed again.
       if (JSON.stringify(bed.mix) !== JSON.stringify(build.mix)) {
-        build.bed = { key, stems: bed.stems, mix: build.mix, bed: loadMusicBed(track, bed.stems, build.mix) };
+        build.bed = {
+          key,
+          stems: bed.stems,
+          mix: build.mix,
+          bed: loadMusicBed(build.engine(), track, bed.stems, build.mix),
+        };
         void build.scored();
       }
       return;
     }
     if (build.loading === key || build.musicError) return;
     build.loading = key;
-    const files = pickBed(track, seed);
+    const files = pickBed(build.engine(), track, seed);
     build.stems = { done: 0, total: files.length };
     void capabilities.music
       .stems(files, (done) => {
@@ -1149,7 +1173,12 @@ export function localVideos(capabilities: BuildCapabilities): {
           build.changed();
           return;
         }
-        build.bed = { key, stems: stems.right, mix: build.mix, bed: loadMusicBed(track, stems.right, build.mix) };
+        build.bed = {
+          key,
+          stems: stems.right,
+          mix: build.mix,
+          bed: loadMusicBed(build.engine(), track, stems.right, build.mix),
+        };
         // The build of a video that the page left (a click on another video) mixes nothing more:
         // its drawings go, and its mixes would delay the build of the new video.
         await build.scored();

@@ -8,32 +8,41 @@
 // nice 10 (`LOW_PRIORITY`, #1221): on Linux nice is per thread.
 
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import * as fs from "node:fs/promises";
 import os from "node:os";
 import { parentPort, workerData } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { fault, useEngineModules } from "aula-engine";
+import { type EngineModules, fault, Lazy } from "aula-engine";
 import { assetCache } from "aula-voice/node";
 import { importModule, type ParentMessage, serveTasks, transferables, type WorkerMessage } from "aula-project";
 
-import type { FfmpegCapability, LogCapability, NarratorCapability, SpawnCapability } from "./capabilities.ts";
-import type { FsCapability } from "aula-voice/node";
+import type { FfmpegCapability, NarratorCapability, SpawnCapability } from "./capabilities.ts";
 import { createNarrators, useCachedTaggers } from "./aula-voice.ts";
 import { ffmpegFed } from "./media.ts";
+import { nodeCapabilities } from "./node-capabilities.ts";
 import { LOW_PRIORITY } from "./pool-node.ts";
 
 if (os.getPriority(0) < LOW_PRIORITY) os.setPriority(0, LOW_PRIORITY);
 
-const base = Capabilities.create<FsCapability | LogCapability>({
-  fs: { ...fs, existsSync, statSync, readFileSync },
-  log: {
+/** The `workerData` that `nodePool` starts this worker with, written by the main thread of
+ * this process in the same run: read as its type, with no check. Its `engine` is the
+ * compiled core modules of the main thread. */
+interface PoolWorkerData {
+  readonly engine: EngineModules;
+}
+const data: PoolWorkerData = workerData;
+
+// The lazies of this worker: it lives until the pool stops it, so its scope is never closed.
+const lazies = Lazy.scope();
+const base = nodeCapabilities(
+  lazies,
+  {
     out: (line) => process.stderr.write(`${line}\n`),
     write: (text) => process.stderr.write(text),
     err: (line) => process.stderr.write(`${line}\n`),
   },
-});
+  data.engine,
+);
 const spawning = Capabilities.create<SpawnCapability>({ spawn });
 const cache = assetCache(process.env, os.homedir());
 const capabilities = Capabilities.extend(
@@ -48,14 +57,6 @@ const capabilities = Capabilities.extend(
 useCachedTaggers(base, fetch, cache);
 
 const port = parentPort ?? fault("pool-worker.ts runs only as a worker thread of the pool");
-/** The `workerData` that `nodePool` starts this worker with, written by the main thread of
- * this process in the same run: read as its type, with no check. Its `engine` is the
- * compiled core modules, or absent when the main thread had not loaded them. */
-interface PoolWorkerData {
-  readonly engine?: Readonly<Record<string, unknown>> | null | undefined;
-}
-const data: PoolWorkerData | undefined | null = workerData;
-if (data?.engine != null) useEngineModules(data.engine);
 
 /** The buffers that a result posts by transfer: the `ArrayBuffer`s the shared walker finds. */
 const post = (message: WorkerMessage): void =>

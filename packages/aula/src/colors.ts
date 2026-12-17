@@ -2,10 +2,11 @@
 // conversions. A colour that a shape takes is a `"#RRGGBB"` string; a ManimColor gives one with
 // `toHex()`. The conversions that CE gives as a ManimColor give the string here, so that they go
 // straight into a `color` option.
+import { engine } from "./run-engine.ts";
 import * as palette from "./colors-palette.ts";
 import { BLACK, PURE_YELLOW, WHITE, YELLOW } from "./engine.ts";
 import type { Color } from "aula-engine";
-import { engine, fault } from "aula-engine";
+import { fault } from "aula-engine";
 
 /** `[r, g, b, a]`, each from 0 to 1. */
 export type Rgba = readonly [number, number, number, number];
@@ -35,7 +36,7 @@ function parse(value: ParsableManimColor | undefined | null, alpha: number): Rgb
   if (value instanceof ManimColorObject) return value.toRgba();
   if (typeof value === "number")
     return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, alpha];
-  if (typeof value === "string") return engine.colorChannels(hexOfString(value), alpha);
+  if (typeof value === "string") return engine().colorChannels(hexOfString(value), alpha);
   if (value.length !== 3 && value.length !== 4) {
     return fault(`ManimColor: a list of numbers must have 3 or 4 numbers; got ${String(value.length)}`);
   }
@@ -93,13 +94,13 @@ export class ManimColorObject {
   }
   /** `"#RRGGBB"`, or `"#RRGGBBAA"` with `withAlpha`. */
   toHex(withAlpha = false): Color {
-    return engine.colorHex(this.toRgba(), withAlpha);
+    return engine().colorHex(this.toRgba(), withAlpha);
   }
   toHsv(): [number, number, number] {
-    return engine.rgbToHsv(this.toRgb());
+    return engine().rgbToHsv(this.toRgb());
   }
   toHsl(): [number, number, number] {
-    return engine.rgbToHsl(this.toRgb());
+    return engine().rgbToHsl(this.toRgb());
   }
   /** `1 - r`, `1 - g`, `1 - b` (and `1 - alpha` with `withAlpha`). */
   invert(withAlpha = false): this {
@@ -177,9 +178,9 @@ ManimColor.fromRgb = (rgb: readonly number[], alpha = 1): ManimColorObject => Ma
 ManimColor.fromRgba = (rgba: readonly number[]): ManimColorObject => ManimColor(rgba);
 ManimColor.fromHex = (hexStr: string, alpha = 1): ManimColorObject => ManimColor(hexStr, alpha);
 ManimColor.fromHsv = (hsv: readonly [number, number, number], alpha = 1): ManimColorObject =>
-  new ManimColorObject([...engine.hsvToRgb([...hsv]), alpha]);
+  new ManimColorObject([...engine().hsvToRgb([...hsv]), alpha]);
 ManimColor.fromHsl = (hsl: readonly [number, number, number], alpha = 1): ManimColorObject =>
-  new ManimColorObject([...engine.hslToRgb([...hsl]), alpha]);
+  new ManimColorObject([...engine().hslToRgb([...hsl]), alpha]);
 ManimColor.parse = (color: ParsableManimColor, alpha = 1): ManimColorObject => ManimColor(color, alpha);
 
 /** A ManimColor as a type. */
@@ -198,10 +199,10 @@ export class HSVObject extends ManimColorObject {
   constructor(rgba: Rgba) {
     super(rgba);
     const [r, g, b] = rgba;
-    this.#hsv = engine.rgbToHsv([r, g, b]);
+    this.#hsv = engine().rgbToHsv([r, g, b]);
   }
   override toRgba(): [number, number, number, number] {
-    return [...engine.hsvToRgb(this.#hsv), super.toRgba()[3]];
+    return [...engine().hsvToRgb(this.#hsv), super.toRgba()[3]];
   }
   get hue(): number {
     return this.#hsv[0];
@@ -246,7 +247,7 @@ export class HSVObject extends ManimColorObject {
 export function HSV(hsv: readonly number[] | ParsableManimColor, alpha = 1): HSVObject {
   if (Array.isArray(hsv) && (hsv.length === 3 || hsv.length === 4)) {
     const [h = 0, s = 0, v = 0, a = alpha] = hsv;
-    return new HSVObject([...engine.hsvToRgb([h, s, v]), a]);
+    return new HSVObject([...engine().hsvToRgb([h, s, v]), a]);
   }
   return new HSVObject(parse(hsv, alpha));
 }
@@ -285,11 +286,11 @@ export function invertColor(color: ParsableManimColor): Color {
 }
 /** `lengthOfOutput` colours evenly between the reference colours, as `"#RRGGBB"`. */
 export function colorGradient(referenceColors: readonly ParsableManimColor[], lengthOfOutput: number): Color[] {
-  return engine.colorGradient(referenceColors.map(hexOf), lengthOfOutput);
+  return engine().colorGradient(referenceColors.map(hexOf), lengthOfOutput);
 }
 /** The colour `alpha` of the way from `color1` to `color2`, as `"#RRGGBB"`. */
 export function interpolateColor(color1: ParsableManimColor, color2: ParsableManimColor, alpha: number): Color {
-  return engine.colorMix(hexOf(color1), hexOf(color2), alpha);
+  return engine().colorMix(hexOf(color1), hexOf(color2), alpha);
 }
 /** The mean of the red, green and blue of the colours, as `"#RRGGBB"`. */
 export function averageColor(...colors: ParsableManimColor[]): Color {
@@ -347,5 +348,5 @@ export function randomColor(): Color {
 }
 /** `randomColor()` mixed half with white. */
 export function randomBrightColor(): Color {
-  return engine.colorMix(randomColor(), WHITE, 0.5);
+  return engine().colorMix(randomColor(), WHITE, 0.5);
 }
