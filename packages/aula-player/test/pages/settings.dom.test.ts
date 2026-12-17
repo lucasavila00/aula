@@ -497,6 +497,10 @@ test("the dialog lists 'Use recommended', then British English with aula-voice f
   expect(description?.textContent).toMatch(/^A sparky, attentive British English/);
   expect(maeve.dataset["voice"]).toBe("phonon/maeve");
   expect(voiceRow("Hugh (male)").dataset["voice"]).toBe("phonon/hugh");
+  // Each voice shows its id after its name; "Use recommended" has no id.
+  expect(maeve.querySelector(".voice-name")?.textContent).toBe("Maeve (female) phonon/maeve");
+  expect(voiceRow("aula-voice (female)").querySelector(".voice-id")?.textContent).toBe(" aula/aula");
+  expect(voiceRows()[0]?.querySelector(".voice-id")).toBeNull();
   // Each voice of English has its row, after "Use recommended" (#1438: the pt-BR voices are not).
   const english = allVoices.filter((voice) => speaks(voice, "en"));
   expect(

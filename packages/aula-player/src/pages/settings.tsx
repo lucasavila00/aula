@@ -554,7 +554,8 @@ function voiceGroups(language: NarrationLanguage, strings: UiStrings): VoiceGrou
   return groups.length ? groups : voiceGroups(DEFAULT_NARRATION_LANGUAGE, strings);
 }
 
-/** One row of the dialog of the voices: "" is "Use recommended". */
+/** One row of the dialog of the voices: "" is "Use recommended". A voice shows its id after its
+ * name, the value that `theme.narration.narrator` and `--voice` take. */
 function VoiceRow({
   picked,
   label,
@@ -580,7 +581,10 @@ function VoiceRow({
         onPick(picked);
       }}
     >
-      <span className="voice-name">{label}</span>
+      <span className="voice-name">
+        {label}
+        {picked == null ? null : <span className="voice-id"> {picked}</span>}
+      </span>
       {described == null ? null : (
         <span className="voice-description" id={described}>
           {description}
@@ -603,7 +607,7 @@ const closing = (closed: () => void) => ({
 /** The dialog of the voices that the Narrator row opens: "Use recommended (<name>)", then a
  * section for each group (British English with aula-voice first, then American English), with
  * each voice of the table: its name, its gender ("non-commercial" too for a Phonon 40M voice,
- * #1438) and its description. The row of the
+ * #1438), its id and its description. The row of the
  * setting is the current one. A pick closes the dialog (the state); "Close", a click on the
  * backdrop or Escape closes it. */
 function VoicesDialog({
