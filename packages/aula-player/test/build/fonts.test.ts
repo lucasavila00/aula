@@ -30,8 +30,17 @@ import { nodeEngine } from "@beff/aula/node";
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
+/** The clock of the tests: the time stands still. */
+const stillClock = {
+  now: () => 0,
+  wall: () => 0,
+  timeout: () => new AbortController().signal,
+  pause: () => Promise.resolve(),
+  after: () => ({ [Symbol.dispose]: () => undefined }),
+};
+
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await g2p(tested);
 
 const ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/video-fonts");
@@ -126,8 +135,7 @@ test(
     if (bundled._tag === "Left") throw new Error(bundled.left.map((d) => d.message).join("\n"));
     const bundle = bundled.right.bundle;
 
-    const send = buildHost({
-      ...tested,
+    const send = buildHost({ ...tested, clock: stillClock }, {
       post: (message) => {
         switch (message.kind) {
           case "files":
@@ -164,8 +172,7 @@ test(
       narrator: channel.port1,
       voices: { picked: null },
       workers: { aulaVoice: 4, phonon: 1 },
-      sendSlides: () => undefined,
-      now: () => 0 });
+      sendSlides: () => undefined });
 
     // The build draws the chapter at the place and the next one; a seek draws the last one.
     send({ kind: "watch", watch: 1, name: NAME });

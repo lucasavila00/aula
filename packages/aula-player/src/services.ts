@@ -288,12 +288,7 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
     lazies,
     assets: {
       packaged,
-      wasm: async (url) => {
-        const response = await fetched(url);
-        return response.headers.get("Content-Type") === "application/wasm"
-          ? WebAssembly.compileStreaming(response)
-          : WebAssembly.compile(await response.arrayBuffer());
-      },
+      wasm: (url) => compileWasm(url.href, (at) => platform.fetch(at)),
       hosted: (file) => Promise.reject(new Error(`the page reads no hosted file (${file.path}): a worker asks for it`)),
     },
     clock: {

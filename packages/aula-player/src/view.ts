@@ -15,7 +15,7 @@ import { createStore } from "@tanstack/store";
 import { Capabilities } from "@beff/diy";
 import { flushSync } from "react-dom";
 
-import { Lazy, sceneInfo, type LaziesCapability } from "aula-engine";
+import { Lazy, sceneInfo } from "aula-engine";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
@@ -355,7 +355,7 @@ export class Page implements View {
 
   /** The bag of the page: this island, and what the app gives in `capabilities` and `tag`. */
   shell(
-    capabilities: Capabilities<ChangesCapability | LaziesCapability | SlidesCapability | SplashCapability | StillsCapability>,
+    capabilities: Capabilities<ChangesCapability | SlidesCapability | SplashCapability | StillsCapability>,
     tag: { tag: string; commit: string },
   ): Capabilities<PageCapability> {
     return Capabilities.create<PageCapability>({

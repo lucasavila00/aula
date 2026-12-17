@@ -35,8 +35,7 @@ import type {
   SpawnCapability,
   ThreadCapability,
   WatchCapability,
-  WeightsCapability,
-} from "./capabilities.ts";
+  WeightsCapability } from "./capabilities.ts";
 import type { Args, CommandName } from "./args.ts";
 import { PACKAGE } from "./package.ts";
 
@@ -93,7 +92,7 @@ using output = runLog(
   (text) => process.stderr.write(text),
 );
 
-const { diagnosticsOf, engine: engineOf, Lazy } = await import("aula-engine");
+const { diagnosticsOf, engine: engineOf, Lazy, planned } = await import("aula-engine");
 const { requireTex } = await import("aula-engine/node");
 const { loadUserModule } = await import("./load-user.ts");
 const { sourceMaps } = await import("aula-video");
@@ -134,13 +133,11 @@ const base = Capabilities.create<
     after: (seconds, then) => {
       const timeout = setTimeout(then, seconds * 1000);
       return { [Symbol.dispose]: () => clearTimeout(timeout) };
-    },
-  },
+    } },
   env: { variables: process.env, temp: os.tmpdir(), parallelism: sizedWorkers.size },
   spawn,
   thread: (entry, options) => new Worker(entry, options),
-  freeMemory: () => os.freemem(),
-});
+  freeMemory: () => os.freemem() });
 
 const { printDiagnostics } = await import("./problems.ts");
 const { host, loadEntry } = await import("./video.ts");
@@ -178,8 +175,7 @@ const pooled = Capabilities.extend(
             base,
             join(here.slice(0, install), "node_modules", ".cache", "aula", "cues"),
             await cliVersion(base, PACKAGE),
-          ),
-  }),
+          ) }),
 );
 const narrator = pooledNarrators(pooled, fetch, cache);
 const capabilities = Capabilities.extend(
@@ -187,8 +183,7 @@ const capabilities = Capabilities.extend(
   Capabilities.create<CueGroupCapability | MusicCapability | NarratorCapability>({
     narrator,
     cueGroup: () => narrator.group(),
-    music: (files) => musicStemSamples(base, fetch, cache, files),
-  }),
+    music: (files) => musicStemSamples(base, fetch, cache, files) }),
 );
 
 /** The commands that narrate (or time the narration): their first tasks are cues. */
@@ -262,8 +257,7 @@ async function installAula(folder: string, version: string, dryRun: boolean): Pr
     Capabilities.extend(
       capabilities,
       Capabilities.create<RunCommandCapability>({
-        runCommand: (command, commandArgs, folderOf) => runShown(capabilities, command, commandArgs, folderOf),
-      }),
+        runCommand: (command, commandArgs, folderOf) => runShown(capabilities, command, commandArgs, folderOf) }),
     ),
     folder,
     version,
@@ -296,8 +290,7 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
           // The folder went away: any of its modules may have changed.
           watcher.on("error", () => changed(folder));
           return watcher;
-        },
-      },
+        } },
     );
     await serve(Capabilities.extend(capabilities, web), { ...options, stop: stop.signal });
     return 0;
@@ -305,8 +298,7 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
   if (command === "site") {
     const { site } = await import("./site.ts");
     const hosted = Capabilities.create<HostedFilesCapability>({
-      hostedFiles: (files) => hostedFileBytes(base, fetch, cache, files),
-    });
+      hostedFiles: (files) => hostedFileBytes(base, fetch, cache, files) });
     const options = siteOptions(cwd, args);
     // The checks of `aula check` on the videos of the site first: an error means no site (ADR 10).
     const { checkRoot } = await import("./commands.ts");
@@ -348,9 +340,13 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
   // Its chapters load one time, here: a lazy of the scope of the run (ADR 17). A command about
   // some chapters loads only their modules.
   const { resolveChapters } = await import("@beff/aula");
-  const { chapterIndexes, previewTargets } = await import("aula-video");
-  const targets = command === "preview" ? previewTargets(args.positional.slice(1)).chapters : args.positional;
-  const only = command === "export" ? null : chapterIndexes(picked.chapters.length, targets);
+  const { targetChapters } = await import("aula-video");
+  // `preview` takes its out folder first.
+  const targets = command === "preview" ? args.positional.slice(1) : args.positional;
+  const only =
+    command === "export"
+      ? null
+      : targetChapters(await engineOf(capabilities), picked, targets, command === "preview");
   const video = await lazies.async(() => resolveChapters(picked, only))();
   return (await run(capabilities, cwd, root, command, video, args.positional, args.flags, args.values)) ? 0 : 1;
 }
@@ -359,7 +355,6 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
  * resolved for the run's `--voice` and `--notice` (#1461). Its chapters are not loaded. */
 async function pickVideo(args: Args, command: string, root: string): Promise<LazyVideo> {
   const { isAulaVideo, recommendedVoice, resolveVideos, videoRun } = await import("@beff/aula");
-  const { oneVideo } = await import("aula-project");
   const { inputsOf } = await import("aula-project/node");
   const loaded = await loadEntry(capabilities, cwd, root);
   const given = voiceOption(args.values);
@@ -367,14 +362,22 @@ async function pickVideo(args: Args, command: string, root: string): Promise<Laz
   await using opened = await videoRun(capabilities);
   const { videos } = resolveVideos(loaded.entry, inputsOf(loaded, voice, noticeOption(args.values)));
   const video = args.values.get("--video");
-  const picked = oneVideo(videos, {
-    command,
-    entry: relative(cwd, loaded.file),
-    series: !isAulaVideo(loaded.entry),
-    video: video == null ? undefined : String(video),
-    includeDrafts: args.flags.has("--include-drafts"),
-  });
-  return picked;
+  const engine = await engineOf(capabilities);
+  const [picked] = planned(engine, () =>
+    engine.engine.runVideos(
+      {
+        command,
+        entry: relative(cwd, loaded.file),
+        series: !isAulaVideo(loaded.entry),
+        ...(video == null ? {} : { only: String(video) }),
+        includeDrafts: args.flags.has("--include-drafts"),
+        one: true },
+      videos.map(({ id, draft }) => ({ id, draft: draft ?? false })),
+    ),
+  );
+  const found = videos.find((each) => each.id === picked?.id);
+  if (found == null) throw new Error(`aula ${command}: the engine picked no video`);
+  return found;
 }
 
 try {

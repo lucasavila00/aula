@@ -10,7 +10,7 @@
 // The samples of an audio and the bytes of a scene are copied and transferred, so the page does not
 // copy them on its thread.
 //
-// The article asks for the stills of its paragraphs (#1265), one chapter at a time: the build draws
+// The article asks for the stills of its paragraphs, one chapter at a time: the build draws
 // that chapter of the videos of its last load on the estimated clock of its script (the clock of
 // the script before the narrator speaks), and gives the scene and the frame of each paragraph's
 // still. The render task paints them (render-task.ts). So the page has one engine.
@@ -28,7 +28,7 @@ import {
   paragraphTexts,
   type NarrationLanguage,
   type TexCapability,
-  type TexSource, type AssetsCapability, type LaziesCapability } from "aula-engine";
+  type TexSource, type AssetsCapability, type LaziesCapability, engine as engineOf } from "aula-engine";
 import {
   entryVideos,
   listedProjects,
@@ -38,16 +38,16 @@ import {
   type LoadFile,
   type LocalVideo,
   localVideos,
-  type NowCapability,
   thumbnailModule,
   thumbnailScene,
   type WorkspaceCapability,
   workspaceHost } from "aula-project";
 import { type BuildState, type BuiltChapter, type MusicCapability, type Pauses, type VoiceCapability } from "aula-site";
 import { effectiveVoice, type VoiceChoice } from "aula-voice";
-import { paragraphStillFrames, paragraphWindow, plainFrames } from "aula-video";
+import { plainFrames } from "aula-video";
 
 import type { BuiltWorkspace } from "../capabilities.ts";
+import type { ClockCapability } from "aula-engine/capability";
 import { type NarratorWorkers, portNarrator } from "../narrator/port.ts";
 import {
   type ChapterMessage,
@@ -60,8 +60,8 @@ import {
   type ToBuild } from "./protocol.ts";
 import type { SlideChapterBytes } from "../render/protocol.ts";
 
-/** A chapter's slides as the build worker draws them (#1262), in this worker only: its scene
- * and its paragraphs' text scenes go straight to the render worker (`sendSlides`, #1324); the
+/** A chapter's slides as the build worker draws them, in this worker only: its scene
+ * and its paragraphs' text scenes go straight to the render worker (`sendSlides`); the
  * page gets only the metadata (`ChapterSlidesMeta` of protocol.ts). */
 interface DrawnSlides {
   scene: Uint8Array<ArrayBuffer>;
@@ -90,17 +90,10 @@ export interface BuildHostEnv {
   voices: VoiceChoice;
   /** The workers of the page that speak the cues of each family of voices. */
   workers: NarratorWorkers;
-  /** The time now, in milliseconds (`performance.now`): the build measures its requests with it. */
-  now: () => number;
-  /** The engine of this worker (`getEngine` of `EngineCapability`). */
-  getEngine: () => Promise<EngineClient>;
-  /** The engine with its G2P data (`getG2p` of `G2pCapability`). */
-  getG2p: () => Promise<EngineClient>;
-  /** The engine with the tagger of a language (`getTagger` of `TaggerCapability`). */
-  getTagger: (language: NarrationLanguage) => Promise<EngineClient>;
-  /** MathJax of this worker (`tex` of `TexCapability`). */
-  tex: TexSource;
 }
+
+/** The root bag of the build's worker: the engine's files, the clock, the lazies and MathJax. */
+export type BuildHostCapabilities = Capabilities<AssetsCapability | ClockCapability | LaziesCapability | TexCapability>;
 
 /** The files that the engine reads of `files` (the clips of the `embed` items, the pictures of
  * `m.Image`, the font files): it reads their headers at once, so the build reads the files first.
@@ -130,22 +123,17 @@ function reader(files: { bytes(path: string): Promise<Uint8Array | null | undefi
 }
 
 /** The build over the page's workspace: give it each message of the page. */
-export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
+export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv): (message: ToBuild) => void {
   /** The engine and MathJax: what a read of the words of a chapter waits for. The G2P data and
    * the taggers load on the first text of their language. MathJax loads after the engine: it does
    * not take the bandwidth of the engine's wasm (#626). */
   const words = async (): Promise<EngineClient> => {
-    const engine = await env.getEngine();
-    if ("async" in env.tex) await env.tex.async();
+    const engine = await engineOf(capabilities);
+    if ("async" in capabilities.tex) await capabilities.tex.async();
     return engine;
   };
   // The engine, then MathJax, load at once: a thumbnail waits for them, and for nothing else.
   void words();
-  /** The engine and MathJax as capabilities: the code of the videos runs in a `videoRun` of them. */
-  const engineCapabilities = Capabilities.create<AssetsCapability | LaziesCapability | TexCapability>({
-    getEngine: env.getEngine,
-    getG2p: env.getG2p,
-    tex: env.tex });
   /** The player's setting of the voice now: a `voices` message changes it, and the build loads
    * again, so each video is resolved for the voice that speaks it (#1461). */
   let voices = env.voices;
@@ -193,7 +181,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     // before returning a Left guarantees `renderDiagnostic` in `shown` always has the engine ready.
     const [prebuilt, engine] = await Promise.all([
       files.bundle(),
-      env.getEngine().then((made) => {
+      engineOf(capabilities).then((made) => {
         env.post({ kind: "stage", stage: "engine" }, []);
         return made;
       }),
@@ -211,7 +199,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     }
     const includeDrafts = prebuilt.right.includeDrafts === true;
     const loaded = await loadBuiltVideos(
-      engineCapabilities,
+      capabilities,
       prebuilt.right,
       workspaceHost(plainFrames(engine), media),
       env.load,
@@ -243,13 +231,13 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
           ...one,
           readScript: async (pauses?: Pauses | null | undefined) => {
             await words();
-            await using run = await videoRun(engineCapabilities);
+            await using run = await videoRun(capabilities);
             return await read(() => one.script(pauses));
           },
           readChapter: async (index: number): Promise<void> => {
             if (walked.has(index)) return;
             await words();
-            await using run = await videoRun(engineCapabilities);
+            await using run = await videoRun(capabilities);
             await read(() => one.walk?.(index));
             walked.add(index);
           } } };
@@ -270,17 +258,14 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     const project = await found;
     return project._tag === "Left" ? null : { engine, project: project.right };
   };
-  /** The stills of chapter `chapter` of the video `name` (#1265), from the videos of the last load
-   * (or a load, before the first). */
+  /** The stills of chapter `chapter` of the video `name`, from the videos of the last load (or a
+   * load, before the first): the still and the alt text of each paragraph (`timeline.paragraphs`).
+   * A chapter with no paragraph has none. */
   const stills = async (name: string, chapter: number): Promise<ChapterStills | null | undefined> => {
     const found = await loadedProject(name, "stills");
     if (found == null) return null;
     const { engine, project } = found;
-    await using run = await videoRun(engineCapabilities);
-    const texts = project.texts();
-    if (texts._tag === "Left") return null;
-    const text = texts.right[chapter];
-    if (text == null || text.paragraphs.length === 0) return null;
+    await using run = await videoRun(capabilities);
     const script = await (project.readScript?.() ?? project.script());
     if (script._tag === "Left") return null;
     await project.readChapter?.(chapter + 1);
@@ -290,14 +275,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     );
     if (drawn._tag === "Left") return null;
     const { scene, timeline } = drawn.right;
-    const { narration, frames } = timeline;
-    const moves = [...timeline.moves];
-    // A paragraph past the narrated ones (no `say` item) shows the still of the last narrated one.
-    const byCue = paragraphStillFrames(engine, narration, text, frames, moves).map((still) => still.frame);
-    return {
-      scene,
-      frames: text.paragraphs.map((_, at) => byCue[Math.min(at, byCue.length - 1)] ?? 0),
-      alts: text.paragraphs.map((paragraph) => paragraph.moves.map((move) => move.note).join(" ")) };
+    const { paragraphs } = timeline;
+    if (paragraphs.length === 0) return null;
+    return { scene, frames: paragraphs.map((p) => p.still), alts: paragraphs.map((p) => p.alt) };
   };
   /** The thumbnail of the video `name` (ADR 16): the video of the entry file of the bundle, its
    * thunk called, drawn with the theme and the language of the video: the scene of one frame, or
@@ -314,7 +294,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     if (prebuilt._tag === "Left") return failed(prebuilt.left);
     const { media, read } = reader(files);
     const host = workspaceHost(plainFrames(engine), media);
-    const entry = await entryVideos(engineCapabilities, prebuilt.right, host, env.load, (recommended, language) =>
+    const entry = await entryVideos(capabilities, prebuilt.right, host, env.load, (recommended, language) =>
       effectiveVoice(recommended, voices, language),
     );
     if (entry._tag === "Left") return failed(entry.left);
@@ -322,19 +302,19 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     if (video == null) return failed([]);
     const module = await thumbnailModule(engine, video, host);
     if (module._tag === "Left") return failed(module.left);
-    await using run = await videoRun(engineCapabilities);
+    await using run = await videoRun(capabilities);
     const drawn = await read(() => thumbnailScene(video, module.right, host));
     return drawn._tag === "Left" ? failed(drawn.left) : { scene: drawn.right, problem: null };
   };
-  /** The slides of timeline chapter `chapter` of the video `name` (#1262), from the videos of
-   * the last load: like the stills, and for each paragraph its window, whether it has an
-   * `embed`, and its text scene (the engine shapes its words, centred for the band). The title card
-   * (chapter 0) has only its card frame, at 60 % of its frames, as its still. */
+  /** The slides of timeline chapter `chapter` of the video `name`, from the videos of the last
+   * load: its card frame, and for each paragraph (`timeline.paragraphs`) its still, its window,
+   * its alt text, whether it has an `embed`, and its text scene (the engine shapes its words,
+   * centred for the band). The title card (chapter 0) has only its card frame. */
   const slides = async (name: string, chapter: number): Promise<DrawnSlides | null | undefined> => {
     const found = await loadedProject(name, "slides");
     if (found == null) return null;
     const { engine, project } = found;
-    await using run = await videoRun(engineCapabilities);
+    await using run = await videoRun(capabilities);
     const script = await (project.readScript?.() ?? project.script());
     if (script._tag === "Left") return null;
     await project.readChapter?.(chapter);
@@ -344,37 +324,30 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     );
     if (drawn._tag === "Left") return null;
     const { scene, timeline } = drawn.right;
-    const { narration, frames } = timeline;
-    const moves = [...timeline.moves];
-    const cardFrame = (end: number): number => Math.min(Math.max(Math.floor(0.6 * end), 0), Math.max(frames - 1, 0));
-    if (chapter === 0) {
-      return { scene, cardFrame: cardFrame(frames), frames: [], windows: [], alts: [], embeds: [], texts: [] };
-    }
+    const { paragraphs } = timeline;
+    const views = {
+      scene,
+      cardFrame: timeline.cardFrame,
+      frames: paragraphs.map((p) => p.still),
+      windows: paragraphs.map((p) => p.window),
+      alts: paragraphs.map((p) => p.alt),
+      embeds: paragraphs.map((p) => p.hasEmbed) };
+    if (chapter === 0) return { ...views, texts: [] };
     const texts = project.texts();
     if (texts._tag === "Left") return null;
     const text = texts.right[chapter - 1];
     if (text == null) return null;
-    const byCue = paragraphStillFrames(engine, narration, text, frames, moves).map((still) => still.frame);
-    const headingEnd = narration.cues[0]?.endFrame ?? 0;
     return {
-      scene,
-      cardFrame: cardFrame(headingEnd),
-      frames: text.paragraphs.map((_, at) => byCue[Math.min(at, byCue.length - 1)] ?? 0),
-      windows: text.paragraphs.map((_, at) => paragraphWindow(engine, narration, text, at + 1, frames, moves)),
-      alts: text.paragraphs.map((paragraph) => paragraph.moves.map((move) => move.note).join(" ")),
-      embeds: text.paragraphs.map((paragraph) => paragraph.embeds.length > 0),
+      ...views,
       texts: paragraphTexts(engine, text).map((paragraph) => {
         const made = project.slideText?.(paragraph);
         return made == null ? null : new Uint8Array(made);
       }) };
   };
   const built = localVideos(
-    Capabilities.create<AssetsCapability | LaziesCapability | MusicCapability | NowCapability | TexCapability | VoiceCapability | WorkspaceCapability>({
-      getEngine: env.getEngine,
-      getTagger: env.getTagger,
-      tex: env.tex,
+    Capabilities.create<AssetsCapability | ClockCapability | LaziesCapability | MusicCapability | TexCapability | VoiceCapability | WorkspaceCapability>({
+      ...capabilities,
       musicStems: env.musicStems,
-      now: env.now,
       voice: portNarrator(env.narrator, env.workers),
       getProjects: projects }),
   );
@@ -426,7 +399,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       theme: state.theme,
       speeches: state.speeches,
       paragraphs: state.paragraphs });
-    posting = posting.then(env.getEngine).then((engine) => {
+    posting = posting.then(() => engineOf(capabilities)).then((engine) => {
       env.post({ kind: "state", watch, state: texts(engine), count: chapters.length, chapters: changed }, transfer);
     });
   };
@@ -434,7 +407,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   return (message) => {
     switch (message.kind) {
       case "show":
-        void env.getEngine().then((engine) => {
+        void engineOf(capabilities).then((engine) => {
           env.post({ kind: "shown", id: message.id, diagnostics: shown(engine, message.diagnostics) }, []);
         });
         return;

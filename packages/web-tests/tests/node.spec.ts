@@ -2,7 +2,8 @@ import type { Page, Route } from "@playwright/test";
 
 import { chaptersTab, videosTab } from "../test.ts";
 import { expect, test } from "@playwright/test";
-import { assetUrl, SITE_ASSETS, AULA_VOICE_WEIGHTS } from "aula-voice";
+import { assetUrl } from "aula-engine";
+import { SITE_ASSETS, AULA_VOICE_WEIGHTS } from "aula-voice";
 import { FIXTURES } from "../fixtures.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";

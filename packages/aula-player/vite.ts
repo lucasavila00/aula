@@ -13,13 +13,14 @@ import {
   AULA_VOICE_HOST_ES,
   AULA_VOICE_HOST_PT,
   AULA_VOICE_RELEASE,
-  assetPath,
+
   type Hosts,
   HOSTS_ID,
   LANGUAGE_PIPES,
   PHONON_HOST,
   VOICE_HOST_FIELDS,
 } from "aula-voice";
+import { assetPath } from "aula-engine";
 import { MUSIC_HOST } from "aula-music";
 import { BROWSER_TARGETS, BROWSERS } from "aula-project";
 import babel from "@rolldown/plugin-babel";

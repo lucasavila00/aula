@@ -2,8 +2,8 @@
 // (aula-player's pool-browser.ts) in a page, as `window.poolHarness`. The test calls it with
 // `page.evaluate`.
 
-import { compileEngine, G2P_FILES, readG2pFile } from "aula-engine/capability";
-import { g2pFileName } from "../../aula-player/src/pool/voice-files.ts";
+import { PACKAGED_FILES, WASM_FILES } from "aula-engine/capability";
+import { packagedName, wasmName } from "../../aula-player/src/pool/voice-files.ts";
 import { browserPool } from "../../aula-player/src/pool/pool-browser.ts";
 import { compileWasm, PHONON_WASM } from "../../aula-player/src/pool/phonon-wasm.ts";
 import type { TaskRef } from "aula-project";
@@ -54,11 +54,17 @@ function pool(url: string, size: number, weights: string | null | undefined, fil
     },
     size,
     shared: {
-      engine: () => compileEngine((file) => fetch(file)),
       ...Object.fromEntries(
-        G2P_FILES.map((name) => [
-          g2pFileName(name),
-          async () => (await readG2pFile((file) => fetch(file), name)).buffer,
+        WASM_FILES.map((file) => [wasmName(file), () => compileWasm(file.href, (given) => fetch(given))]),
+      ),
+      ...Object.fromEntries(
+        PACKAGED_FILES.map((file) => [
+          packagedName(file),
+          async () => {
+            const response = await fetch(file.href);
+            if (!response.ok) throw new Error(`${file.href}: HTTP ${String(response.status)}`);
+            return response.arrayBuffer();
+          },
         ]),
       ),
       weights: async () => {

@@ -23,7 +23,6 @@ import {
   ROOT_ENTRY,
   SOURCE_PREFIX,
   type WorkspaceBundle,
-  draftSkipMessage,
   listedProjects,
   loadBuiltVideos,
   type LoadedWorkspace,
@@ -41,7 +40,8 @@ import {
   Problems,
   type Host,
   type MediaSource,
-  type TexCapability, type AssetsCapability, type LaziesCapability, g2p } from "aula-engine";
+  type TexCapability,
+  planned, type AssetsCapability, type LaziesCapability, engine as engineOf, g2p } from "aula-engine";
 
 import { recommendedVoice, videoRun } from "@beff/aula";
 
@@ -281,9 +281,11 @@ export async function resolveRootProjects(
       return { ...built, projects: loaded };
     },
   );
-  for (const video of workspace.videos) {
-    if (video.draft && !includeDrafts) capabilities.log.out(draftSkipMessage(video.id));
-  }
+  const engine = await engineOf(capabilities);
+  const run = { command: "site", entry: root, series: workspace.root !== "video", includeDrafts, one: false };
+  const videos = workspace.videos.map((video) => ({ id: video.id, draft: video.draft ?? false }));
+  for (const { skip } of planned(engine, () => engine.engine.runVideos(run, videos)))
+    if (skip != null) capabilities.log.out(skip);
   // The voices that `--copy-assets` bundles besides the aula voice (#1560): `bundle.voices` of the
   // root's aula.json.
   const bundledVoices = declared.bundle?.voices ?? [];

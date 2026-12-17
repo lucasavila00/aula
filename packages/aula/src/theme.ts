@@ -448,7 +448,7 @@ const oneOf =
  * of a theme are the keys of this table. */
 const checks = (mode: unknown): { readonly [G in ThemeGroup]: { readonly [F in keyof Theme[G]]-?: FieldCheck } } => ({
   picture: {
-    background: color,
+    background: hexColor,
     ink: hexColor,
     heading: color,
     accent: color,

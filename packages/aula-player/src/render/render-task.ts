@@ -19,12 +19,16 @@
 
 import type { Capabilities } from "@beff/diy";
 import {
-  type EngineClient,
   type FrameCommands,
   type Overlay,
   sceneInfo,
   type SamplerModule,
-  type SceneSampler, type AssetsCapability, type LaziesCapability } from "aula-engine";
+  type SceneSampler,
+  type AssetsCapability,
+  type LaziesCapability,
+  engine as engineOf,
+  sampler,
+} from "aula-engine";
 
 import { fitOf, type Fit, paint, type PaintedScene, type Scratch, type Tools } from "./paint.ts";
 import { paintStills, STILL_SIZE, type StillSurface, THUMBNAIL_SIZE } from "./still.ts";
@@ -139,8 +143,11 @@ function commandsOf(overlay: Overlay): FrameCommands {
 }
 
 /** Makes the picture of the wanted caption from the lines of its chapter, when it changed (the
- * engine of the worker, `getEngine`, loads on the first), and paints the frame again. */
-async function paintCaption(getEngine: () => Promise<EngineClient>, tools: Tools<Path2D, Image>): Promise<void> {
+ * engine of the worker loads on the first), and paints the frame again. */
+async function paintCaption(
+  capabilities: Capabilities<AssetsCapability | LaziesCapability>,
+  tools: Tools<Path2D, Image>,
+): Promise<void> {
   const want = captionWanted;
   const chapter = want == null ? null : chapters.get(want.index);
   const lines = want?.block == null ? null : chapter?.captions[want.block];
@@ -150,7 +157,7 @@ async function paintCaption(getEngine: () => Promise<EngineClient>, tools: Tools
     overKey = key;
     over = null;
     if (want && chapter && lines) {
-      const { engine } = await getEngine();
+      const { engine } = await engineOf(capabilities);
       // A later message changed the caption while the engine loaded.
       if (overKey !== key) return;
       const mark = want.mark == null ? undefined : want.mark;
@@ -255,7 +262,7 @@ function sceneBytes(id: number): Promise<Uint8Array<ArrayBuffer>> {
 }
 
 function apply(
-  getEngine: () => Promise<EngineClient>,
+  capabilities: Capabilities<AssetsCapability | LaziesCapability>,
   message: ToRender,
   module: SamplerModule,
   scene: Uint8Array<ArrayBuffer> | null | undefined,
@@ -297,7 +304,7 @@ function apply(
       chapters.set(message.index, chapter);
       replan(chapter);
       // The caption of this chapter takes its new lines.
-      if (captionWanted?.index === message.index) return paintCaption(getEngine, tools).then(() => null);
+      if (captionWanted?.index === message.index) return paintCaption(capabilities, tools).then(() => null);
       break;
     }
     case "remove":
@@ -313,7 +320,7 @@ function apply(
       return makeTexture(tools);
     case "caption":
       captionWanted = message;
-      return paintCaption(getEngine, tools).then(() => null);
+      return paintCaption(capabilities, tools).then(() => null);
     case "clear":
       for (const index of chapters.keys()) drop(index);
       wanted = { index: null, seconds: 0, camera: 0 };
@@ -331,9 +338,9 @@ export async function take(
   capabilities: Capabilities<AssetsCapability | LaziesCapability>,
   message: ToRender,
 ): Promise<Rendered> {
-  const module = await capabilities.getSampler();
+  const module = await sampler(capabilities);
   const scene = message.kind === "add" ? await sceneBytes(message.id) : null;
-  const made = await apply(capabilities.getEngine, message, module, scene);
+  const made = await apply(capabilities, message, module, scene);
   return { made, more: planning.size > 0 };
 }
 
@@ -363,7 +370,7 @@ export async function stills(
   capabilities: Capabilities<AssetsCapability | LaziesCapability>,
   { scene, frames }: { scene: Uint8Array<ArrayBuffer>; frames: number[] },
 ): Promise<Blob[]> {
-  return paintStills(await capabilities.getSampler(), scene, frames, STILL_SIZE, STILLS);
+  return paintStills(await sampler(capabilities), scene, frames, STILL_SIZE, STILLS);
 }
 
 /** Paints the thumbnail scene `scene` (ADR 16): the bitmap of its one frame, at `THUMBNAIL_SIZE`. */
@@ -371,7 +378,7 @@ export async function thumbnail(
   capabilities: Capabilities<AssetsCapability | LaziesCapability>,
   { scene }: { scene: Uint8Array<ArrayBuffer> },
 ): Promise<ImageBitmap> {
-  const [picture] = await paintStills(await capabilities.getSampler(), scene, [0], THUMBNAIL_SIZE, THUMBNAILS);
+  const [picture] = await paintStills(await sampler(capabilities), scene, [0], THUMBNAIL_SIZE, THUMBNAILS);
   if (picture == null) throw new Error("the thumbnail has no picture");
   return picture;
 }
@@ -528,7 +535,7 @@ export async function slide(
   capabilities: Capabilities<AssetsCapability | LaziesCapability>,
   message: ToSlide,
 ): Promise<{ frame: number }> {
-  const module = await capabilities.getSampler();
+  const module = await sampler(capabilities);
   switch (message.kind) {
     case "canvas":
       slideCanvas = message.canvas;

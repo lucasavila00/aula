@@ -8,31 +8,31 @@
 // first cue from the weight file that the page downloaded, and each Phonon voice (#934), which
 // loads on its first cue from the files that the page downloaded (`hostedFileName`). The worker of
 // the module `cue-threads` runs Phonon's thread build; the others its one-thread build. The page
-// compiles each build one time and posts the module (phonon-wasm.ts). Each task gets the engine of
-// this worker (`getEngine`): on its first use, it gets the core modules that the page compiled one
-// time. It gets each G2P data file when the engine first needs it (`getG2p`), and the files of the
-// tagger of a language on the first tags of the language (`getTagger`). The
-// engine of this worker loads with no compile of its own. MathJax (`tex`) loads when a run of the
-// build first opens, after the engine; the sampler (`getSampler`) on the first render task.
+// compiles each build one time and posts the module (phonon-wasm.ts). The worker's `assets` are
+// the page's: each compiled wasm module (the engine's core modules, the sampler) and each file of
+// aula's packages (the G2P data) that the page shares, and each hosted file (the taggers' files)
+// that the page downloads, asked for on its first use. MathJax (`tex`) loads when a run of the
+// build first opens, after the engine.
 
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
 import { Capabilities } from "@beff/diy";
 import {
-  engineClient,
+  type AssetsCapability,
+  engine,
   importTex,
   Lazy,
-  textData,
   type LaziesCapability,
-  type TexCapability, type AssetsCapability } from "aula-engine";
-import { compileSampler } from "aula-engine/capability";
-import { narratorsOf, TAGGER_FILES } from "aula-voice";
-import type { PinnedFile } from "aula-voice";
+  type PinnedFile,
+  type TexCapability,
+} from "aula-engine";
+import type { ClockCapability } from "aula-engine/capability";
+import { narratorsOf } from "aula-voice";
 
 import { workerCrash } from "./worker-crash.ts";
 import type { NarratorCapability } from "./pool-browser.ts";
 import type { TaskModules } from "./tasks.ts";
-import { g2pFileName, hostedFileName } from "./voice-files.ts";
+import { hostedFileName, packagedName, wasmName } from "./voice-files.ts";
 import { serveWorker } from "./serve.ts";
 import { oneThreadRuntime, THREADS, threadRuntime } from "./phonon-runtime.ts";
 import { PHONON_WASM, sharedModule } from "./phonon-wasm.ts";
@@ -67,36 +67,65 @@ const lazies = Lazy.scope();
 /** The bytes of the shared value `name` of the page. */
 const sharedBytes = async (name: string): Promise<Uint8Array> => bytesOf(await (await page.promise)(name));
 
-/** The engine of this worker, made on its first use from the core modules that the page compiled. */
-const getEngine = lazies.async(async () => engineClient(record(await (await page.promise)("engine"))));
-
-/** The G2P data and the taggers of the engine: the page reads each file when the engine first
- * needs it. */
-const text = textData(
-  Capabilities.create<AssetsCapability | LaziesCapability>({
-    lazies,
-    getEngine,
-    textFiles: {
-      g2pFile: (name) => sharedBytes(g2pFileName(name)),
-      taggerFiles: async (language) => ({
-        weights: await sharedBytes(hostedFileName(TAGGER_FILES[language].weights)),
-        labels: await sharedBytes(hostedFileName(TAGGER_FILES[language].labels)) }) } }),
-);
-
-/** MathJax, for the runs of the build. */
-const getTex = lazies.async(importTex);
-
-/** The sampler module, for the render tasks. */
-const getSampler = lazies.async(() => compileSampler((url) => fetch(url)));
+/** The value that the page shared as `name`. */
+const shared = async (name: string): Promise<unknown> => (await page.promise)(name);
 
 /** True in the worker of the module `cue-threads`: it runs no other task module of the cues. */
 let threads = false;
+
+/** The page's files, the clock, the lazies and MathJax of this worker. */
+const root: Capabilities<AssetsCapability | ClockCapability | LaziesCapability | TexCapability> = {
+  lazies,
+  assets: {
+    packaged: (url) => sharedBytes(packagedName(url)),
+    wasm: async (url) => sharedModule(await shared(wasmName(url)), url.href),
+    hosted: (file) => sharedBytes(hostedFileName(file)),
+  },
+  clock: {
+    now: () => performance.now(),
+    wall: () => Date.now(),
+    timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)),
+    pause: () =>
+      new Promise<void>((done) => {
+        setTimeout(done, 0);
+      }),
+    after: (seconds, then) => {
+      const id = setTimeout(then, seconds * 1000);
+      return {
+        [Symbol.dispose]: () => {
+          clearTimeout(id);
+        },
+      };
+    },
+  },
+  tex: { async: importTex },
+};
+
+/** The compiled module of a build of Phonon, from the page. */
+const compiled = (name: string) => async () => sharedModule(await shared(name), name);
+
+/** The narrators of this worker: each loads on its first cue from the files that the page shares. */
+const parts = {
+  aulaVoice: async () => bytesOf(await shared("weights")),
+  file: async (file: PinnedFile) => bytesOf(await shared(hostedFileName(file))),
+  phonon: () =>
+    threads
+      ? threadRuntime(compiled(PHONON_WASM.threads), navigator.hardwareConcurrency, THREADS, () =>
+          import("phonon-tts/raw-threads"),
+        )
+      : oneThreadRuntime(compiled(PHONON_WASM.one)),
+};
+
+/** The root bag of this worker. */
+const capabilities = Capabilities.create<
+  AssetsCapability | ClockCapability | LaziesCapability | NarratorCapability | TexCapability
+>({ ...root, narrator: narratorsOf(root, parts) });
 
 /** Serves the tasks of this worker. `early` are the messages that came before this module
  * loaded (pool-worker.ts kept them): they go first to the listener of the messages. */
 export function start(early: readonly MessageEvent[]): void {
   serveWorker(
-    Capabilities.create<LaziesCapability>({ lazies }),
+    capabilities,
     {
       postMessage: (message, transfer) => {
         // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
@@ -116,32 +145,10 @@ export function start(early: readonly MessageEvent[]): void {
         if (module === "cue-threads") threads = true;
         return { ...(await MODULES[module]()) };
       },
-      services: (shared) => {
-        page.resolve(shared);
-        /** The compiled module of a build of Phonon, from the page. */
-        const compiled = (name: string) => async () => sharedModule(await shared(name), name);
-        const parts = {
-          getEngine,
-          getG2p: text.getG2p,
-          aulaVoice: async () => bytesOf(await shared("weights")),
-          file: async (file: PinnedFile) => bytesOf(await shared(hostedFileName(file))),
-          phonon: () =>
-            threads
-              ? threadRuntime(
-                  compiled(PHONON_WASM.threads),
-                  navigator.hardwareConcurrency,
-                  THREADS,
-                  () => import("phonon-tts/raw-threads"),
-                )
-              : oneThreadRuntime(compiled(PHONON_WASM.one)) };
-        return Capabilities.create<AssetsCapability | LaziesCapability | NarratorCapability | TexCapability>({
-          ...text,
-          lazies,
-          narrator: narratorsOf(Capabilities.create<LaziesCapability>({ lazies }), parts),
-          getEngine,
-          getSampler,
-          tex: { async: getTex } });
+      services: (pageShared) => {
+        page.resolve(pageShared);
+        return capabilities;
       },
-      describe: (error) => workerCrash(getEngine, error) },
+      describe: (error) => workerCrash(() => engine(capabilities), error) },
   );
 }

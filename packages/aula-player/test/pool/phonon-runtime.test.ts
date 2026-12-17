@@ -21,9 +21,8 @@ test("a thread pool that does not start: the error of the cue names the voice an
   };
   await using lazies = Lazy.scope();
   const narrators = narratorsOf(
-    { lazies },
+    { ...tested, lazies },
     {
-      ...tested,
       aulaVoice: () => Promise.reject(new Error("no aula-voice in this test")),
       file: () => Promise.resolve(new Uint8Array(1)),
       // The smallest valid WebAssembly module: the fake build does not run it.
@@ -48,9 +47,8 @@ test("a thread pool that does not start: the error of the cue names the voice an
 test("a worker that gets no compiled module from the page: the error of the cue names the voice, the step and the shared name", async () => {
   await using lazies = Lazy.scope();
   const narrators = narratorsOf(
-    { lazies },
+    { ...tested, lazies },
     {
-      ...tested,
       aulaVoice: () => Promise.reject(new Error("no aula-voice in this test")),
       file: () => Promise.resolve(new Uint8Array(1)),
       phonon: () => oneThreadRuntime(() => Promise.resolve(sharedModule(new ArrayBuffer(8), PHONON_WASM.one))),

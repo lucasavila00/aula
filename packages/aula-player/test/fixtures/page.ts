@@ -10,7 +10,6 @@ import type { Root } from "react-dom/client";
 import { Capabilities } from "@beff/diy";
 
 import type { NarrationLanguage } from "@beff/aula";
-import type { LaziesCapability } from "aula-engine";
 import { uiStrings } from "aula-site";
 
 import { markup } from "../../src/markup.ts";
@@ -164,7 +163,7 @@ export function pageBag(
       settled.count += 1;
     } });
   const capabilities = page.shell(
-    Capabilities.create<ChangesCapability | LaziesCapability | SlidesCapability | SplashCapability | StillsCapability>({
+    Capabilities.create<ChangesCapability | SlidesCapability | SplashCapability | StillsCapability>({
       getStills: () => stills,
       getSlides: () => slides,
       splash: {

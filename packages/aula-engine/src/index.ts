@@ -19,7 +19,7 @@ export {
 } from "./asset.ts";
 export type { Asset, AssetPlace, AssetUse, ImportProblem, ResolvedAsset } from "./asset.ts";
 export { captionAt } from "./caption.ts";
-export { Problems, asErrors, diagnosticsOf, wrongArgument } from "./diagnostics.ts";
+export { Problems, asErrors, diagnosticsOf, planned, wrongArgument } from "./diagnostics.ts";
 export { AulaError, aulaError, fault, inStep, settled } from "./errors.ts";
 export type { Either } from "./errors.ts";
 export type {
@@ -33,6 +33,7 @@ export type {
   CaptionColors,
   CaptionSize,
   CaptionWord,
+  CaptionsMode,
   ChapterClip,
   ChapterSource,
   CheckedChapter,
@@ -42,6 +43,7 @@ export type {
   CuePlace,
   DrawnTimeline,
   ClipFile,
+  ExportClip,
   FaceStyle,
   FontDefaults,
   Glyph,
@@ -67,6 +69,7 @@ export type {
   RoleFont,
   SayPart,
   ScriptCue,
+  Sheet,
   SpokenCue,
   StageFacts,
   TextFact,
@@ -83,6 +86,7 @@ export type {
   VideoChapter,
   VideoClip,
   VideoCue,
+  VideoFormat,
   WordReading,
 } from "./generated/interfaces/aula-engine-engine.js";
 export type {

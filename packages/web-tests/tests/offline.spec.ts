@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-import { assetPath, SITE_ASSETS, AULA_VOICE_WEIGHTS } from "aula-voice";
+import { assetPath } from "aula-engine";
+import { SITE_ASSETS, AULA_VOICE_WEIGHTS } from "aula-voice";
 import { MUSIC_LIBRARY } from "aula-music";
 import { isHosted } from "../hosts.ts";
 import { press, twiceSpeed } from "../controls.ts";

@@ -5,7 +5,6 @@
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 
-import { Capabilities } from "@beff/diy";
 
 import {
   AulaChapter,
@@ -18,25 +17,43 @@ import {
   say,
   show,
   videoRun } from "@beff/aula";
-import { estimateNarration, fileAsset, g2p, type Host, Lazy, narrationScript, sceneInfo, stackFrames, type AssetsCapability, type LaziesCapability } from "aula-engine";
-import { compileSampler } from "aula-engine/capability";
+import {
+  estimateNarration,
+  fileAsset,
+  type FileUrl,
+  g2p,
+  type Host,
+  Lazy,
+  narrationScript,
+  sceneInfo,
+  stackFrames,
+} from "aula-engine";
+import { SAMPLER } from "aula-engine/capability";
 import { beforeAll, expect, test } from "vitest";
 import { lazy, resolvedVideo } from "../test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await g2p(tested);
 /** The lazies of the tests: they live as long as the test file. */
-const lazies = Lazy.scope();
-/** The number of loads of the sampler module. */
+/** The number of compiles of the sampler module. */
 let samplerMakes = 0;
-/** The capabilities of a render task: the engine and the sampler module, made on its first use. */
-const taskCapabilities = Capabilities.create<AssetsCapability | LaziesCapability>({
-  getEngine: () => Promise.resolve(engine),
-  getSampler: lazies.async(() => {
-    samplerMakes += 1;
-    return compileSampler((url) => readFile(url));
-  }) });
+/** The capabilities of a render task: the engine and the sampler module, made on their first use,
+ * with the compiles of the sampler counted. */
+const taskCapabilities = {
+  ...tested,
+  lazies: Lazy.scope(),
+  assets: {
+    ...tested.assets,
+    wasm: (url: FileUrl) => {
+      if (url.href === SAMPLER.href) samplerMakes += 1;
+      return tested.assets.wasm(url);
+    },
+  },
+};
 
 // render-task.ts is a worker task module: it sets `aulaPaintTimes` on its `self` at import, and
 // Node has no `self`. Give it the worker scope's self (this realm) before importing it.

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { createHash } from "node:crypto";
 
-import type { PinnedFile } from "aula-voice";
+import type { PinnedFile } from "aula-engine";
 
 import { namedByUrl, phononFiles, readWithProgress } from "../../src/narrator/download.ts";
 

@@ -14,9 +14,8 @@ import {
   show,
   videoRun,
 } from "@beff/aula";
-import { estimateNarration, fileAsset, g2p, type Host, narrationScript, sceneInfo, stackFrames } from "aula-engine";
-import { compileSampler } from "aula-engine/capability";
-import { SLIDE_TEXT_MAX_FONT_SIZE, slideTextScene, slideWrapChars } from "aula-site";
+import { estimateNarration, fileAsset, g2p, type Host, narrationScript, sceneInfo, stackFrames, sampler } from "aula-engine";
+import { slideTextScene } from "aula-site";
 import { expect, test } from "vitest";
 
 import { fitOf, paint, type ContextLike, type PathLike, type Scratch } from "../../src/render/paint.ts";
@@ -24,8 +23,11 @@ import { paintStills, STILL_SIZE, type StillSurface } from "../../src/render/sti
 import { lazy, resolvedVideo } from "../test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await g2p(tested);
 
 /** A path that records its calls, as in paint.test.ts. */
 class Path implements PathLike {
@@ -145,7 +147,7 @@ test("paintStills paints each frame of a scene on its canvas, a frame two times 
   }, {});
   const { made, painted, closed } = surface();
   const blobs = await paintStills(
-    await compileSampler((url) => readFile(url)),
+    await sampler(tested),
     run.scene,
     [0, 0, 9999],
     STILL_SIZE,
@@ -198,7 +200,7 @@ test("a still has no docked heading: the title and its chapter number do not pai
   if (scene == null) throw new Error("chapter 1 did not draw");
   const { made } = surface();
   const blobs = await paintStills(
-    await compileSampler((url) => readFile(url)),
+    await sampler(tested),
     scene,
     [sceneInfo(scene).frames - 1],
     STILL_SIZE,
@@ -252,7 +254,7 @@ test("a still of a video with a notice paints the notice, in the docked colour, 
   const scene = await dotScene(true);
   const { made } = surface();
   const blobs = await paintStills(
-    await compileSampler((url) => readFile(url)),
+    await sampler(tested),
     scene,
     [sceneInfo(scene).frames - 1],
     STILL_SIZE,
@@ -268,11 +270,9 @@ test("a still of a video with a notice paints the notice, in the docked colour, 
 test("a paragraph slide of a video with a notice paints the notice with its picture, before the band (#1344)", async () => {
   await using run = await videoRun(await nodeEngine());
   const scene = await dotScene(true);
-  const module = await compileSampler((url) => readFile(url));
+  const module = await sampler(tested);
   using pic = module.load(scene);
-  using words = module.load(
-    slideTextScene("A red dot appears.", m.theme, SLIDE_TEXT_MAX_FONT_SIZE, slideWrapChars(SLIDE_TEXT_MAX_FONT_SIZE)),
-  );
+  using words = module.load(slideTextScene(["A red dot appears."], m.theme, 28));
   const { made } = surface();
   const canvas = made.makeCanvas(1280, 720);
   const info = sceneInfo(scene);
@@ -335,11 +335,9 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
   });
   const scene = drawn.value?.scene;
   if (scene == null) throw new Error("chapter 1 did not draw");
-  const module = await compileSampler((url) => readFile(url));
+  const module = await sampler(tested);
   using pic = module.load(scene);
-  using words = module.load(
-    slideTextScene("A red dot appears.", m.theme, SLIDE_TEXT_MAX_FONT_SIZE, slideWrapChars(SLIDE_TEXT_MAX_FONT_SIZE)),
-  );
+  using words = module.load(slideTextScene(["A red dot appears."], m.theme, 28));
   const { made } = surface();
   const canvas = made.makeCanvas(1280, 720);
   const info = sceneInfo(scene);
@@ -379,9 +377,9 @@ test("a still whose picture does not decode fails with the decode message, inste
   const { made } = surface();
   // The good scene paints its picture (the fake bitmap), so the corruption is the cause.
   const last = sceneInfo(good).frames - 1;
-  const goodBlobs = await paintStills(await compileSampler((url) => readFile(url)), good, [last], STILL_SIZE, made);
+  const goodBlobs = await paintStills(await sampler(tested), good, [last], STILL_SIZE, made);
   expect(await goodBlobs[0]?.text()).toContain("picture bitmap");
   await expect(
-    paintStills(await compileSampler((url) => readFile(url)), bad, [last], STILL_SIZE, made),
+    paintStills(await sampler(tested), bad, [last], STILL_SIZE, made),
   ).rejects.toThrow(/^picture 0: PNG:/);
 });

@@ -7,7 +7,12 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import type { ResolvedVideo, Voice } from "@beff/aula";
-import { wrongArgument, type TexCapability, type AssetsCapability, type LaziesCapability } from "aula-engine";
+import {
+  wrongArgument,
+  type CaptionsMode,
+  type EngineClient,
+  type TexCapability,
+  type VideoFormat, type AssetsCapability, type LaziesCapability, engine as engineOf } from "aula-engine";
 import type { PoolCapability } from "aula-project";
 import { voiceArgument } from "aula-voice";
 import type {
@@ -18,7 +23,6 @@ import type {
 import type { FsCapability } from "aula-voice/node";
 import { argumentAt, type Args } from "./args.ts";
 import * as commands from "./commands.ts";
-import { videoFormat, type VideoFormat } from "./media.ts";
 
 /** The root of a command (absolute): the current folder `cwd`, or the folder of `--root`. */
 export function rootOf(cwd: string, args: Args): string {
@@ -81,17 +85,19 @@ export function fileArgument(cwd: string, value: string, options: FileArgumentOp
   return file;
 }
 
-/** The format of `aula export` (`--resolution` and `--fps`, as numbers by `parseArgs`, which
- * checks them against their choices in args.ts): the height × 16 / 9 wide, at the rate given.
- * Without them, the default format (720 at 60 fps). */
-export function exportFormat(values: ReadonlyMap<string, number | string>): VideoFormat {
+/** The format of `aula export` (the engine's `exportFormat`) of `--resolution` and `--fps`, as
+ * numbers by `parseArgs`, which checks them against their choices in args.ts. */
+export function exportFormat(engine: EngineClient, values: ReadonlyMap<string, number | string>): VideoFormat {
   const resolution = values.get("--resolution");
   const fps = values.get("--fps");
-  return videoFormat(typeof resolution === "number" ? resolution : 720, typeof fps === "number" ? fps : 60);
+  return engine.engine.exportFormat(
+    typeof resolution === "number" ? resolution : undefined,
+    typeof fps === "number" ? fps : undefined,
+  );
 }
 
 /** The value of `--captions` (`parseArgs` checks it against its choices): `picture` without it. */
-function captionsMode(values: ReadonlyMap<string, number | string>): commands.CaptionsMode {
+function captionsMode(values: ReadonlyMap<string, number | string>): CaptionsMode {
   const given = values.get("--captions");
   return given === "track" || given === "srt" || given === "off" ? given : "picture";
 }
@@ -138,7 +144,8 @@ export async function run(
       );
     case "export": {
       const file = fileArgument(cwd, first, { extensions: [".mp4"], what: "video" });
-      return commands.exportVideo(capabilities, cwd, folder, project, file, exportFormat(values), captionsMode(values));
+      const format = exportFormat(await engineOf(capabilities), values);
+      return commands.exportVideo(capabilities, cwd, folder, project, file, format, captionsMode(values));
     }
     case "timeline":
       // `timeline` has no voice (#1384): it times the cues with aula-voice's durations only.

@@ -37,7 +37,7 @@ import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { exportVideo } from "../src/commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { missingGlyph } from "./fixtures/rules.ts";
-import { ffmpeg, ffmpegFed, VIDEO, videoFormat } from "../src/media.ts";
+import { ffmpeg, ffmpegFed } from "../src/media.ts";
 import { loadEntry, loadVideo } from "../src/video.ts";
 import { videoOf } from "./root-video.ts";
 import { inputsOf } from "aula-project/node";
@@ -54,6 +54,9 @@ const tested = await nodeEngine();
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 const RATE = 24_000;
+
+/** The default format of `aula export`: 1280×720 at 60 fps. */
+const VIDEO = { width: 1280, height: 720, fps: 60 };
 
 /** A narrator that speaks each word in 0.3 seconds (7200 samples at 24 kHz): sample `i` of a cue
  * is `signal(i)`. */
@@ -126,21 +129,19 @@ test("a missing ffmpeg is one clear error", async () => {
 
 test("the export format: the default is 1280x720 at 60 fps; --resolution gives the height (the width is the height × 16 / 9)", async () => {
   await using opened = await videoRun(await nodeEngine());
-  expect(VIDEO).toEqual({ width: 1280, height: 720, fps: 60 });
-  expect(videoFormat(720, 60)).toEqual(VIDEO);
-  expect(exportFormat(new Map())).toEqual(VIDEO);
-  expect(exportFormat(new Map([["--resolution", 720]]))).toEqual({ width: 1280, height: 720, fps: 60 });
-  expect(exportFormat(new Map([["--resolution", 1080]]))).toEqual({ width: 1920, height: 1080, fps: 60 });
-  expect(exportFormat(new Map([["--resolution", 1440]]))).toEqual({ width: 2560, height: 1440, fps: 60 });
-  expect(exportFormat(new Map([["--resolution", 2160]]))).toEqual({ width: 3840, height: 2160, fps: 60 });
-  expect(exportFormat(new Map([["--fps", 30]]))).toEqual({ width: 1280, height: 720, fps: 30 });
+  const engine = await g2p(await nodeEngine());
+  const format = (values: [string, number][]) => exportFormat(engine, new Map(values));
+  expect(format([])).toEqual(VIDEO);
+  expect(format([["--resolution", 720]])).toEqual({ width: 1280, height: 720, fps: 60 });
+  expect(format([["--resolution", 1080]])).toEqual({ width: 1920, height: 1080, fps: 60 });
+  expect(format([["--resolution", 1440]])).toEqual({ width: 2560, height: 1440, fps: 60 });
+  expect(format([["--resolution", 2160]])).toEqual({ width: 3840, height: 2160, fps: 60 });
+  expect(format([["--fps", 30]])).toEqual({ width: 1280, height: 720, fps: 30 });
   expect(
-    exportFormat(
-      new Map([
-        ["--resolution", 2160],
-        ["--fps", 30],
-      ]),
-    ),
+    format([
+      ["--resolution", 2160],
+      ["--fps", 30],
+    ]),
   ).toEqual({
     width: 3840,
     height: 2160,
@@ -299,7 +300,10 @@ test.skipIf(!media && process.env["CI"] == null)(
         narration: { sampleRate: RATE, endFrame: length, cues: [] },
         cues: [{ at, samples: sound.length, pieces }],
         clips: [],
-        moves: new Uint32Array() };
+        moves: new Uint32Array(),
+        cardFrame: 0,
+        stills: [],
+        paragraphs: [] };
       using mixer = engine.music.ChapterMix.silent(timeline, rate);
       return mixer.mix([sound], 1);
     };

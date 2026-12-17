@@ -10,8 +10,8 @@ import type { Worker, WorkerOptions } from "node:worker_threads";
 import type { Narrators } from "aula-voice";
 import type { StemFile } from "aula-music";
 import type { CueTimes, FsCapability } from "aula-voice/node";
-import type { PicturePage, SourceMaps } from "aula-video";
-import type { Overlay, PinnedFile } from "aula-engine";
+import type { SourceMaps } from "aula-video";
+import type { Overlay, PinnedFile, Sheet } from "aula-engine";
 import type { LogCapability } from "aula-engine/capability";
 
 /** Watches the files of `folder` (`node:fs` `watch`): calls `changed` with the path of the file each
@@ -35,12 +35,12 @@ export type ThreadCapability = Capability<"thread", (entry: URL, options: Worker
  * workers (#1221). */
 export type FreeMemoryCapability = Capability<"freeMemory", () => number>;
 
-/** One job of the renderer: one contact sheet of a chapter (`picturePages` of aula-video),
+/** One job of the renderer: one contact sheet of a chapter (`previewPlan` of the engine),
  * with its scene file and the folder of the pictures of the chapter. */
 export interface Pictures {
   scene: string;
   out: string;
-  page: PicturePage;
+  page: Sheet;
   /** Draw the dashed guide of the safe area on each still (the default of `preview`). */
   guides: boolean;
   /** The height of the notice band of the video, in frame units: 0 for a video with no notice.

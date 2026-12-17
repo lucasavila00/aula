@@ -439,7 +439,7 @@ export function pageApp(capabilities: Capabilities<AppCapability>, files: FilesM
     for (const changed of changes) changed();
   });
   const shell = page.shell(
-    Capabilities.create<ChangesCapability | LaziesCapability | SlidesCapability | SplashCapability | StillsCapability>({
+    Capabilities.create<ChangesCapability | SlidesCapability | SplashCapability | StillsCapability>({
       getStills,
       getSlides,
       splash: {

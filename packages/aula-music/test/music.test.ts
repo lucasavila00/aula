@@ -152,6 +152,9 @@ const plain = (n: Narration): DrawnTimeline => ({
   }),
   clips: [],
   moves: new Uint32Array(),
+  cardFrame: 0,
+  stills: [],
+  paragraphs: [],
 });
 
 /** `plain(narration)` with one cue: `samples` samples at sample `at`. */

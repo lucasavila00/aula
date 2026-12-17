@@ -12,7 +12,7 @@
 
 import type { Capabilities } from "@beff/diy";
 import type { Either, LaziesCapability } from "aula-engine";
-import { assetPath } from "aula-voice";
+import { assetPath } from "aula-engine";
 import { stemSamples } from "aula-music";
 import type { MusicCapability } from "aula-site";
 

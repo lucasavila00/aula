@@ -1,26 +1,28 @@
-// The slides of a video (#1262): their ids and order, the wrapping of a paragraph's text,
-// and its text scene (the words, with no shadow, centred and sized to the band's inner box;
-// the sampler moves them into the band, #1311), at the one size of its video (#1349).
+// The slides of a video: their ids and order, and the text scene of a paragraph (the words,
+// with no shadow, centred and sized to the band's inner box; the sampler moves them into the
+// band), at the one size and lines of its video (`slideLayout` of the engine).
 
-import { readFile } from "node:fs/promises";
 import { m, videoRun } from "@beff/aula";
-import { OP, sceneInfo, type FrameCommands } from "aula-engine";
-import { compileSampler } from "aula-engine/capability";
+import { OP, sceneInfo, type FrameCommands, g2p, sampler } from "aula-engine";
 import { expect, test } from "vitest";
 
 import {
   SLIDE_MOVE_SECONDS,
-  SLIDE_TEXT_MAX_FONT_SIZE,
   slideMoveFrame,
   slideMoveShare,
   slideOf,
   slideRefs,
-  slideTextFontSize,
-  slideTextScene,
-  slideWrapChars,
-  wrapSlideText,
-} from "../src/slides.ts";
+  slideTextScene } from "../src/slides.ts";
 import { nodeEngine } from "@beff/aula/node";
+
+/** The root bag of the tests. */
+const tested = await nodeEngine();
+
+/** The one size and the lines of each paragraph of a video of `paragraphs`, from the engine. */
+async function slideLayout(paragraphs: string[]) {
+  const engine = await g2p(tested);
+  return engine.engine.slideLayout(paragraphs, { role: "body", slant: "upright" });
+}
 
 /** The points of the outline at word `at` of `words`/`floats`. */
 function outlinePoints(words: Uint32Array, floats: Float32Array, at: number): [number, number][] {
@@ -64,8 +66,7 @@ function fillBounds(frame: FrameCommands, info: ReturnType<typeof sceneInfo>) {
         out.push({
           rgb: [floats[i + 9] ?? 0, floats[i + 10] ?? 0, floats[i + 11] ?? 0],
           lo,
-          hi,
-        });
+          hi });
       }
       i += op === OP.FILL ? 13 : 15;
     } else i += 9;
@@ -73,17 +74,17 @@ function fillBounds(frame: FrameCommands, info: ReturnType<typeof sceneInfo>) {
   return out;
 }
 
-/** The white (ink) fills of the text scene of `text` at `layout`, with their bounds. */
-async function inkBounds(text: string, layout: { fontSize: number; chars: number }) {
-  const scene = slideTextScene(text, m.theme, layout.fontSize, layout.chars);
+/** The white (ink) fills of the text scene of `lines` at `size`, with their bounds. */
+async function inkBounds(lines: readonly string[], size: number) {
+  const scene = slideTextScene(lines, m.theme, size);
   const info = sceneInfo(scene);
-  const module = await compileSampler((url) => readFile(url));
+  const module = await sampler(tested);
   using sampler = module.load(scene);
   return fillBounds(sampler.frame(0, 0), info).filter((f) => f.rgb[0] === 1 && f.rgb[1] === 1 && f.rgb[2] === 1);
 }
 
 test("the slides of a video: the title, each chapter card, then each paragraph", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using run = await videoRun(tested);
   const slides = slideRefs([0, 2, 1]);
   expect(slides.map((slide) => slide.id)).toEqual(["c0", "c1", "c1p1", "c1p2", "c2", "c2p1"]);
   expect(slides[3]).toEqual({ id: "c1p2", chapter: 1, paragraph: 1 });
@@ -92,31 +93,17 @@ test("the slides of a video: the title, each chapter card, then each paragraph",
   expect(slideOf(slides, "")).toEqual(slides[0]);
 });
 
-test("a paragraph's text wraps at spaces", async () => {
-  await using run = await videoRun(await nodeEngine());
-  expect(wrapSlideText("A dot appears. It then moves right.", 20)).toBe("A dot appears. It\nthen moves right.");
-  expect(wrapSlideText("One.", slideWrapChars(SLIDE_TEXT_MAX_FONT_SIZE))).toBe("One.");
-});
-
-test("the wrap follows the width and the size (#1349)", async () => {
-  await using run = await videoRun(await nodeEngine());
-  // 72 characters at fontSize 28 filled the old inner width of 12.8 (#1311); at the new width
-  // of 10.8 and the largest size it is floor(72 × 10.8 / 12.8) = 60, and half the size fits
-  // twice the count.
-  expect(slideWrapChars(SLIDE_TEXT_MAX_FONT_SIZE)).toBe(60);
-  expect(slideWrapChars(SLIDE_TEXT_MAX_FONT_SIZE / 2)).toBe(121);
-});
-
-test("the text scene of a slide has the words and no shadow (#1262, #1311)", async () => {
-  await using run = await videoRun(await nodeEngine());
+test("the text scene of a slide has the words and no shadow", async () => {
+  await using run = await videoRun(tested);
   const text = "A gold dot appears at the centre.";
-  const layout = slideTextFontSize([text], m.theme);
-  const ink = await inkBounds(text, layout);
+  const layout = await slideLayout([text]);
+  const lines = layout.lines[0] ?? [];
+  const ink = await inkBounds(lines, layout.size);
   // The words in the ink of the theme (white by default), and no black shadow copy under them.
   expect(ink.length).toBeGreaterThan(0);
-  const scene = slideTextScene(text, m.theme, layout.fontSize, layout.chars);
+  const scene = slideTextScene(lines, m.theme, layout.size);
   const info = sceneInfo(scene);
-  const module = await compileSampler((url) => readFile(url));
+  const module = await sampler(tested);
   using sampler = module.load(scene);
   const fills = fillBounds(sampler.frame(0, 0), info);
   expect(fills.some((f) => f.rgb[0] === 0 && f.rgb[1] === 0 && f.rgb[2] === 0)).toBe(false);
@@ -124,17 +111,17 @@ test("the text scene of a slide has the words and no shadow (#1262, #1311)", asy
 
 /** The longest paragraph of "Bitcoin and Centralized Digital Money" (354 characters): longer
  * than the paragraphs of the videos of this repository today, so it
- * stands for the longest case here (#1349); the build measures each video's own paragraphs itself. */
+ * stands for the longest case here; the build measures each video's own paragraphs itself. */
 const LONGEST =
   "It could also take tax out of every payment. Rick's example was a bill he already pays under today's system: Zoom, fifteen thousand six hundred and fifty-four pesos. On top came four thousand four hundred and fifteen pesos of tax on spending in dollars, and five thousand one hundred and fifty-one of income-tax withholding. About sixty-one percent more.";
 
-test("the text of a slide is centred, fits the band's inner box, and keeps its margin at a push-in's most (#1311, #1349)", async () => {
-  await using run = await videoRun(await nodeEngine());
+test("the text of a slide is centred, fits the band's inner box, and keeps its margin at a push-in's most", async () => {
+  await using run = await videoRun(tested);
   const short = "A gold dot appears at the centre.";
-  // One size for the video, from its short and its longest paragraph together (#1349).
-  const layout = slideTextFontSize([short, LONGEST], m.theme);
-  for (const text of [short, LONGEST]) {
-    const ink = await inkBounds(text, layout);
+  // One size for the video, from its short and its longest paragraph together.
+  const layout = await slideLayout([short, LONGEST]);
+  for (const lines of layout.lines) {
+    const ink = await inkBounds(lines, layout.size);
     expect(ink.length).toBeGreaterThan(0);
     // The band's inner box in the scene's pixels (854×480, 60.05 px a unit): 10.8 × 2.2 units,
     // centred on the frame (427, 240). The sampler moves that centre into the band.
@@ -145,8 +132,8 @@ test("the text of a slide is centred, fits the band's inner box, and keeps its m
       expect(f.lo[1]).toBeGreaterThanOrEqual(240 - 2.2 * 60.05);
       expect(f.hi[1]).toBeLessThanOrEqual(240 + 2.2 * 60.05);
     }
-    // The whole block fits the box (the longest paragraph still fits the band, #1349), and at
-    // a push-in's most (the text grows by 12 %, `TEXT_DEPTH` × the camera's 4 %, #1312) it
+    // The whole block fits the box (the longest paragraph still fits the band), and at a
+    // push-in's most (the text grows by 12 %, `TEXT_DEPTH` × the camera's 4 %) it
     // keeps at least 1 unit (60.05 px here) at each side of the 854 px frame.
     const width = Math.max(...ink.map((f) => f.hi[0])) - Math.min(...ink.map((f) => f.lo[0]));
     const height = Math.max(...ink.map((f) => f.hi[1])) - Math.min(...ink.map((f) => f.lo[1]));
@@ -157,7 +144,7 @@ test("the text of a slide is centred, fits the band's inner box, and keeps its m
 });
 
 test("the move between slides (#1350): 90 % of the way at 0.6 s, a long soft tail, settled at 8 s", async () => {
-  await using run = await videoRun(await nodeEngine());
+  await using run = await videoRun(tested);
   expect(SLIDE_MOVE_SECONDS).toBe(8);
   expect(slideMoveShare(-1)).toBe(0);
   expect(slideMoveShare(0)).toBe(0);
@@ -185,20 +172,23 @@ test("the move between slides (#1350): 90 % of the way at 0.6 s, a long soft tai
   expect(slideMoveFrame(200, 100, 0.6)).toBe(110);
 });
 
-test("all the paragraph slides of a video have the same text size (#1349)", async () => {
-  await using run = await videoRun(await nodeEngine());
+test("all the paragraph slides of a video have the same text size", async () => {
+  await using run = await videoRun(tested);
   const short = "A gold dot appears at the centre.";
   // A long paragraph that begins with the short one's words, then filler in letters no taller
   // than its tallest, so the tallest glyph of each scene is the same glyph at the same size.
   const long = `${short} ${"was seen on the mat. ".repeat(16)}`.trim();
   // Alone, the short paragraph is set at the largest size; with the long one in its video,
   // both slides use the one size the long one fits at.
-  expect(slideTextFontSize([short], m.theme).fontSize).toBe(SLIDE_TEXT_MAX_FONT_SIZE);
-  const layout = slideTextFontSize([short, long], m.theme);
-  expect(layout.fontSize).toBeLessThan(SLIDE_TEXT_MAX_FONT_SIZE);
+  expect((await slideLayout([short])).size).toBe(28);
+  const layout = await slideLayout([short, long]);
+  expect(layout.size).toBeLessThan(28);
   const tallest = (ink: Awaited<ReturnType<typeof inkBounds>>): number =>
     Math.max(...ink.map((f) => f.hi[1] - f.lo[1]));
   expect(
-    Math.abs(tallest(await inkBounds(short, layout)) - tallest(await inkBounds(long, layout))),
+    Math.abs(
+      tallest(await inkBounds(layout.lines[0] ?? [], layout.size)) -
+        tallest(await inkBounds(layout.lines[1] ?? [], layout.size)),
+    ),
   ).toBeLessThanOrEqual(1);
 });

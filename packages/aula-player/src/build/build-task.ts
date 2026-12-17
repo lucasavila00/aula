@@ -17,7 +17,7 @@ import type { VoiceChoice } from "aula-voice";
 
 import type { NarratorWorkers } from "../narrator/port.ts";
 
-import { buildHost } from "./host.ts";
+import { buildHost, type BuildHostCapabilities } from "./host.ts";
 import type { FromBuild, ToBuild } from "./protocol.ts";
 import { hostedStems } from "./stems.ts";
 
@@ -43,7 +43,7 @@ export interface BuildStart {
 
 /** Starts the build in this worker: it lives with the worker, on the ports of `start`. */
 export function open(
-  capabilities: Capabilities<AssetsCapability | LaziesCapability | TexCapability>,
+  capabilities: BuildHostCapabilities,
   start: BuildStart,
 ): Promise<void> {
   const { port, folder } = start;
@@ -60,7 +60,7 @@ export function open(
     const url = new URL(path, root).href;
     return { url, exports: (await import(/* @vite-ignore */ url)) as unknown };
   };
-  const host = buildHost({
+  const host = buildHost(capabilities, {
     post: (message: FromBuild, transfer: Transferable[]) => {
       port.postMessage(message, transfer);
     },
@@ -69,11 +69,6 @@ export function open(
     },
     load,
     musicStems,
-    now: () => performance.now(),
-    getEngine: capabilities.getEngine,
-    getG2p: capabilities.getG2p,
-    getTagger: capabilities.getTagger,
-    tex: capabilities.tex,
     narrator: start.narrator,
     voices: start.voices,
     workers: start.workers });

@@ -13,6 +13,7 @@ mod convert;
 mod lexicon;
 mod mobject;
 mod music;
+mod plan;
 mod sentences;
 mod speech;
 mod text;
@@ -518,6 +519,58 @@ impl Guest for Component {
             .map(|(c, v)| caption::blocks(c.narration(), v, &video.clock, front_end))
             .collect::<Result<Vec<_>, _>>()?;
         Ok(convert::video_record(video, captions))
+    }
+    fn run_videos(
+        run: bindings::exports::aula::engine::engine::VideoRun,
+        videos: Vec<bindings::exports::aula::engine::engine::ListedVideo>,
+    ) -> Result<Vec<bindings::exports::aula::engine::engine::RunVideo>, Diagnostic> {
+        plan::videos::run_videos(run, videos)
+    }
+    fn run_targets(
+        names: Vec<String>,
+        given: Vec<String>,
+        preview: bool,
+    ) -> Result<bindings::exports::aula::engine::engine::RunPlan, Diagnostic> {
+        plan::videos::run_targets(names, given, preview)
+    }
+    fn paragraph_cue(
+        text: bindings::aula::engine::types::ChapterText,
+        name: String,
+        line: u32,
+    ) -> Result<u32, Diagnostic> {
+        plan::videos::paragraph_cue(text, name, line)
+    }
+    fn preview_plan(
+        timeline: bindings::exports::aula::engine::engine::DrawnTimeline,
+        paragraph: Option<u32>,
+    ) -> Vec<bindings::exports::aula::engine::engine::Sheet> {
+        plan::preview::preview_plan(timeline, paragraph)
+    }
+    fn export_format(
+        height: Option<u32>,
+        fps: Option<u32>,
+    ) -> bindings::exports::aula::engine::engine::VideoFormat {
+        plan::export::export_format(height, fps)
+    }
+    fn export_plan(
+        video: bindings::exports::aula::engine::engine::TimedVideo,
+        options: bindings::exports::aula::engine::engine::ExportOptions,
+    ) -> Result<bindings::exports::aula::engine::engine::ExportSteps, Diagnostic> {
+        plan::export::export_plan(video, options)
+    }
+    fn export_sync(
+        out: String,
+        video: f64,
+        narration: f64,
+        fps: u32,
+    ) -> Result<String, Diagnostic> {
+        plan::export::export_sync(out, video, narration, fps)
+    }
+    fn slide_layout(
+        paragraphs: Vec<String>,
+        face: bindings::exports::aula::engine::engine::FaceStyle,
+    ) -> Result<bindings::exports::aula::engine::engine::SlideText, Diagnostic> {
+        plan::slides::slide_layout(paragraphs, face)
     }
     fn motion_frames(from: u32, to: u32) -> Vec<(u32, f64)> {
         aula_stage::timeline::motion_frames(i64::from(from), i64::from(to))

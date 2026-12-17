@@ -12,7 +12,6 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { draftSkipMessage } from "aula-project";
 import type {
   CueGroupCapability,
   EnvCapability,
@@ -36,6 +35,9 @@ import { stillClock } from "./fixtures/clock.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
+
+/** The line of `aula check` for the draft `wip` that it skips. */
+const WIP_SKIPPED = "skipping wip because it is a draft (pass --include-drafts to check it)";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const SERIES = path.join(ROOT, "fixtures/series");
@@ -452,7 +454,7 @@ test("multi list: skips drafts with the shared message and checks the rest", asy
     4,
   );
   expect(ok).toBe(true);
-  expect(out).toContain(draftSkipMessage("wip"));
+  expect(out).toContain(WIP_SKIPPED);
   // Results print in completion order, which for these instant narrators is not promised: both
   // videos are there, each as its own result.
   expect(
@@ -481,7 +483,7 @@ test("singleton list: skips a draft project folder with the shared message and e
     4,
   );
   expect(ok).toBe(true);
-  expect(out).toEqual([draftSkipMessage("wip")]);
+  expect(out).toEqual([WIP_SKIPPED]);
   expect(err).toEqual([]);
 });
 
@@ -563,7 +565,7 @@ test("a series: the order of videos, not of the folder names; false when any vid
     4,
   );
   expect(ok).toBe(false);
-  expect(out).toContain(draftSkipMessage("wip"));
+  expect(out).toContain(WIP_SKIPPED);
   const results = new Map(jsonResults(out).map((r) => [r.name, r.errors]));
   // 02-bad is listed before 01-ok, and 04-unlisted, which the series does not import, is not there.
   // Results print in completion order, so the map, not the array order, carries the sense.
@@ -632,7 +634,7 @@ test("a series: each result prints as its video finishes, with its time; a draft
     async ({ waitForErr, setNow, open, out: liveOut, err: liveErr }) => {
       // The draft resolves while both videos are still gated: its lines print now, not in a late burst.
       await waitForErr("skipped 3/3 wip");
-      expect(liveOut).toEqual([draftSkipMessage("wip")]);
+      expect(liveOut).toEqual([WIP_SKIPPED]);
       expect(liveErr.filter((line) => line.startsWith("checked "))).toEqual([]);
       setNow(2000);
       open(1);
@@ -644,7 +646,7 @@ test("a series: each result prints as its video finishes, with its time; a draft
     },
   );
   expect(ok).toBe(true);
-  expect(out[0]).toBe(draftSkipMessage("wip"));
+  expect(out[0]).toBe(WIP_SKIPPED);
   expect(jsonResults(out).map((r) => r.name)).toEqual(["next-steps", "start-here"]);
   expect(err.filter((line) => line.startsWith("checking "))).toEqual([
     "checking 1/3 start-here",
@@ -678,7 +680,7 @@ test("a series: a fast failure prints before a slow pass; the result stays false
     },
   );
   expect(ok).toBe(false);
-  expect(out[0]).toBe(draftSkipMessage("wip"));
+  expect(out[0]).toBe(WIP_SKIPPED);
   // The slow video's result is the last block, after the failed video's block.
   expect(out.at(-1)).toContain('"name": "start-here"');
   expect(out.slice(1, -1).join("\n")).toMatch(/next-steps|the cue failed/);

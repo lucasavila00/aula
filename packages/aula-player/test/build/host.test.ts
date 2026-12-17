@@ -15,6 +15,15 @@ import { nodeEngine } from "@beff/aula/node";
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
+/** The clock of the tests: the time stands still. */
+const stillClock = {
+  now: () => 0,
+  wall: () => 0,
+  timeout: () => new AbortController().signal,
+  pause: () => Promise.resolve(),
+  after: () => ({ [Symbol.dispose]: () => undefined }),
+};
+
 /** The exports of the synthetic entry of a bundle besides its default: the `aula.json` of the
  * root and its theme. */
 const ROOT_EXPORTS = {
@@ -38,8 +47,7 @@ describe("buildHost", () => {
     await using run = await videoRun(await nodeEngine());
     const posted: string[] = [];
     const shown = Promise.withResolvers<Extract<FromBuild, { kind: "shown" }>>();
-    const send = buildHost({
-      ...tested,
+    const send = buildHost({ ...tested, clock: stillClock }, {
       post: (message) => {
         posted.push(message.kind);
         if (message.kind === "shown") shown.resolve(message);
@@ -50,7 +58,6 @@ describe("buildHost", () => {
       voices: { picked: null },
       workers: { aulaVoice: 1, phonon: 1 },
       sendSlides: () => undefined,
-      now: () => 0,
     });
 
     send({ kind: "show", id: 1, diagnostics: [error("the entry does not load", { code: "test" })] });
@@ -81,8 +88,7 @@ describe("buildHost", () => {
     const posted: string[] = [];
     const loaded: string[] = [];
     const thumbnailed = Promise.withResolvers<Extract<FromBuild, { kind: "thumbnailed" }>>();
-    const send = buildHost({
-      ...tested,
+    const send = buildHost({ ...tested, clock: stillClock }, {
       post: (message) => {
         posted.push(message.kind);
         if (message.kind === "files") {
@@ -106,7 +112,6 @@ describe("buildHost", () => {
       voices: { picked: null },
       workers: { aulaVoice: 1, phonon: 1 },
       sendSlides: () => undefined,
-      now: () => 0,
     });
 
     send({ kind: "thumbnail", id: 7, name: "demo" });
@@ -124,8 +129,7 @@ describe("buildHost", () => {
   test("timing warnings are omitted from the page state message", async () => {
     await using run = await videoRun(await nodeEngine());
     const states: Extract<FromBuild, { kind: "state" }>[] = [];
-    const send = buildHost({
-      ...tested,
+    const send = buildHost({ ...tested, clock: stillClock }, {
       post: (message) => {
         if (message.kind === "state") states.push(message);
         if (message.kind === "files") {
@@ -158,7 +162,6 @@ describe("buildHost", () => {
       voices: { picked: null },
       workers: { aulaVoice: 1, phonon: 1 },
       sendSlides: () => undefined,
-      now: () => 0,
     });
 
     send({ kind: "watch", watch: 1, name: "demo" });
@@ -199,8 +202,7 @@ describe("buildHost", () => {
       requests.push(event.data);
     });
     narrator.port2.start();
-    const send = buildHost({
-      ...tested,
+    const send = buildHost({ ...tested, clock: stillClock }, {
       post: (message) => {
         if (message.kind === "files") {
           const answer: FilesAnswer =
@@ -219,7 +221,6 @@ describe("buildHost", () => {
       voices: { picked: voice },
       workers: { aulaVoice: 3, phonon: 2 },
       sendSlides: () => undefined,
-      now: () => 0,
     });
     send({ kind: "watch", watch: 1, name: "demo" });
     // The title and the 4 cues of the chapter wait for a worker: only `count` go to the narrator.
@@ -265,8 +266,7 @@ describe("buildHost", () => {
       chapters: [() => Promise.resolve({ default: chapter })],
     });
     const stilled = new Map<number, Extract<FromBuild, { kind: "stilled" }>>();
-    const send = buildHost({
-      ...tested,
+    const send = buildHost({ ...tested, clock: stillClock }, {
       post: (message) => {
         if (message.kind === "stilled") stilled.set(message.id, message);
         if (message.kind === "files") {
@@ -286,7 +286,6 @@ describe("buildHost", () => {
       voices: { picked: null },
       workers: { aulaVoice: 1, phonon: 1 },
       sendSlides: () => undefined,
-      now: () => 0,
     });
     send({ kind: "stills", id: 1, name: "demo", chapter: 0 });
     send({ kind: "stills", id: 2, name: "demo", chapter: 1 });
@@ -322,8 +321,7 @@ describe("buildHost", () => {
     });
     const sent: SlideChapterBytes[] = [];
     const slided = Promise.withResolvers<Extract<FromBuild, { kind: "slided" }>>();
-    const send = buildHost({
-      ...tested,
+    const send = buildHost({ ...tested, clock: stillClock }, {
       post: (message) => {
         if (message.kind === "files") {
           const answer: FilesAnswer =
@@ -345,7 +343,6 @@ describe("buildHost", () => {
       narrator: new MessageChannel().port1,
       voices: { picked: null },
       workers: { aulaVoice: 1, phonon: 1 },
-      now: () => 0,
     });
 
     send({ kind: "slides", id: 1, name: "demo", chapter: 1, key: "key-1" });
