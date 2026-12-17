@@ -3,30 +3,27 @@
 // The player draws on a canvas and plays its sound with Web Audio, not with a `<video>` element.
 // So the browser and the system do not know that a video plays: after the idle time of the system,
 // they dim the screen, lock it or start the screen saver. While the player wants the screen on
-// (`hold(true)`), this module holds a screen wake lock (the Screen Wake Lock API,
+// (`holdWake(true)`), this module holds a screen wake lock (the Screen Wake Lock API,
 // `navigator.wakeLock.request("screen")`).
 //
 // The lifecycle:
-// - `hold(true)` asks for a lock, when the page is visible and no lock is held or asked for.
-// - `hold(false)` releases the lock (a pause, the end of the video, another video, an error).
+// - `holdWake(true)` asks for a lock, when the page is visible and no lock is held or asked for.
+// - `holdWake(false)` releases the lock (a pause, the end of the video, another video, an error).
 // - The browser releases the lock when the page is hidden. When the page is visible again and the
 //   player still wants the lock, the module asks for a new lock (`visibilitychange`).
-// - A lock that comes after `hold(false)` is released at once.
+// - A lock that comes after `holdWake(false)` is released at once.
 // - With no API, or when the browser refuses the lock (no permission, low battery, an insecure
 //   origin), nothing happens: playback continues, and the viewer sees no error. The module asks
-//   again only at the next `hold(true)` or when the page is visible again: a refusal does not
+//   again only at the next `holdWake(true)` or when the page is visible again: a refusal does not
 //   make a request on each animation frame.
 // - When the page closes, the browser releases the lock.
 
-import type { Capability } from "@beff/diy";
+import type { Capabilities, Capability } from "@beff/diy";
 
-/** The screen wake lock of the page. */
-export interface WakeLike {
-  /** True: keep the screen on while the page is visible. False: let it sleep. The player calls
-   * it after each event, so a call that changes nothing does nothing. */
-  hold(on: boolean): void;
-}
-export type WakeCapability = Capability<"wake", WakeLike>;
+/** The screen wake lock of the page. True: keep the screen on while the page is visible. False:
+ * let it sleep. The player calls it after each event, so a call that changes nothing does
+ * nothing. */
+export type WakeCapability = Capability<"holdWake", (on: boolean) => void>;
 
 /** The browser globals that the wake lock uses. `wakeLock` is undefined in a browser with no
  * Screen Wake Lock API. */
@@ -42,7 +39,7 @@ const release = (sentinel: WakeLockSentinel): void => {
 };
 
 /** The screen wake lock of `host`'s page. */
-export function screenWake({ navigator, document }: WakeHost): WakeLike {
+export function screenWake({ navigator, document }: WakeHost): Capabilities<WakeCapability>["holdWake"] {
   let wanted = false;
   /** The lock that the page holds now. */
   let lock: WakeLockSentinel | null | undefined = null;
@@ -78,17 +75,15 @@ export function screenWake({ navigator, document }: WakeHost): WakeLike {
 
   document.addEventListener("visibilitychange", ask);
 
-  return {
-    hold: (on) => {
-      if (on === wanted) return;
-      wanted = on;
-      if (on) {
-        ask();
-        return;
-      }
-      const held = lock;
-      lock = null;
-      if (held) release(held);
-    },
+  return (on) => {
+    if (on === wanted) return;
+    wanted = on;
+    if (on) {
+      ask();
+      return;
+    }
+    const held = lock;
+    lock = null;
+    if (held) release(held);
   };
 }

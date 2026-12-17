@@ -10,7 +10,7 @@
 
 import type { Capabilities } from "@beff/diy";
 import type { EngineCapability, TexCapability } from "aula-engine";
-import type { ModulesLike } from "aula-project";
+import type { LoadFile } from "aula-project";
 import type { VoiceChoice } from "aula-voice";
 
 import type { NarratorWorkers } from "../narrator/port.ts";
@@ -45,17 +45,15 @@ export function open(capabilities: Capabilities<EngineCapability | TexCapability
   /** The stems of the music beds, from the host of the stems (`start.music`): the copy in the
    * Cache Storage, or a download that is checked and then kept (src/asset-cache.ts). */
   const store = { caches: typeof caches === "undefined" ? undefined : caches, subtle: crypto.subtle };
-  const music = hostedStems(store, start.music, (at) => fetch(at));
+  const musicStems = hostedStems(store, start.music, (at) => fetch(at));
   // The files of the bundle, by their paths from the site root (`code/…`, ADR 16): the site root
   // is two folders above the build's folder, `assets/<id>/`. Each file imports the provided
   // packages of this build by a relative URL (`aula site` links them), so it shares this
   // worker's engine.
   const root = new URL("../../", folder);
-  const modules: ModulesLike = {
-    load: async (path) => {
-      const url = new URL(path, root).href;
-      return { url, exports: (await import(/* @vite-ignore */ url)) as unknown };
-    },
+  const load: LoadFile = async (path) => {
+    const url = new URL(path, root).href;
+    return { url, exports: (await import(/* @vite-ignore */ url)) as unknown };
   };
   const host = buildHost({
     post: (message: FromBuild, transfer: Transferable[]) => {
@@ -64,8 +62,8 @@ export function open(capabilities: Capabilities<EngineCapability | TexCapability
     sendSlides: (message, transfer) => {
       start.slidePort.postMessage(message, transfer);
     },
-    modules,
-    music,
+    load,
+    musicStems,
     now: () => performance.now(),
     getEngine: capabilities.getEngine,
     tex: capabilities.tex,

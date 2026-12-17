@@ -77,15 +77,13 @@ async function webAudio(project: Parameters<typeof localProject>[1]): Promise<Fl
     >({
       getEngine: nodeEngine().getEngine,
       tex: nodeEngine().tex,
-      music: { stems: () => Promise.resolve({ _tag: "Right", right: stems }) },
+      musicStems: () => Promise.resolve({ _tag: "Right", right: stems }),
       now: () => 0,
       voice: {
         speak: ({ words }) => Promise.resolve(speak(words)),
         workers: () => 1,
       },
-      workspace: {
-        projects: () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
-      },
+      getProjects: () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
     }),
   );
   built.rate(24_000);

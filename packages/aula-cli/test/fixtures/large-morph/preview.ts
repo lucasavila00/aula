@@ -21,7 +21,6 @@ import type {
   EnvCapability,
   FreeMemoryCapability,
   NarratorCapability,
-  RenderCapability,
   ThreadCapability,
   TimerCapability,
 } from "../../../src/capabilities.ts";
@@ -29,7 +28,6 @@ import { stillClock } from "../clock.ts";
 import { collectingLog } from "../capabilities.ts";
 import { preview } from "../../../src/commands.ts";
 import { nodePool, POOL_WORKER } from "../../../src/pool-node.ts";
-import { createRender } from "../../../src/render.ts";
 import project from "./index.ts";
 import { oneNarrator } from "aula-voice";
 import { videoRun } from "@beff/aula";
@@ -66,14 +64,14 @@ const base = Capabilities.extend(
 await using pool = nodePool(base, 1, POOL_WORKER, undefined);
 const capabilities = Capabilities.extend(
   base,
-  Capabilities.create<NarratorCapability | RenderCapability>({
+  Capabilities.create<NarratorCapability | PoolCapability>({
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("preview does not speak")),
       time: () => Promise.reject(new Error("preview does not time the sound")),
       tryTime: () => Promise.reject(new Error("preview does not time the sound")),
       predict: (words) => Promise.resolve({ _tag: "Right" as const, right: timing(words) }),
     }),
-    render: createRender(Capabilities.create<PoolCapability>({ pool })),
+    pool,
   }),
 );
 const ok = await preview(capabilities, ROOT, ROOT, await resolvedVideo(project), `${work}/out`, ["1"], false);

@@ -7,6 +7,7 @@ import type { Capabilities } from "@beff/diy";
 
 import type { ResolvedVideo, Voice } from "@beff/aula";
 import { wrongArgument, type EngineCapability, type TexCapability } from "aula-engine";
+import type { PoolCapability } from "aula-project";
 import { voiceArgument } from "aula-voice";
 import type {
   ClockCapability,
@@ -14,7 +15,6 @@ import type {
   MusicCapability,
   NarratorCapability,
   LogCapability,
-  RenderCapability,
   SpawnCapability,
 } from "./capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
@@ -125,7 +125,7 @@ export async function run(
     | MusicCapability
     | NarratorCapability
     | LogCapability
-    | RenderCapability
+    | PoolCapability
     | SpawnCapability
     | TexCapability
   >,

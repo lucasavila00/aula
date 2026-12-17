@@ -71,7 +71,7 @@ async function build() {
     >({
       getEngine: nodeEngine().getEngine,
       tex: nodeEngine().tex,
-      music: { stems: () => Promise.resolve({ _tag: "Right", right: stems }) },
+      musicStems: () => Promise.resolve({ _tag: "Right", right: stems }),
       now: () => 0,
       voice: {
         speak: (cue) => {
@@ -80,9 +80,7 @@ async function build() {
         },
         workers: () => 1,
       },
-      workspace: {
-        projects: () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
-      },
+      getProjects: () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
     }),
   );
   built.rate(RATE);

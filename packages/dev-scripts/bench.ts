@@ -35,7 +35,7 @@ import { plainFrames } from "../aula-video/src/frames.ts";
 import { declaredRoot, writtenBundle } from "aula-project/node";
 import { type FsCapability, assetCache } from "aula-voice/node";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
-import { createAulaVoice } from "../aula-cli/src/aula-voice.ts";
+import { cachedNarrators } from "../aula-cli/src/aula-voice.ts";
 import { nodeCapabilities } from "../aula-cli/src/node-capabilities.ts";
 import { loadEntry } from "../aula-cli/src/video.ts";
 import { narratedChapter } from "aula-voice";
@@ -67,7 +67,7 @@ const failure = (diagnostics: readonly Diagnostic[]): Error =>
   new Error(diagnostics.map((d) => renderDiagnostic(engine, d)).join("\n"));
 /** The narrator of the CLI: aula-voice on WebAssembly. */
 const NARRATOR = "aula-voice, WebAssembly";
-const narrator = createAulaVoice(effects, fetch, models, "en");
+const narrator = cachedNarrators(effects, fetch, models).of("aula/aula", "en");
 
 /** The names of the folders in `folder`, an absolute path. */
 async function folders(folder: string): Promise<string[]> {

@@ -73,7 +73,14 @@ import {
   type VideoTimeline,
   videoTimeline,
 } from "aula-video";
-import { draftSkipMessage, oneVideo, attempt, thumbnailModule, thumbnailScene } from "aula-project";
+import {
+  draftSkipMessage,
+  oneVideo,
+  attempt,
+  thumbnailModule,
+  thumbnailScene,
+  type PoolCapability,
+} from "aula-project";
 import { stillPng } from "./still-png.ts";
 import { diskPath, inputsOf, type LoadedEntry } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
@@ -84,12 +91,12 @@ import type {
   LogCapability,
   MusicCapability,
   NarratorCapability,
-  RenderCapability,
   SpawnCapability,
 } from "./capabilities.ts";
 
 import { assemble, ffmpeg, hasAudio, type Placed, type VideoFormat } from "./media.ts";
 import { narrate } from "./narrate.ts";
+import { renderClip, renderPictures } from "./render.ts";
 import { Parsers } from "./parsers.ts";
 import { findingsJson, printDiagnostics } from "./problems.ts";
 
@@ -105,7 +112,7 @@ type Draw =
   | FsCapability
   | LogCapability
   | NarratorCapability
-  | RenderCapability
+  | PoolCapability
   | TexCapability;
 
 /** Runs `f` with a new temporary folder for the work files of one command, then removes it. */
@@ -587,7 +594,7 @@ export async function preview(
       job.written.push(
         ...(await Promise.all(
           pages.map((page) =>
-            capabilities.render.pictures({
+            renderPictures(capabilities, {
               scene,
               out: job.out,
               page,
@@ -748,7 +755,7 @@ export async function exportVideo(
               over: engine.engine.captionPicture(lines, size, colors, undefined),
             }))
           : [];
-        await capabilities.render.clip({
+        await renderClip(capabilities, {
           captions: drawnCaptions,
           scene: scenes[index] ?? "",
           out: clips[index] ?? "",

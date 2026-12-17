@@ -1,4 +1,4 @@
-// The app's browser services, made from the globals that the entry file passes in (`window`):
+// The app's browser capabilities, made from the globals that the entry file passes in (`window`):
 // time, Web Audio, and the worker pool of the page (src/pool/, #939). Each worker of the app is on
 // the pool: the build (src/build/build-task.ts: the bundles, the engine, the narration, off the
 // page's thread) and the frames (src/render/render-task.ts) are tasks with an affinity, each on a
@@ -12,13 +12,14 @@
 // voice runs on a worker of its own with Phonon's thread build (`cue-threads`), so its first
 // sentence plays sooner; the other cues run on the pool with the one-thread build.
 
+import { Capabilities } from "@beff/diy";
 import { G2P_FILES, Lazy, readG2pFile } from "aula-engine";
 import { compileEngine } from "aula-engine/capability";
 import type { Voice } from "@beff/aula";
 import { aulaVoiceOf, assetUrl, hasTagger, TAGGER_FILES, voiceHostOf, VOICES } from "aula-voice";
 import type { RunOptions } from "aula-project";
 
-import { type App, pageApp, type Services } from "./app.ts";
+import { type App, type AppCapability, pageApp } from "./app.ts";
 import { keepAsset } from "./asset-cache.ts";
 import { CrashError, crashOf, ForeignError, placeStack, placeText } from "./crash.ts";
 import { StaleBundleError } from "./site-bundle.ts";
@@ -36,7 +37,6 @@ import { browserPool, browserSize, phononWorkers } from "./pool/pool-browser.ts"
 import { browserTask } from "./pool/tasks.ts";
 import { g2pFileName, hostedFileName } from "./pool/voice-files.ts";
 import { compileWasm, PHONON_WASM } from "./pool/phonon-wasm.ts";
-import { renderClient } from "./render/client.ts";
 import { screenWake } from "./wake.ts";
 import { webAudio } from "./webaudio.ts";
 // oxlint-disable-next-line import/default -- Vite gives the URL of the bundled module of the worklet
@@ -106,12 +106,7 @@ const OPEN_BUILD = browserTask("build", "open");
  * of a page is not unbounded, and Firefox does not tell it), at most 2 (`phononWorkers`, #1517).
  * The first one runs the thread build. */
 const PHONON_WORKERS = ["phonon-threads", "phonon-1"] as const;
-const RENDER = browserTask("render", "take");
-const STILLS = browserTask("render", "stills");
-const THUMBNAIL = browserTask("render", "thumbnail");
-const SLIDE = browserTask("render", "slide");
 const SLIDE_PORT = browserTask("render", "slidePort");
-const SCENE_PORT = browserTask("render", "scenePort");
 
 /** The name of each worker of the pool (in the browser's tools). */
 const POOL_WORKER = "aula-pool";
@@ -264,14 +259,14 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
       console.warn(`aula: ${line}`);
     },
   });
-  /** Gives the render worker its end of the build-to-render port (#1324), one time: the
-   * `slidePort` task installs its listener on the render affinity worker, the same worker
-   * every slide task runs on, and messages the build worker sent before then wait in the
-   * port itself. */
-  const installSlidePort = lazies.async(() =>
-    pool.run(SLIDE_PORT, { port: getSlidesChannel().port2 }, { affinity: "render" }),
-  );
-  const services: Services = {
+  const capabilities = Capabilities.create<AppCapability>({
+    pool,
+    // The render worker gets its end of the build-to-render port (#1324) one time: the
+    // `slidePort` task installs its listener on the render affinity worker, the same worker every
+    // slide task runs on, and messages the build worker sent before then wait in the port itself.
+    installSlidePort: lazies.async(() =>
+      pool.run(SLIDE_PORT, { port: getSlidesChannel().port2 }, { affinity: "render" }),
+    ),
     document: platform.document,
     // The language of the root, from the page's hosts element (#1459), as plain data: it picks
     // the text of the whole app (uiStrings of aula-video resolves it, with fallback).
@@ -294,8 +289,8 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
       () => platform.performance.now(),
       { url: playerWorklet, node: (context, name, options) => new AudioWorkletNode(context, name, options) },
     ),
-    wake: screenWake(platform),
-    build: (narrator, voices) => {
+    holdWake: screenWake(platform),
+    openBuild: (narrator, voices) => {
       const channel = new MessageChannel();
       // The build lives in its worker: the task only starts it. An error goes up.
       void pool.run(
@@ -313,29 +308,6 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
       );
       return channel.port2;
     },
-    // The player's scene bytes go on a port of their own (render/protocol.ts `RenderScene`):
-    // its task, the first of the render worker, gives the worker its end.
-    renderer: () => {
-      const scenes = new MessageChannel();
-      void pool.run(SCENE_PORT, { port: scenes.port2 }, { affinity: "render" });
-      return renderClient(
-        (message) => pool.run(RENDER, message, { affinity: "render" }),
-        (scene) => {
-          scenes.port1.postMessage(scene, [scene.scene.buffer]);
-        },
-      );
-    },
-    // The stills of an article (#1265): on the worker of the render task, with its sampler.
-    paintStills: (scene, frames) => pool.run(STILLS, { scene, frames }, { affinity: "render" }),
-    // A thumbnail (ADR 16): on the same worker, a bitmap that moves to the page.
-    paintThumbnail: (scene) => pool.run(THUMBNAIL, { scene }, { affinity: "render" }),
-    // A slide frame, live (#1262): on the same worker, with the same sampler module. The
-    // first slide task also gives that worker its end of the build-to-render port (#1324),
-    // queued before this task on the same affinity worker.
-    slidePaint: (message) => {
-      void installSlidePort();
-      return pool.run(SLIDE, message, { affinity: "render" });
-    },
     blobUrl: async (blob) => {
       const url = platform.URL.createObjectURL(blob);
       const image = platform.document.createElement("img");
@@ -348,7 +320,7 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
     },
     // The first cue comes after the build's first project load (and the engine's): so the workers
     // of the cues start then, and the engine's first load has the network and the CPU.
-    narrator: (progress, loading) => {
+    narratorPort: (progress, loading) => {
       showLoad = loading;
       const channel = new MessageChannel();
       /** The cues of the Phonon voices that wait or run on each of their workers. */
@@ -398,9 +370,6 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
     cancelLoad: () => {
       loads.cancel();
     },
-    stop: () => {
-      void pool.close();
-    },
     onError: (crash, stale) => {
       // A page that aula loads again (RELOAD_MARK) stops its work, and that work fails: those
       // errors are not crashes (#1149). Each other error is. A stale site bundle (#1314) is
@@ -436,6 +405,6 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
     getEngineModules,
     splash,
     getVoiceWeights,
-  };
-  return pageApp(services, files, lazies);
+  });
+  return pageApp(capabilities, files, lazies);
 }

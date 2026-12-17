@@ -66,7 +66,11 @@ const store = { caches: undefined, subtle: webcrypto.subtle };
 test("the build asks for all the stems of a bed at the same time, and gives them in the order of the bed", async () => {
   const host = heldHost((_url: string) => 200);
   const counts: number[] = [];
-  const loading = hostedStems(store, HOST, host.fetcher).stems(
+  const loading = hostedStems(
+    store,
+    HOST,
+    host.fetcher,
+  )(
     STEMS.map((s) => s.file),
     (done) => counts.push(done),
   );
@@ -83,7 +87,11 @@ test("a stem that the host does not give is an error with its URL", async () => 
   const missing = STEMS[2]?.file;
   if (!missing) throw new Error("no third stem");
   const host = heldHost((url) => (url.endsWith(missing.path) ? 404 : 200));
-  const loading = hostedStems(store, HOST, host.fetcher).stems(
+  const loading = hostedStems(
+    store,
+    HOST,
+    host.fetcher,
+  )(
     STEMS.map((s) => s.file),
     () => undefined,
   );
@@ -96,13 +104,13 @@ test("a stem that the page loaded for one bed is not downloaded again for anothe
   const host = heldHost((_url: string) => status);
   const music = hostedStems(store, HOST, host.fetcher);
   const first = STEMS.slice(0, 2).map((s) => s.file);
-  const failing = music.stems(first, () => undefined);
+  const failing = music(first, () => undefined);
   host.answer();
   expect((await failing)._tag).toBe("Left");
   status = 200;
   // Two beds at the same time, which share the second stem: each stem is asked for one time.
-  const one = music.stems(first, () => undefined);
-  const other = music.stems(
+  const one = music(first, () => undefined);
+  const other = music(
     STEMS.slice(1).map((s) => s.file),
     () => undefined,
   );
@@ -113,7 +121,7 @@ test("a stem that the page loaded for one bed is not downloaded again for anothe
   expect(a.right[1]).toBe(b.right[0]);
   // A later bed takes the kept stems: no request, and each one counts as loaded.
   const counts: number[] = [];
-  const later = await music.stems(
+  const later = await music(
     STEMS.map((s) => s.file),
     (done) => counts.push(done),
   );
@@ -133,9 +141,9 @@ test("a stem whose load throws is loaded again by the next ask", async () => {
     return Promise.resolve(new Response(first.bytes));
   };
   const music = hostedStems(store, HOST, fetcher);
-  await expect(music.stems([first.file], () => undefined)).rejects.toThrow("the network is down");
+  await expect(music([first.file], () => undefined)).rejects.toThrow("the network is down");
   throws = false;
-  const again = await music.stems([first.file], () => undefined);
+  const again = await music([first.file], () => undefined);
   expect(again._tag).toBe("Right");
   expect(asked).toHaveLength(2);
 });

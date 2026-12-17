@@ -5,7 +5,7 @@
 import type { Capabilities } from "@beff/diy";
 import type { PoolCapability } from "aula-project";
 
-import type { RenderLike } from "./capabilities.ts";
+import type { Clip, Pictures } from "./capabilities.ts";
 import { nodeTask } from "./pool-node.ts";
 import type * as task from "./render-task.ts";
 
@@ -15,10 +15,15 @@ const RENDER_TASK = new URL(import.meta.url.endsWith(".ts") ? "render-task.ts" :
 const PICTURES = nodeTask<typeof task.pictures>(RENDER_TASK, "pictures");
 const CLIP = nodeTask<typeof task.clip>(RENDER_TASK, "clip");
 
-/** The renderer, on the worker pool. */
-export function createRender(capabilities: Capabilities<PoolCapability>): RenderLike {
-  return {
-    pictures: (pictures) => capabilities.pool.run(PICTURES, pictures, {}),
-    clip: (clip) => capabilities.pool.run(CLIP, clip, {}),
-  };
+/** Writes the review pictures of one page of a chapter from its scene file, on the worker pool:
+ * `<out>/<folder>/<name>.png` at the frame of each tile, and the contact sheet
+ * `<out>/<folder>/<sheet>` that tiles them. Returns the sheet path. */
+export function renderPictures(capabilities: Capabilities<PoolCapability>, job: Pictures): Promise<string> {
+  return capabilities.pool.run(PICTURES, job, {});
+}
+
+/** Writes the frames of one chapter as an H.264 MP4 file with no audio, at the size and rate of
+ * its job (`ffmpeg`), on the worker pool. */
+export function renderClip(capabilities: Capabilities<PoolCapability>, job: Clip): Promise<void> {
+  return capabilities.pool.run(CLIP, job, {});
 }

@@ -7,15 +7,11 @@ import { fileURLToPath } from "node:url";
 
 import { AulaThumbnail, AulaVideo, m, say, videoRun } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
+import type { PoolCapability } from "aula-project";
+import { fakePool } from "./fixtures/test-pool.ts";
 import { expect, test } from "vitest";
 
-import type {
-  ClockCapability,
-  EnvCapability,
-  LogCapability,
-  NarratorCapability,
-  RenderCapability,
-} from "../src/capabilities.ts";
+import type { ClockCapability, EnvCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { testFs } from "./fixtures/capabilities.ts";
@@ -27,8 +23,8 @@ import { nodeEngine } from "@beff/aula/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-/** A narrator or a renderer that a thumbnail never asks. */
-const refuse = (): Promise<never> => Promise.reject(new Error("a thumbnail needs no narrator and no renderer"));
+/** A narrator that a thumbnail never asks. */
+const refuse = (): Promise<never> => Promise.reject(new Error("a thumbnail needs no narrator"));
 
 /** A video whose thumbnail module exports `thumbnail`. */
 const video = (thumbnail: AulaThumbnail) =>
@@ -52,7 +48,7 @@ function capabilitiesOf(temp: string, lines: string[]) {
     | FsCapability
     | LogCapability
     | NarratorCapability
-    | RenderCapability
+    | PoolCapability
   >({
     getEngine: nodeEngine().getEngine,
     tex: nodeEngine().tex,
@@ -67,7 +63,7 @@ function capabilitiesOf(temp: string, lines: string[]) {
       err: () => undefined,
     },
     narrator: oneNarrator({ speak: refuse, time: refuse, tryTime: refuse, predict: refuse }),
-    render: { pictures: refuse, clip: refuse },
+    pool: fakePool(() => ({ kind: "fail", message: "a thumbnail needs no renderer" })).pool,
   });
 }
 

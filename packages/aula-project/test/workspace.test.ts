@@ -83,7 +83,7 @@ describe("loadVideos", () => {
       engineCapabilities,
       workspace({ "index.ts": "" }),
       workspaceHost(() => []),
-      () => Promise.resolve({ load: unreached }),
+      () => Promise.resolve(unreached),
       { build: unreached },
       recommendedVoice,
     );
@@ -110,7 +110,7 @@ describe("loadVideos", () => {
         "video.ts": "",
       }),
       workspaceHost(() => []),
-      () => Promise.resolve({ load: unreached }),
+      () => Promise.resolve(unreached),
       { build: unanswered },
       recommendedVoice,
       () => {
@@ -131,35 +131,33 @@ describe("loadBuiltVideos", () => {
       engineCapabilities,
       bundle,
       workspaceHost(() => []),
-      {
-        load: (file) => {
-          seen.push(file);
-          return Promise.resolve({
-            url: "blob:test",
-            exports: rooted(
-              AulaLibrary({
-                id: "course",
-                title: "Course",
-                description: "All of it.",
-                series: [
-                  AulaSeries({
-                    id: "basics",
-                    title: "Basics",
-                    videos: [
-                      AulaVideo({
-                        thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-                        id: "intro",
-                        music: false,
-                        title: say`Intro`,
-                        chapters: [],
-                      }),
-                    ],
-                  }),
-                ],
-              }),
-            ),
-          });
-        },
+      (file) => {
+        seen.push(file);
+        return Promise.resolve({
+          url: "blob:test",
+          exports: rooted(
+            AulaLibrary({
+              id: "course",
+              title: "Course",
+              description: "All of it.",
+              series: [
+                AulaSeries({
+                  id: "basics",
+                  title: "Basics",
+                  videos: [
+                    AulaVideo({
+                      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+                      id: "intro",
+                      music: false,
+                      title: say`Intro`,
+                      chapters: [],
+                    }),
+                  ],
+                }),
+              ],
+            }),
+          ),
+        });
       },
       recommendedVoice,
       () => {
@@ -185,22 +183,20 @@ describe("loadBuiltVideos", () => {
       engineCapabilities,
       bundle,
       workspaceHost(() => []),
-      {
-        load: () =>
-          Promise.resolve({
-            url: "blob:test",
-            exports: rooted(
-              AulaVideo({
-                thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-                id: "wip",
-                music: false,
-                title: say`WIP`,
-                draft: true,
-                chapters: [],
-              }),
-            ),
-          }),
-      },
+      () =>
+        Promise.resolve({
+          url: "blob:test",
+          exports: rooted(
+            AulaVideo({
+              thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+              id: "wip",
+              music: false,
+              title: say`WIP`,
+              draft: true,
+              chapters: [],
+            }),
+          ),
+        }),
       recommendedVoice,
     );
     expect(loaded._tag).toBe("Right");
@@ -215,7 +211,7 @@ describe("loadBuiltVideos", () => {
       engineCapabilities,
       bundle,
       workspaceHost(() => []),
-      { load: () => Promise.resolve({ url: "blob:test", exports: rooted([]) }) },
+      () => Promise.resolve({ url: "blob:test", exports: rooted([]) }),
       recommendedVoice,
     );
     expect(loaded).toMatchObject({
@@ -286,22 +282,20 @@ describe("declaredModulesOf", () => {
         engineCapabilities,
         bundle,
         workspaceHost(() => []),
-        {
-          load: () =>
-            Promise.resolve({
-              url: "blob:bundle",
-              exports: {
-                default: AulaVideo({
-                  thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-                  id: "intro",
-                  music: false,
-                  title: say`Intro`,
-                  chapters: [],
-                }),
-                __aulaJson: { ...record, themePath: 3 },
-              },
-            }),
-        },
+        () =>
+          Promise.resolve({
+            url: "blob:bundle",
+            exports: {
+              default: AulaVideo({
+                thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+                id: "intro",
+                music: false,
+                title: say`Intro`,
+                chapters: [],
+              }),
+              __aulaJson: { ...record, themePath: 3 },
+            },
+          }),
         recommendedVoice,
       ),
     ).rejects.toThrow("the bundle's __aulaJson does not have its format: (themePath) expected string, received: 3");

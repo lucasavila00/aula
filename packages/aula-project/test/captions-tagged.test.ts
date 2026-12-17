@@ -61,12 +61,10 @@ async function chapterLines(folder: string): Promise<string[][]> {
     >({
       getEngine: nodeEngine().getEngine,
       tex: nodeEngine().tex,
-      music: { stems: () => Promise.reject(new Error("the video has no music")) },
+      musicStems: () => Promise.reject(new Error("the video has no music")),
       now: () => 0,
       voice: { speak: (cue) => Promise.resolve(speak(cue.words)), workers: () => 1 },
-      workspace: {
-        projects: () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
-      },
+      getProjects: () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
     }),
   );
   built.rate(RATE);

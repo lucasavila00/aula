@@ -28,7 +28,6 @@ export type {
   Cue,
   Listing,
   MusicCapability,
-  MusicLike,
   Pauses,
   Place,
   PlayedVideo,

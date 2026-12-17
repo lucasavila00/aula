@@ -21,7 +21,7 @@ import {
   videoRun,
 } from "@beff/aula";
 import { AulaError, type EngineCapability, type TexCapability } from "aula-engine";
-import { attempt } from "aula-project";
+import { attempt, type PoolCapability } from "aula-project";
 import { type Speech, oneNarrator, type Narrator } from "aula-voice";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
@@ -32,7 +32,6 @@ import type {
   MusicCapability,
   NarratorCapability,
   LogCapability,
-  RenderCapability,
   SpawnCapability,
 } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
@@ -46,7 +45,7 @@ import { loadEntry, loadVideo } from "../src/video.ts";
 import { videoOf } from "./root-video.ts";
 import { inputsOf } from "aula-project/node";
 import { run } from "../src/process.ts";
-import { testRender } from "./fixtures/test-pool.ts";
+import { testPool } from "./fixtures/test-pool.ts";
 import { exportFormat, noticeOption, run as runCommand } from "../src/run.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
@@ -431,12 +430,12 @@ test.skipIf(!media && process.env["CI"] == null)(
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<EngineCapability | MusicCapability | NarratorCapability | RenderCapability | TexCapability>({
+      Capabilities.create<EngineCapability | MusicCapability | NarratorCapability | PoolCapability | TexCapability>({
         getEngine: nodeEngine().getEngine,
         tex: nodeEngine().tex,
         narrator: oneNarrator(narratorOf(tones).narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
-        render: testRender(2),
+        pool: testPool(2, () => undefined),
       }),
     );
     // The command line: `aula export out/export.mp4 --captions track`.
@@ -538,7 +537,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       | LogCapability
       | MusicCapability
       | NarratorCapability
-      | RenderCapability
+      | PoolCapability
       | SpawnCapability
       | TexCapability
     >({
@@ -551,7 +550,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       spawn,
       narrator: oneNarrator(narrator),
       music: () => Promise.reject(new Error("these projects have no music")),
-      render: testRender(2),
+      pool: testPool(2, () => undefined),
     });
     // The options as `parseArgs` gives them (numbers), and the video stream ffprobe must report:
     // no option (the default, unchanged), a resolution, the other resolutions at 30 fps.
@@ -660,7 +659,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       | LogCapability
       | MusicCapability
       | NarratorCapability
-      | RenderCapability
+      | PoolCapability
       | SpawnCapability
       | TexCapability
     >({
@@ -673,7 +672,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       spawn,
       narrator: oneNarrator(narrator),
       music: () => Promise.reject(new Error("these projects have no music")),
-      render: testRender(2),
+      pool: testPool(2, () => undefined),
     });
     const exported = async (mode: "picture" | "srt" | "off"): Promise<string> => {
       const file = path.join(temp, mode, "video.mp4");
@@ -770,12 +769,12 @@ test.skipIf(!media && process.env["CI"] == null)(
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<EngineCapability | MusicCapability | NarratorCapability | RenderCapability | TexCapability>({
+      Capabilities.create<EngineCapability | MusicCapability | NarratorCapability | PoolCapability | TexCapability>({
         getEngine: nodeEngine().getEngine,
         tex: nodeEngine().tex,
         narrator: oneNarrator(narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
-        render: testRender(2),
+        pool: testPool(2, () => undefined),
       }),
     );
     // The embed rows of fixtures/embed-clip, with short says and no animation.
@@ -826,12 +825,12 @@ test.skipIf(!media && process.env["CI"] == null)(
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<EngineCapability | MusicCapability | NarratorCapability | RenderCapability | TexCapability>({
+      Capabilities.create<EngineCapability | MusicCapability | NarratorCapability | PoolCapability | TexCapability>({
         getEngine: nodeEngine().getEngine,
         tex: nodeEngine().tex,
         narrator: oneNarrator(narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
-        render: testRender(2),
+        pool: testPool(2, () => undefined),
       }),
     );
     // The video has no notice in its theme: the run's notice (`--notice`) is an input of the
@@ -885,12 +884,12 @@ test.skipIf(!media && process.env["CI"] == null)(
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<EngineCapability | MusicCapability | NarratorCapability | RenderCapability | TexCapability>({
+      Capabilities.create<EngineCapability | MusicCapability | NarratorCapability | PoolCapability | TexCapability>({
         getEngine: nodeEngine().getEngine,
         tex: nodeEngine().tex,
         narrator: oneNarrator(narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
-        render: testRender(2),
+        pool: testPool(2, () => undefined),
       }),
     );
     // The clip is a WAV sound at 48 kHz: a tone at 16 kHz with the amplitude 0.5, for 1 second.
@@ -931,7 +930,7 @@ test("export stops at check on an open move", async () => {
     | MusicCapability
     | NarratorCapability
     | LogCapability
-    | RenderCapability
+    | PoolCapability
     | SpawnCapability
     | TexCapability
   >({
@@ -944,7 +943,7 @@ test("export stops at check on an open move", async () => {
     spawn,
     narrator: oneNarrator(narrator),
     music: () => Promise.reject(new Error("this project has no music")),
-    render: testRender(2),
+    pool: testPool(2, () => undefined),
   });
   const ok = await exportVideo(
     capabilities,
@@ -992,7 +991,7 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
     | MusicCapability
     | NarratorCapability
     | LogCapability
-    | RenderCapability
+    | PoolCapability
     | SpawnCapability
     | TexCapability
   >({
@@ -1005,7 +1004,7 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
     spawn,
     narrator: oneNarrator(narrator),
     music: () => Promise.reject(new Error("this project has no music")),
-    render: testRender(2),
+    pool: testPool(2, () => undefined),
   });
   const ok = await exportVideo(
     capabilities,
@@ -1049,7 +1048,7 @@ test("a video path that does not end in .mp4 is an error before the narration", 
     | MusicCapability
     | NarratorCapability
     | LogCapability
-    | RenderCapability
+    | PoolCapability
     | SpawnCapability
     | TexCapability
   >({
@@ -1062,7 +1061,7 @@ test("a video path that does not end in .mp4 is an error before the narration", 
     spawn,
     narrator: oneNarrator(silent),
     music: () => Promise.reject(new Error("this project has no music")),
-    render: testRender(2),
+    pool: testPool(2, () => undefined),
   });
   await using cwdFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-path-test-"));
   const cwd = cwdFolder.path;
