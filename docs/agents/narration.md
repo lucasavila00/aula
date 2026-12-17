@@ -48,7 +48,7 @@ Each place runs aula-voice in aula's engine (WebAssembly). The CLI runs each cue
 
 ### The release and the download
 
-The model is the aula-voice release [v0.2.13](https://github.com/lucasavila00/aula-voice/releases/tag/v0.2.13) (pt-BR: `v0.0.1-pt-br`, es: `v0.0.2-es-419`). aula pins the weight file (`aula-voice.avw`, about 34 MB) by size and SHA-256. It downloads it from `AULA_VOICE_HOST` into the asset cache. No npm package and no site contains it ([The model file](./web.md#the-model-file)).
+The model is the aula-voice release [v0.2.13](https://github.com/lucasavila00/aula-voice/releases/tag/v0.2.13) (pt-BR: `v0.0.1-pt-br`, es: `v0.0.2-es-419`). aula pins the weight file (`aula-voice.avw`, about 17 MB) by size and SHA-256. The file is int8 for the acoustic stack and the head blocks, f16 for three head tensors and float32 for the rest. The engine decodes it to float32 at load. aula-voice's `aula_voice.avw2` writes it from the float32 file of `tts.weightFile`. It downloads it from `AULA_VOICE_HOST` into the asset cache. No npm package and no site contains it ([The model file](./web.md#the-model-file)).
 
 ## Pauses
 

@@ -313,3 +313,102 @@ fn a_release_that_does_not_fit_the_student_gives_errors() {
     f16[at + 1..at + 4].copy_from_slice(b"F16");
     assert!(error(&f16, &config).contains("is not F32"));
 }
+
+/// The random weight file with the tensor `name` stored as `dtype`, with the bytes `bytes`
+/// (without the padding).
+fn with_tensor(name: &str, dtype: &str, bytes: &[u8]) -> Vec<u8> {
+    use crate::weights::tensor_list;
+    let good = random_weights(|_, _| {});
+    let length = u32::from_le_bytes(good[4..8].try_into().unwrap()) as usize;
+    let header = String::from_utf8(good[8..8 + length].to_vec()).unwrap();
+    let entry = header.find(&format!("[\"{name}\",")).unwrap();
+    let dtype_at = entry + header[entry..].find("\"f32\"").unwrap();
+    let header = format!("{}\"{dtype}\"{}", &header[..dtype_at], &header[dtype_at + 5..]);
+    let pad = |file: &mut Vec<u8>| file.resize(file.len().div_ceil(16) * 16, 0);
+    let mut file = b"AVW2".to_vec();
+    file.extend((header.len() as u32).to_le_bytes());
+    file.extend(header.as_bytes());
+    pad(&mut file);
+    let mut at = (8 + length).div_ceil(16) * 16;
+    for (tensor, shape) in tensor_list(178, 2, 8) {
+        let size = shape.iter().product::<usize>() * 4;
+        file.extend(if tensor == name { bytes } else { &good[at..at + size] });
+        pad(&mut file);
+        at += size.div_ceil(16) * 16;
+    }
+    file
+}
+
+/// The index of the tensor `name` in the weight file.
+fn index_of(name: &str) -> usize {
+    crate::weights::tensor_list(178, 2, 8).iter().position(|(n, _)| n == name).unwrap()
+}
+
+#[test]
+fn an_i8_tensor_is_its_codes_times_the_scale_of_each_output_channel() {
+    let name = "model.head.blocks.0.expand.weight";
+    let (inputs, channels) = (256, 768);
+    let scales: Vec<f32> = (0..channels).map(|c| (c + 1) as f32 / 1024.0).collect();
+    let codes: Vec<i8> = (0..inputs * channels).map(|i| (i % 256) as u8 as i8).collect();
+    let mut bytes: Vec<u8> = scales.iter().flat_map(|s| s.to_le_bytes()).collect();
+    bytes.extend(codes.iter().map(|&c| c as u8));
+    let weights = crate::weights::Weights::read(&with_tensor(name, "i8", &bytes)).unwrap();
+    let values = &weights.tensors[index_of(name)];
+    assert_eq!(values.len(), inputs * channels);
+    for (i, v) in values.iter().enumerate() {
+        assert_eq!(v.to_bits(), (codes[i] as f32 * scales[i % channels]).to_bits(), "value {i}");
+    }
+}
+
+#[test]
+fn each_f16_code_decodes_to_its_value() {
+    use crate::weights::f16_to_f32;
+    for h in 0..=u16::MAX {
+        let (sign, exponent, mantissa) = (h >> 15, (h >> 10) & 0x1f, f64::from(h & 0x3ff));
+        let magnitude = match exponent {
+            0 => mantissa * 2f64.powi(-24),
+            0x1f if mantissa == 0.0 => f64::INFINITY,
+            0x1f => f64::NAN,
+            e => (1.0 + mantissa / 1024.0) * 2f64.powi(i32::from(e) - 15),
+        };
+        let expected = if sign == 1 { -magnitude } else { magnitude };
+        let got = f16_to_f32(h);
+        if expected.is_nan() {
+            assert!(got.is_nan(), "{h:#06x}");
+        } else {
+            assert_eq!(got.to_bits(), (expected as f32).to_bits(), "{h:#06x}");
+        }
+    }
+    // An f16 tensor in a file: each finite code.
+    let name = "model.head.out.weight";
+    let n = 256 * 903;
+    let codes: Vec<u16> =
+        (0..n).map(|i| (i % 0x7c00) as u16 | (((i / 0x7c00) as u16 & 1) << 15)).collect();
+    let bytes: Vec<u8> = codes.iter().flat_map(|c| c.to_le_bytes()).collect();
+    let weights = crate::weights::Weights::read(&with_tensor(name, "f16", &bytes)).unwrap();
+    let values = &weights.tensors[index_of(name)];
+    for (v, &c) in values.iter().zip(&codes) {
+        assert_eq!(v.to_bits(), f16_to_f32(c).to_bits());
+    }
+}
+
+#[test]
+fn the_reader_refuses_avw1_an_unknown_dtype_a_missing_scale_and_a_truncated_tensor() {
+    let error = |file: &[u8]| Engine::new(file).err().expect("an error").to_string();
+    let mut avw1 = random_weights(|_, _| {});
+    avw1[3] = b'1';
+    assert_eq!(error(&avw1), "not an engine weight file (it does not start with \"AVW2\")");
+    let name = "model.tokens.weight";
+    let f64 = with_tensor(name, "f64", &vec![0; 178 * 192 * 8]);
+    assert!(error(&f64).contains("the dtype of \"model.tokens.weight\" is Some(\"f64\")"));
+    // vowel_tokens is the last tensor: a file that stops in its scales, then in its codes.
+    let vowels = with_tensor("vowel_tokens", "i8", &[0; 178 * 4 + 178]);
+    let start = vowels.len() - (178 * 5usize).div_ceil(16) * 16;
+    for cut in [start + 100, start + 178 * 4 + 10] {
+        assert!(error(&vowels[..cut]).contains("truncated in the tensor \"vowel_tokens\""));
+    }
+    // A scale that is not finite.
+    let mut nan = vec![0u8; 178 * 5];
+    nan[..4].copy_from_slice(&f32::NAN.to_le_bytes());
+    assert!(error(&with_tensor("vowel_tokens", "i8", &nan)).contains("not finite"));
+}

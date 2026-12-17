@@ -1,9 +1,13 @@
-// The narrator's weight file from the pinned release of aula-voice, against ONNX Runtime Web on the
-// release's ONNX export of the same float32 weights (`model.onnx`). aula
-// makes the weight file from the raw model of the release (`model.safetensors` and
-// `config.json`: `weightFile` of the engine's `tts`). This test checks that:
-// - the conversion gives the same bytes two times, and the pinned SHA-256;
-// - both builds give the durations of ONNX Runtime Web, and audio within the SNR limits below.
+// The narrator's weight files of the pinned releases of aula-voice. aula makes a float32 weight
+// file from the raw model of a release (`model.safetensors` and `config.json`: `weightFile` of
+// the engine's `tts`). aula-voice's `aula_voice.avw2` makes the hosted file from it: int8 for the
+// acoustic stack and the head blocks, f16 for three head tensors, the rest float32. This test
+// checks that:
+// - the conversion gives the same bytes two times, and the pinned SHA-256 of both files;
+// - with the float32 file, both builds give the durations of ONNX Runtime Web on the release's ONNX
+//   export (`model.onnx`), and audio within the SNR limits below;
+// - the hosted file gives the durations and the word times of the float32 file, and audio within
+//   the quality gates below (`GATES`).
 //
 // Why this test no longer requires byte identity (v0.1.x did; v0.2.0 cannot):
 // v0.2.0's head is `convnext-src` (aula-voice ADR-001 / arm 23). The trunk still matches bit-
@@ -49,6 +53,7 @@ import {
   AULA_VOICE_WEIGHTS_PT,
   AULA_VOICE_RELEASE,
   type ModelFile,
+  speakCue,
 } from "aula-voice";
 import { initG2p, setNarrationLanguage } from "aula-engine";
 import { aulaVoiceWeightFile, type FsCapability, pinnedFiles } from "aula-voice/node";
@@ -56,6 +61,7 @@ import * as ort from "onnxruntime-web";
 import { expect, test } from "vitest";
 
 import { difference, sha256 } from "../src/fixtures.ts";
+import { fft } from "../src/residual.ts";
 import { TEST_DOWNLOAD } from "../../dev-scripts/assets.ts";
 import { AULA_VOICE_ONNX, AULA_VOICE_ONNX_ES, AULA_VOICE_ONNX_PT, releaseFile } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
@@ -116,6 +122,71 @@ function medianFrameSnr(ours: Float32Array, reference: Float32Array): number {
   const mid = snrs.length >> 1;
   return snrs.length % 2 === 1 ? (snrs[mid] ?? 0) : ((snrs[mid - 1] ?? 0) + (snrs[mid] ?? 0)) / 2;
 }
+/** The window and the hop of the log-mel spectrum, and its bands. */
+const MEL_WINDOW = 1024;
+const MEL_HOP = 300;
+const MEL_BANDS = 80;
+const RATE = 24000;
+
+/** The mel of a frequency (HTK), and back. */
+const toMel = (hz: number): number => 2595 * Math.log10(1 + hz / 700);
+const toHz = (mel: number): number => 700 * (10 ** (mel / 2595) - 1);
+
+/** The triangular mel filters (HTK scale, 0 Hz to half the rate) on the bins of `MEL_WINDOW`. */
+function melFilters(): Float64Array[] {
+  const edges = Array.from({ length: MEL_BANDS + 2 }, (_, i) => toHz((toMel(RATE / 2) * i) / (MEL_BANDS + 1)));
+  return Array.from({ length: MEL_BANDS }, (_band, band) => {
+    const [low, mid, high] = [edges[band] ?? 0, edges[band + 1] ?? 0, edges[band + 2] ?? 0];
+    return Float64Array.from({ length: MEL_WINDOW / 2 + 1 }, (_bin, k) => {
+      const f = (k * RATE) / MEL_WINDOW;
+      return Math.max(0, Math.min((f - low) / (mid - low), (high - f) / (high - mid)));
+    });
+  });
+}
+const MEL_FILTERS = melFilters();
+
+/** The log-mel spectrum (dB) of each frame of `x`: Hann windows of `MEL_WINDOW` at `MEL_HOP`. */
+function logMel(x: ArrayLike<number>): Float64Array[] {
+  const window = Float64Array.from(
+    { length: MEL_WINDOW },
+    (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / MEL_WINDOW),
+  );
+  const frames: Float64Array[] = [];
+  for (let start = 0; start + MEL_WINDOW <= x.length; start += MEL_HOP) {
+    const re = Float64Array.from({ length: MEL_WINDOW }, (_, i) => (x[start + i] ?? 0) * (window[i] ?? 0));
+    const im = new Float64Array(MEL_WINDOW);
+    fft(re, im);
+    frames.push(
+      Float64Array.from(MEL_FILTERS, (filter) => {
+        let power = 0;
+        for (let k = 0; k < filter.length; k++) power += (filter[k] ?? 0) * ((re[k] ?? 0) ** 2 + (im[k] ?? 0) ** 2);
+        return 10 * Math.log10(Math.max(power, 1e-10));
+      }),
+    );
+  }
+  return frames;
+}
+
+/** The mean difference (dB) over the mel bands of each frame of `ours` against `reference`: its
+ * mean and its 99th percentile over the frames. */
+function logMelDifference(ours: ArrayLike<number>, reference: ArrayLike<number>): { mean: number; p99: number } {
+  const [a, b] = [logMel(ours), logMel(reference)];
+  const frames = a.map((frame, f) => frame.reduce((sum, v, i) => sum + Math.abs(v - (b[f]?.[i] ?? 0)), 0) / MEL_BANDS);
+  const sorted = frames.toSorted((x, y) => x - y);
+  return {
+    mean: frames.reduce((sum, v) => sum + v, 0) / Math.max(frames.length, 1),
+    p99: sorted[Math.min(sorted.length - 1, Math.floor(0.99 * sorted.length))] ?? 0,
+  };
+}
+
+/** The quality gates of the hosted (quantized) file against the float32 file of the same release. */
+const GATES = { medianFrameSnr: 30, wholeSnr: 25, logMelMean: 0.1, logMelP99: 0.25 };
+
+/** The first word of each sentence of the words of `text`. */
+function sentenceStarts(words: readonly string[]): number[] {
+  return words.flatMap((_, i) => (i === 0 || /[.?!]$/.test(words[i - 1] ?? "") ? [i] : []));
+}
+
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 
 const hex = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
@@ -129,7 +200,7 @@ async function releaseBytes(file: ModelFile, release: string): Promise<Uint8Arra
 }
 
 test(
-  "the hosted weight files are the releases' models, and give ONNX Runtime's output",
+  "the weight files are the releases' models: the float32 file gives ONNX Runtime's output, the hosted file passes the gates",
   { timeout: 900_000 },
   async () => {
     const cases = [
@@ -137,6 +208,7 @@ test(
         name: "en",
         files: AULA_VOICE_FILES,
         weights: AULA_VOICE_WEIGHTS,
+        f32: "3fb9624486fb11a2d82b89f322bece3c34ec4a396f8e3301921a5e8f88652332",
         language: "en" as const,
         cues: CUES,
         onnxFile: AULA_VOICE_ONNX,
@@ -147,6 +219,7 @@ test(
         name: "pt-BR",
         files: AULA_VOICE_FILES_PT,
         weights: AULA_VOICE_WEIGHTS_PT,
+        f32: "a44219224b64a994b82d50a2a52fc164b0177648866bca0abc0518f11f172903",
         language: "pt-BR" as const,
         cues: CUES_PT,
         onnxFile: AULA_VOICE_ONNX_PT,
@@ -157,6 +230,7 @@ test(
         name: "es",
         files: AULA_VOICE_FILES_ES,
         weights: AULA_VOICE_WEIGHTS_ES,
+        f32: "d784fbcb9692087bf0520c19f40791dcb1e3a6e30ef498e7140c99717d38f5a2",
         language: "es" as const,
         cues: CUES_ES,
         onnxFile: AULA_VOICE_ONNX_ES,
@@ -166,12 +240,13 @@ test(
     ];
     for (const kase of cases) {
       const avw = await aulaVoiceWeightFile(capabilities, TEST_DOWNLOAD, kase.language);
-      // The conversion is deterministic: the raw files of the release give the hosted file's bytes.
+      expect(hex(avw)).toBe(kase.weights.sha256);
+      // The conversion is deterministic: the raw files of the release give the float32 file's bytes.
       const rawModel = await releaseBytes(kase.files.model, kase.release);
       const rawConfig = await releaseBytes(kase.files.config, kase.release);
-      const again = engine.tts.weightFile(rawModel, rawConfig);
-      expect(hex(again)).toBe(kase.weights.sha256);
-      expect(hex(avw)).toBe(kase.weights.sha256);
+      const f32 = engine.tts.weightFile(rawModel, rawConfig);
+      expect(hex(engine.tts.weightFile(rawModel, rawConfig))).toBe(hex(f32));
+      expect(hex(f32)).toBe(kase.f32);
 
       // Concurrent calls on a cold cache folder never race on temporary `.part` files. The cold
       // cache is generic machinery: the full case (English) runs it, the other languages do not
@@ -207,7 +282,7 @@ test(
       const calls = kase.cues.flatMap((text) => engine.tts.tokenBatches(text, []).map(({ ids }) => [0, ...ids, 0]));
 
       ort.env.wasm.numThreads = 1;
-      const model = load(engine, avw);
+      const model = load(engine, f32);
       const reference = await releaseBytes(kase.onnxFile, kase.release);
       const results = [];
       for (const parity of [true, false]) {
@@ -245,6 +320,44 @@ test(
           );
         }
         await session.release();
+      }
+
+      // The hosted file against the float32 file: the same durations and word times, and audio
+      // within `GATES`.
+      model.setParity(false);
+      const hosted = load(engine, avw);
+      hosted.setParity(false);
+      for (const ids of calls) {
+        const exact = model.speak(Uint32Array.from(ids), options({}));
+        const small = hosted.speak(Uint32Array.from(ids), options({}));
+        const equal = Array.from(small.durations).join() === Array.from(exact.durations).join();
+        const frameSnr = medianFrameSnr(Float32Array.from(small.audio), Float32Array.from(exact.audio));
+        const wholeSnr = difference(small.audio, exact.audio).snr;
+        const mel = logMelDifference(small.audio, exact.audio);
+        console.log(
+          `${kase.name} hosted against float32, ${String(ids.length)} tokens: median frame SNR ${frameSnr.toFixed(1)} dB, whole SNR ${wholeSnr.toFixed(1)} dB, log-mel ${mel.mean.toFixed(3)} / p99 ${mel.p99.toFixed(3)} dB`,
+        );
+        expect({
+          equalDurations: equal,
+          medianFrameSnr: frameSnr >= GATES.medianFrameSnr,
+          wholeSnr: wholeSnr >= GATES.wholeSnr,
+          logMelMean: mel.mean <= GATES.logMelMean,
+          logMelP99: mel.p99 <= GATES.logMelP99,
+        }).toEqual({ equalDurations: true, medianFrameSnr: true, wholeSnr: true, logMelMean: true, logMelP99: true });
+      }
+      for (const text of kase.cues) {
+        const words = text.split(" ");
+        const pace = { sentences: sentenceStarts(words), sentencePause: 0.4 };
+        // The word times and the sounds of the sentences. The length of the speech may differ
+        // by one 10 ms frame: its last sound ends at a level threshold (`sound_span` of
+        // aula-script), and the quiet decay of the last sound can cross it.
+        const clock = (m: typeof model) => {
+          const spoken = speakCue(engine, m, kase.language, words, pace);
+          if (spoken._tag === "Left") throw new Error(`no speech for "${text}": ${spoken.left}`);
+          const { words: times, sentences, sounds } = spoken.right;
+          return { words: times, sentences, sounds };
+        };
+        expect(clock(hosted)).toEqual(clock(model));
       }
       for (const result of results) {
         expect(result).toEqual({
