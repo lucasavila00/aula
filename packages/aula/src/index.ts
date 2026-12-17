@@ -70,7 +70,8 @@ export {
   renderThumbnail,
   withProjectFonts,
 } from "./chapter-run.ts";
-export { videoRun, type EngineCapabilities } from "./run-engine.ts";
+export { videoRun } from "./run-engine.ts";
+export type { EngineCapability } from "aula-engine";
 export type { Asset } from "aula-engine";
 export {
   DEFAULT_NARRATION_LANGUAGE,

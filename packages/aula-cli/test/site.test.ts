@@ -27,8 +27,14 @@ import { type SiteBundle, type SiteBundleJson, type Video, uiStrings, contentTyp
 import { texts } from "aula-video";
 import { inputsOf, loadEntry } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
-import { ASSET_EXTENSIONS, faviconHref, type Host, estimateNarration, narrationScript } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import {
+  ASSET_EXTENSIONS,
+  faviconHref,
+  type Host,
+  estimateNarration,
+  narrationScript,
+  type EngineCapability,
+} from "aula-engine";
 import { resolveChapters, recommendedVoice, renderChapter, resolveVideos, voices, videoRun } from "@beff/aula";
 import type { HostedFilesCapability, LogCapability } from "../src/capabilities.ts";
 

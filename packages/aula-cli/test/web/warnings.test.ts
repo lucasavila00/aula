@@ -19,7 +19,7 @@ import { collectingLog, testFs } from "../fixtures/capabilities.ts";
 import { clock } from "../fixtures/rules.ts";
 import { check } from "../../src/commands.ts";
 import { oneNarrator } from "aula-voice";
-import type { EngineCapability } from "aula-engine/capability";
+import type { EngineCapability } from "aula-engine";
 import { lazy, resolvedVideo } from "../test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 

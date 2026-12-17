@@ -6,8 +6,7 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import type { ResolvedVideo, Voice } from "@beff/aula";
-import { wrongArgument } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { wrongArgument, type EngineCapability } from "aula-engine";
 import { voiceArgument } from "aula-voice";
 import type {
   ClockCapability,

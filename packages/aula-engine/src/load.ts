@@ -4,6 +4,8 @@
 // client (`engineClient`) on its first use: `getEngine` of `EngineCapability`. The engine's
 // functions are synchronous, so an operation awaits `getEngine()` before it calls them.
 
+import type { Capability } from "@beff/diy";
+
 import { instantiate } from "./generated/aula.js";
 import type * as EngineExports from "./generated/interfaces/aula-engine-engine.js";
 import type * as MusicExports from "./generated/interfaces/aula-engine-music.js";
@@ -260,3 +262,10 @@ export function initText(client: EngineClient, language: NarrationLanguage): Pro
 export function initTagger(client: EngineClient, language: NarrationLanguage): Promise<void> {
   return dataOf(client).tags(language);
 }
+
+/** The engine as a capability: each entry makes it one time, on the first call. */
+export type EngineCapability = Capability<"getEngine", () => Promise<EngineClient>>;
+
+/** The compiled core modules of the engine as a capability: the main thread and the page make
+ * them one time, on the first call, for their workers. */
+export type EngineModulesCapability = Capability<"getEngineModules", () => Promise<EngineModules>>;

@@ -9,8 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { narrators } from "aula-voice/node";
-import { Problems } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { Problems, type EngineCapability } from "aula-engine";
 import { expect, test } from "vitest";
 
 import type { ClockCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";

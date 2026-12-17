@@ -30,8 +30,8 @@ import {
   type ScriptCue,
   Problems,
   wrongArgument,
+  type EngineCapability,
 } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
 import { withProjectFonts } from "@beff/aula";
 import { type Bundler, bundleWorkspace, ENTRY_HINT, noAulaJson, type Tree, type WorkspaceBundle } from "./bundle.ts";
 
@@ -332,7 +332,7 @@ export async function entryVideos(
   }
   const { language, warningsAreErrors } = declared;
   const inputs = { rootTheme: part.right, language, warningsAreErrors, voice, notice: undefined };
-  await using run = await Engine.videoRun({ getEngine: capabilities.getEngine });
+  await using run = await Engine.videoRun(capabilities);
   const listed = runUserCode(() => Engine.resolveVideos(exported, inputs));
   if (listed._tag === "Left") return { _tag: "Left", left: [diagnosticOf(engine, listed.left, at, host)] };
   const tree = listed.right;

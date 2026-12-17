@@ -16,8 +16,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
-import { initG2p, setNarrationLanguage, type ScriptCue } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { initG2p, setNarrationLanguage, type ScriptCue, type EngineCapability } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { narratedChapter, VOICES, aulaVoiceModel, phononLanguage, phononModel } from "aula-voice";

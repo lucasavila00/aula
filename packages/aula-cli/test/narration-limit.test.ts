@@ -4,8 +4,7 @@
 import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, videoRun } from "@beff/aula";
-import { initG2p } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { initG2p, type EngineCapability } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { beforeAll, expect, test } from "vitest";
 

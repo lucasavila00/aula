@@ -14,7 +14,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { videoRun } from "@beff/aula";
-import { engineClient, initG2p } from "aula-engine";
+import { Capabilities } from "@beff/diy";
+import { engineClient, initG2p, type EngineCapability } from "aula-engine";
 import { compileEngine } from "aula-engine/capability";
 import { lazyTex } from "aula-engine/node";
 import { render } from "../aula-cli/src/generated/aula-render.js";
@@ -76,7 +77,9 @@ async function point(name: string, n: number, t: number, above: boolean): Promis
   lazyTex();
   const c = caseNamed(name);
   let stills = 0;
-  await using opened = await videoRun({ getEngine: () => Promise.resolve(engine) });
+  await using opened = await videoRun(
+    Capabilities.create<EngineCapability>({ getEngine: () => Promise.resolve(engine) }),
+  );
   let built: Built;
   if (name === "baseline") built = baseline();
   else if (c == null) throw new Error(`no stress case ${name}`);

@@ -20,8 +20,7 @@ import {
   AulaThumbnail,
   videoRun,
 } from "@beff/aula";
-import { AulaError } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { AulaError, type EngineCapability } from "aula-engine";
 import { attempt } from "aula-project";
 import { type Speech, oneNarrator, type Narrator } from "aula-voice";
 import { Capabilities } from "@beff/diy";

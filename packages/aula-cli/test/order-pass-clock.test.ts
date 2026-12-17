@@ -4,8 +4,7 @@
 // with the same output, while cues are in work.
 import { fileURLToPath } from "node:url";
 
-import { initG2p } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { initG2p, type EngineCapability } from "aula-engine";
 import { oneNarrator, type Timing } from "aula-voice";
 import { Capabilities } from "@beff/diy";
 import { beforeAll, expect, test } from "vitest";

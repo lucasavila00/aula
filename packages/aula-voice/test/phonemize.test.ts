@@ -1,7 +1,6 @@
 // The phonemes and batches of real text, with misaki and Kokoro v1.0's token table (in the
 // engine): the tokens of `aula tokens`, which the narrator reads.
-import { phonemize as enginePhonemes } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { phonemize as enginePhonemes, type EngineCapability } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 

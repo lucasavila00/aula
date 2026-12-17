@@ -26,8 +26,7 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { TRACKS, videoRun } from "@beff/aula";
-import { type DrawnTimeline, narrationScript } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { type DrawnTimeline, narrationScript, type EngineCapability } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { narratedChapter, type Speech } from "aula-voice";

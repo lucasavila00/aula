@@ -3,7 +3,7 @@
 // not an estimate from the written words.
 import { fileURLToPath } from "node:url";
 
-import type { EngineCapability } from "aula-engine/capability";
+import type { EngineCapability } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { oneNarrator } from "aula-voice";
 import { beforeAll, expect, test } from "vitest";

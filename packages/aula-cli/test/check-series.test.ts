@@ -28,7 +28,7 @@ import { commandHelp, parseArgs, usageLine } from "../src/args.ts";
 import { checkOptions } from "../src/run.ts";
 import { resolveRootProjects } from "../src/workspace-load.ts";
 import { oneNarrator } from "aula-voice";
-import type { EngineCapability } from "aula-engine/capability";
+import type { EngineCapability } from "aula-engine";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 

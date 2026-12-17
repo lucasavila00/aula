@@ -13,8 +13,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { narrationScript, stackFrames } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { narrationScript, stackFrames, type EngineCapability } from "aula-engine";
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, videoRun } from "@beff/aula";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";

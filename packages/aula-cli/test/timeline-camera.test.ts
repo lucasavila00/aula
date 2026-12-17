@@ -2,7 +2,7 @@
 // `--json`: the text review checks the camera against the metaphor (REVIEW.md 3.7).
 import { fileURLToPath } from "node:url";
 
-import type { EngineCapability } from "aula-engine/capability";
+import type { EngineCapability } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { oneNarrator } from "aula-voice";
 import { beforeAll, expect, test } from "vitest";

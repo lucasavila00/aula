@@ -6,8 +6,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { Lazy } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { Lazy, type EngineCapability } from "aula-engine";
 import { diskPath, host } from "aula-project/node";
 import { expect, test } from "vitest";
 

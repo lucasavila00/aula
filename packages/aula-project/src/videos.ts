@@ -104,8 +104,8 @@ import {
   type ScriptCue,
   soundStart,
   videoTimeline,
+  type EngineCapability,
 } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
 import {
   DEFAULT_VOICE,
   type NarrationLanguage,
@@ -946,13 +946,13 @@ export function localVideos(capabilities: BuildCapabilities): {
   /** The script of `project` with the pauses `pauses`, in an aula run. */
   const scriptOf = async (project: LocalVideo, pauses: Tuning["pauses"]): Promise<ReturnType<LocalVideo["script"]>> => {
     if (project.readScript != null) return project.readScript(pauses);
-    await using run = await videoRun({ getEngine: capabilities.getEngine });
+    await using run = await videoRun(capabilities);
     return project.script(pauses);
   };
 
   /** The texts of `project`, in an aula run. */
   const textsOf = async (project: LocalVideo): Promise<ReturnType<LocalVideo["texts"]>> => {
-    await using run = await videoRun({ getEngine: capabilities.getEngine });
+    await using run = await videoRun(capabilities);
     return project.texts();
   };
 
@@ -1076,7 +1076,7 @@ export function localVideos(capabilities: BuildCapabilities): {
       await project.readChapter?.(made.chapter);
       // An edit or a halt during the read: the drawing is not made.
       if (build.loop.kind === "working") {
-        await using run = await videoRun({ getEngine: capabilities.getEngine });
+        await using run = await videoRun(capabilities);
         const drawn = build.draw(project, made.chapter);
         if (drawn._tag === "Left") {
           send(build, { type: "failed", errors: drawn.left });

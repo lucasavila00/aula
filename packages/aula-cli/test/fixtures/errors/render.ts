@@ -13,9 +13,9 @@ import {
   diagnosticsOf,
   importUserModule,
   Lazy,
+  type EngineCapability,
 } from "aula-engine";
 import { Capabilities } from "@beff/diy";
-import type { EngineCapability } from "aula-engine/capability";
 import { nodeEngine } from "@beff/aula/node";
 import { nodeCapabilities } from "../../../src/node-capabilities.ts";
 import { host, loadVideo } from "../../../src/video.ts";

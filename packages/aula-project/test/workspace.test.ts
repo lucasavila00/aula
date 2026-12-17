@@ -3,8 +3,7 @@ import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { initG2p } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { initG2p, type EngineCapability } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 import { describe, expect, test } from "vitest";
 

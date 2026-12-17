@@ -6,7 +6,8 @@ import { Worker } from "node:worker_threads";
 import { Capabilities } from "@beff/diy";
 import type { Pool, PoolCapability } from "aula-project";
 import { onTestFinished } from "vitest";
-import { type EngineCapability, type EngineModulesCapability, compileEngine } from "aula-engine/capability";
+import type { EngineCapability, EngineModulesCapability } from "aula-engine";
+import { compileEngine } from "aula-engine/capability";
 import { readFile } from "node:fs/promises";
 
 import type {

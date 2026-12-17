@@ -116,7 +116,14 @@ export {
   useG2pFiles,
   useTaggerFiles,
 } from "./load.ts";
-export type { EngineClient, EngineModules, TaggerFiles, TaggerLanguage } from "./load.ts";
+export type {
+  EngineCapability,
+  EngineClient,
+  EngineModules,
+  EngineModulesCapability,
+  TaggerFiles,
+  TaggerLanguage,
+} from "./load.ts";
 export type { CuePhonemes, TokenBatch } from "./generated/interfaces/aula-engine-tts.js";
 export { faviconHref, faviconLink, inlineMark } from "./mark.ts";
 export { NARRATORS } from "./narrators.ts";

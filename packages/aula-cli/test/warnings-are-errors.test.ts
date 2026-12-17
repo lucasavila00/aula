@@ -35,7 +35,7 @@ import notes from "./fixtures/notes/index.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
 import { check, timeline } from "../src/commands.ts";
 import { oneNarrator } from "aula-voice";
-import type { EngineCapability } from "aula-engine/capability";
+import type { EngineCapability } from "aula-engine";
 import { nodeEngine } from "@beff/aula/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));

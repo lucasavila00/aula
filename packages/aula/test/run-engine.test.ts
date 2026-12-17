@@ -1,3 +1,5 @@
+import { Capabilities } from "@beff/diy";
+import type { EngineCapability } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { m, videoRun } from "../src/index.ts";
@@ -23,6 +25,8 @@ test("a run inside a run of the same engine keeps the engine until the outer run
 
 test("a run of a second engine while a run is open is a fault", async () => {
   await using run = await videoRun(nodeEngine());
-  const other = { getEngine: async () => ({ ...(await nodeEngine().getEngine()) }) };
+  const other = Capabilities.create<EngineCapability>({
+    getEngine: async () => ({ ...(await nodeEngine().getEngine()) }),
+  });
   await expect(videoRun(other)).rejects.toThrow("a second engine");
 });

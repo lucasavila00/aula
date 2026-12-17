@@ -3,8 +3,7 @@
 import type { Capabilities } from "@beff/diy";
 
 import { diagnosticsOf, renderDiagnostic } from "aula-engine";
-import type { Diagnostic } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import type { Diagnostic, EngineCapability } from "aula-engine";
 import { attempt } from "aula-project";
 import { withSource } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";

@@ -16,8 +16,7 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { resolveChapters, m, recommendedVoice, renderChapter, resolveVideos, videoRun } from "@beff/aula";
-import { Lazy, sceneInfo, estimateNarration, narrationScript } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { Lazy, sceneInfo, estimateNarration, narrationScript, type EngineCapability } from "aula-engine";
 import {
   bundleWorkspace,
   declaredEntryTree,

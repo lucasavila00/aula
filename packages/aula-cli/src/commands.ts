@@ -49,8 +49,8 @@ import {
   diagnosticsOf,
   type TokenBatch,
   videoTimeline as timedVideo,
+  type EngineCapability,
 } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
 import { bedName, loadMusicBed, pickBed, seriesChecks, MUSIC_MIX } from "aula-music";
 import { type NarratedChapter, wav, projectNarrator } from "aula-voice";
 import {
@@ -152,7 +152,7 @@ async function drawChapter(
   scene: string,
 ): Promise<Drawn> {
   const engine = await capabilities.getEngine();
-  await using run = await videoRun({ getEngine: capabilities.getEngine });
+  await using run = await videoRun(capabilities);
   const built = renderChapter(project, index, { host: rootHost(capabilities, engine, root, folder), narration });
   if (!built.ok || built.value == null) return { ok: false, findings: built.diagnostics };
   await capabilities.fs.writeFile(scene, built.value.scene);
@@ -221,7 +221,7 @@ async function modelOf(
   given: readonly string[],
 ): Promise<VideoTimeline> {
   const engine = await capabilities.getEngine();
-  await using run = await videoRun({ getEngine: capabilities.getEngine });
+  await using run = await videoRun(capabilities);
   return await videoTimeline(
     engine,
     capabilities.narrator,
@@ -254,7 +254,7 @@ export async function check(
   parts: readonly Diagnostic[],
 ): Promise<boolean> {
   const engine = await capabilities.getEngine();
-  await using run = await videoRun({ getEngine: capabilities.getEngine });
+  await using run = await videoRun(capabilities);
   const model = await checkModel(
     engine,
     capabilities.narrator,
@@ -327,7 +327,7 @@ async function resolvedVideos(
   capabilities: Capabilities<EngineCapability>,
   root: LoadedEntry,
 ): Promise<ReturnType<typeof resolveVideos>> {
-  await using run = await videoRun({ getEngine: capabilities.getEngine });
+  await using run = await videoRun(capabilities);
   // `check` has no voice and no notice (#1384): each video as its root gives it (#1461).
   return resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined));
 }
@@ -473,7 +473,7 @@ export async function checkRoot(
   // whole folder, not for one video: with the warnings-are-errors mode of the root's
   // aula.json (#1409, #1652), its warnings become errors here too, as in `check`.
   // Every chapter module is imported now.
-  await using run = await videoRun({ getEngine: capabilities.getEngine });
+  await using run = await videoRun(capabilities);
   const built = seriesChecks(
     engine,
     projects.map((each) => each.video),
@@ -535,7 +535,7 @@ export async function preview(
   const engine = await capabilities.getEngine();
   const files = rootHost(capabilities, engine, root, folder);
   // The cues go to the narrator during the order pass.
-  await using run = await videoRun({ getEngine: capabilities.getEngine });
+  await using run = await videoRun(capabilities);
   const { checked, timed: n } = await checkTimed(
     engine,
     project,
@@ -614,7 +614,7 @@ async function nativeThumbnail(
   const files = rootHost(capabilities, engine, root, folder);
   const module = await thumbnailModule(engine, project, files);
   if (module._tag === "Left") return module;
-  await using run = await videoRun({ getEngine: capabilities.getEngine });
+  await using run = await videoRun(capabilities);
   return thumbnailScene(project, module.right, files);
 }
 
@@ -675,7 +675,7 @@ export async function exportVideo(
     capabilities.log.out(`export ${project.id}: stopped at check: fix the errors above`);
     return false;
   }
-  await using run = await videoRun({ getEngine: capabilities.getEngine });
+  await using run = await videoRun(capabilities);
   const checked = await exportCheck(engine, project, files, capabilities.clock.pause);
   if (checked.errors > 0) {
     // After `check`, the errors left are the open moves.

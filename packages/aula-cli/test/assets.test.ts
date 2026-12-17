@@ -37,8 +37,8 @@ import {
   type Diagnostic,
   estimateNarration,
   narrationScript,
+  type EngineCapability,
 } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
 import { texts } from "aula-video";
 import { loadEntry } from "aula-project/node";
 import { videoOf } from "./root-video.ts";

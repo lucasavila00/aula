@@ -38,6 +38,8 @@ const entries = {
   await using bundle = await rolldown({
     input: entries,
     platform: "node",
+    // A dependency of the package: the project and aula share one copy of DIY.
+    external: ["@beff/diy"],
   });
   await bundle.write({
     dir: DIST,
@@ -147,8 +149,8 @@ const published = {
   exports: {
     ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
     "./node": { types: "./dist/node.d.ts", default: "./dist/node.js" },
-    "./vitest": { types: "./dist/vitest.d.ts", default: "./dist/vitest.js" },
   },
+  dependencies: Reflect.get(pkgRaw, "dependencies"),
   engines: pkg.engines,
   publishConfig: { access: "public" },
 };

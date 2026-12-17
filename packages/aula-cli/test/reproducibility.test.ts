@@ -12,7 +12,7 @@ import { expect, test } from "vitest";
 
 import type { LogCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import type { EngineCapability } from "aula-engine/capability";
+import type { EngineCapability } from "aula-engine";
 import { silentLog, testFs } from "./fixtures/capabilities.ts";
 import { createAulaVoice } from "../src/aula-voice.ts";
 import { videoRun } from "@beff/aula";

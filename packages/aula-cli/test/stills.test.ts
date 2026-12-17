@@ -18,8 +18,13 @@ import {
   show,
   videoRun,
 } from "@beff/aula";
-import { estimateNarration, type Narration, narrationScript, paragraphFrames } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import {
+  estimateNarration,
+  type Narration,
+  narrationScript,
+  paragraphFrames,
+  type EngineCapability,
+} from "aula-engine";
 import type { ThemePart } from "@beff/aula";
 
 import { render } from "../src/generated/aula-render.js";

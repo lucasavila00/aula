@@ -22,8 +22,7 @@
 
 import { Capabilities } from "@beff/diy";
 
-import type { LazyScope } from "aula-engine";
-import type { EngineModulesCapability } from "aula-engine/capability";
+import type { LazyScope, EngineModulesCapability } from "aula-engine";
 
 import type { NarrationLanguage, Voice } from "@beff/aula";
 import { type BuildPort, buildClient } from "./build/client.ts";

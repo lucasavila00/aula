@@ -18,8 +18,15 @@ import {
   show,
   videoRun,
 } from "@beff/aula";
-import { fileAsset, stackFrames, type Host, sceneInfo, estimateNarration, narrationScript } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import {
+  fileAsset,
+  stackFrames,
+  type Host,
+  sceneInfo,
+  estimateNarration,
+  narrationScript,
+  type EngineCapability,
+} from "aula-engine";
 import { beforeAll, expect, test } from "vitest";
 import { lazy, resolvedVideo } from "../test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";

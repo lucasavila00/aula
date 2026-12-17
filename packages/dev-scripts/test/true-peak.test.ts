@@ -13,8 +13,7 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { renderChapter, TRACKS, videoRun } from "@beff/aula";
-import { narrationScript } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { narrationScript, type EngineCapability } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { narratedChapter, type Speech } from "aula-voice";

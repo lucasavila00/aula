@@ -18,8 +18,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { narrationScript, words as wordsOf } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { narrationScript, words as wordsOf, type EngineCapability } from "aula-engine";
 import { resolveChapters, recommendedVoice, resolveVideos, videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 

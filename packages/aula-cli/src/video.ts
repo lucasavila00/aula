@@ -7,8 +7,7 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import type { ResolvedVideo } from "@beff/aula";
-import type { EngineClient, Host } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import type { EngineClient, Host, EngineCapability } from "aula-engine";
 import { host as nodeHost, type LoadedEntry, loadEntry as entry, loadVideo as load } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 

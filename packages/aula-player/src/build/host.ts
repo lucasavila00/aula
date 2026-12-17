@@ -27,8 +27,8 @@ import {
   type Diagnostic,
   estimateNarration,
   paragraphTexts,
+  type EngineCapability,
 } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
 import {
   entryVideos,
   listedProjects,

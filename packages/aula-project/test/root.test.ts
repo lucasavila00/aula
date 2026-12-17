@@ -24,8 +24,7 @@ import {
   videoRun,
 } from "@beff/aula";
 
-import { Problems } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { Problems, type EngineCapability } from "aula-engine";
 import { declaredRoot, inputsOf, loadEntry, type LoadModule } from "../src/node.ts";
 import type { FsCapability } from "aula-voice/node";
 import { attempt } from "../src/pool.ts";

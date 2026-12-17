@@ -8,8 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { setNarrationLanguage, useTaggerFiles } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { setNarrationLanguage, useTaggerFiles, type EngineCapability } from "aula-engine";
 import type { Speech } from "aula-voice";
 import { expect, test } from "vitest";
 

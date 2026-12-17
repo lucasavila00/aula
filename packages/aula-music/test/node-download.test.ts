@@ -13,7 +13,7 @@ import { expect, test } from "vitest";
 
 import { type StemFile } from "../src/music.ts";
 import { cachedAsset, type Fetch, type FsCapability, narrators } from "aula-voice/node";
-import type { EngineCapability } from "aula-engine/capability";
+import type { EngineCapability } from "aula-engine";
 import { musicStemFiles } from "../src/node.ts";
 import { nodeEngine } from "@beff/aula/node";
 

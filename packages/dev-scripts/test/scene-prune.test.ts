@@ -25,8 +25,8 @@ import {
   sceneLayers,
   estimateNarration,
   narrationScript,
+  type EngineCapability,
 } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";

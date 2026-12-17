@@ -20,8 +20,14 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { checkChapter, checkFonts, m, type ResolvedVideo, renderChapter, withProjectFonts, videoRun } from "@beff/aula";
-import { type Host, fileAsset, estimateNarration, type Narration, narrationScript } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import {
+  type Host,
+  fileAsset,
+  estimateNarration,
+  type Narration,
+  narrationScript,
+  type EngineCapability,
+} from "aula-engine";
 import { expect, test } from "vitest";
 
 import { texts } from "aula-video";

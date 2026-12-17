@@ -7,8 +7,8 @@ import {
   estimateNarration,
   type Narration,
   type ScriptCue,
+  type EngineCapability,
 } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
 import { MUSIC_LIBRARY } from "aula-music";
 import { describe, expect, test } from "vitest";
 

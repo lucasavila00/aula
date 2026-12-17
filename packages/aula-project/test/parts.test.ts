@@ -10,8 +10,7 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { recommendedVoice, videoRun } from "@beff/aula";
-import type { Diagnostic } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import type { Diagnostic, EngineCapability } from "aula-engine";
 import { bundleFrames, original, registerSourceMap } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
 

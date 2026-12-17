@@ -58,8 +58,8 @@ import {
   Problems,
   videoMarkdown,
   wrongArgument,
+  type EngineCapability,
 } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
 import { type NarrationLanguage, videoRun, type Voice } from "@beff/aula";
 import { hasTagger, HOSTS_ID, type PinnedFile, SITE_ASSETS, TAGGER_HOSTS } from "aula-voice";
 import { type BundledVoices, projectFiles, siteVoices } from "aula-music";
@@ -332,7 +332,7 @@ async function scriptProblems(
   capabilities: Capabilities<EngineCapability>,
   projects: readonly LocalVideo[],
 ): Promise<Diagnostic[]> {
-  await using run = await videoRun({ getEngine: capabilities.getEngine });
+  await using run = await videoRun(capabilities);
   return projects.flatMap((project) => {
     const script = project.script();
     return script._tag === "Left" ? script.left : [];
@@ -411,7 +411,7 @@ export async function siteFiles(
   // (#1072).
   const media = [...new Set(inputs.filter((input) => isAssetFile(input)))].toSorted();
   // The listing reads the first paragraph of each video: it runs the code of the chapters.
-  await using run = await videoRun({ getEngine: capabilities.getEngine });
+  await using run = await videoRun(capabilities);
   const listing = siteListing(resolved.right, projects);
   // The root of a site whose root is a video plays it.
   const rootPage = pageHtml(built, title, options.base);
@@ -483,7 +483,7 @@ export async function siteFiles(
   const withMarkdown = projects.filter((project) => project.page.article);
   for (const project of withMarkdown) {
     files.set(`${project.id}/index.md`, async () => {
-      await using opened = await videoRun({ getEngine: capabilities.getEngine });
+      await using opened = await videoRun(capabilities);
       return await text(markdownOf(engine, project))();
     });
   }

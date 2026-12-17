@@ -4,8 +4,7 @@
 
 import type { Lexicon, NarrationLanguage } from "@beff/aula";
 import type { Capabilities } from "@beff/diy";
-import type { TokenBatch } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import type { TokenBatch, EngineCapability } from "aula-engine";
 import { textTokens } from "aula-voice/node";
 import { isNarrationLanguage, NARRATION_LANGUAGES, wrongArgument } from "aula-engine";
 

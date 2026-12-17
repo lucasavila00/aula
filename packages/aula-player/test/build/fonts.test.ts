@@ -15,8 +15,7 @@ import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
 import { renderChapter, videoRun } from "@beff/aula";
-import { narrationScript, type ScriptCue } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { narrationScript, type ScriptCue, type EngineCapability } from "aula-engine";
 import { bundleWorkspace, declaredEntryTree, ROOT_ENTRY, type Tree, type WorkspaceBundle } from "aula-project";
 import { timeChapter, type Timing } from "aula-voice";
 import { texts } from "aula-video";

@@ -351,7 +351,7 @@ async function pickVideo(args: Args, command: string, root: string): Promise<Laz
   const loaded = await loadEntry(capabilities, cwd, root);
   const given = voiceOption(args.values);
   const voice = given == null ? recommendedVoice : () => given;
-  await using opened = await videoRun({ getEngine: capabilities.getEngine });
+  await using opened = await videoRun(capabilities);
   const { videos } = resolveVideos(loaded.entry, inputsOf(loaded, voice, noticeOption(args.values)));
   const video = args.values.get("--video");
   const picked = oneVideo(videos, {

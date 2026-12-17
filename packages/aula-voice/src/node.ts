@@ -31,8 +31,8 @@ import {
   type TaggerFiles,
   type TaggerLanguage,
   type TokenBatch,
+  type EngineCapability,
 } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
 
 import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
 import { aulaVoiceOf, type NoSpokenKind, type Timing } from "./aula-voice.ts";

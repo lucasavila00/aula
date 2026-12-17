@@ -12,8 +12,7 @@ import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { Lazy } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { Lazy, type EngineCapability } from "aula-engine";
 import { nodeEngine } from "@beff/aula/node";
 import type { PoolCapability } from "aula-project";
 

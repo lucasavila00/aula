@@ -1,23 +1,18 @@
 // The engine of a run. The constructors of the authoring API are sync (ADR 08), so they cannot
 // await `getEngine()`: they read the engine of the open run here, as React's hooks read the
 // dispatcher of the renderer. Only `videoRun` opens a run, and no other package sees this value.
-import { type EngineClient, fault } from "aula-engine";
-
-/** The engine as a capability (`Capabilities<EngineCapability>` of aula-engine), written out: the
- * published types of `@beff/aula` do not name `@beff/diy`. */
-export interface EngineCapabilities {
-  readonly getEngine: () => Promise<EngineClient>;
-}
+import type { Capabilities } from "@beff/diy";
+import { type EngineClient, fault, type EngineCapability } from "aula-engine";
 
 let client: EngineClient | undefined | null;
 let open = 0;
 
-/** Opens an aula run on `engine`: the authoring API (`m.*`) and the run functions
- * (`readChapter`, `checkChapter`, `renderChapter`, …) work only while it is open. Close it with
- * `await using run = await videoRun(engine)`. A run inside a run of the same engine is
- * permitted; a run of another engine while one is open is a fault. */
-export async function videoRun(engine: EngineCapabilities): Promise<AsyncDisposable> {
-  const given = await engine.getEngine();
+/** Opens an aula run on the engine of `capabilities`: the authoring API (`m.*`) and the run
+ * functions (`readChapter`, `checkChapter`, `renderChapter`, …) work only while it is open.
+ * Close it with `await using run = await videoRun(capabilities)`. A run inside a run of the
+ * same engine is permitted; a run of another engine while one is open is a fault. */
+export async function videoRun(capabilities: Capabilities<EngineCapability>): Promise<AsyncDisposable> {
+  const given = await capabilities.getEngine();
   if (client != null && client !== given) {
     fault("an aula run started with a second engine while a run of another engine is open", "report it");
   }

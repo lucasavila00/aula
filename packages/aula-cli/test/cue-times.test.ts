@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { EngineCapability } from "aula-engine/capability";
+import type { EngineCapability } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { type Narrators, oneNarrator, type TextCue, type Timing } from "aula-voice";
 import { keepingCueTimes, keptCueTimes, timeEachCue } from "aula-voice/node";

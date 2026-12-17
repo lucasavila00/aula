@@ -18,8 +18,7 @@ import { Capabilities } from "@beff/diy";
 import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
-import { narrationScript, phonemize, type ScriptCue, words } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { narrationScript, phonemize, type ScriptCue, words, type EngineCapability } from "aula-engine";
 import { plainFrames } from "../../aula-video/src/frames.ts";
 import { checkProject } from "../../aula-video/src/check.ts";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";

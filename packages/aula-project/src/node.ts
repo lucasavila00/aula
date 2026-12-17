@@ -39,8 +39,8 @@ import {
   type Diagnostic,
   Problems,
   wrongArgument,
+  type EngineCapability,
 } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
 import { lazyTex } from "aula-engine/node";
 import { printErrors } from "@beff/client";
 import { type BundleFile, ENTRY_HINT, exportTarget, type ImportMap, linkBundle, noAulaJson } from "./bundle.ts";
@@ -360,7 +360,7 @@ async function pickedVideo(
   loaded: LoadedEntry,
   video: string | null | undefined,
 ): Promise<LazyVideo | null | undefined> {
-  await using run = await videoRun({ getEngine: capabilities.getEngine });
+  await using run = await videoRun(capabilities);
   const inputs = inputsOf(loaded, recommendedVoice, undefined);
   const { entry } = loaded;
   if (video == null && isAulaVideo(entry)) return resolveVideo(entry, inputs);

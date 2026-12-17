@@ -23,8 +23,7 @@
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { Narrators } from "aula-voice";
-import { Lazy } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { Lazy, type EngineCapability } from "aula-engine";
 import { createPool, poolSize, type Pool, type WorkerMessage } from "aula-project";
 
 import type { FromWorker, ToWorker } from "./messages.ts";

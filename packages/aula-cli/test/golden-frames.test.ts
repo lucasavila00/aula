@@ -21,8 +21,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { renderChapter, videoRun } from "@beff/aula";
-import { narrationScript } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { narrationScript, type EngineCapability } from "aula-engine";
 import { timeChapter, type Timing } from "aula-voice";
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";

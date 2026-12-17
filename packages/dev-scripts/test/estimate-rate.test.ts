@@ -22,8 +22,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { estimateNarration, narrationScript } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { estimateNarration, narrationScript, type EngineCapability } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { aulaVoice, type FsCapability } from "aula-voice/node";

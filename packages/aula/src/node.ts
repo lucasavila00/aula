@@ -8,11 +8,10 @@
 // No async work at its import.
 import { readFile } from "node:fs/promises";
 
-import { assetModule, engineClient, initG2p, isAssetFile, Lazy } from "aula-engine";
+import { Capabilities } from "@beff/diy";
+import { assetModule, engineClient, initG2p, isAssetFile, Lazy, type EngineCapability } from "aula-engine";
 import { compileEngine } from "aula-engine/capability";
 import { lazyTex } from "aula-engine/node";
-
-import type { EngineCapabilities } from "./run-engine.ts";
 
 /** The engine of this process or worker: it lives as long as the process, so its scope is never
  * closed. */
@@ -25,10 +24,12 @@ const getEngine = lazies.async(async () => {
   return engine;
 });
 
+const engine = Capabilities.create<EngineCapability>({ getEngine });
+
 /** The engine of this process or worker as a capability, with the G2P data: each call gives the
  * same engine. */
-export function nodeEngine(): EngineCapabilities {
-  return { getEngine };
+export function nodeEngine(): Capabilities<EngineCapability> {
+  return engine;
 }
 
 /** A Vite plugin: the fields of Vite's `Plugin` that this plugin uses, so that `@beff/aula` does

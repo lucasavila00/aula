@@ -9,7 +9,7 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
-import type { EngineCapability } from "aula-engine/capability";
+import type { EngineCapability } from "aula-engine";
 
 import { type FsCapability, narrators } from "../src/node.ts";
 import { nodeEngine } from "@beff/aula/node";

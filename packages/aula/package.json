@@ -49,6 +49,9 @@
     "postpack": "node ../dev-scripts/postpack.ts",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
+  "dependencies": {
+    "@beff/diy": "^0.0.37"
+  },
   "devDependencies": {
     "rolldown": "^1.4.0",
     "typescript": "5.9.3",

@@ -25,10 +25,9 @@ import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check } from "../src/commands.ts";
 import notes from "./fixtures/notes/index.ts";
 import { oneNarrator } from "aula-voice";
-import type { EngineCapability } from "aula-engine/capability";
 import { EN, lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { useTaggerFiles } from "aula-engine";
+import { useTaggerFiles, type EngineCapability } from "aula-engine";
 
 // The taggers of the captions of pt-BR and es videos, from the data of their crate.
 const taggers = new URL("../../../crates/aula-voice-g2p/data/", import.meta.url);

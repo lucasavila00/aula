@@ -5,8 +5,7 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { readChapter, renderChapter, videoRun } from "@beff/aula";
-import { type ChapterText, type Narration, sceneInfo, sceneLayers } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { type ChapterText, type Narration, sceneInfo, sceneLayers, type EngineCapability } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 import { testFs } from "./fixtures/capabilities.ts";
 import { host, loadEntry } from "../src/video.ts";

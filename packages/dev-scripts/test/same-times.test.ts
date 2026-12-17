@@ -23,8 +23,7 @@ import {
   timingOf,
   aulaVoiceModel,
 } from "aula-voice";
-import { words as wordsOf } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { words as wordsOf, type EngineCapability } from "aula-engine";
 import { aulaVoice, type FsCapability } from "aula-voice/node";
 import { ASSETS, TEST_DOWNLOAD } from "../assets.ts";
 import { nodeEngine } from "@beff/aula/node";

@@ -19,8 +19,8 @@ import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { narrationScript, type ScriptCue } from "aula-engine";
-import { type EngineCapability, type EngineModulesCapability, compileEngine } from "aula-engine/capability";
+import { narrationScript, type ScriptCue, type EngineCapability, type EngineModulesCapability } from "aula-engine";
+import { compileEngine } from "aula-engine/capability";
 import { expect, test } from "vitest";
 
 import { narrateScript, type NarratedChapter } from "aula-voice";

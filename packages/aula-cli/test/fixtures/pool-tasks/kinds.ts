@@ -5,8 +5,8 @@ import os from "node:os";
 import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { AulaError } from "aula-engine";
-import { type EngineCapability, type EngineModulesCapability, compileEngine } from "aula-engine/capability";
+import { AulaError, type EngineCapability, type EngineModulesCapability } from "aula-engine";
+import { compileEngine } from "aula-engine/capability";
 import { taskRef } from "aula-project";
 import { readFile } from "node:fs/promises";
 

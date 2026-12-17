@@ -10,8 +10,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { Problems } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { Problems, type EngineCapability } from "aula-engine";
 import { attempt } from "aula-project";
 import { declaredRoot } from "aula-project/node";
 
