@@ -6,8 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { AulaThumbnail, AulaVideo, m, AulaChapter, say, videoRun } from "@beff/aula";
 import { chapterNames, Problems } from "aula-engine";
-import type { ChapterText } from "aula-engine";
-import { header, openCount } from "aula-video";
+import { header } from "aula-video";
 import { describe, expect, test } from "vitest";
 
 import { theme } from "./fixtures/errors/theme.ts";
@@ -28,37 +27,6 @@ const web = (argv: string[]) => webOptions("/work", parseArgs("web", argv));
 const check = (argv: string[]) => checkOptions("/work", parseArgs("check", argv));
 
 describe("aula CLI", () => {
-  test("check counts the open moves of the given chapters only", async () => {
-    await using run = await videoRun(await nodeEngine());
-    const at = { file: "c.ts", line: 1, col: 1 };
-    const chapter = (done: boolean[]): ChapterText => ({
-      place: at,
-      heading: "h",
-      headingSpoken: "h",
-      headingPlain: ["h"],
-      headingReaders: [{ aula: false, phonon: false }],
-      metaphor: "m",
-      paragraphs: [
-        {
-          place: at,
-          notes: [],
-          says: [{ place: at, text: "a", spoken: "a", plain: ["a"], readers: [{ aula: false, phonon: false }] }],
-          moves: done.map((d) => ({ place: at, note: "n", timing: "25%", done: d, say: 0 })),
-          embeds: [],
-        },
-      ],
-    });
-    // Chapter 1 has two open moves, chapter 2 one; 0 is the title card.
-    const chapters = [chapter([false, false]), chapter([true, false])];
-    expect([openCount(chapters, [0, 1, 2]), openCount(chapters, [2]), openCount(chapters, [0])]).toMatchInlineSnapshot(`
-      [
-        3,
-        1,
-        0,
-      ]
-    `);
-  });
-
   test("aula site: the root, the output folder, the base path and --copy-assets", async () => {
     await using run = await videoRun(await nodeEngine());
     expect(options(["out"])).toEqual({

@@ -1,5 +1,6 @@
 use super::*;
 use crate::bindings::aula::engine::types::Note;
+use crate::bindings::exports::aula::engine::engine::ChapterFindings;
 use crate::bindings::exports::aula::engine::engine::{ItemClip, PaceParagraph};
 
 fn at(file: &str, line: u32, col: u32) -> Location {
@@ -242,4 +243,184 @@ fn a_finding_goes_to_the_last_item_at_or_before_its_line() {
     assert_eq!(item_at(&items, Some(&at("a.ts", 3, 1))), None);
     assert_eq!(item_at(&items, Some(&at("b.ts", 7, 1))), None);
     assert_eq!(item_at(&items, None), None);
+}
+
+fn passes(
+    read: &[Diagnostic],
+    order: Option<&[Diagnostic]>,
+    timing: &[Diagnostic],
+) -> ChapterFindings {
+    ChapterFindings {
+        read: read.to_vec(),
+        rules: vec![finding(Severity::Warning, "rule", "rule", None)],
+        order: order.map(<[Diagnostic]>::to_vec),
+        timing: timing.to_vec(),
+        unspoken: vec![finding(Severity::Error, "cue-no-spoken", "unspoken", None)],
+    }
+}
+
+fn codes(list: &[Diagnostic]) -> Vec<&str> {
+    list.iter().map(|d| d.code.as_deref().unwrap_or("")).collect()
+}
+
+#[test]
+fn the_passes_of_a_chapter_join_in_their_order() {
+    let read = [finding(Severity::Warning, "read", "read", None)];
+    let order = [finding(Severity::Error, "order", "order", None)];
+    let timing = [
+        finding(Severity::Warning, "slow", "slow", None),
+        finding(Severity::Error, "run", "run", None),
+    ];
+    assert_eq!(
+        codes(&joined(&passes(&read, None, &timing))),
+        ["read", "rule", "run", "cue-no-spoken", "slow"]
+    );
+    assert_eq!(
+        codes(&joined(&passes(&read, Some(&order), &[]))),
+        ["order", "rule", "cue-no-spoken"]
+    );
+}
+
+fn moved(line: u32, done: bool) -> Move {
+    Move {
+        place: at("one.ts", line, 5),
+        note: format!("move {line}"),
+        timing: "25%".into(),
+        done,
+        say: 0,
+    }
+}
+
+fn chapter_with_moves(moves: Vec<Move>) -> CheckedChapter {
+    let paragraph = crate::bindings::aula::engine::types::ParagraphText {
+        place: Some(at("one.ts", 4, 3)),
+        notes: vec![],
+        says: vec![],
+        moves,
+        embeds: vec![],
+    };
+    CheckedChapter {
+        name: "one".into(),
+        text: Some(ChapterText {
+            place: Some(at("one.ts", 2, 1)),
+            heading: "One".into(),
+            heading_spoken: "One".into(),
+            heading_plain: vec![],
+            heading_readers: vec![],
+            metaphor: String::new(),
+            paragraphs: vec![paragraph],
+        }),
+        camera: "off".into(),
+        findings: ChapterFindings {
+            read: vec![],
+            rules: vec![],
+            order: None,
+            timing: vec![],
+            unspoken: vec![],
+        },
+        timeline: None,
+        pace: None,
+    }
+}
+
+fn options(open_moves_are_errors: bool) -> CheckOptions {
+    CheckOptions {
+        name: "demo".into(),
+        title: "Demo".into(),
+        storyboard: String::new(),
+        voice: String::new(),
+        findings: vec![finding(Severity::Warning, "font", "font", None)],
+        title_card: passes(&[], None, &[]),
+        targets: vec![crate::bindings::exports::aula::engine::engine::CheckTarget {
+            chapter: 0,
+            line: None,
+            cue: None,
+        }],
+        script: vec![],
+        scope: None,
+        unclear: Some(vec![]),
+        language: "en".into(),
+        word_data: true,
+        warnings_are_errors: false,
+        open_moves_are_errors,
+    }
+}
+
+#[test]
+fn a_check_counts_the_findings_and_the_open_moves() {
+    let chapter = || chapter_with_moves(vec![moved(5, false), moved(8, true), moved(9, false)]);
+    let video = video_check(vec![chapter()], options(false)).unwrap();
+    // The video's own findings, then the title card's: a rule warning and a cue with no words.
+    assert_eq!(codes(&video.findings), ["font", "rule", "cue-no-spoken"]);
+    assert_eq!((video.errors, video.warnings, video.open_moves), (1, 2, 2));
+    assert!(findings(&video).iter().all(|d| d.code.as_deref() != Some("show-open-move")));
+    let checked = order_check(video.findings.clone(), passes(&[], None, &[]), vec![chapter()]);
+    assert_eq!((checked.errors, checked.warnings, checked.open_moves), (2, 3, 2));
+}
+
+#[test]
+fn an_open_move_is_an_error_on_its_item_when_open_moves_are_errors() {
+    let chapter = chapter_with_moves(vec![moved(5, false), moved(8, true)]);
+    let video = video_check(vec![chapter], options(true)).unwrap();
+    assert_eq!((video.errors, video.open_moves), (2, 1));
+    let open: Vec<_> = findings(&video)
+        .into_iter()
+        .filter(|d| d.code.as_deref() == Some("show-open-move"))
+        .collect();
+    let [d] = &open[..] else { panic!("{open:?}") };
+    assert_eq!(d.message, "show: the move \"move 5\" has no animation yet");
+    assert_eq!(d.location.as_ref().map(|l| l.line), Some(5));
+    assert!(d.hint.as_deref().is_some_and(|h| h.starts_with("give the show its move")));
+}
+
+#[test]
+fn a_cue_with_no_spoken_words_is_an_error_at_its_line() {
+    let cue = |place: Option<&str>| ScriptCue {
+        text: "— !".into(),
+        words: vec![],
+        kind: CueKind::Paragraph,
+        place: place.map(Into::into),
+        pause: 0.0,
+        plain: vec![],
+        readers: vec![],
+        sentences: vec![],
+        sentence_pause: 0.0,
+    };
+    let d = cue_no_spoken(&cue(Some("videos/one.ts:12")), 2);
+    assert_eq!(d.message, "cannot narrate paragraph in chapter 2: \"— !\" has no spoken words");
+    assert_eq!(d.code.as_deref(), Some("cue-no-spoken"));
+    assert_eq!(d.hint.as_deref(), Some("give the paragraph words that the narrator can say"));
+    assert_eq!(
+        d.location.as_ref().map(|l| (l.file.as_str(), l.line, l.col)),
+        Some(("videos/one.ts", 12, 0))
+    );
+    assert!(cue_no_spoken(&cue(Some("12")), 2).location.is_none());
+    assert!(cue_no_spoken(&cue(None), 2).location.is_none());
+}
+
+#[test]
+fn each_use_of_a_file_takes_its_kinds() {
+    assert!(check_file("m.Image", "pictures/a.PNG", true).is_ok());
+    let kind = check_file("m.Image", "clips/a.mp4", true).unwrap_err();
+    assert_eq!(kind.code.as_deref(), Some("asset-kind"));
+    assert_eq!(
+        kind.message,
+        "m.Image: \"clips/a.mp4\" is not a picture: PNG, JPEG, WebP, GIF or SVG"
+    );
+    assert_eq!(kind.hint.as_deref(), Some("give m.Image a picture: PNG, JPEG, WebP, GIF or SVG"));
+    assert!(check_file("embed", "a.webm", true).is_ok());
+    assert_eq!(
+        check_file("embed image", "a.gif", true).unwrap_err().message,
+        "embed image: \"a.gif\" is not the picture of a sound: PNG or JPEG"
+    );
+    assert!(check_file("fonts", "f.otf", true).is_ok());
+    let missing = check_file("fonts", "fonts/f.ttf", false).unwrap_err();
+    assert_eq!(missing.code.as_deref(), Some("asset-missing"));
+    assert_eq!(missing.message, "fonts: no file \"fonts/f.ttf\"");
+    assert_eq!(missing.hint.as_deref(), Some("add the file, or correct the path of its import"));
+    // The kind comes first: a file of the wrong kind is that error, there or not.
+    assert_eq!(
+        check_file("embed", "a.png", false).unwrap_err().code.as_deref(),
+        Some("asset-kind")
+    );
 }

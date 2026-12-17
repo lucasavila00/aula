@@ -812,6 +812,12 @@ interface engine {
   /// file that aula cannot play is the error `asset-file`, and a picture, or a video with an
   /// `image`, the error `asset-kind`, with no place: the host puts it at the line of the call.
   probe-clip: func(path: string, bytes: list<u8>, with-image: bool) -> result<clip-file, diagnostic>;
+  /// The check of the file `path` (from the root of the run) for `used`, what takes it:
+  /// `m.Image`, `embed` (its clip), `embed image` (the picture of a sound) or `fonts` (a font of a
+  /// theme): the error `asset-kind` when its extension is not one that `used` takes, else
+  /// `asset-missing` when it is not there (`found` false), else none. With no place: the host
+  /// puts it at the line of the use.
+  check-file: func(used: string, path: string, found: bool) -> option<diagnostic>;
   /// The same for the `image` of an `embed` (a PNG or JPEG file).
   probe-clip-image: func(path: string, bytes: list<u8>) -> result<_, diagnostic>;
   /// A time of a chapter or of a video: its audio sample, and its seconds. Rust makes `seconds`.
@@ -1208,6 +1214,22 @@ interface engine {
   /// The line of the sync check of `aula export`: the video `out` is `video` seconds long and the
   /// narration `narration` seconds; more than one frame at `fps` apart is an error.
   export-sync: func(out: string, video: f64, narration: f64, fps: u32) -> result<string, diagnostic>;
+  /// A chapter of `aula export` that was drawn (`ok`) or failed: the `done`th of `total`.
+  record export-drawn { done: u32, total: u32, name: string, ok: bool }
+  /// The music bed of `aula export`: its name (the track and the take of each instrument) and
+  /// its seed.
+  record export-music { bed: string, seed: string }
+  /// A step of `aula export` that it prints.
+  variant export-event {
+    /// The check of video `name` found errors: the export stops.
+    stopped(string),
+    drawn(export-drawn),
+    /// The narration is this many seconds long.
+    narrated(f64),
+    music(export-music),
+  }
+  /// The line of `aula export` for `event`.
+  export-line: func(event: export-event) -> string;
   /// The narration of a chapter from its script cues and the speech of its first cues
   /// (`spoken[i]` speaks `cues[i]`; fewer make a prefix), at `sample-rate`: each cue is its
   /// speech and its pause. The caller puts the samples of each speech at its
@@ -1300,32 +1322,47 @@ interface engine {
   /// data); `uses` the number of times the narration has the word (for `missing-data`, its cues);
   /// `place` the first use (`file:line`), none for the title.
   record word-note { word: string, kind: note-kind, reading: string, uses: u32, place: option<string> }
-  /// One chapter of a check, as its runs give it. `text` is none when it did not load;
-  /// `findings` are those of the order pass, then the errors and the warnings of its timed run;
-  /// `timeline` and `pace` are those of its timed run with no frames, none when it is not timed.
+  /// What the passes of one chapter of a check gave. `read` is the read of its text, or why it
+  /// did not load; `rules` the rules of its text; `order` its order pass, which takes the place
+  /// of `read` when it ran; `timing` its timed run with no frames; `unspoken` a `cue-no-spoken`
+  /// for each of its cues with no spoken words. The engine joins them: `order` (else `read`),
+  /// `rules`, the errors of `timing`, `unspoken`, then the warnings of `timing`.
+  record chapter-findings {
+    read: list<diagnostic>,
+    rules: list<diagnostic>,
+    order: option<list<diagnostic>>,
+    timing: list<diagnostic>,
+    unspoken: list<diagnostic>,
+  }
+  /// One chapter of a check, as its runs give it. `text` is none when it did not load; its open
+  /// moves are counted. `timeline` and `pace` are those of its timed run with no frames, none
+  /// when it is not timed.
   record checked-chapter {
     name: string,
     text: option<chapter-text>,
     camera: string,
-    findings: list<diagnostic>,
+    findings: chapter-findings,
     timeline: option<drawn-timeline>,
     pace: option<pace>,
   }
   /// A target of a check: chapter `chapter` of the list, whole, or only the paragraph `cue`
   /// (from 1) that holds its line `line`.
   record check-target { chapter: u32, line: option<u32>, cue: option<u32> }
-  /// What a check is of. `findings` are those of the video (its fonts, lexicon, title and title
-  /// card). `script` is the narration script (the title card first) and `scope` its chapters
+  /// What a check is of. `findings` are those of the video (its fonts, lexicon, title and lazy
+  /// parts), and `title-card` what the passes of the title card gave: both are the video's.
+  /// `script` is the narration script (the title card first) and `scope` its chapters
   /// (all when none); `unclear` the unclear words of each cue that the clock found (none: the
   /// engine finds them). `word-data` is false for a language with no data for the word notes.
-  /// `warnings-are-errors` makes each warning an error, the counts too.
+  /// `warnings-are-errors` makes each warning an error, the counts too. `open-moves-are-errors`
+  /// (`aula export`: a video has no hold for a move that is not written) adds a `show-open-move`
+  /// error for each open move.
   record check-options {
     name: string,
     title: string,
     storyboard: string,
     voice: string,
     findings: list<diagnostic>,
-    open-moves: u32,
+    title-card: chapter-findings,
     targets: list<check-target>,
     script: list<list<script-cue>>,
     scope: option<list<u32>>,
@@ -1333,6 +1370,7 @@ interface engine {
     language: string,
     word-data: bool,
     warnings-are-errors: bool,
+    open-moves-are-errors: bool,
   }
   /// One item of a checked chapter: the timeline item with the findings and the notes that it
   /// owns. `timing` is there for a move, `notes` for a paragraph, `still` (the name of its still
@@ -1383,8 +1421,33 @@ interface engine {
   /// The model of a check: each finding on its item, on its chapter or on the video, the notes
   /// of the words, the seconds and the pace of each timed chapter, and the counts.
   video-check: func(chapters: list<checked-chapter>, options: check-options) -> result<checked-video, diagnostic>;
+  /// A part of a bundle (ADR 16): `module` is the module of the tree that it is the lazy entry
+  /// of (`() => import()`), none for the entry of the bundle; `loads` the modules of the tree
+  /// that load with it.
+  record bundle-part { module: option<string>, loads: list<string> }
+  /// A module of the tree of a bundle and the modules that it imports with an `import` statement.
+  record module-imports { module: string, imports: list<string> }
+  /// What a bundle loads: its parts, and the imports of each module of the tree.
+  record bundle-graph { parts: list<bundle-part>, imports: list<module-imports> }
+  /// A video of a bundle: its id, its file and the place of each chapter module (from the root
+  /// of the tree).
+  record bundle-video { id: string, file: string, chapters: list<location> }
+  /// The error `chapter-static-import` of each of `videos`, in their order: at each chapter whose
+  /// module loads with the entry of the bundle, or with a part that is not a chapter (a
+  /// thumbnail). The page imports the entry to list the videos, so a chapter must load only
+  /// when it plays.
+  static-chapters: func(graph: bundle-graph, videos: list<bundle-video>) -> list<list<diagnostic>>;
   /// The findings of a check, in the order of the timeline.
   check-findings: func(v: checked-video) -> list<diagnostic>;
+  /// The findings of a check with no model (`aula preview`, whose drawing of a chapter is its
+  /// `timing`) and their counts: `video`, the title card, then each chapter of `chapters`, each
+  /// joined as `video-check` joins it.
+  order-check: func(video: list<diagnostic>, title-card: chapter-findings, chapters: list<checked-chapter>) -> order-checked;
+  /// The findings and the counts of `order-check`.
+  record order-checked { findings: list<diagnostic>, errors: u32, warnings: u32, open-moves: u32 }
+  /// The error `cue-no-spoken` of `cue` of chapter `chapter` (0 is the title card): its text has
+  /// no word that the narrator can say. At the line of the cue.
+  cue-no-spoken: func(cue: script-cue, chapter: u32) -> diagnostic;
   /// The text of `aula check` after its findings (which the host prints with their source
   /// lines): a line for each note, the line that counts them, and the count line.
   check-text: func(v: checked-video) -> string;

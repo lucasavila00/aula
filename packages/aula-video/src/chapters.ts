@@ -1,5 +1,4 @@
-// The chapters of a project: their header, their text (readChapter of @beff/aula) and their open
-// moves.
+// The chapters of a project: their header and their text (readChapter of @beff/aula).
 
 import { type LazyVideo, readChapter, type ResolvedVideo } from "@beff/aula";
 import type { Capabilities } from "@beff/diy";
@@ -43,15 +42,4 @@ export function texts(project: ResolvedVideo, host: Host): ChapterText[] {
   const problems = reads.flatMap((r) => (r.ok && r.value ? [] : r.diagnostics));
   if (problems.length) throw new Problems(problems);
   return reads.flatMap((r) => (r.value ? [r.value] : []));
-}
-
-/** The open moves of a chapter text: each `show` with no move function. */
-export function openMoves(text: ChapterText): ChapterText["paragraphs"][number]["moves"] {
-  return text.paragraphs.flatMap((p) => p.moves).filter((m) => !m.done);
-}
-
-/** The number of open moves of the chapters at `indexes` (0 is the title card, which has
- * none; chapter `i` is `chapters[i - 1]`). */
-export function openCount(chapters: readonly ChapterText[], indexes: readonly number[]): number {
-  return chapters.filter((_, i) => indexes.includes(i + 1)).reduce((sum, t) => sum + openMoves(t).length, 0);
 }

@@ -3,7 +3,7 @@
 // each word of it in the spoken text of the script: in each `say`, in the title and in each
 // heading (#491). The title and the heading of the example are a `say` with `pronounce` (#499).
 // This test loads one example as each one does:
-// - the CLI: `loadVideo` (Node's `import()`) and `checkProject`;
+// - the CLI: `loadVideo` (Node's `import()`) and `checkTimed`;
 // - the browser (`aula web`, the Pages build): `loadVideos` with the esbuild bundles of the app,
 //   then the project's `script`.
 // The spoken text of each cue, and so its phonemes, must be the same.
@@ -29,7 +29,7 @@ import {
   type RunStorageCapability,
 } from "aula-engine";
 import { plainFrames } from "../../aula-video/src/frames.ts";
-import { checkProject } from "../../aula-video/src/check.ts";
+import { checkTimed, orderCheck } from "../../aula-video/src/check.ts";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
 import { writtenBundle } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
@@ -58,8 +58,17 @@ const DISK = Capabilities.create<
 /** The cues of the CLI's script. */
 async function cli(): Promise<ScriptCue[][]> {
   const project = await loadVideo(DISK, ROOT, path.join(ROOT, path.dirname(FIXTURE)), path.basename(FIXTURE));
-  const checked = await checkProject(DISK, project, host(DISK, engine, ROOT), null, () => Promise.resolve());
-  expect(checked.findings).toEqual([]);
+  const files = host(DISK, engine, ROOT);
+  const { checked } = await checkTimed(
+    DISK,
+    project,
+    files,
+    null,
+    () => Promise.resolve(),
+    () => Promise.resolve(),
+    [],
+  );
+  expect((await orderCheck(DISK, project, checked, new Map())).findings).toEqual([]);
   return narrationScript(engine, project, checked.texts);
 }
 
@@ -128,12 +137,13 @@ const notes = (script: ScriptCue[][]): string[] =>
       storyboard: "",
       voice: "aula/aula",
       findings: [],
-      openMoves: 0,
+      titleCard: { read: [], rules: [], timing: [], unspoken: [] },
       targets: [],
       script,
       language: "en",
       wordData: true,
       warningsAreErrors: false,
+      openMovesAreErrors: false,
     })
     .notes.filter((n) => n.kind !== "provider")
     .map((n) => `${n.kind} ${n.word} ${String(n.uses)}: ${n.reading}`);

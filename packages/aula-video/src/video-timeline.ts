@@ -12,7 +12,6 @@ import { DEFAULT_VOICE, renderChapter, type ResolvedVideo } from "@beff/aula";
 import {
   chapterNames,
   type Host,
-  isError,
   NARRATION_LANGUAGES,
   type NarrationLanguage,
   type NarrationLanguageInfo,
@@ -31,7 +30,15 @@ import {
   type RunStorageCapability,
 } from "aula-engine";
 import type { Narrators } from "aula-voice";
-import { checkTimed, type Clocked, clockPredicted, narrationAt, type Pause } from "./check.ts";
+import {
+  checkedChapter,
+  checkTimed,
+  type Clocked,
+  clockPredicted,
+  narrationAt,
+  NO_FINDINGS,
+  type Pause,
+} from "./check.ts";
 
 import { projectNarrator } from "aula-voice";
 
@@ -56,8 +63,7 @@ interface ClockRun {
   /** The timeline of the run, or undefined when the run failed. */
   timeline: DrawnTimeline | undefined | null;
   pace: Pace | undefined | null;
-  errors: Diagnostic[];
-  warnings: Diagnostic[];
+  diagnostics: Diagnostic[];
 }
 
 /** The runs of the chapters on one clock, the unclear words of each cue (null when the clock
@@ -108,8 +114,7 @@ function clockRuns(
     runs.set(index, {
       timeline: value?.timeline,
       pace: value?.pace,
-      errors: run.diagnostics.filter(isError),
-      warnings: run.diagnostics.filter((d) => !isError(d)),
+      diagnostics: run.diagnostics,
     });
   }
   return { runs, unclear, unspoken };
@@ -121,7 +126,8 @@ function clockRuns(
  * cue with no spoken words), it does not time them: the items have no seconds and the chapters no
  * pace. A `<chapter>:<line>` target has only the items of the paragraph of that line, and no pace.
  * The counts are those of the chapters of the targets. Throws Problems for a wrong target. The cues
- * go to the narrator during the order pass, which calls `pause` before each chapter. */
+ * go to the narrator during the order pass, which calls `pause` before each chapter. With
+ * `openMovesAreErrors` (`aula export`), each open move is an error. */
 export async function videoTimeline(
   capabilities: TimelineCapabilities,
   project: ResolvedVideo,
@@ -130,6 +136,7 @@ export async function videoTimeline(
   pause: Pause,
   parts: readonly Diagnostic[],
   warningsAreErrors: boolean,
+  openMovesAreErrors: boolean,
 ): Promise<VideoTimeline> {
   const engine = await getEngineMemoized(capabilities);
   const { targets, chapters: wanted } = planned(engine, () =>
@@ -153,25 +160,15 @@ export async function videoTimeline(
   // The length of a drawn chapter comes with its captions, whose line breaks may need a tagger.
   if (timed != null) await getTaggerMemoized(capabilities, project.language);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
-  const names = chapterNames(project);
   const indexes = [...new Set(targets.map((t) => t.chapter).filter((i) => i > 0))];
   const chapters: CheckedChapter[] = indexes.map((index) => {
-    const read = checked.texts[index - 1];
-    const text = read != null && !checked.unloaded.has(index) ? read : undefined;
     const run = timed?.runs.get(index);
-    return {
-      name: names[index] ?? "",
-      ...(text == null ? {} : { text }),
-      camera: project.chapters[index - 1]?.camera ?? "off",
-      findings: [
-        ...(checked.chapters.get(index) ?? []),
-        ...(run?.errors ?? []),
-        ...(unspoken.get(index) ?? []),
-        ...(run?.warnings ?? []),
-      ],
-      ...(run?.timeline == null ? {} : { timeline: run.timeline }),
-      ...(run?.pace == null ? {} : { pace: run.pace }),
-    };
+    return checkedChapter(project, checked, index, {
+      timing: run?.diagnostics ?? [],
+      unspoken: unspoken.get(index) ?? [],
+      timeline: run?.timeline,
+      pace: run?.pace,
+    });
   });
   const checkTargets: CheckTarget[] = targets.flatMap((target) => {
     const chapter = indexes.indexOf(target.chapter);
@@ -187,8 +184,8 @@ export async function videoTimeline(
     title: project.title,
     storyboard: project.storyboard ?? "",
     voice: DEFAULT_VOICE,
-    findings: [...checked.video, ...(checked.chapters.get(0) ?? []), ...(unspoken.get(0) ?? [])],
-    openMoves: checked.open,
+    findings: checked.video,
+    titleCard: { ...(checked.chapters.get(0) ?? NO_FINDINGS), unspoken: unspoken.get(0) ?? [] },
     targets: checkTargets,
     script: cues,
     ...(only == null ? {} : { scope: Uint32Array.from(only) }),
@@ -196,13 +193,14 @@ export async function videoTimeline(
     language: project.language,
     wordData: hasWordData(project.language),
     warningsAreErrors,
+    openMovesAreErrors,
   });
 }
 
 /** The model of `aula check` of `project` for the targets `given` (every chapter when none):
  * `videoTimeline`, with each warning as an error when the root's `warningsAreErrors` is true.
  * `aula check` prints it, and every command that builds output (`site`, `export`) runs it first
- * and stops on an error (ADR 10). */
+ * and stops on an error (ADR 10): `aula export` with `openMovesAreErrors`. */
 export function checkModel(
   capabilities: TimelineCapabilities,
   project: ResolvedVideo,
@@ -210,6 +208,7 @@ export function checkModel(
   given: readonly string[],
   pause: Pause,
   parts: readonly Diagnostic[],
+  openMovesAreErrors: boolean,
 ): Promise<VideoTimeline> {
-  return videoTimeline(capabilities, project, host, given, pause, parts, project.warningsAreErrors);
+  return videoTimeline(capabilities, project, host, given, pause, parts, project.warningsAreErrors, openMovesAreErrors);
 }
