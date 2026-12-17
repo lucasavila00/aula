@@ -119,7 +119,6 @@ import type {
   BuildCapability,
   BuildState,
   BuiltChapter,
-  VoicePace,
   Place,
   PlayedVideo,
   TimelineChapter,
@@ -145,7 +144,7 @@ import {
   type Wait,
   wants,
 } from "./playback.ts";
-import { type Known, WATCH, type Watch, watch } from "./slow-voice.ts";
+import { type Seen, WATCH, type Watch, watch } from "./slow-voice.ts";
 import { chapterAt, makingAt, placeAt } from "./timeline.ts";
 import type { WakeCapability } from "./wake.ts";
 import type { FromProcessor } from "./worklet.ts";
@@ -183,7 +182,7 @@ export interface View {
   /** Shows the text of each paragraph of each chapter, by chapter index (the title card first,
    * with none): the article of the video (#1283). */
   paragraphs(paragraphs: readonly string[][]): void;
-  /** `voice` is too slow on this device (#1394, slow-voice.ts): the page shows the notice. */
+  /** `voice` is too slow on this device (slow-voice.ts): the page shows the notice. */
   slow(voice: Voice): void;
 }
 
@@ -308,8 +307,6 @@ interface Video {
   /** The ready parts (`readyParts`), from the timeline, the drawn chapters and the pick of a voice.
    * `refresh` makes them again after each change of those. */
   parts: Span[];
-  /** The build's `pace`: how fast the voice speaks on this device; null before its first state. */
-  pace: VoicePace | null | undefined;
 }
 
 /** Makes the ready parts of `current` again, after a change of its timeline, its drawn chapters,
@@ -354,8 +351,8 @@ export interface Player {
   speed(speed: number): void;
   /** Advances to this animation frame: shows its picture; null before a video is chosen. */
   tick(): Moment | null | undefined;
-  /** The page is visible or hidden (`visibilitychange`): call it at the start too. A change ends
-   * the run of the notice of a slow voice (slow-voice.ts). */
+  /** The page is visible or hidden (`visibilitychange`): call it at the start too. A wait for
+   * speech in a hidden page does not count for the notice of a slow voice (slow-voice.ts). */
   visible(visible: boolean): void;
 }
 
@@ -505,29 +502,21 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     void capabilities.audio.resume();
   };
 
-  /** What the detector of a slow voice knows now. */
-  const knownOf = (current: Video): Known => {
-    const now = capabilities.audio.now();
-    return {
-      now,
-      played: played(now),
-      speed,
-      chapters: current.chapters,
-      duration: current.duration,
-      ready: (from) => readyAt(current, from),
-      voice: current.voice,
-      pace: current.pace,
-    };
+  /** Gives `seen` to the detector of a slow voice, and shows the notice when the total of the
+   * current video gets to its limit. */
+  const observe = (seen: Seen): void => {
+    const { state: after, slow } = watch(watching, seen);
+    watching = after;
+    const current = video;
+    if (slow != null && slow === current?.name && current.voice != null) view.slow(current.voice);
   };
 
   /** Sends `event` to the state, then runs the effects of the change. */
   const dispatch = (current: Video, event: Event): void => {
     const old = state;
     state = next(old, event);
-    // A hold that proves that the voice is too slow on this device shows the notice (#1394).
-    const seen = watch(watching, { type: "step", before: old, event, after: state, known: knownOf(current) });
-    watching = seen.state;
-    if (seen.slow != null) view.slow(seen.slow);
+    // A long wait for speech in this video shows the notice of a slow voice.
+    observe({ type: "step", video: current.name, state, now: capabilities.audio.now() });
     // The sound follows the state: it stops when playback stops, and it plays from the position of
     // each new start. A stall and a new state of the build do not start it again: the worklet
     // plays on when the ready part grows.
@@ -666,7 +655,6 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     current.voice = build.voice;
     current.speed = build.speed;
     current.speeches = build.speeches;
-    current.pace = build.pace;
     current.paragraphs = build.paragraphs;
     current.building = build.building;
     if (current.expected === build.voice) current.expected = null;
@@ -731,7 +719,6 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
         paragraphs: [],
         building: true,
         parts: [],
-        pace: null,
       };
       video = current;
       view.clear();
@@ -816,7 +803,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
       };
     },
     visible: (visible) => {
-      watching = watch(watching, { type: "visible", visible, pace: video?.pace }).state;
+      observe({ type: "visible", visible, now: capabilities.audio.now() });
     },
   };
 }

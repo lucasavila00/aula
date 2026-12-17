@@ -615,10 +615,11 @@ export function banner(
   return { kind: "recommend", recommended, picked: narrator.value };
 }
 
-/** The player found that `voice` is too slow (#1394): the notice shows, one time for each voice in
- * a page load, and only for the voice that plays. */
+/** The player found that `voice` is too slow: the notice shows, one time for each voice in
+ * a page load, and only for the voice that plays. aula-voice gets no notice: it is the voice that
+ * the notice gives. */
 const slowVoice = (state: UiState, voice: Voice): UiState =>
-  state.told.includes(voice) || voice !== playingVoice(state)
+  VOICES[voice].provider === "aula" || state.told.includes(voice) || voice !== playingVoice(state)
     ? state
     : { ...state, slow: voice, told: [...state.told, voice] };
 

@@ -426,7 +426,6 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       theme: state.theme,
       speeches: state.speeches,
       paragraphs: state.paragraphs,
-      pace: state.pace,
     });
     posting = posting.then(env.getEngine).then((engine) => {
       env.post({ kind: "state", watch, state: texts(engine), count: chapters.length, chapters: changed }, transfer);

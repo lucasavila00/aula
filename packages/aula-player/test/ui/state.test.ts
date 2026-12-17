@@ -742,6 +742,9 @@ test("the notice of a slow voice (#1394) shows for the voice that plays, one tim
   expect(reduce(shown.state, { type: "slow voice", voice: "phonon/maeve" }).state).toEqual(shown.state);
   // It is ignored for a voice that does not play.
   expect(reduce(onMaeve(), { type: "slow voice", voice: "phonon/hugh" }).state).toEqual(onMaeve());
+  // aula-voice gets none: it is the voice that the notice gives.
+  const aula = after(start("en"), kept(VIDEO, VIDEO), { type: "video", name: "x", theme: themeOf("aula/aula") }).state;
+  expect(reduce(aula, { type: "slow voice", voice: "aula/aula" }).state).toEqual(aula);
   // "Keep" hides it for the page load: the voice stays, and it does not show again for it.
   const keep = reduce(shown.state, { type: "banner keep click" });
   expect(banner(keep.state)).toBeNull();

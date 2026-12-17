@@ -126,7 +126,6 @@ import {
   type BuildLike,
   type BuildState,
   type BuildWatcher,
-  type Measure,
   type BuiltChapter,
   type MusicCapability,
   type Place,
@@ -280,14 +279,6 @@ type Step = { kind: "speak"; cue: ScriptCue } | { kind: "draw"; chapter: number 
  * that only adds (at the rate of the narration) does not wait. */
 const MIX_STEP = 4;
 
-/** The measures of the voice that the build keeps for the notice of a slow voice (#1394): about
- * one chapter of paragraphs. The player reads exactly this many (aula-player's slow-voice.ts). */
-export const MEASURES = 6;
-
-/** The shortest speech, in seconds, that is a measure of the voice: a shorter cue (a heading) is
- * mostly the fixed cost of a call. */
-const MEASURE_SECONDS = 2;
-
 /** The music bed of a build: the project has no music, its stems are still loading, or the
  * bed is loaded. (One absent value cannot say all three: no music mixes at once, a loading
  * bed waits, and the state shows the stems only while they load.) */
@@ -317,9 +308,6 @@ class Build {
    * seconds of speech that they gave. `spent / spoken` is the work for one second of speech. They
    * start again at a change of the voice. */
   totals = { spent: 0, spoken: 0 };
-  /** The last `MEASURES` measures of the voice (`BuildState.pace`, #1394): only for the notice of a
-   * slow voice. They start again where `totals` do. */
-  measures: Measure[] = [];
   constructor(name: string, soundRate: number | null | undefined, speed: number) {
     this.name = name;
     this.soundRate = soundRate;
@@ -860,7 +848,6 @@ class Build {
         const done = cues.filter((cue) => this.kept.has(keyOf(cue, this.voice, this.language()))).length;
         return { done, total: cues.length };
       }),
-      pace: { workers: this.workers, cues: [...this.measures] },
     };
   }
 }
@@ -896,8 +883,6 @@ export function localVideos(capabilities: BuildCapabilities): {
 } {
   /** The build of the chosen video. */
   let current: Build | null | undefined = null;
-  /** The id of the last measure of a voice (`Measure.id`): it grows for the whole page load. */
-  let measured = 0;
   /** The rate of the player's sound: null until the player gives it. */
   let soundRate: number | null | undefined = null;
   /** The speed of the player. */
@@ -1012,10 +997,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     // waits for the new one. The old drawings keep their picture until the chapters are drawn
     // again.
     if (voice !== build.voice || tuned !== build.tuned) build.hold(build.drawings.map((_, index) => index));
-    if (voice !== build.voice) {
-      build.totals = { spent: 0, spoken: 0 };
-      build.measures = [];
-    }
+    if (voice !== build.voice) build.totals = { spent: 0, spoken: 0 };
     build.voice = voice;
     build.tuned = tuned;
     build.mix = tuning.mix;
@@ -1106,17 +1088,6 @@ export function localVideos(capabilities: BuildCapabilities): {
           if (voice === build.voice) {
             build.totals.spent += (capabilities.now() - asked) / 1000;
             build.totals.spoken += speech.samples.length / speech.sampleRate;
-            // A measure for the notice of a slow voice (#1394): a speech with the measure of its
-            // reference, and long enough that the fixed cost of a call is small in it.
-            const seconds = speech.samples.length / speech.sampleRate;
-            const reference = speech.work?.reference;
-            if (speech.work != null && reference != null && seconds >= MEASURE_SECONDS) {
-              measured++;
-              build.measures = [
-                ...build.measures,
-                { id: measured, work: speech.work.seconds, seconds, reference: { ...reference } },
-              ].slice(-MEASURES);
-            }
           }
           const timing = {
             samples: speech.samples.length,

@@ -398,8 +398,8 @@ export function pageApp(services: Services, files: FilesModule, lazies: LazyScop
   document.addEventListener("click", () => {
     player.unlock();
   });
-  // A page that is hidden or shown again ends the run of the notice of a slow voice (#1394): the
-  // state of the document at the start first.
+  // A wait for speech in a hidden page does not count for the notice of a slow voice: the state
+  // of the document at the start first.
   player.visible(document.visibilityState === "visible");
   document.addEventListener("visibilitychange", () => {
     player.visible(document.visibilityState === "visible");
