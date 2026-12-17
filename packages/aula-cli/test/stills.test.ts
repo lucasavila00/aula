@@ -25,6 +25,7 @@ import {
   narrationScript,
   paragraphFrames,
   type EngineCapability,
+  type TexCapability,
 } from "aula-engine";
 import type { ThemePart } from "@beff/aula";
 
@@ -111,9 +112,9 @@ test("the still of a move is just before the next move", async () => {
   const stills = stillsOf(engine, drawn.timeline, text);
   expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
-      "L0079 frame 588: the tiles arrive one by one",
-      "L0084 frame 802: the floor flashes",
-      "L0087 frame 830: the floor dims",
+      "L0080 frame 588: the tiles arrive one by one",
+      "L0085 frame 802: the floor flashes",
+      "L0088 frame 830: the floor dims",
     ]
   `);
 });
@@ -321,8 +322,9 @@ test(
   async () => {
     await using opened = await videoRun(nodeEngine());
     const fixtures = fileURLToPath(new URL("../../../fixtures", import.meta.url));
-    const capabilities = Capabilities.create<EngineCapability | FsCapability | LogCapability>({
+    const capabilities = Capabilities.create<EngineCapability | TexCapability | FsCapability | LogCapability>({
       getEngine: nodeEngine().getEngine,
+      tex: nodeEngine().tex,
       fs: testFs,
       log: lineLog([], null),
     });

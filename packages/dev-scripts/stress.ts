@@ -15,9 +15,9 @@ import { fileURLToPath } from "node:url";
 
 import { videoRun } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
-import { engineClient, initG2p, type EngineCapability } from "aula-engine";
+import { engineClient, initG2p, Lazy, type EngineCapability, type TexCapability } from "aula-engine";
 import { compileEngine } from "aula-engine/capability";
-import { lazyTex } from "aula-engine/node";
+import { requireTex } from "aula-engine/node";
 import { render } from "../aula-cli/src/generated/aula-render.js";
 import { type Built, CASES, type StressCase, baseline, caseNamed, draw } from "./stress-cases.ts";
 import {
@@ -74,11 +74,14 @@ const expectedOf = (c: StressCase) => ({
 async function point(name: string, n: number, t: number, above: boolean): Promise<void> {
   const engine = await engineClient(await compileEngine((url) => fs.readFile(url)));
   await initG2p(engine);
-  lazyTex();
   const c = caseNamed(name);
   let stills = 0;
+  await using lazies = Lazy.scope();
   await using opened = await videoRun(
-    Capabilities.create<EngineCapability>({ getEngine: () => Promise.resolve(engine) }),
+    Capabilities.create<EngineCapability | TexCapability>({
+      getEngine: () => Promise.resolve(engine),
+      tex: { sync: lazies.sync(requireTex) },
+    }),
   );
   let built: Built;
   if (name === "baseline") built = baseline();

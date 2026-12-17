@@ -11,12 +11,23 @@
 // compiles each build one time and posts the module (phonon-wasm.ts). Each task gets the engine of
 // this worker (`getEngine`): on its first use, it gets the core modules that the page compiled one
 // time, and each G2P data file when the engine first needs it (`readG2pFile` of the page). The
-// engine of this worker loads with no compile of its own.
+// engine of this worker loads with no compile of its own. MathJax (`tex`) loads when a run of the
+// build first opens, after the engine; the sampler (`getSampler`) on the first render task.
 
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
 import { Capabilities } from "@beff/diy";
-import { engineClient, Lazy, useG2pFiles, useTaggerFiles, type EngineCapability } from "aula-engine";
+import {
+  engineClient,
+  importTex,
+  Lazy,
+  useG2pFiles,
+  useTaggerFiles,
+  type EngineCapability,
+  type SamplerCapability,
+  type TexCapability,
+} from "aula-engine";
+import { compileSampler } from "aula-engine/capability";
 import { narratorsOf, TAGGER_FILES } from "aula-voice";
 import type { PinnedFile } from "aula-voice";
 
@@ -70,6 +81,12 @@ const getEngine = lazies.async(async () => {
   return engineClient(record(await shared("engine")));
 });
 
+/** MathJax, for the runs of the build. */
+const getTex = lazies.async(importTex);
+
+/** The sampler module, for the render tasks. */
+const getSampler = lazies.async(() => compileSampler((url) => fetch(url)));
+
 /** True in the worker of the module `cue-threads`: it runs no other task module of the cues. */
 let threads = false;
 
@@ -116,7 +133,12 @@ export function start(early: readonly MessageEvent[]): void {
                 )
               : oneThreadRuntime(compiled(PHONON_WASM.one)),
         };
-        return Capabilities.create<EngineCapability | NarratorCapability>({ narrator: narratorsOf(parts), getEngine });
+        return Capabilities.create<EngineCapability | NarratorCapability | SamplerCapability | TexCapability>({
+          narrator: narratorsOf(parts),
+          getEngine,
+          getSampler,
+          tex: { async: getTex },
+        });
       },
       describe: (error) => workerCrash(getEngine, error),
     },

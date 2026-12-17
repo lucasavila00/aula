@@ -35,7 +35,7 @@ import notes from "./fixtures/notes/index.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
 import { check, timeline } from "../src/commands.ts";
 import { oneNarrator } from "aula-voice";
-import type { EngineCapability } from "aula-engine";
+import type { EngineCapability, TexCapability } from "aula-engine";
 import { nodeEngine } from "@beff/aula/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -49,9 +49,10 @@ async function runCheck(
 ): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
   const capabilities = Capabilities.create<
-    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability | TexCapability
   >({
     getEngine: nodeEngine().getEngine,
+    tex: nodeEngine().tex,
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, out),
@@ -73,9 +74,10 @@ async function runCheck(
 async function runTimeline(project: ResolvedVideo): Promise<{ ok: boolean; text: string }> {
   const out: string[] = [];
   const capabilities = Capabilities.create<
-    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability | TexCapability
   >({
     getEngine: nodeEngine().getEngine,
+    tex: nodeEngine().tex,
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, out),

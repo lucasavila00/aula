@@ -3,6 +3,7 @@
 // (#1326), so the pool's error path shows it — not a frame or slide with the picture missing.
 
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
 
@@ -25,16 +26,29 @@ import {
   sceneInfo,
   estimateNarration,
   narrationScript,
+  Lazy,
   type EngineCapability,
+  type SamplerCapability,
 } from "aula-engine";
+import { compileSampler } from "aula-engine/capability";
 import { beforeAll, expect, test } from "vitest";
 import { lazy, resolvedVideo } from "../test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
 const engine = await nodeEngine().getEngine();
-/** The engine as a capability. */
-const engineCapabilities = Capabilities.create<EngineCapability>({ getEngine: () => Promise.resolve(engine) });
+/** The lazies of the tests: they live as long as the test file. */
+const lazies = Lazy.scope();
+/** The number of loads of the sampler module. */
+let samplerMakes = 0;
+/** The capabilities of a render task: the engine and the sampler module, made on its first use. */
+const taskCapabilities = Capabilities.create<EngineCapability | SamplerCapability>({
+  getEngine: () => Promise.resolve(engine),
+  getSampler: lazies.async(() => {
+    samplerMakes += 1;
+    return compileSampler((url) => readFile(url));
+  }),
+});
 
 // render-task.ts is a worker task module: it sets `aulaPaintTimes` on its `self` at import, and
 // Node has no `self`. Give it the worker scope's self (this realm) before importing it.
@@ -117,13 +131,13 @@ test("the player's texture task fails with the decode message, and fails again i
   if (bad == null) throw new Error("the bad scene was not made");
   const channel = new MessageChannel();
   await scenePort(null, { port: channel.port2 });
-  await take(engineCapabilities, { kind: "canvas", canvas: fakeCanvas(), width: 1280, height: 720 });
+  await take(taskCapabilities, { kind: "canvas", canvas: fakeCanvas(), width: 1280, height: 720 });
   channel.port1.postMessage({ id: 1, scene: bad.slice() });
-  await take(engineCapabilities, { kind: "add", index: 0, id: 1, captions: [] });
-  await expect(take(engineCapabilities, { kind: "texture" })).rejects.toThrow(/^picture 0: PNG:/);
+  await take(taskCapabilities, { kind: "add", index: 0, id: 1, captions: [] });
+  await expect(take(taskCapabilities, { kind: "texture" })).rejects.toThrow(/^picture 0: PNG:/);
   // No `serves` of Infinity: the next texture task meets the same fault, not silence.
-  await expect(take(engineCapabilities, { kind: "texture" })).rejects.toThrow(/^picture 0: PNG:/);
-  await take(engineCapabilities, { kind: "clear" });
+  await expect(take(taskCapabilities, { kind: "texture" })).rejects.toThrow(/^picture 0: PNG:/);
+  await take(taskCapabilities, { kind: "clear" });
   channel.port1.close();
   channel.port2.close();
 });
@@ -139,9 +153,9 @@ test("a slide show before any canvas is given paints nothing instead of failing 
   await slidePort(null, { port: channel.port2 });
   channel.port1.postMessage({ kind: "chapter", key: "chapter-early", scene: bad.slice(), texts: [] });
   await expect(
-    slide(null, { kind: "show", key: "chapter-early", frame: 0, camera: 0, chrome: false, textKey: null }),
+    slide(taskCapabilities, { kind: "show", key: "chapter-early", frame: 0, camera: 0, chrome: false, textKey: null }),
   ).resolves.toEqual({ frame: 0 });
-  await slide(null, { kind: "forget" });
+  await slide(taskCapabilities, { kind: "forget" });
   channel.port1.close();
   channel.port2.close();
 });
@@ -151,12 +165,21 @@ test("a slide whose picture does not decode fails the slide task with the decode
   if (bad == null) throw new Error("the bad scene was not made");
   const channel = new MessageChannel();
   await slidePort(null, { port: channel.port2 });
-  await slide(null, { kind: "canvas", canvas: fakeCanvas(), width: 1280, height: 720 });
+  await slide(taskCapabilities, { kind: "canvas", canvas: fakeCanvas(), width: 1280, height: 720 });
   channel.port1.postMessage({ kind: "chapter", key: "chapter-1", scene: bad.slice(), texts: [] });
   await expect(
-    slide(null, { kind: "show", key: "chapter-1", frame: 0, camera: 0, chrome: false, textKey: null }),
+    slide(taskCapabilities, { kind: "show", key: "chapter-1", frame: 0, camera: 0, chrome: false, textKey: null }),
   ).rejects.toThrow(/^picture 0: PNG:/);
-  await slide(null, { kind: "forget" });
+  await slide(taskCapabilities, { kind: "forget" });
   channel.port1.close();
   channel.port2.close();
+});
+
+test("the take and slide tasks load the sampler module one time, from the getSampler of their worker", async () => {
+  await using run = await videoRun(nodeEngine());
+  for (let i = 0; i < 3; i++) {
+    await take(taskCapabilities, { kind: "clear" });
+    await slide(taskCapabilities, { kind: "forget" });
+  }
+  expect(samplerMakes).toBe(1);
 });

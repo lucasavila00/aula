@@ -28,7 +28,7 @@ import { commandHelp, parseArgs, usageLine } from "../src/args.ts";
 import { checkOptions } from "../src/run.ts";
 import { resolveRootProjects } from "../src/workspace-load.ts";
 import { oneNarrator } from "aula-voice";
-import type { EngineCapability } from "aula-engine";
+import type { EngineCapability, TexCapability } from "aula-engine";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -49,6 +49,7 @@ const INTRO = path.join(CHECK_VIDEO, "intro");
 
 type Caps = Capabilities<
   | EngineCapability
+  | TexCapability
   | ClockCapability
   | CueGroupCapability
   | EnvCapability
@@ -67,9 +68,10 @@ async function withCaps<T>(
   await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-series-"));
   const work = workFolder.path;
   const base = Capabilities.create<
-    EngineCapability | ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
+    EngineCapability | TexCapability | ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
   >({
     getEngine: nodeEngine().getEngine,
+    tex: nodeEngine().tex,
     clock: { now, timeout: () => new AbortController().signal, pause: () => Promise.resolve() },
     env: { variables: {}, temp: work, parallelism },
     fs: testFs,
@@ -98,7 +100,9 @@ async function withCaps<T>(
 
 /** `aula check --json` on `root`, as the CLI runs it: its exit code. */
 function checkJson(
-  capabilities: Capabilities<EngineCapability | ClockCapability | CueGroupCapability | FsCapability | LogCapability>,
+  capabilities: Capabilities<
+    EngineCapability | TexCapability | ClockCapability | CueGroupCapability | FsCapability | LogCapability
+  >,
   root: string,
 ): Promise<number> {
   return runJson(capabilities, ROOT, "root", async () =>
@@ -249,9 +253,10 @@ async function gatedCheck(
   };
   await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-gated-"));
   const base = Capabilities.create<
-    EngineCapability | ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
+    EngineCapability | TexCapability | ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
   >({
     getEngine: nodeEngine().getEngine,
+    tex: nodeEngine().tex,
     clock: { now: () => now, timeout: () => new AbortController().signal, pause: () => Promise.resolve() },
     env: { variables: {}, temp: workFolder.path, parallelism: 4 },
     fs: testFs,

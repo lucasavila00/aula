@@ -17,7 +17,7 @@ import { expect, test } from "vitest";
 
 import type { ClockCapability, EnvCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import type { EngineCapability } from "aula-engine";
+import type { EngineCapability, TexCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check, preview, timeline } from "../src/commands.ts";
@@ -31,8 +31,9 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
  * as the CLI loads a root: this shell package may not import the userspace example
  * (boundary.test.ts), so the root goes through `loadEntry` and no import names it. */
 async function voicePhonon(): Promise<ResolvedVideo> {
-  const caps = Capabilities.create<EngineCapability | FsCapability>({
+  const caps = Capabilities.create<EngineCapability | TexCapability | FsCapability>({
     getEngine: nodeEngine().getEngine,
+    tex: nodeEngine().tex,
     fs: testFs,
   });
   const project = await videoOf(await loadEntry(caps, ROOT, path.join(ROOT, "fixtures")), "voice-phonon");
@@ -50,6 +51,7 @@ const timing = (words: readonly string[]): Timing => ({
 
 type Draw =
   | EngineCapability
+  | TexCapability
   | ClockCapability
   | EnvCapability
   | FsCapability
@@ -97,6 +99,7 @@ function counting() {
 function capabilities(state: ReturnType<typeof counting>, out: string[], temp: string): Capabilities<Draw> {
   return Capabilities.create<Draw>({
     getEngine: nodeEngine().getEngine,
+    tex: nodeEngine().tex,
     clock: stillClock,
     env: { variables: {}, temp, parallelism: 1 },
     fs: testFs,

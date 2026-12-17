@@ -2,6 +2,7 @@
 // of every frame, the title card too. The content stays above the band: `toEdge` and `toCorner`
 // take its top as the bottom edge, and the facts of the stage give the band to the rules
 // (`notice-overlap` of @beff/aula-method).
+import { readFile } from "node:fs/promises";
 import { expect, test } from "vitest";
 
 import {
@@ -24,16 +25,8 @@ import {
   AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
-import {
-  LAYER,
-  loadSampler,
-  OP,
-  sceneInfo,
-  sceneLayers,
-  type FrameCommands,
-  estimateNarration,
-  narrationScript,
-} from "aula-engine";
+import { LAYER, OP, sceneInfo, sceneLayers, type FrameCommands, estimateNarration, narrationScript } from "aula-engine";
+import { compileSampler } from "aula-engine/capability";
 import { EN, resolvedVideo, lazy } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";
 import type { Lazy } from "../src/thumbnail.ts";
@@ -215,7 +208,7 @@ function dockedFills(frame: FrameCommands): number {
 
 test("the notice is on every frame (#1344): the title and chapter cards, a frame without the chrome (the article stills), a paragraph slide and a move frame; a video with no notice has none there", async () => {
   await using run = await videoRun(nodeEngine());
-  const module = await loadSampler();
+  const module = await compileSampler((url) => readFile(url));
   const text = renderScene((s) => {
     s.add(m.Text("Hello", { color: m.WHITE }));
     s.wait(0.1);
