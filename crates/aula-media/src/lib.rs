@@ -1,5 +1,5 @@
 //! What a file of a video is, from its bytes: a picture of `m.Image` (`probe_picture`) or a
-//! clip of `embed` (`probe_clip`). Each reads only the header: its format, its size or its
+//! clip of `embed` (`probe_clip`), and the extensions that each use of a file takes (`FileUse`). Each reads only the header: its format, its size or its
 //! length, and why aula cannot use it.
 //!
 //! It is a separate crate because the CLI and the web app give the same bytes and get the same
@@ -12,10 +12,12 @@
 mod bytes;
 mod clip;
 mod picture;
+mod uses;
 mod wav;
 
 pub use clip::{Clip, MAX_CLIP_BYTES, probe_clip};
 pub use picture::{MAX_PICTURE_BYTES, MAX_PICTURE_PIXELS, Picture, probe_picture};
+pub use uses::{FileUse, extension};
 pub use wav::{float_wav, stem_samples};
 
 /// `bytes` in MB (1024² bytes), with one decimal, rounded half up.

@@ -3,15 +3,142 @@
 //! the pace of each timed chapter, and the counts. Then its texts: the lines of `aula check`, the
 //! view of `aula timeline`, and their JSON.
 //!
-//! The host runs the chapters (the order pass, the clock and the timed runs) and gives what they
-//! give (`checked-chapter`); the engine joins them.
+//! The host runs the chapters (the order pass, the clock and the timed runs) and gives what each
+//! pass gives (`chapter-findings`); the engine joins them, counts them and the open moves, and
+//! writes the findings that no pass makes (`cue-no-spoken`, `show-open-move`).
 
+use crate::bindings::aula::engine::types::{ChapterText, Move};
 use crate::bindings::aula::engine::types::{Diagnostic, Location, Severity};
 use crate::bindings::exports::aula::engine::engine::{
-    ChapterCheck, ChapterSource, CheckOptions, CheckedChapter, CheckedItem, CheckedVideo,
-    DrawnTimeline, ItemKind, NoteKind, Pace, PaceStretch, ScriptCue, TimelineEntry, UnclearKind,
-    UnclearWord, WordNote,
+    ChapterCheck, ChapterFindings, ChapterSource, CheckOptions, CheckedChapter, CheckedItem,
+    CheckedVideo, CueKind, DrawnTimeline, ItemKind, NoteKind, OrderChecked, Pace, PaceStretch,
+    ScriptCue, TimelineEntry, UnclearKind, UnclearWord, WordNote,
 };
+use aula_diagnostic as d;
+
+// --- the findings ---------------------------------------------------------------------------
+
+/// The findings of the passes of one chapter in one list: the order pass (else the read), the
+/// rules of the text, the errors of the timed run, the cues with no spoken words, then the
+/// warnings of the timed run.
+fn joined(f: &ChapterFindings) -> Vec<Diagnostic> {
+    let is_error = |d: &&Diagnostic| matches!(d.severity, Severity::Error);
+    let mut out = f.order.clone().unwrap_or_else(|| f.read.clone());
+    out.extend(f.rules.iter().cloned());
+    out.extend(f.timing.iter().filter(is_error).cloned());
+    out.extend(f.unspoken.iter().cloned());
+    out.extend(f.timing.iter().filter(|d| !is_error(d)).cloned());
+    out
+}
+
+/// The open moves of a chapter text: each `show` with no move function.
+fn open_moves(text: &ChapterText) -> impl Iterator<Item = &Move> {
+    text.paragraphs.iter().flat_map(|p| &p.moves).filter(|m| !m.done)
+}
+
+/// The error `show-open-move` of the open move `m`: a video has no hold for a move that is not
+/// written.
+fn show_open_move(m: &Move) -> Diagnostic {
+    crate::convert::diagnostic(
+        &d::Diagnostic::error(format!("show: the move \"{}\" has no animation yet", m.note))
+            .code("show-open-move")
+            .at(crate::convert::place(&m.place))
+            .hint("give the show its move, show`note``25%`((s) => { … }), or make it a hold, show`note``25%`(() => {})"),
+    )
+}
+
+/// The findings of `c` in one list, with a `show-open-move` for each open move when
+/// `open_moves_are_errors`.
+fn chapter_findings(c: &CheckedChapter, open_moves_are_errors: bool) -> Vec<Diagnostic> {
+    let mut out = joined(&c.findings);
+    if open_moves_are_errors && let Some(text) = &c.text {
+        out.extend(open_moves(text).map(show_open_move));
+    }
+    out
+}
+
+/// The number of open moves of `chapters`.
+fn open_count(chapters: &[CheckedChapter]) -> u32 {
+    chapters.iter().filter_map(|c| c.text.as_ref()).map(|t| open_moves(t).count() as u32).sum()
+}
+
+/// The errors and the warnings of `list`.
+fn count(list: &[Diagnostic]) -> (u32, u32) {
+    let errors = list.iter().filter(|d| matches!(d.severity, Severity::Error)).count() as u32;
+    (errors, list.len() as u32 - errors)
+}
+
+/// The findings of a check with no model (see `order-check` in the WIT).
+pub(crate) fn order_check(
+    video: Vec<Diagnostic>,
+    title_card: ChapterFindings,
+    chapters: Vec<CheckedChapter>,
+) -> OrderChecked {
+    let mut findings = video;
+    findings.extend(joined(&title_card));
+    for c in &chapters {
+        findings.extend(chapter_findings(c, false));
+    }
+    let (errors, warnings) = count(&findings);
+    OrderChecked { findings, errors, warnings, open_moves: open_count(&chapters) }
+}
+
+/// The check of the file `path` for `used` (see `check-file` in the WIT).
+pub(crate) fn check_file(used: &str, path: &str, found: bool) -> Result<(), Diagnostic> {
+    let Some(given) = aula_media::FileUse::named(used) else {
+        return Err(crate::convert::err_code(
+            format!("no use of a file is named {used}"),
+            None,
+            "fault",
+        ));
+    };
+    let (what, taken, path) = (given.what(), given.takes(path), quoted(path));
+    if !taken {
+        let message = format!("{used}: {path} is not {what}");
+        return Err(crate::convert::err_code(
+            message,
+            Some(&format!("give {used} {what}")),
+            "asset-kind",
+        ));
+    }
+    if !found {
+        let hint = "add the file, or correct the path of its import";
+        return Err(crate::convert::err_code(
+            format!("{used}: no file {path}"),
+            Some(hint),
+            "asset-missing",
+        ));
+    }
+    Ok(())
+}
+
+/// The location of a script cue's `place` (`file:line`), when it has one.
+fn cue_location(place: Option<&str>) -> Option<d::Location> {
+    let (file, line) = place?.rsplit_once(':')?;
+    if file.is_empty() {
+        return None;
+    }
+    let line = if line.is_empty() { 0 } else { line.parse().ok()? };
+    Some(d::Location::new(file, line, 0))
+}
+
+/// The error `cue-no-spoken` of `cue` of chapter `chapter` (see the WIT).
+pub(crate) fn cue_no_spoken(cue: &ScriptCue, chapter: u32) -> Diagnostic {
+    let kind = match cue.kind {
+        CueKind::Title => "title",
+        CueKind::Heading => "heading",
+        CueKind::Paragraph => "paragraph",
+    };
+    crate::convert::diagnostic(
+        &d::Diagnostic::error(format!(
+            "cannot narrate {kind} in chapter {chapter}: {} has no spoken words",
+            quoted(&cue.text)
+        ))
+        .code("cue-no-spoken")
+        .at_opt(cue_location(cue.place.as_deref()))
+        .hint(format!("give the {kind} words that the narrator can say")),
+    )
+}
 
 // --- the model ------------------------------------------------------------------------------
 
@@ -286,11 +413,9 @@ pub(crate) fn video_check(
     };
     let mut notes = word_notes(&o, &unclear);
     notes.extend(provider_notes(&o));
-    let count = |list: &[Diagnostic]| {
-        let errors = list.iter().filter(|d| matches!(d.severity, Severity::Error)).count() as u32;
-        (errors, list.len() as u32 - errors)
-    };
-    let (mut errors, mut warnings) = count(&o.findings);
+    let mut own = o.findings.clone();
+    own.extend(joined(&o.title_card));
+    let (mut errors, mut warnings) = count(&own);
     let mut video = CheckedVideo {
         name: o.name.clone(),
         title: o.title.clone(),
@@ -298,8 +423,8 @@ pub(crate) fn video_check(
         voice: o.voice.clone(),
         errors: 0,
         warnings: 0,
-        open_moves: o.open_moves,
-        findings: o.findings.clone(),
+        open_moves: open_count(&chapters),
+        findings: own,
         notes: vec![],
         chapters: vec![],
         video: None,
@@ -329,13 +454,14 @@ pub(crate) fn video_check(
             pace: c.pace.clone(),
             line: None,
         };
-        let (e, w) = count(&c.findings);
+        let findings = chapter_findings(c, o.open_moves_are_errors);
+        let (e, w) = count(&findings);
         errors += e;
         warnings += w;
-        for d in &c.findings {
+        for d in findings {
             match item_at(&items, d.location.as_ref()) {
-                Some(at) => chapter.items[at].findings.push(d.clone()),
-                None => chapter.findings.push(d.clone()),
+                Some(at) => chapter.items[at].findings.push(d),
+                None => chapter.findings.push(d),
             }
         }
         built.push((chapter, items, text.and_then(|t| t.place.clone())));

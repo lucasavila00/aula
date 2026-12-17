@@ -7,6 +7,7 @@ import firstVideo from "./first-video/index.ts";
 import firstVideoDraft from "./first-video-draft/index.ts";
 import imageScene from "./image-scene/index.ts";
 import kitLogo from "./kit-logo/index.ts";
+import mGallery from "./m-gallery/index.ts";
 import lightTheme from "./light-theme/index.ts";
 import oneFrameStreak from "./one-frame-streak/index.ts";
 import series from "./series/index.ts";
@@ -43,6 +44,12 @@ export default AulaLibrary({
       title: "Text and voice",
       description: "The fonts and the lexicon of a video, and a Phonon voice.",
       videos: [videoFonts, videoLexicon, voicePhonon],
+    }),
+    AulaSeries({
+      id: "m",
+      title: "The m library",
+      description: "Each area of m in one still that a test compares pixel by pixel.",
+      videos: [mGallery],
     }),
     series,
     kitLogo,

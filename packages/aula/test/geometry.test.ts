@@ -364,7 +364,9 @@ test("polygrams: groups, stars, grids, round corners, cutouts and hulls", async 
     ]
   `);
   expect(() => m.Star(4, { density: 2 })).toThrow(
-    expect.objectContaining({ payload: expect.objectContaining({ message: "Star: density 2 does not fit 4 points" }) }),
+    expect.objectContaining({
+      diagnostic: expect.objectContaining({ message: "Star: density 2 does not fit 4 points" }),
+    }),
   );
   const grid = m.Rectangle({ width: 4, height: 2, gridXstep: 1, gridYstep: 1 });
   expect(grid.submobjects[0]?.submobjects.map((g) => g.length)).toEqual([3, 1]);
@@ -905,7 +907,7 @@ test("putStartAndEndOn moves a DashedLine by its dashes, as Manim CE", async () 
 
 /** The engine error of a method that needs points, on a Mobject with none. */
 const noPoints = expect.objectContaining({
-  payload: expect.objectContaining({ message: expect.stringContaining("has no points of its own") }),
+  diagnostic: expect.objectContaining({ message: expect.stringContaining("has no points of its own") }),
 });
 
 test("getStart, getEnd and pointFromProportion need points of its own, as in Manim CE", async () => {
