@@ -2,7 +2,15 @@
 // (`videoTimeline` of aula-engine) and the encoding are the caller's.
 
 import type { ResolvedVideo } from "@beff/aula";
-import { type DrawnTimeline, type EngineClient, type Host, error } from "aula-engine";
+import type { Capabilities } from "@beff/diy";
+import {
+  type AssetsCapability,
+  type DrawnTimeline,
+  type EngineClient,
+  type Host,
+  error,
+  type RunStorageCapability,
+} from "aula-engine";
 import { chapterMixer, joinChapters, type LoadedBed } from "aula-music";
 import type { Speech } from "aula-voice";
 import { openMoves } from "./chapters.ts";
@@ -11,12 +19,12 @@ import { checkProject, type Checked, type Pause } from "./check.ts";
 /** `check` of every chapter for `export`: an open move is an error too, because a video has no
  * hold for a move that is not written. */
 export async function exportCheck(
-  engine: EngineClient,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   project: ResolvedVideo,
   host: Host,
   pause: Pause,
 ): Promise<Checked> {
-  const checked = await checkProject(engine, project, host, null, pause);
+  const checked = await checkProject(capabilities, project, host, null, pause);
   const open = checked.texts.flatMap((t) =>
     openMoves(t).map((m) =>
       error(`show: the move "${m.note}" has no animation yet`, {

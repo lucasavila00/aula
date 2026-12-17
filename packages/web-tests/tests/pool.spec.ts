@@ -18,7 +18,7 @@ import { PHONON_WASM } from "../../aula-player/src/pool/phonon-wasm.ts";
 import { taskRef } from "aula-project";
 import { type AssetsCapability, type RunStorageCapability, memoryStorage } from "aula-engine";
 import type { EnvCapability, ThreadCapability } from "../../aula-cli/src/capabilities.ts";
-import { nodePool, POOL_WORKER } from "../../aula-cli/src/pool-node.ts";
+import { getPoolMemoized } from "../../aula-cli/src/pool-node.ts";
 import { serveHarness } from "../pool-harness/serve.ts";
 import { waitForPage } from "../test.ts";
 import { packagedFiles } from "aula-engine/node";
@@ -77,10 +77,12 @@ const WORDS = ["The", "same", "cue,", "in", "Node", "and", "in", "the", "browser
 
 /** The same cue in a worker thread of the CLI's pool (Node's transport), with `voice`. */
 async function nodeSpeech(voice: "aula/aula" | "phonon/maeve"): Promise<Hashed> {
+  // The values of this cue: its pool closes with them.
+  await using runStorage = memoryStorage();
   const capabilities = Capabilities.create<
     AssetsCapability | EnvCapability | RunStorageCapability | LogCapability | ThreadCapability | ClockCapability
   >({
-    runStorage: memoryStorage(),
+    runStorage,
     assets: {
       ...packagedFiles((url) => readFile(url)),
       hosted: () => Promise.reject(new Error("no hosted file in this test")),
@@ -96,7 +98,7 @@ async function nodeSpeech(voice: "aula/aula" | "phonon/maeve"): Promise<Hashed> 
       after: () => ({ [Symbol.dispose]: () => undefined }),
     },
   });
-  await using pool = nodePool(capabilities, 1, POOL_WORKER, undefined);
+  const pool = getPoolMemoized(capabilities);
   const text = { plain: WORDS, sentences: [0], sentencePause: 1 };
   const speech = await pool.run(
     taskRef<typeof cue.speak>(CUE_TASK, "speak"),

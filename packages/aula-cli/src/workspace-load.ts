@@ -157,7 +157,7 @@ async function withWorkspace<T>(
   );
   // The site lists the first paragraph of each video: its words need the G2P.
   const engine = await getG2pMemoized(capabilities);
-  const host = workspaceHost(bundleFrames(engine, getSourceMapsMemoized(capabilities).original), media);
+  const host = workspaceHost(await bundleFrames(capabilities, getSourceMapsMemoized(capabilities).original), media);
   // `web` and `site` list and render each video for the voice that it recommends: the viewer's
   // pick resolves again in the browser (#1461).
   const loaded = await loadBuiltVideos(capabilities, workspaceBundle, host, modules, recommendedVoice);

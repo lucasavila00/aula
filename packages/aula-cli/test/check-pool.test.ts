@@ -14,7 +14,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import type { Pool, TaskRequest } from "aula-project";
+import type { TaskRequest } from "aula-project";
 import { assetCache, CUE_TASK, timeEachCue } from "aula-voice/node";
 import { expect, test } from "vitest";
 
@@ -25,7 +25,7 @@ import { Lazy, type RunStorageCapability, type TexCapability, type AssetsCapabil
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { checkRoot } from "../src/commands.ts";
-import { fakePool, poolRun, type Reply, testPool } from "./fixtures/test-pool.ts";
+import { fakeThreads, type Reply, threads } from "./fixtures/test-pool.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 import { userCode } from "./user-code.ts";
@@ -46,10 +46,16 @@ const files = Capabilities.create<AssetsCapability | FsCapability | RunStorageCa
   fs: testFs,
 });
 
-/** `aula check` on `pool` (with `--video <video>` when given), with the narrators of the
- * CLI: its stdout, stderr and result. */
+/** The threads of a pool of `cores` workers, and the `runStorage` that keeps it. */
+interface PoolRun {
+  run: ReturnType<typeof threads>;
+  cores: number;
+}
+
+/** `aula check` on the pool of `pool` (with `--video <video>` when given), with the narrators of
+ * the CLI: its stdout, stderr and result. */
 async function checkOn(
-  pool: Pool,
+  pool: PoolRun,
   folder: string,
   includeDrafts: boolean,
   video?: string | null | undefined,
@@ -67,9 +73,9 @@ async function checkOn(
       Capabilities.create<
         ClockCapability | CueTimesCapability | EnvCapability | RunStorageCapability | ThreadCapability
       >({
-        ...poolRun(pool),
+        ...pool.run,
         clock: stillClock,
-        env: { variables: {}, temp: os.tmpdir(), cores: 4, freeMemory: () => Number.POSITIVE_INFINITY },
+        env: { variables: {}, temp: os.tmpdir(), cores: pool.cores, freeMemory: () => Number.POSITIVE_INFINITY },
         cueTimes: timeEachCue,
       }),
     ),
@@ -112,10 +118,13 @@ function cueReply(request: TaskRequest): Reply {
 /** One cue task as a text: its task and its argument. */
 const cueKey = (request: TaskRequest): string => JSON.stringify([request.module, request.name, request.arg]);
 
+/** A pool of fake workers: more than the cues of the series, so no task waits for a worker. */
+const FAKE_WORKERS = 256;
+
 /** The cue tasks of the check of the one video `video` of the series on a fake pool, and its stdout. */
 async function oneVideo(video: string): Promise<{ cues: string[]; out: string[] }> {
-  const fake = fakePool(cueReply);
-  const { ok, out } = await checkOn(fake.pool, SERIES, false, video);
+  const fake = fakeThreads(cueReply);
+  const { ok, out } = await checkOn({ run: fake.run, cores: FAKE_WORKERS }, SERIES, false, video);
   expect(ok).toBe(true);
   return { cues: fake.sent.map(cueKey), out };
 }
@@ -135,8 +144,8 @@ test("a series: every cue of every video is in the pool before any task ends", {
   expect(first.cues.length).toBeGreaterThan(0);
   expect(second.cues.length).toBeGreaterThan(0);
 
-  const fake = fakePool(() => undefined);
-  const checking = checkOn(fake.pool, SERIES, false);
+  const fake = fakeThreads(() => undefined);
+  const checking = checkOn({ run: fake.run, cores: FAKE_WORKERS }, SERIES, false);
   await heldReaches(fake.held, all.length);
   // No task ended: the pool holds each one. Each task is one cue of the cue task module.
   expect(fake.held()).toBe(all.length);
@@ -161,10 +170,10 @@ test("a series: a cue that fails fails only its video", { timeout: 60_000 }, asy
   const second = await oneVideo(VIDEOS[1] ?? "");
   const failing = first.cues.find((cue) => !second.cues.includes(cue));
   if (failing == null) throw new Error("the first video has no cue of its own");
-  const fake = fakePool((request) =>
+  const fake = fakeThreads((request) =>
     cueKey(request) === failing ? { kind: "fail", message: "the cue failed" } : cueReply(request),
   );
-  const { ok, out, err } = await checkOn(fake.pool, SERIES, false);
+  const { ok, out, err } = await checkOn({ run: fake.run, cores: FAKE_WORKERS }, SERIES, false);
   expect(ok).toBe(false);
   // The draft's line prints at once; the failed video prints the error of its cue and the second
   // its normal result, in completion order, each block intact.
@@ -181,7 +190,7 @@ test(
   { timeout: 300_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
-    const pool = testPool(4, () => undefined);
+    const pool = { run: threads(), cores: 4 };
     const each: string[] = [];
     for (const video of VIDEOS) {
       const { ok, out } = await checkOn(pool, SERIES, true, video);
@@ -191,11 +200,7 @@ test(
     // Completion order varies with the pool, so compare the lines, not their order.
     const expected = each.toSorted().join("\n");
     for (const size of [1, 4, 1, 4]) {
-      const { ok, out } = await checkOn(
-        testPool(size, () => undefined),
-        SERIES,
-        true,
-      );
+      const { ok, out } = await checkOn({ run: threads(), cores: size }, SERIES, true);
       expect(ok).toBe(true);
       expect(out.toSorted().join("\n")).toBe(expected);
     }

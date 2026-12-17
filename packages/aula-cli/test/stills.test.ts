@@ -35,7 +35,7 @@ import type { FsCapability } from "aula-voice/node";
 import { decodePng } from "./png.ts";
 import { testFs, lineLog, silentLog } from "./fixtures/capabilities.ts";
 import type { EnvCapability, ThreadCapability } from "../src/capabilities.ts";
-import { poolRun, testPool } from "./fixtures/test-pool.ts";
+import { threads } from "./fixtures/test-pool.ts";
 import { stillClock } from "./fixtures/clock.ts";
 import { renderPictures } from "../src/render.ts";
 import { resolveRootProjects } from "../src/workspace-load.ts";
@@ -209,7 +209,7 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
     AssetsCapability | ClockCapability | EnvCapability | LogCapability | RunStorageCapability | ThreadCapability
   >({
     ...tested,
-    ...poolRun(testPool(2, () => undefined)),
+    ...threads(),
     clock: stillClock,
     env: { variables: {}, temp: os.tmpdir(), cores: 2, freeMemory: () => Number.POSITIVE_INFINITY },
     log: silentLog,
