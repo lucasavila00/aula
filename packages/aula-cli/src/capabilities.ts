@@ -8,7 +8,6 @@ import type { Writable } from "node:stream";
 import type { Worker, WorkerOptions } from "node:worker_threads";
 
 import type { Narrators } from "aula-voice";
-import type { StemFile } from "aula-music";
 import type { CueTimes, FsCapability } from "aula-voice/node";
 import type { SourceMaps } from "aula-video";
 import type { HostedFile, Overlay, Sheet } from "aula-engine";
@@ -70,14 +69,6 @@ export type NarratorCapability = Capability<"narrator", Narrators>;
  * aula-voice/node): `cli.ts` gives it, and a source checkout keeps nothing. */
 export type CueTimesCapability = Capability<"cueTimes", CueTimes>;
 
-/** The narrators of a new cue group (`group` of src/aula-voice.ts): a cue that fails stops only
- * the cues of its group. The series check gives one group to each video, so a failed cue fails
- * only its video. */
-export type CueGroupCapability = Capability<"cueGroup", () => Narrators>;
-
-/** The samples of stem files of the pinned music library (src/aula-voice.ts): from the model
- * cache. The first call downloads each file and checks its SHA-256. */
-export type MusicCapability = Capability<"music", (files: readonly StemFile[]) => Promise<Int16Array[]>>;
 /** The bytes of hosted files of aula's hosts (`hosted` of the paths of a site), from the asset
  * cache: the first call downloads each missing file and checks its SHA-256. `aula site
  * --copy-assets` copies them into the site, and `aula web` serves them. */

@@ -60,7 +60,7 @@ import {
   engine as engineOf,
   tagger,
 } from "aula-engine";
-import { bedName, loadMusicBed, pickBed, seriesChecks, MUSIC_MIX } from "aula-music";
+import { bedName, loadMusicBed, musicStems, pickBed, seriesChecks, MUSIC_MIX } from "aula-music";
 import { type NarratedChapter, wav, projectNarrator } from "aula-voice";
 import {
   checkTimed,
@@ -78,10 +78,8 @@ import { stillPng } from "./still-png.ts";
 import { diskPath, inputsOf, type LoadedEntry } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import type {
-  CueGroupCapability,
   EnvCapability,
   LoadUserModuleCapability,
-  MusicCapability,
   NarratorCapability,
   SourceMapsCapability,
   SpawnCapability,
@@ -352,8 +350,7 @@ async function resolvedVideos(
  * series, and takes no chapters. A series of more than one video prints progress
  * and a short summary on stderr. All the videos run `check` in this process at the same time, and
  * each cue is one task of the pool: the queue of the pool is the only limit (ADR 02, rule 3).
- * Each video has its own cue group (`cueGroup`), so in a series a cue that fails fails only its
- * video, and the other videos give their results. A pool that fails stops the check. Each result
+ * In a series a cue that fails fails only its video, and the other videos give their results. A pool that fails stops the check. Each result
  * prints as its video finishes (a draft's skip line at once), headed on stderr by its
  * `checked N/M <id>, <time>` line (or `skipped ...` for a draft), so a finished video is never
  * hidden behind an earlier one that is still running. With `site` (the checks of `aula site`), it
@@ -362,7 +359,7 @@ export async function checkRoot(
   capabilities: Capabilities<
     | AssetsCapability
     | ClockCapability
-    | CueGroupCapability
+    | NarratorCapability
     | FsCapability
     | RunStorageCapability
     | LoadUserModuleCapability
@@ -455,17 +452,8 @@ export async function checkRoot(
           unloadedInNode,
         );
   const checkOne = async (video: LazyVideo): Promise<CheckSlot> => {
-    const narrator = Capabilities.create<NarratorCapability>({ narrator: capabilities.cueGroup() });
     const checking = chapters(video.id).then((project) =>
-      checkCaptured(
-        Capabilities.extend(capabilities, narrator),
-        cwd,
-        folder,
-        project,
-        only,
-        json,
-        parts.get(project.id) ?? [],
-      ),
+      checkCaptured(capabilities, cwd, folder, project, only, json, parts.get(project.id) ?? []),
     );
     // One video: its error goes up as it is.
     if (!progress) return await checking;
@@ -689,7 +677,7 @@ async function previewThumbnail(
  * gives the files and the ffmpeg arguments; the file has the notice in its `comment` and
  * `copyright` tags. */
 export async function exportVideo(
-  capabilities: Capabilities<Draw | MusicCapability | NarratorCapability | SpawnCapability>,
+  capabilities: Capabilities<Draw | NarratorCapability | SpawnCapability>,
   root: string,
   folder: string,
   project: ResolvedVideo,
@@ -815,7 +803,7 @@ export async function exportVideo(
 /** The audio of a video (`exportAudio`): each chapter's narration with its waits and the music
  * bed of `project`, mixed by the engine, and the chapters joined. */
 async function videoAudio(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability | LogCapability | MusicCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability | LogCapability>,
   project: ResolvedVideo,
   narrated: readonly NarratedChapter[],
   drawn: readonly DrawnTimeline[],
@@ -829,7 +817,7 @@ async function videoAudio(
   if (project.music === false) return exportAudio(engine, null, chapters);
   const { track } = project.music;
   const files = pickBed(engine, track, project.music.seed);
-  const bed = loadMusicBed(engine, track, await capabilities.music(files), MUSIC_MIX);
+  const bed = loadMusicBed(engine, track, await musicStems(capabilities, files), MUSIC_MIX);
   capabilities.log.out(`Music: ${bedName(track, files)} (seed ${JSON.stringify(project.music.seed)})`);
   return exportAudio(engine, bed, chapters);
 }

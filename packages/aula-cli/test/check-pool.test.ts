@@ -8,7 +8,7 @@
 // It gets aula-voice's files as the CLI does: from the asset cache, downloaded there on first use.
 // The real pool runs the model. `pnpm test` runs it with the narration tests.
 
-import type { ClockCapability, LogCapability } from "aula-engine/capability";
+import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,9 +19,9 @@ import { assetCache, CUE_TASK, timeEachCue } from "aula-voice/node";
 import { expect, test } from "vitest";
 
 import { pooledNarrators } from "../src/aula-voice.ts";
-import type { CueGroupCapability, CueTimesCapability, EnvCapability } from "../src/capabilities.ts";
+import type { CueTimesCapability, EnvCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import { Lazy, type RunStorageCapability, type TexCapability, type AssetsCapability, memoryStorage } from "aula-engine";
+import { type RunStorageCapability, type TexCapability, type AssetsCapability, memoryStorage } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { checkRoot } from "../src/commands.ts";
@@ -60,29 +60,28 @@ async function checkOn(
     ...tested,
     log: collectingLog(out, err),
   });
-  await using lazies = Lazy.scope();
   await using runStorage = memoryStorage();
-  const narrators = pooledNarrators(
+  const narrator = pooledNarrators(
     Capabilities.extend(
       Capabilities.extend(files, log),
-      Capabilities.create<CueTimesCapability | RunStorageCapability | PoolCapability>({
+      Capabilities.create<CueTimesCapability | HttpCapability | RunStorageCapability | PoolCapability>({
         runStorage,
         pool,
         cueTimes: timeEachCue,
+        http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
       }),
     ),
-    fetch,
     ASSETS,
   );
   const capabilities = Capabilities.extend(
     Capabilities.extend(files, log),
     Capabilities.create<
-      AssetsCapability | ClockCapability | CueGroupCapability | EnvCapability | RunStorageCapability | TexCapability
+      AssetsCapability | ClockCapability | EnvCapability | NarratorCapability | RunStorageCapability | TexCapability
     >({
       ...tested,
       clock: stillClock,
       env: { variables: {}, temp: os.tmpdir(), parallelism: 4 },
-      cueGroup: () => narrators.group(),
+      narrator,
     }),
   );
   const ok = await checkRoot(

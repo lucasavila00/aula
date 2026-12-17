@@ -2,21 +2,11 @@
 // files as the CLI does (assets.ts: the asset cache, downloaded on first use). It runs the model. `pnpm test` runs it with the narration tests.
 
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 
-import { Capabilities } from "@beff/diy";
-import {
-  g2p,
-  Lazy,
-  narrationScript,
-  stackFrames,
-  type AssetsCapability,
-  type RunStorageCapability,
-  memoryStorage,
-} from "aula-engine";
+import { g2p, narrationScript, stackFrames, memoryStorage, type PinnedFile } from "aula-engine";
 import {
   AulaChapter,
   AulaVideo,
@@ -34,24 +24,13 @@ import {
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
 
-import { CHUNK_WORDS, type NarratorParts, narratorsOf, VOICES } from "aula-voice";
-import { type FsCapability, narratorParts, narrators, pinnedFiles } from "aula-voice/node";
-import { TEST_DOWNLOAD, PHONON_SECOND_VOICE, PHONON_TEST_VOICE } from "../assets.ts";
+import { aulaVoiceOf, CHUNK_WORDS, voiceNarrator, VOICES } from "aula-voice";
+import { PHONON_SECOND_VOICE, PHONON_TEST_VOICE, voiceBag } from "../assets.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
-/** The root bag of a test. */
-const tested = await nodeEngine();
-
 /** The engine of the tests. */
 const engine = await g2p(await nodeEngine());
-
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
-  ...tested,
-  fs: { ...fs, existsSync, statSync, readFileSync },
-});
-/** The download and the files of the models, as the CLI gives them. */
-const options = TEST_DOWNLOAD;
 
 /** The SHA-256 of the samples of `x`. */
 const hash = (x: Float32Array): string => createHash("sha256").update(new Uint8Array(x.buffer)).digest("hex");
@@ -77,13 +56,12 @@ beforeAll(async () => {
   await runtime.default({ module_or_path: await fs.readFile(wasm) });
 });
 
-/** The bytes of a file of the voice of the tests, from the asset cache (`pinnedFiles`). */
+/** The bytes of a file of the voice of the tests, from the asset cache (`assets.hosted`). */
 const file = async (index: number): Promise<Uint8Array> => {
   const pinned = VOICES[PHONON_TEST_VOICE].files[index];
   if (!pinned) throw new Error(`the voice has no file ${String(index)}`);
-  const [bytes] = await pinnedFiles(capabilities, options, [pinned]);
-  if (!bytes) throw new Error(`no bytes for ${pinned.name}`);
-  return bytes;
+  await using runStorage = memoryStorage();
+  return voiceBag(runStorage).assets.hosted(pinned);
 };
 
 test(
@@ -107,13 +85,14 @@ test(
   { timeout: 600_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
-    await using lazies = Lazy.scope();
     await using runStorage = memoryStorage();
     const words = LONG.split(" ");
     const sentences = [0, 19, 30];
-    const speech = await narrators({ ...capabilities, runStorage }, options)
-      .of(PHONON_TEST_VOICE, "en")
-      .speak(words, { plain: words, sentences, sentencePause: 1 });
+    const speech = await voiceNarrator(voiceBag(runStorage), PHONON_TEST_VOICE, "en").speak(words, {
+      plain: words,
+      sentences,
+      sentencePause: 1,
+    });
     expect(speech.words).toHaveLength(words.length);
     const off = speech.words.map((word, i) => Math.abs(word / speech.sampleRate - (ALIGNED[i] ?? 0)));
     expect(Math.max(...off)).toBeLessThan(0.12);
@@ -128,12 +107,12 @@ test(
     await using runStorage = memoryStorage();
     const words = ["It", "runs.", "Then", "it", "stops."];
     const text = { plain: words, sentences: [0, 2], sentencePause: 1 };
-    const first = narrators({ ...capabilities, runStorage }, options).of(PHONON_TEST_VOICE, "en");
+    const first = voiceNarrator(voiceBag(runStorage), PHONON_TEST_VOICE, "en");
     const timing = await first.time(words, text);
     const speech = await first.speak(words, text);
-    const again = await narrators({ ...capabilities, runStorage }, options)
-      .of(PHONON_TEST_VOICE, "en")
-      .speak(words, text);
+    // A new narrator: the values of another run.
+    await using fresh = memoryStorage();
+    const again = await voiceNarrator(voiceBag(fresh), PHONON_TEST_VOICE, "en").speak(words, text);
     expect(hash(again.samples)).toBe(hash(speech.samples));
     expect(timing).toEqual({
       samples: speech.samples.length,
@@ -180,9 +159,7 @@ test(
     if (read.value == null) throw new Error("the chapter did not read");
     const cue = narrationScript(engine, project, [read.value])[1]?.[1];
     if (cue == null) throw new Error("the script has no paragraph");
-    const speech = await narrators({ ...capabilities, runStorage }, options)
-      .of(PHONON_TEST_VOICE, "en")
-      .speak(cue.words, cue);
+    const speech = await voiceNarrator(voiceBag(runStorage), PHONON_TEST_VOICE, "en").speak(cue.words, cue);
     expect(speech.words).toHaveLength(cue.words.length);
   },
 );
@@ -224,13 +201,7 @@ test("each voice speaks the reading of the lexicon for its provider", { timeout:
   const aulaOnly = await cueOf(say`${pronounce("Felix", { phonemes: { aula: "fˈilɪks" } })} runs.`, {});
   const phononOnly = await cueOf(say`Fee-lix runs.`, {});
   const speak = async (voice: "aula/aula" | typeof PHONON_TEST_VOICE, cue: typeof both) =>
-    hash(
-      (
-        await narrators({ ...capabilities, runStorage }, options)
-          .of(voice, "en")
-          .speak(cue.words, cue)
-      ).samples,
-    );
+    hash((await voiceNarrator(voiceBag(runStorage), voice, "en").speak(cue.words, cue)).samples);
   const aula = await Promise.all([both, aulaOnly, written].map((cue) => speak("aula/aula", cue)));
   expect(aula[0]).toBe(aula[1]);
   expect(aula[0]).not.toBe(aula[2]);
@@ -239,42 +210,44 @@ test("each voice speaks the reading of the lexicon for its provider", { timeout:
   expect(phonon[0]).not.toBe(phonon[2]);
 });
 
-// A worker of the page's pool runs each cue of the Phonon voices with `narratorsOf` (#1049): a pick
-// of a second Phonon voice uses the runtime and the model that the first voice loaded, and reads
-// only its own voice file.
+// A worker of the page's pool runs each cue of the Phonon voices with `voiceNarrator`: a
+// pick of a second Phonon voice uses the runtime and the model that the first voice loaded, and
+// reads only its own voice file.
 test(
   "the narrators of one worker speak Maeve, then Hugh, with one runtime and one model",
   { timeout: 600_000 },
   async () => {
     await using run = await videoRun(await nodeEngine());
     await using runStorage = memoryStorage();
-    const files = narratorParts(capabilities, options);
+    const base = voiceBag(runStorage);
     let runtimes = 0;
-    /** The reads of each file, by its path. */
+    /** The reads of each file, by its SHA-256. */
     const reads = new Map<string, number>();
-    const parts: NarratorParts = {
-      aulaVoice: (language) => files.aulaVoice(language),
-      file: (pinned) => {
-        reads.set(pinned.sha256, (reads.get(pinned.sha256) ?? 0) + 1);
-        return files.file(pinned);
+    const worker = {
+      ...base,
+      assets: {
+        ...base.assets,
+        hosted: (pinned: PinnedFile) => {
+          reads.set(pinned.sha256, (reads.get(pinned.sha256) ?? 0) + 1);
+          return base.assets.hosted(pinned);
+        },
       },
       phonon: () => {
         runtimes += 1;
-        return files.phonon();
+        return base.phonon();
       },
     };
-    const worker = narratorsOf({ ...tested, runStorage }, parts);
     const words = ["It", "runs."];
     const text = { plain: words, sentences: [0], sentencePause: 1 };
-    const maeve = await worker.of(PHONON_TEST_VOICE, "en").speak(words, text);
-    const hugh = await worker.of(PHONON_SECOND_VOICE, "en").speak(words, text);
+    const maeve = await voiceNarrator(worker, PHONON_TEST_VOICE, "en").speak(words, text);
+    const hugh = await voiceNarrator(worker, PHONON_SECOND_VOICE, "en").speak(words, text);
     expect(hash(hugh.samples)).not.toBe(hash(maeve.samples));
     expect(runtimes).toBe(1);
     const model = VOICES[PHONON_TEST_VOICE].files.slice(0, 3);
     const voiceFiles = [VOICES[PHONON_TEST_VOICE].files[3], VOICES[PHONON_SECOND_VOICE].files[3]];
     expect(VOICES[PHONON_SECOND_VOICE].files.slice(0, 3)).toEqual(model);
     expect(Object.fromEntries(reads)).toEqual(
-      Object.fromEntries([...model, ...voiceFiles].map((pinned) => [pinned?.sha256 ?? "", 1])),
+      Object.fromEntries([aulaVoiceOf("en"), ...model, ...voiceFiles].map((pinned) => [pinned?.sha256 ?? "", 1])),
     );
   },
 );

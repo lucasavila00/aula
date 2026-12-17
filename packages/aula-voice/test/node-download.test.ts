@@ -1,4 +1,4 @@
-// The download of a pinned file (node.ts, #1530): one try, with no retry and no fallback. A
+// The download of a pinned file (node.ts): one try, with no retry and no fallback. A
 // failure in transport or of the body, an HTTP error, a short body and a wrong SHA-256 are an
 // error that names the file and its URL, and nothing is kept. Two processes that ask for the same
 // file at once each get a whole file. The fake fetch answers in order: no network.
@@ -11,44 +11,45 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { MUSIC_HOST, type StemFile } from "../src/music.ts";
-import { type Fetch, type FsCapability, narrators } from "aula-voice/node";
-import { Lazy, type RunStorageCapability, type AssetsCapability, memoryStorage } from "aula-engine";
-import { musicStemFiles } from "../src/node.ts";
+import { type AssetsCapability, memoryStorage, type PinnedFile, type RunStorageCapability } from "aula-engine";
+import type { Http, HttpCapability, LogCapability } from "aula-engine/capability";
 import { nodeEngine } from "@beff/aula/node";
+
+import { type FsCapability, getVoiceFilesMemoized, hostedBytes } from "../src/node.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
 const BYTES = new TextEncoder().encode("the bytes of a stem");
-const FILE: StemFile = {
-  host: MUSIC_HOST,
+const FILE: PinnedFile = {
+  host: "https://aula.lucasavila.com/aula-ost/stems/",
   name: "pulse-0.wav",
   bytes: BYTES.length,
   sha256: createHash("sha256").update(BYTES).digest("hex"),
 };
 const URL_OF_FILE = `https://aula.lucasavila.com/aula-ost/stems/${FILE.sha256}/pulse-0.wav`;
 
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
-  ...tested,
-  fs: { ...fs, existsSync, statSync, readFileSync },
-});
-
 /** A `fetch` rejection as undici gives it: `fetch failed`, with the code in its cause. */
 const fetchFailed = (code: string): TypeError =>
   new TypeError("fetch failed", { cause: Object.assign(new Error("socket hang up"), { code }) });
 
-/** The options of a stem download from the fake `fetch`, recording each start in `starts`. */
-const optionsFor = (cache: string, fetch: Fetch, starts: string[]) => ({
-  fetch,
-  cache,
-  downloading: (file: string) => {
-    starts.push(file);
-  },
-});
+/** The bag of a download from the fake `fetch`, recording each logged line in `starts`. */
+const bagOf = (fetch: Http, starts: string[]) =>
+  Capabilities.create<AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability>({
+    ...tested,
+    fs: { ...fs, existsSync, statSync, readFileSync },
+    http: fetch,
+    log: {
+      out: () => undefined,
+      write: () => undefined,
+      err: (line) => {
+        starts.push(line);
+      },
+    },
+  });
 
 /** A fake `fetch` that counts its calls and gives `answer` each time. */
-function counted(answer: () => Promise<Response>): { fetch: Fetch; calls: () => number } {
+function counted(answer: () => Promise<Response>): { fetch: Http; calls: () => number } {
   let calls = 0;
   return {
     fetch: () => {
@@ -66,12 +67,12 @@ test("a download that succeeds keeps the file and reports one start", async () =
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
   const starts: string[] = [];
   const got = counted(() => Promise.resolve(new Response(BYTES)));
-  expect(await musicStemFiles(capabilities, optionsFor(cacheFolder.path, got.fetch, starts), [FILE])).toEqual([BYTES]);
+  expect(await hostedBytes(bagOf(got.fetch, starts), cacheFolder.path, FILE)).toEqual(BYTES);
   expect(got.calls()).toBe(1);
-  expect(starts).toEqual(["pulse-0.wav"]);
+  expect(starts).toEqual(["Downloading pulse-0.wav"]);
   expect(await folderOf(cacheFolder.path)).toEqual(["pulse-0.wav"]);
   // A second ask reads the kept file: no download.
-  expect(await musicStemFiles(capabilities, optionsFor(cacheFolder.path, got.fetch, starts), [FILE])).toEqual([BYTES]);
+  expect(await hostedBytes(bagOf(got.fetch, starts), cacheFolder.path, FILE)).toEqual(BYTES);
   expect(got.calls()).toBe(1);
 });
 
@@ -81,7 +82,7 @@ test("a kept file with another SHA-256 is downloaded again", async () => {
   await fs.mkdir(path.dirname(kept), { recursive: true });
   await fs.writeFile(kept, "a damaged copy");
   const got = counted(() => Promise.resolve(new Response(BYTES)));
-  expect(await musicStemFiles(capabilities, optionsFor(cacheFolder.path, got.fetch, []), [FILE])).toEqual([BYTES]);
+  expect(await hostedBytes(bagOf(got.fetch, []), cacheFolder.path, FILE)).toEqual(BYTES);
   expect(got.calls()).toBe(1);
   expect(new Uint8Array(await fs.readFile(kept))).toEqual(BYTES);
 });
@@ -125,7 +126,7 @@ for (const { name, answer, reason } of [
   test(`${name} fails at once with the file, its URL and the reason, and keeps nothing`, async () => {
     await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
     const got = counted(answer);
-    await expect(musicStemFiles(capabilities, optionsFor(cacheFolder.path, got.fetch, []), [FILE])).rejects.toThrow(
+    await expect(hostedBytes(bagOf(got.fetch, []), cacheFolder.path, FILE)).rejects.toThrow(
       `cannot download pulse-0.wav from ${URL_OF_FILE}: ${reason}`,
     );
     expect(got.calls()).toBe(1);
@@ -135,39 +136,38 @@ for (const { name, answer, reason } of [
 
 test("a body with an invalid Content-Length is accepted by its SHA-256 (the length is optional in HTTP)", async () => {
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
-  const fetch: Fetch = () => Promise.resolve(new Response(BYTES, { headers: { "Content-Length": "not a number" } }));
-  expect(await musicStemFiles(capabilities, optionsFor(cacheFolder.path, fetch, []), [FILE])).toEqual([BYTES]);
+  const fetch: Http = () => Promise.resolve(new Response(BYTES, { headers: { "Content-Length": "not a number" } }));
+  expect(await hostedBytes(bagOf(fetch, []), cacheFolder.path, FILE)).toEqual(BYTES);
 });
 
 test("two workers that ask for the same file at once both download it, and one whole file is kept", async () => {
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
-  // Each worker has its own options (as each process of the pool and each test worker has): no
+  // Each worker has its own bag (as each process of the pool and each test worker has): no
   // shared map. The fetch answers only when both asked, so both writes overlap.
   const asked: (() => void)[] = [];
-  const fetch: Fetch = () =>
+  const fetch: Http = () =>
     new Promise((resolve) => {
       asked.push(() => resolve(new Response(BYTES)));
       if (asked.length === 2) for (const answer of asked) answer();
     });
   const [first, second] = await Promise.all([
-    musicStemFiles(capabilities, optionsFor(cacheFolder.path, fetch, []), [FILE]),
-    musicStemFiles(capabilities, optionsFor(cacheFolder.path, fetch, []), [FILE]),
+    hostedBytes(bagOf(fetch, []), cacheFolder.path, FILE),
+    hostedBytes(bagOf(fetch, []), cacheFolder.path, FILE),
   ]);
   expect(asked).toHaveLength(2);
-  expect(first).toEqual([BYTES]);
-  expect(second).toEqual([BYTES]);
+  expect(first).toEqual(BYTES);
+  expect(second).toEqual(BYTES);
   expect(await folderOf(cacheFolder.path)).toEqual(["pulse-0.wav"]);
   expect(new Uint8Array(await fs.readFile(path.join(cacheFolder.path, FILE.sha256, FILE.name)))).toEqual(BYTES);
 });
 
-test("voiceFileChecks keeps a failed check: a later voice does not download the file again", async () => {
+test("getVoiceFilesMemoized keeps a failed check: a later voice does not download the file again", async () => {
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
-  await using lazies = Lazy.scope();
   await using runStorage = memoryStorage();
   const got = counted(() => Promise.reject(fetchFailed("ECONNRESET")));
-  const voices = narrators({ ...capabilities, runStorage }, optionsFor(cacheFolder.path, got.fetch, []));
-  const first = await voices.files("aula/aula", "en");
-  const second = await voices.files("aula/aula", "en");
+  const bag = { ...bagOf(got.fetch, []), runStorage };
+  const first = await getVoiceFilesMemoized(bag, cacheFolder.path, "aula/aula", "en");
+  const second = await getVoiceFilesMemoized(bag, cacheFolder.path, "aula/aula", "en");
   expect(first).toEqual({
     _tag: "Left",
     left: { url: expect.stringContaining("/aula-voice.avw"), status: null, reason: "ECONNRESET" },

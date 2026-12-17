@@ -23,11 +23,11 @@ export {
   aulaVoiceUrl,
 } from "./aula-voice.ts";
 export type { ModelFile, Timing } from "./aula-voice.ts";
-export { narratorsOf, oneNarrator } from "./narrator.ts";
-export type { Narrator, NarratorParts, Narrators, Speech, TextCue } from "./narrator.ts";
+export { voiceNarrator, oneNarrator } from "./narrator.ts";
+export type { Narrator, Narrators, Speech, TextCue, VoiceDownload } from "./narrator.ts";
 export { PHONON_HOST } from "./phonon-files.ts";
-export { phononLanguage, phononModel } from "./phonon.ts";
-export type { PhononRuntime } from "./phonon.ts";
+export { getPhononModelMemoized, phononLanguage } from "./phonon.ts";
+export type { PhononCapability, PhononRuntime } from "./phonon.ts";
 export { inScriptOrder, narrateScript, narratedChapter, spokenCue, timeChapter } from "./script.ts";
 export type { NarratedChapter } from "./script.ts";
 export { speechNarrator, timingOf } from "./speech-narrator.ts";

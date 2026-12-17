@@ -1,12 +1,14 @@
-// One Phonon cue computes the aula-voice layout once (#1365): with a fake Phonon model and a fake
-// reference narrator that counts its `make` calls, one `tryTime` makes the reference speech once,
-// and its `Timing.reference` is the reference's `tryTime`.
-import { g2p, Lazy, narrationScript, memoryStorage } from "aula-engine";
+// One Phonon cue computes the aula-voice layout once: with a fake Phonon model and a fake reference
+// narrator that counts its `make` calls (each kept in the run's storage under its key), one
+// `tryTime` makes the reference speech once, and its `Timing.reference` is the reference's
+// `tryTime`.
+import type { NarrationLanguage } from "@beff/aula";
+import { g2p, narrationScript, memoryStorage, type RunStorage } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { phononLanguage, phononNarrator, type PhononModel } from "../src/phonon.ts";
+import { getPhononNarratorMemoized, phononLanguage, type PhononModel } from "../src/phonon.ts";
 import { speechNarrator, timingOf } from "../src/speech-narrator.ts";
-import type { Speech } from "../src/narrator.ts";
+import type { Narrator, Speech } from "../src/narrator.ts";
 import { textTokens } from "../src/node.ts";
 import { VOICES } from "../src/voices.ts";
 import { nodeEngine } from "@beff/aula/node";
@@ -38,11 +40,22 @@ function fakeModel(sounds: { count: number }): PhononModel {
   };
 }
 
-const voiceFile = VOICES["phonon/hugh"].files[3];
-if (voiceFile == null) throw new Error("phonon/hugh has no voice file");
+const weights = VOICES["phonon/hugh"].files[0];
+if (weights == null) throw new Error("phonon/hugh has no weights");
+
+/** The narrator of phonon/hugh speaking `language`, on the run storage `runStorage` that keeps the
+ * fake `reference` as aula-voice of `language` and the fake `model` as the Phonon model. */
+function hugh(runStorage: RunStorage, language: NarrationLanguage, reference: Narrator, model: PhononModel): Narrator {
+  runStorage.set(`aula-voice-narrator:${language}`, reference);
+  runStorage.set(`phonon-model:${weights?.sha256 ?? ""}`, model);
+  return getPhononNarratorMemoized(
+    { ...bag, phonon: () => Promise.reject(new Error("the test loads no runtime")), runStorage },
+    "phonon/hugh",
+    language,
+  );
+}
 
 test("one tryTime makes the reference speech once, and Timing.reference is its tryTime", async () => {
-  await using lazies = Lazy.scope();
   await using runStorage = memoryStorage();
   let makeCalls = 0;
   const reference = speechNarrator(
@@ -53,7 +66,7 @@ test("one tryTime makes the reference speech once, and Timing.reference is its t
     async () => ({ _tag: "Right" as const, right: timingOf(referenceSpeech) }),
   );
   const sounds = { count: 0 };
-  const narrator = phononNarrator({ ...bag, runStorage }, "phonon/hugh", voiceFile, fakeModel(sounds), () => reference);
+  const narrator = hugh(runStorage, "en", reference, fakeModel(sounds));
   const timed = await narrator.tryTime(words, text);
   expect(timed._tag).toBe("Right");
   if (timed._tag !== "Right") return;
@@ -70,7 +83,7 @@ test("one tryTime makes the reference speech once, and Timing.reference is its t
   expect(sounds.count).toBe(1);
 });
 
-test("the runtime language is the voice tag's primary subtag, with `en` as the terminal (#1438)", () => {
+test("the runtime language is the voice tag's primary subtag, with `en` as the terminal", () => {
   expect(phononLanguage("en-GB")).toBe("en");
   expect(phononLanguage("en-US")).toBe("en");
   expect(phononLanguage("pt-BR")).toBe("pt");
@@ -93,7 +106,7 @@ test("a reference Left is the Phonon tryTime, with no Phonon sound", async () =>
     async () => ({ _tag: "Left" as const, left: "no-spoken" as const }),
   );
   const sounds = { count: 0 };
-  const narrator = phononNarrator({ ...bag, runStorage }, "phonon/hugh", voiceFile, fakeModel(sounds), () => reference);
+  const narrator = hugh(runStorage, "en", reference, fakeModel(sounds));
   await expect(narrator.tryTime(["."], { plain: ["."], sentences: [0], sentencePause: 0 })).resolves.toEqual({
     _tag: "Left",
     left: "no-spoken",
@@ -101,7 +114,7 @@ test("a reference Left is the Phonon tryTime, with no Phonon sound", async () =>
   expect(sounds.count).toBe(0);
 });
 
-/** The cases of #1541: the written text, and the words of the spoken step in each language. */
+/** The cases of the spoken step: the written text, and the words of the spoken step in each language. */
 const CASES: Record<"en" | "pt-BR" | "es", [string, string][]> = {
   en: [
     ["1,024", "one thousand twenty four"],
@@ -129,13 +142,13 @@ const CASES: Record<"en" | "pt-BR" | "es", [string, string][]> = {
   ],
 };
 
-test("Phonon and aula-voice say the same words for each case of #1541 (no digit gets to a voice)", async () => {
-  await using runStorage = memoryStorage();
+test("Phonon and aula-voice say the same words for each case of the spoken step (no digit gets to a voice)", async () => {
   for (const language of ["en", "pt-BR", "es"] as const) {
     const tokens = textTokens(await nodeEngine(), {}, language);
     const phonemize = async (spoken: string): Promise<string[]> =>
       (await tokens(spoken)).map((batch) => batch.phonemes);
     for (const [written, said] of CASES[language]) {
+      await using runStorage = memoryStorage();
       const theme = { narration: { lexicon: {}, paragraphPauseSeconds: 1, sentencePauseSeconds: 0.5 } };
       const cue = narrationScript(engine, { titleParts: [{ text: written }], theme, language }, [])[0]?.[0];
       if (cue == null) throw new Error(`no title cue for ${written}`);
@@ -159,7 +172,7 @@ test("Phonon and aula-voice say the same words for each case of #1541 (no digit 
         async () => ({ _tag: "Right" as const, right: speech }),
         async () => ({ _tag: "Right" as const, right: timingOf(speech) }),
       );
-      const narrator = phononNarrator({ ...bag, runStorage }, "phonon/hugh", voiceFile, model, () => reference);
+      const narrator = hugh(runStorage, language, reference, model);
       await narrator.speak(cue.words, { plain: cue.plain, sentences: cue.sentences, sentencePause: 0 });
       expect(heard, `${language} ${written}`).toEqual([`${said}.`]);
       expect(heard.join(" ")).not.toMatch(/\d/);

@@ -1,25 +1,71 @@
 // The files that the tests read come through the product's download (#1530), as a user's install
-// gets them: aula-voice's weight files, the Phonon files and the stems. `TEST_DOWNLOAD` is the
-// narrator's options of the CLI: a missing file is downloaded from its host into the asset cache
-// (`AULA_CACHE`, or `~/.cache/aula/assets`) and checked by its SHA-256. A failed download fails
-// the test with the file and its URL. CI keeps the asset cache in the Actions cache.
+// gets them: aula-voice's weight files, the Phonon files and the stems. `voiceBag` is the bag of a
+// test that narrates, with the `assets.hosted` of the CLI: a missing file is downloaded from its
+// host into the asset cache (`AULA_CACHE`, or `~/.cache/aula/assets`) and checked by its SHA-256.
+// A failed download fails the test with the file and its URL. CI keeps the asset cache in the
+// Actions cache.
 
+import { existsSync, readFileSync, statSync } from "node:fs";
+import * as fs from "node:fs/promises";
 import os from "node:os";
 
-import { assetCache, type AulaVoiceOptions } from "aula-voice/node";
+import { Capabilities } from "@beff/diy";
+import type { AssetsCapability, RunStorage, RunStorageCapability, TexCapability } from "aula-engine";
+import type { HttpCapability, LogCapability } from "aula-engine/capability";
+import { packagedFiles, requireTex } from "aula-engine/node";
+import type { PhononCapability } from "aula-voice";
+import { assetCache, type FsCapability, hostedBytes, requirePhonon } from "aula-voice/node";
 
 /** aula's asset cache: the CLI and the tests keep the pinned files here. */
 export const ASSETS = assetCache(process.env, os.homedir());
 
-/** The narrator's options of the tests: the CLI's download into `ASSETS`, with a line for each
- * download (a run with a warm cache prints none). */
-export const TEST_DOWNLOAD: AulaVoiceOptions = {
-  fetch: (url, init) => fetch(url, init),
-  cache: ASSETS,
-  downloading: (file) => {
-    console.error(`Downloading ${file} into ${ASSETS}`);
-  },
-};
+/** What a test that narrates uses. */
+export type VoiceBag = Capabilities<
+  | AssetsCapability
+  | FsCapability
+  | HttpCapability
+  | LogCapability
+  | PhononCapability
+  | RunStorageCapability
+  | TexCapability
+>;
+
+/** The bag of a test that narrates, with the values of the run in `runStorage`: aula's packages,
+ * the hosted files in `ASSETS` as the CLI gets them (a line for each download: a run with a warm
+ * cache prints none), the files, the network and the Phonon runtime. */
+export function voiceBag(runStorage: RunStorage): VoiceBag {
+  const bag: VoiceBag = Capabilities.create<
+    | AssetsCapability
+    | FsCapability
+    | HttpCapability
+    | LogCapability
+    | PhononCapability
+    | RunStorageCapability
+    | TexCapability
+  >({
+    runStorage,
+    assets: {
+      ...packagedFiles((url) => fs.readFile(url)),
+      hosted: (file) => hostedBytes(bag, ASSETS, file),
+    },
+    tex: { sync: requireTex },
+    fs: { ...fs, existsSync, statSync, readFileSync },
+    http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
+    log: {
+      out: (line) => {
+        console.log(line);
+      },
+      write: (text) => {
+        console.log(text);
+      },
+      err: (line) => {
+        console.error(`${line} into ${ASSETS}`);
+      },
+    },
+    phonon: requirePhonon,
+  });
+  return bag;
+}
 
 /** The Phonon voice of the tests. */
 export const PHONON_TEST_VOICE = "phonon/maeve";

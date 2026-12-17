@@ -34,8 +34,9 @@ import {
 } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { aulaVoice, type FsCapability } from "aula-voice/node";
-import { TEST_DOWNLOAD } from "../assets.ts";
+import { type FsCapability } from "aula-voice/node";
+import { voiceNarrator } from "aula-voice";
+import { voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";
 import { videoRun } from "@beff/aula";
@@ -57,7 +58,6 @@ const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunSt
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
-const options = TEST_DOWNLOAD;
 
 // The one folder: the bank fixture, whose paragraphs are written as a real video's are (the
 // simpler sentences of the other fixtures speak faster characters a second, and would measure
@@ -72,7 +72,7 @@ test(
     await using run = await videoRun(await nodeEngine());
     await using lazies = Lazy.scope();
     await using runStorage = memoryStorage();
-    const narrator = aulaVoice({ ...capabilities, runStorage }, options, "en");
+    const narrator = voiceNarrator(voiceBag(runStorage), "aula/aula", "en");
     const found = projects();
     expect(found.length).toBeGreaterThan(0);
     let characters = 0;

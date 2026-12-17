@@ -19,8 +19,8 @@ import {
   hasTagger,
   Lazy,
   memoryStorage,
+  once,
   type PinnedFile,
-  type RunStorageCapability,
   TAGGER_FILES,
 } from "aula-engine";
 import { Capabilities } from "@beff/diy";
@@ -38,7 +38,6 @@ import { ISOLATION_FAIL_MARK, RELOAD_MARK } from "./isolation/register.ts";
 import { namedByUrl, phononFiles, readWithProgress } from "./narrator/download.ts";
 import { pageData } from "./page-data.ts";
 import { serveNarrator } from "./narrator/serve.ts";
-import { voiceWeights } from "./narrator/voice-weights.ts";
 import { Splash } from "./splash/splash.ts";
 import { uiStrings } from "aula-site";
 import { type SettingStore, siteStore } from "./settings.ts";
@@ -158,29 +157,38 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
   /** The weight file (34 MB): on a page that plays a video, it downloads from the first byte of
    * the HTML, in parallel with the engine. The page reads that request here (and starts it on
    * another page), checks the SHA-256 of the bytes, keeps them in its Cache Storage
-   * (src/asset-cache.ts), and gives them to the workers of the cues. */
-  const { getVoiceWeights } = voiceWeights(
-    Capabilities.create<RunStorageCapability>({ runStorage }),
-    async (progress) => {
-      const request = platform.aulaVoice;
-      if (!request) throw new Error("the page has no request for aula-voice's weight file");
-      // The weights of the language of the root (#1429): the page's data has their URL, and the
-      // narration tables give their length and SHA-256 (`aulaVoiceOf`).
-      const weights = aulaVoiceOf(data.language);
-      const url = data.weights;
-      // One try, with no retry (#1530): a failure is the error screen, with the URL of the file.
-      const response = await namedByUrl(url, request());
-      if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
-      const bytes = await namedByUrl(
-        url,
-        readWithProgress(response, weights.bytes, progress, () => platform.performance.now(), 100),
-      );
-      const checked = await keepAsset(store, url, bytes, weights.sha256);
-      if (checked._tag === "Left") throw new Error(checked.left);
-      return bytes;
-    },
-    splash,
-  );
+   * (src/asset-cache.ts), and gives them to the workers of the cues. The splash shows the
+   * download. The weights of the language of the root: the page's data has their URL, and the
+   * narration tables give their length and SHA-256 (`aulaVoiceOf`). */
+  const pageWeights = aulaVoiceOf(data.language);
+  const readWeights = async (): Promise<Uint8Array<ArrayBuffer>> => {
+    const request = platform.aulaVoice;
+    if (!request) throw new Error("the page has no request for aula-voice's weight file");
+    const url = data.weights;
+    splash.voice("download", 0, null);
+    // One try, with no retry: a failure is the error screen, with the URL of the file.
+    const response = await namedByUrl(url, request());
+    if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
+    const bytes = await namedByUrl(
+      url,
+      readWithProgress(
+        response,
+        pageWeights.bytes,
+        (received, total) => {
+          splash.voice("download", received, total);
+        },
+        () => platform.performance.now(),
+        100,
+      ),
+    );
+    const checked = await keepAsset(store, url, bytes, pageWeights.sha256);
+    if (checked._tag === "Left") throw new Error(checked.left);
+    splash.voice("downloaded", bytes.length, bytes.length);
+    return bytes;
+  };
+  /** The page's weight file, read one time in the run. */
+  const getPageWeightsMemoized = (): Promise<Uint8Array<ArrayBuffer>> =>
+    once(capabilities, "voice-weights", readWeights);
   /** Bytes for the workers: shared on an isolated page, else copied to each worker that asks. */
   const share = (bytes: Uint8Array<ArrayBuffer>): ArrayBuffer | SharedArrayBuffer => {
     if (!isolated) return bytes.buffer;
@@ -269,7 +277,7 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
       [wasmName(SAMPLER)]: () => capabilities.assets.wasm(SAMPLER),
       // Each G2P data file, read when a worker first needs it.
       ...Object.fromEntries(PACKAGED_FILES.map((url) => [packagedName(url), async () => share(await packaged(url))])),
-      weights: async () => share(await getVoiceWeights()),
+      [hostedFileName(pageWeights)]: async () => share(await getPageWeightsMemoized()),
       // Each build of Phonon's runtime, compiled one time for all the Phonon workers.
       [PHONON_WASM.one]: () => compileWasm(phononOneThread, (url) => platform.fetch(url)),
       [PHONON_WASM.threads]: () => compileWasm(phononThreads, (url) => platform.fetch(url)),
@@ -289,7 +297,11 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
     assets: {
       packaged,
       wasm: (url) => compileWasm(url.href, (at) => platform.fetch(at)),
-      hosted: (file) => Promise.reject(new Error(`the page reads no hosted file (${file.name}): a worker asks for it`)),
+      // The page reads only aula-voice's weight file: a worker asks for the other hosted files.
+      hosted: (file) =>
+        file.sha256 === pageWeights.sha256
+          ? getPageWeightsMemoized()
+          : Promise.reject(new Error(`the page reads no hosted file (${file.name}): a worker asks for it`)),
     },
     clock: {
       now: () => platform.performance.now(),
@@ -450,7 +462,6 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
       await clipboard.writeText(text);
     },
     splash,
-    getVoiceWeights,
   });
   // The engine compiles at once, off the main thread (the browser compiles a wasm module on its
   // own threads): the first worker that asks for it waits less. The page never runs the engine.

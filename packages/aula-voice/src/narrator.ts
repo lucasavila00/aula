@@ -1,24 +1,15 @@
-// The aula-voice narrator of one thread, with no platform in it: the model loads from the bytes of
-// its weight file on the first cue. The CLI (`aulaVoice` of node.ts: the weight file from the model
-// cache) and the player's worker pool (aula-player's src/pool/pool-worker.ts: the bytes that the page
-// downloaded) make their narrator here, so a cue gives the same bytes in Node and in the browser.
+// The narrators of the voices, with no platform in them: aula-voice on aula's engine, and the Phonon
+// voices on their runtime. Each loads on its first cue from the files of `assets.hosted` (the CLI:
+// the asset cache; a worker of the page: the bytes that the page downloaded), so a cue gives the
+// same bytes in Node and in the browser. The narrator of each voice is kept in `runStorage`.
 
 import { type NarrationLanguage, speaks, type Voice } from "@beff/aula";
 import type { Capabilities } from "@beff/diy";
-import type { AssetsCapability, Either, RunStorageCapability, PinnedFile } from "aula-engine";
-import { textEngine, once } from "aula-engine";
+import type { AssetsCapability, Either, RunStorageCapability } from "aula-engine";
 
 import type { NoSpokenKind, Timing } from "./aula-voice.ts";
-import type * as AulaVoiceTts from "./aula-voice-tts.ts";
-import { speechNarrator } from "./speech-narrator.ts";
-import {
-  type PhononLanguage,
-  phononLanguage,
-  type PhononModel,
-  type PhononRuntime,
-  phononModel,
-  phononNarrator,
-} from "./phonon.ts";
+import { getAulaVoiceNarratorMemoized } from "./speech-narrator.ts";
+import { getPhononNarratorMemoized, type PhononCapability } from "./phonon.ts";
 import { VOICES } from "./voices.ts";
 
 /** Speech of one cue: mono samples at `sampleRate`, and its clock in samples from its start (the
@@ -83,54 +74,6 @@ export interface Narrator {
   predict(words: readonly string[], text: TextCue): Promise<Either<NoSpokenKind, Timing>>;
 }
 
-/** The model of aula-voice and the calls that speak with it, loaded. */
-interface Loaded {
-  model: AulaVoiceTts.AulaVoiceModel;
-  speakCue: typeof AulaVoiceTts.speakCue;
-  timeCue: typeof AulaVoiceTts.timeCue;
-}
-
-/** aula-voice of `language` on aula's engine (aula-voice-tts), with the weight file that `weights`
- * gives. The model loads on the first text, a lazy of `capabilities.runStorage`; its import loads only
- * then. The
- * engine speaks each cue (`speakCue`) and times it with the duration predictor alone (`timeCue`). */
-function narratorOf(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  weights: () => Promise<Uint8Array>,
-  language: NarrationLanguage,
-): Narrator {
-  /** Loads the engine's speech, what it reads the text of `language` with, and the model. */
-  const loaded = (): Promise<Loaded> =>
-    once(capabilities, `aula-voice:${language}`, async (): Promise<Loaded> => {
-      const { aulaVoiceModel, speakCue, timeCue } = await import("./aula-voice-tts.ts");
-      const engine = await textEngine(capabilities, language);
-      return { model: aulaVoiceModel(engine, await weights()), speakCue, timeCue };
-    });
-  return speechNarrator(
-    async (words, text) => {
-      const { model, speakCue } = await loaded();
-      return speakCue(model, language, words, text);
-    },
-    async (words, text) => {
-      const { model, timeCue } = await loaded();
-      return timeCue(model, language, words, text);
-    },
-  );
-}
-
-/** The files that a narrator loads on its first cue: aula-voice's weight file (each voice needs
- * it: aula-voice is the reference and the fallback), and the bytes of a pinned file of the voice.
- * The CLI gets them from the models folder, and the page from its downloads. */
-export interface NarratorParts {
-  /** The weight file of aula-voice for `language`: the model of that language (`aulaVoiceOf`). */
-  aulaVoice(language: NarrationLanguage): Promise<Uint8Array>;
-  /** The bytes of the pinned file `file`: the CLI and the page find its place (`hostedFiles` of
-   * the engine's `site`) and keep it by its SHA-256. */
-  file(file: PinnedFile): Promise<Uint8Array>;
-  /** The runtime of the Phonon voices, loaded: the CLI and the page each load its build. */
-  phonon(): Promise<PhononRuntime>;
-}
-
 /** A file of a voice that could not be had: its URL, the HTTP status (null when the answer came
  * but its bytes are wrong) and the reason. */
 export interface VoiceDownload {
@@ -156,45 +99,19 @@ export function oneNarrator(given: Narrator): Narrators {
   return { of: () => given, files: () => Promise.resolve({ _tag: "Right", right: undefined }) };
 }
 
-/** The narrators of one worker, with the files that `parts` gives: one for each voice, made on its
- * first use. The Phonon voices share one runtime, and the voices of one model share that model
- * (`phononModel`): the runtime loads one time in a worker, and the weights of each model are in
- * its memory one time. Each model loads as a lazy of `capabilities.runStorage`. */
-export function narratorsOf(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  parts: NarratorParts,
-): Pick<Narrators, "of"> {
-  const runtime = (): Promise<PhononRuntime> => once(capabilities, "phonon-runtime", () => parts.phonon());
-  const models = new Map<string, PhononModel>();
-  const modelOf = (files: readonly PinnedFile[], language: PhononLanguage): PhononModel => {
-    const key = files.map((file) => file.sha256).join(" ");
-    const found =
-      models.get(key) ?? phononModel(capabilities, files, language, { runtime, file: (file) => parts.file(file) });
-    models.set(key, found);
-    return found;
-  };
-  const made = new Map<string, Narrator>();
-  const of = (voice: Voice, language: NarrationLanguage): Narrator => {
-    const entry = VOICES[voice];
-    const voiceFile = entry.files[3];
-    // A Phonon voice speaks the language of its model only (#1438, #1418).
-    if (!speaks(voice, language)) {
-      throw new Error(`the voice ${voice} cannot speak ${language}: give a voice of ${language}`);
-    }
-    const key = `${voice}\0${language}`;
-    const kept =
-      made.get(key) ??
-      (entry.provider === "aula" || !voiceFile
-        ? narratorOf(capabilities, () => parts.aulaVoice(language), language)
-        : phononNarrator(
-            capabilities,
-            voice,
-            voiceFile,
-            modelOf(entry.files.slice(0, 3), phononLanguage(entry.language)),
-            () => of("aula/aula", language),
-          ));
-    made.set(key, kept);
-    return kept;
-  };
-  return { of };
+/** The narrator of `voice` speaking `language` in this thread, kept in `runStorage`: aula-voice,
+ * or a Phonon voice. The Phonon voices share one runtime, and the voices of one model share that
+ * model: the runtime loads one time in a thread, and the weights of each model are in its memory
+ * one time. A Phonon voice speaks the language of its model only. */
+export function voiceNarrator(
+  capabilities: Capabilities<AssetsCapability | PhononCapability | RunStorageCapability>,
+  voice: Voice,
+  language: NarrationLanguage,
+): Narrator {
+  if (!speaks(voice, language)) {
+    throw new Error(`the voice ${voice} cannot speak ${language}: give a voice of ${language}`);
+  }
+  return VOICES[voice].provider === "aula"
+    ? getAulaVoiceNarratorMemoized(capabilities, language)
+    : getPhononNarratorMemoized(capabilities, voice, language);
 }

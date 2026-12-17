@@ -36,13 +36,10 @@
 // asset cache, downloaded there on first use (#1530).
 
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { Capabilities } from "@beff/diy";
-import type { RunStorageCapability, AssetsCapability } from "aula-engine";
 import {
   AULA_VOICE_FILES,
   AULA_VOICE_FILES_ES,
@@ -53,23 +50,21 @@ import {
   AULA_VOICE_WEIGHTS_ES,
   AULA_VOICE_WEIGHTS_PT,
   AULA_VOICE_RELEASE,
+  aulaVoiceOf,
   type ModelFile,
   speakCue,
 } from "aula-voice";
-import { aulaVoiceWeightFile, type FsCapability, hostedFiles } from "aula-voice/node";
+import { hostedBytes, hostedFiles } from "aula-voice/node";
 import * as ort from "onnxruntime-web";
 import { expect, test } from "vitest";
 
 import { difference, sha256 } from "../src/fixtures.ts";
 import { fft } from "../src/residual.ts";
-import { TEST_DOWNLOAD } from "../../dev-scripts/assets.ts";
+import { ASSETS, voiceBag } from "../../dev-scripts/assets.ts";
 import { AULA_VOICE_ONNX, AULA_VOICE_ONNX_ES, AULA_VOICE_ONNX_PT, releaseFile } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { g2p } from "aula-engine";
-
-/** The root bag of a test. */
-const tested = await nodeEngine();
+import { g2p, memoryStorage } from "aula-engine";
 
 /** The engine of the tests. */
 const engine = await g2p(await nodeEngine());
@@ -191,17 +186,16 @@ function sentenceStarts(words: readonly string[]): number[] {
   return words.flatMap((_, i) => (i === 0 || /[.?!]$/.test(words[i - 1] ?? "") ? [i] : []));
 }
 
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
-  fs: { ...fs, existsSync, statSync, readFileSync },
-  ...tested,
-});
+/** The bag of the tests: the hosted files in the asset cache, as the CLI gets them. The values
+ * of the run live as long as the test file. */
+const capabilities = voiceBag(memoryStorage());
 
 const hex = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
 /** `file` of the release `release`, from the asset cache (`hostedFiles`: downloaded on first
  * use and checked by its SHA-256). */
 async function releaseBytes(file: ModelFile, release: string): Promise<Uint8Array> {
-  const [bytes] = await hostedFiles(capabilities, TEST_DOWNLOAD, [releaseFile(engine, file, release)]);
+  const [bytes] = await hostedFiles(capabilities, ASSETS, [releaseFile(engine, file, release)]);
   if (!bytes) throw new Error(`no bytes for ${file.name} of ${release}`);
   return bytes;
 }
@@ -246,7 +240,7 @@ test(
       },
     ];
     for (const kase of cases) {
-      const avw = await aulaVoiceWeightFile(capabilities, TEST_DOWNLOAD, kase.language);
+      const avw = await capabilities.assets.hosted(aulaVoiceOf(kase.language));
       expect(hex(avw)).toBe(kase.weights.sha256);
       // The conversion is deterministic: the raw files of the release give the float32 file's bytes.
       const rawModel = await releaseBytes(kase.files.model, kase.release);
@@ -269,15 +263,7 @@ test(
         concurrent.push(
           ...(await Promise.all(
             Array.from({ length: 6 }, () =>
-              aulaVoiceWeightFile(
-                capabilities,
-                {
-                  fetch: localFetch,
-                  cache: cold,
-                  downloading: () => undefined,
-                },
-                kase.language,
-              ),
+              hostedBytes({ ...capabilities, http: localFetch }, cold, aulaVoiceOf(kase.language)),
             ),
           )),
         );

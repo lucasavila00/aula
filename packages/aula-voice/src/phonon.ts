@@ -1,7 +1,7 @@
 // The narrator of the Phonon voices (#934, ADR 03): Phonon 31M (English) and Phonon 40M pt
 // (Brazilian Portuguese, #1438) of Gradium on its runtime
 // `phonon-tts` (the raw `Model` of its WebAssembly build), with no platform in it. The CLI's
-// workers (node.ts) and the player's workers give the runtime and the bytes of the files.
+// entries give the runtime (`phonon`) and the bytes of the files (`assets.hosted`).
 //
 // - One call of the runtime for each sentence of the cue (the `sentences` of the script cue), with
 //   its `plain` words joined with one space (`sentenceTexts` of the engine). The inputs of the
@@ -14,7 +14,8 @@
 // - The predicted clock (`predict`, #1362) is the clock of the reference, aula-voice: Phonon does
 //   not run for it.
 
-import type { Capabilities } from "@beff/diy";
+import type { NarrationLanguage, Voice } from "@beff/aula";
+import type { Capabilities, Capability } from "@beff/diy";
 import {
   type AssetsCapability,
   engine,
@@ -28,10 +29,16 @@ import {
 import type * as Raw from "phonon-tts/raw";
 
 import { cueText, type Narrator, type Speech, type TextCue } from "./narrator.ts";
-import { speechNarrator } from "./speech-narrator.ts";
+import { getAulaVoiceNarratorMemoized, speechNarrator } from "./speech-narrator.ts";
+import { VOICES } from "./voices.ts";
 
 /** The runtime: the raw module of `phonon-tts`, loaded. */
 export type PhononRuntime = Pick<typeof Raw, "Model">;
+/** Loads the runtime of the Phonon voices: Node loads its one-thread build (`requirePhonon` of
+ * `aula-voice/node`), a worker of the page the build that the page compiled. */
+export type PhononCapability = Capability<"phonon", () => Promise<PhononRuntime>>;
+/** What a Phonon voice uses: its files, its runtime and the values of the run. */
+type PhononCapabilities = Capabilities<AssetsCapability | PhononCapability | RunStorageCapability>;
 
 /** The fixed inputs of the runtime (#934): constants of the family, not settings. The seed makes
  * its noise the same on each run. The language of the runtime is the language of the model's
@@ -45,12 +52,6 @@ const TEMPERATURE = 0.3;
 const SEED = 4_242_424_242_424_242n;
 /** The samples a second of the speech. */
 const RATE = 24_000;
-
-/** What the model needs: the runtime, and the bytes of a pinned file. */
-export interface PhononParts {
-  runtime(): Promise<PhononRuntime>;
-  file(file: PinnedFile): Promise<Uint8Array>;
-}
 
 /** Runs the step `what` for the voice `name`. */
 const step = <T>(name: string, what: string, run: () => T | Promise<T>): Promise<T> => inStep(`${name}: ${what}`, run);
@@ -81,106 +82,111 @@ const PHONON_LANGUAGES: Readonly<Record<string, PhononLanguage>> = { en: "en", p
 export const phononLanguage = (language: "en-GB" | "en-US" | "pt-BR" | "es-MX" | "es-ES"): PhononLanguage =>
   PHONON_LANGUAGES[language.split("-")[0]?.toLowerCase() ?? ""] ?? "en";
 
+/** The runtime of the Phonon voices, loaded one time in the run. */
+const getPhononRuntimeMemoized = (
+  capabilities: Capabilities<PhononCapability | RunStorageCapability>,
+): Promise<PhononRuntime> => once(capabilities, "phonon-runtime", () => capabilities.phonon());
+
+/** The bytes of the file `file` of the voice `name`: the step `file <name> download`. */
+const download = (capabilities: Capabilities<AssetsCapability>, name: string, file: PinnedFile): Promise<Uint8Array> =>
+  step(name, `file ${file.name} download`, () => capabilities.assets.hosted(file));
+
 /** The model whose files are `files`: the weights, the tokenizer and the config (`VOICES`), read
- * in `language`. Nothing loads before the first voice. The model is a lazy of
- * `capabilities.runStorage`. The
+ * in `language`, kept in `runStorage` by its weights. Nothing loads before the first voice. The
  * steps: `runtime load`, `file <name> download`, `model load`, `voice add` and `speech`. */
-export function phononModel(
-  capabilities: Capabilities<RunStorageCapability>,
+export function getPhononModelMemoized(
+  capabilities: PhononCapabilities,
   files: readonly PinnedFile[],
   language: PhononLanguage,
-  parts: PhononParts,
 ): PhononModel {
   const [weights, tokenizer, config] = files;
   if (!weights || !tokenizer || !config) return fault("a Phonon model has three files", "report it");
-  const download = (name: string, file: PinnedFile): Promise<Uint8Array> =>
-    step(name, `file ${file.name} download`, () => parts.file(file));
-  /** The voice that asks for the model now. The lazy runs its `make` in the first call, so the
-   * first voice names the steps of the load. */
-  let asking = "";
-  /** The model: the runtime and the model files, loaded. */
-  const model = (): Promise<Raw.Model> =>
-    once(capabilities, `phonon-model:${weights.sha256}`, async (): Promise<Raw.Model> => {
-      const name = asking;
-      const runtime = await step(name, "runtime load", () => parts.runtime());
-      const [w, t, c] = await Promise.all([weights, tokenizer, config].map((file) => download(name, file)));
-      if (!w || !t || !c) return fault("a file of the Phonon model did not load", "report it");
-      return step(name, "model load", () => runtime.Model.load(w, t, c, QUANT, language, REWRITES, [], "cpu"));
-    });
-  const loaded = (name: string): Promise<Raw.Model> => {
-    asking = name;
-    return model();
+  /** Loads the runtime and the model files; `name` is the voice that asks first: it names the steps
+   * of the load. */
+  const load = async (name: string): Promise<Raw.Model> => {
+    const runtime = await step(name, "runtime load", () => getPhononRuntimeMemoized(capabilities));
+    const [w, t, c] = await Promise.all([weights, tokenizer, config].map((file) => download(capabilities, name, file)));
+    if (!w || !t || !c) return fault("a file of the Phonon model did not load", "report it");
+    return step(name, "model load", () => runtime.Model.load(w, t, c, QUANT, language, REWRITES, [], "cpu"));
   };
-  /** The model makes one sound at a time: each call waits for the one before it. */
-  let turn: Promise<void> = Promise.resolve();
-  return {
-    voice: async (file, name) => {
-      const [made, bytes] = await Promise.all([loaded(name), download(name, file)]);
-      return step(name, "voice add", () => made.add_voice(bytes));
-    },
-    sound: async (voice, text, name) => {
-      const before = turn;
-      const mine = Promise.withResolvers<void>();
-      turn = mine.promise;
-      await before;
-      try {
-        const made = await loaded(name);
-        return await step(name, "speech", async () => {
-          made.start_generation(voice, text, TEMPERATURE, SEED);
-          const frames: Float32Array[] = [];
-          while (made.next_chunk() != null) {
-            for (;;) {
-              const frame: unknown = await made.generation_step();
-              if (!(frame instanceof Float32Array)) break;
-              frames.push(frame);
+  return once(capabilities, `phonon-model:${weights.sha256}`, (): PhononModel => {
+    /** The model: the runtime and the model files, loaded on the first call. */
+    let model: Promise<Raw.Model> | null | undefined = null;
+    const loaded = (name: string): Promise<Raw.Model> => (model ??= load(name));
+    /** The model makes one sound at a time: each call waits for the one before it. */
+    let turn: Promise<void> = Promise.resolve();
+    return {
+      voice: async (file, name) => {
+        const [made, bytes] = await Promise.all([loaded(name), download(capabilities, name, file)]);
+        return step(name, "voice add", () => made.add_voice(bytes));
+      },
+      sound: async (voice, text, name) => {
+        const before = turn;
+        const mine = Promise.withResolvers<void>();
+        turn = mine.promise;
+        await before;
+        try {
+          const made = await loaded(name);
+          return await step(name, "speech", async () => {
+            made.start_generation(voice, text, TEMPERATURE, SEED);
+            const frames: Float32Array[] = [];
+            while (made.next_chunk() != null) {
+              for (;;) {
+                const frame: unknown = await made.generation_step();
+                if (!(frame instanceof Float32Array)) break;
+                frames.push(frame);
+              }
             }
-          }
-          return join(frames);
-        });
-      } finally {
-        mine.resolve();
-      }
-    },
-  };
+            return join(frames);
+          });
+        } finally {
+          mine.resolve();
+        }
+      },
+    };
+  });
 }
 
-/** The narrator of the Phonon voice `name`, whose file is `voice`, on `model`, with the narrator
- * of aula-voice `reference` (the reference of the word times). Its `tryTime` (the clock of the
- * sound) runs the reference first: that call makes and keeps the aula-voice speech of the cue,
- * and gives its clock as `Timing.reference`, so the
- * Phonon speech it then makes reuses the kept reference speech (one layout per cue in the worker,
- * #1365) and the result carries both clocks. A cue with no spoken sound is the reference's `Left`
- * for each voice. Its `predict` is the reference's, as it is (#1362). */
-export function phononNarrator(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  name: string,
-  voice: PinnedFile,
-  model: PhononModel,
-  reference: () => Narrator,
+/** The narrator of the Phonon voice `voice` speaking `language`, kept in `runStorage`, with
+ * aula-voice of `language` as its reference (the reference of the word times). Its `tryTime` (the
+ * clock of the sound) runs the reference first: that call makes and keeps the aula-voice speech of
+ * the cue, and gives its clock as `Timing.reference`, so the Phonon speech it then makes reuses the
+ * kept reference speech (one layout per cue in the worker) and the result carries both clocks. A
+ * cue with no spoken sound is the reference's `Left` for each voice. Its `predict` is the
+ * reference's, as it is. */
+export function getPhononNarratorMemoized(
+  capabilities: PhononCapabilities,
+  voice: Voice,
+  language: NarrationLanguage,
 ): Narrator {
-  /** The index of the voice in the model, a lazy of `capabilities.runStorage`: the voice is added one
-   * time. */
-  const index = (): Promise<number> =>
-    once(capabilities, `phonon-voice:${voice.sha256}`, () => model.voice(voice, name));
-  const sound = async (text: string): Promise<Float32Array> => model.sound(await index(), text, name);
-  const base = speechNarrator(
-    async (words, text) => ({
-      _tag: "Right" as const,
-      right: await speech(await engine(capabilities), words, text, sound, reference()),
-    }),
-    // The predicted clock is aula-voice's, whatever the voice (#1362): Phonon does not run.
-    (words, text) => reference().predict(words, text),
-  );
-  return {
-    ...base,
-    tryTime: async (words, text) => {
-      const checked = await reference().tryTime(words, text);
-      if (checked._tag === "Left") return checked;
-      const timed = await base.tryTime(words, text);
-      if (timed._tag === "Left") return timed;
-      return { _tag: "Right", right: { ...timed.right, reference: checked.right } };
-    },
-  };
+  return once(capabilities, `phonon-narrator:${voice}:${language}`, (): Narrator => {
+    const entry = VOICES[voice];
+    const voiceFile = entry.files[3] ?? fault(`the voice ${voice} has no voice file`, "report it");
+    const model = getPhononModelMemoized(capabilities, entry.files.slice(0, 3), phononLanguage(entry.language));
+    const reference = getAulaVoiceNarratorMemoized(capabilities, language);
+    /** The index of the voice in the model: the voice is added one time. */
+    const index = (): Promise<number> =>
+      once(capabilities, `phonon-voice:${voiceFile.sha256}`, () => model.voice(voiceFile, voice));
+    const sound = async (text: string): Promise<Float32Array> => model.sound(await index(), text, voice);
+    const base = speechNarrator(
+      async (words, text) => ({
+        _tag: "Right" as const,
+        right: await speech(await engine(capabilities), words, text, sound, reference),
+      }),
+      // The predicted clock is aula-voice's, whatever the voice: Phonon does not run.
+      (words, text) => reference.predict(words, text),
+    );
+    return {
+      ...base,
+      tryTime: async (words, text) => {
+        const checked = await reference.tryTime(words, text);
+        if (checked._tag === "Left") return checked;
+        const timed = await base.tryTime(words, text);
+        if (timed._tag === "Left") return timed;
+        return { _tag: "Right", right: { ...timed.right, reference: checked.right } };
+      },
+    };
+  });
 }
 
 /** The samples of `frames`, one after the other. */

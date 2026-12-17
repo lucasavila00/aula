@@ -23,13 +23,13 @@ import {
   type TexCapability,
   memoryStorage,
 } from "aula-engine";
-import type { ClockCapability, LogCapability } from "aula-engine/capability";
+import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import { requireTex } from "aula-engine/node";
-import { assetCache, type FsCapability } from "aula-voice/node";
+import { voiceNarrator, type PhononCapability } from "aula-voice";
+import { assetCache, type FsCapability, checkVoiceFiles, hostedBytes, requirePhonon } from "aula-voice/node";
 import { importModule, type ParentMessage, serveTasks, transferables, type WorkerMessage } from "aula-project";
 
 import type { FfmpegCapability, NarratorCapability, SpawnCapability } from "./capabilities.ts";
-import { cachedNarrators, hostedBytes } from "./aula-voice.ts";
 import { ffmpegFed } from "./media.ts";
 import { LOW_PRIORITY } from "./pool-node.ts";
 
@@ -59,16 +59,20 @@ const base: Capabilities<
   | AssetsCapability
   | ClockCapability
   | FsCapability
+  | HttpCapability
   | RunStorageCapability
   | LogCapability
+  | PhononCapability
   | SpawnCapability
   | TexCapability
 > = Capabilities.create<
   | AssetsCapability
   | ClockCapability
   | FsCapability
+  | HttpCapability
   | RunStorageCapability
   | LogCapability
+  | PhononCapability
   | SpawnCapability
   | TexCapability
 >({
@@ -78,12 +82,14 @@ const base: Capabilities<
   fs: nodeFs,
   assets: {
     packaged: (url) => nodeFs.readFile(new URL(url.href)),
-    hosted: (file) => hostedBytes(base, fetch, cache, file),
+    hosted: (file) => hostedBytes(base, cache, file),
     // The core modules that the main thread compiled.
     wasm: async (url) =>
       data.engine[url.href] ?? fault(`the main thread shares no compiled module ${url.href}`, "report it"),
   },
   tex: { sync: requireTex },
+  http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
+  phonon: requirePhonon,
   clock: {
     now: () => performance.now(),
     wall: () => Date.now(),
@@ -98,7 +104,11 @@ const base: Capabilities<
 const capabilities = Capabilities.extend(
   base,
   Capabilities.create<FfmpegCapability | NarratorCapability>({
-    narrator: cachedNarrators(base, fetch, cache),
+    // The narrator of each voice in this worker, loaded on its first cue.
+    narrator: {
+      of: (voice, language) => voiceNarrator(base, voice, language),
+      files: (voice, language) => checkVoiceFiles(base, cache, voice, language),
+    },
     ffmpeg: (args, input) => ffmpegFed(base, args, input),
   }),
 );

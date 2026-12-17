@@ -36,13 +36,12 @@ import {
 } from "aula-engine";
 import { plainFrames } from "../aula-video/src/frames.ts";
 import { declaredRoot, writtenBundle } from "aula-project/node";
-import { type FsCapability, assetCache } from "aula-voice/node";
+import { type FsCapability, assetCache, hostedBytes, requirePhonon } from "aula-voice/node";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
-import { cachedNarrators } from "../aula-cli/src/aula-voice.ts";
 import { packagedFiles, requireTex } from "aula-engine/node";
 import { loadEntry } from "../aula-cli/src/video.ts";
 import { loadUserModule } from "../aula-cli/src/load-user.ts";
-import { narratedChapter } from "aula-voice";
+import { voiceNarrator, narratedChapter } from "aula-voice";
 import {
   type AulaLibrary,
   type AulaSeries,
@@ -67,8 +66,11 @@ const effects = {
   fs: nodeFs,
   assets: {
     ...packagedFiles((url) => fs.readFile(url)),
-    hosted: (file: PinnedFile) => Promise.reject(new Error(`the bench reads no hosted file (${file.name})`)),
+    hosted: (file: PinnedFile): Promise<Uint8Array> => hostedBytes(effects, models, file),
   },
+  http: (url: string, init?: { readonly headers?: Record<string, string> | null | undefined } | null | undefined) =>
+    fetch(url, init?.headers == null ? {} : { headers: init.headers }),
+  phonon: requirePhonon,
   tex: { sync: requireTex },
   clock: {
     now: () => performance.now(),
@@ -90,7 +92,7 @@ const failure = (diagnostics: readonly Diagnostic[]): Error =>
   new Error(diagnostics.map((d) => renderDiagnostic(engine, d)).join("\n"));
 /** The narrator of the CLI: aula-voice on WebAssembly. */
 const NARRATOR = "aula-voice, WebAssembly";
-const narrator = cachedNarrators(effects, fetch, models).of("aula/aula", "en");
+const narrator = voiceNarrator(effects, "aula/aula", "en");
 
 /** The names of the folders in `folder`, an absolute path. */
 async function folders(folder: string): Promise<string[]> {

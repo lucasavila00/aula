@@ -7,42 +7,22 @@
 // It gets the models as the CLI does (assets.ts: the asset cache, downloaded on first use). It
 // runs the models. `pnpm test` runs it with the narration tests.
 
-import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 
-import { Capabilities } from "@beff/diy";
-import {
-  g2p,
-  Lazy,
-  narrationScript,
-  stackFrames,
-  type AssetsCapability,
-  type RunStorageCapability,
-  memoryStorage,
-} from "aula-engine";
+import { g2p, Lazy, narrationScript, stackFrames, memoryStorage } from "aula-engine";
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, videoRun } from "@beff/aula";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
 
-import { narrateScript } from "aula-voice";
-import { type FsCapability, narrators } from "aula-voice/node";
-import { TEST_DOWNLOAD, PHONON_TEST_VOICE } from "../assets.ts";
+import { narrateScript, voiceNarrator } from "aula-voice";
+import { PHONON_TEST_VOICE, voiceBag } from "../assets.ts";
 import { lazy, resolvedVideo, spokenSamples } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
-/** The root bag of a test. */
-const tested = await nodeEngine();
-
 /** The engine of the tests. */
 const engine = await g2p(await nodeEngine());
-
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
-  ...tested,
-  fs: { ...fs, existsSync, statSync, readFileSync },
-});
-const options = TEST_DOWNLOAD;
 
 beforeAll(async () => {
   const wasm = createRequire(import.meta.url).resolve("phonon-tts/wasm/phonon_tts_simd_bg.wasm");
@@ -120,7 +100,7 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
       [2, 1],
     ]);
     expect(cues[0]?.pause).toBe(2);
-    const narrator = narrators({ ...capabilities, runStorage }, options).of(voice, "en");
+    const narrator = voiceNarrator(voiceBag(runStorage), voice, "en");
     const chapters = await narrateScript(
       engine,
       (words, text) => narrator.speak(words, text),

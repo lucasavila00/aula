@@ -4,17 +4,16 @@
 // It gets the weight file as the CLI does: from the asset cache, downloaded there on first use. It
 // runs the model. `pnpm test` runs it with the narration tests.
 
-import type { LogCapability } from "aula-engine/capability";
 import os from "node:os";
 
 import { Capabilities } from "@beff/diy";
-import { assetCache } from "aula-voice/node";
+import { type AssetsCapability, memoryStorage, type RunStorage, type RunStorageCapability } from "aula-engine";
+import type { HttpCapability, LogCapability } from "aula-engine/capability";
+import { voiceNarrator, type PhononCapability } from "aula-voice";
+import { assetCache, type FsCapability, hostedBytes, requirePhonon } from "aula-voice/node";
 import { expect, test } from "vitest";
 
-import type { FsCapability } from "aula-voice/node";
-import { Lazy, type AssetsCapability, type RunStorageCapability, memoryStorage } from "aula-engine";
 import { silentLog, testFs } from "./fixtures/capabilities.ts";
-import { cachedNarrators } from "../src/aula-voice.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -27,22 +26,31 @@ const SENTENCE = "A bank lends the deposits of savers to borrowers, plus interes
 const WORDS = SENTENCE.split(" ");
 const TEXT = { plain: WORDS, sentences: [0], sentencePause: 1 };
 
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | LogCapability>({
-  ...tested,
-  fs: testFs,
-  log: silentLog,
-});
+/** The bag of one run, with the values of the run in `runStorage` and the hosted files in the
+ * asset cache, as the CLI gets them. */
+function runBag(runStorage: RunStorage) {
+  const bag: Capabilities<
+    AssetsCapability | FsCapability | HttpCapability | LogCapability | PhononCapability | RunStorageCapability
+  > = Capabilities.create<
+    AssetsCapability | FsCapability | HttpCapability | LogCapability | PhononCapability | RunStorageCapability
+  >({
+    ...tested,
+    runStorage,
+    assets: { ...tested.assets, hosted: (file) => hostedBytes(bag, ASSETS, file) },
+    fs: testFs,
+    http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
+    log: silentLog,
+    phonon: requirePhonon,
+  });
+  return bag;
+}
 
 test("aula-voice gives the same word times on each run", { timeout: 600_000 }, async () => {
   await using run = await videoRun(await nodeEngine());
-  await using lazies = Lazy.scope();
   await using runStorage = memoryStorage();
-  const first = await cachedNarrators({ ...capabilities, runStorage }, fetch, ASSETS)
-    .of("aula/aula", "en")
-    .speak(WORDS, TEXT);
-  const second = await cachedNarrators({ ...capabilities, runStorage }, fetch, ASSETS)
-    .of("aula/aula", "en")
-    .speak(WORDS, TEXT);
+  await using other = memoryStorage();
+  const first = await voiceNarrator(runBag(runStorage), "aula/aula", "en").speak(WORDS, TEXT);
+  const second = await voiceNarrator(runBag(other), "aula/aula", "en").speak(WORDS, TEXT);
   // The times depend on the model; the words and the equality do not.
   expect({
     words: WORDS.length === first.words.length,
