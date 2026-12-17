@@ -272,7 +272,7 @@ function setup(options: {
     },
   });
   // Each load resolves the videos for the player's setting, as the page's load does (#1461).
-  const built = localVideos(capabilities, () => {
+  const built = localVideos(capabilities, { picked: null }, () => {
     loads.count++;
     return Promise.resolve({
       _tag: "Right",
@@ -950,6 +950,7 @@ describe("the app's build", () => {
           workers: () => 1,
         },
       }),
+      { picked: null },
       () => Promise.resolve({ _tag: "Right", right: listedOf([]) }),
     );
     empty.rate(24_000);

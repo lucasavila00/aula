@@ -92,6 +92,7 @@ async function webAudio(project: Parameters<typeof localProject>[1]): Promise<Fl
         workers: () => 1,
       },
     }),
+    { picked: null },
     () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
   );
   built.rate(24_000);

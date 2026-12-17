@@ -126,7 +126,7 @@ import {
   type MusicMix,
   pickBed,
 } from "aula-music";
-import { type Speech, timeChapter, type Timing, voiceKey } from "aula-voice";
+import { type Speech, timeChapter, type Timing, type VoiceChoice, voiceKey } from "aula-voice";
 
 import { building, errorsOf, type Facts, IDLE, type Loop, type LoopEvent, next } from "./build-loop.ts";
 
@@ -162,9 +162,10 @@ export interface ListedWorkspace {
   project(id: string): Promise<Either<Diagnostic[], LocalVideo>> | null | undefined;
 }
 
-/** The workspace's projects, loaded from the files now on each call; a Left has the diagnostics of
- * the workspace's code. */
-export type LoadProjects = () => Promise<Either<Diagnostic[], ListedWorkspace>>;
+/** The workspace's projects, loaded from the files now on each call, each video resolved for the
+ * voice that speaks it with the player's setting `voices`; a Left has the diagnostics of the
+ * workspace's code. */
+export type LoadProjects = (voices: VoiceChoice) => Promise<Either<Diagnostic[], ListedWorkspace>>;
 
 export type BuildCapabilities = Capabilities<
   AssetsCapability | RunStorageCapability | MusicCapability | ClockCapability | TexCapability | VoiceCapability
@@ -858,13 +859,22 @@ class Build {
   }
 }
 
-/** The build over the projects that `loadProjects` loads. It mixes the sound of each chapter at
- * the rate of the player's sound (`rate`, #1110): the chapters have no sound before it. */
+/** The build over the projects that `loadProjects` loads, with the player's setting of the voice
+ * `voices` at the start. It mixes the sound of each chapter at the rate of the player's sound
+ * (`rate`): the chapters have no sound before it. */
 export function localVideos(
   capabilities: BuildCapabilities,
+  voices: VoiceChoice,
   loadProjects: LoadProjects,
 ): {
   build: BuildLike;
+  /** The projects of the last load, or a load when there is none: the stills and the slides read
+   * them. */
+  projects(): Promise<Either<Diagnostic[], ListedWorkspace>>;
+  /** The player's setting of the voice is now `value`, with the player at `place` of its
+   * timeline: the build loads the projects again, so each video is resolved for the voice that
+   * speaks it. */
+  voices(value: VoiceChoice, place: Place): void;
   /** The rate of the player's sound, in samples per second: the player gives it at its first play,
    * when it makes its audio context. A page makes no audio context before a click: the build
    * mixes no sound before. Another rate after it is an error. */
@@ -902,10 +912,12 @@ export function localVideos(
   let playing = false;
   /** True after `stop`: no build runs again. */
   let stopped = false;
+  /** The player's setting of the voice now. */
+  let choice = voices;
   /** The projects of the last load: `list` loads them again, `refresh` drops them. */
   let loaded: Promise<Either<Diagnostic[], ListedWorkspace>> | null | undefined = null;
   const loadVideos = (): Promise<Either<Diagnostic[], ListedWorkspace>> => {
-    loaded = loadProjects();
+    loaded = loadProjects(choice);
     return loaded;
   };
 
@@ -1178,15 +1190,22 @@ export function localVideos(
       });
   };
 
+  const refresh = (place: Place): void => {
+    loaded = null;
+    const build = current;
+    if (stopped || !build) return;
+    build.place = place;
+    // An edit tries the stems again.
+    build.musicError = null;
+    send(build, { type: "refresh" });
+  };
+
   return {
-    refresh: (place) => {
-      loaded = null;
-      const build = current;
-      if (stopped || !build) return;
-      build.place = place;
-      // An edit tries the stems again.
-      build.musicError = null;
-      send(build, { type: "refresh" });
+    projects: () => loaded ?? loadVideos(),
+    refresh,
+    voices: (value, place) => {
+      choice = value;
+      refresh(place);
     },
     halt: () => {
       loaded = null;

@@ -31,7 +31,7 @@ import phononThreads from "phonon-tts/wasm-threads/phonon_tts_simd_bg.wasm?url";
 
 import type { FilesCapability, PageAssetsCapability, PageCapability, ThreadCapability } from "../capabilities.ts";
 import { CrashError } from "../crash.ts";
-import { phononFiles } from "../narrator/download.ts";
+import { hostedFile, share } from "../narrator/download.ts";
 import type { NarratorWorkers } from "../narrator/port.ts";
 import { voiceLoads, type VoiceLoad } from "../narrator/voice-load.ts";
 import { compileWasm, PHONON_WASM } from "./phonon-wasm.ts";
@@ -56,17 +56,6 @@ export const narratorWorkers = (capabilities: Capabilities<ThreadCapability>): N
   aulaVoice: browserSize(capabilities.thread.cores, capabilities.thread.memory),
   phonon: phononWorkers(capabilities.thread.cores ?? 2),
 });
-
-/** Bytes for the workers: shared on an isolated page, else copied to each worker that asks. */
-function share(
-  capabilities: Capabilities<PageCapability>,
-  bytes: Uint8Array<ArrayBuffer>,
-): ArrayBuffer | SharedArrayBuffer {
-  if (!capabilities.page.isolated) return bytes.buffer;
-  const shared = new Uint8Array(new SharedArrayBuffer(bytes.byteLength));
-  shared.set(bytes);
-  return shared.buffer;
-}
 
 /** The absolute URL of the hosted file `file`, from the hosted files of the site bundle. */
 async function hostedUrl(capabilities: Capabilities<FilesCapability>, file: PinnedFile): Promise<string> {
@@ -106,16 +95,7 @@ async function hostedShare(
   file: PinnedFile,
   progress: (received: number) => void,
 ): Promise<ArrayBuffer | SharedArrayBuffer> {
-  const download = phononFiles({
-    store: capabilities.assets.cache,
-    fetch: (url) => capabilities.http(url),
-    now: () => capabilities.clock.now(),
-    progress: (_file, received) => {
-      progress(received);
-    },
-    share: (bytes) => share(capabilities, bytes),
-  });
-  return download(file, await hostedUrl(capabilities, file));
+  return hostedFile(capabilities, file, await hostedUrl(capabilities, file), progress);
 }
 
 /** A file of a Phonon voice: its download shows in the load of its voice. */

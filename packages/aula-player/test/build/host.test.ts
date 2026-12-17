@@ -5,11 +5,15 @@ import { describe, expect, test } from "vitest";
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRun } from "@beff/aula";
 import { error, getSamplerMemoized } from "aula-engine";
 
+import { Capabilities } from "@beff/diy";
+import type { LoadFile } from "aula-project";
+
 import type { BuiltWorkspace } from "../../src/capabilities.ts";
-import { buildHost } from "../../src/build/host.ts";
+import { type BuildWorkerCapabilities, type BuildWorkerIo, buildHost } from "../../src/build/host.ts";
+import { type NarratorWorkers, portNarrator } from "../../src/narrator/port.ts";
 import type { NarratorAnswer } from "../../src/narrator/protocol.ts";
 import type { SlideChapterBytes } from "../../src/render/protocol.ts";
-import type { FilesAnswer, FromBuild, ToBuild } from "../../src/build/protocol.ts";
+import type { FilesAnswer, FilesQuestion, FromBuild, LoadStage } from "../../src/build/protocol.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The output frames of the scene `scene`, read by the sampler. */
@@ -48,25 +52,67 @@ const ROOT_EXPORTS = {
 /** A prebuilt workspace: its entry file, which the fake modules give. */
 const BUNDLE: BuiltWorkspace = { name: "site", entry: "code/site-abc.js" };
 
+/** What the build of a test asked of the page: the kind of each question about its files, and each
+ * stage of a load. */
+interface Asked {
+  questions: string[];
+  stages: LoadStage[];
+}
+
+/** Nothing asked yet. */
+const nothingAsked = (): Asked => ({ questions: [], stages: [] });
+
+/** The workers of the narrator of a test: one of each. */
+const ONE_WORKER: NarratorWorkers = { aulaVoice: 1, phonon: 1 };
+
+/** The bag of the build of a test: the engine of the tests, a clock that stands still, the files
+ * of the page (the bundle `BUNDLE`, and no other file), the modules `modules`, the narrator at
+ * the other end of `narrator` with `workers`, and no music. */
+function buildBag(
+  modules: LoadFile,
+  asked: Asked,
+  narrator: MessagePort,
+  workers: NarratorWorkers,
+): BuildWorkerCapabilities {
+  return Capabilities.create<BuildWorkerIo>({
+    ...tested,
+    clock: stillClock,
+    workspace: (_tree: number, question: FilesQuestion): Promise<FilesAnswer> => {
+      asked.questions.push(question.kind);
+      return Promise.resolve(
+        question.kind === "bundle"
+          ? { kind: "bundle", result: { _tag: "Right", right: BUNDLE } }
+          : { kind: "bytes", bytes: null },
+      );
+    },
+    modules,
+    stage: (stage) => {
+      asked.stages.push(stage);
+    },
+    voice: portNarrator(narrator, workers),
+    musicStems: () => Promise.reject(new Error("no music in this test")),
+  });
+}
+
 describe("buildHost", () => {
   test("the diagnostics of a site bundle that is a Left get their texts, and the build reads no file", async () => {
     await using run = await videoRun(await nodeEngine());
     const posted: string[] = [];
+    const asked = nothingAsked();
     const shown = Promise.withResolvers<Extract<FromBuild, { kind: "shown" }>>();
     const send = buildHost(
-      { ...tested, clock: stillClock },
-      {
-        post: (message) => {
-          posted.push(message.kind);
-          if (message.kind === "shown") shown.resolve(message);
-        },
-        load: () => Promise.reject(new Error("no module loads to show diagnostics")),
-        musicStems: () => () => Promise.reject(new Error("no music in this test")),
-        narrator: new MessageChannel().port1,
-        voices: { picked: null },
-        workers: { aulaVoice: 1, phonon: 1 },
-        sendSlides: () => undefined,
+      buildBag(
+        () => Promise.reject(new Error("no module loads to show diagnostics")),
+        asked,
+        new MessageChannel().port1,
+        ONE_WORKER,
+      ),
+      (message) => {
+        posted.push(message.kind);
+        if (message.kind === "shown") shown.resolve(message);
       },
+      () => undefined,
+      { picked: null },
     );
 
     send({ kind: "show", id: 1, diagnostics: [error("the entry does not load", { code: "test" })] });
@@ -75,11 +121,12 @@ describe("buildHost", () => {
     expect(result.diagnostics.map((d) => d.message)).toEqual(["the entry does not load"]);
     expect(result.diagnostics[0]?.text).toContain("the entry does not load");
     expect(posted).toEqual(["shown"]);
+    expect(asked).toEqual(nothingAsked());
   });
 
   test("a thumbnail comes from the video of the entry file: it loads no chapter, runs no video and posts no stage", async () => {
     await using run = await videoRun(await nodeEngine());
-    const questions: string[] = [];
+    const asked = nothingAsked();
     let chapters = 0;
     const video = AulaVideo({
       thumbnail: () =>
@@ -94,36 +141,23 @@ describe("buildHost", () => {
         },
       ],
     });
-    const posted: string[] = [];
     const loaded: string[] = [];
     const thumbnailed = Promise.withResolvers<Extract<FromBuild, { kind: "thumbnailed" }>>();
     const send = buildHost(
-      { ...tested, clock: stillClock },
-      {
-        post: (message) => {
-          posted.push(message.kind);
-          if (message.kind === "files") {
-            questions.push(message.question.kind);
-            const answer: FilesAnswer =
-              message.question.kind === "bundle"
-                ? { kind: "bundle", result: { _tag: "Right", right: BUNDLE } }
-                : { kind: "bytes", bytes: null };
-            queueMicrotask(() => {
-              send({ kind: "files", id: message.id, answer });
-            });
-          }
-          if (message.kind === "thumbnailed") thumbnailed.resolve(message);
-        },
-        load: (file) => {
+      buildBag(
+        (file) => {
           loaded.push(file);
           return Promise.resolve({ url: "blob:entry", exports: { default: video, ...ROOT_EXPORTS } });
         },
-        musicStems: () => () => Promise.reject(new Error("no music in this test")),
-        narrator: new MessageChannel().port1,
-        voices: { picked: null },
-        workers: { aulaVoice: 1, phonon: 1 },
-        sendSlides: () => undefined,
+        asked,
+        new MessageChannel().port1,
+        ONE_WORKER,
+      ),
+      (message) => {
+        if (message.kind === "thumbnailed") thumbnailed.resolve(message);
       },
+      () => undefined,
+      { picked: null },
     );
 
     send({ kind: "thumbnail", id: 7, name: "demo" });
@@ -133,31 +167,17 @@ describe("buildHost", () => {
     // The entry file and the thunk of the thumbnail: no chapter loads, and no `script()` runs.
     // The build waits for the engine and MathJax only: no load of a video, so no stage.
     expect(loaded).toEqual([BUNDLE.entry]);
-    expect(questions).toContain("bundle");
+    expect(asked.questions).toContain("bundle");
     expect(chapters).toBe(0);
-    expect(posted).not.toContain("stage");
+    expect(asked.stages).toEqual([]);
   });
 
   test("timing warnings are omitted from the page state message", async () => {
     await using run = await videoRun(await nodeEngine());
     const states: Extract<FromBuild, { kind: "state" }>[] = [];
     const send = buildHost(
-      { ...tested, clock: stillClock },
-      {
-        post: (message) => {
-          if (message.kind === "state") states.push(message);
-          if (message.kind === "files") {
-            const answer: FilesAnswer =
-              message.question.kind === "bundle"
-                ? { kind: "bundle", result: { _tag: "Right", right: BUNDLE } }
-                : { kind: "bytes", bytes: null };
-            const reply: ToBuild = { kind: "files", id: message.id, answer };
-            queueMicrotask(() => {
-              send(reply);
-            });
-          }
-        },
-        load: () =>
+      buildBag(
+        () =>
           Promise.resolve({
             url: "blob:prebuilt",
             exports: {
@@ -171,12 +191,15 @@ describe("buildHost", () => {
               }),
             },
           }),
-        musicStems: () => () => Promise.reject(new Error("no music in this test")),
-        narrator: new MessageChannel().port1,
-        voices: { picked: null },
-        workers: { aulaVoice: 1, phonon: 1 },
-        sendSlides: () => undefined,
+        nothingAsked(),
+        new MessageChannel().port1,
+        ONE_WORKER,
+      ),
+      (message) => {
+        if (message.kind === "state") states.push(message);
       },
+      () => undefined,
+      { picked: null },
     );
 
     send({ kind: "watch", watch: 1, name: "demo" });
@@ -218,27 +241,15 @@ describe("buildHost", () => {
     });
     narrator.port2.start();
     const send = buildHost(
-      { ...tested, clock: stillClock },
-      {
-        post: (message) => {
-          if (message.kind === "files") {
-            const answer: FilesAnswer =
-              message.question.kind === "bundle"
-                ? { kind: "bundle", result: { _tag: "Right", right: BUNDLE } }
-                : { kind: "bytes", bytes: null };
-            const reply: ToBuild = { kind: "files", id: message.id, answer };
-            queueMicrotask(() => {
-              send(reply);
-            });
-          }
-        },
-        load: () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
-        musicStems: () => () => Promise.reject(new Error("no music in this test")),
-        narrator: narrator.port1,
-        voices: { picked: voice },
-        workers: { aulaVoice: 3, phonon: 2 },
-        sendSlides: () => undefined,
-      },
+      buildBag(
+        () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
+        nothingAsked(),
+        narrator.port1,
+        { aulaVoice: 3, phonon: 2 },
+      ),
+      () => undefined,
+      () => undefined,
+      { picked: voice },
     );
     send({ kind: "watch", watch: 1, name: "demo" });
     // The title and the 4 cues of the chapter wait for a worker: only `count` go to the narrator.
@@ -285,28 +296,17 @@ describe("buildHost", () => {
     });
     const stilled = new Map<number, Extract<FromBuild, { kind: "stilled" }>>();
     const send = buildHost(
-      { ...tested, clock: stillClock },
-      {
-        post: (message) => {
-          if (message.kind === "stilled") stilled.set(message.id, message);
-          if (message.kind === "files") {
-            const answer: FilesAnswer =
-              message.question.kind === "bundle"
-                ? { kind: "bundle", result: { _tag: "Right", right: BUNDLE } }
-                : { kind: "bytes", bytes: null };
-            const reply: ToBuild = { kind: "files", id: message.id, answer };
-            queueMicrotask(() => {
-              send(reply);
-            });
-          }
-        },
-        load: () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
-        musicStems: () => () => Promise.reject(new Error("no music in this test")),
-        narrator: new MessageChannel().port1,
-        voices: { picked: null },
-        workers: { aulaVoice: 1, phonon: 1 },
-        sendSlides: () => undefined,
+      buildBag(
+        () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
+        nothingAsked(),
+        new MessageChannel().port1,
+        ONE_WORKER,
+      ),
+      (message) => {
+        if (message.kind === "stilled") stilled.set(message.id, message);
       },
+      () => undefined,
+      { picked: null },
     );
     send({ kind: "stills", id: 1, name: "demo", chapter: 0 });
     send({ kind: "stills", id: 2, name: "demo", chapter: 1 });
@@ -343,30 +343,19 @@ describe("buildHost", () => {
     const sent: SlideChapterBytes[] = [];
     const slided = Promise.withResolvers<Extract<FromBuild, { kind: "slided" }>>();
     const send = buildHost(
-      { ...tested, clock: stillClock },
-      {
-        post: (message) => {
-          if (message.kind === "files") {
-            const answer: FilesAnswer =
-              message.question.kind === "bundle"
-                ? { kind: "bundle", result: { _tag: "Right", right: BUNDLE } }
-                : { kind: "bytes", bytes: null };
-            const reply: ToBuild = { kind: "files", id: message.id, answer };
-            queueMicrotask(() => {
-              send(reply);
-            });
-          }
-          if (message.kind === "slided") slided.resolve(message);
-        },
-        sendSlides: (message) => {
-          sent.push(message);
-        },
-        load: () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
-        musicStems: () => () => Promise.reject(new Error("no music in this test")),
-        narrator: new MessageChannel().port1,
-        voices: { picked: null },
-        workers: { aulaVoice: 1, phonon: 1 },
+      buildBag(
+        () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
+        nothingAsked(),
+        new MessageChannel().port1,
+        ONE_WORKER,
+      ),
+      (message) => {
+        if (message.kind === "slided") slided.resolve(message);
       },
+      (message) => {
+        sent.push(message);
+      },
+      { picked: null },
     );
 
     send({ kind: "slides", id: 1, name: "demo", chapter: 1, key: "key-1" });

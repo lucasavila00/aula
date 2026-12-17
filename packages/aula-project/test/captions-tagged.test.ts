@@ -67,6 +67,7 @@ async function chapterLines(folder: string): Promise<string[][]> {
       clock: fakeClock(() => 0),
       voice: { speak: (cue) => Promise.resolve(speak(cue.words)), workers: () => 1 },
     }),
+    { picked: null },
     () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
   );
   built.rate(RATE);

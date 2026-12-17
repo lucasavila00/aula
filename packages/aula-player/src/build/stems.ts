@@ -13,52 +13,50 @@
 import type { Capabilities } from "@beff/diy";
 import { type AssetsCapability, type Either, getEngineMemoized, type RunStorageCapability, once } from "aula-engine";
 import { stemSamples, type StemFile } from "aula-music";
-import type { MusicCapability } from "aula-site";
 
 import { type AssetStore, assetResponse, keepAsset } from "../asset-cache.ts";
 
 /** The absolute URL of a hosted file, from the site bundle (the page answers it). */
 export type HostedUrl = (file: Pick<StemFile, "name" | "sha256">) => Promise<string>;
 
-/** The stems through `store` and the network (`fetcher`): given `hostedUrl`, the music
- * capability that downloads each stem at its URL. Each stem is a lazy of `capabilities.runStorage`,
- * by its SHA-256 and its name. */
-export function hostedStems(
+/** The samples of the stems `files` through `store` and the network (`fetcher`), each downloaded
+ * at its URL (`hostedUrl`); `loaded` gets the count of the stems that are loaded, after each one.
+ * Each stem is a lazy of `capabilities.runStorage`, by its SHA-256 and its name. */
+export async function hostedStems(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   store: AssetStore,
   fetcher: (url: string) => Promise<Response>,
-): (hostedUrl: HostedUrl) => Capabilities<MusicCapability>["musicStems"] {
-  return (hostedUrl) => {
-    /** The samples of the stem at `<sha256>/<name>`, from its URL, checked by its SHA-256, and kept
-     * in Cache Storage. */
-    const stem = (key: string): Promise<Either<string, Int16Array>> =>
-      once(capabilities, `music-stem:${key}`, async (): Promise<Either<string, Int16Array>> => {
-        const at = key.indexOf("/");
-        const sha256 = key.slice(0, at);
-        const name = key.slice(at + 1);
-        const url = await hostedUrl({ name, sha256 });
-        const response = await assetResponse(store, url, fetcher);
-        if (!response.ok) return { _tag: "Left", left: `${url}: HTTP ${String(response.status)}` };
-        const bytes = new Uint8Array(await response.arrayBuffer());
-        const checked = await keepAsset(store, url, bytes, sha256);
-        if (checked._tag === "Left") return checked;
-        return { _tag: "Right", right: stemSamples(await getEngineMemoized(capabilities), bytes, name) };
-      });
-    return async (files, loaded) => {
-      let done = 0;
-      const got = await Promise.all(
-        files.map(async (file) => {
-          const one = await stem(`${file.sha256}/${file.name}`);
-          if (one._tag === "Right") loaded(++done);
-          return one;
-        }),
-      );
-      const stems: Int16Array[] = [];
-      for (const one of got) {
-        if (one._tag === "Left") return one;
-        stems.push(one.right);
-      }
-      return { _tag: "Right", right: stems };
-    };
-  };
+  hostedUrl: HostedUrl,
+  files: readonly StemFile[],
+  loaded: (done: number) => void,
+): Promise<Either<string, Int16Array[]>> {
+  /** The samples of the stem at `<sha256>/<name>`, from its URL, checked by its SHA-256, and kept
+   * in Cache Storage. */
+  const stem = (key: string): Promise<Either<string, Int16Array>> =>
+    once(capabilities, `music-stem:${key}`, async (): Promise<Either<string, Int16Array>> => {
+      const at = key.indexOf("/");
+      const sha256 = key.slice(0, at);
+      const name = key.slice(at + 1);
+      const url = await hostedUrl({ name, sha256 });
+      const response = await assetResponse(store, url, fetcher);
+      if (!response.ok) return { _tag: "Left", left: `${url}: HTTP ${String(response.status)}` };
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      const checked = await keepAsset(store, url, bytes, sha256);
+      if (checked._tag === "Left") return checked;
+      return { _tag: "Right", right: stemSamples(await getEngineMemoized(capabilities), bytes, name) };
+    });
+  let done = 0;
+  const got = await Promise.all(
+    files.map(async (file) => {
+      const one = await stem(`${file.sha256}/${file.name}`);
+      if (one._tag === "Right") loaded(++done);
+      return one;
+    }),
+  );
+  const stems: Int16Array[] = [];
+  for (const one of got) {
+    if (one._tag === "Left") return one;
+    stems.push(one.right);
+  }
+  return { _tag: "Right", right: stems };
 }

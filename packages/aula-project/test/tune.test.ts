@@ -84,6 +84,7 @@ async function build() {
         workers: () => 1,
       },
     }),
+    { picked: null },
     () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
   );
   built.rate(RATE);

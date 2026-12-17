@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
-import { articleStills } from "../src/stills.ts";
+import { getStillsMemoized } from "../src/stills.ts";
+import { dataDocument, fakePageBag, unused } from "./fixtures/page-bag.ts";
 
 /** A bitmap of a thumbnail, as wide as its scene's first byte and as high as its count of bytes,
  * that records its close in `closed`. */
@@ -28,46 +29,53 @@ function stillsOf() {
   const dropped: string[] = [];
   const closed: number[] = [];
   let made = 0;
-  const stills = articleStills({
-    ask: (name, chapter) => {
-      asked.push(`${name}/${String(chapter)}`);
-      if (chapter === 1) return Promise.resolve(null);
-      return Promise.resolve({ scene: new Uint8Array(new ArrayBuffer(4)), frames: [10, 20], alts: ["a dot", ""] });
+  const capabilities = fakePageBag({
+    document: dataDocument("en"),
+    build: {
+      stills: (name, chapter) => {
+        asked.push(`${name}/${String(chapter)}`);
+        if (chapter === 1) return Promise.resolve(null);
+        return Promise.resolve({ scene: new Uint8Array(new ArrayBuffer(4)), frames: [10, 20], alts: ["a dot", ""] });
+      },
+      thumbnail: (name) => {
+        const { promise, resolve } = Promise.withResolvers<{
+          scene: Uint8Array<ArrayBuffer> | null | undefined;
+          problem: string | null | undefined;
+        }>();
+        const at = drawn.length;
+        drawn.push({
+          name,
+          answer: () => {
+            resolve(
+              name === "broken"
+                ? { scene: null, problem: "no mobject" }
+                : { scene: new Uint8Array([at, 0, 0, 0]), problem: null },
+            );
+          },
+        });
+        return promise;
+      },
+      slides: unused,
     },
-    thumbnail: (name) => {
-      const { promise, resolve } = Promise.withResolvers<{
-        scene: Uint8Array<ArrayBuffer> | null | undefined;
-        problem: string | null | undefined;
-      }>();
-      const at = drawn.length;
-      drawn.push({
-        name,
-        answer: () => {
-          resolve(
-            name === "broken"
-              ? { scene: null, problem: "no mobject" }
-              : { scene: new Uint8Array([at, 0, 0, 0]), problem: null },
-          );
-        },
-      });
-      return promise;
+    render: {
+      stills: (_scene, frames) => {
+        painted.push(frames);
+        return Promise.resolve(frames.map((frame) => new Blob([String(frame)])));
+      },
+      thumbnail: (scene) => {
+        const picture = bitmap(scene, closed);
+        // The render task takes the bytes: they move to its worker.
+        structuredClone(scene.buffer, { transfer: [scene.buffer] });
+        return Promise.resolve(picture);
+      },
+      slide: unused,
     },
-    paint: (_scene, frames) => {
-      painted.push(frames);
-      return Promise.resolve(frames.map((frame) => new Blob([String(frame)])));
-    },
-    paintThumbnail: (scene) => {
-      const picture = bitmap(scene, closed);
-      // The render task takes the bytes: they move to its worker.
-      structuredClone(scene.buffer, { transfer: [scene.buffer] });
-      return Promise.resolve(picture);
-    },
-    url: () => Promise.resolve(`blob:${String((made += 1))}`),
-    drop: (url) => {
+    blobUrl: () => Promise.resolve(`blob:${String((made += 1))}`),
+    dropUrl: (url) => {
       dropped.push(url);
     },
   });
-  return { stills, asked, painted, dropped, drawn, closed };
+  return { stills: getStillsMemoized(capabilities), asked, painted, dropped, drawn, closed };
 }
 
 test("a still is its chapter's picture with its alt text; the same request is the same promise, and each chapter is asked for and painted one time", async () => {
@@ -155,24 +163,31 @@ test("the build of the next thumbnail starts when the scene of one in flight com
   const paints: (() => void)[] = [];
   /** Settles when the paint of the first thumbnail starts. */
   const painting = Promise.withResolvers<void>();
-  const stills = articleStills({
-    ask: () => Promise.resolve(null),
-    thumbnail: (name) => {
-      built.push(name);
-      return Promise.resolve({ scene: new Uint8Array([built.length]), problem: null });
-    },
-    paint: () => Promise.resolve([]),
-    paintThumbnail: (scene) => {
-      const { promise, resolve } = Promise.withResolvers<ImageBitmap>();
-      paints.push(() => {
-        resolve(bitmap(scene, []));
-      });
-      painting.resolve();
-      return promise;
-    },
-    url: (blob) => blob.text().then((text) => `blob:${text}`),
-    drop: () => {},
-  });
+  const stills = getStillsMemoized(
+    fakePageBag({
+      document: dataDocument("en"),
+      build: {
+        stills: () => Promise.resolve(null),
+        thumbnail: (name) => {
+          built.push(name);
+          return Promise.resolve({ scene: new Uint8Array([built.length]), problem: null });
+        },
+        slides: unused,
+      },
+      render: {
+        stills: () => Promise.resolve([]),
+        thumbnail: (scene) => {
+          const { promise, resolve } = Promise.withResolvers<ImageBitmap>();
+          paints.push(() => {
+            resolve(bitmap(scene, []));
+          });
+          painting.resolve();
+          return promise;
+        },
+        slide: unused,
+      },
+    }),
+  );
   const names = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
   const asks = names.map((name) => stills.thumbnail(name, 0));
   expect(built).toEqual(names.slice(0, 8));

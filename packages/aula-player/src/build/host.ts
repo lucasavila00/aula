@@ -15,7 +15,7 @@
 // the script before the narrator speaks), and gives the scene and the frame of each paragraph's
 // still. The render task paints them (render-task.ts). So the page has one engine.
 
-import { Capabilities } from "@beff/diy";
+import type { Capabilities, Capability } from "@beff/diy";
 import { type LazyVideo, videoRun } from "@beff/aula";
 import {
   type Either,
@@ -50,7 +50,6 @@ import { plainFrames } from "aula-video";
 
 import type { BuiltWorkspace } from "../capabilities.ts";
 import type { ClockCapability } from "aula-engine/capability";
-import { type NarratorWorkers, portNarrator } from "../narrator/port.ts";
 import {
   type ChapterMessage,
   type ChapterStills,
@@ -58,11 +57,11 @@ import {
   type FilesAnswer,
   type FilesQuestion,
   type FromBuild,
+  type LoadStage,
   shown,
   type ToBuild,
 } from "./protocol.ts";
 import type { SlideChapterBytes } from "../render/protocol.ts";
-import type { HostedUrl } from "./stems.ts";
 
 /** A chapter's slides as the build worker draws them, in this worker only: its scene
  * and its paragraphs' text scenes go straight to the render worker (`sendSlides`); the
@@ -77,28 +76,47 @@ interface DrawnSlides {
   texts: (Uint8Array<ArrayBuffer> | null | undefined)[];
 }
 
-/** What the build task (build-task.ts) gives. */
-export interface BuildHostEnv {
-  /** Posts a message to the page. */
-  post(message: FromBuild, transfer: Transferable[]): void;
-  /** Sends a chapter's slides straight to the render worker (#1324), over the port between
-   * the two workers, with the scene and text buffers transferred. */
-  sendSlides(message: SlideChapterBytes, transfer: Transferable[]): void;
-  /** Imports the files of the bundle, by their paths from the site root. */
-  load: LoadFile;
-  /** The stems of the music beds, given the URL of a hosted file (the page answers it from the
-   * site bundle). */
-  musicStems: (hostedUrl: HostedUrl) => Capabilities<MusicCapability>["musicStems"];
-  /** The port to the page's narrator (narrator/port.ts). */
-  narrator: MessagePort;
-  /** The player's setting of the voice. */
-  voices: VoiceChoice;
-  /** The workers of the page that speak the cues of each family of voices. */
-  workers: NarratorWorkers;
-}
+/** The page's files of the workspace, asked over the build's port (client.ts answers): the
+ * answer to `question` from the snapshot `tree` of the files. Each load of the projects and each
+ * thumbnail reads one snapshot. */
+export type WorkspaceCapability = Capability<
+  "workspace",
+  (tree: number, question: FilesQuestion) => Promise<FilesAnswer>
+>;
 
-/** The root bag of the build's worker: the engine's files, the clock, the lazies and MathJax. */
-type BuildHostCapabilities = Capabilities<AssetsCapability | ClockCapability | RunStorageCapability | TexCapability>;
+/** Imports the files of the bundle, by their paths from the site root. */
+type ModulesCapability = Capability<"modules", LoadFile>;
+
+/** Tells the page a step of a project load: its splash shows it. */
+type StageCapability = Capability<"stage", (stage: LoadStage) => void>;
+
+/** The bag of the build's worker (build-task.ts makes it): the engine's files, the clock, the
+ * values of the run, MathJax, the page's narrator, the stems of the music, the page's files, the
+ * modules of the bundle and the stages of a load. */
+export type BuildWorkerIo =
+  | AssetsCapability
+  | ClockCapability
+  | ModulesCapability
+  | MusicCapability
+  | RunStorageCapability
+  | StageCapability
+  | TexCapability
+  | VoiceCapability
+  | WorkspaceCapability;
+export type BuildWorkerCapabilities = Capabilities<BuildWorkerIo>;
+
+/** The absolute URL of the hosted file `file` (a stem of the music), from the snapshot `tree` of
+ * the page's files. */
+export async function hostedUrl(
+  capabilities: Capabilities<WorkspaceCapability>,
+  tree: number,
+  file: { name: string; sha256: string },
+): Promise<string> {
+  const answer = await capabilities.workspace(tree, { kind: "hosted", name: file.name, sha256: file.sha256 });
+  if (answer.kind !== "hosted")
+    throw new Error(`the page answered ${answer.kind} to a question of the URL of ${file.name}`);
+  return answer.url;
+}
 
 /** The files that the engine reads of `files` (the clips of the `embed` items, the pictures of
  * `m.Image`, the font files): it reads their headers at once, so the build reads the files first.
@@ -128,8 +146,16 @@ function reader(files: { bytes(path: string): Promise<Uint8Array | null | undefi
   };
 }
 
-/** The build over the page's workspace: give it each message of the page. */
-export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv): (message: ToBuild) => void {
+/** The build over the page's workspace, with the player's setting of the voice `voices` at the
+ * start: `post` posts a message to the page, and `sendSlides` sends a chapter's slides straight to
+ * the render worker, with the scene and text buffers transferred. Give it each message of
+ * the page but the answers of its files (build-task.ts gives those to `workspace`). */
+export function buildHost(
+  capabilities: BuildWorkerCapabilities,
+  post: (message: FromBuild, transfer: Transferable[]) => void,
+  sendSlides: (message: SlideChapterBytes, transfer: Transferable[]) => void,
+  voices: VoiceChoice,
+): (message: Exclude<ToBuild, { kind: "files" }>) => void {
   /** The engine and MathJax: what a read of the words of a chapter waits for. The G2P data and
    * the taggers load on the first text of their language. MathJax loads after the engine: it does
    * not take the bandwidth of the engine's wasm (#626). */
@@ -140,20 +166,11 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
   };
   // The engine, then MathJax, load at once: a thumbnail waits for them, and for nothing else.
   void words();
-  /** The player's setting of the voice now: a `voices` message changes it, and the build loads
-   * again, so each video is resolved for the voice that speaks it (#1461). */
-  let voices = env.voices;
-  let asked = 0;
+  /** The player's setting of the voice now, for the thumbnails: a `voices` message changes it. */
+  let choice = voices;
   let trees = 0;
-  const answers = new Map<number, (answer: FilesAnswer) => void>();
   const filesOf = (tree: number) => {
-    const ask = (question: FilesQuestion): Promise<FilesAnswer> => {
-      const id = asked++;
-      const { promise, resolve } = Promise.withResolvers<FilesAnswer>();
-      answers.set(id, resolve);
-      env.post({ kind: "files", id, tree, question }, []);
-      return promise;
-    };
+    const ask = (question: FilesQuestion): Promise<FilesAnswer> => capabilities.workspace(tree, question);
     return {
       bundle: async (): Promise<Either<Diagnostic[], BuiltWorkspace> | null | undefined> => {
         const answer = await ask({ kind: "bundle" });
@@ -166,24 +183,12 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
           throw new Error(`the page answered ${answer.kind} to a read of the bytes of ${path}`);
         return answer.bytes;
       },
-      hostedUrl: async (file: { name: string; sha256: string }): Promise<string> => {
-        const answer = await ask({ kind: "hosted", name: file.name, sha256: file.sha256 });
-        if (answer.kind !== "hosted")
-          throw new Error(`the page answered ${answer.kind} to a question of the URL of ${file.name}`);
-        return answer.url;
-      },
     };
-  };
-  /** The videos of the last load: the stills read them. */
-  let last: Promise<Either<Diagnostic[], ListedWorkspace>> | null | undefined = null;
-  const projects = (): Promise<Either<Diagnostic[], ListedWorkspace>> => {
-    last = load();
-    return last;
   };
   /** The lazies of the last load (ADR 17): a new load makes new ones, then closes these. The
    * worker has no stop: the page ends it with its last load. */
   let scope: ReturnType<typeof Lazy.scope> | null | undefined = null;
-  const load = async (): Promise<Either<Diagnostic[], ListedWorkspace>> => {
+  const load = async (setting: VoiceChoice): Promise<Either<Diagnostic[], ListedWorkspace>> => {
     const lazies = Lazy.scope();
     const before = scope;
     scope = lazies;
@@ -195,20 +200,20 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
     const [prebuilt, engine] = await Promise.all([
       files.bundle(),
       getEngineMemoized(capabilities).then((made) => {
-        env.post({ kind: "stage", stage: "engine" }, []);
+        capabilities.stage("engine");
         return made;
       }),
     ]);
     // No files: no videos.
     if (prebuilt == null) {
-      env.post({ kind: "stage", stage: "project" }, []);
+      capabilities.stage("project");
       return {
         _tag: "Right",
         right: { ids: [], project: () => null },
       };
     }
     if (prebuilt._tag === "Left") {
-      env.post({ kind: "stage", stage: "project" }, []);
+      capabilities.stage("project");
       return prebuilt;
     }
     const includeDrafts = prebuilt.right.includeDrafts === true;
@@ -216,10 +221,10 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
       capabilities,
       prebuilt.right,
       workspaceHost(await plainFrames(capabilities), media),
-      env.load,
-      (recommended, language) => effectiveVoice(recommended, voices, language),
+      capabilities.modules,
+      (recommended, language) => effectiveVoice(recommended, setting, language),
     );
-    env.post({ kind: "stage", stage: "project" }, []);
+    capabilities.stage("project");
     if (loaded._tag === "Left") return loaded;
     const listed = listedProjects(loaded.right.videos, { includeDrafts });
     const host = workspaceHost(await plainFrames(capabilities), media);
@@ -266,7 +271,7 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
     name: string,
     what: string,
   ): Promise<{ engine: EngineClient; project: LocalVideo } | null | undefined> => {
-    const loaded = await (last ?? projects());
+    const loaded = await built.projects();
     const engine = await words();
     if (loaded._tag === "Left") return null;
     const found = loaded.right.project(name);
@@ -311,8 +316,8 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
     if (prebuilt._tag === "Left") return failed(prebuilt.left);
     const { media, read } = reader(files);
     const host = workspaceHost(await plainFrames(capabilities), media);
-    const entry = await entryVideos(capabilities, prebuilt.right, host, env.load, (recommended, language) =>
-      effectiveVoice(recommended, voices, language),
+    const entry = await entryVideos(capabilities, prebuilt.right, host, capabilities.modules, (recommended, language) =>
+      effectiveVoice(recommended, choice, language),
     );
     if (entry._tag === "Left") return failed(entry.left);
     const video = entry.right.videos.find((one) => one.id === name);
@@ -363,28 +368,14 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
       }),
     };
   };
-  const built = localVideos(
-    Capabilities.extend<
-      AssetsCapability | ClockCapability | RunStorageCapability | TexCapability,
-      MusicCapability | VoiceCapability
-    >(
-      capabilities,
-      Capabilities.create<MusicCapability | VoiceCapability>({
-        // The URL of a stem, from the files of the last load: a change of the workspace (`aula web`)
-        // can list other stems.
-        musicStems: env.musicStems((file) => filesOf(trees - 1).hostedUrl(file)),
-        voice: portNarrator(env.narrator, env.workers),
-      }),
-    ),
-    projects,
-  );
+  const built = localVideos(capabilities, voices, load);
 
   /** The chapters that the page has of the current watch. */
   let sent: (BuiltChapter | undefined | null)[] = [];
   /** The states that go to the page, in their order: each waits for the engine, which writes the
    * text of its errors. */
   let posting = Promise.resolve();
-  const post = (watch: number, { chapters, ...state }: BuildState): void => {
+  const postState = (watch: number, { chapters, ...state }: BuildState): void => {
     const changed: [number, ChapterMessage | undefined | null][] = [];
     const transfer: Transferable[] = [];
     chapters.forEach((chapter, index) => {
@@ -430,7 +421,7 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
     posting = posting
       .then(() => getEngineMemoized(capabilities))
       .then((engine) => {
-        env.post({ kind: "state", watch, state: texts(engine), count: chapters.length, chapters: changed }, transfer);
+        post({ kind: "state", watch, state: texts(engine), count: chapters.length, chapters: changed }, transfer);
       });
   };
 
@@ -438,14 +429,14 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
     switch (message.kind) {
       case "show":
         void getEngineMemoized(capabilities).then((engine) => {
-          env.post({ kind: "shown", id: message.id, diagnostics: shown(engine, message.diagnostics) }, []);
+          post({ kind: "shown", id: message.id, diagnostics: shown(engine, message.diagnostics) }, []);
         });
         return;
       case "watch":
         sent = [];
         built.build.watch(message.name, {
           changed: (state) => {
-            post(message.watch, state);
+            postState(message.watch, state);
           },
         });
         return;
@@ -459,8 +450,8 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
         built.refresh(message.place);
         return;
       case "voices":
-        voices = message.voices;
-        built.refresh(message.place);
+        choice = message.voices;
+        built.voices(message.voices, message.place);
         return;
       case "rate":
         built.rate(message.rate);
@@ -473,18 +464,18 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
         return;
       case "stills":
         void stills(message.name, message.chapter).then((found) => {
-          env.post({ kind: "stilled", id: message.id, stills: found }, found == null ? [] : [found.scene.buffer]);
+          post({ kind: "stilled", id: message.id, stills: found }, found == null ? [] : [found.scene.buffer]);
         });
         return;
       case "thumbnail":
         void thumbnail(message.name).then((found) => {
-          env.post({ kind: "thumbnailed", id: message.id, ...found }, found.scene == null ? [] : [found.scene.buffer]);
+          post({ kind: "thumbnailed", id: message.id, ...found }, found.scene == null ? [] : [found.scene.buffer]);
         });
         return;
       case "slides":
         void slides(message.name, message.chapter).then((found) => {
           if (found == null) {
-            env.post({ kind: "slided", id: message.id, slides: null }, []);
+            post({ kind: "slided", id: message.id, slides: null }, []);
             return;
           }
           // The bytes go straight to the render worker first (#1324), under the page's key;
@@ -494,11 +485,11 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
           const texts = found.texts.flatMap((text, paragraph) =>
             text == null ? [] : [{ textKey: textKey(paragraph), text }],
           );
-          env.sendSlides({ kind: "chapter", key: message.key, scene: found.scene, texts }, [
+          sendSlides({ kind: "chapter", key: message.key, scene: found.scene, texts }, [
             found.scene.buffer,
             ...texts.map((text) => text.text.buffer),
           ]);
-          env.post(
+          post(
             {
               kind: "slided",
               id: message.id,
@@ -516,12 +507,6 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
           );
         });
         return;
-      case "files": {
-        const answer = answers.get(message.id);
-        answers.delete(message.id);
-        answer?.(message.answer);
-        return;
-      }
     }
   };
 }

@@ -30,8 +30,9 @@ import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo, writtenBundle } from "aula-project/node";
 
 import type { NarratorAnswer } from "../../src/narrator/protocol.ts";
-import { buildHost } from "../../src/build/host.ts";
-import type { FilesAnswer, FilesQuestion, ToBuild } from "../../src/build/protocol.ts";
+import { type BuildWorkerIo, buildHost } from "../../src/build/host.ts";
+import type { FilesAnswer, FilesQuestion } from "../../src/build/protocol.ts";
+import { portNarrator } from "../../src/narrator/port.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The root bag of a test. */
@@ -149,30 +150,13 @@ test(
     const bundle = bundled.right.bundle;
 
     const send = buildHost(
-      { ...tested, clock: stillClock },
-      {
-        post: (message) => {
-          switch (message.kind) {
-            case "files":
-              void answer(message.question, bundle, asked).then((given) => {
-                const reply: ToBuild = { kind: "files", id: message.id, answer: given };
-                send(reply);
-              });
-              return;
-            case "state":
-              building = message.state.building;
-              count = message.count;
-              errors.push(...message.state.errors.map((e) => e.message));
-              for (const [index, chapter] of message.chapters) {
-                if (chapter?.scene) scenes.set(index, new Uint8Array(chapter.scene));
-              }
-              return;
-            default:
-              return;
-          }
-        },
+      Capabilities.create<BuildWorkerIo>({
+        ...tested,
+        clock: stillClock,
+        workspace: (_tree, question) => answer(question, bundle, asked),
+        stage: () => undefined,
         // The files of the bundle, written with the provided packages, as `aula site` writes them.
-        load: await writtenBundle(
+        modules: await writtenBundle(
           Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
             ...tested,
             fs: { ...fs, existsSync, statSync, readFileSync },
@@ -185,12 +169,20 @@ test(
           },
           (url) => import(/* @vite-ignore */ url),
         ),
-        musicStems: () => () => Promise.reject(new Error("the example has no music")),
-        narrator: channel.port1,
-        voices: { picked: null },
-        workers: { aulaVoice: 4, phonon: 1 },
-        sendSlides: () => undefined,
+        musicStems: () => Promise.reject(new Error("the example has no music")),
+        voice: portNarrator(channel.port1, { aulaVoice: 4, phonon: 1 }),
+      }),
+      (message) => {
+        if (message.kind !== "state") return;
+        building = message.state.building;
+        count = message.count;
+        errors.push(...message.state.errors.map((e) => e.message));
+        for (const [index, chapter] of message.chapters) {
+          if (chapter?.scene) scenes.set(index, new Uint8Array(chapter.scene));
+        }
       },
+      () => undefined,
+      { picked: null },
     );
 
     // The build draws the chapter at the place and the next one; a seek draws the last one.
