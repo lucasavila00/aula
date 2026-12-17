@@ -29,11 +29,9 @@ test("a timeline that throws gives a diagnostic that starts with its video and i
   );
   const read = readChapter(project, 1, {});
   expect(read.ok).toBe(false);
-  expect(read.diagnostics.map((d) => d.message)).toEqual([
-    "video course, chapter setup: halfEditedSymbol is not defined",
-  ]);
+  expect(read.diagnostics.map((d) => d.message)).toEqual(["video course, chapter 1: halfEditedSymbol is not defined"]);
   const checked = checkChapter(project, 1, {});
   expect(checked.diagnostics.map((d) => d.message)).toEqual([
-    "video course, chapter setup: halfEditedSymbol is not defined",
+    "video course, chapter 1: halfEditedSymbol is not defined",
   ]);
 });

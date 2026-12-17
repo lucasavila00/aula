@@ -87,8 +87,8 @@ test("check prints one note for each unclear word, after the findings, and it st
   });
 });
 
-test("check of a chapter by name prints only the notes of that chapter", async () => {
-  expect(await checkNotes(["decided"], false, notes, EN)).toEqual({
+test("check of a chapter by number prints only the notes of that chapter", async () => {
+  expect(await checkNotes(["2"], false, notes, EN)).toEqual({
     ok: true,
     out: [
       `note: "vello": no dictionary has it, and eSpeak NG says /vˈɛlQ/ (1 use, at ${FIXTURE}/decided.ts:9)`,

@@ -75,6 +75,36 @@ describe("calls", () => {
     expect(counter.calls()).toBe(3);
   });
 
+  test("keyed keeps a rejection for its key only: the other keys make, and close", async () => {
+    const closed: Closed = [];
+    {
+      await using lazies = Lazy.scope();
+      const counter = counting((key: string) => {
+        // A make that throws before its first await, as a call of a broken module can.
+        if (key === "broken") throw new Error("broken does not load");
+        return Promise.resolve(asyncValue(closed, key));
+      });
+      const getChapter = lazies.keyed(counter.make);
+      const broken = getChapter("broken");
+      await expect(broken).rejects.toThrow("broken does not load");
+      expect(getChapter("broken")).toBe(broken);
+      expect((await getChapter("good")).name).toBe("good");
+      await expect(getChapter("broken")).rejects.toThrow("broken does not load");
+      expect(counter.calls()).toBe(2);
+    }
+    expect(closed).toEqual(["good"]);
+  });
+
+  test("async with a make that throws before its first await gives a rejection", async () => {
+    await using lazies = Lazy.scope();
+    const getBroken = lazies.async((): Promise<string> => {
+      throw new Error("no promise");
+    });
+    const first = getBroken();
+    await expect(first).rejects.toThrow("no promise");
+    expect(getBroken()).toBe(first);
+  });
+
   test("sync runs make once and keeps a thrown error", async () => {
     await using lazies = Lazy.scope();
     const counter = counting(() => ({ name: "tex" }));

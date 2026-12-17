@@ -64,6 +64,7 @@ import {
   pictureStills,
   previewJobs,
   previewTargets,
+  chapterIndexes,
   chapterTargets,
   targetChapters,
   type TileGroup,
@@ -418,9 +419,10 @@ export async function checkRoot(
         );
   // The chapters of a video load one time, when its check starts (a keyed lazy, ADR 17).
   await using lazies = Lazy.scope();
-  const chapters = lazies.keyed((id: string) =>
-    resolveChapters(projects.find((each) => each.video.id === id)?.video ?? fault(`no checked video ${id}`)),
-  );
+  const chapters = lazies.keyed((id: string) => {
+    const video = projects.find((each) => each.video.id === id)?.video ?? fault(`no checked video ${id}`);
+    return resolveChapters(video, chapterIndexes(video.chapters.length, only));
+  });
   const checkOne = async (video: LazyVideo): Promise<CheckSlot> => {
     const narrator = Capabilities.create<NarratorCapability>({ narrator: capabilities.cueGroup() });
     const checking = chapters(video.id).then((project) =>
@@ -517,7 +519,6 @@ export async function preview(
   if (wanted.only) return previewThumbnail(capabilities, root, folder, project, out);
   const targets = chapterTargets(project, wanted.chapters);
   const only = targetChapters(targets, wanted.chapters);
-  const names = chapterNames(project);
   const engine = await capabilities.getEngine();
   const files = rootHost(capabilities, engine, root, folder);
   // The cues go to the narrator during the order pass.
@@ -528,7 +529,7 @@ export async function preview(
     only,
     capabilities.clock.pause,
     async (cues) =>
-      clock(engine, await projectNarrator(capabilities.narrator, project, DEFAULT_VOICE, files), cues, only, names),
+      clock(engine, await projectNarrator(capabilities.narrator, project, DEFAULT_VOICE, files), cues, only),
     // The thumbnail is drawn last, from its module (`previewThumbnail`).
     [],
   );

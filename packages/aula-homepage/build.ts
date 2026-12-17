@@ -12,8 +12,8 @@
 // - the favicon and the mark of the header, from aula's mark (`aula-engine/mark.svg`, #1532);
 // - the colours, from the page tokens of the app (`aula-engine`);
 // - the picture, from a real video: the second argument is the folder where
-//   `aula preview <posters>/<lang> <chapter> --video <video> --no-guides` in projects/<lang> wrote
-//   its stills. A picture is the still of one move of its chapter, by the number of the move in
+//   `aula preview <posters>/<lang> <number> --video <video> --no-guides` in projects/<lang> wrote
+//   its stills in the folder of the chapter id. A picture is the still of one move of its chapter, by the number of the move in
 //   the chapter (`still`, from 1): a still is named by the line of its move.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -23,10 +23,10 @@ import { faviconLink, inlineMark, PAGE_STYLE_MEDIA } from "aula-engine";
 
 /** The video that the pictures come from: the first video of each language. */
 const VIDEO = "from-request-to-video";
-/** Each picture of the homepage: its file in the site, and the language, chapter and move that
- * draw it. The hero is the person, the agent and the video in the browser, under the chain. */
-const PICTURES: readonly { file: string; lang: string; chapter: string; still: number }[] = [
-  { file: "hero.png", lang: "en", chapter: "watch-then-ask", still: 6 },
+/** Each picture of the homepage: its file in the site, and the language, chapter (its id and its
+ * number) and move that draw it. The hero is the person, the agent and the video in the browser, under the chain. */
+const PICTURES: readonly { file: string; lang: string; chapter: string; number: number; still: number }[] = [
+  { file: "hero.png", lang: "en", chapter: "watch-then-ask", number: 6, still: 6 },
 ];
 /** The homepage: its fragment and its title. */
 const HOME = {
@@ -103,7 +103,7 @@ docs.forEach((doc, i) => {
 
 /** The still of move `still` (from 1) of a chapter that `aula preview` drew, or an error with the
  * command to run. */
-function stillOf(lang: string, chapter: string, still: number): string {
+function stillOf({ lang, chapter, number, still }: (typeof PICTURES)[number]): string {
   const stills = join(postersFolder, lang, chapter, "stills");
   const names = existsSync(stills)
     ? readdirSync(stills)
@@ -113,14 +113,15 @@ function stillOf(lang: string, chapter: string, still: number): string {
   const name = names[still - 1];
   if (name == null) {
     throw new Error(
-      `no still ${still} in ${stills} (it has ${names.length}): run \`cd projects/${lang} && pnpm aula preview ${join(postersFolder, lang)} ${chapter} --video ${VIDEO} --no-guides\` first`,
+      `no still ${still} in ${stills} (it has ${names.length}): run \`cd projects/${lang} && pnpm aula preview ${join(postersFolder, lang)} ${String(number)} --video ${VIDEO} --no-guides\` first`,
     );
   }
   return join(stills, name);
 }
 
-for (const { file, lang, chapter, still } of PICTURES) {
+for (const picture of PICTURES) {
+  const { file } = picture;
   if (!home.includes(`"${file}"`)) throw new Error(`${HOME.file} does not show ${file}`);
-  copyFileSync(stillOf(lang, chapter, still), join(folder, file));
+  copyFileSync(stillOf(picture), join(folder, file));
 }
 process.stdout.write(`homepage: ${join(folder, "index.html")}, docs: ${join(folder, "docs")}\n`);

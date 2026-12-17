@@ -42,10 +42,11 @@ function capabilities(
 
 const MODES = ["push-in", "drift", "breathe", "off"] as const;
 const CHAPTERS = MODES.map((mode) => `camera-${mode}`);
+const NUMBERS = MODES.map((_, i) => String(i + 1));
 
 test("timeline prints the camera mode of each chapter under its metaphor", async () => {
   const out: string[] = [];
-  await timeline(capabilities(out), ROOT, ROOT, await resolvedVideo(project), CHAPTERS, false);
+  await timeline(capabilities(out), ROOT, ROOT, await resolvedVideo(project), NUMBERS, false);
   const text = out.join("");
   const sections = text.split(/^## /m).slice(1, 1 + MODES.length);
   expect(sections.map((s) => s.split("\n").slice(0, 3))).toEqual(
@@ -55,14 +56,14 @@ test("timeline prints the camera mode of each chapter under its metaphor", async
 
 test("timeline --json gives the camera mode of each chapter", async () => {
   const out: string[] = [];
-  await timeline(capabilities(out), ROOT, ROOT, await resolvedVideo(project), CHAPTERS, true);
+  await timeline(capabilities(out), ROOT, ROOT, await resolvedVideo(project), NUMBERS, true);
   const json: unknown = JSON.parse(out.join(""));
   expect(json).toMatchObject({ chapters: MODES.map((camera, i) => ({ name: CHAPTERS[i], camera })) });
 });
 
 test("timeline gives the error of a chapter with no camera mode, and exits with an error", async () => {
   const out: string[] = [];
-  expect(await timeline(capabilities(out), ROOT, ROOT, await resolvedVideo(project), ["no-camera"], true)).toBe(false);
+  expect(await timeline(capabilities(out), ROOT, ROOT, await resolvedVideo(project), ["5"], true)).toBe(false);
   const json: unknown = JSON.parse(out.join(""));
   expect(json).toMatchObject({ errors: expect.any(Number), chapters: [{ name: "no-camera" }] });
   expect(out.join("")).toContain('"code": "chapter-no-camera"');

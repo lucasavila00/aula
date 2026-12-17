@@ -419,8 +419,8 @@ describe("localProject", () => {
     });
     const project = localProject(engine, video, host(files, engine, root, []));
     const expected = [
-      "video w, chapter first: halfEditedSymbol is not defined",
-      "video w, chapter second: halfEditedSymbol is not defined",
+      "video w, chapter 2: halfEditedSymbol is not defined",
+      "video w, chapter 3: halfEditedSymbol is not defined",
     ];
     const script = project.script();
     if (script._tag === "Right") throw new Error("the script did not fail");
@@ -432,7 +432,7 @@ describe("localProject", () => {
 });
 
 describe("loadProject", () => {
-  test("a chapter module with no AulaChapter as its default export is a Left, and no chapter runs", async () => {
+  test("a chapter module with no AulaChapter as its default export is an error of that chapter, at the AulaVideo call", async () => {
     const video = resolveVideo(
       AulaVideo({
         thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -449,10 +449,11 @@ describe("loadProject", () => {
       video,
       workspaceHost(() => []),
     );
-    expect(loaded._tag).toBe("Left");
-    if (loaded._tag !== "Left") return;
-    expect(loaded.left.map((d) => d.message)).toEqual([
-      "AulaVideo w: the module of chapters[0] has no AulaChapter as its default export",
+    if (loaded._tag !== "Right") throw new Error("the video loads");
+    const texts = loaded.right.texts();
+    if (texts._tag !== "Left") throw new Error("its chapter does not read");
+    expect(texts.left.map((d) => d.message)).toEqual([
+      "video w, chapter 1: the chapter module has no AulaChapter as its default export",
     ]);
   });
 });

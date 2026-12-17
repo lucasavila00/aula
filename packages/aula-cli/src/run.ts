@@ -36,7 +36,7 @@ export function voiceOption(values: ReadonlyMap<string, number | string>): Voice
   return value == null ? undefined : voiceArgument(String(value));
 }
 
-/** The options of `check`: the root (absolute), the chapter ids (only when the root gives one
+/** The options of `check`: the root (absolute), the chapter numbers (only when the root gives one
  * video, or with `--video`), `--json`,
  * `--include-drafts` and `--video <id>` (the one video of a series that it checks).
  * `check` has no voice (#1384): it times the cues with aula-voice's durations only. */

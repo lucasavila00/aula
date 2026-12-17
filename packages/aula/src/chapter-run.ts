@@ -76,10 +76,10 @@ function attempt<T extends { diagnostics: Diagnostic[] }>(
   return { ok: !run.right.diagnostics.some(isError), diagnostics: run.right.diagnostics, value: run.right };
 }
 
-/** The prefix of the diagnostic of an error that chapter `chapter` of `project` throws: the title
- * card is chapter `title`. */
-function whereOf(project: Pick<ResolvedVideo, "id">, chapter: string): string {
-  return `video ${project.id}, chapter ${chapter}`;
+/** The prefix of the diagnostic of an error that chapter `index` of `project` throws: the number
+ * that the commands take and the chapter list shows (0 is the title card). */
+function whereOf(project: Pick<ResolvedVideo, "id">, index: number): string {
+  return `video ${project.id}, chapter ${String(index)}`;
 }
 
 /** Chapter `index` (from 1) of `project`. */
@@ -299,7 +299,7 @@ export function readChapter(
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
   const run = withProjectFonts(project, host, () =>
-    attempt(slot.source, host, whereOf(project, chapter.id), () => readTimeline(chapter, slot)),
+    attempt(slot.source, host, whereOf(project, index), () => readTimeline(chapter, slot)),
   );
   return { ok: run.ok, diagnostics: run.diagnostics, value: run.value?.text };
 }
@@ -320,14 +320,14 @@ export function checkChapter(
     const slot = projectSlot(project, 0, host);
     const at = placeOf(project, host);
     return withProjectFonts(project, host, () =>
-      attempt(slot.source, host, whereOf(project, "title"), () => checkTitleCard(project.title, theme, slot, at)),
+      attempt(slot.source, host, whereOf(project, 0), () => checkTitleCard(project.title, theme, slot, at)),
     );
   }
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
   return withProjectFonts(project, host, () =>
-    attempt(slot.source, host, whereOf(project, chapter.id), () =>
+    attempt(slot.source, host, whereOf(project, index), () =>
       checkTimeline(chapter, theme, slot, (p) => host.exists(p)),
     ),
   );
@@ -438,13 +438,13 @@ export function renderChapter(
     const slot = projectSlot(project, 0, host);
     const at = placeOf(project, host);
     return withProjectFonts(project, host, () =>
-      attempt(slot.source, host, whereOf(project, "title"), () => drawTitle(project.title, theme, slot, at, drawing)),
+      attempt(slot.source, host, whereOf(project, 0), () => drawTitle(project.title, theme, slot, at, drawing)),
     );
   }
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
   return withProjectFonts(project, host, () =>
-    attempt(slot.source, host, whereOf(project, chapter.id), () => drawTimeline(chapter, theme, slot, drawing)),
+    attempt(slot.source, host, whereOf(project, index), () => drawTimeline(chapter, theme, slot, drawing)),
   );
 }

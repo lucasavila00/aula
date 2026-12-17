@@ -1,4 +1,4 @@
-error[bad-argument]: video errors, chapter not-finite: Circle: radius must be a finite number; got the number NaN
+error[bad-argument]: video errors, chapter 1: Circle: radius must be a finite number; got the number NaN
   --> packages/aula-cli/test/fixtures/errors/not-finite.ts:12:15
    |
 12 |       s.add(m.Circle({ radius: Number.NaN }));

@@ -101,8 +101,8 @@ Give each `show` its function: ``` show`note``25%`((s) => { … }) ```. Do not c
 
 ```bash
 pnpm exec tsc --noEmit
-pnpm aula check double-the-side
-pnpm aula preview /tmp/preview double-the-side
+pnpm aula check 1
+pnpm aula preview /tmp/preview 1
 ```
 
 Run `tsc` first: it finds a wrong name of `m`. Open each contact sheet of `preview` with your image tool ([CLI](./cli.md#preview)).
