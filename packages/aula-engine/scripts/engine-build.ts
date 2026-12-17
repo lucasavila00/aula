@@ -147,6 +147,10 @@ async function build(component: Component): Promise<void> {
     // The runtime with no diagnostics: the glue of the debug profile calls `debugLog` (it reads
     // `process.env.JCO_DEBUG`) on each call into the engine.
     runtimeProfile: "checked",
+    // A call of a sync export runs with no task of its own: the components have no async
+    // function, so nothing can see the difference. jco skips it for a component with more than
+    // one instance (the engine, with eSpeak plugged in); the renderer gets it.
+    perfSyncFastPath: true,
     quiet: true,
   });
   rmSync(component.out, { recursive: true, force: true });
