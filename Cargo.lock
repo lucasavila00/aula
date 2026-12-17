@@ -154,6 +154,9 @@ dependencies = [
 [[package]]
 name = "aula-site"
 version = "0.1.0"
+dependencies = [
+ "aula-diagnostic",
+]
 
 [[package]]
 name = "aula-stage"

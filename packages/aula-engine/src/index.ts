@@ -60,6 +60,7 @@ export type {
   Piece,
   PaceParagraph,
   PaceStretch,
+  ParagraphView,
   PictureFact,
   Rate,
   RateName,
@@ -72,6 +73,8 @@ export type {
   Sheet,
   SpokenCue,
   StageFacts,
+  Still,
+  StillEmbed,
   TextFact,
   TextRole,
   TextSlant,
@@ -120,11 +123,16 @@ export { hasTagger, TAGGER_FILES, TAGGER_HOSTS } from "./tagger-files.ts";
 export type { TaggerPinnedFiles } from "./tagger-files.ts";
 export type { CuePhonemes, TokenBatch } from "./generated/interfaces/aula-engine-tts.js";
 export type {
+  BundleFile,
   HostedFile,
   PagePath,
+  PageVideo,
   Paths as SitePaths,
   PinnedFile,
   SeriesPaths,
+  SiteContent,
+  SiteFile,
+  SiteFilesOptions,
   SiteOptions,
   SiteVideo,
   VideoPaths,

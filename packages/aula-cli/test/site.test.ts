@@ -1,4 +1,3 @@
-import type { LogCapability } from "aula-engine/capability";
 import { spawnSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -13,15 +12,7 @@ import { afterAll, expect, test } from "vitest";
 import { PROVIDED_IMPORTS } from "aula-project";
 import { AULA_VOICE_WEIGHTS, VOICES } from "aula-voice";
 import { pickBed } from "aula-music";
-import {
-  type SiteBundle,
-  type SiteBundleJson,
-  type Video,
-  uiStrings,
-  contentType,
-  PAGE_DATA_ID,
-  VIDEO_PAGE_MARK,
-} from "aula-site";
+import { type SiteBundle, type SiteBundleJson, type Video, uiStrings, PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-site";
 import { sourceMaps, texts } from "aula-video";
 import { inputsOf, loadEntry } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
@@ -31,29 +22,30 @@ import {
   type Host,
   estimateNarration,
   narrationScript,
+  type AssetsCapability,
   type PinnedFile,
   type TexCapability,
   type RunStorageCapability,
-  type AssetsCapability,
   g2p,
 } from "aula-engine";
 import { resolveChapters, recommendedVoice, renderChapter, resolveVideos, voices, videoRun } from "@beff/aula";
 import type { HostedFilesCapability, SourceMapsCapability } from "../src/capabilities.ts";
+import type { LogCapability } from "aula-engine/capability";
 
 import { lineLog, testFs } from "./fixtures/capabilities.ts";
 import { withThumbnails } from "./fixtures/thumbnail-module.ts";
 import { host } from "../src/video.ts";
-import { inside, pageHtml, pageInLanguage, site, videoHtml, within } from "../src/site.ts";
+import { inside, site, within } from "../src/site.ts";
 import { nodeEngine } from "@beff/aula/node";
-
-/** The root bag of a test. */
-const tested = await nodeEngine();
 
 /** The line of `aula check` for the draft `wip` that it skips. */
 const WIP_SKIPPED = "skipping wip because it is a draft (pass --include-drafts to check it)";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
+const engine = await g2p(tested);
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures", import.meta.url));
 const SERIES = path.join(FIXTURES, "series");
@@ -427,8 +419,6 @@ test(
     }
     expect(existsSync(path.join(baseFolder.path, "start-here/index.md"))).toBe(true);
     expect(await fs.readFile(path.join(out, "next-steps/index.html"), "utf8")).not.toContain('rel="alternate"');
-    expect(contentType("start-here/index.md")).toBe("text/markdown; charset=utf-8");
-    expect(contentType("llms.txt")).toBe("text/plain; charset=utf-8");
   },
 );
 
@@ -1059,24 +1049,25 @@ test("a folder with no aula.json, a missing folder and an output inside the fold
   );
 });
 
-test("the title and the base path go into the page, escaped", async () => {
+test("the title and the base path go into the page, escaped", { timeout: 60_000 }, async () => {
   await using run = await videoRun(await nodeEngine());
-  const html = "<html><head>\n<title>x</title></head></html>";
-  expect(pageHtml(html, 'A & "B" <c>', "/a/")).toBe(
-    '<html><head>\n    <base href="/a/" />\n<title>A &amp; &quot;B&quot; &lt;c&gt;</title></head></html>',
-  );
-  expect(pageHtml(html, "T", null)).toBe("<html><head>\n<title>T</title></head></html>");
-  expect(
-    videoHtml(
-      html,
-      "Site",
-      { title: "A & B", description: 'Say "hi" <now>.' },
-      "../",
-      "video",
-      (view) => uiStrings("en").views[view],
-    ),
-  ).toBe(
-    '<html data-aula-video><head>\n    <base href="../" />\n<title>A &amp; B</title>\n    <meta property="og:title" content="A &amp; B" />\n    <meta property="og:description" content="Say &quot;hi&quot; &lt;now&gt;." /></head></html>',
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
+  await using outFolder = await temp();
+  const out = outFolder.path;
+  await write(root, {
+    ...ROOT_FILES,
+    "index.ts": seriesModule("s", 'A & "B" <c>', ["intro"], ""),
+    "intro/index.ts": emptyProject("intro", "A & B", false),
+  });
+  expect(await site(capabilities([]), { folder: root, out, base: "/a/" })).toBe(true);
+  const index = await fs.readFile(path.join(out, "index.html"), "utf8");
+  expect(index).toContain('<head>\n    <base href="/a/" />');
+  expect(index).toContain("<title>A &amp; &quot;B&quot; &lt;c&gt;</title>\n");
+  const player = await fs.readFile(path.join(out, "intro", "index.html"), "utf8");
+  expect(player).toContain('<html data-aula-video lang="en">');
+  expect(player).toContain(
+    '<title>A &amp; B</title>\n    <meta property="og:title" content="A &amp; B" />\n    <link rel="alternate" type="text/markdown" href="/a/intro/index.md" />',
   );
 });
 
@@ -1274,14 +1265,33 @@ test("a root that exports a video and a root that is a series of that video give
 test("each file of the built page, and each kind of media file, has a content type", async () => {
   await using run = await videoRun(await nodeEngine());
   const page = fileURLToPath(new URL("../web/site/", import.meta.url));
-  const files = (await fs.readdir(page, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile());
+  const files = (await fs.readdir(page, { recursive: true, withFileTypes: true }))
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.relative(page, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"));
   expect(files.length).toBeGreaterThan(0);
-  expect(files.map((entry) => entry.name).filter((name) => contentType(name) == null)).toEqual([]);
-  const media = [...ASSET_EXTENSIONS.map((extension) => `a.${extension}`), "a.JPG"];
-  expect(media.filter((name) => contentType(name) == null)).toEqual([]);
-  expect(contentType("index.html")).toBe("text/html; charset=utf-8");
-  expect(contentType("a/b.ts")).toBeUndefined();
-  expect(contentType("a/b.MP4")).toBe("video/mp4");
+  const listed = engine.site.siteFiles([], await fs.readFile(path.join(page, "index.html"), "utf8"), files, {
+    title: "aula",
+    language: "en",
+    splash: [...Object.entries(uiStrings("en").splash), ["isolationError", uiStrings("en").app.isolationError]].flatMap(
+      ([key, text]) => (typeof key === "string" && typeof text === "string" ? [[key, text] as [string, string]] : []),
+    ),
+    videoRoot: false,
+    series: [],
+    media: [...ASSET_EXTENSIONS.map((extension) => `a.${extension}`), "a.JPG"],
+    voices: [{ id: "aula/aula", files: [{ language: "en", files: [AULA_VOICE_WEIGHTS] }] }],
+    taggers: [],
+    localAssets: false,
+  });
+  // A weight file of the page (`.bin`) is plain bytes; every other file has its type.
+  const untyped = listed
+    .filter((file) => file.contentType === "application/octet-stream")
+    .map((file) => file.path)
+    .filter((file) => !file.endsWith(".bin"));
+  expect(untyped).toEqual([]);
+  const typeOf = (file: string) => listed.find((one) => one.path === file)?.contentType;
+  expect(typeOf("index.html")).toBe("text/html; charset=utf-8");
+  expect(typeOf("media/a.mp4")).toBe("video/mp4");
+  expect(typeOf("media/a.JPG")).toBe("image/jpeg");
 });
 
 test("inside: a file named ..x is inside its folder, and .. is outside", async () => {
@@ -1302,60 +1312,34 @@ test("inside: a file named ..x is inside its folder, and .. is outside", async (
   expect(within("/root/sub", "/root")).toBeNull();
 });
 
-test("a pt-BR and an es page (#1459, #1418): the lang and the splash in their language; English titles unchanged", async () => {
-  await using run = await videoRun(await nodeEngine());
-  const html = [
-    '<html lang="en">',
-    "<head><title>Aula videos</title></head>",
-    '<body><div id="splash"><p class="splash-status" role="status">Loading aula…</p>',
-    '<ul class="splash-stages">',
-    '<li data-stage="app" data-mode="loading"><span class="splash-label">App</span><span class="splash-detail">Loading…</span></li>',
-    '<li data-stage="engine" data-mode="waiting"><span class="splash-label">Engine</span><span class="splash-detail">Waiting</span></li>',
-    '<li data-stage="videos" data-mode="waiting"><span class="splash-label">Videos</span><span class="splash-detail">Waiting</span></li>',
-    '<li data-stage="voice" data-mode="waiting"><span class="splash-label">Voice</span><span class="splash-detail">Waiting</span></li>',
-    "</ul>",
-    '<noscript><p class="splash-status">aula needs JavaScript to run.</p></noscript></div>',
-    '<script>var t="The app did not load. Reload the page.";var e="This page is not cross-origin isolated, so the voices cannot run.";</script>',
-    "</body></html>",
-  ].join("");
-  const page = pageInLanguage(html, "pt-BR");
-  expect(page).toContain('<html lang="pt-BR"');
-  expect(page).toContain("Carregando o aula…");
-  expect(page).toContain(">Aplicativo<");
-  expect(page).toContain(">Mecanismo<");
-  expect(page).toContain(">Vídeos<");
-  expect(page).toContain(">Voz<");
-  expect(page).toContain(">Carregando…<");
-  expect(page).toContain(">Aguardando<");
-  expect(page).toContain("o aula precisa de JavaScript para funcionar.");
-  expect(page).toContain("O aplicativo não carregou. Recarregue a página.");
-  expect(page).not.toContain("Loading aula…");
-  expect(page).not.toContain("The app did not load.");
-  expect(page).toContain("Esta página não está isolada entre origens, então as vozes não podem funcionar.");
-  expect(page).not.toContain("cross-origin isolated, so the voices");
-  // An es page (#1418): its lang and its splash in Spanish.
-  const spanish = pageInLanguage(html, "es");
-  expect(spanish).toContain('<html lang="es"');
-  expect(spanish).toContain("Cargando aula…");
-  expect(spanish).toContain(">Aplicación<");
-  expect(spanish).not.toContain("Loading aula…");
-  // The served title of another view, in the language of its root (#1459).
-  const titled = videoHtml(
-    html,
-    "Site",
-    { title: "Start Here", description: null },
-    "../../",
-    "article",
-    (view) => uiStrings("pt-BR").views[view],
-  );
-  expect(titled).toContain("<title>Start Here · Artigo</title>");
-  const english = videoHtml(
-    html,
-    "Site",
-    { title: "Start Here", description: null },
-    "../../",
-    "article",
-    (view) => uiStrings("en").views[view],
-  );
-  expect(english).toContain("<title>Start Here · Article</title>");
-});
+test(
+  "a pt-BR and an es site (#1459, #1418): the lang and every splash string in their language",
+  { timeout: 60_000 },
+  async () => {
+    await using run = await videoRun(await nodeEngine());
+    for (const [root, language] of [
+      ["language-pt-br", "pt-BR"],
+      ["language-es", "es"],
+    ] as const) {
+      await using outFolder = await temp();
+      const out = outFolder.path;
+      expect(await site(capabilities([]), { folder: path.join(FIXTURES, root), out, base: null })).toBe(true);
+      const strings = uiStrings(language);
+      for (const page of ["index.html", `${root}/article/index.html`]) {
+        const html = await fs.readFile(path.join(out, page), "utf8");
+        expect(html).toContain(`lang="${language}"`);
+        expect(html).not.toContain("{{aula:");
+        expect(html).toContain(`role="status">${strings.splash.loadingAula}</p>`);
+        expect(html).toContain(`>${strings.splash.appRow}<`);
+        expect(html).toContain(`>${strings.splash.waiting}<`);
+        expect(html).toContain(`<p class="splash-status">${strings.splash.needsJavaScript}</p>`);
+        expect(html).toContain(JSON.stringify(strings.splash.appDidNotLoad));
+        expect(html).toContain(JSON.stringify(strings.app.isolationError));
+        expect(html).not.toContain(uiStrings("en").splash.loadingAula);
+      }
+      // The title of another view, in the language of its root (#1459).
+      const article = await fs.readFile(path.join(out, root, "article", "index.html"), "utf8");
+      expect(article).toContain(` · ${strings.views.article}</title>`);
+    }
+  },
+);

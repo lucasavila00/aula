@@ -37,9 +37,6 @@ export interface IsolationPage {
  * the name itself, because the build writes its source into the page. */
 export const RELOAD_MARK = "data-aula-reload";
 
-/** The message of the error screen of a page that is not cross-origin isolated (#1315). */
-export const ISOLATION_ERROR = "This page is not cross-origin isolated, so the voices cannot run.";
-
 /** The attribute of the `<html>` element of a page that will not be isolated (`failed` of the
  * early script sets it before it throws, src/narrator/early.ts): the app reads it at its start,
  * for a failure that came before its own error handler was there. A failure that comes later

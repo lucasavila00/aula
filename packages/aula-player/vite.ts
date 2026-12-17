@@ -18,8 +18,8 @@ import type { Plugin, UserConfig } from "vite";
 
 import { buildTag } from "./src/build-tag.ts";
 import { voiceScript } from "./src/narrator/early.ts";
-import { SPLASH_SCRIPT, SPLASH_STYLE, splashMarkup } from "./src/splash/markup.ts";
-import { faviconHref, g2p, PAGE_STYLE } from "aula-engine";
+import { SPLASH_STYLE, splashMarkup, splashScript, splashSlot } from "./src/splash/markup.ts";
+import { engine as engineOf, faviconHref, PAGE_STYLE } from "aula-engine";
 import { nodeEngine } from "@beff/aula/node";
 import { PAGE_DATA_ID } from "aula-site";
 
@@ -50,9 +50,11 @@ const MARK = readFileSync(createRequire(import.meta.url).resolve("aula-engine/ma
 
 /** The loading splash (src/splash/): its style, its error script and its markup go into the
  * page's HTML, so it paints on the first response, before the script bundle. With them go the
- * page's favicon (aula's mark), the page's data element (src/page-data.ts), empty here: `aula
- * site` and `aula web` fill it in each page they write. And the request for the weight file
- * (src/narrator/early.ts), which starts in parallel with the bundle. */
+ * page's favicon (aula's mark), the page's data element (src/page-data.ts) and the request for the
+ * weight file (src/narrator/early.ts), which starts in parallel with the bundle. The page is a
+ * template with no text of a language: its data, its language, its title and each splash string
+ * are slots (`{{aula:<name>}}`), which `aula site` and `aula web` fill in each page they write
+ * (`site-files` of the engine). */
 function splash(): Plugin {
   return {
     name: "aula-splash",
@@ -60,21 +62,21 @@ function splash(): Plugin {
       {
         tag: "script",
         attrs: { id: PAGE_DATA_ID, type: "application/json" },
-        children: "{}",
+        children: "{{aula:data}}",
         injectTo: "head-prepend",
       },
       {
         tag: "script",
-        children: voiceScript(),
+        children: voiceScript(splashSlot("isolationError")),
         injectTo: "head-prepend",
       },
-      { tag: "script", children: SPLASH_SCRIPT, injectTo: "head-prepend" },
+      { tag: "script", children: splashScript(splashSlot("appDidNotLoad")), injectTo: "head-prepend" },
       // The page tokens first (#1270): PAGE_STYLE has the one copy of the page colours, and
       // SPLASH_STYLE (and, later, app.css, which does not declare them again) uses them.
       { tag: "style", children: PAGE_STYLE, injectTo: "head-prepend" },
       { tag: "style", children: SPLASH_STYLE, injectTo: "head-prepend" },
       { tag: "link", attrs: { rel: "icon", type: "image/svg+xml", href: faviconHref(MARK) }, injectTo: "head" },
-      { tag: "div", attrs: { id: "splash" }, children: splashMarkup("en", MARK), injectTo: "body-prepend" },
+      { tag: "div", attrs: { id: "splash" }, children: splashMarkup(splashSlot, MARK), injectTo: "body-prepend" },
     ],
   };
 }
@@ -224,7 +226,7 @@ function thirdPartyNotices(): Plugin {
 export async function appBuild(options: { root: string; outDir: string }): Promise<UserConfig> {
   // The headers of an isolated page, from the engine: the service worker adds them to each
   // response of a static site.
-  const engine = await g2p(await nodeEngine());
+  const engine = await engineOf(await nodeEngine());
   const isolationHeaders = engine.site.isolationHeaders();
   return {
     root: options.root,

@@ -1,0 +1,868 @@
+//! The files of a site: the list of every file of `aula site` and `aula web`, with its media type
+//! and where its bytes come from, and the HTML of each page. The shell reads the built page, gives
+//! it here with what its root says, and writes or serves each file of the list.
+//!
+//! The built page is a template with slots (`{{aula:<name>}}`), and no text of a language: the
+//! language of the page (`<html lang="{{aula:lang}}">`), its title (`<title>{{aula:title}}</title>`),
+//! its data (`{{aula:data}}`, the JSON of the page's data element) and each string of the splash
+//! (`{{aula:splash.<key>}}`: HTML text, or, in quotes, a string of a script). The splash strings are
+//! the shell's (the UI strings of the page, in the language of the root); a slot that they do not
+//! fill is an error.
+
+use aula_diagnostic::Diagnostic;
+
+use crate::{HostedFile, PinnedFile, SiteOptions, SitePaths, SiteVideo, hosted_file, site_paths};
+
+/// Where a copied file comes from: a file of the built page, or a file of the root (an imported
+/// file of a scene).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FileRoot {
+    /// A file of the built page, as `page_files` names it.
+    Page,
+    /// A file of the root's bundle, as `SiteFilesOptions::media` names it.
+    Root,
+}
+
+/// A file of a site that is a copy of a file of the page or of the root.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CopyFile {
+    /// The page or the root.
+    pub source: FileRoot,
+    /// Its path there.
+    pub file: String,
+}
+
+/// A file of the code of the root's bundle: its path in the bundle, and the folder of the page's
+/// build from its folder in the site, where it imports the packages that the page provides.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CodeFile {
+    /// The path of the file in the bundle.
+    pub path: String,
+    /// `../` for each folder, then `assets/<build>/`.
+    pub assets: String,
+}
+
+/// What the site bundle gives the page: every path of the site, and the path of the entry file of
+/// the code from the site root (none in a site of diagnostics).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BundlePaths {
+    /// The paths of the site.
+    pub paths: SitePaths,
+    /// `code/<entry>`.
+    pub code: Option<String>,
+}
+
+/// A file that the shell makes from the root's bundle.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BundleFile {
+    /// The site bundle, with these paths.
+    SiteBundle(BundlePaths),
+    /// A file of the code.
+    Code(CodeFile),
+    /// The source map of the file of the code at this path in the bundle.
+    SourceMap(String),
+    /// The Markdown file of the video with this id.
+    Markdown(String),
+    /// `llms.txt`.
+    Llms,
+}
+
+/// Where the bytes of a file of a site come from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SiteContent {
+    /// This text: a page.
+    Text(String),
+    /// A copy of a file of the page or of the root.
+    Copy(CopyFile),
+    /// A copy of a hosted file, read from its host (through the asset cache).
+    Hosted(HostedFile),
+    /// A file that the shell makes.
+    Bundle(BundleFile),
+}
+
+/// A file of a site: its path from the site root, its media type and its content.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SiteFile {
+    /// The path from the site root, the ids as written.
+    pub path: String,
+    /// The media type that a server sends.
+    pub content_type: String,
+    /// Its content.
+    pub content: SiteContent,
+}
+
+/// A series of a library, which has a page.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SiteSeries {
+    /// Its id.
+    pub id: String,
+    /// Its title.
+    pub title: String,
+}
+
+/// The hosted files of a language.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LanguageFiles {
+    /// The language.
+    pub language: String,
+    /// Its files.
+    pub files: Vec<PinnedFile>,
+}
+
+/// A voice that a site can have: its id and its files in each language.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SiteVoice {
+    /// The id of the voice.
+    pub id: String,
+    /// Its files, by language.
+    pub files: Vec<LanguageFiles>,
+}
+
+/// A video of a site, with what its pages say and what it loads.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PageVideo {
+    /// Its paths, as `site_paths` takes them.
+    pub video: SiteVideo,
+    /// Its title.
+    pub title: String,
+    /// The first paragraph of its text: the description of its pages.
+    pub description: Option<String>,
+    /// The label of each view, in the order of `SiteVideo::views`, in the language of the video.
+    pub labels: Vec<String>,
+    /// The language of its narration.
+    pub language: String,
+    /// The voice that it uses.
+    pub voice: String,
+    /// The voice that its theme recommends.
+    pub narrator: String,
+    /// The hosted files of its music: the stems of its bed.
+    pub stems: Vec<PinnedFile>,
+}
+
+/// The code of the root's bundle: the path of its entry file, and of each of its files.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SiteCode {
+    /// The entry file.
+    pub entry: String,
+    /// Each file.
+    pub files: Vec<String>,
+}
+
+/// What a site is made with besides its videos and its page.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SiteFilesOptions {
+    /// The title of the site.
+    pub title: String,
+    /// The language of the root.
+    pub language: String,
+    /// The splash strings in the language of the root, by key.
+    pub splash: Vec<(String, String)>,
+    /// The base path of the site; none: each page has its own.
+    pub base: Option<String>,
+    /// True when the root of the site plays its one video.
+    pub video_root: bool,
+    /// The series of a library, which have a page each.
+    pub series: Vec<SiteSeries>,
+    /// The code of the root (none: a site of diagnostics).
+    pub code: Option<SiteCode>,
+    /// The imported files of the scenes, by their paths in the bundle.
+    pub media: Vec<String>,
+    /// Every voice, in order: the first is the voice of every site, whose file in the language of
+    /// the root is the weight file of the page.
+    pub voices: Vec<SiteVoice>,
+    /// The voices of `bundle.voices` of `aula.json` (`--copy-assets`); none: every voice.
+    pub bundled: Option<Vec<String>>,
+    /// The files of the tagger of each language that has one.
+    pub taggers: Vec<LanguageFiles>,
+    /// True when the page loads the hosted files from the site, which has copies of them.
+    pub local_assets: bool,
+}
+
+/// The folder of the code in a site.
+const CODE: &str = "code/";
+/// The folder of the media files in a site.
+const MEDIA: &str = "media/";
+/// The attribute of the root element of a page that plays a video: the player, the article and
+/// the slides of a video, and the root of a site whose root is a video. The script in the head of
+/// the page starts the download of the voice only on such a page (`VIDEO_PAGE_MARK` of aula-site).
+const VIDEO_PAGE_MARK: &str = "data-aula-video";
+/// The root element of the template, with the slot of the language.
+const HTML_SLOT: &str = r#"<html lang="{{aula:lang}}">"#;
+/// The title of the template.
+const TITLE_SLOT: &str = "<title>{{aula:title}}</title>";
+/// The JSON of the page's data element.
+const DATA_SLOT: &str = "{{aula:data}}";
+/// The start of the head, where the base goes.
+const HEAD: &str = "<head>";
+/// The start of a slot.
+const SLOT: &str = "{{aula:";
+/// The slots that each page fills: its language and its title.
+const FILLED_PER_PAGE: [&str; 2] = ["{{aula:lang}}", "{{aula:title}}"];
+/// The start of a slot of a splash string.
+const SPLASH_SLOT: &str = "{{aula:splash.";
+
+/// The media type of each kind of file of a site, by its extension.
+const CONTENT_TYPES: &[(&str, &str)] = &[
+    ("html", "text/html; charset=utf-8"),
+    ("js", "text/javascript"),
+    ("css", "text/css"),
+    ("json", "application/json"),
+    ("md", "text/markdown; charset=utf-8"),
+    ("txt", "text/plain; charset=utf-8"),
+    ("wasm", "application/wasm"),
+    ("svg", "image/svg+xml"),
+    ("png", "image/png"),
+    ("jpg", "image/jpeg"),
+    ("jpeg", "image/jpeg"),
+    ("webp", "image/webp"),
+    ("gif", "image/gif"),
+    ("mp4", "video/mp4"),
+    ("webm", "video/webm"),
+    ("wav", "audio/wav"),
+    ("mp3", "audio/mpeg"),
+    ("ttf", "font/ttf"),
+    ("otf", "font/otf"),
+    ("woff", "font/woff"),
+    ("woff2", "font/woff2"),
+];
+
+/// The media type of the file at `path`, by its extension: `application/octet-stream` for an
+/// extension that the table does not have (a weight file, a source map).
+pub fn content_type(path: &str) -> &'static str {
+    let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
+    let extension = match name.rfind('.') {
+        Some(dot) if dot > 0 => name[dot + 1..].to_ascii_lowercase(),
+        _ => return "application/octet-stream",
+    };
+    CONTENT_TYPES
+        .iter()
+        .find(|(known, _)| *known == extension)
+        .map_or("application/octet-stream", |(_, kind)| kind)
+}
+
+/// `text` with `&`, `<`, `>` and `"` escaped, for HTML.
+pub fn escape_html(text: &str) -> String {
+    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+/// `text` as a JSON string, as `JSON.stringify` writes it.
+fn json_string(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 2);
+    out.push('"');
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            '\u{8}' => out.push_str("\\b"),
+            '\u{c}' => out.push_str("\\f"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// An error of the built page: it is not the template of this version of aula.
+fn page_error(message: impl Into<String>) -> Diagnostic {
+    Diagnostic::error(message).code("site-page").hint("run `pnpm --filter aula-player build`")
+}
+
+/// The id of the page's build: the folder of its entry chunk, `assets/<id>/index.js`.
+fn build_id(page_files: &[String]) -> Result<String, Diagnostic> {
+    page_files
+        .iter()
+        .find_map(|file| {
+            let id = file.strip_prefix("assets/")?.strip_suffix("/index.js")?;
+            (!id.is_empty() && !id.contains('/')).then(|| id.to_owned())
+        })
+        .ok_or_else(|| page_error("the site page has no entry chunk"))
+}
+
+/// `page` with each splash slot filled with its string of `splash`: in quotes, as a JSON string
+/// (a string of a script); else as HTML text.
+fn fill_splash(page: &str, splash: &[(String, String)]) -> Result<String, Diagnostic> {
+    let mut out = String::with_capacity(page.len());
+    let mut rest = page;
+    while let Some(at) = rest.find(SPLASH_SLOT) {
+        out.push_str(&rest[..at]);
+        let after = &rest[at + SPLASH_SLOT.len()..];
+        let end =
+            after.find("}}").ok_or_else(|| page_error("the site page has a slot with no end"))?;
+        let key = &after[..end];
+        let text =
+            splash.iter().find(|(name, _)| name == key).map(|(_, text)| text).ok_or_else(|| {
+                page_error(format!(
+                    "the site page has the splash string `{key}`, and no string fills it"
+                ))
+            })?;
+        rest = &after[end + 2..];
+        if out.ends_with('"') && rest.starts_with('"') {
+            out.pop();
+            out.push_str(&json_string(text));
+            rest = &rest[1..];
+        } else {
+            out.push_str(&escape_html(text));
+        }
+    }
+    out.push_str(rest);
+    Ok(out)
+}
+
+/// The built page with its splash and its data filled, ready for each page of the site
+/// (`Template::page`).
+struct Template(String);
+
+impl Template {
+    /// `page` in `language`, with the splash strings `splash` and the page data `data`.
+    fn new(page: &str, splash: &[(String, String)], data: &str) -> Result<Template, Diagnostic> {
+        for slot in [HTML_SLOT, TITLE_SLOT, DATA_SLOT, HEAD] {
+            if !page.contains(slot) {
+                return Err(page_error(format!("the site page has no `{slot}`")));
+            }
+        }
+        let filled = fill_splash(page, splash)?.replacen(DATA_SLOT, data, 1);
+        let unknown = filled
+            .match_indices(SLOT)
+            .map(|(at, _)| &filled[at..])
+            .find(|slot| !FILLED_PER_PAGE.iter().any(|known| slot.starts_with(known)));
+        if let Some(slot) = unknown {
+            let name = slot.split("}}").next().unwrap_or(slot);
+            return Err(page_error(format!(
+                "the site page has the slot `{name}}}}}`, which aula does not fill"
+            )));
+        }
+        Ok(Template(filled))
+    }
+
+    /// The page in `language` with the title `title`, the root element marked when it plays a
+    /// video, `<base href>` with a base, and `head` after the title.
+    fn page(
+        &self,
+        language: &str,
+        title: &str,
+        video: bool,
+        base: Option<&str>,
+        head: &str,
+    ) -> String {
+        let mark = if video { format!(" {VIDEO_PAGE_MARK}") } else { String::new() };
+        let html = format!(r#"<html{mark} lang="{}">"#, escape_html(language));
+        let page = self.0.replacen(HTML_SLOT, &html, 1).replacen(
+            TITLE_SLOT,
+            &format!("<title>{}</title>{head}", escape_html(title)),
+            1,
+        );
+        match base {
+            Some(base) => page.replacen(
+                HEAD,
+                &format!("{HEAD}\n    <base href=\"{}\" />", escape_html(base)),
+                1,
+            ),
+            None => page,
+        }
+    }
+}
+
+/// The tags of the head of a video page after its title: its Open Graph tags (its title and,
+/// when it has one, its description), and a link to its Markdown file at `markdown`.
+fn video_head(title: &str, description: Option<&str>, markdown: Option<&str>) -> String {
+    let mut head =
+        format!("\n    <meta property=\"og:title\" content=\"{}\" />", escape_html(title));
+    if let Some(description) = description {
+        head.push_str(&format!(
+            "\n    <meta property=\"og:description\" content=\"{}\" />",
+            escape_html(description)
+        ));
+    }
+    if let Some(markdown) = markdown {
+        head.push_str(&format!(
+            "\n    <link rel=\"alternate\" type=\"text/markdown\" href=\"{}\" />",
+            escape_html(markdown)
+        ));
+    }
+    head
+}
+
+/// The voices of a site, in the order of `SiteFilesOptions::voices`: the first, and each voice of
+/// `bundled` (every voice with no `bundled`).
+fn site_voices(options: &SiteFilesOptions) -> Vec<&SiteVoice> {
+    options
+        .voices
+        .iter()
+        .enumerate()
+        .filter(|(at, voice)| {
+            *at == 0 || options.bundled.as_ref().is_none_or(|bundled| bundled.contains(&voice.id))
+        })
+        .map(|(_, voice)| voice)
+        .collect()
+}
+
+/// The hosted files of a site with `videos`, sorted by SHA-256, each one time: the weight file of
+/// the first voice in the language of the root, the files of each voice of the site in the
+/// language of each video, the files of the tagger of the language of each video, and the stems
+/// of each video. A voice that a video uses or recommends and that the site does not bundle is an
+/// error.
+fn hosted_files(
+    videos: &[PageVideo],
+    options: &SiteFilesOptions,
+) -> Result<(Vec<PinnedFile>, PinnedFile), Diagnostic> {
+    let in_site = site_voices(options);
+    for video in videos {
+        for (verb, voice) in [("recommends", &video.narrator), ("uses", &video.voice)] {
+            if in_site.iter().any(|one| &one.id == voice) {
+                continue;
+            }
+            return Err(Diagnostic::error(format!(
+                "video \"{}\" {verb} \"{voice}\", but --copy-assets bundles only the voices in bundle.voices of aula.json, and \"{voice}\" is not there",
+                video.video.id
+            ))
+            .code("wrong-argument")
+            .hint(format!("add \"{voice}\" to bundle.voices of aula.json")));
+        }
+    }
+    let of = |files: &[LanguageFiles], language: &str| -> Vec<PinnedFile> {
+        files
+            .iter()
+            .filter(|one| one.language == language)
+            .flat_map(|one| one.files.clone())
+            .collect()
+    };
+    let weights = in_site
+        .first()
+        .and_then(|voice| of(&voice.files, &options.language).into_iter().next())
+        .ok_or_else(|| {
+            Diagnostic::error(format!("the site has no weights of {}", options.language))
+        })?;
+    let mut files = vec![weights.clone()];
+    for video in videos {
+        for voice in &in_site {
+            files.extend(of(&voice.files, &video.language));
+        }
+        files.extend(of(&options.taggers, &video.language));
+        files.extend(video.stems.iter().cloned());
+    }
+    files.sort_by(|a, b| a.sha256.cmp(&b.sha256));
+    files.dedup_by(|a, b| a.sha256 == b.sha256);
+    Ok((files, weights))
+}
+
+/// The page data of the site (`PageData` of aula-project): its site bundle, the URL of its weight
+/// file, its language, and the voices that it bundles (`--copy-assets`).
+fn page_data(bundle: &str, weights: &str, language: &str, voices: Option<Vec<&str>>) -> String {
+    let mut data = format!(
+        "{{\"bundle\":{},\"weights\":{},\"language\":{}",
+        json_string(bundle),
+        json_string(weights),
+        json_string(language)
+    );
+    if let Some(voices) = voices {
+        let list: Vec<String> = voices.into_iter().map(json_string).collect();
+        data.push_str(&format!(",\"voices\":[{}]", list.join(",")));
+    }
+    data.push('}');
+    data
+}
+
+/// A file of a site at `path`, with the media type of its extension.
+fn file(path: impl Into<String>, content: SiteContent) -> SiteFile {
+    let path = path.into();
+    SiteFile { content_type: content_type(&path).to_owned(), path, content }
+}
+
+/// The files of the site of `videos`, with the built page `page` (its `index.html`) whose files
+/// are `page_files` (paths from its folder): each file of the page, the root page, the site
+/// bundle, the code, the page of each series and of each view of each video, the Markdown file of
+/// each video and `llms.txt`, the media files and, with `local_assets`, the copies of the hosted
+/// files. An error when the page is not a template of this version, when a splash string is
+/// missing, or when a video needs a voice that the site does not bundle.
+pub fn site_files(
+    videos: &[PageVideo],
+    page: &str,
+    page_files: &[String],
+    options: &SiteFilesOptions,
+) -> Result<Vec<SiteFile>, Diagnostic> {
+    let build = build_id(page_files)?;
+    let (hosted, weights) = hosted_files(videos, options)?;
+    let site_videos: Vec<SiteVideo> = videos.iter().map(|video| video.video.clone()).collect();
+    let paths = site_paths(
+        &site_videos,
+        &SiteOptions {
+            build: build.clone(),
+            series: options.series.iter().map(|series| series.id.clone()).collect(),
+            hosted: hosted.clone(),
+            local_assets: options.local_assets,
+        },
+    );
+    // The weight file where the page loads it from: `hosted` has it, in the order of `paths.hosted`.
+    let weights = hosted
+        .iter()
+        .zip(&paths.hosted)
+        .find(|(file, _)| file.sha256 == weights.sha256)
+        .map_or("", |(_, at)| at.url.as_str());
+    // With `bundle.voices`, the dialog of the voices lists only the voices of the site.
+    let voices = options
+        .bundled
+        .as_ref()
+        .map(|_| site_voices(options).into_iter().map(|voice| voice.id.as_str()).collect());
+    let data = page_data(&paths.bundle, weights, &options.language, voices);
+    let template = Template::new(page, &options.splash, &data)?;
+    let language = options.language.as_str();
+    let base = options.base.as_deref();
+
+    let mut files: Vec<SiteFile> = page_files
+        .iter()
+        .filter(|one| *one != "index.html")
+        .map(|one| {
+            file(
+                one.as_str(),
+                SiteContent::Copy(CopyFile { source: FileRoot::Page, file: one.clone() }),
+            )
+        })
+        .collect();
+    files.push(file(
+        "index.html",
+        SiteContent::Text(template.page(language, &options.title, options.video_root, base, "")),
+    ));
+    files.push(file(
+        paths.bundle.as_str(),
+        SiteContent::Bundle(BundleFile::SiteBundle(BundlePaths {
+            paths: paths.clone(),
+            code: options.code.as_ref().map(|code| format!("{CODE}{}", code.entry)),
+        })),
+    ));
+    for path in options.code.iter().flat_map(|code| &code.files) {
+        let assets = format!("{}assets/{build}/", "../".repeat(path.split('/').count()));
+        files.push(file(
+            format!("{CODE}{path}"),
+            SiteContent::Bundle(BundleFile::Code(CodeFile { path: path.clone(), assets })),
+        ));
+        files.push(file(
+            format!("{CODE}{path}.map"),
+            SiteContent::Bundle(BundleFile::SourceMap(path.clone())),
+        ));
+    }
+    for (series, series_paths) in options.series.iter().zip(&paths.series) {
+        let page = &series_paths.page;
+        files.push(file(
+            page.file.as_str(),
+            SiteContent::Text(template.page(
+                language,
+                &series.title,
+                false,
+                Some(base.unwrap_or(&page.root)),
+                "",
+            )),
+        ));
+    }
+    for (video, video_paths) in videos.iter().zip(&paths.videos) {
+        for ((view, view_page), label) in
+            video.video.views.iter().zip(&video_paths.views).zip(&video.labels)
+        {
+            let root = base.unwrap_or(&view_page.root);
+            let title = if view.is_empty() {
+                video.title.clone()
+            } else {
+                format!("{} · {label}", video.title)
+            };
+            let markdown =
+                video_paths.markdown.as_ref().map(|markdown| format!("{root}{}", markdown.href));
+            let head = video_head(&title, video.description.as_deref(), markdown.as_deref());
+            files.push(file(
+                view_page.file.as_str(),
+                SiteContent::Text(template.page(language, &title, true, Some(root), &head)),
+            ));
+        }
+        if let Some(markdown) = &video_paths.markdown {
+            files.push(file(
+                markdown.file.as_str(),
+                SiteContent::Bundle(BundleFile::Markdown(video.video.id.clone())),
+            ));
+        }
+    }
+    if videos.iter().any(|video| video.video.markdown) {
+        files.push(file("llms.txt", SiteContent::Bundle(BundleFile::Llms)));
+    }
+    for media in &options.media {
+        files.push(file(
+            format!("{MEDIA}{media}"),
+            SiteContent::Copy(CopyFile { source: FileRoot::Root, file: media.clone() }),
+        ));
+    }
+    if options.local_assets {
+        for (local, pinned) in paths.hosted.iter().zip(&hosted) {
+            files.push(file(local.url.as_str(), SiteContent::Hosted(hosted_file(pinned))));
+        }
+    }
+    Ok(files)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A built page: the slots of the template, as the build of the page writes them.
+    const PAGE: &str = concat!(
+        "<!DOCTYPE html>\n<html lang=\"{{aula:lang}}\">\n  <head>\n",
+        "    <script id=\"aula-page\" type=\"application/json\">{{aula:data}}</script>\n",
+        "    <script>var e=\"{{aula:splash.isolationError}}\";</script>\n",
+        "    <title>{{aula:title}}</title>\n  </head>\n",
+        "  <body><p>{{aula:splash.loadingAula}}</p></body>\n</html>\n",
+    );
+
+    fn pinned(name: &str, sha256: &str) -> PinnedFile {
+        PinnedFile {
+            host: "https://host.example/".into(),
+            name: name.into(),
+            bytes: 3,
+            sha256: sha256.into(),
+        }
+    }
+
+    fn splash(language: &str) -> Vec<(String, String)> {
+        let (loading, isolation) = match language {
+            "pt-BR" => ("Carregando o aula…", "Esta página não está \"isolada\"."),
+            _ => ("Loading aula…", "This page is not \"isolated\"."),
+        };
+        vec![("loadingAula".into(), loading.into()), ("isolationError".into(), isolation.into())]
+    }
+
+    fn video(id: &str, article: bool, voice: &str) -> PageVideo {
+        let (views, labels) = if article {
+            (vec!["".into(), "article/".into()], vec!["Video".into(), "Article".into()])
+        } else {
+            (vec!["".into()], vec!["Video".into()])
+        };
+        PageVideo {
+            video: SiteVideo { id: id.into(), views, markdown: article },
+            title: format!("The {id}"),
+            description: article.then(|| "A dot & a \"line\".".into()),
+            labels,
+            language: "en".into(),
+            voice: voice.into(),
+            narrator: "aula/aula".into(),
+            stems: if article { vec![pinned("bed/bass.wav", "cc")] } else { vec![] },
+        }
+    }
+
+    fn options() -> SiteFilesOptions {
+        SiteFilesOptions {
+            title: "Course".into(),
+            language: "en".into(),
+            splash: splash("en"),
+            base: None,
+            video_root: false,
+            series: vec![],
+            code: Some(SiteCode {
+                entry: "index-1.js".into(),
+                files: vec!["index-1.js".into(), "a/b.js".into()],
+            }),
+            media: vec!["intro/logo.svg".into()],
+            voices: vec![
+                SiteVoice {
+                    id: "aula/aula".into(),
+                    files: vec![
+                        LanguageFiles {
+                            language: "en".into(),
+                            files: vec![pinned("aula-voice.avw", "aa")],
+                        },
+                        LanguageFiles {
+                            language: "pt-BR".into(),
+                            files: vec![pinned("aula-voice-pt.avw", "ab")],
+                        },
+                    ],
+                },
+                SiteVoice {
+                    id: "phonon/maeve".into(),
+                    files: vec![LanguageFiles {
+                        language: "en".into(),
+                        files: vec![pinned("maeve.bin", "bb")],
+                    }],
+                },
+                SiteVoice {
+                    id: "phonon/hugh".into(),
+                    files: vec![LanguageFiles {
+                        language: "en".into(),
+                        files: vec![pinned("hugh.bin", "dd")],
+                    }],
+                },
+            ],
+            bundled: Some(vec!["phonon/maeve".into()]),
+            taggers: vec![],
+            local_assets: true,
+        }
+    }
+
+    fn page_files() -> Vec<String> {
+        vec!["index.html".into(), "assets/0a1b2c3d/index.js".into(), "isolation.js".into()]
+    }
+
+    fn text<'a>(files: &'a [SiteFile], path: &str) -> &'a str {
+        match files.iter().find(|file| file.path == path).map(|file| &file.content) {
+            Some(SiteContent::Text(text)) => text,
+            other => panic!("no page at {path}: {other:?}"),
+        }
+    }
+
+    /// One line for each file: its path, its media type and the kind of its content.
+    fn listing(files: &[SiteFile]) -> String {
+        files
+            .iter()
+            .map(|file| {
+                let kind = match &file.content {
+                    SiteContent::Text(_) => "text".to_owned(),
+                    SiteContent::Copy(copy) => format!("copy {:?} {}", copy.source, copy.file),
+                    SiteContent::Hosted(hosted) => format!("hosted {}", hosted.url),
+                    SiteContent::Bundle(BundleFile::SiteBundle(paths)) => {
+                        format!("site bundle {}", paths.code.as_deref().unwrap_or("-"))
+                    }
+                    SiteContent::Bundle(BundleFile::Code(code)) => {
+                        format!("code {} {}", code.path, code.assets)
+                    }
+                    SiteContent::Bundle(BundleFile::SourceMap(path)) => {
+                        format!("source map {path}")
+                    }
+                    SiteContent::Bundle(BundleFile::Markdown(id)) => format!("markdown {id}"),
+                    SiteContent::Bundle(BundleFile::Llms) => "llms".to_owned(),
+                };
+                format!("{} | {} | {kind}\n", file.path, file.content_type)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_files_of_a_site_of_two_videos_with_copies_of_the_hosted_files() {
+        let videos = [video("start-here", true, "phonon/maeve"), video("next", false, "aula/aula")];
+        let files = site_files(&videos, PAGE, &page_files(), &options()).unwrap();
+        assert_eq!(
+            listing(&files),
+            concat!(
+                "assets/0a1b2c3d/index.js | text/javascript | copy Page assets/0a1b2c3d/index.js\n",
+                "isolation.js | text/javascript | copy Page isolation.js\n",
+                "index.html | text/html; charset=utf-8 | text\n",
+                "bundle-0a1b2c3d.json | application/json | site bundle code/index-1.js\n",
+                "code/index-1.js | text/javascript | code index-1.js ../assets/0a1b2c3d/\n",
+                "code/index-1.js.map | application/octet-stream | source map index-1.js\n",
+                "code/a/b.js | text/javascript | code a/b.js ../../assets/0a1b2c3d/\n",
+                "code/a/b.js.map | application/octet-stream | source map a/b.js\n",
+                "start-here/index.html | text/html; charset=utf-8 | text\n",
+                "start-here/article/index.html | text/html; charset=utf-8 | text\n",
+                "start-here/index.md | text/markdown; charset=utf-8 | markdown start-here\n",
+                "next/index.html | text/html; charset=utf-8 | text\n",
+                "llms.txt | text/plain; charset=utf-8 | llms\n",
+                "media/intro/logo.svg | image/svg+xml | copy Root intro/logo.svg\n",
+                "aula-assets/aa/aula-voice.avw | application/octet-stream | hosted https://host.example/aa/aula-voice.avw\n",
+                "aula-assets/bb/maeve.bin | application/octet-stream | hosted https://host.example/bb/maeve.bin\n",
+                "aula-assets/cc/bed/bass.wav | audio/wav | hosted https://host.example/cc/bed/bass.wav\n",
+            )
+        );
+        assert_eq!(
+            text(&files, "start-here/article/index.html"),
+            concat!(
+                "<!DOCTYPE html>\n<html data-aula-video lang=\"en\">\n  <head>\n    <base href=\"../../\" />\n",
+                "    <script id=\"aula-page\" type=\"application/json\">{\"bundle\":\"bundle-0a1b2c3d.json\",",
+                "\"weights\":\"aula-assets/aa/aula-voice.avw\",\"language\":\"en\",\"voices\":[\"aula/aula\",\"phonon/maeve\"]}</script>\n",
+                "    <script>var e=\"This page is not \\\"isolated\\\".\";</script>\n",
+                "    <title>The start-here · Article</title>\n",
+                "    <meta property=\"og:title\" content=\"The start-here · Article\" />\n",
+                "    <meta property=\"og:description\" content=\"A dot &amp; a &quot;line&quot;.\" />\n",
+                "    <link rel=\"alternate\" type=\"text/markdown\" href=\"../../start-here/index.md\" />\n  </head>\n",
+                "  <body><p>Loading aula…</p></body>\n</html>\n",
+            )
+        );
+        let root = text(&files, "index.html");
+        assert!(root.contains("<html lang=\"en\">\n  <head>\n    <script"), "{root}");
+        assert!(root.contains("<title>Course</title>\n  </head>"), "{root}");
+        assert!(text(&files, "next/index.html").contains("<title>The next</title>"));
+    }
+
+    #[test]
+    fn a_page_in_portuguese_has_its_lang_and_its_splash_strings() {
+        let options = SiteFilesOptions {
+            language: "pt-BR".into(),
+            splash: splash("pt-BR"),
+            base: Some("/aula/".into()),
+            video_root: true,
+            bundled: None,
+            local_assets: false,
+            ..options()
+        };
+        let files =
+            site_files(&[video("start-here", false, "phonon/hugh")], PAGE, &page_files(), &options)
+                .unwrap();
+        let root = text(&files, "index.html");
+        assert!(root.contains(
+            "<html data-aula-video lang=\"pt-BR\">\n  <head>\n    <base href=\"/aula/\" />"
+        ));
+        assert!(root.contains("<p>Carregando o aula…</p>"));
+        assert!(root.contains("var e=\"Esta página não está \\\"isolada\\\".\";"));
+        assert!(root.contains(
+            "\"weights\":\"https://host.example/ab/aula-voice-pt.avw\",\"language\":\"pt-BR\"}"
+        ));
+        assert!(!root.contains("{{aula:"));
+        assert!(!files.iter().any(|file| matches!(file.content, SiteContent::Hosted(_))));
+    }
+
+    #[test]
+    fn a_splash_string_that_the_shell_does_not_give_is_an_error() {
+        let options = SiteFilesOptions {
+            splash: vec![("loadingAula".into(), "Loading aula…".into())],
+            ..options()
+        };
+        let error = site_files(&[], PAGE, &page_files(), &options).unwrap_err();
+        assert_eq!(error.code.as_deref(), Some("site-page"));
+        assert!(error.message.contains("`isolationError`"), "{}", error.message);
+        let unknown = PAGE.replace("</body>", "{{aula:footer}}</body>");
+        let error = site_files(&[], &unknown, &page_files(), &self::options()).unwrap_err();
+        assert!(error.message.contains("`{{aula:footer}}`"), "{}", error.message);
+        let error = site_files(&[], PAGE, &["index.html".into()], &self::options()).unwrap_err();
+        assert_eq!(error.message, "the site page has no entry chunk");
+    }
+
+    #[test]
+    fn a_voice_that_the_site_does_not_bundle_is_an_error() {
+        let error =
+            site_files(&[video("intro", false, "phonon/hugh")], PAGE, &page_files(), &options())
+                .unwrap_err();
+        assert_eq!(error.code.as_deref(), Some("wrong-argument"));
+        assert_eq!(
+            error.message,
+            "video \"intro\" uses \"phonon/hugh\", but --copy-assets bundles only the voices in bundle.voices of aula.json, and \"phonon/hugh\" is not there"
+        );
+        assert_eq!(
+            error.hint.as_deref(),
+            Some("add \"phonon/hugh\" to bundle.voices of aula.json")
+        );
+    }
+
+    #[test]
+    fn a_site_of_a_library_has_a_page_for_each_series() {
+        let options = SiteFilesOptions {
+            series: vec![SiteSeries { id: "a b".into(), title: "A <B>".into() }],
+            code: None,
+            media: vec![],
+            ..options()
+        };
+        let files = site_files(&[], PAGE, &page_files(), &options).unwrap();
+        let series = text(&files, "a b/index.html");
+        assert!(
+            series.contains("<html lang=\"en\">\n  <head>\n    <base href=\"../\" />"),
+            "{series}"
+        );
+        assert!(series.contains("<title>A &lt;B&gt;</title>\n  </head>"), "{series}");
+        assert!(
+            !files.iter().any(|file| file.path == "llms.txt" || file.path.starts_with("code/"))
+        );
+    }
+
+    #[test]
+    fn each_kind_of_file_has_its_media_type() {
+        assert_eq!(content_type("a/b.MP4"), "video/mp4");
+        assert_eq!(content_type("index.html"), "text/html; charset=utf-8");
+        assert_eq!(content_type("a.b/c"), "application/octet-stream");
+        assert_eq!(content_type(".hidden"), "application/octet-stream");
+        assert_eq!(content_type("x\\y.woff2"), "font/woff2");
+    }
+}

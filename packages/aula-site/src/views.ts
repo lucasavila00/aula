@@ -8,7 +8,6 @@
 
 import type { Theme } from "@beff/aula";
 
-import { pageTitle } from "./site.ts";
 import type { Video } from "./video-types.ts";
 
 /** A field of `theme.page` that turns a view on or off. */
@@ -66,17 +65,19 @@ export const VIDEO_PAGE_MARK = "data-aula-video";
 export const escapeHtml = (text: string): string =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
-/** The title of the page of the view `view` of a video on the site with the title `site`: the
- * player has the title of its video (`pageTitle`; the site's title for the list, `video` null),
- * and another view the title of the video and its label `label` (resolved by the caller in the
- * language of its root, #1459). */
+/** The title of the page of the view `view` of a video on the site with the title `site`, which
+ * the app sets as it moves: the player has the title of its video (the site's title for the
+ * list, `video` null), and another view the title of the video and its label `label` (resolved by
+ * the caller in the language of its root, #1459). `site-files` of the engine writes the same
+ * titles in the pages of a site. */
 export function viewTitle(
   site: string,
   video: Pick<Video, "title"> | null | undefined,
   view: ViewName,
   label: string,
 ): string {
-  if (view === "video" || video == null) return pageTitle(site, video);
+  if (video == null) return site;
+  if (view === "video") return video.title;
   return `${video.title} · ${viewLabel(view, label)}`;
 }
 

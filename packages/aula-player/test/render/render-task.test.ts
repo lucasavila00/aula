@@ -179,7 +179,7 @@ test("a slide whose picture does not decode fails the slide task with the decode
   channel.port2.close();
 });
 
-test("the take and slide tasks load the sampler module one time, from the getSampler of their worker", async () => {
+test("the take and slide tasks load the sampler module one time, kept in the runStorage of their worker", async () => {
   await using run = await videoRun(await nodeEngine());
   for (let i = 0; i < 3; i++) {
     await take(taskCapabilities, { kind: "clear" });

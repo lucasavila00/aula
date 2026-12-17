@@ -12,7 +12,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
-import type { NarrationLanguage } from "@beff/aula";
+import type { NarrationLanguage, Voice } from "@beff/aula";
 
 import {
   bundleWorkspace,
@@ -32,7 +32,6 @@ import {
 } from "aula-project";
 import { declaredRoot, missingModuleError, writtenBundle } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
-import type { BundledVoices } from "aula-music";
 import { bundleFrames } from "aula-video";
 import {
   type Diagnostic,
@@ -280,7 +279,9 @@ export async function resolveRootProjects(
   projects: LocalVideo[];
   bundle: WorkspaceBundle;
   inputs: string[];
-  bundled: BundledVoices;
+  /** `bundle.voices` of the root's aula.json: `"all"`, or the voices that `--copy-assets`
+   * bundles besides the aula voice. */
+  bundled: "all" | readonly Voice[];
 }> {
   // The site lists each video with the first paragraph of its first chapter, so it loads the
   // chapters of each listed video. It draws no thumbnail: the page draws them. A chapter that loads

@@ -1,9 +1,12 @@
-//! The `site` interface: the paths of a site (crates/aula-site). This file only converts types;
-//! the crate has all the logic.
+//! The `site` interface: the files and the paths of a site (crates/aula-site). This file only
+//! converts types; the crate has all the logic.
 
 use crate::Component;
+use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::site::{
-    Guest, HostedFile, PagePath, Paths, PinnedFile, SeriesPaths, SiteOptions, SiteVideo, VideoPaths,
+    BundleFile, BundlePaths, CodeFile, CopyFile, FileRoot, Guest, HostedFile, LanguageFiles,
+    PagePath, PageVideo, Paths, PinnedFile, SeriesPaths, SiteContent, SiteFile, SiteFilesOptions,
+    SiteOptions, SiteVideo, VideoPaths,
 };
 
 fn pinned(file: PinnedFile) -> aula_site::PinnedFile {
@@ -23,41 +26,134 @@ fn page(page: aula_site::PagePath) -> PagePath {
     PagePath { href: page.href, file: page.file, root: page.root }
 }
 
+fn video(video: SiteVideo) -> aula_site::SiteVideo {
+    aula_site::SiteVideo { id: video.id, views: video.views, markdown: video.markdown }
+}
+
+fn paths(paths: aula_site::SitePaths) -> Paths {
+    Paths {
+        bundle: paths.bundle,
+        series: paths
+            .series
+            .into_iter()
+            .map(|series| SeriesPaths { id: series.id, page: page(series.page) })
+            .collect(),
+        videos: paths
+            .videos
+            .into_iter()
+            .map(|video| VideoPaths {
+                id: video.id,
+                views: video.views.into_iter().map(page).collect(),
+                markdown: video.markdown.map(page),
+            })
+            .collect(),
+        hosted: paths.hosted.into_iter().map(hosted).collect(),
+    }
+}
+
+fn language_files(files: LanguageFiles) -> aula_site::LanguageFiles {
+    aula_site::LanguageFiles {
+        language: files.language,
+        files: files.files.into_iter().map(pinned).collect(),
+    }
+}
+
+fn page_video(one: PageVideo) -> aula_site::PageVideo {
+    aula_site::PageVideo {
+        video: video(one.video),
+        title: one.title,
+        description: one.description,
+        labels: one.labels,
+        language: one.language,
+        voice: one.voice,
+        narrator: one.narrator,
+        stems: one.stems.into_iter().map(pinned).collect(),
+    }
+}
+
+fn files_options(options: SiteFilesOptions) -> aula_site::SiteFilesOptions {
+    aula_site::SiteFilesOptions {
+        title: options.title,
+        language: options.language,
+        splash: options.splash,
+        base: options.base,
+        video_root: options.video_root,
+        series: options
+            .series
+            .into_iter()
+            .map(|series| aula_site::SiteSeries { id: series.id, title: series.title })
+            .collect(),
+        code: options.code.map(|code| aula_site::SiteCode { entry: code.entry, files: code.files }),
+        media: options.media,
+        voices: options
+            .voices
+            .into_iter()
+            .map(|voice| aula_site::SiteVoice {
+                id: voice.id,
+                files: voice.files.into_iter().map(language_files).collect(),
+            })
+            .collect(),
+        bundled: options.bundled,
+        taggers: options.taggers.into_iter().map(language_files).collect(),
+        local_assets: options.local_assets,
+    }
+}
+
+fn content(content: aula_site::SiteContent) -> SiteContent {
+    match content {
+        aula_site::SiteContent::Text(text) => SiteContent::Text(text),
+        aula_site::SiteContent::Copy(copy) => SiteContent::Copy(CopyFile {
+            source: match copy.source {
+                aula_site::FileRoot::Page => FileRoot::Page,
+                aula_site::FileRoot::Root => FileRoot::Root,
+            },
+            file: copy.file,
+        }),
+        aula_site::SiteContent::Hosted(file) => SiteContent::Hosted(hosted(file)),
+        aula_site::SiteContent::Bundle(file) => SiteContent::Bundle(match file {
+            aula_site::BundleFile::SiteBundle(bundle) => BundleFile::SiteBundle(BundlePaths {
+                paths: paths(bundle.paths),
+                code: bundle.code,
+            }),
+            aula_site::BundleFile::Code(code) => {
+                BundleFile::Code(CodeFile { path: code.path, assets: code.assets })
+            }
+            aula_site::BundleFile::SourceMap(path) => BundleFile::SourceMap(path),
+            aula_site::BundleFile::Markdown(id) => BundleFile::Markdown(id),
+            aula_site::BundleFile::Llms => BundleFile::Llms,
+        }),
+    }
+}
+
 impl Guest for Component {
     fn site_paths(videos: Vec<SiteVideo>, options: SiteOptions) -> Paths {
-        let videos: Vec<aula_site::SiteVideo> = videos
-            .into_iter()
-            .map(|video| aula_site::SiteVideo {
-                id: video.id,
-                views: video.views,
-                markdown: video.markdown,
-            })
-            .collect();
+        let videos: Vec<aula_site::SiteVideo> = videos.into_iter().map(video).collect();
         let options = aula_site::SiteOptions {
             build: options.build,
             series: options.series,
             hosted: options.hosted.into_iter().map(pinned).collect(),
             local_assets: options.local_assets,
         };
-        let paths = aula_site::site_paths(&videos, &options);
-        Paths {
-            bundle: paths.bundle,
-            series: paths
-                .series
-                .into_iter()
-                .map(|series| SeriesPaths { id: series.id, page: page(series.page) })
-                .collect(),
-            videos: paths
-                .videos
-                .into_iter()
-                .map(|video| VideoPaths {
-                    id: video.id,
-                    views: video.views.into_iter().map(page).collect(),
-                    markdown: video.markdown.map(page),
-                })
-                .collect(),
-            hosted: paths.hosted.into_iter().map(hosted).collect(),
-        }
+        paths(aula_site::site_paths(&videos, &options))
+    }
+
+    fn site_files(
+        videos: Vec<PageVideo>,
+        page: String,
+        page_files: Vec<String>,
+        options: SiteFilesOptions,
+    ) -> Result<Vec<SiteFile>, Diagnostic> {
+        let videos: Vec<aula_site::PageVideo> = videos.into_iter().map(page_video).collect();
+        let files = aula_site::site_files(&videos, &page, &page_files, &files_options(options))
+            .map_err(|error| crate::convert::diagnostic(&error))?;
+        Ok(files
+            .into_iter()
+            .map(|file| SiteFile {
+                path: file.path,
+                content_type: file.content_type,
+                content: content(file.content),
+            })
+            .collect())
     }
 
     fn hosted_files(files: Vec<PinnedFile>) -> Vec<HostedFile> {
