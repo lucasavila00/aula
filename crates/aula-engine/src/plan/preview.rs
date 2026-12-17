@@ -119,6 +119,8 @@ mod tests {
             sample_rate: 60.0,
             samples: frames,
             frames,
+            width: 854,
+            height: 480,
             narration: Narration { sample_rate: 60.0, end_frame: frames, cues: vec![] },
             cues: vec![],
             clips: vec![],

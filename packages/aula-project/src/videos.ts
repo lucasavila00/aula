@@ -664,6 +664,8 @@ class Build {
     if (published?.made === made && !published.stale) return { _tag: "Right", right: undefined };
     const chapter: BuiltChapter = {
       scene,
+      width: timeline.width,
+      height: timeline.height,
       soundRate: this.soundRate ?? 0,
       cues: [],
       sound: undefined,

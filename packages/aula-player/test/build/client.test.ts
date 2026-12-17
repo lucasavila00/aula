@@ -61,6 +61,8 @@ const message = (
   sound: ChapterMessage["sound"],
 ): ChapterMessage => ({
   scene,
+  width: 854,
+  height: 480,
   sound,
   soundRate: 10,
   cues: [{ spoken: sound != null, sentences: 1 }],

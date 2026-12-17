@@ -61,7 +61,7 @@ import {
   getTaggerMemoized,
 } from "aula-engine";
 import { bedName, loadMusicBed, musicStems, pickBed, seriesChecks, MUSIC_MIX } from "aula-music";
-import { type NarratedChapter, wav, projectNarrator } from "aula-voice";
+import { type NarratedChapter, projectNarrator } from "aula-voice";
 import {
   checkTimed,
   clock,
@@ -739,7 +739,7 @@ export async function exportVideo(
       language: project.language,
       clips: await clipFiles(capabilities, root, video),
     });
-    await capabilities.fs.writeFile(plan.audio, wav(samples, sampleRate));
+    await capabilities.fs.writeFile(plan.audio, engine.music.wavFile(samples, sampleRate));
     await parallel(
       plan.chapters.map((chapter, index) => ({ chapter, scene: scenes[index] ?? "" })),
       capabilities.env.cores,

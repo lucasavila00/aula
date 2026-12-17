@@ -428,6 +428,9 @@ pub(crate) fn timeline_record(x: tl::ChapterTimeline) -> w::DrawnTimeline {
         sample_rate: x.clock.rate,
         samples: u(x.samples),
         frames: u(x.frames),
+        // The size of every scene of the engine (`Recording::scene`).
+        width: aula_mobject::PIXEL_WIDTH,
+        height: aula_mobject::PIXEL_HEIGHT,
         narration: narration_record(x.narration),
         cues: x
             .cues

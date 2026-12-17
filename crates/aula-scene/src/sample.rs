@@ -721,17 +721,20 @@ fn shape(
     out: &mut Out,
 ) {
     let (d, f) = (seg.data, |k: u32| f64::from(scene.float(seg.data + k)));
+    // The paint at the start, and the paint at the end of an animation.
+    let at = d + kind::paint_at(seg.kind).unwrap_or(0);
+    let (start, last) = (|| paint(scene, at), || paint(scene, at + 9));
     match seg.kind {
         kind::HOLD => {
             let m = compose(view, [1.0, 0.0, 0.0, 1.0, f(1), f(2)]);
-            draw(layer, pool(scene, scene.word(d)), m, &paint(scene, d + 3), out.commands);
+            draw(layer, pool(scene, scene.word(d)), m, &start(), out.commands);
         }
         kind::TRANSFORM => {
             let u = progress(scene, seg, t, &mut out.clocks);
             let end = |k: u32| lerp(f(3 + k), f(8 + k), u);
             let (centre, position, scale, angle) =
                 ([f(1), f(2)], [end(0), end(1)], [end(2), end(3)], end(4));
-            let (a, b) = (paint(scene, d + 13), paint(scene, d + 22));
+            let (a, b) = (start(), last());
             let mut p: Paint = std::array::from_fn(|k| lerp(a[k], b[k], u));
             // The stroke width is in the pixels of the frame, and the outline scales.
             p[8] /= scale[0].abs().max(1e-9);
@@ -750,7 +753,7 @@ fn shape(
         }
         kind::MORPH => {
             let u = progress(scene, seg, t, &mut out.clocks);
-            let (a, b) = (paint(scene, d + 7), paint(scene, d + 16));
+            let (a, b) = (start(), last());
             let p: Paint = std::array::from_fn(|k| lerp(a[k], b[k], u));
             let end = |k: u32| (scene.word(d + 3 * k), [f(3 * k + 1), f(3 * k + 2)]);
             let ((ia, at_a), (ib, at_b)) = (end(0), end(1));
@@ -785,12 +788,12 @@ fn shape(
                 _ => Window::Flash(f(4)),
             };
             let placed = (scene.word(d), [f(1), f(2)]);
-            part(scene, layer, placed, window.at(u), view, &paint(scene, d + 5), out);
+            part(scene, layer, placed, window.at(u), view, &start(), out);
         }
         kind::BORDER_FILL => {
             let u = progress(scene, seg, t, &mut out.clocks);
             let placed = (scene.word(d), [f(1), f(2)]);
-            let (border, fill) = (paint(scene, d + 3), paint(scene, d + 12));
+            let (border, fill) = (start(), last());
             if u < 0.5 {
                 part(scene, layer, placed, (0.0, 2.0 * u), view, &border, out);
             } else {
@@ -805,7 +808,7 @@ fn shape(
             let at = point_at_share(route.map(|(_, c)| c), u).unwrap_or([f(4), f(5)]);
             let place = [f(1) + at[0] - f(6), f(2) + at[1] - f(7)];
             let m = compose(view, [1.0, 0.0, 0.0, 1.0, place[0], place[1]]);
-            draw(layer, pool(scene, scene.word(d)), m, &paint(scene, d + 8), out.commands);
+            draw(layer, pool(scene, scene.word(d)), m, &start(), out.commands);
         }
         _ => raw(scene, layer, d, t, view, out),
     }

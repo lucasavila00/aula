@@ -73,6 +73,10 @@ export interface Cue {
 export interface BuiltChapter {
   /** The bytes of the scene, which the sampler reads (aula-engine). */
   scene: Uint8Array<ArrayBuffer>;
+  /** The size of the frame of the scene in pixels: the page has no sampler, and takes the aspect
+   * ratio of its picture from this. */
+  width: number;
+  height: number;
   /** The samples per second of `sound`: the rate of the player's sound (`localVideos`); 0 before
    * the player gives it (then the chapter has no sound). */
   soundRate: number;
@@ -224,7 +228,7 @@ export interface VoiceLike {
 export type VoiceCapability = Capability<"voice", VoiceLike>;
 
 /** The stems of the music library for the build: the samples of each file (`stemSamples` of
- * aula-voice), fetched from the server or the site. A Left is why a file is not there
+ * aula-music), fetched from the server or the site. A Left is why a file is not there
  * (for example an HTTP status): the build shows it as an error. `loaded` gets the count of the
  * files that are loaded, after each one. */
 export type MusicCapability = Capability<

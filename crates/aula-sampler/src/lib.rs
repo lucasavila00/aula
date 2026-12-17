@@ -22,6 +22,18 @@
 //!   at `commands_ptr(handle)`.
 //! - `release(handle)`: frees the sampler.
 //!
+//! The header of a loaded scene, read here so that no caller reads the offsets of its file:
+//!
+//! - `width(handle)`, `height(handle)`: the size of its frame in pixels. `frames(handle)`: its
+//!   output frames, one more than the last. `background(handle, k)`: component `k` (red, green,
+//!   blue, each 0..=1) of the colour behind everything.
+//! - `words_ptr(handle)`: the address of the words of the scene (its outlines, the data of its
+//!   segments and the values of its keys), a multiple of 4. A command whose path id is not 0
+//!   draws the outline at that word of them; the address stays while the sampler is loaded.
+//! - `pictures(handle)`: its number of pictures. `picture_width(handle, i)` and
+//!   `picture_height(handle, i)`: the size of picture `i` in pixels. `picture_at(handle, i)` and
+//!   `picture_len(handle, i)`: the place of its file in the bytes of the scene.
+//!
 //! The textures of the pictures (`aula-texture`, #896), with the same code as the export:
 //!
 //! - `plan(handle, scale) -> pictures`: plans the texture of each picture of the scene for an
@@ -125,6 +137,68 @@ pub extern "C" fn release(handle: u32) {
 
 fn sampler<T>(handle: u32, f: impl FnOnce(&mut Sampler) -> T) -> T {
     with(|s| f(s.samplers[handle as usize].as_mut().expect("a loaded sampler")))
+}
+
+/// The width in pixels of the frame of the scene `handle`.
+#[unsafe(no_mangle)]
+pub extern "C" fn width(handle: u32) -> u32 {
+    sampler(handle, |s| s.scene().width())
+}
+
+/// The height in pixels of the frame of the scene `handle`.
+#[unsafe(no_mangle)]
+pub extern "C" fn height(handle: u32) -> u32 {
+    sampler(handle, |s| s.scene().height())
+}
+
+/// The output frames of the scene `handle`: one more than the last.
+#[unsafe(no_mangle)]
+pub extern "C" fn frames(handle: u32) -> u32 {
+    sampler(handle, |s| s.scene().frames())
+}
+
+/// Component `k` (red, green, blue) of the background of the scene `handle`.
+#[unsafe(no_mangle)]
+pub extern "C" fn background(handle: u32, k: u32) -> f32 {
+    sampler(handle, |s| s.scene().background()[k as usize])
+}
+
+/// The address of the words of the scene `handle`.
+#[unsafe(no_mangle)]
+pub extern "C" fn words_ptr(handle: u32) -> u32 {
+    let at = sampler(handle, |s| s.scene().words_bytes().as_ptr() as usize as u32);
+    assert!(at.is_multiple_of(4), "the words of a scene are aligned");
+    at
+}
+
+/// The number of pictures of the scene `handle`.
+#[unsafe(no_mangle)]
+pub extern "C" fn pictures(handle: u32) -> u32 {
+    sampler(handle, |s| s.scene().pictures() as u32)
+}
+
+/// The width in pixels of picture `i` of the scene `handle`.
+#[unsafe(no_mangle)]
+pub extern "C" fn picture_width(handle: u32, i: u32) -> u32 {
+    sampler(handle, |s| s.scene().picture(i as usize).width)
+}
+
+/// The height in pixels of picture `i` of the scene `handle`.
+#[unsafe(no_mangle)]
+pub extern "C" fn picture_height(handle: u32, i: u32) -> u32 {
+    sampler(handle, |s| s.scene().picture(i as usize).height)
+}
+
+/// The byte offset of the file of picture `i` in the bytes of the scene `handle`.
+#[unsafe(no_mangle)]
+pub extern "C" fn picture_at(handle: u32, i: u32) -> u32 {
+    sampler(handle, |s| s.scene().picture(i as usize).at as u32)
+}
+
+/// The length in bytes of the file of picture `i` of the scene `handle`.
+#[unsafe(no_mangle)]
+pub extern "C" fn picture_len(handle: u32, i: u32) -> u32 {
+    sampler(handle, |s| s.scene().picture(i as usize).bytes.len() as u32)
 }
 
 /// The frame of the scene `handle` at `seconds` of its chapter: the nearest one (`Clock`), from
@@ -344,6 +418,22 @@ mod tests {
             .map(|&t| frame_at(handle, t))
             .collect();
         assert_eq!(frames, [0, 0, 0, 2, 2, 2]);
+        release(handle);
+    }
+
+    #[test]
+    fn the_header_of_a_loaded_scene_is_read_here() {
+        let bytes = scene();
+        stage(bytes.len() as u32);
+        with(|s| s.staged.copy_from_slice(&bytes));
+        let handle = load() as u32;
+        let view = aula_scene::SceneView::new(&bytes).unwrap();
+        assert_eq!((width(handle), height(handle)), (view.width(), view.height()));
+        assert_eq!(frames(handle), 3);
+        assert_eq!([0, 1, 2].map(|k| background(handle, k)), [0.0; 3]);
+        assert_eq!(pictures(handle), 0);
+        let kept = sampler(handle, |s| s.scene().words_bytes().as_ptr() as usize as u32);
+        assert_eq!(words_ptr(handle), kept);
         release(handle);
     }
 

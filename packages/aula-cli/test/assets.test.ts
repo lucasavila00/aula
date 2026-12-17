@@ -36,7 +36,7 @@ import {
   getG2pMemoized,
   type Host,
   narrationScript,
-  sceneInfo,
+  getSamplerMemoized,
   stackFrames,
   type AssetsCapability,
   type RunStorageCapability,
@@ -65,6 +65,8 @@ const tested = await nodeEngine();
 
 /** The engine of the tests. */
 const engine = await getG2pMemoized(await nodeEngine());
+/** The sampler module: it reads the pictures of a scene. */
+const samplerModule = await getSamplerMemoized(tested);
 
 /** The fixture videos, each resolved as its root gives it (#1461). */
 const across = await resolvedVideo(acrossWritten);
@@ -108,7 +110,9 @@ function pictures(project: ResolvedVideo, index: number): string[] {
   );
   const drawn = renderChapter(project, index, { host: disk, narration });
   if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
-  return sceneInfo(drawn.value.scene).pictures.map((p) => sha(p.bytes));
+  const { scene } = drawn.value;
+  using loaded = samplerModule.load(scene);
+  return loaded.info.pictures.map((p) => sha(scene.subarray(p.at, p.at + p.length)));
 }
 
 /** The errors of `aula check` of chapter `index`. */

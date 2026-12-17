@@ -30,6 +30,19 @@ impl Guest for Component {
         aula_stage::music::pick(&seed, &takes)
     }
 
+    fn stem_samples(
+        wav: Vec<u8>,
+        name: String,
+        sample_rate: u32,
+        loop_samples: Option<u32>,
+    ) -> Result<Vec<i16>, Diagnostic> {
+        aula_media::stem_samples(&wav, &name, sample_rate, loop_samples).map_err(fail)
+    }
+
+    fn wav_file(samples: Vec<f32>, rate: u32) -> Vec<u8> {
+        aula_media::float_wav(&samples, rate)
+    }
+
     fn join(parts: Vec<MixPart>) -> Vec<f32> {
         let parts: Vec<Part> =
             parts.iter().map(|p| Part { samples: &p.samples, length: p.length }).collect();

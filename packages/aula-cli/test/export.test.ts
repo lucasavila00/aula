@@ -310,6 +310,8 @@ test.skipIf(!media && process.env["CI"] == null)(
         cues: [{ at, samples: sound.length, pieces }],
         clips: [],
         moves: new Uint32Array(),
+        width: 854,
+        height: 480,
         cardFrame: 0,
         stills: [],
         paragraphs: [],

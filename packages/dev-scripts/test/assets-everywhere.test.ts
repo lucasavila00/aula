@@ -20,7 +20,7 @@ import {
   estimateNarration,
   getG2pMemoized,
   narrationScript,
-  sceneInfo,
+  getSamplerMemoized,
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
@@ -88,7 +88,15 @@ test(
       return new Uint8Array(drawn.value.scene);
     });
     const logo = sha(readFileSync(path.join(ROOT, KIT_LOGO)));
-    for (const scene of scenes) expect(sceneInfo(scene).pictures.map((p) => sha(p.bytes))).toEqual([logo]);
+    const module = await getSamplerMemoized(tested);
+    const infos = scenes.map((scene) => {
+      using loaded = module.load(scene);
+      return loaded.info;
+    });
+    scenes.forEach((scene, i) => {
+      const pictures = infos[i]?.pictures ?? [];
+      expect(pictures.map((p) => sha(scene.subarray(p.at, p.at + p.length)))).toEqual([logo]);
+    });
 
     // `aula preview`: the still of the end of the title card has the logo; the same card without
     // it gives another still.
@@ -99,7 +107,7 @@ test(
       0,
       { host: disk, narration: title },
     );
-    const end = sceneInfo(scenes[0] ?? new Uint8Array()).frames - 1;
+    const end = (infos[0]?.frames ?? 0) - 1;
     using withLogo = render.Player.load(scenes[0] ?? new Uint8Array()).still(end, true, 0);
     using without = render.Player.load(plain.value?.scene ?? new Uint8Array()).still(end, true, 0);
     expect(withLogo.png()).not.toEqual(without.png());
