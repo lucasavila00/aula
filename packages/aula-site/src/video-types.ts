@@ -207,7 +207,6 @@ export interface BuildLike {
    * (#1172). */
   playing(playing: boolean): void;
 }
-export type BuildCapability = Capability<"build", BuildLike>;
 
 /** The words of a cue that a narrator speaks (`ScriptCue.words`), and its text for a voice that reads
  * text (`plain` and `sentences`). */

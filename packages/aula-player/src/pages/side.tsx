@@ -4,7 +4,7 @@
 // then the view switch with its MD segment), the errors, then the parts of the video: in the player, the tabs
 // (Chapters, Transcript) and the panel of the selected tab; in the article, the list of its
 // chapters, each a link to its section. The island (view.ts) keeps what it shows in the store
-// `side` of the page's capabilities, and the UI state (src/ui/state.ts) has the tab and the playlist box: each
+// `side` of the page's shell, and the UI state (src/ui/state.ts) has the tab and the playlist box: each
 // component selects the fields that it shows (`useSelector`).
 //
 // In the player, the panel is the one box with its own scroll. It scrolls itself (never the page)
@@ -19,7 +19,6 @@ import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
 import { Fragment, type KeyboardEvent, type ReactNode, type Ref, useRef } from "react";
 
-import type { Capabilities } from "@beff/diy";
 
 import {
   chapterLabel,
@@ -36,7 +35,7 @@ import {
   VIEWS,
 } from "aula-site";
 
-import type { PlaybackCapability, SideCapability, StringsCapability, UiCapability } from "../shell.ts";
+import type { Shell } from "../shell.ts";
 import type { Transcribed } from "../player.ts";
 import { clock } from "../timeline.ts";
 import { diagnosticText } from "../build/protocol.ts";
@@ -107,13 +106,13 @@ const SUB = "sub truncate text-note group-aria-[current]:text-inherit";
  * its count of chapters. A row is a button in the player (a click plays the video there), and a
  * link in another view: to the same view of the video, else to its player. */
 function VideoItems({
-  capabilities,
+  shell,
   videos,
   chosen: picked,
   view,
   currentRef,
 }: {
-  capabilities: Capabilities<StringsCapability | PlaybackCapability>;
+  shell: Pick<Shell, "strings" | "playback">;
   videos: readonly Video[];
   chosen: string | null | undefined;
   view: ViewName;
@@ -134,7 +133,7 @@ function VideoItems({
         title={video.title}
         sub={
           <span className={`${SUB} chapters-count text-page-fg-2`} aria-hidden="true" id={described}>
-            {fill(plural(capabilities.strings.library.chaptersCount, video.chapters, capabilities.strings.language), {
+            {fill(plural(shell.strings.library.chaptersCount, video.chapters, shell.strings.language), {
               count: video.chapters,
             })}
           </span>
@@ -153,7 +152,7 @@ function VideoItems({
             aria-describedby={described}
             aria-current={chosen ? "true" : undefined}
             onClick={() => {
-              capabilities.playback.choose(video.id);
+              shell.playback.choose(video.id);
             }}
           >
             {inside}
@@ -185,10 +184,10 @@ const SEGMENT =
  * a plain link to its Markdown file (when the site's paths have one), which is not a view. None
  * for a video with one view. The link of the open view is the router's active link. */
 function ViewSwitch({
-  capabilities,
+  shell,
   video,
 }: {
-  capabilities: Capabilities<SideCapability | StringsCapability>;
+  shell: Pick<Shell, "side" | "strings">;
   video: Video;
 }) {
   // The site root, captured when the router was made (router.tsx): the MD href is from it (the
@@ -197,14 +196,14 @@ function ViewSwitch({
   // in the app, a page with none has the URL of its route as its base).
   const root = useSiteRoot();
   const markdown = useSelector(
-    capabilities.side,
+    shell.side,
     (side) => side.paths?.videos.find((paths) => paths.id === video.id)?.markdown?.href,
   );
   if (video.views.length < 2) return null;
   return (
     <nav
       className="views mt-aula-3 flex overflow-hidden rounded-round border border-page-line"
-      aria-label={capabilities.strings.side.views}
+      aria-label={shell.strings.side.views}
     >
       {VIEWS.filter((view) => video.views.includes(view.name)).map(({ name }) => (
         <Link
@@ -214,7 +213,7 @@ function ViewSwitch({
           activeOptions={EXACT}
           className={`${SEGMENT} flex-1 px-aula-4`}
         >
-          {viewLabel(name, capabilities.strings.views[name])}
+          {viewLabel(name, shell.strings.views[name])}
         </Link>
       ))}
       {markdown == null ? null : (
@@ -230,25 +229,25 @@ function ViewSwitch({
  * series and the place of the video in it) opens and closes the list of its videos, in the box,
  * under it, with its own scroll. A series of one video has no box. */
 function Playlist({
-  capabilities,
+  shell,
   view,
   series,
   meta,
 }: {
-  capabilities: Capabilities<SideCapability | UiCapability | StringsCapability | PlaybackCapability>;
+  shell: Pick<Shell, "side" | "ui" | "strings" | "playback">;
   view: ViewName;
   series: string;
   meta: string;
 }) {
   const { listing, chosen } = useSelector(
-    capabilities.side,
+    shell.side,
     (side) => ({ listing: side.listing, chosen: side.chosen }),
     {
       compare: shallow,
     },
   );
   const { playlist, manyVideos } = useSelector(
-    capabilities.ui.state,
+    shell.ui.state,
     (ui) => ({ playlist: ui.playlist, manyVideos: ui.manyVideos }),
     { compare: shallow },
   );
@@ -269,7 +268,7 @@ function Playlist({
         aria-expanded={playlist}
         aria-controls="panel-videos"
         onClick={() => {
-          capabilities.ui.send({ type: "playlist click" });
+          shell.ui.send({ type: "playlist click" });
         }}
       >
         <span className="series-name min-w-0 truncate font-bold empty:hidden">{series}</span>
@@ -286,20 +285,20 @@ function Playlist({
         ref={listRef}
         className="playlist-list max-h-(--aula-playlist-height) overflow-y-auto overscroll-contain border-t border-page-line py-aula-1 focus-visible:-outline-offset-2"
         id="panel-videos"
-        aria-label={capabilities.strings.side.videos}
+        aria-label={shell.strings.side.videos}
         tabIndex={-1}
         hidden={!playlist}
       >
-        <nav aria-label={capabilities.strings.side.videos}>
+        <nav aria-label={shell.strings.side.videos}>
           <output className="loading muted m-aula-4 block text-page-fg-2" aria-live="polite" hidden={listing != null}>
-            {capabilities.strings.side.loadingVideos}
+            {shell.strings.side.loadingVideos}
           </output>
           <p className="empty muted m-aula-4 text-page-fg-2" hidden={listing == null || listed.length > 0}>
-            {capabilities.strings.side.noVideosYet}
+            {shell.strings.side.noVideosYet}
           </p>
-          <ol aria-label={capabilities.strings.side.videos}>
+          <ol aria-label={shell.strings.side.videos}>
             <VideoItems
-              capabilities={capabilities}
+              shell={shell}
               videos={listed}
               chosen={chosen}
               view={view}
@@ -323,10 +322,10 @@ const PANEL = "panel min-h-60 flex-[1_1_0px] overflow-y-auto overscroll-contain 
  * The chapter at the position is the current one (`currentRef` gets its row), and the chapter that
  * the player waits for has a ring in place of its length. */
 function ChapterRows({
-  capabilities,
+  shell,
   currentRef,
 }: {
-  capabilities: Capabilities<SideCapability | PlaybackCapability>;
+  shell: Pick<Shell, "side" | "playback">;
   currentRef: Ref<HTMLButtonElement>;
 }) {
   const {
@@ -335,7 +334,7 @@ function ChapterRows({
     chapter: at,
     busy,
   } = useSelector(
-    capabilities.side,
+    shell.side,
     (side) => ({ chapters: side.chapters, duration: side.duration, chapter: side.current.chapter, busy: side.busy }),
     { compare: shallow },
   );
@@ -351,7 +350,7 @@ function ChapterRows({
           aria-current={index === at ? "true" : undefined}
           aria-busy={index === busy ? "true" : undefined}
           onClick={() => {
-            capabilities.playback.seek(chapter.start);
+            shell.playback.seek(chapter.start);
           }}
         >
           <RowInside
@@ -373,13 +372,13 @@ function ChapterRows({
  * (`untimed`) with no time (#1252). `block` is the block at the position in this chapter (-1:
  * none; `cueRef` gets its paragraph), and `word` its word at the position. */
 function TranscriptChapter({
-  capabilities,
+  shell,
   chapter,
   block: at,
   word: spoken,
   cueRef,
 }: {
-  capabilities: Capabilities<StringsCapability | PlaybackCapability>;
+  shell: Pick<Shell, "strings" | "playback">;
   chapter: Transcribed;
   block: number;
   word: number;
@@ -403,10 +402,10 @@ function TranscriptChapter({
               className="at -mt-px min-h-7 cursor-pointer self-start rounded-s px-aula-1 text-left text-small text-accent tabular-nums hover:bg-accent-soft"
               hidden={!block}
               aria-label={
-                block ? fill(capabilities.strings.side.playFrom, { clock: clock(block.start.seconds) }) : undefined
+                block ? fill(shell.strings.side.playFrom, { clock: clock(block.start.seconds) }) : undefined
               }
               onClick={() => {
-                if (block) capabilities.playback.seek(block.start.seconds);
+                if (block) shell.playback.seek(block.start.seconds);
               }}
             >
               {block ? clock(block.start.seconds) : ""}
@@ -457,16 +456,16 @@ function blockStarts(transcript: readonly Transcribed[]): number[] {
 
 /** The Transcript panel (#1202): the text of every chapter, the block at the position marked. */
 function Transcript({
-  capabilities,
+  shell,
   hidden,
 }: {
-  capabilities: Capabilities<SideCapability | StringsCapability | PlaybackCapability>;
+  shell: Pick<Shell, "side" | "strings" | "playback">;
   hidden: boolean;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const cue = useRef<HTMLParagraphElement>(null);
   const { transcript, block, word } = useSelector(
-    capabilities.side,
+    shell.side,
     (side) => ({ transcript: side.transcript, block: side.current.block, word: side.current.word }),
     { compare: shallow },
   );
@@ -490,7 +489,7 @@ function Transcript({
         return (
           <TranscriptChapter
             key={keys[index]}
-            capabilities={capabilities}
+            shell={shell}
             chapter={chapter}
             block={inside ? block - start : -1}
             word={inside ? word : -1}
@@ -511,12 +510,12 @@ const tabNames = (strings: UiStrings): Record<ListPanel, string> => ({
 /** The tab list of the video (the WAI-ARIA tabs pattern, with automatic activation) and the panel
  * of each tab: Chapters and Transcript. */
 function Tabs({
-  capabilities,
+  shell,
 }: {
-  capabilities: Capabilities<SideCapability | UiCapability | StringsCapability | PlaybackCapability>;
+  shell: Pick<Shell, "side" | "ui" | "strings" | "playback">;
 }) {
-  const tab = useSelector(capabilities.ui.state, (ui) => ui.tab);
-  const chapter = useSelector(capabilities.side, (side) => side.current.chapter);
+  const tab = useSelector(shell.ui.state, (ui) => ui.tab);
+  const chapter = useSelector(shell.side, (side) => side.current.chapter);
   const chapters = useRef<HTMLDivElement>(null);
   const row = useRef<HTMLButtonElement>(null);
   // The panel follows the chapter at the position, and shows it at once when its tab is selected.
@@ -526,14 +525,14 @@ function Tabs({
     if (!isTabKey(pressed)) return;
     // A tab is a button: the shortcut keys of the player do not see the key.
     event.preventDefault();
-    capabilities.ui.send({ type: "tab key", key: pressed, at });
+    shell.ui.send({ type: "tab key", key: pressed, at });
   };
   return (
     <>
       <div
         className="tabs mt-aula-3 flex border-b border-page-line"
         role="tablist"
-        aria-label={capabilities.strings.side.lists}
+        aria-label={shell.strings.side.lists}
       >
         {TABS.map((id) => (
           <button
@@ -547,13 +546,13 @@ function Tabs({
             tabIndex={tab === id ? 0 : -1}
             className="min-h-control min-w-0 flex-1 cursor-pointer rounded-t-m px-aula-2 text-small font-semibold tracking-caps text-page-fg-2 uppercase hover:bg-page-hover focus-visible:-outline-offset-2 aria-selected:text-accent aria-selected:shadow-tab"
             onClick={() => {
-              capabilities.ui.send({ type: "tab click", tab: id });
+              shell.ui.send({ type: "tab click", tab: id });
             }}
             onKeyDown={(event) => {
               key(event, id);
             }}
           >
-            {tabNames(capabilities.strings)[id]}
+            {tabNames(shell.strings)[id]}
           </button>
         ))}
       </div>
@@ -566,11 +565,11 @@ function Tabs({
         tabIndex={0}
         hidden={tab !== "chapters"}
       >
-        <ol className="chapters" aria-label={capabilities.strings.side.chapters}>
-          <ChapterRows capabilities={capabilities} currentRef={row} />
+        <ol className="chapters" aria-label={shell.strings.side.chapters}>
+          <ChapterRows shell={shell} currentRef={row} />
         </ol>
       </div>
-      <Transcript capabilities={capabilities} hidden={tab !== "transcript"} />
+      <Transcript shell={shell} hidden={tab !== "transcript"} />
     </>
   );
 }
@@ -581,11 +580,11 @@ function Tabs({
  * two columns of the wide layout (`columns`), where the side column is as high as the viewport, is
  * it a panel with its own scroll. */
 function ArticleChapters({
-  capabilities,
+  shell,
   video,
   titles,
 }: {
-  capabilities: Capabilities<StringsCapability>;
+  shell: Pick<Shell, "strings">;
   video: string;
   titles: readonly string[];
 }) {
@@ -594,7 +593,7 @@ function ArticleChapters({
       className="article-chapters mt-aula-3 pb-end-2 columns:min-h-60 columns:flex-1 columns:overflow-y-auto columns:overscroll-contain"
       id="panel-chapters"
     >
-      <ol className="chapters" aria-label={capabilities.strings.side.chapters}>
+      <ol className="chapters" aria-label={shell.strings.side.chapters}>
         {titles.map((title, at) => (
           <li key={at}>
             <Link
@@ -618,11 +617,11 @@ function ArticleChapters({
  * its timeline, the title card first), each a link to its chapter slide (`#c<n>` of the
  * slides page), which the fragment follows by replace as the carousel moves. */
 function SlideChapters({
-  capabilities,
+  shell,
   video,
   titles,
 }: {
-  capabilities: Capabilities<StringsCapability>;
+  shell: Pick<Shell, "strings">;
   video: string;
   titles: readonly string[];
 }) {
@@ -631,7 +630,7 @@ function SlideChapters({
       className="slide-chapters mt-aula-3 pb-end-2 columns:min-h-60 columns:flex-1 columns:overflow-y-auto columns:overscroll-contain"
       id="panel-chapters"
     >
-      <ol className="chapters" aria-label={capabilities.strings.side.chapters}>
+      <ol className="chapters" aria-label={shell.strings.side.chapters}>
         {titles.map((title, at) => (
           <li key={at}>
             <Link
@@ -652,8 +651,8 @@ function SlideChapters({
 }
 
 /** The errors under the title block: the message, and the text of each diagnostic. */
-function Errors({ capabilities }: { capabilities: Capabilities<SideCapability> }) {
-  const error = useSelector(capabilities.side, (side) => side.error);
+function Errors({ shell }: { shell: Pick<Shell, "side"> }) {
+  const error = useSelector(shell.side, (side) => side.error);
   return (
     <div className="error mt-aula-4 text-error" role="alert" hidden={error == null}>
       {error == null ? null : (
@@ -671,12 +670,12 @@ function Errors({ capabilities }: { capabilities: Capabilities<SideCapability> }
 }
 
 /** What the side column uses. */
-export type SideColumnCapability = SideCapability | UiCapability | StringsCapability | PlaybackCapability;
+export type SideColumnShell = "side" | "ui" | "strings" | "playback";
 
 /** The side column of the view of the URL. */
-export function Side({ capabilities }: { capabilities: Capabilities<SideColumnCapability> }) {
+export function Side({ shell }: { shell: Pick<Shell, SideColumnShell> }) {
   const { listing, chosen, chapters, notice } = useSelector(
-    capabilities.side,
+    shell.side,
     (side) => ({
       listing: side.listing,
       chosen: side.chosen,
@@ -692,7 +691,7 @@ export function Side({ capabilities }: { capabilities: Capabilities<SideColumnCa
   const { title, series, meta } =
     listing == null
       ? { title: "", series: "", meta: "" }
-      : titleOf(listing, chosen, (place, total) => fill(capabilities.strings.title.place, { place, total }));
+      : titleOf(listing, chosen, (place, total) => fill(shell.strings.title.place, { place, total }));
   const Title = view === "video" ? "h1" : "p";
   // The layouts of main (app.css): narrow, medium (`medium`), wide (`wide`: the side column at the
   // right, as high as the viewport) and short (`short`: a landscape phone, over the others). In
@@ -702,25 +701,25 @@ export function Side({ capabilities }: { capabilities: Capabilities<SideColumnCa
     <aside
       className={`side mt-aula-2 flex shrink-0 grow flex-col pr-gutter-right pl-gutter-left medium:mx-auto medium:w-(--aula-column) medium:px-0 wide:sticky wide:top-0 wide:col-start-2 wide:row-start-1 wide:m-0 wide:h-dvh wide:w-auto wide:overflow-hidden wide:border-l wide:border-page-line wide:pt-aula-3 wide:pr-wide-right wide:pb-aula-6 wide:pl-aula-2 short:static short:mx-auto short:mt-aula-2 short:mb-0 short:max-h-none short:w-(--aula-column) short:border-0 short:p-0 ${view === "video" ? "" : "max-wide:order-first max-wide:flex-none short:h-auto short:overflow-visible print:hidden!"}`}
     >
-      <AllVideos capabilities={capabilities} />
-      <Playlist capabilities={capabilities} view={view} series={series} meta={meta} />
+      <AllVideos shell={shell} />
+      <Playlist shell={shell} view={view} series={series} meta={meta} />
       <div className="title-block wide:px-aula-3">
         <Title className="video-title mt-aula-4 text-title leading-title font-bold">{title}</Title>
         {notice == null ? null : <p className="notice m-0 text-note text-page-fg-2">{notice}</p>}
-        {video == null ? null : <ViewSwitch capabilities={capabilities} video={video} />}
+        {video == null ? null : <ViewSwitch shell={shell} video={video} />}
       </div>
-      <Errors capabilities={capabilities} />
+      <Errors shell={shell} />
       {shown.data.view === "video" ? (
-        <Tabs capabilities={capabilities} />
+        <Tabs shell={shell} />
       ) : shown.data.view === "slides" ? (
         <SlideChapters
-          capabilities={capabilities}
+          shell={shell}
           video={shown.video ?? ""}
           titles={chapters.map((chapter) => chapter.title)}
         />
       ) : (
         <ArticleChapters
-          capabilities={capabilities}
+          shell={shell}
           video={shown.video ?? ""}
           titles={chapters.map((chapter) => chapter.title)}
         />

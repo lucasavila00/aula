@@ -2,15 +2,13 @@
 // the DOM (view.ts), and React renders the rest (src/pages/): the side column, the article, and
 // the settings menu and its dialogs in the player box (a portal). The
 // island keeps what the side column shows in a store of TanStack Store, and React reads it with
-// `useSelector` of `@tanstack/react-store`. The page gives React one bag of DIY capabilities
-// (`PageCapability`), and each component takes the capabilities that it uses as its `capabilities`
-// prop. React sends the viewer's events back to the app through them. A value
+// `useSelector` of `@tanstack/react-store`. The page gives React one object of props (`Shell`), and
+// each component takes the parts that it uses as its `shell` prop. React sends the viewer's events
+// back to the app through them. A value
 // that changes on each frame (the seek bar, the clock) stays in the island: the store changes only
 // when the current chapter, block or word changes.
 
 import type { Readable } from "@tanstack/store";
-
-import type { Capability } from "@beff/diy";
 
 import type { Voice } from "@beff/aula";
 import type { SitePaths } from "aula-engine";
@@ -78,44 +76,34 @@ export const SIDE_START: SideState = {
   busy: null,
 };
 
-/** The parts of the page that React renders into: `main`, where the views and the side column
- * go beside the player, and the player box (`.player`), where the settings menu and its dialogs go
- * with a portal, so they show in full screen. */
-export type MountsCapability = Capability<"mounts", { main: HTMLElement; player: HTMLElement }>;
-/** The strings of the page in the language of its root, resolved from its hosts. */
-export type StringsCapability = Capability<"strings", UiStrings>;
-/** What the side column shows: the island writes it. */
-export type SideCapability = Capability<"side", Readable<SideState>>;
-/** The UI state of the controls (src/ui/), which the island writes, and the events of the viewer
- * for it: a click or a key on a tab, a click on the playlist box, a pick in the settings menu. */
-export type UiCapability = Capability<"ui", { state: Readable<UiState>; send(event: UiEvent): void }>;
-/** The player: `choose` plays the video that the viewer clicked, and `seek` plays from the chapter,
- * the block or the word that the viewer clicked. */
-export type PlaybackCapability = Capability<"playback", { choose(name: string): void; seek(seconds: number): void }>;
-/** The stills of the paragraphs of the articles and the thumbnails of the lists (stills.ts). */
-export type StillsCapability = Capability<"getStills", () => Pick<Stills, "revision" | "still" | "thumbnail">>;
-/** The slides of the videos (slides.ts): their chapters and the live painting of the slide. */
-export type SlidesCapability = Capability<"getSlides", () => Slides>;
-/** The view of the URL shows its content: the loading splash goes. */
-export type SplashCapability = Capability<"splash", { settled(): void }>;
-/** The build tag of the Info dialog: the aula and aula-voice versions of the page, the commit of a
- * Pages build ("" outside one), and the voice that speaks the video (null before its first build). */
-export type BuildTagCapability = Capability<
-  "build",
-  { tag: string; commit: string; voice: Readable<Voice | null | undefined> }
->;
-/** Calls `listener` after each change of the files of the site (`aula web`). */
-export type ChangesCapability = Capability<"changes", { changed(listener: () => void): void }>;
-
-/** The capabilities of the page: the island and what the app gives (`Page.shell` of view.ts). */
-export type PageCapability =
-  | MountsCapability
-  | StringsCapability
-  | SideCapability
-  | UiCapability
-  | PlaybackCapability
-  | StillsCapability
-  | SlidesCapability
-  | SplashCapability
-  | BuildTagCapability
-  | ChangesCapability;
+/** What the app gives the React part of the page, as props: the island (`Page.shell` of view.ts)
+ * and the app. Each component takes the parts that it uses (`Pick<Shell, …>`) as its `shell`
+ * prop. */
+export interface Shell {
+  /** The parts of the page that React renders into: `main`, where the views and the side column
+   * go beside the player, and the player box (`.player`), where the settings menu and its dialogs
+   * go with a portal, so they show in full screen. */
+  mounts: { main: HTMLElement; player: HTMLElement };
+  /** The strings of the page in the language of its root, resolved from its hosts. */
+  strings: UiStrings;
+  /** What the side column shows: the island writes it. */
+  side: Readable<SideState>;
+  /** The UI state of the controls (src/ui/), which the island writes, and the events of the viewer
+   * for it: a click or a key on a tab, a click on the playlist box, a pick in the settings menu. */
+  ui: { state: Readable<UiState>; send(event: UiEvent): void };
+  /** The player: `choose` plays the video that the viewer clicked, and `seek` plays from the
+   * chapter, the block or the word that the viewer clicked. */
+  playback: { choose(name: string): void; seek(seconds: number): void };
+  /** The stills of the paragraphs of the articles and the thumbnails of the lists (stills.ts). */
+  stills(): Pick<Stills, "revision" | "still" | "thumbnail">;
+  /** The slides of the videos (slides.ts): their chapters and the live painting of the slide. */
+  slides(): Slides;
+  /** The view of the URL shows its content: the loading splash goes. */
+  splash: { settled(): void };
+  /** The build tag of the Info dialog: the aula and aula-voice versions of the page, the commit of
+   * a Pages build ("" outside one), and the voice that speaks the video (null before its first
+   * build). */
+  build: { tag: string; commit: string; voice: Readable<Voice | null | undefined> };
+  /** Calls `listener` after each change of the files of the site (`aula web`). */
+  changes: { changed(listener: () => void): void };
+}

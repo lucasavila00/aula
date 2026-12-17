@@ -10,20 +10,20 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
 
-import { Capabilities } from "@beff/diy";
+import type { Shell } from "../../src/shell.ts";
 
-import { type ArticleCapability, Article } from "../../src/pages/article.tsx";
-import { ListPage, type ListPageCapability } from "../../src/pages/library.tsx";
-import { Side, type SideColumnCapability } from "../../src/pages/side.tsx";
-import { Slides, type SlidesViewCapability } from "../../src/pages/slides.tsx";
+import { type ArticleShell, Article } from "../../src/pages/article.tsx";
+import { ListPage, type ListPageShell } from "../../src/pages/library.tsx";
+import { Side, type SideColumnShell } from "../../src/pages/side.tsx";
+import { Slides, type SlidesViewShell } from "../../src/pages/slides.tsx";
 import type { ViewData } from "../../src/pages/router.tsx";
 import { library, series, seriesListing, video } from "../fixtures/listing.ts";
-import { pageBag, shown } from "../fixtures/page.ts";
+import { pageShell, shown } from "../fixtures/page.ts";
 
-// Each page component renders with a bag that has only the capabilities that it declares: no
-// context, and no other capability of the page. The bag of the page (`pageBag`) gives the
-// services; each test picks the ones of its component. A route of the test gives the URL that the
-// component reads (its video and the data of its view).
+// Each page component renders with a shell that has only the parts that it declares: no context,
+// and no other part of the page. The shell of the page (`pageShell`) gives the parts; each test picks
+// the ones of its component. A route of the test gives the URL that the component reads (its video
+// and the data of its view).
 
 const LOADED = {
   titles: ["Intro", "A dot appears", "Two dots"],
@@ -34,7 +34,7 @@ const COURSE = seriesListing("Course", [video("intro", "Intro", ["video", "artic
 
 /** A page with the loaded video intro of `COURSE`. */
 function loadedPage() {
-  const bag = pageBag({ intro: LOADED }, null, [], "en");
+  const bag = pageShell({ intro: LOADED }, null, [], "en");
   shown(() => {
     bag.page.siteTitle("Course");
     bag.page.videos(COURSE);
@@ -72,53 +72,53 @@ async function renderAt(path: string, data: ViewData, view: () => ReactNode) {
 }
 
 test("the side column renders with only side, ui, strings and playback", async () => {
-  const { capabilities } = loadedPage();
-  const only = Capabilities.create<SideColumnCapability>({
-    side: capabilities.side,
-    ui: capabilities.ui,
-    strings: capabilities.strings,
-    playback: capabilities.playback,
-  });
-  using _ = await renderAt("/intro/video/", { view: "video" }, () => createElement(Side, { capabilities: only }));
+  const { shell } = loadedPage();
+  const only: Pick<Shell, SideColumnShell> = {
+    side: shell.side,
+    ui: shell.ui,
+    strings: shell.strings,
+    playback: shell.playback,
+  };
+  using _ = await renderAt("/intro/video/", { view: "video" }, () => createElement(Side, { shell: only }));
   expect(document.querySelector(".side .video-title")?.textContent).toBe("Intro");
 });
 
-test("the article renders with only side, getStills and splash", async () => {
-  const { capabilities, settled } = loadedPage();
-  const only = Capabilities.create<ArticleCapability>({
-    side: capabilities.side,
-    getStills: capabilities.getStills,
-    splash: capabilities.splash,
-  });
+test("the article renders with only side, stills and splash", async () => {
+  const { shell, settled } = loadedPage();
+  const only: Pick<Shell, ArticleShell> = {
+    side: shell.side,
+    stills: shell.stills,
+    splash: shell.splash,
+  };
   using _ = await renderAt("/intro/article/", { view: "article" }, () =>
-    createElement(Article, { capabilities: only }),
+    createElement(Article, { shell: only }),
   );
   expect(document.querySelector("article h1")?.textContent).toBe("Intro");
   expect(settled()).toBe(1);
 });
 
-test("the slides render with only side, getSlides and strings", async () => {
-  const { capabilities } = loadedPage();
-  const only = Capabilities.create<SlidesViewCapability>({
-    side: capabilities.side,
-    getSlides: capabilities.getSlides,
-    strings: capabilities.strings,
-  });
-  using _ = await renderAt("/intro/slides/", { view: "slides" }, () => createElement(Slides, { capabilities: only }));
+test("the slides render with only side, slides and strings", async () => {
+  const { shell } = loadedPage();
+  const only: Pick<Shell, SlidesViewShell> = {
+    side: shell.side,
+    slides: shell.slides,
+    strings: shell.strings,
+  };
+  using _ = await renderAt("/intro/slides/", { view: "slides" }, () => createElement(Slides, { shell: only }));
   expect(document.querySelector("section.slides")?.getAttribute("aria-label")).toBe("Slides");
 });
 
-test("the page of the list renders with only strings, playback, getStills and splash", async () => {
-  const { capabilities, settled } = pageBag({}, null, [], "en");
-  const only = Capabilities.create<ListPageCapability>({
-    strings: capabilities.strings,
-    playback: capabilities.playback,
-    getStills: capabilities.getStills,
-    splash: capabilities.splash,
-  });
+test("the page of the list renders with only strings, playback, stills and splash", async () => {
+  const { shell, settled } = pageShell({}, null, [], "en");
+  const only: Pick<Shell, ListPageShell> = {
+    strings: shell.strings,
+    playback: shell.playback,
+    stills: shell.stills,
+    splash: shell.splash,
+  };
   const listing = library("Aula fixtures", [series("basics", "Basics", [video("first", "First", ["video"])])]);
   using _ = await renderAt("/basics/video/", { view: "video" }, () =>
-    createElement(ListPage, { capabilities: only, listing, shown: { kind: "landing" } }),
+    createElement(ListPage, { shell: only, listing, shown: { kind: "landing" } }),
   );
   expect(document.querySelector(".landing h1")?.textContent).toBe("Aula fixtures");
   expect(settled()).toBe(1);

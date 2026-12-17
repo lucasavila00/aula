@@ -1,5 +1,4 @@
 import { createStore } from "@tanstack/store";
-import { Capabilities } from "@beff/diy";
 import type { Voice } from "@beff/aula";
 import { MUSIC_MIX } from "aula-music";
 import type { VoiceChoice } from "aula-voice";
@@ -8,9 +7,9 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test } from "vitest";
 
-import { pageBag } from "../fixtures/page.ts";
+import { pageShell } from "../fixtures/page.ts";
 import { markup } from "../../src/markup.ts";
-import { type DialogsCapability, PlayerDialogs } from "../../src/pages/settings.tsx";
+import { type DialogsShell, PlayerDialogs } from "../../src/pages/settings.tsx";
 import { readSettings, SETTINGS, type SettingStore, type VideoTheme } from "../../src/settings.ts";
 import { focusPlayer, Page } from "../../src/view.ts";
 import type { LockWindow } from "../../src/fill-screen.ts";
@@ -142,7 +141,7 @@ afterEach(() => {
 });
 
 /** Renders the settings menu and its dialogs (src/pages/settings.tsx) with `props` on the page, in
- * the player box, as the app's React part does. No provider: the props carry the capabilities. */
+ * the player box, as the app's React part does. No provider: the props carry the shell. */
 const mountDialogs = (props: Parameters<typeof PlayerDialogs>[0]): void => {
   const container = document.createElement("div");
   document.body.append(container);
@@ -199,14 +198,14 @@ const open = (fake: Fake, full: Element | null | undefined, bundled?: readonly V
   };
   listen(dom, send, () => fake.clock.now);
   const main = document.body.querySelector<HTMLElement>("main") ?? document.body;
-  // Only the capabilities that the dialogs declare.
+  // Only the shell that the dialogs declare.
   mountDialogs({
-    capabilities: Capabilities.create<DialogsCapability>({
+    shell: {
       mounts: { main, player: dom.player },
       strings: uiStrings("en"),
       build: { tag: "test-tag", commit: "", voice: createStore<Voice | null | undefined>(null) },
       ui: { state: ui.store, send },
-    }),
+    },
   });
   const { settings } = fake.outside;
   send({
@@ -557,7 +556,7 @@ test("the banner: 'Keep' hides it and keeps the setting; a new page shows it aga
 /** The fake edge of a `Page` on the store `settings`, with its settings menu and dialogs. */
 const pageOn = (settings: SettingStore): Page => {
   unmountDialogs();
-  const { page, capabilities } = pageBag({}, fakeEdge(settings).outside, [], "en");
+  const { page, shell } = pageShell({}, fakeEdge(settings).outside, [], "en");
   // Each event shows its new state at once, as in `open`.
   const sent = page.send.bind(page);
   page.send = (event) => {
@@ -565,7 +564,7 @@ const pageOn = (settings: SettingStore): Page => {
       sent(event);
     });
   };
-  mountDialogs({ capabilities });
+  mountDialogs({ shell });
   return page;
 };
 

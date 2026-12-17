@@ -7,8 +7,6 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { flushSync } from "react-dom";
 import type { Root } from "react-dom/client";
 
-import { Capabilities } from "@beff/diy";
-
 import type { NarrationLanguage } from "@beff/aula";
 import { uiStrings } from "aula-site";
 
@@ -17,13 +15,7 @@ import { mountPages } from "../../src/pages/mount.tsx";
 import type { Player } from "../../src/player.ts";
 import { appRouter, type ScrollPlatform, type SiteRouter, siteRouter } from "../../src/pages/router.tsx";
 import type { SettingStore } from "../../src/settings.ts";
-import type {
-  ChangesCapability,
-  PageCapability,
-  SlidesCapability,
-  SplashCapability,
-  StillsCapability,
-} from "../../src/shell.ts";
+import type { Shell } from "../../src/shell.ts";
 import type { Outside } from "../../src/ui/edge.ts";
 import type { ToSlide } from "../../src/render/protocol.ts";
 import { type Slides, videoSlides } from "../../src/slides.ts";
@@ -81,8 +73,8 @@ export interface LoadedText {
 /** The page, and what the React part asked of the app. */
 export interface TestPage {
   page: Page;
-  /** The bag of capabilities of the page. */
-  capabilities: Capabilities<PageCapability>;
+  /** The shell of the page: what React gets. */
+  shell: Shell;
   router: SiteRouter;
   root: Root;
   /** The number of times that the view of the URL showed its content (the splash ends). */
@@ -99,10 +91,10 @@ export interface TestPage {
 /** The site root of the tests. */
 const ROOT = new URL("https://host.example/site/");
 
-/** The island of the page on the markup of `language`, and its bag of capabilities: the paragraphs
+/** The island of the page on the markup of `language`, and its shell: the paragraphs
  * of each loaded video `loaded` give its stills and its slides. The still of a paragraph is a URL
  * `still:<n>`, with the alt text "notes of <chapter>.<paragraph>". No route and no React. */
-export function pageBag(
+export function pageShell(
   loaded: Record<string, LoadedText>,
   given: Outside | undefined | null,
   heldChapters: number[],
@@ -168,22 +160,22 @@ export function pageBag(
       settled.count += 1;
     },
   });
-  const capabilities = page.shell(
-    Capabilities.create<ChangesCapability | SlidesCapability | SplashCapability | StillsCapability>({
-      getStills: () => stills,
-      getSlides: () => slides,
+  const shell = page.shell(
+    {
+      stills: () => stills,
+      slides: () => slides,
       splash: {
         settled: () => {
           settled.count += 1;
         },
       },
       changes: { changed: () => undefined },
-    }),
+    },
     { tag: "test-tag", commit: "" },
   );
   return {
     page,
-    capabilities,
+    shell,
     slides,
     settled: () => settled.count,
     stilled,
@@ -192,7 +184,7 @@ export function pageBag(
   };
 }
 
-/** The page at `path` of the site (from its root, as `start-here/`), with the bag of `pageBag`. The
+/** The page at `path` of the site (from its root, as `start-here/`), with the shell of `pageShell`. The
  * router loads the route before React renders it. */
 export async function openPage(
   path: string,
@@ -202,10 +194,10 @@ export async function openPage(
   language: NarrationLanguage,
   platform?: ScrollPlatform | null | undefined,
 ): Promise<TestPage> {
-  const bag = pageBag(loaded, given, heldChapters, language);
-  const { page, capabilities, slides } = bag;
+  const bag = pageShell(loaded, given, heldChapters, language);
+  const { page, shell, slides } = bag;
   const router = siteRouter(
-    capabilities,
+    shell,
     ROOT,
     createMemoryHistory({ initialEntries: [`${ROOT.pathname}${path}`] }),
     platform,
@@ -228,10 +220,10 @@ export async function openPage(
   document.addEventListener("keydown", (event) => {
     slides.key(event);
   });
-  const root = flushSync(() => mountPages(capabilities, document, router));
+  const root = flushSync(() => mountPages(shell, document, router));
   return {
     page,
-    capabilities,
+    shell,
     router,
     root,
     settled: bag.settled,

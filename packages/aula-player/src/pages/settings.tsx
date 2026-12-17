@@ -2,7 +2,7 @@
 // components in the player box, through a portal into `.player` (the player's container element),
 // so they show in full screen and keep the place and the sheet and viewport-cover layouts that
 // app.css encodes. The player island itself stays TypeScript/DOM (view.ts). The UI state
-// (src/ui/state.ts) is the one store (the capability `ui`): each component selects it and sends the same
+// (src/ui/state.ts) is the one store (the shell's `ui`): each component selects it and sends the same
 // `UiEvent`s the hand-written rendering sent (`menu click`, `menu key`, `field input`, `field change`,
 // `voice click`, `dialog closed`, `info closed`). The rows, notes, options and resets come from
 // the tables of settings.ts (`MENU_ROWS`, `MENU_OPTIONS`): no row list, option list, id or label
@@ -13,7 +13,6 @@ import { useSelector } from "@tanstack/react-store";
 import { type ReactNode, useRef } from "react";
 import { createPortal } from "react-dom";
 
-import type { Capabilities } from "@beff/diy";
 
 import {
   DEFAULT_NARRATION_LANGUAGE,
@@ -49,7 +48,7 @@ import {
   type UiEvent,
   type UiState,
 } from "../ui/state.ts";
-import type { BuildTagCapability, MountsCapability, StringsCapability, UiCapability } from "../shell.ts";
+import type { Shell } from "../shell.ts";
 import { useDialog } from "./dom-effects.ts";
 import { type Pauses, fill, type UiStrings } from "aula-site";
 
@@ -764,10 +763,10 @@ function InfoDialog({
  * state asks (`focusPlayer` of view.ts), after the commit that shows it (the dialog's
  * `useDialog` opens it first). */
 /** What the settings menu and its dialogs use. */
-export type DialogsCapability = MountsCapability | UiCapability | StringsCapability | BuildTagCapability;
+export type DialogsShell = "mounts" | "ui" | "strings" | "build";
 
-export function PlayerDialogs({ capabilities }: { capabilities: Capabilities<DialogsCapability> }) {
-  const state = useSelector(capabilities.ui.state, (now) => now, {
+export function PlayerDialogs({ shell }: { shell: Pick<Shell, DialogsShell> }) {
+  const state = useSelector(shell.ui.state, (now) => now, {
     compare: (before, after) =>
       before.menu === after.menu &&
       before.settings === after.settings &&
@@ -776,23 +775,23 @@ export function PlayerDialogs({ capabilities }: { capabilities: Capabilities<Dia
       before.info === after.info &&
       before.look === after.look,
   });
-  const voice = useSelector(capabilities.build.voice, (value) => value);
+  const voice = useSelector(shell.build.voice, (value) => value);
   const send = (event: UiEvent): void => {
-    capabilities.ui.send(event);
+    shell.ui.send(event);
   };
   return createPortal(
     <>
-      <SettingsMenu state={state} send={send} strings={capabilities.strings} />
-      <VoicesDialog state={state} send={send} strings={capabilities.strings} />
+      <SettingsMenu state={state} send={send} strings={shell.strings} />
+      <VoicesDialog state={state} send={send} strings={shell.strings} />
       <InfoDialog
         open={state.info}
-        tag={capabilities.build.tag}
-        commit={capabilities.build.commit}
+        tag={shell.build.tag}
+        commit={shell.build.commit}
         voice={voice}
         send={send}
-        strings={capabilities.strings}
+        strings={shell.strings}
       />
     </>,
-    capabilities.mounts.player,
+    shell.mounts.player,
   );
 }

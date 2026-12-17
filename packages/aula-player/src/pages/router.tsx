@@ -38,21 +38,21 @@ import { type ViewName, VIEWS } from "aula-site";
 import type { Place, Router } from "../route.ts";
 import type { ReactNode } from "react";
 
-import type { Capabilities } from "@beff/diy";
 
-import { Article, type ArticleCapability } from "./article.tsx";
-import { Failed, NotFound, Root, type RootCapability } from "./root.tsx";
-import { Slides, type SlidesViewCapability } from "./slides.tsx";
+import type { Shell } from "../shell.ts";
+import { Article, type ArticleShell } from "./article.tsx";
+import { Failed, NotFound, Root, type RootShell } from "./root.tsx";
+import { Slides, type SlidesViewShell } from "./slides.tsx";
 
 /** The data of a view, which its route loads before it shows: the view itself. What the view
  * shows (the article's text, #1283) comes from the loaded video in the side state. */
 export type ViewData = { view: "video" } | { view: "article" } | { view: "slides" };
 
 /** What the routes use: the root route and the views. */
-export type RoutesCapability = RootCapability | ArticleCapability | SlidesViewCapability;
+export type RoutesShell = RootShell | ArticleShell | SlidesViewShell;
 
-/** The routes of the site, with the capabilities of their components. */
-function routeTree(capabilities: Capabilities<RoutesCapability>) {
+/** The routes of the site, with the shell of their components. */
+function routeTree(shell: Pick<Shell, RoutesShell>) {
   /** What each view of `VIEWS` shows in the app: its component beside the player (none: the
    * player is the view) and its data. */
   const viewPages: {
@@ -63,17 +63,17 @@ function routeTree(capabilities: Capabilities<RoutesCapability>) {
   } = {
     video: { load: () => Promise.resolve({ view: "video" }) },
     article: {
-      component: () => <Article capabilities={capabilities} />,
+      component: () => <Article shell={shell} />,
       load: () => Promise.resolve({ view: "article" }),
     },
     slides: {
-      component: () => <Slides capabilities={capabilities} />,
+      component: () => <Slides shell={shell} />,
       load: () => Promise.resolve({ view: "slides" }),
     },
   };
 
   const rootRoute = createRootRoute({
-    component: () => <Root capabilities={capabilities} />,
+    component: () => <Root shell={shell} />,
     notFoundComponent: NotFound,
     errorComponent: Failed,
   });
@@ -353,18 +353,18 @@ function keepRestoredScroll(router: SiteRouter, platform: ScrollPlatform): void 
   });
 }
 
-/** The router of the site at `root` (`siteRoot`), whose route components take their capabilities
- * from `capabilities`. `history` is the browser's; the tests give one in memory. `platform` is the
+/** The router of the site at `root` (`siteRoot`), whose route components take their shell
+ * from `shell`. `history` is the browser's; the tests give one in memory. `platform` is the
  * entry's window, for keeping a restored scroll in full (`keepRestoredScroll`); a router of a test
  * gets none. */
 export function siteRouter(
-  capabilities: Capabilities<RoutesCapability>,
+  shell: Pick<Shell, RoutesShell>,
   root: URL,
   history: RouterHistory,
   platform?: ScrollPlatform | null | undefined,
 ) {
   const router = createRouter({
-    routeTree: routeTree(capabilities),
+    routeTree: routeTree(shell),
     history,
     basepath: root.pathname,
     trailingSlash: "always",

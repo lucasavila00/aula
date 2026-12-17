@@ -7,36 +7,30 @@
 import { type ErrorComponentProps, Outlet } from "@tanstack/react-router";
 import { createPortal } from "react-dom";
 
-import type { Capabilities } from "@beff/diy";
 
-import type { MountsCapability, SideCapability } from "../shell.ts";
-import { ListPage, type ListPageCapability, useListPage } from "./library.tsx";
-import { type DialogsCapability, PlayerDialogs } from "./settings.tsx";
-import { Side, type SideColumnCapability } from "./side.tsx";
+import type { Shell } from "../shell.ts";
+import { ListPage, type ListPageShell, useListPage } from "./library.tsx";
+import { type DialogsShell, PlayerDialogs } from "./settings.tsx";
+import { Side, type SideColumnShell } from "./side.tsx";
 
 /** What the root route uses: the mounts and the side state, and what its views use. */
-export type RootCapability =
-  | MountsCapability
-  | SideCapability
-  | ListPageCapability
-  | SideColumnCapability
-  | DialogsCapability;
+export type RootShell = "mounts" | "side" | ListPageShell | SideColumnShell | DialogsShell;
 
-export function Root({ capabilities }: { capabilities: Capabilities<RootCapability> }) {
-  const list = useListPage(capabilities);
+export function Root({ shell }: { shell: Pick<Shell, RootShell> }) {
+  const list = useListPage(shell);
   return createPortal(
     <>
       {list == null ? (
         <>
           <Outlet />
-          <Side capabilities={capabilities} />
+          <Side shell={shell} />
         </>
       ) : (
-        <ListPage capabilities={capabilities} listing={list.listing} shown={list.shown} />
+        <ListPage shell={shell} listing={list.listing} shown={list.shown} />
       )}
-      <PlayerDialogs capabilities={capabilities} />
+      <PlayerDialogs shell={shell} />
     </>,
-    capabilities.mounts.main,
+    shell.mounts.main,
   );
 }
 
