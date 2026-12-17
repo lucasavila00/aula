@@ -1104,7 +1104,7 @@ test("one held load: the splash paints before any script, the voice downloads fr
   const before = await other.evaluate(() => window.workerUrls ?? []);
   expect(before).toEqual(["aula-pool", "aula-pool"]);
   // While the engine WASM is held, chapter code has not run: no MathJax yet (#626). After the
-  // engine loads, the first video is chosen paused and its build may await loadTex.
+  // engine loads, the first video is chosen paused and its build may await MathJax.
   expect(requests.filter((p) => /tex-mathjax|mathjax/i.test(p))).toEqual([]);
   // The page starts the workers of its pool from the build's folder.
   expect(new URL((await started).url()).pathname).toBe(`/assets/${id}/pool-worker.js`);

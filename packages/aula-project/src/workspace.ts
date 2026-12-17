@@ -31,6 +31,7 @@ import {
   Problems,
   wrongArgument,
   type EngineCapability,
+  type TexCapability,
 } from "aula-engine";
 import { withProjectFonts } from "@beff/aula";
 import { type Bundler, bundleWorkspace, ENTRY_HINT, noAulaJson, type Tree, type WorkspaceBundle } from "./bundle.ts";
@@ -273,7 +274,7 @@ export async function themePartOf(
  * their language. `engineLoaded` is called once the engine is ready. It does not wait for the G2P
  * data: the caller loads it (`initG2p`) before it reads the words of a chapter. */
 export async function loadBuiltVideos(
-  capabilities: Capabilities<EngineCapability>,
+  capabilities: Capabilities<EngineCapability | TexCapability>,
   bundled: Pick<WorkspaceBundle, "entry">,
   host: Host,
   load: LoadFile,
@@ -293,7 +294,7 @@ export async function loadBuiltVideos(
  * `voice` (the viewer's pick, #1461). It loads no chapter. It imports the file outside an aula run,
  * and resolves the videos in an aula run (`videoRun`). */
 export async function entryVideos(
-  capabilities: Capabilities<EngineCapability>,
+  capabilities: Capabilities<EngineCapability | TexCapability>,
   bundled: Pick<WorkspaceBundle, "entry">,
   host: Host,
   load: LoadFile,
@@ -357,7 +358,7 @@ const relative = (written: string): string => written.replace(/^\.\//, "");
  * with bundling. A tree with no `aula.json` is `no-aula-json`. `engineLoaded` is called when the engine is
  * loaded, before the projects run. */
 export async function loadVideos(
-  capabilities: Capabilities<EngineCapability>,
+  capabilities: Capabilities<EngineCapability | TexCapability>,
   files: WorkspaceFiles,
   host: Host,
   load: (bundle: WorkspaceBundle) => Promise<LoadFile>,

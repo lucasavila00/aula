@@ -22,13 +22,13 @@ import {
   OP,
   type SceneInfo,
   type SceneSampler,
-  loadSampler,
   sceneInfo,
   sceneLayers,
   estimateNarration,
   narrationScript,
   type EngineCapability,
 } from "aula-engine";
+import { compileSampler } from "aula-engine/capability";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
@@ -446,7 +446,7 @@ test("each chapter of the fixtures draws the frames of the oracle", { timeout: 9
     ),
   );
   expect(projects.length).toBeGreaterThan(0);
-  const sampler = await loadSampler();
+  const sampler = await compileSampler((url) => fs.readFile(url));
   const problems: string[] = [];
   for (const project of projects) {
     const h = host(capabilities, engine, ROOT, []);

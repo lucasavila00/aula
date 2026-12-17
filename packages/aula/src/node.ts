@@ -1,6 +1,7 @@
 // `@beff/aula/node`: for code that runs the authoring API in Node, such as the tests of a kit.
-// - `nodeEngine()`: the engine as a capability, for `videoRun`: `await using run = await
-//   videoRun(nodeEngine())`. One engine for each process or worker, made on its first use.
+// - `nodeEngine()`: the engine and MathJax as capabilities, for `videoRun`: `await using run =
+//   await videoRun(nodeEngine())`. One engine for each process or worker, made on its first use.
+//   MathJax loads at the first formula.
 // - `aulaFiles()`: the Vite plugin of the files that a video or a kit imports (#1127), for the
 //   Vitest of a kit: `plugins: [aulaFiles()]`. An import of a file that a scene loads
 //   (`import logo from "./logo.svg"`) is its `Asset`, by the rule of every module loader of aula
@@ -9,26 +10,33 @@
 import { readFile } from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
-import { assetModule, engineClient, initG2p, isAssetFile, Lazy, type EngineCapability } from "aula-engine";
+import {
+  assetModule,
+  engineClient,
+  initG2p,
+  isAssetFile,
+  Lazy,
+  type EngineCapability,
+  type TexCapability,
+} from "aula-engine";
 import { compileEngine } from "aula-engine/capability";
-import { lazyTex } from "aula-engine/node";
+import { requireTex } from "aula-engine/node";
 
-/** The engine of this process or worker: it lives as long as the process, so its scope is never
- * closed. */
+/** The engine and MathJax of this process or worker: they live as long as the process, so their
+ * scope is never closed. */
 const lazies = Lazy.scope();
 const getEngine = lazies.async(async () => {
-  // MathJax loads at the first formula.
-  lazyTex();
   const engine = await engineClient(await compileEngine((url) => readFile(url)));
   await initG2p(engine);
   return engine;
 });
+const tex = { sync: lazies.sync(requireTex) };
 
-const engine = Capabilities.create<EngineCapability>({ getEngine });
+const engine = Capabilities.create<EngineCapability | TexCapability>({ getEngine, tex });
 
-/** The engine of this process or worker as a capability, with the G2P data: each call gives the
- * same engine. */
-export function nodeEngine(): Capabilities<EngineCapability> {
+/** The engine of this process or worker as a capability, with the G2P data, and MathJax, which
+ * loads at the first formula: each call gives the same engine. */
+export function nodeEngine(): Capabilities<EngineCapability | TexCapability> {
   return engine;
 }
 

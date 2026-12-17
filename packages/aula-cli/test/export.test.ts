@@ -20,7 +20,7 @@ import {
   AulaThumbnail,
   videoRun,
 } from "@beff/aula";
-import { AulaError, type EngineCapability } from "aula-engine";
+import { AulaError, type EngineCapability, type TexCapability } from "aula-engine";
 import { attempt, type PoolCapability } from "aula-project";
 import { type Speech, oneNarrator, type Narrator } from "aula-voice";
 import { Capabilities } from "@beff/diy";
@@ -412,9 +412,16 @@ test.skipIf(!media && process.env["CI"] == null)(
       await fs.writeFile(...args);
     };
     const base = Capabilities.create<
-      EngineCapability | ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
+      | EngineCapability
+      | ClockCapability
+      | EnvCapability
+      | FsCapability
+      | LogCapability
+      | SpawnCapability
+      | TexCapability
     >({
       getEngine: nodeEngine().getEngine,
+      tex: nodeEngine().tex,
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: { ...testFs, writeFile },
@@ -423,8 +430,9 @@ test.skipIf(!media && process.env["CI"] == null)(
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<EngineCapability | MusicCapability | NarratorCapability | PoolCapability>({
+      Capabilities.create<EngineCapability | MusicCapability | NarratorCapability | PoolCapability | TexCapability>({
         getEngine: nodeEngine().getEngine,
+        tex: nodeEngine().tex,
         narrator: oneNarrator(narratorOf(tones).narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
         pool: testPool(2, () => undefined),
@@ -531,8 +539,10 @@ test.skipIf(!media && process.env["CI"] == null)(
       | NarratorCapability
       | PoolCapability
       | SpawnCapability
+      | TexCapability
     >({
       getEngine: nodeEngine().getEngine,
+      tex: nodeEngine().tex,
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: testFs,
@@ -651,8 +661,10 @@ test.skipIf(!media && process.env["CI"] == null)(
       | NarratorCapability
       | PoolCapability
       | SpawnCapability
+      | TexCapability
     >({
       getEngine: nodeEngine().getEngine,
+      tex: nodeEngine().tex,
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: testFs,
@@ -739,9 +751,16 @@ test.skipIf(!media && process.env["CI"] == null)(
     const temp = tempFolder.path;
     const out: string[] = [];
     const base = Capabilities.create<
-      EngineCapability | ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
+      | EngineCapability
+      | ClockCapability
+      | EnvCapability
+      | FsCapability
+      | LogCapability
+      | SpawnCapability
+      | TexCapability
     >({
       getEngine: nodeEngine().getEngine,
+      tex: nodeEngine().tex,
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: testFs,
@@ -750,8 +769,9 @@ test.skipIf(!media && process.env["CI"] == null)(
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<EngineCapability | MusicCapability | NarratorCapability | PoolCapability>({
+      Capabilities.create<EngineCapability | MusicCapability | NarratorCapability | PoolCapability | TexCapability>({
         getEngine: nodeEngine().getEngine,
+        tex: nodeEngine().tex,
         narrator: oneNarrator(narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
         pool: testPool(2, () => undefined),
@@ -787,9 +807,16 @@ test.skipIf(!media && process.env["CI"] == null)(
     await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-notice-test-"));
     const temp = tempFolder.path;
     const base = Capabilities.create<
-      EngineCapability | ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
+      | EngineCapability
+      | ClockCapability
+      | EnvCapability
+      | FsCapability
+      | LogCapability
+      | SpawnCapability
+      | TexCapability
     >({
       getEngine: nodeEngine().getEngine,
+      tex: nodeEngine().tex,
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: testFs,
@@ -798,8 +825,9 @@ test.skipIf(!media && process.env["CI"] == null)(
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<EngineCapability | MusicCapability | NarratorCapability | PoolCapability>({
+      Capabilities.create<EngineCapability | MusicCapability | NarratorCapability | PoolCapability | TexCapability>({
         getEngine: nodeEngine().getEngine,
+        tex: nodeEngine().tex,
         narrator: oneNarrator(narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
         pool: testPool(2, () => undefined),
@@ -838,9 +866,16 @@ test.skipIf(!media && process.env["CI"] == null)(
     const temp = tempFolder.path;
     const out: string[] = [];
     const base = Capabilities.create<
-      EngineCapability | ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
+      | EngineCapability
+      | ClockCapability
+      | EnvCapability
+      | FsCapability
+      | LogCapability
+      | SpawnCapability
+      | TexCapability
     >({
       getEngine: nodeEngine().getEngine,
+      tex: nodeEngine().tex,
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: testFs,
@@ -849,8 +884,9 @@ test.skipIf(!media && process.env["CI"] == null)(
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<EngineCapability | MusicCapability | NarratorCapability | PoolCapability>({
+      Capabilities.create<EngineCapability | MusicCapability | NarratorCapability | PoolCapability | TexCapability>({
         getEngine: nodeEngine().getEngine,
+        tex: nodeEngine().tex,
         narrator: oneNarrator(narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
         pool: testPool(2, () => undefined),
@@ -896,8 +932,10 @@ test("export stops at check on an open move", async () => {
     | LogCapability
     | PoolCapability
     | SpawnCapability
+    | TexCapability
   >({
     getEngine: nodeEngine().getEngine,
+    tex: nodeEngine().tex,
     clock: stillClock,
     env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
     fs: testFs,
@@ -955,8 +993,10 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
     | LogCapability
     | PoolCapability
     | SpawnCapability
+    | TexCapability
   >({
     getEngine: nodeEngine().getEngine,
+    tex: nodeEngine().tex,
     clock: stillClock,
     env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
     fs: testFs,
@@ -1010,8 +1050,10 @@ test("a video path that does not end in .mp4 is an error before the narration", 
     | LogCapability
     | PoolCapability
     | SpawnCapability
+    | TexCapability
   >({
     getEngine: nodeEngine().getEngine,
+    tex: nodeEngine().tex,
     clock: stillClock,
     env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
     fs: testFs,

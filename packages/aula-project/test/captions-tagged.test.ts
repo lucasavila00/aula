@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { setNarrationLanguage, useTaggerFiles, type EngineCapability } from "aula-engine";
+import { setNarrationLanguage, useTaggerFiles, type EngineCapability, type TexCapability } from "aula-engine";
 import type { Speech } from "aula-voice";
 import { expect, test } from "vitest";
 
@@ -34,8 +34,9 @@ useTaggerFiles(async (language) => ({
 }));
 
 const RATE = 24_000;
-const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+const capabilities = Capabilities.create<EngineCapability | FsCapability | TexCapability>({
   getEngine: nodeEngine().getEngine,
+  tex: nodeEngine().tex,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 
@@ -55,8 +56,11 @@ async function chapterLines(folder: string): Promise<string[][]> {
   const loaded = await loadVideo(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder), []);
   const local = localProject(engine, loaded, host(capabilities, engine, ROOT, []));
   const built = localVideos(
-    Capabilities.create<EngineCapability | MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
+    Capabilities.create<
+      EngineCapability | MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability | TexCapability
+    >({
       getEngine: nodeEngine().getEngine,
+      tex: nodeEngine().tex,
       musicStems: () => Promise.reject(new Error("the video has no music")),
       now: () => 0,
       voice: { speak: (cue) => Promise.resolve(speak(cue.words)), workers: () => 1 },

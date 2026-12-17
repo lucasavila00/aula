@@ -50,6 +50,7 @@ import {
   type TokenBatch,
   videoTimeline as timedVideo,
   type EngineCapability,
+  type TexCapability,
 } from "aula-engine";
 import { bedName, loadMusicBed, pickBed, seriesChecks, MUSIC_MIX } from "aula-music";
 import { type NarratedChapter, wav, projectNarrator } from "aula-voice";
@@ -111,7 +112,8 @@ type Draw =
   | FsCapability
   | LogCapability
   | NarratorCapability
-  | PoolCapability;
+  | PoolCapability
+  | TexCapability;
 
 /** Runs `f` with a new temporary folder for the work files of one command, then removes it. */
 async function withWork<T>(
@@ -150,7 +152,7 @@ type Drawn =
 /** Draws chapter `index` against its `narration`, and writes its scene file to `scene`. An
  * open move runs as a hold. The callers report the problems that stopped it, and go on. */
 async function drawChapter(
-  capabilities: Capabilities<EngineCapability | FsCapability>,
+  capabilities: Capabilities<EngineCapability | TexCapability | FsCapability>,
   root: string,
   folder: string,
   project: ResolvedVideo,
@@ -221,7 +223,7 @@ function printCounts(capabilities: Capabilities<LogCapability>, engine: EngineCl
  * chapter when none), with the cues timed only with aula-voice's durations (#1384). The narrator
  * of the theme is not read. */
 async function modelOf(
-  capabilities: Capabilities<ClockCapability | EngineCapability | FsCapability | NarratorCapability>,
+  capabilities: Capabilities<ClockCapability | EngineCapability | TexCapability | FsCapability | NarratorCapability>,
   root: string,
   folder: string,
   project: ResolvedVideo,
@@ -252,7 +254,9 @@ async function modelOf(
  * after every pass has run; `timeline`, `preview` and `export` do not take this form. `parts`
  * has the diagnostics of the lazy parts, which the caller runs (ADR 16). */
 export async function check(
-  capabilities: Capabilities<ClockCapability | EngineCapability | FsCapability | LogCapability | NarratorCapability>,
+  capabilities: Capabilities<
+    ClockCapability | EngineCapability | TexCapability | FsCapability | LogCapability | NarratorCapability
+  >,
   root: string,
   folder: string,
   project: ResolvedVideo,
@@ -289,7 +293,7 @@ interface CheckSlot {
 
 /** Runs `check` in this process and captures its stdout lines, to print them when it finishes. */
 async function checkCaptured(
-  capabilities: Capabilities<ClockCapability | EngineCapability | FsCapability | NarratorCapability>,
+  capabilities: Capabilities<ClockCapability | EngineCapability | TexCapability | FsCapability | NarratorCapability>,
   cwd: string,
   folder: string,
   project: ResolvedVideo,
@@ -331,7 +335,7 @@ async function failedCheck(
 
 /** The videos of the entry `root`, each as its root gives it, in an aula run. */
 async function resolvedVideos(
-  capabilities: Capabilities<EngineCapability>,
+  capabilities: Capabilities<EngineCapability | TexCapability>,
   root: LoadedEntry,
 ): Promise<ReturnType<typeof resolveVideos>> {
   await using run = await videoRun(capabilities);
@@ -355,7 +359,9 @@ async function resolvedVideos(
  * hidden behind an earlier one that is still running. With `site` (the checks of `aula site`), it
  * draws no thumbnail: the page draws them. */
 export async function checkRoot(
-  capabilities: Capabilities<ClockCapability | CueGroupCapability | EngineCapability | FsCapability | LogCapability>,
+  capabilities: Capabilities<
+    ClockCapability | CueGroupCapability | EngineCapability | TexCapability | FsCapability | LogCapability
+  >,
   cwd: string,
   folder: string,
   only: readonly string[],
@@ -512,7 +518,9 @@ export async function checkRoot(
  * the count line of `check`. With `json`, the model, as one JSON object. False when its chapters
  * have an error. */
 export async function timeline(
-  capabilities: Capabilities<ClockCapability | EngineCapability | FsCapability | LogCapability | NarratorCapability>,
+  capabilities: Capabilities<
+    ClockCapability | EngineCapability | TexCapability | FsCapability | LogCapability | NarratorCapability
+  >,
   root: string,
   folder: string,
   project: ResolvedVideo,
@@ -619,7 +627,7 @@ export async function preview(
 /** The scene of the thumbnail of `project`: its thunk imports its module in Node, and the module
  * draws one frame. A Left has the diagnostics. */
 async function nativeThumbnail(
-  capabilities: Capabilities<EngineCapability | FsCapability>,
+  capabilities: Capabilities<EngineCapability | TexCapability | FsCapability>,
   root: string,
   folder: string,
   project: ResolvedVideo,
@@ -635,7 +643,7 @@ async function nativeThumbnail(
 /** `aula preview <out> thumbnail`: draws the thumbnail of the video into
  * `<out>/thumbnail.png` and prints its path, or prints its errors. */
 async function previewThumbnail(
-  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability>,
+  capabilities: Capabilities<EngineCapability | TexCapability | FsCapability | LogCapability>,
   root: string,
   folder: string,
   project: ResolvedVideo,

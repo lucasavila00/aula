@@ -27,7 +27,7 @@ import notes from "./fixtures/notes/index.ts";
 import { oneNarrator } from "aula-voice";
 import { EN, lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { useTaggerFiles, type EngineCapability } from "aula-engine";
+import { useTaggerFiles, type EngineCapability, type TexCapability } from "aula-engine";
 
 // The taggers of the captions of pt-BR and es videos, from the data of their crate.
 const taggers = new URL("../../../crates/aula-voice-g2p/data/", import.meta.url);
@@ -50,9 +50,10 @@ async function checkNotes(
 ): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
   const capabilities = Capabilities.create<
-    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability | TexCapability
   >({
     getEngine: nodeEngine().getEngine,
+    tex: nodeEngine().tex,
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, out),

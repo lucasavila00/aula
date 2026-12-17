@@ -105,6 +105,7 @@ import {
   soundStart,
   videoTimeline,
   type EngineCapability,
+  type TexCapability,
 } from "aula-engine";
 import {
   DEFAULT_VOICE,
@@ -168,7 +169,7 @@ export type WorkspaceCapability = Capability<"getProjects", () => Promise<Either
 export type NowCapability = Capability<"now", () => number>;
 
 export type BuildCapabilities = Capabilities<
-  EngineCapability | MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability
+  EngineCapability | MusicCapability | NowCapability | TexCapability | VoiceCapability | WorkspaceCapability
 >;
 
 /** The answer of the narrator to a request that the build no longer needs: the voice of the

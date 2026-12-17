@@ -34,6 +34,7 @@ import {
   estimateNarration,
   narrationScript,
   type EngineCapability,
+  type TexCapability,
 } from "aula-engine";
 import { resolveChapters, recommendedVoice, renderChapter, resolveVideos, voices, videoRun } from "@beff/aula";
 import type { HostedFilesCapability, LogCapability } from "../src/capabilities.ts";
@@ -49,7 +50,7 @@ const engine = await nodeEngine().getEngine();
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures", import.meta.url));
 const SERIES = path.join(FIXTURES, "series");
-type SiteCapabilities = EngineCapability | FsCapability | HostedFilesCapability | LogCapability;
+type SiteCapabilities = EngineCapability | TexCapability | FsCapability | HostedFilesCapability | LogCapability;
 
 /** The sorted keys of the bundle `right`, with `description` whether the root gives one or not. */
 const withDescription = (right: SiteBundle): string[] =>
@@ -58,8 +59,9 @@ const withDescription = (right: SiteBundle): string[] =>
 /** The capabilities of a site: the files, the lines it prints in `lines`, and hosted files whose
  * bytes are their own path (the asset cache is not used). */
 function capabilities(lines: string[], errLines?: string[] | null | undefined): Capabilities<SiteCapabilities> {
-  return Capabilities.create<EngineCapability | SiteCapabilities>({
+  return Capabilities.create<EngineCapability | TexCapability | SiteCapabilities>({
     getEngine: nodeEngine().getEngine,
+    tex: nodeEngine().tex,
     fs: testFs,
     hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(file.path))),
     log: lineLog(lines, errLines),

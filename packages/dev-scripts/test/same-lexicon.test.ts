@@ -18,7 +18,14 @@ import { Capabilities } from "@beff/diy";
 import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
-import { narrationScript, phonemize, type ScriptCue, words, type EngineCapability } from "aula-engine";
+import {
+  narrationScript,
+  phonemize,
+  type ScriptCue,
+  words,
+  type EngineCapability,
+  type TexCapability,
+} from "aula-engine";
 import { plainFrames } from "../../aula-video/src/frames.ts";
 import { checkProject } from "../../aula-video/src/check.ts";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
@@ -33,8 +40,9 @@ const engine = await nodeEngine().getEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
 const FIXTURE = "fixtures/video-lexicon";
-const DISK = Capabilities.create<EngineCapability | FsCapability>({
+const DISK = Capabilities.create<EngineCapability | FsCapability | TexCapability>({
   getEngine: nodeEngine().getEngine,
+  tex: nodeEngine().tex,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 

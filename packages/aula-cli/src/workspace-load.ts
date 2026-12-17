@@ -43,8 +43,8 @@ import {
   type Host,
   type MediaSource,
   type EngineCapability,
+  type TexCapability,
 } from "aula-engine";
-import { lazyTex } from "aula-engine/node";
 
 import { recommendedVoice, videoRun } from "@beff/aula";
 
@@ -125,7 +125,7 @@ interface BuiltRoot {
 
 /** Runs `use` on the videos of an already-built `WorkspaceBundle` while its files are there. */
 async function withWorkspace<T>(
-  capabilities: Capabilities<EngineCapability | FsCapability>,
+  capabilities: Capabilities<EngineCapability | TexCapability | FsCapability>,
   lazies: Pick<ReturnType<typeof Lazy.scope>, "keyed">,
   workspaceBundle: WorkspaceBundle,
   media: Host["media"],
@@ -153,9 +153,7 @@ async function withWorkspace<T>(
       registerSourceMap(at, map, SOURCE_PREFIX);
     },
   );
-  // The text of a chapter runs its code, which can make a formula (`MathTex`, `Tex`): the first
-  // one loads MathJax. The site lists the first paragraph of each video: its words need the G2P.
-  lazyTex();
+  // The site lists the first paragraph of each video: its words need the G2P.
   const engine = await capabilities.getEngine();
   await initG2p(engine);
   const host = workspaceHost(bundleFrames(engine, original), media);
@@ -180,7 +178,7 @@ async function withWorkspace<T>(
  * bundle are there. Throws `no-aula-json` when the root has no `aula.json`, `bad-entry` naming its
  * `aula.json` when a declared entry or theme module does not exist, and the errors of the bundle. */
 async function withRoot<T>(
-  capabilities: Capabilities<EngineCapability | FsCapability>,
+  capabilities: Capabilities<EngineCapability | TexCapability | FsCapability>,
   root: string,
   includeDrafts: boolean,
   use: (built: BuiltRoot) => Promise<T>,
@@ -225,7 +223,7 @@ async function withRoot<T>(
  * does not load, and with `thumbnails` the errors of each thumbnail, drawn here (`aula check`,
  * ADR 10). It loads the chapters of `ids` only. */
 export async function rootPartFindings(
-  capabilities: Capabilities<EngineCapability | FsCapability>,
+  capabilities: Capabilities<EngineCapability | TexCapability | FsCapability>,
   root: string,
   includeDrafts: boolean,
   ids: readonly string[],
@@ -257,7 +255,7 @@ export async function rootPartFindings(
  * `chapter-static-import` errors (ADR 16). An empty `projects` with skip lines means every video
  * was a draft. The bundle keeps the drafts, and the page leaves them out unless `includeDrafts`. */
 export async function resolveRootProjects(
-  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability>,
+  capabilities: Capabilities<EngineCapability | TexCapability | FsCapability | LogCapability>,
   root: string,
   includeDrafts: boolean,
 ): Promise<{
