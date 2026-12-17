@@ -213,11 +213,12 @@ export class Page implements View {
   /** The text of the caption for a screen reader: visually hidden, as the render worker draws
    * the caption on the canvas (the engine's commands, as the export draws it). */
   readonly captionText: HTMLElement;
-  /** The loading indicator on the stage: a status line, empty when nothing loads, and the "Cancel"
-   * of the load of a voice. */
+  /** The loading indicator on the stage: a status line, empty when nothing loads, the "Cancel" of
+   * the load of a voice, and the "Use aula-voice" of a slow voice. */
   readonly waits: HTMLElement;
   readonly busy: HTMLElement;
   readonly voiceCancel: HTMLButtonElement;
+  readonly voiceSlow: HTMLButtonElement;
   readonly volume: HTMLInputElement;
   readonly fullscreen: HTMLButtonElement;
   readonly nextButton: HTMLButtonElement;
@@ -426,6 +427,7 @@ export class Page implements View {
     this.waits = find(this.box, ".waits", HTMLElement);
     this.busy = find(this.waits, ".busy", HTMLElement);
     this.voiceCancel = find(this.waits, ".voice-cancel", HTMLButtonElement);
+    this.voiceSlow = find(this.waits, ".voice-slow", HTMLButtonElement);
     this.volume = find(this.box, ".volume", HTMLInputElement);
     this.fullscreen = find(this.box, ".fullscreen", HTMLButtonElement);
     this.nextButton = find(this.box, ".next", HTMLButtonElement);
@@ -832,11 +834,6 @@ export class Page implements View {
     this.publish({ transcript: chapters, current: { chapter: this.current, block: -1, word: -1 } });
   }
 
-  /** `voice` is too slow on this device (#1394): the banner shows the notice (ui/state.ts). */
-  slow(voice: Voice): void {
-    this.send({ type: "slow voice", voice });
-  }
-
   /** The text of each paragraph of each chapter (#1283): the article of the chosen video reads
    * it from the side state, as the transcript panel reads `transcript`. The same paragraphs
    * again publish nothing. */
@@ -935,7 +932,8 @@ export class Page implements View {
    * (`waitText`) and the ring on the chapter that it waits for (where the ready part ends, the
    * chapter that the text names), else on the chapter at the position, or the error of a failed
    * build. The
-   * "Cancel" shows while a voice loads. The status line says it to a screen reader. The page keeps
+   * "Cancel" shows while a voice loads, and "Use aula-voice" while the player waits for the speech
+   * of a voice that is too slow (`Moment.slow`). The status line says it to a screen reader. The page keeps
    * no flag of its own: each call sets every mark from `moment`, and changes only what is different
    * in the DOM. */
   private indicate(moment: Moment | null | undefined): void {
@@ -946,6 +944,17 @@ export class Page implements View {
     this.writes.text(this.busy, error ?? (wait ? waitText(wait, this.strings) : ""));
     this.writes.attribute(this.busy, "data-wait", error == null ? wait?.kind : "failed");
     this.writes.hidden(this.voiceCancel, error != null || (wait?.kind !== "voice" && wait?.kind !== "start"));
+    const slow = error == null ? moment?.slow : null;
+    this.writes.hidden(this.voiceSlow, slow == null);
+    if (slow != null) {
+      const aula = NARRATORS["aula/aula"].name;
+      this.writes.text(this.voiceSlow, fill(this.strings.banner.use, { name: aula }));
+      this.writes.attribute(
+        this.voiceSlow,
+        "title",
+        fill(this.strings.slow.text, { name: NARRATORS[slow].name, aula }),
+      );
+    }
     // The center buttons hide while the indicator shows (app.css).
     this.writes.attribute(this.box, "data-loading", error != null || wait ? "true" : null);
   }

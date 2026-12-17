@@ -37,12 +37,6 @@ export interface Speech {
   sentences: number[] | null | undefined;
   /** The sample of the first sound of each sentence. Null as `sentences`. */
   sounds?: number[] | null | undefined;
-  /** How long the narrator took to make this speech, on the clock of its worker, in seconds
-   * (#1394). Absent for the first speech of a narrator (it loads the model), for a kept speech that
-   * is given again, and with no clock (the CLI). A Phonon speech has the measure of its reference
-   * too: the work and the length of the aula-voice speech of the same cue, made in the same call
-   * (absent when the reference was a kept speech). */
-  work?: { seconds: number; reference?: { work: number; seconds: number } | null | undefined } | null | undefined;
 }
 
 /** How a cue is paced: the first word of each sentence (`ScriptCue.sentences`), and the seconds
@@ -103,7 +97,6 @@ function narratorOf(
   getEngine: NarratorParts["getEngine"],
   weights: () => Promise<Uint8Array>,
   language: NarrationLanguage,
-  now: NarratorParts["now"],
 ): Narrator {
   let loading: Promise<Loaded> | null | undefined = null;
   /** Loads the engine's speech, what it reads the text of `language` with, and the model. */
@@ -123,7 +116,6 @@ function narratorOf(
       const { engine, model, timeCue } = await loaded();
       return timeCue(engine, model, language, words, text);
     },
-    now,
   );
 }
 
@@ -138,9 +130,6 @@ export interface NarratorParts {
   file(file: PinnedFile): Promise<Uint8Array>;
   /** The runtime of the Phonon voices, loaded: the CLI and the page each load its build. */
   phonon(): Promise<PhononRuntime>;
-  /** The clock of the worker, in milliseconds: each speech then has the seconds of its work
-   * (`Speech.work`, #1394). The page's workers give it; the CLI gives none. */
-  now?: (() => number) | null | undefined;
 }
 
 /** A file of a voice that could not be had: its URL, the HTTP status (null when the answer came
@@ -195,14 +184,13 @@ export function narratorsOf(parts: NarratorParts): Pick<Narrators, "of"> {
     const kept =
       made.get(key) ??
       (entry.provider === "aula" || !voiceFile
-        ? narratorOf(parts.getEngine, () => parts.aulaVoice(language), language, parts.now)
+        ? narratorOf(parts.getEngine, () => parts.aulaVoice(language), language)
         : phononNarrator(
             parts.getEngine,
             voice,
             voiceFile,
             modelOf(entry.files.slice(0, 3), phononLanguage(entry.language)),
             () => of("aula/aula", language),
-            parts.now,
           ));
     made.set(key, kept);
     return kept;

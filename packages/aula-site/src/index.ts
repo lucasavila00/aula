@@ -23,8 +23,6 @@ export type {
   BuildCapability,
   BuildLike,
   BuildState,
-  Measure,
-  VoicePace,
   BuildWatcher,
   BuiltChapter,
   Cue,

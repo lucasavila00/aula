@@ -100,23 +100,6 @@ export interface PlayedVideo extends Omit<TimedVideo, "chapters"> {
   chapters: Omit<VideoChapter, "frames">[];
 }
 
-/** A measure of the work of the voice on one cue (#1394): the seconds that its worker took to make
- * the speech (`work`), the length of the speech (`seconds`), and the same two of the aula-voice
- * speech of the cue that the same call made (`reference`). `id` grows for the whole page load. */
-export interface Measure {
-  id: number;
-  work: number;
-  seconds: number;
-  reference: { work: number; seconds: number };
-}
-
-/** How fast the voice of the video speaks on this device (#1394): its workers, and the last
- * measures of its cues (`Measure`), for the notice of a slow voice only. Empty for aula-voice. */
-export interface VoicePace {
-  workers: number;
-  cues: Measure[];
-}
-
 /** The state of a video's build. */
 export interface BuildState {
   /** True while the build runs. */
@@ -167,9 +150,6 @@ export interface BuildState {
    * chapter waits for every one, and the player names this wait: the speech, not the drawing. Null
    * for a drawn chapter. */
   speeches: ({ done: number; total: number } | null | undefined)[];
-  /** How fast the voice speaks on this device (`VoicePace`): the player tells the viewer when it is too
-   * slow (#1394). */
-  pace: VoicePace;
 }
 
 /** The pauses of the narration (`theme.narration`): the seconds between two paragraphs and between

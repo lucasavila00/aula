@@ -6,7 +6,8 @@
 //
 // The player is the banner of a picked voice that is not the voice that the video recommends
 // (#1038), then the picture with the controls over it: the stage (with the loading indicator,
-// which is empty when nothing loads, with the "Cancel" of the load of a voice and the toast), the
+// which is empty when nothing loads, with the "Cancel" of the load of a voice, the "Use aula-voice"
+// of a slow voice and the toast), the
 // center buttons of touch, the control bar (the seek bar with its ready parts, the part that is
 // being made and the label of a place, then a row of buttons with the settings button, the aula
 // link (aula's mark, #1532) and full screen), the player's own context menu (whose item opens
@@ -36,7 +37,8 @@ export function markup(strings: UiStrings): string {
           <p class="caption-text" aria-live="polite"></p>
           <div class="waits">
             <p class="busy" role="status" aria-live="polite"></p>
-            <button class="voice-cancel" hidden>${controls.cancel}</button>
+            <button class="voice-cancel wait-button" hidden>${controls.cancel}</button>
+            <button type="button" class="voice-slow wait-button" hidden></button>
             <p class="voice-toast" role="alert"></p>
           </div>
         </div>

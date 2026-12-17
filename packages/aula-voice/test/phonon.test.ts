@@ -165,37 +165,3 @@ test("Phonon and aula-voice say the same words for each case of #1541 (no digit 
     }
   }
 });
-
-/** The words and the text of a cue of two words: `word`, then "you.". */
-const cue = (word: string) => [[word, "you."], { plain: [word, "you."], sentences: [0], sentencePause: 0 }] as const;
-
-test("a Phonon speech has work.reference when the reference made its speech in the call, and none when the reference gave a kept speech (#1394)", async () => {
-  let clock = 0;
-  const now = (): number => clock;
-  const reference = speechNarrator(
-    async () => {
-      clock += 100;
-      return { _tag: "Right" as const, right: referenceSpeech };
-    },
-    async () => ({ _tag: "Right" as const, right: timingOf(referenceSpeech) }),
-    now,
-  );
-  const model: PhononModel = {
-    voice: () => Promise.resolve(0),
-    sound: () => {
-      clock += 1000;
-      return Promise.resolve(new Float32Array(2400).fill(0.25));
-    },
-  };
-  const narrator = phononNarrator(getEngine, "phonon/hugh", voiceFile, model, () => reference, now);
-  // The first speech of each narrator loads its model: no measure.
-  expect((await narrator.speak(...cue("Hi"))).work).toBeUndefined();
-  // The call makes the reference speech: both measures.
-  expect((await narrator.speak(...cue("Hello"))).work).toEqual({
-    seconds: 1.1,
-    reference: { work: 0.1, seconds: 0.2 },
-  });
-  // The reference speech of the cue is kept already: the Phonon speech has no reference.
-  await reference.speak(...cue("Hey"));
-  expect((await narrator.speak(...cue("Hey"))).work).toEqual({ seconds: 1 });
-});

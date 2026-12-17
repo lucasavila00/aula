@@ -651,6 +651,7 @@ test("the indicator names the load of a voice, with its share, and 'Cancel' show
     waiting: true,
     loading: true,
     error: null,
+    slow: null,
     chapter: 0,
     ready: [],
     readyEnd: 0,
@@ -667,6 +668,40 @@ test("the indicator names the load of a voice, with its share, and 'Cancel' show
   page.render({ ...moment, wait: { kind: "build" } });
   expect(busy?.textContent).toBe("Building the video…");
   expect(cancel?.hidden).toBe(true);
+});
+
+test("'Use aula-voice' shows under the indicator while the player waits for a slow voice, and its click picks aula-voice", () => {
+  const store = memory();
+  const page = pageOn(store);
+  const moment = {
+    now: 0,
+    duration: 10,
+    playback: "playing",
+    caption: null,
+    waiting: true,
+    loading: true,
+    wait: { kind: "speak", chapter: 1, done: 2, total: 6 },
+    error: null,
+    chapter: 1,
+    ready: [],
+    readyEnd: 0,
+    making: null,
+  } as const;
+  const slow = document.body.querySelector<HTMLButtonElement>(".waits .busy + .voice-cancel + .voice-slow");
+  page.render({ ...moment, slow: null });
+  expect(slow?.hidden).toBe(true);
+  page.render({ ...moment, slow: "phonon/zoey" });
+  expect(slow?.hidden).toBe(false);
+  expect(slow?.textContent).toBe("Use aula-voice");
+  expect(slow?.title).toBe("Zoey is too slow on this device. aula-voice plays without pauses.");
+  slow?.click();
+  expect(JSON.parse(store.entries.get(SETTINGS.narrator.key) ?? "null")).toEqual({
+    _tag: "picked",
+    narrator: "aula/aula",
+  });
+  // The wait ends: the button goes.
+  page.render({ ...moment, waiting: false, loading: false, wait: null, slow: null });
+  expect(slow?.hidden).toBe(true);
 });
 
 const settingsButton = (): HTMLElement => document.body.querySelector<HTMLElement>(".settings-button") ?? document.body;

@@ -1178,7 +1178,7 @@
     stroke-width: 2;
   }
 
-  .voice-cancel {
+  .wait-button {
     padding: var(--aula-space-1) var(--aula-space-3);
     border: 0;
     border-radius: var(--aula-radius-round);
@@ -1189,7 +1189,7 @@
     cursor: pointer;
     pointer-events: auto;
   }
-  .voice-cancel[hidden] {
+  .wait-button[hidden] {
     display: none;
   }
 
