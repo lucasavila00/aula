@@ -161,7 +161,7 @@ const cueTimes = Capabilities.create<CueTimesCapability>({
 // connection is made, and the download fails with ETIMEDOUT (the cold web caches of CI, where IPv6
 // is unreachable).
 net.setDefaultAutoSelectFamily(false);
-const narrator = pooledNarrators(Capabilities.extend(Capabilities.extend(base, pool), cueTimes), fetch, cache);
+const narrator = pooledNarrators(Capabilities.extend(Capabilities.extend(base, pool), cueTimes), fetch, cache, lazies);
 // The tagger of each language of the engine loads from the asset cache on its first use only.
 useCachedTaggers(base, fetch, cache);
 const capabilities = Capabilities.extend(

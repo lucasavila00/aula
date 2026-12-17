@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { renderChapter, TRACKS, videoRun } from "@beff/aula";
-import { narrationScript, type EngineCapability } from "aula-engine";
+import { narrationScript, type EngineCapability, Lazy } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { narratedChapter, type Speech } from "aula-voice";
@@ -44,6 +44,7 @@ test(
   { timeout: 1_800_000 },
   async () => {
     await using run = await videoRun(nodeEngine());
+    await using lazies = Lazy.scope();
     const project = await loadVideo(
       capabilities,
       (url) => import(url),
@@ -56,7 +57,7 @@ test(
     if (project.music === false) throw new Error("the long music fixture has no music");
     const hosted = host(capabilities, engine, ROOT, []);
     const script = narrationScript(engine, project, texts(project, hosted));
-    const narrator = aulaVoice(capabilities, options, "en");
+    const narrator = aulaVoice(capabilities, options, "en", lazies);
     const chapters = [];
     for (const [index, cues] of script.entries()) {
       const speeches: Speech[] = [];

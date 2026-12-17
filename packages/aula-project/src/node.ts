@@ -247,8 +247,7 @@ export function host(
       const full = diskPath(capabilities, root, file);
       const stat = capabilities.fs.statSync(full, { throwIfNoEntry: false });
       if (stat == null || !stat.isFile()) return undefined;
-      let bytes: Uint8Array | undefined | null;
-      return { size: stat.size, read: () => (bytes ??= capabilities.fs.readFileSync(full)) };
+      return { size: stat.size, read: () => capabilities.fs.readFileSync(full) };
     },
   };
 }

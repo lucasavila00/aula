@@ -4,7 +4,7 @@
 
 import type { Capabilities } from "@beff/diy";
 import { DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula";
-import { fault, useTaggerFiles, type EngineCapability } from "aula-engine";
+import { fault, type LazyScope, useTaggerFiles, type EngineCapability } from "aula-engine";
 import { AULA_VOICE_WEIGHT_FILES, type PinnedFile, type TextCue, type Narrators } from "aula-voice";
 import type { StemFile } from "aula-music";
 import {
@@ -44,13 +44,15 @@ function options(
   };
 }
 
-/** The narrators of each voice, with their files in the asset cache: the narrators of a worker. */
+/** The narrators of each voice, with their files in the asset cache: the narrators of a worker,
+ * lazies of its scope `lazies`. */
 export function cachedNarrators(
   capabilities: Capabilities<EngineCapability | FsCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
+  lazies: LazyScope,
 ): Narrators {
-  return narrators(capabilities, options(capabilities, fetch, cache, "aula-voice"));
+  return narrators(capabilities, options(capabilities, fetch, cache, "aula-voice"), lazies);
 }
 
 /** Gives the engine of this process or worker the files of the tagger of each language from the
@@ -94,11 +96,12 @@ export function pooledNarrators(
   capabilities: Capabilities<CueTimesCapability | FsCapability | LogCapability | PoolCapability>,
   fetch: Fetch,
   cache: string,
+  lazies: LazyScope,
 ): PooledNarrators {
   const given = options(capabilities, fetch, cache, "aula-voice");
-  // The files of each voice, checked once by file: `files` (`projectNarrator`) and each cue wait
-  // for the same check, shared by every group of this process.
-  const checked = voiceFileChecks(capabilities, given);
+  // The files of each voice, checked once by file, lazies of the process's scope: `files`
+  // (`projectNarrator`) and each cue wait for the same check, shared by every group.
+  const checked = voiceFileChecks(capabilities, given, lazies);
   const files = async (voice: Voice, language: NarrationLanguage): Promise<void> => {
     const result = await checked(voice, language);
     if (result._tag === "Left") {

@@ -22,7 +22,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { estimateNarration, narrationScript, type EngineCapability } from "aula-engine";
+import { estimateNarration, narrationScript, type EngineCapability, Lazy } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { aulaVoice, type FsCapability } from "aula-voice/node";
@@ -58,7 +58,8 @@ test(
   { timeout: 1_200_000 },
   async () => {
     await using run = await videoRun(nodeEngine());
-    const narrator = aulaVoice(capabilities, options, "en");
+    await using lazies = Lazy.scope();
+    const narrator = aulaVoice(capabilities, options, "en", lazies);
     const found = projects();
     expect(found.length).toBeGreaterThan(0);
     let characters = 0;

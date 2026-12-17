@@ -9,7 +9,7 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
-import type { EngineCapability } from "aula-engine";
+import { type EngineCapability, Lazy } from "aula-engine";
 
 import { type FsCapability, narrators } from "../src/node.ts";
 import { nodeEngine } from "@beff/aula/node";
@@ -27,16 +27,21 @@ test("two voices at the same time fetch aula-voice.avw once, with one downloadin
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-voice-files-"));
   const urls: string[] = [];
   const downloading: string[] = [];
-  const voices = narrators(capabilities, {
-    fetch: (url) => {
-      urls.push(url);
-      return Promise.resolve(new Response("not here", { status: 404 }));
+  await using lazies = Lazy.scope();
+  const voices = narrators(
+    capabilities,
+    {
+      fetch: (url) => {
+        urls.push(url);
+        return Promise.resolve(new Response("not here", { status: 404 }));
+      },
+      cache: cacheFolder.path,
+      downloading: (file) => {
+        downloading.push(file);
+      },
     },
-    cache: cacheFolder.path,
-    downloading: (file) => {
-      downloading.push(file);
-    },
-  });
+    lazies,
+  );
   const [phonon, aula] = await Promise.all([voices.files("phonon/hugh", "en"), voices.files("aula/aula", "en")]);
   expect([phonon._tag, aula._tag]).toEqual(["Left", "Left"]);
   expect(fetched(urls, "aula-voice.avw")).toBe(1);
@@ -46,14 +51,19 @@ test("two voices at the same time fetch aula-voice.avw once, with one downloadin
 test("two Phonon voices fetch the three shared model files once each", async () => {
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-voice-files-"));
   const urls: string[] = [];
-  const voices = narrators(capabilities, {
-    fetch: (url) => {
-      urls.push(url);
-      return Promise.resolve(new Response("not here", { status: 404 }));
+  await using lazies = Lazy.scope();
+  const voices = narrators(
+    capabilities,
+    {
+      fetch: (url) => {
+        urls.push(url);
+        return Promise.resolve(new Response("not here", { status: 404 }));
+      },
+      cache: cacheFolder.path,
+      downloading: () => undefined,
     },
-    cache: cacheFolder.path,
-    downloading: () => undefined,
-  });
+    lazies,
+  );
   await Promise.all([voices.files("phonon/hugh", "en"), voices.files("phonon/maeve", "en")]);
   for (const file of ["model.q8.gguf", "tokenizer.json", "config.json"]) {
     expect(fetched(urls, file)).toBe(1);

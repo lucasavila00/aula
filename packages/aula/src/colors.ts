@@ -2,7 +2,7 @@
 // conversions. A colour that a shape takes is a `"#RRGGBB"` string; a ManimColor gives one with
 // `toHex()`. The conversions that CE gives as a ManimColor give the string here, so that they go
 // straight into a `color` option.
-import { engine } from "./run-engine.ts";
+import { engine, runRandom, seededRandom } from "./run-engine.ts";
 import * as palette from "./colors-palette.ts";
 import { BLACK, PURE_YELLOW, WHITE, YELLOW } from "./engine.ts";
 import type { Color } from "aula-engine";
@@ -299,18 +299,6 @@ export function averageColor(...colors: ParsableManimColor[]): Color {
   return rgbToColor(mean);
 }
 
-/** A seeded generator: mulberry32. */
-function generator(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /** Picks colours from a list (Manim `RandomColorGenerator`). The same seed gives the same
  * colours; with no seed, the seed is 0, so each build of a video has the same colours. */
 export class RandomColorGeneratorObject {
@@ -318,7 +306,7 @@ export class RandomColorGeneratorObject {
   readonly #colors: readonly Color[];
 
   constructor(seed: number, colors: readonly Color[]) {
-    this.#random = generator(seed);
+    this.#random = seededRandom(seed);
     this.#colors = colors;
   }
   /** The next colour, as `"#RRGGBB"`. An arrow property, so it stays bound to this generator
@@ -338,13 +326,11 @@ export function RandomColorGenerator(
 }
 export type RandomColorGenerator = RandomColorGeneratorObject;
 
-/** The generator of `randomColor`: made at its first use, as it needs the engine. */
-let randoms: RandomColorGeneratorObject | undefined | null;
-
-/** A colour of the CE palette, as `"#RRGGBB"`, from one generator with seed 0. */
+/** A colour of the CE palette, as `"#RRGGBB"`: the numbers of the open run, with seed 0, pick it
+ * (`RandomColorGenerator()` with one generator for each run). */
 export function randomColor(): Color {
-  randoms ??= RandomColorGenerator();
-  return randoms.next();
+  const colors = [...names.values()];
+  return ManimColor(colors[Math.floor(runRandom() * colors.length)] ?? WHITE).toHex();
 }
 /** `randomColor()` mixed half with white. */
 export function randomBrightColor(): Color {

@@ -100,25 +100,21 @@ function host(answers: Map<string, () => Response>) {
   return { files, asked, progress };
 }
 
-test("a Phonon file downloads one time, is checked, and reports its progress", async () => {
+test("a Phonon file downloads, is checked, and reports its progress", async () => {
   const file = pinned("abc/voice.bin", [1, 2, 3]);
   const { files, asked, progress } = host(
     new Map([["https://host.test/abc/voice.bin", () => new Response(new Uint8Array([1, 2, 3]))]]),
   );
-  const [one, two] = await Promise.all([files(file), files(file)]);
-  expect([...new Uint8Array(one ?? new ArrayBuffer(0))]).toEqual([1, 2, 3]);
-  expect(two).toBe(one);
-  expect(await files(file)).toBe(one);
+  const got = await files(file);
+  expect([...new Uint8Array(got)]).toEqual([1, 2, 3]);
   expect(asked).toEqual(["https://host.test/abc/voice.bin"]);
   expect(progress.at(-1)).toEqual(["abc/voice.bin", 3]);
 });
 
-test("a Phonon file that the host does not have: the error names the file's URL and the HTTP status, and a later ask tries again", async () => {
+test("a Phonon file that the host does not have: the error names the file's URL and the HTTP status", async () => {
   const file = pinned("abc/voice.bin", [1]);
-  const { files, asked } = host(new Map());
+  const { files } = host(new Map());
   await expect(files(file)).rejects.toThrow(/^https:\/\/host\.test\/abc\/voice\.bin: HTTP 404$/);
-  await expect(files(file)).rejects.toThrow("https://host.test/abc/voice.bin: HTTP 404");
-  expect(asked).toHaveLength(2);
 });
 
 test("a Phonon file with other bytes: the error names the file and its SHA-256", async () => {

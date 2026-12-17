@@ -15,7 +15,7 @@ import { createStore } from "@tanstack/store";
 import { Capabilities } from "@beff/diy";
 import { flushSync } from "react-dom";
 
-import { sceneInfo } from "aula-engine";
+import { Lazy, sceneInfo } from "aula-engine";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
@@ -306,8 +306,9 @@ export class Page implements View {
   /** True while the error that shows is a clip's (`failClip`): the clip files changed (`forgetClips`)
    * clears it, so a clip that reads again after an edit does not leave its old error standing. */
   private shownClipError = false;
-  /** The blob URL of each clip file that was read. */
-  private urls = new Map<string, Promise<string | null | undefined>>();
+  /** The blob URL of each clip file that was read (null for no file), a lazy of the scope of the
+   * clip files now: `forgetClips` closes it, and its close revokes the URLs. */
+  private clips = this.clipFiles();
   /** Reads the bytes of a workspace file for the clips (`reads` sets it). */
   private bytes: (path: string) => Promise<Uint8Array | null | undefined> = () => Promise.resolve(null);
   /** The output volume of the page, from 0 to 1. */
@@ -623,28 +624,33 @@ export class Page implements View {
    * showed goes with them: the next clip of the same path reads the file again, and fails again if
    * it is still missing or unplayable. */
   forgetClips(): void {
-    for (const url of this.urls.values()) void url.then((found) => found && URL.revokeObjectURL(found));
-    this.urls.clear();
+    const before = this.clips;
+    this.clips = this.clipFiles();
+    void before.lazies[Symbol.asyncDispose]();
     this.embed(null);
     if (this.shownClipError) this.recover();
   }
 
-  /** The blob URL of the clip file `path`, or null when there is no such file. A null is not kept:
-   * the cache entry goes when it resolves, so a later clip of the same path reads the file again
-   * (an edit that brings the file goes through `forgetClips`, which clears the cache either way). */
-  private url(path: string): Promise<string | null | undefined> {
-    let found = this.urls.get(path);
-    if (!found) {
-      found = this.bytes(path).then((bytes) => {
-        if (!bytes) {
-          if (this.urls.get(path) === found) this.urls.delete(path);
-          return null;
-        }
-        return URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mime(path) }));
-      });
-      this.urls.set(path, found);
-    }
-    return found;
+  /** The blob URLs of the clip files as they are now, by path: each file is read once. */
+  private clipFiles() {
+    const lazies = Lazy.scope();
+    const urls = lazies.keyed(async (path: string) => {
+      const bytes = await this.bytes(path);
+      const url = bytes ? URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mime(path) })) : null;
+      return {
+        url,
+        [Symbol.dispose]: () => {
+          if (url != null) URL.revokeObjectURL(url);
+        },
+      };
+    });
+    return { lazies, urls };
+  }
+
+  /** The blob URL of the clip file `path`, or null when there is no such file. A null is kept
+   * until the files change (`forgetClips`): an edit that brings the file goes through it. */
+  private async url(path: string): Promise<string | null | undefined> {
+    return (await this.clips.urls(path)).url;
   }
 
   /** The notice of the video that the build loaded (`theme.picture.notice`, null for none): the
