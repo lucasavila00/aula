@@ -12,7 +12,7 @@ import { PoolFailure, poolSize, taskRef } from "aula-project";
 import { describe, expect, test } from "vitest";
 import type { AssetsCapability, RunStorageCapability } from "aula-engine";
 
-import type { FreeMemoryCapability, ThreadCapability } from "../src/capabilities.ts";
+import type { EnvCapability, ThreadCapability } from "../src/capabilities.ts";
 import type * as barrier from "./fixtures/pool-tasks/barrier.ts";
 import type * as counter from "./fixtures/pool-tasks/counter.ts";
 import type * as kinds from "./fixtures/pool-tasks/kinds.ts";
@@ -171,7 +171,7 @@ function threadsOf(
   timer: (seconds: number, then: () => void) => Disposable,
 ): {
   capabilities: Capabilities<
-    AssetsCapability | FreeMemoryCapability | RunStorageCapability | LogCapability | ThreadCapability | ClockCapability
+    AssetsCapability | EnvCapability | RunStorageCapability | LogCapability | ThreadCapability | ClockCapability
   >;
   ended: () => boolean[];
   heard: (line: string) => Promise<void>;
@@ -181,10 +181,10 @@ function threadsOf(
   const err: string[] = [];
   const listeners: Array<{ line: string; resolve: () => void }> = [];
   const capabilities = Capabilities.create<
-    AssetsCapability | FreeMemoryCapability | RunStorageCapability | LogCapability | ThreadCapability | ClockCapability
+    AssetsCapability | EnvCapability | RunStorageCapability | LogCapability | ThreadCapability | ClockCapability
   >({
     ...tested,
-    freeMemory: () => free,
+    env: { variables: {}, temp: "", cores: 1, freeMemory: () => free },
     clock: { ...stillClock, after: timer },
     log: {
       ...silentLog,

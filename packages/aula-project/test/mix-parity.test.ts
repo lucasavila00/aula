@@ -33,7 +33,7 @@ import { texts, exportAudio } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../src/node.ts";
 import type { BuildState, MusicCapability, VoiceCapability } from "aula-site";
-import { localVideos, type WorkspaceCapability } from "../src/videos.ts";
+import { localVideos } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
 import { nodeEngine } from "@beff/aula/node";
@@ -82,13 +82,7 @@ async function webAudio(project: Parameters<typeof localProject>[1]): Promise<Fl
   const local = localProject(engine, project, host(capabilities, engine, ROOT, []));
   const built = localVideos(
     Capabilities.create<
-      | AssetsCapability
-      | RunStorageCapability
-      | MusicCapability
-      | ClockCapability
-      | TexCapability
-      | VoiceCapability
-      | WorkspaceCapability
+      AssetsCapability | RunStorageCapability | MusicCapability | ClockCapability | TexCapability | VoiceCapability
     >({
       ...tested,
       musicStems: () => Promise.resolve({ _tag: "Right", right: stems }),
@@ -97,8 +91,8 @@ async function webAudio(project: Parameters<typeof localProject>[1]): Promise<Fl
         speak: ({ words }) => Promise.resolve(speak(words)),
         workers: () => 1,
       },
-      getProjects: () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
     }),
+    () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
   );
   built.rate(24_000);
   const audio: Float32Array[] = [];

@@ -1,39 +1,29 @@
 // The DIY capabilities of the aula tools: every effect (files, child processes, threads) is a
-// service that `cli.ts` provides once and tests replace with plain fakes. The time and the log are
+// service that `cli.ts` provides once and tests replace with plain fakes. Values built from them
+// (the pool, the bundler, the source maps) are functions of the bag, kept in its `runStorage`. The time and the log are
 // root capabilities of aula-engine (`aula-engine/capability`).
 
 import type { Capabilities, Capability } from "@beff/diy";
-import type { spawn } from "node:child_process";
-import type { Writable } from "node:stream";
 import type { Worker, WorkerOptions } from "node:worker_threads";
 
 import type { Narrators } from "aula-voice";
 import type { StemFile } from "aula-music";
 import type { CueTimes, FsCapability } from "aula-voice/node";
-import type { SourceMaps } from "aula-video";
 import type { HostedFile, Overlay, Sheet } from "aula-engine";
 import type { LogCapability } from "aula-engine/capability";
+import type { SpawnCapability } from "aula-project/node";
 
 /** Watches the files of `folder` (`node:fs` `watch`): calls `changed` with the path of the file each
  * time a file changes, or with `folder` when the change has no file name. */
 type WatchLike = (folder: string, changed: (path: string) => void) => { close(): void };
 export type WatchCapability = Capability<"watch", WatchLike>;
 
-/** The source maps of the bundles that `aula web` and `aula site` import (`sourceMaps` of
- * aula-video): the frames of an error in a bundle name the files of the root. */
-export type SourceMapsCapability = Capability<"sourceMaps", SourceMaps>;
-
 /** Imports a module of the user's root (`import(url)`), with the module hooks of the CLI
  * (`load-user.ts`). */
 export type LoadUserModuleCapability = Capability<"loadUserModule", (url: string) => Promise<unknown>>;
 
-/** Child processes: `node:child_process` `spawn`. */
-export type SpawnCapability = Capability<"spawn", typeof spawn>;
 /** Starts a worker thread (`new Worker`): the Node transport of the worker pool. */
 export type ThreadCapability = Capability<"thread", (entry: URL, options: WorkerOptions) => Worker>;
-/** The free memory of the machine now, in bytes (`os.freemem`): the pool reads it before it starts
- * workers (#1221). */
-export type FreeMemoryCapability = Capability<"freeMemory", () => number>;
 
 /** One job of the renderer: one contact sheet of a chapter (`previewPlan` of the engine),
  * with its scene file and the folder of the pictures of the chapter. */
@@ -84,22 +74,17 @@ export type MusicCapability = Capability<"music", (files: readonly StemFile[]) =
 export type HostedFilesCapability = Capability<"hostedFiles", (files: readonly HostedFile[]) => Promise<Uint8Array[]>>;
 
 /** The process environment that child processes inherit, the system's temporary folder (the
- * work files of one command), and how many jobs run at once (the available parallelism). */
+ * work files of one command), the cores that this process may use, and the free memory of the
+ * machine now, in bytes: the pool reads it before it starts workers. */
 interface EnvLike {
   variables: Readonly<Record<string, string | undefined | null>>;
   temp: string;
-  parallelism: number;
+  cores: number;
+  freeMemory(): number;
 }
 export type EnvCapability = Capability<"env", EnvLike>;
 
-/** `ffmpeg` with `args`, quiet, with `input` writing its stdin; it ends when ffmpeg ends, and its
- * error has ffmpeg's message. A render task gets it in place of `spawn`. */
-export type FfmpegCapability = Capability<
-  "ffmpeg",
-  (args: readonly string[], input: (stdin: Writable) => Promise<void>) => Promise<void>
->;
-
 /** What a task of the worker pool may use in Node (pool-worker.ts gives it): files, the log, the
- * narrator of its worker and ffmpeg. It has no pool and no `spawn`, so a task cannot put a task on
- * the pool and wait for it. */
-export type TaskCapabilities = Capabilities<FfmpegCapability | FsCapability | LogCapability | NarratorCapability>;
+ * narrator of its worker and child processes (ffmpeg). It has no thread, so a task cannot make a
+ * pool, put a task on it and wait for it. */
+export type TaskCapabilities = Capabilities<FsCapability | LogCapability | NarratorCapability | SpawnCapability>;

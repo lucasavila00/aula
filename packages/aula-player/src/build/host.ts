@@ -42,7 +42,6 @@ import {
   localVideos,
   thumbnailModule,
   thumbnailScene,
-  type WorkspaceCapability,
   workspaceHost,
 } from "aula-project";
 import { type BuildState, type BuiltChapter, type MusicCapability, type Pauses, type VoiceCapability } from "aula-site";
@@ -367,17 +366,17 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
   const built = localVideos(
     Capabilities.extend<
       AssetsCapability | ClockCapability | RunStorageCapability | TexCapability,
-      MusicCapability | VoiceCapability | WorkspaceCapability
+      MusicCapability | VoiceCapability
     >(
       capabilities,
-      Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
+      Capabilities.create<MusicCapability | VoiceCapability>({
         // The URL of a stem, from the files of the last load: a change of the workspace (`aula web`)
         // can list other stems.
         musicStems: env.musicStems((file) => filesOf(trees - 1).hostedUrl(file)),
         voice: portNarrator(env.narrator, env.workers),
-        getProjects: projects,
       }),
     ),
+    projects,
   );
 
   /** The chapters that the page has of the current watch. */

@@ -32,7 +32,7 @@ import {
 } from "aula-project";
 import { declaredRoot, missingModuleError, writtenBundle } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
-import { bundleFrames } from "aula-video";
+import { bundleFrames, getSourceMapsMemoized } from "aula-video";
 import {
   type Diagnostic,
   fault,
@@ -50,8 +50,7 @@ import {
 
 import { recommendedVoice, videoRun } from "@beff/aula";
 
-import { nodeBundler, nodeTree, stoppable } from "./bundler.ts";
-import type { SourceMapsCapability } from "./capabilities.ts";
+import { getBundlerMemoized, nodeTree } from "./bundler.ts";
 
 import { tempFolder } from "./temp.ts";
 
@@ -127,9 +126,7 @@ interface BuiltRoot {
 
 /** Runs `use` on the videos of an already-built `WorkspaceBundle` while its files are there. */
 async function withWorkspace<T>(
-  capabilities: Capabilities<
-    AssetsCapability | FsCapability | RunStorageCapability | SourceMapsCapability | TexCapability
-  >,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>,
   workspaceBundle: WorkspaceBundle,
   media: Host["media"],
   includeDrafts: boolean,
@@ -154,13 +151,13 @@ async function withWorkspace<T>(
     player,
     (url) => import(url),
     (at, map) => {
-      capabilities.sourceMaps.add(pathToFileURL(at).href, map, SOURCE_PREFIX);
-      capabilities.sourceMaps.add(at, map, SOURCE_PREFIX);
+      getSourceMapsMemoized(capabilities).add(pathToFileURL(at).href, map, SOURCE_PREFIX);
+      getSourceMapsMemoized(capabilities).add(at, map, SOURCE_PREFIX);
     },
   );
   // The site lists the first paragraph of each video: its words need the G2P.
   const engine = await getG2pMemoized(capabilities);
-  const host = workspaceHost(bundleFrames(engine, capabilities.sourceMaps.original), media);
+  const host = workspaceHost(bundleFrames(engine, getSourceMapsMemoized(capabilities).original), media);
   // `web` and `site` list and render each video for the voice that it recommends: the viewer's
   // pick resolves again in the browser (#1461).
   const loaded = await loadBuiltVideos(capabilities, workspaceBundle, host, modules, recommendedVoice);
@@ -182,9 +179,7 @@ async function withWorkspace<T>(
  * bundle are there. Throws `no-aula-json` when the root has no `aula.json`, `bad-entry` naming its
  * `aula.json` when a declared entry or theme module does not exist, and the errors of the bundle. */
 async function withRoot<T>(
-  capabilities: Capabilities<
-    AssetsCapability | FsCapability | RunStorageCapability | SourceMapsCapability | TexCapability
-  >,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>,
   root: string,
   includeDrafts: boolean,
   use: (built: BuiltRoot) => Promise<T>,
@@ -194,9 +189,6 @@ async function withRoot<T>(
   if (!capabilities.fs.existsSync(declared.entry)) throw missingModuleError(root, declared, "entry");
   if (!capabilities.fs.existsSync(declared.theme)) throw missingModuleError(root, declared, "theme");
   const tree = nodeTree(capabilities, root);
-  // esbuild of this bundle.
-  await using lazies = Lazy.scope();
-  const bundler = nodeBundler(lazies.async(async () => stoppable(await import("esbuild-wasm"))));
   const rel = (at: string): string => path.relative(root, at).split(path.sep).join("/");
   const modules = {
     file: "aula.json",
@@ -207,7 +199,12 @@ async function withRoot<T>(
     language: declared.language,
     warningsAreErrors: declared.warningsAreErrors,
   };
-  const bundled = await bundleWorkspace(bundler, declaredEntryTree(tree, modules), path.basename(root), ROOT_ENTRY);
+  const bundled = await bundleWorkspace(
+    getBundlerMemoized(capabilities),
+    declaredEntryTree(tree, modules),
+    path.basename(root),
+    ROOT_ENTRY,
+  );
   if (bundled._tag === "Left") throw new Problems(bundled.left);
   const { inputs } = bundled.right;
   const bundle = includeDrafts ? { ...bundled.right.bundle, includeDrafts: true } : bundled.right.bundle;
@@ -230,9 +227,7 @@ async function withRoot<T>(
  * does not load, and with `thumbnails` the errors of each thumbnail, drawn here (`aula check`,
  * ADR 10). It loads the chapters of `ids` only. */
 export async function rootPartFindings(
-  capabilities: Capabilities<
-    AssetsCapability | FsCapability | RunStorageCapability | SourceMapsCapability | TexCapability
-  >,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>,
   root: string,
   includeDrafts: boolean,
   ids: readonly string[],
@@ -264,9 +259,7 @@ export async function rootPartFindings(
  * `chapter-static-import` errors (ADR 16). An empty `projects` with skip lines means every video
  * was a draft. The bundle keeps the drafts, and the page leaves them out unless `includeDrafts`. */
 export async function resolveRootProjects(
-  capabilities: Capabilities<
-    AssetsCapability | FsCapability | RunStorageCapability | LogCapability | SourceMapsCapability | TexCapability
-  >,
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability | LogCapability | TexCapability>,
   root: string,
   includeDrafts: boolean,
 ): Promise<{

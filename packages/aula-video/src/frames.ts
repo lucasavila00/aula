@@ -3,7 +3,8 @@
 // the engine: `stackFrames` of aula-engine), mapped to its original place through the source
 // map of its bundle.
 
-import { type EngineClient, stackFrames, type StackFrame } from "aula-engine";
+import type { Capabilities } from "@beff/diy";
+import { type EngineClient, once, type RunStorageCapability, stackFrames, type StackFrame } from "aula-engine";
 import { originalPositionFor, TraceMap } from "@jridgewell/trace-mapping";
 
 /** Where a place of a script is in the original files. */
@@ -17,8 +18,13 @@ export interface SourceMaps {
   original: Original;
 }
 
+/** The source maps of the bundles of this run: none at its start. */
+export function getSourceMapsMemoized(capabilities: Capabilities<RunStorageCapability>): SourceMaps {
+  return once(capabilities, "sourceMaps", newSourceMaps);
+}
+
 /** New source maps, with no bundle. */
-export function sourceMaps(): SourceMaps {
+function newSourceMaps(): SourceMaps {
   const maps = new Map<string, { map: TraceMap; prefix: string }>();
   return {
     add: (url, map, prefix) => {

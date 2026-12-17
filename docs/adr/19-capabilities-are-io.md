@@ -36,8 +36,8 @@ Every other value is a plain function of the bag.
 | Before | After |
 | --- | --- |
 | `getEngine`, `getG2p`, `getTagger`, `getSampler` | `getEngineMemoized(capabilities)`, `getG2pMemoized(capabilities)`, `getTaggerMemoized(capabilities, language)`, `getSamplerMemoized(capabilities)` |
-| `pool`, `timer`, `freeMemory` | `pool(capabilities)` |
-| `sourceMaps`, the bundler | `sourceMaps(capabilities)`, `bundler(capabilities)` |
+| `pool`, `timer`, `freeMemory` | `getPoolMemoized(capabilities)` (the cores and the free memory are in `env`) |
+| `sourceMaps`, the bundler | `getSourceMapsMemoized(capabilities)`, `getBundlerMemoized(capabilities)` |
 | `language`, `voices`, `browser`, `isolationFailed` | one `site` object, passed as a parameter |
 | `lazies` | `runStorage` |
 

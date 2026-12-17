@@ -73,9 +73,9 @@ import {
   type VideoTimeline,
   videoTimeline,
 } from "aula-video";
-import { attempt, thumbnailModule, thumbnailScene, type PoolCapability } from "aula-project";
+import { attempt, thumbnailModule, thumbnailScene } from "aula-project";
 import { stillPng } from "./still-png.ts";
-import { diskPath, inputsOf, type LoadedEntry } from "aula-project/node";
+import { diskPath, inputsOf, type LoadedEntry, type SpawnCapability } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import type {
   CueGroupCapability,
@@ -83,8 +83,7 @@ import type {
   LoadUserModuleCapability,
   MusicCapability,
   NarratorCapability,
-  SourceMapsCapability,
-  SpawnCapability,
+  ThreadCapability,
 } from "./capabilities.ts";
 
 import { duration, ffmpeg, hasAudio } from "./media.ts";
@@ -105,9 +104,9 @@ type Draw =
   | FsCapability
   | LogCapability
   | NarratorCapability
-  | PoolCapability
   | RunStorageCapability
-  | TexCapability;
+  | TexCapability
+  | ThreadCapability;
 
 /** Runs `f` with a new temporary folder for the work files of one command, then removes it. */
 async function withWork<T>(
@@ -223,8 +222,6 @@ async function modelOf(
   await using run = await videoRun(capabilities);
   return await videoTimeline(
     capabilities,
-    engine,
-    capabilities.narrator,
     project,
     rootHost(capabilities, engine, root, folder),
     given,
@@ -245,15 +242,7 @@ async function modelOf(
  * after every pass has run; `timeline`, `preview` and `export` do not take this form. `parts`
  * has the diagnostics of the lazy parts, which the caller runs (ADR 16). */
 export async function check(
-  capabilities: Capabilities<
-    | AssetsCapability
-    | ClockCapability
-    | FsCapability
-    | RunStorageCapability
-    | LogCapability
-    | NarratorCapability
-    | TexCapability
-  >,
+  capabilities: Capabilities<CheckCapability | LogCapability>,
   root: string,
   folder: string,
   project: ResolvedVideo,
@@ -261,25 +250,47 @@ export async function check(
   json: boolean,
   parts: readonly Diagnostic[],
 ): Promise<boolean> {
+  const { ok, lines } = await checkLines(capabilities, root, folder, project, only, json, parts);
+  for (const line of lines) capabilities.log.out(line);
+  return ok;
+}
+
+/** What `check` uses, besides the log. */
+type CheckCapability =
+  | AssetsCapability
+  | ClockCapability
+  | FsCapability
+  | NarratorCapability
+  | RunStorageCapability
+  | TexCapability;
+
+/** `check`, with the lines that it prints in place of printing them: `ok` is false when it found
+ * an error. A series check prints the lines of each video when its check ends. */
+async function checkLines(
+  capabilities: Capabilities<CheckCapability>,
+  root: string,
+  folder: string,
+  project: ResolvedVideo,
+  only: readonly string[],
+  json: boolean,
+  parts: readonly Diagnostic[],
+): Promise<{ ok: boolean; lines: string[] }> {
   const engine = await getEngineMemoized(capabilities);
   await using run = await videoRun(capabilities);
   const model = await checkModel(
     capabilities,
-    engine,
-    capabilities.narrator,
     project,
     rootHost(capabilities, engine, root, folder),
     only,
     () => capabilities.clock.pause(),
     parts,
   );
-  if (json) {
-    capabilities.log.out(engine.engine.checkJson(model).trimEnd());
-    return model.errors === 0;
-  }
-  await printDiagnostics(capabilities, root, engine.engine.checkFindings(model), (text) => capabilities.log.out(text));
-  for (const line of engine.engine.checkText(model).trimEnd().split("\n")) capabilities.log.out(line);
-  return model.errors === 0;
+  const ok = model.errors === 0;
+  if (json) return { ok, lines: [engine.engine.checkJson(model).trimEnd()] };
+  const lines: string[] = [];
+  await printDiagnostics(capabilities, root, engine.engine.checkFindings(model), (text) => void lines.push(text));
+  lines.push(...engine.engine.checkText(model).trimEnd().split("\n"));
+  return { ok, lines };
 }
 
 /** One project's captured check: its exit sense and the stdout lines to print when it finishes. */
@@ -287,33 +298,6 @@ interface CheckSlot {
   ok: boolean;
   lines: readonly string[];
   skipped: boolean;
-}
-
-/** Runs `check` in this process and captures its stdout lines, to print them when it finishes. */
-async function checkCaptured(
-  capabilities: Capabilities<
-    AssetsCapability | ClockCapability | FsCapability | RunStorageCapability | NarratorCapability | TexCapability
-  >,
-  cwd: string,
-  folder: string,
-  project: ResolvedVideo,
-  only: readonly string[],
-  json: boolean,
-  parts: readonly Diagnostic[],
-): Promise<CheckSlot> {
-  const lines: string[] = [];
-  // Capture stdout for printing at the end: a fresh log bag, not the parent's.
-  const nested = Capabilities.extend(
-    capabilities,
-    Capabilities.create<LogCapability>({
-      log: {
-        out: (line) => void lines.push(line),
-        write: (text) => void lines.push(text),
-        err: () => undefined,
-      },
-    }),
-  );
-  return { ok: await check(nested, cwd, folder, project, only, json, parts), lines, skipped: false };
 }
 
 /** A video `name` of a series whose check stopped with `error` (a cue that failed): a failed
@@ -367,7 +351,6 @@ export async function checkRoot(
     | RunStorageCapability
     | LoadUserModuleCapability
     | LogCapability
-    | SourceMapsCapability
     | TexCapability
   >,
   cwd: string,
@@ -457,7 +440,7 @@ export async function checkRoot(
   const checkOne = async (video: LazyVideo): Promise<CheckSlot> => {
     const narrator = Capabilities.create<NarratorCapability>({ narrator: capabilities.cueGroup() });
     const checking = chapters(video.id).then((project) =>
-      checkCaptured(
+      checkLines(
         Capabilities.extend(capabilities, narrator),
         cwd,
         folder,
@@ -465,7 +448,7 @@ export async function checkRoot(
         only,
         json,
         parts.get(project.id) ?? [],
-      ),
+      ).then((checked): CheckSlot => ({ ...checked, skipped: false })),
     );
     // One video: its error goes up as it is.
     if (!progress) return await checking;
@@ -594,7 +577,7 @@ export async function preview(
     const stopped: Diagnostic[] = [];
     let warnings = 0;
     for (const job of jobs) await capabilities.fs.rm(job.out, { recursive: true, force: true });
-    await parallel(jobs, capabilities.env.parallelism, async (job) => {
+    await parallel(jobs, capabilities.env.cores, async (job) => {
       const scene = path.join(work, `${job.folder}.scene`);
       const drawn = await drawChapter(
         capabilities,
@@ -730,7 +713,7 @@ export async function exportVideo(
     let done = 0;
     await parallel(
       names.map((_, index) => index),
-      capabilities.env.parallelism,
+      capabilities.env.cores,
       async (index) => {
         const narration = narrated[index]?.narration;
         if (narration == null) throw new Error(`no narration of chapter ${String(index)}`);
@@ -775,7 +758,7 @@ export async function exportVideo(
     await capabilities.fs.writeFile(plan.audio, wav(samples, sampleRate));
     await parallel(
       plan.chapters.map((chapter, index) => ({ chapter, scene: scenes[index] ?? "" })),
-      capabilities.env.parallelism,
+      capabilities.env.cores,
       async ({ chapter, scene }) => {
         // The captions of the chapter to burn, drawn over the video frames of each block: the
         // engine draws each one.

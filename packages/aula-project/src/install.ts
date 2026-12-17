@@ -14,7 +14,7 @@ import type { Capabilities } from "@beff/diy";
 import { type Diagnostic, error } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 
-import { apply, describe, type Effect, type Outcome, type RunCommandCapability, shown, type Step } from "./effects.ts";
+import { apply, describe, type Effect, type Outcome, shown, type SpawnCapability, type Step } from "./effects.ts";
 import { attempt } from "./pool.ts";
 
 /** The command that installs and updates aula. */
@@ -140,7 +140,7 @@ export async function* plan(
 /** Installs aula at `version` (the version of the running CLI) in `folder`. With `dryRun`, it
  * changes nothing and gives what it would do. */
 export async function install(
-  capabilities: Capabilities<FsCapability | RunCommandCapability>,
+  capabilities: Capabilities<FsCapability | SpawnCapability>,
   folder: string,
   version: string,
   dryRun: boolean,

@@ -16,7 +16,7 @@ import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../src/node.ts";
 import type { BuildState, MusicCapability, Tuning, VoiceCapability } from "aula-site";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
-import { localVideos, type WorkspaceCapability } from "../src/videos.ts";
+import { localVideos } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
 import { videoRun } from "@beff/aula";
@@ -71,13 +71,7 @@ async function build() {
   const asked: { sentencePause: number }[] = [];
   const built = localVideos(
     Capabilities.create<
-      | AssetsCapability
-      | RunStorageCapability
-      | MusicCapability
-      | ClockCapability
-      | TexCapability
-      | VoiceCapability
-      | WorkspaceCapability
+      AssetsCapability | RunStorageCapability | MusicCapability | ClockCapability | TexCapability | VoiceCapability
     >({
       ...tested,
       musicStems: () => Promise.resolve({ _tag: "Right", right: stems }),
@@ -89,8 +83,8 @@ async function build() {
         },
         workers: () => 1,
       },
-      getProjects: () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
     }),
+    () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
   );
   built.rate(RATE);
   let last: BuildState | null | undefined = null;
