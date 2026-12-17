@@ -13,17 +13,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import {
-  draftSkipMessage,
-  createPool,
-  type Pool,
-  type PoolCapability,
-  type TaskRequest,
-  type Transport,
-  type WorkerListener,
-} from "aula-project";
+import { draftSkipMessage, type Pool, type PoolCapability, type TaskRequest } from "aula-project";
 import { assetCache, CUE_TASK, timeEachCue } from "aula-voice/node";
-import { expect, onTestFinished, test } from "vitest";
+import { expect, test } from "vitest";
 
 import { pooledNarrators } from "../src/aula-voice.ts";
 import type {
@@ -38,7 +30,7 @@ import type { EngineCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { checkRoot } from "../src/commands.ts";
-import { testPool } from "./fixtures/test-pool.ts";
+import { fakePool, type Reply, testPool } from "./fixtures/test-pool.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -87,9 +79,6 @@ async function checkOn(
   return { ok, out, err };
 }
 
-/** The answer of a fake worker to a task: its result, or its error. */
-type Reply = { kind: "result"; value: unknown } | { kind: "fail"; message: string };
-
 /** The answer of a fake cue worker: the predicted clock of the cue, from the length of its words.
  * `aula check` runs no other task of the cue: no sound, and no clock of the sound. */
 function cueReply(request: TaskRequest): Reply {
@@ -98,67 +87,6 @@ function cueReply(request: TaskRequest): Reply {
   const timing = { samples: words.join(" ").length * 6, sampleRate: 100, words: null };
   if (request.name === "predict") return { kind: "result", value: { _tag: "Right", right: timing } };
   return { kind: "fail", message: `check does not run ${request.name}` };
-}
-
-/** The worker `listener` answers `request` with `reply`. */
-function answerTask(listener: WorkerListener, request: TaskRequest, reply: Reply): void {
-  listener.message(
-    reply.kind === "result"
-      ? { kind: "result", id: request.id, value: reply.value, memory: 1 }
-      : { kind: "fail", id: request.id, message: reply.message, memory: 1 },
-  );
-}
-
-/** The most workers of a fake pool: more than the cues of the series, so no task waits for a worker. */
-const FAKE_WORKERS = 256;
-
-/** A pool on the core of the pool, with fake workers. A worker answers each task with
- * `answer(task)` at once, or holds it (`undefined`) until `release`. `sent` has every task that a
- * worker got, `held` the tasks that wait for `release`. */
-function fakePool(answer: (request: TaskRequest) => Reply | undefined | null): {
-  pool: Pool;
-  sent: TaskRequest[];
-  held: () => number;
-  release: () => void;
-} {
-  const sent: TaskRequest[] = [];
-  const held: { request: TaskRequest; listener: WorkerListener }[] = [];
-  const transport: Transport = {
-    start(listener) {
-      queueMicrotask(() => listener.message({ kind: "ready" }));
-      return {
-        send(message) {
-          if (message.kind === "shutdown") {
-            queueMicrotask(() => listener.end({ type: "exit", code: 0, signal: null, stderr: [] }));
-            return;
-          }
-          sent.push(message);
-          const reply = answer(message);
-          if (reply == null) held.push({ request: message, listener });
-          else queueMicrotask(() => answerTask(listener, message, reply));
-        },
-        kill() {
-          queueMicrotask(() => listener.end({ type: "exit", code: null, signal: "SIGTERM", stderr: [] }));
-        },
-      };
-    },
-  };
-  const pool = createPool(transport, {
-    size: FAKE_WORKERS,
-    recycleAt: Number.POSITIVE_INFINITY,
-    inWorker: false,
-    log: () => undefined,
-  });
-  pool.warm(FAKE_WORKERS);
-  onTestFinished(() => pool.close());
-  return {
-    pool,
-    sent,
-    held: () => held.length,
-    release: () => {
-      for (const { request, listener } of held.splice(0)) answerTask(listener, request, cueReply(request));
-    },
-  };
 }
 
 /** One cue task as a text: its task and its argument. */
@@ -194,7 +122,7 @@ test("a series: every cue of every video is in the pool before any task ends", {
   expect(fake.held()).toBe(all.length);
   expect(fake.sent.map(cueKey).toSorted()).toEqual(all);
   expect(new Set(fake.sent.map((request) => request.module))).toEqual(new Set([CUE_TASK.href]));
-  fake.release();
+  fake.release(cueReply);
   const { ok, out } = await checking;
   expect(ok).toBe(true);
   expect(fake.sent).toHaveLength(all.length);

@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
+import type { PoolCapability } from "aula-project";
 import { expect, test } from "vitest";
 
 import {
@@ -32,7 +33,8 @@ import type { LogCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { decodePng } from "./png.ts";
 import { testFs, lineLog } from "./fixtures/capabilities.ts";
-import { testRender } from "./fixtures/test-pool.ts";
+import { testPool } from "./fixtures/test-pool.ts";
+import { renderPictures } from "../src/render.ts";
 import { resolveRootProjects } from "../src/workspace-load.ts";
 import {
   paragraphStillFrame,
@@ -109,9 +111,9 @@ test("the still of a move is just before the next move", async () => {
   const stills = stillsOf(engine, drawn.timeline, text);
   expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
-      "L0077 frame 588: the tiles arrive one by one",
-      "L0082 frame 802: the floor flashes",
-      "L0085 frame 830: the floor dims",
+      "L0079 frame 588: the tiles arrive one by one",
+      "L0084 frame 802: the floor flashes",
+      "L0087 frame 830: the floor dims",
     ]
   `);
 });
@@ -394,13 +396,13 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
   const scene = path.join(out, "chapter.scene");
   await fs.writeFile(scene, drawn.value.scene);
   const stills = stillsOf(engine, drawn.value.timeline, text);
-  const renderer = testRender(2);
+  const pool = Capabilities.create<PoolCapability>({ pool: testPool(2, () => undefined) });
   for (const page of picturePages(pictureGroups(engine, [0, drawn.value.timeline.frames], stills))) {
-    await renderer.pictures({ scene, out, page, guides: true, noticeBand: 0 });
+    await renderPictures(pool, { scene, out, page, guides: true, noticeBand: 0 });
   }
   const clean = path.join(out, "clean");
   for (const page of picturePages(pictureGroups(engine, [0, drawn.value.timeline.frames], stills))) {
-    await renderer.pictures({ scene, out: clean, page, guides: false, noticeBand: 0 });
+    await renderPictures(pool, { scene, out: clean, page, guides: false, noticeBand: 0 });
   }
   using player = render.Player.load(await fs.readFile(scene));
   expect(stills.map((s) => s.note)).toEqual(["a square fades in", "a circle fades in"]);

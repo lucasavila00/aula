@@ -58,4 +58,4 @@ export {
   siteListing,
   workspaceHost,
 } from "./workspace.ts";
-export type { LoadedWorkspace, LocalVideo, ModulesLike } from "./workspace.ts";
+export type { LoadedWorkspace, LoadFile, LocalVideo } from "./workspace.ts";

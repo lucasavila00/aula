@@ -27,7 +27,6 @@ import type {
   MusicCapability,
   MusicFilesCapability,
   NarratorCapability,
-  RenderCapability,
   SpawnCapability,
   ThreadCapability,
   TimerCapability,
@@ -54,7 +53,6 @@ const { LOW_PRIORITY, nodePool, POOL_WORKER, physicalCores, WORKER_MEMORY } = aw
 // responsive. On Linux nice is per thread: each worker thread sets it too (pool-worker.ts). A
 // process that already runs at a lower priority keeps it.
 if (os.getPriority(0) < LOW_PRIORITY) os.setPriority(0, LOW_PRIORITY);
-const { createRender } = await import("./render.ts");
 const { aulaVoiceWeights, hostedFileBytes, musicStemBytes, musicStemSamples, pooledNarrators, useCachedTaggers } =
   await import("./aula-voice.ts");
 const { refuseLanguageVideo, requiredLanguage, tokensFor } = await import("./tokens.ts");
@@ -135,7 +133,6 @@ await using workerPool = nodePool(
   sizedWorkers.cores,
 );
 const pool = Capabilities.create<PoolCapability>({ pool: workerPool });
-const render = createRender(pool);
 // The narrators of each voice, one cue for each task of the pool. Their files are in the asset
 // cache (`AULA_CACHE`, or ~/.cache/aula/assets), and each worker loads a voice on its first cue of
 // that voice.
@@ -171,11 +168,10 @@ const capabilities = Capabilities.extend(
   base,
   Capabilities.extend(
     pool,
-    Capabilities.create<CueGroupCapability | MusicCapability | NarratorCapability | RenderCapability>({
+    Capabilities.create<CueGroupCapability | MusicCapability | NarratorCapability>({
       narrator,
       cueGroup: () => narrator.group(),
-      render,
-      music: musicStemSamples(base, fetch, cache),
+      music: (files) => musicStemSamples(base, fetch, cache, files),
     }),
   ),
 );
@@ -275,9 +271,9 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
     // weight file one time.
     const web = Capabilities.create<HostedFilesCapability | MusicFilesCapability | WatchCapability | WeightsCapability>(
       {
-        weights: lazies.async(aulaVoiceWeights(base, fetch, cache, "en")),
-        musicFiles: musicStemBytes(base, fetch, cache),
-        hostedFiles: hostedFileBytes(base, fetch, cache),
+        weights: lazies.async(() => aulaVoiceWeights(base, fetch, cache, "en")),
+        musicFiles: (files) => musicStemBytes(base, fetch, cache, files),
+        hostedFiles: (files) => hostedFileBytes(base, fetch, cache, files),
         watch: (folder, changed) => {
           // A folder that is not there is not watched.
           if (!existsSync(folder)) return { close: () => undefined };
@@ -293,7 +289,9 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
   }
   if (command === "site") {
     const { site } = await import("./site.ts");
-    const hosted = Capabilities.create<HostedFilesCapability>({ hostedFiles: hostedFileBytes(base, fetch, cache) });
+    const hosted = Capabilities.create<HostedFilesCapability>({
+      hostedFiles: (files) => hostedFileBytes(base, fetch, cache, files),
+    });
     const options = siteOptions(cwd, args);
     // The checks of `aula check` on the videos of the site first: an error means no site (ADR 10).
     const { checkRoot } = await import("./commands.ts");

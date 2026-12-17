@@ -542,7 +542,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     if (event.type === "clock" && state.kind === "held") void capabilities.audio.resume();
     // The screen stays on while the viewer wants playback (#931): a pause, the end of the video,
     // another video and an error let it sleep.
-    capabilities.wake.hold(awake(state));
+    capabilities.holdWake(awake(state));
   };
 
   /** Takes a message of the worklet: a segment of its clock, or a stall. A message of an older

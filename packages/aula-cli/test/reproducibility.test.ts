@@ -14,7 +14,7 @@ import type { LogCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import type { EngineCapability } from "aula-engine";
 import { silentLog, testFs } from "./fixtures/capabilities.ts";
-import { createAulaVoice } from "../src/aula-voice.ts";
+import { cachedNarrators } from "../src/aula-voice.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -32,8 +32,8 @@ const capabilities = Capabilities.create<EngineCapability | FsCapability | LogCa
 
 test("aula-voice gives the same word times on each run", { timeout: 600_000 }, async () => {
   await using run = await videoRun(nodeEngine());
-  const first = await createAulaVoice(capabilities, fetch, ASSETS, "en").speak(WORDS, TEXT);
-  const second = await createAulaVoice(capabilities, fetch, ASSETS, "en").speak(WORDS, TEXT);
+  const first = await cachedNarrators(capabilities, fetch, ASSETS).of("aula/aula", "en").speak(WORDS, TEXT);
+  const second = await cachedNarrators(capabilities, fetch, ASSETS).of("aula/aula", "en").speak(WORDS, TEXT);
   // The times depend on the model; the words and the equality do not.
   expect({
     words: WORDS.length === first.words.length,

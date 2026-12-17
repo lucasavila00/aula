@@ -8,15 +8,11 @@ import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRu
 import { oneNarrator } from "aula-voice";
 import type { Narrator } from "aula-voice";
 import { Capabilities } from "@beff/diy";
+import type { PoolCapability } from "aula-project";
+import { fakePool, renderReply } from "./fixtures/test-pool.ts";
 import { expect, test } from "vitest";
 
-import type {
-  ClockCapability,
-  EnvCapability,
-  LogCapability,
-  NarratorCapability,
-  RenderCapability,
-} from "../src/capabilities.ts";
+import type { ClockCapability, EnvCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import type { EngineCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
@@ -109,7 +105,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
     | FsCapability
     | LogCapability
     | NarratorCapability
-    | RenderCapability
+    | PoolCapability
   >({
     getEngine: nodeEngine().getEngine,
     clock: stillClock,
@@ -117,10 +113,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
     fs: testFs,
     log: collectingLog(out, out),
     narrator: oneNarrator(recordingNarrator(timed)),
-    render: {
-      pictures: ({ out: folder, page }) => Promise.resolve(path.join(folder, page.folder, page.sheet)),
-      clip: () => Promise.resolve(),
-    },
+    pool: fakePool(renderReply).pool,
   });
 
   const outDir = path.join(work, "out");
@@ -232,7 +225,7 @@ test("parallel previews of separate chapters on one project succeed while a thir
       | FsCapability
       | LogCapability
       | NarratorCapability
-      | RenderCapability
+      | PoolCapability
     >({
       getEngine: nodeEngine().getEngine,
       clock: stillClock,
@@ -240,10 +233,7 @@ test("parallel previews of separate chapters on one project succeed while a thir
       fs: testFs,
       log: collectingLog(out, out),
       narrator: oneNarrator(recordingNarrator(timed)),
-      render: {
-        pictures: ({ out: folder, page }) => Promise.resolve(path.join(folder, page.folder, page.sheet)),
-        clip: () => Promise.resolve(),
-      },
+      pool: fakePool(renderReply).pool,
     });
     const ok = await preview(capabilities, ROOT, ROOT, project, outDir, [chapter], false);
     return { ok, out, timed };

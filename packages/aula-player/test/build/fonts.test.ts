@@ -151,7 +151,7 @@ test(
         }
       },
       // The files of the bundle, written with the provided packages, as `aula site` writes them.
-      modules: await writtenBundle(
+      load: await writtenBundle(
         Capabilities.create<EngineCapability | FsCapability>({
           getEngine: nodeEngine().getEngine,
           fs: { ...fs, existsSync, statSync, readFileSync },
@@ -164,7 +164,7 @@ test(
         },
         (url) => import(/* @vite-ignore */ url),
       ),
-      music: { stems: () => Promise.reject(new Error("the example has no music")) },
+      musicStems: () => Promise.reject(new Error("the example has no music")),
       narrator: channel.port1,
       voices: { picked: null },
       workers: { aulaVoice: 4, phonon: 1 },

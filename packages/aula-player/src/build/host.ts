@@ -35,23 +35,16 @@ import {
   type ListedWorkspace,
   loadBuiltVideos,
   loadProject,
+  type LoadFile,
   type LocalVideo,
   localVideos,
-  type ModulesLike,
   type NowCapability,
   thumbnailModule,
   thumbnailScene,
   type WorkspaceCapability,
   workspaceHost,
 } from "aula-project";
-import {
-  type BuildState,
-  type BuiltChapter,
-  type MusicCapability,
-  type MusicLike,
-  type Pauses,
-  type VoiceCapability,
-} from "aula-site";
+import { type BuildState, type BuiltChapter, type MusicCapability, type Pauses, type VoiceCapability } from "aula-site";
 import { effectiveVoice, type VoiceChoice } from "aula-voice";
 import { paragraphStillFrames, paragraphWindow, plainFrames } from "aula-video";
 
@@ -90,9 +83,9 @@ export interface BuildHostEnv {
    * the two workers, with the scene and text buffers transferred. */
   sendSlides(message: SlideChapterBytes, transfer: Transferable[]): void;
   /** Imports the files of the bundle, by their paths from the site root. */
-  modules: ModulesLike;
+  load: LoadFile;
   /** The stems of the music beds: from the server (`aula web`) or the site's folder (`aula site`). */
-  music: MusicLike;
+  musicStems: Capabilities<MusicCapability>["musicStems"];
   /** The port to the page's narrator (narrator/port.ts). */
   narrator: MessagePort;
   /** The player's setting of the voice. */
@@ -217,7 +210,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       engineCapabilities,
       prebuilt.right,
       workspaceHost(plainFrames(engine), media),
-      env.modules,
+      env.load,
       (recommended, language) => effectiveVoice(recommended, voices, language),
     );
     env.post({ kind: "stage", stage: "project" }, []);
@@ -321,7 +314,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     if (prebuilt._tag === "Left") return failed(prebuilt.left);
     const { media, read } = reader(files);
     const host = workspaceHost(plainFrames(engine), media);
-    const entry = await entryVideos(engineCapabilities, prebuilt.right, host, env.modules, (recommended, language) =>
+    const entry = await entryVideos(engineCapabilities, prebuilt.right, host, env.load, (recommended, language) =>
       effectiveVoice(recommended, voices, language),
     );
     if (entry._tag === "Left") return failed(entry.left);
@@ -379,10 +372,10 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   const built = localVideos(
     Capabilities.create<EngineCapability | MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
       getEngine: env.getEngine,
-      music: env.music,
+      musicStems: env.musicStems,
       now: env.now,
       voice: portNarrator(env.narrator, env.workers),
-      workspace: { projects },
+      getProjects: projects,
     }),
   );
 

@@ -38,7 +38,7 @@ test("an HTTP 404 logs the start line, asks once, and fails with the file and it
     calls++;
     return Promise.resolve(new Response("not here", { status: 404 }));
   };
-  await expect(musicStemBytes(capabilities, fetch, cacheFolder.path)([FILE])).rejects.toThrow(
+  await expect(musicStemBytes(capabilities, fetch, cacheFolder.path, [FILE])).rejects.toThrow(
     `cannot download pulse-0.wav from ${URL_OF_FILE}: HTTP 404`,
   );
   expect(calls).toBe(1);
@@ -54,6 +54,6 @@ test("a download that succeeds logs only the start line", async () => {
     log: collectingLog([], errLines),
   });
   const fetch = (): Promise<Response> => Promise.resolve(new Response(BYTES));
-  expect(await musicStemBytes(capabilities, fetch, cacheFolder.path)([FILE])).toEqual([BYTES]);
+  expect(await musicStemBytes(capabilities, fetch, cacheFolder.path, [FILE])).toEqual([BYTES]);
   expect(errLines).toEqual(["Downloading pulse-0.wav of aula-ost"]);
 });

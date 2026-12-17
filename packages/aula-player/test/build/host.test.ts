@@ -41,8 +41,8 @@ describe("buildHost", () => {
         posted.push(message.kind);
         if (message.kind === "shown") shown.resolve(message);
       },
-      modules: { load: () => Promise.reject(new Error("no module loads to show diagnostics")) },
-      music: { stems: () => Promise.reject(new Error("no music in this test")) },
+      load: () => Promise.reject(new Error("no module loads to show diagnostics")),
+      musicStems: () => Promise.reject(new Error("no music in this test")),
       narrator: new MessageChannel().port1,
       voices: { picked: null },
       workers: { aulaVoice: 1, phonon: 1 },
@@ -94,13 +94,11 @@ describe("buildHost", () => {
         }
         if (message.kind === "thumbnailed") thumbnailed.resolve(message);
       },
-      modules: {
-        load: (file) => {
-          loaded.push(file);
-          return Promise.resolve({ url: "blob:entry", exports: { default: video, ...ROOT_EXPORTS } });
-        },
+      load: (file) => {
+        loaded.push(file);
+        return Promise.resolve({ url: "blob:entry", exports: { default: video, ...ROOT_EXPORTS } });
       },
-      music: { stems: () => Promise.reject(new Error("no music in this test")) },
+      musicStems: () => Promise.reject(new Error("no music in this test")),
       narrator: new MessageChannel().port1,
       voices: { picked: null },
       workers: { aulaVoice: 1, phonon: 1 },
@@ -138,23 +136,21 @@ describe("buildHost", () => {
           });
         }
       },
-      modules: {
-        load: () =>
-          Promise.resolve({
-            url: "blob:prebuilt",
-            exports: {
-              ...ROOT_EXPORTS,
-              default: AulaVideo({
-                thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-                id: "demo",
-                music: false,
-                title: say`Demo`,
-                chapters: [],
-              }),
-            },
-          }),
-      },
-      music: { stems: () => Promise.reject(new Error("no music in this test")) },
+      load: () =>
+        Promise.resolve({
+          url: "blob:prebuilt",
+          exports: {
+            ...ROOT_EXPORTS,
+            default: AulaVideo({
+              thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+              id: "demo",
+              music: false,
+              title: say`Demo`,
+              chapters: [],
+            }),
+          },
+        }),
+      musicStems: () => Promise.reject(new Error("no music in this test")),
       narrator: new MessageChannel().port1,
       voices: { picked: null },
       workers: { aulaVoice: 1, phonon: 1 },
@@ -214,10 +210,8 @@ describe("buildHost", () => {
           });
         }
       },
-      modules: {
-        load: () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
-      },
-      music: { stems: () => Promise.reject(new Error("no music in this test")) },
+      load: () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
+      musicStems: () => Promise.reject(new Error("no music in this test")),
       narrator: narrator.port1,
       voices: { picked: voice },
       workers: { aulaVoice: 3, phonon: 2 },
@@ -283,10 +277,8 @@ describe("buildHost", () => {
           });
         }
       },
-      modules: {
-        load: () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
-      },
-      music: { stems: () => Promise.reject(new Error("no music in this test")) },
+      load: () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
+      musicStems: () => Promise.reject(new Error("no music in this test")),
       narrator: new MessageChannel().port1,
       voices: { picked: null },
       workers: { aulaVoice: 1, phonon: 1 },
@@ -345,10 +337,8 @@ describe("buildHost", () => {
       sendSlides: (message) => {
         sent.push(message);
       },
-      modules: {
-        load: () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
-      },
-      music: { stems: () => Promise.reject(new Error("no music in this test")) },
+      load: () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
+      musicStems: () => Promise.reject(new Error("no music in this test")),
       narrator: new MessageChannel().port1,
       voices: { picked: null },
       workers: { aulaVoice: 1, phonon: 1 },

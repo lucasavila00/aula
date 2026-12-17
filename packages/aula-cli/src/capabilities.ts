@@ -1,5 +1,5 @@
-// The DIY capabilities of the aula tools: every effect (files, time, child processes, the
-// renderer) is a service that `cli.ts` provides once and tests replace with plain fakes.
+// The DIY capabilities of the aula tools: every effect (files, time, child processes) is a
+// service that `cli.ts` provides once and tests replace with plain fakes.
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { spawn } from "node:child_process";
@@ -64,19 +64,6 @@ export interface Clip {
   fps: number;
   captions: readonly { from: number; to: number; over: Overlay }[];
 }
-
-/** The renderer (crates/aula-render, a WebAssembly component): the frames of a scene as PNG
- * files, or as a video. */
-export interface RenderLike {
-  /** Writes the review pictures of one page of a chapter from its scene file:
-   * `<out>/<folder>/<name>.png` at the frame of each tile, and the contact sheet
-   * `<out>/<folder>/<sheet>` that tiles them. Returns the sheet path. */
-  pictures(job: Pictures): Promise<string>;
-  /** Writes the frames of one chapter as an H.264 MP4 file with no audio, at the size and rate
-   * of its job (`ffmpeg`). */
-  clip(job: Clip): Promise<void>;
-}
-export type RenderCapability = Capability<"render", RenderLike>;
 
 /** The narrators of each voice (src/aula-voice.ts): a command asks for the narrator of its
  * project's voice. */

@@ -5,7 +5,7 @@
 import type { Capabilities } from "@beff/diy";
 import { DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula";
 import { fault, useTaggerFiles, type EngineCapability } from "aula-engine";
-import { AULA_VOICE_WEIGHT_FILES, type PinnedFile, type TextCue, type Narrator, type Narrators } from "aula-voice";
+import { AULA_VOICE_WEIGHT_FILES, type PinnedFile, type TextCue, type Narrators } from "aula-voice";
 import type { StemFile } from "aula-music";
 import {
   narrators,
@@ -45,7 +45,7 @@ function options(
 }
 
 /** The narrators of each voice, with their files in the asset cache: the narrators of a worker. */
-export function createNarrators(
+export function cachedNarrators(
   capabilities: Capabilities<EngineCapability | FsCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
@@ -64,16 +64,6 @@ export function useCachedTaggers(
   useTaggerFiles((language) =>
     taggerFiles(capabilities, options(capabilities, fetch, cache, `the ${language} tagger`), language),
   );
-}
-
-/** aula-voice of `language` on aula-voice-tts, with its weight file in the asset cache. */
-export function createAulaVoice(
-  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability>,
-  fetch: Fetch,
-  cache: string,
-  language: NarrationLanguage,
-): Narrator {
-  return createNarrators(capabilities, fetch, cache).of("aula/aula", language);
 }
 
 const SPEAK = nodeTask<typeof cue.speak>(CUE_TASK, "speak");
@@ -170,8 +160,8 @@ export function aulaVoiceWeights(
   fetch: Fetch,
   cache: string,
   language: NarrationLanguage,
-): () => Promise<Uint8Array> {
-  return () => aulaVoiceWeightFile(capabilities, options(capabilities, fetch, cache, "aula-voice"), language);
+): Promise<Uint8Array> {
+  return aulaVoiceWeightFile(capabilities, options(capabilities, fetch, cache, "aula-voice"), language);
 }
 
 /** The samples of stem files of the music library, in the asset cache: the first call downloads them. */
@@ -179,8 +169,9 @@ export function musicStemSamples(
   capabilities: Capabilities<FsCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
-): (files: readonly StemFile[]) => Promise<Int16Array[]> {
-  return (files) => musicStems(capabilities, options(capabilities, fetch, cache, "aula-ost"), files);
+  files: readonly StemFile[],
+): Promise<Int16Array[]> {
+  return musicStems(capabilities, options(capabilities, fetch, cache, "aula-ost"), files);
 }
 
 /** The bytes of stem files of the music library, in the asset cache: the first call downloads them.
@@ -189,8 +180,9 @@ export function musicStemBytes(
   capabilities: Capabilities<FsCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
-): (files: readonly StemFile[]) => Promise<Uint8Array[]> {
-  return (files) => musicStemFiles(capabilities, options(capabilities, fetch, cache, "aula-ost"), files);
+  files: readonly StemFile[],
+): Promise<Uint8Array[]> {
+  return musicStemFiles(capabilities, options(capabilities, fetch, cache, "aula-ost"), files);
 }
 
 /** The bytes of pinned files of aula's hosts, in the asset cache: the first call downloads the
@@ -199,6 +191,7 @@ export function hostedFileBytes(
   capabilities: Capabilities<FsCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
-): (files: readonly PinnedFile[]) => Promise<Uint8Array[]> {
-  return (files) => pinnedFiles(capabilities, options(capabilities, fetch, cache, "aula's hosts"), files);
+  files: readonly PinnedFile[],
+): Promise<Uint8Array[]> {
+  return pinnedFiles(capabilities, options(capabilities, fetch, cache, "aula's hosts"), files);
 }
