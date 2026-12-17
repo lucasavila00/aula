@@ -95,9 +95,9 @@ export interface Shell {
    * chapter, the block or the word that the viewer clicked. */
   playback: { choose(name: string): void; seek(seconds: number): void };
   /** The stills of the paragraphs of the articles and the thumbnails of the lists (stills.ts). */
-  stills(): Pick<Stills, "revision" | "still" | "thumbnail">;
+  stills: () => Pick<Stills, "revision" | "still" | "thumbnail">;
   /** The slides of the videos (slides.ts): their chapters and the live painting of the slide. */
-  slides(): Slides;
+  slides: () => Slides;
   /** The view of the URL shows its content: the loading splash goes. */
   splash: { settled(): void };
   /** The build tag of the Info dialog: the aula and aula-voice versions of the page, the commit of

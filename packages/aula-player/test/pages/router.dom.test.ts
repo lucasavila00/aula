@@ -13,11 +13,7 @@ const ROOT = new URL("https://host.example/videos/");
 
 /** The router of the site at `path` (from the host), loaded. */
 async function at(path: string) {
-  const router = siteRouter(
-    pageShell({}, null, [], "en").shell,
-    ROOT,
-    createMemoryHistory({ initialEntries: [path] }),
-  );
+  const router = siteRouter(pageShell({}, null, [], "en").shell, ROOT, createMemoryHistory({ initialEntries: [path] }));
   await router.load();
   return router;
 }

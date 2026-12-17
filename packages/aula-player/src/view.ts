@@ -35,12 +35,7 @@ import type { ToRender } from "./render/protocol.ts";
 import type { Wait } from "./playback.ts";
 import type { CaptionPlace, Clip, Moment, Player, Transcribed, View } from "./player.ts";
 import { barStep, chapterAt, clock } from "./timeline.ts";
-import {
-  SIDE_START,
-  type SideFocus,
-  type SideState,
-  type Shell,
-} from "./shell.ts";
+import { SIDE_START, type SideFocus, type SideState, type Shell } from "./shell.ts";
 import type { PageView } from "./workspace.ts";
 
 import { Writes } from "./writes.ts";
@@ -360,10 +355,7 @@ export class Page implements View {
   }
 
   /** The shell of the page: this island, and what the app gives in `app` and `tag`. */
-  shell(
-    app: Pick<Shell, "changes" | "slides" | "splash" | "stills">,
-    tag: { tag: string; commit: string },
-  ): Shell {
+  shell(app: Pick<Shell, "changes" | "slides" | "splash" | "stills">, tag: { tag: string; commit: string }): Shell {
     return {
       mounts: { main: this.main, player: this.box },
       strings: this.strings,

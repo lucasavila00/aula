@@ -16,7 +16,6 @@ import { Link, useMatches, useRouter } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { type MouseEvent, type ReactNode, useRef, useState } from "react";
 
-
 import {
   chapterCount,
   fill,
@@ -91,15 +90,7 @@ function PlayLink({
  * asks for its picture when it comes less than one screen from the view, and when it goes away it
  * leaves the queue, or drops its picture (stills.ts closes the bitmap); it asks again when it comes
  * back. An error shows its text. */
-function Thumbnail({
-  shell,
-  video,
-  className,
-}: {
-  shell: Pick<Shell, "stills">;
-  video: string;
-  className: string;
-}) {
+function Thumbnail({ shell, video, className }: { shell: Pick<Shell, "stills">; video: string; className: string }) {
   const stills = shell.stills();
   const revision = useSelector(stills.revision, (now) => now);
   const [shown, setShown] = useState<{ key: string; image: ThumbnailImage } | null | undefined>(null);
@@ -220,13 +211,7 @@ function Card({
 
 /** The row of a series on the landing page: its title (a link to its page), its count of videos
  * and "See the series", then its cards in one line that scrolls sideways when they do not fit. */
-function Row({
-  shell,
-  series,
-}: {
-  shell: Pick<Shell, "strings" | "playback" | "stills">;
-  series: Series;
-}) {
+function Row({ shell, series }: { shell: Pick<Shell, "strings" | "playback" | "stills">; series: Series }) {
   const list = useRef<HTMLOListElement | null | undefined>(null);
   /** True when the row has cards past its right edge: the arrow shows. */
   const [more, setMore] = useState(false);

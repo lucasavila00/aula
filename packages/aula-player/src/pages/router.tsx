@@ -38,7 +38,6 @@ import { type ViewName, VIEWS } from "aula-site";
 import type { Place, Router } from "../route.ts";
 import type { ReactNode } from "react";
 
-
 import type { Shell } from "../shell.ts";
 import { Article, type ArticleShell } from "./article.tsx";
 import { Failed, NotFound, Root, type RootShell } from "./root.tsx";

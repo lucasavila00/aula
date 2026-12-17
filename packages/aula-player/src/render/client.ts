@@ -11,9 +11,24 @@
 import type { Capabilities } from "@beff/diy";
 import { once, type RunStorageCapability } from "aula-engine";
 
-import { getPoolMemoized, type PagePoolCapabilities } from "../pool/page-pool.ts";
+import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
+
+import type { FilesCapability, PageAssetsCapability, PageCapability, ThreadCapability } from "../capabilities.ts";
+import { getPoolMemoized } from "../pool/page-pool.ts";
 import { browserTask } from "../pool/tasks.ts";
 import type { Rendered, RenderScene, TextureMade, ToRender, ToSlide } from "./protocol.ts";
+
+/** What the render client uses: the worker pool of the page. */
+type PoolCapabilities = Capabilities<
+  | ClockCapability
+  | FilesCapability
+  | HttpCapability
+  | LogCapability
+  | PageAssetsCapability
+  | PageCapability
+  | RunStorageCapability
+  | ThreadCapability
+>;
 
 const RENDER = browserTask("render", "take");
 const STILLS = browserTask("render", "stills");
@@ -31,7 +46,7 @@ export const getSlidesChannelMemoized = (capabilities: Capabilities<RunStorageCa
 /** The render worker gets its end of the build-to-render port one time: the `slidePort` task
  * installs its listener on the render affinity worker, the same worker every slide task runs on,
  * and messages the build worker sent before then wait in the port itself. */
-const getSlidePortMemoized = (capabilities: PagePoolCapabilities): Promise<void> =>
+const getSlidePortMemoized = (capabilities: PoolCapabilities): Promise<void> =>
   once(capabilities, "slide-port", () =>
     getPoolMemoized(capabilities).run(
       SLIDE_PORT,
@@ -107,7 +122,7 @@ export function renderClient(
 
 /** The render task on the worker pool. The scene bytes of the player go on a port of their own
  * (protocol.ts `RenderScene`): its task, the first of the render worker, gives the worker its end. */
-export function poolRenderer(capabilities: PagePoolCapabilities): RenderLike {
+export function poolRenderer(capabilities: PoolCapabilities): RenderLike {
   const pool = getPoolMemoized(capabilities);
   const scenes = new MessageChannel();
   void pool.run(SCENE_PORT, { port: scenes.port2 }, { affinity: "render" });
@@ -122,7 +137,7 @@ export function poolRenderer(capabilities: PagePoolCapabilities): RenderLike {
 /** The PNG of each frame of `frames` of `scene`: the stills of an article (#1265), on the worker
  * of the render task, with its sampler. */
 export function paintStills(
-  capabilities: PagePoolCapabilities,
+  capabilities: PoolCapabilities,
   scene: Uint8Array<ArrayBuffer>,
   frames: number[],
 ): Promise<Blob[]> {
@@ -131,10 +146,7 @@ export function paintStills(
 
 /** The bitmap of the thumbnail scene `scene` (ADR 16), on the worker of the render task: a bitmap
  * that moves to the page. */
-export function paintThumbnail(
-  capabilities: PagePoolCapabilities,
-  scene: Uint8Array<ArrayBuffer>,
-): Promise<ImageBitmap> {
+export function paintThumbnail(capabilities: PoolCapabilities, scene: Uint8Array<ArrayBuffer>): Promise<ImageBitmap> {
   return getPoolMemoized(capabilities).run(THUMBNAIL, { scene }, { affinity: "render" });
 }
 
@@ -142,10 +154,7 @@ export function paintThumbnail(
  * on the slides page's canvas, with the sampler module of the render task. The first slide task
  * also gives that worker its end of the build-to-render port (#1324), queued before this task on
  * the same worker. */
-export function paintSlide(
-  capabilities: PagePoolCapabilities,
-  message: ToSlide,
-): Promise<{ frame: number }> {
+export function paintSlide(capabilities: PoolCapabilities, message: ToSlide): Promise<{ frame: number }> {
   void getSlidePortMemoized(capabilities);
   return getPoolMemoized(capabilities).run(SLIDE, message, { affinity: "render" });
 }

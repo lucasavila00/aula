@@ -90,9 +90,7 @@ test("the article renders with only side, stills and splash", async () => {
     stills: shell.stills,
     splash: shell.splash,
   };
-  using _ = await renderAt("/intro/article/", { view: "article" }, () =>
-    createElement(Article, { shell: only }),
-  );
+  using _ = await renderAt("/intro/article/", { view: "article" }, () => createElement(Article, { shell: only }));
   expect(document.querySelector("article h1")?.textContent).toBe("Intro");
   expect(settled()).toBe(1);
 });

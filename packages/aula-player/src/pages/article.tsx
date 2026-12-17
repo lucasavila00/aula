@@ -20,7 +20,6 @@ import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
 import { Suspense, use, useRef, useState } from "react";
 
-
 import type { Shell } from "../shell.ts";
 
 /** The picture of the still of paragraph `paragraph` of chapter `chapter`, once it is painted. */

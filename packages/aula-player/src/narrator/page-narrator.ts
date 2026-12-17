@@ -4,19 +4,29 @@
 // one-thread build. A page that is not cross-origin isolated after its one isolation reload shows
 // the error screen and plays nothing (#1315); there is no fallback voice.
 
+import type { Capabilities } from "@beff/diy";
 import type { Voice } from "@beff/aula";
+import { once, type RunStorageCapability } from "aula-engine";
+import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { RunOptions } from "aula-project";
 import { VOICES } from "aula-voice";
 
 import { browserTask } from "../pool/tasks.ts";
-import {
-  getPoolMemoized,
-  getVoiceLoadsMemoized,
-  narratorWorkers,
-  type PagePoolCapabilities,
-  voiceFile,
-} from "../pool/page-pool.ts";
+import { getPoolMemoized, getVoiceLoadsMemoized, narratorWorkers, voiceFile } from "../pool/page-pool.ts";
 import type { PageVoice } from "./serve.ts";
+import type { FilesCapability, PageAssetsCapability, PageCapability, ThreadCapability } from "../capabilities.ts";
+
+/** What the narrator of the page uses: the worker pool of the page. */
+type PoolCapabilities = Capabilities<
+  | ClockCapability
+  | FilesCapability
+  | HttpCapability
+  | LogCapability
+  | PageAssetsCapability
+  | PageCapability
+  | RunStorageCapability
+  | ThreadCapability
+>;
 
 const SPEAK = browserTask("cue", "speak");
 const SPEAK_THREADS = browserTask("cue-threads", "speak");
@@ -26,10 +36,14 @@ const SPEAK_THREADS = browserTask("cue-threads", "speak");
  * The first one runs the thread build. */
 const PHONON_WORKERS = ["phonon-threads", "phonon-1"] as const;
 
-/** The narrator of the page on its worker pool. Each cue tells the load of its voice
+/** The narrator of the page on its worker pool, made on its first use. Each cue tells the load of its voice
  * (`getVoiceLoadsMemoized`). A Phonon cue runs on the Phonon worker with the fewest cues: the first
  * one has the thread build, so a first sentence plays sooner. */
-export function pageNarrator(capabilities: PagePoolCapabilities): PageVoice {
+export function getPageNarratorMemoized(capabilities: PoolCapabilities): PageVoice {
+  return once(capabilities, "page-narrator", () => pageNarrator(capabilities));
+}
+
+function pageNarrator(capabilities: PoolCapabilities): PageVoice {
   /** The cues of the Phonon voices that wait or run on each of their workers. */
   const phononJobs = PHONON_WORKERS.slice(0, narratorWorkers(capabilities).phonon).map(() => 0);
   const run = <R>(spoken: Voice, task: (options: RunOptions, threads: boolean) => Promise<R>, signal: AbortSignal) => {
@@ -70,7 +84,9 @@ export function pageNarrator(capabilities: PagePoolCapabilities): PageVoice {
  * shows from now: the download, then the start of the voice, until its first answer. It rejects
  * with what failed: the file and the cause. */
 export async function prepareVoice(
-  capabilities: PagePoolCapabilities,
+  capabilities: Capabilities<
+    ClockCapability | FilesCapability | HttpCapability | PageAssetsCapability | PageCapability | RunStorageCapability
+  >,
   voice: Voice,
   signal: AbortSignal,
 ): Promise<void> {

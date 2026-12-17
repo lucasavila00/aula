@@ -9,7 +9,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 
 import { pageShell } from "../fixtures/page.ts";
 import { markup } from "../../src/markup.ts";
-import { type DialogsShell, PlayerDialogs } from "../../src/pages/settings.tsx";
+import { PlayerDialogs } from "../../src/pages/settings.tsx";
 import { readSettings, SETTINGS, type SettingStore, type VideoTheme } from "../../src/settings.ts";
 import { focusPlayer, Page } from "../../src/view.ts";
 import type { LockWindow } from "../../src/fill-screen.ts";

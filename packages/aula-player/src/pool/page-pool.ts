@@ -14,32 +14,28 @@
 // progress (`getVoiceLoadsMemoized`).
 
 import type { Capabilities } from "@beff/diy";
+import { getEngineModulesMemoized, type PinnedFile, once, type RunStorageCapability, TAGGER_FILES } from "aula-engine";
 import {
-  getEngineModulesMemoized,
-  type PinnedFile,
-  once,
-  type RunStorageCapability,
-  TAGGER_FILES,
-} from "aula-engine";
-import { type ClockCapability, CORE, type HttpCapability, type LogCapability, PACKAGED_FILES, SAMPLER } from "aula-engine/capability";
+  type ClockCapability,
+  CORE,
+  type HttpCapability,
+  type LogCapability,
+  PACKAGED_FILES,
+  SAMPLER,
+} from "aula-engine/capability";
 import type { Pool } from "aula-project";
-import { VOICES } from "aula-voice";
+import { AULA_VOICE_WEIGHT_FILES, VOICES } from "aula-voice";
 // The SIMD file of each build of Phonon (no Relaxed SIMD: it can give other bits on another CPU).
 import phononOneThread from "phonon-tts/wasm/phonon_tts_simd_bg.wasm?url";
 import phononThreads from "phonon-tts/wasm-threads/phonon_tts_simd_bg.wasm?url";
 
-import type {
-  FilesCapability,
-  PageAssetsCapability,
-  PageCapability,
-  ThreadCapability,
-} from "../capabilities.ts";
+import type { FilesCapability, PageAssetsCapability, PageCapability, ThreadCapability } from "../capabilities.ts";
 import { CrashError } from "../crash.ts";
 import { phononFiles } from "../narrator/download.ts";
 import type { NarratorWorkers } from "../narrator/port.ts";
 import { voiceLoads, type VoiceLoad } from "../narrator/voice-load.ts";
 import { compileWasm, PHONON_WASM } from "./phonon-wasm.ts";
-import { browserPool, browserSize, phononWorkers, type VoiceWeightsCapability } from "./pool-browser.ts";
+import { browserPool, browserSize, phononWorkers } from "./pool-browser.ts";
 import { hostedFileName, packagedName, wasmName } from "./voice-files.ts";
 
 /** What the pool of the page is made from. */
@@ -52,18 +48,17 @@ export type PagePoolCapabilities = Capabilities<
   | PageCapability
   | RunStorageCapability
   | ThreadCapability
-  | VoiceWeightsCapability
 >;
 
 /** The workers of the pool, and the Phonon workers: the build has at most this many cues of a
  * voice in work (narrator/port.ts). */
-export const narratorWorkers = ({ thread }: Capabilities<ThreadCapability>): NarratorWorkers => ({
-  aulaVoice: browserSize(thread.cores, thread.memory),
-  phonon: phononWorkers(thread.cores ?? 2),
+export const narratorWorkers = (capabilities: Capabilities<ThreadCapability>): NarratorWorkers => ({
+  aulaVoice: browserSize(capabilities.thread.cores, capabilities.thread.memory),
+  phonon: phononWorkers(capabilities.thread.cores ?? 2),
 });
 
 /** Bytes for the workers: shared on an isolated page, else copied to each worker that asks. */
-export function share(
+function share(
   capabilities: Capabilities<PageCapability>,
   bytes: Uint8Array<ArrayBuffer>,
 ): ArrayBuffer | SharedArrayBuffer {
@@ -80,13 +75,16 @@ async function hostedUrl(capabilities: Capabilities<FilesCapability>, file: Pinn
   return now.hostedUrl(file);
 }
 
+/** Shows no load: the player gives where loads show. */
+const showNothing = (): void => undefined;
+
 /** The loads of the voices of the page (narrator/voice-load.ts), kept for the run. The player
  * shows them: `show` gives where. */
 export function getVoiceLoadsMemoized(
   capabilities: Capabilities<RunStorageCapability>,
 ): ReturnType<typeof voiceLoads> & { show(report: (load: VoiceLoad | null | undefined) => void): void } {
   return once(capabilities, "voice-loads", () => {
-    let report: (load: VoiceLoad | null | undefined) => void = () => undefined;
+    let report: (load: VoiceLoad | null | undefined) => void = showNothing;
     const loads = voiceLoads((load) => {
       report(load);
     });
@@ -101,9 +99,9 @@ export function getVoiceLoadsMemoized(
 
 /** A file of a Phonon voice or of a tagger, at its URL in the site bundle, from Cache Storage or a
  * checked download: `progress` gets the bytes that arrived. */
-export async function hostedShare(
+async function hostedShare(
   capabilities: Capabilities<
-    ClockCapability | FilesCapability | HttpCapability | PageAssetsCapability | PageCapability | RunStorageCapability
+    ClockCapability | FilesCapability | HttpCapability | PageAssetsCapability | PageCapability
   >,
   file: PinnedFile,
   progress: (received: number) => void,
@@ -122,7 +120,9 @@ export async function hostedShare(
 
 /** A file of a Phonon voice: its download shows in the load of its voice. */
 export const voiceFile = (
-  capabilities: Parameters<typeof hostedShare>[0],
+  capabilities: Capabilities<
+    ClockCapability | FilesCapability | HttpCapability | PageAssetsCapability | PageCapability | RunStorageCapability
+  >,
   file: PinnedFile,
 ): Promise<ArrayBuffer | SharedArrayBuffer> =>
   hostedShare(capabilities, file, (received) => {
@@ -155,7 +155,13 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
             async () => share(capabilities, await capabilities.assets.packaged(url)),
           ]),
         ),
-        weights: async () => share(capabilities, await capabilities.getVoiceWeights()),
+        // aula-voice's weight file of the page.
+        ...Object.fromEntries(
+          AULA_VOICE_WEIGHT_FILES.map((file) => [
+            hostedFileName(file),
+            async () => share(capabilities, await capabilities.assets.hosted(file)),
+          ]),
+        ),
         // Each build of Phonon's runtime, compiled one time for all the Phonon workers.
         [PHONON_WASM.one]: () => compileWasm(phononOneThread, (url) => capabilities.http(url)),
         [PHONON_WASM.threads]: () => compileWasm(phononThreads, (url) => capabilities.http(url)),

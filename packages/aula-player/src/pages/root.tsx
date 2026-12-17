@@ -7,7 +7,6 @@
 import { type ErrorComponentProps, Outlet } from "@tanstack/react-router";
 import { createPortal } from "react-dom";
 
-
 import type { Shell } from "../shell.ts";
 import { ListPage, type ListPageShell, useListPage } from "./library.tsx";
 import { type DialogsShell, PlayerDialogs } from "./settings.tsx";

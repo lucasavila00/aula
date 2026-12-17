@@ -115,15 +115,7 @@ import type { Voice } from "@beff/aula";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
-import type {
-  BuildLike,
-  BuildState,
-  BuiltChapter,
-  Place,
-  PlayedVideo,
-  TimelineChapter,
-  UiStrings,
-} from "aula-site";
+import type { BuildLike, BuildState, BuiltChapter, Place, PlayedVideo, TimelineChapter, UiStrings } from "aula-site";
 import { type CaptionBlock, captionAt } from "aula-engine";
 import { NOT_LISTED_CODE, readyEnd, readyParts, type Span } from "aula-project";
 import { VOICES } from "aula-voice";

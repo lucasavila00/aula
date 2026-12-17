@@ -19,7 +19,6 @@ import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
 import { Fragment, type KeyboardEvent, type ReactNode, type Ref, useRef } from "react";
 
-
 import {
   chapterLabel,
   chapterNumber,
@@ -183,13 +182,7 @@ const SEGMENT =
 /** The view switch of `video` (#1260): a link for each of its views, then the MD segment (#1263),
  * a plain link to its Markdown file (when the site's paths have one), which is not a view. None
  * for a video with one view. The link of the open view is the router's active link. */
-function ViewSwitch({
-  shell,
-  video,
-}: {
-  shell: Pick<Shell, "side" | "strings">;
-  video: Video;
-}) {
+function ViewSwitch({ shell, video }: { shell: Pick<Shell, "side" | "strings">; video: Video }) {
   // The site root, captured when the router was made (router.tsx): the MD href is from it (the
   // site bundle's `paths`), as the links of the views are, so it resolves from every route, under
   // every base path, and against a page's `<base>` or none (the root page has none; after a move
@@ -239,13 +232,9 @@ function Playlist({
   series: string;
   meta: string;
 }) {
-  const { listing, chosen } = useSelector(
-    shell.side,
-    (side) => ({ listing: side.listing, chosen: side.chosen }),
-    {
-      compare: shallow,
-    },
-  );
+  const { listing, chosen } = useSelector(shell.side, (side) => ({ listing: side.listing, chosen: side.chosen }), {
+    compare: shallow,
+  });
   const { playlist, manyVideos } = useSelector(
     shell.ui.state,
     (ui) => ({ playlist: ui.playlist, manyVideos: ui.manyVideos }),
@@ -297,13 +286,7 @@ function Playlist({
             {shell.strings.side.noVideosYet}
           </p>
           <ol aria-label={shell.strings.side.videos}>
-            <VideoItems
-              shell={shell}
-              videos={listed}
-              chosen={chosen}
-              view={view}
-              currentRef={currentRef}
-            />
+            <VideoItems shell={shell} videos={listed} chosen={chosen} view={view} currentRef={currentRef} />
           </ol>
         </nav>
       </section>
@@ -401,9 +384,7 @@ function TranscriptChapter({
               type="button"
               className="at -mt-px min-h-7 cursor-pointer self-start rounded-s px-aula-1 text-left text-small text-accent tabular-nums hover:bg-accent-soft"
               hidden={!block}
-              aria-label={
-                block ? fill(shell.strings.side.playFrom, { clock: clock(block.start.seconds) }) : undefined
-              }
+              aria-label={block ? fill(shell.strings.side.playFrom, { clock: clock(block.start.seconds) }) : undefined}
               onClick={() => {
                 if (block) shell.playback.seek(block.start.seconds);
               }}
@@ -455,13 +436,7 @@ function blockStarts(transcript: readonly Transcribed[]): number[] {
 }
 
 /** The Transcript panel (#1202): the text of every chapter, the block at the position marked. */
-function Transcript({
-  shell,
-  hidden,
-}: {
-  shell: Pick<Shell, "side" | "strings" | "playback">;
-  hidden: boolean;
-}) {
+function Transcript({ shell, hidden }: { shell: Pick<Shell, "side" | "strings" | "playback">; hidden: boolean }) {
   const panel = useRef<HTMLDivElement>(null);
   const cue = useRef<HTMLParagraphElement>(null);
   const { transcript, block, word } = useSelector(
@@ -509,11 +484,7 @@ const tabNames = (strings: UiStrings): Record<ListPanel, string> => ({
 
 /** The tab list of the video (the WAI-ARIA tabs pattern, with automatic activation) and the panel
  * of each tab: Chapters and Transcript. */
-function Tabs({
-  shell,
-}: {
-  shell: Pick<Shell, "side" | "ui" | "strings" | "playback">;
-}) {
+function Tabs({ shell }: { shell: Pick<Shell, "side" | "ui" | "strings" | "playback"> }) {
   const tab = useSelector(shell.ui.state, (ui) => ui.tab);
   const chapter = useSelector(shell.side, (side) => side.current.chapter);
   const chapters = useRef<HTMLDivElement>(null);
@@ -712,17 +683,9 @@ export function Side({ shell }: { shell: Pick<Shell, SideColumnShell> }) {
       {shown.data.view === "video" ? (
         <Tabs shell={shell} />
       ) : shown.data.view === "slides" ? (
-        <SlideChapters
-          shell={shell}
-          video={shown.video ?? ""}
-          titles={chapters.map((chapter) => chapter.title)}
-        />
+        <SlideChapters shell={shell} video={shown.video ?? ""} titles={chapters.map((chapter) => chapter.title)} />
       ) : (
-        <ArticleChapters
-          shell={shell}
-          video={shown.video ?? ""}
-          titles={chapters.map((chapter) => chapter.title)}
-        />
+        <ArticleChapters shell={shell} video={shown.video ?? ""} titles={chapters.map((chapter) => chapter.title)} />
       )}
     </aside>
   );

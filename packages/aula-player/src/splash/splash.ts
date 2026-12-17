@@ -4,6 +4,9 @@
 // shows why. A page with no splash markup (a document that did not come from the build) has none:
 // every call does nothing.
 
+import type { Capabilities } from "@beff/diy";
+import type { NarrationLanguage } from "@beff/aula";
+import { once, type RunStorageCapability } from "aula-engine";
 import {
   type EnginePhase,
   progress,
@@ -17,7 +20,17 @@ import {
   withVoice,
   type VoicePhase,
   type UiStrings,
+  uiStrings,
 } from "aula-site";
+
+import type { DocumentCapability } from "../capabilities.ts";
+
+/** The splash of the page's document, in `language`, made on its first use. It is in the page's
+ * HTML and stays: it shows the load of the page. */
+export const getSplashMemoized = (
+  capabilities: Capabilities<DocumentCapability | RunStorageCapability>,
+  language: NarrationLanguage,
+): Splash => once(capabilities, "splash", () => new Splash(capabilities.document, uiStrings(language)));
 
 export class Splash {
   private state: SplashState = START;
