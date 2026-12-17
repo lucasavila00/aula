@@ -12,7 +12,6 @@
 
 import { createStore } from "@tanstack/store";
 
-import { Capabilities } from "@beff/diy";
 import { flushSync } from "react-dom";
 
 import { type CaptionBlock, Lazy, type SitePaths } from "aula-engine";
@@ -36,16 +35,7 @@ import type { ToRender } from "./render/protocol.ts";
 import type { Wait } from "./playback.ts";
 import type { CaptionPlace, Clip, Moment, Player, Transcribed, View } from "./player.ts";
 import { barStep, chapterAt, clock } from "./timeline.ts";
-import {
-  type ChangesCapability,
-  type PageCapability,
-  SIDE_START,
-  type SideFocus,
-  type SideState,
-  type SlidesCapability,
-  type SplashCapability,
-  type StillsCapability,
-} from "./shell.ts";
+import { SIDE_START, type SideFocus, type SideState, type Shell } from "./shell.ts";
 import type { PageView } from "./workspace.ts";
 
 import { Writes } from "./writes.ts";
@@ -364,12 +354,9 @@ export class Page implements View {
     this.onChapter(seconds);
   }
 
-  /** The bag of the page: this island, and what the app gives in `capabilities` and `tag`. */
-  shell(
-    capabilities: Capabilities<ChangesCapability | SlidesCapability | SplashCapability | StillsCapability>,
-    tag: { tag: string; commit: string },
-  ): Capabilities<PageCapability> {
-    return Capabilities.create<PageCapability>({
+  /** The shell of the page: this island, and what the app gives in `app` and `tag`. */
+  shell(app: Pick<Shell, "changes" | "slides" | "splash" | "stills">, tag: { tag: string; commit: string }): Shell {
+    return {
       mounts: { main: this.main, player: this.box },
       strings: this.strings,
       side: this.side,
@@ -387,12 +374,12 @@ export class Page implements View {
           this.seek(seconds);
         },
       },
-      getStills: capabilities.getStills,
-      getSlides: capabilities.getSlides,
-      splash: capabilities.splash,
+      stills: app.stills,
+      slides: app.slides,
+      splash: app.splash,
       build: { tag: tag.tag, commit: tag.commit, voice: this.voiceInUse },
-      changes: capabilities.changes,
-    });
+      changes: app.changes,
+    };
   }
 
   /** True when the viewer wants playback now. */

@@ -20,23 +20,21 @@ import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
 import { Suspense, use, useRef, useState } from "react";
 
-import type { Capabilities } from "@beff/diy";
-
-import type { SideCapability, SplashCapability, StillsCapability } from "../shell.ts";
+import type { Shell } from "../shell.ts";
 
 /** The picture of the still of paragraph `paragraph` of chapter `chapter`, once it is painted. */
 function Still({
-  capabilities,
+  shell,
   video,
   chapter,
   paragraph,
 }: {
-  capabilities: Capabilities<StillsCapability>;
+  shell: Pick<Shell, "stills">;
   video: string;
   chapter: number;
   paragraph: number;
 }) {
-  const stills = capabilities.getStills();
+  const stills = shell.stills();
   // A change of the files renders the still again, from the new files.
   useSelector(stills.revision, (now) => now);
   const still = use(stills.still(video, chapter, paragraph));
@@ -47,13 +45,13 @@ function Still({
 }
 
 /** What the article uses. */
-export type ArticleCapability = SideCapability | StillsCapability | SplashCapability;
+export type ArticleShell = "side" | "stills" | "splash";
 
-export function Article({ capabilities }: { capabilities: Capabilities<ArticleCapability> }) {
+export function Article({ shell }: { shell: Pick<Shell, ArticleShell> }) {
   const video = useParams({ strict: false }).video;
   const router = useRouter();
   const { chapters, paragraphs, chosen, notice } = useSelector(
-    capabilities.side,
+    shell.side,
     (side) => ({ chapters: side.chapters, paragraphs: side.paragraphs, chosen: side.chosen, notice: side.notice }),
     { compare: shallow },
   );
@@ -73,7 +71,7 @@ export function Article({ capabilities }: { capabilities: Capabilities<ArticleCa
   const shows = (article: HTMLElement | null | undefined): void => {
     if (article == null || attached.current === article) return;
     attached.current = article;
-    capabilities.splash.settled();
+    shell.splash.settled();
     if (!late) return;
     const id = router.state.location.hash;
     if (id !== "") article.ownerDocument.getElementById(id)?.scrollIntoView();
@@ -103,7 +101,7 @@ export function Article({ capabilities }: { capabilities: Capabilities<ArticleCa
                   <p className="mt-0 mb-aula-4">{paragraph}</p>
                   <figure className="m-0 mb-aula-4 aspect-video w-full">
                     <Suspense>
-                      <Still capabilities={capabilities} video={video} chapter={at} paragraph={p} />
+                      <Still shell={shell} video={video} chapter={at} paragraph={p} />
                     </Suspense>
                   </figure>
                 </div>

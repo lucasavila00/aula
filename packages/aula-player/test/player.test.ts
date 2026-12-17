@@ -2,7 +2,7 @@ import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
 import {
-  type BuildCapability,
+  type BuildLike,
   type BuildState,
   type BuildWatcher,
   type BuiltChapter,
@@ -11,12 +11,16 @@ import {
 } from "aula-site";
 import type { CaptionBlock, Diagnostic } from "aula-engine";
 import { NOT_LISTED_CODE } from "aula-project";
-import type { AudioCapability } from "../src/capabilities.ts";
+import type { AudioCapability, PageCapability } from "../src/capabilities.ts";
 import { type Clip, createPlayer, type Moment, type View } from "../src/player.ts";
-import type { WakeCapability } from "../src/wake.ts";
 import { FADE, type FromProcessor, type ToProcessor, Transport } from "../src/worklet.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
+
+/** A part of the page that the player does not use. */
+const unused = (): never => {
+  throw new Error("the player used a part of the page that it does not use");
+};
 
 /** The output rate of the fake audio: 1000 samples a second. */
 const OUT = 1000;
@@ -302,21 +306,32 @@ function setup() {
   };
   /** The screen wake lock: true while the player holds it. */
   const wake = { on: false };
-  const capabilities = Capabilities.create<AudioCapability | BuildCapability | WakeCapability>({
-    holdWake: (on) => {
-      wake.on = on;
+  /** The build worker's client: the test plays its states. */
+  const build: BuildLike = {
+    watch: (_name, watching) => {
+      watcher = watching;
+      watcher.changed({ ...timeline([], [], true, null, 1), building: true });
     },
-    build: {
-      watch: (_name, watching) => {
-        watcher = watching;
-        watcher.changed({ ...timeline([], [], true, null, 1), building: true });
+    seek: (_name, place) => {
+      seeks.push(place);
+    },
+    playing: (plays) => {
+      playing.push(plays);
+    },
+  };
+  const capabilities = Capabilities.create<AudioCapability | PageCapability>({
+    page: {
+      holdWake: (on) => {
+        wake.on = on;
       },
-      seek: (_name, place) => {
-        seeks.push(place);
-      },
-      playing: (plays) => {
-        playing.push(plays);
-      },
+      frame: unused,
+      copy: unused,
+      reload: unused,
+      onError: unused,
+      blobUrl: unused,
+      dropUrl: unused,
+      userAgent: "test",
+      isolated: true,
     },
     audio: {
       resume: () => {
@@ -388,7 +403,7 @@ function setup() {
       );
     },
   };
-  const player = createPlayer(capabilities, view, uiStrings("en"));
+  const player = createPlayer(capabilities, build, view, uiStrings("en"));
   /** The build's next state. */
   const publish = (state: BuildState): void => {
     watcher?.changed(state);

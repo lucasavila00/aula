@@ -1,22 +1,23 @@
-// The DIY capabilities of the app: every effect is a service that is made once and that tests
-// replace with plain fakes.
+// The DIY capabilities of the page: only I/O. The entry (src/services.ts) makes the bag one time
+// (`PageCapabilities`), from the `platform` (`window`) and the files of the site; every other value
+// of the page (the worker pool, the build, the stills, the slides) is a function of the bag, and
+// tests replace only the I/O with plain fakes.
 //
-// Two kinds come from outside the shared app:
-// - `files`, the workspace source, which the entry injects: the site bundle (`bundle-<build
-//   id>.json`) and `media/` of the site root, as `aula site` writes them and `aula web` serves
-//   them (src/site-bundle.ts). The
-//   browser never bundles code.
-// - The browser's services (time, sound, the narrator, modules, storage) come from src/services.ts,
-//   from the `platform` (`window`) that the entry gives to `createApp`.
-//
-// From `files` and the narrator, the video build of aula-video makes `build`, whose
-// state the player (src/player.ts) plays. Its capability types are aula-video's.
+// `files` is the workspace source that the entry injects: the site bundle (`bundle-<build
+// id>.json`) and `media/` of the site root, as `aula site` writes them and `aula web` serves them
+// (src/site-bundle.ts). The browser never bundles code.
 
-import type { Capability } from "@beff/diy";
-import type { Either, Diagnostic, PinnedFile, SitePaths } from "aula-engine";
+import type { Capabilities, Capability } from "@beff/diy";
+import type { NarrationLanguage, Voice } from "@beff/aula";
+import type { Assets, Either, FileUrl, Diagnostic, PinnedFile, RunStorageCapability, SitePaths } from "aula-engine";
+import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { WorkspaceBundle } from "aula-project";
 import type { Speech as NarrationSpeech } from "aula-voice";
 import type { Listing } from "aula-site";
+import type { AssetStore } from "./asset-cache.ts";
+import type { Crash } from "./crash.ts";
+import type { PageVoice } from "./narrator/serve.ts";
+import type { SettingStore } from "./settings.ts";
 import type { FromProcessor, ToProcessor } from "./worklet.ts";
 
 /** A prebuilt workspace as the page has it: its name, the path of its entry file from the site
@@ -93,3 +94,100 @@ export type AudioCapability = Capability<"audio", AudioLike>;
 
 /** Speech of one text: mono samples at `sampleRate`, and each word's time. */
 export type Speech = NarrationSpeech;
+
+/** The page's document. */
+export type DocumentCapability = Capability<"document", Document>;
+
+/** The store of the player's settings (src/settings.ts, #1024): the page's `localStorage`, for the
+ * page's site (`siteStore`). */
+type SettingsCapability = Capability<"settings", SettingStore>;
+
+/** The Web Workers of the page. `start` starts a worker of the pool, named `name` in the browser's
+ * tools: the entry chunk
+ * `assets/<id>/pool-worker.js` (vite.ts). `folder` is the URL of its folder, `assets/<id>/`.
+ * `cores` and `memory` (in GiB) are what the browser tells of the device
+ * (`navigator.hardwareConcurrency`, `navigator.deviceMemory`): absent when it tells nothing. */
+interface Threads {
+  start(name: string): Worker;
+  folder: string;
+  cores: number | null | undefined;
+  memory: number | null | undefined;
+}
+export type ThreadCapability = Capability<"thread", Threads>;
+
+/** The narrator of the page: each cue is a task on the worker pool (src/narrator/page-narrator.ts). */
+export type PageNarratorCapability = Capability<"narrator", PageVoice>;
+
+/** The source of the files of the site (the entry injects it). */
+export type FilesCapability = Capability<"files", FilesModule>;
+
+/** aula's own files on the page: the files of its packages, aula-voice's weight file of the page
+ * (`hosted`: a worker asks for the other hosted files), and the page's Cache Storage, with
+ * SubtleCrypto to check what it keeps (`cache`, src/asset-cache.ts). */
+export type PageAssetsCapability = Capability<
+  "assets",
+  Omit<Assets, "packaged" | "hosted"> & {
+    packaged(url: FileUrl): Promise<Uint8Array<ArrayBuffer>>;
+    hosted(file: PinnedFile): Promise<Uint8Array<ArrayBuffer>>;
+    cache: AssetStore;
+  }
+>;
+
+/** The I/O of the page that no other capability has. */
+interface PageLike {
+  /** `requestAnimationFrame`: the callback gets the time of the frame, in milliseconds. */
+  frame: (callback: (time: number) => void) => void;
+  /** The screen wake lock (wake.ts). True: keep the screen on while the page is visible. False:
+   * let it sleep. A call that changes nothing does nothing. */
+  holdWake: (on: boolean) => void;
+  /** Puts `text` on the clipboard. */
+  copy: (text: string) => Promise<void>;
+  /** Loads the page again. */
+  reload: () => void;
+  /** Calls `crash` with each error that went up to the page (its `error` and `unhandledrejection`
+   * events): its message and its place. Calls `stale` for a stale site bundle (#1314), which the
+   * page shows with the reload screen, not the error screen. */
+  onError: (crash: (crash: Crash) => void, stale: () => void) => void;
+  /** A URL of `blob` (`URL.createObjectURL`) once its picture is decoded. */
+  blobUrl: (blob: Blob) => Promise<string>;
+  /** The end of a URL of `blobUrl`. */
+  dropUrl: (url: string) => void;
+  /** The browser, for the bug report: `navigator.userAgent`. */
+  userAgent: string;
+  /** Whether the page is cross-origin isolated (src/isolation/): only then can it share bytes
+   * with its workers (`SharedArrayBuffer`) and a narrator use WebAssembly threads. */
+  isolated: boolean;
+}
+export type PageCapability = Capability<"page", PageLike>;
+
+/** The capabilities of the page: the entry (src/services.ts) makes the bag one time, with only
+ * I/O. Every other value of the page is a function of it. */
+export type PageIo =
+  | AudioCapability
+  | ClockCapability
+  | DocumentCapability
+  | FilesCapability
+  | HttpCapability
+  | LogCapability
+  | PageNarratorCapability
+  | PageAssetsCapability
+  | PageCapability
+  | RunStorageCapability
+  | SettingsCapability
+  | ThreadCapability;
+export type PageCapabilities = Capabilities<PageIo>;
+
+/** What the page's data and the browser say of the site, read one time when the page opens
+ * (`readSite` of src/page-data.ts). */
+export interface Site {
+  /** The language of the root (#1459): the text of the whole app is resolved from it. */
+  language: NarrationLanguage;
+  /** The voices that the site bundles (`aula site --copy-assets`, #1560): the dialog of the voices
+   * lists only these. Absent: every voice. */
+  voices: readonly Voice[] | null | undefined;
+  /** The page will not be cross-origin isolated and will not load again to become so (#1315,
+   * src/isolation/register.ts): the app shows the error screen and plays no video. */
+  isolationFailed: boolean;
+  /** The browser, for the bug report. */
+  browser: string;
+}
