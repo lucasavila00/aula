@@ -18,6 +18,8 @@
 
 import { createStore, type Readable } from "@tanstack/store";
 
+import { Lazy } from "aula-engine";
+
 import type { ChapterStills, Thumbnailed } from "./build/protocol.ts";
 
 /** The still of a paragraph: the URL of its picture, and its alt text (the notes of its `show`
@@ -58,9 +60,9 @@ export interface Stills {
   /** The number of the files: it grows at each change of the files of the site. */
   revision: Readable<number>;
   /** The still of paragraph `paragraph` of chapter `chapter` (0: the first after the title card)
-   * of the video `name`, with the files of `revision`; null when the chapter is not drawn. The
+   * of the video `name`, with the files as they are now; null when the chapter is not drawn. The
    * same request gives the same promise, until the files change. */
-  still(name: string, chapter: number, paragraph: number, revision: number): Promise<StillImage | null | undefined>;
+  still(name: string, chapter: number, paragraph: number): Promise<StillImage | null | undefined>;
   /** The thumbnail of the video `name` with the files of `revision`: a bitmap of its own, from
    * one scene for the same request, until the files change. */
   thumbnail(name: string, revision: number): ThumbnailAsk;
@@ -70,43 +72,43 @@ export interface Stills {
 
 export function articleStills(env: StillsEnv): Stills {
   const revision = createStore(0);
-  /** The stills of each chapter, and the still of each paragraph, by revision, video and chapter. */
-  const chapters = new Map<string, Promise<StillImage[] | null | undefined>>();
-  const paragraphs = new Map<string, Promise<StillImage | null | undefined>>();
-  const chapterOf = async (name: string, chapter: number): Promise<StillImage[] | null | undefined> => {
-    const found = await env.ask(name, chapter);
-    if (found == null) return null;
-    const blobs = await env.paint(found.scene, found.frames);
-    const urls = await Promise.all(blobs.map((blob) => env.url(blob)));
-    return urls.map((src, at) => ({ src, alt: found.alts[at] ?? "" }));
+  /** The stills of the files as they are now, by video and chapter, and by paragraph: a change
+   * of the files makes new ones (a lazy does not forget), and the close of the ones before drops
+   * the URLs of their pictures. */
+  const kept = () => {
+    const lazies = Lazy.scope();
+    // A key is `<chapter>/<name>` or `<chapter>/<paragraph>/<name>`: the name is last, so it may
+    // have a `/`.
+    const chapters = lazies.keyed(async (key: string) => {
+      const [chapter = "", ...name] = key.split("/");
+      const found = await env.ask(name.join("/"), Number(chapter));
+      const blobs = found == null ? [] : await env.paint(found.scene, found.frames);
+      const urls = await Promise.all(blobs.map((blob) => env.url(blob)));
+      return {
+        images: found == null ? null : urls.map((src, at) => ({ src, alt: found.alts[at] ?? "" })),
+        [Symbol.dispose]: () => {
+          for (const url of urls) env.drop(url);
+        },
+      };
+    });
+    const paragraphs = lazies.keyed(async (key: string) => {
+      const [chapter = "", paragraph = "", ...name] = key.split("/");
+      return (await chapters(`${chapter}/${name.join("/")}`)).images?.[Number(paragraph)];
+    });
+    return { lazies, paragraphs };
   };
+  let now = kept();
   const thumbnails = thumbnailQueue(env);
   return {
     revision,
     thumbnail: (name, at) => thumbnails.ask(name, at),
-    still: (name, chapter, paragraph, at) => {
-      const key = JSON.stringify([at, name, chapter, paragraph]);
-      const kept = paragraphs.get(key);
-      if (kept != null) return kept;
-      const of = JSON.stringify([at, name, chapter]);
-      let images = chapters.get(of);
-      if (images == null) {
-        images = chapterOf(name, chapter);
-        chapters.set(of, images);
-      }
-      const found = images.then((all) => all?.[paragraph]);
-      paragraphs.set(key, found);
-      return found;
-    },
+    still: (name, chapter, paragraph) => now.paragraphs(`${String(chapter)}/${String(paragraph)}/${name}`),
     forget: () => {
-      for (const images of chapters.values())
-        void images.then((all) => {
-          for (const image of all ?? []) env.drop(image.src);
-        });
-      chapters.clear();
-      paragraphs.clear();
+      const before = now;
+      now = kept();
       thumbnails.forget();
-      revision.setState((now) => now + 1);
+      revision.setState((count) => count + 1);
+      void before.lazies[Symbol.asyncDispose]();
     },
   };
 }
