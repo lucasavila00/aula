@@ -21,7 +21,7 @@ import project from "./fixtures/camera/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const CHAPTERS = ["camera-push-in", "camera-drift", "camera-breathe", "camera-off"];
+const CHAPTERS = ["1", "2", "3", "4"];
 
 // The clock of the sound and the predicted clock differ, as a real voice's do: the predicted words
 // are longer.

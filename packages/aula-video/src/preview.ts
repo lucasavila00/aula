@@ -32,7 +32,7 @@ export function chapterTargets(project: ResolvedVideo, given: readonly string[])
   if (given.length === 0) return names.map((name, index) => ({ index, name, line: null }));
   return given.map((target) => {
     const m = /^(.*):([0-9]+)$/.exec(target);
-    const index = chapterIndex(names, m?.[1] ?? target);
+    const index = chapterIndex(project.chapters.length, m?.[1] ?? target);
     return { index, name: names[index] ?? target, line: m?.[2] == null ? null : Number(m[2]) };
   });
 }

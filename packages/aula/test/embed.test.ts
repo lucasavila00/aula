@@ -126,7 +126,7 @@ test("an embed with no say before it, or a second embed after one say, is an err
   expect(await diagnostics(() => [paragraph({}, {}), embed`a clip`(file("clips/demo.mp4")), say`Late.`]))
     .toMatchInlineSnapshot(`
       [
-        "error 122: video timeline, chapter timeline: embed: called before the first say of its paragraph",
+        "error 122: video timeline, chapter 1: embed: called before the first say of its paragraph",
       ]
     `);
   expect(
@@ -138,7 +138,7 @@ test("an embed with no say before it, or a second embed after one say, is an err
     ]),
   ).toMatchInlineSnapshot(`
     [
-      "error 133: video timeline, chapter timeline: embed: the say above already has an embed",
+      "error 133: video timeline, chapter 1: embed: the say above already has an embed",
     ]
   `);
   expect(
@@ -150,7 +150,7 @@ test("an embed with no say before it, or a second embed after one say, is an err
     ]),
   ).toMatchInlineSnapshot(`
     [
-      "error 145: video timeline, chapter timeline: show: the say above has an embed",
+      "error 145: video timeline, chapter 1: show: the say above has an embed",
     ]
   `);
 });

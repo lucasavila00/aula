@@ -440,7 +440,9 @@ test("each chapter of the fixtures draws the frames of the oracle", { timeout: 9
   // The videos of fixtures/index.ts, drafts too.
   const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
   const projects = await Promise.all(
-    resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos.map(resolveChapters),
+    resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos.map((video) =>
+      resolveChapters(video),
+    ),
   );
   expect(projects.length).toBeGreaterThan(0);
   const sampler = await loadSampler();

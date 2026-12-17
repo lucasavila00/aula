@@ -127,6 +127,7 @@ const project = (chapters: ResolvedVideo["chapters"]): ResolvedVideo => ({
   ),
   _tag: "ResolvedVideo",
   chapters,
+  unloaded: new Set(),
 });
 
 /** The chapters made so far: each has its own id. */

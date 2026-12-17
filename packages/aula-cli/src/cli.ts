@@ -322,9 +322,13 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
   // The commands of one video: the video of the root, or `--video <id>` of its series.
   const root = rootOf(cwd, args);
   const picked = await pickVideo(args, command, root);
-  // Its chapters load one time, here: a lazy of the scope of the run (ADR 17).
+  // Its chapters load one time, here: a lazy of the scope of the run (ADR 17). A command about
+  // some chapters loads only their modules.
   const { resolveChapters } = await import("@beff/aula");
-  const video = await lazies.async(() => resolveChapters(picked))();
+  const { chapterIndexes, previewTargets } = await import("aula-video");
+  const targets = command === "preview" ? previewTargets(args.positional.slice(1)).chapters : args.positional;
+  const only = command === "export" ? null : chapterIndexes(picked.chapters.length, targets);
+  const video = await lazies.async(() => resolveChapters(picked, only))();
   return (await run(capabilities, cwd, root, command, video, args.positional, args.flags, args.values)) ? 0 : 1;
 }
 

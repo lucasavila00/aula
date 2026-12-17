@@ -2,7 +2,7 @@
 
 ## Decision
 
-Node catches every defect of a video: `aula check`, the bundling and the build. A defect is caught there, before a person watches the video. `aula check <chapter>` reads and runs only the chapters it names (#1535). When a video is made by subagents, each one writes one chapter, and with this check it checks only its own work. A half-written chapter of another subagent does not stop it. When a chapter's code throws, the diagnostic starts with `video <id>, chapter <id>: ` (the title card is chapter `title`), so the error says where it is.
+Node catches every defect of a video: `aula check`, the bundling and the build. A defect is caught there, before a person watches the video. `aula check <chapter>` reads and runs only the chapters it names (#1535). When a video is made by subagents, each one writes one chapter, and with this check it checks only its own work. A half-written chapter of another subagent does not stop it. When a chapter's code throws, the diagnostic starts with `video <id>, chapter <number>: `, with the number that `aula check <chapter>` takes and the chapter list shows (0 is the title card), so the error says where it is.
 
 The browser player is for a person who watches the whole video. It never plays one chapter, and it assumes that the video is valid. If a video still fails in `aula web` (a chapter that does not read or does not draw), the page shows its errors clearly: the diagnostics of every chapter that fails, each with its prefix. It does nothing more. There is no recovery, no placeholder and no play of the other chapters. The other videos of the root keep working.
 

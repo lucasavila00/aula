@@ -15,6 +15,7 @@ import {
   ownModule,
   AulaError,
   fault,
+  importUserModule,
   propertyOf,
   type SayPart,
   type NarrationLanguage,
@@ -401,37 +402,83 @@ export interface LazyVideo extends Omit<AulaVideo, "_tag" | "theme" | "music"> {
 /** One video of a run with its chapters loaded (`resolveChapters`): the chapter runs take it. */
 export interface ResolvedVideo extends Omit<LazyVideo, "_tag" | "chapters"> {
   readonly _tag: "ResolvedVideo";
-  /** The chapters, in order: the default exports of their chapter modules. */
+  /** The chapters, in order: the default exports of their chapter modules. A chapter that is not
+   * loaded keeps its place: its run throws (`unloaded`). */
   readonly chapters: readonly AulaChapter[];
+  /** The chapters (from 1) that are not loaded: not asked for, or their module did not load. */
+  readonly unloaded: ReadonlySet<number>;
 }
 
-/** `video` with its chapters: it calls each thunk of `chapters`. A module whose default export is
- * not an `AulaChapter`, or two chapters with one id, throw at the `AulaVideo` call. An error of
- * an import goes up as it is. */
-export async function resolveChapters(video: LazyVideo): Promise<ResolvedVideo> {
-  const modules = await Promise.all(video.chapters.map((chapter) => chapter()));
-  const chapters = modules.map((module, i) => {
-    const chapter = propertyOf(module, "default");
-    if (isAulaChapter(chapter)) return chapter;
-    throw new AulaError(
+/** The chapter at `index` (from 1) of `video` that is not loaded: its id is its number, and its
+ * run throws `thrown`, at the `AulaVideo` call when the error has no line of the author. */
+function unloadedChapter(video: LazyVideo, index: number, thrown: unknown): AulaChapter {
+  return {
+    _tag: "AulaChapter",
+    id: String(index),
+    heading: "",
+    headingParts: [],
+    headingCall: video.call,
+    call: video.call,
+    metaphor: "",
+    camera: "off",
+    timeline: () => {
+      throw thrown;
+    },
+  };
+}
+
+/** The chapter at `index` (from 1) of `video`: its thunk, called. A module that does not load, or
+ * whose default export is not an `AulaChapter`, gives a chapter whose run throws that error. */
+async function loadChapter(video: LazyVideo, index: number): Promise<AulaChapter | { readonly thrown: unknown }> {
+  const loaded = await importUserModule(() => video.chapters[index - 1]?.() ?? fault(`no chapter ${String(index)}`));
+  if (loaded._tag === "Left") return { thrown: loaded.left };
+  const chapter = propertyOf(loaded.right, "default");
+  if (isAulaChapter(chapter)) return chapter;
+  return {
+    thrown: new AulaError(
       {
         severity: "error",
         code: "api-error",
-        message: `AulaVideo ${video.id}: the module of chapters[${String(i)}] has no AulaChapter as its default export`,
+        message: "the chapter module has no AulaChapter as its default export",
         hint: `write \`export default AulaChapter({ ... })\` in the chapter module, and ${CHAPTERS_HINT}`,
         stack: [],
         related: [],
       },
       video.call,
-    );
-  });
+    ),
+  };
+}
+
+/** `video` with its chapters: it calls the thunk of each chapter of `only` (numbers from 1; every
+ * chapter when null). A chapter that is not called, or whose module does not load, keeps its
+ * place (`unloaded`): its run throws, so its error is a finding of that chapter alone. Two loaded
+ * chapters with one id throw at the `AulaVideo` call. */
+export async function resolveChapters(
+  video: LazyVideo,
+  only?: readonly number[] | null | undefined,
+): Promise<ResolvedVideo> {
+  const notAsked = new Error(`chapter not loaded: aula asked for chapters ${String(only)} only`);
+  const chapters = await Promise.all(
+    video.chapters.map(async (_, i) =>
+      only == null || only.includes(i + 1) ? await loadChapter(video, i + 1) : { thrown: notAsked },
+    ),
+  );
+  const unloaded = new Set(chapters.flatMap((chapter, i) => ("thrown" in chapter ? [i + 1] : [])));
+  const loaded = chapters.flatMap((chapter) => ("thrown" in chapter ? [] : [chapter]));
   checkUnique(
     "AulaVideo",
     "chapters",
-    chapters.map((c) => ({ id: c.id, title: c.heading })),
+    loaded.map((c) => ({ id: c.id, title: c.heading })),
     video.call,
   );
-  return { ...video, _tag: "ResolvedVideo", chapters };
+  return {
+    ...video,
+    _tag: "ResolvedVideo",
+    chapters: chapters.map((chapter, i) =>
+      "thrown" in chapter ? unloadedChapter(video, i + 1, chapter.thrown) : chapter,
+    ),
+    unloaded,
+  };
 }
 
 /** A series of a run: its id, its title, its description (null: none) and the ids of its videos,
