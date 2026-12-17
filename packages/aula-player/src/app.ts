@@ -21,37 +21,22 @@
 // to the page (src/build/).
 
 import type { Capabilities } from "@beff/diy";
-import { once, type RunStorageCapability } from "aula-engine";
-import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 
-import type { Voice } from "@beff/aula";
-import { type BuildPort, buildClient } from "./build/client.ts";
-import type {
-  FilesCapability,
-  PageAssetsCapability,
-  PageCapability,
-  PageIo,
-  PageNarratorCapability,
-  Site,
-  ThreadCapability,
-} from "./capabilities.ts";
+import { getBuildClientMemoized } from "./build/page-build.ts";
+import type { PageIo, Site } from "./capabilities.ts";
 import { type Crash, showCrash, showStale } from "./crash.ts";
-import { type BuildLike, type Listing, listedVideos, uiStrings, type UiStrings } from "aula-site";
-import { aulaVoiceOf, type VoiceChoice } from "aula-voice";
+import { type Listing, listedVideos, uiStrings, type UiStrings } from "aula-site";
+import { aulaVoiceOf } from "aula-voice";
 import { markup } from "./markup.ts";
 import type { Shell } from "./shell.ts";
 import { bugReport } from "./report.ts";
 import type { Place, Router } from "./route.ts";
-import { getPoolMemoized, getVoiceLoadsMemoized, narratorWorkers } from "./pool/page-pool.ts";
-import { browserTask } from "./pool/tasks.ts";
+import { getPoolMemoized, getVoiceLoadsMemoized } from "./pool/page-pool.ts";
 import { prepareVoice } from "./narrator/page-narrator.ts";
-import type { NarratorProgress } from "./narrator/protocol.ts";
-import { serveNarrator } from "./narrator/serve.ts";
 import { createPlayer } from "./player.ts";
 import { getSplashMemoized } from "./splash/splash.ts";
-import { videoSlides } from "./slides.ts";
-import { articleStills } from "./stills.ts";
-import { getSlidesChannelMemoized, paintSlide, paintStills, paintThumbnail, poolRenderer } from "./render/client.ts";
+import { getSideMemoized, getSlidesMemoized, getStillsMemoized } from "./page-views.ts";
+import { poolRenderer } from "./render/client.ts";
 import { readSettings } from "./settings.ts";
 import { setting, tuning, voiceChoice } from "./ui/state.ts";
 import { Page } from "./view.ts";
@@ -66,52 +51,6 @@ import {
 
 /** The bag of the page. */
 type PageCapabilities = Capabilities<PageIo>;
-
-const OPEN_BUILD = browserTask("build", "open");
-
-/** Starts the build (src/build/build-task.ts) on the worker pool, with the port to the narrator
- * (`narrator`) and the player's setting of the voice at the start: the page's port to it. The
- * build lives in its worker: the task only starts it. An error goes up. */
-function openBuild(
-  capabilities: Capabilities<
-    | ClockCapability
-    | FilesCapability
-    | HttpCapability
-    | LogCapability
-    | PageAssetsCapability
-    | PageCapability
-    | RunStorageCapability
-    | ThreadCapability
-  >,
-  narrator: MessagePort,
-  voices: VoiceChoice,
-): BuildPort {
-  const channel = new MessageChannel();
-  void getPoolMemoized(capabilities).run(
-    OPEN_BUILD,
-    {
-      port: channel.port1,
-      slidePort: getSlidesChannelMemoized(capabilities).port1,
-      narrator,
-      folder: capabilities.thread.folder,
-      voices,
-      workers: narratorWorkers(capabilities),
-    },
-    { affinity: "build" },
-  );
-  return channel.port2;
-}
-
-/** The narrator of the build: the port to give to the build, on whose other end the page answers
- * with `capabilities.narrator`. `progress` gets the start of the first cue and its end. */
-function narratorPort(
-  capabilities: Capabilities<PageNarratorCapability>,
-  progress: (report: NarratorProgress) => void,
-): MessagePort {
-  const channel = new MessageChannel();
-  serveNarrator(channel.port1, capabilities.narrator, progress);
-  return channel.port2;
-}
 
 /** The app of a page: the props of its React part, and its start on the URL. */
 export interface App {
@@ -129,7 +68,7 @@ const NO_VIDEOS: Listing = { root: "series", title: "", description: null, serie
  * its view. */
 export function pageApp(capabilities: PageCapabilities, site: Site): App {
   const strings: UiStrings = uiStrings(site.language);
-  const splash = getSplashMemoized(capabilities, site.language);
+  const splash = getSplashMemoized(capabilities);
   // The splash stays: the app's markup goes beside it.
   capabilities.document.body.insertAdjacentHTML("afterbegin", markup(strings));
   // Vite's `appBuild` inlines the version tag and an optional commit SHA (Pages sets
@@ -171,14 +110,13 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
         built.tune(value, player.place());
       },
     },
+    getSideMemoized(capabilities),
     () => poolRenderer(capabilities),
     strings,
     site.language,
     site.voices,
   );
   page.showView("video");
-  /** The voice of the video that plays, for the bug report: null before its first build. */
-  let voiceInUse: Voice | null | undefined = null;
   // The kept settings (#1024), read once before the first build.
   page.send({
     type: "kept",
@@ -188,12 +126,8 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   getVoiceLoadsMemoized(capabilities).show((load) => {
     player.voice(load);
   });
-  const narrator = narratorPort(capabilities, (report) => {
-    splash.voice(report.kind === "ready" ? "done" : "start", 0, null);
-  });
-  const built = buildClient(openBuild(capabilities, narrator, voiceChoice(page.ui.state)), current, (stage) => {
-    splash.engine(stage === "engine" ? "project" : "done");
-  });
+  // The build starts now, with the kept setting of the voice.
+  const built = getBuildClientMemoized(capabilities);
   // The build mixes the sound at the rate of the audio context (#1110): it gets the rate when the
   // page makes the context, on its first use.
   capabilities.audio.made((rate) => {
@@ -204,22 +138,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     splash.end();
   };
   page.reads(async (path) => await current()?.bytes(path));
-  // The build tag names the voice that speaks the video.
-  const watched: BuildLike = {
-    ...built.build,
-    watch: (name, watching) => {
-      built.build.watch(name, {
-        changed: (now) => {
-          voiceInUse = now.voice;
-          page.playingVoice(now.voice);
-          page.send({ type: "video", name, theme: now.theme });
-          page.notice(now.theme?.notice);
-          watching.changed(now);
-        },
-      });
-    },
-  };
-  const player = createPlayer(capabilities, watched, page, strings);
+  const player = createPlayer(capabilities, page, strings);
   /** The player and the build play at `speed` (#1151): the player waits at its place until the
    * build's sound is at it. */
   const useSpeed = (speed: number): void => {
@@ -294,7 +213,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
                 tag,
                 commit,
                 url: capabilities.document.URL,
-                voice: `${voiceInUse ?? "none yet"} (setting: ${voiceChoice(page.ui.state).picked ?? "recommended"})`,
+                voice: `${page.voiceInUse.state ?? "none yet"} (setting: ${voiceChoice(page.ui.state).picked ?? "recommended"})`,
                 browser: site.browser,
                 crash: first,
                 later,
@@ -327,23 +246,6 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   if (site.isolationFailed) {
     send({ type: "crashed", crash: { message: strings.app.isolationError, place: null, stack: [] } });
   }
-  /** The slides of the videos (#1262): the build draws a chapter's slides on demand, and the
-   * render task paints the current slide live. The slide show follows the URL and the keys. */
-  const getSlidesMemoized = () =>
-    once(capabilities, "slides", () =>
-      videoSlides({
-        ask: (name, chapter, key) => built.slides(name, chapter, key),
-        paint: (message) => paintSlide(capabilities, message),
-        frame: () =>
-          new Promise((resolve) => {
-            capabilities.page.frame(resolve);
-          }),
-        side: page.side,
-        settled: () => {
-          splash.end();
-        },
-      }),
-    );
   page.wire(player, (level) => {
     capabilities.audio.volume(level);
   });
@@ -362,7 +264,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   });
   // Left, Right, Home and End walk the slides while they show (slides.ts).
   capabilities.document.addEventListener("keydown", (event) => {
-    getSlidesMemoized().key(event);
+    getSlidesMemoized(capabilities).key(event);
   });
   const tick = (): void => {
     if (state.kind !== "open") return;
@@ -400,33 +302,18 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     if (count === 0) splash.end();
     page.videos(listing);
   }
-  /** The stills of the articles (#1265): the build draws them, and the render task paints them. */
-  const getStillsMemoized = () =>
-    once(capabilities, "stills", () =>
-      articleStills({
-        ask: (name, chapter) => built.stills(name, chapter),
-        // The thumbnail of a video comes from the entry file of the bundle (ADR 16): no chapter loads.
-        thumbnail: (name) => built.thumbnail(name),
-        paint: (scene, frames) => paintStills(capabilities, scene, frames),
-        paintThumbnail: (scene) => paintThumbnail(capabilities, scene),
-        url: (blob) => capabilities.page.blobUrl(blob),
-        drop: (url) => {
-          capabilities.page.dropUrl(url);
-        },
-      }),
-    );
   /** The listeners of the changes of the files: the React part of the page (`changes`). */
   const changes: (() => void)[] = [];
   capabilities.files.files()?.watch(() => {
     send({ type: "module changed" });
-    getStillsMemoized().forget();
-    getSlidesMemoized().forget();
+    getStillsMemoized(capabilities).forget();
+    getSlidesMemoized(capabilities).forget();
     for (const changed of changes) changed();
   });
   const shell = page.shell(
     {
-      stills: getStillsMemoized,
-      slides: getSlidesMemoized,
+      stills: () => getStillsMemoized(capabilities),
+      slides: () => getSlidesMemoized(capabilities),
       splash: {
         settled: () => {
           splash.end();
@@ -446,7 +333,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
       /** The URL is at `place`: the workspace and the slides follow it. */
       const placed = (place: Place): void => {
         send({ type: "url changed", name: place.video, view: place.view });
-        getSlidesMemoized().placed(place);
+        getSlidesMemoized(capabilities).placed(place);
       };
       placed(router.current());
       router.changed(() => {
@@ -458,7 +345,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
         router.push(name);
       };
       // The fragment of the URL follows the slide show.
-      getSlidesMemoized().moved((video, id) => {
+      getSlidesMemoized(capabilities).moved((video, id) => {
         router.slide(video, id);
       });
       if (!site.isolationFailed) {

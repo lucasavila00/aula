@@ -40,8 +40,9 @@ const SLIDE_PORT = browserTask("render", "slidePort");
 /** The port between the build and render workers (#1324): the build worker's end goes with its
  * `open`, the render worker's end with the first slide task. The page carries no chapter bytes on
  * it. */
-export const getSlidesChannelMemoized = (capabilities: Capabilities<RunStorageCapability>): MessageChannel =>
-  once(capabilities, "slides-channel", () => new MessageChannel());
+export const getSlidesChannelMemoized = (
+  capabilities: Capabilities<PageCapability | RunStorageCapability>,
+): MessageChannel => once(capabilities, "slides-channel", () => capabilities.page.channel());
 
 /** The render worker gets its end of the build-to-render port one time: the `slidePort` task
  * installs its listener on the render affinity worker, the same worker every slide task runs on,
@@ -124,7 +125,7 @@ export function renderClient(
  * (protocol.ts `RenderScene`): its task, the first of the render worker, gives the worker its end. */
 export function poolRenderer(capabilities: PoolCapabilities): RenderLike {
   const pool = getPoolMemoized(capabilities);
-  const scenes = new MessageChannel();
+  const scenes = capabilities.page.channel();
   void pool.run(SCENE_PORT, { port: scenes.port2 }, { affinity: "render" });
   return renderClient(
     (message) => pool.run(RENDER, message, { affinity: "render" }),

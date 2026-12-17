@@ -116,7 +116,7 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
     const request = platform.aulaVoice;
     if (!request) throw new Error("the page has no request for aula-voice's weight file");
     const url = data.weights;
-    const splash = getSplashMemoized(capabilities, data.language);
+    const splash = getSplashMemoized(capabilities);
     splash.voice("download", 0, null);
     // One try, with no retry: a failure is the error screen, with the URL of the file.
     const response = await namedByUrl(url, request());
@@ -249,6 +249,7 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
       dropUrl: (url) => {
         platform.URL.revokeObjectURL(url);
       },
+      channel: () => new MessageChannel(),
       userAgent: platform.navigator.userAgent,
       isolated: platform.crossOriginIsolated,
     },

@@ -1,17 +1,21 @@
 import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
-import {
-  type BuildLike,
-  type BuildState,
-  type BuildWatcher,
-  type BuiltChapter,
-  type Place,
-  uiStrings,
-} from "aula-site";
-import type { CaptionBlock, Diagnostic } from "aula-engine";
+import { type BuildState, type BuiltChapter, PAGE_DATA_ID, type Place, uiStrings } from "aula-site";
+import { type CaptionBlock, type Diagnostic, memoryStorage, type RunStorageCapability } from "aula-engine";
+import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import { NOT_LISTED_CODE } from "aula-project";
-import type { AudioCapability, PageCapability } from "../src/capabilities.ts";
+import type { ChapterMessage, FromBuild, ToBuild } from "../src/build/protocol.ts";
+import type {
+  AudioCapability,
+  DocumentCapability,
+  FilesCapability,
+  PageAssetsCapability,
+  PageCapability,
+  PageNarratorCapability,
+  SettingsCapability,
+  ThreadCapability,
+} from "../src/capabilities.ts";
 import { type Clip, createPlayer, type Moment, type View } from "../src/player.ts";
 import { FADE, type FromProcessor, type ToProcessor, Transport } from "../src/worklet.ts";
 import { videoRun } from "@beff/aula";
@@ -20,6 +24,42 @@ import { nodeEngine } from "@beff/aula/node";
 /** A part of the page that the player does not use. */
 const unused = (): never => {
   throw new Error("the player used a part of the page that it does not use");
+};
+
+/** A message channel whose ports give each message to the other port at once. */
+function syncChannel(): MessageChannel {
+  const listeners: ((event: MessageEvent) => void)[][] = [[], []];
+  const port = (mine: 0 | 1) => ({
+    postMessage: (data: unknown): void => {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the listeners read only `data`
+      for (const listener of listeners[1 - mine] ?? []) listener({ data } as MessageEvent);
+    },
+    addEventListener: (_type: "message", listener: (event: MessageEvent) => void): void => {
+      listeners[mine]?.push(listener);
+    },
+    start: () => undefined,
+    close: () => undefined,
+  });
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page uses only these members of the ports
+  return { port1: port(0), port2: port(1) } as unknown as MessageChannel;
+}
+
+/** A worker thread that never answers: the build of the test answers on its port instead. */
+const silentWorker = (): Worker =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the pool uses only these members of a Worker
+  ({
+    postMessage: () => undefined,
+    addEventListener: () => undefined,
+    terminate: () => undefined,
+  }) as unknown as Worker;
+
+/** A document with only the page's data of an English site. */
+const pageDocument = {
+  baseURI: "https://host.example/site/",
+  getElementById: (id: string) =>
+    id === PAGE_DATA_ID
+      ? { textContent: JSON.stringify({ bundle: "bundle.json", weights: "aula-voice.avw", language: "en" }) }
+      : null,
 };
 
 /** The output rate of the fake audio: 1000 samples a second. */
@@ -129,7 +169,10 @@ const failure = (message: string): Diagnostic => ({ severity: "error", message, 
 
 /** A fake build, a fake audio clock and a view that records what it shows. */
 function setup() {
-  let watcher: BuildWatcher | null | undefined = null;
+  /** The build worker's end of the build port, its watch, and the chapters that it sent. */
+  let buildPort: MessagePort | null | undefined = null;
+  let watch = 0;
+  let sentChapters: BuildState["chapters"] = [];
   /** The build's chapter objects: a chapter that did not change is the same object, and so are
    * its samples and its scene. */
   const built = new Map<string, BuiltChapter>();
@@ -306,21 +349,81 @@ function setup() {
   };
   /** The screen wake lock: true while the player holds it. */
   const wake = { on: false };
-  /** The build worker's client: the test plays its states. */
-  const build: BuildLike = {
-    watch: (_name, watching) => {
-      watcher = watching;
-      watcher.changed({ ...timeline([], [], true, null, 1), building: true });
-    },
-    seek: (_name, place) => {
-      seeks.push(place);
-    },
-    playing: (plays) => {
-      playing.push(plays);
-    },
+  /** Posts `state` to the page as the build worker does: only the chapters that changed, and in
+   * them only a new scene and a new audio. */
+  const post = (state: BuildState): void => {
+    const { chapters, warnings: _warnings, errors: diagnostics, ...rest } = state;
+    const changed: [number, ChapterMessage | undefined | null][] = [];
+    chapters.forEach((chapter, index) => {
+      const old = sentChapters[index];
+      if (chapter === old) return;
+      if (!chapter) {
+        changed.push([index, undefined]);
+        return;
+      }
+      const { scene, sound, ...more } = chapter;
+      changed.push([
+        index,
+        {
+          ...more,
+          scene: !old || scene !== old.scene ? scene : null,
+          sound: sound && old && sound === old.sound ? "kept" : sound,
+        },
+      ]);
+    });
+    sentChapters = chapters;
+    const message: FromBuild = {
+      kind: "state",
+      watch,
+      state: { ...rest, errors: diagnostics.map((diagnostic) => ({ ...diagnostic, text: diagnostic.message })) },
+      count: chapters.length,
+      chapters: changed,
+    };
+    buildPort?.postMessage(message, []);
   };
-  const capabilities = Capabilities.create<AudioCapability | PageCapability>({
+  /** The build worker's end of each port that the page makes: it answers a watch with a state that
+   * builds, and keeps each seek and each play. */
+  const channel = (): MessageChannel => {
+    const pair = syncChannel();
+    pair.port1.addEventListener("message", (event: MessageEvent<ToBuild>) => {
+      const message = event.data;
+      if (message.kind === "watch") {
+        buildPort = pair.port1;
+        watch = message.watch;
+        sentChapters = [];
+        post({ ...timeline([], [], true, null, 1), building: true });
+      } else if (message.kind === "seek") seeks.push(message.place);
+      else if (message.kind === "playing") playing.push(message.playing);
+    });
+    return pair;
+  };
+  const capabilities = Capabilities.create<
+    | AudioCapability
+    | ClockCapability
+    | DocumentCapability
+    | FilesCapability
+    | HttpCapability
+    | LogCapability
+    | PageAssetsCapability
+    | PageCapability
+    | PageNarratorCapability
+    | RunStorageCapability
+    | SettingsCapability
+    | ThreadCapability
+  >({
+    runStorage: memoryStorage(),
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page reads only its data and its splash, which it has not
+    document: pageDocument as unknown as Document,
+    files: { files: () => null },
+    settings: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
+    thread: { start: silentWorker, folder: "https://host.example/site/assets/test/", cores: 2, memory: null },
+    narrator: { speak: unused },
+    http: unused,
+    log: { out: () => undefined, write: () => undefined, err: () => undefined },
+    clock: { now: unused, wall: unused, timeout: unused, pause: unused, after: unused },
+    assets: { packaged: unused, wasm: unused, hosted: unused, cache: { caches: null, subtle: null } },
     page: {
+      channel,
       holdWake: (on) => {
         wake.on = on;
       },
@@ -390,6 +493,7 @@ function setup() {
     },
     build: () => undefined,
     paragraphs: () => undefined,
+    watched: () => undefined,
     transcript: (chapters) => {
       transcripts.push(
         chapters.flatMap(({ title, start, blocks, timed }) => [
@@ -403,10 +507,10 @@ function setup() {
       );
     },
   };
-  const player = createPlayer(capabilities, build, view, uiStrings("en"));
+  const player = createPlayer(capabilities, view, uiStrings("en"));
   /** The build's next state. */
   const publish = (state: BuildState): void => {
-    watcher?.changed(state);
+    post(state);
   };
   /** The position of each play command. */
   const plays = (): number[] => sent.flatMap((m) => (m.kind === "play" ? [m.at] : []));
