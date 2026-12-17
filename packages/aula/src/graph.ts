@@ -68,7 +68,7 @@ export type LayoutFunction = (
 export type Layout = LayoutName | ReadonlyMap<Vertex, Point> | Readonly<Record<string, Point>> | LayoutFunction;
 
 /** The options of `changeLayout`. */
-export interface LayoutOptions {
+export interface GraphLayoutOptions {
   layout?: Layout | null | undefined;
   layoutScale?: number | null | undefined;
   /** Options of the layout, such as `nlist` (shell), `resolution` (spiral), `vertexSpacing`
@@ -81,7 +81,7 @@ export interface LayoutOptions {
 }
 
 /** The options of Graph and DiGraph (Manim's keyword arguments). */
-export interface GraphOptions extends LayoutOptions {
+export interface GraphOptions extends GraphLayoutOptions {
   /** True: a `MathTex` of each name. An object: the label of each vertex. */
   labels?: boolean | Readonly<Record<string, Mobject>> | null | undefined;
   labelFillColor?: Color | null | undefined;
@@ -127,7 +127,7 @@ const LAYOUTS: Readonly<Record<string, GraphLayout>> = {
 
 /** The position of each vertex in `layout` (Manim `_determine_graph_layout`). The engine
  * computes the named layouts. */
-function layoutOf(vs: readonly Vertex[], es: readonly Edge[], o: LayoutOptions): Map<Vertex, Point> {
+function layoutOf(vs: readonly Vertex[], es: readonly Edge[], o: GraphLayoutOptions): Map<Vertex, Point> {
   const {
     layout: layoutValue = "spring",
     layoutScale: layoutScaleValue = 2,
@@ -331,7 +331,7 @@ export class GraphMobject extends Mobject {
     return VGroup(edges.map(([u, v]) => this.#removeEdge(edgeKey(u, v))));
   }
   /** Moves the vertices to a new layout (Manim `change_layout`). */
-  changeLayout(opts: LayoutOptions = {}): this {
+  changeLayout(opts: GraphLayoutOptions = {}): this {
     const pos = layoutOf([...this.vertices.keys()], [...this.#ends.values()], opts);
     for (const [v, mob] of this.vertices) mob.moveTo(pos.get(v) ?? pos.get(String(v)) ?? ORIGIN);
     return this.updateEdges();
