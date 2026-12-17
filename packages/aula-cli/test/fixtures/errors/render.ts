@@ -17,7 +17,7 @@ import {
   importUserModule,
   type RunStorageCapability,
   type AssetsCapability,
-  engine as engineOf,
+  getEngineMemoized,
   type TexCapability,
 } from "aula-engine";
 import { Capabilities } from "@beff/diy";
@@ -44,7 +44,7 @@ const capabilities = Capabilities.create<
     err: () => undefined,
   },
 });
-const engine = await engineOf(capabilities);
+const engine = await getEngineMemoized(capabilities);
 await using run = await videoRun(capabilities);
 const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
 const h = host(capabilities, engine, ROOT);

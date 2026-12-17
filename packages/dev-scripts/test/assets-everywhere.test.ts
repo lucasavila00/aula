@@ -18,7 +18,7 @@ import { expect, test } from "vitest";
 import { resolveChapters, m, recommendedVoice, renderChapter, resolveVideos, videoRun } from "@beff/aula";
 import {
   estimateNarration,
-  g2p,
+  getG2pMemoized,
   narrationScript,
   sceneInfo,
   type TexCapability,
@@ -48,7 +48,7 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 /** The engine as a capability. */
 const engineCapabilities = await nodeEngine();
 

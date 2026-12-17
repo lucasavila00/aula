@@ -10,7 +10,7 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { recommendedVoice, videoRun } from "@beff/aula";
-import { type Diagnostic, g2p, memoryStorage, type RunStorageCapability } from "aula-engine";
+import { type Diagnostic, getG2pMemoized, memoryStorage, type RunStorageCapability } from "aula-engine";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
 
@@ -22,7 +22,7 @@ import { bundled, chapter, thumbnail, video } from "./root-tree.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 /** The engine as a capability. */
 const engineCapabilities = await nodeEngine();
 

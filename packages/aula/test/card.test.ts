@@ -18,7 +18,7 @@ import {
   AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
-import { estimateNarration, g2p, narrationScript } from "aula-engine";
+import { estimateNarration, getG2pMemoized, narrationScript } from "aula-engine";
 
 import { card, chapterCard, dockedHeading, NUMBER_GAP } from "../src/card.ts";
 import { theme } from "../src/theme.ts";
@@ -26,7 +26,7 @@ import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 /** The heading of #333: 28 characters. */
 const LONG = say`A buffer for each column set`;

@@ -24,11 +24,11 @@ import { nodeEngine } from "@beff/aula/node";
 
 import { fakeClock } from "./clock.ts";
 import type { ClockCapability } from "aula-engine/capability";
-import { g2p } from "aula-engine";
+import { getG2pMemoized } from "aula-engine";
 
 /** The engine of the tests. */
 const tested = await nodeEngine();
-const engine = await g2p(tested);
+const engine = await getG2pMemoized(tested);
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = MUSIC_LIBRARY.sampleRate;

@@ -17,7 +17,7 @@ import { Capabilities } from "@beff/diy";
 import { renderChapter, videoRun } from "@beff/aula";
 import {
   estimateNarration,
-  g2p,
+  getG2pMemoized,
   KIND,
   LAYER,
   narrationScript,
@@ -41,7 +41,7 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({

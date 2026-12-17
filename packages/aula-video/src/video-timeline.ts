@@ -25,9 +25,9 @@ import {
   type ScriptCue,
   type UnclearWord,
   type Diagnostic,
-  engine,
+  getEngineMemoized,
   planned,
-  tagger,
+  getTaggerMemoized,
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
@@ -133,7 +133,7 @@ export async function videoTimeline(
   parts: readonly Diagnostic[],
   warningsAreErrors: boolean,
 ): Promise<VideoTimeline> {
-  const client = await engine(capabilities);
+  const client = await getEngineMemoized(capabilities);
   const { targets, chapters: wanted } = planned(client, () =>
     client.engine.runTargets(chapterNames(project), [...given], false),
   );
@@ -153,7 +153,7 @@ export async function videoTimeline(
   );
   const timed = clocked == null ? null : clockRuns(project, host, cues, only, clocked);
   // The length of a drawn chapter comes with its captions, whose line breaks may need a tagger.
-  if (timed != null) await tagger(capabilities, project.language);
+  if (timed != null) await getTaggerMemoized(capabilities, project.language);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const names = chapterNames(project);
   const indexes = [...new Set(targets.map((t) => t.chapter).filter((i) => i > 0))];

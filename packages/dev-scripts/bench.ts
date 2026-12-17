@@ -30,7 +30,7 @@ import {
   nodeHost,
   renderDiagnostic,
   type ScriptCue,
-  engine as engineOf,
+  getEngineMemoized,
   memoryStorage,
   type PinnedFile,
 } from "aula-engine";
@@ -83,7 +83,7 @@ const effects = {
   spawn,
   loadUserModule: (url: string): Promise<unknown> => importUserModule(effects, url),
 };
-const engine = await engineOf(effects);
+const engine = await getEngineMemoized(effects);
 
 /** The error of diagnostics of the project's code: their text. */
 const failure = (diagnostics: readonly Diagnostic[]): Error =>

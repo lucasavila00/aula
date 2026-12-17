@@ -26,8 +26,8 @@ import {
   type SceneSampler,
   type AssetsCapability,
   type RunStorageCapability,
-  engine as engineOf,
-  sampler,
+  getEngineMemoized,
+  getSamplerMemoized,
 } from "aula-engine";
 
 import { fitOf, type Fit, paint, type PaintedScene, type Scratch, type Tools } from "./paint.ts";
@@ -160,7 +160,7 @@ async function paintCaption(
     overKey = key;
     over = null;
     if (want && chapter && lines) {
-      const { engine } = await engineOf(capabilities);
+      const { engine } = await getEngineMemoized(capabilities);
       // A later message changed the caption while the engine loaded.
       if (overKey !== key) return;
       const mark = want.mark == null ? undefined : want.mark;
@@ -343,7 +343,7 @@ export async function take(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   message: ToRender,
 ): Promise<Rendered> {
-  const module = await sampler(capabilities);
+  const module = await getSamplerMemoized(capabilities);
   const scene = message.kind === "add" ? await sceneBytes(message.id) : null;
   const made = await apply(capabilities, message, module, scene);
   return { made, more: planning.size > 0 };
@@ -376,7 +376,7 @@ export async function stills(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   { scene, frames }: { scene: Uint8Array<ArrayBuffer>; frames: number[] },
 ): Promise<Blob[]> {
-  return paintStills(await sampler(capabilities), scene, frames, STILL_SIZE, STILLS);
+  return paintStills(await getSamplerMemoized(capabilities), scene, frames, STILL_SIZE, STILLS);
 }
 
 /** Paints the thumbnail scene `scene` (ADR 16): the bitmap of its one frame, at `THUMBNAIL_SIZE`. */
@@ -384,7 +384,7 @@ export async function thumbnail(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   { scene }: { scene: Uint8Array<ArrayBuffer> },
 ): Promise<ImageBitmap> {
-  const [picture] = await paintStills(await sampler(capabilities), scene, [0], THUMBNAIL_SIZE, THUMBNAILS);
+  const [picture] = await paintStills(await getSamplerMemoized(capabilities), scene, [0], THUMBNAIL_SIZE, THUMBNAILS);
   if (picture == null) throw new Error("the thumbnail has no picture");
   return picture;
 }
@@ -542,7 +542,7 @@ export async function slide(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   message: ToSlide,
 ): Promise<{ frame: number }> {
-  const module = await sampler(capabilities);
+  const module = await getSamplerMemoized(capabilities);
   switch (message.kind) {
     case "canvas":
       slideCanvas = message.canvas;

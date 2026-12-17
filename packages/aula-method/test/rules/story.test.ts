@@ -20,7 +20,7 @@ import {
   AulaThumbnail,
   videoRun,
 } from "@beff/aula";
-import { g2p, stackFrames } from "aula-engine";
+import { getG2pMemoized, stackFrames } from "aula-engine";
 
 import { rules } from "../../src/rules/index.ts";
 import { embedNoSentence } from "../../src/rules/story.ts";
@@ -28,7 +28,7 @@ import { lazy, resolvedVideo } from "../test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const theme: ThemePart = {
   ruleSet: rules,

@@ -33,7 +33,7 @@ import {
   type PinnedFile,
   textEngine,
   type AssetsCapability,
-  engine as engineOf,
+  getEngineMemoized,
   once,
 } from "aula-engine";
 
@@ -223,7 +223,7 @@ export async function placed(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   files: readonly PinnedFile[],
 ): Promise<HostedFile[]> {
-  const engine = await engineOf(capabilities);
+  const engine = await getEngineMemoized(capabilities);
   return engine.site.hostedFiles([...files]);
 }
 

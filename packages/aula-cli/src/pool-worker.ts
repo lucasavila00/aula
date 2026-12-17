@@ -39,7 +39,7 @@ if (os.getPriority(0) < LOW_PRIORITY) os.setPriority(0, LOW_PRIORITY);
 
 /** The `workerData` that `nodePool` starts this worker with, written by the main thread of
  * this process in the same run: read as its type, with no check. Its `engine` is the
- * compiled core modules of the main thread (`engineModules`), by the `href` of each file. */
+ * compiled core modules of the main thread (`getEngineModulesMemoized`), by the `href` of each file. */
 interface PoolWorkerData {
   readonly engine: EngineModules;
 }

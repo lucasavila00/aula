@@ -26,7 +26,7 @@ import {
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
-  g2p,
+  getG2pMemoized,
 } from "aula-engine";
 import type { ThemePart } from "@beff/aula";
 
@@ -47,7 +47,7 @@ import { userCode } from "./user-code.ts";
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const theme: ThemePart = {
   picture: {

@@ -5,7 +5,7 @@ import {
   type DrawnTimeline,
   type Either,
   estimateNarration,
-  g2p,
+  getG2pMemoized,
   type Narration,
   type ScriptCue,
   type TexCapability,
@@ -29,7 +29,7 @@ import type { ClockCapability } from "aula-engine/capability";
 
 /** The engine of the tests. */
 const tested = await nodeEngine();
-const engine = await g2p(tested);
+const engine = await getG2pMemoized(tested);
 
 const cue = (text: string, kind: ScriptCue["kind"]): ScriptCue => ({
   text,

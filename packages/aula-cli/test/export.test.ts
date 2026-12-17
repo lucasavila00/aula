@@ -21,7 +21,13 @@ import {
   AulaThumbnail,
   videoRun,
 } from "@beff/aula";
-import { AulaError, g2p, type TexCapability, type AssetsCapability, type RunStorageCapability } from "aula-engine";
+import {
+  AulaError,
+  getG2pMemoized,
+  type TexCapability,
+  type AssetsCapability,
+  type RunStorageCapability,
+} from "aula-engine";
 import { attempt } from "aula-project";
 import type { SpawnCapability } from "aula-project/node";
 import { type Speech, oneNarrator, type Narrator } from "aula-voice";
@@ -130,7 +136,7 @@ test("a missing ffmpeg is one clear error", async () => {
 
 test("the export format: the default is 1280x720 at 60 fps; --resolution gives the height (the width is the height × 16 / 9)", async () => {
   await using opened = await videoRun(await nodeEngine());
-  const engine = await g2p(await nodeEngine());
+  const engine = await getG2pMemoized(await nodeEngine());
   const format = (values: [string, number][]) => exportFormat(engine, new Map(values));
   expect(format([])).toEqual(VIDEO);
   expect(format([["--resolution", 720]])).toEqual({ width: 1280, height: 720, fps: 60 });
@@ -251,7 +257,7 @@ function startOf(audio: Float32Array, reference: Float32Array): number {
 const SUBTITLES = {
   codec_type: "subtitle",
   codec_name: "mov_text",
-  tags: { language: (await g2p(await nodeEngine())).engine.subtitleLanguage("en") },
+  tags: { language: (await getG2pMemoized(await nodeEngine())).engine.subtitleLanguage("en") },
   disposition: { default: 1 },
 };
 
@@ -288,7 +294,7 @@ test.skipIf(!media && process.env["CI"] == null)(
   { timeout: 60_000 },
   async () => {
     await using opened = await videoRun(await nodeEngine());
-    const engine = await g2p(await nodeEngine());
+    const engine = await getG2pMemoized(await nodeEngine());
     const capabilities = Capabilities.create<SpawnCapability>({ spawn });
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "aula-resample-"));
     const sound = cueSound(2);

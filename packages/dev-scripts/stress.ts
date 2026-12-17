@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
-import { g2p } from "aula-engine";
+import { getG2pMemoized } from "aula-engine";
 import { render } from "../aula-cli/src/generated/aula-render.js";
 import { type Built, CASES, type StressCase, baseline, caseNamed, draw } from "./stress-cases.ts";
 import {
@@ -70,7 +70,7 @@ const expectedOf = (c: StressCase) => ({
 
 /** Runs one point in this process and writes its JSON line. */
 async function point(name: string, n: number, t: number, above: boolean): Promise<void> {
-  const engine = await g2p(await nodeEngine());
+  const engine = await getG2pMemoized(await nodeEngine());
   const c = caseNamed(name);
   let stills = 0;
   await using opened = await videoRun(await nodeEngine());

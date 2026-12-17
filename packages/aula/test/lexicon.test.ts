@@ -19,14 +19,14 @@ import {
 } from "../src/index.ts";
 import type { Lexicon } from "aula-engine";
 import type { TimelineItem } from "../src/engine.ts";
-import { chapterNarration, g2p, narrationScript, phonemize, stackFrames } from "aula-engine";
+import { chapterNarration, getG2pMemoized, narrationScript, phonemize, stackFrames } from "aula-engine";
 import { theme as defaultTheme } from "../src/theme.ts";
 import { type ThemePart } from "../src/index.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const theme: ThemePart = {
   picture: {

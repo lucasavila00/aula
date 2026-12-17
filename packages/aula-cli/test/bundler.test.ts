@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { g2p, type AssetsCapability, type RunStorageCapability } from "aula-engine";
+import { getG2pMemoized, type AssetsCapability, type RunStorageCapability } from "aula-engine";
 import { diskPath, host } from "aula-project/node";
 import { expect, test } from "vitest";
 
@@ -17,7 +17,7 @@ import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 test("the close of a bundler stops its esbuild, also after a build error", async () => {
   await using run = await videoRun(await nodeEngine());

@@ -103,7 +103,7 @@ import {
   type ScriptCue,
   soundStart,
   videoTimeline,
-  tagger,
+  getTaggerMemoized,
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
@@ -990,7 +990,7 @@ export function localVideos(
     if (!fresh()) return null;
     if (script._tag === "Left") return script;
     // The video timeline of the build has the captions, whose line breaks may need a tagger.
-    build.client = await tagger(capabilities, project.language);
+    build.client = await getTaggerMemoized(capabilities, project.language);
     if (!fresh()) return null;
     return { _tag: "Right", right: [project, script.right.script] };
   };
