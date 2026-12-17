@@ -15,7 +15,7 @@ import { createStore } from "@tanstack/store";
 import { Capabilities } from "@beff/diy";
 import { flushSync } from "react-dom";
 
-import { Lazy, sceneInfo, type AssetsCapability, type LaziesCapability } from "aula-engine";
+import { Lazy, sceneInfo, type LaziesCapability } from "aula-engine";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
@@ -355,7 +355,7 @@ export class Page implements View {
 
   /** The bag of the page: this island, and what the app gives in `capabilities` and `tag`. */
   shell(
-    capabilities: Capabilities<AssetsCapability | ChangesCapability | LaziesCapability | SlidesCapability | SplashCapability | StillsCapability>,
+    capabilities: Capabilities<ChangesCapability | LaziesCapability | SlidesCapability | SplashCapability | StillsCapability>,
     tag: { tag: string; commit: string },
   ): Capabilities<PageCapability> {
     return Capabilities.create<PageCapability>({
@@ -378,8 +378,7 @@ export class Page implements View {
       getSlides: capabilities.getSlides,
       splash: capabilities.splash,
       build: { tag: tag.tag, commit: tag.commit, voice: this.voiceInUse },
-      changes: capabilities.changes,
-      getEngineModules: capabilities.getEngineModules });
+      changes: capabilities.changes });
   }
 
   /** True when the viewer wants playback now. */

@@ -10,7 +10,7 @@ import type { Root } from "react-dom/client";
 import { Capabilities } from "@beff/diy";
 
 import type { NarrationLanguage } from "@beff/aula";
-import type { AssetsCapability, LaziesCapability } from "aula-engine";
+import type { LaziesCapability } from "aula-engine";
 import { uiStrings } from "aula-site";
 
 import { markup } from "../../src/markup.ts";
@@ -164,15 +164,14 @@ export function pageBag(
       settled.count += 1;
     } });
   const capabilities = page.shell(
-    Capabilities.create<AssetsCapability | ChangesCapability | LaziesCapability | SlidesCapability | SplashCapability | StillsCapability>({
+    Capabilities.create<ChangesCapability | LaziesCapability | SlidesCapability | SplashCapability | StillsCapability>({
       getStills: () => stills,
       getSlides: () => slides,
       splash: {
         settled: () => {
           settled.count += 1;
         } },
-      changes: { changed: () => undefined },
-      getEngineModules: () => Promise.reject(new Error("the page used the engine")) }),
+      changes: { changed: () => undefined } }),
     { tag: "test-tag", commit: "" },
   );
   return {

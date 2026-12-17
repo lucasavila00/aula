@@ -13,7 +13,6 @@ import type { Readable } from "@tanstack/store";
 import type { Capability } from "@beff/diy";
 
 import type { Voice } from "@beff/aula";
-import type { EngineModulesCapability } from "aula-engine";
 import type { Listing, TimelineChapter, UiStrings } from "aula-site";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
@@ -113,5 +112,4 @@ export type PageCapability =
   | SlidesCapability
   | SplashCapability
   | BuildTagCapability
-  | ChangesCapability
-  | AssetsCapability;
+  | ChangesCapability;

@@ -13,10 +13,18 @@
 // sentence plays sooner; the other cues run on the pool with the one-thread build.
 
 import { Capabilities } from "@beff/diy";
-import { Lazy, type LaziesCapability } from "aula-engine";
-import { compileEngine, G2P_FILES, readG2pFile } from "aula-engine/capability";
+import {
+  assetUrl,
+  engineModules,
+  type FileUrl,
+  hasTagger,
+  Lazy,
+  type LaziesCapability,
+  TAGGER_FILES,
+} from "aula-engine";
+import { CORE, PACKAGED_FILES, SAMPLER } from "aula-engine/capability";
 import type { Voice } from "@beff/aula";
-import { aulaVoiceOf, assetUrl, hasTagger, TAGGER_FILES, voiceHostOf, VOICES } from "aula-voice";
+import { aulaVoiceOf, voiceHostOf, VOICES } from "aula-voice";
 import type { RunOptions } from "aula-project";
 
 import { type App, type AppCapability, pageApp } from "./app.ts";
@@ -35,7 +43,7 @@ import { type SettingStore, siteStore } from "./settings.ts";
 import { voiceLoads } from "./narrator/voice-load.ts";
 import { browserPool, browserSize, phononWorkers } from "./pool/pool-browser.ts";
 import { browserTask } from "./pool/tasks.ts";
-import { g2pFileName, hostedFileName } from "./pool/voice-files.ts";
+import { hostedFileName, packagedName, wasmName } from "./pool/voice-files.ts";
 import { compileWasm, PHONON_WASM } from "./pool/phonon-wasm.ts";
 import { screenWake } from "./wake.ts";
 import { webAudio } from "./webaudio.ts";
@@ -71,7 +79,10 @@ export interface Platform {
   addEventListener: Window["addEventListener"];
   location: { reload(): void };
   setTimeout(run: () => void, ms: number): number;
+  clearTimeout(id: number): void;
   performance: { now(): number };
+  /** The time of the wall clock. */
+  Date: { now(): number };
   /** Whether the page is cross-origin isolated (src/isolation/): only then can a narrator use
    * WebAssembly threads (`SharedArrayBuffer`), and a page that stays not isolated shows the
    * error screen instead of playing (#1315). */
@@ -124,11 +135,15 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
   const hosts = pageHosts(platform.document);
   // The lazies of the page: they live as long as the page.
   const lazies = Lazy.scope();
-  // The compiled core modules of the engine, for the workers. The page never runs the engine.
-  const getEngineModules = lazies.async(() => compileEngine((url) => platform.fetch(url.href)));
-  // The engine compiles at once, off the main thread (the browser compiles a wasm module on its
-  // own threads): the first worker that asks for it waits less.
-  void getEngineModules();
+  /** The download of the file of aula's packages at `url`, which succeeded. */
+  const fetched = async (url: FileUrl): Promise<Response> => {
+    const response = await platform.fetch(url.href);
+    if (!response.ok) throw new Error(`${url.href}: HTTP ${String(response.status)}`);
+    return response;
+  };
+  /** The bytes of the file of aula's packages at `url`. */
+  const packaged = async (url: FileUrl): Promise<Uint8Array<ArrayBuffer>> =>
+    new Uint8Array(await (await fetched(url)).arrayBuffer());
   /** The port between the build and render workers (#1324): the build worker's end goes with
    * `open`, the render worker's end with the first slide task. The page carries no chapter bytes
    * on it. */
@@ -241,13 +256,18 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
     // each G2P data file and the weight file one time, when a worker first asks for it. A page that is cross-origin isolated shares the bytes with each
     // worker (a SharedArrayBuffer); another page posts a copy to each worker that asks.
     shared: {
-      engine: getEngineModules,
+      // Each compiled core module of the engine (compiled one time, `engineModules`) and the
+      // sampler module.
+      ...Object.fromEntries(
+        Object.values(CORE).map((url) => [
+          wasmName(url),
+          async () => (await engineModules(capabilities))[url.href],
+        ]),
+      ),
+      [wasmName(SAMPLER)]: () => capabilities.assets.wasm(SAMPLER),
       // Each G2P data file, read when a worker first needs it.
       ...Object.fromEntries(
-        G2P_FILES.map((name) => [
-          g2pFileName(name),
-          async () => share(await readG2pFile((url) => platform.fetch(url.href), name)),
-        ]),
+        PACKAGED_FILES.map((url) => [packagedName(url), async () => share(await packaged(url))]),
       ),
       weights: async () => share(await getVoiceWeights()),
       // Each build of Phonon's runtime, compiled one time for all the Phonon workers.
@@ -266,6 +286,33 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
   });
   const capabilities = Capabilities.create<AppCapability>({
     lazies,
+    assets: {
+      packaged,
+      wasm: async (url) => {
+        const response = await fetched(url);
+        return response.headers.get("Content-Type") === "application/wasm"
+          ? WebAssembly.compileStreaming(response)
+          : WebAssembly.compile(await response.arrayBuffer());
+      },
+      hosted: (file) => Promise.reject(new Error(`the page reads no hosted file (${file.path}): a worker asks for it`)),
+    },
+    clock: {
+      now: () => platform.performance.now(),
+      wall: () => platform.Date.now(),
+      timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)),
+      pause: () =>
+        new Promise<void>((done) => {
+          platform.setTimeout(done, 0);
+        }),
+      after: (seconds, then) => {
+        const id = platform.setTimeout(then, seconds * 1000);
+        return {
+          [Symbol.dispose]: () => {
+            platform.clearTimeout(id);
+          },
+        };
+      },
+    },
     pool,
     // The render worker gets its end of the build-to-render port (#1324) one time: the
     // `slidePort` task installs its listener on the render affinity worker, the same worker every
@@ -408,9 +455,11 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
         throw new Error("the page has no clipboard (it is not a secure context): the report is in the block");
       await clipboard.writeText(text);
     },
-    getEngineModules,
     splash,
     getVoiceWeights,
   });
+  // The engine compiles at once, off the main thread (the browser compiles a wasm module on its
+  // own threads): the first worker that asks for it waits less. The page never runs the engine.
+  void engineModules(capabilities);
   return pageApp(capabilities, files);
 }
