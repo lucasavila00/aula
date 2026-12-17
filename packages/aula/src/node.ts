@@ -1,7 +1,7 @@
 // `@beff/aula/node`: for code that runs the authoring API in Node, such as the tests of a kit.
-// - `nodeEngine()`: the engine and MathJax as capabilities, for `videoRun`: `await using run =
-//   await videoRun(nodeEngine())`. One engine for each process or worker, made on its first use.
-//   MathJax loads at the first formula.
+// - `nodeEngine()`: the engine, its G2P data and MathJax as capabilities, for `videoRun`: `await
+//   using run = await videoRun(nodeEngine())`. One engine for each process or worker, made on its
+//   first use. The G2P data loads with the engine, and MathJax at the first formula.
 // - `aulaFiles()`: the Vite plugin of the files that a video or a kit imports (#1127), for the
 //   Vitest of a kit: `plugins: [aulaFiles()]`. An import of a file that a scene loads
 //   (`import logo from "./logo.svg"`) is its `Asset`, by the rule of every module loader of aula
@@ -13,30 +13,40 @@ import { Capabilities } from "@beff/diy";
 import {
   assetModule,
   engineClient,
-  initG2p,
+  fault,
   isAssetFile,
   Lazy,
+  textData,
   type EngineCapability,
+  type G2pCapability,
+  type TaggerCapability,
   type TexCapability,
 } from "aula-engine";
-import { compileEngine } from "aula-engine/capability";
+import { compileEngine, readG2pFile } from "aula-engine/capability";
 import { requireTex } from "aula-engine/node";
 
-/** The engine and MathJax of this process or worker: they live as long as the process, so their
- * scope is never closed. */
+/** The engine, its text data and MathJax of this process or worker: they live as long as the
+ * process, so their scope is never closed. */
 const lazies = Lazy.scope();
-const getEngine = lazies.async(async () => {
-  const engine = await engineClient(await compileEngine((url) => readFile(url)));
-  await initG2p(engine);
-  return engine;
+const text = textData(
+  lazies,
+  lazies.async(async () => engineClient(await compileEngine((url) => readFile(url)))),
+  {
+    g2pFile: (name) => readG2pFile((url) => readFile(url), name),
+    taggerFiles: (language) =>
+      fault(`nodeEngine() has no tagger of ${language}`, "the aula command reads the taggers of pt-BR and es"),
+  },
+);
+// The code of a video reads words: the engine of a run has the G2P data.
+const engine = Capabilities.create<EngineCapability | G2pCapability | TaggerCapability | TexCapability>({
+  ...text,
+  getEngine: text.getG2p,
+  tex: { sync: lazies.sync(requireTex) },
 });
-const tex = { sync: lazies.sync(requireTex) };
-
-const engine = Capabilities.create<EngineCapability | TexCapability>({ getEngine, tex });
 
 /** The engine of this process or worker as a capability, with the G2P data, and MathJax, which
  * loads at the first formula: each call gives the same engine. */
-export function nodeEngine(): Capabilities<EngineCapability | TexCapability> {
+export function nodeEngine(): Capabilities<EngineCapability | G2pCapability | TaggerCapability | TexCapability> {
   return engine;
 }
 

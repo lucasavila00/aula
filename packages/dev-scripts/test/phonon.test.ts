@@ -8,7 +8,13 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { narrationScript, stackFrames, type EngineCapability } from "aula-engine";
+import {
+  narrationScript,
+  stackFrames,
+  type EngineCapability,
+  type G2pCapability,
+  type TaggerCapability,
+} from "aula-engine";
 import {
   AulaChapter,
   AulaVideo,
@@ -35,8 +41,8 @@ import { nodeEngine } from "@beff/aula/node";
 /** The engine of the tests. */
 const engine = await nodeEngine().getEngine();
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: nodeEngine().getEngine,
+const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
+  ...nodeEngine(),
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 /** The download and the files of the models, as the CLI gives them. */
@@ -227,6 +233,7 @@ test(
     const reads = new Map<string, number>();
     const parts: NarratorParts = {
       getEngine: files.getEngine,
+      getG2p: files.getG2p,
       aulaVoice: (language) => files.aulaVoice(language),
       file: (pinned) => {
         reads.set(pinned.path, (reads.get(pinned.path) ?? 0) + 1);

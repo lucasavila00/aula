@@ -4,7 +4,7 @@
 // client (`engineClient`) on its first use: `getEngine` of `EngineCapability`. The engine's
 // functions are synchronous, so an operation awaits `getEngine()` before it calls them.
 
-import type { Capability } from "@beff/diy";
+import type { Capabilities, Capability } from "@beff/diy";
 
 import { instantiate } from "./generated/aula.js";
 import type * as EngineExports from "./generated/interfaces/aula-engine-engine.js";
@@ -12,7 +12,7 @@ import type * as MusicExports from "./generated/interfaces/aula-engine-music.js"
 import type * as TtsExports from "./generated/interfaces/aula-engine-tts.js";
 import * as host from "./host.ts";
 import { fault } from "./errors.ts";
-import { Lazy } from "./lazy.ts";
+import type { LazyScope } from "./lazy.ts";
 import type { NarrationLanguage } from "./voices.ts";
 
 type Root = Awaited<ReturnType<typeof instantiate>>;
@@ -38,19 +38,6 @@ interface CoreInstance {
 interface CoreMemory {
   readonly buffer: ArrayBuffer;
 }
-
-/** The G2P's data files: the prebuilt tables of crates/aula-voice-g2p, copied into
- * `generated/` by `scripts/engine-build.ts`. Each URL is written out, so that a bundler
- * finds the file, as with the core wasm files. */
-const G2PDATA: Readonly<Record<string, URL>> = {
-  "gb_gold.bin": new URL("./generated/gb_gold.bin", import.meta.url),
-  "gb_silver.bin": new URL("./generated/gb_silver.bin", import.meta.url),
-  "spacy_en.bin": new URL("./generated/spacy_en.bin", import.meta.url),
-  "tagger.bin": new URL("./generated/tagger.bin", import.meta.url),
-  "symbols.bin": new URL("./generated/symbols.bin", import.meta.url),
-  "spacy_pt.bin": new URL("./generated/spacy_pt.bin", import.meta.url),
-  "spacy_es.bin": new URL("./generated/spacy_es.bin", import.meta.url),
-};
 
 /** The engine component: its functions (`engine`), the narrator's inference engine (`tts`,
  * crates/aula-voice-tts) and the music bed (`music`, crates/aula-stage/src/music.rs). Each
@@ -129,47 +116,8 @@ export async function engineClient(modules: EngineModules): Promise<EngineClient
   };
 }
 
-/** The bytes at `url`: a file in Node, else a download. */
-async function bytes(url: URL): Promise<Uint8Array<ArrayBuffer>> {
-  if (url.protocol === "file:") {
-    const { readFile } = await import("node:fs/promises");
-    return readFile(url);
-  }
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url.href}: HTTP ${String(response.status)}`);
-  return new Uint8Array(await response.arrayBuffer());
-}
-
 /** The names of the G2P data files of English, in the order of `loadG2pData`. */
 const G2P_ORDER = ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin", "tagger.bin", "symbols.bin"] as const;
-/** The names of the G2P data files: the files of `generated/` that the engine reads on demand. */
-export const G2P_FILES: readonly string[] = Object.keys(G2PDATA);
-
-/** Reads the G2P data file `name`. */
-export function readG2pFile(name: string): Promise<Uint8Array<ArrayBuffer>> {
-  return bytes(G2PDATA[name] ?? fault(`the G2P data has no file ${name}`));
-}
-
-/** Where this process or worker gets a G2P data file: read here, or given by `useG2pFiles`. */
-let g2pSource: (name: string) => Promise<Uint8Array> = readG2pFile;
-
-/** Gives where this worker gets each G2P data file by its name (the page read it one time). It
- * loads nothing: a file is asked for when the engine first needs it. */
-export function useG2pFiles(source: (name: string) => Promise<Uint8Array>): void {
-  g2pSource = source;
-}
-
-/** Gives the G2P data files to `client`. */
-async function loadG2pIntoEngine(client: EngineClient): Promise<void> {
-  const [gold, silver, spacy, tagger, symbols] = await Promise.all(G2P_ORDER.map((name) => g2pSource(name)));
-  client.engine.loadG2pData(
-    gold ?? fault("no G2P file gb_gold.bin"),
-    silver ?? fault("no G2P file gb_silver.bin"),
-    spacy ?? fault("no G2P file spacy_en.bin"),
-    tagger ?? fault("no G2P file tagger.bin"),
-    symbols ?? fault("no G2P file symbols.bin"),
-  );
-}
 
 /** A narration language whose tagger is a file of the asset host: spaCy's `pt_core_news_sm` for
  * pt-BR and `es_core_news_sm` for es. */
@@ -181,83 +129,80 @@ export interface TaggerFiles {
   labels: Uint8Array;
 }
 
-/** Where this process or worker gets the files of the taggers: given by `useTaggerFiles`. */
-let taggerSource: ((language: TaggerLanguage) => Promise<TaggerFiles>) | undefined | null;
-
-/** Gives where this process or worker gets the files of the tagger of a language: the CLI's
- * asset cache, or the page's downloads in a worker of the page. It loads nothing. */
-export function useTaggerFiles(source: (language: TaggerLanguage) => Promise<TaggerFiles>): void {
-  taggerSource = source;
+/** Where an entry reads the files of the text data. Each is read only when the engine first needs
+ * it. */
+export interface TextFiles {
+  /** A G2P data file, by its name (`G2P_FILES`). */
+  readonly g2pFile: (name: string) => Promise<Uint8Array>;
+  /** The asset-host files of the tagger of a language. */
+  readonly taggerFiles: (language: TaggerLanguage) => Promise<TaggerFiles>;
 }
 
-/** Gives the tagger of `language` (its asset-host files, and its tokenizer table and the symbol
- * table of the G2P data) to `client`. */
-async function loadTagger(client: EngineClient, language: TaggerLanguage, spacy: string): Promise<void> {
-  const source =
-    taggerSource ?? fault(`no source of the files of the ${language} tagger`, "the host calls useTaggerFiles() first");
-  const [{ weights, labels }, spacyBytes, symbols] = await Promise.all([
-    source(language),
-    g2pSource(spacy),
-    g2pSource("symbols.bin"),
-  ]);
-  client.engine.loadTagger(language, spacyBytes, weights, labels, symbols);
+/** The engine with the G2P data in it (English's text rules and tagger): each entry makes it one
+ * time, on the first call (`textData`). The engine's G2P functions fail without the data. */
+export type G2pCapability = Capability<"getG2p", () => Promise<EngineClient>>;
+
+/** The engine with the tagger of a language in it, for the line breaks of captions: each entry
+ * makes it one time for each language, on the first call for the language (`textData`). */
+export type TaggerCapability = Capability<"getTagger", (language: NarrationLanguage) => Promise<EngineClient>>;
+
+/** The G2P data and the taggers of the engine `getEngine` as lazies of `lazies` (`taggers`). */
+export function textData(
+  lazies: LazyScope,
+  getEngine: () => Promise<EngineClient>,
+  files: TextFiles,
+): Capabilities<G2pCapability | TaggerCapability> {
+  const getG2p = lazies.async(async () => {
+    const [client, [gold, silver, spacy, tagger, symbols]] = await Promise.all([
+      getEngine(),
+      Promise.all(G2P_ORDER.map((name) => files.g2pFile(name))),
+    ]);
+    client.engine.loadG2pData(
+      gold ?? fault("no G2P file gb_gold.bin"),
+      silver ?? fault("no G2P file gb_silver.bin"),
+      spacy ?? fault("no G2P file spacy_en.bin"),
+      tagger ?? fault("no G2P file tagger.bin"),
+      symbols ?? fault("no G2P file symbols.bin"),
+    );
+    return client;
+  });
+  return { getG2p, getTagger: taggers(lazies, { getEngine, getG2p }, files) };
 }
 
-/** The lazies of the data of the engines: they live as long as the process or the worker, so
- * the scope is never closed, and what it makes (the data in an engine) has nothing to close. */
-const lazies = Lazy.scope();
-
-/** The data that an engine reads the text of each language with, loaded on demand: `g2p` for
- * the G2P data, `text` for its text rules (the lexicon, the limits, the phonemes) and `tags` for
- * the line breaks of its captions. English's are both the G2P data (misaki, with its tagger);
- * pt-BR and es read their text with eSpeak NG, in the engine, and tag it with their tagger. */
-interface EngineData {
-  readonly g2p: () => Promise<void>;
-  readonly text: (language: NarrationLanguage) => Promise<void>;
-  readonly tags: (language: NarrationLanguage) => Promise<void>;
-}
-
-/** The data of each engine: an engine is a new instance, with no data. */
-const engineData = new WeakMap<EngineClient, EngineData>();
-
-/** The data of `client`. */
-function dataOf(client: EngineClient): EngineData {
-  const known = engineData.get(client);
-  if (known != null) return known;
-  const g2p = lazies.async(() => loadG2pIntoEngine(client));
-  const languages: Readonly<Record<NarrationLanguage, { text: () => Promise<void>; tags: () => Promise<void> }>> = {
-    en: { text: g2p, tags: g2p },
-    "pt-BR": { text: () => Promise.resolve(), tags: () => loadTagger(client, "pt-BR", "spacy_pt.bin") },
-    es: { text: () => Promise.resolve(), tags: () => loadTagger(client, "es", "spacy_es.bin") },
+/** The taggers of the engine of `capabilities` as a keyed lazy of `lazies`. English's tagger is
+ * in the G2P data (`getG2p`). The tagger of pt-BR or es reads its files, its tokenizer table and
+ * the symbol table, and no file of English. */
+export function taggers(
+  lazies: LazyScope,
+  capabilities: Capabilities<EngineCapability | G2pCapability>,
+  files: TextFiles,
+): (language: NarrationLanguage) => Promise<EngineClient> {
+  const load = async (language: TaggerLanguage, spacy: string): Promise<EngineClient> => {
+    const [client, { weights, labels }, spacyBytes, symbols] = await Promise.all([
+      capabilities.getEngine(),
+      files.taggerFiles(language),
+      files.g2pFile(spacy),
+      files.g2pFile("symbols.bin"),
+    ]);
+    client.engine.loadTagger(language, spacyBytes, weights, labels, symbols);
+    return client;
   };
-  const made: EngineData = {
-    g2p,
-    text: lazies.keyed((language: NarrationLanguage) => languages[language].text()),
-    tags: lazies.keyed((language: NarrationLanguage) => languages[language].tags()),
+  const made: Readonly<Record<NarrationLanguage, () => Promise<EngineClient>>> = {
+    en: capabilities.getG2p,
+    "pt-BR": () => load("pt-BR", "spacy_pt.bin"),
+    es: () => load("es", "spacy_es.bin"),
   };
-  engineData.set(client, made);
-  return made;
+  return lazies.keyed((language: NarrationLanguage) => made[language]());
 }
 
-/** Gives the G2P data to `client`, on the first call only: every call gives the same promise.
- * Call it where words are read (the narrator, the checks): the data is not compiled into the
- * engine, so the engine's G2P functions fail without it. */
-export function initG2p(client: EngineClient): Promise<void> {
-  return dataOf(client).g2p();
-}
-
-/** Gives `client` what it reads the text of `language` with, on the first call for the
- * language only. Call it where text of the language is first read (the load of a root, a
- * narrator), not before. */
-export function initText(client: EngineClient, language: NarrationLanguage): Promise<void> {
-  return dataOf(client).text(language);
-}
-
-/** Gives the tagger of `language` to `client`, on the first call for the language only. Call
- * it where the tags of the language are first needed (the captions of a video), not before. A
- * failed download rejects with its URL and its reason. */
-export function initTagger(client: EngineClient, language: NarrationLanguage): Promise<void> {
-  return dataOf(client).tags(language);
+/** The engine with what it reads the text of `language` with: English's G2P data (misaki), or
+ * nothing more for pt-BR and es, whose text eSpeak NG in the engine reads. Call it where text of
+ * the language is first read (the load of a root, a narrator). */
+export function textEngine(
+  capabilities: Capabilities<EngineCapability | G2pCapability>,
+  language: NarrationLanguage,
+): Promise<EngineClient> {
+  return language === "en" ? capabilities.getG2p() : capabilities.getEngine();
 }
 
 /** The engine as a capability: each entry makes it one time, on the first call. */

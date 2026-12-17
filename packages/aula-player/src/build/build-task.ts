@@ -9,7 +9,7 @@
 // gives it to the page with its stack as the browser gives it.
 
 import type { Capabilities } from "@beff/diy";
-import type { EngineCapability, TexCapability } from "aula-engine";
+import type { EngineCapability, G2pCapability, TaggerCapability, TexCapability } from "aula-engine";
 import type { LoadFile } from "aula-project";
 import type { VoiceChoice } from "aula-voice";
 
@@ -40,7 +40,10 @@ export interface BuildStart {
 }
 
 /** Starts the build in this worker: it lives with the worker, on the ports of `start`. */
-export function open(capabilities: Capabilities<EngineCapability | TexCapability>, start: BuildStart): Promise<void> {
+export function open(
+  capabilities: Capabilities<EngineCapability | G2pCapability | TaggerCapability | TexCapability>,
+  start: BuildStart,
+): Promise<void> {
   const { port, folder } = start;
   /** The stems of the music beds, from the host of the stems (`start.music`): the copy in the
    * Cache Storage, or a download that is checked and then kept (src/asset-cache.ts). */
@@ -66,6 +69,8 @@ export function open(capabilities: Capabilities<EngineCapability | TexCapability
     musicStems,
     now: () => performance.now(),
     getEngine: capabilities.getEngine,
+    getG2p: capabilities.getG2p,
+    getTagger: capabilities.getTagger,
     tex: capabilities.tex,
     narrator: start.narrator,
     voices: start.voices,

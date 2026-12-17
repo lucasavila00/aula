@@ -24,7 +24,6 @@ import type { Lexicon, NarrationLanguage, Voice } from "@beff/aula";
 import {
   type Either,
   fault,
-  initText,
   inStep,
   lexiconEntries,
   setNarrationLanguage,
@@ -32,6 +31,8 @@ import {
   type TaggerLanguage,
   type TokenBatch,
   type EngineCapability,
+  type G2pCapability,
+  textEngine,
 } from "aula-engine";
 
 import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
@@ -223,13 +224,12 @@ export async function taggerFiles(
  * in that video: `aula tokens --video <id>` tests a reading with it (#1131). Training data that
  * must match the narration at run time takes its tokens from here. */
 export function textTokens(
-  capabilities: Capabilities<EngineCapability>,
+  capabilities: Capabilities<EngineCapability | G2pCapability>,
   lexicon: Lexicon,
   language: NarrationLanguage,
 ): (text: string) => Promise<TokenBatch[]> {
   return async (text) => {
-    const engine = await capabilities.getEngine();
-    await initText(engine, language);
+    const engine = await textEngine(capabilities, language);
     setNarrationLanguage(engine, language);
     return engine.tts.tokenBatches(text, lexiconEntries(lexicon));
   };
@@ -280,11 +280,12 @@ export async function pinnedFiles(
 
 /** The files that a narrator of a voice needs (`NarratorParts`), from the asset cache. */
 export function narratorParts(
-  capabilities: Capabilities<EngineCapability | FsCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability | G2pCapability>,
   options: AulaVoiceOptions,
 ): NarratorParts {
   return {
     getEngine: capabilities.getEngine,
+    getG2p: capabilities.getG2p,
     aulaVoice: (language) => aulaVoiceWeightFile(capabilities, options, language),
     file: async (file) => bytesOf(await voiceFile(capabilities, options, file)),
     phonon: async () => {
@@ -348,7 +349,7 @@ export function voiceFiles(
  * narrator for each voice, made on first use. Each model loads on its first cue. The browser runs
  * the same code on the same files (`narrator`), so both give the same audio and word times. */
 export function narrators(
-  capabilities: Capabilities<EngineCapability | FsCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability | G2pCapability>,
   options: AulaVoiceOptions,
 ): Narrators {
   return {
@@ -359,7 +360,7 @@ export function narrators(
 
 /** aula-voice in Node speaking `language`: the narrator of `narrators(…).of("aula/aula", language)`. */
 export function aulaVoice(
-  capabilities: Capabilities<EngineCapability | FsCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability | G2pCapability>,
   options: AulaVoiceOptions,
   language: NarrationLanguage,
 ): Narrator {

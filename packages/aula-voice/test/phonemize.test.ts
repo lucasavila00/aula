@@ -1,7 +1,6 @@
 // The phonemes and batches of real text, with misaki and Kokoro v1.0's token table (in the
 // engine): the tokens of `aula tokens`, which the narrator reads.
-import { phonemize as enginePhonemes, type EngineCapability } from "aula-engine";
-import { Capabilities } from "@beff/diy";
+import { phonemize as enginePhonemes } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { textTokens } from "../src/node.ts";
@@ -10,7 +9,7 @@ import { nodeEngine } from "@beff/aula/node";
 /** The engine of the tests. */
 const engine = await nodeEngine().getEngine();
 /** The engine as a capability. */
-const engineCapabilities = Capabilities.create<EngineCapability>({ getEngine: () => Promise.resolve(engine) });
+const engineCapabilities = nodeEngine();
 
 /** The token batches of `text` in English. */
 const tokens = textTokens(engineCapabilities, {}, "en");

@@ -14,6 +14,8 @@ import {
   importUserModule,
   Lazy,
   type EngineCapability,
+  type G2pCapability,
+  type TaggerCapability,
 } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { nodeEngine } from "@beff/aula/node";
@@ -34,7 +36,7 @@ const capabilities = Capabilities.extend(
     write: () => undefined,
     err: () => undefined,
   }),
-  Capabilities.create<EngineCapability>(nodeEngine()),
+  Capabilities.create<EngineCapability | G2pCapability | TaggerCapability>(nodeEngine()),
 );
 const engine = await capabilities.getEngine();
 await using run = await videoRun(capabilities);

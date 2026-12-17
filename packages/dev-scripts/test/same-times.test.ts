@@ -23,7 +23,7 @@ import {
   timingOf,
   aulaVoiceModel,
 } from "aula-voice";
-import { words as wordsOf, type EngineCapability } from "aula-engine";
+import { words as wordsOf, type EngineCapability, type G2pCapability, type TaggerCapability } from "aula-engine";
 import { aulaVoice, type FsCapability } from "aula-voice/node";
 import { ASSETS, TEST_DOWNLOAD } from "../assets.ts";
 import { nodeEngine } from "@beff/aula/node";
@@ -44,8 +44,8 @@ const TEXTS: string[] = [
   "A bank keeps only a part of its deposits as cash. It lends the rest to borrowers, and those loans become deposits at other banks. Those banks lend again, so the money supply grows. In 2023, a deposit insurance fund covered $250,000 per depositor, per bank. A run starts when many savers ask for their money at the same time.",
 ];
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: nodeEngine().getEngine,
+const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
+  ...nodeEngine(),
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 /** The download and the files of the model, as the CLI gives them. */

@@ -3,17 +3,13 @@
 // table (aula-voice `listen/probe-tokens-pt-br.json`).
 import { readFileSync } from "node:fs";
 
-import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
-import type { EngineCapability } from "aula-engine";
 
 import { textTokens } from "../src/node.ts";
 import { nodeEngine } from "@beff/aula/node";
 
-/** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
-/** The engine as a capability. */
-const engineCapabilities = Capabilities.create<EngineCapability>({ getEngine: () => Promise.resolve(engine) });
+/** The engine of the tests, as a capability. */
+const engineCapabilities = nodeEngine();
 
 interface Fixture {
   probes: { text: string; batches: { phonemes: string; ids: number[] }[] }[];

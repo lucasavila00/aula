@@ -4,10 +4,10 @@
 // with the same output, while cues are in work.
 import { fileURLToPath } from "node:url";
 
-import { initG2p, type EngineCapability, type TexCapability } from "aula-engine";
+import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
 import { oneNarrator, type Timing } from "aula-voice";
 import { Capabilities } from "@beff/diy";
-import { beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 
 import type { ClockCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
@@ -19,14 +19,7 @@ import { resolvedVideo } from "./test-inputs.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
-/** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
-
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-
-beforeAll(async () => {
-  await initG2p(engine);
-});
 
 /** A clock of 17 characters a second, with no word times. */
 const timing = (words: readonly string[]): Timing => ({
@@ -43,13 +36,26 @@ function capabilities(
   out: string[],
   answer: (words: readonly string[]) => Promise<Timing>,
 ): Capabilities<
-  EngineCapability | TexCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+  | EngineCapability
+  | TexCapability
+  | ClockCapability
+  | FsCapability
+  | LogCapability
+  | NarratorCapability
+  | G2pCapability
+  | TaggerCapability
 > {
   return Capabilities.create<
-    EngineCapability | TexCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+    | EngineCapability
+    | TexCapability
+    | ClockCapability
+    | FsCapability
+    | LogCapability
+    | NarratorCapability
+    | G2pCapability
+    | TaggerCapability
   >({
-    getEngine: nodeEngine().getEngine,
-    tex: nodeEngine().tex,
+    ...nodeEngine(),
     clock: {
       now: () => 0,
       timeout: () => new AbortController().signal,

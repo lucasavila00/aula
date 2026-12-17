@@ -27,6 +27,8 @@ import {
   estimateNarration,
   narrationScript,
   type EngineCapability,
+  type G2pCapability,
+  type TaggerCapability,
 } from "aula-engine";
 import { compileSampler } from "aula-engine/capability";
 import { expect, test } from "vitest";
@@ -40,8 +42,8 @@ import { nodeEngine } from "@beff/aula/node";
 const engine = await nodeEngine().getEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: nodeEngine().getEngine,
+const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
+  ...nodeEngine(),
   fs: { ...fs, existsSync, readFileSync, statSync },
 });
 

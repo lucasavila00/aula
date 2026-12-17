@@ -59,6 +59,7 @@ import {
   videoMarkdown,
   wrongArgument,
   type EngineCapability,
+  type G2pCapability,
   type TexCapability,
 } from "aula-engine";
 import { type NarrationLanguage, videoRun, type Voice } from "@beff/aula";
@@ -580,7 +581,9 @@ export const inside = (outer: string, inner: string): boolean => within(outer, i
  * of any video fails, it writes nothing: it prints the diagnostics of every failed chapter on
  * stderr, and the result is false. */
 export async function site(
-  capabilities: Capabilities<EngineCapability | TexCapability | FsCapability | HostedFilesCapability | LogCapability>,
+  capabilities: Capabilities<
+    EngineCapability | G2pCapability | TexCapability | FsCapability | HostedFilesCapability | LogCapability
+  >,
   options: SiteOptions,
 ): Promise<boolean> {
   const { folder, out, base, includeDrafts: includeDraftsValue = false, copyAssets: copyAssetsValue = false } = options;

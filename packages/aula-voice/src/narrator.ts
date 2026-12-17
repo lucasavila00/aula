@@ -5,7 +5,7 @@
 
 import { type NarrationLanguage, speaks, type Voice } from "@beff/aula";
 import type { EngineClient, Either } from "aula-engine";
-import { initText } from "aula-engine";
+import { textEngine } from "aula-engine";
 
 import type { NoSpokenKind, Timing } from "./aula-voice.ts";
 import type * as AulaVoiceTts from "./aula-voice-tts.ts";
@@ -94,7 +94,7 @@ interface Loaded {
  * gives. The model loads on the first text; its import loads only then. The engine speaks each
  * cue (`speakCue`) and times it with the duration predictor alone (`timeCue`). */
 function narratorOf(
-  getEngine: NarratorParts["getEngine"],
+  parts: Pick<NarratorParts, "getEngine" | "getG2p">,
   weights: () => Promise<Uint8Array>,
   language: NarrationLanguage,
 ): Narrator {
@@ -102,8 +102,7 @@ function narratorOf(
   /** Loads the engine's speech, what it reads the text of `language` with, and the model. */
   async function load(): Promise<Loaded> {
     const { aulaVoiceModel, speakCue, timeCue } = await import("./aula-voice-tts.ts");
-    const engine = await getEngine();
-    await initText(engine, language);
+    const engine = await textEngine(parts, language);
     return { engine, model: aulaVoiceModel(engine, await weights()), speakCue, timeCue };
   }
   const loaded = (): Promise<Loaded> => (loading ??= load());
@@ -125,6 +124,8 @@ function narratorOf(
 export interface NarratorParts {
   /** The engine of this process or worker (`getEngine` of `EngineCapability`). */
   getEngine: () => Promise<EngineClient>;
+  /** The engine with its G2P data (`getG2p` of `G2pCapability`). */
+  getG2p: () => Promise<EngineClient>;
   /** The weight file of aula-voice for `language`: the model of that language (`aulaVoiceOf`). */
   aulaVoice(language: NarrationLanguage): Promise<Uint8Array>;
   file(file: PinnedFile): Promise<Uint8Array>;
@@ -184,7 +185,7 @@ export function narratorsOf(parts: NarratorParts): Pick<Narrators, "of"> {
     const kept =
       made.get(key) ??
       (entry.provider === "aula" || !voiceFile
-        ? narratorOf(parts.getEngine, () => parts.aulaVoice(language), language)
+        ? narratorOf(parts, () => parts.aulaVoice(language), language)
         : phononNarrator(
             parts.getEngine,
             voice,

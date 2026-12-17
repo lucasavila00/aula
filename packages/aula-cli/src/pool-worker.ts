@@ -17,7 +17,7 @@ import { assetCache } from "aula-voice/node";
 import { importModule, type ParentMessage, serveTasks, transferables, type WorkerMessage } from "aula-project";
 
 import type { FfmpegCapability, NarratorCapability, SpawnCapability } from "./capabilities.ts";
-import { cachedNarrators, useCachedTaggers } from "./aula-voice.ts";
+import { cachedNarrators, cachedText } from "./aula-voice.ts";
 import { ffmpegFed } from "./media.ts";
 import { nodeCapabilities } from "./node-capabilities.ts";
 import { LOW_PRIORITY } from "./pool-node.ts";
@@ -34,7 +34,7 @@ const data: PoolWorkerData = workerData;
 
 // The lazies of this worker: it lives until the pool stops it, so its scope is never closed.
 const lazies = Lazy.scope();
-const base = nodeCapabilities(
+const node = nodeCapabilities(
   lazies,
   {
     out: (line) => process.stderr.write(`${line}\n`),
@@ -43,8 +43,10 @@ const base = nodeCapabilities(
   },
   data.engine,
 );
-const spawning = Capabilities.create<SpawnCapability>({ spawn });
 const cache = assetCache(process.env, os.homedir());
+// The tagger of each language of the engine loads from the asset cache on its first use only.
+const base = Capabilities.extend(node, cachedText(node, lazies, fetch, cache));
+const spawning = Capabilities.create<SpawnCapability>({ spawn });
 const capabilities = Capabilities.extend(
   base,
   Capabilities.create<FfmpegCapability | NarratorCapability>({
@@ -52,9 +54,6 @@ const capabilities = Capabilities.extend(
     ffmpeg: (args, input) => ffmpegFed(spawning, args, input),
   }),
 );
-
-// The tagger of each language of the engine loads from the asset cache on its first use only.
-useCachedTaggers(base, fetch, cache);
 
 const port = parentPort ?? fault("pool-worker.ts runs only as a worker thread of the pool");
 

@@ -10,7 +10,8 @@
 // the module `cue-threads` runs Phonon's thread build; the others its one-thread build. The page
 // compiles each build one time and posts the module (phonon-wasm.ts). Each task gets the engine of
 // this worker (`getEngine`): on its first use, it gets the core modules that the page compiled one
-// time, and each G2P data file when the engine first needs it (`readG2pFile` of the page). The
+// time. It gets each G2P data file when the engine first needs it (`getG2p`), and the files of the
+// tagger of a language on the first tags of the language (`getTagger`). The
 // engine of this worker loads with no compile of its own. MathJax (`tex`) loads when a run of the
 // build first opens, after the engine; the sampler (`getSampler`) on the first render task.
 
@@ -21,10 +22,11 @@ import {
   engineClient,
   importTex,
   Lazy,
-  useG2pFiles,
-  useTaggerFiles,
+  textData,
   type EngineCapability,
+  type G2pCapability,
   type SamplerCapability,
+  type TaggerCapability,
   type TexCapability,
 } from "aula-engine";
 import { compileSampler } from "aula-engine/capability";
@@ -67,18 +69,20 @@ const page = Promise.withResolvers<(name: string) => Promise<unknown>>();
 /** The lazies of this worker: they live as long as the worker. */
 const lazies = Lazy.scope();
 
+/** The bytes of the shared value `name` of the page. */
+const sharedBytes = async (name: string): Promise<Uint8Array> => bytesOf(await (await page.promise)(name));
+
 /** The engine of this worker, made on its first use from the core modules that the page compiled. */
-const getEngine = lazies.async(async () => {
-  const shared = await page.promise;
-  // The G2P data files: the page reads each when the engine first needs it.
-  useG2pFiles(async (name) => bytesOf(await shared(g2pFileName(name))));
-  // The tagger of a language: the page downloads its files when the engine first needs the tags
-  // of the language (`initTagger`), not before.
-  useTaggerFiles(async (language) => ({
-    weights: bytesOf(await shared(hostedFileName(TAGGER_FILES[language].weights))),
-    labels: bytesOf(await shared(hostedFileName(TAGGER_FILES[language].labels))),
-  }));
-  return engineClient(record(await shared("engine")));
+const getEngine = lazies.async(async () => engineClient(record(await (await page.promise)("engine"))));
+
+/** The G2P data and the taggers of the engine: the page reads each file when the engine first
+ * needs it. */
+const text = textData(lazies, getEngine, {
+  g2pFile: (name) => sharedBytes(g2pFileName(name)),
+  taggerFiles: async (language) => ({
+    weights: await sharedBytes(hostedFileName(TAGGER_FILES[language].weights)),
+    labels: await sharedBytes(hostedFileName(TAGGER_FILES[language].labels)),
+  }),
 });
 
 /** MathJax, for the runs of the build. */
@@ -121,6 +125,7 @@ export function start(early: readonly MessageEvent[]): void {
         const compiled = (name: string) => async () => sharedModule(await shared(name), name);
         const parts = {
           getEngine,
+          getG2p: text.getG2p,
           aulaVoice: async () => bytesOf(await shared("weights")),
           file: async (file: PinnedFile) => bytesOf(await shared(hostedFileName(file))),
           phonon: () =>
@@ -133,7 +138,10 @@ export function start(early: readonly MessageEvent[]): void {
                 )
               : oneThreadRuntime(compiled(PHONON_WASM.one)),
         };
-        return Capabilities.create<EngineCapability | NarratorCapability | SamplerCapability | TexCapability>({
+        return Capabilities.create<
+          EngineCapability | G2pCapability | NarratorCapability | SamplerCapability | TaggerCapability | TexCapability
+        >({
+          ...text,
           narrator: narratorsOf(parts),
           getEngine,
           getSampler,

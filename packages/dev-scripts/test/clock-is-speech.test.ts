@@ -18,7 +18,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { narrationScript, words as wordsOf, type EngineCapability } from "aula-engine";
+import {
+  narrationScript,
+  words as wordsOf,
+  type EngineCapability,
+  type G2pCapability,
+  type TaggerCapability,
+} from "aula-engine";
 import { resolveChapters, recommendedVoice, resolveVideos, videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
@@ -34,8 +40,8 @@ const engine = await nodeEngine().getEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: nodeEngine().getEngine,
+const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
+  ...nodeEngine(),
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 /** The download and the files of the model, as the CLI gives them. */

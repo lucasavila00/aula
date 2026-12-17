@@ -26,7 +26,7 @@ import type {
   LogCapability,
 } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import type { EngineCapability, TexCapability } from "aula-engine";
+import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { checkRoot } from "../src/commands.ts";
@@ -39,9 +39,8 @@ const SERIES = path.join(ROOT, "fixtures/series");
 const VIDEOS = ["start-here", "next-steps", "wip"];
 const ASSETS = assetCache(process.env, os.homedir());
 
-const files = Capabilities.create<EngineCapability | FsCapability | TexCapability>({
-  getEngine: nodeEngine().getEngine,
-  tex: nodeEngine().tex,
+const files = Capabilities.create<EngineCapability | FsCapability | TexCapability | G2pCapability | TaggerCapability>({
+  ...nodeEngine(),
   fs: testFs,
 });
 
@@ -55,9 +54,8 @@ async function checkOn(
 ): Promise<{ ok: boolean; out: string[]; err: string[] }> {
   const out: string[] = [];
   const err: string[] = [];
-  const log = Capabilities.create<EngineCapability | LogCapability | TexCapability>({
-    getEngine: nodeEngine().getEngine,
-    tex: nodeEngine().tex,
+  const log = Capabilities.create<EngineCapability | LogCapability | TexCapability | G2pCapability | TaggerCapability>({
+    ...nodeEngine(),
     log: collectingLog(out, err),
   });
   const narrators = pooledNarrators(
@@ -70,9 +68,16 @@ async function checkOn(
   );
   const capabilities = Capabilities.extend(
     Capabilities.extend(files, log),
-    Capabilities.create<EngineCapability | ClockCapability | CueGroupCapability | EnvCapability | TexCapability>({
-      getEngine: nodeEngine().getEngine,
-      tex: nodeEngine().tex,
+    Capabilities.create<
+      | EngineCapability
+      | ClockCapability
+      | CueGroupCapability
+      | EnvCapability
+      | TexCapability
+      | G2pCapability
+      | TaggerCapability
+    >({
+      ...nodeEngine(),
       clock: stillClock,
       env: { variables: {}, temp: os.tmpdir(), parallelism: 4 },
       cueGroup: () => narrators.group(),

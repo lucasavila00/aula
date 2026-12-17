@@ -22,7 +22,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { estimateNarration, narrationScript, type EngineCapability, type TexCapability } from "aula-engine";
+import {
+  estimateNarration,
+  narrationScript,
+  type EngineCapability,
+  type TexCapability,
+  type G2pCapability,
+  type TaggerCapability,
+} from "aula-engine";
 import { expect, test } from "vitest";
 
 import { aulaVoice, type FsCapability } from "aula-voice/node";
@@ -41,9 +48,10 @@ const MARGINS = 0.15 + 0.2;
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability | TexCapability>({
-  getEngine: nodeEngine().getEngine,
-  tex: nodeEngine().tex,
+const capabilities = Capabilities.create<
+  EngineCapability | FsCapability | TexCapability | G2pCapability | TaggerCapability
+>({
+  ...nodeEngine(),
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 const options = TEST_DOWNLOAD;

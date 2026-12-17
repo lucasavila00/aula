@@ -38,6 +38,8 @@ import {
   estimateNarration,
   narrationScript,
   type EngineCapability,
+  type G2pCapability,
+  type TaggerCapability,
 } from "aula-engine";
 import { texts } from "aula-video";
 import { loadEntry } from "aula-project/node";
@@ -68,8 +70,8 @@ const titleLogo = await resolvedVideo(titleLogoWritten);
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURES = "packages/aula-cli/test/fixtures/assets";
-const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: nodeEngine().getEngine,
+const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
+  ...nodeEngine(),
   fs: testFs,
 });
 const disk: Host = host(capabilities, engine, ROOT);

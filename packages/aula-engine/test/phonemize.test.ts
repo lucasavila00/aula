@@ -8,17 +8,19 @@ import { readFile } from "node:fs/promises";
 
 import { expect, test } from "vitest";
 
-import { type EngineClient, engineClient, initG2p } from "../src/load.ts";
+import { Lazy } from "../src/lazy.ts";
+import { type EngineClient, engineClient, textData } from "../src/load.ts";
 import { compileEngine } from "../src/capability.ts";
 import { phonemize } from "../src/text.ts";
+import { countingTextFiles } from "./fixtures/text-files.ts";
 
 const FIXTURES = new URL("../../../crates/aula-voice-g2p/tests/data/misaki.jsonl", import.meta.url);
 
-/** A new engine client, with the G2P data. */
-async function nodeEngine(): Promise<EngineClient> {
-  const client = await engineClient(await compileEngine((url) => readFile(url)));
-  await initG2p(client);
-  return client;
+/** A new engine client, with the G2P data. Its scope lives as long as the test file. */
+function nodeEngine(): Promise<EngineClient> {
+  const lazies = Lazy.scope();
+  const getEngine = lazies.async(async () => engineClient(await compileEngine((url) => readFile(url))));
+  return textData(lazies, getEngine, countingTextFiles()).getG2p();
 }
 
 interface Row {

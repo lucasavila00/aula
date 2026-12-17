@@ -9,13 +9,13 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
-import type { EngineCapability } from "aula-engine";
+import type { EngineCapability, G2pCapability, TaggerCapability } from "aula-engine";
 
 import { type FsCapability, narrators } from "../src/node.ts";
 import { nodeEngine } from "@beff/aula/node";
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: nodeEngine().getEngine,
+const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
+  ...nodeEngine(),
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 

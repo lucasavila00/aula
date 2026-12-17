@@ -9,6 +9,8 @@ import {
   type ScriptCue,
   type EngineCapability,
   type TexCapability,
+  type G2pCapability,
+  type TaggerCapability,
 } from "aula-engine";
 import { MUSIC_LIBRARY } from "aula-music";
 import { describe, expect, test } from "vitest";
@@ -233,10 +235,16 @@ function setup(options: {
   /** The time of the clock at each request, by its text. */
   const started = new Map<string, number>();
   const capabilities = Capabilities.create<
-    EngineCapability | MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability | TexCapability
+    | EngineCapability
+    | MusicCapability
+    | NowCapability
+    | VoiceCapability
+    | WorkspaceCapability
+    | TexCapability
+    | G2pCapability
+    | TaggerCapability
   >({
-    getEngine: nodeEngine().getEngine,
-    tex: nodeEngine().tex,
+    ...nodeEngine(),
     now: () => time.ms,
     musicStems: (files, loaded) => {
       events.push(`music ${files.map((f) => f.path).join(" ")}`);
@@ -937,10 +945,16 @@ describe("the app's build", () => {
     const states = new Map<string, BuildState>();
     const empty = localVideos(
       Capabilities.create<
-        EngineCapability | MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability | TexCapability
+        | EngineCapability
+        | MusicCapability
+        | NowCapability
+        | VoiceCapability
+        | WorkspaceCapability
+        | TexCapability
+        | G2pCapability
+        | TaggerCapability
       >({
-        getEngine: nodeEngine().getEngine,
-        tex: nodeEngine().tex,
+        ...nodeEngine(),
         musicStems: () => Promise.reject(new Error("no music")),
         now: () => 0,
         getProjects: () => Promise.resolve({ _tag: "Right", right: listedOf([]) }),

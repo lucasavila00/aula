@@ -16,7 +16,13 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
-import { initG2p, setNarrationLanguage, type ScriptCue, type EngineCapability } from "aula-engine";
+import {
+  setNarrationLanguage,
+  type ScriptCue,
+  type EngineCapability,
+  type G2pCapability,
+  type TaggerCapability,
+} from "aula-engine";
 import { expect, test } from "vitest";
 
 import { narratedChapter, VOICES, aulaVoiceModel, phononLanguage, phononModel } from "aula-voice";
@@ -28,8 +34,8 @@ import { nodeEngine } from "@beff/aula/node";
 /** The engine of the tests. */
 const engine = await nodeEngine().getEngine();
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: nodeEngine().getEngine,
+const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
+  ...nodeEngine(),
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 const options = TEST_DOWNLOAD;
@@ -93,7 +99,6 @@ async function rawSound(
 ): Promise<(text: string) => Promise<Float32Array>> {
   const parts = narratorParts(capabilities, options);
   if (voice === "aula/aula") {
-    await initG2p(engine);
     const model = aulaVoiceModel(engine, await parts.aulaVoice("en"));
     return async (text) => {
       setNarrationLanguage(engine, "en");

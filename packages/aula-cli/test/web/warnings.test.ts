@@ -19,7 +19,7 @@ import { collectingLog, testFs } from "../fixtures/capabilities.ts";
 import { clock } from "../fixtures/rules.ts";
 import { check } from "../../src/commands.ts";
 import { oneNarrator } from "aula-voice";
-import type { EngineCapability, TexCapability } from "aula-engine";
+import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
 import { lazy, resolvedVideo } from "../test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -97,10 +97,16 @@ describe("aula check timing warnings", () => {
     const work = workFolder.path;
     const checkOut: string[] = [];
     const capabilities = Capabilities.create<
-      EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability | TexCapability
+      | EngineCapability
+      | ClockCapability
+      | FsCapability
+      | LogCapability
+      | NarratorCapability
+      | TexCapability
+      | G2pCapability
+      | TaggerCapability
     >({
-      getEngine: nodeEngine().getEngine,
-      tex: nodeEngine().tex,
+      ...nodeEngine(),
       clock: stillClock,
       fs: testFs,
       log: collectingLog(checkOut, checkOut),

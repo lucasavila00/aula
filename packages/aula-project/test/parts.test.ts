@@ -10,7 +10,7 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { recommendedVoice, videoRun } from "@beff/aula";
-import type { Diagnostic, EngineCapability, TexCapability } from "aula-engine";
+import type { Diagnostic } from "aula-engine";
 import { bundleFrames, original, registerSourceMap } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
 
@@ -24,10 +24,7 @@ import { nodeEngine } from "@beff/aula/node";
 /** The engine of the tests. */
 const engine = await nodeEngine().getEngine();
 /** The engine as a capability. */
-const engineCapabilities = Capabilities.create<EngineCapability | TexCapability>({
-  getEngine: () => Promise.resolve(engine),
-  tex: nodeEngine().tex,
-});
+const engineCapabilities = nodeEngine();
 
 const DISK = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 

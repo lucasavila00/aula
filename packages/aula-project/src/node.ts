@@ -32,7 +32,6 @@ import {
   type EngineClient,
   type Host,
   importUserModule,
-  initText,
   propertyOf,
   stackFrames,
   error,
@@ -40,7 +39,9 @@ import {
   Problems,
   wrongArgument,
   type EngineCapability,
+  type G2pCapability,
   type TexCapability,
+  textEngine,
 } from "aula-engine";
 import { printErrors } from "@beff/client";
 import { type BundleFile, ENTRY_HINT, exportTarget, type ImportMap, linkBundle, noAulaJson } from "./bundle.ts";
@@ -285,7 +286,7 @@ export function inputsOf(
  * and the caller reports it at its line. It imports the modules outside an aula run: a module
  * that makes a Mobject at its top level fails. */
 export async function loadEntry(
-  capabilities: Capabilities<EngineCapability | FsCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability | G2pCapability>,
   load: LoadModule,
   root: string,
   folder: string,
@@ -297,8 +298,7 @@ export async function loadEntry(
   if (declared == null) throw new Problems([noAulaJson(shown(folder))]);
   const file = declared.entry;
   if (!capabilities.fs.existsSync(file)) throw missingModuleError(root, declared, "entry");
-  const engine = await capabilities.getEngine();
-  await initText(engine, declared.language);
+  await textEngine(capabilities, declared.language);
   const loaded = await importUserModule(() => load(pathToFileURL(file).href));
   if (loaded._tag === "Left") throw loaded.left;
   const exported: unknown = propertyOf(loaded.right, "default");
@@ -330,7 +330,7 @@ export async function loadEntry(
  * voice that it recommends, with no `--notice`, with its chapters (`resolveChapters`): the video
  * `video` (an id) of its series, or its one video. */
 export async function loadVideo(
-  capabilities: Capabilities<EngineCapability | FsCapability | TexCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability | G2pCapability | TexCapability>,
   load: LoadModule,
   root: string,
   folder: string,

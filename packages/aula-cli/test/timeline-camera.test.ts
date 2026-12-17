@@ -2,7 +2,7 @@
 // `--json`: the text review checks the camera against the metaphor (REVIEW.md 3.7).
 import { fileURLToPath } from "node:url";
 
-import type { EngineCapability, TexCapability } from "aula-engine";
+import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { oneNarrator } from "aula-voice";
 import { beforeAll, expect, test } from "vitest";
@@ -27,13 +27,26 @@ beforeAll(async () => {});
 function capabilities(
   out: string[],
 ): Capabilities<
-  EngineCapability | TexCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+  | EngineCapability
+  | TexCapability
+  | ClockCapability
+  | FsCapability
+  | LogCapability
+  | NarratorCapability
+  | G2pCapability
+  | TaggerCapability
 > {
   return Capabilities.create<
-    EngineCapability | TexCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+    | EngineCapability
+    | TexCapability
+    | ClockCapability
+    | FsCapability
+    | LogCapability
+    | NarratorCapability
+    | G2pCapability
+    | TaggerCapability
   >({
-    getEngine: nodeEngine().getEngine,
-    tex: nodeEngine().tex,
+    ...nodeEngine(),
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, null),

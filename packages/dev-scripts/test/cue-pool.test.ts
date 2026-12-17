@@ -25,6 +25,8 @@ import {
   type EngineCapability,
   type TexCapability,
   type EngineModulesCapability,
+  type G2pCapability,
+  type TaggerCapability,
 } from "aula-engine";
 import { compileEngine } from "aula-engine/capability";
 import { expect, test } from "vitest";
@@ -54,9 +56,10 @@ const engine = await nodeEngine().getEngine();
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/bank-funding-and-solvency");
 
-const files = Capabilities.create<EngineCapability | FsCapability | LogCapability | TexCapability>({
-  getEngine: nodeEngine().getEngine,
-  tex: nodeEngine().tex,
+const files = Capabilities.create<
+  EngineCapability | FsCapability | LogCapability | TexCapability | G2pCapability | TaggerCapability
+>({
+  ...nodeEngine(),
   fs: { ...fs, existsSync, statSync, readFileSync },
   log: { out: () => undefined, write: () => undefined, err: (line) => console.error(line) },
 });
