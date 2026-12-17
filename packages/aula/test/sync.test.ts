@@ -20,7 +20,7 @@ import type { Rule } from "../src/rules.ts";
 import {
   chapterNarration,
   FPS,
-  g2p,
+  getG2pMemoized,
   KIND,
   LAYER,
   type Narration,
@@ -35,7 +35,7 @@ import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const theme: m.ThemePart = {
   picture: {

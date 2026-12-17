@@ -502,6 +502,53 @@ interface engine {
   /// the coordinates of the SVG (y down). The commands are `M L H V C S Q T Z`, absolute and
   /// relative; any other is an error.
   svg-path: func(d: string) -> result<list<list<point>>, diagnostic>;
+  /// The place of each of `vertices` vertices in a layout of Manim's `Graph` (networkx's layouts,
+  /// computed here: `spring` and `kamada-kawai` start from a circle, `random` from a fixed
+  /// seed). `edges` are indexes of vertices. A vertex that the layout does not place is at the
+  /// origin.
+  graph-positions: func(vertices: u32, edges: list<tuple<u32, u32>>, layout: graph-layout, options: layout-options) -> result<list<point>, diagnostic>;
+  enum graph-layout { circular, kamada-kawai, partite, random, shell, spectral, spiral, spring, tree }
+  /// The options of `graph-positions`; each layout reads only its own. `scale` is the largest
+  /// coordinate; `shells` the vertices of each ring and `rotate` the turn between rings (none:
+  /// pi over the number of rings); `resolution` the distance between the turns of the spiral;
+  /// `up` puts the root of the tree at the bottom, `vertex-spacing` is the space between its
+  /// vertices (none: the tree fills `scale`) and `root` its root; `partitions` are the vertex
+  /// sets of `partite`; `iterations` the steps of `spring`.
+  record layout-options {
+    scale: f64,
+    shells: list<list<u32>>,
+    rotate: option<f64>,
+    resolution: f64,
+    up: bool,
+    vertex-spacing: option<point>,
+    partitions: list<list<u32>>,
+    root: option<u32>,
+    iterations: u32,
+  }
+  /// The curves where a function is 0 (marching squares, then the segments joined). `values`
+  /// are its values on a grid of `side` × `side` cells over `x` and `y`: the value at column
+  /// `i` and row `j` is `values[i * (side + 1) + j]`.
+  implicit-curves: func(values: list<f64>, side: u32, x: tuple<f64, f64>, y: tuple<f64, f64>) -> result<list<list<point>>, diagnostic>;
+  /// The inside point of `rings` that is farthest from their edges, to `precision` (Manim
+  /// `polylabel`). The first ring is the outline; the others are holes.
+  label-point: func(rings: list<list<point>>, precision: f64) -> result<point, diagnostic>;
+  /// The real roots of the polynomial of `coefficients`, the lowest power first (Durand-Kerner).
+  real-roots: func(coefficients: list<f64>) -> list<f64>;
+  /// The plain text of Pango markup (Manim `MarkupText`) and what its tags set, by the slice
+  /// `"[start:end]"` of the text that each tag covers, in the order in which the tags open.
+  markup: func(text: string) -> result<marked-text, diagnostic>;
+  /// `colors` of `<span>`, `weights` of `<b>` and `<span>`, `slants` of `<i>` and `<span>`, and
+  /// the two colours of each `<gradient>`. The colours are as written.
+  record marked-text {
+    text: string,
+    colors: list<tuple<string, color>>,
+    weights: list<tuple<string, string>>,
+    slants: list<tuple<string, string>>,
+    gradients: list<tuple<string, list<color>>>,
+  }
+  /// The one generator of random numbers (mulberry32): the next state after `state`, and its
+  /// number from 0 to 1. The same seed gives the same numbers in each run.
+  random: func(state: u32) -> tuple<u32, f64>;
   /// The point where the line through the points of `a` meets the line through the points of
   /// `b` (Manim `line_intersection`). None for parallel lines (a cross product of their
   /// directions below 1e-12).

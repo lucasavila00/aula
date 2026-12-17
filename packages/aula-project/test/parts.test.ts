@@ -10,8 +10,8 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { recommendedVoice, videoRun } from "@beff/aula";
-import type { Diagnostic } from "aula-engine";
-import { bundleFrames, sourceMaps } from "aula-video";
+import { type Diagnostic, getG2pMemoized, memoryStorage, type RunStorageCapability } from "aula-engine";
+import { bundleFrames, getSourceMapsMemoized } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
 
 import { SOURCE_PREFIX } from "../src/bundle.ts";
@@ -20,10 +20,9 @@ import { partFindings } from "../src/parts.ts";
 import { loadBuiltVideos, loadProject, workspaceHost } from "../src/workspace.ts";
 import { bundled, chapter, thumbnail, video } from "./root-tree.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { g2p } from "aula-engine";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 /** The engine as a capability. */
 const engineCapabilities = await nodeEngine();
 
@@ -34,7 +33,8 @@ const DISK = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSy
 async function findingsOf(files: Record<string, string>): Promise<Diagnostic[]> {
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-parts-"));
   const bundle = await bundled(files);
-  const maps = sourceMaps();
+  await using runStorage = memoryStorage();
+  const maps = getSourceMapsMemoized(Capabilities.create<RunStorageCapability>({ runStorage }));
   const aula = import.meta.resolve("@beff/aula");
   const modules = await writtenBundle(
     DISK,

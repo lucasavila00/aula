@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRun } from "@beff/aula";
-import { error, sampler } from "aula-engine";
+import { error, getSamplerMemoized } from "aula-engine";
 
 import type { BuiltWorkspace } from "../../src/capabilities.ts";
 import { buildHost } from "../../src/build/host.ts";
@@ -14,7 +14,7 @@ import { nodeEngine } from "@beff/aula/node";
 
 /** The output frames of the scene `scene`, read by the sampler. */
 async function framesOf(scene: Uint8Array): Promise<number> {
-  using loaded = (await sampler(await nodeEngine())).load(scene);
+  using loaded = (await getSamplerMemoized(await nodeEngine())).load(scene);
   return loaded.info.frames;
 }
 

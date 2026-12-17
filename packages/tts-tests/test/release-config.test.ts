@@ -19,13 +19,13 @@ import { randomWeights } from "../src/fixtures.ts";
 import { load } from "../src/narrator.ts";
 import { releaseFile } from "../src/release-files.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { g2p } from "aula-engine";
+import { getG2pMemoized } from "aula-engine";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
   fs: { ...fs, existsSync, statSync, readFileSync },

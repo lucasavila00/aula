@@ -1,8 +1,8 @@
 // The engine component. An import of @beff/aula does no async work: a module that imports it (a
-// worker, a test, a project) is ready at once. `engine(capabilities)` makes the client
+// worker, a test, a project) is ready at once. `getEngineMemoized(capabilities)` makes the client
 // (`engineClient`) on its first use, from the core modules that `assets.wasm` gives (compiled from
 // the files, or the modules of the parent thread). The engine's functions are synchronous, so an
-// operation awaits `engine(capabilities)` before it calls them.
+// operation awaits `getEngineMemoized(capabilities)` before it calls them.
 
 import type { Capabilities } from "@beff/diy";
 
@@ -60,7 +60,7 @@ export interface EngineClient {
   memoryBytes(): number;
 }
 
-/** The compiled core modules of the engine, by the `href` of each file (`engineModules`). A
+/** The compiled core modules of the engine, by the `href` of each file (`getEngineModulesMemoized`). A
  * `WebAssembly.Module` can be posted to a thread: a worker gets them from its parent, and does not
  * compile them again. */
 export type EngineModules = Readonly<Record<string, unknown>>;
@@ -78,7 +78,7 @@ function jspiShim(): Disposable | undefined | null {
   };
 }
 
-/** A new instance of the engine from its compiled core modules (`engineModules`). It keeps no state outside the client.
+/** A new instance of the engine from its compiled core modules (`getEngineModulesMemoized`). It keeps no state outside the client.
  *
  * jco's glue tests each export of the engine with `WebAssembly.promising` and drops the result
  * (`try { WebAssembly.promising(f) } catch {}`). Where there is no JSPI (Firefox,
@@ -136,7 +136,7 @@ const g2pFile = (capabilities: Capabilities<AssetsCapability>, name: string): Pr
 
 /** The compiled core modules of the engine, by the `href` of each file: made one time for the run
  * (`assets.wasm`). The main thread gives them to its workers. */
-export function engineModules(
+export function getEngineModulesMemoized(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
 ): Promise<EngineModules> {
   return once(capabilities, "engine-modules", async () => {
@@ -147,16 +147,20 @@ export function engineModules(
 }
 
 /** The engine of the run: made one time, on the first call. */
-export function engine(capabilities: Capabilities<AssetsCapability | RunStorageCapability>): Promise<EngineClient> {
-  return once(capabilities, "engine", async () => engineClient(await engineModules(capabilities)));
+export function getEngineMemoized(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+): Promise<EngineClient> {
+  return once(capabilities, "engine", async () => engineClient(await getEngineModulesMemoized(capabilities)));
 }
 
 /** The engine with the G2P data in it (English's text rules and tagger): loaded one time, on the
  * first call. The engine's G2P functions fail without the data. */
-export function g2p(capabilities: Capabilities<AssetsCapability | RunStorageCapability>): Promise<EngineClient> {
+export function getG2pMemoized(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+): Promise<EngineClient> {
   return once(capabilities, "g2p", async () => {
     const [client, [gold, silver, spacy, taggerFile, symbols]] = await Promise.all([
-      engine(capabilities),
+      getEngineMemoized(capabilities),
       Promise.all(G2P_ORDER.map((name) => g2pFile(capabilities, name))),
     ]);
     client.engine.loadG2pData(
@@ -174,18 +178,18 @@ export function g2p(capabilities: Capabilities<AssetsCapability | RunStorageCapa
 const SPACY: Readonly<Record<TaggerLanguage, string>> = { "pt-BR": "spacy_pt.bin", es: "spacy_es.bin" };
 
 /** The engine with the tagger of `language` in it, for the line breaks of captions: loaded one
- * time for each language, on the first call for it. English's tagger is in the G2P data (`g2p`).
+ * time for each language, on the first call for it. English's tagger is in the G2P data (`getG2pMemoized`).
  * The tagger of pt-BR or es reads its files of the asset host, its tokenizer table and the symbol
  * table, and no file of English. */
-export function tagger(
+export function getTaggerMemoized(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   language: NarrationLanguage,
 ): Promise<EngineClient> {
-  if (language === "en") return g2p(capabilities);
+  if (language === "en") return getG2pMemoized(capabilities);
   return once(capabilities, `tagger:${language}`, async () => {
     const files = TAGGER_FILES[language];
     const [client, weights, labels, spacy, symbols] = await Promise.all([
-      engine(capabilities),
+      getEngineMemoized(capabilities),
       capabilities.assets.hosted(files.weights),
       capabilities.assets.hosted(files.labels),
       g2pFile(capabilities, SPACY[language]),
@@ -203,5 +207,5 @@ export function textEngine(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   language: NarrationLanguage,
 ): Promise<EngineClient> {
-  return language === "en" ? g2p(capabilities) : engine(capabilities);
+  return language === "en" ? getG2pMemoized(capabilities) : getEngineMemoized(capabilities);
 }

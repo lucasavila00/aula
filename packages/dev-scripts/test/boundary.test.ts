@@ -7,7 +7,7 @@
 // - only tooling reaches into another package by a relative path: the others import its entry;
 // - an import of a package names an entry of its `exports` (`.`, `./node`): no other subpath;
 // - no source of a package other than `@beff/aula` imports `tts` or `music` from aula-engine: a
-//   function gets the engine of its bag (`engine(capabilities)`);
+//   function gets the engine of its bag (`getEngineMemoized(capabilities)`);
 // - no hand-written TypeScript type or interface mirrors a WIT type: the engine-facing types
 //   come only from the jco output of crates/aula-engine/wit/engine.wit. A type that names a class
 //   of its file is a wrapper, not a mirror;
@@ -236,7 +236,7 @@ function namesFrom(text: string, module: string): string[] {
 }
 
 test("only the authoring API of @beff/aula holds the engine of a run: no other source imports tts or music", () => {
-  // Each other package gets the engine as an argument or with `engine(capabilities)`.
+  // Each other package gets the engine as an argument or with `getEngineMemoized(capabilities)`.
   const held = new Set(["tts", "music"]);
   const bad = FOLDERS.filter((folder) => folder.startsWith("packages/") && folder !== "packages/aula")
     .flatMap(sources)

@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { describe, expect, test } from "vitest";
 
-import { fileAsset, g2p, type Host, stackFrames } from "aula-engine";
+import { fileAsset, getG2pMemoized, type Host, stackFrames } from "aula-engine";
 import {
   checkChapter,
   AulaChapter,
@@ -23,7 +23,7 @@ import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const FIXTURE = new URL("../../../fixtures/image-scene/pictures/", import.meta.url);
 const example = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, FIXTURE)));

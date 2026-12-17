@@ -9,11 +9,10 @@ import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRu
 import { oneNarrator } from "aula-voice";
 import type { Narrator } from "aula-voice";
 import { Capabilities } from "@beff/diy";
-import type { PoolCapability } from "aula-project";
-import { fakePool, renderReply } from "./fixtures/test-pool.ts";
+import { fakePool, poolRun, renderReply } from "./fixtures/test-pool.ts";
 import { expect, test } from "vitest";
 
-import type { EnvCapability, NarratorCapability } from "../src/capabilities.ts";
+import type { EnvCapability, NarratorCapability, ThreadCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
@@ -116,16 +115,16 @@ test("preview and timeline of a named chapter succeed when another chapter does 
     | RunStorageCapability
     | LogCapability
     | NarratorCapability
-    | PoolCapability
+    | ThreadCapability
     | TexCapability
   >({
     ...tested,
     clock: stillClock,
-    env: { variables: {}, temp: work, parallelism: 2 },
+    env: { variables: {}, temp: work, cores: 2, freeMemory: () => Number.POSITIVE_INFINITY },
     fs: testFs,
     log: collectingLog(out, out),
     narrator: oneNarrator(recordingNarrator(timed)),
-    pool: fakePool(renderReply).pool,
+    ...poolRun(fakePool(renderReply).pool),
   });
 
   const outDir = path.join(work, "out");
@@ -250,16 +249,16 @@ test("parallel previews of separate chapters on one project succeed while a thir
       | RunStorageCapability
       | LogCapability
       | NarratorCapability
-      | PoolCapability
+      | ThreadCapability
       | TexCapability
     >({
       ...tested,
       clock: stillClock,
-      env: { variables: {}, temp: work, parallelism: 2 },
+      env: { variables: {}, temp: work, cores: 2, freeMemory: () => Number.POSITIVE_INFINITY },
       fs: testFs,
       log: collectingLog(out, out),
       narrator: oneNarrator(recordingNarrator(timed)),
-      pool: fakePool(renderReply).pool,
+      ...poolRun(fakePool(renderReply).pool),
     });
     const ok = await preview(capabilities, ROOT, ROOT, project, outDir, [chapter], false);
     return { ok, out, timed };

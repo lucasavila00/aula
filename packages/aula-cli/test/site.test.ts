@@ -13,7 +13,7 @@ import { PROVIDED_IMPORTS } from "aula-project";
 import { AULA_VOICE_WEIGHTS, VOICES } from "aula-voice";
 import { pickBed } from "aula-music";
 import { type SiteBundle, type SiteBundleJson, type Video, uiStrings, PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-site";
-import { sourceMaps, texts } from "aula-video";
+import { texts } from "aula-video";
 import { inputsOf, loadEntry } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import {
@@ -26,10 +26,10 @@ import {
   type PinnedFile,
   type TexCapability,
   type RunStorageCapability,
-  g2p,
+  getG2pMemoized,
 } from "aula-engine";
 import { resolveChapters, recommendedVoice, renderChapter, resolveVideos, voices, videoRun } from "@beff/aula";
-import type { HostedFilesCapability, SourceMapsCapability } from "../src/capabilities.ts";
+import type { HostedFilesCapability } from "../src/capabilities.ts";
 import type { LogCapability } from "aula-engine/capability";
 
 import { lineLog, testFs } from "./fixtures/capabilities.ts";
@@ -45,7 +45,7 @@ const WIP_SKIPPED = "skipping wip because it is a draft (pass --include-drafts t
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
-const engine = await g2p(tested);
+const engine = await getG2pMemoized(tested);
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures", import.meta.url));
 const SERIES = path.join(FIXTURES, "series");
@@ -55,8 +55,7 @@ type SiteCapabilities =
   | TexCapability
   | FsCapability
   | HostedFilesCapability
-  | LogCapability
-  | SourceMapsCapability;
+  | LogCapability;
 
 /** The sorted keys of the bundle `right`, with `description` whether the root gives one or not. */
 const withDescription = (right: SiteBundle): string[] =>
@@ -70,7 +69,6 @@ function capabilities(lines: string[], errLines?: string[] | null | undefined): 
     fs: testFs,
     hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(file.path))),
     log: lineLog(lines, errLines),
-    sourceMaps: sourceMaps(),
   });
 }
 

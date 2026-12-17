@@ -29,7 +29,7 @@ import {
   Lazy,
   type RunStorageCapability,
   type AssetsCapability,
-  g2p,
+  getG2pMemoized,
   memoryStorage,
 } from "aula-engine";
 import { aulaVoice, cachedAsset, type FsCapability } from "aula-voice/node";
@@ -40,7 +40,7 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 /** Texts as the script has them: a title, a heading, and paragraphs with
  * clauses, numbers, a question and a long sentence. The last one is longer than one model call

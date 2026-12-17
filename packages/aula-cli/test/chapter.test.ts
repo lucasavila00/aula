@@ -7,10 +7,10 @@ import { expect, test } from "vitest";
 import { readChapter, renderChapter, videoRun } from "@beff/aula";
 import {
   type ChapterText,
-  g2p,
+  getG2pMemoized,
   type Narration,
   readScene,
-  sampler,
+  getSamplerMemoized,
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
@@ -25,7 +25,7 @@ import { userCode } from "./user-code.ts";
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = 24_000;
@@ -85,7 +85,7 @@ test("the two-columns chapter compiles to a scene against a fake narration", asy
   // The video covers the fake narration: 22 words at a quarter second.
   expect(frames).toBeGreaterThanOrEqual(Math.ceil(5.5 * 60));
 
-  using scene = (await sampler(tested)).load(built.value?.scene ?? new Uint8Array());
+  using scene = (await getSamplerMemoized(tested)).load(built.value?.scene ?? new Uint8Array());
   expect(scene.info).toMatchObject({ frames, width: 854, height: 480 });
   expect(readScene(engine, built.value?.scene ?? new Uint8Array()).layers.length).toBeGreaterThan(0);
 });

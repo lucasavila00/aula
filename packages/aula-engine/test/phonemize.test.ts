@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 
-import { type EngineClient, g2p } from "../src/load.ts";
+import { type EngineClient, getG2pMemoized } from "../src/load.ts";
 import { phonemize } from "../src/text.ts";
 import { memoryStorage } from "../src/run-storage.ts";
 import { countingAssets } from "./fixtures/assets.ts";
@@ -15,7 +15,7 @@ const FIXTURES = new URL("../../../crates/aula-voice-g2p/tests/data/misaki.jsonl
 
 /** A new engine client, with the G2P data. Its scope lives as long as the test file. */
 function nodeEngine(): Promise<EngineClient> {
-  return g2p({ assets: countingAssets(), runStorage: memoryStorage() });
+  return getG2pMemoized({ assets: countingAssets(), runStorage: memoryStorage() });
 }
 
 interface Row {

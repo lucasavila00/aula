@@ -41,7 +41,8 @@ mod bindings {
 use bindings::aula::engine::types::Diagnostic;
 use bindings::exports::aula::engine::engine::{
     AnimationBorrow, BooleanOp, CircumscribeFrame, CircumscribeSettings, CodeSettings,
-    FlashSettings, Glyph, Guest, GuestAnimation, Mismatches, Rate, RateName, TextSettings,
+    FlashSettings, Glyph, GraphLayout, Guest, GuestAnimation, LayoutOptions, MarkedText,
+    Mismatches, Rate, RateName, TextSettings,
 };
 
 /// The component.
@@ -761,6 +762,91 @@ impl Guest for Component {
             )
         })?;
         Ok(subpaths.into_iter().map(points).collect())
+    }
+    fn graph_positions(
+        vertices: u32,
+        edges: Vec<(u32, u32)>,
+        layout: GraphLayout,
+        o: LayoutOptions,
+    ) -> Result<Vec<(f64, f64)>, Diagnostic> {
+        use aula_mobject::graph::{Layout, LayoutOptions as Options, positions};
+        let l = "Graph";
+        let layout = match layout {
+            GraphLayout::Circular => Layout::Circular,
+            GraphLayout::KamadaKawai => Layout::KamadaKawai,
+            GraphLayout::Partite => Layout::Partite,
+            GraphLayout::Random => Layout::Random,
+            GraphLayout::Shell => Layout::Shell,
+            GraphLayout::Spectral => Layout::Spectral,
+            GraphLayout::Spiral => Layout::Spiral,
+            GraphLayout::Spring => Layout::Spring,
+            GraphLayout::Tree => Layout::Tree,
+        };
+        let sets = |s: Vec<Vec<u32>>| -> Vec<Vec<usize>> {
+            s.into_iter().map(|v| v.into_iter().map(|x| x as usize).collect()).collect()
+        };
+        let options = Options {
+            scale: num(l, "layoutScale", o.scale)?,
+            shells: sets(o.shells),
+            rotate: o.rotate.map(|r| num(l, "rotate", r)).transpose()?,
+            resolution: num(l, "resolution", o.resolution)?,
+            up: o.up,
+            vertex_spacing: o.vertex_spacing.map(|p| pt(l, "vertexSpacing", p)).transpose()?,
+            partitions: sets(o.partitions),
+            root: o.root.map(|r| r as usize),
+            iterations: o.iterations as usize,
+        };
+        let edges: Vec<(usize, usize)> =
+            edges.into_iter().map(|(a, b)| (a as usize, b as usize)).collect();
+        let n = vertices as usize;
+        let out_of_range = |s: &[Vec<usize>]| s.iter().flatten().any(|&v| v >= n);
+        if out_of_range(&options.shells) || out_of_range(&options.partitions) {
+            return Err(crate::convert::err_code(
+                format!("{l}: a vertex of the layout options is not in the graph"),
+                None,
+                "graph-layout",
+            ));
+        }
+        positions(n, &edges, layout, &options)
+            .map(points)
+            .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "graph-layout"))
+    }
+    fn implicit_curves(
+        values: Vec<f64>,
+        side: u32,
+        x: (f64, f64),
+        y: (f64, f64),
+    ) -> Result<Vec<Vec<(f64, f64)>>, Diagnostic> {
+        let l = "plotImplicitCurve";
+        let (x, y) = (pt(l, "xRange", x)?, pt(l, "yRange", y)?);
+        aula_mobject::implicit::implicit_curves(&values, side as usize, (x[0], x[1]), (y[0], y[1]))
+            .map(|curves| curves.into_iter().map(points).collect())
+            .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))
+    }
+    fn label_point(rings: Vec<Vec<(f64, f64)>>, precision: f64) -> Result<(f64, f64), Diagnostic> {
+        let l = "LabeledPolygram";
+        let rings = rings.iter().map(|r| pts(l, "vertices", r)).collect::<Result<Vec<_>, _>>()?;
+        aula_mobject::geometry::label_point(&rings, num(l, "precision", precision)?)
+            .map(point)
+            .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))
+    }
+    fn real_roots(coefficients: Vec<f64>) -> Vec<f64> {
+        aula_mobject::path::real_roots(&coefficients)
+    }
+    fn markup(text: String) -> Result<MarkedText, Diagnostic> {
+        let m = aula_mobject::markup::markup(&text).map_err(|e| {
+            crate::convert::err_code(format!("MarkupText: {}", e.message), e.hint, "markup-bad")
+        })?;
+        Ok(MarkedText {
+            text: m.text,
+            colors: m.colors,
+            weights: m.weights,
+            slants: m.slants,
+            gradients: m.gradients.into_iter().map(|(k, c)| (k, c.to_vec())).collect(),
+        })
+    }
+    fn random(state: u32) -> (u32, f64) {
+        aula_mobject::random::next(state)
     }
     fn line_intersection(
         a: ((f64, f64), (f64, f64)),

@@ -5,7 +5,7 @@
 // task protocol, the errors) is the one of the CLI.
 //
 // - Shared values: a worker asks the page for a value by its name (`shared`) on its first use, for
-//   example the compiled modules of the engine (`engineModules` of aula-engine) or the
+//   example the compiled modules of the engine (`getEngineModulesMemoized` of aula-engine) or the
 //   weight file of the narrator. The page makes each value once and posts it to each worker that
 //   asks. A `WebAssembly.Module` and a `SharedArrayBuffer` go with no copy; an `ArrayBuffer` is
 //   copied for each worker (a page that is not cross-origin isolated has no `SharedArrayBuffer`).
@@ -33,6 +33,9 @@ import { type Crash, placeText } from "../crash.ts";
 
 /** The narrators of the worker of a task: one for each voice, loaded on its first cue. */
 export type NarratorCapability = Capability<"narrator", Pick<Narrators, "of">>;
+
+/** The worker pool of the page, for the code of the page. A task function never gets it. */
+export type PoolCapability = Capability<"pool", Pool>;
 /** aula-voice's weight file of the page, made one time on the first call: the pool's `weights`
  * share and the app's move to a video read it (src/narrator/voice-weights.ts). */
 export type VoiceWeightsCapability = Capability<"getVoiceWeights", () => Promise<Uint8Array<ArrayBuffer>>>;

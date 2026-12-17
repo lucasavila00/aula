@@ -19,4 +19,4 @@ The TypeScript of aula loads its large resources (the engine, the G2P data, the 
 ## Consequences
 
 - The sub-issues [#1687](https://github.com/lucasavila00/aula/issues/1687) to [#1692](https://github.com/lucasavila00/aula/issues/1692) move the places of #1674 to the scope.
-- A value of the run is kept in `capabilities.runStorage`; `Lazy.scope` is only local. The engine, its G2P data and its taggers are plain functions of the bag: `engine(capabilities)`, `g2p(capabilities)`, `tagger(capabilities, language)`.
+- A value of the run is kept in `capabilities.runStorage`; `Lazy.scope` is only local. The engine, its G2P data and its taggers are plain functions of the bag: `getEngineMemoized(capabilities)`, `getG2pMemoized(capabilities)`, `getTaggerMemoized(capabilities, language)`.

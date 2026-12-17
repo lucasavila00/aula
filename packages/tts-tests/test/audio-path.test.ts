@@ -25,13 +25,13 @@ import { AULA_VOICE_ONNX, releaseFile } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
 import { fit } from "../src/residual.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { g2p } from "aula-engine";
+import { getG2pMemoized } from "aula-engine";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const TEXT = "Every run of the model gives the same sound, with no noise and no sampling.";
 const RATE = 24_000;

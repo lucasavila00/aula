@@ -1,7 +1,7 @@
 // The lines of a download (aula-voice.ts): one `Downloading …` line, and no retry (#1530). A
 // failed download is the error that names the file and its URL. The fake fetch answers at once:
 // no network.
-import { g2p } from "aula-engine";
+import { getG2pMemoized } from "aula-engine";
 import type { LogCapability } from "aula-engine/capability";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
@@ -25,7 +25,7 @@ const STEM: StemFile = {
   bytes: BYTES.length,
   sha256: createHash("sha256").update(BYTES).digest("hex"),
 };
-const [FILE] = (await g2p(await nodeEngine())).site.hostedFiles([STEM]);
+const [FILE] = (await getG2pMemoized(await nodeEngine())).site.hostedFiles([STEM]);
 if (FILE == null) throw new Error("no hosted file");
 const URL_OF_FILE = `https://aula.lucasavila.com/aula-ost/stems/${STEM.sha256}/pulse-0.wav`;
 

@@ -15,12 +15,12 @@ import {
   videoRun,
 } from "../src/index.ts";
 import type { TimelineItem } from "../src/index.ts";
-import { chapterNarration, g2p, narrationScript } from "aula-engine";
+import { chapterNarration, getG2pMemoized, narrationScript } from "aula-engine";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const theme: m.ThemePart = {
   picture: {

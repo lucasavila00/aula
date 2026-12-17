@@ -34,7 +34,7 @@ import {
   type Diagnostic,
   type Narration,
   renderDiagnostic,
-  engine as engineOf,
+  getEngineMemoized,
   memoryStorage,
   type PinnedFile,
 } from "aula-engine";
@@ -75,7 +75,7 @@ const effects = {
   },
   spawn,
 };
-const engine = await engineOf(effects);
+const engine = await getEngineMemoized(effects);
 const narrator = cachedNarrators(effects, fetch, models).of("aula/aula", "en");
 /** The seconds of playback of each chapter that the browser measures. */
 const WINDOW = 6;

@@ -9,11 +9,11 @@ import { Worker } from "node:worker_threads";
 import { Capabilities } from "@beff/diy";
 import { createPool, type Pool, type TaskRequest, type Transport, type WorkerListener } from "aula-project";
 import { onTestFinished } from "vitest";
-import type { AssetsCapability, RunStorageCapability } from "aula-engine";
+import { type AssetsCapability, fault, type RunStorage, type RunStorageCapability } from "aula-engine";
 
-import type { FreeMemoryCapability, Pictures, ThreadCapability } from "../../src/capabilities.ts";
+import type { EnvCapability, Pictures, ThreadCapability } from "../../src/capabilities.ts";
 import { silentLog } from "./capabilities.ts";
-import { nodePool, POOL_WORKER } from "../../src/pool-node.ts";
+import { nodePool, POOL_KEY, POOL_WORKER } from "../../src/pool-node.ts";
 import { nodeEngine } from "@beff/aula/node";
 import { stillClock } from "./clock.ts";
 
@@ -24,17 +24,34 @@ const tested = await nodeEngine();
  * go to `err`. */
 export function testPool(size: number, err: (line: string) => void): Pool {
   const capabilities = Capabilities.create<
-    AssetsCapability | FreeMemoryCapability | RunStorageCapability | LogCapability | ThreadCapability | ClockCapability
+    AssetsCapability | EnvCapability | RunStorageCapability | LogCapability | ThreadCapability | ClockCapability
   >({
     ...tested,
     log: { ...silentLog, err },
     thread: (entry, options) => new Worker(entry, options),
-    freeMemory: () => Number.POSITIVE_INFINITY,
+    env: { variables: {}, temp: "", cores: size, freeMemory: () => Number.POSITIVE_INFINITY },
     clock: stillClock,
   });
   const pool = nodePool(capabilities, size, POOL_WORKER, undefined);
   onTestFinished(() => pool.close());
   return pool;
+}
+
+/** The run of a test whose worker pool is `pool`: its `runStorage` keeps `pool` (`getPoolMemoized`
+ * gives it) and the other values of the run, and closes `pool`. It starts no thread. */
+export function poolRun(pool: Pool): Capabilities<RunStorageCapability | ThreadCapability> {
+  const values: RunStorage = tested.runStorage;
+  return Capabilities.create<RunStorageCapability | ThreadCapability>({
+    runStorage: {
+      // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- the caller names the type of its key
+      get: <T>(key: string): T | null | undefined =>
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the key of the pool has the pool
+        key === POOL_KEY ? (pool as T) : values.get<T>(key),
+      set: (key, value) => values.set(key, value),
+      [Symbol.asyncDispose]: () => pool.close(),
+    },
+    thread: () => fault("a test with its own pool starts no thread"),
+  });
 }
 
 /** The answer of a fake worker to a task: its result, or its error. */

@@ -37,12 +37,12 @@ import {
   type AssetsCapability,
   type RunStorageCapability,
   type TexCapability,
-  engine as engineOf,
+  getEngineMemoized,
 } from "aula-engine";
 import type { LocalVideo } from "aula-project";
 
 import { nodeTree } from "../bundler.ts";
-import type { WatchCapability, HostedFilesCapability, SourceMapsCapability } from "../capabilities.ts";
+import type { WatchCapability, HostedFilesCapability } from "../capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { exists } from "../video.ts";
 import { type Resolved, type Site, siteFiles, within } from "../site.ts";
@@ -57,7 +57,6 @@ type WebCapabilities = Capabilities<
   | HostedFilesCapability
   | RunStorageCapability
   | LogCapability
-  | SourceMapsCapability
   | TexCapability
   | WatchCapability
 >;
@@ -261,7 +260,7 @@ export async function serve(
   // The headers of cross-origin isolation (#933): the page of `aula web` is isolated on its first
   // load, so a narrator can use WebAssembly threads. A static host cannot send them: there, the
   // page's service worker adds them (packages/aula-player/src/isolation/).
-  const isolation: Headers = Object.fromEntries((await engineOf(capabilities)).site.isolationHeaders());
+  const isolation: Headers = Object.fromEntries((await getEngineMemoized(capabilities)).site.isolationHeaders());
   // The files of the site now: made when the server starts, and again after each change.
   const watching = changes(capabilities, isolation, (paths) => {
     site = make(paths);

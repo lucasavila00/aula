@@ -1,7 +1,7 @@
 // The music bed in Node, for the aula command: the stem files of a bed, from `MUSIC_HOST` through
 // the asset cache of aula-voice (`hostedFile`).
 import type { Capabilities } from "@beff/diy";
-import { engine, type RunStorageCapability, type AssetsCapability } from "aula-engine";
+import { getEngineMemoized, type RunStorageCapability, type AssetsCapability } from "aula-engine";
 
 import { type AulaVoiceOptions, bytesOf, type FsCapability, hostedFile, placed } from "aula-voice/node";
 import { type StemFile, stemSamples } from "./music.ts";
@@ -24,6 +24,6 @@ export async function musicStems(
   files: readonly StemFile[],
 ): Promise<Int16Array[]> {
   const bytes = await musicStemFiles(capabilities, options, files);
-  const client = await engine(capabilities);
+  const client = await getEngineMemoized(capabilities);
   return bytes.map((b, i) => stemSamples(client, b, files[i]?.name ?? ""));
 }

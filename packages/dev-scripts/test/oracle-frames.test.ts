@@ -20,14 +20,14 @@ import { Capabilities } from "@beff/diy";
 import { resolveChapters, recommendedVoice, renderChapter, resolveVideos, videoRun } from "@beff/aula";
 import {
   estimateNarration,
-  g2p,
+  getG2pMemoized,
   narrationScript,
   OP,
   readScene,
   type SceneSampler,
   type AssetsCapability,
   type RunStorageCapability,
-  sampler as samplerOf,
+  getSamplerMemoized,
 } from "aula-engine";
 import { expect, test } from "vitest";
 
@@ -40,7 +40,7 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
@@ -449,7 +449,7 @@ test("each chapter of the fixtures draws the frames of the oracle", { timeout: 9
     ),
   );
   expect(projects.length).toBeGreaterThan(0);
-  const sampler = await samplerOf(await nodeEngine());
+  const sampler = await getSamplerMemoized(await nodeEngine());
   const problems: string[] = [];
   for (const project of projects) {
     const h = host(capabilities, engine, ROOT, []);

@@ -15,7 +15,7 @@ import {
   assetModule,
   type AssetsCapability,
   fault,
-  g2p,
+  getG2pMemoized,
   isAssetFile,
   type RunStorageCapability,
   type TexCapability,
@@ -37,7 +37,7 @@ const bag = Capabilities.create<AssetsCapability | RunStorageCapability | TexCap
 
 /** The root bag of a test, with the G2P data in its engine: each call gives the same bag. */
 export async function nodeEngine(): Promise<Capabilities<AssetsCapability | RunStorageCapability | TexCapability>> {
-  await g2p(bag);
+  await getG2pMemoized(bag);
   return bag;
 }
 

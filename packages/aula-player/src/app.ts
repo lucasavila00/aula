@@ -23,7 +23,6 @@
 import { Capabilities, type Capability } from "@beff/diy";
 
 import { type RunStorageCapability, once } from "aula-engine";
-import type { PoolCapability } from "aula-project";
 
 import type { NarrationLanguage, Voice } from "@beff/aula";
 import { type BuildPort, buildClient } from "./build/client.ts";
@@ -45,7 +44,7 @@ import type { NarratorProgress } from "./narrator/protocol.ts";
 import type { VoiceLoad } from "./narrator/voice-load.ts";
 import { createPlayer } from "./player.ts";
 import type { Splash } from "./splash/splash.ts";
-import type { VoiceWeightsCapability } from "./pool/pool-browser.ts";
+import type { PoolCapability, VoiceWeightsCapability } from "./pool/pool-browser.ts";
 import { videoSlides } from "./slides.ts";
 import { articleStills } from "./stills.ts";
 import { paintSlide, paintStills, paintThumbnail, poolRenderer, type SlidePortCapability } from "./render/client.ts";

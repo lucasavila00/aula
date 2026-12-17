@@ -20,10 +20,10 @@ import {
   estimateNarration,
   fileAsset,
   type FileUrl,
-  g2p,
+  getG2pMemoized,
   type Host,
   narrationScript,
-  sampler,
+  getSamplerMemoized,
   stackFrames,
   memoryStorage,
 } from "aula-engine";
@@ -36,7 +36,7 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(tested);
+const engine = await getG2pMemoized(tested);
 /** The lazies of the tests: they live as long as the test file. */
 /** The number of compiles of the sampler module. */
 let samplerMakes = 0;
@@ -110,7 +110,7 @@ beforeAll(async () => {
   const good = drawn.value?.scene;
   if (good == null) throw new Error("chapter 1 did not draw");
   bad = new Uint8Array(good);
-  using loaded = (await sampler(tested)).load(bad);
+  using loaded = (await getSamplerMemoized(tested)).load(bad);
   const picture = loaded.info.pictures[0];
   if (picture == null) throw new Error("the scene has no picture");
   bad.fill(0, picture.at + 8, picture.at + picture.length);

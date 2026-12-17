@@ -3,13 +3,13 @@
 import { expect, test } from "vitest";
 
 import { AulaThumbnail, AulaVideo, m, say, videoRun } from "../src/index.ts";
-import { g2p, type Host, stackFrames } from "aula-engine";
+import { getG2pMemoized, type Host, stackFrames } from "aula-engine";
 import { withProjectFonts } from "../src/chapter-run.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const INK = "#1E2630";
 

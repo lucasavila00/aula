@@ -9,7 +9,7 @@
 // The stills of an article, a thumbnail and a slide frame are tasks on the same worker.
 
 import type { Capabilities, Capability } from "@beff/diy";
-import type { PoolCapability } from "aula-project";
+import type { PoolCapability } from "../pool/pool-browser.ts";
 
 import { browserTask } from "../pool/tasks.ts";
 import type { Rendered, RenderScene, TextureMade, ToRender, ToSlide } from "./protocol.ts";

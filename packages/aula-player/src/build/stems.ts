@@ -11,7 +11,7 @@
 // `stems` until every stem of its bed is loaded (ADR 06): a kept stem only loads at once.
 
 import type { Capabilities } from "@beff/diy";
-import { type AssetsCapability, type Either, engine, type RunStorageCapability, once } from "aula-engine";
+import { type AssetsCapability, type Either, getEngineMemoized, type RunStorageCapability, once } from "aula-engine";
 import { stemSamples, type StemFile } from "aula-music";
 import type { MusicCapability } from "aula-site";
 
@@ -42,7 +42,7 @@ export function hostedStems(
         const bytes = new Uint8Array(await response.arrayBuffer());
         const checked = await keepAsset(store, url, bytes, sha256);
         if (checked._tag === "Left") return checked;
-        return { _tag: "Right", right: stemSamples(await engine(capabilities), bytes, name) };
+        return { _tag: "Right", right: stemSamples(await getEngineMemoized(capabilities), bytes, name) };
       });
     return async (files, loaded) => {
       let done = 0;

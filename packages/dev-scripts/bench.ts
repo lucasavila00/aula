@@ -30,7 +30,7 @@ import {
   nodeHost,
   renderDiagnostic,
   type ScriptCue,
-  engine as engineOf,
+  getEngineMemoized,
   memoryStorage,
   type PinnedFile,
 } from "aula-engine";
@@ -41,7 +41,7 @@ import { loadProject, loadVideos, workspaceHost } from "aula-project";
 import { cachedNarrators } from "../aula-cli/src/aula-voice.ts";
 import { packagedFiles, requireTex } from "aula-engine/node";
 import { loadEntry } from "../aula-cli/src/video.ts";
-import { loadUserModule } from "../aula-cli/src/load-user.ts";
+import { importUserModule } from "../aula-cli/src/load-user.ts";
 import { narratedChapter } from "aula-voice";
 import {
   type AulaLibrary,
@@ -81,9 +81,9 @@ const effects = {
     },
   },
   spawn,
-  loadUserModule: loadUserModule({ runStorage }),
+  loadUserModule: (url: string): Promise<unknown> => importUserModule(effects, url),
 };
-const engine = await engineOf(effects);
+const engine = await getEngineMemoized(effects);
 
 /** The error of diagnostics of the project's code: their text. */
 const failure = (diagnostics: readonly Diagnostic[]): Error =>

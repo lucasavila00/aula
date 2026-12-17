@@ -12,11 +12,10 @@ import { m, DEFAULT_VOICE, videoRun } from "@beff/aula";
 import type { ResolvedVideo, Voice } from "@beff/aula";
 import type { Narrator, Narrators, Timing } from "aula-voice";
 import { Capabilities } from "@beff/diy";
-import type { PoolCapability } from "aula-project";
-import { fakePool, renderReply } from "./fixtures/test-pool.ts";
+import { fakePool, poolRun, renderReply } from "./fixtures/test-pool.ts";
 import { expect, test } from "vitest";
 
-import type { EnvCapability, NarratorCapability } from "../src/capabilities.ts";
+import type { EnvCapability, NarratorCapability, ThreadCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
@@ -65,7 +64,7 @@ type Draw =
   | FsCapability
   | LogCapability
   | NarratorCapability
-  | PoolCapability;
+  | ThreadCapability;
 
 /** A counting fake narrators capability: it records each voice it is asked for (`files` and `of`),
  * each `speak`, each clock of the sound (`time`/`tryTime`) and each predicted clock. The predicted
@@ -108,11 +107,11 @@ function capabilities(state: ReturnType<typeof counting>, out: string[], temp: s
   return Capabilities.create<Draw>({
     ...tested,
     clock: stillClock,
-    env: { variables: {}, temp, parallelism: 1 },
+    env: { variables: {}, temp, cores: 1, freeMemory: () => Number.POSITIVE_INFINITY },
     fs: testFs,
     log: collectingLog(out, out),
     narrator: state.narrators,
-    pool: fakePool(renderReply).pool,
+    ...poolRun(fakePool(renderReply).pool),
   });
 }
 

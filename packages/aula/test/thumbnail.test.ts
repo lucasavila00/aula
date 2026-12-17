@@ -2,13 +2,13 @@
 // mobject)`, drawn as one frame on the background of the theme of the video.
 import { expect, test } from "vitest";
 
-import { AulaError, diagnosticOf, g2p, runUserCode, stackFrames } from "aula-engine";
+import { AulaError, diagnosticOf, getG2pMemoized, runUserCode, stackFrames } from "aula-engine";
 import { AulaThumbnail, AulaVideo, m, renderThumbnail, say, videoRun } from "../src/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const host = { frames: (made: Error) => stackFrames(engine, made), name: (file: string) => file, exists: () => true };
 

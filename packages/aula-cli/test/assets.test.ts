@@ -33,10 +33,10 @@ import {
   type Diagnostic,
   estimateNarration,
   fileAsset,
-  g2p,
+  getG2pMemoized,
   type Host,
   narrationScript,
-  sampler,
+  getSamplerMemoized,
   stackFrames,
   type AssetsCapability,
   type RunStorageCapability,
@@ -64,9 +64,9 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 /** The sampler module: it reads the pictures of a scene. */
-const samplerModule = await sampler(tested);
+const samplerModule = await getSamplerMemoized(tested);
 
 /** The fixture videos, each resolved as its root gives it (#1461). */
 const across = await resolvedVideo(acrossWritten);

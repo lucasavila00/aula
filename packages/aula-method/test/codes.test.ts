@@ -3,14 +3,14 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
 import { checkChapter, AulaChapter, AulaThumbnail, AulaVideo, m, say, show, videoRun } from "@beff/aula";
-import { g2p, stackFrames } from "aula-engine";
+import { getG2pMemoized, stackFrames } from "aula-engine";
 
 import { paragraph, rules } from "../src/index.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const theme: m.ThemePart = {
   ruleSet: rules,
