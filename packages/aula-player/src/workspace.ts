@@ -30,7 +30,7 @@
 //   the stopped work (a closed pool, a question of the build that gets no answer) show nothing.
 
 import type { Either } from "aula-engine";
-import { type Listing, pageTitle, shownAt, type ViewName, viewTitle } from "aula-site";
+import { type Listing, shownAt, type ViewName, viewTitle } from "aula-site";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 import type { Crash } from "./crash.ts";
@@ -145,7 +145,7 @@ function pageView(state: Open): PageView {
 export function title(state: Workspace, labelOf: ViewLabel): string | null | undefined {
   if (state.kind !== "open" || state.site == null || state.list.kind !== "listed") return null;
   const shown = shownAt(state.list.listing, state.url);
-  if (shown?.kind === "series") return pageTitle(state.site, shown.series);
+  if (shown?.kind === "series") return shown.series.title;
   const video = shown?.kind === "video" ? shown.video : null;
   return viewTitle(state.site, video, state.view, labelOf(state.view));
 }

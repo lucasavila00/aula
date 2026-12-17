@@ -1526,10 +1526,12 @@ interface music {
   pick: func(seed: string, takes: list<u32>) -> list<u32>;
 }
 
-/// The paths of a site of `aula site` and `aula web` (crates/aula-site): every path of a site is
-/// made here. The CLI writes them into the site bundle and the page's HTML; the page reads them
-/// and never calls this interface.
+/// The files of a site of `aula site` and `aula web` (crates/aula-site): every file and every path
+/// of a site, and the HTML of each page, are made here. The CLI reads the built page, writes or
+/// serves the files, and writes the paths into the site bundle; the page reads them and never
+/// calls this interface.
 interface site {
+  use types.{diagnostic};
   /// A file that aula loads from a host, as it is pinned: its host (a base URL that ends with
   /// `/`), its name on the host, its size and its SHA-256.
   record pinned-file { host: string, name: string, bytes: u32, sha256: string }
@@ -1559,6 +1561,77 @@ interface site {
   site-paths: func(videos: list<site-video>, options: site-options) -> paths;
   /// Each of `files` at its place on its host (`<host><sha256>/<name>`).
   hosted-files: func(files: list<pinned-file>) -> list<hosted-file>;
+  /// A series of a library, which has a page: its id and its title.
+  record site-series { id: string, title: string }
+  /// The hosted files of a language.
+  record language-files { language: string, files: list<pinned-file> }
+  /// A voice that a site can have: its id and its files in each language.
+  record site-voice { id: string, files: list<language-files> }
+  /// A video of a site with what its pages say and what it loads: its paths (as `site-paths`
+  /// takes them), its title, the first paragraph of its text (the description of its pages), the
+  /// label of each view (in the order of `site-video.views`, in the language of the video), the
+  /// language of its narration, the voice that it uses and the voice that its theme recommends,
+  /// and the stems of its bed.
+  record page-video {
+    video: site-video,
+    title: string,
+    description: option<string>,
+    labels: list<string>,
+    language: string,
+    voice: string,
+    narrator: string,
+    stems: list<pinned-file>,
+  }
+  /// The code of the root's bundle: the path of its entry file and of each of its files.
+  record site-code { entry: string, files: list<string> }
+  /// What a site is made with besides its videos and its page: its title, the language of its
+  /// root and the splash strings in that language (by their keys in the UI strings, and
+  /// `isolationError`), its base path (none: each page has its own), whether its root plays its
+  /// one video, the series of a library, the code of its root (none: a site of diagnostics), the
+  /// imported files of its scenes, every voice (the first is the voice of every site: its file in
+  /// the language of the root is the page's weight file), the voices of `bundle.voices` of
+  /// `aula.json` (none: every voice), the files of the tagger of each language, and whether the
+  /// page loads the hosted files from the site's copies.
+  record site-files-options {
+    title: string,
+    language: string,
+    splash: list<tuple<string, string>>,
+    base: option<string>,
+    video-root: bool,
+    series: list<site-series>,
+    code: option<site-code>,
+    media: list<string>,
+    voices: list<site-voice>,
+    bundled: option<list<string>>,
+    taggers: list<language-files>,
+    local-assets: bool,
+  }
+  /// Where a copied file comes from: the built page, or the root (an imported file of a scene).
+  enum file-root { page, root }
+  /// A copy of a file of the page or of the root, at `file` there.
+  record copy-file { source: file-root, file: string }
+  /// A file of the code: its path in the bundle, and the folder of the page's build from its
+  /// folder (`../…/assets/<build>/`), where it imports the packages that the page provides.
+  record code-file { path: string, assets: string }
+  /// The paths of the site, and the path of the entry file of its code (none: a site of
+  /// diagnostics).
+  record bundle-paths { paths: paths, code: option<string> }
+  /// A file that the shell makes from the root's bundle: the site bundle, a file of the code, the
+  /// source map of the file of the code at a path, the Markdown file of a video (by its id), and
+  /// `llms.txt`.
+  variant bundle-file { site-bundle(bundle-paths), code(code-file), source-map(string), markdown(string), llms }
+  /// Where the bytes of a file of a site come from: a page (its HTML), a copy, a copy of a hosted
+  /// file (read from its host through the asset cache), or a file that the shell makes.
+  variant site-content { text(string), copy(copy-file), hosted(hosted-file), bundle(bundle-file) }
+  /// A file of a site: its path from the site root (the ids as written), its media type and its
+  /// content.
+  record site-file { path: string, content-type: string, content: site-content }
+
+  /// The files of the site of `videos` with the built page `page` (its `index.html`, a template
+  /// with slots `{{aula:<name>}}`), whose files are `page-files`. An error when the page is not
+  /// the template of this version, when a splash string is missing, or when a video needs a voice
+  /// that the site does not bundle.
+  site-files: func(videos: list<page-video>, page: string, page-files: list<string>, options: site-files-options) -> result<list<site-file>, diagnostic>;
   /// The headers of a cross-origin isolated page: `aula web` sends them, and the service worker
   /// of a static site adds them to each response.
   isolation-headers: func() -> list<tuple<string, string>>;

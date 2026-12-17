@@ -1,13 +1,24 @@
-//! The paths of a site of `aula site` and `aula web`: the page of each view of each video and of
-//! each series, the Markdown file of a video, the name of the site bundle, the place of each
-//! hosted file, and the headers of cross-origin isolation.
+//! The files of a site of `aula site` and `aula web`: every file of a site, its media type and
+//! where its bytes come from, the HTML of each page (its title, its head, its language and its
+//! splash), the paths of the site (the page of each view of each video and of each series, the
+//! Markdown file of a video, the name of the site bundle), the hosted files that a site has and
+//! the place of each, and the headers of cross-origin isolation.
 //!
-//! It is a separate crate because every path of a site is made here and only here. The CLI writes
-//! the files at these paths and puts the paths in the site bundle; the page reads them from the
-//! bundle and builds none. The id of a video or of a series is percent-encoded in a URL as
-//! `encodeURIComponent` does, and stays as written in the name of a file. A hosted file (a weight
-//! file of a voice, a stem of the music, a file of a tagger) is at `<sha256>/<file>` of its host,
-//! so its URL never changes and a copy kept by its URL cannot be old. No drawing code.
+//! It is a separate crate because every file and every path of a site is made here and only here.
+//! The CLI reads the built page, gives it here with what its root says (`site_files`), and writes
+//! or serves each file of the list; the page reads the paths from the site bundle and builds
+//! none. The id of a video or of a series is percent-encoded in a URL as `encodeURIComponent`
+//! does, and stays as written in the name of a file. A hosted file (a weight file of a voice, a
+//! stem of the music, a file of a tagger) is at `<sha256>/<file>` of its host, so its URL never
+//! changes and a copy kept by its URL cannot be old. No drawing code.
+
+mod files;
+
+pub use files::{
+    BundleFile, BundlePaths, CodeFile, CopyFile, FileRoot, LanguageFiles, PageVideo, SiteCode,
+    SiteContent, SiteFile, SiteFilesOptions, SiteSeries, SiteVoice, content_type, escape_html,
+    site_files,
+};
 
 /// The folder of the hosted files in a site that has copies of them (`aula site --copy-assets`)
 /// and in `aula web`, which serves them from the CLI's asset cache.

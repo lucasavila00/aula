@@ -1,5 +1,5 @@
 // `aula web`: the site of the projects of the entry module of the root, served on a listen host (default 127.0.0.1). The server serves the
-// files of `siteFiles` (site.ts), the same files that `aula site` writes (ADR 04), from memory. It
+// files of `siteFiles` (site.ts), each with its media type, the same files that `aula site` writes (ADR 04), from memory. It
 // makes them again after each change of the watched files. The browser runs the prebuilt bundle
 // on the engine and narrates with aula-voice.
 //
@@ -32,7 +32,6 @@ import { dirname, join } from "node:path";
 import type { Capabilities } from "@beff/diy";
 import { AulaError, Problems, type EngineCapability, type G2pCapability, type TexCapability } from "aula-engine";
 import type { LocalVideo } from "aula-project";
-import { contentType } from "aula-site";
 
 import { nodeTree } from "../bundler.ts";
 import type {
@@ -352,10 +351,9 @@ async function answer(
     // A bare folder path (`/start-here`) is its `index.html`, as a static host serves it.
     const nestedFile = `${file}/index.html`;
     const nested = direct == null ? site.get(nestedFile) : undefined;
-    const read = direct ?? nested;
-    if (read != null) {
-      const served = direct != null ? file : nestedFile;
-      send(isolation, request, response, await read(), contentType(served) ?? "application/octet-stream", 200);
+    const served = direct ?? nested;
+    if (served != null) {
+      send(isolation, request, response, await served.read(), served.contentType, 200);
       return;
     }
   }

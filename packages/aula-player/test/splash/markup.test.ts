@@ -4,7 +4,7 @@ import { runInNewContext } from "node:vm";
 import { expect, test } from "vitest";
 
 import { keepChoice, type SettingStore, siteStore, viewer } from "../../src/settings.ts";
-import { SPLASH_SCRIPT, SPLASH_STYLE } from "../../src/splash/markup.ts";
+import { SPLASH_STYLE, splashScript } from "../../src/splash/markup.ts";
 import { PAGE_STYLE, PAGE_TOKENS } from "aula-engine";
 
 /** The channels of a colour "#rrggbb", from 0 to 255. */
@@ -70,7 +70,7 @@ test("app.css does not declare the page tokens again (#1270)", () => {
  * `localStorage` `store`, in a browser whose own mode is light. */
 const splashMode = (store: SettingStore, baseURI: string): string | null | undefined => {
   let mode: string | null | undefined;
-  runInNewContext(SPLASH_SCRIPT, {
+  runInNewContext(splashScript("The app did not load. Reload the page."), {
     URL,
     localStorage: store,
     matchMedia: () => ({ matches: false }),

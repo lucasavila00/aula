@@ -5,15 +5,17 @@
 
 import { Lazy } from "aula-engine/lazy";
 
-import { ISOLATION_ERROR, ISOLATION_FAIL_MARK, type IsolationPage, registerIsolation } from "../isolation/register.ts";
+import { ISOLATION_FAIL_MARK, type IsolationPage, registerIsolation } from "../isolation/register.ts";
 
 /** What the build gives the head script: the names of the page's data element (`PAGE_DATA_ID` of
  * aula-site), of the page's Cache Storage (`ASSET_CACHE`) and of the mark of a page that plays a
- * video (`VIDEO_PAGE_MARK` of aula-site). */
+ * video (`VIDEO_PAGE_MARK` of aula-site), and the message of a page that is not cross-origin
+ * isolated (`app.isolationError` of the UI strings, in the language of the page). */
 export interface VoiceRequestConfig {
   pageDataId: string;
   cache: string;
   videoMark: string;
+  isolationError: string;
 }
 
 /** What the head script reads of the page: the page passes `window`. */
@@ -39,7 +41,7 @@ export interface VoicePage extends IsolationPage {
  * cross-origin isolation (`registerIsolation`), so the first visit downloads the file one time. On a
  * page with `videoMark` the script calls it at once. When the page will not be isolated,
  * `failed` marks the root element (`ISOLATION_FAIL_MARK`, which the app reads at its start) and
- * throws `ISOLATION_ERROR`, which reaches the app's error handler (#1315). */
+ * throws `config.isolationError`, which reaches the app's error handler (#1315). */
 export function startVoiceRequest(page: VoicePage, config: VoiceRequestConfig): void {
   /** The page's lazies: the page lives as long as its scope, so the scope is never closed. */
   const lazies = Lazy.scope();
@@ -70,6 +72,6 @@ export function startVoiceRequest(page: VoicePage, config: VoiceRequestConfig): 
   if (page.document.documentElement.hasAttribute(config.videoMark)) page.aulaVoice().catch(() => undefined);
   registerIsolation(page, isolated.resolve, () => {
     page.document.documentElement.setAttribute(ISOLATION_FAIL_MARK, "");
-    throw new Error(ISOLATION_ERROR);
+    throw new Error(config.isolationError);
   });
 }

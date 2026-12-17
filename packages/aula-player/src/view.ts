@@ -20,16 +20,7 @@ import { type CaptionBlock, type EngineModulesCapability, Lazy, sceneInfo, type 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
 import { NARRATORS, NOTICE_BAND_SHARE, type NarrationLanguage, type Voice } from "@beff/aula";
-import {
-  contentType,
-  type Listing,
-  nextOf,
-  shownAt,
-  type TimelineChapter,
-  fill,
-  plural,
-  type UiStrings,
-} from "aula-site";
+import { type Listing, nextOf, shownAt, type TimelineChapter, fill, plural, type UiStrings } from "aula-site";
 import { readyEnd, type Span } from "aula-project";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
@@ -91,8 +82,18 @@ export function focusSide(main: HTMLElement, target: SideFocus): void {
 /** Seconds that a playing clip can differ from the player's clock before the page seeks it. */
 const DRIFT = 0.25;
 
-/** The media type of a clip file, from its extension (`contentType` of aula-video). */
-const mime = (path: string): string => contentType(path) ?? "application/octet-stream";
+/** The media type of each kind of clip (an `embed` plays a video or a sound), by its extension:
+ * the type of the blob that the page plays. */
+const CLIP_TYPES: ReadonlyMap<string, string> = new Map([
+  ["mp4", "video/mp4"],
+  ["webm", "video/webm"],
+  ["wav", "audio/wav"],
+  ["mp3", "audio/mpeg"],
+]);
+
+/** The media type of a clip file, from its extension. */
+const mime = (path: string): string =>
+  CLIP_TYPES.get(path.slice(path.lastIndexOf(".") + 1).toLowerCase()) ?? "application/octet-stream";
 
 /** The name of `error` when it carries one: `play()` rejects with a DOMException, whose name says why. */
 const errorName = (error: unknown): string =>
