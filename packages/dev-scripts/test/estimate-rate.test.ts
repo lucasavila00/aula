@@ -26,6 +26,7 @@ import {
   estimateNarration,
   narrationScript,
   type EngineCapability,
+  Lazy,
   type TexCapability,
   type G2pCapability,
   type TaggerCapability,
@@ -67,7 +68,8 @@ test(
   { timeout: 1_200_000 },
   async () => {
     await using run = await videoRun(nodeEngine());
-    const narrator = aulaVoice(capabilities, options, "en");
+    await using lazies = Lazy.scope();
+    const narrator = aulaVoice(capabilities, options, "en", lazies);
     const found = projects();
     expect(found.length).toBeGreaterThan(0);
     let characters = 0;

@@ -12,7 +12,7 @@ import { expect, test } from "vitest";
 
 import type { LogCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import type { EngineCapability, G2pCapability, TaggerCapability } from "aula-engine";
+import { type EngineCapability, type G2pCapability, Lazy, type TaggerCapability } from "aula-engine";
 import { silentLog, testFs } from "./fixtures/capabilities.ts";
 import { cachedNarrators } from "../src/aula-voice.ts";
 import { videoRun } from "@beff/aula";
@@ -34,8 +34,9 @@ const capabilities = Capabilities.create<
 
 test("aula-voice gives the same word times on each run", { timeout: 600_000 }, async () => {
   await using run = await videoRun(nodeEngine());
-  const first = await cachedNarrators(capabilities, fetch, ASSETS).of("aula/aula", "en").speak(WORDS, TEXT);
-  const second = await cachedNarrators(capabilities, fetch, ASSETS).of("aula/aula", "en").speak(WORDS, TEXT);
+  await using lazies = Lazy.scope();
+  const first = await cachedNarrators(capabilities, fetch, ASSETS, lazies).of("aula/aula", "en").speak(WORDS, TEXT);
+  const second = await cachedNarrators(capabilities, fetch, ASSETS, lazies).of("aula/aula", "en").speak(WORDS, TEXT);
   // The times depend on the model; the words and the equality do not.
   expect({
     words: WORDS.length === first.words.length,

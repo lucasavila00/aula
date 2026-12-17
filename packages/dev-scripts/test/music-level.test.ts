@@ -30,6 +30,7 @@ import {
   type DrawnTimeline,
   narrationScript,
   type EngineCapability,
+  Lazy,
   type TexCapability,
   type G2pCapability,
   type TaggerCapability,
@@ -88,6 +89,7 @@ test(
   { timeout: 1_200_000 },
   async () => {
     await using run = await videoRun(nodeEngine());
+    await using lazies = Lazy.scope();
     const project = await loadVideo(
       capabilities,
       (url) => import(url),
@@ -102,7 +104,7 @@ test(
     // Chapter 1: the first chapter after the title, with its heading card and its paragraphs.
     const cues = script[1] ?? [];
     expect(cues.length).toBeGreaterThan(2);
-    const narrator = aulaVoice(capabilities, options, "en");
+    const narrator = aulaVoice(capabilities, options, "en", lazies);
     const speeches: Speech[] = [];
     for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
     const { narration } = narratedChapter(engine, cues, speeches);

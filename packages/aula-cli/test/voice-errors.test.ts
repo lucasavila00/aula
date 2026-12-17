@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { narrators } from "aula-voice/node";
 import {
+  Lazy,
   Problems,
   type EngineCapability,
   type TexCapability,
@@ -42,6 +43,7 @@ test("--voice with a name that is not a voice is voice-unknown, and lists the vo
 
 test("a voice file that answers 404 is voice-download at the AulaVideo call", async () => {
   await using run = await videoRun(nodeEngine());
+  await using lazies = Lazy.scope();
   const cache = await fs.mkdtemp(path.join(os.tmpdir(), "aula-voice-download-"));
   const asked: string[] = [];
   const capabilities = Capabilities.create<
@@ -71,6 +73,7 @@ test("a voice file that answers 404 is voice-download at the AulaVideo call", as
         cache,
         downloading: () => undefined,
       },
+      lazies,
     ),
   });
   const line =

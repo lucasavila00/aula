@@ -50,7 +50,7 @@ const spawning = Capabilities.create<SpawnCapability>({ spawn });
 const capabilities = Capabilities.extend(
   base,
   Capabilities.create<FfmpegCapability | NarratorCapability>({
-    narrator: cachedNarrators(base, fetch, cache),
+    narrator: cachedNarrators(base, fetch, cache, lazies),
     ffmpeg: (args, input) => ffmpegFed(spawning, args, input),
   }),
 );
@@ -70,7 +70,8 @@ const memory = (): number => {
   return usage.heapTotal + usage.external;
 };
 
-const serve = serveTasks(capabilities, post, memory, importModule);
+// Each task module loads once, a lazy of this worker.
+const serve = serveTasks(capabilities, post, memory, lazies.keyed(importModule));
 
 // One task at a time, in the order they came.
 let chain = Promise.resolve(true);

@@ -6,7 +6,7 @@
 // The render task (render-task.ts) runs it on its worker with OffscreenCanvas, so the page has
 // one sampler; the unit tests give a fake surface.
 
-import { sceneInfo, type SamplerModule, type TextureLevel } from "aula-engine";
+import { fault, sceneInfo, type SamplerModule, type TextureLevel } from "aula-engine";
 
 import { type ContextLike, fitOf, paint, type PaintedScene, type PathLike, type Scratch, type Tools } from "./paint.ts";
 
@@ -77,21 +77,19 @@ export async function paintStills<P extends PathLike, I, O>(
         return { context: made.context, image: made.image };
       },
     };
-    const pictures = new Map<number, Promise<O>>();
-    return await Promise.all(
-      frames.map((frame) => {
-        const at = Math.min(Math.max(Math.round(frame), 0), last);
-        let found = pictures.get(at);
-        if (found == null) {
-          const canvas = surface.makeCanvas(size.width, size.height);
-          // At 1× the camera frame is the frame itself, as in the live video at speed 1. Without
-          // the chrome (#1284): no docked heading in a still.
-          paint(canvas.context, sampler.frameWithoutChrome(at, at), painted, fit, tools);
-          found = canvas.picture();
-          pictures.set(at, found);
-        }
-        return found;
+    const ats = frames.map((frame) => Math.min(Math.max(Math.round(frame), 0), last));
+    // One picture for each frame, also when two asks round to the same frame.
+    const pictures = new Map(
+      [...new Set(ats)].map((at) => {
+        const canvas = surface.makeCanvas(size.width, size.height);
+        // At 1× the camera frame is the frame itself, as in the live video at speed 1. Without
+        // the chrome (#1284): no docked heading in a still.
+        paint(canvas.context, sampler.frameWithoutChrome(at, at), painted, fit, tools);
+        return [at, canvas.picture()] as const;
       }),
+    );
+    return await Promise.all(
+      ats.map((at) => pictures.get(at) ?? fault("a still of a frame that was not painted", "report it")),
     );
   } finally {
     sampler.release();

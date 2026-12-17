@@ -23,7 +23,7 @@ import {
   timingOf,
   aulaVoiceModel,
 } from "aula-voice";
-import { words as wordsOf, type EngineCapability, type G2pCapability, type TaggerCapability } from "aula-engine";
+import { words as wordsOf, type EngineCapability, type G2pCapability, Lazy, type TaggerCapability } from "aula-engine";
 import { aulaVoice, type FsCapability } from "aula-voice/node";
 import { ASSETS, TEST_DOWNLOAD } from "../assets.ts";
 import { nodeEngine } from "@beff/aula/node";
@@ -59,7 +59,8 @@ const weights = path.join(ASSETS, AULA_VOICE_WEIGHTS.sha256, AULA_VOICE_WEIGHTS.
  * `spanish.test.ts` of aula-voice, with no model run. */
 
 test("aula-voice gives the same word times in the CLI and in the browser", { timeout: 600_000 }, async () => {
-  const cli = aulaVoice(capabilities, options, "en");
+  await using lazies = Lazy.scope();
+  const cli = aulaVoice(capabilities, options, "en", lazies);
   // The CLI's narrator makes the weight file from the kept raw files; the browser's call reads it.
   await cli.time(["Warm", "up."], { plain: ["Warm", "up."], sentences: [0], sentencePause: 1 });
   const model = aulaVoiceModel(engine, new Uint8Array(readFileSync(weights)));
@@ -104,7 +105,7 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
       text: "¿Por qué el backend tarda 50 ms en responder?",
     },
   ]) {
-    const localCli = aulaVoice(capabilities, options, language);
+    const localCli = aulaVoice(capabilities, options, language, lazies);
     await localCli.time(warm, { plain: warm, sentences: [0], sentencePause: 1 });
     const localModel = aulaVoiceModel(
       engine,

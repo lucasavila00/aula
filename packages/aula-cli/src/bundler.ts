@@ -60,15 +60,11 @@ export function nodeTree(capabilities: Capabilities<FsCapability>, folder: strin
     return found.toSorted();
   };
 
-  /** The real folder of the root, after links: `real` names the real folders from it. */
-  let realRoot: Promise<string> | undefined | null;
+  /** The path of `sub` from the real folder of the root, after links. */
   const real = async (sub: string): Promise<string | null | undefined> => {
     const full = resolve(sub);
     if ((await kind(full)) !== "folder") return null;
-    const relative = path.relative(
-      await (realRoot ??= capabilities.fs.realpath(root)),
-      await capabilities.fs.realpath(full),
-    );
+    const relative = path.relative(await capabilities.fs.realpath(root), await capabilities.fs.realpath(full));
     const parts = relative.split(path.sep);
     if (path.isAbsolute(relative) || parts[0] === ".." || parts.includes("node_modules")) return null;
     return parts.join("/");

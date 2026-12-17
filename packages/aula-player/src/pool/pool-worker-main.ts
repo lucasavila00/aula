@@ -142,7 +142,7 @@ export function start(early: readonly MessageEvent[]): void {
           EngineCapability | G2pCapability | NarratorCapability | SamplerCapability | TaggerCapability | TexCapability
         >({
           ...text,
-          narrator: narratorsOf(parts),
+          narrator: narratorsOf(parts, lazies),
           getEngine,
           getSampler,
           tex: { async: getTex },

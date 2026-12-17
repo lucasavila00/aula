@@ -52,13 +52,15 @@ function options(
   };
 }
 
-/** The narrators of each voice, with their files in the asset cache: the narrators of a worker. */
+/** The narrators of each voice, with their files in the asset cache: the narrators of a worker,
+ * lazies of its scope `lazies`. */
 export function cachedNarrators(
   capabilities: Capabilities<EngineCapability | FsCapability | G2pCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
+  lazies: LazyScope,
 ): Narrators {
-  return narrators(capabilities, options(capabilities, fetch, cache, "aula-voice"));
+  return narrators(capabilities, options(capabilities, fetch, cache, "aula-voice"), lazies);
 }
 
 /** The G2P data of the engine of this process or worker, from the files of aula-engine, and the
@@ -105,11 +107,12 @@ export function pooledNarrators(
   capabilities: Capabilities<CueTimesCapability | FsCapability | LogCapability | PoolCapability>,
   fetch: Fetch,
   cache: string,
+  lazies: LazyScope,
 ): PooledNarrators {
   const given = options(capabilities, fetch, cache, "aula-voice");
-  // The files of each voice, checked once by file: `files` (`projectNarrator`) and each cue wait
-  // for the same check, shared by every group of this process.
-  const checked = voiceFileChecks(capabilities, given);
+  // The files of each voice, checked once by file, lazies of the process's scope: `files`
+  // (`projectNarrator`) and each cue wait for the same check, shared by every group.
+  const checked = voiceFileChecks(capabilities, given, lazies);
   const files = async (voice: Voice, language: NarrationLanguage): Promise<void> => {
     const result = await checked(voice, language);
     if (result._tag === "Left") {

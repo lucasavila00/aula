@@ -51,7 +51,7 @@ const effects = {
   spawn,
 };
 const engine = await effects.getEngine();
-const narrator = cachedNarrators(effects, fetch, models).of("aula/aula", "en");
+const narrator = cachedNarrators(effects, fetch, models, lazies).of("aula/aula", "en");
 /** The seconds of playback of each chapter that the browser measures. */
 const WINDOW = 6;
 /** The time of one frame of a 60 Hz display, in milliseconds. */

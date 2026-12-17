@@ -75,12 +75,12 @@ export interface PhononDownload {
 }
 
 /** The files of the Phonon voices: a file is the copy in the Cache Storage, or a download that is
- * checked and then kept (src/asset-cache.ts). A file downloads one time: each later ask gets the
- * same bytes. There is no retry: a failed download goes, so a later pick of the viewer asks again.
- * It rejects with what failed: the file's URL and the cause (`<url>: HTTP 404`). */
+ * checked and then kept (src/asset-cache.ts). Each call gets the file: the page's pool asks for
+ * each file one time (its `shared` values are lazies of its scope), and keeps a failure. There is
+ * no retry. It rejects with what failed: the file's URL and the cause (`<url>: HTTP 404`). */
 export function phononFiles(download: PhononDownload): (file: PinnedFile) => Promise<ArrayBuffer | SharedArrayBuffer> {
   const { host, store } = download;
-  const get = async (file: PinnedFile): Promise<ArrayBuffer | SharedArrayBuffer> => {
+  return async (file) => {
     const url = `${host}${file.path}`;
     const response = await namedByUrl(
       url,
@@ -102,18 +102,5 @@ export function phononFiles(download: PhononDownload): (file: PinnedFile) => Pro
     const checked = await keepAsset(store, url, bytes, file.sha256);
     if (checked._tag === "Left") throw new Error(`${file.path}: ${checked.left}`);
     return download.share(bytes);
-  };
-  /** The downloads of the files, by path: one each. */
-  const downloads = new Map<string, Promise<ArrayBuffer | SharedArrayBuffer>>();
-  return (file) => {
-    let found = downloads.get(file.path);
-    if (!found) {
-      found = get(file);
-      downloads.set(file.path, found);
-      void attempt(found).then((result) => {
-        if (result._tag === "Left") downloads.delete(file.path);
-      });
-    }
-    return found;
   };
 }
