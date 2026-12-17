@@ -67,7 +67,7 @@ const failure = (diagnostics: readonly Diagnostic[]): Error =>
   new Error(diagnostics.map((d) => renderDiagnostic(engine, d)).join("\n"));
 /** The narrator of the CLI: aula-voice on WebAssembly. */
 const NARRATOR = "aula-voice, WebAssembly";
-const narrator = cachedNarrators(effects, fetch, models).of("aula/aula", "en");
+const narrator = cachedNarrators(effects, fetch, models, lazies).of("aula/aula", "en");
 
 /** The names of the folders in `folder`, an absolute path. */
 async function folders(folder: string): Promise<string[]> {

@@ -13,7 +13,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { narrationScript, stackFrames, type EngineCapability } from "aula-engine";
+import { narrationScript, stackFrames, type EngineCapability, Lazy } from "aula-engine";
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, videoRun } from "@beff/aula";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
@@ -101,13 +101,14 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
   { timeout: 600_000 },
   async (voice) => {
     await using run = await videoRun(nodeEngine());
+    await using lazies = Lazy.scope();
     const cues = await paragraphs();
     expect(cues.map((cue) => [cue.sentences.length, cue.sentencePause])).toEqual([
       [2, 1],
       [2, 1],
     ]);
     expect(cues[0]?.pause).toBe(2);
-    const narrator = narrators(capabilities, options).of(voice, "en");
+    const narrator = narrators(capabilities, options, lazies).of(voice, "en");
     const chapters = await narrateScript(
       engine,
       (words, text) => narrator.speak(words, text),

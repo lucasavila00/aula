@@ -26,7 +26,7 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { TRACKS, videoRun } from "@beff/aula";
-import { type DrawnTimeline, narrationScript, type EngineCapability, type TexCapability } from "aula-engine";
+import { type DrawnTimeline, narrationScript, type EngineCapability, Lazy, type TexCapability } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { narratedChapter, type Speech } from "aula-voice";
@@ -80,6 +80,7 @@ test(
   { timeout: 1_200_000 },
   async () => {
     await using run = await videoRun(nodeEngine());
+    await using lazies = Lazy.scope();
     const project = await loadVideo(
       capabilities,
       (url) => import(url),
@@ -94,7 +95,7 @@ test(
     // Chapter 1: the first chapter after the title, with its heading card and its paragraphs.
     const cues = script[1] ?? [];
     expect(cues.length).toBeGreaterThan(2);
-    const narrator = aulaVoice(capabilities, options, "en");
+    const narrator = aulaVoice(capabilities, options, "en", lazies);
     const speeches: Speech[] = [];
     for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
     const { narration } = narratedChapter(engine, cues, speeches);

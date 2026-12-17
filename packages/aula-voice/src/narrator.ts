@@ -4,7 +4,7 @@
 // downloaded) make their narrator here, so a cue gives the same bytes in Node and in the browser.
 
 import { type NarrationLanguage, speaks, type Voice } from "@beff/aula";
-import type { EngineClient, Either } from "aula-engine";
+import type { EngineClient, Either, LazyScope } from "aula-engine";
 import { initText } from "aula-engine";
 
 import type { NoSpokenKind, Timing } from "./aula-voice.ts";
@@ -91,22 +91,21 @@ interface Loaded {
 }
 
 /** aula-voice of `language` on aula's engine (aula-voice-tts), with the weight file that `weights`
- * gives. The model loads on the first text; its import loads only then. The engine speaks each
- * cue (`speakCue`) and times it with the duration predictor alone (`timeCue`). */
+ * gives. The model loads on the first text, a lazy of `lazies`; its import loads only then. The
+ * engine speaks each cue (`speakCue`) and times it with the duration predictor alone (`timeCue`). */
 function narratorOf(
   getEngine: NarratorParts["getEngine"],
   weights: () => Promise<Uint8Array>,
   language: NarrationLanguage,
+  lazies: LazyScope,
 ): Narrator {
-  let loading: Promise<Loaded> | null | undefined = null;
   /** Loads the engine's speech, what it reads the text of `language` with, and the model. */
-  async function load(): Promise<Loaded> {
+  const loaded = lazies.async(async (): Promise<Loaded> => {
     const { aulaVoiceModel, speakCue, timeCue } = await import("./aula-voice-tts.ts");
     const engine = await getEngine();
     await initText(engine, language);
     return { engine, model: aulaVoiceModel(engine, await weights()), speakCue, timeCue };
-  }
-  const loaded = (): Promise<Loaded> => (loading ??= load());
+  });
   return speechNarrator(
     async (words, text) => {
       const { engine, model, speakCue } = await loaded();
@@ -160,15 +159,14 @@ export function oneNarrator(given: Narrator): Narrators {
 /** The narrators of one worker, with the files that `parts` gives: one for each voice, made on its
  * first use. The Phonon voices share one runtime, and the voices of one model share that model
  * (`phononModel`): the runtime loads one time in a worker, and the weights of each model are in
- * its memory one time. */
-export function narratorsOf(parts: NarratorParts): Pick<Narrators, "of"> {
-  let runtime: Promise<PhononRuntime> | undefined | null;
+ * its memory one time. Each model loads as a lazy of `lazies`, the scope of the worker. */
+export function narratorsOf(parts: NarratorParts, lazies: LazyScope): Pick<Narrators, "of"> {
+  const runtime = lazies.async(() => parts.phonon());
   const models = new Map<string, PhononModel>();
   const modelOf = (files: readonly PinnedFile[], language: PhononLanguage): PhononModel => {
     const key = files.map((file) => file.path).join(" ");
     const found =
-      models.get(key) ??
-      phononModel(files, language, { runtime: () => (runtime ??= parts.phonon()), file: (file) => parts.file(file) });
+      models.get(key) ?? phononModel(files, language, { runtime, file: (file) => parts.file(file) }, lazies);
     models.set(key, found);
     return found;
   };
@@ -184,13 +182,14 @@ export function narratorsOf(parts: NarratorParts): Pick<Narrators, "of"> {
     const kept =
       made.get(key) ??
       (entry.provider === "aula" || !voiceFile
-        ? narratorOf(parts.getEngine, () => parts.aulaVoice(language), language)
+        ? narratorOf(parts.getEngine, () => parts.aulaVoice(language), language, lazies)
         : phononNarrator(
             parts.getEngine,
             voice,
             voiceFile,
             modelOf(entry.files.slice(0, 3), phononLanguage(entry.language)),
             () => of("aula/aula", language),
+            lazies,
           ));
     made.set(key, kept);
     return kept;

@@ -159,6 +159,20 @@ test("colour functions give #RRGGBB strings", async () => {
   expect([a.next(), a.next()]).toEqual([b.next(), b.next()]);
 });
 
+/** The first three colours of `randomColor` in a new run. */
+async function randomColors(): Promise<string[]> {
+  await using run = await videoRun(nodeEngine());
+  return [m.randomColor(), m.randomColor(), m.randomColor()];
+}
+
+test("randomColor starts again from seed 0 in each run, as RandomColorGenerator() does", async () => {
+  const first = await randomColors();
+  expect(await randomColors()).toEqual(first);
+  await using run = await videoRun(nodeEngine());
+  const generator = m.RandomColorGenerator();
+  expect([generator.next(), generator.next(), generator.next()]).toEqual(first);
+});
+
 test("rate functions take CE's extra arguments", async () => {
   await using run = await videoRun(nodeEngine());
   const ts = [-0.1, 0, 0.25, 0.5, 0.75, 1, 1.1];

@@ -13,7 +13,7 @@ import { expect, test } from "vitest";
 
 import { type StemFile } from "../src/music.ts";
 import { cachedAsset, type Fetch, type FsCapability, narrators } from "aula-voice/node";
-import type { EngineCapability } from "aula-engine";
+import { type EngineCapability, Lazy } from "aula-engine";
 import { musicStemFiles } from "../src/node.ts";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -158,8 +158,9 @@ test("two workers that ask for the same file at once both download it, and one w
 
 test("voiceFileChecks keeps a failed check: a later voice does not download the file again", async () => {
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
+  await using lazies = Lazy.scope();
   const got = counted(() => Promise.reject(fetchFailed("ECONNRESET")));
-  const voices = narrators(capabilities, optionsFor(cacheFolder.path, got.fetch, []));
+  const voices = narrators(capabilities, optionsFor(cacheFolder.path, got.fetch, []), lazies);
   const first = await voices.files("aula/aula", "en");
   const second = await voices.files("aula/aula", "en");
   expect(first).toEqual({

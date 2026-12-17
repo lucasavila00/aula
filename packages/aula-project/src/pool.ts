@@ -712,8 +712,8 @@ export function importModule(module: string): Promise<Record<string, unknown>> {
   return import(module) as Promise<Record<string, unknown>>;
 }
 
-/** The worker side of the pool: answers each task with the export `name` of its module (loaded
- * once with `load`), called with `services` (the capabilities of a task on the platform). `send` writes a message to the pool, and
+/** The worker side of the pool: answers each task with the export `name` of its module (`load`
+ * gives it: a lazy of the worker, so it loads once), called with `services` (the capabilities of a task on the platform). `send` writes a message to the pool, and
  * `memory` gives the memory of the worker. It gives `false` for a `shutdown` message. A task that
  * throws answers with its message and stack. */
 export function serveTasks(
@@ -722,17 +722,11 @@ export function serveTasks(
   memory: () => number,
   load: (module: string) => Promise<Record<string, unknown>>,
 ): (message: ParentMessage) => Promise<boolean> {
-  const modules = new Map<string, Promise<Record<string, unknown>>>();
   return async (message) => {
     if (message.kind === "shutdown") return false;
     const { id, module, name, arg } = message;
     try {
-      let loading = modules.get(module);
-      if (loading == null) {
-        loading = load(module);
-        modules.set(module, loading);
-      }
-      const exported = (await loading)[name];
+      const exported = (await load(module))[name];
       if (typeof exported !== "function") throw new Error(`the module ${module} has no task ${name}`);
       const value: unknown = await exported(services, arg);
       send({ kind: "result", id, value, memory: memory() });

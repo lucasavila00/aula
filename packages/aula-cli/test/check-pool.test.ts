@@ -26,7 +26,7 @@ import type {
   LogCapability,
 } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import type { EngineCapability, TexCapability } from "aula-engine";
+import { type EngineCapability, Lazy, type TexCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { checkRoot } from "../src/commands.ts";
@@ -60,6 +60,7 @@ async function checkOn(
     tex: nodeEngine().tex,
     log: collectingLog(out, err),
   });
+  await using lazies = Lazy.scope();
   const narrators = pooledNarrators(
     Capabilities.extend(
       Capabilities.extend(files, log),
@@ -67,6 +68,7 @@ async function checkOn(
     ),
     fetch,
     ASSETS,
+    lazies,
   );
   const capabilities = Capabilities.extend(
     Capabilities.extend(files, log),
