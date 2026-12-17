@@ -18,12 +18,12 @@ import {
   AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
-import { g2p, narrationScript, stackFrames } from "aula-engine";
+import { getG2pMemoized, narrationScript, stackFrames } from "aula-engine";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 /** Diagnostics name this file by its base name. */
 const host = {

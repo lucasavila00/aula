@@ -5,7 +5,7 @@
 // task protocol, the errors) is the one of the CLI.
 //
 // - Shared values: a worker asks the page for a value by its name (`shared`) on its first use, for
-//   example the compiled modules of the engine (`engineModules` of aula-engine) or the
+//   example the compiled modules of the engine (`getEngineModulesMemoized` of aula-engine) or the
 //   weight file of the narrator. The page makes each value once and posts it to each worker that
 //   asks. A `WebAssembly.Module` and a `SharedArrayBuffer` go with no copy; an `ArrayBuffer` is
 //   copied for each worker (a page that is not cross-origin isolated has no `SharedArrayBuffer`).

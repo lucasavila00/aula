@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { type AssetsCapability, g2p, type RunStorageCapability, type TexCapability } from "aula-engine";
+import { type AssetsCapability, getG2pMemoized, type RunStorageCapability, type TexCapability } from "aula-engine";
 import type { ClockCapability } from "aula-engine/capability";
 import type { Speech } from "aula-voice";
 import { expect, test } from "vitest";
@@ -39,7 +39,7 @@ const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunSt
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 /** The engine of the tests. */
-const engine = await g2p(capabilities);
+const engine = await getG2pMemoized(capabilities);
 
 const RATE = 24_000;
 

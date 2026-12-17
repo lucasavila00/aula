@@ -12,13 +12,13 @@ function inNode(body: string): unknown {
   const script = `
     import { createRequire } from "node:module";
     import { readFile } from "node:fs/promises";
-    import { engine as engineOf, once, memoryStorage } from ${JSON.stringify(`${SRC}/index.ts`)};
+    import { getEngineMemoized, once, memoryStorage } from ${JSON.stringify(`${SRC}/index.ts`)};
     import { packagedFiles, requireTex } from ${JSON.stringify(`${SRC}/node.ts`)};
     const mathjax = () =>
       Object.keys(createRequire(${JSON.stringify(`${SRC}/`)}).cache).some((file) => file.endsWith("tex-mathjax.ts"));
     const runStorage = memoryStorage();
     const bag = { assets: packagedFiles((url) => readFile(url)), runStorage };
-    const engine = await engineOf(bag);
+    const engine = await getEngineMemoized(bag);
     const tex = () => once(bag, "tex", requireTex);
     ${body}
   `;

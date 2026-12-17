@@ -18,13 +18,13 @@ import {
   AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
-import { estimateNarration, g2p, narrationScript } from "aula-engine";
+import { estimateNarration, getG2pMemoized, narrationScript } from "aula-engine";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const LINE = Number(new Error().stack?.match(/rules\.test\.ts:(\d+)/)?.[1]);
 

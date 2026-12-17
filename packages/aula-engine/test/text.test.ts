@@ -2,12 +2,12 @@
 import { memoryStorage } from "../src/run-storage.ts";
 import { expect, test } from "vitest";
 
-import { engine } from "../src/load.ts";
+import { getEngineMemoized } from "../src/load.ts";
 import { narrationScript } from "../src/text.ts";
 import type { NarrationLanguage } from "../src/voices.ts";
 import { countingAssets } from "./fixtures/assets.ts";
 
-const client = await engine({ assets: countingAssets(), runStorage: memoryStorage() });
+const client = await getEngineMemoized({ assets: countingAssets(), runStorage: memoryStorage() });
 
 /** The narration script of a video with the title "Ten ms" in `language`. */
 const script = (language: NarrationLanguage) =>

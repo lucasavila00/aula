@@ -2,7 +2,7 @@
 // thread (`pool-worker.ts`) that lives for many tasks. The messages are posted (structured clone;
 // the samples of a cue are transferred, not copied). Threads, not processes: the threads of one
 // process share the compiled code of WebAssembly, so a second worker costs about 100 MB, not 320 MB,
-// and the compiled core modules of the engine are posted to each thread (`engineModules`).
+// and the compiled core modules of the engine are posted to each thread (`getEngineModulesMemoized`).
 // `terminate()` ends a thread and frees its WebAssembly memory, so a worker whose memory is high
 // after a task is still stopped and replaced (`MEMORY_CAP`). The output of a thread goes to the
 // log, and its last lines are in the error of a worker that does not start.
@@ -10,7 +10,7 @@
 import { type Worker, type WorkerOptions, workerData } from "node:worker_threads";
 
 import type { Capabilities } from "@beff/diy";
-import { type AssetsCapability, engineModules, type RunStorageCapability } from "aula-engine";
+import { type AssetsCapability, getEngineModulesMemoized, type RunStorageCapability } from "aula-engine";
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { attempt, createPool, type Pool, type TaskRef, taskRef, type WorkerMessage } from "aula-project";
 
@@ -91,7 +91,7 @@ export function nodePool(
       start(listener) {
         // The thread starts with the compiled core modules of the engine, made one time. With no
         // engine there is no thread: the pool gets the error.
-        const started = attempt(engineModules(capabilities)).then((modules): Worker | null | undefined => {
+        const started = attempt(getEngineModulesMemoized(capabilities)).then((modules): Worker | null | undefined => {
           if (modules._tag === "Left") {
             listener.end({ type: "spawn-error", message: modules.left.message });
             return null;

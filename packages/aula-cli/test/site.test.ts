@@ -26,7 +26,7 @@ import {
   type PinnedFile,
   type TexCapability,
   type RunStorageCapability,
-  g2p,
+  getG2pMemoized,
 } from "aula-engine";
 import { resolveChapters, recommendedVoice, renderChapter, resolveVideos, voices, videoRun } from "@beff/aula";
 import type { HostedFilesCapability, SourceMapsCapability } from "../src/capabilities.ts";
@@ -45,7 +45,7 @@ const WIP_SKIPPED = "skipping wip because it is a draft (pass --include-drafts t
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
-const engine = await g2p(tested);
+const engine = await getG2pMemoized(tested);
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures", import.meta.url));
 const SERIES = path.join(FIXTURES, "series");

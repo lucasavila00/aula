@@ -14,7 +14,7 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 import {
-  g2p,
+  getG2pMemoized,
   Lazy,
   narrationScript,
   stackFrames,
@@ -36,7 +36,7 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
   ...tested,

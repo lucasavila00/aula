@@ -24,7 +24,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import {
   estimateNarration,
-  g2p,
+  getG2pMemoized,
   Lazy,
   narrationScript,
   type TexCapability,
@@ -45,7 +45,7 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 /** The seconds of sound that the engine keeps before the first sound and after the last sound of a
  * cue (`LEAD_MARGIN` and `TRAIL_MARGIN` of crates/aula-script/src/pace.rs). */

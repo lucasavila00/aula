@@ -36,13 +36,13 @@ import {
   type WorkspaceFiles,
 } from "../src/workspace.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { g2p } from "aula-engine";
+import { getG2pMemoized } from "aula-engine";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 /** The engine as a capability. */
 const engineCapabilities = await nodeEngine();
 

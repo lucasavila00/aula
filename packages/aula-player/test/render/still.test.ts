@@ -16,12 +16,12 @@ import {
 import {
   estimateNarration,
   fileAsset,
-  g2p,
+  getG2pMemoized,
   type Host,
   narrationScript,
   sceneInfo,
   stackFrames,
-  sampler,
+  getSamplerMemoized,
 } from "aula-engine";
 import { slideTextScene } from "aula-site";
 import { expect, test } from "vitest";
@@ -35,7 +35,7 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(tested);
+const engine = await getG2pMemoized(tested);
 
 /** A path that records its calls, as in paint.test.ts. */
 class Path implements PathLike {
@@ -154,7 +154,7 @@ test("paintStills paints each frame of a scene on its canvas, a frame two times 
     s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
   }, {});
   const { made, painted, closed } = surface();
-  const blobs = await paintStills(await sampler(tested), run.scene, [0, 0, 9999], STILL_SIZE, made);
+  const blobs = await paintStills(await getSamplerMemoized(tested), run.scene, [0, 0, 9999], STILL_SIZE, made);
   expect(blobs).toHaveLength(3);
   const [first, again, past] = blobs;
   expect(first?.type).toBe("image/png");
@@ -201,7 +201,13 @@ test("a still has no docked heading: the title and its chapter number do not pai
   const scene = drawn.value?.scene;
   if (scene == null) throw new Error("chapter 1 did not draw");
   const { made } = surface();
-  const blobs = await paintStills(await sampler(tested), scene, [sceneInfo(scene).frames - 1], STILL_SIZE, made);
+  const blobs = await paintStills(
+    await getSamplerMemoized(tested),
+    scene,
+    [sceneInfo(scene).frames - 1],
+    STILL_SIZE,
+    made,
+  );
   const text = await blobs[0]?.text();
   // No docked heading (the title, in the docked colour) and no chapter number (in the accent).
   expect(text).not.toContain(`fill ${cssRgb(m.theme.picture.docked)}`);
@@ -249,7 +255,13 @@ test("a still of a video with a notice paints the notice, in the docked colour, 
   await using run = await videoRun(await nodeEngine());
   const scene = await dotScene(true);
   const { made } = surface();
-  const blobs = await paintStills(await sampler(tested), scene, [sceneInfo(scene).frames - 1], STILL_SIZE, made);
+  const blobs = await paintStills(
+    await getSamplerMemoized(tested),
+    scene,
+    [sceneInfo(scene).frames - 1],
+    STILL_SIZE,
+    made,
+  );
   const text = await blobs[0]?.text();
   // Without the chrome, a still has no docked heading ("a still has no docked heading"
   // above): the fills in the docked colour are the notice, which every frame draws.
@@ -260,7 +272,7 @@ test("a still of a video with a notice paints the notice, in the docked colour, 
 test("a paragraph slide of a video with a notice paints the notice with its picture, before the band (#1344)", async () => {
   await using run = await videoRun(await nodeEngine());
   const scene = await dotScene(true);
-  const module = await sampler(tested);
+  const module = await getSamplerMemoized(tested);
   using pic = module.load(scene);
   using words = module.load(slideTextScene(["A red dot appears."], m.theme, 28));
   const { made } = surface();
@@ -325,7 +337,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
   });
   const scene = drawn.value?.scene;
   if (scene == null) throw new Error("chapter 1 did not draw");
-  const module = await sampler(tested);
+  const module = await getSamplerMemoized(tested);
   using pic = module.load(scene);
   using words = module.load(slideTextScene(["A red dot appears."], m.theme, 28));
   const { made } = surface();
@@ -367,7 +379,9 @@ test("a still whose picture does not decode fails with the decode message, inste
   const { made } = surface();
   // The good scene paints its picture (the fake bitmap), so the corruption is the cause.
   const last = sceneInfo(good).frames - 1;
-  const goodBlobs = await paintStills(await sampler(tested), good, [last], STILL_SIZE, made);
+  const goodBlobs = await paintStills(await getSamplerMemoized(tested), good, [last], STILL_SIZE, made);
   expect(await goodBlobs[0]?.text()).toContain("picture bitmap");
-  await expect(paintStills(await sampler(tested), bad, [last], STILL_SIZE, made)).rejects.toThrow(/^picture 0: PNG:/);
+  await expect(paintStills(await getSamplerMemoized(tested), bad, [last], STILL_SIZE, made)).rejects.toThrow(
+    /^picture 0: PNG:/,
+  );
 });

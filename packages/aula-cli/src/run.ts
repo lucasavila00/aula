@@ -15,7 +15,7 @@ import {
   type VideoFormat,
   type AssetsCapability,
   type RunStorageCapability,
-  engine as engineOf,
+  getEngineMemoized,
 } from "aula-engine";
 import type { PoolCapability } from "aula-project";
 import { voiceArgument } from "aula-voice";
@@ -157,7 +157,7 @@ export async function run(
       );
     case "export": {
       const file = fileArgument(cwd, first, { extensions: [".mp4"], what: "video" });
-      const format = exportFormat(await engineOf(capabilities), values);
+      const format = exportFormat(await getEngineMemoized(capabilities), values);
       return commands.exportVideo(capabilities, cwd, folder, project, file, format, captionsMode(values));
     }
     case "timeline":

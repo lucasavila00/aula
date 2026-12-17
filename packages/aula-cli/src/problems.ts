@@ -8,7 +8,7 @@ import {
   renderDiagnostic,
   type AssetsCapability,
   type RunStorageCapability,
-  engine as engineOf,
+  getEngineMemoized,
   type Diagnostic,
 } from "aula-engine";
 import { attempt } from "aula-project";
@@ -25,7 +25,7 @@ export async function printDiagnostics(
   diagnostics: readonly Diagnostic[],
   print: (text: string) => void,
 ): Promise<void> {
-  const engine = await engineOf(capabilities);
+  const engine = await getEngineMemoized(capabilities);
   for (const d of diagnostics) print(renderDiagnostic(engine, await withSource(capabilities, root, d)));
 }
 
@@ -36,7 +36,7 @@ export async function findingsJson(
   name: string,
   diagnostics: readonly Diagnostic[],
 ): Promise<string> {
-  const { engine } = await engineOf(capabilities);
+  const { engine } = await getEngineMemoized(capabilities);
   const model = engine.videoCheck([], {
     name,
     title: "",
@@ -64,7 +64,7 @@ export async function runJson(
 ): Promise<number> {
   const ran = await attempt(run());
   if (ran._tag === "Right") return ran.right;
-  const engine = await engineOf(capabilities);
+  const engine = await getEngineMemoized(capabilities);
   const diagnostics = diagnosticsOf(engine, ran.left, host(capabilities, engine, cwd));
   capabilities.log.out(await findingsJson(capabilities, name, diagnostics));
   return 1;

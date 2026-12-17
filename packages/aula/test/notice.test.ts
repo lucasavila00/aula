@@ -27,11 +27,11 @@ import {
 import {
   estimateNarration,
   type FrameCommands,
-  g2p,
+  getG2pMemoized,
   LAYER,
   narrationScript,
   OP,
-  sampler as samplerOf,
+  getSamplerMemoized,
   sceneInfo,
   sceneLayers,
 } from "aula-engine";
@@ -41,7 +41,7 @@ import type { Lazy } from "../src/thumbnail.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const NOTICE = "Confidential — do not share";
 
@@ -216,7 +216,7 @@ function dockedFills(frame: FrameCommands): number {
 
 test("the notice is on every frame (#1344): the title and chapter cards, a frame without the chrome (the article stills), a paragraph slide and a move frame; a video with no notice has none there", async () => {
   await using run = await videoRun(await nodeEngine());
-  const module = await samplerOf(await nodeEngine());
+  const module = await getSamplerMemoized(await nodeEngine());
   const text = renderScene((s) => {
     s.add(m.Text("Hello", { color: m.WHITE }));
     s.wait(0.1);

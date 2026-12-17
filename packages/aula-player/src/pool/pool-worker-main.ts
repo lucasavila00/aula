@@ -19,7 +19,7 @@ import "virtual:polyfills";
 import { Capabilities } from "@beff/diy";
 import {
   type AssetsCapability,
-  engine,
+  getEngineMemoized,
   importTex,
   type RunStorageCapability,
   type PinnedFile,
@@ -150,7 +150,7 @@ export function start(early: readonly MessageEvent[]): void {
         page.resolve(pageShared);
         return capabilities;
       },
-      describe: (error) => workerCrash(() => engine(capabilities), error),
+      describe: (error) => workerCrash(() => getEngineMemoized(capabilities), error),
     },
   );
 }

@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { renderChapter, videoRun } from "@beff/aula";
 import {
-  g2p,
+  getG2pMemoized,
   narrationScript,
   type TexCapability,
   type AssetsCapability,
@@ -43,7 +43,7 @@ import type { ClockCapability } from "aula-engine/capability";
 
 /** The engine of the tests. */
 const tested = await nodeEngine();
-const engine = await g2p(tested);
+const engine = await getG2pMemoized(tested);
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = MUSIC_LIBRARY.sampleRate;

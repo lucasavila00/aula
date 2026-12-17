@@ -116,7 +116,14 @@ export { Lazy } from "./lazy.ts";
 export type { LazyScope } from "./lazy.ts";
 export { once, memoryStorage } from "./run-storage.ts";
 export type { RunStorage, RunStorageCapability } from "./run-storage.ts";
-export { engine, engineClient, engineModules, g2p, tagger, textEngine } from "./load.ts";
+export {
+  getEngineMemoized,
+  engineClient,
+  getEngineModulesMemoized,
+  getG2pMemoized,
+  getTaggerMemoized,
+  textEngine,
+} from "./load.ts";
 export type { CoreModule, EngineClient, EngineModules, TaggerLanguage } from "./load.ts";
 export type { Assets, AssetsCapability, FileUrl } from "./files.ts";
 export { hasTagger, TAGGER_FILES, TAGGER_HOSTS } from "./tagger-files.ts";
@@ -155,7 +162,17 @@ export {
   stackFrames,
 } from "./run.ts";
 export type { ChapterResult, Host, MediaSource, StackFrame } from "./run.ts";
-export { KIND, LAYER, OP, SLOT, SamplerModule, SceneSampler, sampler, sceneInfo, sceneLayers } from "./sampler.ts";
+export {
+  KIND,
+  LAYER,
+  OP,
+  SLOT,
+  SamplerModule,
+  SceneSampler,
+  getSamplerMemoized,
+  sceneInfo,
+  sceneLayers,
+} from "./sampler.ts";
 export type { FrameCommands, SceneInfo, SceneKey, SceneLayer, TextureLevel } from "./sampler.ts";
 export { importTex } from "./tex.ts";
 export type { TexCapability, TexClient, TexSource } from "./tex.ts";

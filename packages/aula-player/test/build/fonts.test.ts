@@ -16,7 +16,7 @@ import { expect, test } from "vitest";
 
 import { renderChapter, videoRun } from "@beff/aula";
 import {
-  g2p,
+  getG2pMemoized,
   narrationScript,
   type ScriptCue,
   type TexCapability,
@@ -47,7 +47,7 @@ const stillClock = {
 };
 
 /** The engine of the tests. */
-const engine = await g2p(tested);
+const engine = await getG2pMemoized(tested);
 
 const ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/video-fonts");

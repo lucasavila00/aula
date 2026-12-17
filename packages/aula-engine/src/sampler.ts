@@ -177,7 +177,7 @@ export class SamplerModule {
     this.#exports = exports;
   }
 
-  /** The module from its compiled core module (`sampler`). */
+  /** The module from its compiled core module (`getSamplerMemoized`). */
   static async instantiate(module: CoreModule): Promise<SamplerModule> {
     const instance = await WebAssembly.instantiate(module);
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the exports of crates/aula-sampler
@@ -334,7 +334,9 @@ export class SceneSampler implements Disposable {
 }
 
 /** The sampler module of the run: made one time, on the first call (`assets.wasm`). */
-export function sampler(capabilities: Capabilities<AssetsCapability | RunStorageCapability>): Promise<SamplerModule> {
+export function getSamplerMemoized(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+): Promise<SamplerModule> {
   return once(capabilities, "sampler", async () => SamplerModule.instantiate(await capabilities.assets.wasm(SAMPLER)));
 }
 
