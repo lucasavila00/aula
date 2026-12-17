@@ -424,3 +424,39 @@ test("a series takes only its fields and holds only videos; a library holds only
     "AulaLibrary: the description must be a string",
   );
 });
+
+test("resolveChapters calls only the thunks of the chapters that it is asked for; a chapter that does not load keeps its place", async () => {
+  const called: number[] = [];
+  const chapter = (at: number) => () => {
+    called.push(at);
+    return Promise.resolve({
+      default: AulaChapter({ id: `c${String(at)}`, heading: say`C`, metaphor: "m", camera: "off", timeline }),
+    });
+  };
+  const broken = new Error("half-written");
+  const lazyVideo = resolveVideo(
+    AulaVideo({
+      thumbnail: () => Promise.reject(new Error("no thumbnail loads")),
+      id: "v",
+      title: say`V`,
+      music: false,
+      chapters: [
+        chapter(1),
+        () => Promise.reject(broken),
+        // @ts-expect-error A module with no AulaChapter as its default export.
+        () => Promise.resolve({ default: { id: "c3" } }),
+        chapter(4),
+      ],
+    }),
+    EN,
+  );
+  const fourth = await resolveChapters(lazyVideo, [4]);
+  expect(called).toEqual([4]);
+  expect(fourth.chapters.map((c) => c.id)).toEqual(["1", "2", "3", "c4"]);
+  expect([...fourth.unloaded]).toEqual([1, 2, 3]);
+  const all = await resolveChapters(lazyVideo);
+  expect(all.chapters.map((c) => c.id)).toEqual(["c1", "2", "3", "c4"]);
+  expect([...all.unloaded]).toEqual([2, 3]);
+  expect(() => all.chapters[1]?.timeline()).toThrow(broken);
+  expect(() => all.chapters[2]?.timeline()).toThrow("the chapter module has no AulaChapter as its default export");
+});

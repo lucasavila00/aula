@@ -1,7 +1,7 @@
 // The URL of each view of each video, in a site (`aula site`, #904) and in `aula web`: the site
 // root is the list, `<root>/<video>/` is the player of a video, and `<root>/<video>/article/` its
 // article (#1261). The site has a page at each of these paths, with a `<base href>` at the site
-// root (ADR 04). The page is one app (#1281): the router of src/pages/router.ts reads the URL, and
+// root (ADR 04). The page is one app (#1281): the router of src/pages/router.tsx reads the URL, and
 // a move between the videos and the views puts a new URL in the browser's history with no load.
 // The app reads the place of the URL through `Router`.
 

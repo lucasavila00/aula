@@ -87,6 +87,8 @@
         "test/fixtures/check-series/04-unlisted/index.ts",
         // The fixture of chapter-static-import: check-series.test.ts and site.test.ts run it by its path.
         "test/fixtures/static-chapter/index.ts",
+        // The isolation fixture: check-series.test.ts checks the folder by its path.
+        "test/fixtures/isolated/index.ts",
         // The asset fixtures that a test loads by its folder path (the kit errors: the test
         // installs kit-src/ in node_modules of the fixture first).
         "test/fixtures/assets/*/index.ts",

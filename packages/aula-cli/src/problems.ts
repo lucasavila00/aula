@@ -2,11 +2,15 @@
 
 import type { Capabilities } from "@beff/diy";
 
-import { renderDiagnostic } from "aula-engine";
+import { diagnosticsOf, renderDiagnostic } from "aula-engine";
 import type { Diagnostic } from "aula-engine";
 import type { EngineCapability } from "aula-engine/capability";
+import { attempt } from "aula-project";
 import { withSource } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
+
+import type { LogCapability } from "./capabilities.ts";
+import { host } from "./video.ts";
 
 /** Prints each diagnostic in the engine's one text form, with its source line from the file
  * under `root`: each with `print`. */
@@ -18,4 +22,45 @@ export async function printDiagnostics(
 ): Promise<void> {
   const engine = await capabilities.getEngine();
   for (const d of diagnostics) print(renderDiagnostic(engine, await withSource(capabilities, root, d)));
+}
+
+/** The JSON object of a check named `name` whose findings are `diagnostics`, as `aula check
+ * --json` prints a video: what a `--json` command prints for an error that stopped it. */
+export async function findingsJson(
+  capabilities: Capabilities<EngineCapability>,
+  name: string,
+  diagnostics: readonly Diagnostic[],
+): Promise<string> {
+  const { engine } = await capabilities.getEngine();
+  const model = engine.videoCheck([], {
+    name,
+    title: "",
+    storyboard: "",
+    voice: "",
+    findings: [...diagnostics],
+    openMoves: 0,
+    targets: [],
+    script: [],
+    language: "",
+    wordData: true,
+    warningsAreErrors: false,
+  });
+  return engine.checkJson(model).trimEnd();
+}
+
+/** Runs `run`, a command with `--json`, named `name`: an error that stops it prints as one JSON
+ * object (`findingsJson`), with the error as its finding, made as the text output makes it,
+ * and the exit code is 1. */
+export async function runJson(
+  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability>,
+  cwd: string,
+  name: string,
+  run: () => Promise<number>,
+): Promise<number> {
+  const ran = await attempt(run());
+  if (ran._tag === "Right") return ran.right;
+  const engine = await capabilities.getEngine();
+  const diagnostics = diagnosticsOf(engine, ran.left, host(capabilities, engine, cwd));
+  capabilities.log.out(await findingsJson(capabilities, name, diagnostics));
+  return 1;
 }

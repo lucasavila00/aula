@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import { runEngine } from "@beff/aula/run-engine";
 import { narratorsOf } from "aula-voice";
 import { Model } from "phonon-tts/raw";
 
@@ -15,7 +16,7 @@ test("a thread pool that does not start: the error of the cue names the voice an
     Model,
   };
   const narrators = narratorsOf({
-    getEngine: () => Promise.reject(new Error("no engine in this test")),
+    getEngine: () => Promise.resolve(runEngine()),
     aulaVoice: () => Promise.reject(new Error("no aula-voice in this test")),
     file: () => Promise.resolve(new Uint8Array(1)),
     // The smallest valid WebAssembly module: the fake build does not run it.
@@ -38,7 +39,7 @@ test("a thread pool that does not start: the error of the cue names the voice an
 
 test("a worker that gets no compiled module from the page: the error of the cue names the voice, the step and the shared name", async () => {
   const narrators = narratorsOf({
-    getEngine: () => Promise.reject(new Error("no engine in this test")),
+    getEngine: () => Promise.resolve(runEngine()),
     aulaVoice: () => Promise.reject(new Error("no aula-voice in this test")),
     file: () => Promise.resolve(new Uint8Array(1)),
     phonon: () => oneThreadRuntime(() => Promise.resolve(sharedModule(new ArrayBuffer(8), PHONON_WASM.one))),

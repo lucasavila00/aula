@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import type { Listing, Video } from "aula-site";
 import { seriesListing, video } from "../fixtures/listing.ts";
 import { type LoadedText, openPage, shown, type TestPage } from "../fixtures/page.ts";
-import { appRouter } from "../../src/pages/router.ts";
+import { appRouter } from "../../src/pages/router.tsx";
 import type { Moment } from "../../src/player.ts";
 
 // The React part of the page (#1281) in each view: the side column, the same components in the

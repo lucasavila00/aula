@@ -102,22 +102,22 @@ test("a clip after a say is read with its length, and a sound with a picture or 
 test("a file that is missing, or that is not a clip, is an error at the embed line", async () => {
   expect(await diagnostics(clipRows("clips/missing.mp4"))).toMatchInlineSnapshot(`
     [
-      "error 66: embed: no file "clips/missing.mp4"",
+      "error 70: embed: no file "clips/missing.mp4"",
     ]
   `);
   expect(await diagnostics(clipRows("notes.txt"))).toMatchInlineSnapshot(`
     [
-      "error 66: embed: "notes.txt" is not a clip: MP4 or WebM video, WAV or MP3 sound",
+      "error 70: embed: "notes.txt" is not a clip: MP4 or WebM video, WAV or MP3 sound",
     ]
   `);
   expect(await diagnostics(clipRows("clips/demo.mp4", "samples/tone.png"))).toMatchInlineSnapshot(`
     [
-      "error 66: embed: "clips/demo.mp4" is a video, which has its own picture: leave out { image }",
+      "error 70: embed: "clips/demo.mp4" is a video, which has its own picture: leave out { image }",
     ]
   `);
   expect(await diagnostics(clipRows("samples/tone.png"))).toMatchInlineSnapshot(`
     [
-      "error 66: embed: "samples/tone.png" is not a clip: MP4 or WebM video, WAV or MP3 sound",
+      "error 70: embed: "samples/tone.png" is not a clip: MP4 or WebM video, WAV or MP3 sound",
     ]
   `);
 });
@@ -126,7 +126,7 @@ test("an embed with no say before it, or a second embed after one say, is an err
   expect(await diagnostics(() => [paragraph({}, {}), embed`a clip`(file("clips/demo.mp4")), say`Late.`]))
     .toMatchInlineSnapshot(`
       [
-        "error 122: video timeline, chapter timeline: embed: called before the first say of its paragraph",
+        "error 126: video timeline, chapter 1: embed: called before the first say of its paragraph",
       ]
     `);
   expect(
@@ -138,7 +138,7 @@ test("an embed with no say before it, or a second embed after one say, is an err
     ]),
   ).toMatchInlineSnapshot(`
     [
-      "error 133: video timeline, chapter timeline: embed: the say above already has an embed",
+      "error 137: video timeline, chapter 1: embed: the say above already has an embed",
     ]
   `);
   expect(
@@ -150,7 +150,7 @@ test("an embed with no say before it, or a second embed after one say, is an err
     ]),
   ).toMatchInlineSnapshot(`
     [
-      "error 145: video timeline, chapter timeline: show: the say above has an embed",
+      "error 149: video timeline, chapter 1: show: the say above has an embed",
     ]
   `);
 });

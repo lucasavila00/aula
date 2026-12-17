@@ -1,10 +1,10 @@
 // The state of the page's workspace (#806): the list of the videos of the module's files, the
 // chosen video, and the video of the page's URL. One state, and one pure function that changes it.
 //
-// `runApp` (app.ts) sends each event here: a change of the module's files, a list that comes from
+// The app (app.ts) sends each event here: a change of the module's files, a list that comes from
 // the build, a click on a video, a move back or forward in the history, and an error that stops the
 // app. `next(state, event)` gives the new state and its effects. It is the only place that changes
-// the state. app.ts runs the effects: the build, the page, the player, the history and the title.
+// the state. app.ts runs the effects: the build, the page, the player and the title.
 //
 // The rules:
 //
@@ -15,8 +15,8 @@
 // - When the list comes, the video of the URL is chosen. A page of the list, an empty list or a
 //   list that failed chooses no video. An id that the list does not have is chosen as it is: its
 //   build shows that the list does not have it.
-// - A click on a video puts its URL in the history and plays it. A click on the chosen video plays
-//   it, and the build does not start again.
+// - A click on a video plays it, and the app puts its URL in the history. A click on the chosen
+//   video plays it, and the build does not start again.
 // - Back and forward choose the video of the URL, paused. A page of the list keeps the chosen
 //   video, paused.
 // - The URL has a view too (#1281): the player, or another view of its video (the article). A move
@@ -93,8 +93,6 @@ export type Effect =
   | { kind: "choose"; name: string; play: boolean }
   /** The player plays the video that it watches. */
   | { kind: "play" }
-  /** The URL of the video `name` goes in the history. */
-  | { kind: "push"; name: string }
   /** The title of the page is `text`. */
   | { kind: "title"; text: string }
   /** The page shows the view `view`, or a page of the list (`"list"`): the player shows only in
@@ -209,9 +207,8 @@ export function next(state: Workspace, event: WorkspaceEvent, labelOf: ViewLabel
       const { name } = event;
       const again = state.chosen.kind === "chosen" && state.chosen.name === name;
       const after: Open = { ...state, chosen: { kind: "chosen", name, play: true }, url: name, view: "video" };
-      const push: Effect[] = state.url === name && state.view === "video" ? [] : [{ kind: "push", name }];
       const play: Effect[] = again ? [{ kind: "play" }] : watch(after.chosen);
-      return { state: after, effects: [...reshow(state, after), ...push, ...retitle(after, labelOf), ...play] };
+      return { state: after, effects: [...reshow(state, after), ...retitle(after, labelOf), ...play] };
     }
     default: {
       // Back or forward, or a link: the video of the URL, paused; a page of the list keeps the

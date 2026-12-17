@@ -726,7 +726,7 @@ test("a video with a chapter that throws: no site is written, the error prints, 
     "02-broken/chapter.ts": brokenChapter,
   });
   expect(await site(capabilities([], errs), { folder: root, out, base: null })).toBe(false);
-  expect(errs.join("\n")).toContain("video broken, chapter setup: halfEditedSymbol is not defined");
+  expect(errs.join("\n")).toContain("video broken, chapter 1: halfEditedSymbol is not defined");
   expect(await fs.readdir(out)).toEqual([]);
 });
 

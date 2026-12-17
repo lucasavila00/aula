@@ -151,7 +151,7 @@ test("an entry of chapters that is not a function is an error, and a module with
     // @ts-expect-error The default export of a chapter module is a chapter.
     chapters: [lazy(chapter("one")), () => Promise.resolve({ default: { id: "two", heading: "Two" } })],
   });
-  await expect(resolveChapters(resolveVideo(wrong, EN))).rejects.toThrow(
-    "AulaVideo v: the module of chapters[1] has no AulaChapter as its default export",
-  );
+  const resolved = await resolveChapters(resolveVideo(wrong, EN));
+  expect([...resolved.unloaded]).toEqual([2]);
+  expect(() => resolved.chapters[1]?.timeline()).toThrow("the chapter module has no AulaChapter as its default export");
 });

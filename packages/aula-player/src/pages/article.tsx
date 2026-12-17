@@ -1,6 +1,6 @@
 // The article of a video (#1261), a route of the app (#1281): it reads the loaded video, as
 // the player does (#1283) — the title and the headings from its timeline, the text of each
-// paragraph from the build (`BuildState.paragraphs`), in the side state of the shell. It shows
+// paragraph from the build (`BuildState.paragraphs`), in the side state of the page. It shows
 // nothing until the build has loaded the video: the loading splash stays until then, also on a
 // cold link. The title of the video is its one `h1` (id `c0`, as the title card); each chapter
 // is a section with its `h2` (id `c<n>`) and for each paragraph its text, then its still below
@@ -20,11 +20,23 @@ import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
 import { Suspense, use, useRef, useState } from "react";
 
-import { useShell } from "./context.ts";
+import type { Capabilities } from "@beff/diy";
+
+import type { SideCapability, SplashCapability, StillsCapability } from "../shell.ts";
 
 /** The picture of the still of paragraph `paragraph` of chapter `chapter`, once it is painted. */
-function Still({ video, chapter, paragraph }: { video: string; chapter: number; paragraph: number }) {
-  const { stills } = useShell();
+function Still({
+  capabilities,
+  video,
+  chapter,
+  paragraph,
+}: {
+  capabilities: Capabilities<StillsCapability>;
+  video: string;
+  chapter: number;
+  paragraph: number;
+}) {
+  const stills = capabilities.getStills();
   const revision = useSelector(stills.revision, (now) => now);
   const still = use(stills.still(video, chapter, paragraph, revision));
   // The picture has the size of the still (1280×720): its box is the figure's from its first frame.
@@ -33,12 +45,14 @@ function Still({ video, chapter, paragraph }: { video: string; chapter: number; 
   );
 }
 
-export function Article() {
-  const shell = useShell();
+/** What the article uses. */
+export type ArticleCapability = SideCapability | StillsCapability | SplashCapability;
+
+export function Article({ capabilities }: { capabilities: Capabilities<ArticleCapability> }) {
   const video = useParams({ strict: false }).video;
   const router = useRouter();
   const { chapters, paragraphs, chosen, notice } = useSelector(
-    shell.side,
+    capabilities.side,
     (side) => ({ chapters: side.chapters, paragraphs: side.paragraphs, chosen: side.chosen, notice: side.notice }),
     { compare: shallow },
   );
@@ -52,12 +66,13 @@ export function Article() {
   // The view shows its content: the loading splash goes. A section of the URL that showed late
   // (a cold link) gets its scroll here: the router tried before the text was there. The hash is
   // read when the article attaches: the article does not follow it. A plain ref callback (#1554):
-  // React calls it again on each render, and it does its work one time for each article element.
+  // the React Compiler keeps it while `late` stays, so React calls it again only when `late`
+  // changes, and it does its work one time for each article element.
   const attached = useRef<HTMLElement>(null);
   const shows = (article: HTMLElement | null | undefined): void => {
     if (article == null || attached.current === article) return;
     attached.current = article;
-    shell.settled();
+    capabilities.splash.settled();
     if (!late) return;
     const id = router.state.location.hash;
     if (id !== "") article.ownerDocument.getElementById(id)?.scrollIntoView();
@@ -87,7 +102,7 @@ export function Article() {
                   <p className="mt-0 mb-aula-4">{paragraph}</p>
                   <figure className="m-0 mb-aula-4 aspect-video w-full">
                     <Suspense>
-                      <Still video={video} chapter={at} paragraph={p} />
+                      <Still capabilities={capabilities} video={video} chapter={at} paragraph={p} />
                     </Suspense>
                   </figure>
                 </div>

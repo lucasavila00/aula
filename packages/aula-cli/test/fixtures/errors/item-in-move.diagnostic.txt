@@ -1,4 +1,4 @@
-error[api-error]: video errors, chapter item-in-a-move: say: called while a move runs
+error[api-error]: video errors, chapter 1: say: called while a move runs
   --> packages/aula-cli/test/fixtures/errors/item-in-move.ts:13:10
    |
 13 |       say`More words.`;

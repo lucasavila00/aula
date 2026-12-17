@@ -128,7 +128,7 @@ export interface LocalVideo {
   texts(): Either<Diagnostic[], ChapterText[]>;
   /** Chapter `index` drawn against its narration; a Left has the diagnostics. */
   render(index: number, narration: Narration): Either<Diagnostic[], DrawnChapter>;
-  /** The place of the `AulaChapter` call of each chapter: the entry of the site must not load
+  /** The place of the `AulaChapter` call of each loaded chapter: the entry of the site must not load
    * its module (`chapter-static-import`). */
   chapterPlaces: Location[];
   /** The module that `AulaVideo({ thumbnail })` imports; a Left has the diagnostics. */
@@ -562,7 +562,9 @@ export function localProject(engine: EngineClient, definition: Engine.ResolvedVi
         }
         return slideTextScene(text, definition.theme, slideLayout.fontSize, slideLayout.chars);
       }),
-    chapterPlaces: definition.chapters.map((chapter) => placeOf(chapter, host)),
+    chapterPlaces: definition.chapters.flatMap((chapter, i) =>
+      definition.unloaded.has(i + 1) ? [] : [placeOf(chapter, host)],
+    ),
     thumbnailModule: () => thumbnailModule(engine, definition, host),
     thumbnail: (module) => thumbnailScene(definition, module, host),
     render: (index, narration) => {

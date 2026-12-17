@@ -1,6 +1,8 @@
 // The worker entry of the harness of tests/pool.spec.ts: the worker side of the browser transport
 // (aula-player's serve.ts), with the test tasks (tasks.ts), and the player's text of a crash.
 
+import { Lazy } from "aula-engine";
+
 import { crashOf } from "../../aula-player/src/crash.ts";
 import { serveWorker } from "../../aula-player/src/pool/serve.ts";
 import * as tasks from "./tasks.ts";
@@ -18,6 +20,8 @@ serveWorker(
     },
   },
   {
+    // The lazies of the worker: they live as long as the worker.
+    lazies: Lazy.scope(),
     load: async (module) => {
       if (module !== "tasks") throw new Error(`the harness has no task module ${module}`);
       return { ...tasks };

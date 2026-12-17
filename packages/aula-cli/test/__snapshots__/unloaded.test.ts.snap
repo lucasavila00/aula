@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`check of a chapter by name: it prints the findings of that chapter, and does not run the chapter that does not load 1`] = `
+exports[`check of a chapter by number: it prints the findings of that chapter, and does not run the chapter that does not load 1`] = `
 {
   "ok": true,
   "out": [
@@ -25,7 +25,7 @@ exports[`check of the whole video: it reports the chapter that does not load, an
 13 |       s.warn("fixture-good-ran", "the good chapter ran");
    |         ^
 ",
-    "error[type-error]: video unloaded, chapter broken: m.Nothing is not a function
+    "error[type-error]: video unloaded, chapter 2: m.Nothing is not a function
   --> packages/aula-cli/test/fixtures/unloaded/broken.ts:10:11
    |
 10 |     throw new TypeError("m.Nothing is not a function");

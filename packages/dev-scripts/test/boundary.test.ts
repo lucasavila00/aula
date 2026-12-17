@@ -131,6 +131,9 @@ const OUTSIDE = "(no package)";
 function target(file: string, spec: string, own: string): string | null | undefined {
   if (spec.startsWith(".")) {
     const resolved = path.relative(ROOT, path.resolve(ROOT, path.dirname(file), spec));
+    // The vitest.config.ts of a package folder takes the root's Vitest config (`testsIn`): tool
+    // config, not code of the package.
+    if (resolved === "vitest.config.ts") return null;
     const found = FOLDERS.filter((f) => resolved === f || resolved.startsWith(`${f}${path.sep}`)).toSorted(
       (a, b) => b.length - a.length,
     )[0];

@@ -3,7 +3,7 @@
 // the pool: the build (src/build/build-task.ts: the bundles, the engine, the narration, off the
 // page's thread) and the frames (src/render/render-task.ts) are tasks with an affinity, each on a
 // worker of its own; each cue of the narration is a task (cue-task.ts of aula-voice) on
-// the next free worker. `startApp` is the whole app.
+// the next free worker. `createApp` is the whole app.
 //
 // The voices (#934): a page that is not cross-origin isolated after its one isolation reload
 // shows the error screen and plays nothing (#1315); there is no fallback voice. The page downloads
@@ -18,17 +18,18 @@ import type { Voice } from "@beff/aula";
 import { aulaVoiceOf, assetUrl, hasTagger, TAGGER_FILES, voiceHostOf, VOICES } from "aula-voice";
 import type { RunOptions } from "aula-project";
 
-import { runApp, type Services } from "./app.ts";
+import { type App, pageApp, type Services } from "./app.ts";
 import { keepAsset } from "./asset-cache.ts";
 import { CrashError, crashOf, ForeignError, placeStack, placeText } from "./crash.ts";
 import { StaleBundleError } from "./site-bundle.ts";
 import type { FilesModule } from "./capabilities.ts";
 import { pageHosts } from "./hosts.ts";
 import { ISOLATION_FAIL_MARK, RELOAD_MARK } from "./isolation/register.ts";
-import type { Router } from "./route.ts";
-import type { Shell } from "./shell.ts";
 import { namedByUrl, phononFiles, readWithProgress } from "./narrator/download.ts";
 import { serveNarrator } from "./narrator/serve.ts";
+import { voiceWeights } from "./narrator/voice-weights.ts";
+import { Splash } from "./splash/splash.ts";
+import { uiStrings } from "aula-site";
 import { type SettingStore, siteStore } from "./settings.ts";
 import { voiceLoads } from "./narrator/voice-load.ts";
 import { browserPool, browserSize, phononWorkers } from "./pool/pool-browser.ts";
@@ -115,11 +116,11 @@ const SCENE_PORT = browserTask("render", "scenePort");
 /** The name of each worker of the pool (in the browser's tools). */
 const POOL_WORKER = "aula-pool";
 
-/** Starts the app on `platform`, with the entry's files module. `worker` is the URL of a worker of
+/** Makes the app on `platform`, with the entry's files module. `worker` is the URL of a worker of
  * the pool: the entry chunk `assets/<id>/pool-worker.js` (vite.ts), beside the entry file's chunk.
- * This file's code is in a shared chunk in `assets/`, so the entry file gives the URL. `router`
- * gives the place of the URL (route.ts). It gives the React part of the page its `Shell`. */
-export function startApp(platform: Platform, files: FilesModule, worker: URL, router: Router): Shell {
+ * This file's code is in a shared chunk in `assets/`, so the entry file gives the URL. It reads no
+ * URL: `start` of the app takes the router. */
+export function createApp(platform: Platform, files: FilesModule, worker: URL): App {
   const { AudioContext, AudioWorkletNode } = platform;
   const isolated = platform.crossOriginIsolated;
   // The hosts resolve now, against the site root: a relative host (`aula web`, `aula site
@@ -133,15 +134,39 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
   // The engine compiles at once, off the main thread (the browser compiles a wasm module on its
   // own threads): the first worker that asks for it waits less.
   void getEngineModules();
-  /** The getter of the weight file, which the app gives with the narrator. It is a handoff, not a
-   * cache: the app's lazy keeps the bytes, and the pool's `weights` share reads them once. */
-  const voice = Promise.withResolvers<() => Promise<Uint8Array<ArrayBuffer>>>();
-  /** The render worker's end of the port between the build and render workers (#1324), until
-   * the slide port task takes it: the build worker's end goes with `open`. The page holds the
-   * port one moment, between making the channel and giving each end away, and carries no
-   * chapter bytes itself. */
-  let slidePortToRender: MessagePort | null | undefined = null;
+  /** The port between the build and render workers (#1324): the build worker's end goes with
+   * `open`, the render worker's end with the first slide task. The page carries no chapter bytes
+   * on it. */
+  const getSlidesChannel = lazies.sync(() => new MessageChannel());
   const store = { caches: platform.caches, subtle: platform.crypto.subtle };
+  // The splash (src/splash/) is in the page's HTML and stays: it shows the load of the page.
+  const splash = new Splash(platform.document, uiStrings(hosts.language));
+  /** The weight file (34 MB): on a page that plays a video, it downloads from the first byte of
+   * the HTML, in parallel with the engine. The page reads that request here (and starts it on
+   * another page), checks the SHA-256 of the bytes, keeps them in its Cache Storage
+   * (src/asset-cache.ts), and gives them to the workers of the cues. */
+  const { getVoiceWeights } = voiceWeights(
+    lazies,
+    async (progress) => {
+      const request = platform.aulaVoice;
+      if (!request) throw new Error("the page has no request for aula-voice's weight file");
+      // The weights of the language of the root (#1429): the page's hosts element names it, and
+      // the narration tables give its file (`aulaVoiceOf`) and its host (`voiceHostOf`).
+      const weights = aulaVoiceOf(hosts.language).file;
+      const url = assetUrl(voiceHostOf(hosts, hosts.language), weights);
+      // One try, with no retry (#1530): a failure is the error screen, with the URL of the file.
+      const response = await namedByUrl(url, request());
+      if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
+      const bytes = await namedByUrl(
+        url,
+        readWithProgress(response, weights.bytes, progress, () => platform.performance.now(), 100),
+      );
+      const checked = await keepAsset(store, url, bytes, weights.sha256);
+      if (checked._tag === "Left") throw new Error(checked.left);
+      return bytes;
+    },
+    splash,
+  );
   /** Bytes for the workers: shared on an isolated page, else copied to each worker that asks. */
   const share = (bytes: Uint8Array<ArrayBuffer>): ArrayBuffer | SharedArrayBuffer => {
     if (!isolated) return bytes.buffer;
@@ -224,7 +249,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       engine: getEngineModules,
       // Each G2P data file, read when a worker first needs it.
       ...Object.fromEntries(G2P_FILES.map((name) => [g2pFileName(name), async () => share(await readG2pFile(name))])),
-      weights: async () => share(await (await voice.promise)()),
+      weights: async () => share(await getVoiceWeights()),
       // Each build of Phonon's runtime, compiled one time for all the Phonon workers.
       [PHONON_WASM.one]: () => compileWasm(phononOneThread, (url) => platform.fetch(url)),
       [PHONON_WASM.threads]: () => compileWasm(phononThreads, (url) => platform.fetch(url)),
@@ -243,12 +268,9 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
    * `slidePort` task installs its listener on the render affinity worker, the same worker
    * every slide task runs on, and messages the build worker sent before then wait in the
    * port itself. */
-  const installSlidePort = (): void => {
-    const port = slidePortToRender;
-    if (port == null) return;
-    slidePortToRender = null;
-    void pool.run(SLIDE_PORT, { port }, { affinity: "render" });
-  };
+  const installSlidePort = lazies.async(() =>
+    pool.run(SLIDE_PORT, { port: getSlidesChannel().port2 }, { affinity: "render" }),
+  );
   const services: Services = {
     document: platform.document,
     // The language of the root, from the page's hosts element (#1459), as plain data: it picks
@@ -275,17 +297,12 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     wake: screenWake(platform),
     build: (narrator, voices) => {
       const channel = new MessageChannel();
-      // The slides' port between the build and render workers (#1324): one end goes to the
-      // build worker with `open`, the other to the render worker on the first slide task
-      // (`installSlidePort`); the page sends neither end any chapter bytes.
-      const slidesChannel = new MessageChannel();
-      slidePortToRender = slidesChannel.port2;
       // The build lives in its worker: the task only starts it. An error goes up.
       void pool.run(
         OPEN_BUILD,
         {
           port: channel.port1,
-          slidePort: slidesChannel.port1,
+          slidePort: getSlidesChannel().port1,
           narrator,
           folder: new URL("./", worker).href,
           music: hosts.music,
@@ -316,7 +333,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     // first slide task also gives that worker its end of the build-to-render port (#1324),
     // queued before this task on the same affinity worker.
     slidePaint: (message) => {
-      installSlidePort();
+      void installSlidePort();
       return pool.run(SLIDE, message, { affinity: "render" });
     },
     blobUrl: async (blob) => {
@@ -329,32 +346,9 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     dropUrl: (url) => {
       platform.URL.revokeObjectURL(url);
     },
-    // The weight file (34 MB): on a page that plays a video, it downloads from the first byte of
-    // the HTML, in parallel with the engine. The page reads that request here (and starts it on
-    // another page), checks the SHA-256 of the bytes, keeps them in its Cache Storage
-    // (src/asset-cache.ts), and gives them to the workers of the cues.
-    weights: async (progress) => {
-      const request = platform.aulaVoice;
-      if (!request) throw new Error("the page has no request for aula-voice's weight file");
-      // The weights of the language of the root (#1429): the page's hosts element names it, and
-      // the narration tables give its file (`aulaVoiceOf`) and its host (`voiceHostOf`).
-      const weights = aulaVoiceOf(hosts.language).file;
-      const url = assetUrl(voiceHostOf(hosts, hosts.language), weights);
-      // One try, with no retry (#1530): a failure is the error screen, with the URL of the file.
-      const response = await namedByUrl(url, request());
-      if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
-      const bytes = await namedByUrl(
-        url,
-        readWithProgress(response, weights.bytes, progress, () => platform.performance.now(), 100),
-      );
-      const checked = await keepAsset(store, url, bytes, weights.sha256);
-      if (checked._tag === "Left") throw new Error(checked.left);
-      return bytes;
-    },
     // The first cue comes after the build's first project load (and the engine's): so the workers
     // of the cues start then, and the engine's first load has the network and the CPU.
-    narrator: (weights, progress, loading) => {
-      voice.resolve(weights);
+    narrator: (progress, loading) => {
       showLoad = loading;
       const channel = new MessageChannel();
       /** The cues of the Phonon voices that wait or run on each of their workers. */
@@ -439,6 +433,9 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
         throw new Error("the page has no clipboard (it is not a secure context): the report is in the block");
       await clipboard.writeText(text);
     },
+    getEngineModules,
+    splash,
+    getVoiceWeights,
   };
-  return runApp(services, files, router);
+  return pageApp(services, files, lazies);
 }

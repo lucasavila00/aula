@@ -59,6 +59,50 @@ test("a shared value is made one time and copied to each worker that asks, never
   for (const run of runs) await expect(run).rejects.toThrow("the worker pool is closed");
 });
 
+test("a shared value is made one time for the asks of two workers, also after it settled, and the pool's close closes it", async () => {
+  const fakes = [fakeWorker(), fakeWorker()];
+  const started = [...fakes];
+  let made = 0;
+  let closed = 0;
+  const value = Promise.withResolvers<Disposable>();
+  const pool = browserPool({
+    worker: () => {
+      const next = started.shift();
+      if (next == null) throw new Error("no more workers");
+      return next.worker;
+    },
+    size: 2,
+    shared: {
+      engine: () => {
+        made += 1;
+        return value.promise;
+      },
+    },
+    crashed: () => undefined,
+    log: () => undefined,
+  });
+  const task = { module: "cue", name: "speak" };
+  const runs = [pool.run(task, 1, {}), pool.run(task, 2, { affinity: "build" })];
+  const [first, second] = fakes;
+  if (first == null || second == null) throw new Error("two workers");
+  // The first worker asks while the value is made; the second asks after it is made.
+  first.send({ kind: "want", name: "engine" });
+  value.resolve({
+    [Symbol.dispose]: () => {
+      closed += 1;
+    },
+  });
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+  second.send({ kind: "want", name: "engine" });
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+  expect(made).toBe(1);
+  for (const fake of fakes) expect(fake.posted.filter((p) => p.message.kind === "shared")).toHaveLength(1);
+  expect(closed).toBe(0);
+  await pool.close();
+  expect(closed).toBe(1);
+  for (const run of runs) await expect(run).rejects.toThrow("the worker pool is closed");
+});
+
 test("the size is at most 2 workers (#1517), and otherwise one for each CPU less the page's thread, in half the memory, at least 1", () => {
   expect(browserSize(32)).toBe(2);
   expect(browserSize(16)).toBe(2);

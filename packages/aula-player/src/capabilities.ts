@@ -7,7 +7,7 @@
 //   them (src/site-bundle.ts). The
 //   browser never bundles code.
 // - The browser's services (time, sound, the narrator, modules, storage) come from src/services.ts,
-//   from the `platform` (`window`) that the entry gives to `startApp`.
+//   from the `platform` (`window`) that the entry gives to `createApp`.
 //
 // From `files` and the narrator, the video build of aula-video makes `build`, whose
 // state the player (src/player.ts) plays. Its capability types are aula-video's.

@@ -13,6 +13,12 @@ export function setRunEngine(given: EngineClient): void {
   client = given;
 }
 
+/** Whether a client was given: a setup module that runs before each test file makes the engine one
+ * time only (`@beff/aula/vitest`). */
+export function hasRunEngine(): boolean {
+  return client != null;
+}
+
 /** The engine client of the runs. */
 export function runEngine(): EngineClient {
   return (

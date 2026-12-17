@@ -9,6 +9,7 @@
 //   weight file of the narrator. The page makes each value once and posts it to each worker that
 //   asks. A `WebAssembly.Module` and a `SharedArrayBuffer` go with no copy; an `ArrayBuffer` is
 //   copied for each worker (a page that is not cross-origin isolated has no `SharedArrayBuffer`).
+//   The values are lazies of the pool's own scope (ADR 17): the pool closes it after its workers.
 // - A worker with an error that no code handled (an `error` event, or a rejection) is stopped: its
 //   task fails with the error, and the next task starts a new worker. `crashed` gets its crash (the
 //   worker describes it with the engine: worker-crash.ts).
@@ -22,6 +23,7 @@
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { Narrators } from "aula-voice";
+import { Lazy } from "aula-engine";
 import type { EngineCapability } from "aula-engine/capability";
 import { createPool, poolSize, type Pool, type WorkerMessage } from "aula-project";
 
@@ -31,6 +33,9 @@ import { type Crash, placeText } from "../crash.ts";
 
 /** The narrators of the worker of a task: one for each voice, loaded on its first cue. */
 export type NarratorCapability = Capability<"narrator", Pick<Narrators, "of">>;
+/** aula-voice's weight file of the page, made one time on the first call: the pool's `weights`
+ * share and the app's move to a video read it (src/narrator/voice-weights.ts). */
+export type VoiceWeightsCapability = Capability<"getVoiceWeights", () => Promise<Uint8Array<ArrayBuffer>>>;
 /** What a task of the player may use: the engine and the narrator of its worker. It has no pool. */
 export type BrowserTaskCapabilities = Capabilities<EngineCapability | NarratorCapability>;
 
@@ -88,17 +93,13 @@ export interface BrowserPoolOptions {
 
 /** The pool of the page: Web Workers of `options.worker`. */
 export function browserPool(options: BrowserPoolOptions): Pool {
-  const made = new Map<string, Promise<unknown>>();
-  const value = (name: string): Promise<unknown> => {
-    let found = made.get(name);
-    if (found == null) {
-      const make = options.shared[name];
-      found = make == null ? Promise.reject(new Error(`the pool shares no value ${name}`)) : make();
-      made.set(name, found);
-    }
-    return found;
-  };
-  return createPool(
+  const lazies = Lazy.scope();
+  const value = lazies.keyed(async (name: string) => {
+    const make = options.shared[name];
+    if (make == null) throw new Error(`the pool shares no value ${name}`);
+    return make();
+  });
+  const pool = createPool(
     {
       start(listener) {
         const worker = options.worker();
@@ -166,4 +167,9 @@ export function browserPool(options: BrowserPoolOptions): Pool {
       },
     },
   );
+  const close = async (): Promise<void> => {
+    await pool.close();
+    await lazies[Symbol.asyncDispose]();
+  };
+  return { ...pool, close, [Symbol.asyncDispose]: close };
 }

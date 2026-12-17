@@ -1,15 +1,15 @@
 // The entry file of the page of `aula site` and `aula web` (ADR 04): the app with the files of the
 // site root (the site bundle, `bundle-<build id>.json`, and `media/`), and the change events of
 // `aula web` (`changes`). aula-voice in the browser is its narrator. The page is one app (#1281):
-// its router (aula-player's src/pages/router.ts) gives each view of each video its URL, and a move
+// its router (aula-player's src/pages/router.tsx) gives each view of each video its URL, and a move
 // between them does not load the page again, so the engine and the narrator start one time.
 
-import { appRouter, siteRouter } from "./pages/router.ts";
+import { appRouter, siteRouter } from "./pages/router.tsx";
 import { createBrowserHistory } from "aula-player";
 import { mountPages } from "./pages/mount.tsx";
 import { siteFiles } from "./site-bundle.ts";
 import { siteRoot } from "./route.ts";
-import { startApp, type Platform } from "./services.ts";
+import { createApp, type Platform } from "./services.ts";
 
 // The site root, before the URL changes: a page of a video (`<video>/index.html`) has a
 // `<base href>` at the root. The downloads resolve against it, because the URL can change to a
@@ -38,16 +38,17 @@ const files = siteFiles(
   `bundle-${buildId}.json`,
 );
 
-// The router reads the URL of the page; each view reads the loaded video (#1283). It keeps a
-// restored scroll in full on this window (`keepRestoredScroll` of aula-player's router.ts).
-const router = siteRouter(root, createBrowserHistory(), window);
-
-const shell = startApp(
+// The app reads no URL: it makes the bag of capabilities of the page. The router of the site is
+// made from the bag, and the app starts on it. The router reads the URL of the page; each view
+// reads the loaded video (#1283). It keeps a restored scroll in full on this window
+// (`keepRestoredScroll` of aula-player's router.tsx).
+const app = createApp(
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the window is the platform; its audio constructors take no null, the platform's callers pass null for absent options, which the constructors read as absent
   window as Platform,
   { files: () => files },
   // A worker of the pool: the entry chunk `assets/<id>/pool-worker.js`, beside this file's chunk.
   new URL(/* @vite-ignore */ "./pool-worker.js", import.meta.url),
-  appRouter(router),
 );
-mountPages(document, shell, router);
+const router = siteRouter(app.capabilities, root, createBrowserHistory(), window);
+app.start(appRouter(router));
+mountPages(app.capabilities, document, router);
