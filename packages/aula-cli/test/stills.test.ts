@@ -109,9 +109,9 @@ test("the still of a move is just before the next move", async () => {
   const stills = stillsOf(engine, drawn.timeline, text);
   expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
-      "L0072 frame 588: the tiles arrive one by one",
-      "L0077 frame 802: the floor flashes",
-      "L0080 frame 830: the floor dims",
+      "L0077 frame 588: the tiles arrive one by one",
+      "L0082 frame 802: the floor flashes",
+      "L0085 frame 830: the floor dims",
     ]
   `);
 });
