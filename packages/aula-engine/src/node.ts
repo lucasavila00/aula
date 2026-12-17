@@ -4,7 +4,7 @@
 // next to this one: its source file, or the file of that name that a bundle of this module emits.
 import { createRequire } from "node:module";
 
-import type { TexClient } from "./tex-mathjax.ts";
+import { type TexClient, texClientOf } from "./tex.ts";
 
 /** Loads MathJax with `require`, and makes a new client of it. */
 export function requireTex(): TexClient {
@@ -12,5 +12,5 @@ export function requireTex(): TexClient {
   const extension = import.meta.url.endsWith(".ts") ? "ts" : "js";
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the module of aula at this path
   const mathjax = require(`./tex-mathjax.${extension}`) as typeof import("./tex-mathjax.ts");
-  return mathjax.texClient();
+  return texClientOf(mathjax.texClient());
 }

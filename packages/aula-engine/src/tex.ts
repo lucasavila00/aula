@@ -9,10 +9,22 @@ import type { Capability } from "@beff/diy";
 import { fault } from "./errors.ts";
 import type { Glyph } from "./generated/interfaces/aula-engine-engine.js";
 import type { EngineClient } from "./load.ts";
-import type { TexClient } from "./tex-mathjax.ts";
+import type { MathjaxClient } from "./tex-mathjax.ts";
 
-/** The function that draws formulas: its name starts each error. */
-export type Formula = "MathTex" | "Tex";
+/** Draws formulas with MathJax. Each client has its own MathJax document and caches. */
+export interface TexClient {
+  /** The glyphs of each part of a formula of `name`, at `fontSize`, centred later by the engine;
+   * `separators[i]` goes after part `i`. Tex reads the parts as text-mode LaTeX, MathTex as math.
+   * The engine of `client` shapes the text parts. A formula that does not parse throws a
+   * AulaError that names the part. */
+  texGlyphs(
+    client: EngineClient,
+    name: "MathTex" | "Tex",
+    parts: readonly string[],
+    separators: readonly string[],
+    fontSize: number,
+  ): Glyph[][];
+}
 
 /** The MathJax client of a run. `sync`: the first formula calls it, so a run with no formula does
  * not load MathJax. `async`: the run awaits it when it opens. */
@@ -21,32 +33,26 @@ export type TexSource = { readonly sync: () => TexClient } | { readonly async: (
 /** The MathJax client of a run (`TexSource`). */
 export type TexCapability = Capability<"tex", TexSource>;
 
-/** Loads MathJax with a dynamic import, and makes a new client of it. */
-export async function importTex(): Promise<TexClient> {
-  return (await import("./tex-mathjax.ts")).texClient();
+/** The client of `mathjax`: the engine of each call shapes the text parts, and its errors are
+ * AulaErrors. */
+export function texClientOf(mathjax: MathjaxClient): TexClient {
+  return {
+    texGlyphs: (client, name, parts, separators, fontSize) =>
+      mathjax.texGlyphs(
+        {
+          fontsId: () => client.engine.fontsId(),
+          shapeText: (text, face) => client.engine.shapeText(text, face),
+          fault,
+        },
+        name,
+        parts,
+        separators,
+        fontSize,
+      ),
+  };
 }
 
-/** The glyphs of each part of a formula of `name`, at `fontSize`, centred later by the engine;
- * `separators[i]` goes after part `i`. Tex reads the parts as text-mode LaTeX, MathTex as math.
- * The engine of `client` shapes the text parts. A formula that does not parse throws a AulaError
- * that names the part. */
-export function texGlyphs(
-  client: EngineClient,
-  tex: TexClient,
-  name: Formula,
-  parts: readonly string[],
-  separators: readonly string[],
-  fontSize: number,
-): Glyph[][] {
-  return tex.texGlyphs(
-    {
-      fontsId: () => client.engine.fontsId(),
-      shapeText: (text, face) => client.engine.shapeText(text, face),
-      fault,
-    },
-    name,
-    parts,
-    separators,
-    fontSize,
-  );
+/** Loads MathJax with a dynamic import, and makes a new client of it. */
+export async function importTex(): Promise<TexClient> {
+  return texClientOf((await import("./tex-mathjax.ts")).texClient());
 }

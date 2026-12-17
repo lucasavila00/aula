@@ -12,7 +12,7 @@ function inNode(body: string): unknown {
   const script = `
     import { createRequire } from "node:module";
     import { readFile } from "node:fs/promises";
-    import { engineClient, Lazy, texGlyphs } from ${JSON.stringify(`${SRC}/index.ts`)};
+    import { engineClient, Lazy } from ${JSON.stringify(`${SRC}/index.ts`)};
     import { compileEngine } from ${JSON.stringify(`${SRC}/capability.ts`)};
     import { requireTex } from ${JSON.stringify(`${SRC}/node.ts`)};
     const mathjax = () =>
@@ -34,7 +34,7 @@ test(
     expect(
       inNode(`
       const before = mathjax();
-      const parts = texGlyphs(engine, tex(), "MathTex", ["x^2", "y"], [" ", ""], 48).length;
+      const parts = tex().texGlyphs(engine, "MathTex", ["x^2", "y"], [" ", ""], 48).length;
       console.log(JSON.stringify({ before, parts, after: mathjax() }));
     `),
     ).toEqual({ before: false, parts: 2, after: true });
@@ -45,7 +45,7 @@ test("a formula that does not parse is a aula error, with MathJax loaded by requ
   expect(
     inNode(`
       try {
-        texGlyphs(engine, tex(), "MathTex", ["\\\\frac{"], [""], 48);
+        tex().texGlyphs(engine, "MathTex", ["\\\\frac{"], [""], 48);
       } catch (error) {
         console.log(JSON.stringify({ name: error.name, message: error.message, hint: typeof error.hint }));
       }

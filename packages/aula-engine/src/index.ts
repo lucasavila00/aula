@@ -44,6 +44,7 @@ export type {
   ClipFile,
   FaceStyle,
   FontDefaults,
+  Glyph,
   JointType,
   LexiconEntry,
   LoadedFont,
@@ -145,9 +146,8 @@ export {
 export type { ChapterResult, Host, MediaSource, StackFrame } from "./run.ts";
 export { KIND, LAYER, OP, SLOT, SamplerModule, SceneSampler, sceneInfo, sceneLayers } from "./sampler.ts";
 export type { FrameCommands, SamplerCapability, SceneInfo, SceneKey, SceneLayer, TextureLevel } from "./sampler.ts";
-export { importTex, texGlyphs } from "./tex.ts";
-export type { Formula, TexCapability, TexSource } from "./tex.ts";
-export type { TexClient } from "./tex-mathjax.ts";
+export { importTex } from "./tex.ts";
+export type { TexCapability, TexClient, TexSource } from "./tex.ts";
 export {
   chapterNarration,
   check,

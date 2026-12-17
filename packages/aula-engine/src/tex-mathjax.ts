@@ -69,8 +69,9 @@ export interface TexHost {
   readonly fault: (message: string, hint: string) => never;
 }
 
-/** Converts formulas to glyphs, with its own MathJax document and its own caches. */
-export interface TexClient {
+/** Converts formulas to glyphs, with its own MathJax document and its own caches (`texClientOf`
+ * of tex.ts makes the engine its host). */
+export interface MathjaxClient {
   /** The glyphs of each part of a formula of `name`, at `fontSize`, centred later by the engine;
    * `separators[i]` goes after part `i`. Tex reads the parts as text-mode LaTeX, MathTex as math.
    * `host` shapes the text parts. A formula that does not parse throws the error of
@@ -314,7 +315,7 @@ function body(host: TexHost, part: string, name: Formula): string {
 }
 
 /** A new client: its MathJax document and its caches. */
-export function texClient(): TexClient {
+export function texClient(): MathjaxClient {
   const shapes: Shapes = new Map();
   const cache = new Map<string, Glyph[][]>();
   /** The formula that MathJax converts now: the size of its text parts comes from its host, and

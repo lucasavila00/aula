@@ -173,7 +173,7 @@ export class SamplerModule {
     this.#exports = exports;
   }
 
-  /** The module from its bytes (`compileSampler` of `aula-engine/capability`). */
+  /** The module from its bytes (`compileSampler` gives them). */
   static async instantiate(bytes: Uint8Array | ArrayBuffer): Promise<SamplerModule> {
     const { instance } = await WebAssembly.instantiate(bytes);
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the exports of crates/aula-sampler
@@ -329,8 +329,7 @@ export class SceneSampler implements Disposable {
   }
 }
 
-/** The sampler module of a worker, made on its first use (`compileSampler` of
- * `aula-engine/capability`). */
+/** The sampler module of a worker, made on its first use (`compileSampler`). */
 export type SamplerCapability = Capability<"getSampler", () => Promise<SamplerModule>>;
 
 /** The tracks of a `RAW` segment, by their place in its data. */

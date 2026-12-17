@@ -23,7 +23,6 @@ import {
   rawReading,
   readingProblem,
   register,
-  texGlyphs,
   type Animation as RawAnimation,
   type Mobject as RawMobject,
   type Rate as RawRate,
@@ -3523,9 +3522,8 @@ function formula(name: "MathTex" | "Tex", strings: readonly string[], opts: TexO
   const runs = parts.flatMap((p, i) =>
     p.runs.map((r, j) => ({ ...r, after: j === p.runs.length - 1 && i < parts.length - 1 ? argSeparator : "" })),
   );
-  const glyphs = texGlyphs(
+  const glyphs = runTex().texGlyphs(
     runEngine(),
-    runTex(),
     name,
     runs.map((r) => r.tex),
     runs.map((r) => r.after),
