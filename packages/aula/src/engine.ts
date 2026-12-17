@@ -36,6 +36,7 @@ import {
   type CapStyle as RawCapStyle,
   type JointType as RawJointType,
   type LexiconEntry,
+  type NarrationLanguage,
   type SayPart,
   type ClipFile,
   type Result,
@@ -4492,6 +4493,8 @@ export interface ChapterSlot {
   file: string;
   /** The frames of an error (`Host.frames`). */
   frames(error: Error): readonly StackFrame[];
+  /** The language of the narration: the rules that read a `say` follow it. */
+  language: NarrationLanguage;
   /** The project lexicon in the engine's form. */
   lexicon: readonly LexiconEntry[];
   /** The file of `file` (an asset) that `use` takes at the call `used`, or the error at the line
@@ -4680,7 +4683,7 @@ function textOf(
   items: readonly TimelineItemData[],
   slot: ChapterSlot,
 ): { text: RawChapterText; problems: Diagnostic[] } {
-  const handle = ofRun(engine().Chapter.textPass(slot.number, slot.count + 1));
+  const handle = ofRun(engine().Chapter.textPass(slot.number, slot.count + 1, slot.language));
   const files = write(handle, chapter, items, slot);
   handle.finish();
   return { text: handle.text(), problems: [...files, ...handle.problems()] };
@@ -4711,7 +4714,9 @@ export function checkTimeline(
 ): { diagnostics: Diagnostic[] } {
   const items = timelineOf(chapter, slot);
   const { text } = textOf(chapter, items, slot);
-  const handle = ofRun(engine().Chapter.orderPass(slot.number, slot.count + 1, theme.picture.background));
+  const handle = ofRun(
+    engine().Chapter.orderPass(slot.number, slot.count + 1, theme.picture.background, slot.language),
+  );
   const rules = new OrderRules(theme.ruleSet, handle, text.place);
   const scene = Scene.of(handle, slot, undefined, rules);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
@@ -4754,7 +4759,7 @@ export function checkTitleCard(
   at: Location,
 ): { diagnostics: Diagnostic[] } {
   freshSeed();
-  const handle = ofRun(engine().Chapter.orderPass(0, slot.count + 1, theme.picture.background));
+  const handle = ofRun(engine().Chapter.orderPass(0, slot.count + 1, theme.picture.background, slot.language));
   const rules = new OrderRules(theme.ruleSet, handle, at);
   const scene = playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme }, rules);
   handle.finish();
@@ -4838,6 +4843,7 @@ export function drawTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSl
       drawing.lint,
       drawing.prune,
       drawing.oracle,
+      slot.language,
     ),
   );
   const scene = Scene.of(handle, slot);
@@ -4866,6 +4872,7 @@ export function drawTitle(title: string, theme: Theme, slot: ChapterSlot, at: Lo
       drawing.lint,
       drawing.prune,
       drawing.oracle,
+      slot.language,
     ),
   );
   playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme });

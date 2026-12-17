@@ -264,6 +264,7 @@ pub(crate) fn video_check(
     chapters: Vec<CheckedChapter>,
     o: CheckOptions,
 ) -> Result<CheckedVideo, Diagnostic> {
+    let front_end = crate::lexicon::FrontEnd::of(&o.language);
     let unclear = match &o.unclear {
         Some(lists) => lists.clone(),
         None => o
@@ -274,7 +275,7 @@ pub(crate) fn video_check(
                 cues.iter()
                     .map(|cue| {
                         if in_scope(o.scope.as_deref(), index) {
-                            crate::text::unclear_words(&cue.words)
+                            crate::text::unclear_words(&cue.words, front_end)
                         } else {
                             Ok(vec![])
                         }

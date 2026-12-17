@@ -11,7 +11,7 @@ import { expect, test } from "vitest";
 
 import { recommendedVoice, videoRun } from "@beff/aula";
 import type { Diagnostic, EngineCapability, TexCapability } from "aula-engine";
-import { bundleFrames, original, registerSourceMap } from "aula-video";
+import { bundleFrames, sourceMaps } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
 
 import { SOURCE_PREFIX } from "../src/bundle.ts";
@@ -36,6 +36,7 @@ const DISK = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSy
 async function findingsOf(files: Record<string, string>): Promise<Diagnostic[]> {
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-parts-"));
   const bundle = await bundled(files);
+  const maps = sourceMaps();
   const aula = import.meta.resolve("@beff/aula");
   const modules = await writtenBundle(
     DISK,
@@ -45,11 +46,11 @@ async function findingsOf(files: Record<string, string>): Promise<Diagnostic[]> 
     (url) => import(/* @vite-ignore */ url),
     // The frames of the files map to the files of the tree, as in `aula site`.
     (at, map) => {
-      registerSourceMap(pathToFileURL(at).href, map, SOURCE_PREFIX);
-      registerSourceMap(at, map, SOURCE_PREFIX);
+      maps.add(pathToFileURL(at).href, map, SOURCE_PREFIX);
+      maps.add(at, map, SOURCE_PREFIX);
     },
   );
-  const host = workspaceHost(bundleFrames(engine, original));
+  const host = workspaceHost(bundleFrames(engine, maps.original));
   const loaded = await loadBuiltVideos(engineCapabilities, bundle, host, modules, recommendedVoice);
   if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
   const projects = await Promise.all(loaded.right.videos.map((one) => loadProject(engine, one, host)));

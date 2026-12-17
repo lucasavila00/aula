@@ -88,9 +88,11 @@ import type {
   ClockCapability,
   CueGroupCapability,
   EnvCapability,
+  LoadUserModuleCapability,
   LogCapability,
   MusicCapability,
   NarratorCapability,
+  SourceMapsCapability,
   SpawnCapability,
 } from "./capabilities.ts";
 
@@ -360,7 +362,14 @@ async function resolvedVideos(
  * draws no thumbnail: the page draws them. */
 export async function checkRoot(
   capabilities: Capabilities<
-    ClockCapability | CueGroupCapability | EngineCapability | TexCapability | FsCapability | LogCapability
+    | ClockCapability
+    | CueGroupCapability
+    | EngineCapability
+    | TexCapability
+    | FsCapability
+    | LoadUserModuleCapability
+    | LogCapability
+    | SourceMapsCapability
   >,
   cwd: string,
   folder: string,
@@ -738,6 +747,7 @@ export async function exportVideo(
       engine,
       drawn.map((val) => ({ tag: "drawn", val })),
       format.fps,
+      project.language,
     );
     const clips = names.map((name) => path.join(work, `${name}.mp4`));
     await parallel(

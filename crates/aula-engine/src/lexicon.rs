@@ -623,13 +623,25 @@ fn aula_reading(phonemes: Option<String>, say: Option<&str>) -> Option<Pronuncia
     }
 }
 
-/// The front end of a narration language: the G2P that reads its words. The language set now
-/// (`text::front_end`) gives it for the project rules and for the speech of aula-voice.
+/// The front end of a narration language: the G2P that reads its words. Each export that reads
+/// a `say` takes the language and gives its front end to the project rules and to the speech of
+/// aula-voice.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum FrontEnd {
     British,
     Portuguese,
     Spanish,
+}
+
+impl FrontEnd {
+    /// The front end of the narration language `language` (`"en"`, `"pt-BR"` or `"es"`).
+    pub(crate) fn of(language: &str) -> FrontEnd {
+        match language {
+            "pt-BR" => FrontEnd::Portuguese,
+            "es" => FrontEnd::Spanish,
+            _ => FrontEnd::British,
+        }
+    }
 }
 
 /// The phonemes of a reading: phonemes as they are, or words with the front end of the
@@ -660,6 +672,7 @@ fn reading_phonemes(reading: Pronunciation, front_end: FrontEnd) -> Result<Strin
 pub(crate) fn say_parts(
     parts: Vec<SayPart>,
     lexicon: &Project,
+    front_end: FrontEnd,
 ) -> Result<Vec<aula_stage::SayPart>, Diagnostic> {
     let mut out = Vec::new();
     for part in parts {
@@ -676,7 +689,7 @@ pub(crate) fn say_parts(
         };
         let WordReading { say, phonemes } = reading;
         let phonemes = aula_reading(phonemes, say.as_deref())
-            .map(|r| reading_phonemes(r, crate::text::front_end()))
+            .map(|r| reading_phonemes(r, front_end))
             .transpose()?;
         let said = say.map(|w| w.trim().to_string());
         out.push(aula_stage::SayPart::Pronounce { written: part.text, phonemes, said });
@@ -685,12 +698,8 @@ pub(crate) fn say_parts(
 }
 
 /// The project lexicon of `entries` and the problems of its entries, each a code, a message and
-/// a hint. A reading with a problem is left out of the lexicon.
-pub(crate) fn project(entries: Vec<LexiconEntry>) -> (Project, Vec<(String, String, String)>) {
-    project_language(entries, crate::text::front_end())
-}
-
-fn project_language(
+/// a hint, with the readings of `front_end`. A reading with a problem is left out of the lexicon.
+pub(crate) fn project(
     entries: Vec<LexiconEntry>,
     front_end: FrontEnd,
 ) -> (Project, Vec<(String, String, String)>) {
@@ -908,14 +917,17 @@ mod project_tests {
             word: w.into(),
             reading: WordReading { say: say.map(Into::into), phonemes: phonemes.map(Into::into) },
         };
-        let (lexicon, problems) = project(vec![
-            entry("aula", None, Some("ˈWlə")),
-            entry("two words", None, Some("tˈuː")),
-            entry("GB", Some(" "), None),
-            entry("Mobject", Some("M object"), Some("ɛm/x")),
-            entry("x", None, Some(" ")),
-            entry("Felix", Some(" "), Some("fˈilɪks")),
-        ]);
+        let (lexicon, problems) = project(
+            vec![
+                entry("aula", None, Some("ˈWlə")),
+                entry("two words", None, Some("tˈuː")),
+                entry("GB", Some(" "), None),
+                entry("Mobject", Some("M object"), Some("ɛm/x")),
+                entry("x", None, Some(" ")),
+                entry("Felix", Some(" "), Some("fˈilɪks")),
+            ],
+            super::FrontEnd::British,
+        );
         // A say with a problem is left out, and so are phonemes with a problem: "Mobject" keeps
         // its say, and "Felix" its phonemes.
         assert_eq!(

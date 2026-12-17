@@ -9,7 +9,7 @@ import type { Worker, WorkerOptions } from "node:worker_threads";
 import type { PinnedFile, Narrators } from "aula-voice";
 import type { StemFile } from "aula-music";
 import type { CueTimes, FsCapability } from "aula-voice/node";
-import type { PicturePage } from "aula-video";
+import type { PicturePage, SourceMaps } from "aula-video";
 import type { Overlay } from "aula-engine";
 
 /** Time: `now()` in milliseconds (monotonic), `timeout(seconds)` an AbortSignal that fires then,
@@ -26,6 +26,14 @@ export type ClockCapability = Capability<"clock", ClockLike>;
  * time a file changes, or with `folder` when the change has no file name. */
 type WatchLike = (folder: string, changed: (path: string) => void) => { close(): void };
 export type WatchCapability = Capability<"watch", WatchLike>;
+
+/** The source maps of the bundles that `aula web` and `aula site` import (`sourceMaps` of
+ * aula-video): the frames of an error in a bundle name the files of the root. */
+export type SourceMapsCapability = Capability<"sourceMaps", SourceMaps>;
+
+/** Imports a module of the user's root (`import(url)`), with the module hooks of the CLI
+ * (`load-user.ts`). */
+export type LoadUserModuleCapability = Capability<"loadUserModule", (url: string) => Promise<unknown>>;
 
 /** Child processes: `node:child_process` `spawn`. */
 export type SpawnCapability = Capability<"spawn", typeof spawn>;

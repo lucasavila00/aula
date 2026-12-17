@@ -47,6 +47,7 @@ import {
 } from "aula-video";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
+import { userCode } from "./user-code.ts";
 
 /** The engine of the tests. */
 const engine = await nodeEngine().getEngine();
@@ -328,7 +329,7 @@ test(
       fs: testFs,
       log: lineLog([], null),
     });
-    const { projects } = await resolveRootProjects(capabilities, fixtures, false);
+    const { projects } = await resolveRootProjects(Capabilities.extend(capabilities, userCode()), fixtures, false);
     const project = projects.find((one) => one.id === "bank-funding-and-solvency");
     if (project == null) throw new Error("the bank project did not load");
     const texts = project.texts();

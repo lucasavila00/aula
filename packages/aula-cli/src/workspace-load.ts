@@ -33,7 +33,7 @@ import {
 import { declaredRoot, missingModuleError, writtenBundle } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import type { BundledVoices } from "aula-music";
-import { bundleFrames, original, registerSourceMap } from "aula-video";
+import { bundleFrames } from "aula-video";
 import {
   type Diagnostic,
   fault,
@@ -49,7 +49,7 @@ import {
 import { recommendedVoice, videoRun } from "@beff/aula";
 
 import { nodeBundler, nodeTree, stoppable } from "./bundler.ts";
-import type { LogCapability } from "./capabilities.ts";
+import type { LogCapability, SourceMapsCapability } from "./capabilities.ts";
 
 import { tempFolder } from "./temp.ts";
 
@@ -125,7 +125,7 @@ interface BuiltRoot {
 
 /** Runs `use` on the videos of an already-built `WorkspaceBundle` while its files are there. */
 async function withWorkspace<T>(
-  capabilities: Capabilities<EngineCapability | TexCapability | FsCapability>,
+  capabilities: Capabilities<EngineCapability | TexCapability | FsCapability | SourceMapsCapability>,
   lazies: Pick<ReturnType<typeof Lazy.scope>, "keyed">,
   workspaceBundle: WorkspaceBundle,
   media: Host["media"],
@@ -149,14 +149,14 @@ async function withWorkspace<T>(
     player,
     (url) => import(url),
     (at, map) => {
-      registerSourceMap(pathToFileURL(at).href, map, SOURCE_PREFIX);
-      registerSourceMap(at, map, SOURCE_PREFIX);
+      capabilities.sourceMaps.add(pathToFileURL(at).href, map, SOURCE_PREFIX);
+      capabilities.sourceMaps.add(at, map, SOURCE_PREFIX);
     },
   );
   // The site lists the first paragraph of each video: its words need the G2P.
   const engine = await capabilities.getEngine();
   await initG2p(engine);
-  const host = workspaceHost(bundleFrames(engine, original), media);
+  const host = workspaceHost(bundleFrames(engine, capabilities.sourceMaps.original), media);
   // `web` and `site` list and render each video for the voice that it recommends: the viewer's
   // pick resolves again in the browser (#1461).
   const loaded = await loadBuiltVideos(capabilities, workspaceBundle, host, modules, recommendedVoice);
@@ -178,7 +178,7 @@ async function withWorkspace<T>(
  * bundle are there. Throws `no-aula-json` when the root has no `aula.json`, `bad-entry` naming its
  * `aula.json` when a declared entry or theme module does not exist, and the errors of the bundle. */
 async function withRoot<T>(
-  capabilities: Capabilities<EngineCapability | TexCapability | FsCapability>,
+  capabilities: Capabilities<EngineCapability | TexCapability | FsCapability | SourceMapsCapability>,
   root: string,
   includeDrafts: boolean,
   use: (built: BuiltRoot) => Promise<T>,
@@ -221,7 +221,7 @@ async function withRoot<T>(
  * `thumbnails` the errors of each thumbnail, drawn here (`aula check`, ADR 10). It loads the
  * chapters of `ids` only. */
 export async function rootPartFindings(
-  capabilities: Capabilities<EngineCapability | TexCapability | FsCapability>,
+  capabilities: Capabilities<EngineCapability | TexCapability | FsCapability | SourceMapsCapability>,
 
   root: string,
   includeDrafts: boolean,
@@ -251,7 +251,7 @@ export async function rootPartFindings(
  * `chapter-static-import` errors (ADR 16). An empty `projects` with skip lines means every video
  * was a draft. The bundle keeps the drafts, and the page leaves them out unless `includeDrafts`. */
 export async function resolveRootProjects(
-  capabilities: Capabilities<EngineCapability | TexCapability | FsCapability | LogCapability>,
+  capabilities: Capabilities<EngineCapability | TexCapability | FsCapability | LogCapability | SourceMapsCapability>,
   root: string,
   includeDrafts: boolean,
 ): Promise<{

@@ -15,13 +15,14 @@ import { tokensFor } from "../src/tokens.ts";
 import { loadEntry } from "../src/video.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
+import { userCode } from "./user-code.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const failed = new Error("the engine files are not there");
-const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: () => Promise.reject(failed),
-  fs: testFs,
-});
+const capabilities = Capabilities.extend(
+  Capabilities.create<EngineCapability | FsCapability>({ getEngine: () => Promise.reject(failed), fs: testFs }),
+  userCode(),
+);
 
 test("each operation rejects with the error of the engine load", async () => {
   await using run = await videoRun(nodeEngine());

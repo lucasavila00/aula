@@ -1,7 +1,7 @@
 // The words whose reading is not clear (#495): `aula check` gives a note for each one.
 import path from "node:path";
 
-import { beforeEach, expect, test } from "vitest";
+import { expect, test } from "vitest";
 
 import {
   AulaChapter,
@@ -15,17 +15,9 @@ import {
   show,
   videoRun,
 } from "../src/index.ts";
-import type { Lexicon } from "aula-engine";
+import type { Lexicon, NarrationLanguage } from "aula-engine";
 import type { SayTimelineItem, TimelineItem } from "../src/engine.ts";
-import {
-  stackFrames,
-  narrationScript,
-  phonemize,
-  setNarrationLanguage,
-  unclearWords,
-  unclearWordsFrom,
-  words,
-} from "aula-engine";
+import { stackFrames, narrationScript, phonemize, unclearWords, unclearWordsFrom, words } from "aula-engine";
 import { type ThemePart } from "../src/index.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
@@ -45,12 +37,6 @@ const theme: ThemePart = {
     numberSize: 16,
   },
 };
-
-// The engine keeps the narration language between the files of a worker (Vitest's
-// `isolate: false`): each test reads English unless it sets another language.
-beforeEach(() => {
-  setNarrationLanguage(engine, "en");
-});
 
 const host = {
   frames: (made: Error) => stackFrames(engine, made),
@@ -80,7 +66,7 @@ const ofProject = async (
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics).toEqual([]);
   const script = narrationScript(engine, project, read.value == null ? [] : [read.value]);
-  return script.flat().map((cue) => unclearWords(engine, cue.words));
+  return script.flat().map((cue) => unclearWords(engine, project.language, cue.words));
 };
 
 /** The unclear words of the first paragraph of a one-chapter project with these timeline. */
@@ -88,26 +74,26 @@ const ofTimeline = async (timeline: () => TimelineItem[], lexicon: Lexicon) =>
   (await ofProject(timeline, lexicon, say`Words`, say`Words`))[2];
 
 /** Each unclear word of a text as `kind word: reading`. */
-const lines = (text: string) =>
-  unclearWords(engine, words(engine, text)).map((u) => `${u.kind} ${u.word}: ${u.reading}`);
+const lines = (text: string, language: NarrationLanguage) =>
+  unclearWords(engine, language, words(engine, text)).map((u) => `${u.kind} ${u.word}: ${u.reading}`);
 
 test("an unknown word: no dictionary has it, so eSpeak NG reads it", async () => {
   await using run = await videoRun(nodeEngine());
-  expect(lines("The playhead moves, and Lottie keeps the Kolmogorov file.")).toEqual([
+  expect(lines("The playhead moves, and Lottie keeps the Kolmogorov file.", "en")).toEqual([
     `unknown playhead: ${phonemize(engine, "playhead", {})}`,
     `unknown Lottie: ${phonemize(engine, "Lottie", {})}`,
     `unknown Kolmogorov: ${phonemize(engine, "Kolmogorov", {})}`,
   ]);
   // The word has no marks around it and no possessive, and each use is in the list.
-  expect(lines("(Manim) and “Manim's” file. Manim, then.").map((l) => l.split(":")[0])).toEqual([
+  expect(lines("(Manim) and “Manim's” file. Manim, then.", "en").map((l) => l.split(":")[0])).toEqual([
     "unknown Manim",
     "unknown Manim",
     "unknown Manim",
   ]);
   // The reading is the reading of the whole word, as the video lexicon takes it.
-  expect(lines("Use Node.js here.")).toEqual([`unknown Node.js: ${phonemize(engine, "Node.js", {})}`]);
+  expect(lines("Use Node.js here.", "en")).toEqual([`unknown Node.js: ${phonemize(engine, "Node.js", {})}`]);
   // A code name is unknown only when a part of it is not a word.
-  expect(lines("Call addUpdater with rateFunc.").map((l) => l.split(":")[0])).toEqual(["unknown rateFunc"]);
+  expect(lines("Call addUpdater with rateFunc.", "en").map((l) => l.split(":")[0])).toEqual(["unknown rateFunc"]);
 });
 
 test("a word that a dictionary has is not in the list", async () => {
@@ -122,28 +108,28 @@ test("a word that a dictionary has is not in the list", async () => {
     // The lexicon has config, and the past tense of a dictionary word has its stem's reading.
     "The config caps it, so it capped, dropped and carried the configs.",
   ]) {
-    expect({ text, words: lines(text) }).toEqual({ text, words: [] });
+    expect({ text, words: lines(text, "en") }).toEqual({ text, words: [] });
   }
 });
 
 test("an ambiguous word: the context decides its reading, and the lexicon gives it one", async () => {
   await using run = await videoRun(nodeEngine());
-  expect(lines("The sin of x and cos x. Sin is here.")).toEqual([
+  expect(lines("The sin of x and cos x. Sin is here.", "en")).toEqual([
     "ambiguous sin: sine",
     "ambiguous cos: koz",
     "ambiguous Sin: sine",
   ]);
-  expect(lines("In GB, (GB) is a code. a * b")).toEqual([
+  expect(lines("In GB, (GB) is a code. a * b", "en")).toEqual([
     "ambiguous GB: gigabytes",
     "ambiguous GB: gigabytes",
     "ambiguous *: times",
   ]);
-  expect(lines("At 3:00 we meet, or at 14:30.")).toEqual([
+  expect(lines("At 3:00 we meet, or at 14:30.", "en")).toEqual([
     "ambiguous 3:00: three o'clock",
     "ambiguous 14:30: fourteen thirty",
   ]);
   // A unit after a number and a time with "am" or "pm" have one reading.
-  expect(lines("It is 4 GB or 8GB, at 9:30am and 3:00pm. The MB and 2 * 3.")).toEqual(["ambiguous *: times"]);
+  expect(lines("It is 4 GB or 8GB, at 9:30am and 3:00pm. The MB and 2 * 3.", "en")).toEqual(["ambiguous *: times"]);
 });
 
 const withPronounce = () => [
@@ -193,20 +179,15 @@ test("a localized cue takes the same path, with its own data (#1462)", async () 
   // pipe for a word to miss: eSpeak NG reads each word by its rules. So the English list does
   // not read their words — no `GB`/`sin`/`3:00` notes — and `unclearWords` finds none.
   for (const language of ["pt-BR", "es"] as const) {
-    setNarrationLanguage(engine, language);
-    try {
-      expect(lines("Em GB, sin, às 3:00.")).toEqual([]);
-      // A caller that supplies the parts and the alone-phonemes of its language gets the
-      // unknown notes of that language, as English does.
-      expect(unclearWordsFrom(engine, words(engine, "O Docker aqui"), ["Docker"], ["u", "dˈɔkeɾ", "akˈi"])).toEqual([
-        { word: "Docker", kind: "unknown", reading: "dˈɔkeɾ" },
-      ]);
-    } finally {
-      setNarrationLanguage(engine, "en");
-    }
+    expect(lines("Em GB, sin, às 3:00.", language)).toEqual([]);
+    // A caller that supplies the parts and the alone-phonemes of its language gets the
+    // unknown notes of that language, as English does.
+    expect(
+      unclearWordsFrom(engine, language, words(engine, "O Docker aqui"), ["Docker"], ["u", "dˈɔkeɾ", "akˈi"]),
+    ).toEqual([{ word: "Docker", kind: "unknown", reading: "dˈɔkeɾ" }]);
   }
   // English is unchanged after the localized cues.
-  expect(lines("The sin of GB at 3:00.")).toEqual([
+  expect(lines("The sin of GB at 3:00.", "en")).toEqual([
     "ambiguous sin: sine",
     "ambiguous GB: gigabytes",
     "ambiguous 3:00: three o'clock",
@@ -217,6 +198,6 @@ test("the phonemes do not change", async () => {
   await using run = await videoRun(nodeEngine());
   const text = "Manim draws the sin of x in GB at 3:00, and Lottie keeps it.";
   const before = phonemize(engine, text, {});
-  unclearWords(engine, words(engine, text));
+  unclearWords(engine, "en", words(engine, text));
   expect(phonemize(engine, text, {})).toBe(before);
 });

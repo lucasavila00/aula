@@ -70,7 +70,7 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
     const cue = { plain: words, sentences: [0], sentencePause: 1 };
     const a = await cli.time(words, cue);
     // `time` is `speak` without the samples, in the CLI and in the browser.
-    const spoken = speakCue(engine, model, "en", words, cue);
+    const spoken = speakCue(model, "en", words, cue);
     if (spoken._tag === "Left") throw new Error("no speech");
     expect({ text, clock: timingOf(spoken.right) }).toEqual({ text, clock: a });
     // Each word starts inside the speech (a sample), and the words are in order.
@@ -113,7 +113,7 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
     const words = wordsOf(engine, text);
     const cue = { plain: words, sentences: [0], sentencePause: 1 };
     const a = await localCli.time(words, cue);
-    const spoken = speakCue(engine, localModel, language, words, cue);
+    const spoken = speakCue(localModel, language, words, cue);
     if (spoken._tag === "Left") throw new Error("no speech");
     expect({ text, clock: timingOf(spoken.right) }).toEqual({ text, clock: a });
     let last = 0;

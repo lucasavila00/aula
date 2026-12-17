@@ -11,6 +11,7 @@ use crate::bindings::exports::aula::engine::tts::{
     CuePhonemes, CueSpeech, CueText, CueTiming, Encoding, Guest, GuestTtsModel, NoSpeech,
     SpeakOptions, TokenBatch, TtsModel, TtsOutput,
 };
+use crate::lexicon::FrontEnd;
 use crate::speech::{self, Readings};
 use crate::text::{spoken_cue, spoken_record};
 use crate::{Component, run};
@@ -73,10 +74,12 @@ impl Guest for Component {
     }
     fn token_batches(
         text: String,
+        language: String,
         lexicon: Vec<LexiconEntry>,
     ) -> Result<Vec<TokenBatch>, Diagnostic> {
         run(|| {
-            let batches = speech::token_batches(&mut Readings::new(lexicon), &text)?;
+            let mut reader = Readings::new(lexicon, FrontEnd::of(&language));
+            let batches = speech::token_batches(&mut reader, &text)?;
             Ok(batches.into_iter().map(|(phonemes, ids)| TokenBatch { phonemes, ids }).collect())
         })
     }
@@ -126,12 +129,13 @@ impl GuestTtsModel for TtsModelRes {
     fn speak_cue(
         &self,
         c: CueText,
+        language: String,
         lexicon: Vec<LexiconEntry>,
     ) -> Result<Result<CueSpeech, NoSpeech>, Diagnostic> {
         run(|| {
             let mut engine = self.0.borrow_mut();
-            let spoken =
-                speech::speak(&mut Model(&mut engine), &mut Readings::new(lexicon), &cue(c))?;
+            let mut reader = Readings::new(lexicon, FrontEnd::of(&language));
+            let spoken = speech::speak(&mut Model(&mut engine), &mut reader, &cue(c))?;
             Ok(spoken
                 .map(|(samples, clock)| CueSpeech { samples, clock: spoken_record(clock) })
                 .map_err(no_speech))
@@ -140,11 +144,12 @@ impl GuestTtsModel for TtsModelRes {
     fn time_cue(
         &self,
         c: CueText,
+        language: String,
         lexicon: Vec<LexiconEntry>,
     ) -> Result<Result<CueTiming, NoSpeech>, Diagnostic> {
         run(|| {
             let mut engine = self.0.borrow_mut();
-            let mut reader = Readings::new(lexicon);
+            let mut reader = Readings::new(lexicon, FrontEnd::of(&language));
             let c = cue(c);
             let clock = match speech::time(&mut Model(&mut engine), &mut reader, &c)? {
                 Ok(clock) => clock,

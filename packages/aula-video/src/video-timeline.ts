@@ -80,7 +80,7 @@ async function predictedClock(
 ): Promise<Clocked | null | undefined> {
   if (timedChapters(project, only).length === 0) return null;
   const narrator = await projectNarrator(narrators, project, DEFAULT_VOICE, host);
-  return clockPredicted(engine, narrator, cues, only);
+  return clockPredicted(engine, project.language, narrator, cues, only);
 }
 
 /** The runs of chapters `only` (all when null) on one clock, and the unclear words of each cue. */

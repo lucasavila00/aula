@@ -23,6 +23,7 @@ import { oneNarrator } from "aula-voice";
 import type { EngineCapability, TexCapability } from "aula-engine";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
+import { userCode } from "./user-code.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -122,7 +123,9 @@ test("a project that does not load removes the folder of its loader", async () =
     },
     log: silentLog,
   });
-  await expect(resolveRootProjects(capabilities, root.path, false)).rejects.toThrow("the project stopped");
+  await expect(resolveRootProjects(Capabilities.extend(capabilities, userCode()), root.path, false)).rejects.toThrow(
+    "the project stopped",
+  );
   const loader = removed.filter((folder) => path.basename(folder).startsWith("aula-workspace-"));
   expect(loader).toHaveLength(1);
   expect(loader.filter((folder) => existsSync(folder))).toEqual([]);
