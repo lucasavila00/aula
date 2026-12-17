@@ -2,8 +2,11 @@ import { expect, test } from "vitest";
 
 import { kit } from "../index.ts";
 import { DIM, INK } from "../palette.ts";
+import { videoRun } from "@beff/aula";
+import { nodeEngine } from "@beff/aula/node";
 
-test("glyphs build", () => {
+test("glyphs build", async () => {
+  await using run = await videoRun(nodeEngine());
   const f = kit.figure({ color: kit.LIAB, label: "depositor" });
   expect(f.submobjects.length).toBe(2);
   expect(f.submobjects[0]?.width).toBeCloseTo(0.48, 6);

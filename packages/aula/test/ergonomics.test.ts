@@ -2,13 +2,13 @@
 // iteration, `tracker.animate(opts)`, and `s.bringToFront` / `s.bringToBack`.
 import { expect, test } from "vitest";
 
-import { AulaThumbnail, AulaVideo, m, renderChapter, say } from "../src/index.ts";
-import { runEngine } from "../src/run-engine.ts";
+import { AulaThumbnail, AulaVideo, m, renderChapter, say, videoRun } from "../src/index.ts";
 import { estimateNarration, narrationScript } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
+import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const theme: m.ThemePart = {
   picture: {
@@ -41,7 +41,8 @@ async function runMove(move: (s: m.Scene) => void): Promise<void> {
   if (!render.ok) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));
 }
 
-test("each node has one Mobject, so === compares nodes", () => {
+test("each node has one Mobject, so === compares nodes", async () => {
+  await using run = await videoRun(nodeEngine());
   const circle = m.Circle();
   const square = m.Square();
   const group = m.VGroup(circle, square);
@@ -62,7 +63,8 @@ test("each node has one Mobject, so === compares nodes", () => {
   expect(formula.indexOfPart(formula.getPartByTex("b") ?? formula)).toMatchInlineSnapshot(`2`);
 });
 
-test("targets and the axes of Axes keep one Mobject per node", () => {
+test("targets and the axes of Axes keep one Mobject per node", async () => {
+  await using run = await videoRun(nodeEngine());
   const dot = m.Dot();
   const made = dot.generateTarget();
   const axes = m.Axes();
@@ -79,7 +81,8 @@ test("targets and the axes of Axes keep one Mobject per node", () => {
   `);
 });
 
-test("a group indexes, counts and iterates its submobjects", () => {
+test("a group indexes, counts and iterates its submobjects", async () => {
+  await using run = await videoRun(nodeEngine());
   const dots = [m.Dot([0, 0]), m.Dot([1, 0]), m.Dot([2, 0])];
   const group = m.VGroup(...dots);
   expect([group[0] === dots[0], group[2] === dots[2], group[-1] === dots[2], group[3]]).toMatchInlineSnapshot(`
@@ -103,7 +106,8 @@ test("a group indexes, counts and iterates its submobjects", () => {
   expect(n).toBe(3);
 });
 
-test("a mobject with points of its own is item 0 of itself, as Manim's split()", () => {
+test("a mobject with points of its own is item 0 of itself, as Manim's split()", async () => {
+  await using run = await videoRun(nodeEngine());
   const arrow = m.Arrow([0, 0], [2, 0], { buff: 0 });
   const tip = arrow.getTip();
   expect([arrow.length, arrow[0] === arrow, arrow[1] === tip, arrow[-1] === tip, arrow[2]]).toEqual([
@@ -119,6 +123,7 @@ test("a mobject with points of its own is item 0 of itself, as Manim's split()",
 });
 
 test("tracker.animate takes the animation options, as mob.animate does", async () => {
+  await using run = await videoRun(nodeEngine());
   const level = m.ValueTracker(0);
   const values: string[] = [];
   await runMove((s) => {
@@ -136,6 +141,7 @@ test("tracker.animate takes the animation options, as mob.animate does", async (
 });
 
 test("bringToFront and bringToBack change the drawing order", async () => {
+  await using run = await videoRun(nodeEngine());
   const [a, b, c] = [m.Square(), m.Circle(), m.Triangle()];
   const order: string[][] = [];
   const names = (s: m.Scene) =>

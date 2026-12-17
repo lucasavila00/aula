@@ -3,10 +3,10 @@ import { expect, test } from "vitest";
 import type { Speech } from "../src/narrator.ts";
 import { narratedChapter, narrateScript, timeChapter } from "../src/script.ts";
 import type { ScriptCue } from "aula-engine";
-import { runEngine } from "@beff/aula/run-engine";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const CUES: ScriptCue[] = [
   {

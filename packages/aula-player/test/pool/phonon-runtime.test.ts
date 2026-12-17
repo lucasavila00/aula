@@ -1,11 +1,11 @@
 import { expect, test } from "vitest";
 
-import { runEngine } from "@beff/aula/run-engine";
 import { narratorsOf } from "aula-voice";
 import { Model } from "phonon-tts/raw";
 
 import { oneThreadRuntime, type ThreadBuild, threadRuntime } from "../../src/pool/phonon-runtime.ts";
 import { PHONON_WASM, sharedModule } from "../../src/pool/phonon-wasm.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 test("a thread pool that does not start: the error of the cue names the voice and each step, and keeps each cause", async () => {
   const first = new Error("called `Result::unwrap_throw()` on an `Err` value");
@@ -16,7 +16,7 @@ test("a thread pool that does not start: the error of the cue names the voice an
     Model,
   };
   const narrators = narratorsOf({
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     aulaVoice: () => Promise.reject(new Error("no aula-voice in this test")),
     file: () => Promise.resolve(new Uint8Array(1)),
     // The smallest valid WebAssembly module: the fake build does not run it.
@@ -39,7 +39,7 @@ test("a thread pool that does not start: the error of the cue names the voice an
 
 test("a worker that gets no compiled module from the page: the error of the cue names the voice, the step and the shared name", async () => {
   const narrators = narratorsOf({
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     aulaVoice: () => Promise.reject(new Error("no aula-voice in this test")),
     file: () => Promise.resolve(new Uint8Array(1)),
     phonon: () => oneThreadRuntime(() => Promise.resolve(sharedModule(new ArrayBuffer(8), PHONON_WASM.one))),

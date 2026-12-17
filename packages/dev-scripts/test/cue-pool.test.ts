@@ -28,7 +28,6 @@ import { aulaVoice, type FsCapability, timeEachCue } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";
 import type { Pool, PoolCapability } from "aula-project";
-import { runEngine } from "@beff/aula/run-engine";
 import { readFile } from "node:fs/promises";
 import { pooledNarrators } from "../../aula-cli/src/aula-voice.ts";
 import type {
@@ -40,15 +39,17 @@ import type {
 } from "../../aula-cli/src/capabilities.ts";
 import { nodePool, POOL_WORKER } from "../../aula-cli/src/pool-node.ts";
 import { ASSETS, TEST_DOWNLOAD } from "../assets.ts";
+import { videoRun } from "@beff/aula";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/bank-funding-and-solvency");
 
 const files = Capabilities.create<EngineCapability | FsCapability | LogCapability>({
-  getEngine: () => Promise.resolve(runEngine()),
+  getEngine: nodeEngine().getEngine,
   fs: { ...fs, existsSync, statSync, readFileSync },
   log: { out: () => undefined, write: () => undefined, err: (line) => console.error(line) },
 });
@@ -152,6 +153,7 @@ test(
   "the cues of a video give the same bytes with 1 and 4 workers, and 4 workers run cues at the same time",
   { timeout: 900_000 },
   async () => {
+    await using run = await videoRun(nodeEngine());
     const chapters = [(await script()).flat().slice(0, 8)];
     expect(chapters.flat().length).toBe(8);
     // The model files are in the models folder before the pools start (the main process makes the
@@ -174,6 +176,7 @@ test(
 );
 
 test("a cue that fails stops the narration with its error, and no worker is left", { timeout: 300_000 }, async () => {
+  await using run = await videoRun(nodeEngine());
   const chapters = await script();
   const cues = chapters.flat();
   // A cue with no phonemes: the narrator cannot say it.

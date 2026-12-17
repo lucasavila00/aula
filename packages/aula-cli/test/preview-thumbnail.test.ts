@@ -5,8 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { AulaThumbnail, AulaVideo, m, say } from "@beff/aula";
-import { runEngine } from "@beff/aula/run-engine";
+import { AulaThumbnail, AulaVideo, m, say, videoRun } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
@@ -24,6 +23,7 @@ import { preview } from "../src/commands.ts";
 import { oneNarrator } from "aula-voice";
 import type { EngineCapability } from "aula-engine/capability";
 import { resolvedVideo } from "./test-inputs.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -53,7 +53,7 @@ function capabilitiesOf(temp: string, lines: string[]) {
     | NarratorCapability
     | RenderCapability
   >({
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     clock: stillClock,
     env: { variables: {}, temp, parallelism: 1 },
     fs: testFs,
@@ -70,6 +70,7 @@ function capabilitiesOf(temp: string, lines: string[]) {
 }
 
 test("aula preview <out> thumbnail writes the thumbnail as one PNG, and an invalid thumbnail is its error", async () => {
+  await using run = await videoRun(nodeEngine());
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-thumb-"));
   const lines: string[] = [];
   const out = path.join(temp.path, "out");

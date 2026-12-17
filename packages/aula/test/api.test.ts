@@ -1,9 +1,11 @@
 // The calls of docs/agents/api.md on the engine component: options objects, points, animate, updaters, begin and finish, fades and groups.
 import { expect, test } from "vitest";
 
-import { m } from "../src/index.ts";
+import { m, videoRun } from "../src/index.ts";
+import { nodeEngine } from "../src/node.ts";
 
-test("calls: no new, positional arguments, then one options object", () => {
+test("calls: no new, positional arguments, then one options object", async () => {
+  await using run = await videoRun(nodeEngine());
   const circle = m.Circle({ radius: 1 }).setFill(m.YELLOW, { opacity: 0.5 });
   const label = m.Text("cash", { fontSize: 24, color: m.WHITE }).nextTo(circle, m.UP, { buff: 0.1 });
   const arrow = m.Arrow([-2, 0], [2, 0], { buff: 0 });
@@ -14,7 +16,8 @@ test("calls: no new, positional arguments, then one options object", () => {
   expect(animations.length).toBe(2);
 });
 
-test("points are pairs, and vector helpers replace operators", () => {
+test("points are pairs, and vector helpers replace operators", async () => {
+  await using run = await videoRun(nodeEngine());
   const a: m.Point = [1, 2];
   const b = m.add(a, m.mul(m.RIGHT, 3)); // [4, 2]
   const middle = m.interpolate(a, b, 0.5); // [2.5, 2]
@@ -24,7 +27,8 @@ test("points are pairs, and vector helpers replace operators", () => {
   expect(length).toBe(3);
 });
 
-test("animate, updaters and trackers", () => {
+test("animate, updaters and trackers", async () => {
+  await using run = await videoRun(nodeEngine());
   const dot = m.Dot([0, 0]);
   const move = dot.animate.shift(m.RIGHT).setColor(m.YELLOW);
   const slide = dot.animate({ rateFunc: m.linear }).shift(m.UP);
@@ -39,7 +43,8 @@ test("animate, updaters and trackers", () => {
   expect(bar.height).toBeCloseTo(1.1, 6);
 });
 
-test("begin and finish play an animation to its end off stage, as in Manim", () => {
+test("begin and finish play an animation to its end off stage, as in Manim", async () => {
+  await using run = await videoRun(nodeEngine());
   const box = m.Square({ sideLength: 1 });
   const move = box.animate.moveTo([2, 0]);
   move.begin();
@@ -47,7 +52,8 @@ test("begin and finish play an animation to its end off stage, as in Manim", () 
   expect(box.getX()).toBeCloseTo(2, 9);
 });
 
-test("the animate builder has the methods that api.md lists, and no setWidth", () => {
+test("the animate builder has the methods that api.md lists, and no setWidth", async () => {
+  await using run = await videoRun(nodeEngine());
   const box = m.Square({ sideLength: 1 });
   const listed = [
     "shift",
@@ -89,7 +95,8 @@ test("the animate builder has the methods that api.md lists, and no setWidth", (
   expect(box.width).toBeCloseTo(3, 9);
 });
 
-test("fades and groups take the options that api.md lists", () => {
+test("fades and groups take the options that api.md lists", async () => {
+  await using run = await videoRun(nodeEngine());
   const label = m.Text("cash");
   const coin = m.Dot([0, 0]);
   const bars = [m.Rectangle({ width: 0.4, height: 1 }), m.Rectangle({ width: 0.4, height: 2 })];

@@ -4,8 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { AulaThumbnail, AulaVideo, m, AulaChapter, say } from "@beff/aula";
-import { runEngine } from "@beff/aula/run-engine";
+import { AulaThumbnail, AulaVideo, m, AulaChapter, say, videoRun } from "@beff/aula";
 import { chapterNames, Problems } from "aula-engine";
 import type { ChapterText } from "aula-engine";
 import { chapterIndex, header, openCount, paragraphCue, chapterTargets } from "aula-video";
@@ -15,9 +14,10 @@ import { theme } from "./fixtures/errors/theme.ts";
 import { parseArgs } from "../src/args.ts";
 import { checkOptions, fileArgument, siteOptions, webOptions } from "../src/run.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 // A wrong argument throws Problems: the snapshot is its diagnostics.
 expect.addSnapshotSerializer({
@@ -37,6 +37,7 @@ const check = (argv: string[]) => checkOptions("/work", parseArgs("check", argv)
 
 describe("aula CLI", () => {
   test("a chapter is its number: 0 is the title card, k is chapters[k - 1]", async () => {
+    await using run = await videoRun(nodeEngine());
     expect(chapterIndex(2, "2")).toBe(2);
     expect(chapterIndex(2, "0")).toBe(0);
     expect(() => chapterIndex(2, "02-b")).toThrowErrorMatchingInlineSnapshot(`
@@ -70,7 +71,8 @@ describe("aula CLI", () => {
     expect(() => chapterTargets(project, ["a"])).toThrow("no chapter 'a'");
   });
 
-  test("check counts the open moves of the given chapters only", () => {
+  test("check counts the open moves of the given chapters only", async () => {
+    await using run = await videoRun(nodeEngine());
     const at = { file: "c.ts", line: 1, col: 1 };
     const chapter = (done: boolean[]): ChapterText => ({
       place: at,
@@ -100,7 +102,8 @@ describe("aula CLI", () => {
     `);
   });
 
-  test("preview <chapter>:<line>: a line in no paragraph is an error with the paragraph lines", () => {
+  test("preview <chapter>:<line>: a line in no paragraph is an error with the paragraph lines", async () => {
+    await using run = await videoRun(nodeEngine());
     const text: ChapterText = {
       place: placeAt(10),
       heading: "h",
@@ -132,7 +135,8 @@ describe("aula CLI", () => {
     `);
   });
 
-  test("aula site: the root, the output folder, the base path and --copy-assets", () => {
+  test("aula site: the root, the output folder, the base path and --copy-assets", async () => {
+    await using run = await videoRun(nodeEngine());
     expect(options(["out"])).toEqual({
       folder: "/work",
       out: "/work/out",
@@ -153,7 +157,8 @@ describe("aula CLI", () => {
     expect(() => options(["a", "--port", "1"])).toThrow("aula site takes no --port");
   });
 
-  test("aula web: the root, port and host (127.0.0.1 by default)", () => {
+  test("aula web: the root, port and host (127.0.0.1 by default)", async () => {
+    await using run = await videoRun(nodeEngine());
     expect(web([])).toEqual({ root: "/work", port: 0, host: "127.0.0.1", includeDrafts: false });
     expect(web(["--root", "fixtures", "--port", "8080"])).toEqual({
       root: "/work/fixtures",
@@ -171,7 +176,8 @@ describe("aula CLI", () => {
     expect(() => web(["--title", "x"])).toThrow("unknown option --title");
   });
 
-  test("check: the root, and the chapters", () => {
+  test("check: the root, and the chapters", async () => {
+    await using run = await videoRun(nodeEngine());
     expect(check([])).toEqual({ root: "/work", only: [], json: false, includeDrafts: false });
     expect(check(["01-a"])).toEqual({
       root: "/work",
@@ -181,7 +187,8 @@ describe("aula CLI", () => {
     });
   });
 
-  test("export file paths accept good endings and reject bad endings", () => {
+  test("export file paths accept good endings and reject bad endings", async () => {
+    await using run = await videoRun(nodeEngine());
     expect(fileArgument("/work", "out/video.mp4", { extensions: [".mp4"], what: "video" })).toBe("/work/out/video.mp4");
     expect(fileArgument("/work", "/abs/clip.mp4", { extensions: [".mp4"], what: "video" })).toBe("/abs/clip.mp4");
     expect(() => fileArgument("/work", "out/video.mov", { extensions: [".mp4"], what: "video" }))
@@ -220,6 +227,7 @@ describe("aula CLI", () => {
   });
 
   test("a project: its id, its chapter names and its storyboard header", async () => {
+    await using run = await videoRun(nodeEngine());
     const chapter = AulaChapter({
       id: "who-absorbs-the-loss",
       heading: say`Who absorbs the loss?`,
@@ -244,7 +252,8 @@ describe("aula CLI", () => {
   test(
     "--root from another folder: the sources of a paragraph are paths from the root, not from the working directory",
     { timeout: 60_000 },
-    () => {
+    async () => {
+      await using run = await videoRun(nodeEngine());
       // The sources of the bank fixture are paths from fixtures/; the command runs in the repository root.
       const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
       const argv = ["check", "1", "--video", "bank-funding-and-solvency", "--json"];
@@ -263,6 +272,7 @@ describe("aula CLI", () => {
     "another version of @beff/aula stops each command with version-mismatch; --version still prints",
     { timeout: 60_000 },
     async () => {
+      await using run = await videoRun(nodeEngine());
       const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
       await using root = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-mismatch-"));
       const folder = path.join(root.path, "node_modules", "@beff", "aula");
@@ -296,6 +306,7 @@ describe("aula CLI", () => {
     "a closed output pipe does not stop a command: it runs to the end, with no error",
     { timeout: 60_000 },
     async () => {
+      await using run = await videoRun(nodeEngine());
       // As `aula timeline --video first-video | head -0` in fixtures: the reader closes stdout before the first line.
       const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
       const child = spawn("node", [cli, "timeline", "--video", "first-video"], {

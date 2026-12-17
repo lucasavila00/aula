@@ -8,7 +8,7 @@ import type { ClockCapability, LogCapability, NarratorCapability } from "../src/
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRun } from "@beff/aula";
 import { check, timeline } from "../src/commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import errors from "./fixtures/errors/index.ts";
@@ -17,8 +17,8 @@ import { missingGlyph } from "./fixtures/rules.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
 import { oneNarrator } from "aula-voice";
 import type { EngineCapability } from "aula-engine/capability";
-import { runEngine } from "@beff/aula/run-engine";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -36,7 +36,7 @@ function findingsOf(result: unknown): readonly { code: unknown; message: unknown
 /** The capabilities of a command, with a fake clock, that write its output to `out`. */
 function capabilities(out: string[]) {
   return Capabilities.create<EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability>({
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, out),
@@ -65,6 +65,7 @@ async function checkJson(project: Parameters<typeof check>[3], only: readonly st
 }
 
 test("every finding of aula check --json has a code", async () => {
+  await using run = await videoRun(nodeEngine());
   const results = await Promise.all([
     checkJson(await resolvedVideo(errors), []),
     checkJson(await resolvedVideo(unloaded), []),
@@ -81,6 +82,7 @@ test("every finding of aula check --json has a code", async () => {
 });
 
 test("the text of aula check shows the code of each finding: the first line is severity[code]: message (#1141)", async () => {
+  await using run = await videoRun(nodeEngine());
   for (const project of [errors, unloaded, notes]) {
     const fromJson = findingsOf(await checkJson(await resolvedVideo(project), [])).map(
       (finding) => `${String(finding.code)}: ${String(finding.message)}`,
@@ -96,6 +98,7 @@ test("the text of aula check shows the code of each finding: the first line is s
 });
 
 test("an error of a rule of the theme fails aula check (#1330, #1392)", async () => {
+  await using run = await videoRun(nodeEngine());
   const chapter = AulaChapter({
     id: "missing-glyph",
     heading: say`Missing glyph`,
@@ -134,6 +137,7 @@ test("an error of a rule of the theme fails aula check (#1330, #1392)", async ()
 });
 
 test("check and timeline give the same findings: the first line of each is the same, in the same order", async () => {
+  await using run = await videoRun(nodeEngine());
   for (const project of [errors, unloaded, notes]) {
     const checked: string[] = [];
     await check(capabilities(checked), ROOT, ROOT, await resolvedVideo(project), [], false, []);

@@ -24,6 +24,7 @@ import {
   noticeBand,
   noticeText,
   renderChapter,
+  videoRun,
   recommendedVoice,
   resolveVideos,
   type ResolvedVideo,
@@ -73,7 +74,7 @@ import {
 } from "aula-video";
 import { draftSkipMessage, oneVideo, attempt, thumbnailModule, thumbnailScene } from "aula-project";
 import { stillPng } from "./still-png.ts";
-import { diskPath, inputsOf } from "aula-project/node";
+import { diskPath, inputsOf, type LoadedEntry } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import type {
   ClockCapability,
@@ -151,6 +152,7 @@ async function drawChapter(
   scene: string,
 ): Promise<Drawn> {
   const engine = await capabilities.getEngine();
+  await using run = await videoRun({ getEngine: capabilities.getEngine });
   const built = renderChapter(project, index, { host: rootHost(capabilities, engine, root, folder), narration });
   if (!built.ok || built.value == null) return { ok: false, findings: built.diagnostics };
   await capabilities.fs.writeFile(scene, built.value.scene);
@@ -219,7 +221,8 @@ async function modelOf(
   given: readonly string[],
 ): Promise<VideoTimeline> {
   const engine = await capabilities.getEngine();
-  return videoTimeline(
+  await using run = await videoRun({ getEngine: capabilities.getEngine });
+  return await videoTimeline(
     engine,
     capabilities.narrator,
     project,
@@ -251,6 +254,7 @@ export async function check(
   parts: readonly Diagnostic[],
 ): Promise<boolean> {
   const engine = await capabilities.getEngine();
+  await using run = await videoRun({ getEngine: capabilities.getEngine });
   const model = await checkModel(
     engine,
     capabilities.narrator,
@@ -318,6 +322,16 @@ async function failedCheck(
   return { ok: false, lines: (text.length > 0 ? text.join("\n") : error.message).split("\n"), skipped: false };
 }
 
+/** The videos of the entry `root`, each as its root gives it, in an aula run. */
+async function resolvedVideos(
+  capabilities: Capabilities<EngineCapability>,
+  root: LoadedEntry,
+): Promise<ReturnType<typeof resolveVideos>> {
+  await using run = await videoRun({ getEngine: capabilities.getEngine });
+  // `check` has no voice and no notice (#1384): each video as its root gives it (#1461).
+  return resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined));
+}
+
 /** `aula check`: checks the videos of the entry module of the root `folder` (a video, or a series in
  * the order of its `videos`), skips drafts unless `includeDrafts`, prints each result, and is
  * false when any fail. Chapters need one video: the root gives one, or `videoId` (`--video <id>`)
@@ -345,11 +359,8 @@ export async function checkRoot(
 ): Promise<boolean> {
   const root = await loadEntry(capabilities, cwd, folder);
   const engine = await capabilities.getEngine();
-  // `check` has no voice and no notice (#1384): each video as its root gives it (#1461).
-  const resolved = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos.map((video) => ({
-    label: video.id,
-    video,
-  }));
+  const listed = await resolvedVideos(capabilities, root);
+  const resolved = listed.videos.map((video) => ({ label: video.id, video }));
   // With `--video <id>`, only that video is checked, picked as the commands of one video pick
   // theirs (`oneVideo`): an unknown id lists the ids, a draft needs `--include-drafts`.
   const loaded =
@@ -461,6 +472,8 @@ export async function checkRoot(
   // same music bed). An error of a rule fails the check. A series finding is one finding for the
   // whole folder, not for one video: with the warnings-are-errors mode of the root's
   // aula.json (#1409, #1652), its warnings become errors here too, as in `check`.
+  // Every chapter module is imported now.
+  await using run = await videoRun({ getEngine: capabilities.getEngine });
   const built = seriesChecks(
     engine,
     projects.map((each) => each.video),
@@ -522,6 +535,7 @@ export async function preview(
   const engine = await capabilities.getEngine();
   const files = rootHost(capabilities, engine, root, folder);
   // The cues go to the narrator during the order pass.
+  await using run = await videoRun({ getEngine: capabilities.getEngine });
   const { checked, timed: n } = await checkTimed(
     engine,
     project,
@@ -599,7 +613,9 @@ async function nativeThumbnail(
   const engine = await capabilities.getEngine();
   const files = rootHost(capabilities, engine, root, folder);
   const module = await thumbnailModule(engine, project, files);
-  return module._tag === "Left" ? module : thumbnailScene(project, module.right, files);
+  if (module._tag === "Left") return module;
+  await using run = await videoRun({ getEngine: capabilities.getEngine });
+  return thumbnailScene(project, module.right, files);
 }
 
 /** `aula preview <out> thumbnail`: draws the thumbnail of the video into
@@ -659,6 +675,7 @@ export async function exportVideo(
     capabilities.log.out(`export ${project.id}: stopped at check: fix the errors above`);
     return false;
   }
+  await using run = await videoRun({ getEngine: capabilities.getEngine });
   const checked = await exportCheck(engine, project, files, capabilities.clock.pause);
   if (checked.errors > 0) {
     // After `check`, the errors left are the open moves.

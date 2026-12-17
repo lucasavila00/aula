@@ -3,7 +3,8 @@
 // #156, Brace labels, DecimalNumber, Integer, NumberLine and Axes.
 import { expect, test } from "vitest";
 
-import { m } from "../src/index.ts";
+import { m, videoRun } from "../src/index.ts";
+import { nodeEngine } from "../src/node.ts";
 
 const round = (p: readonly number[]) => p.map((x) => Number(x.toFixed(3)));
 
@@ -17,7 +18,8 @@ const up = (d: m.Mobject, dt: number) => {
   d.shift([0, dt]);
 };
 
-test("TransformFromCopy leaves the source; MoveToTarget and Restore", () => {
+test("TransformFromCopy leaves the source; MoveToTarget and Restore", async () => {
+  await using run = await videoRun(nodeEngine());
   const source = m.Square({ sideLength: 1 });
   const target = m.Circle({ radius: 2 }).moveTo([3, 0]);
   const copy = m.TransformFromCopy(source, target);
@@ -57,7 +59,8 @@ test("TransformFromCopy leaves the source; MoveToTarget and Restore", () => {
   expect(() => m.Dot().target).toThrow("target: the Mobject has no target");
 });
 
-test("center, setX, setY, getCorner, getEdgeCenter and the Line getters", () => {
+test("center, setX, setY, getCorner, getEdgeCenter and the Line getters", async () => {
+  await using run = await videoRun(nodeEngine());
   const box = m.Rectangle({ width: 2, height: 1 }).shift([3, 2]);
   expect([round(box.getCorner(m.UR)), round(box.getEdgeCenter(m.LEFT))]).toMatchInlineSnapshot(`
     [
@@ -105,7 +108,8 @@ test("center, setX, setY, getCorner, getEdgeCenter and the Line getters", () => 
     `);
 });
 
-test("removeUpdater removes one updater", () => {
+test("removeUpdater removes one updater", async () => {
+  await using run = await videoRun(nodeEngine());
   const dot = m.Dot();
   dot.addUpdater(right).addUpdater(up);
   dot.update(1);
@@ -119,7 +123,8 @@ test("removeUpdater removes one updater", () => {
   `);
 });
 
-test("points, setPointsSmoothly, CubicBezier and addTip", () => {
+test("points, setPointsSmoothly, CubicBezier and addTip", async () => {
+  await using run = await videoRun(nodeEngine());
   const faded = m.Line([0, 0], [1, 0]).setStroke({ opacity: 0.3 });
   faded.setPoints(m.Square({ sideLength: 2 }).getPoints());
   expect([faded.width, faded.isClosed(), faded.getStrokeOpacity()]).toMatchInlineSnapshot(`
@@ -155,7 +160,8 @@ test("points, setPointsSmoothly, CubicBezier and addTip", () => {
   expect([started.getNumCurves(), started.hasNewPathStarted(), started.getPoints()]).toEqual([0, true, [[0, 0]]]);
 });
 
-test("Brace buff, getText, getTex and putAtTip", () => {
+test("Brace buff, getText, getTex and putAtTip", async () => {
+  await using run = await videoRun(nodeEngine());
   const box = m.Rectangle({ width: 2, height: 1 });
   const brace = m.Brace(box, m.DOWN, { buff: 0.5 });
   expect([(box.bottom() - brace.top()).toFixed(3), round(brace.getTip()), round(brace.getDirection())])
@@ -181,7 +187,8 @@ test("Brace buff, getText, getTex and putAtTip", () => {
   expect(side.putAtTip(dot, { useNextTo: false, buff: 0 })).toBe(side);
 });
 
-test("DecimalNumber and Integer", () => {
+test("DecimalNumber and Integer", async () => {
+  await using run = await videoRun(nodeEngine());
   const price = m.DecimalNumber(1234.5, { unit: " kg" });
   expect([price.text(), price.getValue()]).toMatchInlineSnapshot(`
     [
@@ -214,7 +221,8 @@ test("DecimalNumber and Integer", () => {
   expect(live.text()).toMatchInlineSnapshot(`"7.25"`);
 });
 
-test("NumberLine maps numbers to points and back", () => {
+test("NumberLine maps numbers to points and back", async () => {
+  await using run = await videoRun(nodeEngine());
   const line = m.NumberLine({ xRange: [0, 10, 2], length: 5, includeNumbers: true, includeTip: true });
   expect([round(line.n2p(4)), line.p2n([0, 1]), line.getUnitSize()]).toMatchInlineSnapshot(`
     [
@@ -252,7 +260,8 @@ test("NumberLine maps numbers to points and back", () => {
   `);
 });
 
-test("Axes: c2p, p2c, plot and axis labels", () => {
+test("Axes: c2p, p2c, plot and axis labels", async () => {
+  await using run = await videoRun(nodeEngine());
   const axes = m.Axes({ xRange: [0, 10, 1], yRange: [0, 100, 10], xLength: 10, yLength: 5 });
   expect([round(axes.c2p(0, 0)), round(axes.c2p(10, 100)), round(axes.p2c(axes.c2p(3, 40)))]).toMatchInlineSnapshot(`
     [

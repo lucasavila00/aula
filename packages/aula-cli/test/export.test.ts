@@ -18,8 +18,8 @@ import {
   resolveChapters,
   resolveVideo,
   AulaThumbnail,
+  videoRun,
 } from "@beff/aula";
-import { runEngine } from "@beff/aula/run-engine";
 import { AulaError } from "aula-engine";
 import type { EngineCapability } from "aula-engine/capability";
 import { attempt } from "aula-project";
@@ -50,6 +50,7 @@ import { run } from "../src/process.ts";
 import { testRender } from "./fixtures/test-pool.ts";
 import { exportFormat, noticeOption, run as runCommand } from "../src/run.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -121,12 +122,14 @@ const noPath = (command: string, args: readonly string[], options: SpawnOptions)
   spawn(command, args, { ...options, env: { PATH: "" } });
 
 test("a missing ffmpeg is one clear error", async () => {
+  await using opened = await videoRun(nodeEngine());
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- run() calls spawn as (command, args, options)
   const empty = Capabilities.create<SpawnCapability>({ spawn: noPath as typeof spawn });
   await expect(ffmpeg(empty, ["-version"])).rejects.toThrow("ffmpeg is not on the PATH");
 });
 
-test("the export format: the default is 1280x720 at 60 fps; --resolution gives the height (the width is the height × 16 / 9)", () => {
+test("the export format: the default is 1280x720 at 60 fps; --resolution gives the height (the width is the height × 16 / 9)", async () => {
+  await using opened = await videoRun(nodeEngine());
   expect(VIDEO).toEqual({ width: 1280, height: 720, fps: 60 });
   expect(videoFormat(720, 60)).toEqual(VIDEO);
   expect(exportFormat(new Map())).toEqual(VIDEO);
@@ -250,7 +253,7 @@ function startOf(audio: Float32Array, reference: Float32Array): number {
 const SUBTITLES = {
   codec_type: "subtitle",
   codec_name: "mov_text",
-  tags: { language: runEngine().engine.subtitleLanguage("en") },
+  tags: { language: (await nodeEngine().getEngine()).engine.subtitleLanguage("en") },
   disposition: { default: 1 },
 };
 
@@ -286,6 +289,8 @@ test.skipIf(!media && process.env["CI"] == null)(
   "the mixer resamples as the export does: at 48 kHz and 44.1 kHz, the mix is the export's resample of the 24 kHz mix",
   { timeout: 60_000 },
   async () => {
+    await using opened = await videoRun(nodeEngine());
+    const engine = await nodeEngine().getEngine();
     const capabilities = Capabilities.create<SpawnCapability>({ spawn });
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "aula-resample-"));
     const sound = cueSound(2);
@@ -302,7 +307,7 @@ test.skipIf(!media && process.env["CI"] == null)(
         clips: [],
         moves: new Uint32Array(),
       };
-      using mixer = runEngine().music.ChapterMix.silent(timeline, rate);
+      using mixer = engine.music.ChapterMix.silent(timeline, rate);
       return mixer.mix([sound], 1);
     };
     const base = mixOf(RATE);
@@ -353,6 +358,7 @@ const missingFfmpeg = (command: string, args: readonly string[], options: SpawnO
   spawn(command, args, { ...options, cwd: "/aula-no-such-folder-1269" });
 
 test("a missing ffmpeg is the same AulaError with and without a stdin feeder", async () => {
+  await using opened = await videoRun(nodeEngine());
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the fake spawn keeps spawn's shape, with another binary
   const capabilities = Capabilities.create<SpawnCapability>({ spawn: missingFfmpeg as typeof spawn });
   const plain = await attempt(ffmpeg(capabilities, ["-version"]));
@@ -367,6 +373,7 @@ test("a missing ffmpeg is the same AulaError with and without a stdin feeder", a
 test.skipIf(!media && process.env["CI"] == null)(
   "when the input of ffmpeg throws, its error comes out and ffmpeg stops",
   async () => {
+    await using opened = await videoRun(nodeEngine());
     const children: ChildProcess[] = [];
     const recording = (command: string, args: readonly string[], options: SpawnOptions): ChildProcess => {
       const child = spawn(command, args, options);
@@ -392,6 +399,7 @@ test.skipIf(!media && process.env["CI"] == null)(
   "export --captions track writes an H.264 and AAC-LC MP4 at 1280x720 and 60 fps, as long as the narration, with the captions as a track",
   { timeout: 120_000 },
   async () => {
+    await using opened = await videoRun(nodeEngine());
     await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-test-"));
     const temp = tempFolder.path;
     const out: string[] = [];
@@ -408,7 +416,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     const base = Capabilities.create<
       EngineCapability | ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
     >({
-      getEngine: () => Promise.resolve(runEngine()),
+      getEngine: nodeEngine().getEngine,
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: { ...testFs, writeFile },
@@ -418,7 +426,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     const capabilities = Capabilities.extend(
       base,
       Capabilities.create<EngineCapability | MusicCapability | NarratorCapability | RenderCapability>({
-        getEngine: () => Promise.resolve(runEngine()),
+        getEngine: nodeEngine().getEngine,
         narrator: oneNarrator(narratorOf(tones).narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
         render: testRender(2),
@@ -511,6 +519,7 @@ test.skipIf(!media && process.env["CI"] == null)(
   "export --resolution and --fps: the file has the size and the rate asked for, as ffprobe reports them",
   { timeout: 240_000 },
   async () => {
+    await using opened = await videoRun(nodeEngine());
     await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-format-test-"));
     const temp = tempFolder.path;
     const out: string[] = [];
@@ -525,7 +534,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       | RenderCapability
       | SpawnCapability
     >({
-      getEngine: () => Promise.resolve(runEngine()),
+      getEngine: nodeEngine().getEngine,
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: testFs,
@@ -631,6 +640,7 @@ test.skipIf(!media && process.env["CI"] == null)(
   "export --captions: picture (the default) draws them in the caption band, srt writes the SRT file next to the MP4, off writes none; none has a track",
   { timeout: 240_000 },
   async () => {
+    await using opened = await videoRun(nodeEngine());
     await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-captions-test-"));
     const temp = tempFolder.path;
     const capabilities = Capabilities.create<
@@ -644,7 +654,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       | RenderCapability
       | SpawnCapability
     >({
-      getEngine: () => Promise.resolve(runEngine()),
+      getEngine: nodeEngine().getEngine,
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: testFs,
@@ -726,13 +736,14 @@ test.skipIf(!media && process.env["CI"] == null)(
   "export lays the clips of the embed rows over the picture and into the audio",
   { timeout: 240_000 },
   async () => {
+    await using opened = await videoRun(nodeEngine());
     await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-embed-test-"));
     const temp = tempFolder.path;
     const out: string[] = [];
     const base = Capabilities.create<
       EngineCapability | ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
     >({
-      getEngine: () => Promise.resolve(runEngine()),
+      getEngine: nodeEngine().getEngine,
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: testFs,
@@ -742,7 +753,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     const capabilities = Capabilities.extend(
       base,
       Capabilities.create<EngineCapability | MusicCapability | NarratorCapability | RenderCapability>({
-        getEngine: () => Promise.resolve(runEngine()),
+        getEngine: nodeEngine().getEngine,
         narrator: oneNarrator(narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
         render: testRender(2),
@@ -774,12 +785,13 @@ test.skipIf(!media && process.env["CI"] == null)(
   "export --notice: the file has the notice in its comment and copyright tags, and a clip stops above the notice band",
   { timeout: 240_000 },
   async () => {
+    await using opened = await videoRun(nodeEngine());
     await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-notice-test-"));
     const temp = tempFolder.path;
     const base = Capabilities.create<
       EngineCapability | ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
     >({
-      getEngine: () => Promise.resolve(runEngine()),
+      getEngine: nodeEngine().getEngine,
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: testFs,
@@ -789,7 +801,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     const capabilities = Capabilities.extend(
       base,
       Capabilities.create<EngineCapability | MusicCapability | NarratorCapability | RenderCapability>({
-        getEngine: () => Promise.resolve(runEngine()),
+        getEngine: nodeEngine().getEngine,
         narrator: oneNarrator(narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
         render: testRender(2),
@@ -823,13 +835,14 @@ test.skipIf(!media && process.env["CI"] == null)(
   "export mixes the sound of an embed clip at 48 kHz: a tone at 16 kHz stays",
   { timeout: 240_000 },
   async () => {
+    await using opened = await videoRun(nodeEngine());
     await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-top-band-test-"));
     const temp = tempFolder.path;
     const out: string[] = [];
     const base = Capabilities.create<
       EngineCapability | ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
     >({
-      getEngine: () => Promise.resolve(runEngine()),
+      getEngine: nodeEngine().getEngine,
       clock: stillClock,
       env: { variables: {}, temp, parallelism: 2 },
       fs: testFs,
@@ -839,7 +852,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     const capabilities = Capabilities.extend(
       base,
       Capabilities.create<EngineCapability | MusicCapability | NarratorCapability | RenderCapability>({
-        getEngine: () => Promise.resolve(runEngine()),
+        getEngine: nodeEngine().getEngine,
         narrator: oneNarrator(narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
         render: testRender(2),
@@ -862,6 +875,7 @@ test.skipIf(!media && process.env["CI"] == null)(
 );
 
 test("export stops at check on an open move", async () => {
+  await using opened = await videoRun(nodeEngine());
   const open = AulaChapter({
     id: "open",
     heading: say`Open`,
@@ -885,7 +899,7 @@ test("export stops at check on an open move", async () => {
     | RenderCapability
     | SpawnCapability
   >({
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     clock: stillClock,
     env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
     fs: testFs,
@@ -918,6 +932,7 @@ test("export stops at check on an open move", async () => {
 });
 
 test("export stops at check on an error of a rule of the theme (#1330)", async () => {
+  await using opened = await videoRun(nodeEngine());
   const glyph = AulaChapter({
     id: "missing-glyph",
     heading: say`Missing glyph`,
@@ -943,7 +958,7 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
     | RenderCapability
     | SpawnCapability
   >({
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     clock: stillClock,
     env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
     fs: testFs,
@@ -977,6 +992,7 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
 });
 
 test("a video path that does not end in .mp4 is an error before the narration", async () => {
+  await using opened = await videoRun(nodeEngine());
   let spoken = 0;
   const silent: Narrator = {
     ...narrator,
@@ -997,7 +1013,7 @@ test("a video path that does not end in .mp4 is an error before the narration", 
     | RenderCapability
     | SpawnCapability
   >({
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     clock: stillClock,
     env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
     fs: testFs,

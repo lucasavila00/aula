@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { narrationScript, words as wordsOf } from "aula-engine";
 import type { EngineCapability } from "aula-engine/capability";
-import { resolveChapters, recommendedVoice, resolveVideos } from "@beff/aula";
+import { resolveChapters, recommendedVoice, resolveVideos, videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
 import { narratedChapter, type Speech, timeChapter, type Timing } from "aula-voice";
@@ -28,15 +28,15 @@ import { aulaVoice, type FsCapability } from "aula-voice/node";
 import { TEST_DOWNLOAD } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, inputsOf, loadEntry } from "aula-project/node";
-import { runEngine } from "@beff/aula/run-engine";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: () => Promise.resolve(runEngine()),
+  getEngine: nodeEngine().getEngine,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 /** The download and the files of the model, as the CLI gives them. */
@@ -54,6 +54,7 @@ const clockOf = (speech: Speech): Timing => ({
 });
 
 test("the clock of each cue of fixtures/ is the clock of its speech", { timeout: 1_200_000 }, async () => {
+  await using run = await videoRun(nodeEngine());
   const narrator = aulaVoice(capabilities, options, "en");
   // The videos of fixtures/index.ts, drafts too.
   const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);

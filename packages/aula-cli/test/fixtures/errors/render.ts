@@ -4,8 +4,7 @@
 // lines and columns would not be the chapter's.
 import { fileURLToPath } from "node:url";
 
-import { AulaVideo, checkTitle, m, readChapter, renderChapter, say } from "@beff/aula";
-import { setRunEngine } from "@beff/aula/run-engine";
+import { AulaVideo, checkTitle, m, readChapter, renderChapter, say, videoRun } from "@beff/aula";
 import {
   estimateNarration,
   narrationScript,
@@ -13,10 +12,11 @@ import {
   type Diagnostic,
   diagnosticsOf,
   importUserModule,
-  initG2p,
   Lazy,
 } from "aula-engine";
-import { lazyTex } from "aula-engine/node";
+import { Capabilities } from "@beff/diy";
+import type { EngineCapability } from "aula-engine/capability";
+import { nodeEngine } from "@beff/aula/node";
 import { nodeCapabilities } from "../../../src/node-capabilities.ts";
 import { host, loadVideo } from "../../../src/video.ts";
 import { printDiagnostics } from "../../../src/problems.ts";
@@ -27,15 +27,17 @@ import { resolvedVideo } from "../../test-inputs.ts";
 
 let printed: string[] = [];
 await using lazies = Lazy.scope();
-const capabilities = nodeCapabilities(lazies, {
-  out: (line) => void printed.push(line),
-  write: () => undefined,
-  err: () => undefined,
-});
+// The engine of the test helpers (`resolvedVideo`): one engine for the whole run.
+const capabilities = Capabilities.extend(
+  nodeCapabilities(lazies, {
+    out: (line) => void printed.push(line),
+    write: () => undefined,
+    err: () => undefined,
+  }),
+  Capabilities.create<EngineCapability>(nodeEngine()),
+);
 const engine = await capabilities.getEngine();
-setRunEngine(engine);
-await initG2p(engine);
-lazyTex();
+await using run = await videoRun(capabilities);
 const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
 const h = host(capabilities, engine, ROOT);
 /** The diagnostics as the CLI prints them, with their source lines. */

@@ -2,11 +2,13 @@
 // style methods, cap and joint styles, and applyFunction with Manim's handle scaling.
 import { expect, test } from "vitest";
 
-import { m } from "../src/index.ts";
+import { m, videoRun } from "../src/index.ts";
+import { nodeEngine } from "../src/node.ts";
 
 const round = (p: readonly number[]) => p.map((x) => Number(x.toFixed(3)));
 
-test("a path from startNewPath, addLineTo, addQuadraticBezierCurveTo and closePath", () => {
+test("a path from startNewPath, addLineTo, addQuadraticBezierCurveTo and closePath", async () => {
+  await using run = await videoRun(nodeEngine());
   const path = m.VMobject({ strokeWidth: 2 });
   const started = [path.hasNewPathStarted(), path.getNumPoints()];
   path.startNewPath([0, 0]);
@@ -60,7 +62,8 @@ test("a path from startNewPath, addLineTo, addQuadraticBezierCurveTo and closePa
   expect(() => m.VMobject({ nPointsPerCubicCurve: 3 })).toThrow("nPointsPerCubicCurve must be 4");
 });
 
-test("corners, smooth and jagged anchors, subpaths and smooth curves", () => {
+test("corners, smooth and jagged anchors, subpaths and smooth curves", async () => {
+  await using run = await videoRun(nodeEngine());
   const zigzag = m.VMobject().setPointsAsCorners([
     [0, 0],
     [1, 1],
@@ -157,7 +160,8 @@ test("corners, smooth and jagged anchors, subpaths and smooth curves", () => {
   `);
 });
 
-test("curve measures: lengths, functions, anchors, subcurve and direction", () => {
+test("curve measures: lengths, functions, anchors, subcurve and direction", async () => {
+  await using run = await videoRun(nodeEngine());
   const square = m.Square({ sideLength: 2 });
   const line = m.Line([0, 0], [3, 0]);
   const [f, length] = line.getNthCurveFunctionWithLength(0);
@@ -210,7 +214,8 @@ test("curve measures: lengths, functions, anchors, subcurve and direction", () =
   `);
 });
 
-test("insertNCurves, resizePoints, appendVectorizedMobject and scaleHandleToAnchorDistances", () => {
+test("insertNCurves, resizePoints, appendVectorizedMobject and scaleHandleToAnchorDistances", async () => {
+  await using run = await videoRun(nodeEngine());
   const line = m.Line([0, 0], [4, 0]);
   line.insertNCurves(3);
   const joined = m.Line([0, 0], [1, 0]).appendVectorizedMobject(m.Line([2, 0], [3, 0]));
@@ -254,7 +259,8 @@ test("insertNCurves, resizePoints, appendVectorizedMobject and scaleHandleToAnch
   `);
 });
 
-test("style: setStyle, getStyle, matchStyle, rgbas, family flags and scaleStroke", () => {
+test("style: setStyle, getStyle, matchStyle, rgbas, family flags and scaleStroke", async () => {
+  await using run = await videoRun(nodeEngine());
   const a = m.Square().setStyle({ fillColor: "#FF0000", fillOpacity: 0.5, strokeWidth: 8 });
   const b = m.VGroup(m.Circle(), m.Circle()).matchStyle(a);
   const parent = m.Square().add(m.Circle());
@@ -323,7 +329,8 @@ test("style: setStyle, getStyle, matchStyle, rgbas, family flags and scaleStroke
   `);
 });
 
-test("cap style and joint type", () => {
+test("cap style and joint type", async () => {
+  await using run = await videoRun(nodeEngine());
   const line = m.Line(m.LEFT, m.RIGHT, { strokeWidth: 20 }).setCapStyle(m.CapStyleType.ROUND);
   const path = m.VMobject({ jointType: m.LineJointType.BEVEL, capStyle: m.CapStyleType.SQUARE });
   expect([line.capStyle, path.capStyle, path.jointType, m.Square().jointType]).toMatchInlineSnapshot(`
@@ -336,7 +343,8 @@ test("cap style and joint type", () => {
   `);
 });
 
-test("applyFunction keeps curves near the mapped path, as Manim's VMobject does", () => {
+test("applyFunction keeps curves near the mapped path, as Manim's VMobject does", async () => {
+  await using run = await videoRun(nodeEngine());
   const line = m.Line([0, 0], [2, 0]);
   line.applyFunction(([x, y]) => [x, y + x * x]);
   expect(line.getPoints().map(round)).toMatchInlineSnapshot(`

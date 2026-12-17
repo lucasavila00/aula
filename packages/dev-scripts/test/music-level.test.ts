@@ -25,8 +25,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { TRACKS } from "@beff/aula";
-import { runEngine } from "@beff/aula/run-engine";
+import { TRACKS, videoRun } from "@beff/aula";
 import { type DrawnTimeline, narrationScript } from "aula-engine";
 import type { EngineCapability } from "aula-engine/capability";
 import { expect, test } from "vitest";
@@ -39,15 +38,16 @@ import { TEST_DOWNLOAD } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";
 import { bandLevels, loudness, truePeak } from "../loudness.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PROJECT = path.join(ROOT, "fixtures/pages/a-long-music-video");
 
 const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: () => Promise.resolve(runEngine()),
+  getEngine: nodeEngine().getEngine,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 const options = TEST_DOWNLOAD;
@@ -79,6 +79,7 @@ test(
   "the bed is under the narration in loudness, in the voice band, after the heading and in true peak",
   { timeout: 1_200_000 },
   async () => {
+    await using run = await videoRun(nodeEngine());
     const project = await loadVideo(
       capabilities,
       (url) => import(url),

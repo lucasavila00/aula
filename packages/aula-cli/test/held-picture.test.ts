@@ -10,12 +10,13 @@ import { beforeAll, expect, test } from "vitest";
 
 import type { ClockCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import { runEngine } from "@beff/aula/run-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, fakeNarrator, testFs } from "./fixtures/capabilities.ts";
 import { check } from "../src/commands.ts";
 import project from "./fixtures/held-picture/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
+import { videoRun } from "@beff/aula";
+import { nodeEngine } from "@beff/aula/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -25,6 +26,7 @@ const narrator = fakeNarrator(36_000);
 beforeAll(async () => {});
 
 test("the clock of a paragraph gives the start of each say from the narrator's word times", async () => {
+  await using run = await videoRun(nodeEngine());
   // The paragraph cue: the two says, as the engine splits them.
   const words = Array.from({ length: 2 }, () => ["Node.js", "reads", "1,024", "GPU", "rows."]).flat();
   const timed = await narrator.predict(words, {
@@ -42,7 +44,7 @@ test("the clock of a paragraph gives the start of each say from the narrator's w
   const capabilities = Capabilities.create<
     EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
   >({
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, null),

@@ -38,7 +38,7 @@ import { type Diagnostic, fault, initG2p, Lazy, Problems, type Host, type MediaS
 import type { EngineCapability } from "aula-engine/capability";
 import { lazyTex } from "aula-engine/node";
 
-import { recommendedVoice } from "@beff/aula";
+import { recommendedVoice, videoRun } from "@beff/aula";
 
 import { nodeBundler, nodeTree, stoppable } from "./bundler.ts";
 import type { LogCapability } from "./capabilities.ts";
@@ -230,7 +230,9 @@ export async function rootPartFindings(
         const parts = found.get(project.id) ?? [];
         if (!thumbnails) return [project.id, parts];
         const module = await project.thumbnailModule();
-        const scene = module._tag === "Left" ? module : project.thumbnail(module.right);
+        if (module._tag === "Left") return [project.id, [...module.left, ...parts]];
+        await using run = await videoRun({ getEngine: capabilities.getEngine });
+        const scene = project.thumbnail(module.right);
         return [project.id, [...(scene._tag === "Left" ? scene.left : []), ...parts]];
       }),
     );

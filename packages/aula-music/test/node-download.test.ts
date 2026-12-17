@@ -14,8 +14,8 @@ import { expect, test } from "vitest";
 import { type StemFile } from "../src/music.ts";
 import { cachedAsset, type Fetch, type FsCapability, narrators } from "aula-voice/node";
 import type { EngineCapability } from "aula-engine/capability";
-import { runEngine } from "@beff/aula/run-engine";
 import { musicStemFiles } from "../src/node.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 const BYTES = new TextEncoder().encode("the bytes of a stem");
 const FILE: StemFile = {
@@ -26,7 +26,7 @@ const FILE: StemFile = {
 const URL_OF_FILE = `https://aula.lucasavila.com/aula-ost/stems/${FILE.sha256}/pulse-0.wav`;
 
 const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: () => Promise.resolve(runEngine()),
+  getEngine: nodeEngine().getEngine,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 

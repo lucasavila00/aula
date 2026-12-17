@@ -30,10 +30,11 @@ import { aulaVoice, type FsCapability } from "aula-voice/node";
 import { TEST_DOWNLOAD } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";
-import { runEngine } from "@beff/aula/run-engine";
+import { videoRun } from "@beff/aula";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 /** The seconds of sound that the engine keeps before the first sound and after the last sound of a
  * cue (`LEAD_MARGIN` and `TRAIL_MARGIN` of crates/aula-script/src/pace.rs). */
@@ -42,7 +43,7 @@ const MARGINS = 0.15 + 0.2;
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: () => Promise.resolve(runEngine()),
+  getEngine: nodeEngine().getEngine,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 const options = TEST_DOWNLOAD;
@@ -57,6 +58,7 @@ test(
   "the estimate of the paragraphs of the fixture videos is within 2 % of the narrator's clock",
   { timeout: 1_200_000 },
   async () => {
+    await using run = await videoRun(nodeEngine());
     const narrator = aulaVoice(capabilities, options, "en");
     const found = projects();
     expect(found.length).toBeGreaterThan(0);

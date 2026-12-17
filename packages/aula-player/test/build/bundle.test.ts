@@ -11,6 +11,8 @@ import {
   type Tree,
 } from "aula-project";
 import { fileAsset, isAsset } from "aula-engine";
+import { videoRun } from "@beff/aula";
+import { nodeEngine } from "@beff/aula/node";
 
 /** A checkout in memory. */
 const tree = (files: Record<string, string>, folders: Record<string, string[]>): Tree => ({
@@ -51,6 +53,7 @@ const imports = { "@beff/aula": "https://pages.test/assets/aula.js", "example-ki
 
 describe("bundle", () => {
   test("follows relative imports, strips types and keeps the import map external", async () => {
+    await using run = await videoRun(nodeEngine());
     const out = await bundled(tree(files, {}), "videos/index.ts");
     const code = entryCode(out);
     expect(code).toContain(`from "https://pages.test/assets/aula.js"`);
@@ -71,6 +74,7 @@ describe("bundle", () => {
   });
 
   test("a syntax error names the original place", async () => {
+    await using run = await videoRun(nodeEngine());
     const broken = { ...files, "videos/first.ts": "export default (;\n" };
     expect(await bundle(esbuild, tree(broken, {}), "videos/index.ts", imports)).toMatchInlineSnapshot(`
       {
@@ -94,6 +98,7 @@ describe("bundle", () => {
   });
 
   test("a bare import resolves in node_modules, with the package's exports", async () => {
+    await using run = await videoRun(nodeEngine());
     const other = {
       ...files,
       "videos/first.ts": `import { x } from "@scope/lib/runtime";\nexport default x;\n`,
@@ -129,6 +134,7 @@ describe("bundle", () => {
 
 describe("resolvePackage", () => {
   test("finds a workspace package by name and its export", async () => {
+    await using run = await videoRun(nodeEngine());
     const workspace = tree(
       {
         "pnpm-workspace.yaml": "packages:\n  - packages/*\n",
@@ -142,6 +148,7 @@ describe("resolvePackage", () => {
   });
 
   test("an exports target that is a list, and a main with no exports or module", async () => {
+    await using run = await videoRun(nodeEngine());
     const t = tree(
       {
         "node_modules/listed/package.json": JSON.stringify({
@@ -158,6 +165,7 @@ describe("resolvePackage", () => {
   });
 
   test("a package that gives no target is an error naming its package.json, as is a bad exports", async () => {
+    await using run = await videoRun(nodeEngine());
     const t = tree(
       {
         "node_modules/empty/package.json": JSON.stringify({ name: "empty" }),
@@ -176,6 +184,7 @@ describe("resolvePackage", () => {
 
 describe("packages of a nested video", () => {
   test("a video in a section finds its packages: node_modules of the root, and the workspace packages", async () => {
+    await using run = await videoRun(nodeEngine());
     const t = tree(
       {
         "pnpm-workspace.yaml": "packages:\n  - packages/*\n",
@@ -200,6 +209,7 @@ describe("a package that is a link (#1072)", () => {
   };
 
   test("a link to a folder in the root has the real path of the folder, and the bundle names its package", async () => {
+    await using run = await videoRun(nodeEngine());
     const t: Tree = {
       ...tree(linked, {}),
       real: (folder) => Promise.resolve(folder === "node_modules/kit" ? "kit" : null),
@@ -211,6 +221,7 @@ describe("a package that is a link (#1072)", () => {
   });
 
   test("a package with no real folder in the root keeps node_modules/<name>/<path>", async () => {
+    await using run = await videoRun(nodeEngine());
     const t: Tree = { ...tree(linked, {}), real: () => Promise.resolve(null) };
     expect(await resolvePackage(t, "kit", "index.ts")).toBe("node_modules/kit/index.ts");
     const out = await bundleWorkspace(esbuild, t, "root", "index.ts");
@@ -221,6 +232,7 @@ describe("a package that is a link (#1072)", () => {
 
 describe("the import of a file (#1127)", () => {
   test("is its asset: the file by its path from the root of the tree, and an input of the bundle", async () => {
+    await using run = await videoRun(nodeEngine());
     const t = tree(
       {
         "video/index.ts": `import logo from "./pictures/logo.svg";\nexport default logo;\n`,
@@ -237,6 +249,7 @@ describe("the import of a file (#1127)", () => {
   });
 
   test("a file that is not there is an error at the line of its import, with the fix", async () => {
+    await using run = await videoRun(nodeEngine());
     const t = tree(
       {
         "video/index.ts": `export const a = 1;\nimport gone from "./pictures/gone.png";\nexport default gone;\n`,
@@ -258,6 +271,7 @@ describe("the import of a file (#1127)", () => {
   });
 
   test("a file that is neither a module nor a file of a scene is an error at its import", async () => {
+    await using run = await videoRun(nodeEngine());
     const t = tree(
       {
         "video/index.ts": `import notes from "./notes.txt";\nexport default notes;\n`,
@@ -282,12 +296,14 @@ describe("the import of a file (#1127)", () => {
 
 describe("bundleWorkspace & linkBundle", () => {
   test("a tree with no entry module is an error that names it", async () => {
+    await using run = await videoRun(nodeEngine());
     await expect(
       bundleWorkspace(esbuild, tree({ "a/video.ts": "" }, { "": ["a"] }), "repo", "video.ts"),
     ).rejects.toThrow("no video.ts in repo");
   });
 
   test("produces a canonical WorkspaceBundle with placeholder externals and links to concrete URLs without touching user strings", async () => {
+    await using run = await videoRun(nodeEngine());
     const t = tree(
       {
         "index.ts": `import demo from "./01-demo/index.ts";\nexport default demo;\n`,

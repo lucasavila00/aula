@@ -13,8 +13,8 @@ import {
   say,
   show,
   AulaThumbnail,
+  videoRun,
 } from "../src/index.ts";
-import { runEngine } from "../src/run-engine.ts";
 import type { ChapterRun, TimelineItem } from "../src/engine.ts";
 import type { Rule } from "../src/rules.ts";
 import {
@@ -31,9 +31,10 @@ import {
   FPS,
 } from "aula-engine";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
+import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const theme: m.ThemePart = {
   picture: {
@@ -127,6 +128,7 @@ async function twoPlays(item: (move: (s: m.Scene) => void) => TimelineItem, runT
 }
 
 test("a move takes its share of its say, its parts split it, and the picture holds to the next say", async () => {
+  await using opened = await videoRun(nodeEngine());
   const {
     run,
     narration,
@@ -142,6 +144,7 @@ test("a move takes its share of its say, its parts split it, and the picture hol
 });
 
 test("a share of its say scales with the say, and seconds do not", async () => {
+  await using opened = await videoRun(nodeEngine());
   const shared = await twoPlays((move) => show`a square, then a circle``50%`(move));
   expect(Math.abs((shared.ends[1] ?? 0) - shared.start - shared.say / 2)).toBeLessThan(0.1);
   const timed = await twoPlays((move) => show`a square, then a circle``1.5s`(move));
@@ -150,6 +153,7 @@ test("a share of its say scales with the say, and seconds do not", async () => {
 });
 
 test("the parts of a move split it by their Manim lengths (#398)", async () => {
+  await using opened = await videoRun(nodeEngine());
   // A play of 1 s and a play of 2 s in 1.5 s: 0.5 s and 1 s.
   const { ends, start } = await twoPlays((move) => show`a square, then a circle``1.5s`(move), 2);
   expect(Math.abs((ends[0] ?? 0) - start - 0.5)).toBeLessThan(0.1);
@@ -176,6 +180,7 @@ async function readTimeline(timeline: () => TimelineItem[]) {
 }
 
 test("a move with no timing, or a wrong one, stops at its item", async () => {
+  await using opened = await videoRun(nodeEngine());
   const fix = "add a share of the say (`25%`) or seconds (`3s`) after the note; see How long a move takes";
   const line = new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1];
   // @ts-expect-error -- `show`note`` with no timing is not an item.
@@ -202,6 +207,7 @@ test("a move with no timing, or a wrong one, stops at its item", async () => {
 });
 
 test("a move longer than its say makes the narration wait, and its clock gives the wait", async () => {
+  await using opened = await videoRun(nodeEngine());
   const { run, narration, moves } = await draw(() => [
     paragraph({}, {}),
     say`A slow build.`,
@@ -234,6 +240,7 @@ const fade = async (item: (move: (s: m.Scene) => void) => TimelineItem) =>
   ).moves.map((move) => [Number(move.seconds.toFixed(1)), move.manim, move.atFloor]);
 
 test("the clock of a move gives its seconds and its Manim length (slow-move of @beff/aula-method)", async () => {
+  await using opened = await videoRun(nodeEngine());
   // A quarter of 6 s is 1.5 s, for a fade of 0.3 s.
   expect(await fade((move) => show`a square``25%`(move))).toEqual([[1.5, 0.3, false]]);
   // 10% is 0.6 s.
@@ -273,6 +280,7 @@ async function first(move: (s: m.Scene) => void): Promise<string | null | undefi
 const runner = () => m.Dot().addUpdater((d, dt) => d.shift([dt, 0]));
 
 test("a move does not read an object on the real clock after its first part", async () => {
+  await using opened = await videoRun(nodeEngine());
   // Before the first part, the move reads it: the move starts now on both clocks.
   expect(
     await first((s) => {
@@ -370,6 +378,7 @@ test("a move does not read an object on the real clock after its first part", as
 });
 
 test("a runTime of a play and the seconds of a wait in a move are numbers above 0", async () => {
+  await using opened = await videoRun(nodeEngine());
   expect(await first((s) => s.play(m.FadeIn(m.Square()), { runTime: 2 }))).toBeUndefined();
   expect(await first((s) => s.wait(0.5))).toBeUndefined();
   expect(await first((s) => s.wait())).toBeUndefined();
@@ -413,6 +422,7 @@ test("a runTime of a play and the seconds of a wait in a move are numbers above 
 });
 
 test("ambient real-clock stream flows through holds and reads animated ValueTrackers per frame", async () => {
+  await using opened = await videoRun(nodeEngine());
   const seenRates: number[] = [];
   const seenOpacities: number[] = [];
   const seenPhases: number[] = [];
@@ -482,6 +492,7 @@ test("ambient real-clock stream flows through holds and reads animated ValueTrac
 });
 
 test("ambient real-clock stream fades while another object animates in the same move", async () => {
+  await using opened = await videoRun(nodeEngine());
   const seenRates: number[] = [];
   const seenOpacities: number[] = [];
   const { project, run } = await draw(() => {
@@ -538,6 +549,7 @@ test("ambient real-clock stream fades while another object animates in the same 
 });
 
 test("a rope with alwaysRedraw fades in the second part of a move with no diagnostics", async () => {
+  await using opened = await videoRun(nodeEngine());
   const { project, run } = await draw(() => {
     const a = m.Dot([-1, 0]);
     const b = m.Dot([1, 0]);
@@ -557,6 +569,7 @@ test("a rope with alwaysRedraw fades in the second part of a move with no diagno
 });
 
 test("an object that the make function of alwaysRedraw made is freed after its frame", async () => {
+  await using opened = await videoRun(nodeEngine());
   let made: m.Mobject | undefined | null;
   const { run } = await draw(() => {
     const ring = m.alwaysRedraw(() => {
@@ -579,6 +592,7 @@ test("an object that the make function of alwaysRedraw made is freed after its f
 });
 
 test("a real-clock updater that becomes a group of the same shape moves its dot during a move", async () => {
+  await using opened = await videoRun(nodeEngine());
   const { run } = await draw(() => [
     paragraph({}, {}),
     say`A redrawn real clock group moves across the whole move without freezing.`,

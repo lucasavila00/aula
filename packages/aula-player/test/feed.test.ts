@@ -4,6 +4,8 @@ import type { BuiltChapter, Cue } from "aula-site";
 import type { AudioLike } from "../src/capabilities.ts";
 import { feed } from "../src/feed.ts";
 import type { ToProcessor } from "../src/worklet.ts";
+import { videoRun } from "@beff/aula";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The audio of a page whose context plays at `rate`: it keeps what the page sends. */
 function audioAt(rate: number): { audio: AudioLike; sent: ToProcessor[] } {
@@ -49,7 +51,8 @@ const audios = (sent: ToProcessor[]): Extract<ToProcessor, { kind: "audio" }>[] 
   sent.filter((m): m is Extract<ToProcessor, { kind: "audio" }> => m.kind === "audio");
 
 describe("feed", () => {
-  test("a new cue sends the samples from the first one that changed, at the sound's rate", () => {
+  test("a new cue sends the samples from the first one that changed, at the sound's rate", async () => {
+    await using run = await videoRun(nodeEngine());
     const { audio, sent } = audioAt(30);
     const send = feed(audio);
     const timeline = [0];
@@ -68,7 +71,8 @@ describe("feed", () => {
     expect(sent.length).toBe(count);
   });
 
-  test("a change of samples that the processor can play starts a new generation", () => {
+  test("a change of samples that the processor can play starts a new generation", async () => {
+    await using run = await videoRun(nodeEngine());
     const { audio, sent } = audioAt(30);
     const send = feed(audio);
     const timeline = [0];
@@ -77,7 +81,8 @@ describe("feed", () => {
     expect(audios(sent).map((m) => m.generation)).toEqual([1, 2]);
   });
 
-  test("at speed 2 a chapter starts at its sample of the sound, a sample is 2 / rate seconds, and a new speed is a new generation", () => {
+  test("at speed 2 a chapter starts at its sample of the sound, a sample is 2 / rate seconds, and a new speed is a new generation", async () => {
+    await using run = await videoRun(nodeEngine());
     const { audio, sent } = audioAt(30);
     const send = feed(audio);
     // Chapter 2 starts at video second 2: sample 60 of the sound at 1×, and 30 at 2×.
@@ -105,7 +110,8 @@ describe("feed", () => {
     ).toEqual([[1, 1]]);
   });
 
-  test("a sound at another rate than the context is an error: the page does not resample", () => {
+  test("a sound at another rate than the context is an error: the page does not resample", async () => {
+    await using run = await videoRun(nodeEngine());
     const { audio } = audioAt(48_000);
     expect(() => {
       feed(audio).sync([0], [chapter(24_000, [cue(true)], new Float32Array(2 * 24_000))], 1, 0, 1);

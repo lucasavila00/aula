@@ -9,12 +9,13 @@ import { beforeAll, expect, test } from "vitest";
 
 import type { ClockCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import { runEngine } from "@beff/aula/run-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, fakeNarrator, testFs } from "./fixtures/capabilities.ts";
 import { check, timeline } from "../src/commands.ts";
 import project from "./fixtures/word-count/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
+import { videoRun } from "@beff/aula";
+import { nodeEngine } from "@beff/aula/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -34,7 +35,7 @@ function capabilities(
   out: string[],
 ): Capabilities<EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability> {
   return Capabilities.create<EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability>({
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, null),
@@ -48,6 +49,7 @@ function capabilities(
 }
 
 test("check and timeline give the narrator's count of the spoken words", async () => {
+  await using run = await videoRun(nodeEngine());
   // The cues of the chapter: its heading and its paragraph, as the engine splits them.
   const heading = ["Spoken", "words."];
   const paragraph = Array.from({ length: 5 }, () => ["Node.js", "reads", "1,024", "GPU", "rows."]).flat();

@@ -16,7 +16,7 @@
 // still. The render task paints them (render-task.ts). So the page has one engine.
 
 import { Capabilities } from "@beff/diy";
-import type { LazyVideo } from "@beff/aula";
+import { type LazyVideo, videoRun } from "@beff/aula";
 import {
   type Either,
   type EngineClient,
@@ -145,6 +145,8 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   };
   // The engine, then MathJax, load at once: a thumbnail waits for them, and for nothing else.
   void words();
+  /** The engine as a capability: the code of the videos runs in a `videoRun` of it. */
+  const engineCapabilities = Capabilities.create<EngineCapability>({ getEngine: env.getEngine });
   /** The player's setting of the voice now: a `voices` message changes it, and the build loads
    * again, so each video is resolved for the voice that speaks it (#1461). */
   let voices = env.voices;
@@ -212,7 +214,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     }
     const includeDrafts = prebuilt.right.includeDrafts === true;
     const loaded = await loadBuiltVideos(
-      Capabilities.create<EngineCapability>({ getEngine: env.getEngine }),
+      engineCapabilities,
       prebuilt.right,
       workspaceHost(plainFrames(engine), media),
       env.modules,
@@ -244,11 +246,13 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
           ...one,
           readScript: async (pauses?: Pauses | null | undefined) => {
             await words();
-            return read(() => one.script(pauses));
+            await using run = await videoRun(engineCapabilities);
+            return await read(() => one.script(pauses));
           },
           readChapter: async (index: number): Promise<void> => {
             if (walked.has(index)) return;
             await words();
+            await using run = await videoRun(engineCapabilities);
             await read(() => one.walk?.(index));
             walked.add(index);
           },
@@ -277,6 +281,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     const found = await loadedProject(name, "stills");
     if (found == null) return null;
     const { engine, project } = found;
+    await using run = await videoRun(engineCapabilities);
     const texts = project.texts();
     if (texts._tag === "Left") return null;
     const text = texts.right[chapter];
@@ -316,7 +321,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     if (prebuilt._tag === "Left") return failed(prebuilt.left);
     const { media, read } = reader(files);
     const host = workspaceHost(plainFrames(engine), media);
-    const entry = await entryVideos(engine, prebuilt.right, host, env.modules, (recommended, language) =>
+    const entry = await entryVideos(engineCapabilities, prebuilt.right, host, env.modules, (recommended, language) =>
       effectiveVoice(recommended, voices, language),
     );
     if (entry._tag === "Left") return failed(entry.left);
@@ -324,6 +329,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     if (video == null) return failed([]);
     const module = await thumbnailModule(engine, video, host);
     if (module._tag === "Left") return failed(module.left);
+    await using run = await videoRun(engineCapabilities);
     const drawn = await read(() => thumbnailScene(video, module.right, host));
     return drawn._tag === "Left" ? failed(drawn.left) : { scene: drawn.right, problem: null };
   };
@@ -335,6 +341,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     const found = await loadedProject(name, "slides");
     if (found == null) return null;
     const { engine, project } = found;
+    await using run = await videoRun(engineCapabilities);
     const script = await (project.readScript?.() ?? project.script());
     if (script._tag === "Left") return null;
     await project.readChapter?.(chapter);

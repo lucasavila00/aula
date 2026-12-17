@@ -345,12 +345,13 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
 /** The one video of a command: the video of the root `root`, or `--video <id>` of its series,
  * resolved for the run's `--voice` and `--notice` (#1461). Its chapters are not loaded. */
 async function pickVideo(args: Args, command: string, root: string): Promise<LazyVideo> {
-  const { isAulaVideo, recommendedVoice, resolveVideos } = await import("@beff/aula");
+  const { isAulaVideo, recommendedVoice, resolveVideos, videoRun } = await import("@beff/aula");
   const { oneVideo } = await import("aula-project");
   const { inputsOf } = await import("aula-project/node");
   const loaded = await loadEntry(capabilities, cwd, root);
   const given = voiceOption(args.values);
   const voice = given == null ? recommendedVoice : () => given;
+  await using opened = await videoRun({ getEngine: capabilities.getEngine });
   const { videos } = resolveVideos(loaded.entry, inputsOf(loaded, voice, noticeOption(args.values)));
   const video = args.values.get("--video");
   const picked = oneVideo(videos, {

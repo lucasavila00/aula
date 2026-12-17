@@ -59,10 +59,10 @@ import { difference, sha256 } from "../src/fixtures.ts";
 import { TEST_DOWNLOAD } from "../../dev-scripts/assets.ts";
 import { AULA_VOICE_ONNX, AULA_VOICE_ONNX_ES, AULA_VOICE_ONNX_PT, releaseFile } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
-import { runEngine } from "@beff/aula/run-engine";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 /** Real cues: a heading, and paragraphs with numbers and a question; the last one is
  * longer than one model call. */

@@ -12,8 +12,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { renderChapter, TRACKS } from "@beff/aula";
-import { runEngine } from "@beff/aula/run-engine";
+import { renderChapter, TRACKS, videoRun } from "@beff/aula";
 import { narrationScript } from "aula-engine";
 import type { EngineCapability } from "aula-engine/capability";
 import { expect, test } from "vitest";
@@ -27,15 +26,16 @@ import { texts } from "../../aula-video/src/chapters.ts";
 import { exportAudio } from "../../aula-video/src/export.ts";
 import { host, loadVideo } from "aula-project/node";
 import { loudness, truePeak } from "../loudness.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PROJECT = path.join(ROOT, "fixtures/pages/a-long-music-video");
 
 const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: () => Promise.resolve(runEngine()),
+  getEngine: nodeEngine().getEngine,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 const options = TEST_DOWNLOAD;
@@ -44,6 +44,7 @@ test(
   "the whole mixed audio of the long music fixture has a true peak of -1 dBTP or lower in each track",
   { timeout: 1_800_000 },
   async () => {
+    await using run = await videoRun(nodeEngine());
     const project = await loadVideo(
       capabilities,
       (url) => import(url),

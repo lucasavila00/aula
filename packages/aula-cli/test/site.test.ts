@@ -29,17 +29,17 @@ import { inputsOf, loadEntry } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import { ASSET_EXTENSIONS, faviconHref, type Host, estimateNarration, narrationScript } from "aula-engine";
 import type { EngineCapability } from "aula-engine/capability";
-import { resolveChapters, recommendedVoice, renderChapter, resolveVideos, voices } from "@beff/aula";
-import { runEngine } from "@beff/aula/run-engine";
+import { resolveChapters, recommendedVoice, renderChapter, resolveVideos, voices, videoRun } from "@beff/aula";
 import type { HostedFilesCapability, LogCapability } from "../src/capabilities.ts";
 
 import { lineLog, testFs } from "./fixtures/capabilities.ts";
 import { withThumbnails } from "./fixtures/thumbnail-module.ts";
 import { host } from "../src/video.ts";
 import { inside, pageHtml, pageInLanguage, site, videoHtml, within } from "../src/site.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures", import.meta.url));
 const SERIES = path.join(FIXTURES, "series");
@@ -53,7 +53,7 @@ const withDescription = (right: SiteBundle): string[] =>
  * bytes are their own path (the asset cache is not used). */
 function capabilities(lines: string[], errLines?: string[] | null | undefined): Capabilities<SiteCapabilities> {
   return Capabilities.create<EngineCapability | SiteCapabilities>({
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     fs: testFs,
     hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(file.path))),
     log: lineLog(lines, errLines),
@@ -207,6 +207,7 @@ test(
   "the site of fixtures/series: prebuilt site bundle, no tree/ or tree.json, drafts omitted",
   { timeout: 60_000 },
   async () => {
+    await using run = await videoRun(nodeEngine());
     const { out, lines, ok } = await builtSeries();
     expect(ok).toBe(true);
     const { name, code, root, title, description, series, media } = await bundleJson(out);
@@ -280,6 +281,7 @@ test(
 );
 
 test("every page of the site has aula's mark as its favicon, derived from its one source (#1532)", async () => {
+  await using run = await videoRun(nodeEngine());
   const { out } = await builtSeries();
   const source = await fs.readFile(fileURLToPath(import.meta.resolve("aula-engine/mark.svg")), "utf8");
   const icon = /<link rel="icon" type="image\/svg\+xml" href="([^"]+)"/;
@@ -297,6 +299,7 @@ test(
   "each video of fixtures/series has its page, with its title and Open Graph tags, at the site root",
   { timeout: 60_000 },
   async () => {
+    await using run = await videoRun(nodeEngine());
     const { out } = await builtSeries();
     const start = await fs.readFile(path.join(out, "start-here/index.html"), "utf8");
     expect(start).toContain('<base href="../" />');
@@ -327,6 +330,7 @@ test(
   "each video of fixtures/series has its article page, but the one whose theme turns it off; no video has an article.json",
   { timeout: 60_000 },
   async () => {
+    await using run = await videoRun(nodeEngine());
     const { out } = await builtSeries();
     const html = await fs.readFile(path.join(out, "start-here/article/index.html"), "utf8");
     const template = new Window().document.createElement("template");
@@ -358,6 +362,7 @@ test(
   "each video of fixtures/series with its article has its index.md, the alternate link and a row in llms.txt; the one without has none",
   { timeout: 60_000 },
   async () => {
+    await using run = await videoRun(nodeEngine());
     const { out } = await builtSeries();
     expect(await fs.readFile(path.join(out, "start-here/index.md"), "utf8")).toBe(
       "# Start Here\n\n## 1. A dot appears\n\nA dot appears.\n",
@@ -400,6 +405,7 @@ test(
   "the stills of a video: the site writes no picture file, as the app paints them; its slides page is written",
   { timeout: 60_000 },
   async () => {
+    await using run = await videoRun(nodeEngine());
     await using rootFolder = await temp();
     const root = rootFolder.path;
     await write(root, { ...ROOT_FILES, ...chapterProject("solo", undefined, undefined, "") });
@@ -426,6 +432,7 @@ test(
 // With `page.article: false` there is no article, and so no stills either (#1265); the slides
 // stay. With `page.slides: false` there is no slides page (#1262): its URL is the host's 404.
 test("page.article: false gives neither an article nor stills, but its slides stay", { timeout: 60_000 }, async () => {
+  await using run = await videoRun(nodeEngine());
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await write(root, { ...ROOT_FILES, ...chapterProject("solo", false, undefined, "") });
@@ -440,6 +447,7 @@ test(
   "page.slides: false gives no slides page and no Slides view; a rerun removes an older slides page",
   { timeout: 60_000 },
   async () => {
+    await using run = await videoRun(nodeEngine());
     await using rootFolder = await temp();
     const root = rootFolder.path;
     await write(root, { ...ROOT_FILES, ...chapterProject("solo", undefined, undefined, "") });
@@ -464,6 +472,7 @@ test(
   "the site of fixtures: the list page, a page for each video, the site bundle, only the listed media files, and no other file",
   { timeout: 60_000 },
   async () => {
+    await using run = await videoRun(nodeEngine());
     await using outFolder = await temp();
     const out = outFolder.path;
     expect(await site(capabilities([]), { folder: FIXTURES, out, base: null })).toBe(true);
@@ -548,6 +557,7 @@ const library = (
 };
 
 test("a library: the order of the code, a series page for each series, nested package overrides, and the imported files without raw sources", async () => {
+  await using run = await videoRun(nodeEngine());
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await using outFolder = await temp();
@@ -611,6 +621,7 @@ test("a library: the order of the code, a series page for each series, nested pa
 // llms.txt of a library (#1642): the videos under the title of each series, as `##`; a series
 // root lists them with no heading (the site of fixtures/series).
 test("llms.txt of a library lists the videos under the title of each series", { timeout: 60_000 }, async () => {
+  await using run = await videoRun(nodeEngine());
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await write(root, {
@@ -635,6 +646,7 @@ test("llms.txt of a library lists the videos under the title of each series", { 
 
 // A series root is the page of its series (#1642): the site has no series page, but the root.
 test("a series root has no series page; a rerun as a library writes them, and a rerun as a series removes them", async () => {
+  await using run = await videoRun(nodeEngine());
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await write(root, {
@@ -656,6 +668,7 @@ test("a series root has no series page; a rerun as a library writes them, and a 
 });
 
 test("two videos with one id are an error that names both titles", async () => {
+  await using run = await videoRun(nodeEngine());
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await using outFolder = await temp();
@@ -671,6 +684,7 @@ test("two videos with one id are an error that names both titles", async () => {
 });
 
 test("draft: true videos stay out of the site list", async () => {
+  await using run = await videoRun(nodeEngine());
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await using outFolder = await temp();
@@ -691,6 +705,7 @@ test("draft: true videos stay out of the site list", async () => {
 });
 
 test("a video with a chapter that throws: no site is written, the error prints, and the site fails", async () => {
+  await using run = await videoRun(nodeEngine());
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await using outFolder = await temp();
@@ -725,6 +740,7 @@ test(
   "aula site stops on a chapter that an import statement brings in (chapter-static-import)",
   { timeout: 120_000 },
   async () => {
+    await using run = await videoRun(nodeEngine());
     await using outFolder = await temp();
     const out = path.join(outFolder.path, "site");
     const folder = fileURLToPath(new URL("fixtures/static-chapter", import.meta.url));
@@ -737,6 +753,7 @@ test(
 );
 
 test("aula site runs aula check first: a check error means no site and exit 1", { timeout: 120_000 }, async () => {
+  await using run = await videoRun(nodeEngine());
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await using outFolder = await temp();
@@ -767,6 +784,7 @@ test("aula site runs aula check first: a check error means no site and exit 1", 
 });
 
 test("only drafts: skip lines and no site files, --include-drafts keeps them", async () => {
+  await using run = await videoRun(nodeEngine());
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await using outFolder = await temp();
@@ -786,6 +804,7 @@ test("only drafts: skip lines and no site files, --include-drafts keeps them", a
 });
 
 test("a second run replaces the files of the first", async () => {
+  await using run = await videoRun(nodeEngine());
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await using outFolder = await temp();
@@ -816,6 +835,7 @@ test("a second run replaces the files of the first", async () => {
 // a hash of the app build's files, vite.ts); a run removes a bundle at the fixed name of an older
 // version and one at another build's name, with the pages of the videos it listed.
 test("the site bundle is named from the entry chunk, the same on each run, and older bundles go", async () => {
+  await using run = await videoRun(nodeEngine());
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await using outFolder = await temp();
@@ -838,6 +858,7 @@ test("the site bundle is named from the entry chunk, the same on each run, and o
 });
 
 test("an older site bundle that gives no videos is an error naming it, before the old site goes", async () => {
+  await using run = await videoRun(nodeEngine());
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await using outFolder = await temp();
@@ -854,6 +875,7 @@ test("an older site bundle that gives no videos is an error naming it, before th
 });
 
 test("a run removes the weight files and the stems of an older version, and writes none", async () => {
+  await using run = await videoRun(nodeEngine());
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await using outFolder = await temp();
@@ -871,6 +893,7 @@ test(
   "--copy-assets: the site has the files of aula-voice and the stems of each bed, and the page loads them from there",
   { timeout: 60_000 },
   async () => {
+    await using run = await videoRun(nodeEngine());
     await using rootFolder = await temp();
     const root = rootFolder.path;
     await using outFolder = await temp();
@@ -924,6 +947,7 @@ test(
 );
 
 test("--copy-assets copies the Phonon files of the voices of bundle.voices, and the dialog lists only those (#1560)", async () => {
+  await using run = await videoRun(nodeEngine());
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await using outFolder = await temp();
@@ -953,6 +977,7 @@ test("--copy-assets copies the Phonon files of the voices of bundle.voices, and 
 });
 
 test("--copy-assets stops at a voice of a video that bundle.voices does not have; with no --copy-assets, bundle does nothing (#1560)", async () => {
+  await using run = await videoRun(nodeEngine());
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await using outFolder = await temp();
@@ -980,6 +1005,7 @@ test("--copy-assets stops at a voice of a video that bundle.voices does not have
 });
 
 test("a folder with no aula.json, a missing folder and an output inside the folder stop the command", async () => {
+  await using run = await videoRun(nodeEngine());
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await write(root, { "notes.md": "# Notes\n", "a/index.ts": emptyProject("a", "A", false) });
@@ -995,7 +1021,8 @@ test("a folder with no aula.json, a missing folder and an output inside the fold
   );
 });
 
-test("the title and the base path go into the page, escaped", () => {
+test("the title and the base path go into the page, escaped", async () => {
+  await using run = await videoRun(nodeEngine());
   const html = "<html><head>\n<title>x</title></head></html>";
   expect(pageHtml(html, 'A & "B" <c>', "/a/")).toBe(
     '<html><head>\n    <base href="/a/" />\n<title>A &amp; &quot;B&quot; &lt;c&gt;</title></head></html>',
@@ -1016,6 +1043,7 @@ test("the title and the base path go into the page, escaped", () => {
 });
 
 test("a site with music beds has no stems: the page loads them from their host", async () => {
+  await using run = await videoRun(nodeEngine());
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await using outFolder = await temp();
@@ -1033,6 +1061,7 @@ test("a site with music beds has no stems: the page loads them from their host",
 const PROJECT_FONTS = fileURLToPath(new URL("../../../fixtures/video-fonts", import.meta.url));
 
 test("the site of fixtures/video-fonts has its four font files in media/", async () => {
+  await using run = await videoRun(nodeEngine());
   // A root of the one video: its files and the packages of fixtures/, linked.
   await using rootFolder = await temp();
   const root = rootFolder.path;
@@ -1075,6 +1104,7 @@ test(
   "the site of fixtures/kit-logo has each file of its linked kit one time, at the name that aula check gives it",
   { timeout: 120_000 },
   async () => {
+    await using run = await videoRun(nodeEngine());
     await using outFolder = await temp();
     const out = outFolder.path;
     const folder = fileURLToPath(new URL("../../../fixtures/kit-logo", import.meta.url));
@@ -1129,6 +1159,7 @@ const kitVideo = (id: string): string =>
 
 // A `file:` kit in the root, which 2 videos of a series use: node_modules/kit is a link to ./kit.
 test("a linked kit that 2 videos use: each file of the kit has one path in media/ and in the site bundle", async () => {
+  await using run = await videoRun(nodeEngine());
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await using outFolder = await temp();
@@ -1158,6 +1189,7 @@ test("a linked kit that 2 videos use: each file of the kit has one path in media
 // that one video go through the same code path, so their sites have the same site bundle shape,
 // the same videos and the same media.
 test("a root that exports a video and a root that is a series of that video give the same site bundle shape and media", async () => {
+  await using run = await videoRun(nodeEngine());
   const video = `import { AulaVideo, m, say } from "@beff/aula";\nimport a from "./pictures/a.svg";\nexport const picture = a;\nexport default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "solo", music: false, title: say\`Solo\`, chapters: [] });\n`;
   const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
   await using videoRoot = await temp();
@@ -1199,6 +1231,7 @@ test("a root that exports a video and a root that is a series of that video give
 });
 
 test("each file of the built page, and each kind of media file, has a content type", async () => {
+  await using run = await videoRun(nodeEngine());
   const page = fileURLToPath(new URL("../web/site/", import.meta.url));
   const files = (await fs.readdir(page, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile());
   expect(files.length).toBeGreaterThan(0);
@@ -1210,7 +1243,8 @@ test("each file of the built page, and each kind of media file, has a content ty
   expect(contentType("a/b.MP4")).toBe("video/mp4");
 });
 
-test("inside: a file named ..x is inside its folder, and .. is outside", () => {
+test("inside: a file named ..x is inside its folder, and .. is outside", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(inside("/root", "/root")).toBe(true);
   expect(inside("/root", "/root/..x")).toBe(true);
   expect(inside("/root", "/root/sub/..x")).toBe(true);
@@ -1227,7 +1261,8 @@ test("inside: a file named ..x is inside its folder, and .. is outside", () => {
   expect(within("/root/sub", "/root")).toBeNull();
 });
 
-test("a pt-BR and an es page (#1459, #1418): the lang, the hosts language and the splash in their language; English titles unchanged", () => {
+test("a pt-BR and an es page (#1459, #1418): the lang, the hosts language and the splash in their language; English titles unchanged", async () => {
+  await using run = await videoRun(nodeEngine());
   const hosts = JSON.stringify({
     voice: "https://voice.example/",
     music: "https://music.example/",

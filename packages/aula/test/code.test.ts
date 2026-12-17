@@ -4,17 +4,18 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, show } from "../src/index.ts";
-import { runEngine } from "../src/run-engine.ts";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, show, videoRun } from "../src/index.ts";
 import { stackFrames } from "aula-engine";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
+import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const SOURCE = `const x = 1;\n\nfunction f() {\n  return x;\n}`;
 
-test("the parts are the background, the line numbers and the lines of characters", () => {
+test("the parts are the background, the line numbers and the lines of characters", async () => {
+  await using run = await videoRun(nodeEngine());
   const code = m.Code({ codeString: SOURCE, language: "typescript" });
   expect(code.submobjects.length).toBe(3);
   expect(code.lineNumbers?.text()).toBe("12345");
@@ -33,7 +34,8 @@ test("the parts are the background, the line numbers and the lines of characters
   expect(code.background.getFillColor()).toMatchInlineSnapshot(`"#282C34"`);
 });
 
-test("the block sits where Manim's does: left of the origin by its line numbers", () => {
+test("the block sits where Manim's does: left of the origin by its line numbers", async () => {
+  await using run = await videoRun(nodeEngine());
   // Manim CE 0.22.1: centre [-0.6219, 0], width 2.4997, height 0.9385 (a different font).
   const code = m.Code({ codeString: "print(1)", language: "python" });
   const [x, y] = code.getCenter();
@@ -43,7 +45,8 @@ test("the block sits where Manim's does: left of the origin by its line numbers"
   expect(code.height).toBeCloseTo(0.9385, 2);
 });
 
-test("a line is a part that moves and fades alone", () => {
+test("a line is a part that moves and fades alone", async () => {
+  await using run = await videoRun(nodeEngine());
   const code = m.Code({ codeString: SOURCE, language: "ts", addLineNumbers: false });
   expect(code.lineNumbers).toBeUndefined();
   const line = code.codeLines.submobjects[3];
@@ -56,7 +59,8 @@ test("a line is a part that moves and fades alone", () => {
   expect(code.codeLines.submobjects[2]?.getCenter()).toEqual(before);
 });
 
-test("the light style, the window and the options of the panel and the text", () => {
+test("the light style, the window and the options of the panel and the text", async () => {
+  await using run = await videoRun(nodeEngine());
   const code = m.Code({
     codeString: "fn main() {}",
     language: "rust",
@@ -72,6 +76,7 @@ test("the light style, the window and the options of the panel and the text", ()
 });
 
 test("a language with no grammar is an error at the Code call", async () => {
+  await using run = await videoRun(nodeEngine());
   let call: Error | undefined | null;
   const chapter = AulaChapter({
     id: "code",
@@ -117,7 +122,8 @@ test("a language with no grammar is an error at the Code call", async () => {
   expect(diagnostics[0]?.hint).toContain("TypeScript");
 });
 
-test("with no language, the code is plain text", () => {
+test("with no language, the code is plain text", async () => {
+  await using run = await videoRun(nodeEngine());
   const line = m.Code({ codeString: "PRINT 1" }).codeLines.submobjects[0];
   const colors = new Set(line?.submobjects.map((c) => c.getFillColor()));
   expect([...colors]).toEqual(["#DCDFE4"]);

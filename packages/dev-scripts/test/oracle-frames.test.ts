@@ -17,7 +17,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { resolveChapters, recommendedVoice, renderChapter, resolveVideos } from "@beff/aula";
+import { resolveChapters, recommendedVoice, renderChapter, resolveVideos, videoRun } from "@beff/aula";
 import {
   OP,
   type SceneInfo,
@@ -34,14 +34,14 @@ import { expect, test } from "vitest";
 import type { FsCapability } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, inputsOf, loadEntry } from "aula-project/node";
-import { runEngine } from "@beff/aula/run-engine";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: () => Promise.resolve(runEngine()),
+  getEngine: nodeEngine().getEngine,
   fs: { ...fs, existsSync, readFileSync, statSync },
 });
 
@@ -437,6 +437,7 @@ function betweenTapeFrames(oracle: Uint8Array): Set<number> {
 }
 
 test("each chapter of the fixtures draws the frames of the oracle", { timeout: 900_000 }, async () => {
+  await using run = await videoRun(nodeEngine());
   // The videos of fixtures/index.ts, drafts too.
   const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
   const projects = await Promise.all(

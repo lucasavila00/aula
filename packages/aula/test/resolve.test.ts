@@ -2,10 +2,12 @@
 // changed alone, changes the resolved video.
 import { expect, test } from "vitest";
 
-import { AulaThumbnail, AulaVideo, m, resolveVideo, say } from "../src/index.ts";
+import { AulaThumbnail, AulaVideo, m, resolveVideo, say, videoRun } from "../src/index.ts";
 import { EN } from "./test-inputs.ts";
+import { nodeEngine } from "../src/node.ts";
 
-test("each input changes the resolved video", () => {
+test("each input changes the resolved video", async () => {
+  await using run = await videoRun(nodeEngine());
   const video = AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     id: "v",

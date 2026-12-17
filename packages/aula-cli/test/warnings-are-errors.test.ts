@@ -20,8 +20,8 @@ import {
   resolveVideos,
   type ResolvedVideo,
   AulaThumbnail,
+  videoRun,
 } from "@beff/aula";
-import { runEngine } from "@beff/aula/run-engine";
 import { EN, lazy, resolvedVideo } from "./test-inputs.ts";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
@@ -36,6 +36,7 @@ import unloaded from "./fixtures/unloaded/index.ts";
 import { check, timeline } from "../src/commands.ts";
 import { oneNarrator } from "aula-voice";
 import type { EngineCapability } from "aula-engine/capability";
+import { nodeEngine } from "@beff/aula/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -50,7 +51,7 @@ async function runCheck(
   const capabilities = Capabilities.create<
     EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
   >({
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, out),
@@ -74,7 +75,7 @@ async function runTimeline(project: ResolvedVideo): Promise<{ ok: boolean; text:
   const capabilities = Capabilities.create<
     EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
   >({
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, out),
@@ -124,6 +125,7 @@ function jsonOf(out: string[]): {
 // One warning and nothing else: the warning rule below (`ruleProject`, defined below with the
 // rule it exercises), replaced at #1433 the `theme-no-base` warning it used before.
 test("one warning with warningsAreErrors is an error in the JSON, the count line and the exit code (#1409)", async () => {
+  await using run = await videoRun(nodeEngine());
   const json = await runCheck(await ruleProject(true), [], true);
   expect(json.ok).toBe(false);
   const parsed = jsonOf(json.out);
@@ -138,6 +140,7 @@ test("one warning with warningsAreErrors is an error in the JSON, the count line
 });
 
 test("the same warning without the field stays a warning and passes (#1409)", async () => {
+  await using run = await videoRun(nodeEngine());
   const json = await runCheck(await ruleProject(), [], true);
   expect(json.ok).toBe(true);
   const parsed = jsonOf(json.out);
@@ -152,6 +155,7 @@ test("the same warning without the field stays a warning and passes (#1409)", as
 });
 
 test("the field of aula.json applies to every video of a library (#1652)", async () => {
+  await using opened = await videoRun(nodeEngine());
   const root = AulaLibrary({
     id: "strict-library",
     title: "Strict library",
@@ -198,8 +202,11 @@ const warnChapter = AulaChapter({
 /** The inputs of a root whose `aula.json` has `"warningsAreErrors": true`. */
 const STRICT = { ...EN, warningsAreErrors: true };
 
-/** `video` alone, resolved for a root with `"warningsAreErrors": true`. */
-const strictVideo = (video: AulaVideoType): Promise<ResolvedVideo> => resolveChapters(resolveVideo(video, STRICT));
+/** `video` alone, resolved in an aula run for a root with `"warningsAreErrors": true`. */
+async function strictVideo(video: AulaVideoType): Promise<ResolvedVideo> {
+  await using run = await videoRun(nodeEngine());
+  return await resolveChapters(resolveVideo(video, STRICT));
+}
 
 /** A video with the warning rule and nothing else. */
 const warnVideo = (id: string): AulaVideoType =>
@@ -218,6 +225,7 @@ const ruleProject = (warningsAreErrors?: boolean | null | undefined): Promise<Re
   warningsAreErrors === true ? strictVideo(ruleVideo) : resolvedVideo(ruleVideo);
 
 test("a warning of a rule of the theme becomes an error under the mode (#1409)", async () => {
+  await using run = await videoRun(nodeEngine());
   const off = await runCheck(await ruleProject(), [], true);
   expect(off.ok).toBe(true);
   expect(jsonOf(off.out).findings).toEqual([
@@ -233,6 +241,7 @@ test("a warning of a rule of the theme becomes an error under the mode (#1409)",
 });
 
 test("a warning of s.warn in a move becomes an error under the mode (#1409)", async () => {
+  await using run = await videoRun(nodeEngine());
   // The unloaded fixture's good chapter warns once with `s.warn` (#1367 fixture); its broken
   // chapter is out of scope here, so it does not run.
   const strict = await strictVideo(unloaded);
@@ -251,6 +260,7 @@ test("a warning of s.warn in a move becomes an error under the mode (#1409)", as
 });
 
 test("notes are not warnings: under the mode they still only note and the check passes (#1409)", async () => {
+  await using opened = await videoRun(nodeEngine());
   const strict = await strictVideo(notes);
   const run = await runCheck(strict, [], true);
   expect(run.ok).toBe(true);
@@ -262,6 +272,7 @@ test("notes are not warnings: under the mode they still only note and the check 
 });
 
 test("timeline does not take the mode: the same warning stays a warning there (#1409)", async () => {
+  await using opened = await videoRun(nodeEngine());
   const run = await runTimeline(await ruleProject(true));
   expect(run.ok).toBe(true);
   expect(run.text).toContain("warning[one-warning-rule]: one warning from a rule");

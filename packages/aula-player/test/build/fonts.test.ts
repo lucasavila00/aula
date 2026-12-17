@@ -14,8 +14,7 @@ import { Capabilities } from "@beff/diy";
 import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
-import { renderChapter } from "@beff/aula";
-import { runEngine } from "@beff/aula/run-engine";
+import { renderChapter, videoRun } from "@beff/aula";
 import { narrationScript, type ScriptCue } from "aula-engine";
 import type { EngineCapability } from "aula-engine/capability";
 import { bundleWorkspace, declaredEntryTree, ROOT_ENTRY, type Tree, type WorkspaceBundle } from "aula-project";
@@ -27,9 +26,10 @@ import { host, loadVideo, writtenBundle } from "aula-project/node";
 import type { NarratorAnswer } from "../../src/narrator/protocol.ts";
 import { buildHost } from "../../src/build/host.ts";
 import type { FilesAnswer, FilesQuestion, ToBuild } from "../../src/build/protocol.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/video-fonts");
@@ -116,6 +116,7 @@ test(
     timeout: 240_000,
   },
   async () => {
+    await using run = await videoRun(nodeEngine());
     const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "aula-fonts-web-"));
     const asked: string[] = [];
     const scenes = new Map<number, Uint8Array>();
@@ -129,7 +130,7 @@ test(
     const bundle = bundled.right.bundle;
 
     const send = buildHost({
-      getEngine: () => Promise.resolve(runEngine()),
+      getEngine: nodeEngine().getEngine,
       post: (message) => {
         switch (message.kind) {
           case "files":
@@ -153,7 +154,7 @@ test(
       // The files of the bundle, written with the provided packages, as `aula site` writes them.
       modules: await writtenBundle(
         Capabilities.create<EngineCapability | FsCapability>({
-          getEngine: () => Promise.resolve(runEngine()),
+          getEngine: nodeEngine().getEngine,
           fs: { ...fs, existsSync, statSync, readFileSync },
         }),
         path.join(scratch, "bundle"),
@@ -190,7 +191,7 @@ test(
 
     // aula export: the same project from the disk, on the same clock of each cue.
     const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-      getEngine: () => Promise.resolve(runEngine()),
+      getEngine: nodeEngine().getEngine,
       fs: { ...fs, existsSync, statSync, readFileSync },
     });
     const project = await loadVideo(

@@ -4,12 +4,12 @@ import { phonemize as enginePhonemes } from "aula-engine";
 import type { EngineCapability } from "aula-engine/capability";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
-import { runEngine } from "@beff/aula/run-engine";
 
 import { textTokens } from "../src/node.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 /** The engine as a capability. */
 const engineCapabilities = Capabilities.create<EngineCapability>({ getEngine: () => Promise.resolve(engine) });
 

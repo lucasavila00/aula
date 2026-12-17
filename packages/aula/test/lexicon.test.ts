@@ -15,6 +15,7 @@ import {
   readChapter,
   say,
   show,
+  videoRun,
 } from "../src/index.ts";
 import type { Lexicon } from "aula-engine";
 import type { TimelineItem } from "../src/engine.ts";
@@ -22,10 +23,10 @@ import { stackFrames, chapterNarration, narrationScript, phonemize } from "aula-
 import { theme as defaultTheme } from "../src/theme.ts";
 import { type ThemePart } from "../src/index.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
-import { runEngine } from "../src/run-engine.ts";
+import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const theme: ThemePart = {
   picture: {
@@ -82,12 +83,14 @@ const spoken = async (timeline: () => TimelineItem[], lexicon?: Lexicon | null |
 const one = (text: TemplateStringsArray) => () => [paragraph({}, {}), say(text), show`a hold``25%`];
 
 test("a word of the lexicon is spoken in misaki's inline form, and the screen shows the written word", async () => {
+  await using run = await videoRun(nodeEngine());
   const c = await cue(one`In aula, a Mobject is a thing.`, LEXICON);
   expect(c.text).toBe("In aula, a Mobject is a thing.");
   expect(c.words.join(" ")).toBe(`In [aula](/ˈWlə/), a [Mobject](/${phonemize(engine, "M object", {})}/) is a thing.`);
 });
 
 test("a word of the lexicon keeps its word time, and its time covers all of the reading", async () => {
+  await using run = await videoRun(nodeEngine());
   const c = await cue(one`So (aula's) Mobject is here.`, LEXICON);
   // The narrator's words: one for each written word, also with spaces in the phonemes.
   expect(c.words).toEqual([
@@ -109,6 +112,7 @@ test("a word of the lexicon keeps its word time, and its time covers all of the 
 });
 
 test("a project entry replaces an entry of aula's lexicon", async () => {
+  await using run = await videoRun(nodeEngine());
   // aula's lexicon reads GB as "gigabytes".
   expect(phonemize(engine, "GB", {})).toBe(phonemize(engine, "gigabytes", {}));
   expect(await spoken(one`It is GB.`)).toBe(`It is [GB](/${phonemize(engine, "Great Britain", {})}/).`);
@@ -123,19 +127,22 @@ const both = () => [
 ];
 
 test("pronounce in the say replaces a project entry", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(await spoken(both)).toBe(
     `The file is 4 [GB](/${phonemize(engine, "gigabytes", {})}/), in [GB](/${phonemize(engine, "Great Britain", {})}/).`,
   );
 });
 
 test("the case is the same; a lowercase key also matches a capital first letter", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(await spoken(one`Aula and aula.`)).toBe("[Aula](/ˈWlə/) and [aula](/ˈWlə/).");
   expect(await spoken(one`AULA, mobject, MOBJECT, gb and Gb.`)).toBe("AULA, mobject, MOBJECT, gb and Gb.");
   // Only the whole word.
   expect(await spoken(one`aulas, Mobjects and GBs.`)).toBe("aulas, Mobjects and GBs.");
 });
 
-test("phonemize takes the lexicon, so a reading can be tested before the narration", () => {
+test("phonemize takes the lexicon, so a reading can be tested before the narration", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(phonemize(engine, "I like aula.", { aula: { phonemes: { aula: "ˈWlə" } } })).toBe(
     phonemize(engine, "I like owla.", {}),
   );
@@ -149,6 +156,7 @@ const at = (d: { location?: { file: string; line: number } | undefined | null })
 ];
 
 test("aula check: a key that is not one word, an empty say and a phoneme not in the token table are errors at AulaVideo", async () => {
+  await using run = await videoRun(nodeEngine());
   // The AulaVideo call is on the next line.
   const project = await resolvedVideo(
     AulaVideo({
@@ -171,7 +179,7 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
       },
     }),
   );
-  const line = 154;
+  const line = 162;
   // Readings from JavaScript with no types.
   for (const [word, reading] of [
     ["bad", { words: "x" }],
@@ -225,6 +233,7 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
 });
 
 test("the title and a heading are spoken with the lexicon, and the screen shows them as written (#491)", async () => {
+  await using run = await videoRun(nodeEngine());
   const timeline = one`In aula, a Mobject is a thing.`;
   const chapter = AulaChapter({
     id: "what-aula-s-mobject-draws",
@@ -284,6 +293,7 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
 });
 
 test("the provider tables of before #1132 are an error at AulaVideo", async () => {
+  await using run = await videoRun(nodeEngine());
   // A lexicon from JavaScript with no types, in the shape of #1071.
   const tables = { aula: { Felix: { say: "fee-lix" } } };
   const project = await resolvedVideo(
@@ -305,7 +315,8 @@ test("the provider tables of before #1132 are an error at AulaVideo", async () =
 /** `pronounce` of "Felix" with a reading from JavaScript with no types. */
 const bad = (reading: unknown) => () => Reflect.apply(pronounce, undefined, ["Felix", reading]);
 
-test("pronounce takes a say, phonemes for the providers that read phonemes, or both", () => {
+test("pronounce takes a say, phonemes for the providers that read phonemes, or both", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(bad({ phonemes: { phonon: "fˈilɪks" } })).toThrow(
     'pronounce: the reading of "Felix": phonon reads text, not phonemes: its voices say the say of the reading',
   );
@@ -317,6 +328,7 @@ test("pronounce takes a say, phonemes for the providers that read phonemes, or b
 });
 
 test("each provider says its phonemes, else the say, else the word as written (#1132)", async () => {
+  await using run = await videoRun(nodeEngine());
   const lexicon: Lexicon = {
     Felix: { say: "fee-lix", phonemes: { aula: "fˈilɪks" } },
     GB: { say: "Great Britain" },

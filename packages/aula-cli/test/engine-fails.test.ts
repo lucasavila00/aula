@@ -13,6 +13,8 @@ import { testFs } from "./fixtures/capabilities.ts";
 import { printDiagnostics } from "../src/problems.ts";
 import { tokensFor } from "../src/tokens.ts";
 import { loadEntry } from "../src/video.ts";
+import { videoRun } from "@beff/aula";
+import { nodeEngine } from "@beff/aula/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const failed = new Error("the engine files are not there");
@@ -22,6 +24,7 @@ const capabilities = Capabilities.create<EngineCapability | FsCapability>({
 });
 
 test("each operation rejects with the error of the engine load", async () => {
+  await using run = await videoRun(nodeEngine());
   await expect(loadEntry(capabilities, ROOT, path.join(ROOT, "fixtures"))).rejects.toBe(failed);
   await expect(printDiagnostics(capabilities, ROOT, [], () => undefined)).rejects.toBe(failed);
   await expect(tokensFor(capabilities, "en", {})("Hello.")).rejects.toBe(failed);

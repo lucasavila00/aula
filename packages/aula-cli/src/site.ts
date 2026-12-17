@@ -60,7 +60,7 @@ import {
   wrongArgument,
 } from "aula-engine";
 import type { EngineCapability } from "aula-engine/capability";
-import type { NarrationLanguage, Voice } from "@beff/aula";
+import { type NarrationLanguage, videoRun, type Voice } from "@beff/aula";
 import { hasTagger, HOSTS_ID, type PinnedFile, SITE_ASSETS, TAGGER_HOSTS } from "aula-voice";
 import { type BundledVoices, projectFiles, siteVoices } from "aula-music";
 import { printErrors } from "@beff/client";
@@ -321,6 +321,18 @@ async function walk(capabilities: Capabilities<FsCapability>, folder: string, fr
 // Markdown (#1263): `<video>/index.md` and `llms.txt`. The text of a chapter that the engine
 // cannot read stops it with the diagnostics.
 
+/** The diagnostics of the scripts of `projects` that do not read, in an aula run. */
+async function scriptProblems(
+  capabilities: Capabilities<EngineCapability>,
+  projects: readonly LocalVideo[],
+): Promise<Diagnostic[]> {
+  await using run = await videoRun({ getEngine: capabilities.getEngine });
+  return projects.flatMap((project) => {
+    const script = project.script();
+    return script._tag === "Left" ? script.left : [];
+  });
+}
+
 /** `<video>/index.md` of `project`: all its text as Markdown (`videoMarkdown` of the engine). */
 function markdownOf(engine: EngineClient, project: LocalVideo): string {
   const texts = project.texts();
@@ -392,6 +404,8 @@ export async function siteFiles(
   // folder is `node_modules/<name>/…`. Each file has one name, so the site writes it one time
   // (#1072).
   const media = [...new Set(inputs.filter((input) => isAssetFile(input)))].toSorted();
+  // The listing reads the first paragraph of each video: it runs the code of the chapters.
+  await using run = await videoRun({ getEngine: capabilities.getEngine });
   const listing = siteListing(resolved.right, projects);
   // The files of the bundle, each linked to the provided packages of the page's build, by a path
   // from its own folder.
@@ -459,7 +473,10 @@ export async function siteFiles(
   // `llms.txt` at the root when one video has it.
   const withMarkdown = projects.filter((project) => project.page.article);
   for (const project of withMarkdown) {
-    files.set(`${project.id}/index.md`, () => text(markdownOf(engine, project))());
+    files.set(`${project.id}/index.md`, async () => {
+      await using opened = await videoRun({ getEngine: capabilities.getEngine });
+      return await text(markdownOf(engine, project))();
+    });
   }
   if (withMarkdown.length > 0) {
     const series = listing.series
@@ -571,10 +588,7 @@ export async function site(
   const resolved = await resolveRootProjects(capabilities, folder, includeDrafts);
   if (resolved.projects.length === 0) return true;
   // A build does not finish with a chapter that fails: no file is written.
-  const failed = resolved.projects.flatMap((project) => {
-    const script = project.script();
-    return script._tag === "Left" ? script.left : [];
-  });
+  const failed = await scriptProblems(capabilities, resolved.projects);
   if (failed.length > 0) {
     await printDiagnostics(capabilities, folder, failed, (line) => capabilities.log.err(line.trimEnd()));
     return false;

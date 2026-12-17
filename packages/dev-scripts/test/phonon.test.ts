@@ -22,21 +22,22 @@ import {
   say,
   show,
   AulaThumbnail,
+  videoRun,
 } from "@beff/aula";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
 
 import { CHUNK_WORDS, type NarratorParts, narratorsOf, VOICES } from "aula-voice";
 import { type FsCapability, narratorParts, narrators, pinnedFiles } from "aula-voice/node";
-import { runEngine } from "@beff/aula/run-engine";
 import { TEST_DOWNLOAD, PHONON_SECOND_VOICE, PHONON_TEST_VOICE } from "../assets.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: () => Promise.resolve(runEngine()),
+  getEngine: nodeEngine().getEngine,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 /** The download and the files of the models, as the CLI gives them. */
@@ -79,6 +80,7 @@ test(
   "the runtime speaks a sentence of CHUNK_WORDS of the longest words in one piece",
   { timeout: 300_000 },
   async () => {
+    await using run = await videoRun(nodeEngine());
     const [weights, tokenizer, config, voice] = await Promise.all([0, 1, 2, 3].map(file));
     if (!weights || !tokenizer || !config || !voice) throw new Error("a file is missing");
     const model = await runtime.Model.load(weights, tokenizer, config, "q8", "en", "default", [], "cpu");
@@ -94,6 +96,7 @@ test(
   "a cue of three sentences gets each word start within 120 ms of a forced aligner",
   { timeout: 600_000 },
   async () => {
+    await using run = await videoRun(nodeEngine());
     const words = LONG.split(" ");
     const sentences = [0, 19, 30];
     const speech = await narrators(capabilities, options)
@@ -109,6 +112,7 @@ test(
   "a cue gives the same samples in a new narrator, and its clock is the clock of its speech",
   { timeout: 600_000 },
   async () => {
+    await using run = await videoRun(nodeEngine());
     const words = ["It", "runs.", "Then", "it", "stops."];
     const text = { plain: words, sentences: [0, 2], sentencePause: 1 };
     const first = narrators(capabilities, options).of(PHONON_TEST_VOICE, "en");
@@ -134,6 +138,7 @@ test(
   "the script cue of a project gives the narrator its plain words and its sentences",
   { timeout: 600_000 },
   async () => {
+    await using run = await videoRun(nodeEngine());
     const host = {
       frames: (made: Error) => stackFrames(engine, made),
       name: (name: string) => path.basename(name),
@@ -193,6 +198,7 @@ const cueOf = async (item: TimelineItem, lexicon: Lexicon) => {
 // A reading has a say for every provider and phonemes for aula (#1132): the voices of aula speak
 // the phonemes, and the voices of Phonon the say.
 test("each voice speaks the reading of the lexicon for its provider", { timeout: 600_000 }, async () => {
+  await using run = await videoRun(nodeEngine());
   const lexicon: Lexicon = { Felix: { say: "Fee-lix", phonemes: { aula: "fˈilɪks" } } };
   const both = await cueOf(say`Felix runs.`, lexicon);
   const written = await cueOf(say`Felix runs.`, {});
@@ -215,6 +221,7 @@ test(
   "the narrators of one worker speak Maeve, then Hugh, with one runtime and one model",
   { timeout: 600_000 },
   async () => {
+    await using run = await videoRun(nodeEngine());
     const files = narratorParts(capabilities, options);
     let runtimes = 0;
     /** The reads of each file, by its path. */

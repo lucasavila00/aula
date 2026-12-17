@@ -65,7 +65,7 @@ test("with no lazyTex and no loadTex, a formula is an error with the fix", { tim
     `),
   ).toEqual({
     message: "MathJax is not loaded",
-    hint: 'in a Vitest test, add "@beff/aula/vitest" to setupFiles',
+    hint: "in Node, make the engine with nodeEngine() of @beff/aula/node",
     loaded: false,
   });
 });

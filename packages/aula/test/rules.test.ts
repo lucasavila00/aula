@@ -16,14 +16,15 @@ import {
   show,
   type Rule,
   AulaThumbnail,
+  videoRun,
 } from "../src/index.ts";
-import { runEngine } from "../src/run-engine.ts";
 import { estimateNarration, narrationScript } from "aula-engine";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";
+import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const LINE = Number(new Error().stack?.match(/rules\.test\.ts:(\d+)/)?.[1]);
 
@@ -82,6 +83,7 @@ const lines = (
 ) => found.map((d) => `${d.severity} ${String(d.code)} ${String((d.location?.line ?? 0) - LINE)}: ${d.message}`);
 
 test("aula check calls play after each animation, paragraph after its last move and chapter at its end", async () => {
+  await using run = await videoRun(nodeEngine());
   // The card's plays come first: the heading and its number, then the move of the chapter.
   const found = lines(checkChapter(await video([every]), 1, {}).diagnostics);
   expect(found.filter((f) => !f.includes("play"))).toEqual([
@@ -92,6 +94,7 @@ test("aula check calls play after each animation, paragraph after its last move 
 });
 
 test("the clock calls timedMove for each move and timedChapter for the chapter", async () => {
+  await using run = await videoRun(nodeEngine());
   const project = await video([every]);
   const text = readChapter(project, 1, {}).value;
   if (text == null) throw new Error("the chapter did not read");
@@ -103,6 +106,7 @@ test("the clock calls timedMove for each move and timedChapter for the chapter",
 });
 
 test("a rule gives its severity; a finding at one place with one message is one finding", async () => {
+  await using run = await videoRun(nodeEngine());
   const twice: Rule = {
     id: "twice",
     severity: "error",
@@ -119,6 +123,7 @@ test("a rule gives its severity; a finding at one place with one message is one 
 });
 
 test("a hook that throws is an error at the line of the hook, and the other rules run", async () => {
+  await using run = await videoRun(nodeEngine());
   const throws: Rule = {
     id: "throws",
     options: {},
@@ -134,6 +139,7 @@ test("a hook that throws is an error at the line of the hook, and the other rule
 });
 
 test("the options of a rule go to create", async () => {
+  await using run = await videoRun(nodeEngine());
   const sized: Rule<{ least: number }> = {
     id: "sized",
     options: { least: 100 },
@@ -148,7 +154,8 @@ test("the options of a rule go to create", async () => {
   expect(checkChapter(await video([{ ...sized, options: { least: 10 } }]), 1, {}).diagnostics).toEqual([]);
 });
 
-test("the series hook gets the videos of the folder", () => {
+test("the series hook gets the videos of the folder", async () => {
+  await using run = await videoRun(nodeEngine());
   const place = { file: "index.ts", line: 1, col: 1 };
   const counted: Rule = {
     id: "counted",

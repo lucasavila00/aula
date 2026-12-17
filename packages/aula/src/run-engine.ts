@@ -1,31 +1,51 @@
-// The engine of the runs: the code of the videos (at its import, and in each chapter run) and the
-// authoring API call it. The constructors of the authoring API are sync (ADR 08), so they cannot
-// await `getEngine()`: the operation that runs the code of the videos awaits it first, and gives
-// the client here (`setRunEngine`). A process or a worker has one engine. It is not a public entry:
-// only the workspace imports it (`@beff/aula/run-engine`), and the package does not publish it.
+// The engine of a run. The constructors of the authoring API are sync (ADR 08), so they cannot
+// await `getEngine()`: they read the engine of the open run here, as React's hooks read the
+// dispatcher of the renderer. Only `videoRun` opens a run, and no other package sees this value.
 import { type EngineClient, fault } from "aula-engine";
 
+/** The engine as a capability (`Capabilities<EngineCapability>` of aula-engine), written out: the
+ * published types of `@beff/aula` do not name `@beff/diy`. */
+export interface EngineCapabilities {
+  readonly getEngine: () => Promise<EngineClient>;
+}
+
 let client: EngineClient | undefined | null;
+let open = 0;
 
-/** Gives `given` to the code of the videos and to the authoring API: call it with the client of
- * `getEngine()` before the code of a video runs. */
-export function setRunEngine(given: EngineClient): void {
+/** Opens an aula run on `engine`: the authoring API (`m.*`) and the run functions
+ * (`readChapter`, `checkChapter`, `renderChapter`, …) work only while it is open. Close it with
+ * `await using run = await videoRun(engine)`. A run inside a run of the same engine is
+ * permitted; a run of another engine while one is open is a fault. */
+export async function videoRun(engine: EngineCapabilities): Promise<AsyncDisposable> {
+  const given = await engine.getEngine();
+  if (client != null && client !== given) {
+    fault("an aula run started with a second engine while a run of another engine is open", "report it");
+  }
   client = given;
+  open += 1;
+  let closed = false;
+  return {
+    [Symbol.asyncDispose]: () => {
+      if (!closed) {
+        closed = true;
+        open -= 1;
+        if (open === 0) client = null;
+      }
+      return Promise.resolve();
+    },
+  };
 }
 
-/** Whether a client was given: a setup module that runs before each test file makes the engine one
- * time only (`@beff/aula/vitest`). */
-export function hasRunEngine(): boolean {
-  return client != null;
-}
-
-/** The engine client of the runs. */
+/** The engine client of the open run. */
 export function runEngine(): EngineClient {
   return (
     client ??
-    fault("the code of the videos ran with no aula engine", 'in a Vitest test, add "@beff/aula/vitest" to setupFiles')
+    fault(
+      "the authoring API (m.*) ran outside an aula run",
+      "open a run first: await using run = await videoRun(capabilities); a test takes nodeEngine() of @beff/aula/node",
+    )
   );
 }
 
-/** The functions of the engine of the runs. */
+/** The functions of the engine of the open run. */
 export const engine = (): EngineClient["engine"] => runEngine().engine;

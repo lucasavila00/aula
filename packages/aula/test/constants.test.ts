@@ -4,10 +4,10 @@ import { expect, test } from "vitest";
 
 import * as E from "../src/engine.ts";
 import { FPS } from "aula-engine";
-import { runEngine } from "../src/run-engine.ts";
+import { nodeEngine } from "../src/node.ts";
 
-test("the constants are the engine's", () => {
-  const { engine } = runEngine();
+test("the constants are the engine's", async () => {
+  const { engine } = await nodeEngine().getEngine();
   const c = engine.constants();
   expect({
     origin: E.ORIGIN,

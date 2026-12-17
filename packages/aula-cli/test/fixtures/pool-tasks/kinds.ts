@@ -8,7 +8,6 @@ import { Capabilities } from "@beff/diy";
 import { AulaError } from "aula-engine";
 import { type EngineCapability, type EngineModulesCapability, compileEngine } from "aula-engine/capability";
 import { taskRef } from "aula-project";
-import { runEngine } from "@beff/aula/run-engine";
 import { readFile } from "node:fs/promises";
 
 import type {
@@ -18,6 +17,7 @@ import type {
   TimerCapability,
 } from "../../../src/capabilities.ts";
 import { nodePool, POOL_WORKER } from "../../../src/pool-node.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** A signal of `n` samples, and its sum: the same on any worker. */
 export function signal(
@@ -51,7 +51,7 @@ export async function nested(): Promise<string> {
     | TimerCapability
   >({
     getEngineModules: () => compileEngine((url) => readFile(url)),
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
     thread: (entry, options) => new Worker(entry, options),
     freeMemory: () => Number.POSITIVE_INFINITY,

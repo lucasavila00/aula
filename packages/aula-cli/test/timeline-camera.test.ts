@@ -9,12 +9,13 @@ import { beforeAll, expect, test } from "vitest";
 
 import type { ClockCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import { runEngine } from "@beff/aula/run-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, fakeNarrator, testFs } from "./fixtures/capabilities.ts";
 import { timeline } from "../src/commands.ts";
 import project from "./fixtures/camera/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
+import { videoRun } from "@beff/aula";
+import { nodeEngine } from "@beff/aula/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -27,7 +28,7 @@ function capabilities(
   out: string[],
 ): Capabilities<EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability> {
   return Capabilities.create<EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability>({
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, null),
@@ -45,6 +46,7 @@ const CHAPTERS = MODES.map((mode) => `camera-${mode}`);
 const NUMBERS = MODES.map((_, i) => String(i + 1));
 
 test("timeline prints the camera mode of each chapter under its metaphor", async () => {
+  await using run = await videoRun(nodeEngine());
   const out: string[] = [];
   await timeline(capabilities(out), ROOT, ROOT, await resolvedVideo(project), NUMBERS, false);
   const text = out.join("");
@@ -55,6 +57,7 @@ test("timeline prints the camera mode of each chapter under its metaphor", async
 });
 
 test("timeline --json gives the camera mode of each chapter", async () => {
+  await using run = await videoRun(nodeEngine());
   const out: string[] = [];
   await timeline(capabilities(out), ROOT, ROOT, await resolvedVideo(project), NUMBERS, true);
   const json: unknown = JSON.parse(out.join(""));
@@ -62,6 +65,7 @@ test("timeline --json gives the camera mode of each chapter", async () => {
 });
 
 test("timeline gives the error of a chapter with no camera mode, and exits with an error", async () => {
+  await using run = await videoRun(nodeEngine());
   const out: string[] = [];
   expect(await timeline(capabilities(out), ROOT, ROOT, await resolvedVideo(project), ["5"], true)).toBe(false);
   const json: unknown = JSON.parse(out.join(""));

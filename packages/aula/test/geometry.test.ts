@@ -2,8 +2,9 @@
 // polygrams, shape matchers, labels, boolean operations and function graphs.
 import { expect, test } from "vitest";
 
-import { m } from "../src/index.ts";
+import { m, videoRun } from "../src/index.ts";
 import { renderScene } from "../src/chapter-run.ts";
+import { nodeEngine } from "../src/node.ts";
 
 /** Numbers rounded to 3 decimals, for snapshots. */
 function r<T>(v: T): T {
@@ -16,7 +17,8 @@ function box(mob: m.Mobject): [m.Point, m.Point] | undefined | null {
   return r(mob.bounds());
 }
 
-test("ArcBetweenPoints and CurvedArrow bend counter-clockwise by TAU / 4", () => {
+test("ArcBetweenPoints and CurvedArrow bend counter-clockwise by TAU / 4", async () => {
+  await using run = await videoRun(nodeEngine());
   const arc = m.ArcBetweenPoints([-1, 0], [1, 0]);
   expect(r([arc.getStart(), arc.getEnd(), arc.getArcCenter()])).toMatchInlineSnapshot(`
     [
@@ -65,7 +67,8 @@ test("ArcBetweenPoints and CurvedArrow bend counter-clockwise by TAU / 4", () =>
   `);
 });
 
-test("Arrow takes pathArc and tipShape; scale keeps the tip size", () => {
+test("Arrow takes pathArc and tipShape; scale keeps the tip size", async () => {
+  await using run = await videoRun(nodeEngine());
   const bent = m.Arrow([-2, 0], [2, 0], { pathArc: m.PI / 2 });
   expect(bent.hasTip()).toBe(true);
   expect(r(bent.getEnd())).toMatchInlineSnapshot(`
@@ -108,7 +111,8 @@ test("Arrow takes pathArc and tipShape; scale keeps the tip size", () => {
   expect([double.hasTip(), double.hasStartTip(), double.getTips().length]).toEqual([true, true, 2]);
 });
 
-test("tips: base, tip point, vector, angle and length", () => {
+test("tips: base, tip point, vector, angle and length", async () => {
+  await using run = await videoRun(nodeEngine());
   const tips = [m.ArrowTriangleTip(), m.ArrowCircleTip(), m.ArrowSquareFilledTip(), m.StealthTip()];
   expect(r(tips.map((t) => [t.tipAngle, t.length]))).toMatchInlineSnapshot(`
     [
@@ -148,7 +152,8 @@ test("tips: base, tip point, vector, angle and length", () => {
   expect(line.hasStartTip()).toBe(false);
 });
 
-test("Arc, Circle and the other arcs", () => {
+test("Arc, Circle and the other arcs", async () => {
+  await using run = await videoRun(nodeEngine());
   const arc = m.Arc({ radius: 2, angle: m.PI, numComponents: 3, arcCenter: [1, 1] });
   expect(arc.getPoints().length).toBe(8);
   expect(r([arc.getArcCenter(), arc.stopAngle()])).toMatchInlineSnapshot(`
@@ -217,7 +222,8 @@ test("Arc, Circle and the other arcs", () => {
   `);
 });
 
-test("Line methods, DashedLine, TangentLine and Elbow", () => {
+test("Line methods, DashedLine, TangentLine and Elbow", async () => {
+  await using run = await videoRun(nodeEngine());
   const line = m.Line([0, 0], [2, 2]);
   expect(r([line.getSlope(), line.getProjection([2, 0])])).toMatchInlineSnapshot(`
     [
@@ -312,7 +318,8 @@ test("Line methods, DashedLine, TangentLine and Elbow", () => {
   `);
 });
 
-test("Angle and RightAngle", () => {
+test("Angle and RightAngle", async () => {
+  await using run = await videoRun(nodeEngine());
   const [a, b] = [m.Line([0, 0], [2, 0]), m.Line([0, 0], [2, 2])];
   const angle = m.Angle(a, b, { dot: true });
   expect(r([angle.getValue({ degrees: true }), angle.length, angle.getLines().length])).toMatchInlineSnapshot(`
@@ -339,7 +346,8 @@ test("Angle and RightAngle", () => {
   `);
 });
 
-test("polygrams: groups, stars, grids, round corners, cutouts and hulls", () => {
+test("polygrams: groups, stars, grids, round corners, cutouts and hulls", async () => {
+  await using run = await videoRun(nodeEngine());
   const hexagram = m.RegularPolygram(6);
   expect(hexagram.getVertexGroups().map((g) => g.length)).toEqual([3, 3]);
   const star = m.Star(5, { innerRadius: 0.5, startAngle: 0 });
@@ -419,7 +427,8 @@ test("polygrams: groups, stars, grids, round corners, cutouts and hulls", () => 
   expect(groups.getVertexGroups().length).toBe(2);
 });
 
-test("shape matchers: several mobjects, corner radius, Cross and Underline", () => {
+test("shape matchers: several mobjects, corner radius, Cross and Underline", async () => {
+  await using run = await videoRun(nodeEngine());
   const [a, b] = [m.Square().shift([-2, 0]), m.Circle().shift([2, 0])];
   const both = m.SurroundingRectangle(a, b, { buff: [0.5, 0], cornerRadius: 0.2 });
   expect(box(both)).toMatchInlineSnapshot(`
@@ -464,7 +473,8 @@ test("shape matchers: several mobjects, corner radius, Cross and Underline", () 
   `);
 });
 
-test("labels on lines, arrows and polygrams", () => {
+test("labels on lines, arrows and polygrams", async () => {
+  await using run = await videoRun(nodeEngine());
   const label = m.Label("x");
   expect(label.length).toBe(3);
   const line = m.LabeledLine("1", { start: [-2, 0], end: [2, 0], labelPosition: 0.25 });
@@ -493,7 +503,8 @@ test("labels on lines, arrows and polygrams", () => {
   `);
 });
 
-test("boolean operations", () => {
+test("boolean operations", async () => {
+  await using run = await videoRun(nodeEngine());
   const a = m.Square({ sideLength: 2 });
   const b = m.Square({ sideLength: 2 }).shift([1, 1]);
   expect(box(m.Union(a, b))).toMatchInlineSnapshot(`
@@ -562,7 +573,8 @@ function rightSquare(): m.Mobject {
 
 // The points of Manim CE 0.22.1 (skia-pathops 0.9.2), rounded to 3 decimals, in Manim's order:
 // the same start, and the closing cubic of length zero where Manim has one (#471).
-test("boolean operations have Manim CE 0.22.1's points in its order", () => {
+test("boolean operations have Manim CE 0.22.1's points in its order", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(curveLines(m.Union(m.Circle(), m.Circle().shift([1, 0])))).toBe(
     manim(`
 2,0 2,0.265 1.895,0.52 1.707,0.707
@@ -602,7 +614,8 @@ test("boolean operations have Manim CE 0.22.1's points in its order", () => {
   );
 });
 
-test("boolean operations of squares that share part of two sides, as Manim CE 0.22.1", () => {
+test("boolean operations of squares that share part of two sides, as Manim CE 0.22.1", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(curveLines(m.Difference(leftSquare(), rightSquare()))).toBe(
     manim(`
 -0.7,-1 -0.7,-0.333 -0.7,0.333 -0.7,1
@@ -643,7 +656,8 @@ test("boolean operations of squares that share part of two sides, as Manim CE 0.
   );
 });
 
-test("a Transform from a boolean shape moves as in Manim CE 0.22.1 (#471)", () => {
+test("a Transform from a boolean shape moves as in Manim CE 0.22.1 (#471)", async () => {
+  await using run = await videoRun(nodeEngine());
   // Manim: Transform(Difference(left, right), Square().shift(RIGHT)), interpolate(0.5). Manim
   // drops the closing cubic of length zero when it aligns the points, so 16 points stay.
   const source = m.Difference(leftSquare(), rightSquare(), { color: m.WHITE });
@@ -660,7 +674,8 @@ test("a Transform from a boolean shape moves as in Manim CE 0.22.1 (#471)", () =
   );
 });
 
-test("function graphs", () => {
+test("function graphs", async () => {
+  await using run = await videoRun(nodeEngine());
   const parabola = m.FunctionGraph((x) => x * x, { xRange: [-1, 1, 0.5] });
   expect(r([parabola.getStart(), parabola.getEnd(), parabola.getPointFromFunction(0.5)])).toMatchInlineSnapshot(`
     [
@@ -702,7 +717,8 @@ test("function graphs", () => {
   expect([Math.abs(lo[0] + 2) < 0.05, Math.abs(hi[1] - 2) < 0.05]).toEqual([true, true]);
 });
 
-test("Vector.coordinateLabel and TipableVMobject", () => {
+test("Vector.coordinateLabel and TipableVMobject", async () => {
+  await using run = await videoRun(nodeEngine());
   const v = m.Vector([2, 1]);
   const label = v.coordinateLabel();
   expect(label).toBeInstanceOf(m.MatrixMobject);
@@ -722,7 +738,8 @@ function points(mob: m.Mobject, n: number): string {
   return `${String(ps.length)}: ${shown.join(" ")}`;
 }
 
-test("the arcs have Manim CE 0.22.1's points (#264)", () => {
+test("the arcs have Manim CE 0.22.1's points (#264)", async () => {
+  await using run = await videoRun(nodeEngine());
   expect({
     Circle: points(m.Circle({ radius: 1 }), 4),
     Ellipse: points(m.Ellipse({ width: 2, height: 1 }), 4),
@@ -748,7 +765,8 @@ test("the arcs have Manim CE 0.22.1's points (#264)", () => {
   `);
 });
 
-test("a polygon always closes, as Manim CE 0.22.1's Polygram (#462)", () => {
+test("a polygon always closes, as Manim CE 0.22.1's Polygram (#462)", async () => {
+  await using run = await videoRun(nodeEngine());
   // Manim: Polygon(a, b, c, a) has 16 points; the last cubic has length zero. The tip of the
   // zero vector of ArrowVectorField(lambda p: p, x_range=[-1, 1, 1], y_range=[-1, 1, 1]) has
   // 12 points, all at the origin.
@@ -773,7 +791,8 @@ test("a polygon always closes, as Manim CE 0.22.1's Polygram (#462)", () => {
   });
 });
 
-test("DoubleArrow sets its stroke width from the shaft between its tips, as Manim CE", () => {
+test("DoubleArrow sets its stroke width from the shaft between its tips, as Manim CE", async () => {
+  await using run = await videoRun(nodeEngine());
   const plain = m.DoubleArrow();
   const bent = m.DoubleArrow(m.LEFT, m.RIGHT, { tipShapeStart: m.StealthTip });
   expect([points(plain, 1), plain.getStrokeWidth(), bent.getStrokeWidth() < 6]).toMatchInlineSnapshot(`
@@ -788,7 +807,8 @@ test("DoubleArrow sets its stroke width from the shaft between its tips, as Mani
 /** The stroke and fill colours. */
 const colors = (mob: m.Mobject): string => `${mob.getStrokeColor()} ${mob.getFillColor()}`;
 
-test("the default colours are Manim CE's", () => {
+test("the default colours are Manim CE's", async () => {
+  await using run = await videoRun(nodeEngine());
   expect({
     Circle: colors(m.Circle()),
     Ellipse: colors(m.Ellipse()),
@@ -834,7 +854,8 @@ test("the default colours are Manim CE's", () => {
   `);
 });
 
-test("CurvedDoubleArrow turns and scales its end tip with the path, as Manim CE", () => {
+test("CurvedDoubleArrow turns and scales its end tip with the path, as Manim CE", async () => {
+  await using run = await videoRun(nodeEngine());
   // Manim's put_start_and_end_on moves the whole family when the start tip goes on: the end tip
   // keeps its tip point and its place on the path, and shrinks with the path.
   const single = m.CurvedArrow([-1, 0], [1, 0]).getTip();
@@ -853,7 +874,8 @@ test("CurvedDoubleArrow turns and scales its end tip with the path, as Manim CE"
   `);
 });
 
-test("DashedLine.addTip puts a tip on the end and keeps the dashes, as Manim CE", () => {
+test("DashedLine.addTip puts a tip on the end and keeps the dashes, as Manim CE", async () => {
+  await using run = await videoRun(nodeEngine());
   // A DashedLine has no points of its own: getEnd and getLastHandle read its dashes (#1241).
   const arrow = m.DashedLine([-2, 0], [2, 0]).addTip();
   const tip = arrow.getTip();
@@ -872,7 +894,8 @@ test("DashedLine.addTip puts a tip on the end and keeps the dashes, as Manim CE"
   expect(trace.at(-1)?.length).toBe(41);
 });
 
-test("putStartAndEndOn moves a DashedLine by its dashes, as Manim CE", () => {
+test("putStartAndEndOn moves a DashedLine by its dashes, as Manim CE", async () => {
+  await using run = await videoRun(nodeEngine());
   const line = m.DashedLine([0, 0], [2, 0]).putStartAndEndOn([0, 0], [0, 3]);
   expect(r([line.getStart(), line.getEnd()])).toEqual([
     [0, 0],
@@ -885,7 +908,8 @@ const noPoints = expect.objectContaining({
   payload: expect.objectContaining({ message: expect.stringContaining("has no points of its own") }),
 });
 
-test("getStart, getEnd and pointFromProportion need points of its own, as in Manim CE", () => {
+test("getStart, getEnd and pointFromProportion need points of its own, as in Manim CE", async () => {
+  await using run = await videoRun(nodeEngine());
   const group = m.VGroup(m.Square());
   expect(() => group.getStart()).toThrow(noPoints);
   expect(() => group.getEnd()).toThrow(noPoints);
@@ -896,7 +920,8 @@ test("getStart, getEnd and pointFromProportion need points of its own, as in Man
   expect(r(m.DashedLine().getEnd())).toEqual([1, 0]);
 });
 
-test("NumberLine is a Line: its ends, handles and tips are Manim CE's", () => {
+test("NumberLine is a Line: its ends, handles and tips are Manim CE's", async () => {
+  await using run = await videoRun(nodeEngine());
   const line = m.NumberLine({ xRange: [-2, 2, 1] });
   expect(r([line.getStart(), line.getEnd(), line.getFirstHandle(), line.getLastHandle()])).toEqual([
     [-2, 0],
@@ -919,7 +944,8 @@ test("NumberLine is a Line: its ends, handles and tips are Manim CE's", () => {
   expect(r(withTip.copy().getTip().tipPoint)).toEqual([2, 0]);
 });
 
-test("Arc.getAngle is the angle the arc turns by, as Manim CE", () => {
+test("Arc.getAngle is the angle the arc turns by, as Manim CE", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(r([m.Arc({ angle: 1 }).getAngle(), m.Circle().getAngle(), m.Sector({ angle: 2 }).copy().getAngle()])).toEqual([
     1, 6.283, 2,
   ]);

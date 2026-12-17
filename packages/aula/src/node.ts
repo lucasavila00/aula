@@ -1,8 +1,35 @@
-// `@beff/aula/node`: the Vite plugin of the files that a video or a kit imports (#1127), for the
-// Vitest of a kit: `plugins: [aulaFiles()]`. An import of a file that a scene loads
-// (`import logo from "./logo.svg"`) is its `Asset`, by the rule of every module loader of aula
-// (`assetModule`), so a test draws the file as `aula check` does. No async work at its import.
-import { assetModule, isAssetFile } from "aula-engine";
+// `@beff/aula/node`: for code that runs the authoring API in Node, such as the tests of a kit.
+// - `nodeEngine()`: the engine as a capability, for `videoRun`: `await using run = await
+//   videoRun(nodeEngine())`. One engine for each process or worker, made on its first use.
+// - `aulaFiles()`: the Vite plugin of the files that a video or a kit imports (#1127), for the
+//   Vitest of a kit: `plugins: [aulaFiles()]`. An import of a file that a scene loads
+//   (`import logo from "./logo.svg"`) is its `Asset`, by the rule of every module loader of aula
+//   (`assetModule`), so a test draws the file as `aula check` does.
+// No async work at its import.
+import { readFile } from "node:fs/promises";
+
+import { assetModule, engineClient, initG2p, isAssetFile, Lazy } from "aula-engine";
+import { compileEngine } from "aula-engine/capability";
+import { lazyTex } from "aula-engine/node";
+
+import type { EngineCapabilities } from "./run-engine.ts";
+
+/** The engine of this process or worker: it lives as long as the process, so its scope is never
+ * closed. */
+const lazies = Lazy.scope();
+const getEngine = lazies.async(async () => {
+  // MathJax loads at the first formula.
+  lazyTex();
+  const engine = await engineClient(await compileEngine((url) => readFile(url)));
+  await initG2p(engine);
+  return engine;
+});
+
+/** The engine of this process or worker as a capability, with the G2P data: each call gives the
+ * same engine. */
+export function nodeEngine(): EngineCapabilities {
+  return { getEngine };
+}
 
 /** A Vite plugin: the fields of Vite's `Plugin` that this plugin uses, so that `@beff/aula` does
  * not depend on Vite. */

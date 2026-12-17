@@ -3,16 +3,16 @@
 // and its `Timing.reference` is the reference's `tryTime`.
 import { narrationScript } from "aula-engine";
 import { expect, test } from "vitest";
-import { runEngine } from "@beff/aula/run-engine";
 
 import { phononLanguage, phononNarrator, type PhononModel } from "../src/phonon.ts";
 import { speechNarrator, timingOf } from "../src/speech-narrator.ts";
 import type { Speech } from "../src/narrator.ts";
 import { textTokens } from "../src/node.ts";
 import { VOICES } from "../src/voices.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 /** The engine of the tests, as `getEngine` of `EngineCapability`. */
 const getEngine = () => Promise.resolve(engine);
 

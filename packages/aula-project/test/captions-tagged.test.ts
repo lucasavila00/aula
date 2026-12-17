@@ -8,26 +8,35 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { setNarrationLanguage } from "aula-engine";
+import { setNarrationLanguage, useTaggerFiles } from "aula-engine";
 import type { EngineCapability } from "aula-engine/capability";
 import type { Speech } from "aula-voice";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
 import type { BuildState, MusicCapability, VoiceCapability } from "aula-site";
-import { runEngine } from "@beff/aula/run-engine";
 import { host, loadVideo } from "../src/node.ts";
 import { localVideos, type NowCapability, type WorkspaceCapability } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
+import { videoRun } from "@beff/aula";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+// The taggers of the captions of pt-BR and es videos, from the data of their crate.
+const taggers = new URL("../../../crates/aula-voice-g2p/data/", import.meta.url);
+const taggerCode = { "pt-BR": "pt", es: "es" } as const;
+useTaggerFiles(async (language) => ({
+  weights: await fs.readFile(new URL(`tagger_${taggerCode[language]}.bin`, taggers)),
+  labels: await fs.readFile(new URL(`labels_${taggerCode[language]}.txt`, taggers)),
+}));
+
 const RATE = 24_000;
 const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: () => Promise.resolve(runEngine()),
+  getEngine: nodeEngine().getEngine,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 
@@ -48,7 +57,7 @@ async function chapterLines(folder: string): Promise<string[][]> {
   const local = localProject(engine, loaded, host(capabilities, engine, ROOT, []));
   const built = localVideos(
     Capabilities.create<EngineCapability | MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
-      getEngine: () => Promise.resolve(runEngine()),
+      getEngine: nodeEngine().getEngine,
       music: { stems: () => Promise.reject(new Error("the video has no music")) },
       now: () => 0,
       voice: { speak: (cue) => Promise.resolve(speak(cue.words)), workers: () => 1 },
@@ -77,12 +86,14 @@ async function chapterLines(folder: string): Promise<string[][]> {
 // Before the verb `guarda`, and before the link `e` or `con`: by length alone, each would break
 // after the first place where both lines fit.
 test("the captions of a pt-BR video break where the tags of the pt-BR tagger say", { timeout: 60_000 }, async () => {
+  await using run = await videoRun(nodeEngine());
   const lines = await chapterLines("fixtures/language-pt-br");
   expect(lines).toContainEqual(["Em 2024, o coração da manhã", "guarda cada arquivo com carinho."]);
   expect(lines).toContainEqual(["O filho caminha pela terra", "e sonha com o ferro do carro."]);
 });
 
 test("the captions of an es video break where the tags of the es tagger say", { timeout: 60_000 }, async () => {
+  await using run = await videoRun(nodeEngine());
   const lines = await chapterLines("fixtures/language-es");
   expect(lines).toContainEqual(["En 2024, el corazón de la mañana", "guarda cada archivo con cariño."]);
   expect(lines).toContainEqual(["La narración lee cada palabra", "con la voz de su idioma."]);

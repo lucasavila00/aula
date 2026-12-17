@@ -11,6 +11,8 @@ import ts from "typescript";
 import { expect, test } from "vitest";
 
 import * as m from "../src/manim.ts";
+import { videoRun } from "../src/index.ts";
+import { nodeEngine } from "../src/node.ts";
 
 interface Entry {
   name: string;
@@ -132,12 +134,14 @@ function missing(): string[] {
 /** The CE names that `m` does not have yet (#181). Each change that adds names removes them here. */
 const knownMissing: string[] = JSON.parse(readFileSync(new URL("../manim-ce-missing.json", here), "utf8"));
 
-test("every Manim CE name is in m or in the out-of-scope table of api.md", () => {
+test("every Manim CE name is in m or in the out-of-scope table of api.md", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(exported.size).toBeGreaterThan(100);
   expect(missing()).toEqual(knownMissing);
 });
 
-test("every out-of-scope key names a CE name", () => {
+test("every out-of-scope key names a CE name", async () => {
+  await using run = await videoRun(nodeEngine());
   const keys = new Set<string>();
   for (const e of list.names) {
     keys.add(e.name);
@@ -247,7 +251,8 @@ function notManim(): string[][] {
   return out;
 }
 
-test("every name of m, of a mobject and of the scene is a Manim CE name or in the aula-only table of api.md", () => {
+test("every name of m, of a mobject and of the scene is a Manim CE name or in the aula-only table of api.md", async () => {
+  await using run = await videoRun(nodeEngine());
   const allowed = aulaOnly();
   expect(
     notManim()
@@ -256,12 +261,14 @@ test("every name of m, of a mobject and of the scene is a Manim CE name or in th
   ).toEqual([]);
 });
 
-test("every key of the aula-only table names a name that is not in Manim CE", () => {
+test("every key of the aula-only table names a name that is not in Manim CE", async () => {
+  await using run = await videoRun(nodeEngine());
   const names = new Set(notManim().flat());
   expect([...aulaOnly()].filter((k) => !names.has(k))).toEqual([]);
 });
 
-test("the colour and rate maths give Manim CE's values", () => {
+test("the colour and rate maths give Manim CE's values", async () => {
+  await using run = await videoRun(nodeEngine());
   // Manim CE: interpolate_color(BLACK, WHITE, 0.5).to_hex() is "#7F7F7F" (`int` truncates 127.5).
   expect(m.interpolateColor(m.BLACK, m.WHITE, 0.5)).toBe("#7F7F7F");
   // Manim CE: rush_into is in `unit_interval`, so rush_into(1.5) is 1.

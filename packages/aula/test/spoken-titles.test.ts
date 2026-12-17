@@ -16,6 +16,7 @@ import {
   say,
   show,
   AulaThumbnail,
+  videoRun,
 } from "../src/index.ts";
 import type { Card } from "../src/engine.ts";
 import type { Lexicon } from "aula-engine";
@@ -31,10 +32,10 @@ import {
 } from "aula-engine";
 import { type ThemePart } from "../src/index.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
-import { runEngine } from "../src/run-engine.ts";
+import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const theme: ThemePart = {
   picture: {
@@ -82,6 +83,7 @@ async function script(
 }
 
 test("a title and a heading with pronounce show the written text and speak the reading", async () => {
+  await using run = await videoRun(nodeEngine());
   const chapter = AulaChapter({
     id: "why-lead-pipes-failed",
     heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
@@ -108,6 +110,7 @@ test("a title and a heading with pronounce show the written text and speak the r
 });
 
 test("the title card and the chapter card draw the written text", async () => {
+  await using run = await videoRun(nodeEngine());
   const drawn: string[] = [];
   const card: Card = (_s, heading) => {
     drawn.push(heading.title);
@@ -135,6 +138,7 @@ test("the title card and the chapter card draw the written text", async () => {
 });
 
 test("pronounce comes before the project lexicon in the title and in a heading", async () => {
+  await using run = await videoRun(nodeEngine());
   const lexicon: Lexicon = { GB: { say: "gigabytes" } };
   const chapter = AulaChapter({
     id: "gb-and-gb",
@@ -154,6 +158,7 @@ test("pronounce comes before the project lexicon in the title and in a heading",
 });
 
 test("a heading has the same spoken text and phonemes as the same words in a say item", async () => {
+  await using run = await videoRun(nodeEngine());
   const chapter = AulaChapter({
     id: "why-lead-pipes-failed",
     heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed.`,
@@ -170,6 +175,7 @@ test("a heading has the same spoken text and phonemes as the same words in a say
 });
 
 test("a say with no pronounce is one part with no reading", async () => {
+  await using run = await videoRun(nodeEngine());
   const chapter = AulaChapter({ id: "summary", heading: say`Summary`, metaphor: "a sheet", camera: "off", timeline });
   const { project, text, cues } = await script(chapter, say`Pipes`);
   expect(project.titleParts).toEqual([{ text: "Pipes" }]);
@@ -182,6 +188,7 @@ test("a say with no pronounce is one part with no reading", async () => {
 });
 
 test("the word time of a pronounce word of a title and of a heading is on its written word", async () => {
+  await using run = await videoRun(nodeEngine());
   const chapter = AulaChapter({
     id: "why-lead-pipes-failed",
     heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
@@ -202,7 +209,8 @@ test("the word time of a pronounce word of a title and of a heading is on its wr
   }
 });
 
-test("a title or a heading that is not a say does not compile, and is an error with the fix", () => {
+test("a title or a heading that is not a say does not compile, and is an error with the fix", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(() =>
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -226,6 +234,7 @@ test("a title or a heading that is not a say does not compile, and is an error w
 });
 
 test("aula check: a bad pronounce of the title is an error at the line of its say", async () => {
+  await using run = await videoRun(nodeEngine());
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -236,7 +245,7 @@ test("aula check: a bad pronounce of the title is an error at the line of its sa
       chapters: [],
     }),
   );
-  const line = 235;
+  const line = 244;
   expect(checkTitle(project, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual(
     [
       'pronounce: the written part must be one word: "lead pipes"',
@@ -262,6 +271,7 @@ test("aula check: a bad pronounce of the title is an error at the line of its sa
 });
 
 test("aula check: a bad pronounce of a heading is an error at the line of its say", async () => {
+  await using run = await videoRun(nodeEngine());
   const chapter = AulaChapter({
     id: "the-lead-pipes-gb",
     // The say of the heading is on the next line.
@@ -270,7 +280,7 @@ test("aula check: a bad pronounce of a heading is an error at the line of its sa
     camera: "off",
     timeline,
   });
-  const line = 268;
+  const line = 278;
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -291,6 +301,7 @@ test("aula check: a bad pronounce of a heading is an error at the line of its sa
 });
 
 test("aula check: an empty or unpronounceable title, heading or paragraph is an error at its line", async () => {
+  await using run = await videoRun(nodeEngine());
   const emptyTitle = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -300,7 +311,7 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
       chapters: [],
     }),
   );
-  const emptyTitleLine = 299;
+  const emptyTitleLine = 310;
   expect(checkTitle(emptyTitle, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual([
     ["AulaVideo: empty title", "spoken-titles.test.ts", emptyTitleLine],
   ]);
@@ -314,7 +325,7 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
       chapters: [],
     }),
   );
-  const dotsTitleLine = 313;
+  const dotsTitleLine = 324;
   expect(checkTitle(dotsTitle, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual([
     ['AulaVideo: title "..." has no spoken words', "spoken-titles.test.ts", dotsTitleLine],
   ]);
@@ -326,8 +337,8 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
     camera: "off",
     timeline: () => [paragraph({}, {}), say`...`, show`hold``25%`],
   });
-  const headingLine = 324;
-  const paragraphLine = 327;
+  const headingLine = 335;
+  const paragraphLine = 338;
   const read = readChapter(
     await resolvedVideo(
       AulaVideo({
@@ -363,7 +374,8 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
   ]);
 });
 
-test("a plain string title or heading is an error at the line of its call, with the fix", () => {
+test("a plain string title or heading is an error at the line of its call, with the fix", async () => {
+  await using run = await videoRun(nodeEngine());
   const title = diagnosticOfCall(() =>
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -374,12 +386,12 @@ test("a plain string title or heading is an error at the line of its call, with 
       chapters: [],
     }),
   );
-  const titleLine = 368;
+  const titleLine = 380;
   const heading = diagnosticOfCall(() =>
     // @ts-expect-error A heading is a say.
     AulaChapter({ id: "summary", heading: "Summary", metaphor: "a sheet", camera: "off", timeline }),
   );
-  const headingLine = 380;
+  const headingLine = 392;
   expect([title, heading].map((d) => [d.code, d.message, d.hint, d.location?.file, d.location?.line])).toEqual([
     [
       "api-error",
@@ -399,6 +411,7 @@ test("a plain string title or heading is an error at the line of its call, with 
 });
 
 test("a title reading the narrator cannot read fails the narration script, not spoken as written", async () => {
+  await using run = await videoRun(nodeEngine());
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),

@@ -268,35 +268,37 @@ const hexColor: FieldCheck = (at, value) => {
   }
 };
 
-/** The check of the accent `value` ("#RRGGBB") of the page in the mode `mode`: an error when its
- * contrast on the page is under 4.5:1 (`accent-contrast`). */
-const accentOn = (mode: Mode, at: string, value: unknown, call: Error): void => {
-  hexColor(at, value, call);
-  const found = accentContrast(String(value), mode);
-  if (found >= ACCENT_CONTRAST) return;
-  throw new AulaError(
-    {
-      severity: "error",
-      code: "accent-contrast",
-      message: `${at}: ${String(value)} is ${found.toFixed(2)}:1 on the ${mode} page; the text of the page needs ${String(ACCENT_CONTRAST)}:1`,
-      hint: mode === "light" ? "give a darker colour for the light page" : "give a lighter colour for the dark page",
-      stack: [],
-      related: [],
-    },
-    call,
-  );
-};
+/** Throws at the call `call` of `name` when the accent of the page of `complete` has a contrast
+ * under 4.5:1 on the page of a mode (`accent-contrast`). The contrast needs the engine, so
+ * `resolveVideos` checks it, and not the constructors at the import of a module. */
+export function checkAccent(name: string, complete: Theme, call: Error): void {
+  for (const mode of ["light", "dark"] as const) {
+    const value = complete.page.accent[mode];
+    const found = accentContrast(value, mode);
+    if (found >= ACCENT_CONTRAST) continue;
+    throw new AulaError(
+      {
+        severity: "error",
+        code: "accent-contrast",
+        message: `${name}: theme.page.accent.${mode}: ${value} is ${found.toFixed(2)}:1 on the ${mode} page; the text of the page needs ${String(ACCENT_CONTRAST)}:1`,
+        hint: mode === "light" ? "give a darker colour for the light page" : "give a lighter colour for the dark page",
+        stack: [],
+        related: [],
+      },
+      call,
+    );
+  }
+}
 
 /** The check of a colour of the page in a part: a pair of one or both modes, or a plain colour in
- * a part that forces a mode. `mode` is the mode of the part. Each colour has the contrast that
- * the page needs in its mode. */
+ * a part that forces a mode. `mode` is the mode of the part. `checkAccent` checks the contrast. */
 const pageColor =
   (mode: unknown): FieldCheck =>
   (at, value, call) => {
     const pair = '{ light: "#0B57D0", dark: "#8AB4F8" }';
     if (typeof value === "string") {
       if (mode === "light" || mode === "dark") {
-        accentOn(mode, at, value, call);
+        hexColor(at, value, call);
         return;
       }
       fault(
@@ -307,7 +309,7 @@ const pageColor =
     if (!isObject(value)) fault(`${at} must be a colour string or a pair of colours`, pair);
     for (const [key, one] of Object.entries(value)) {
       if (key !== "light" && key !== "dark") fault(`${at}: a colour has no mode ${key}`, pair);
-      accentOn(key, `${at}.${key}`, one, call);
+      hexColor(`${at}.${key}`, one, call);
     }
   };
 

@@ -106,7 +106,14 @@ import {
   videoTimeline,
 } from "aula-engine";
 import type { EngineCapability } from "aula-engine/capability";
-import { DEFAULT_VOICE, type NarrationLanguage, type ResolvedMusic, type Track, type Voice } from "@beff/aula";
+import {
+  DEFAULT_VOICE,
+  type NarrationLanguage,
+  type ResolvedMusic,
+  type Track,
+  type Voice,
+  videoRun,
+} from "@beff/aula";
 import {
   type ChapterMixer,
   chapterMixer,
@@ -951,6 +958,19 @@ export function localVideos(capabilities: BuildCapabilities): {
     send(build, { type: "spoken", facts: build.facts() });
   };
 
+  /** The script of `project` with the pauses `pauses`, in an aula run. */
+  const scriptOf = async (project: LocalVideo, pauses: Tuning["pauses"]): Promise<ReturnType<LocalVideo["script"]>> => {
+    if (project.readScript != null) return project.readScript(pauses);
+    await using run = await videoRun({ getEngine: capabilities.getEngine });
+    return project.script(pauses);
+  };
+
+  /** The texts of `project`, in an aula run. */
+  const textsOf = async (project: LocalVideo): Promise<ReturnType<LocalVideo["texts"]>> => {
+    await using run = await videoRun({ getEngine: capabilities.getEngine });
+    return project.texts();
+  };
+
   /** The project and the script of `build`, from the files now. A Left has the diagnostics of the
    * workspace's code: the player shows them until an edit. Null when an edit or a halt came during
    * the load. */
@@ -981,7 +1001,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     if (loadedProject._tag === "Left") return loadedProject;
     const project = loadedProject.right;
     const pauses = tuning.pauses;
-    const script = await (project.readScript?.(pauses) ?? project.script(pauses));
+    const script = await scriptOf(project, pauses);
     if (!fresh()) return null;
     if (script._tag === "Left") return script;
     // The video timeline of the build has the captions, whose line breaks may need a tagger.
@@ -1027,7 +1047,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     // The paragraphs of the article (#1283), from the same chapter texts as the script, with the
     // one helper that `index.md` uses. A script that loaded has its texts (the script reads the
     // same chapters); a Left here has none to show.
-    const texts = project.texts();
+    const texts = await textsOf(project);
     build.paragraphs =
       texts._tag === "Right" ? [[], ...texts.right.map((chapter) => paragraphTexts(build.engine(), chapter))] : [];
     if (build.drawings.length !== script.length) {
@@ -1074,6 +1094,7 @@ export function localVideos(capabilities: BuildCapabilities): {
       await project.readChapter?.(made.chapter);
       // An edit or a halt during the read: the drawing is not made.
       if (build.loop.kind === "working") {
+        await using run = await videoRun({ getEngine: capabilities.getEngine });
         const drawn = build.draw(project, made.chapter);
         if (drawn._tag === "Left") {
           send(build, { type: "failed", errors: drawn.left });

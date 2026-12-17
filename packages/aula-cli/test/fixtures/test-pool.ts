@@ -7,7 +7,6 @@ import { Capabilities } from "@beff/diy";
 import type { Pool, PoolCapability } from "aula-project";
 import { onTestFinished } from "vitest";
 import { type EngineCapability, type EngineModulesCapability, compileEngine } from "aula-engine/capability";
-import { runEngine } from "@beff/aula/run-engine";
 import { readFile } from "node:fs/promises";
 
 import type {
@@ -20,6 +19,7 @@ import type {
 import { silentLog } from "./capabilities.ts";
 import { nodePool, POOL_WORKER } from "../../src/pool-node.ts";
 import { createRender } from "../../src/render.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** A pool of `size` workers that closes at the end of the test. The lines of the workers' output
  * go to `err`. */
@@ -33,7 +33,7 @@ export function testPool(size: number, err: (line: string) => void): Pool {
     | TimerCapability
   >({
     getEngineModules: () => compileEngine((url) => readFile(url)),
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     log: { ...silentLog, err },
     thread: (entry, options) => new Worker(entry, options),
     freeMemory: () => Number.POSITIVE_INFINITY,

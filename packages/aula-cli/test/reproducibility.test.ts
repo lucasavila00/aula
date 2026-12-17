@@ -13,9 +13,10 @@ import { expect, test } from "vitest";
 import type { LogCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import type { EngineCapability } from "aula-engine/capability";
-import { runEngine } from "@beff/aula/run-engine";
 import { silentLog, testFs } from "./fixtures/capabilities.ts";
 import { createAulaVoice } from "../src/aula-voice.ts";
+import { videoRun } from "@beff/aula";
+import { nodeEngine } from "@beff/aula/node";
 
 const ASSETS = assetCache(process.env, os.homedir());
 const SENTENCE = "A bank lends the deposits of savers to borrowers, plus interest.";
@@ -24,12 +25,13 @@ const WORDS = SENTENCE.split(" ");
 const TEXT = { plain: WORDS, sentences: [0], sentencePause: 1 };
 
 const capabilities = Capabilities.create<EngineCapability | FsCapability | LogCapability>({
-  getEngine: () => Promise.resolve(runEngine()),
+  getEngine: nodeEngine().getEngine,
   fs: testFs,
   log: silentLog,
 });
 
 test("aula-voice gives the same word times on each run", { timeout: 600_000 }, async () => {
+  await using run = await videoRun(nodeEngine());
   const first = await createAulaVoice(capabilities, fetch, ASSETS, "en").speak(WORDS, TEXT);
   const second = await createAulaVoice(capabilities, fetch, ASSETS, "en").speak(WORDS, TEXT);
   // The times depend on the model; the words and the equality do not.

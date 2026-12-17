@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { m, DEFAULT_VOICE } from "@beff/aula";
+import { m, DEFAULT_VOICE, videoRun } from "@beff/aula";
 import type { ResolvedVideo, Voice } from "@beff/aula";
 import type { Narrator, Narrators, Timing } from "aula-voice";
 import { Capabilities } from "@beff/diy";
@@ -22,12 +22,12 @@ import type {
 } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import type { EngineCapability } from "aula-engine/capability";
-import { runEngine } from "@beff/aula/run-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check, preview, timeline } from "../src/commands.ts";
 import { loadEntry } from "../src/video.ts";
 import { videoOf } from "./root-video.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -36,7 +36,7 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
  * (boundary.test.ts), so the root goes through `loadEntry` and no import names it. */
 async function voicePhonon(): Promise<ResolvedVideo> {
   const caps = Capabilities.create<EngineCapability | FsCapability>({
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     fs: testFs,
   });
   const project = await videoOf(await loadEntry(caps, ROOT, path.join(ROOT, "fixtures")), "voice-phonon");
@@ -100,7 +100,7 @@ function counting() {
 /** The capabilities of a command with the counting narrators `state` and the output `out`. */
 function capabilities(state: ReturnType<typeof counting>, out: string[], temp: string): Capabilities<Draw> {
   return Capabilities.create<Draw>({
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     clock: stillClock,
     env: { variables: {}, temp, parallelism: 1 },
     fs: testFs,
@@ -122,6 +122,7 @@ function expectPredictorOnly(state: ReturnType<typeof counting>): void {
 }
 
 test("check, timeline and preview of voice-phonon ask only for aula-voice and never speak", async () => {
+  await using run = await videoRun(nodeEngine());
   const phonon = await voicePhonon();
   await using work = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-predictor-only-"));
 
@@ -141,6 +142,7 @@ test("check, timeline and preview of voice-phonon ask only for aula-voice and ne
 });
 
 test("check and timeline give the same result with a Phonon narrator in the theme and with none", async () => {
+  await using run = await videoRun(nodeEngine());
   const phonon = await voicePhonon();
   // The example recommends `phonon/maeve` in its theme. With no narrator in the theme, the voice
   // is aula-voice, the default of `m.theme`: the same theme with `aula/aula` in that place.

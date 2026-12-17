@@ -1,5 +1,7 @@
 # ADR 11: Kit tests load the engine with the setup module `@beff/aula/vitest`
 
+Superseded by [ADR 18](18-local-video-run.md): aula ships no test-runner entry.
+
 ## Context
 
 The chapters of a video and the files of a kit import `@beff/aula`. When the `aula` command runs them, it gives them its own copy of the package, and it loads the engine first. The engine is the WebAssembly code that makes and draws the shapes. So in a video, nobody loads anything.

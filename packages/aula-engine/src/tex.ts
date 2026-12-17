@@ -43,7 +43,7 @@ export function texGlyphs(
 ): Glyph[][] {
   impl ??= atFirstFormula?.();
   if (impl == null) {
-    fault("MathJax is not loaded", 'in a Vitest test, add "@beff/aula/vitest" to setupFiles');
+    fault("MathJax is not loaded", "in Node, make the engine with nodeEngine() of @beff/aula/node");
   }
   return impl.texGlyphs(
     {

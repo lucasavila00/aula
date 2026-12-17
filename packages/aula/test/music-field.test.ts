@@ -3,9 +3,11 @@
 // JavaScript, or a bundle).
 import { expect, test } from "vitest";
 
-import { AulaThumbnail, AulaVideo, m, say } from "../src/index.ts";
+import { AulaThumbnail, AulaVideo, m, say, videoRun } from "../src/index.ts";
+import { nodeEngine } from "../src/node.ts";
 
-test("music is false or a seed", () => {
+test("music is false or a seed", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -38,7 +40,8 @@ test("music is false or a seed", () => {
   ).toEqual({ seed });
 });
 
-test("a project with no music field is an error", () => {
+test("a project with no music field is an error", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(() =>
     // @ts-expect-error The music field is required.
     AulaVideo({
@@ -50,7 +53,8 @@ test("a project with no music field is an error", () => {
   ).toThrow("AulaVideo: the music field is required");
 });
 
-test("music that is not false or { seed } is an error", () => {
+test("music that is not false or { seed } is an error", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(() =>
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -93,7 +97,8 @@ test("music that is not false or { seed } is an error", () => {
   ).toThrow("AulaVideo: music must be false or { seed: string }");
 });
 
-test("an empty seed is an error", () => {
+test("an empty seed is an error", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(() =>
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),

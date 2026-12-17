@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { resolveChapters, m, recommendedVoice, renderChapter, resolveVideos } from "@beff/aula";
+import { resolveChapters, m, recommendedVoice, renderChapter, resolveVideos, videoRun } from "@beff/aula";
 import { Lazy, sceneInfo, estimateNarration, narrationScript } from "aula-engine";
 import type { EngineCapability } from "aula-engine/capability";
 import {
@@ -33,10 +33,10 @@ import type { FsCapability } from "aula-voice/node";
 import { render } from "../../aula-cli/src/generated/aula-render.js";
 import { host, loadEntry } from "../../aula-cli/src/video.ts";
 import { inputsOf, writtenBundle } from "aula-project/node";
-import { runEngine } from "@beff/aula/run-engine";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 /** The engine as a capability. */
 const engineCapabilities = Capabilities.create<EngineCapability>({ getEngine: () => Promise.resolve(engine) });
 
@@ -45,7 +45,7 @@ const FIXTURES = "fixtures/kit-logo";
 const VIDEO = "talk";
 const KIT_LOGO = "fixtures/kit-logo/logo-kit/brand/logo.svg";
 const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: () => Promise.resolve(runEngine()),
+  getEngine: nodeEngine().getEngine,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 
@@ -55,6 +55,7 @@ test(
   "the web app's load and the host of Node draw the same scenes with the kit's logo",
   { timeout: 120_000 },
   async () => {
+    await using run = await videoRun(nodeEngine());
     // The host of Node.
     const series = await loadEntry(capabilities, ROOT, path.join(ROOT, FIXTURES));
     const listed = resolveVideos(series.entry, inputsOf(series, recommendedVoice, undefined)).videos.find(
@@ -126,7 +127,7 @@ test(
       web,
       await writtenBundle(
         Capabilities.create<EngineCapability | FsCapability>({
-          getEngine: () => Promise.resolve(runEngine()),
+          getEngine: nodeEngine().getEngine,
           fs: { ...fs, existsSync, statSync, readFileSync },
         }),
         modules,

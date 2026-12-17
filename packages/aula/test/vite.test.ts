@@ -7,13 +7,12 @@ import { isAsset, type Host, stackFrames } from "aula-engine";
 import { expect, test } from "vitest";
 
 import photo from "./fixtures/photo.png";
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show } from "../src/index.ts";
-import { runEngine } from "../src/run-engine.ts";
-import { aulaFiles } from "../src/node.ts";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRun } from "../src/index.ts";
+import { aulaFiles, nodeEngine } from "../src/node.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 /** The host of a test: the file of an asset is its absolute path on the disk. */
 const disk: Host = {
@@ -24,6 +23,7 @@ const disk: Host = {
 };
 
 test("an imported picture is an Asset that m.Image draws in a chapter", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(isAsset(photo)).toBe(true);
   const widths: number[] = [];
   const chapter = AulaChapter({
@@ -55,7 +55,8 @@ test("an imported picture is an Asset that m.Image draws in a chapter", async ()
   expect(widths[0]).toBeGreaterThan(0);
 });
 
-test("the plugin makes the module of each file that aula loads, and leaves every other module", () => {
+test("the plugin makes the module of each file that aula loads, and leaves every other module", async () => {
+  await using run = await videoRun(nodeEngine());
   const plugin = aulaFiles();
   expect(plugin.load("/kit/brand/logo.svg?import")).toContain('file: "/kit/brand/logo.svg"');
   expect(plugin.load("/kit/fonts/Mono.TTF")).toContain('file: "/kit/fonts/Mono.TTF"');

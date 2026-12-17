@@ -17,8 +17,10 @@ import {
   resolveVideo,
   resolveVideos,
   AulaThumbnail,
+  videoRun,
 } from "../src/index.ts";
 import { EN, lazy } from "./test-inputs.ts";
+import { nodeEngine } from "../src/node.ts";
 
 const chapter = (id: string): AulaChapter =>
   AulaChapter({ id, heading: say`Heading`, metaphor: "a box", camera: "off", timeline: () => [] });
@@ -32,7 +34,8 @@ const video = (id: string, chapters: readonly AulaChapter[]): AulaVideo =>
     chapters: chapters.map(lazy),
   });
 
-test("each value is a plain object with its tag and no symbol key", () => {
+test("each value is a plain object with its tag and no symbol key", async () => {
+  await using run = await videoRun(nodeEngine());
   const values = [
     [chapter("one"), "AulaChapter"],
     [video("v", [chapter("one")]), "AulaVideo"],
@@ -45,7 +48,8 @@ test("each value is a plain object with its tag and no symbol key", () => {
   }
 });
 
-test("a value keeps its tag after a spread", () => {
+test("a value keeps its tag after a spread", async () => {
+  await using run = await videoRun(nodeEngine());
   const one = chapter("one");
   const v = video("v", [chapter("one")]);
   const s = AulaSeries({ id: "s", title: "S", videos: [v] });
@@ -63,6 +67,7 @@ test("a value keeps its tag after a spread", () => {
 });
 
 test("a hand-made object with the tag and the fields is accepted", async () => {
+  await using run = await videoRun(nodeEngine());
   const call = new Error("hand-made");
   const handChapter: AulaChapter = {
     _tag: "AulaChapter",
@@ -108,7 +113,8 @@ test("a hand-made object with the tag and the fields is accepted", async () => {
   ]);
 });
 
-test("a value with other fields but no tag is not recognized", () => {
+test("a value with other fields but no tag is not recognized", async () => {
+  await using run = await videoRun(nodeEngine());
   const { _tag: _chapterTag, ...noTag } = chapter("one");
   expect(isAulaChapter(noTag)).toBe(false);
   const { _tag: _videoTag, ...noVideoTag } = video("v", [chapter("one")]);
@@ -116,7 +122,8 @@ test("a value with other fields but no tag is not recognized", () => {
   expect(isAulaVideo({ ...video("v", [chapter("one")]), _tag: "AulaSeries" })).toBe(false);
 });
 
-test("an entry of videos that is not a video is an error at its index", () => {
+test("an entry of videos that is not a video is an error at its index", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(() =>
     AulaSeries({
       id: "s",
@@ -133,6 +140,7 @@ test("an entry of videos that is not a video is an error at its index", () => {
 });
 
 test("an entry of chapters that is not a function is an error, and a module with no chapter is an error at its index", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(() =>
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),

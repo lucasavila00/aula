@@ -26,16 +26,16 @@ import { loadProject, loadVideos, workspaceHost } from "aula-project";
 import { writtenBundle } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../../aula-cli/src/video.ts";
-import { recommendedVoice } from "@beff/aula";
-import { runEngine } from "@beff/aula/run-engine";
+import { recommendedVoice, videoRun } from "@beff/aula";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
 const FIXTURE = "fixtures/video-lexicon";
 const DISK = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: () => Promise.resolve(runEngine()),
+  getEngine: nodeEngine().getEngine,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 
@@ -127,6 +127,7 @@ const written = (script: ScriptCue[][]): ScriptCue[][] =>
   script.map((cues) => cues.map((c) => ({ ...c, words: words(engine, c.text) })));
 
 test("the CLI and the browser give the same phonemes for the video lexicon and pronounce", async () => {
+  await using run = await videoRun(nodeEngine());
   const [nodeCues, browserCues] = [await cli(), await browser()];
   const [inNode, inBrowser] = [spoken(nodeCues), spoken(browserCues)];
   expect(inBrowser).toEqual(inNode);
