@@ -3,7 +3,7 @@
 // band), at the one size and lines of its video (`slideLayout` of the engine).
 
 import { m, videoRun } from "@beff/aula";
-import { OP, sceneInfo, type FrameCommands, g2p, sampler as samplerOf } from "aula-engine";
+import { OP, type FrameCommands, g2p, sampler as samplerOf } from "aula-engine";
 import { expect, test } from "vitest";
 
 import {
@@ -39,8 +39,9 @@ function outlinePoints(words: Uint32Array, floats: Float32Array, at: number): [n
 }
 
 /** The bounds and colour of each fill of `frame`, in its scene's pixels (854×480). Outlines of
- * the scene itself (id ≠ 0) come from `info`; outlines between keys (id 0) from the frame. */
-function fillBounds(frame: FrameCommands, info: ReturnType<typeof sceneInfo>) {
+ * the scene itself (id ≠ 0) are at a word of the scene's words; outlines between keys (id 0) are
+ * in the frame's geometry. */
+function fillBounds(frame: FrameCommands) {
   const { words, floats } = frame;
   const out: { rgb: [number, number, number]; lo: [number, number]; hi: [number, number] }[] = [];
   let i = frame.commands;
@@ -51,10 +52,7 @@ function fillBounds(frame: FrameCommands, info: ReturnType<typeof sceneInfo>) {
       if (op === OP.FILL) {
         const id = words[i + 1] ?? 0;
         const at = words[i + 2] ?? 0;
-        const points =
-          id === 0
-            ? outlinePoints(words, floats, frame.geometry + at)
-            : outlinePoints(info.words, info.floats, info.outlines[id - 1] ?? 0);
+        const points = outlinePoints(words, floats, (id === 0 ? frame.geometry : frame.scene) + at);
         const t = [0, 1, 2, 3, 4, 5].map((k) => floats[i + 3 + k] ?? 0);
         let lo: [number, number] = [Infinity, Infinity];
         let hi: [number, number] = [-Infinity, -Infinity];
@@ -79,10 +77,9 @@ function fillBounds(frame: FrameCommands, info: ReturnType<typeof sceneInfo>) {
 /** The white (ink) fills of the text scene of `lines` at `size`, with their bounds. */
 async function inkBounds(lines: readonly string[], size: number) {
   const scene = slideTextScene(lines, m.theme, size);
-  const info = sceneInfo(scene);
   const module = await samplerOf(tested);
   using sampler = module.load(scene);
-  return fillBounds(sampler.frame(0, 0), info).filter((f) => f.rgb[0] === 1 && f.rgb[1] === 1 && f.rgb[2] === 1);
+  return fillBounds(sampler.frame(0, 0)).filter((f) => f.rgb[0] === 1 && f.rgb[1] === 1 && f.rgb[2] === 1);
 }
 
 test("the slides of a video: the title, each chapter card, then each paragraph", async () => {
@@ -104,10 +101,9 @@ test("the text scene of a slide has the words and no shadow", async () => {
   // The words in the ink of the theme (white by default), and no black shadow copy under them.
   expect(ink.length).toBeGreaterThan(0);
   const scene = slideTextScene(lines, m.theme, layout.size);
-  const info = sceneInfo(scene);
   const module = await samplerOf(tested);
   using sampler = module.load(scene);
-  const fills = fillBounds(sampler.frame(0, 0), info);
+  const fills = fillBounds(sampler.frame(0, 0));
   expect(fills.some((f) => f.rgb[0] === 0 && f.rgb[1] === 0 && f.rgb[2] === 0)).toBe(false);
 });
 

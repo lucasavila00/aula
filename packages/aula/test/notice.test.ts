@@ -32,8 +32,7 @@ import {
   narrationScript,
   OP,
   sampler as samplerOf,
-  sceneInfo,
-  sceneLayers,
+  readScene,
 } from "aula-engine";
 import { EN, resolvedVideo, lazy } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";
@@ -231,11 +230,11 @@ test("the notice is on every frame (#1344): the title and chapter cards, a frame
     // The title card (chapter 0) and chapter 1: the notice is its own layer, with the chrome.
     for (const index of [0, 1]) {
       const scene = drawnScene(project, index);
-      const notices = sceneLayers(scene).filter((layer) => (layer.flags & LAYER.NOTICE) !== 0);
+      const notices = readScene(engine, scene).layers.filter((layer) => (layer.flags & LAYER.NOTICE) !== 0);
       expect(notices.length > 0).toBe(present);
       expect(notices.every((layer) => (layer.flags & LAYER.CHROME) !== 0)).toBe(true);
       using sampler = module.load(scene);
-      const last = Math.max(sceneInfo(scene).frames - 1, 0);
+      const last = Math.max(sampler.info.frames - 1, 0);
       // The frame with the chrome, and the frame without it (the article stills): the notice
       // is in both, the docked heading only in the first — with no notice, neither is in the
       // second.
@@ -247,7 +246,7 @@ test("the notice is on every frame (#1344): the title and chapter cards, a frame
     // in both.
     const scene = drawnScene(project, 1);
     using sampler = module.load(scene);
-    const last = Math.max(sceneInfo(scene).frames - 1, 0);
+    const last = Math.max(sampler.info.frames - 1, 0);
     expect(dockedFills(sampler.slide(last, last, false, words)) > 0).toBe(present);
     const mid = Math.floor(last / 2);
     expect(dockedFills(sampler.slide(mid, mid, false, words)) > 0).toBe(present);

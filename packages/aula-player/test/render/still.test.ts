@@ -19,7 +19,7 @@ import {
   g2p,
   type Host,
   narrationScript,
-  sceneInfo,
+  type SceneInfo,
   stackFrames,
   sampler,
 } from "aula-engine";
@@ -36,6 +36,12 @@ const tested = await nodeEngine();
 
 /** The engine of the tests. */
 const engine = await g2p(tested);
+
+/** The header of the scene `scene`, read by the sampler. */
+async function infoOf(scene: Uint8Array): Promise<SceneInfo> {
+  using loaded = (await sampler(tested)).load(scene);
+  return loaded.info;
+}
 
 /** A path that records its calls, as in paint.test.ts. */
 class Path implements PathLike {
@@ -137,9 +143,9 @@ async function photoScenes(): Promise<{ good: Uint8Array; bad: Uint8Array<ArrayB
   const good = drawn.value?.scene;
   if (good == null) throw new Error("chapter 1 did not draw");
   const bad = new Uint8Array(good);
-  const picture = sceneInfo(bad).pictures[0];
+  const picture = (await infoOf(bad)).pictures[0];
   if (picture == null) throw new Error("the scene has no picture");
-  bad.fill(0, picture.bytes.byteOffset + 8, picture.bytes.byteOffset + picture.bytes.length);
+  bad.fill(0, picture.at + 8, picture.at + picture.length);
   return { good, bad };
 }
 
@@ -201,7 +207,7 @@ test("a still has no docked heading: the title and its chapter number do not pai
   const scene = drawn.value?.scene;
   if (scene == null) throw new Error("chapter 1 did not draw");
   const { made } = surface();
-  const blobs = await paintStills(await sampler(tested), scene, [sceneInfo(scene).frames - 1], STILL_SIZE, made);
+  const blobs = await paintStills(await sampler(tested), scene, [(await infoOf(scene)).frames - 1], STILL_SIZE, made);
   const text = await blobs[0]?.text();
   // No docked heading (the title, in the docked colour) and no chapter number (in the accent).
   expect(text).not.toContain(`fill ${cssRgb(m.theme.picture.docked)}`);
@@ -249,7 +255,7 @@ test("a still of a video with a notice paints the notice, in the docked colour, 
   await using run = await videoRun(await nodeEngine());
   const scene = await dotScene(true);
   const { made } = surface();
-  const blobs = await paintStills(await sampler(tested), scene, [sceneInfo(scene).frames - 1], STILL_SIZE, made);
+  const blobs = await paintStills(await sampler(tested), scene, [(await infoOf(scene)).frames - 1], STILL_SIZE, made);
   const text = await blobs[0]?.text();
   // Without the chrome, a still has no docked heading ("a still has no docked heading"
   // above): the fills in the docked colour are the notice, which every frame draws.
@@ -265,7 +271,7 @@ test("a paragraph slide of a video with a notice paints the notice with its pict
   using words = module.load(slideTextScene(["A red dot appears."], m.theme, 28));
   const { made } = surface();
   const canvas = made.makeCanvas(1280, 720);
-  const info = sceneInfo(scene);
+  const { info } = pic;
   const last = Math.max(info.frames - 1, 0);
   paint(
     canvas.context,
@@ -330,7 +336,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
   using words = module.load(slideTextScene(["A red dot appears."], m.theme, 28));
   const { made } = surface();
   const canvas = made.makeCanvas(1280, 720);
-  const info = sceneInfo(scene);
+  const { info } = pic;
   const last = Math.max(info.frames - 1, 0);
   paint(
     canvas.context,
@@ -366,7 +372,7 @@ test("a still whose picture does not decode fails with the decode message, inste
   const { good, bad } = await photoScenes();
   const { made } = surface();
   // The good scene paints its picture (the fake bitmap), so the corruption is the cause.
-  const last = sceneInfo(good).frames - 1;
+  const last = (await infoOf(good)).frames - 1;
   const goodBlobs = await paintStills(await sampler(tested), good, [last], STILL_SIZE, made);
   expect(await goodBlobs[0]?.text()).toContain("picture bitmap");
   await expect(paintStills(await sampler(tested), bad, [last], STILL_SIZE, made)).rejects.toThrow(/^picture 0: PNG:/);

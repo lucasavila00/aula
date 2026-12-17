@@ -166,6 +166,8 @@ function setup() {
         : Float32Array.from({ length: Math.ceil(sound.length / speed) }, (_, i) => plain[Math.floor(i * speed)] ?? 0);
     const chapter: BuiltChapter = {
       scene,
+      width: 854,
+      height: 480,
       soundRate: MIX,
       cues,
       sound: part.audio === false || part.stale ? undefined : stretched,

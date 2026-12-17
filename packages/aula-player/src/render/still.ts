@@ -6,7 +6,7 @@
 // The render task (render-task.ts) runs it on its worker with OffscreenCanvas, so the page has
 // one sampler; the unit tests give a fake surface.
 
-import { fault, sceneInfo, type SamplerModule, type TextureLevel } from "aula-engine";
+import { fault, type SamplerModule, type TextureLevel } from "aula-engine";
 
 import { type ContextLike, fitOf, paint, type PaintedScene, type PathLike, type Scratch, type Tools } from "./paint.ts";
 
@@ -51,8 +51,8 @@ export async function paintStills<P extends PathLike, I, O>(
   size: StillSize,
   surface: StillSurface<P, I, O>,
 ): Promise<O[]> {
-  const info = sceneInfo(scene);
   const sampler = module.load(scene);
+  const { info } = sampler;
   const bitmaps: I[] = [];
   try {
     const fit = fitOf(info.width, info.height, size.width, size.height);

@@ -15,12 +15,21 @@ import { createStore } from "@tanstack/store";
 import { Capabilities } from "@beff/diy";
 import { flushSync } from "react-dom";
 
-import { type CaptionBlock, Lazy, sceneInfo, type SitePaths } from "aula-engine";
+import { type CaptionBlock, Lazy, type SitePaths } from "aula-engine";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
 import { NARRATORS, NOTICE_BAND_SHARE, type NarrationLanguage, type Voice } from "@beff/aula";
-import { type Listing, nextOf, shownAt, type TimelineChapter, fill, plural, type UiStrings } from "aula-site";
+import {
+  type BuiltChapter,
+  type Listing,
+  nextOf,
+  shownAt,
+  type TimelineChapter,
+  fill,
+  plural,
+  type UiStrings,
+} from "aula-site";
 import { readyEnd, type Span } from "aula-project";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
@@ -569,11 +578,14 @@ export class Page implements View {
     this.renderer?.post(message);
   }
 
-  add(index: number, scene: Uint8Array, captions: readonly (readonly string[])[]): void {
+  add(
+    index: number,
+    { scene, width, height }: Pick<BuiltChapter, "scene" | "width" | "height">,
+    captions: readonly (readonly string[])[],
+  ): void {
     const id = ++this.scenes;
-    const info = sceneInfo(scene);
     // The picture takes the aspect ratio of the scene (app.css).
-    this.writes.style(this.main, "--aula-ratio", `${String(info.width)} / ${String(info.height)}`);
+    this.writes.style(this.main, "--aula-ratio", `${String(width)} / ${String(height)}`);
     // The bytes leave the page now, on the scene port; the `add` task may wait for the worker.
     this.renderer?.scene({ id, scene: new Uint8Array(scene) });
     this.post({ kind: "add", index, id, captions });

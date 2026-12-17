@@ -155,8 +155,11 @@ export {
   stackFrames,
 } from "./run.ts";
 export type { ChapterResult, Host, MediaSource, StackFrame } from "./run.ts";
-export { KIND, LAYER, OP, SLOT, SamplerModule, SceneSampler, sampler, sceneInfo, sceneLayers } from "./sampler.ts";
-export type { FrameCommands, SceneInfo, SceneKey, SceneLayer, TextureLevel } from "./sampler.ts";
+export { OP, SamplerModule, SceneSampler, sampler } from "./sampler.ts";
+export type { FrameCommands, SceneInfo, TextureLevel } from "./sampler.ts";
+export { KIND, LAYER, readScene, SLOT } from "./scene.ts";
+export type { SceneParts } from "./scene.ts";
+export type { SceneKey, SceneLayer } from "./generated/interfaces/aula-engine-engine.js";
 export { importTex } from "./tex.ts";
 export type { TexCapability, TexClient, TexSource } from "./tex.ts";
 export {

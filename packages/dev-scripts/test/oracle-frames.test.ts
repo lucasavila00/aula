@@ -23,9 +23,7 @@ import {
   g2p,
   narrationScript,
   OP,
-  type SceneInfo,
-  sceneInfo,
-  sceneLayers,
+  readScene,
   type SceneSampler,
   type AssetsCapability,
   type RunStorageCapability,
@@ -62,8 +60,8 @@ interface Command {
   paths: number[][];
 }
 
-/** The commands of frame `k` of `sampler`, whose scene is `info`. */
-function commands(sampler: SceneSampler, info: SceneInfo, k: number): Command[] {
+/** The commands of frame `k` of `sampler`. */
+function commands(sampler: SceneSampler, k: number): Command[] {
   const f = sampler.frame(k, k);
   const [w, fl] = [f.words, f.floats];
   const out: Command[] = [];
@@ -81,7 +79,7 @@ function commands(sampler: SceneSampler, info: SceneInfo, k: number): Command[] 
     }
     const [id, word] = [w[i + 1] ?? 0, w[i + 2] ?? 0];
     const [a, b, c, d, e, g] = Array.from(fl.subarray(i + 3, i + 9));
-    const [words, floats, at] = id === 0 ? [w, fl, f.geometry + word] : [info.words, info.floats, word];
+    const [words, floats, at] = [w, fl, (id === 0 ? f.geometry : f.scene) + word];
     const paths: number[][] = [];
     let j = at + 1;
     for (let p = 0; p < (words[at] ?? 0); p++) {
@@ -164,9 +162,9 @@ class Flat {
   }
 }
 
-/** Frame `k` of `sampler`, whose scene is `info`, in `out`: the same numbers as `commands`, with
+/** Frame `k` of `sampler`, in `out`: the same numbers as `commands`, with
  * no object for each command. */
-function flatten(sampler: SceneSampler, info: SceneInfo, k: number, out: Flat): Flat {
+function flatten(sampler: SceneSampler, k: number, out: Flat): Flat {
   out.clear();
   const f = sampler.frame(k, k);
   const [w, fl] = [f.words, f.floats];
@@ -196,7 +194,7 @@ function flatten(sampler: SceneSampler, info: SceneInfo, k: number, out: Flat): 
       fl[i + 7] ?? 0,
       fl[i + 8] ?? 0,
     ];
-    const [words, floats, at] = id === 0 ? [w, fl, f.geometry + word] : [info.words, info.floats, word];
+    const [words, floats, at] = [w, fl, (id === 0 ? f.geometry : f.scene) + word];
     const stroke = op === OP.STROKE;
     const count = words[at] ?? 0;
     out.addForm(op);
@@ -431,7 +429,7 @@ function agrees(
  * not a whole frame (a move that is compressed or stretched). */
 function betweenTapeFrames(oracle: Uint8Array): Set<number> {
   const frames = new Set<number>();
-  for (const layer of sceneLayers(oracle)) {
+  for (const layer of readScene(engine, oracle).layers) {
     for (const time of layer.segments.flatMap((s) => s.tracks.flat().map((key) => key.time))) {
       if (time === Math.round(time)) continue;
       frames.add(Math.floor(time));
@@ -463,20 +461,18 @@ test("each chapter of the fixtures draws the frames of the oracle", { timeout: 9
       if (drawn == null || kept == null) throw new Error(`${project.id} chapter ${String(index)} did not draw`);
       using one = sampler.load(drawn);
       using other = sampler.load(kept);
-      const [info, oracleInfo] = [sceneInfo(drawn), sceneInfo(kept)];
+      const [info, oracleInfo] = [one.info, other.info];
       expect(info.frames).toBe(oracleInfo.frames);
       // Most frames are equal: the test compares them as flat arrays, and makes the commands
       // (`agrees`) only for a frame that is not equal and for the oracle frames around it.
       const flat = new Flat();
-      const oracleFlat = Array.from({ length: oracleInfo.frames }, (_, k) =>
-        flatten(other, oracleInfo, k, flat).copy(),
-      );
+      const oracleFlat = Array.from({ length: oracleInfo.frames }, (_, k) => flatten(other, k, flat).copy());
       const oracleCommands = new Map<number, Command[]>();
       const oracle = (k: number): Command[] | undefined | null => {
         if (k < 0 || k >= oracleInfo.frames) return undefined;
         let found = oracleCommands.get(k);
         if (found == null) {
-          found = commands(other, oracleInfo, k);
+          found = commands(other, k);
           oracleCommands.set(k, found);
         }
         return found;
@@ -484,8 +480,8 @@ test("each chapter of the fixtures draws the frames of the oracle", { timeout: 9
       const between = betweenTapeFrames(kept);
       for (let k = 0; k < info.frames; k++) {
         const at = oracleFlat[k];
-        if (at != null && sameFlat(flatten(one, info, k, flat), at)) continue;
-        if (!agrees(commands(one, info, k), oracle, k, between.has(k))) {
+        if (at != null && sameFlat(flatten(one, k, flat), at)) continue;
+        if (!agrees(commands(one, k), oracle, k, between.has(k))) {
           problems.push(`${project.id} chapter ${String(index)} frame ${String(k)}`);
         }
       }

@@ -11,7 +11,7 @@
 // `stems` until every stem of its bed is loaded (ADR 06): a kept stem only loads at once.
 
 import type { Capabilities } from "@beff/diy";
-import { type Either, type RunStorageCapability, once } from "aula-engine";
+import { type AssetsCapability, type Either, engine, type RunStorageCapability, once } from "aula-engine";
 import { stemSamples, type StemFile } from "aula-music";
 import type { MusicCapability } from "aula-site";
 
@@ -24,7 +24,7 @@ export type HostedUrl = (file: Pick<StemFile, "name" | "sha256">) => Promise<str
  * capability that downloads each stem at its URL. Each stem is a lazy of `capabilities.runStorage`,
  * by its SHA-256 and its name. */
 export function hostedStems(
-  capabilities: Capabilities<RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   store: AssetStore,
   fetcher: (url: string) => Promise<Response>,
 ): (hostedUrl: HostedUrl) => Capabilities<MusicCapability>["musicStems"] {
@@ -42,7 +42,7 @@ export function hostedStems(
         const bytes = new Uint8Array(await response.arrayBuffer());
         const checked = await keepAsset(store, url, bytes, sha256);
         if (checked._tag === "Left") return checked;
-        return { _tag: "Right", right: stemSamples(bytes, name) };
+        return { _tag: "Right", right: stemSamples(await engine(capabilities), bytes, name) };
       });
     return async (files, loaded) => {
       let done = 0;

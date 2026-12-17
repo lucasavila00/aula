@@ -1,6 +1,6 @@
-// The scene of a chapter (crates/aula-scene) in TypeScript: its header and pictures, read from
-// its bytes, and the sampler of frame k, which runs in a small core wasm module
-// (crates/aula-sampler, built to generated/sampler.wasm by scripts/engine-build.ts). The render
+// The sampler of the scene of a chapter (crates/aula-scene): it reads the header of the scene and
+// samples frame k, in a small core wasm module (crates/aula-sampler, built to
+// generated/sampler.wasm by scripts/engine-build.ts). No TypeScript reads the bytes of a scene. The render
 // worker of the web app paints its commands with Canvas 2D; the export draws the same commands
 // with vello_cpu. The same module makes the textures of the pictures (crates/aula-texture), as the
 // export does.
@@ -17,7 +17,7 @@
 // is needed. The text scene puts its text centred, sized to the band's inner box; the sampler
 // moves it into the band.
 // A path id that is not 0 is outline `id - 1` of the scene: it is at that word of the words of
-// the scene (`SceneInfo.words`), and it is the same on each frame that shows it. Id 0 is an
+// the scene (from `FrameCommands.scene`), and it is the same on each frame that shows it. Id 0 is an
 // outline between two outlines, at that word of the frame's geometry. An outline is the number of
 // paths, then for each path the number of points, 1 when it is closed, and the points (x, y): the
 // start, then the two handles and the end of each cubic. The transform places the outline.
@@ -33,15 +33,16 @@ import type { CoreModule } from "./load.ts";
 /** The ops of the commands. */
 export const OP = { CLEAR: 0, FILL: 1, STROKE: 2, PICTURE: 3 } as const;
 
-/** One picture of a scene: its file, by MIME type, and its size in pixels. */
+/** One picture of a scene: its size in pixels, and the place of its file in the bytes of the
+ * scene (`at`, `length` bytes). */
 interface ScenePicture {
-  mime: string;
   width: number;
   height: number;
-  bytes: Uint8Array;
+  at: number;
+  length: number;
 }
 
-/** What a painter needs of a scene, read from its bytes. */
+/** What a painter needs of the header of a scene, read by the sampler. */
 export interface SceneInfo {
   width: number;
   height: number;
@@ -49,56 +50,7 @@ export interface SceneInfo {
   frames: number;
   /** The colour behind everything: red, green, blue, each 0..=1. */
   background: [number, number, number];
-  /** The words of the scene: its outlines, the data of its segments and the values of its keys. */
-  words: Uint32Array;
-  /** The same words, as numbers. */
-  floats: Float32Array;
-  /** The word where each outline of the scene starts. */
-  outlines: Uint32Array;
   pictures: ScenePicture[];
-}
-
-const MAGIC = 0x534c5541; // "AULS", little-endian
-/** The bytes of the header: 30 words (crates/aula-scene/src/binary.rs). */
-const HEADER = 120;
-const MIMES = ["image/png", "image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
-
-/** The header and the pictures of the scene `bytes`. The words are views of `bytes` (no copy)
- * when their offset in its buffer is a multiple of 4. */
-export function sceneInfo(bytes: Uint8Array): SceneInfo {
-  if (bytes.byteLength < HEADER) fault("the scene is shorter than its header");
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const head = (k: number) => view.getUint32(4 * k, true);
-  if (head(0) !== MAGIC) fault("the bytes are not an aula scene");
-  const at = (k: number) => head(19 + k);
-  const count = head(12);
-  // The sections start at multiples of 8: one copy aligns them all.
-  const aligned = (bytes.byteOffset + at(4)) % 4 === 0 ? bytes : bytes.slice();
-  const base = aligned === bytes ? bytes.byteOffset : 0;
-  const words = new Uint32Array(aligned.buffer, base + at(4), count);
-  const floats = new Float32Array(aligned.buffer, base + at(4), count);
-  const outlines = new Uint32Array(aligned.buffer, base + at(8), head(16));
-  const pictures: ScenePicture[] = [];
-  for (let i = 0; i < head(10); i++) {
-    const p = at(2) + 24 * i;
-    const start = at(5) + view.getUint32(p + 12, true);
-    pictures.push({
-      mime: MIMES[view.getUint32(p, true)] ?? "image/png",
-      width: view.getUint32(p + 4, true),
-      height: view.getUint32(p + 8, true),
-      bytes: bytes.subarray(start, start + view.getUint32(p + 16, true)),
-    });
-  }
-  return {
-    width: head(2),
-    height: head(3),
-    frames: head(4),
-    background: [view.getFloat32(20, true), view.getFloat32(24, true), view.getFloat32(28, true)],
-    words,
-    floats,
-    outlines,
-    pictures,
-  };
 }
 
 /** The exports of crates/aula-sampler. */
@@ -109,6 +61,16 @@ interface SamplerExports {
   error_ptr(): number;
   error_len(): number;
   release(handle: number): void;
+  width(handle: number): number;
+  height(handle: number): number;
+  frames(handle: number): number;
+  background(handle: number, k: number): number;
+  words_ptr(handle: number): number;
+  pictures(handle: number): number;
+  picture_width(handle: number, i: number): number;
+  picture_height(handle: number, i: number): number;
+  picture_at(handle: number, i: number): number;
+  picture_len(handle: number, i: number): number;
   frame_at(handle: number, seconds: number): number;
   frame(handle: number, k: number, camera: number): number;
   frame_without_chrome(handle: number, k: number, camera: number): number;
@@ -156,11 +118,14 @@ declare const WebAssembly: {
 };
 
 /** The commands of one frame, in the memory of the sampler. `words` and `floats` are views of all
- * of its memory; the commands and the geometry are word offsets in them. The object and its views
- * are the same from frame to frame (no allocation in play) and valid until the next call. */
+ * of its memory; the commands, the geometry and the words of the scene are word offsets in them.
+ * The object and its views are the same from frame to frame (no allocation in play) and valid
+ * until the next call. */
 export interface FrameCommands {
   words: Uint32Array;
   floats: Float32Array;
+  /** The word where the words of the scene start: a path id that is not 0 is at a word of them. */
+  scene: number;
   /** The word where the commands start, and their number of words. */
   commands: number;
   length: number;
@@ -221,9 +186,12 @@ export class SamplerModule {
 export class SceneSampler implements Disposable {
   readonly #exports: SamplerExports;
   readonly #handle: number;
+  /** The header of the scene. */
+  readonly info: SceneInfo;
   readonly #frame: FrameCommands = {
     words: new Uint32Array(0),
     floats: new Float32Array(0),
+    scene: 0,
     commands: 0,
     length: 0,
     geometry: 0,
@@ -234,6 +202,19 @@ export class SceneSampler implements Disposable {
   constructor(exports: SamplerExports, handle: number) {
     this.#exports = exports;
     this.#handle = handle;
+    const e = exports;
+    this.info = {
+      width: e.width(handle),
+      height: e.height(handle),
+      frames: e.frames(handle),
+      background: [e.background(handle, 0), e.background(handle, 1), e.background(handle, 2)],
+      pictures: Array.from({ length: e.pictures(handle) }, (_, i) => ({
+        width: e.picture_width(handle, i),
+        height: e.picture_height(handle, i),
+        at: e.picture_at(handle, i),
+        length: e.picture_len(handle, i),
+      })),
+    };
   }
 
   /** The frame of the scene at `seconds` of its chapter (`frame_at` of crates/aula-sampler): the
@@ -270,6 +251,7 @@ export class SceneSampler implements Disposable {
       f.words = new Uint32Array(buffer);
       f.floats = new Float32Array(buffer);
     }
+    f.scene = e.words_ptr(this.#handle) >>> 2;
     f.commands = e.commands_ptr(this.#handle) >>> 2;
     f.geometry = e.geometry_ptr(this.#handle) >>> 2;
     f.geometryLength = e.geometry_len(this.#handle);
@@ -286,6 +268,7 @@ export class SceneSampler implements Disposable {
       f.words = new Uint32Array(buffer);
       f.floats = new Float32Array(buffer);
     }
+    f.scene = e.words_ptr(this.#handle) >>> 2;
     f.commands = e.commands_ptr(this.#handle) >>> 2;
     f.geometry = e.geometry_ptr(this.#handle) >>> 2;
     f.geometryLength = e.geometry_len(this.#handle);
@@ -336,108 +319,4 @@ export class SceneSampler implements Disposable {
 /** The sampler module of the run: made one time, on the first call (`assets.wasm`). */
 export function sampler(capabilities: Capabilities<AssetsCapability | RunStorageCapability>): Promise<SamplerModule> {
   return once(capabilities, "sampler", async () => SamplerModule.instantiate(await capabilities.assets.wasm(SAMPLER)));
-}
-
-/** The tracks of a `RAW` segment, by their place in its data. */
-export const SLOT = {
-  OUTLINE: 0,
-  POSITION: 1,
-  SCALE: 2,
-  FILL_COLOR: 3,
-  ROTATION: 3,
-  FILL_OPACITY: 4,
-  OPACITY: 4,
-  STROKE_COLOR: 5,
-  STROKE_OPACITY: 6,
-  STROKE_WIDTH: 7,
-  MORPH: 8,
-} as const;
-
-/** The flags of a layer (`CHROME`, `PICTURE`, `NOTICE`) and of a `RAW` segment (`FILL`, `STROKE`). */
-export const LAYER = { CHROME: 1, PICTURE: 2, FILL: 4, STROKE: 8, NOTICE: 16 } as const;
-
-/** The kinds of the segments of a layer. */
-export const KIND = { HOLD: 0, TRANSFORM: 1, MORPH: 2, RAW: 3, PARTIAL: 4, BORDER_FILL: 5, ALONG: 6 } as const;
-
-/** One key of a track: its time in output frames, a hold to the next key, and the word where its
- * value starts in the words of the scene. */
-export interface SceneKey {
-  time: number;
-  hold: boolean;
-  value: number;
-}
-
-/** One segment of a layer: it draws the layer after its time `from` (the first one also before
- * it). A segment of an animation has the paint at its start (of a `BORDER_FILL` segment, the paint
- * of the border): the fill red, green, blue and opacity, then the stroke red, green, blue, opacity
- * and width. A `RAW` segment has its
- * flags (`LAYER.FILL`, `LAYER.STROKE`) and the keys of each of its 9 tracks (`SLOT`): a key of
- * its `OUTLINE` track is an outline of the scene and the place of its first point (3 words); a
- * key of its `MORPH` track is two words: the outline `k` and the share `w` of the way to outline
- * `k + 1`. */
-interface SceneSegment {
-  from: number;
-  kind: number;
-  /** The word where its data starts. */
-  data: number;
-  paint: number[];
-  flags: number;
-  tracks: SceneKey[][];
-}
-
-/** One layer of a scene, from the bottom: the frames where it shows (`start` to before `stop`), its
- * flags (`LAYER`) and its segments in time order. A picture layer has one `RAW` segment. */
-export interface SceneLayer {
-  start: number;
-  stop: number;
-  flags: number;
-  /** `cap | join << 8` of a shape, or the picture of a picture layer. */
-  extra: number;
-  segments: SceneSegment[];
-}
-
-/** The words of a paint: where it starts in the data of each kind of segment (`KIND`; none for
- * `RAW`). */
-const PAINT_AT = [3, 13, 7, undefined, 5, 3, 8];
-
-/** The layers of the scene `bytes`, with their segments: for checks and tests, not for play (it
- * allocates). */
-export function sceneLayers(bytes: Uint8Array): SceneLayer[] {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const head = (k: number) => view.getUint32(4 * k, true);
-  const at = (k: number) => head(19 + k);
-  const word = (i: number) => view.getUint32(at(4) + 4 * i, true);
-  const float = (i: number) => view.getFloat32(at(4) + 4 * i, true);
-  const key = (i: number): SceneKey => {
-    const k = at(3) + 16 * i;
-    return {
-      time: view.getFloat64(k, true),
-      value: view.getUint32(k + 8, true),
-      hold: view.getUint32(k + 12, true) !== 0,
-    };
-  };
-  const segment = (i: number): SceneSegment => {
-    const s = at(6) + 40 * i;
-    const kind = view.getUint32(s + 8, true);
-    const data = view.getUint32(s + 12, true);
-    const paintAt = PAINT_AT[kind];
-    const paint = paintAt == null ? [] : Array.from({ length: 9 }, (_, k) => float(data + paintAt + k));
-    const tracks: SceneKey[][] = [];
-    if (kind === KIND.RAW) {
-      for (let t = 0; t < 9; t++) {
-        const first = word(data + 1 + 2 * t);
-        tracks.push(Array.from({ length: word(data + 2 + 2 * t) }, (_, k) => key(first + k)));
-      }
-    }
-    const flags = kind === KIND.RAW ? word(data) : 0;
-    return { from: view.getFloat64(s, true), kind, data, paint, flags, tracks };
-  };
-  const layers: SceneLayer[] = [];
-  for (let i = 0; i < head(8); i++) {
-    const l = at(0) + 24 * i;
-    const w = (k: number) => view.getUint32(l + 4 * k, true);
-    const segments = Array.from({ length: w(5) }, (_, k) => segment(w(4) + k));
-    layers.push({ start: w(0), stop: w(1), flags: w(2), extra: w(3), segments });
-  }
-  return layers;
 }

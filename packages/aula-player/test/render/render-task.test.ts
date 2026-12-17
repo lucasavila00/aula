@@ -23,7 +23,7 @@ import {
   g2p,
   type Host,
   narrationScript,
-  sceneInfo,
+  sampler,
   stackFrames,
   memoryStorage,
 } from "aula-engine";
@@ -110,9 +110,10 @@ beforeAll(async () => {
   const good = drawn.value?.scene;
   if (good == null) throw new Error("chapter 1 did not draw");
   bad = new Uint8Array(good);
-  const picture = sceneInfo(bad).pictures[0];
+  using loaded = (await sampler(tested)).load(bad);
+  const picture = loaded.info.pictures[0];
   if (picture == null) throw new Error("the scene has no picture");
-  bad.fill(0, picture.bytes.byteOffset + 8, picture.bytes.byteOffset + picture.bytes.length);
+  bad.fill(0, picture.at + 8, picture.at + picture.length);
 });
 
 /** A fake offscreen canvas: a size, and a context of the two calls a frame with no chapter

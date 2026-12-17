@@ -246,7 +246,7 @@ export function paint<P extends PathLike, I>(
     let path = scene.paths.get(id);
     if (path == null) {
       path = newPath();
-      outline(scene.info.words, scene.info.floats, at, path);
+      outline(words, floats, frame.scene + at, path);
       scene.paths.set(id, path);
     }
     return path;

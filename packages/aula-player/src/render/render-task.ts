@@ -21,7 +21,6 @@ import type { Capabilities } from "@beff/diy";
 import {
   type FrameCommands,
   type Overlay,
-  sceneInfo,
   type SamplerModule,
   type SceneSampler,
   type AssetsCapability,
@@ -138,6 +137,8 @@ function commandsOf(overlay: Overlay): FrameCommands {
   return {
     words,
     floats: new Float32Array(words.buffer),
+    // Every path of an overlay is in its geometry (path id 0): it reads no words of a scene.
+    scene: 0,
     commands: 0,
     length: overlay.commands.length,
     geometry: overlay.commands.length,
@@ -292,18 +293,18 @@ function apply(
     case "add": {
       if (scene == null) throw new Error(`the scene ${String(message.id)} came without its bytes`);
       drop(message.index);
-      const info = sceneInfo(scene);
+      const loaded = module.load(scene);
       const chapter: Loaded = {
         index: message.index,
         id: message.id,
-        info,
+        info: loaded.info,
         paths: new Map(),
         textures: [],
         plans: [],
         serves: [],
         made: 0,
         live: true,
-        sampler: module.load(scene),
+        sampler: loaded,
         captions: message.captions,
       };
       chapters.set(message.index, chapter);
@@ -485,8 +486,8 @@ function dropSlidePicture(): void {
  * (#1386), and the mount that replaced it gives its canvas and paints its own `show`. */
 async function loadSlidePicture(module: SamplerModule, key: string, scene: Uint8Array<ArrayBuffer>): Promise<void> {
   dropSlidePicture();
-  const info = sceneInfo(scene);
   const loaded = module.load(scene);
+  const { info } = loaded;
   if (!slideCanvas) {
     loaded.release();
     return;

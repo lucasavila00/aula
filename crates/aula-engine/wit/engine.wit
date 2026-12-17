@@ -786,6 +786,9 @@ interface engine {
     sample-rate: f64,
     samples: u32,
     frames: u32,
+    /// The size of the frame of the scene in pixels.
+    width: u32,
+    height: u32,
     narration: narration,
     cues: list<cue-place>,
     clips: list<chapter-clip>,
@@ -982,6 +985,26 @@ interface engine {
     /// The chapter number (0 is the title card) and the number of chapters with the title card.
     position: func() -> tuple<u32, u32>;
   }
+
+  /// One key of a track of a scene: its time in output frames, a hold to the next key, and the
+  /// word where its value starts in the words of the scene.
+  record scene-key { time: f64, hold: bool, value: u32 }
+  /// One segment of a layer of a scene: it draws the layer after its time `from` (the first one
+  /// also before it). `kind` is its kind and `data` the word where its data starts. `paint` is
+  /// the paint at its start (of a border-fill segment, of the border): the fill red, green, blue
+  /// and opacity, then the stroke red, green, blue, opacity and width; empty for a raw segment.
+  /// A raw segment has its flags (fill 4, stroke 8) and the keys of each of its 9 tracks.
+  record scene-segment { %from: f64, kind: u32, data: u32, paint: list<f32>, %flags: u32, tracks: list<list<scene-key>> }
+  /// One layer of a scene, from the bottom: the frames where it shows (`start` to before
+  /// `stop`), its flags (chrome 1, picture 2, notice 16), the cap and the join of a shape
+  /// (`cap | join << 8`) or the picture of a picture layer, and its segments in time order.
+  record scene-layer { start: u32, stop: u32, %flags: u32, extra: u32, segments: list<scene-segment> }
+  /// The parts of a scene that its checks and tests read: its layers, its words (its outlines,
+  /// the data of its segments and the values of its keys) and the word where each outline starts.
+  record scene-parts { layers: list<scene-layer>, words: list<u32>, outlines: list<u32> }
+  /// The parts of the scene file `scene` (crates/aula-scene), or why it is not a scene of this
+  /// build. It allocates: for checks and tests, not for play.
+  read-scene: func(scene: list<u8>) -> result<scene-parts, diagnostic>;
 
   // text rules (pure)
   /// `# title`, then each chapter's script with its chapter lines: for people to read.
@@ -1524,6 +1547,15 @@ interface music {
   /// The take of each instrument for `seed` (`takes[i]` takes of instrument i): a fixed hash,
   /// lowbias32 over the UTF-8 bytes of the seed.
   pick: func(seed: string, takes: list<u32>) -> list<u32>;
+
+  /// The samples of the stem file `name` of the music library (crates/aula-media): a mono 16-bit
+  /// PCM WAV file at `sample-rate` with `loop-samples` samples, the loop length of its track
+  /// (none: no track of the library has it). An error names the stem and says why.
+  stem-samples: func(wav: list<u8>, name: string, sample-rate: u32, loop-samples: option<u32>) -> result<list<s16>, diagnostic>;
+
+  /// A mono 32-bit float WAV file of `samples` at `rate` (crates/aula-media): the audio track of
+  /// `aula export`. The samples are written as they are.
+  wav-file: func(samples: list<f32>, rate: u32) -> list<u8>;
 }
 
 /// The files of a site of `aula site` and `aula web` (crates/aula-site): every file and every path

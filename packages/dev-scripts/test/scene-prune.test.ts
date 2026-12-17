@@ -21,10 +21,9 @@ import {
   KIND,
   LAYER,
   narrationScript,
-  type SceneInfo,
-  sceneInfo,
+  readScene,
   type SceneKey,
-  sceneLayers,
+  type SceneParts,
   SLOT,
   type TexCapability,
   type AssetsCapability,
@@ -78,7 +77,7 @@ const numbers = (floats: Float32Array, at: number, count: number): number[] =>
 
 /** The points, in pixels, of the outline of the key `placed` of an `OUTLINE` track: an outline of
  * the scene, relative to its first point, and the place of that point. */
-function outlinePoints({ words, floats, outlines }: SceneInfo, placed: SceneKey | undefined | null): number[] {
+function outlinePoints({ words, floats, outlines }: SceneParts, placed: SceneKey | undefined | null): number[] {
   const out: number[] = [];
   const v = placed?.value ?? 0;
   const at = outlines[words[v] ?? 0] ?? 0;
@@ -112,7 +111,7 @@ function valueAt(keys: SceneKey[], t: number, value: (key: SceneKey) => number[]
 /** The points of the outline that the `morph` track `keys` of a layer with `outlines` draws at time
  * `t`, as the sampler makes it: `k + w` is the outline at share `w` between outline `k` and `k + 1`,
  * and outlines that do not have the same points do not interpolate. */
-function drawnAt(info: SceneInfo, outlines: SceneKey[], keys: SceneKey[], t: number): number[] {
+function drawnAt(info: SceneParts, outlines: SceneKey[], keys: SceneKey[], t: number): number[] {
   const { words, floats } = info;
   const [v = 0] = valueAt(keys, t, (k) => [(words[k.value] ?? 0) + (floats[k.value + 1] ?? 0)]);
   const k = Math.min(Math.max(0, Math.floor(v)), outlines.length - 1);
@@ -138,8 +137,8 @@ interface Stats {
  * track of a `RAW` one within the error of the same track of `full` at each key time of `full`.
  * Adds each difference to `stats.problems`. */
 function compare(full: Uint8Array, pruned: Uint8Array, place: string, stats: Stats): void {
-  const [a, b] = [sceneInfo(full), sceneInfo(pruned)];
-  const [layersA, layersB] = [sceneLayers(full), sceneLayers(pruned)];
+  const [a, b] = [readScene(engine, full), readScene(engine, pruned)];
+  const [layersA, layersB] = [a.layers, b.layers];
   if (layersA.length !== layersB.length) {
     stats.problems.push(`${place}: another number of layers`);
     return;
@@ -208,8 +207,8 @@ function compare(full: Uint8Array, pruned: Uint8Array, place: string, stats: Sta
 
 /** The number of keys of the scene. */
 const countKeys = (scene: Uint8Array): number =>
-  sceneLayers(scene)
-    .flatMap((l) => l.segments)
+  readScene(engine, scene)
+    .layers.flatMap((l) => l.segments)
     .reduce((n, s) => n + s.tracks.reduce((m, t) => m + t.length, 0), 0);
 
 const folders = ["bank-funding-and-solvency", "image-scene"].map((name) => path.join(ROOT, "fixtures", name));

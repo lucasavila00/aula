@@ -1,5 +1,5 @@
 import { m, renderScene, videoRun } from "@beff/aula";
-import { type FrameCommands, OP, type SceneInfo, sceneInfo, sampler as samplerOf } from "aula-engine";
+import { type FrameCommands, OP, type SceneInfo, sampler as samplerOf } from "aula-engine";
 import { expect, test } from "vitest";
 
 import {
@@ -59,7 +59,7 @@ test("the painter clears the frame, then strokes a circle that fades in, and kee
     s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
   }, {});
   using sampler = (await samplerOf(tested)).load(run.scene);
-  const info = sceneInfo(run.scene);
+  const { info } = sampler;
   const scene: PaintedScene<Path, string> = { info, paths: new Map(), textures: [] };
   const fit = fitOf(info.width, info.height, 1280, 720);
   expect(fit.scale).toBeCloseTo(1280 / 854);
@@ -95,7 +95,7 @@ function pictureFrame(transform: number[], opacity: number): FrameCommands {
   words[5] = 0;
   floats.set(transform, 6);
   floats[12] = opacity;
-  return { words, floats, commands: 0, length: words.length, geometry: 0, geometryLength: 0 };
+  return { words, floats, scene: 0, commands: 0, length: words.length, geometry: 0, geometryLength: 0 };
 }
 
 test("a picture draws the level at its size, or blends the two levels around it, as the export picks them", async () => {
@@ -106,10 +106,7 @@ test("a picture draws the level at its size, or blends the two levels around it,
     height: 480,
     frames: 1,
     background: [0, 0, 0],
-    words: new Uint32Array(0),
-    floats: new Float32Array(0),
-    outlines: new Uint32Array(0),
-    pictures: [{ mime: "image/svg+xml", width: 80, height: 40, bytes: new Uint8Array(0) }],
+    pictures: [{ width: 80, height: 40, at: 0, length: 0 }],
   };
   // A texture of 480×240 pixels: 9 levels, down to 2×1, then 1×1.
   const levels = Array.from({ length: 10 }, (_, l) => `level${String(l)}`);

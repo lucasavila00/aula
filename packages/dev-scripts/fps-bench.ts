@@ -30,7 +30,7 @@ import { chromium } from "@playwright/test";
 
 import {
   Lazy,
-  sceneLayers,
+  readScene,
   type Diagnostic,
   type Narration,
   renderDiagnostic,
@@ -90,7 +90,7 @@ const median = (xs: readonly number[]): number => xs.toSorted((a, b) => a - b)[M
 /** The keys of a scene, and those that hold. */
 function keysOf(scene: Uint8Array): { all: number; holds: number } {
   const count = { all: 0, holds: 0 };
-  for (const segment of sceneLayers(scene).flatMap((l) => l.segments)) {
+  for (const segment of readScene(engine, scene).layers.flatMap((l) => l.segments)) {
     for (const track of segment.tracks) {
       count.all += track.length;
       count.holds += track.filter((k) => k.hold).length;

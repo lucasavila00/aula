@@ -1,6 +1,7 @@
 //! The files that an `embed` plays: what a file is and how long it is, read from its header.
 
 use crate::bytes::{ascii, be32, be64, byte, le16, le32, starts};
+use crate::wav::{Chunk, chunks};
 
 /// The most bytes of one file of an `embed`.
 pub const MAX_CLIP_BYTES: usize = 50 * 1024 * 1024;
@@ -75,13 +76,9 @@ fn length_of(seconds: f64) -> Result<f64, String> {
 
 fn probe_wav(b: &[u8]) -> Found {
     let len = b.len() as u64;
-    let mut at: u64 = 12;
     let mut byte_rate = 0;
     let mut format: i64 = -1;
-    while at + 8 <= len {
-        let id = ascii(b, at as usize, 4);
-        let size = le32(b, at as usize + 4);
-        let body = at + 8;
+    for Chunk { id, size, body } in chunks(b) {
         if id == "fmt " && body + 16 <= len {
             format = i64::from(le16(b, body as usize));
             // WAVE_FORMAT_EXTENSIBLE: the format is the first two bytes of its sub-format.
@@ -98,7 +95,6 @@ fn probe_wav(b: &[u8]) -> Found {
             let seconds = if byte_rate > 0 { length as f64 / byte_rate as f64 } else { 0.0 };
             return Ok(Clip::Sound { format: "wav", seconds: length_of(seconds)? });
         }
-        at = body + size + size % 2;
     }
     Err(if format == -1 {
         "has a WAV header with no fmt chunk".into()
