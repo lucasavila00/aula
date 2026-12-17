@@ -317,10 +317,7 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
   const { targetChapters } = await import("aula-video");
   // `preview` takes its out folder first.
   const targets = command === "preview" ? args.positional.slice(1) : args.positional;
-  const only =
-    command === "export"
-      ? null
-      : targetChapters(await getEngineMemoized(capabilities), picked, targets, command === "preview");
+  const only = command === "export" ? null : await targetChapters(capabilities, picked, targets, command === "preview");
   const video = await lazies.async(() => resolveChapters(picked, only))();
   return (await run(capabilities, cwd, root, command, video, args.positional, args.flags, args.values)) ? 0 : 1;
 }

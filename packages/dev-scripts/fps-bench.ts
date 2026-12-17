@@ -142,7 +142,7 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
   const loaded = await loadVideos(
     effects,
     files,
-    workspaceHost(plainFrames(engine)),
+    workspaceHost(await plainFrames(effects)),
     (bundle) =>
       writtenBundle(
         Capabilities.create<FsCapability>({ fs: effects.fs }),
@@ -158,7 +158,7 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
   if (loaded._tag === "Left") throw failure(loaded.left);
   const [video] = loaded.right.videos;
   if (video == null) throw new Error(`${folder} has no video`);
-  const opened = await loadProject(engine, video, workspaceHost(plainFrames(engine)));
+  const opened = await loadProject(engine, video, workspaceHost(await plainFrames(effects)));
   if (opened._tag === "Left") throw failure(opened.left);
   const project = opened.right;
   const script = project.script();

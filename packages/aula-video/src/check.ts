@@ -6,9 +6,13 @@
 // `clockPredicted`): the duration predictor of aula-voice alone, whatever the voice of the run.
 
 import { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, type ResolvedVideo } from "@beff/aula";
+import type { Capabilities } from "@beff/diy";
 import {
+  type AssetsCapability,
   type Either,
   type EngineClient,
+  getEngineMemoized,
+  type RunStorageCapability,
   settled,
   chapterNames,
   type Host,
@@ -30,6 +34,9 @@ import {
 
 import { inScriptOrder, type TextCue, type Timing, timeChapter } from "aula-voice";
 import { openCount } from "./chapters.ts";
+
+/** What the engine needs: aula's files and the values of the run. */
+type EngineCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
 
 /** The predicted clock of `check`, `timeline` and `preview` (#1362, #1384): the times of the
  * words of a cue from aula-voice's duration predictor alone, whatever the voice of the run, with
@@ -104,11 +111,12 @@ const predictOf =
  * predicted clock, with no audio. Throws Problems at the cue's line when a cue has no spoken
  * words. `aula preview` times its cues with it. */
 export async function clock(
-  engine: EngineClient,
+  capabilities: EngineCapabilities,
   source: PredictClock,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
 ): Promise<ReadonlyMap<number, Narration>> {
+  const engine = await getEngineMemoized(capabilities);
   const { timings, unspoken } = await timeCues(predictOf(source), chapters, only);
   const first = [...unspoken.values()].flat()[0];
   if (first != null) throw new Problems([first]);
@@ -173,13 +181,13 @@ async function clockedWith(
  * alone, whatever the voice of the run, so `check` and `timeline` make no sound and run no other
  * voice. Each `predict` builds the cue phonemes once; this turns that value into the note lists. */
 export async function clockPredicted(
-  engine: EngineClient,
+  capabilities: EngineCapabilities,
   language: NarrationLanguage,
   source: PredictClock,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
 ): Promise<Clocked> {
-  return clockedWith(engine, language, predictOf(source), chapters, only);
+  return clockedWith(await getEngineMemoized(capabilities), language, predictOf(source), chapters, only);
 }
 
 /** The narration of chapter `index`. */
@@ -242,7 +250,7 @@ export interface CheckedAndTimed<T> {
  * chapter, the findings have `parts` too: the diagnostics of the lazy parts (the thumbnail, and a
  * chapter that loads with the entry), which the caller runs from the bundle (ADR 16). */
 export async function checkTimed<T>(
-  engine: EngineClient,
+  capabilities: EngineCapabilities,
   project: ResolvedVideo,
   host: Host,
   only: readonly number[] | null | undefined,
@@ -250,6 +258,7 @@ export async function checkTimed<T>(
   time: (cues: ScriptCue[][]) => Promise<T>,
   parts: readonly Diagnostic[],
 ): Promise<CheckedAndTimed<T>> {
+  const engine = await getEngineMemoized(capabilities);
   const inScope = (index: number): boolean => only == null || only.includes(index);
   // Only the chapters `only` are read: the code of another chapter does not run.
   const reads = new Map<number, ReturnType<typeof readChapter>>();
@@ -316,11 +325,11 @@ export async function checkTimed<T>(
 
 /** `checkTimed` with no clock: the order pass alone. */
 export async function checkProject(
-  engine: EngineClient,
+  capabilities: EngineCapabilities,
   project: ResolvedVideo,
   host: Host,
   only: readonly number[] | null | undefined,
   pause: Pause,
 ): Promise<Checked> {
-  return (await checkTimed(engine, project, host, only, pause, () => Promise.resolve(null), [])).checked;
+  return (await checkTimed(capabilities, project, host, only, pause, () => Promise.resolve(null), [])).checked;
 }

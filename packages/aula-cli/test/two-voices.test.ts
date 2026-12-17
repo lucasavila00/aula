@@ -12,7 +12,7 @@ import { m, DEFAULT_VOICE, videoRun } from "@beff/aula";
 import type { ResolvedVideo, Voice } from "@beff/aula";
 import type { Narrator, Narrators, Timing } from "aula-voice";
 import { Capabilities } from "@beff/diy";
-import { fakePool, poolRun, renderReply } from "./fixtures/test-pool.ts";
+import { fakeThreads, renderReply } from "./fixtures/test-pool.ts";
 import { expect, test } from "vitest";
 
 import type { EnvCapability, NarratorCapability, ThreadCapability } from "../src/capabilities.ts";
@@ -111,7 +111,7 @@ function capabilities(state: ReturnType<typeof counting>, out: string[], temp: s
     fs: testFs,
     log: collectingLog(out, out),
     narrator: state.narrators,
-    ...poolRun(fakePool(renderReply).pool),
+    ...fakeThreads(renderReply).run,
   });
 }
 

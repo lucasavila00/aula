@@ -6,7 +6,15 @@ import type { Capabilities } from "@beff/diy";
 import { DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula";
 import { type AssetsCapability, fault, type RunStorageCapability } from "aula-engine";
 import { AULA_VOICE_WEIGHT_FILES, type TextCue, type Narrators } from "aula-voice";
-import { checkVoiceFiles, CUE_TASK, cachedAsset, keepingCueTimes, placed, type FsCapability } from "aula-voice/node";
+import {
+  checkVoiceFiles,
+  CUE_TASK,
+  cachedAsset,
+  keptPredict,
+  keptTryTime,
+  placed,
+  type FsCapability,
+} from "aula-voice/node";
 import type * as cue from "aula-voice/cue-task";
 import type { TaskRef } from "aula-project";
 
@@ -67,20 +75,19 @@ export function pooledNarrators(capabilities: PooledCapabilities, cache: string)
       {},
     );
   };
-  return keepingCueTimes(
-    {
-      of: (voice, language) => ({
-        speak: (words, text) => run(SPEAK, voice, language, words, text),
-        time: (words, text) => run(TIME, voice, language, words, text),
-        tryTime: (words, text) => run(TRY_TIME, voice, language, words, text),
-        // The predicted clock is aula-voice's, whatever the voice of the run: the task needs only
-        // aula-voice's weight file, of the language of the video.
-        predict: (words, text) => run(PREDICT, DEFAULT_VOICE, language, words, text),
-      }),
-      files: (voice, language) => checkVoiceFiles(capabilities, cache, voice, language),
-    },
-    capabilities.cueTimes,
-  );
+  return {
+    of: (voice, language) => ({
+      speak: (words, text) => run(SPEAK, voice, language, words, text),
+      time: (words, text) => run(TIME, voice, language, words, text),
+      tryTime: (words, text) =>
+        keptTryTime(capabilities, voice, language, words, text, () => run(TRY_TIME, voice, language, words, text)),
+      // The predicted clock is aula-voice's, whatever the voice of the run: the task needs only
+      // aula-voice's weight file, of the language of the video.
+      predict: (words, text) =>
+        keptPredict(capabilities, language, words, text, () => run(PREDICT, DEFAULT_VOICE, language, words, text)),
+    }),
+    files: (voice, language) => checkVoiceFiles(capabilities, cache, voice, language),
+  };
 }
 
 /** Starts one worker of the pool now, and loads aula-voice there, so that its load overlaps the

@@ -246,7 +246,7 @@ test("aula check: a bad pronounce of the title is an error at the line of its sa
       chapters: [],
     }),
   );
-  const line = 244;
+  const line = 245;
   expect(checkTitle(project, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual(
     [
       'pronounce: the written part must be one word: "lead pipes"',
@@ -281,7 +281,7 @@ test("aula check: a bad pronounce of a heading is an error at the line of its sa
     camera: "off",
     timeline,
   });
-  const line = 278;
+  const line = 279;
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -312,7 +312,7 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
       chapters: [],
     }),
   );
-  const emptyTitleLine = 310;
+  const emptyTitleLine = 311;
   expect(checkTitle(emptyTitle, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual([
     ["AulaVideo: empty title", "spoken-titles.test.ts", emptyTitleLine],
   ]);
@@ -326,7 +326,7 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
       chapters: [],
     }),
   );
-  const dotsTitleLine = 324;
+  const dotsTitleLine = 325;
   expect(checkTitle(dotsTitle, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual([
     ['AulaVideo: title "..." has no spoken words', "spoken-titles.test.ts", dotsTitleLine],
   ]);
@@ -338,8 +338,8 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
     camera: "off",
     timeline: () => [paragraph({}, {}), say`...`, show`hold``25%`],
   });
-  const headingLine = 335;
-  const paragraphLine = 338;
+  const headingLine = 336;
+  const paragraphLine = 339;
   const read = readChapter(
     await resolvedVideo(
       AulaVideo({
@@ -388,12 +388,12 @@ test("a plain string title or heading is an error at the line of its call, with 
       chapters: [],
     }),
   );
-  const titleLine = 381;
+  const titleLine = 382;
   const heading = diagnosticOfCall(() =>
     // @ts-expect-error A heading is a say.
     AulaChapter({ id: "summary", heading: "Summary", metaphor: "a sheet", camera: "off", timeline }),
   );
-  const headingLine = 393;
+  const headingLine = 394;
   expect([title, heading].map((d) => [d.code, d.message, d.hint, d.location?.file, d.location?.line])).toEqual([
     [
       "api-error",

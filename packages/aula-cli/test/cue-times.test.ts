@@ -6,14 +6,21 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
+import { type TexCapability, type AssetsCapability, memoryStorage, type RunStorageCapability } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { type Narrators, oneNarrator, type TextCue, type Timing } from "aula-voice";
-import { keepingCueTimes, keptCueTimes, timeEachCue } from "aula-voice/node";
+import {
+  type CueTimes,
+  type CueTimesCapability,
+  type FsCapability,
+  keptCueTimes,
+  keptPredict,
+  keptTryTime,
+  timeEachCue,
+} from "aula-voice/node";
 import { beforeAll, expect, test } from "vitest";
 
 import type { NarratorCapability } from "../src/capabilities.ts";
-import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, fakeNarrator, testFs } from "./fixtures/capabilities.ts";
 import { timeline } from "../src/commands.ts";
@@ -38,6 +45,27 @@ const files = Capabilities.create<AssetsCapability | FsCapability | RunStorageCa
 });
 
 beforeAll(async () => {});
+
+/** `given`, with its `tryTime` and `predict` kept in `cueTimes`, as the CLI keeps the cues of the
+ * pool. */
+function keepingCueTimes(given: Narrators, cueTimes: CueTimes): Narrators {
+  const capabilities = Capabilities.create<CueTimesCapability | RunStorageCapability>({
+    cueTimes,
+    runStorage: memoryStorage(),
+  });
+  return {
+    ...given,
+    of: (voice, language) => {
+      const narrator = given.of(voice, language);
+      return {
+        ...narrator,
+        tryTime: (words, text) =>
+          keptTryTime(capabilities, voice, language, words, text, () => narrator.tryTime(words, text)),
+        predict: (words, text) => keptPredict(capabilities, language, words, text, () => narrator.predict(words, text)),
+      };
+    },
+  };
+}
 
 /** The fake narrators, with the cue times kept in `folder`: each
  * cue that is timed goes to `timed` (its words), and each predicted clock goes to `predicted`. */

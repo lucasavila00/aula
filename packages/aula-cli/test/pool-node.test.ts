@@ -17,8 +17,8 @@ import type * as barrier from "./fixtures/pool-tasks/barrier.ts";
 import type * as counter from "./fixtures/pool-tasks/counter.ts";
 import type * as kinds from "./fixtures/pool-tasks/kinds.ts";
 import { silentLog } from "./fixtures/capabilities.ts";
-import { testPool } from "./fixtures/test-pool.ts";
-import { LOW_PRIORITY, nodePool, nodeTask, physicalCores, WORKER_MEMORY, POOL_WORKER } from "../src/pool-node.ts";
+import { testPool, testStorage } from "./fixtures/test-pool.ts";
+import { getPoolMemoized, LOW_PRIORITY, nodeTask, physicalCores, WORKER_MEMORY } from "../src/pool-node.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 import { stillClock } from "./fixtures/clock.ts";
@@ -121,8 +121,9 @@ describe("tasks on worker processes", () => {
       (entry, options) => new Worker(entry, options),
       Number.POSITIVE_INFINITY,
       () => ({ [Symbol.dispose]: () => undefined }),
+      3,
     );
-    const pool = nodePool(capabilities, 3, POOL_WORKER, undefined);
+    const pool = getPoolMemoized(capabilities);
     pool.warm(3);
     await Promise.all([1, 2, 3].map((n) => pool.run(SIGNAL, n, {})));
     expect(ended()).toHaveLength(3);
@@ -163,12 +164,13 @@ const soon = (_seconds: number, then: () => void): Disposable => {
   return { [Symbol.dispose]: () => undefined };
 };
 
-/** Capabilities whose threads start with `start` and whose free memory is `free`, whether each
- * started thread ended, and a promise of a line of the workers' output. */
+/** Capabilities whose threads start with `start`, with `cores` cores and the free memory `free`,
+ * whether each started thread ended, and a promise of a line of the workers' output. */
 function threadsOf(
   start: (entry: URL, options: WorkerOptions) => Worker,
   free: number,
   timer: (seconds: number, then: () => void) => Disposable,
+  cores: number,
 ): {
   capabilities: Capabilities<
     AssetsCapability | EnvCapability | RunStorageCapability | LogCapability | ThreadCapability | ClockCapability
@@ -184,7 +186,8 @@ function threadsOf(
     AssetsCapability | EnvCapability | RunStorageCapability | LogCapability | ThreadCapability | ClockCapability
   >({
     ...tested,
-    env: { variables: {}, temp: "", cores: 1, freeMemory: () => free },
+    runStorage: testStorage(),
+    env: { variables: {}, temp: "", cores, freeMemory: () => free },
     clock: { ...stillClock, after: timer },
     log: {
       ...silentLog,
@@ -209,8 +212,8 @@ function threadsOf(
   return { capabilities, ended: () => threads.map((t) => t.done), heard, lines: () => [...err] };
 }
 
-/** Fake worker threads that run `scripts` in order (the last one again). */
-function fakeWorkers(scripts: readonly string[]): ReturnType<typeof threadsOf> {
+/** Fake worker threads that run `scripts` in order (the last one again), on `cores` cores. */
+function fakeWorkers(scripts: readonly string[], cores: number): ReturnType<typeof threadsOf> {
   let started = 0;
   return threadsOf(
     (_entry, options) => {
@@ -220,6 +223,7 @@ function fakeWorkers(scripts: readonly string[]): ReturnType<typeof threadsOf> {
     },
     Number.POSITIVE_INFINITY,
     () => ({ [Symbol.dispose]: () => undefined }),
+    cores,
   );
 }
 
@@ -227,11 +231,12 @@ describe("the pool with fake worker threads", () => {
   test("a worker whose module is not there: the task fails fast", { timeout: 5_000 }, async () => {
     await using run = await videoRun(await nodeEngine());
     const { capabilities, ended } = threadsOf(
-      (entry, options) => new Worker(entry, options),
+      (_entry, options) => new Worker(new URL("../src/no-such-worker.ts", import.meta.url), options),
       Number.POSITIVE_INFINITY,
       () => ({ [Symbol.dispose]: () => undefined }),
+      2,
     );
-    const pool = nodePool(capabilities, 2, new URL("../src/no-such-worker.ts", import.meta.url));
+    const pool = getPoolMemoized(capabilities);
     await expect(pool.run(ANY, 1, {})).rejects.toThrow("the worker did not start (exit 1)");
     await expect(pool.run(ANY, 1, {})).rejects.toThrow(PoolFailure);
     await pool.close();
@@ -243,8 +248,8 @@ describe("the pool with fake worker threads", () => {
     { timeout: 10_000 },
     async () => {
       await using opened = await videoRun(await nodeEngine());
-      const { capabilities, ended } = fakeWorkers([NO_START]);
-      const pool = nodePool(capabilities, 3, POOL_WORKER, undefined);
+      const { capabilities, ended } = fakeWorkers([NO_START], 3);
+      const pool = getPoolMemoized(capabilities);
       const runs = [pool.run(ANY, 1, {}), pool.run(ANY, 2, {}), pool.run(ANY, 3, {}), pool.run(ANY, 4, {})];
       for (const run of runs) {
         await expect(run).rejects.toThrow("the worker did not start (exit 1)\ncannot load the engine: no memory");
@@ -263,8 +268,9 @@ describe("the pool with fake worker threads", () => {
       (entry, options) => new Worker(entry, options),
       0.9 * 1024 ** 3,
       soon,
+      4,
     );
-    const pool = nodePool(capabilities, 4, POOL_WORKER, undefined);
+    const pool = getPoolMemoized(capabilities);
     const memory = "0.9 GB free, a worker needs 0.5 GB and the system keeps 1 GB";
     await expect(pool.run(ANY, 1, {})).rejects.toThrow(
       new PoolFailure(
@@ -278,8 +284,8 @@ describe("the pool with fake worker threads", () => {
 
   test("close during a task: the task fails, and no thread is left or started", { timeout: 10_000 }, async () => {
     await using opened = await videoRun(await nodeEngine());
-    const { capabilities, ended, heard } = fakeWorkers([HANG]);
-    const pool = nodePool(capabilities, 1, POOL_WORKER, undefined);
+    const { capabilities, ended, heard } = fakeWorkers([HANG], 1);
+    const pool = getPoolMemoized(capabilities);
     const run = pool.run(ANY, 1, {});
     await heard("got task");
     const closing = pool.close();
@@ -294,8 +300,8 @@ describe("the pool with fake worker threads", () => {
     { timeout: 10_000 },
     async () => {
       await using run = await videoRun(await nodeEngine());
-      const { capabilities, ended } = fakeWorkers([CRASH, NO_START]);
-      const pool = nodePool(capabilities, 1, POOL_WORKER, undefined);
+      const { capabilities, ended } = fakeWorkers([CRASH, NO_START], 1);
+      const pool = getPoolMemoized(capabilities);
       await expect(pool.run(ANY, 1, {})).rejects.toThrow("the worker stopped (exit 3)");
       await expect(pool.run(ANY, 1, {})).rejects.toThrow("the worker did not start (exit 1)");
       await pool.close();
@@ -308,8 +314,8 @@ describe("the pool with fake worker threads", () => {
     { timeout: 10_000 },
     async () => {
       await using run = await videoRun(await nodeEngine());
-      const { capabilities, ended } = fakeWorkers([BIG]);
-      const pool = nodePool(capabilities, 1, POOL_WORKER, undefined);
+      const { capabilities, ended } = fakeWorkers([BIG], 1);
+      const pool = getPoolMemoized(capabilities);
       await expect(pool.run(ANY, 1, {})).resolves.toBe("ok");
       await expect(pool.run(ANY, 1, {})).resolves.toBe("ok");
       await pool.close();
@@ -323,10 +329,11 @@ describe("the pool with fake worker threads", () => {
       (_entry, options) => new Worker(BIG, { ...options, eval: true }),
       2 * 1024 ** 3,
       () => ({ [Symbol.dispose]: () => undefined }),
+      8,
     );
     const cores = 8;
     const size = poolSize(cores, 2 * 1024 ** 3, WORKER_MEMORY);
-    const pool = nodePool(capabilities, size, POOL_WORKER, cores);
+    const pool = getPoolMemoized(capabilities);
     expect(lines()).toEqual([]);
     // BIG answers with a memory of 2 GiB, so each task ends its worker: the second task starts a
     // second worker, and the line still goes out once.

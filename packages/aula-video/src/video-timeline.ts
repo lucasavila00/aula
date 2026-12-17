@@ -7,12 +7,11 @@
 // the run. No sound is made and no other voice runs. The engine joins what the runs give
 // (`video-check`) and writes its texts.
 
-import type { Capabilities, Capability } from "@beff/diy";
+import type { Capabilities } from "@beff/diy";
 import { DEFAULT_VOICE, renderChapter, type ResolvedVideo } from "@beff/aula";
 import {
   chapterNames,
   type Host,
-  type EngineClient,
   isError,
   NARRATION_LANGUAGES,
   type NarrationLanguage,
@@ -31,13 +30,9 @@ import {
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
-import type { Narrators } from "aula-voice";
 import { checkTimed, type Clocked, clockPredicted, narrationAt, type Pause } from "./check.ts";
 
-import { projectNarrator } from "aula-voice";
-
-/** The narrators of each voice: the entry gives them. */
-type NarratorCapability = Capability<"narrator", Narrators>;
+import { type NarratorCapability, projectNarrator } from "aula-voice";
 
 /** What the model of a video uses: aula's files, the values of the run and the narrators. */
 type TimelineCapabilities = Capabilities<AssetsCapability | NarratorCapability | RunStorageCapability>;
@@ -80,16 +75,15 @@ function timedChapters(project: ResolvedVideo, only: readonly number[] | null | 
  * only aula-voice's weight file is needed. `check`, `timeline` and `preview` time the cues with
  * it, and the narrator of the theme is not read. Null when no chapter has a clock. */
 async function predictedClock(
-  client: EngineClient,
-  narrators: Narrators,
+  capabilities: TimelineCapabilities,
   project: ResolvedVideo,
   host: Host,
   cues: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
 ): Promise<Clocked | null | undefined> {
   if (timedChapters(project, only).length === 0) return null;
-  const narrator = await projectNarrator(narrators, project, DEFAULT_VOICE, host);
-  return clockPredicted(client, project.language, narrator, cues, only);
+  const narrator = await projectNarrator(capabilities, project, DEFAULT_VOICE, host);
+  return clockPredicted(capabilities, project.language, narrator, cues, only);
 }
 
 /** The runs of chapters `only` (all when null) on one clock, and the unclear words of each cue. */
@@ -133,9 +127,9 @@ export async function videoTimeline(
   parts: readonly Diagnostic[],
   warningsAreErrors: boolean,
 ): Promise<VideoTimeline> {
-  const client = await getEngineMemoized(capabilities);
-  const { targets, chapters: wanted } = planned(client, () =>
-    client.engine.runTargets(chapterNames(project), [...given], false),
+  const engine = await getEngineMemoized(capabilities);
+  const { targets, chapters: wanted } = planned(engine, () =>
+    engine.engine.runTargets(chapterNames(project), [...given], false),
   );
   const only = wanted == null ? null : [...wanted];
   const {
@@ -143,12 +137,12 @@ export async function videoTimeline(
     cues,
     timed: clocked,
   } = await checkTimed(
-    client,
+    capabilities,
     project,
     host,
     only,
     pause,
-    (script) => predictedClock(client, capabilities.narrator, project, host, script, only),
+    (script) => predictedClock(capabilities, project, host, script, only),
     parts,
   );
   const timed = clocked == null ? null : clockRuns(project, host, cues, only, clocked);
@@ -181,10 +175,10 @@ export async function videoTimeline(
     const text = chapters[chapter]?.text;
     const { line } = target;
     if (line == null || text == null) return [{ chapter }];
-    return [{ chapter, line, cue: planned(client, () => client.engine.paragraphCue(text, target.name, line)) }];
+    return [{ chapter, line, cue: planned(engine, () => engine.engine.paragraphCue(text, target.name, line)) }];
   });
   const unclear = timed?.unclear;
-  return client.engine.videoCheck(chapters, {
+  return engine.engine.videoCheck(chapters, {
     name: project.id,
     title: project.title,
     storyboard: project.storyboard ?? "",

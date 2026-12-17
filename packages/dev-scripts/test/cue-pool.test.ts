@@ -35,11 +35,9 @@ import { narrateScript, type NarratedChapter, voiceNarrator } from "aula-voice";
 import { type FsCapability, timeEachCue } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";
-import type { Pool } from "aula-project";
 import { pooledNarrators } from "../../aula-cli/src/aula-voice.ts";
 import type { CueTimesCapability, EnvCapability, ThreadCapability } from "../../aula-cli/src/capabilities.ts";
-import { nodePool, POOL_WORKER } from "../../aula-cli/src/pool-node.ts";
-import { poolRun } from "../../aula-cli/test/fixtures/test-pool.ts";
+import { testStorage } from "../../aula-cli/test/fixtures/test-pool.ts";
 import { ASSETS, voiceBag } from "../assets.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
@@ -61,6 +59,19 @@ const files = Capabilities.create<
   log: { out: () => undefined, write: () => undefined, err: (line) => console.error(line) },
 });
 
+/** The bag of a pool and of the narrators on it. */
+type PoolBag = Capabilities<
+  | AssetsCapability
+  | ClockCapability
+  | CueTimesCapability
+  | EnvCapability
+  | FsCapability
+  | HttpCapability
+  | LogCapability
+  | RunStorageCapability
+  | ThreadCapability
+>;
+
 /** A clock that stands still and never fires. */
 const idleClock: Clock = {
   now: () => 0,
@@ -70,9 +81,10 @@ const idleClock: Clock = {
   after: () => ({ [Symbol.dispose]: () => undefined }),
 };
 
-/** A pool of `size` worker threads; whether each thread that it started ended; and the most
- * threads that had a task at the same time (a task is sent, and its result or error not yet back). */
-function poolOf(size: number): { pool: Pool; ended: () => boolean[]; mostBusy: () => number } {
+/** The bag of a pool of `size` worker threads (`getPoolMemoized`); whether each thread that it
+ * started ended; and the most threads that had a task at the same time (a task is sent, and its
+ * result or error not yet back). */
+function poolOf(size: number): { capabilities: PoolBag; ended: () => boolean[]; mostBusy: () => number } {
   const threads: { done: boolean }[] = [];
   let busy = 0;
   let mostBusy = 0;
@@ -85,10 +97,21 @@ function poolOf(size: number): { pool: Pool; ended: () => boolean[]; mostBusy: (
   }
   const capabilities = Capabilities.extend(
     files,
-    Capabilities.create<AssetsCapability | EnvCapability | RunStorageCapability | ThreadCapability | ClockCapability>({
+    Capabilities.create<
+      | AssetsCapability
+      | ClockCapability
+      | CueTimesCapability
+      | EnvCapability
+      | HttpCapability
+      | RunStorageCapability
+      | ThreadCapability
+    >({
       ...tested,
-      env: { variables: {}, temp: "", cores: 1, freeMemory: () => Number.POSITIVE_INFINITY },
+      runStorage: testStorage(),
+      http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
+      env: { variables: {}, temp: "", cores: size, freeMemory: () => Number.POSITIVE_INFINITY },
       clock: idleClock,
+      cueTimes: timeEachCue,
       thread: (entry, options) => {
         const worker = new CountedWorker(entry, options);
         const thread = { done: false };
@@ -102,7 +125,7 @@ function poolOf(size: number): { pool: Pool; ended: () => boolean[]; mostBusy: (
     }),
   );
   return {
-    pool: nodePool(capabilities, size, POOL_WORKER, undefined),
+    capabilities,
     ended: () => threads.map((t) => t.done),
     mostBusy: () => mostBusy,
   };
@@ -116,23 +139,8 @@ const isTask = (message: unknown): boolean => kindOf(message) === "task";
 /** True when `message` is the result or the error of a task, from a worker. */
 const isAnswer = (message: unknown): boolean => kindOf(message) === "result" || kindOf(message) === "fail";
 
-/** The narrator of the CLI on `pool`. */
-const voiceOn = (pool: Pool) =>
-  pooledNarrators(
-    Capabilities.extend(
-      files,
-      Capabilities.create<
-        ClockCapability | CueTimesCapability | EnvCapability | HttpCapability | RunStorageCapability | ThreadCapability
-      >({
-        ...poolRun(pool),
-        clock: idleClock,
-        env: { variables: {}, temp: "", cores: 1, freeMemory: () => Number.POSITIVE_INFINITY },
-        cueTimes: timeEachCue,
-        http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
-      }),
-    ),
-    ASSETS,
-  ).of("aula/aula", "en");
+/** The narrator of the CLI on the pool of `capabilities`. */
+const voiceOn = (capabilities: PoolBag) => pooledNarrators(capabilities, ASSETS).of("aula/aula", "en");
 
 /** The script of the example: the cues of each chapter. */
 async function script(): Promise<ScriptCue[][]> {
@@ -154,9 +162,10 @@ async function narrated(
   chapters: ScriptCue[][],
   size: number,
 ): Promise<{ chapters: NarratedChapter[]; mostBusy: number }> {
-  const { pool: workers, mostBusy } = poolOf(size);
-  await using pool = workers;
-  const voice = voiceOn(pool);
+  const { capabilities, mostBusy } = poolOf(size);
+  // The pool closes with the values of this narration.
+  await using runStorage = capabilities.runStorage;
+  const voice = voiceOn(capabilities);
   const result = await narrateScript(
     engine,
     (words, text) => voice.speak(words, text),
@@ -206,10 +215,10 @@ test("a cue that fails stops the narration with its error, and no worker is left
   // A cue with no phonemes: the narrator cannot say it.
   const bad: ScriptCue = { ...cues[0]!, text: "…", words: ["…"] };
   const broken = [cues.slice(0, 4), [bad], cues.slice(4, 6)];
-  const { pool: workers, ended } = poolOf(4);
+  const { capabilities, ended } = poolOf(4);
   {
-    await using pool = workers;
-    const voice = voiceOn(pool);
+    await using runStorage = capabilities.runStorage;
+    const voice = voiceOn(capabilities);
     await expect(
       narrateScript(
         engine,

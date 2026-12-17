@@ -60,6 +60,7 @@ test("aula-voice gives the same word times on each run", { timeout: 600_000 }, a
       {
         "sameSamples": true,
         "sameWordTimes": true,
-        "words": true }
+        "words": true,
+      }
     `);
 });

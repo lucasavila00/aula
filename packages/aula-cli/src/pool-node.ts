@@ -17,10 +17,7 @@ import { attempt, createPool, type Pool, poolSize, type TaskRef, taskRef, type W
 import type { EnvCapability, TaskCapabilities, ThreadCapability } from "./capabilities.ts";
 
 /** The worker entry (source in a checkout, compiled file in the npm package). */
-export const POOL_WORKER = new URL(
-  import.meta.url.endsWith(".ts") ? "pool-worker.ts" : "pool-worker.js",
-  import.meta.url,
-);
+const POOL_WORKER = new URL(import.meta.url.endsWith(".ts") ? "pool-worker.ts" : "pool-worker.js", import.meta.url);
 
 /** The key of `workerData` that marks a worker of the pool: `run` in it throws `task-in-task`. */
 const POOL_WORKER_MARK = "aulaPoolWorker";
@@ -79,30 +76,22 @@ type PoolCapabilities = Capabilities<
   AssetsCapability | ClockCapability | EnvCapability | LogCapability | RunStorageCapability | ThreadCapability
 >;
 
-/** The key of the pool in `runStorage`. */
-export const POOL_KEY = "pool";
-
-/** The worker pool of this run (`nodePool` of `POOL_WORKER`): one worker for each core that this
+/** The worker pool of this run (`nodePool`): one worker for each core that this
  * process may use, and not more than the free memory holds when it is made (`poolSize`), started by
  * need, each one only when the free memory holds it now. The cues of the narration and the
  * chapters of a render are its tasks. The run's `runStorage` closes it, also after an error. */
 export function getPoolMemoized(capabilities: PoolCapabilities): Pool {
-  return once(capabilities, POOL_KEY, () => {
+  return once(capabilities, "pool", () => {
     const { cores } = capabilities.env;
-    return nodePool(capabilities, poolSize(cores, capabilities.env.freeMemory(), WORKER_MEMORY), POOL_WORKER, cores);
+    return nodePool(capabilities, poolSize(cores, capabilities.env.freeMemory(), WORKER_MEMORY), cores);
   });
 }
 
 /** The pool of this process: at most `size` worker threads (`poolSize` in the CLI), each one only
  * when the free memory holds it now (`memoryHolds` of the pool). In a worker thread, its `run` throws
- * `task-in-task`. `entry` is the worker entry (a test passes its own). With `cores` (the count `size`
- * was sized from), the first worker that starts writes one line to `log.err` with both numbers. */
-export function nodePool(
-  capabilities: PoolCapabilities,
-  size: number,
-  entry: URL,
-  cores?: number | null | undefined,
-): Pool {
+ * `task-in-task`. The first worker that starts writes one line to `log.err` with `size` and `cores`
+ * (the count `size` was sized from). */
+function nodePool(capabilities: PoolCapabilities, size: number, cores: number): Pool {
   const data: PoolWorkerData | undefined | null = workerData;
   return createPool(
     {
@@ -120,7 +109,7 @@ export function nodePool(
             stdout: true,
             stderr: true,
           };
-          const worker: Worker = capabilities.thread(entry, options);
+          const worker: Worker = capabilities.thread(POOL_WORKER, options);
           const output: string[] = [];
           const lines = (chunk: Buffer | string): void => {
             for (const line of String(chunk).split("\n")) {

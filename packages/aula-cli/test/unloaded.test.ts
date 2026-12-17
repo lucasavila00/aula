@@ -9,7 +9,7 @@ import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRu
 import { oneNarrator } from "aula-voice";
 import type { Narrator } from "aula-voice";
 import { Capabilities } from "@beff/diy";
-import { fakePool, poolRun, renderReply } from "./fixtures/test-pool.ts";
+import { fakeThreads, renderReply } from "./fixtures/test-pool.ts";
 import { expect, test } from "vitest";
 
 import type { EnvCapability, NarratorCapability, ThreadCapability } from "../src/capabilities.ts";
@@ -124,7 +124,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
     fs: testFs,
     log: collectingLog(out, out),
     narrator: oneNarrator(recordingNarrator(timed)),
-    ...poolRun(fakePool(renderReply).pool),
+    ...fakeThreads(renderReply).run,
   });
 
   const outDir = path.join(work, "out");
@@ -258,7 +258,7 @@ test("parallel previews of separate chapters on one project succeed while a thir
       fs: testFs,
       log: collectingLog(out, out),
       narrator: oneNarrator(recordingNarrator(timed)),
-      ...poolRun(fakePool(renderReply).pool),
+      ...fakeThreads(renderReply).run,
     });
     const ok = await preview(capabilities, ROOT, ROOT, project, outDir, [chapter], false);
     return { ok, out, timed };

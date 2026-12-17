@@ -38,7 +38,7 @@ import {
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
 
 import { LANGUAGE_PIPES, type NoSpokenKind, type Timing } from "./aula-voice.ts";
-import type { Narrators, VoiceDownload } from "./narrator.ts";
+import type { TextCue, VoiceDownload } from "./narrator.ts";
 import { describeDecodeErrors, Parsers } from "./parsers.ts";
 import type { PhononRuntime } from "./phonon.ts";
 import { VOICES, voiceFiles as pinnedVoiceFiles } from "./voices.ts";
@@ -334,57 +334,69 @@ export function keptCueTimes(capabilities: Capabilities<FsCapability>, folder: s
   };
 }
 
-/** `given`, with the result of each `tryTime` and of each `predict` kept in `cueTimes`. The key is
- * the input of the cue: its voice, its words, and its text with its pauses (`TextCue`). The
- * predicted clock has no voice in its key: it is the same for each voice. A `tryTime` of a voice
- * that is not aula-voice also keeps its aula clock (the `reference` of its result, or its `Left`,
- * which is the reference's `Left`) under the aula-voice key of the cue, when it starts: the aula
- * clock of the same cue later returns that entry and enqueues no cue (#1365). A warm kept entry
- * serves both sound clocks from the Phonon entry, which stores the `reference` too. */
-export function keepingCueTimes(given: Narrators, cueTimes: CueTimes): Narrators {
-  const aulaClocks = new Map<string, Promise<Either<NoSpokenKind, Timing>>>();
-  return {
-    ...given,
-    of: (voice, language) => {
-      const narrator = given.of(voice, language);
-      return {
-        ...narrator,
-        tryTime: (words, text) => {
-          const { plain, sentences, sentencePause } = text;
-          const keyOf = (each: Voice): string =>
-            JSON.stringify({ voice: each, language, words, plain, sentences: Array.from(sentences), sentencePause });
-          const key = keyOf(voice);
-          if (voice === "aula/aula") {
-            const kept = aulaClocks.get(key);
-            if (kept != null) return kept;
-            return cueTimes(key, () => narrator.tryTime(words, text));
-          }
-          const result = cueTimes(key, () => narrator.tryTime(words, text));
-          aulaClocks.set(
-            keyOf("aula/aula"),
-            result.then((timed) => {
-              if (timed._tag === "Left") return timed;
-              const reference = timed.right.reference;
-              if (reference == null)
-                fault("a timing of a voice that is not aula-voice has no aula-voice reference", "report it");
-              return { _tag: "Right" as const, right: reference };
-            }),
-          );
-          return result;
-        },
-        predict: (words, text) => {
-          const { plain, sentences, sentencePause } = text;
-          const key = JSON.stringify({
-            predicted: true,
-            language,
-            words,
-            plain,
-            sentences: Array.from(sentences),
-            sentencePause,
-          });
-          return cueTimes(key, () => narrator.predict(words, text));
-        },
-      };
-    },
-  };
+/** The cue times of the run (`CueTimes`): the CLI entry gives them. */
+export type CueTimesCapability = Capability<"cueTimes", CueTimes>;
+
+/** The aula clocks that a `tryTime` of another voice keeps for its cue, by the aula-voice key of
+ * the cue, kept in `runStorage`. */
+const getAulaClocksMemoized = (
+  capabilities: Capabilities<RunStorageCapability>,
+): Map<string, Promise<Either<NoSpokenKind, Timing>>> =>
+  once(capabilities, "aula-clocks", () => new Map<string, Promise<Either<NoSpokenKind, Timing>>>());
+
+/** The `tryTime` of the cue `words` (`text`) of `voice` in `language`, kept in `cueTimes`: the
+ * kept result, or the result of `make`. The key is the input of the cue: its voice, its words, and
+ * its text with its pauses (`TextCue`). A `tryTime` of a voice that is not aula-voice also keeps
+ * its aula clock (the `reference` of its result, or its `Left`, which is the reference's `Left`)
+ * under the aula-voice key of the cue, when it starts: the aula clock of the same cue later returns
+ * that entry and enqueues no cue. A warm kept entry serves both sound clocks from the Phonon entry,
+ * which stores the `reference` too. */
+export function keptTryTime(
+  capabilities: Capabilities<CueTimesCapability | RunStorageCapability>,
+  voice: Voice,
+  language: NarrationLanguage,
+  words: readonly string[],
+  text: TextCue,
+  make: () => Promise<Either<NoSpokenKind, Timing>>,
+): Promise<Either<NoSpokenKind, Timing>> {
+  const { plain, sentences, sentencePause } = text;
+  const keyOf = (each: Voice): string =>
+    JSON.stringify({ voice: each, language, words, plain, sentences: Array.from(sentences), sentencePause });
+  const key = keyOf(voice);
+  const aulaClocks = getAulaClocksMemoized(capabilities);
+  if (voice === "aula/aula") return aulaClocks.get(key) ?? capabilities.cueTimes(key, make);
+  const result = capabilities.cueTimes(key, make);
+  aulaClocks.set(
+    keyOf("aula/aula"),
+    result.then((timed) => {
+      if (timed._tag === "Left") return timed;
+      const reference = timed.right.reference;
+      if (reference == null)
+        fault("a timing of a voice that is not aula-voice has no aula-voice reference", "report it");
+      return { _tag: "Right" as const, right: reference };
+    }),
+  );
+  return result;
+}
+
+/** The `predict` of the cue `words` (`text`) in `language`, kept in `cueTimes`: the kept result,
+ * or the result of `make`. The predicted clock has no voice in its key: it is the same for each
+ * voice. */
+export function keptPredict(
+  capabilities: Capabilities<CueTimesCapability>,
+  language: NarrationLanguage,
+  words: readonly string[],
+  text: TextCue,
+  make: () => Promise<Either<NoSpokenKind, Timing>>,
+): Promise<Either<NoSpokenKind, Timing>> {
+  const { plain, sentences, sentencePause } = text;
+  const key = JSON.stringify({
+    predicted: true,
+    language,
+    words,
+    plain,
+    sentences: Array.from(sentences),
+    sentencePause,
+  });
+  return capabilities.cueTimes(key, make);
 }

@@ -24,7 +24,7 @@ export {
 } from "./aula-voice.ts";
 export type { ModelFile, Timing } from "./aula-voice.ts";
 export { voiceNarrator, oneNarrator } from "./narrator.ts";
-export type { Narrator, Narrators, Speech, TextCue, VoiceDownload } from "./narrator.ts";
+export type { Narrator, NarratorCapability, Narrators, Speech, TextCue, VoiceDownload } from "./narrator.ts";
 export { PHONON_HOST } from "./phonon-files.ts";
 export { getPhononModelMemoized, phononLanguage } from "./phonon.ts";
 export type { PhononCapability, PhononRuntime } from "./phonon.ts";

@@ -4,7 +4,7 @@
 // same bytes in Node and in the browser. The narrator of each voice is kept in `runStorage`.
 
 import { type NarrationLanguage, speaks, type Voice } from "@beff/aula";
-import type { Capabilities } from "@beff/diy";
+import type { Capabilities, Capability } from "@beff/diy";
 import type { AssetsCapability, Either, RunStorageCapability } from "aula-engine";
 
 import type { NoSpokenKind, Timing } from "./aula-voice.ts";
@@ -82,8 +82,10 @@ export interface VoiceDownload {
   reason: string;
 }
 
-/** The narrators of one process: the CLI makes them one time and asks for the narrator of each
- * project's voice. */
+/** The narrators of each voice: each entry gives its own. */
+export type NarratorCapability = Capability<"narrator", Narrators>;
+
+/** The narrators of one process: a command asks for the narrator of each project's voice. */
 export interface Narrators {
   /** The narrator of `voice` speaking `language` (`"en"` by default): `aula/aula` is a voice
    * of every language, and the language gives its model and its G2P (#1429). */

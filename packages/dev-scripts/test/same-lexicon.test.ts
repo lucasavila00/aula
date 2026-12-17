@@ -58,7 +58,7 @@ const DISK = Capabilities.create<
 /** The cues of the CLI's script. */
 async function cli(): Promise<ScriptCue[][]> {
   const project = await loadVideo(DISK, ROOT, path.join(ROOT, path.dirname(FIXTURE)), path.basename(FIXTURE));
-  const checked = await checkProject(engine, project, host(DISK, engine, ROOT), null, () => Promise.resolve());
+  const checked = await checkProject(DISK, project, host(DISK, engine, ROOT), null, () => Promise.resolve());
   expect(checked.findings).toEqual([]);
   return narrationScript(engine, project, checked.texts);
 }
@@ -99,7 +99,7 @@ async function browser(): Promise<ScriptCue[][]> {
   const loaded = await loadVideos(
     DISK,
     files,
-    workspaceHost(plainFrames(engine)),
+    workspaceHost(await plainFrames(tested)),
     (bundle) => writtenBundle(DISK, modules, bundle.files, player, (url) => import(url)),
     esbuild,
     recommendedVoice,
@@ -107,7 +107,7 @@ async function browser(): Promise<ScriptCue[][]> {
   if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
   const [video] = loaded.right.videos;
   if (video == null) throw new Error(`${FIXTURE} has no video`);
-  const opened = await loadProject(engine, video, workspaceHost(plainFrames(engine)));
+  const opened = await loadProject(engine, video, workspaceHost(await plainFrames(tested)));
   if (opened._tag === "Left") throw new Error(opened.left.map((d) => d.message).join("\n"));
   const project = opened.right;
   const script = project.script();
