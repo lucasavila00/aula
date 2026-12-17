@@ -14,7 +14,13 @@ import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { type AssetsCapability, memoryStorage, type RunStorageCapability, type TexCapability } from "aula-engine";
+import {
+  type AssetsCapability,
+  getG2pMemoized,
+  memoryStorage,
+  type RunStorageCapability,
+  type TexCapability,
+} from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -25,8 +31,8 @@ import { collectingLog } from "../capabilities.ts";
 import { preview } from "../../../src/commands.ts";
 import project from "./index.ts";
 import { oneNarrator } from "aula-voice";
-import { videoRun } from "@beff/aula";
-import { resolvedVideo } from "../../test-inputs.ts";
+import { resolveChapters, resolveVideo, videoRun } from "@beff/aula";
+import { EN } from "../../test-inputs.ts";
 
 const out: string[] = [];
 const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
@@ -65,8 +71,12 @@ const capabilities = Capabilities.create<
     predict: (words) => Promise.resolve({ _tag: "Right" as const, right: timing(words) }),
   }),
 });
+// The engine of this bag is its own (its `runStorage` is not the one of `nodeEngine()`): it reads
+// words with its G2P data, and the video resolves in the run of this bag.
+await getG2pMemoized(capabilities);
 await using run = await videoRun(capabilities);
-const ok = await preview(capabilities, ROOT, ROOT, await resolvedVideo(project), `${work}/out`, ["1"], false);
+const video = await resolveChapters(resolveVideo(project, EN));
+const ok = await preview(capabilities, ROOT, ROOT, video, `${work}/out`, ["1"], false);
 /** The peak memory of this program, in bytes. */
 function peak(): number {
   if (process.platform !== "linux") return process.resourceUsage().maxRSS * 1024;
