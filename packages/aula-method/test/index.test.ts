@@ -261,7 +261,7 @@ test("a bad escape or a line break in the mechanism is the core tag error at its
   expect(escape?.location?.line).toBe(256);
   const broken = await firstDiagnostic(() => [paragraph`one\rtwo`({ sources: [] }), say`So.`]);
   expect(broken?.message).toBe("video a-project, chapter 1: paragraph: write the text on one line");
-  expect(broken?.location?.line).toBe(258);
+  expect(broken?.location?.line).toBe(262);
 });
 
 test("method with no config is method with null or undefined passed: the config parameter is optional (?)", () => {
