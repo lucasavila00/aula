@@ -72,23 +72,23 @@ function stillsOf() {
 
 test("a still is its chapter's picture with its alt text; the same request is the same promise, and each chapter is asked for and painted one time", async () => {
   const { stills, asked, painted } = stillsOf();
-  const first = stills.still("intro", 0, 0, 0);
-  expect(stills.still("intro", 0, 0, 0)).toBe(first);
-  const second = stills.still("intro", 0, 1, 0);
+  const first = stills.still("intro", 0, 0);
+  expect(stills.still("intro", 0, 0)).toBe(first);
+  const second = stills.still("intro", 0, 1);
   expect(await first).toEqual({ src: "blob:1", alt: "a dot" });
   expect(await second).toEqual({ src: "blob:2", alt: "" });
   expect(asked).toEqual(["intro/0"]);
   expect(painted).toEqual([[10, 20]]);
   // A chapter that the build does not draw has no still.
-  expect(await stills.still("intro", 1, 0, 0)).toBeUndefined();
+  expect(await stills.still("intro", 1, 0)).toBeUndefined();
 });
 
 test("a change of the files drops the URLs of the kept stills and adds one to the revision: the next request asks the build again", async () => {
   const { stills, asked, dropped } = stillsOf();
-  await stills.still("intro", 0, 0, 0);
+  await stills.still("intro", 0, 0);
   stills.forget();
   expect(stills.revision.get()).toBe(1);
-  await stills.still("intro", 0, 0, 1);
+  await stills.still("intro", 0, 0);
   expect(dropped).toEqual(["blob:1", "blob:2"]);
   expect(asked).toEqual(["intro/0", "intro/0"]);
 });
