@@ -23,6 +23,7 @@ import type { FsCapability } from "aula-voice/node";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { THUMBNAIL_MODULE } from "./fixtures/thumbnail-module.ts";
 import { checkRoot } from "../src/commands.ts";
+import { runJson } from "../src/problems.ts";
 import { commandHelp, parseArgs, usageLine } from "../src/args.ts";
 import { checkOptions } from "../src/run.ts";
 import { resolveRootProjects } from "../src/workspace-load.ts";
@@ -92,6 +93,16 @@ async function withCaps<T>(
     }),
   );
   return { ok: await run(capabilities, out, err), out, err };
+}
+
+/** `aula check --json` on `root`, as the CLI runs it: its exit code. */
+function checkJson(
+  capabilities: Capabilities<EngineCapability | ClockCapability | CueGroupCapability | FsCapability | LogCapability>,
+  root: string,
+): Promise<number> {
+  return runJson(capabilities, ROOT, "root", async () =>
+    (await checkRoot(capabilities, ROOT, root, [], true, false, undefined)) ? 0 : 1,
+  );
 }
 
 function jsonResults(out: string[]): { name: string; errors: number }[] {
@@ -763,12 +774,12 @@ test("with --json, a root that imports a file outside its folder is one JSON obj
       "",
     ].join("\n"),
   );
-  const { ok, out } = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, root, [], true, false, undefined),
+  const { ok: code, out } = await withCaps(
+    (capabilities) => checkJson(capabilities, root),
     () => 0,
     4,
   );
-  expect(ok).toBe(false);
+  expect(code).toBe(1);
   expect(out).toHaveLength(1);
   const parsed: unknown = JSON.parse(out[0] ?? "");
   expect(parsed).toMatchObject({
@@ -780,6 +791,75 @@ test("with --json, a root that imports a file outside its folder is one JSON obj
       { severity: "error", code: "bundle-error", message: '"../outside.ts" is outside the folder you opened' },
     ],
     notes: [],
+  });
+});
+
+test("with --json, a video module that throws an AulaError while it runs is one JSON object with that error", async () => {
+  await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-throws-"));
+  const root = path.join(tempFolder.path, "root");
+  await fs.mkdir(path.join(root, "node_modules/@beff"), { recursive: true });
+  await fs.symlink(path.join(ROOT, "packages/aula"), path.join(root, "node_modules/@beff/aula"));
+  await fs.writeFile(path.join(root, "aula.json"), '{"entry": "./index.ts", "theme": "./theme.ts", "language": "en"}');
+  await fs.writeFile(path.join(root, "theme.ts"), "export default {};\n");
+  await fs.writeFile(path.join(root, "thumbnail.ts"), THUMBNAIL_MODULE);
+  await fs.writeFile(
+    path.join(root, "index.ts"),
+    [
+      'import { AulaChapter, AulaVideo, paragraph, say } from "@beff/aula";',
+      "",
+      "const chapter = AulaChapter({",
+      '  id: "one",',
+      "  heading: say`One`,",
+      '  metaphor: "a square",',
+      '  camera: "push-in",',
+      "  timeline: () => [paragraph({}, {}), say`A square appears.`],",
+      "});",
+      "",
+      'export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "throws", music: false, title: say`A ${"bad"} title`, chapters: [chapter] });',
+      "",
+    ].join("\n"),
+  );
+  const { ok: code, out } = await withCaps(
+    (capabilities) => checkJson(capabilities, root),
+    () => 0,
+    4,
+  );
+  expect(code).toBe(1);
+  expect(out).toHaveLength(1);
+  const parsed: unknown = JSON.parse(out[0] ?? "");
+  expect(parsed).toMatchObject({
+    name: "root",
+    errors: 1,
+    warnings: 0,
+    openMoves: 0,
+    findings: [
+      {
+        severity: "error",
+        code: "api-error",
+        message: "say: write the text as it is; a ${…} can only be pronounce(written, reading)",
+        hint: "the text in the source is the text that is spoken",
+      },
+    ],
+    notes: [],
+  });
+});
+
+test("with --json, a wrong argument is one JSON object with the wrong-argument finding", async () => {
+  const { ok: code, out } = await withCaps(
+    (capabilities) =>
+      runJson(capabilities, ROOT, "check-video", async () =>
+        (await checkRoot(capabilities, ROOT, PLAYLIST, [], true, false, "nope")) ? 0 : 1,
+      ),
+    () => 0,
+    4,
+  );
+  expect(code).toBe(1);
+  expect(out).toHaveLength(1);
+  const parsed: unknown = JSON.parse(out[0] ?? "");
+  expect(parsed).toMatchObject({
+    name: "check-video",
+    errors: 1,
+    findings: [{ severity: "error", code: "wrong-argument", hint: "the ids of the videos: intro, outro" }],
   });
 });
 

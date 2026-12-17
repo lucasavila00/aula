@@ -437,23 +437,24 @@ writeFileSync(
   join(install, "node_modules/@beff/aula/package.json"),
   JSON.stringify({ ...installedRaw, version: "0.0.0-old" }, null, 2) + "\n",
 );
-// Another version of @beff/aula stops the command with version-mismatch (#1651). The out-of-date
-// line is still the last line.
+// Another version of @beff/aula stops the command with version-mismatch (#1651). With --json, the
+// error is the finding of the one JSON object on stdout; the out-of-date notice is still the last
+// line of stderr.
 const skewed = spawnSync("npx", ["aula", "check", "--json"], {
   cwd: install,
   encoding: "utf8",
   env: process.env,
 });
+const skewedOut = skewed.stdout ?? "";
 const skewedErr = skewed.stderr ?? "";
 if (
   skewed.status !== 1 ||
-  (skewed.stdout ?? "") !== "" ||
-  !skewedErr.includes("version-mismatch") ||
-  !skewedErr.includes("@beff/aula 0.0.0-old") ||
-  !/@beff\/aula-cli \d+\.\d+\.\d+/.test(skewedErr) ||
+  !/"code":\s*"version-mismatch"/.test(skewedOut) ||
+  !skewedOut.includes("@beff/aula 0.0.0-old") ||
+  !/@beff\/aula-cli \d+\.\d+\.\d+/.test(skewedOut) ||
   !endsOutOfDate(skewedErr)
 ) {
-  process.stderr.write((skewed.stdout ?? "") + skewedErr);
+  process.stderr.write(skewedOut + skewedErr);
   throw new Error("aula check --json did not stop with version-mismatch and the out-of-date line under version skew");
 }
 

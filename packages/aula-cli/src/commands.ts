@@ -46,7 +46,6 @@ import {
   isError,
   wrongArgument,
   diagnosticsOf,
-  Problems,
   type TokenBatch,
   videoTimeline as timedVideo,
 } from "aula-engine";
@@ -90,7 +89,7 @@ import type {
 import { assemble, ffmpeg, hasAudio, type Placed, type VideoFormat } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import { Parsers } from "./parsers.ts";
-import { printDiagnostics } from "./problems.ts";
+import { findingsJson, printDiagnostics } from "./problems.ts";
 
 import { tempFolder } from "./temp.ts";
 import { host, loadEntry, rootHost } from "./video.ts";
@@ -302,18 +301,20 @@ async function checkCaptured(
   return { ok: await check(nested, cwd, folder, project, only, json, parts), lines, skipped: false };
 }
 
-/** A video of a series whose check stopped with `error` (a cue that failed): a failed check, with
- * the diagnostics of the error as its lines. */
+/** A video `name` of a series whose check stopped with `error` (a cue that failed): a failed
+ * check, with the diagnostics of the error as its lines (with `json`, one JSON object). */
 async function failedCheck(
   capabilities: Capabilities<EngineCapability | FsCapability>,
   cwd: string,
+  name: string,
+  json: boolean,
   error: Error,
 ): Promise<CheckSlot> {
-  const text: string[] = [];
   const engine = await capabilities.getEngine();
-  await printDiagnostics(capabilities, cwd, diagnosticsOf(engine, error, host(capabilities, engine, cwd)), (part) =>
-    text.push(part.trimEnd()),
-  );
+  const diagnostics = diagnosticsOf(engine, error, host(capabilities, engine, cwd));
+  if (json) return { ok: false, lines: [await findingsJson(capabilities, name, diagnostics)], skipped: false };
+  const text: string[] = [];
+  await printDiagnostics(capabilities, cwd, diagnostics, (part) => text.push(part.trimEnd()));
   return { ok: false, lines: (text.length > 0 ? text.join("\n") : error.message).split("\n"), skipped: false };
 }
 
@@ -342,18 +343,7 @@ export async function checkRoot(
   videoId?: string | null | undefined,
   site?: boolean | null | undefined,
 ): Promise<boolean> {
-  // With `json`, a root that does not load or bundle is one JSON object too, with its diagnostics.
-  const rootFailed = (error: unknown): false => {
-    if (!json || !(error instanceof Problems)) throw error;
-    const errors = error.diagnostics.filter((d) => d.severity === "error").length;
-    const findings = error.diagnostics;
-    const report = { name: path.basename(folder), errors, warnings: findings.length - errors, openMoves: 0 };
-    capabilities.log.out(JSON.stringify({ ...report, findings, notes: [] }, null, 2));
-    return false;
-  };
-  const loadedRoot = await attempt(loadEntry(capabilities, cwd, folder));
-  if (loadedRoot._tag === "Left") return rootFailed(loadedRoot.left);
-  const root = loadedRoot.right;
+  const root = await loadEntry(capabilities, cwd, folder);
   const engine = await capabilities.getEngine();
   // `check` has no voice and no notice (#1384): each video as its root gives it (#1461).
   const resolved = resolveVideos(root.entry, inputsOf(root, recommendedVoice, undefined)).videos.map((video) => ({
@@ -417,20 +407,16 @@ export async function checkRoot(
   // A check of whole videos reads the lazy parts from the bundle of the root, as `aula site` does
   // (ADR 16): it bundles the root one time. `aula check` also draws each thumbnail, so Node finds a
   // thumbnail that throws; the checks of `aula site` (`site`) draw none: the page draws them.
-  const found =
+  const parts =
     only.length > 0
-      ? { _tag: "Right" as const, right: new Map<string, Diagnostic[]>() }
-      : await attempt(
-          rootPartFindings(
-            capabilities,
-            folder,
-            includeDrafts,
-            projects.map((each) => each.video.id),
-            site !== true,
-          ),
+      ? new Map<string, Diagnostic[]>()
+      : await rootPartFindings(
+          capabilities,
+          folder,
+          includeDrafts,
+          projects.map((each) => each.video.id),
+          site !== true,
         );
-  if (found._tag === "Left") return rootFailed(found.left);
-  const parts = found.right;
   // The chapters of a video load one time, when its check starts (a keyed lazy, ADR 17).
   await using lazies = Lazy.scope();
   const chapters = lazies.keyed((id: string) => {
@@ -454,7 +440,7 @@ export async function checkRoot(
     if (!progress) return await checking;
     // A failure of the pool itself goes up (`attempt`).
     const ran = await attempt(checking);
-    return ran._tag === "Right" ? ran.right : await failedCheck(capabilities, cwd, ran.left);
+    return ran._tag === "Right" ? ran.right : await failedCheck(capabilities, cwd, video.id, json, ran.left);
   };
 
   // Every video starts now, in the order of the series, so its cues go into the queue of the pool
@@ -481,7 +467,8 @@ export async function checkRoot(
     rootHost(capabilities, engine, cwd, folder),
   );
   const series = root.warningsAreErrors ? asErrors(built) : built;
-  if (series.length > 0) await printDiagnostics(capabilities, cwd, series, (text) => capabilities.log.out(text));
+  if (series.length > 0 && json) capabilities.log.out(await findingsJson(capabilities, path.basename(folder), series));
+  else if (series.length > 0) await printDiagnostics(capabilities, cwd, series, (text) => capabilities.log.out(text));
   if (series.some((d) => d.severity === "error")) ok = false;
   if (progress) {
     const seconds = (capabilities.clock.now() - started) / 1000;

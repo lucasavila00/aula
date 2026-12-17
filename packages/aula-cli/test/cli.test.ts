@@ -268,16 +268,24 @@ describe("aula CLI", () => {
       const folder = path.join(root.path, "node_modules", "@beff", "aula");
       await fs.mkdir(folder, { recursive: true });
       await fs.writeFile(path.join(folder, "package.json"), JSON.stringify({ name: "@beff/aula", version: "0.0.1" }));
-      for (const argv of [
-        ["check", "--json"],
-        ["tokens", "--language", "en"],
-      ]) {
-        const ran = spawnSync("node", [cli, ...argv], { cwd: root.path, encoding: "utf8", input: "" });
-        expect(ran.status).toBe(1);
-        expect(ran.stdout).toBe("");
-        expect(ran.stderr).toContain("error[version-mismatch]");
-        expect(ran.stderr).toContain("@beff/aula 0.0.1");
-      }
+      const tokens = spawnSync("node", [cli, "tokens", "--language", "en"], {
+        cwd: root.path,
+        encoding: "utf8",
+        input: "",
+      });
+      expect(tokens.status).toBe(1);
+      expect(tokens.stdout).toBe("");
+      expect(tokens.stderr).toContain("error[version-mismatch]");
+      expect(tokens.stderr).toContain("@beff/aula 0.0.1");
+      // With --json, the error is the finding of one JSON object on stdout.
+      const checked = spawnSync("node", [cli, "check", "--json"], { cwd: root.path, encoding: "utf8" });
+      expect(checked.status).toBe(1);
+      expect(checked.stderr).not.toContain("error[version-mismatch]");
+      const parsed: unknown = JSON.parse(checked.stdout);
+      expect(parsed).toMatchObject({
+        errors: 1,
+        findings: [{ code: "version-mismatch", message: expect.stringContaining("@beff/aula 0.0.1") }],
+      });
       const version = spawnSync("node", [cli, "--version"], { cwd: root.path, encoding: "utf8" });
       expect(version.status).toBe(0);
       expect(version.stdout.trim()).toMatch(/^\d+\.\d+\.\d+$/);

@@ -9,7 +9,7 @@ import module from "node:module";
 import net from "node:net";
 import { Worker } from "node:worker_threads";
 import os from "node:os";
-import { join, relative, sep } from "node:path";
+import { basename, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 
@@ -202,6 +202,16 @@ async function main(argv: readonly string[]): Promise<number> {
     return 0;
   }
   const { command, args } = line;
+  // With --json, an error that stops the command, from here on, is one JSON object on stdout, not
+  // text. Arguments that do not parse print text: there, --json is not known.
+  if (!args.flags.has("--json")) return await start(command, args);
+  const { runJson } = await import("./problems.ts");
+  return await runJson(capabilities, cwd, basename(rootOf(cwd, args)), () => start(command, args));
+}
+
+/** Runs the command `command` with its arguments `args` after the checks of the version: the
+ * exit code. */
+async function start(command: CommandName, args: Args): Promise<number> {
   const version = await cliVersion(capabilities, PACKAGE);
   const { oneVersion, outOfDate, refreshLatest } = await import("aula-project/node");
   // The cache file of the latest version. A source checkout of aula has no install: it has no
