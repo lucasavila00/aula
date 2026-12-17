@@ -28,7 +28,6 @@ import {
   paragraphTexts,
   type ScriptCue,
   Problems,
-  wrongArgument,
   type EngineCapability,
   type G2pCapability,
   type TexCapability,
@@ -38,7 +37,6 @@ import { withProjectFonts } from "@beff/aula";
 import { type Bundler, bundleWorkspace, ENTRY_HINT, noAulaJson, type Tree, type WorkspaceBundle } from "./bundle.ts";
 
 import {
-  slideTextFontSize,
   slideTextScene,
   viewsOf,
   type Listing,
@@ -456,11 +454,6 @@ export function listedProjects<T extends { draft: boolean | null | undefined }>(
   return projects.filter((project) => !project.draft);
 }
 
-/** One line when a draft video is left out without `--include-drafts`. `name` is its id. */
-export function draftSkipMessage(name: string): string {
-  return `skipping ${name} because it is a draft (pass --include-drafts to check it)`;
-}
-
 /** `video` with its chapters (`resolveChapters`); a Left has the error of an import or of a chapter
  * module. */
 export async function loadedVideo(
@@ -500,9 +493,10 @@ export function localProject(engine: EngineClient, definition: Engine.ResolvedVi
     }
     return failed.length > 0 ? { _tag: "Left", left: failed } : { _tag: "Right", right: runs };
   };
-  /** The one size and wrap of this video's slide text (#1349), computed on its first text
-   * scene from all its paragraphs and kept for the rest. */
-  let slideLayout: ReturnType<typeof slideTextFontSize> | undefined | null;
+  /** The one size of this video's slide text and the lines of each paragraph, by its text: the
+   * engine's `slideLayout` of all its paragraphs in the body face of the theme, computed on its
+   * first text scene and kept for the rest. */
+  let slideLayout: { size: number; lines: Map<string, string[]> } | undefined | null;
   return {
     id: definition.id,
     file: definedAt(definition, host).file,
@@ -555,13 +549,15 @@ export function localProject(engine: EngineClient, definition: Engine.ResolvedVi
     },
     slideText: (text) =>
       withProjectFonts(definition, host, () => {
-        if (slideLayout == null) {
+        if (slideLayout?.lines.has(text) !== true) {
           const read = reads();
           const paragraphs =
-            read._tag === "Right" ? read.right.flatMap((run) => paragraphTexts(engine, run.value)) : [text];
-          slideLayout = slideTextFontSize(paragraphs, definition.theme);
+            read._tag === "Right" ? read.right.flatMap((run) => paragraphTexts(engine, run.value)) : [];
+          if (!paragraphs.includes(text)) paragraphs.push(text);
+          const laid = engine.engine.slideLayout(paragraphs, { role: "body", slant: "upright" });
+          slideLayout = { size: laid.size, lines: new Map(paragraphs.map((p, i) => [p, laid.lines[i] ?? []])) };
         }
-        return slideTextScene(text, definition.theme, slideLayout.fontSize, slideLayout.chars);
+        return slideTextScene(slideLayout.lines.get(text) ?? [], definition.theme, slideLayout.size);
       }),
     chapterPlaces: definition.chapters.flatMap((chapter, i) =>
       definition.unloaded.has(i + 1) ? [] : [placeOf(chapter, host)],
@@ -587,38 +583,4 @@ export function localProject(engine: EngineClient, definition: Engine.ResolvedVi
       };
     },
   };
-}
-
-/** The video of a command that needs one (`preview`, `export`, `timeline`) from the
- * videos of the entry module `entry` (its path as shown), in order, with their drafts: `video` (`--video <id>`)
- * names it. A video alone needs no `--video`; a series does. A draft needs `includeDrafts`. */
-export function oneVideo<T extends { id: string; draft: boolean | null | undefined }>(
-  videos: readonly T[],
-  options: {
-    command: string;
-    entry: string;
-    series: boolean;
-    video: string | undefined | null;
-    includeDrafts: boolean;
-  },
-): T {
-  const { command, entry, series, video, includeDrafts } = options;
-  const listed = videos.filter((each) => includeDrafts || !each.draft);
-  const ids = `the ids of the videos: ${listed.map((each) => each.id).join(", ") || "none"}`;
-  if (video == null) {
-    const [only] = videos;
-    if (!series && only != null) {
-      if (only.draft && !includeDrafts) {
-        throw wrongArgument(`aula ${command}: ${only.id} is a draft`, "pass --include-drafts to run a draft");
-      }
-      return only;
-    }
-    throw wrongArgument(`aula ${command} needs one video: ${entry} is a series; give --video <id>`, ids);
-  }
-  const found = videos.find((each) => each.id === video);
-  if (found == null) throw wrongArgument(`aula ${command}: ${entry} has no video ${video}`, ids);
-  if (found.draft && !includeDrafts) {
-    throw wrongArgument(`aula ${command}: ${video} is a draft`, "pass --include-drafts to run a draft");
-  }
-  return found;
 }

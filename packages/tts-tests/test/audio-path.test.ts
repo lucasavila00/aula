@@ -121,6 +121,9 @@ test(
         cues: [{ at: start, samples: c.length, pieces: [{ from: 0, at: start, samples: c.length }] }],
         clips: [],
         moves: new Uint32Array(),
+        cardFrame: 0,
+        stills: [],
+        paragraphs: [],
       },
       RATE,
     );

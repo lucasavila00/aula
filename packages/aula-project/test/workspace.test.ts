@@ -26,14 +26,12 @@ import { host } from "../src/node.ts";
 
 import {
   declaredModulesOf,
-  draftSkipMessage,
   listedProjects,
   loadBuiltVideos,
   loadProject,
   localProject,
   loadVideos,
   type LocalVideo,
-  oneVideo,
   workspaceHost,
   type WorkspaceFiles,
 } from "../src/workspace.ts";
@@ -340,46 +338,6 @@ describe("listedProjects", () => {
     const projects = [listed("done", false), listed("wip", true)];
     expect(listedProjects(projects, { includeDrafts: true }).map((p) => p.id)).toEqual(["done", "wip"]);
     expect(listedProjects([listed("wip", true)], { includeDrafts: true }).map((p) => p.id)).toEqual(["wip"]);
-  });
-});
-
-test("draftSkipMessage names the video and the flag", async () => {
-  await using run = await videoRun(nodeEngine());
-  expect(draftSkipMessage("wip")).toBe("skipping wip because it is a draft (pass --include-drafts to check it)");
-});
-
-describe("oneVideo", () => {
-  const videos = [
-    { id: "intro", draft: false },
-    { id: "wip", draft: true },
-  ];
-  const options = { command: "export", entry: "course/main.ts", includeDrafts: false };
-  test("a series needs --video, and the error names the videos", async () => {
-    await using run = await videoRun(nodeEngine());
-    expect(() => oneVideo(videos, { ...options, series: true, video: undefined })).toThrow(
-      "aula export needs one video: course/main.ts is a series; give --video <id>",
-    );
-  });
-  test("--video picks the video by its id", async () => {
-    await using run = await videoRun(nodeEngine());
-    expect(oneVideo(videos, { ...options, series: true, video: "intro" })).toBe(videos[0]);
-  });
-  test("a name that the series does not have is an error", async () => {
-    await using run = await videoRun(nodeEngine());
-    expect(() => oneVideo(videos, { ...options, series: true, video: "nope" })).toThrow(
-      "aula export: course/main.ts has no video nope",
-    );
-  });
-  test("a draft needs --include-drafts", async () => {
-    await using run = await videoRun(nodeEngine());
-    expect(() => oneVideo(videos, { ...options, series: true, video: "wip" })).toThrow("wip is a draft");
-    expect(oneVideo(videos, { ...options, series: true, video: "wip", includeDrafts: true })).toBe(videos[1]);
-  });
-  test("a video alone needs no --video", async () => {
-    await using run = await videoRun(nodeEngine());
-    expect(oneVideo([videos[0] ?? { id: "", draft: false }], { ...options, series: false, video: undefined })).toBe(
-      videos[0],
-    );
   });
 });
 

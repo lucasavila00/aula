@@ -174,7 +174,9 @@ test("a group, a field or a value that a theme does not have is an error at the 
     "m.mergeTheme: theme.picture.ink must be a colour",
   );
   expect(() => videoWith({ picture: "dark" })).toThrow("AulaVideo: theme.picture must be an object of fields");
-  expect(() => videoWith({ picture: { background: 1 } })).toThrow("theme.picture.background must be a colour string");
+  expect(() => videoWith({ picture: { background: 1 } })).toThrow(
+    'theme.picture.background must be a colour "#RRGGBB"; it is 1',
+  );
   expect(() => videoWith({ picture: { headingSize: 0 } })).toThrow("theme.picture.headingSize must be a font size");
   expect(() => videoWith({ picture: { bodyFont: "" } })).toThrow("theme.picture.bodyFont must be the name of a font");
   expect(() => videoWith({ picture: { bodyWeight: "HEAVIEST" } })).toThrow("is not a Pango weight name");
@@ -218,7 +220,7 @@ test("a group, a field or a value that a theme does not have is an error at the 
   );
   expect(() => videoWith({ mode: "auto" })).toThrow('theme.mode must be "viewer" or "light" or "dark"; it is "auto"');
   expect(() => videoWith({ picture: { background: { dark: "#000000" } } })).toThrow(
-    "theme.picture.background must be a colour string",
+    'theme.picture.background must be a colour "#RRGGBB"',
   );
   // A part leaves out a field that it does not give: undefined is not a value.
   expect(() => videoWith({ picture: { background: undefined } })).toThrow("theme.picture.background must be a colour");

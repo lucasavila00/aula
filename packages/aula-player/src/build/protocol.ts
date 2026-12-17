@@ -83,9 +83,9 @@ export interface Thumbnailed {
   problem: string | null | undefined;
 }
 
-/** What the article needs to paint the stills of a chapter (#1265): its scene, drawn on the
- * estimated clock of its script, and for each paragraph the frame of its still
- * (`paragraphStillFrame` of aula-video) and its alt text (the notes of its `show` items). */
+/** What the article needs to paint the stills of a chapter: its scene, drawn on the estimated
+ * clock of its script, and for each paragraph the frame of its still and its alt text (the notes
+ * of its `show` items), from `paragraphs` of the engine's timeline. */
 export interface ChapterStills {
   scene: Uint8Array<ArrayBuffer>;
   frames: number[];
@@ -99,14 +99,14 @@ export interface ChapterStills {
 export const slideChapterKey = (revision: number, name: string, chapter: number): string =>
   JSON.stringify([revision, name, chapter]);
 
-/** What the slides page shows of a chapter (#1262), without its bytes: the key of its scene in
- * the render worker; the frame of its card (the title or chapter slide) and of each paragraph's
- * slide (`paragraphStillFrame` of `aula-video`); the window of each paragraph; the alt
+/** What the slides page shows of a chapter, without its bytes: the key of its scene in the
+ * render worker; the frame of its card (the title or chapter slide) and of each paragraph's
+ * slide (`cardFrame` and `paragraphs` of the engine's timeline); the window of each paragraph; the alt
  * text of each paragraph (the notes of its `show` items); whether each paragraph has an `embed`;
  * and the key of the text scene of each paragraph in the render worker, or null when the host
  * gives none (its words, no shadow, shaped in the engine). The title card (chapter 0) has only
  * its card frame. The scene and the text scenes themselves go from the build worker straight to
- * the render worker (#1324) and never cross the page's thread. */
+ * the render worker and never cross the page's thread. */
 export interface ChapterSlidesMeta {
   key: string;
   cardFrame: number;

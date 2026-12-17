@@ -111,6 +111,9 @@ const drawnTimeline = (narration: Narration, wait: number, clips: ChapterClip[])
   }),
   clips,
   moves: new Uint32Array(),
+  cardFrame: 0,
+  stills: [],
+  paragraphs: [],
 });
 
 /** A build over two fake projects ("demo", and "other" in the section "Extras") and a fake

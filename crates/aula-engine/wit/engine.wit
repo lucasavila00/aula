@@ -421,6 +421,11 @@ interface engine {
   /// does not break them again. With `mark`, the word of that index is in the colour of the text
   /// and the others are dimmer (the spoken word).
   caption-picture: func(lines: list<string>, size: caption-size, colors: caption-colors, mark: option<u32>) -> result<overlay, diagnostic>;
+  /// The one size of the paragraph slides of a video and the lines of each paragraph, measured in
+  /// `face`: the largest size, at most 28, at which every paragraph fits the inner box of the
+  /// slide band, its lines broken by the line break of the captions.
+  record slide-text { size: f64, lines: list<list<string>> }
+  slide-layout: func(paragraphs: list<string>, face: face-style) -> result<slide-text, diagnostic>;
   /// The SRT file of `blocks` (UTF-8, with no BOM).
   srt-text: func(blocks: list<caption-block>) -> string;
   /// The ISO 639-2 code of the language of the BCP 47 tag `tag`, for the subtitle track of an
@@ -785,7 +790,28 @@ interface engine {
     cues: list<cue-place>,
     clips: list<chapter-clip>,
     moves: list<u32>,
+    /// The frame of the card: 60 % of the way to the end of its heading (of its frames on the
+    /// title card), while the title is big.
+    card-frame: u32,
+    /// The review stills of the chapter, in the order of their frames.
+    stills: list<still>,
+    /// The view of each paragraph of the chapter text, in order.
+    paragraphs: list<paragraph-view>,
   }
+  /// The clip of the still of an `embed` item: its file and picture as written, its kind and its
+  /// length (`2.0 s`).
+  record still-embed { path: string, image: option<string>, kind: embed-kind, length: string }
+  /// One review still: `L<line>` of a move (the end state of the move: the last frame before the
+  /// next move starts), `E<line>` of an `embed` (the first frame of its clip) or `title` of the
+  /// title card (its card frame). `cue` is the local cue (0 the heading, n paragraph n), `frame`
+  /// the frame of the chapter's scene.
+  record still { name: string, cue: u32, place: option<location>, note: string, frame: u32, embed: option<still-embed> }
+  /// One paragraph of a chapter: its frames `[from, to)` (from its cue, or from its first move
+  /// when a lead starts it earlier, to the start of the next paragraph or the end of the
+  /// chapter), the frame of its still (the last frame that shows only its completed picture),
+  /// its alt text (the notes of its moves) and whether it has an `embed`. A paragraph past the
+  /// narrated ones has the window and the still of the last narrated one.
+  record paragraph-view { window: tuple<u32, u32>, still: u32, alt: string, has-embed: bool }
   /// A chapter of a video: drawn, or the estimate of its narration.
   variant chapter-source { drawn(drawn-timeline), estimate(narration) }
   /// The speech of one cue in the video: from its first to its last sample.
@@ -1024,6 +1050,94 @@ interface engine {
   /// The sample of the player's sound (at `sound-rate`, played at `speed`) where a chapter that
   /// starts at sample `start` of a video at `sample-rate` starts.
   sound-start: func(start: u32, sample-rate: f64, sound-rate: u32, speed: f64) -> u32;
+
+  /// A video of a root, for the plan of a run: its id and whether it is a draft.
+  record listed-video { id: string, draft: bool }
+  /// What a command runs on: `command` is its name (`check`, `preview`), `entry` the entry file of
+  /// the root as the messages name it, `series` true when the root lists a series, `only` the
+  /// `--video <id>`, and `one` true when the command needs one video (every command but `check`
+  /// of whole videos).
+  record video-run { command: string, entry: string, series: bool, only: option<string>, include-drafts: bool, one: bool }
+  /// A video of a run: its id, and the line that says why it is skipped (a draft).
+  record run-video { id: string, skip: option<string> }
+  /// The videos of a run, in the order of `videos`. With `only`, that video; with `one` and no
+  /// `only`, the video of a root that is not a series. A draft is skipped with its line, and a
+  /// draft that the run names is an error. An id that is not there is an error with the ids.
+  run-videos: func(run: video-run, videos: list<listed-video>) -> result<list<run-video>, diagnostic>;
+  /// One target of `timeline` and `preview`: a chapter (0 the title card), the line of a paragraph
+  /// in it, and the folder of its pictures (`<chapter>` or `<chapter>-L<line>`).
+  record run-target { chapter: u32, name: string, line: option<u32>, folder: string }
+  /// The targets of a command: each chapter target, the chapters that they need (none: every
+  /// chapter), and, for `preview`, whether it draws the thumbnail.
+  record run-plan { targets: list<run-target>, chapters: option<list<u32>>, thumbnail: bool }
+  /// The targets `given` (`<chapter>`, `<chapter>:<line>`, and with `preview` `thumbnail`) of a
+  /// video whose chapters are named `names` (the title card first): every chapter when no chapter
+  /// is given. A chapter that is not a number of the video is an error.
+  run-targets: func(names: list<string>, given: list<string>, preview: bool) -> result<run-plan, diagnostic>;
+  /// The local cue (1 is the first paragraph) of the paragraph of chapter `name` that holds line
+  /// `line`; a line in no paragraph is an error that lists where the paragraphs start.
+  paragraph-cue: func(text: chapter-text, name: string, line: u32) -> result<u32, diagnostic>;
+  /// What a still of an `embed` draws over its frame: the picture of a sound (its path as
+  /// written), or the lines of the card of a video.
+  record tile-embed { picture: option<string>, lines: list<string> }
+  /// One picture of a contact sheet: `<name>.png` at the frame `frame` of the scene.
+  record tile { name: string, frame: u32, embed: option<tile-embed> }
+  /// One contact sheet: the file `file` in the folder `folder`, its tiles `cols` by `rows`.
+  record sheet { folder: string, file: string, cols: u32, rows: u32, tiles: list<tile> }
+  /// The pictures of `aula preview` of a chapter drawn on `timeline`, or of its paragraph of cue
+  /// `paragraph` (1 is the first): `stills/`, the still of each move and `embed`, 3 by 3, and
+  /// `motion/`, a still each half second, 4 by 4; each `cols × rows` tiles make one sheet
+  /// `sheet-NN.png`. A folder with no tiles has no sheet.
+  preview-plan: func(timeline: drawn-timeline, paragraph: option<u32>) -> list<sheet>;
+  /// The picture and rate of `aula export`: its width and height in pixels, and its frames a
+  /// second.
+  record video-format { width: u32, height: u32, fps: u32 }
+  /// The format of `aula export` at `height` (its width is the height × 16 / 9) and `fps`: by
+  /// default 720 at 60 fps.
+  export-format: func(height: option<u32>, fps: option<u32>) -> video-format;
+  /// The captions of `aula export`: drawn in the picture, a subtitle track, an SRT file next to
+  /// the MP4, or none.
+  enum captions-mode { picture, track, srt, off }
+  /// A clip of the video for `aula export`, in the order of the clips of its chapters: its file
+  /// and the file of its picture on the disk, and whether ffmpeg finds sound in it.
+  record export-clip { file: string, picture: option<string>, heard: bool }
+  /// What `aula export` writes: the work folder, the MP4 file, the names of the chapters, the
+  /// captions (`captions-on` is `theme.captions.on`), the notice band (a share of the height),
+  /// the background of the picture (`#RRGGBB`), the notice of the file, the language of the
+  /// narration and the clips.
+  record export-options {
+    work: string,
+    out: string,
+    chapters: list<string>,
+    format: video-format,
+    captions: captions-mode,
+    captions-on: bool,
+    notice-band: f64,
+    background: string,
+    notice: option<string>,
+    language: string,
+    clips: list<export-clip>,
+  }
+  /// One chapter video of `aula export` from the scene that the host drew: its MP4 file, the
+  /// scene frame of each video frame, and the caption blocks to draw over it.
+  record export-chapter { video: string, frames: list<u32>, captions: list<caption-block> }
+  /// The steps of `aula export` after the chapters are drawn: render each chapter video, write
+  /// the narration to `audio`, write `concat` (the list of the chapter videos) and `captions`
+  /// (the SRT text) with their text, run ffmpeg with `ffmpeg`, check the sync (`export-sync`),
+  /// and write the SRT text to `srt` when there.
+  record export-steps {
+    chapters: list<export-chapter>,
+    audio: string,
+    concat: tuple<string, string>,
+    captions: tuple<string, string>,
+    ffmpeg: list<string>,
+    srt: option<string>,
+  }
+  /// The plan of `aula export` of `video`.
+  export-plan: func(video: timed-video, options: export-options) -> result<export-steps, diagnostic>;
+  /// The line of the sync check of `aula export`: the video `out` is `video` seconds long and the
+  /// narration `narration` seconds; more than one frame at `fps` apart is an error.
+  export-sync: func(out: string, video: f64, narration: f64, fps: u32) -> result<string, diagnostic>;
   /// The narration of a chapter from its script cues and the speech of its first cues
   /// (`spoken[i]` speaks `cues[i]`; fewer make a prefix), at `sample-rate`: each cue is its
   /// speech and its pause. The caller puts the samples of each speech at its

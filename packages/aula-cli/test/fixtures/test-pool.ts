@@ -116,6 +116,6 @@ export function renderReply(request: TaskRequest): Reply {
   if (request.name !== "pictures") return { kind: "result", value: undefined };
   const out: unknown = Reflect.get(Object(request.arg), "out");
   const page: unknown = Reflect.get(Object(request.arg), "page");
-  const { folder, sheet }: Partial<Pictures["page"]> = Object(page);
-  return { kind: "result", value: path.join(String(out), String(folder), String(sheet)) };
+  const { folder, file }: Partial<Pictures["page"]> = Object(page);
+  return { kind: "result", value: path.join(String(out), String(folder), String(file)) };
 }

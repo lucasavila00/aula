@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { AulaThumbnail, AulaVideo, m, AulaChapter, say, videoRun } from "@beff/aula";
 import { chapterNames, Problems } from "aula-engine";
 import type { ChapterText } from "aula-engine";
-import { chapterIndex, header, openCount, paragraphCue, chapterTargets } from "aula-video";
+import { header, openCount } from "aula-video";
 import { describe, expect, test } from "vitest";
 
 import { theme } from "./fixtures/errors/theme.ts";
@@ -16,9 +16,6 @@ import { checkOptions, fileArgument, siteOptions, webOptions } from "../src/run.
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
-/** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
-
 // A wrong argument throws Problems: the snapshot is its diagnostics.
 expect.addSnapshotSerializer({
   test: (value: unknown) => value instanceof Problems,
@@ -26,51 +23,11 @@ expect.addSnapshotSerializer({
     printer(value.diagnostics, config, indentation, depth, refs),
 });
 
-// A place in a chapter module.
-const placeAt = (line: number) => ({ file: "c.ts", line, col: 1 });
-
-// `paragraphCue` runs in the engine: this file loads it, so no test needs another file first (#972).
-
 const options = (argv: string[]) => siteOptions("/work", parseArgs("site", argv));
 const web = (argv: string[]) => webOptions("/work", parseArgs("web", argv));
 const check = (argv: string[]) => checkOptions("/work", parseArgs("check", argv));
 
 describe("aula CLI", () => {
-  test("a chapter is its number: 0 is the title card, k is chapters[k - 1]", async () => {
-    await using run = await videoRun(nodeEngine());
-    expect(chapterIndex(2, "2")).toBe(2);
-    expect(chapterIndex(2, "0")).toBe(0);
-    expect(() => chapterIndex(2, "02-b")).toThrowErrorMatchingInlineSnapshot(`
-      [
-        {
-          "code": "wrong-argument",
-          "hint": "the number of a chapter is its place in chapters, as the chapter list of the page numbers it",
-          "message": "no chapter '02-b': give the number of the chapter, from 1 to 2 (0 is the title card)",
-          "related": [],
-          "severity": "error",
-          "stack": [],
-        },
-      ]
-    `);
-    const chapter = AulaChapter({ id: "a", heading: say`A`, metaphor: "m", camera: "off", timeline: () => [] });
-    const project = await resolvedVideo(
-      AulaVideo({
-        thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-        id: "t",
-        music: false,
-        title: say`T`,
-        theme,
-        chapters: [lazy(chapter)],
-      }),
-    );
-    expect(chapterTargets(project, []).map((t) => t.index)).toEqual([0, 1]);
-    expect(chapterTargets(project, ["1:3", "0"]).map((t) => [t.index, t.name, t.line])).toEqual([
-      [1, "a", 3],
-      [0, "title", null],
-    ]);
-    expect(() => chapterTargets(project, ["a"])).toThrow("no chapter 'a'");
-  });
-
   test("check counts the open moves of the given chapters only", async () => {
     await using run = await videoRun(nodeEngine());
     const at = { file: "c.ts", line: 1, col: 1 };
@@ -98,39 +55,6 @@ describe("aula CLI", () => {
         3,
         1,
         0,
-      ]
-    `);
-  });
-
-  test("preview <chapter>:<line>: a line in no paragraph is an error with the paragraph lines", async () => {
-    await using run = await videoRun(nodeEngine());
-    const text: ChapterText = {
-      place: placeAt(10),
-      heading: "h",
-      headingSpoken: "h",
-      headingPlain: ["h"],
-      headingReaders: [{ aula: false, phonon: false }],
-      metaphor: "m",
-      paragraphs: [95, 140, 210].map((line) => ({
-        place: placeAt(line),
-        notes: [],
-        says: [
-          { place: placeAt(line + 1), text: "a", spoken: "a", plain: ["a"], readers: [{ aula: false, phonon: false }] },
-        ],
-        moves: [],
-        embeds: [],
-      })),
-    };
-    expect(paragraphCue(engine, text, "01-a", 150)).toBe(2);
-    expect(() => paragraphCue(engine, text, "01-a", 40)).toThrowErrorMatchingInlineSnapshot(`
-      [
-        {
-          "code": "wrong-argument",
-          "message": "line 40 of 01-a is in no paragraph; the paragraphs start at lines 95, 140 and 210",
-          "related": [],
-          "severity": "error",
-          "stack": [],
-        },
       ]
     `);
   });

@@ -4,16 +4,7 @@ export { chapterCount, listedVideos, nextOf, nextSeries, shownAt, titleOf } from
 export type { Shown } from "./library.ts";
 export { contentType, PAGE_DATA_ID, pageTitle } from "./site.ts";
 export type { SiteBundle, SiteBundleJson } from "./site.ts";
-export {
-  SLIDE_MOVE_SECONDS,
-  SLIDE_TEXT_MAX_FONT_SIZE,
-  slideMoveFrame,
-  slideOf,
-  slideRefs,
-  slideTextFontSize,
-  slideTextScene,
-  slideWrapChars,
-} from "./slides.ts";
+export { SLIDE_MOVE_SECONDS, slideMoveFrame, slideOf, slideRefs, slideTextScene } from "./slides.ts";
 export type { SlideRef } from "./slides.ts";
 export { START, megabytes, progress, rows, status, withEngine, withVideos, withVoice } from "./splash.ts";
 export type { EnginePhase, Row, SplashState, VoicePhase } from "./splash.ts";

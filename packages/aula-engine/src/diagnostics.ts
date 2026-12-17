@@ -2,7 +2,7 @@
 // carries them out of an operation that could not run.
 
 import type { EngineClient } from "./load.ts";
-import { diagnosticOf, error, type Host } from "./run.ts";
+import { diagnosticOf, engineCall, error, type Host } from "./run.ts";
 import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
 
 /** The findings with each warning as an error: the warnings-are-errors mode of `aula
@@ -30,6 +30,14 @@ export class Problems extends Error {
  * location and no frames, because aula's own code is not at fault. */
 export function wrongArgument(message: string, hint?: string | null | undefined): Problems {
   return new Problems([error(message, { code: "wrong-argument", ...(hint == null ? {} : { hint }) })]);
+}
+
+/** Runs a plan call of the engine (`run-videos`, `run-targets`, `paragraph-cue`): its value, or
+ * Problems with the diagnostic of its error, which the CLI prints as an argument error. */
+export function planned<T>(client: EngineClient, run: () => T): T {
+  const ran = engineCall(client, run);
+  if (ran._tag === "Left") throw new Problems([ran.left]);
+  return ran.right;
 }
 
 /** The diagnostics of anything thrown: Problems as they are, any other error as one diagnostic

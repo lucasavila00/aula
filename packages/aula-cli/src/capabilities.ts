@@ -9,8 +9,8 @@ import type { Worker, WorkerOptions } from "node:worker_threads";
 import type { Narrators } from "aula-voice";
 import type { StemFile } from "aula-music";
 import type { CueTimes, FsCapability } from "aula-voice/node";
-import type { PicturePage, SourceMaps } from "aula-video";
-import type { HostedFile, Overlay } from "aula-engine";
+import type { SourceMaps } from "aula-video";
+import type { HostedFile, Overlay, Sheet } from "aula-engine";
 
 /** Time: `now()` in milliseconds (monotonic), `timeout(seconds)` an AbortSignal that fires then,
  * `pause()` a promise that settles after the event loop ran (`setImmediate`): the long work of the
@@ -46,12 +46,12 @@ export type FreeMemoryCapability = Capability<"freeMemory", () => number>;
  * wait for memory (#1221). */
 export type TimerCapability = Capability<"timer", (seconds: number, then: () => void) => Disposable>;
 
-/** One job of the renderer: one contact sheet of a chapter (`picturePages` of aula-video),
+/** One job of the renderer: one contact sheet of a chapter (`previewPlan` of the engine),
  * with its scene file and the folder of the pictures of the chapter. */
 export interface Pictures {
   scene: string;
   out: string;
-  page: PicturePage;
+  page: Sheet;
   /** Draw the dashed guide of the safe area on each still (the default of `preview`). */
   guides: boolean;
   /** The height of the notice band of the video, in frame units: 0 for a video with no notice.
