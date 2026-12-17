@@ -16,7 +16,7 @@ import { expect, test } from "vitest";
 import type { FsCapability } from "aula-voice/node";
 import type { BuildState, MusicCapability, VoiceCapability } from "aula-site";
 import { host, loadVideo } from "../src/node.ts";
-import { localVideos, type WorkspaceCapability } from "../src/videos.ts";
+import { localVideos } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
 import { videoRun } from "@beff/aula";
@@ -60,20 +60,14 @@ async function chapterLines(folder: string): Promise<string[][]> {
   const local = localProject(engine, loaded, host(capabilities, engine, ROOT, []));
   const built = localVideos(
     Capabilities.create<
-      | AssetsCapability
-      | ClockCapability
-      | RunStorageCapability
-      | MusicCapability
-      | TexCapability
-      | VoiceCapability
-      | WorkspaceCapability
+      AssetsCapability | ClockCapability | RunStorageCapability | MusicCapability | TexCapability | VoiceCapability
     >({
       ...capabilities,
       musicStems: () => Promise.reject(new Error("the video has no music")),
       clock: fakeClock(() => 0),
       voice: { speak: (cue) => Promise.resolve(speak(cue.words)), workers: () => 1 },
-      getProjects: () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
     }),
+    () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
   );
   built.rate(RATE);
   const last: { state: BuildState | null | undefined } = { state: null };

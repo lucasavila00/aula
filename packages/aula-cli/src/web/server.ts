@@ -42,7 +42,7 @@ import {
 import type { LocalVideo } from "aula-project";
 
 import { nodeTree } from "../bundler.ts";
-import type { WatchCapability, HostedFilesCapability, SourceMapsCapability } from "../capabilities.ts";
+import type { WatchCapability, HostedFilesCapability } from "../capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { exists } from "../video.ts";
 import { type Resolved, type Site, siteFiles, within } from "../site.ts";
@@ -57,7 +57,6 @@ type WebCapabilities = Capabilities<
   | HostedFilesCapability
   | RunStorageCapability
   | LogCapability
-  | SourceMapsCapability
   | TexCapability
   | WatchCapability
 >;

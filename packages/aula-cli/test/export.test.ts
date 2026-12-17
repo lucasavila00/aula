@@ -22,12 +22,13 @@ import {
   videoRun,
 } from "@beff/aula";
 import { AulaError, g2p, type TexCapability, type AssetsCapability, type RunStorageCapability } from "aula-engine";
-import { attempt, type PoolCapability } from "aula-project";
+import { attempt } from "aula-project";
+import type { SpawnCapability } from "aula-project/node";
 import { type Speech, oneNarrator, type Narrator } from "aula-voice";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type { EnvCapability, MusicCapability, NarratorCapability, SpawnCapability } from "../src/capabilities.ts";
+import type { EnvCapability, MusicCapability, NarratorCapability, ThreadCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
@@ -39,7 +40,7 @@ import { loadEntry, loadVideo } from "../src/video.ts";
 import { videoOf } from "./root-video.ts";
 import { inputsOf } from "aula-project/node";
 import { run } from "../src/process.ts";
-import { testPool } from "./fixtures/test-pool.ts";
+import { poolRun, testPool } from "./fixtures/test-pool.ts";
 import { exportFormat, noticeOption, run as runCommand } from "../src/run.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
@@ -425,7 +426,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     >({
       ...tested,
       clock: stillClock,
-      env: { variables: {}, temp, parallelism: 2 },
+      env: { variables: {}, temp, cores: 2, freeMemory: () => Number.POSITIVE_INFINITY },
       fs: { ...testFs, writeFile },
       log: collectingLog(out, out),
       spawn,
@@ -433,12 +434,17 @@ test.skipIf(!media && process.env["CI"] == null)(
     const capabilities = Capabilities.extend(
       base,
       Capabilities.create<
-        AssetsCapability | RunStorageCapability | MusicCapability | NarratorCapability | PoolCapability | TexCapability
+        | AssetsCapability
+        | RunStorageCapability
+        | MusicCapability
+        | NarratorCapability
+        | ThreadCapability
+        | TexCapability
       >({
         ...tested,
         narrator: oneNarrator(narratorOf(tones).narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
-        pool: testPool(2, () => undefined),
+        ...poolRun(testPool(2, () => undefined)),
       }),
     );
     // The command line: `aula export out/export.mp4 --captions track`.
@@ -541,19 +547,19 @@ test.skipIf(!media && process.env["CI"] == null)(
       | LogCapability
       | MusicCapability
       | NarratorCapability
-      | PoolCapability
+      | ThreadCapability
       | SpawnCapability
       | TexCapability
     >({
       ...tested,
       clock: stillClock,
-      env: { variables: {}, temp, parallelism: 2 },
+      env: { variables: {}, temp, cores: 2, freeMemory: () => Number.POSITIVE_INFINITY },
       fs: testFs,
       log: collectingLog(out, out),
       spawn,
       narrator: oneNarrator(narrator),
       music: () => Promise.reject(new Error("these projects have no music")),
-      pool: testPool(2, () => undefined),
+      ...poolRun(testPool(2, () => undefined)),
     });
     // The options as `parseArgs` gives them (numbers), and the video stream ffprobe must report:
     // no option (the default, unchanged), a resolution, the other resolutions at 30 fps.
@@ -663,19 +669,19 @@ test.skipIf(!media && process.env["CI"] == null)(
       | LogCapability
       | MusicCapability
       | NarratorCapability
-      | PoolCapability
+      | ThreadCapability
       | SpawnCapability
       | TexCapability
     >({
       ...tested,
       clock: stillClock,
-      env: { variables: {}, temp, parallelism: 2 },
+      env: { variables: {}, temp, cores: 2, freeMemory: () => Number.POSITIVE_INFINITY },
       fs: testFs,
       log: collectingLog([], []),
       spawn,
       narrator: oneNarrator(narrator),
       music: () => Promise.reject(new Error("these projects have no music")),
-      pool: testPool(2, () => undefined),
+      ...poolRun(testPool(2, () => undefined)),
     });
     const exported = async (mode: "picture" | "srt" | "off"): Promise<string> => {
       const file = path.join(temp, mode, "video.mp4");
@@ -765,7 +771,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     >({
       ...tested,
       clock: stillClock,
-      env: { variables: {}, temp, parallelism: 2 },
+      env: { variables: {}, temp, cores: 2, freeMemory: () => Number.POSITIVE_INFINITY },
       fs: testFs,
       log: collectingLog(out, out),
       spawn,
@@ -773,12 +779,17 @@ test.skipIf(!media && process.env["CI"] == null)(
     const capabilities = Capabilities.extend(
       base,
       Capabilities.create<
-        AssetsCapability | RunStorageCapability | MusicCapability | NarratorCapability | PoolCapability | TexCapability
+        | AssetsCapability
+        | RunStorageCapability
+        | MusicCapability
+        | NarratorCapability
+        | ThreadCapability
+        | TexCapability
       >({
         ...tested,
         narrator: oneNarrator(narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
-        pool: testPool(2, () => undefined),
+        ...poolRun(testPool(2, () => undefined)),
       }),
     );
     // The embed rows of fixtures/embed-clip, with short says and no animation.
@@ -822,7 +833,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     >({
       ...tested,
       clock: stillClock,
-      env: { variables: {}, temp, parallelism: 2 },
+      env: { variables: {}, temp, cores: 2, freeMemory: () => Number.POSITIVE_INFINITY },
       fs: testFs,
       log: collectingLog([], []),
       spawn,
@@ -830,12 +841,17 @@ test.skipIf(!media && process.env["CI"] == null)(
     const capabilities = Capabilities.extend(
       base,
       Capabilities.create<
-        AssetsCapability | RunStorageCapability | MusicCapability | NarratorCapability | PoolCapability | TexCapability
+        | AssetsCapability
+        | RunStorageCapability
+        | MusicCapability
+        | NarratorCapability
+        | ThreadCapability
+        | TexCapability
       >({
         ...tested,
         narrator: oneNarrator(narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
-        pool: testPool(2, () => undefined),
+        ...poolRun(testPool(2, () => undefined)),
       }),
     );
     // The video has no notice in its theme: the run's notice (`--notice`) is an input of the
@@ -882,7 +898,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     >({
       ...tested,
       clock: stillClock,
-      env: { variables: {}, temp, parallelism: 2 },
+      env: { variables: {}, temp, cores: 2, freeMemory: () => Number.POSITIVE_INFINITY },
       fs: testFs,
       log: collectingLog(out, out),
       spawn,
@@ -890,12 +906,17 @@ test.skipIf(!media && process.env["CI"] == null)(
     const capabilities = Capabilities.extend(
       base,
       Capabilities.create<
-        AssetsCapability | RunStorageCapability | MusicCapability | NarratorCapability | PoolCapability | TexCapability
+        | AssetsCapability
+        | RunStorageCapability
+        | MusicCapability
+        | NarratorCapability
+        | ThreadCapability
+        | TexCapability
       >({
         ...tested,
         narrator: oneNarrator(narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
-        pool: testPool(2, () => undefined),
+        ...poolRun(testPool(2, () => undefined)),
       }),
     );
     // The clip is a WAV sound at 48 kHz: a tone at 16 kHz with the amplitude 0.5, for 1 second.
@@ -940,19 +961,19 @@ test("export stops at check on an open move", async () => {
     | LogCapability
     | MusicCapability
     | NarratorCapability
-    | PoolCapability
+    | ThreadCapability
     | SpawnCapability
     | TexCapability
   >({
     ...tested,
     clock: stillClock,
-    env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
+    env: { variables: {}, temp: os.tmpdir(), cores: 1, freeMemory: () => Number.POSITIVE_INFINITY },
     fs: testFs,
     log: collectingLog(out, out),
     spawn,
     narrator: oneNarrator(narrator),
     music: () => Promise.reject(new Error("this project has no music")),
-    pool: testPool(2, () => undefined),
+    ...poolRun(testPool(2, () => undefined)),
   });
   const ok = await exportVideo(
     capabilities,
@@ -1001,19 +1022,19 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
     | LogCapability
     | MusicCapability
     | NarratorCapability
-    | PoolCapability
+    | ThreadCapability
     | SpawnCapability
     | TexCapability
   >({
     ...tested,
     clock: stillClock,
-    env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
+    env: { variables: {}, temp: os.tmpdir(), cores: 1, freeMemory: () => Number.POSITIVE_INFINITY },
     fs: testFs,
     log: collectingLog(out, out),
     spawn,
     narrator: oneNarrator(narrator),
     music: () => Promise.reject(new Error("this project has no music")),
-    pool: testPool(2, () => undefined),
+    ...poolRun(testPool(2, () => undefined)),
   });
   const ok = await exportVideo(
     capabilities,
@@ -1058,19 +1079,19 @@ test("a video path that does not end in .mp4 is an error before the narration", 
     | LogCapability
     | MusicCapability
     | NarratorCapability
-    | PoolCapability
+    | ThreadCapability
     | SpawnCapability
     | TexCapability
   >({
     ...tested,
     clock: stillClock,
-    env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
+    env: { variables: {}, temp: os.tmpdir(), cores: 1, freeMemory: () => Number.POSITIVE_INFINITY },
     fs: testFs,
     log: collectingLog(out, out),
     spawn,
     narrator: oneNarrator(silent),
     music: () => Promise.reject(new Error("this project has no music")),
-    pool: testPool(2, () => undefined),
+    ...poolRun(testPool(2, () => undefined)),
   });
   await using cwdFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-path-test-"));
   const cwd = cwdFolder.path;

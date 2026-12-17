@@ -9,12 +9,15 @@ import type { Writable } from "node:stream";
 
 import type { Capabilities } from "@beff/diy";
 
-import type { Clip, FfmpegCapability, Pictures } from "./capabilities.ts";
+import type { SpawnCapability } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
-import { render } from "./generated/aula-render.js";
 
-/** What a render task uses of `TaskCapabilities`: the files and ffmpeg. */
-type RenderCapabilities = Capabilities<FfmpegCapability | FsCapability>;
+import type { Clip, Pictures } from "./capabilities.ts";
+import { render } from "./generated/aula-render.js";
+import { ffmpegFed } from "./media.ts";
+
+/** What a render task uses of `TaskCapabilities`: the files and child processes (ffmpeg). */
+type RenderCapabilities = Capabilities<FsCapability | SpawnCapability>;
 /** The files. */
 type FileCapabilities = Capabilities<FsCapability>;
 
@@ -92,7 +95,7 @@ export async function clip(capabilities: RenderCapabilities, job: Clip): Promise
   const input = ["-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${String(width)}x${String(height)}`, "-r", String(fps)];
   const output = ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", job.out];
   try {
-    await capabilities.ffmpeg([...input, "-i", "-", ...output], async (stdin) => {
+    await ffmpegFed(capabilities, [...input, "-i", "-", ...output], async (stdin) => {
       for (const [k, frame] of job.frames.entries()) {
         const over = job.captions.find((c) => c.from <= k && k < c.to)?.over;
         if (!(await write(stdin, scene.rgba(frame, width, height, over)))) return;

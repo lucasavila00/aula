@@ -8,11 +8,10 @@ import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRun } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
-import type { PoolCapability } from "aula-project";
-import { fakePool, renderReply } from "./fixtures/test-pool.ts";
+import { fakePool, poolRun, renderReply } from "./fixtures/test-pool.ts";
 import { expect, test } from "vitest";
 
-import type { EnvCapability, NarratorCapability } from "../src/capabilities.ts";
+import type { EnvCapability, NarratorCapability, ThreadCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { silentLog, testFs } from "./fixtures/capabilities.ts";
@@ -79,12 +78,12 @@ test("a preview that a render error stops removes its work folder", async () => 
     | RunStorageCapability
     | LogCapability
     | NarratorCapability
-    | PoolCapability
+    | ThreadCapability
     | TexCapability
   >({
     ...tested,
     clock: stillClock,
-    env: { variables: {}, temp: temp.path, parallelism: 1 },
+    env: { variables: {}, temp: temp.path, cores: 1, freeMemory: () => Number.POSITIVE_INFINITY },
     fs: testFs,
     log: silentLog,
     narrator: oneNarrator({
@@ -96,9 +95,11 @@ test("a preview that a render error stops removes its work folder", async () => 
         right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
       }),
     }),
-    pool: fakePool((request) =>
-      request.name === "pictures" ? { kind: "fail", message: "the renderer stopped" } : renderReply(request),
-    ).pool,
+    ...poolRun(
+      fakePool((request) =>
+        request.name === "pictures" ? { kind: "fail", message: "the renderer stopped" } : renderReply(request),
+      ).pool,
+    ),
   });
   await expect(preview(capabilities, ROOT, ROOT, project, out.path, [], false)).rejects.toThrow("the renderer stopped");
   expect(await fs.readdir(temp.path)).toEqual([]);

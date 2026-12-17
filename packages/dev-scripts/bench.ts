@@ -41,7 +41,7 @@ import { loadProject, loadVideos, workspaceHost } from "aula-project";
 import { cachedNarrators } from "../aula-cli/src/aula-voice.ts";
 import { packagedFiles, requireTex } from "aula-engine/node";
 import { loadEntry } from "../aula-cli/src/video.ts";
-import { loadUserModule } from "../aula-cli/src/load-user.ts";
+import { importUserModule } from "../aula-cli/src/load-user.ts";
 import { narratedChapter } from "aula-voice";
 import {
   type AulaLibrary,
@@ -81,7 +81,7 @@ const effects = {
     },
   },
   spawn,
-  loadUserModule: loadUserModule({ runStorage }),
+  loadUserModule: (url: string): Promise<unknown> => importUserModule(effects, url),
 };
 const engine = await engineOf(effects);
 

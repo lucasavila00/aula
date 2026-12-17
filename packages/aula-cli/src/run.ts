@@ -17,9 +17,9 @@ import {
   type RunStorageCapability,
   engine as engineOf,
 } from "aula-engine";
-import type { PoolCapability } from "aula-project";
 import { voiceArgument } from "aula-voice";
-import type { EnvCapability, MusicCapability, NarratorCapability, SpawnCapability } from "./capabilities.ts";
+import type { SpawnCapability } from "aula-project/node";
+import type { EnvCapability, MusicCapability, NarratorCapability, ThreadCapability } from "./capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { argumentAt, type Args } from "./args.ts";
 import * as commands from "./commands.ts";
@@ -130,9 +130,9 @@ export async function run(
     | LogCapability
     | MusicCapability
     | NarratorCapability
-    | PoolCapability
     | SpawnCapability
     | TexCapability
+    | ThreadCapability
   >,
   cwd: string,
   folder: string,

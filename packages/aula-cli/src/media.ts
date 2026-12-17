@@ -5,7 +5,7 @@ import type { Writable } from "node:stream";
 
 import type { Capabilities } from "@beff/diy";
 
-import type { SpawnCapability } from "./capabilities.ts";
+import type { SpawnCapability } from "aula-project/node";
 import { run } from "./process.ts";
 
 /** Runs ffmpeg quietly with `args` (with `input` writing its stdin, when given, through

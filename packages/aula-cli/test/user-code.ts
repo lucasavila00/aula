@@ -1,18 +1,16 @@
 // The capabilities of the user's code, as the CLI entry makes them (cli.ts): the module hooks of
-// the CLI, registered on the first import of a test of this worker, and the source maps of the
-// bundles of one bag.
+// the CLI, registered on the first import of a test of this worker.
 import { Capabilities } from "@beff/diy";
-import { memoryStorage } from "aula-engine";
-import { sourceMaps } from "aula-video";
+import { memoryStorage, type RunStorageCapability } from "aula-engine";
 
-import type { LoadUserModuleCapability, SourceMapsCapability } from "../src/capabilities.ts";
-import { loadUserModule } from "../src/load-user.ts";
+import type { LoadUserModuleCapability } from "../src/capabilities.ts";
+import { importUserModule } from "../src/load-user.ts";
 
-const userModules = loadUserModule({ runStorage: memoryStorage() });
+/** The store of the module hooks of this worker: they stay for its life. */
+const hooks = Capabilities.create<RunStorageCapability>({ runStorage: memoryStorage() });
 
-/** `loadUserModule` and new `sourceMaps`. */
-export const userCode = (): Capabilities<LoadUserModuleCapability | SourceMapsCapability> =>
-  Capabilities.create<LoadUserModuleCapability | SourceMapsCapability>({
-    loadUserModule: userModules,
-    sourceMaps: sourceMaps(),
+/** `loadUserModule`. */
+export const userCode = (): Capabilities<LoadUserModuleCapability> =>
+  Capabilities.create<LoadUserModuleCapability>({
+    loadUserModule: (url) => importUserModule(hooks, url),
   });

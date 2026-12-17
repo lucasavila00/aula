@@ -3,20 +3,35 @@
 // `shown` (the printer) gives the same steps as text: a dry run uses `shown` in place of `apply`.
 // The two give the same diagnostics, so a dry run has the same message and exit code.
 
+import type { spawn } from "node:child_process";
 import path from "node:path";
 
 import type { Capabilities, Capability } from "@beff/diy";
-import { type Diagnostic, error } from "aula-engine";
+import { aulaError, type Diagnostic, error } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 
 import { attempt } from "./pool.ts";
 
+/** Child processes: `node:child_process` `spawn`. */
+export type SpawnCapability = Capability<"spawn", typeof spawn>;
+
 /** Runs `command` with `args` in the folder `cwd`, with its output on the output of this process:
- * its exit code. It rejects when the command cannot start. */
-export type RunCommandCapability = Capability<
-  "runCommand",
-  (command: string, args: readonly string[], cwd: string) => Promise<number>
->;
+ * its exit code (1 after a signal). It rejects when the command cannot start. */
+export function runShown(
+  capabilities: Capabilities<SpawnCapability>,
+  command: string,
+  args: readonly string[],
+  cwd: string,
+): Promise<number> {
+  const child = capabilities.spawn(command, args, { cwd, stdio: ["ignore", "inherit", "inherit"] });
+  return new Promise((resolve, reject) => {
+    child.on("error", (e) => {
+      if ("code" in e && e.code === "ENOENT") reject(aulaError(`${command} is not on the PATH`, `install ${command}`));
+      else reject(new Error(`cannot run ${command}: ${e.message}`));
+    });
+    child.on("close", (code) => resolve(code ?? 1));
+  });
+}
 
 /** One change. The paths are absolute. */
 export type Effect =
@@ -64,10 +79,10 @@ export function shown(step: Step, folder: string): Outcome {
 }
 
 /** Does `effect`. Rejects with the reason when it fails. */
-async function perform(capabilities: Capabilities<FsCapability | RunCommandCapability>, effect: Effect): Promise<void> {
+async function perform(capabilities: Capabilities<FsCapability | SpawnCapability>, effect: Effect): Promise<void> {
   switch (effect.kind) {
     case "run": {
-      const code = await capabilities.runCommand(effect.command, effect.args, effect.cwd);
+      const code = await runShown(capabilities, effect.command, effect.args, effect.cwd);
       if (code !== 0) throw new Error(`it stopped with exit code ${code}`);
       return;
     }
@@ -86,7 +101,7 @@ async function perform(capabilities: Capabilities<FsCapability | RunCommandCapab
  * of the step do not run. A step that was refused or waits is its error: in a real run the steps
  * above were applied. */
 export async function apply(
-  capabilities: Capabilities<FsCapability | RunCommandCapability>,
+  capabilities: Capabilities<FsCapability | SpawnCapability>,
   step: Step,
   folder: string,
 ): Promise<Outcome> {
