@@ -23,7 +23,6 @@ import {
   phonemize,
   type ScriptCue,
   words,
-  Lazy,
   type EngineCapability,
   type TexCapability,
   type G2pCapability,
@@ -50,7 +49,7 @@ const DISK = Capabilities.create<
 >({
   ...nodeEngine(),
   fs: { ...fs, existsSync, statSync, readFileSync },
-  loadUserModule: loadUserModule(Lazy.scope()),
+  loadUserModule: loadUserModule(nodeEngine()),
 });
 
 /** The cues of the CLI's script. */

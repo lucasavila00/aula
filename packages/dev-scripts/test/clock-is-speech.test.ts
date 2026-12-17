@@ -62,7 +62,7 @@ const clockOf = (speech: Speech): Timing => ({
 test("the clock of each cue of fixtures/ is the clock of its speech", { timeout: 1_200_000 }, async () => {
   await using run = await videoRun(nodeEngine());
   await using lazies = Lazy.scope();
-  const narrator = aulaVoice(capabilities, options, "en", lazies);
+  const narrator = aulaVoice({ ...capabilities, lazies }, options, "en");
   // The videos of fixtures/index.ts, drafts too.
   const root = await loadEntry(capabilities, (url) => import(url), ROOT, path.join(ROOT, "fixtures"), [], undefined);
   const found = await Promise.all(
@@ -109,7 +109,7 @@ test("the clock of each cue of fixtures/ is the clock of its speech", { timeout:
       text: "¿Por qué el backend tarda 50 ms en responder? ¡La lluvia cae sobre el cerro!",
     },
   ]) {
-    const localNarrator = aulaVoice(capabilities, options, language, lazies);
+    const localNarrator = aulaVoice({ ...capabilities, lazies }, options, language);
     const words = wordsOf(engine, text);
     const cue = { plain: words, sentences: [0], sentencePause: 1 };
     const timing = await localNarrator.time(words, cue);

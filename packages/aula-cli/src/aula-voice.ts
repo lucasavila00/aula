@@ -2,15 +2,16 @@
 // model of the browser too) and its weight file, with the effects of the CLI: the files, the
 // download, and the line that names a download.
 
-import type { Capabilities } from "@beff/diy";
+import { Capabilities } from "@beff/diy";
 import { DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula";
 import {
   fault,
   textData,
   type EngineCapability,
   type G2pCapability,
-  type LazyScope,
+  type LaziesCapability,
   type TaggerCapability,
+  type TextFilesCapability,
 } from "aula-engine";
 import { readG2pFile } from "aula-engine/capability";
 import { AULA_VOICE_WEIGHT_FILES, type PinnedFile, type TextCue, type Narrators } from "aula-voice";
@@ -53,30 +54,35 @@ function options(
 }
 
 /** The narrators of each voice, with their files in the asset cache: the narrators of a worker,
- * lazies of its scope `lazies`. */
+ * lazies of `capabilities.lazies`. */
 export function cachedNarrators(
-  capabilities: Capabilities<EngineCapability | FsCapability | G2pCapability | LogCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability | G2pCapability | LaziesCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
-  lazies: LazyScope,
 ): Narrators {
-  return narrators(capabilities, options(capabilities, fetch, cache, "aula-voice"), lazies);
+  return narrators(capabilities, options(capabilities, fetch, cache, "aula-voice"));
 }
 
 /** The G2P data of the engine of this process or worker, from the files of aula-engine, and the
  * tagger of each language, from the asset cache. Nothing downloads until the engine first needs
  * the tags of a language (`getTagger`). */
 export function cachedText(
-  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability>,
-  lazies: LazyScope,
+  capabilities: Capabilities<EngineCapability | FsCapability | LaziesCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
 ): Capabilities<G2pCapability | TaggerCapability> {
-  return textData(lazies, capabilities.getEngine, {
-    g2pFile: (name) => readG2pFile((url) => capabilities.fs.readFile(url), name),
-    taggerFiles: (language) =>
-      taggerFiles(capabilities, options(capabilities, fetch, cache, `the ${language} tagger`), language),
-  });
+  return textData(
+    Capabilities.extend(
+      capabilities,
+      Capabilities.create<TextFilesCapability>({
+        textFiles: {
+          g2pFile: (name) => readG2pFile((url) => capabilities.fs.readFile(url), name),
+          taggerFiles: (language) =>
+            taggerFiles(capabilities, options(capabilities, fetch, cache, `the ${language} tagger`), language),
+        },
+      }),
+    ),
+  );
 }
 
 const SPEAK = nodeTask<typeof cue.speak>(CUE_TASK, "speak");
@@ -104,15 +110,14 @@ export interface PooledNarrators extends Narrators {
  * are not done: they fail with its error. The engine of a worker keeps the readings of its cues,
  * and `tryTime` and `predict` keep their results in `cueTimes`: a kept cue is not timed again. */
 export function pooledNarrators(
-  capabilities: Capabilities<CueTimesCapability | FsCapability | LogCapability | PoolCapability>,
+  capabilities: Capabilities<CueTimesCapability | FsCapability | LaziesCapability | LogCapability | PoolCapability>,
   fetch: Fetch,
   cache: string,
-  lazies: LazyScope,
 ): PooledNarrators {
   const given = options(capabilities, fetch, cache, "aula-voice");
   // The files of each voice, checked once by file, lazies of the process's scope: `files`
   // (`projectNarrator`) and each cue wait for the same check, shared by every group.
-  const checked = voiceFileChecks(capabilities, given, lazies);
+  const checked = voiceFileChecks(capabilities, given);
   const files = async (voice: Voice, language: NarrationLanguage): Promise<void> => {
     const result = await checked(voice, language);
     if (result._tag === "Left") {

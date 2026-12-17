@@ -4,14 +4,15 @@
 // The project's installed `@beff/aula` is for types only.
 import { registerHooks } from "node:module";
 
-import type { LazyScope } from "aula-engine";
+import type { Capabilities } from "@beff/diy";
+import type { LaziesCapability } from "aula-engine";
 
 import { load, resolve } from "./aula-resolve-hook.ts";
 
 /** The `loadUserModule` capability of an entry: its first import registers the hooks of this
- * thread, a lazy of `lazies`; the close of `lazies` takes them away. */
-export function loadUserModule(lazies: LazyScope): (url: string) => Promise<unknown> {
-  const hooks = lazies.sync(() => {
+ * thread, a lazy of `capabilities.lazies`; the close of the scope takes them away. */
+export function loadUserModule(capabilities: Capabilities<LaziesCapability>): (url: string) => Promise<unknown> {
+  const hooks = capabilities.lazies.sync(() => {
     const registered = registerHooks({ resolve, load });
     return { [Symbol.dispose]: () => registered.deregister() };
   });

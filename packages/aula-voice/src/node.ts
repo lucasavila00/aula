@@ -26,7 +26,7 @@ import {
   fault,
   inStep,
   isNarrationLanguage,
-  type LazyScope,
+  type LaziesCapability,
   lexiconEntries,
   type TaggerFiles,
   type TaggerLanguage,
@@ -310,15 +310,14 @@ const PINNED_FILES = new Map(
 );
 
 /** The checks of the files of each voice in the asset cache (`Narrators.files`), a lazy of
- * `lazies` for each file, not for each voice: aula-voice's weight file and the files that voices
+ * `capabilities.lazies` for each file, not for each voice: aula-voice's weight file and the files that voices
  * share are checked and downloaded once. A call starts every check of its voice, and gives the
  * first `Left` in file order. A check keeps only the outcome, with no bytes. */
 export function voiceFileChecks(
-  capabilities: Capabilities<FsCapability>,
+  capabilities: Capabilities<FsCapability | LaziesCapability>,
   options: AulaVoiceOptions,
-  lazies: LazyScope,
 ): (voice: Voice, language: NarrationLanguage) => Promise<Either<VoiceDownload, void>> {
-  const check = lazies.keyed(async (file: string): Promise<Either<VoiceDownload, void>> => {
+  const check = capabilities.lazies.keyed(async (file: string): Promise<Either<VoiceDownload, void>> => {
     const pinned = PINNED_FILES.get(file) ?? fault(`no pinned file ${file}`, "report it");
     const got = await voiceFile(capabilities, options, pinned);
     return got._tag === "Right" ? { _tag: "Right", right: undefined } : got;
@@ -336,27 +335,25 @@ export function voiceFileChecks(
 
 /** The narrators of each voice, with their files in the asset cache (`narratorParts`): one
  * narrator for each voice, made on first use. Each model loads on its first cue, a lazy of
- * `lazies`. The browser runs the same code on the same files (`narrator`), so both give the same
+ * `capabilities.lazies`. The browser runs the same code on the same files (`narrator`), so both give the same
  * audio and word times. */
 export function narrators(
-  capabilities: Capabilities<EngineCapability | FsCapability | G2pCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability | G2pCapability | LaziesCapability>,
   options: AulaVoiceOptions,
-  lazies: LazyScope,
 ): Narrators {
   return {
-    ...narratorsOf(narratorParts(capabilities, options), lazies),
-    files: voiceFileChecks(capabilities, options, lazies),
+    ...narratorsOf(capabilities, narratorParts(capabilities, options)),
+    files: voiceFileChecks(capabilities, options),
   };
 }
 
 /** aula-voice in Node speaking `language`: the narrator of `narrators(…).of("aula/aula", language)`. */
 export function aulaVoice(
-  capabilities: Capabilities<EngineCapability | FsCapability | G2pCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability | G2pCapability | LaziesCapability>,
   options: AulaVoiceOptions,
   language: NarrationLanguage,
-  lazies: LazyScope,
 ): Narrator {
-  return narrators(capabilities, options, lazies).of("aula/aula", language);
+  return narrators(capabilities, options).of("aula/aula", language);
 }
 
 /** The module of the cue task (cue-task.ts) for aula's worker pool: the source in a checkout, the

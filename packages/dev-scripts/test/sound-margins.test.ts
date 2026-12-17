@@ -21,7 +21,7 @@ import {
   type EngineCapability,
   type G2pCapability,
   Lazy,
-  type LazyScope,
+  type LaziesCapability,
   type TaggerCapability,
 } from "aula-engine";
 import { expect, test } from "vitest";
@@ -35,7 +35,7 @@ import { nodeEngine } from "@beff/aula/node";
 /** The engine of the tests. */
 const engine = await nodeEngine().getEngine();
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
+const node = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
   ...nodeEngine(),
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
@@ -96,8 +96,8 @@ function soundSpan(audio: Float32Array): { start: number; end: number } | null |
  * the token batches of the sentence (with the pad token at both ends, one after the other), or
  * Phonon's sound. */
 async function rawSound(
+  capabilities: Capabilities<EngineCapability | FsCapability | G2pCapability | LaziesCapability>,
   voice: "aula/aula" | typeof PHONON_TEST_VOICE,
-  lazies: LazyScope,
 ): Promise<(text: string) => Promise<Float32Array>> {
   const parts = narratorParts(capabilities, options);
   if (voice === "aula/aula") {
@@ -118,15 +118,10 @@ async function rawSound(
   const entry = VOICES[voice];
   const [weights, tokenizer, config, file] = entry.files;
   if (!weights || !tokenizer || !config || !file) throw new Error(`the voice ${voice} has no files`);
-  const model = phononModel(
-    [weights, tokenizer, config],
-    phononLanguage(entry.language),
-    {
-      runtime: () => parts.phonon(),
-      file: (pinned) => parts.file(pinned),
-    },
-    lazies,
-  );
+  const model = phononModel(capabilities, [weights, tokenizer, config], phononLanguage(entry.language), {
+    runtime: () => parts.phonon(),
+    file: (pinned) => parts.file(pinned),
+  });
   const id = await model.voice(file, voice);
   return (text) => model.sound(id, text, voice);
 }
@@ -136,8 +131,8 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
   { timeout: 600_000 },
   async (voice) => {
     await using lazies = Lazy.scope();
-    const raw = await rawSound(voice, lazies);
-    const narrator = narrators(capabilities, options, lazies).of(voice, "en");
+    const raw = await rawSound({ ...node, lazies }, voice);
+    const narrator = narrators({ ...node, lazies }, options).of(voice, "en");
     const lead = Math.round(LEAD_MARGIN * RATE);
     const trail = Math.round(TRAIL_MARGIN * RATE);
     for (const sentence of SENTENCES) {
@@ -167,7 +162,7 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
     const words = "He has a plan. Shapes move.".split(" ");
     const text = { plain: words, sentences: [0, 4], sentencePause: 1 };
     const speech = await narrator.speak(words, text);
-    const fresh = narrators(capabilities, options, lazies).of(voice, "en");
+    const fresh = narrators({ ...node, lazies }, options).of(voice, "en");
     const timing = await fresh.time(words, text);
     const again = await fresh.speak(words, text);
     expect(hash(again.samples)).toBe(hash(speech.samples));
@@ -188,7 +183,7 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
   { timeout: 600_000 },
   async (voice) => {
     await using lazies = Lazy.scope();
-    const narrator = narrators(capabilities, options, lazies).of(voice, "en");
+    const narrator = narrators({ ...node, lazies }, options).of(voice, "en");
     const lead = Math.round(LEAD_MARGIN * RATE);
     for (const second of SENTENCES) {
       const words = ["It", "runs.", ...second.split(" ")];

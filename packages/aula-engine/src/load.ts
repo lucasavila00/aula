@@ -4,7 +4,7 @@
 // client (`engineClient`) on its first use: `getEngine` of `EngineCapability`. The engine's
 // functions are synchronous, so an operation awaits `getEngine()` before it calls them.
 
-import type { Capabilities, Capability } from "@beff/diy";
+import { Capabilities, type Capability } from "@beff/diy";
 
 import { instantiate } from "./generated/aula.js";
 import type * as EngineExports from "./generated/interfaces/aula-engine-engine.js";
@@ -12,7 +12,7 @@ import type * as MusicExports from "./generated/interfaces/aula-engine-music.js"
 import type * as TtsExports from "./generated/interfaces/aula-engine-tts.js";
 import * as host from "./host.ts";
 import { fault } from "./errors.ts";
-import type { LazyScope } from "./lazy.ts";
+import type { LaziesCapability } from "./lazy.ts";
 import type { NarrationLanguage } from "./voices.ts";
 
 type Root = Awaited<ReturnType<typeof instantiate>>;
@@ -138,6 +138,9 @@ export interface TextFiles {
   readonly taggerFiles: (language: TaggerLanguage) => Promise<TaggerFiles>;
 }
 
+/** Where the entry reads the files of the text data (`textData`). */
+export type TextFilesCapability = Capability<"textFiles", TextFiles>;
+
 /** The engine with the G2P data in it (English's text rules and tagger): each entry makes it one
  * time, on the first call (`textData`). The engine's G2P functions fail without the data. */
 export type G2pCapability = Capability<"getG2p", () => Promise<EngineClient>>;
@@ -146,16 +149,15 @@ export type G2pCapability = Capability<"getG2p", () => Promise<EngineClient>>;
  * makes it one time for each language, on the first call for the language (`textData`). */
 export type TaggerCapability = Capability<"getTagger", (language: NarrationLanguage) => Promise<EngineClient>>;
 
-/** The G2P data and the taggers of the engine `getEngine` as lazies of `lazies` (`taggers`). */
+/** The G2P data and the taggers of the engine of `capabilities`, as lazies of its `lazies`
+ * (`taggers`). */
 export function textData(
-  lazies: LazyScope,
-  getEngine: () => Promise<EngineClient>,
-  files: TextFiles,
+  capabilities: Capabilities<EngineCapability | LaziesCapability | TextFilesCapability>,
 ): Capabilities<G2pCapability | TaggerCapability> {
-  const getG2p = lazies.async(async () => {
+  const getG2p = capabilities.lazies.async(async () => {
     const [client, [gold, silver, spacy, tagger, symbols]] = await Promise.all([
-      getEngine(),
-      Promise.all(G2P_ORDER.map((name) => files.g2pFile(name))),
+      capabilities.getEngine(),
+      Promise.all(G2P_ORDER.map((name) => capabilities.textFiles.g2pFile(name))),
     ]);
     client.engine.loadG2pData(
       gold ?? fault("no G2P file gb_gold.bin"),
@@ -166,23 +168,24 @@ export function textData(
     );
     return client;
   });
-  return { getG2p, getTagger: taggers(lazies, { getEngine, getG2p }, files) };
+  return {
+    getG2p,
+    getTagger: taggers(Capabilities.extend(capabilities, Capabilities.create<G2pCapability>({ getG2p }))),
+  };
 }
 
-/** The taggers of the engine of `capabilities` as a keyed lazy of `lazies`. English's tagger is
- * in the G2P data (`getG2p`). The tagger of pt-BR or es reads its files, its tokenizer table and
- * the symbol table, and no file of English. */
+/** The taggers of the engine of `capabilities` as a keyed lazy of its `lazies`. English's tagger
+ * is in the G2P data (`getG2p`). The tagger of pt-BR or es reads its files, its tokenizer table
+ * and the symbol table, and no file of English. */
 export function taggers(
-  lazies: LazyScope,
-  capabilities: Capabilities<EngineCapability | G2pCapability>,
-  files: TextFiles,
+  capabilities: Capabilities<EngineCapability | G2pCapability | LaziesCapability | TextFilesCapability>,
 ): (language: NarrationLanguage) => Promise<EngineClient> {
   const load = async (language: TaggerLanguage, spacy: string): Promise<EngineClient> => {
     const [client, { weights, labels }, spacyBytes, symbols] = await Promise.all([
       capabilities.getEngine(),
-      files.taggerFiles(language),
-      files.g2pFile(spacy),
-      files.g2pFile("symbols.bin"),
+      capabilities.textFiles.taggerFiles(language),
+      capabilities.textFiles.g2pFile(spacy),
+      capabilities.textFiles.g2pFile("symbols.bin"),
     ]);
     client.engine.loadTagger(language, spacyBytes, weights, labels, symbols);
     return client;
@@ -192,7 +195,7 @@ export function taggers(
     "pt-BR": () => load("pt-BR", "spacy_pt.bin"),
     es: () => load("es", "spacy_es.bin"),
   };
-  return lazies.keyed((language: NarrationLanguage) => made[language]());
+  return capabilities.lazies.keyed((language: NarrationLanguage) => made[language]());
 }
 
 /** The engine with what it reads the text of `language` with: English's G2P data (misaki), or

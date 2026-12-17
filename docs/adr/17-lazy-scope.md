@@ -6,7 +6,7 @@ The TypeScript of aula loads its large resources (the engine, the G2P data, the 
 
 ## Decision
 
-1. **One scope for each entry.** An entry (the CLI, a worker, the page) makes one `Lazy.scope()` with `await using` (`packages/aula-engine/src/lazy.ts`). It makes each lazy resource from that scope and gives it to the code as a capability.
+1. **One scope for each entry.** An entry (the CLI, a worker, the page) makes one `Lazy.scope()` with `await using` (`packages/aula-engine/src/lazy.ts`). It puts the scope in its bag as `lazies`. A function that makes a lazy calls `capabilities.lazies`.
 2. **Three kinds of lazy.** `async` gives one promise. `keyed` gives one promise for each key (a string, a number or a symbol). `sync` gives one value.
 3. **The rules are the same for each lazy:**
    - `make` runs one time, on the first call. A call before the first one settles gets the same promise.
@@ -14,7 +14,7 @@ The TypeScript of aula loads its large resources (the engine, the G2P data, the 
    - The close waits for each pending `make`. Then it closes each made value (`Symbol.asyncDispose`, else `Symbol.dispose`), newest first.
    - A call after the close throws.
 4. **No global state.** A scope holds only what its lazies made.
-5. **The scope is not part of DIY.** DIY's `Capabilities` stays only about capability bags. The scope gives plain functions that go into a bag. If other projects use it, it can become a library of its own.
+5. **DIY does not change.** The scope is an ordinary capability, `lazies`, as a clock is. If other projects use it, it can become a library of its own.
 
 ## Consequences
 

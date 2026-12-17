@@ -12,11 +12,11 @@ import os from "node:os";
 import { parentPort, workerData } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { type EngineModules, fault, Lazy } from "aula-engine";
+import { type EngineModules, fault, Lazy, type LaziesCapability } from "aula-engine";
 import { assetCache } from "aula-voice/node";
 import { importModule, type ParentMessage, serveTasks, transferables, type WorkerMessage } from "aula-project";
 
-import type { FfmpegCapability, NarratorCapability, SpawnCapability } from "./capabilities.ts";
+import type { FfmpegCapability, LogCapability, NarratorCapability, SpawnCapability } from "./capabilities.ts";
 import { cachedNarrators, cachedText } from "./aula-voice.ts";
 import { ffmpegFed } from "./media.ts";
 import { nodeCapabilities } from "./node-capabilities.ts";
@@ -34,23 +34,23 @@ const data: PoolWorkerData = workerData;
 
 // The lazies of this worker: it lives until the pool stops it, so its scope is never closed.
 const lazies = Lazy.scope();
-const node = nodeCapabilities(
+const entryBag = Capabilities.create<LaziesCapability | LogCapability>({
   lazies,
-  {
+  log: {
     out: (line) => process.stderr.write(`${line}\n`),
     write: (text) => process.stderr.write(text),
     err: (line) => process.stderr.write(`${line}\n`),
   },
-  data.engine,
-);
+});
+const node = Capabilities.extend(entryBag, nodeCapabilities(entryBag, data.engine));
 const cache = assetCache(process.env, os.homedir());
 // The tagger of each language of the engine loads from the asset cache on its first use only.
-const base = Capabilities.extend(node, cachedText(node, lazies, fetch, cache));
+const base = Capabilities.extend(node, cachedText(node, fetch, cache));
 const spawning = Capabilities.create<SpawnCapability>({ spawn });
 const capabilities = Capabilities.extend(
   base,
   Capabilities.create<FfmpegCapability | NarratorCapability>({
-    narrator: cachedNarrators(base, fetch, cache, lazies),
+    narrator: cachedNarrators(base, fetch, cache),
     ffmpeg: (args, input) => ffmpegFed(spawning, args, input),
   }),
 );

@@ -106,7 +106,7 @@ export { hasPending, register, takePending } from "./host.ts";
 export { READING_FORM, badReadings, lexiconEntries, rawReading, readingProblem } from "./lexicon.ts";
 export type { Lexicon, ProviderPhonemes, Reading } from "./lexicon.ts";
 export { Lazy } from "./lazy.ts";
-export type { LazyScope } from "./lazy.ts";
+export type { LaziesCapability, LazyScope } from "./lazy.ts";
 export { engineClient, taggers, textData, textEngine } from "./load.ts";
 export type {
   EngineCapability,
@@ -118,6 +118,7 @@ export type {
   TaggerFiles,
   TaggerLanguage,
   TextFiles,
+  TextFilesCapability,
 } from "./load.ts";
 export type { CuePhonemes, TokenBatch } from "./generated/interfaces/aula-engine-tts.js";
 export { faviconHref, faviconLink, inlineMark } from "./mark.ts";

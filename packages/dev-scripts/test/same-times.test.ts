@@ -60,7 +60,7 @@ const weights = path.join(ASSETS, AULA_VOICE_WEIGHTS.sha256, AULA_VOICE_WEIGHTS.
 
 test("aula-voice gives the same word times in the CLI and in the browser", { timeout: 600_000 }, async () => {
   await using lazies = Lazy.scope();
-  const cli = aulaVoice(capabilities, options, "en", lazies);
+  const cli = aulaVoice({ ...capabilities, lazies }, options, "en");
   // The CLI's narrator makes the weight file from the kept raw files; the browser's call reads it.
   await cli.time(["Warm", "up."], { plain: ["Warm", "up."], sentences: [0], sentencePause: 1 });
   const model = aulaVoiceModel(engine, new Uint8Array(readFileSync(weights)));
@@ -105,7 +105,7 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
       text: "¿Por qué el backend tarda 50 ms en responder?",
     },
   ]) {
-    const localCli = aulaVoice(capabilities, options, language, lazies);
+    const localCli = aulaVoice({ ...capabilities, lazies }, options, language);
     await localCli.time(warm, { plain: warm, sentences: [0], sentencePause: 1 });
     const localModel = aulaVoiceModel(
       engine,

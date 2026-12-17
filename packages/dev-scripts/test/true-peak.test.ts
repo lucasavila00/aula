@@ -66,7 +66,7 @@ test(
     if (project.music === false) throw new Error("the long music fixture has no music");
     const hosted = host(capabilities, engine, ROOT, []);
     const script = narrationScript(engine, project, texts(project, hosted));
-    const narrator = aulaVoice(capabilities, options, "en", lazies);
+    const narrator = aulaVoice({ ...capabilities, lazies }, options, "en");
     const chapters = [];
     for (const [index, cues] of script.entries()) {
       const speeches: Speech[] = [];

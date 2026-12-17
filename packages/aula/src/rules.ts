@@ -25,7 +25,6 @@ import type {
   Diagnostic,
   Location,
   ParagraphText as RawParagraphText,
-  LazyScope,
 } from "aula-engine";
 import { Lazy, runUserCode } from "aula-engine";
 
@@ -228,10 +227,9 @@ class Run {
   }
 }
 
-/** The stage of the last play of `handle`: the engine measures it on the first read, a lazy of
- * `lazies`. */
-function stageOf(handle: RawChapter, lazies: LazyScope): Stage {
-  const read = lazies.sync((): StageFacts => handle.stage());
+/** The stage of the last play of `handle`, with `read`: the engine measures it on the first
+ * read. */
+function stageOf(handle: RawChapter, read: () => StageFacts): Stage {
   const at = (k: number): TextFact | RegionFact => {
     const f = read();
     const found = k < f.texts.length ? f.texts[k] : f.regions[k - f.texts.length];
@@ -312,7 +310,11 @@ export class OrderRules {
     // The stage of this play: its scope closes after the hooks, as the next play changes it. The
     // close has nothing to close, so it ends at once.
     const lazies = Lazy.scope();
-    const stage = stageOf(this.#handle, lazies);
+    const handle = this.#handle;
+    const stage = stageOf(
+      handle,
+      lazies.sync((): StageFacts => handle.stage()),
+    );
     this.#run.call("play", place, (hooks, report) => hooks.play?.(stage, report));
     void lazies[Symbol.asyncDispose]();
   }

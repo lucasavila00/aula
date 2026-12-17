@@ -19,7 +19,7 @@ test("the move to a video and the pool read the weight file one time, and the sp
   const reads: number[] = [];
   const rows: [string, number, number | null | undefined][] = [];
   const capabilities = voiceWeights(
-    lazies,
+    { lazies },
     async (progress) => {
       reads.push(reads.length);
       progress(2, 4);
@@ -47,7 +47,7 @@ test("a failed read is the error of each caller, and the page does not read agai
   await using lazies = Lazy.scope();
   let reads = 0;
   const capabilities = voiceWeights(
-    lazies,
+    { lazies },
     () => {
       reads += 1;
       return Promise.reject(new Error("https://host/x/aula-voice.avw: HTTP 404"));

@@ -29,6 +29,7 @@ import type { FsCapability } from "aula-voice/node";
 import {
   type EngineCapability,
   Lazy,
+  type LaziesCapability,
   type TexCapability,
   type G2pCapability,
   type TaggerCapability,
@@ -69,11 +70,14 @@ async function checkOn(
   const narrators = pooledNarrators(
     Capabilities.extend(
       Capabilities.extend(files, log),
-      Capabilities.create<CueTimesCapability | PoolCapability>({ pool, cueTimes: timeEachCue }),
+      Capabilities.create<CueTimesCapability | LaziesCapability | PoolCapability>({
+        lazies,
+        pool,
+        cueTimes: timeEachCue,
+      }),
     ),
     fetch,
     ASSETS,
-    lazies,
   );
   const capabilities = Capabilities.extend(
     Capabilities.extend(files, log),

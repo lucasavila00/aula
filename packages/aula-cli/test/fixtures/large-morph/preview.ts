@@ -12,7 +12,13 @@ import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { Lazy, type EngineCapability, type G2pCapability, type TaggerCapability } from "aula-engine";
+import {
+  Lazy,
+  type LaziesCapability,
+  type EngineCapability,
+  type G2pCapability,
+  type TaggerCapability,
+} from "aula-engine";
 import { nodeEngine } from "@beff/aula/node";
 import type { PoolCapability } from "aula-project";
 
@@ -20,6 +26,7 @@ import type {
   ClockCapability,
   EnvCapability,
   FreeMemoryCapability,
+  LogCapability,
   NarratorCapability,
   ThreadCapability,
   TimerCapability,
@@ -37,8 +44,9 @@ import { resolvedVideo } from "../../test-inputs.ts";
 const out: string[] = [];
 await using lazies = Lazy.scope();
 // The engine of the test helpers (`resolvedVideo`): one engine for the whole run.
+const entryBag = Capabilities.create<LaziesCapability | LogCapability>({ lazies, log: collectingLog(out, out) });
 const node = Capabilities.extend(
-  nodeCapabilities(lazies, collectingLog(out, out)),
+  Capabilities.extend(entryBag, nodeCapabilities(entryBag)),
   Capabilities.create<EngineCapability | G2pCapability | TaggerCapability>(nodeEngine()),
 );
 await using run = await videoRun(node);

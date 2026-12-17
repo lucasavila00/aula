@@ -1,7 +1,7 @@
 {
   "name": "aula-video",
   "private": true,
-  "description": "The operations on one video, shared by the aula command and the web app: the timeline, check, notes, diagnostics, preview, export, stills and frames. Each takes its effects as arguments and returns data.",
+  "description": "The operations on one video, shared by the aula command and the web app: the timeline, check, notes, diagnostics, preview, export, stills and frames. Each takes capabilities and returns data.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

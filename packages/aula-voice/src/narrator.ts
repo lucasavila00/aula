@@ -4,7 +4,8 @@
 // downloaded) make their narrator here, so a cue gives the same bytes in Node and in the browser.
 
 import { type NarrationLanguage, speaks, type Voice } from "@beff/aula";
-import type { EngineClient, Either, LazyScope } from "aula-engine";
+import { Capabilities } from "@beff/diy";
+import type { EngineCapability, EngineClient, Either, G2pCapability, LaziesCapability } from "aula-engine";
 import { textEngine } from "aula-engine";
 
 import type { NoSpokenKind, Timing } from "./aula-voice.ts";
@@ -90,18 +91,18 @@ interface Loaded {
 }
 
 /** aula-voice of `language` on aula's engine (aula-voice-tts), with the weight file that `weights`
- * gives. The model loads on the first text, a lazy of `lazies`; its import loads only then. The
+ * gives. The model loads on the first text, a lazy of `capabilities.lazies`; its import loads only
+ * then. The
  * engine speaks each cue (`speakCue`) and times it with the duration predictor alone (`timeCue`). */
 function narratorOf(
-  parts: Pick<NarratorParts, "getEngine" | "getG2p">,
+  capabilities: Capabilities<EngineCapability | G2pCapability | LaziesCapability>,
   weights: () => Promise<Uint8Array>,
   language: NarrationLanguage,
-  lazies: LazyScope,
 ): Narrator {
   /** Loads the engine's speech, what it reads the text of `language` with, and the model. */
-  const loaded = lazies.async(async (): Promise<Loaded> => {
+  const loaded = capabilities.lazies.async(async (): Promise<Loaded> => {
     const { aulaVoiceModel, speakCue, timeCue } = await import("./aula-voice-tts.ts");
-    const engine = await textEngine(parts, language);
+    const engine = await textEngine(capabilities, language);
     return { model: aulaVoiceModel(engine, await weights()), speakCue, timeCue };
   });
   return speechNarrator(
@@ -159,14 +160,18 @@ export function oneNarrator(given: Narrator): Narrators {
 /** The narrators of one worker, with the files that `parts` gives: one for each voice, made on its
  * first use. The Phonon voices share one runtime, and the voices of one model share that model
  * (`phononModel`): the runtime loads one time in a worker, and the weights of each model are in
- * its memory one time. Each model loads as a lazy of `lazies`, the scope of the worker. */
-export function narratorsOf(parts: NarratorParts, lazies: LazyScope): Pick<Narrators, "of"> {
-  const runtime = lazies.async(() => parts.phonon());
+ * its memory one time. Each model loads as a lazy of `capabilities.lazies`. */
+export function narratorsOf(capabilities: Capabilities<LaziesCapability>, parts: NarratorParts): Pick<Narrators, "of"> {
+  const bag = Capabilities.extend(
+    capabilities,
+    Capabilities.create<EngineCapability | G2pCapability>({ getEngine: parts.getEngine, getG2p: parts.getG2p }),
+  );
+  const runtime = capabilities.lazies.async(() => parts.phonon());
   const models = new Map<string, PhononModel>();
   const modelOf = (files: readonly PinnedFile[], language: PhononLanguage): PhononModel => {
     const key = files.map((file) => file.path).join(" ");
     const found =
-      models.get(key) ?? phononModel(files, language, { runtime, file: (file) => parts.file(file) }, lazies);
+      models.get(key) ?? phononModel(capabilities, files, language, { runtime, file: (file) => parts.file(file) });
     models.set(key, found);
     return found;
   };
@@ -182,14 +187,9 @@ export function narratorsOf(parts: NarratorParts, lazies: LazyScope): Pick<Narra
     const kept =
       made.get(key) ??
       (entry.provider === "aula" || !voiceFile
-        ? narratorOf(parts, () => parts.aulaVoice(language), language, lazies)
-        : phononNarrator(
-            parts.getEngine,
-            voice,
-            voiceFile,
-            modelOf(entry.files.slice(0, 3), phononLanguage(entry.language)),
-            () => of("aula/aula", language),
-            lazies,
+        ? narratorOf(bag, () => parts.aulaVoice(language), language)
+        : phononNarrator(bag, voice, voiceFile, modelOf(entry.files.slice(0, 3), phononLanguage(entry.language)), () =>
+            of("aula/aula", language),
           ));
     made.set(key, kept);
     return kept;

@@ -1,14 +1,15 @@
 // The worker side of the browser transport of the worker pool (pool-browser.ts): it answers each
 // task of the page, one at a time, with the export of its task module (`serveTasks` of the core).
-// The entry file (pool-worker.ts, or a test's) gives it the worker's scope, the worker's lazies,
-// the loader of the task modules and the capabilities of a task. The page gives a shared value (the
-// engine's modules, the weight file) when the worker asks for it (`shared`): the worker asks once
-// for each name, a lazy of the worker's lazies.
+// The entry file (pool-worker.ts, or a test's) gives it its bag (the worker's lazies), the
+// worker's scope, the loader of the task modules and the capabilities of a task. The page gives a
+// shared value (the engine's modules, the weight file) when the worker asks for it (`shared`): the
+// worker asks once for each name, a lazy of the worker's lazies.
 //
 // Its one handler: an error that no code of the worker handled (an `error` event, or a rejection)
 // goes to the page as `crash`, with its message and its stack; the page stops the worker.
 
-import type { LazyScope } from "aula-engine";
+import type { Capabilities } from "@beff/diy";
+import type { LaziesCapability } from "aula-engine";
 import { serveTasks } from "aula-project";
 
 import type { Crash } from "../crash.ts";
@@ -27,8 +28,6 @@ export interface WorkerScope {
 
 /** What the entry file gives the worker side. */
 export interface ServeOptions {
-  /** The lazies of the worker: they live as long as the worker. */
-  lazies: LazyScope;
   /** The task module `module`: its exports by name. */
   load(module: string): Promise<Record<string, unknown>>;
   /** The capabilities of a task, made once; `shared` gives a value of the page by its name. */
@@ -38,7 +37,11 @@ export interface ServeOptions {
 }
 
 /** Serves the tasks of the page in the worker of `scope`. */
-export function serveWorker(scope: WorkerScope, options: ServeOptions): void {
+export function serveWorker(
+  capabilities: Capabilities<LaziesCapability>,
+  scope: WorkerScope,
+  options: ServeOptions,
+): void {
   markWorker();
   const post = (message: FromWorker): void => {
     scope.postMessage(message, transferables(message));
@@ -58,7 +61,7 @@ export function serveWorker(scope: WorkerScope, options: ServeOptions): void {
   });
   /** The asks that the page did not answer yet, by name. */
   const pending = new Map<string, PromiseWithResolvers<unknown>>();
-  const shared = options.lazies.keyed((name: string) => {
+  const shared = capabilities.lazies.keyed((name: string) => {
     const reply = Promise.withResolvers<unknown>();
     pending.set(name, reply);
     post({ kind: "want", name });
@@ -68,7 +71,7 @@ export function serveWorker(scope: WorkerScope, options: ServeOptions): void {
     options.services(shared),
     post,
     () => 0,
-    options.lazies.keyed((module: string) => options.load(module)),
+    capabilities.lazies.keyed((module: string) => options.load(module)),
   );
   // One task at a time, in the order they came.
   let chain = Promise.resolve(true);

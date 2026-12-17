@@ -28,7 +28,7 @@ import {
   type G2pCapability,
   type TaggerCapability,
   Lazy,
-  type LazyScope,
+  type LaziesCapability,
 } from "aula-engine";
 import { compileEngine } from "aula-engine/capability";
 import { expect, test } from "vitest";
@@ -112,17 +112,15 @@ const isTask = (message: unknown): boolean => kindOf(message) === "task";
 /** True when `message` is the result or the error of a task, from a worker. */
 const isAnswer = (message: unknown): boolean => kindOf(message) === "result" || kindOf(message) === "fail";
 
-/** The narrator of the CLI on `pool`, with the lazies of `lazies`. */
-const voiceOn = (pool: Pool, lazies: LazyScope) =>
-  pooledNarrators(
-    Capabilities.extend(
-      files,
-      Capabilities.create<CueTimesCapability | PoolCapability>({ pool, cueTimes: timeEachCue }),
-    ),
+/** The narrator of the CLI on the pool of `capabilities`, with its lazies. */
+const voiceOn = (capabilities: Capabilities<LaziesCapability | PoolCapability>) => {
+  const bag = Capabilities.extend(capabilities, files);
+  return pooledNarrators(
+    Capabilities.extend(bag, Capabilities.create<CueTimesCapability>({ cueTimes: timeEachCue })),
     TEST_DOWNLOAD.fetch,
     ASSETS,
-    lazies,
   ).of("aula/aula", "en");
+};
 
 /** The script of the example: the cues of each chapter. */
 async function script(): Promise<ScriptCue[][]> {
@@ -147,7 +145,7 @@ async function narrated(
   const { pool: workers, mostBusy } = poolOf(size);
   await using pool = workers;
   await using lazies = Lazy.scope();
-  const voice = voiceOn(pool, lazies);
+  const voice = voiceOn({ lazies, pool });
   const result = await narrateScript(
     engine,
     (words, text) => voice.speak(words, text),
@@ -173,7 +171,7 @@ test(
     expect(chapters.flat().length).toBe(8);
     // The model files are in the models folder before the pools start (the main process makes the
     // weight file once).
-    const here = aulaVoice(files, TEST_DOWNLOAD, "en", lazies);
+    const here = aulaVoice({ ...files, lazies }, TEST_DOWNLOAD, "en");
     const one = await narrated(chapters, 1);
     const four = await narrated(chapters, 4);
     const inProcess = await narrateScript(
@@ -201,7 +199,7 @@ test("a cue that fails stops the narration with its error, and no worker is left
   {
     await using pool = workers;
     await using lazies = Lazy.scope();
-    const voice = voiceOn(pool, lazies);
+    const voice = voiceOn({ lazies, pool });
     await expect(
       narrateScript(
         engine,

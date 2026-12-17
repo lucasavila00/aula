@@ -11,6 +11,7 @@ import { Capabilities } from "@beff/diy";
 import { narrators } from "aula-voice/node";
 import {
   Lazy,
+  type LaziesCapability,
   Problems,
   type EngineCapability,
   type TexCapability,
@@ -61,8 +62,9 @@ test("a voice file that answers 404 is voice-download at the AulaVideo call", as
     fs: testFs,
     log: silentLog,
     narrator: narrators(
-      Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
+      Capabilities.create<EngineCapability | FsCapability | G2pCapability | LaziesCapability | TaggerCapability>({
         ...nodeEngine(),
+        lazies,
         fs: testFs,
       }),
       {
@@ -73,7 +75,6 @@ test("a voice file that answers 404 is voice-download at the AulaVideo call", as
         cache,
         downloading: () => undefined,
       },
-      lazies,
     ),
   });
   const line =

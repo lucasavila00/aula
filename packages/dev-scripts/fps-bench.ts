@@ -43,15 +43,16 @@ const out = path.join(root, ".cache/fps-bench");
 const log = { out: console.log, write: (text: string) => process.stdout.write(text), err: console.error };
 await using lazies = Lazy.scope();
 const models = assetCache(process.env, os.homedir());
-const nodeBag = nodeCapabilities(lazies, log);
+const entryBag = { lazies, log };
+const nodeBag = { ...entryBag, ...nodeCapabilities(entryBag) };
 const effects = {
   ...nodeBag,
-  ...cachedText(nodeBag, lazies, fetch, models),
+  ...cachedText(nodeBag, fetch, models),
   clock: { now: () => performance.now(), timeout: (s: number) => AbortSignal.timeout(s * 1000) },
   spawn,
 };
 const engine = await effects.getEngine();
-const narrator = cachedNarrators(effects, fetch, models, lazies).of("aula/aula", "en");
+const narrator = cachedNarrators(effects, fetch, models).of("aula/aula", "en");
 /** The seconds of playback of each chapter that the browser measures. */
 const WINDOW = 6;
 /** The time of one frame of a 60 Hz display, in milliseconds. */

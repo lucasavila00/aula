@@ -12,7 +12,7 @@ import type { Capabilities } from "@beff/diy";
 import {
   type EngineCapability,
   type G2pCapability,
-  Lazy,
+  type LaziesCapability,
   type TaggerCapability,
   type TexCapability,
 } from "aula-engine";
@@ -47,16 +47,14 @@ export interface BuildStart {
 
 /** Starts the build in this worker: it lives with the worker, on the ports of `start`. */
 export function open(
-  capabilities: Capabilities<EngineCapability | G2pCapability | TaggerCapability | TexCapability>,
+  capabilities: Capabilities<EngineCapability | G2pCapability | LaziesCapability | TaggerCapability | TexCapability>,
   start: BuildStart,
 ): Promise<void> {
   const { port, folder } = start;
-  // The lazies of the build: it lives with the worker, so its scope is never closed.
-  const lazies = Lazy.scope();
   /** The stems of the music beds, from the host of the stems (`start.music`): the copy in the
    * Cache Storage, or a download that is checked and then kept (src/asset-cache.ts). */
   const store = { caches: typeof caches === "undefined" ? undefined : caches, subtle: crypto.subtle };
-  const musicStems = hostedStems(store, start.music, (at) => fetch(at), lazies);
+  const musicStems = hostedStems(capabilities, store, start.music, (at) => fetch(at));
   // The files of the bundle, by their paths from the site root (`code/…`, ADR 16): the site root
   // is two folders above the build's folder, `assets/<id>/`. Each file imports the provided
   // packages of this build by a relative URL (`aula site` links them), so it shares this
