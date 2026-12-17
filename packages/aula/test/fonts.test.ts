@@ -204,7 +204,7 @@ describe("the font of a text", () => {
     await made(() => m.Text("Brand", { font: "Serif" }), SERIF);
     // Outside the run, the family is unknown: the engine refuses the text.
     expect(() => m.Text("Brand", { font: "Serif" })).toThrow(
-      expect.objectContaining({ payload: expect.objectContaining({ message: 'Text: no font family "Serif"' }) }),
+      expect.objectContaining({ diagnostic: expect.objectContaining({ message: 'Text: no font family "Serif"' }) }),
     );
   });
 
@@ -217,7 +217,7 @@ describe("the font of a text", () => {
       }),
     ).toThrow("the run stops");
     expect(() => m.Text("Brand", { font: "Serif" })).toThrow(
-      expect.objectContaining({ payload: expect.objectContaining({ message: 'Text: no font family "Serif"' }) }),
+      expect.objectContaining({ diagnostic: expect.objectContaining({ message: 'Text: no font family "Serif"' }) }),
     );
   });
 

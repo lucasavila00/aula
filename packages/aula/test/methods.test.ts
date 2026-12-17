@@ -9,7 +9,7 @@ import { nodeEngine } from "../src/node.ts";
 const round = (p: readonly number[]) => p.map((x) => Number(x.toFixed(3)));
 
 /** An engine error (a WIT `result` error) with `message`. */
-const engineError = (message: string) => expect.objectContaining({ payload: expect.objectContaining({ message }) });
+const engineError = (message: string) => expect.objectContaining({ diagnostic: expect.objectContaining({ message }) });
 
 const right = (d: m.Mobject, dt: number) => {
   d.shift([dt, 0]);
