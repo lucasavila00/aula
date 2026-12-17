@@ -15,8 +15,8 @@ importers:
         specifier: ^1.0.1
         version: 1.0.1
       '@beff/diy-cli':
-        specifier: ^0.0.37
-        version: 0.0.37
+        specifier: ^0.0.38
+        version: 0.0.38
       '@bytecodealliance/jco':
         specifier: ^1.43.0
         version: 1.43.0
@@ -93,8 +93,8 @@ importers:
   packages/aula:
     dependencies:
       '@beff/diy':
-        specifier: ^0.0.37
-        version: 0.0.37
+        specifier: ^0.0.38
+        version: 0.0.38
     devDependencies:
       aula-engine:
         specifier: workspace:*
@@ -122,8 +122,8 @@ importers:
         specifier: ^1.0.1
         version: 1.0.1
       '@beff/diy':
-        specifier: ^0.0.37
-        version: 0.0.37
+        specifier: ^0.0.38
+        version: 0.0.38
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
@@ -146,8 +146,8 @@ importers:
   packages/aula-engine:
     dependencies:
       '@beff/diy':
-        specifier: ^0.0.37
-        version: 0.0.37
+        specifier: ^0.0.38
+        version: 0.0.38
       mathjax-full:
         specifier: 3.2.2
         version: 3.2.2
@@ -177,8 +177,8 @@ importers:
         specifier: workspace:*
         version: link:../aula
       '@beff/diy':
-        specifier: ^0.0.37
-        version: 0.0.37
+        specifier: ^0.0.38
+        version: 0.0.38
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
@@ -198,8 +198,8 @@ importers:
         specifier: ^1.0.1
         version: 1.0.1
       '@beff/diy':
-        specifier: ^0.0.37
-        version: 0.0.37
+        specifier: ^0.0.38
+        version: 0.0.38
       '@rolldown/plugin-babel':
         specifier: ^0.3.2
         version: 0.3.2(@babel/core@8.1.5)(@babel/runtime@7.29.16)(rolldown@1.4.0)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -280,8 +280,8 @@ importers:
         specifier: ^1.0.1
         version: 1.0.1
       '@beff/diy':
-        specifier: ^0.0.37
-        version: 0.0.37
+        specifier: ^0.0.38
+        version: 0.0.38
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
@@ -307,8 +307,8 @@ importers:
         specifier: workspace:*
         version: link:../aula
       '@beff/diy':
-        specifier: ^0.0.37
-        version: 0.0.37
+        specifier: ^0.0.38
+        version: 0.0.38
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
@@ -383,8 +383,8 @@ importers:
         specifier: ^1.0.1
         version: 1.0.1
       '@beff/diy':
-        specifier: ^0.0.37
-        version: 0.0.37
+        specifier: ^0.0.38
+        version: 0.0.38
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
@@ -398,8 +398,8 @@ importers:
         specifier: workspace:*
         version: link:../aula
       '@beff/diy':
-        specifier: ^0.0.37
-        version: 0.0.37
+        specifier: ^0.0.38
+        version: 0.0.38
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
@@ -428,8 +428,8 @@ importers:
         specifier: ^1.0.1
         version: 1.0.1
       '@beff/diy':
-        specifier: ^0.0.37
-        version: 0.0.37
+        specifier: ^0.0.38
+        version: 0.0.38
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
@@ -450,8 +450,8 @@ importers:
         specifier: ^1.0.1
         version: 1.0.1
       '@beff/diy':
-        specifier: ^0.0.37
-        version: 0.0.37
+        specifier: ^0.0.38
+        version: 0.0.38
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
@@ -697,12 +697,12 @@ packages:
   '@beff/client@1.0.1':
     resolution: {integrity: sha512-KSN3V3W4+9V28P1M86aHycT3JVYq0YEGJYb78by/rshPxQB7o9s5c60efrKAndnBTzWfmBdD/nl3IaC2/Or2DQ==}
 
-  '@beff/diy-cli@0.0.37':
-    resolution: {integrity: sha512-o2Zthe5yRg3a9fBS+8Y1lDwu08XzGoc/XyiqhjqgB83DWRo6DkdymXvkVwEHdcaMPZguJ4zaJWRHvkPh/o8gKg==}
+  '@beff/diy-cli@0.0.38':
+    resolution: {integrity: sha512-Zq7zcvXbmw3eYtr5GsXllBA3nL7lQW9vR5oaS7OFhWW02VjSMeweKaBME5a8craDIogTAJKNrf8FK7QiPr8hog==}
     hasBin: true
 
-  '@beff/diy@0.0.37':
-    resolution: {integrity: sha512-JU6fKyGinO691ixAxhs8aHf8gw9dgempZKHR88+pgnzhJH+/b/5C/IHpzrleSdS6hLWgcmzBjWOvRuH7SuPD9w==}
+  '@beff/diy@0.0.38':
+    resolution: {integrity: sha512-ImhGeyUDoDyrtVbu2CUKWprou1v6WQBuqrJxT0hayixzJoukljyaLRty8bamWmxWk1zfvL0Jm3S+c46DRWan4Q==}
 
   '@bytecodealliance/componentize-js@0.19.3':
     resolution: {integrity: sha512-ju7Y4WeF0B9uMkSPHJgmT6ouEfSwbe9M1uR/YOnYZjBpxJjH9qzxIkJg/kf8NycVDyFJ2/lscmJ1E1uPiDQVRQ==}
@@ -4960,11 +4960,11 @@ snapshots:
     dependencies:
       '@beff/cli': 1.0.1
 
-  '@beff/diy-cli@0.0.37':
+  '@beff/diy-cli@0.0.38':
     dependencies:
       typescript: 7.0.2
 
-  '@beff/diy@0.0.37': {}
+  '@beff/diy@0.0.38': {}
 
   '@bytecodealliance/componentize-js@0.19.3':
     dependencies:

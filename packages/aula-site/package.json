@@ -11,7 +11,7 @@
     "aula-engine": "workspace:*",
     "aula-voice": "workspace:*",
     "aula-music": "workspace:*",
-    "@beff/diy": "^0.0.37"
+    "@beff/diy": "^0.0.38"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"

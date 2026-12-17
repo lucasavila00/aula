@@ -20,7 +20,7 @@
     "aula-video": "workspace:*",
     "aula-site": "workspace:*",
     "@beff/client": "^1.0.1",
-    "@beff/diy": "^0.0.37",
+    "@beff/diy": "^0.0.38",
     "esbuild-wasm": "^0.28.2"
   }
 }
