@@ -1,54 +1,27 @@
-// The files of a site (ADR 04): `siteFiles` makes the map from each path of a site to its bytes.
-// `aula site` writes the map to its output folder; `aula web` serves it (web/server.ts). So the two
-// have the same pages, the same site bundle and the same media files, by construction.
+// The files of a site (ADR 04): `siteFiles` makes the map from each path of a site to its media type
+// and its bytes. `aula site` writes the map to its output folder; `aula web` serves it
+// (web/server.ts). So the two have the same pages, the same site bundle and the same media files,
+// by construction.
 //
-// The map:
-// - `index.html`, `assets/`, `third-party-licenses.md` and `third-party-licenses/`: the web app
-//   (packages/aula-player, built into web/site/), with the license texts of the packages that its
-//   build inlines and the notices of its wasm and data files (#1603).
-//   `index.html` has the site's title (the title of the entry module), and `<base>` with a base
-//   path.
-// Every path of the site comes from the engine (`sitePaths` of its `site` interface): the page of
-// each series and of each view of each video, the Markdown file of each video, the name of the
-// site bundle and the URL of each hosted file. This file builds none.
-//
-// - `<series>/index.html` for each series of a library: the same app page, with the
-//   title of the series. The app shows the page of the series there.
-// - `<video>/<path>index.html` for each view of each video that its theme leaves on (`VIEWS` of
-//   aula-site, the one list of the views and their folders; #904, #1261, #1281): the same app
-//   page, with a `<base href>` at the site root (`../`, `../../`, or the `--base` path), the title
-//   of the view and the video's Open Graph tags. The app makes its routes from the same list and
-//   opens the route of its URL, so each path opens cold on any static host, with no rewrite rule.
-//   A view reads the loaded video, as the player does (#1283): the site writes no data file for
-//   the view, and an older run's `<video>/article.json` goes with the pages it replaces.
-// - `<video>/index.md` for each such video (#1263): all its text as Markdown, and `llms.txt` at
-//   the root listing them. The engine writes both (`videoMarkdown`, `llmsTxt`).
-// - `bundle-<id>.json`: a `SiteBundleJson` of aula-site: the name of the canonical
-//   `WorkspaceBundle` and the path of its entry file, the site's title, the list of its videos (so
-//   the page lists them before the engine loads), the thumbnail of each video, the paths of its
-//   static media files, and every path of the site (`paths`).
-// - `code/`: the files of the `WorkspaceBundle`, split at each `import()` (ADR 16), with their
-//   source maps. Each imports the provided packages from the page's build (`assets/<id>/aula.js`).
-//   The page imports the entry file only when the build loads a video, and the entry file of the
-//   thumbnail of a video alone. In `aula web`, the diagnostics of the code, when it has
-//   any. `<id>` is the app build's id (the folder of its entry chunk, `assets/<id>/index.js`):
-//   the entry script names the bundle from its own folder, so a new `index.js` never reads a
-//   bundle of another build by a fixed name (#1314, as #504), and `index.html` is the only fixed
-//   name that pairs them.
-// - `media/`: only the files that the code imports for its scenes (clips, pictures and fonts:
-//   `import logo from "./logo.svg"`), the inputs of the bundle with an extension of
-//   `ASSET_EXTENSIONS`, never `.ts` sources or other files. Each file has one name (#1072), so
-//   `media` is a sorted list with no duplicates, and each file is written one time.
-// - `aula-assets/<sha256>/<file>`, only with `--copy-assets` and in `aula web`: the files of the
-//   aula voice and of the voices of `bundle.voices` of `aula.json` (#1560; every voice in `aula
-//   web`), the files of the tagger of the language, and the stems of the music beds of the
-//   projects (`projectFiles`), from the CLI's asset cache. A voice that a video recommends or
-//   uses and that the site does not bundle stops the command.
-//
-// Every page has its `PageData` (aula-project) in its element `PAGE_DATA_ID`: the name of the
-// site bundle, the URL of the weight file of aula-voice in the language of the root, the
-// language, and the voices of a site of `--copy-assets`. The page loads the hosted files from
-// their hosts (#956); with `--copy-assets` (#958) and in `aula web`, from the site's copies.
+// The engine makes the list (`site-files` of its `site` interface, crates/aula-site): every path
+// of the site, its media type, the HTML of each page (its title, its head, its language and its
+// splash, in the language of the root) and which hosted files the site has. This file reads the
+// built page and what the root gives, calls the engine once, and reads the bytes of each file of
+// the list:
+// - a page: its HTML, from the engine;
+// - a copy: a file of the web app (packages/aula-player, built into web/site/, with the license
+//   texts of the packages that its build inlines and the notices of its wasm and data files), or
+//   an imported file of a scene (`media/`: clips, pictures and fonts, `import logo from
+//   "./logo.svg"`, the inputs of the bundle with an extension of `ASSET_EXTENSIONS`);
+// - a hosted file (`aula-assets/<sha256>/<file>`, only with `--copy-assets` and in `aula web`):
+//   the files of the voices of the site, of the tagger of the language and the stems of the music
+//   beds, from the CLI's asset cache;
+// - a file of the bundle: the site bundle (`bundle-<build id>.json`, a `SiteBundleJson` of
+//   aula-site: the workspace, its listing, its media files and every path of the site), a file of
+//   the code of the `WorkspaceBundle` (split at each `import()`, ADR 16, linked to the packages
+//   that the page's build provides) and its source map, the Markdown file of a video and
+//   `llms.txt` (`videoMarkdown` and `llmsTxt` of the engine).
+// A site with diagnostics (`aula web`) has the page and a site bundle that carries them.
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -56,47 +29,47 @@ import { fileURLToPath } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import {
+  type BundleFile,
   type Either,
   fault,
   type Diagnostic,
   type EngineClient,
-  type HostedFile,
   isAssetFile,
   llmsTxt,
+  type PageVideo,
+  planned,
   Problems,
+  type SiteContent,
+  type SiteFile as EngineSiteFile,
+  type SiteFilesOptions as EngineSiteFilesOptions,
   videoMarkdown,
   wrongArgument,
   type EngineCapability,
   type G2pCapability,
   type TexCapability,
 } from "aula-engine";
-import { DEFAULT_NARRATION_LANGUAGE, type NarrationLanguage, videoRun, type Voice } from "@beff/aula";
-import { aulaVoiceOf } from "aula-voice";
-import { type BundledVoices, projectFiles, siteVoices } from "aula-music";
+import {
+  DEFAULT_NARRATION_LANGUAGE,
+  isNarrationLanguage,
+  NARRATION_LANGUAGES,
+  type NarrationLanguage,
+  videoRun,
+  type Voice,
+  voices,
+} from "@beff/aula";
+import { hasTagger, TAGGER_FILES, voiceFiles } from "aula-voice";
+import { pickBed } from "aula-music";
 import { printErrors } from "@beff/client";
 import {
   firstParagraph,
   type LoadedWorkspace,
   linkBundle,
-  type PageData,
   Parsers,
   siteListing,
   type WorkspaceBundle,
   type LocalVideo,
 } from "aula-project";
-import {
-  escapeHtml,
-  PAGE_DATA_ID,
-  pageTitle,
-  type SiteBundleJson,
-  VIDEO_PAGE_MARK,
-  type ViewName,
-  uiStrings,
-  viewOf,
-  VIEWS,
-  viewsOf,
-  viewTitle,
-} from "aula-site";
+import { type Listing, type SiteBundleJson, uiStrings, viewOf, VIEWS, viewsOf } from "aula-site";
 
 import type { HostedFilesCapability, LogCapability, SourceMapsCapability } from "./capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
@@ -115,13 +88,16 @@ export interface SiteArguments {
   copyAssets?: boolean | null | undefined;
 }
 
-/** A path of a site (`index.html`, `media/a/b.png`), to a function that reads its bytes. */
-type SiteFiles = ReadonlyMap<string, () => Promise<Uint8Array>>;
+/** A file of a site: its media type, and a function that reads its bytes. */
+interface SiteFileBytes {
+  contentType: string;
+  read: () => Promise<Uint8Array>;
+}
 
-/** The files of a site (`siteFiles`), and how many of them are copies: its media files and its
- * hosted files. */
+/** The files of a site (`siteFiles`) by path (`index.html`, `media/a/b.png`), and how many of them
+ * are copies: its media files and its hosted files. */
 export interface Site {
-  files: SiteFiles;
+  files: ReadonlyMap<string, SiteFileBytes>;
   copied: number;
 }
 
@@ -133,7 +109,7 @@ export type Resolved = Either<
     projects: LocalVideo[];
     bundle: WorkspaceBundle;
     inputs: readonly string[];
-    bundled: BundledVoices;
+    bundled: "all" | readonly Voice[];
     /** The `language` of the root's `aula.json`. */
     language: NarrationLanguage;
   }
@@ -178,125 +154,6 @@ const WEIGHT_FILE = /^aula-voice(-[0-9a-f]+)?\.avw$/;
  * (8 hex digits, `buildFolder` of aula-player's vite.ts). */
 const BUNDLE_FILE = /^bundle-[0-9a-f]+\.json$/;
 
-/** The folder of the files of the bundle in a site. */
-const CODE = "code/";
-
-/** The id of the build of the page whose files are `page` (the built page, as `pageFiles` lists
- * it), from its entry chunk (`assets/<id>/index.js`): the site bundle is `bundle-<id>.json`, the
- * name the entry script makes from its own folder (#1314). */
-function buildId(page: readonly { file: string }[]): string {
-  const entry = page.find((one) => /^assets\/[^/]+\/index\.js$/.test(one.file));
-  if (entry == null) {
-    return fault("the site page has no entry chunk", "run `pnpm --filter aula-player build`");
-  }
-  const id = entry.file.split("/")[1];
-  if (id == null || id === "") return fault("the site page has no entry chunk");
-  return id;
-}
-
-/** `html` with the title `title` and, with a base path, `<base href>`. */
-function setTitle(html: string, title: string, base: string | null | undefined): string {
-  const titled = html.replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`);
-  if (base == null) return titled;
-  return titled.replace("<head>", () => `<head>\n    <base href="${escapeHtml(base)}" />`);
-}
-
-/** `index.html` of the page, with the site's title (`pageTitle`, as the app sets it for the list)
- * and, with a base path, `<base href>`. */
-export const pageHtml = (html: string, siteTitle: string, base: string | null | undefined): string =>
-  setTitle(html, pageTitle(siteTitle, null), base);
-
-/** The element of the page's data (`PAGE_DATA_ID`), which the build of the page writes empty. */
-const PAGE_DATA = new RegExp(`(<script id="${PAGE_DATA_ID}"[^>]*>)([^<]*)(</script>)`);
-
-/** `html` with the data `data` in its element `PAGE_DATA_ID`. */
-function withPageData(html: string, data: PageData): string {
-  if (!PAGE_DATA.test(html)) return fault("the site page has no page data", "run `pnpm --filter aula-player build`");
-  return html.replace(
-    PAGE_DATA,
-    (_, open: string, _json: string, close: string) => `${open}${JSON.stringify(data)}${close}`,
-  );
-}
-
-/** The data of the pages of a site in `language` whose paths are `paths`: its site bundle and the
- * weight file of aula-voice in `language`, which `paths.hosted` has. With `voices`
- * (`--copy-assets`, #1560), the voices that the site bundles: the dialog of the voices lists only
- * these. */
-function pageData(
-  paths: { bundle: string; hosted: readonly HostedFile[] },
-  language: NarrationLanguage,
-  voices: readonly Voice[] | null | undefined,
-): PageData {
-  const { sha256 } = aulaVoiceOf(language);
-  const weights =
-    paths.hosted.find((file) => file.sha256 === sha256) ?? fault(`the site has no weights of ${language}`);
-  return { bundle: paths.bundle, weights: weights.url, language, ...(voices == null ? {} : { voices: [...voices] }) };
-}
-
-/** `html` in the language `language` of its root (#1459, #1429): `<html lang>` and its splash in
- * that language. The splash strings are the catalog's (uiStrings of
- * aula-video, the same entry point as the app's): the English splash the build wrote,
- * each of its strings replaced by the language's own. */
-export function pageInLanguage(html: string, language: string): string {
-  const lang = html.replace('<html lang="en"', () => `<html lang="${language}"`);
-  const english = uiStrings("en").splash;
-  const localized = uiStrings(language).splash;
-  const localizedApp = uiStrings(language).app;
-  const pairs: readonly (readonly [string, string])[] = [
-    [uiStrings("en").app.isolationError, localizedApp.isolationError],
-    [english.appDidNotLoad, localized.appDidNotLoad],
-    [english.needsJavaScript, localized.needsJavaScript],
-    [english.loadingAula, localized.loadingAula],
-    [`>${english.loadingRow}<`, `>${localized.loadingRow}<`],
-    [`>${english.waiting}<`, `>${localized.waiting}<`],
-    [`>${english.appRow}<`, `>${localized.appRow}<`],
-    [`>${english.engineRow}<`, `>${localized.engineRow}<`],
-    [`>${english.videosRow}<`, `>${localized.videosRow}<`],
-    [`>${english.voiceRow}<`, `>${localized.voiceRow}<`],
-  ];
-  return pairs.reduce((page, [from, to]) => page.replaceAll(from, to), lang);
-}
-
-/** The Open Graph tags of a video page: its title and, when it has one, the text of its first
- * paragraph. */
-const openGraph = (title: string, description: string | null | undefined): string =>
-  [
-    `<meta property="og:title" content="${escapeHtml(title)}" />`,
-    ...(description == null ? [] : [`<meta property="og:description" content="${escapeHtml(description)}" />`]),
-  ]
-    .map((tag) => `\n    ${tag}`)
-    .join("");
-
-/** `<video>/<path>index.html` of the view `view` (the player by default) of a video, on the site with
- * the title `siteTitle`: the title of the view (`viewTitle`, as the app sets it after a click) and
- * the video's Open Graph tags, and a `<base href>` at the site root (`base`: the base path, or
- * the site root from the page). With `markdown` (the href of its Markdown file, #1263: from
- * the base path, or from this page, so it resolves the same with or without the `<base href>`),
- * a `<link rel="alternate">` to it, for an agent that reads the head of the page. */
-export function videoHtml(
-  html: string,
-  siteTitle: string,
-  video: { title: string; description: string | null | undefined; markdown?: string | null | undefined },
-  base: string,
-  view: ViewName,
-  labelFor: (view: ViewName) => string,
-): string {
-  const title = viewTitle(siteTitle, video, view, labelFor(view));
-  const alternate =
-    video.markdown == null
-      ? ""
-      : `\n    <link rel="alternate" type="text/markdown" href="${escapeHtml(video.markdown)}" />`;
-  return videoPage(setTitle(html, title, base)).replace(
-    /<\/title>/,
-    () => `</title>${openGraph(title, video.description)}${alternate}`,
-  );
-}
-
-/** `html` with the mark of a page that plays a video (`VIDEO_PAGE_MARK`) on its root element. */
-function videoPage(html: string): string {
-  return html.replace(/<html(?=[\s>])/, `<html ${VIDEO_PAGE_MARK}`);
-}
-
 /** The files under `folder`, as paths from it with `/`: not hidden files, not `node_modules`. */
 async function walk(capabilities: Capabilities<FsCapability>, folder: string, from: string): Promise<string[]> {
   const found: string[] = [];
@@ -310,9 +167,6 @@ async function walk(capabilities: Capabilities<FsCapability>, folder: string, fr
   }
   return found;
 }
-
-// Markdown (#1263): `<video>/index.md` and `llms.txt`. The text of a chapter that the engine
-// cannot read stops it with the diagnostics.
 
 /** The diagnostics of the scripts of `projects` that do not read, in an aula run. */
 async function scriptProblems(
@@ -336,7 +190,7 @@ function markdownOf(engine: EngineClient, project: LocalVideo): string {
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm
  * package ships a file of the page that is the same as another file of the package one time
  * (`packageFile`). */
-async function pageFiles(capabilities: Capabilities<FsCapability>): Promise<{ file: string; from: URL }[]> {
+async function pageFiles(capabilities: Capabilities<FsCapability>): Promise<Map<string, URL>> {
   if (!capabilities.fs.existsSync(new URL("index.html", PAGE))) {
     fault("the site page is not built", "run `pnpm --filter aula-player build`");
   }
@@ -345,177 +199,202 @@ async function pageFiles(capabilities: Capabilities<FsCapability>): Promise<{ fi
   const elsewhere = Object.keys(shared)
     .filter((file) => file.startsWith(own))
     .map((file) => file.slice(own.length));
-  return [...(await walk(capabilities, PAGE_FOLDER, "")), ...elsewhere].toSorted().map((file) => ({
-    file,
-    from: packageFile(shared, own + file, PACKAGE, (specifier) => new URL(import.meta.resolve(specifier))),
-  }));
+  const files = [...(await walk(capabilities, PAGE_FOLDER, "")), ...elsewhere].toSorted();
+  return new Map(
+    files.map((file) => [
+      file,
+      packageFile(shared, own + file, PACKAGE, (specifier) => new URL(import.meta.resolve(specifier))),
+    ]),
+  );
 }
+
+/** The splash strings of the page in `language`: the splash of its UI strings, and the message of
+ * a page that is not cross-origin isolated. */
+function splashStrings(language: string): [string, string][] {
+  const strings = uiStrings(language);
+  const splash: [string, string][] = Object.entries(strings.splash).flatMap(([key, text]) =>
+    typeof text === "string" ? [[key, text]] : [],
+  );
+  return [...splash, ["isolationError", strings.app.isolationError]];
+}
+
+/** Every voice with its files in each language, the aula voice first, and the files of the tagger
+ * of each language that has one: the engine picks the files of a site from them. */
+const HOSTED = {
+  voices: voices.map((voice) => ({
+    id: voice,
+    files: Object.keys(NARRATION_LANGUAGES)
+      .filter(isNarrationLanguage)
+      .map((language) => ({ language, files: [...voiceFiles(voice, language)] })),
+  })),
+  taggers: Object.keys(TAGGER_FILES)
+    .filter(hasTagger)
+    .map((language) => ({ language, files: Object.values(TAGGER_FILES[language]) })),
+};
+
+/** What a site with diagnostics has: the page in the default language, with no video. */
+const NO_VIDEOS = { title: "aula", series: [], media: [], videoRoot: false };
 
 /** A file of a site made of `content`. */
 const text = (content: string) => (): Promise<Uint8Array> => Promise.resolve(new TextEncoder().encode(content));
 
-/** The files of the site of `folder` (ADR 04): the page, a page for each video, the site bundle
- * (`bundle-<id>.json`), the media files and, with the hosted files in the site (`hosts: "site"`),
- * their copies. With diagnostics, the site has only the page and the bundle, which carries them. */
+/** The files of the site of `folder` (ADR 04), as the engine lists them (`site-files`): the page, a
+ * page for each video, the site bundle (`bundle-<id>.json`), the code, the media files and, with
+ * the hosted files in the site (`hosts: "site"`), their copies. With diagnostics, the site has
+ * only the page and the bundle, which carries them. */
 export async function siteFiles(
   capabilities: Capabilities<EngineCapability | TexCapability | FsCapability | HostedFilesCapability>,
   folder: string,
   resolved: Resolved,
   options: SiteFilesOptions,
 ): Promise<Site> {
-  const files = new Map<string, () => Promise<Uint8Array>>();
-  const read = (from: string | URL) => () => capabilities.fs.readFile(from);
   const page = await pageFiles(capabilities);
-  for (const { file, from } of page) if (file !== "index.html") files.set(file, read(from));
   const index = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
   const engine = await capabilities.getEngine();
-  // The site bundle at the build's name (#1314): the page reads its name from its data.
-  const build = buildId(page);
-  const localAssets = options.hosts === "site";
-  /** The copy of each hosted file in the site, at its URL there (`localAssets`), read from its
-   * host through the asset cache. */
-  const copies = (hosted: readonly HostedFile[], sources: readonly HostedFile[]): void => {
-    if (!localAssets) return;
-    hosted.forEach((file, at) => {
-      const source = sources[at] ?? fault(`no source of ${file.url}`);
-      files.set(file.url, async () => {
-        const [bytes] = await capabilities.hostedFiles([source]);
-        return bytes ?? fault(`no bytes of ${source.url}`);
-      });
-    });
+  const common = {
+    ...HOSTED,
+    ...(options.base == null ? {} : { base: options.base }),
+    localAssets: options.hosts === "site",
   };
+  const list = (videos: PageVideo[], given: Omit<EngineSiteFilesOptions, keyof typeof common>) =>
+    planned(engine, () => engine.site.siteFiles(videos, index, [...page.keys()], { ...common, ...given }));
   if (resolved._tag === "Left") {
-    // A site with errors has no title and no project: the page shows the errors, in the default
-    // language, with the weights of that language.
     const language = DEFAULT_NARRATION_LANGUAGE;
-    const hosted = [aulaVoiceOf(language)];
-    const paths = engine.site.sitePaths([], { build, series: [], hosted, localAssets });
-    const json: SiteBundleJson = resolved;
-    files.set("index.html", text(pageHtml(withPageData(index, pageData(paths, language, null)), "aula", options.base)));
-    files.set(paths.bundle, text(JSON.stringify(json)));
-    copies(paths.hosted, engine.site.hostedFiles(hosted));
-    return { files, copied: localAssets ? paths.hosted.length : 0 };
+    const listed = list([], { ...NO_VIDEOS, language, splash: splashStrings(language) });
+    return filesOf(capabilities, listed, page, {
+      root: (file) => fault(`a site with diagnostics has no file ${file}`),
+      bundle: (file) => (file.tag === "site-bundle" ? JSON.stringify(resolved) : fault(`no ${file.tag}`)),
+    });
   }
-  const { projects, bundle, inputs, language } = resolved.right;
-  // A voice of a video that the site does not bundle stops the command before any file is made.
-  const hosted = projectFiles(engine, projects, options.copyAssets ? resolved.right.bundled : "all");
+  const { projects, bundle, inputs, language, title, bundled } = resolved.right;
   const tree = nodeTree(capabilities, folder);
   // The imported files of the scenes, by their paths in the bundle: a file of a package out of the
   // folder is `node_modules/<name>/…`. Each file has one name, so the site writes it one time
   // (#1072).
   const media = [...new Set(inputs.filter((input) => isAssetFile(input)))].toSorted();
-  // The listing reads the first paragraph of each video: it runs the code of the chapters.
+  // The listing and the description of each page read the first paragraph of each video: they
+  // run the code of the chapters.
   await using run = await videoRun(capabilities);
   const listing = siteListing(resolved.right, projects);
-  // The pages of the series of a library only.
-  const seriesPages = listing.root === "library" ? listing.series : [];
-  const paths = engine.site.sitePaths(
-    projects.map((project) => ({
-      id: project.id,
-      views: viewsOf(project.page).map((view) => viewOf(view).path),
-      markdown: project.page.article,
-    })),
-    { build, series: seriesPages.map((one) => one.id), hosted, localAssets },
-  );
-  // Every page is in the language of the root (lang and splash; for an English root that rewrite
-  // is the identity), with the data of the site. With `--copy-assets`, the voices of the site
-  // (#1560).
-  const built = withPageData(
-    pageInLanguage(index, language),
-    pageData(paths, language, options.copyAssets ? siteVoices(resolved.right.bundled) : null),
-  );
-  // A site with errors has no title: the page shows the errors.
-  const { title } = resolved.right;
-  // The root of a site whose root is a video plays it.
-  const rootPage = pageHtml(built, title, options.base);
-  files.set("index.html", text(listing.root === "video" ? videoPage(rootPage) : rootPage));
-  // The files of the bundle, each linked to the provided packages of the page's build, by a path
-  // from its own folder.
-  for (const file of bundle.files) {
-    const up = "../".repeat(file.path.split("/").length);
-    const player = {
-      "@beff/aula": `${up}assets/${build}/aula.js`,
-      "@beff/aula-method": `${up}assets/${build}/aula-method.js`,
-    };
-    files.set(`${CODE}${file.path}`, text(linkBundle(file.code, player)));
-    files.set(`${CODE}${file.path}.map`, text(file.map));
-  }
-  const json: SiteBundleJson = {
-    _tag: "Right",
-    right: {
-      name: bundle.name,
-      ...(bundle.includeDrafts == null ? {} : { includeDrafts: bundle.includeDrafts }),
-      ...listing,
-      code: `${CODE}${bundle.entry}`,
-      media,
-      paths,
-    },
-  };
-  files.set(paths.bundle, text(JSON.stringify(json)));
-  // The page of each series of a library: the same app page, with the title of the
-  // series, one folder below the root.
-  seriesPages.forEach((series, at) => {
-    const { page: seriesPage } = paths.series[at] ?? fault(`no page of the series ${series.id}`);
-    files.set(seriesPage.file, text(setTitle(built, pageTitle(title, series), options.base ?? seriesPage.root)));
-  });
-  projects.forEach((project, at) => {
-    const videoPaths = paths.videos[at] ?? fault(`no paths of the video ${project.id}`);
-    const description = firstParagraph(project);
-    const { markdown } = videoPaths;
-    // Each view that its theme leaves on: the same app page at its path.
-    viewsOf(project.page).forEach((view, number) => {
-      const viewPage = videoPaths.views[number] ?? fault(`no page of the ${view} of ${project.id}`);
-      const video = {
+  const listed = list(
+    projects.map((project) => {
+      const views = viewsOf(project.page);
+      const description = firstParagraph(project);
+      return {
+        video: { id: project.id, views: views.map((view) => viewOf(view).path), markdown: project.page.article },
         title: project.title,
-        description,
-        markdown: markdown == null ? null : `${options.base ?? viewPage.root}${markdown.href}`,
+        ...(description == null ? {} : { description }),
+        labels: views.map((view) => uiStrings(project.language).views[view]),
+        language: project.language,
+        voice: project.voice,
+        narrator: project.narrator,
+        stems: project.music === false ? [] : pickBed(engine, project.music.track, project.music.seed),
       };
-      files.set(
-        viewPage.file,
-        text(
-          videoHtml(
-            built,
-            title,
-            video,
-            options.base ?? viewPage.root,
-            view,
-            (viewName) => uiStrings(project.language).views[viewName],
-          ),
-        ),
-      );
-    });
-    // Markdown (#1263), in the same gate as the article: `<video>/index.md`.
-    if (markdown == null) return;
-    files.set(markdown.file, async () => {
-      await using opened = await videoRun(capabilities);
-      return await text(markdownOf(engine, project))();
-    });
+    }),
+    {
+      title,
+      language,
+      splash: splashStrings(language),
+      videoRoot: listing.root === "video",
+      // The pages of the series of a library only.
+      series: listing.root === "library" ? listing.series.map(({ id, title: name }) => ({ id, title: name })) : [],
+      code: { entry: bundle.entry, files: bundle.files.map((file) => file.path) },
+      media,
+      // With `--copy-assets`, the voices of `bundle.voices`: a voice of a video that the site does
+      // not bundle stops the command before any file is made.
+      ...(options.copyAssets ? { bundled: bundled === "all" ? [...voices] : [...bundled] } : {}),
+    },
+  );
+  const code = new Map(bundle.files.map((file) => [file.path, file]));
+  const codeOf = (file: string) => code.get(file) ?? fault(`no file ${file} in the bundle`);
+  const project = new Map(projects.map((one) => [one.id, one]));
+  return filesOf(capabilities, listed, page, {
+    // A file of a package out of the folder (`node_modules/<name>/…`) is read where the tree finds
+    // the package.
+    root: (file) => tree.diskPath(file),
+    bundle: async (file) => {
+      if (file.tag === "site-bundle") {
+        const json: SiteBundleJson = {
+          _tag: "Right",
+          right: {
+            name: bundle.name,
+            ...(bundle.includeDrafts == null ? {} : { includeDrafts: bundle.includeDrafts }),
+            ...listing,
+            code: file.val.code ?? fault("the site bundle has no code"),
+            media,
+            paths: file.val.paths,
+          },
+        };
+        return JSON.stringify(json);
+      }
+      // Each file of the bundle, linked to the provided packages of the page's build.
+      if (file.tag === "code") {
+        const { assets } = file.val;
+        return linkBundle(codeOf(file.val.path).code, {
+          "@beff/aula": `${assets}aula.js`,
+          "@beff/aula-method": `${assets}aula-method.js`,
+        });
+      }
+      if (file.tag === "source-map") return codeOf(file.val).map;
+      if (file.tag === "markdown") {
+        const one = project.get(file.val) ?? fault(`no video ${file.val}`);
+        await using opened = await videoRun(capabilities);
+        return markdownOf(engine, one);
+      }
+      return llmsTxt(engine, title, llmsSections(listing, projects));
+    },
   });
-  // `llms.txt` at the root when one video has its Markdown file.
+}
+
+/** The sections of `llms.txt`: the videos with a Markdown file, under the title of each series in
+ * a library, else in one list. */
+function llmsSections(listing: Listing, projects: readonly LocalVideo[]) {
   const withMarkdown = projects.filter((project) => project.page.article);
-  if (withMarkdown.length > 0) {
-    const series = listing.series
-      .map((one) => ({
-        heading: one.title,
-        videos: withMarkdown
-          .filter((project) => one.videos.some((video) => video.id === project.id))
-          .map((project) => ({
-            id: project.id,
-            title: project.title,
-            ...(project.notice == null ? {} : { notice: project.notice }),
-          })),
-      }))
-      .filter((one) => one.videos.length > 0);
-    // In a library, the videos of each series are under its title; otherwise, one list.
-    const sections = listing.root === "library" ? series : [{ videos: series.flatMap((one) => one.videos) }];
-    files.set("llms.txt", () => text(llmsTxt(engine, title, sections))());
-  }
-  // A file of a package out of the folder (`node_modules/<name>/…`) is read where the tree finds
-  // the package.
-  for (const file of media) files.set(`media/${file}`, read(tree.diskPath(file)));
-  // The hosted files of the projects, from the asset cache (`pickBed` runs in the engine).
-  copies(paths.hosted, engine.site.hostedFiles(hosted));
-  return { files, copied: media.length + (localAssets ? paths.hosted.length : 0) };
+  const series = listing.series
+    .map((one) => ({
+      heading: one.title,
+      videos: withMarkdown
+        .filter((project) => one.videos.some((video) => video.id === project.id))
+        .map((project) => ({
+          id: project.id,
+          title: project.title,
+          ...(project.notice == null ? {} : { notice: project.notice }),
+        })),
+    }))
+    .filter((one) => one.videos.length > 0);
+  return listing.root === "library" ? series : [{ videos: series.flatMap((one) => one.videos) }];
+}
+
+/** The bytes of each file of `listed`: a page is its text, a copy is read from the page (`page`)
+ * or from the root (`make.root`, the path on disk of a file of the root), a hosted file from its
+ * host through the asset cache, and a file of the bundle is made by `make.bundle`. */
+function filesOf(
+  capabilities: Capabilities<FsCapability | HostedFilesCapability>,
+  listed: readonly EngineSiteFile[],
+  page: ReadonlyMap<string, URL>,
+  make: { root: (file: string) => string; bundle: (file: BundleFile) => string | Promise<string> },
+): Site {
+  const read = (content: SiteContent): (() => Promise<Uint8Array>) => {
+    if (content.tag === "text") return text(content.val);
+    if (content.tag === "copy") {
+      const { source, file } = content.val;
+      const from = source === "page" ? (page.get(file) ?? fault(`no file ${file} in the site page`)) : make.root(file);
+      return () => capabilities.fs.readFile(from);
+    }
+    if (content.tag === "hosted") {
+      const hosted = content.val;
+      return async () => {
+        const [bytes] = await capabilities.hostedFiles([hosted]);
+        return bytes ?? fault(`no bytes of ${hosted.url}`);
+      };
+    }
+    return async () => text(await make.bundle(content.val))();
+  };
+  const files = new Map(listed.map((file) => [file.path, { contentType: file.contentType, read: read(file.content) }]));
+  const copied = listed.filter(
+    (file) => file.content.tag === "hosted" || (file.content.tag === "copy" && file.content.val.source === "root"),
+  ).length;
+  return { files, copied };
 }
 
 /** The name of the site bundle that an older run wrote in `out`, or null: its `bundle-<id>.json`
@@ -619,7 +498,7 @@ export async function site(
   );
   // The bytes of each file, before the old site goes: a file that cannot be read stops the command
   // with the old site in place.
-  const written = await Promise.all([...files].map(async ([file, bytes]) => ({ file, bytes: await bytes() })));
+  const written = await Promise.all([...files].map(async ([file, { read }]) => ({ file, bytes: await read() })));
 
   await capabilities.fs.mkdir(out, { recursive: true });
   // The video pages of an older run: the videos of its site bundle, each with every view and its

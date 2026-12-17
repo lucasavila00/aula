@@ -19,12 +19,14 @@ import { ASSET_CACHE } from "../asset-cache.ts";
 import type { VoiceRequestConfig } from "./voice-request.ts";
 
 /** The script for the head: voice-request.ts, bundled with esbuild into one classic script that
- * runs `startVoiceRequest` on `window`. */
-export function voiceScript(): string {
+ * runs `startVoiceRequest` on `window`, with the message `isolationError` of a page that is not
+ * cross-origin isolated. */
+export function voiceScript(isolationError: string): string {
   const config: VoiceRequestConfig = {
     pageDataId: PAGE_DATA_ID,
     cache: ASSET_CACHE,
     videoMark: VIDEO_PAGE_MARK,
+    isolationError,
   };
   const entry = `import { startVoiceRequest } from "./voice-request.ts";\nstartVoiceRequest(window, ${JSON.stringify(config)});\n`;
   const { outputFiles } = buildSync({

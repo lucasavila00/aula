@@ -20,7 +20,7 @@ export function SplashFrame({ language, state }: SplashFrameProps) {
   const paint = (element: HTMLDivElement | null | undefined): void => {
     if (!element) return;
     const strings = uiStrings(language);
-    element.innerHTML = splashMarkup(language, MARK);
+    element.innerHTML = splashMarkup((key) => strings.splash[key], MARK);
     element.removeAttribute("data-state");
     element.removeAttribute("data-failed");
     element.removeAttribute("data-live");

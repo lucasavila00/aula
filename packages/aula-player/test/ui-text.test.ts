@@ -10,8 +10,7 @@ import { fill, uiStrings } from "aula-site";
 import { expect, test } from "vitest";
 
 import { MENU_OPTIONS, MENU_ROWS } from "../src/settings.ts";
-import { splashMarkup, splashScript } from "../src/splash/markup.ts";
-import { ISOLATION_ERROR } from "../src/isolation/register.ts";
+import { splashMarkup, splashScript, splashSlot } from "../src/splash/markup.ts";
 
 test("the English strings are the labels and notes of MENU_ROWS and MENU_OPTIONS", () => {
   const english = uiStrings("en");
@@ -32,10 +31,6 @@ test("the English strings are the labels and notes of MENU_ROWS and MENU_OPTIONS
   }
   expect(english.menu.groups.show).toBe(MENU_OPTIONS.captions[0].label);
   expect(english.menu.groups.size).toBe(MENU_OPTIONS.captions[1].label);
-  // The early isolation script (narrator/early.ts) throws this constant, inlined into the page
-  // before the app loads; the catalog carries the same English, and aula site/aula web rewrite
-  // it with the splash (pageInLanguage), so the two never drift apart.
-  expect(ISOLATION_ERROR).toBe(english.app.isolationError);
 });
 
 test("an unregistered language falls back to English; pt-BR gets Portuguese and es Spanish", () => {
@@ -58,12 +53,7 @@ test("a pt-BR root gets the Portuguese player, settings and splash text", () => 
     "Preparando a fala do capítulo 2… 1/3 falas",
   );
   expect(strings.splash.loadingAula).toBe("Carregando o aula…");
-  expect(splashMarkup("pt-BR", MARK)).toContain("Carregando o aula…");
-  expect(splashMarkup("pt-BR", MARK)).toContain(">Aplicativo<");
-  expect(splashMarkup("pt-BR", MARK)).not.toContain("Loading aula…");
-  expect(splashScript("pt-BR")).toContain("O aplicativo não carregou. Recarregue a página.");
-  expect(splashMarkup("en", MARK)).toContain("Loading aula…");
-  expect(splashScript("en")).toContain("The app did not load. Reload the page.");
+  expect(strings.splash.appDidNotLoad).toBe("O aplicativo não carregou. Recarregue a página.");
 });
 
 test("an es root gets the Spanish player, settings and splash text (#1418)", () => {
@@ -71,9 +61,16 @@ test("an es root gets the Spanish player, settings and splash text (#1418)", () 
   expect(strings.controls.settings).toBe("Configuración");
   expect(strings.menu.rows.captions).toBe("Subtítulos");
   expect(fill(strings.waits.voice, { name: "aula-voice", percent: 25 })).toBe("Cargando la voz aula-voice… 25%");
-  expect(splashMarkup("es", MARK)).toContain("Cargando aula…");
-  expect(splashMarkup("es", MARK)).not.toContain("Loading aula…");
-  expect(splashScript("es")).toContain("La aplicación no cargó. Recarga la página.");
+  expect(strings.splash.loadingAula).toBe("Cargando aula…");
+  expect(strings.splash.appDidNotLoad).toBe("La aplicación no cargó. Recarga la página.");
+});
+
+test("the splash that the build writes has a slot for each string and no text of a language", () => {
+  const markup = splashMarkup(splashSlot, MARK);
+  expect(markup).toContain('role="status">{{aula:splash.loadingAula}}</p>');
+  expect(markup).toContain('<span class="splash-label">{{aula:splash.appRow}}</span>');
+  expect(markup).not.toContain("Loading");
+  expect(splashScript(splashSlot("appDidNotLoad"))).toContain('t.textContent="{{aula:splash.appDidNotLoad}}"');
 });
 
 test("the English strings are the strings every page showed", () => {

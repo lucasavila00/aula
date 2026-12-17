@@ -229,8 +229,8 @@ export async function placed(
   return engine.site.hostedFiles([...files]);
 }
 
-/** The bytes of each of the pinned files `files` (`projectFiles`), in the asset cache: a missing
- * file is downloaded from its host and checked by its SHA-256. A file that cannot be had is an
+/** The bytes of each of the pinned files `files` (the hosted files of a site, `site-files` of the
+ * engine), in the asset cache: a missing file is downloaded from its host and checked by its SHA-256. A file that cannot be had is an
  * error. */
 export async function pinnedFiles(
   capabilities: Capabilities<EngineCapability | FsCapability>,
