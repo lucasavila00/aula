@@ -4,23 +4,18 @@
 // `phonemize` is aula's pronunciation lexicon, then this same misaki: the lexicon changes the words
 // that it lists, so the parity test reads misaki alone (`engine.misaki`).
 import { readFileSync } from "node:fs";
-import { readFile } from "node:fs/promises";
-
 import { expect, test } from "vitest";
 
 import { Lazy } from "../src/lazy.ts";
-import { type EngineClient, engineClient, textData } from "../src/load.ts";
-import { compileEngine } from "../src/capability.ts";
+import { type EngineClient, g2p } from "../src/load.ts";
 import { phonemize } from "../src/text.ts";
-import { countingTextFiles } from "./fixtures/text-files.ts";
+import { countingAssets } from "./fixtures/assets.ts";
 
 const FIXTURES = new URL("../../../crates/aula-voice-g2p/tests/data/misaki.jsonl", import.meta.url);
 
 /** A new engine client, with the G2P data. Its scope lives as long as the test file. */
 function nodeEngine(): Promise<EngineClient> {
-  const lazies = Lazy.scope();
-  const getEngine = lazies.async(async () => engineClient(await compileEngine((url) => readFile(url))));
-  return textData({ lazies, getEngine, textFiles: countingTextFiles() }).getG2p();
+  return g2p({ assets: countingAssets(), lazies: Lazy.scope() });
 }
 
 interface Row {

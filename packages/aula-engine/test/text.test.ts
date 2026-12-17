@@ -1,14 +1,13 @@
 // The text rules take the language of each call: the engine keeps no language between calls.
-import { readFile } from "node:fs/promises";
-
 import { expect, test } from "vitest";
 
-import { compileEngine } from "../src/capability.ts";
-import { engineClient } from "../src/load.ts";
+import { Lazy } from "../src/lazy.ts";
+import { engine } from "../src/load.ts";
 import { narrationScript } from "../src/text.ts";
 import type { NarrationLanguage } from "../src/voices.ts";
+import { countingAssets } from "./fixtures/assets.ts";
 
-const client = await engineClient(await compileEngine((url) => readFile(url)));
+const client = await engine({ assets: countingAssets(), lazies: Lazy.scope() });
 
 /** The narration script of a video with the title "Ten ms" in `language`. */
 const script = (language: NarrationLanguage) =>
