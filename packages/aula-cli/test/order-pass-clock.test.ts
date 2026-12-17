@@ -4,7 +4,7 @@
 // with the same output, while cues are in work.
 import { fileURLToPath } from "node:url";
 
-import { initG2p, type EngineCapability } from "aula-engine";
+import { initG2p, type EngineCapability, type TexCapability } from "aula-engine";
 import { oneNarrator, type Timing } from "aula-voice";
 import { Capabilities } from "@beff/diy";
 import { beforeAll, expect, test } from "vitest";
@@ -42,9 +42,14 @@ function capabilities(
   events: string[],
   out: string[],
   answer: (words: readonly string[]) => Promise<Timing>,
-): Capabilities<EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability> {
-  return Capabilities.create<EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+): Capabilities<
+  EngineCapability | TexCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+> {
+  return Capabilities.create<
+    EngineCapability | TexCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+  >({
     getEngine: nodeEngine().getEngine,
+    tex: nodeEngine().tex,
     clock: {
       now: () => 0,
       timeout: () => new AbortController().signal,

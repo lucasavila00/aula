@@ -24,6 +24,7 @@ import {
   narrationScript,
   paragraphFrames,
   type EngineCapability,
+  type TexCapability,
 } from "aula-engine";
 import type { ThemePart } from "@beff/aula";
 
@@ -319,8 +320,9 @@ test(
   async () => {
     await using opened = await videoRun(nodeEngine());
     const fixtures = fileURLToPath(new URL("../../../fixtures", import.meta.url));
-    const capabilities = Capabilities.create<EngineCapability | FsCapability | LogCapability>({
+    const capabilities = Capabilities.create<EngineCapability | TexCapability | FsCapability | LogCapability>({
       getEngine: nodeEngine().getEngine,
+      tex: nodeEngine().tex,
       fs: testFs,
       log: lineLog([], null),
     });

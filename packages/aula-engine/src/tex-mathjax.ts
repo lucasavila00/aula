@@ -2,6 +2,7 @@
 // chapter needs TeX (tex.ts), so a video with no math does not download it (#626). It imports no
 // module of aula, only types: Node loads it with `require` at the first formula (node.ts),
 // also where another module loader runs the rest of aula (Vitest). The caller gives the engine.
+// Each `texClient()` has its own MathJax document and its own caches: the module has no state.
 //
 // MathJax lays out the formula and draws the math glyphs in its TeX font. The text parts
 // (`\text`, `\textbf`, `\textit`, `\texttt`, and the text of `m.Tex`) are text: MathJax asks
@@ -10,9 +11,8 @@
 import { LiteElement } from "mathjax-full/js/adaptors/lite/Element.js";
 import type { LiteNode } from "mathjax-full/js/adaptors/lite/Element.js";
 import { liteAdaptor } from "mathjax-full/js/adaptors/liteAdaptor.js";
-import { RegisterHTMLHandler } from "mathjax-full/js/handlers/html.js";
+import { HTMLHandler } from "mathjax-full/js/handlers/html/HTMLHandler.js";
 import { TeX } from "mathjax-full/js/input/tex.js";
-import { mathjax } from "mathjax-full/js/mathjax.js";
 import { SVG } from "mathjax-full/js/output/svg.js";
 
 import type { Either } from "./errors.ts";
@@ -69,16 +69,24 @@ export interface TexHost {
   readonly fault: (message: string, hint: string) => never;
 }
 
-/** The host of the formula that is converted now: `texGlyphs` sets it. */
-let host: TexHost | undefined | null;
-function hostNow(): TexHost {
-  if (host == null) throw new Error("MathJax converts a formula only in texGlyphs");
-  return host;
+/** Converts formulas to glyphs, with its own MathJax document and its own caches. */
+export interface TexClient {
+  /** The glyphs of each part of a formula of `name`, at `fontSize`, centred later by the engine;
+   * `separators[i]` goes after part `i`. Tex reads the parts as text-mode LaTeX, MathTex as math.
+   * `host` shapes the text parts. A formula that does not parse throws the error of
+   * `host.fault`, which names the part. */
+  texGlyphs(
+    host: TexHost,
+    name: Formula,
+    parts: readonly string[],
+    separators: readonly string[],
+    fontSize: number,
+  ): Glyph[][];
 }
 
 /** Throws the error of a formula that aula cannot draw, with the fix. */
-function fail(name: Formula, message: string): never {
-  return hostNow().fault(
+function fail(host: TexHost, name: Formula, message: string): never {
+  return host.fault(
     `${name}: ${message}`,
     "each argument and each {{ }} group must be LaTeX that parses alone (MathJax with the TeX packages of docs/agents/api.md); colour parts with setColorByTex",
   );
@@ -86,8 +94,6 @@ function fail(name: Formula, message: string): never {
 
 /** Manim: at font size 48 one em (10 TeX points) is half a unit. MathJax uses 1000 units per em. */
 const UNITS_PER_EM_PER_SIZE = 1 / 96;
-
-let converter: ((latex: string) => unknown) | undefined | null;
 
 /** The font family that MathJax gives the text parts: the mark of text that the engine draws. */
 const TEXT_FAMILY = "aula";
@@ -102,17 +108,19 @@ function textFace(family: string, bold: boolean, italic: boolean): FaceStyle {
   };
 }
 
-const shapes = new Map<string, ShapedText>();
+/** The shaped text parts, by their fonts, face and text. */
+type Shapes = Map<string, ShapedText>;
 
 /** The text part `text` in `face`, shaped by the engine (in ems). A character that the face has
  * no glyph for is an error. */
-function shaped(name: Formula, text: string, face: FaceStyle): ShapedText {
-  const key = JSON.stringify([String(hostNow().fontsId()), face, text]);
+function shaped(host: TexHost, shapes: Shapes, name: Formula, text: string, face: FaceStyle): ShapedText {
+  const key = JSON.stringify([String(host.fontsId()), face, text]);
   const known = shapes.get(key);
   if (known != null) return known;
-  const s = hostNow().shapeText(text, face);
+  const s = host.shapeText(text, face);
   if (s.missing.length > 0) {
     fail(
+      host,
       name,
       `the font of the text ${JSON.stringify(text)} has no glyph for ${s.missing.map((c) => JSON.stringify(c)).join(", ")}`,
     );
@@ -132,33 +140,6 @@ function errorOf(node: LiteNode): string | undefined | null {
     if (found != null) return found;
   }
   return undefined;
-}
-
-/** The formula that MathJax converts now: errors of its text parts name it. */
-let converting: Formula = "MathTex";
-
-/** The root of the SVG of `latex`, or the message of MathJax when it does not parse. */
-function parse(latex: string, name: Formula): Either<string, LiteElement> {
-  converting = name;
-  if (converter == null) {
-    const adaptor = liteAdaptor();
-    RegisterHTMLHandler(adaptor);
-    const tex = new TeX({ packages: [...PACKAGES] });
-    const svg = new SVG({ fontCache: "none", mtextFont: TEXT_FAMILY });
-    // The size of a text part: the engine's, from the font resolver.
-    const measure = (text: string, _variant: string, font?: [string, boolean, boolean] | null | undefined): object => {
-      const [family = TEXT_FAMILY, italic = false, bold = false] = font ?? [];
-      const s = shaped(converting, text, textFace(family, bold, italic));
-      return { w: s.width, h: s.height, d: s.depth };
-    };
-    Reflect.set(svg, "measureText", measure);
-    const document = mathjax.document("", { InputJax: tex, OutputJax: svg });
-    converter = (s) => document.convert(s, { display: true });
-  }
-  const node = converter(latex);
-  if (!(node instanceof LiteElement)) return { _tag: "Left", left: "MathJax returned no SVG" };
-  const message = errorOf(node);
-  return message == null ? { _tag: "Right", right: node } : { _tag: "Left", left: message };
 }
 
 function compose(a: Affine, b: Affine): Affine {
@@ -181,7 +162,7 @@ function numbers(s: string): number[] {
 }
 
 /** The SVG `transform` attribute as one map (MathJax writes translate, scale and matrix). */
-function transformOf(formula: Formula, text: string): Affine {
+function transformOf(host: TexHost, formula: Formula, text: string): Affine {
   let m: Affine = [1, 0, 0, 1, 0, 0];
   for (const [, name, args] of text.matchAll(/(\w+)\s*\(([^)]*)\)/g)) {
     const n = numbers(args ?? "");
@@ -193,7 +174,7 @@ function transformOf(formula: Formula, text: string): Affine {
     else if (name === "rotate") {
       const a = (x * Math.PI) / 180;
       step = [Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), 0, 0];
-    } else fail(formula, `MathJax wrote a transform that aula cannot read: ${text}`);
+    } else fail(host, formula, `MathJax wrote a transform that aula cannot read: ${text}`);
     m = compose(m, step);
   }
   return m;
@@ -214,7 +195,7 @@ function rect(x: number, y: number, w: number, h: number): string {
 }
 
 /** The glyphs of each part, in the order of the parts. */
-function collect(name: Formula, root: LiteElement, count: number, m: Affine): Glyph[][] {
+function collect(host: TexHost, shapes: Shapes, name: Formula, root: LiteElement, count: number, m: Affine): Glyph[][] {
   const parts: Glyph[][] = Array.from({ length: count }, () => []);
   let last = 0;
   const glyph = (part: number | undefined | null, d: string, at: Affine): void => {
@@ -247,7 +228,7 @@ function collect(name: Formula, root: LiteElement, count: number, m: Affine): Gl
     const own = /\baula-(\d+)\b/.exec(attribute(node, "class") ?? "");
     const p = own == null ? part : Number(own[1]);
     const t = attribute(node, "transform");
-    let at = t == null ? outer : compose(outer, transformOf(name, t));
+    let at = t == null ? outer : compose(outer, transformOf(host, name, t));
     switch (node.kind) {
       case "mjx-container":
       case "g":
@@ -298,11 +279,11 @@ function collect(name: Formula, root: LiteElement, count: number, m: Affine): Gl
       case "text": {
         const text = node.children.map((c) => ("value" in c ? c.value : "")).join("");
         if (attribute(node, "data-variant") !== "-explicitFont") {
-          fail(name, `the MathJax TeX font has no glyph for ${JSON.stringify(text)}`);
+          fail(host, name, `the MathJax TeX font has no glyph for ${JSON.stringify(text)}`);
         }
         // A text part: the engine's glyphs, in ems with y up, at the pen of the node (its
         // `scale(1,-1)` turns MathJax's y-down text back).
-        const s = shaped(name, text, textFace(nodeStyle.family, nodeStyle.bold, nodeStyle.italic));
+        const s = shaped(host, shapes, name, text, textFace(nodeStyle.family, nodeStyle.bold, nodeStyle.italic));
         const em: Affine = [1000, 0, 0, -1000, number(node, "x"), number(node, "y")];
         for (const d of s.glyphs) glyph(p, d, compose(at, em));
         return;
@@ -312,7 +293,7 @@ function collect(name: Formula, root: LiteElement, count: number, m: Affine): Gl
       case "defs":
         return;
       default:
-        fail(name, `MathJax drew a <${node.kind}>, which aula cannot draw`);
+        fail(host, name, `MathJax drew a <${node.kind}>, which aula cannot draw`);
     }
     for (const child of node.children) walk(child, at, p, nested || node.kind === "svg", nodeStyle);
   };
@@ -322,48 +303,74 @@ function collect(name: Formula, root: LiteElement, count: number, m: Affine): Gl
 
 /** Text-mode LaTeX (`Tex`) as math: the text between `$` signs stays math, the rest goes in
  * `\text{…}`. */
-function textMode(s: string): string {
+function textMode(host: TexHost, s: string): string {
   const pieces = s.split(/(?<!\\)\$/);
-  if (pieces.length % 2 === 0) fail("Tex", `"${s}" has an odd number of $ signs`);
+  if (pieces.length % 2 === 0) fail(host, "Tex", `"${s}" has an odd number of $ signs`);
   return pieces.map((piece, i) => (i % 2 === 1 ? `{${piece}}` : piece === "" ? "" : `\\text{${piece}}`)).join("");
 }
 
-function body(part: string, name: Formula): string {
-  return name === "Tex" ? textMode(part) : part;
+function body(host: TexHost, part: string, name: Formula): string {
+  return name === "Tex" ? textMode(host, part) : part;
 }
 
-const cache = new Map<string, Glyph[][]>();
+/** A new client: its MathJax document and its caches. */
+export function texClient(): TexClient {
+  const shapes: Shapes = new Map();
+  const cache = new Map<string, Glyph[][]>();
+  /** The formula that MathJax converts now: the size of its text parts comes from its host, and
+   * their errors name it. */
+  let converting: { host: TexHost; name: Formula } | undefined | null;
+  const tex = new TeX({ packages: [...PACKAGES] });
+  const svg = new SVG({ fontCache: "none", mtextFont: TEXT_FAMILY });
+  // The size of a text part: the engine's, from the font resolver.
+  const measure = (text: string, _variant: string, font?: [string, boolean, boolean] | null | undefined): object => {
+    if (converting == null) throw new Error("MathJax converts a formula only in texGlyphs");
+    const [family = TEXT_FAMILY, italic = false, bold = false] = font ?? [];
+    const s = shaped(converting.host, shapes, converting.name, text, textFace(family, bold, italic));
+    return { w: s.width, h: s.height, d: s.depth };
+  };
+  Reflect.set(svg, "measureText", measure);
+  const document = new HTMLHandler<LiteNode, unknown, unknown>(liteAdaptor()).create("", {
+    InputJax: tex,
+    OutputJax: svg,
+  });
 
-/** The glyphs of each part of a formula of `name`, at `fontSize`, centred later by the engine;
- * `separators[i]` goes after part `i`. Tex reads the parts as text-mode LaTeX, MathTex as math.
- * A formula that does not parse throws the error of `from.fault`, which names the part. */
-export function texGlyphs(
-  from: TexHost,
-  name: Formula,
-  parts: readonly string[],
-  separators: readonly string[],
-  fontSize: number,
-): Glyph[][] {
-  host = from;
-  // The text parts depend on the fonts of the project that runs.
-  const key = JSON.stringify([name, parts, separators, fontSize, String(from.fontsId())]);
-  const known = cache.get(key);
-  if (known != null) return known;
-  const after = (i: number): string => separators[i] ?? "";
-  const root = parse(parts.map((p, i) => `\\class{aula-${String(i)}}{${body(p, name)}}${after(i)}`).join(""), name);
-  if (root._tag === "Left") {
-    // Name the part that does not parse alone, if one does not.
-    for (const [i, p] of parts.entries()) {
-      const alone = parse(body(p, name), name);
-      if (alone._tag === "Right") continue;
-      const which = parts.length > 1 ? `part ${String(i)}, ` : "";
-      fail(name, `${which}"${p}", does not parse: ${alone.left}`);
-    }
-    fail(name, `"${parts.map((p, i) => p + after(i)).join("")}" does not parse: ${root.left}`);
+  /** The root of the SVG of `latex`, or the message of MathJax when it does not parse. */
+  function parse(host: TexHost, latex: string, name: Formula): Either<string, LiteElement> {
+    converting = { host, name };
+    const node: unknown = document.convert(latex, { display: true });
+    if (!(node instanceof LiteElement)) return { _tag: "Left", left: "MathJax returned no SVG" };
+    const message = errorOf(node);
+    return message == null ? { _tag: "Right", right: node } : { _tag: "Left", left: message };
   }
-  const s = fontSize * UNITS_PER_EM_PER_SIZE * 0.001;
-  // MathJax's SVG is y down (its root group flips the font's y up): flip it back.
-  const glyphs = collect(name, root.right, parts.length, [s, 0, 0, -s, 0, 0]);
-  cache.set(key, glyphs);
-  return glyphs;
+
+  return {
+    texGlyphs(host, name, parts, separators, fontSize) {
+      // The text parts depend on the fonts of the project that runs.
+      const key = JSON.stringify([name, parts, separators, fontSize, String(host.fontsId())]);
+      const known = cache.get(key);
+      if (known != null) return known;
+      const after = (i: number): string => separators[i] ?? "";
+      const root = parse(
+        host,
+        parts.map((p, i) => `\\class{aula-${String(i)}}{${body(host, p, name)}}${after(i)}`).join(""),
+        name,
+      );
+      if (root._tag === "Left") {
+        // Name the part that does not parse alone, if one does not.
+        for (const [i, p] of parts.entries()) {
+          const alone = parse(host, body(host, p, name), name);
+          if (alone._tag === "Right") continue;
+          const which = parts.length > 1 ? `part ${String(i)}, ` : "";
+          fail(host, name, `${which}"${p}", does not parse: ${alone.left}`);
+        }
+        fail(host, name, `"${parts.map((p, i) => p + after(i)).join("")}" does not parse: ${root.left}`);
+      }
+      const s = fontSize * UNITS_PER_EM_PER_SIZE * 0.001;
+      // MathJax's SVG is y down (its root group flips the font's y up): flip it back.
+      const glyphs = collect(host, shapes, name, root.right, parts.length, [s, 0, 0, -s, 0, 0]);
+      cache.set(key, glyphs);
+      return glyphs;
+    },
+  };
 }

@@ -22,6 +22,8 @@
 // paths, then for each path the number of points, 1 when it is closed, and the points (x, y): the
 // start, then the two handles and the end of each cubic. The transform places the outline.
 
+import type { Capability } from "@beff/diy";
+
 import { fault } from "./errors.ts";
 
 /** The ops of the commands. */
@@ -149,9 +151,6 @@ declare const WebAssembly: {
   instantiate(bytes: Uint8Array | ArrayBuffer): Promise<{ instance: { exports: unknown } }>;
 };
 
-/** The core module of the sampler. A bundler finds the file by this URL. */
-const SAMPLER_URL = new URL("./generated/sampler.wasm", import.meta.url);
-
 /** The commands of one frame, in the memory of the sampler. `words` and `floats` are views of all
  * of its memory; the commands and the geometry are word offsets in them. The object and its views
  * are the same from frame to frame (no allocation in play) and valid until the next call. */
@@ -174,7 +173,7 @@ export class SamplerModule {
     this.#exports = exports;
   }
 
-  /** The module from its bytes (`SAMPLER_URL`). */
+  /** The module from its bytes (`compileSampler` of `aula-engine/capability`). */
   static async instantiate(bytes: Uint8Array | ArrayBuffer): Promise<SamplerModule> {
     const { instance } = await WebAssembly.instantiate(bytes);
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the exports of crates/aula-sampler
@@ -330,21 +329,9 @@ export class SceneSampler implements Disposable {
   }
 }
 
-/** The bytes of the sampler module: a file in Node, else a download. */
-async function samplerBytes(url: URL): Promise<Uint8Array> {
-  if (url.protocol === "file:") {
-    const { readFile } = await import("node:fs/promises");
-    return readFile(url);
-  }
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url.href}: HTTP ${String(response.status)}`);
-  return new Uint8Array(await response.arrayBuffer());
-}
-
-/** The sampler module, loaded from `SAMPLER_URL`. */
-export async function loadSampler(): Promise<SamplerModule> {
-  return SamplerModule.instantiate(await samplerBytes(SAMPLER_URL));
-}
+/** The sampler module of a worker, made on its first use (`compileSampler` of
+ * `aula-engine/capability`). */
+export type SamplerCapability = Capability<"getSampler", () => Promise<SamplerModule>>;
 
 /** The tracks of a `RAW` segment, by their place in its data. */
 export const SLOT = {

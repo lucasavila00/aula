@@ -31,7 +31,7 @@ import type {
   WeightsCapability,
 } from "../../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import type { EngineCapability } from "aula-engine";
+import type { EngineCapability, TexCapability } from "aula-engine";
 import { stillClock } from "../fixtures/clock.ts";
 import { lineLog, testFs } from "../fixtures/capabilities.ts";
 import { THUMBNAIL_MODULE } from "../fixtures/thumbnail-module.ts";
@@ -111,6 +111,7 @@ describe("aula web", () => {
     const stop = new AbortController();
     const capabilities = Capabilities.create<
       | EngineCapability
+      | TexCapability
       | ClockCapability
       | FsCapability
       | LogCapability
@@ -120,6 +121,7 @@ describe("aula web", () => {
       | WeightsCapability
     >({
       getEngine: nodeEngine().getEngine,
+      tex: nodeEngine().tex,
       clock: stillClock,
       fs: testFs,
       log: lineLog(lines, null),
@@ -239,6 +241,7 @@ describe("aula web", () => {
     const stop = new AbortController();
     const capabilities = Capabilities.create<
       | EngineCapability
+      | TexCapability
       | ClockCapability
       | FsCapability
       | LogCapability
@@ -248,6 +251,7 @@ describe("aula web", () => {
       | WeightsCapability
     >({
       getEngine: nodeEngine().getEngine,
+      tex: nodeEngine().tex,
       clock: stillClock,
       fs: testFs,
       log: lineLog(lines, null),
@@ -303,6 +307,7 @@ describe("aula web", () => {
     const stop = new AbortController();
     const capabilities = Capabilities.create<
       | EngineCapability
+      | TexCapability
       | ClockCapability
       | FsCapability
       | LogCapability
@@ -312,6 +317,7 @@ describe("aula web", () => {
       | WeightsCapability
     >({
       getEngine: nodeEngine().getEngine,
+      tex: nodeEngine().tex,
       clock: {
         ...stillClock,
         timeout: () => {
@@ -419,8 +425,9 @@ describe("aula web in fixtures", () => {
   // It builds the site of fixtures two times (esbuild and the engine), for `aula site` and for the
   // server: more than the default 10 seconds of a hook on a CI runner.
   beforeAll(async () => {
-    const base = Capabilities.create<EngineCapability | FsCapability | LogCapability>({
+    const base = Capabilities.create<EngineCapability | TexCapability | FsCapability | LogCapability>({
       getEngine: nodeEngine().getEngine,
+      tex: nodeEngine().tex,
       fs: testFs,
       log: lineLog(lines, lines),
     });
@@ -428,6 +435,7 @@ describe("aula web in fixtures", () => {
       base,
       Capabilities.create<
         | EngineCapability
+        | TexCapability
         | ClockCapability
         | MusicFilesCapability
         | HostedFilesCapability
@@ -435,6 +443,7 @@ describe("aula web in fixtures", () => {
         | WeightsCapability
       >({
         getEngine: nodeEngine().getEngine,
+        tex: nodeEngine().tex,
         clock: stillClock,
         watch: () => ({ close: () => undefined }),
         weights: aulaVoiceWeights(base, fetch, CACHE, "en"),

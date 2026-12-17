@@ -6,7 +6,7 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import type { ResolvedVideo, Voice } from "@beff/aula";
-import { wrongArgument, type EngineCapability } from "aula-engine";
+import { wrongArgument, type EngineCapability, type TexCapability } from "aula-engine";
 import { voiceArgument } from "aula-voice";
 import type {
   ClockCapability,
@@ -127,6 +127,7 @@ export async function run(
     | LogCapability
     | RenderCapability
     | SpawnCapability
+    | TexCapability
   >,
   cwd: string,
   folder: string,

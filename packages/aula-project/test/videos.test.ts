@@ -8,6 +8,7 @@ import {
   type Narration,
   type ScriptCue,
   type EngineCapability,
+  type TexCapability,
 } from "aula-engine";
 import { MUSIC_LIBRARY } from "aula-music";
 import { describe, expect, test } from "vitest";
@@ -232,9 +233,10 @@ function setup(options: {
   /** The time of the clock at each request, by its text. */
   const started = new Map<string, number>();
   const capabilities = Capabilities.create<
-    EngineCapability | MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability
+    EngineCapability | MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability | TexCapability
   >({
     getEngine: nodeEngine().getEngine,
+    tex: nodeEngine().tex,
     now: () => time.ms,
     music: {
       stems: (files, loaded) => {
@@ -938,8 +940,11 @@ describe("the app's build", () => {
     await using run = await videoRun(nodeEngine());
     const states = new Map<string, BuildState>();
     const empty = localVideos(
-      Capabilities.create<EngineCapability | MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
+      Capabilities.create<
+        EngineCapability | MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability | TexCapability
+      >({
         getEngine: nodeEngine().getEngine,
+        tex: nodeEngine().tex,
         music: { stems: () => Promise.reject(new Error("no music")) },
         now: () => 0,
         workspace: {

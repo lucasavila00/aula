@@ -6,7 +6,7 @@
 // callback table (host.ts). index.ts exports it: the Manim names on the namespace `m`
 // (manim.ts), AulaVideo and AulaChapter.
 
-import { engine, runEngine } from "./run-engine.ts";
+import { engine, runEngine, runTex } from "./run-engine.ts";
 import {
   AulaError,
   fault,
@@ -3525,6 +3525,7 @@ function formula(name: "MathTex" | "Tex", strings: readonly string[], opts: TexO
   );
   const glyphs = texGlyphs(
     runEngine(),
+    runTex(),
     name,
     runs.map((r) => r.tex),
     runs.map((r) => r.after),

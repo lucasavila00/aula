@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { initG2p, type EngineCapability } from "aula-engine";
+import { initG2p, type EngineCapability, type TexCapability } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 import { describe, expect, test } from "vitest";
 
@@ -42,7 +42,10 @@ import { nodeEngine } from "@beff/aula/node";
 /** The engine of the tests. */
 const engine = await nodeEngine().getEngine();
 /** The engine as a capability. */
-const engineCapabilities = Capabilities.create<EngineCapability>({ getEngine: () => Promise.resolve(engine) });
+const engineCapabilities = Capabilities.create<EngineCapability | TexCapability>({
+  getEngine: () => Promise.resolve(engine),
+  tex: nodeEngine().tex,
+});
 
 /** A workspace in memory: the files `files`, by their paths. */
 const workspace = (files: Record<string, string>): WorkspaceFiles => ({
@@ -430,8 +433,9 @@ describe("localProject", () => {
       ),
     );
     const root = fileURLToPath(new URL("../../..", import.meta.url));
-    const files = Capabilities.create<EngineCapability | FsCapability>({
+    const files = Capabilities.create<EngineCapability | FsCapability | TexCapability>({
       getEngine: nodeEngine().getEngine,
+      tex: nodeEngine().tex,
       fs: { ...fs, existsSync, statSync, readFileSync },
     });
     const project = localProject(engine, video, host(files, engine, root, []));

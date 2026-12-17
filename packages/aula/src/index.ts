@@ -71,7 +71,7 @@ export {
   withProjectFonts,
 } from "./chapter-run.ts";
 export { videoRun } from "./run-engine.ts";
-export type { EngineCapability, EngineClient } from "aula-engine";
+export type { EngineCapability, EngineClient, TexCapability, TexClient } from "aula-engine";
 export type { Asset } from "aula-engine";
 export {
   DEFAULT_NARRATION_LANGUAGE,

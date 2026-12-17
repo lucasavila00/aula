@@ -22,8 +22,8 @@ import {
   type EngineClient,
   type FrameCommands,
   type Overlay,
-  loadSampler,
   sceneInfo,
+  type SamplerCapability,
   type SamplerModule,
   type SceneSampler,
   type EngineCapability,
@@ -76,8 +76,6 @@ let overKey = "";
  * (`pnpm bench:fps`, as `aulaPaintTimes`). */
 const times: number[] = [];
 Reflect.set(self, "aulaPaintTimes", times);
-/** The sampler, loaded on the first task. */
-let sampler: Promise<SamplerModule> | null | undefined = null;
 /** The chapters with textures to make, in order. */
 const planning = new Set<Loaded>();
 /** The scratch canvas of the blend of two levels: at the size of the blend that uses it. A canvas
@@ -98,12 +96,16 @@ function scratchOf(width: number, height: number): Scratch<Path2D, Image> {
   return scratch;
 }
 
-/** What the painter makes and computes, once the sampler is loaded. */
-let tools: Tools<Path2D, Image> | null | undefined = null;
+/** What the painter makes and computes, with the sampler module `module`. */
+const toolsOf = (module: SamplerModule): Tools<Path2D, Image> => ({
+  newPath: () => new Path2D(),
+  pick: (...args) => module.pick(...args),
+  scratch: scratchOf,
+});
 
 /** Paints the wanted frame, when it is not the one on the canvas. */
-function draw(): void {
-  if (!context || !canvas || !tools) return;
+function draw(tools: Tools<Path2D, Image>): void {
+  if (!context || !canvas) return;
   const chapter = wanted.index == null ? null : chapters.get(wanted.index);
   // The sampler finds the frames of the seconds (`frame_at` of crates/aula-sampler).
   const frame = chapter ? chapter.sampler.frameAt(wanted.seconds) : 0;
@@ -144,7 +146,7 @@ function commandsOf(overlay: Overlay): FrameCommands {
 
 /** Makes the picture of the wanted caption from the lines of its chapter, when it changed (the
  * engine of the worker, `getEngine`, loads on the first), and paints the frame again. */
-async function paintCaption(getEngine: () => Promise<EngineClient>): Promise<void> {
+async function paintCaption(getEngine: () => Promise<EngineClient>, tools: Tools<Path2D, Image>): Promise<void> {
   const want = captionWanted;
   const chapter = want == null ? null : chapters.get(want.index);
   const lines = want?.block == null ? null : chapter?.captions[want.block];
@@ -165,7 +167,7 @@ async function paintCaption(getEngine: () => Promise<EngineClient>): Promise<voi
     }
   }
   painted = null;
-  draw();
+  draw(tools);
 }
 
 /** Frees chapter `index`. */
@@ -202,7 +204,7 @@ function needed(chapter: Loaded): number | null | undefined {
 }
 
 /** Makes the next texture that a planned chapter needs, if there is one. */
-async function makeTexture(): Promise<TextureMade | null | undefined> {
+async function makeTexture(tools: Tools<Path2D, Image>): Promise<TextureMade | null | undefined> {
   for (const chapter of planning) {
     const i = needed(chapter);
     const plan = i == null ? null : chapter.plans[i];
@@ -227,7 +229,7 @@ async function makeTexture(): Promise<TextureMade | null | undefined> {
     chapter.serves[i] = all ? { width: Infinity, height: Infinity } : { width, height };
     chapter.made += 1;
     painted = null;
-    draw();
+    draw(tools);
     return { index: chapter.index, id: chapter.id, made: chapter.made };
   }
   return null;
@@ -265,11 +267,7 @@ function apply(
   module: SamplerModule,
   scene: Uint8Array<ArrayBuffer> | null | undefined,
 ): Promise<TextureMade | null | undefined> | null | undefined {
-  tools ??= {
-    newPath: () => new Path2D(),
-    pick: (...args) => module.pick(...args),
-    scratch: scratchOf,
-  };
+  const tools = toolsOf(module);
   switch (message.kind) {
     case "canvas":
       canvas = message.canvas;
@@ -307,7 +305,7 @@ function apply(
       chapters.set(message.index, chapter);
       replan(chapter);
       // The caption of this chapter takes its new lines.
-      if (captionWanted?.index === message.index) return paintCaption(getEngine).then(() => null);
+      if (captionWanted?.index === message.index) return paintCaption(getEngine, tools).then(() => null);
       break;
     }
     case "remove":
@@ -317,13 +315,13 @@ function apply(
       // The page asks for one frame at a time, the last that it wants (client.ts): when the worker
       // is late, the frames between are skipped, and the picture follows the audio clock.
       wanted = { index: message.index, seconds: message.seconds, camera: message.camera };
-      draw();
+      draw(tools);
       return null;
     case "texture":
-      return makeTexture();
+      return makeTexture(tools);
     case "caption":
       captionWanted = message;
-      return paintCaption(getEngine).then(() => null);
+      return paintCaption(getEngine, tools).then(() => null);
     case "clear":
       for (const index of chapters.keys()) drop(index);
       wanted = { index: null, seconds: 0, camera: 0 };
@@ -331,16 +329,19 @@ function apply(
   }
   // A change of the canvas or of the chapters: paint the wanted frame again.
   painted = null;
-  draw();
+  draw(tools);
   return null;
 }
 
 /** Takes one message of the page: the frame shows when the task ends. It says whether textures
  * wait to be made (the page then asks for "texture" tasks), and the texture that it made. */
-export async function take(capabilities: Capabilities<EngineCapability>, message: ToRender): Promise<Rendered> {
-  sampler ??= loadSampler();
+export async function take(
+  capabilities: Capabilities<EngineCapability | SamplerCapability>,
+  message: ToRender,
+): Promise<Rendered> {
+  const module = await capabilities.getSampler();
   const scene = message.kind === "add" ? await sceneBytes(message.id) : null;
-  const made = await apply(capabilities.getEngine, message, await sampler, scene);
+  const made = await apply(capabilities.getEngine, message, module, scene);
   return { made, more: planning.size > 0 };
 }
 
@@ -368,17 +369,18 @@ const THUMBNAILS = surfaceOf((made) => Promise.resolve(made.transferToImageBitma
 
 /** Paints the still of each frame of `frames` of `scene` (#1265): a PNG blob each, in order. */
 export async function stills(
-  _worker: unknown,
+  capabilities: Capabilities<SamplerCapability>,
   { scene, frames }: { scene: Uint8Array<ArrayBuffer>; frames: number[] },
 ): Promise<Blob[]> {
-  sampler ??= loadSampler();
-  return paintStills(await sampler, scene, frames, STILL_SIZE, STILLS);
+  return paintStills(await capabilities.getSampler(), scene, frames, STILL_SIZE, STILLS);
 }
 
 /** Paints the thumbnail scene `scene` (ADR 16): the bitmap of its one frame, at `THUMBNAIL_SIZE`. */
-export async function thumbnail(_worker: unknown, { scene }: { scene: Uint8Array<ArrayBuffer> }): Promise<ImageBitmap> {
-  sampler ??= loadSampler();
-  const [picture] = await paintStills(await sampler, scene, [0], THUMBNAIL_SIZE, THUMBNAILS);
+export async function thumbnail(
+  capabilities: Capabilities<SamplerCapability>,
+  { scene }: { scene: Uint8Array<ArrayBuffer> },
+): Promise<ImageBitmap> {
+  const [picture] = await paintStills(await capabilities.getSampler(), scene, [0], THUMBNAIL_SIZE, THUMBNAILS);
   if (picture == null) throw new Error("the thumbnail has no picture");
   return picture;
 }
@@ -477,8 +479,7 @@ function dropSlidePicture(): void {
  * nothing and paints nothing, as a `show` whose bytes never came does: a page the viewer
  * toggled away from while its chapter loaded sent its `show` after its canvas was gone
  * (#1386), and the mount that replaced it gives its canvas and paints its own `show`. */
-async function loadSlidePicture(key: string, scene: Uint8Array<ArrayBuffer>): Promise<void> {
-  const module = await (sampler ??= loadSampler());
+async function loadSlidePicture(module: SamplerModule, key: string, scene: Uint8Array<ArrayBuffer>): Promise<void> {
   dropSlidePicture();
   const info = sceneInfo(scene);
   const loaded = module.load(scene);
@@ -521,11 +522,6 @@ async function loadSlidePicture(key: string, scene: Uint8Array<ArrayBuffer>): Pr
 /** Paints the wanted slide frame on the slide canvas. */
 function paintSlide(message: Extract<ToSlide, { kind: "show" }>, module: SamplerModule): void {
   if (!slidePicture || !slideCanvas || !slideContext) return;
-  tools ??= {
-    newPath: () => new Path2D(),
-    pick: (...args) => module.pick(...args),
-    scratch: scratchOf,
-  };
   const frame = Math.min(Math.max(Math.round(message.frame), 0), slidePicture.last);
   const fit = fitOf(slidePicture.info.width, slidePicture.info.height, slideCanvas.width, slideCanvas.height);
   paint(
@@ -533,13 +529,16 @@ function paintSlide(message: Extract<ToSlide, { kind: "show" }>, module: Sampler
     slidePicture.sampler.slide(frame, message.camera, message.chrome, slideText?.sampler),
     slidePicture,
     fit,
-    tools,
+    toolsOf(module),
   );
 }
 
 /** Takes one slide message: gives the canvas, sizes it, or paints one slide frame. */
-export async function slide(_worker: unknown, message: ToSlide): Promise<{ frame: number }> {
-  const module = await (sampler ??= loadSampler());
+export async function slide(
+  capabilities: Capabilities<SamplerCapability>,
+  message: ToSlide,
+): Promise<{ frame: number }> {
+  const module = await capabilities.getSampler();
   switch (message.kind) {
     case "canvas":
       slideCanvas = message.canvas;
@@ -560,7 +559,7 @@ export async function slide(_worker: unknown, message: ToSlide): Promise<{ frame
         // page posted them (#1324): the bytes arrived from the build worker on the port.
         const chapter = await chapterBytes(message.key);
         if (chapter == null || chapter.scene.byteLength === 0) return { frame: message.frame };
-        await loadSlidePicture(message.key, chapter.scene);
+        await loadSlidePicture(module, message.key, chapter.scene);
       }
       if (message.textKey !== slideText?.key) {
         slideText?.sampler.release();

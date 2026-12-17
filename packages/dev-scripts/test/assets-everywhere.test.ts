@@ -16,7 +16,14 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { resolveChapters, m, recommendedVoice, renderChapter, resolveVideos, videoRun } from "@beff/aula";
-import { Lazy, sceneInfo, estimateNarration, narrationScript, type EngineCapability } from "aula-engine";
+import {
+  Lazy,
+  sceneInfo,
+  estimateNarration,
+  narrationScript,
+  type EngineCapability,
+  type TexCapability,
+} from "aula-engine";
 import {
   bundleWorkspace,
   declaredEntryTree,
@@ -37,14 +44,18 @@ import { nodeEngine } from "@beff/aula/node";
 /** The engine of the tests. */
 const engine = await nodeEngine().getEngine();
 /** The engine as a capability. */
-const engineCapabilities = Capabilities.create<EngineCapability>({ getEngine: () => Promise.resolve(engine) });
+const engineCapabilities = Capabilities.create<EngineCapability | TexCapability>({
+  getEngine: () => Promise.resolve(engine),
+  tex: nodeEngine().tex,
+});
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
 const FIXTURES = "fixtures/kit-logo";
 const VIDEO = "talk";
 const KIT_LOGO = "fixtures/kit-logo/logo-kit/brand/logo.svg";
-const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+const capabilities = Capabilities.create<EngineCapability | FsCapability | TexCapability>({
   getEngine: nodeEngine().getEngine,
+  tex: nodeEngine().tex,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 
@@ -125,8 +136,9 @@ test(
       bundled.right.bundle,
       web,
       await writtenBundle(
-        Capabilities.create<EngineCapability | FsCapability>({
+        Capabilities.create<EngineCapability | FsCapability | TexCapability>({
           getEngine: nodeEngine().getEngine,
+          tex: nodeEngine().tex,
           fs: { ...fs, existsSync, statSync, readFileSync },
         }),
         modules,
