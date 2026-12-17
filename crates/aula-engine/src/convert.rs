@@ -457,6 +457,9 @@ pub(crate) fn timeline_record(x: tl::ChapterTimeline) -> w::DrawnTimeline {
             })
             .collect(),
         moves: x.moves.into_iter().map(u).collect(),
+        card_frame: 0,
+        stills: vec![],
+        paragraphs: vec![],
     }
 }
 
