@@ -1,9 +1,10 @@
 // The narration on aula's audio path, from the raw model output to the mixer: nothing but the
 // expected changes. For one cue (one model call), against ONNX Runtime Web on the release's ONNX
 // export:
-// - (a) ONNX → (b) the engine's `tts`: the same gain, a residual far under the speech, and no
-//   band of the residual that stands out (a filter, a resample or a ring would make one);
-// - (b) → (c) the paced speech (`speakCue`): the same samples, cut with the fixed margins,
+// - (a) ONNX → (b) the engine's `tts` on the float32 weight file of the release (the ONNX export
+//   has the same weights): the same gain, a residual far under the speech, and no band of the
+//   residual that stands out (a filter, a resample or a ring would make one);
+// - (b) the hosted (quantized) weight file → (c) the paced speech (`speakCue`): the same samples, cut with the fixed margins,
 //   and only the outer 10 ms of each margin fade;
 // - (c) → (d) the mixer with no music: each sample times the gain of the mix (`GAIN_DB`, -2 dB),
 //   with nothing else.
@@ -14,7 +15,7 @@ import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
 import { initG2p, setNarrationLanguage } from "aula-engine";
-import { AULA_VOICE_RELEASE, speakCue } from "aula-voice";
+import { AULA_VOICE_FILES, AULA_VOICE_RELEASE, speakCue } from "aula-voice";
 import { aulaVoiceWeightFile, type FsCapability, pinnedFiles } from "aula-voice/node";
 import * as ort from "onnxruntime-web";
 import { expect, test } from "vitest";
@@ -49,8 +50,13 @@ test(
   "the narration goes from the model to the mixer with only the cut, the fades and the gain",
   { timeout: 120_000 },
   async () => {
-    const avw = await aulaVoiceWeightFile(capabilities, TEST_DOWNLOAD, "en");
-    const model = load(engine, avw);
+    const [rawModel, rawConfig] = await pinnedFiles(capabilities, TEST_DOWNLOAD, [
+      releaseFile(AULA_VOICE_FILES.model, AULA_VOICE_RELEASE),
+      releaseFile(AULA_VOICE_FILES.config, AULA_VOICE_RELEASE),
+    ]);
+    if (!rawModel || !rawConfig) throw new Error("no raw release files");
+    const float32 = load(engine, engine.tts.weightFile(rawModel, rawConfig));
+    const model = load(engine, await aulaVoiceWeightFile(capabilities, TEST_DOWNLOAD, "en"));
     await initG2p(engine);
     setNarrationLanguage(engine, "en");
     const batches = engine.tts.tokenBatches(TEXT, []);
@@ -74,17 +80,19 @@ test(
     const a = result["audio"]?.data;
     if (!(a instanceof Float32Array)) throw new Error("the graph has no audio");
 
-    // (b) The engine.
-    const b = Float32Array.from(model.speak(Uint32Array.from(ids), options({})).audio);
-    expect(b.length).toBe(a.length);
-    const ab = fit(b, a, RATE, { search: 32 });
+    // (b) The engine, on the float32 file.
+    const exact = Float32Array.from(float32.speak(Uint32Array.from(ids), options({})).audio);
+    expect(exact.length).toBe(a.length);
+    const ab = fit(exact, a, RATE, { search: 32 });
     expect(ab.offset).toBe(0);
     expect(Math.abs(20 * Math.log10(ab.gain))).toBeLessThan(0.001);
     expect(ab.snr).toBeGreaterThan(60);
     expect(ab.peak).toBeLessThan(-55);
     expect(Math.max(...ab.bands)).toBeLessThan(-65);
 
-    // (c) The paced speech: (b) from its place, with the fades at the outer 10 ms only.
+    // (c) The paced speech of the hosted file: its model output from its place, with the fades
+    // at the outer 10 ms only.
+    const b = Float32Array.from(model.speak(Uint32Array.from(ids), options({})).audio);
     const laid = speakCue(engine, model, "en", TEXT.split(" "), { sentences: [0], sentencePause: 0.5 });
     if (laid._tag === "Left") throw new Error("no speech");
     const speech = laid.right;
