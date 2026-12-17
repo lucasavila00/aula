@@ -119,7 +119,7 @@ To add a task:
 
 1. Write it in a `*-task.ts` module: `export function name(capabilities: Capabilities<…>, arg: A): Promise<R>`. It takes at most `TaskCapabilities` and a structured-clone argument. It never imports the pool or `node:child_process`.
 2. Name it in the main process: `const TASK = nodeTask<typeof module.name>(url, "name")`. Add the module to the entries of `scripts/bundle.ts` and `knip.jsonc`.
-3. Run it: `capabilities.pool.run(TASK, arg)`. Use `taskGroup(pool)` to stop a group on the first failure, and `attempt` to get an `Either`.
+3. Run it: `capabilities.pool.run(TASK, arg)`. Use `attempt` to get an `Either`.
 
 ## The narration
 

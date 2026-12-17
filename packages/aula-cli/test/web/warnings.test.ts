@@ -7,13 +7,12 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { Narrator } from "aula-voice";
+import type { Narrator, NarratorCapability } from "aula-voice";
 import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRun } from "@beff/aula";
 
-import type { NarratorCapability } from "../../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "../fixtures/clock.ts";
 import { collectingLog, testFs } from "../fixtures/capabilities.ts";

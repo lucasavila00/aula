@@ -1,21 +1,20 @@
 // aula-voice in Node, for the aula command, with the parts that need Node:
 // - The asset cache: the first use downloads each pinned file from its host into the cache
-//   (`<cache>/<sha256>/<file>`, the layout of the hosts) and checks its SHA-256.
+//   (`<cache>/<sha256>/<file>`, the layout of the hosts) and checks its SHA-256. `hostedBytes` is
+//   the `assets.hosted` of each Node entry.
 // - The token path of `aula tokens` (`tokenBatches` of the engine).
-// - aula-voice on aula's engine, aula-voice-tts (`aula-voice-tts.ts`, the model of the browser too):
-//   `speak` for `aula export`, and `time` for the commands that draw with no sound. Its
-//   weight file comes from `AULA_VOICE_HOST`. `aula web` serves it to its page, which narrates in
-//   the browser.
+// - `requirePhonon`: the `phonon` of each Node entry, the one-thread build of the Phonon runtime.
+// - The checks of the files of a voice (`checkVoiceFiles`): `aula` reports a file that cannot be had
+//   as `voice-download`.
 // - The cue task (cue-task.ts, `CUE_TASK`): one cue on a worker of aula's worker pool, with the
 //   narrator of that worker.
 // - The kept cue times (`keptCueTimes`): the result of timing a cue, kept between runs of one aula
 //   install.
-// The model loads on the first text; its import loads only then. The caller passes in the files
-// and the download.
 
 import { createHash } from "node:crypto";
 import type { existsSync, readFileSync, statSync } from "node:fs";
 import type * as fsPromises from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 
@@ -36,10 +35,12 @@ import {
   getEngineMemoized,
   once,
 } from "aula-engine";
+import type { HttpCapability, LogCapability } from "aula-engine/capability";
 
-import { aulaVoiceOf, LANGUAGE_PIPES, type NoSpokenKind, type Timing } from "./aula-voice.ts";
-import { type Narrator, narratorsOf, type NarratorParts, type Narrators, type VoiceDownload } from "./narrator.ts";
+import { LANGUAGE_PIPES, type NoSpokenKind, type Timing } from "./aula-voice.ts";
+import type { TextCue, VoiceDownload } from "./narrator.ts";
 import { describeDecodeErrors, Parsers } from "./parsers.ts";
+import type { PhononRuntime } from "./phonon.ts";
 import { VOICES, voiceFiles as pinnedVoiceFiles } from "./voices.ts";
 
 export type { Narrator, Narrators } from "./narrator.ts";
@@ -67,9 +68,8 @@ type FsLike = Pick<
 };
 export type FsCapability = Capability<"fs", FsLike>;
 
-/** The part of `fetch` that the download uses. */
-export type Fetch = (url: string, init: { headers: Record<string, string> }) => Promise<Response>;
-
+/** What a download into the asset cache uses: the files, the network and the log. */
+type DownloadCapabilities = Capabilities<FsCapability | HttpCapability | LogCapability>;
 /** Why a download failed in transport: the code of its cause (`ECONNRESET`), or the message of
  * the cause, or the message of the error. A rejected `fetch` arrives as `fetch failed`, whose
  * cause alone says what failed; without the cause the reason would name nothing. */
@@ -109,8 +109,8 @@ export async function writeAtomic(
 }
 
 /** The bytes of the file at `url`, kept at `destination`: downloaded on first use. A kept file
- * with another SHA-256 than `hash` is downloaded again. `downloading` gets the file name before a
- * download.
+ * with another SHA-256 than `hash` is downloaded again. A download logs one line with the file name
+ * first.
  *
  * One try, with no retry and no fallback (#1530): a download that fails in transport, with an
  * HTTP error, short or with another SHA-256 is a Left that names the URL and the reason. Only a
@@ -118,8 +118,7 @@ export async function writeAtomic(
  * renamed into place (`writeAtomic`): several processes (the workers of the CLI's pool, the test
  * workers) can ask for the same file at once, and each sees a whole file or none. */
 async function download(
-  capabilities: Capabilities<FsCapability>,
-  options: AulaVoiceOptions,
+  capabilities: DownloadCapabilities,
   destination: string,
   url: string,
   hash: string,
@@ -130,7 +129,7 @@ async function download(
     const kept = new Uint8Array(capabilities.fs.readFileSync(destination));
     if (sha256(kept) === hash) return { _tag: "Right", right: kept };
   }
-  options.downloading(path.basename(destination));
+  capabilities.log.err(`Downloading ${path.basename(destination)}`);
   let body: Uint8Array;
   let plain: boolean;
   let expected: number | null | undefined;
@@ -142,7 +141,7 @@ async function download(
     // that the host closed while the event loop was busy (a model run, the order pass of
     // `check`) is still in the pool, and a download that reuses it fails at once with
     // `UND_ERR_SOCKET` (#1530: the second release file after a model run, every time).
-    const response = await options.fetch(url, {
+    const response = await capabilities.http(url, {
       headers: { "User-Agent": "aula", "Accept-Encoding": "identity", Connection: "close" },
     });
     if (!response.ok)
@@ -176,16 +175,6 @@ export function bytesOf(got: Either<VoiceDownload, Uint8Array>): Uint8Array {
   return fault(`cannot download ${file} from ${url}: ${reason}`, "run the command again; if it fails again, report it");
 }
 
-/** What aula-voice in Node needs besides the files. */
-export interface AulaVoiceOptions {
-  /** The download of the pinned files. */
-  fetch: Fetch;
-  /** The asset cache (`assetCache`). */
-  cache: string;
-  /** Called with the name of a file before its download. */
-  downloading: (file: string) => void;
-}
-
 /** The asset cache of aula, from the environment `env` and the home folder `home`: `AULA_CACHE`,
  * or `~/.cache/aula/assets`. */
 export const assetCache = (env: Readonly<Record<string, string | undefined | null>>, home: string): string =>
@@ -195,25 +184,25 @@ export const assetCache = (env: Readonly<Record<string, string | undefined | nul
  * on its host (`hostedFiles` of the engine's `site`). */
 export const cachedAsset = (cache: string, file: HostedFile): string => path.join(cache, file.path);
 
-/** The bytes of `file`, kept in the asset cache: downloaded from its URL only when it is missing
- * there, and checked by its SHA-256. */
+/** The bytes of `file`, kept in the asset cache `cache`: downloaded from its URL only when it is
+ * missing there, and checked by its SHA-256. */
 export function hostedFile(
-  capabilities: Capabilities<FsCapability>,
-  options: AulaVoiceOptions,
+  capabilities: DownloadCapabilities,
+  cache: string,
   file: HostedFile,
 ): Promise<Either<VoiceDownload, Uint8Array>> {
-  return download(capabilities, options, cachedAsset(options.cache, file), file.url, file.sha256);
+  return download(capabilities, cachedAsset(cache, file), file.url, file.sha256);
 }
 
-/** The bytes of each of the hosted files `files`, in the asset cache (`hostedFile`). A file that
- * cannot be had is an error. */
+/** The bytes of each of the hosted files `files`, in the asset cache `cache` (`hostedFile`). A
+ * file that cannot be had is an error. */
 export async function hostedFiles(
-  capabilities: Capabilities<FsCapability>,
-  options: AulaVoiceOptions,
+  capabilities: DownloadCapabilities,
+  cache: string,
   files: readonly HostedFile[],
 ): Promise<Uint8Array[]> {
   const bytes: Uint8Array[] = [];
-  for (const file of files) bytes.push(bytesOf(await hostedFile(capabilities, options, file)));
+  for (const file of files) bytes.push(bytesOf(await hostedFile(capabilities, cache, file)));
   return bytes;
 }
 
@@ -223,19 +212,20 @@ export async function placed(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   files: readonly PinnedFile[],
 ): Promise<HostedFile[]> {
-  const engine = await getEngineMemoized(capabilities);
-  return engine.site.hostedFiles([...files]);
+  const client = await getEngineMemoized(capabilities);
+  return client.site.hostedFiles([...files]);
 }
 
-/** The bytes of each of the pinned files `files` (the hosted files of a site, `site-files` of the
- * engine), in the asset cache: a missing file is downloaded from its host and checked by its SHA-256. A file that cannot be had is an
- * error. */
-export async function pinnedFiles(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
-  options: AulaVoiceOptions,
-  files: readonly PinnedFile[],
-): Promise<Uint8Array[]> {
-  return hostedFiles(capabilities, options, await placed(capabilities, files));
+/** The bytes of the pinned file `file` in the asset cache `cache`: a missing file is downloaded
+ * from its host and checked by its SHA-256. A file that cannot be had is an error that names the
+ * URL and the reason. Each Node entry gives it as `assets.hosted`. */
+export async function hostedBytes(
+  capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability>,
+  cache: string,
+  file: PinnedFile,
+): Promise<Uint8Array> {
+  const [hosted] = await placed(capabilities, [file]);
+  return bytesOf(await hostedFile(capabilities, cache, hosted ?? fault(`no place of ${file.name}`)));
 }
 
 /** The token path with no model (`tokenBatches` of the engine): the token ids of each model run of
@@ -249,41 +239,18 @@ export function textTokens(
   language: NarrationLanguage,
 ): (text: string) => Promise<TokenBatch[]> {
   return async (text) => {
-    const engine = await textEngine(capabilities, language);
-    return engine.tts.tokenBatches(text, language, lexiconEntries(lexicon));
+    const client = await textEngine(capabilities, language);
+    return client.tts.tokenBatches(text, language, lexiconEntries(lexicon));
   };
 }
 
-/** The engine's weight file of aula-voice for `language` (`aulaVoiceOf`: its pin), from its host
- * through the asset cache: the CLI gets it here. A file that cannot be had is an error. */
-export async function aulaVoiceWeightFile(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
-  options: AulaVoiceOptions,
-  language: NarrationLanguage,
-): Promise<Uint8Array> {
-  const [bytes] = await pinnedFiles(capabilities, options, [aulaVoiceOf(language)]);
-  return bytes ?? fault(`no aula-voice weight file of ${language}`);
-}
-
-/** The files that a narrator of a voice needs (`NarratorParts`), from the asset cache. */
-export function narratorParts(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
-  options: AulaVoiceOptions,
-): NarratorParts {
-  return {
-    aulaVoice: (language) => aulaVoiceWeightFile(capabilities, options, language),
-    file: async (file) => {
-      const [bytes] = await pinnedFiles(capabilities, options, [file]);
-      return bytes ?? fault(`no ${file.name}`);
-    },
-    phonon: async () => {
-      // The one-thread build with SIMD (no Relaxed SIMD: it can give other bits on another CPU).
-      const runtime = await import("phonon-tts/raw");
-      const wasm = createRequire(import.meta.url).resolve("phonon-tts/wasm/phonon_tts_simd_bg.wasm");
-      await runtime.default({ module_or_path: await capabilities.fs.readFile(wasm) });
-      return runtime;
-    },
-  };
+/** The runtime of the Phonon voices in Node: the one-thread build with SIMD (no Relaxed SIMD: it
+ * can give other bits on another CPU). Each Node entry gives it as `phonon`. */
+export async function requirePhonon(): Promise<PhononRuntime> {
+  const runtime = await import("phonon-tts/raw");
+  const wasm = createRequire(import.meta.url).resolve("phonon-tts/wasm/phonon_tts_simd_bg.wasm");
+  await runtime.default({ module_or_path: await readFile(wasm) });
+  return runtime;
 }
 
 /** Every pinned file of a voice, by its SHA-256: aula-voice's weight file of each language, and
@@ -297,53 +264,31 @@ const PINNED_FILES = new Map(
   ].map((file) => [file.sha256, file]),
 );
 
-/** The checks of the files of each voice in the asset cache (`Narrators.files`), a lazy of
- * `capabilities.runStorage` for each file, not for each voice: aula-voice's weight file and the files that voices
- * share are checked and downloaded once. A call starts every check of its voice, and gives the
- * first `Left` in file order. A check keeps only the outcome, with no bytes. */
-export function voiceFileChecks(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
-  options: AulaVoiceOptions,
-): (voice: Voice, language: NarrationLanguage) => Promise<Either<VoiceDownload, void>> {
+/** The check of the files of `voice` speaking `language` and of aula-voice in the asset cache
+ * `cache` (`Narrators.files`). Each file is checked one time in the run (`once`), not each voice:
+ * aula-voice's weight file and the files that voices share are checked and downloaded once. A call
+ * starts every check of its voice, and gives the first `Left` in file order. A check keeps only the
+ * outcome, with no bytes. */
+export async function checkVoiceFiles(
+  capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability>,
+  cache: string,
+  voice: Voice,
+  language: NarrationLanguage,
+): Promise<Either<VoiceDownload, void>> {
   const check = (key: string): Promise<Either<VoiceDownload, void>> =>
     once(capabilities, `voice-file:${key}`, async (): Promise<Either<VoiceDownload, void>> => {
       const pinned = PINNED_FILES.get(key) ?? fault(`no pinned file ${key}`, "report it");
       const [file] = await placed(capabilities, [pinned]);
-      const got = await hostedFile(capabilities, options, file ?? fault(`no place of ${pinned.name}`));
+      const got = await hostedFile(capabilities, cache, file ?? fault(`no place of ${pinned.name}`));
       return got._tag === "Right" ? { _tag: "Right", right: undefined } : got;
     });
-  return async (voice, language) => {
-    const files = new Set(
-      [...pinnedVoiceFiles("aula/aula", language), ...pinnedVoiceFiles(voice, language)].map((file) => file.sha256),
-    );
-    for (const got of await Promise.all([...files].map(check))) {
-      if (got._tag === "Left") return got;
-    }
-    return { _tag: "Right", right: undefined };
-  };
-}
-
-/** The narrators of each voice, with their files in the asset cache (`narratorParts`): one
- * narrator for each voice, made on first use. Each model loads on its first cue, a lazy of
- * `capabilities.runStorage`. The browser runs the same code on the same files (`narrator`), so both give the same
- * audio and word times. */
-export function narrators(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
-  options: AulaVoiceOptions,
-): Narrators {
-  return {
-    ...narratorsOf(capabilities, narratorParts(capabilities, options)),
-    files: voiceFileChecks(capabilities, options),
-  };
-}
-
-/** aula-voice in Node speaking `language`: the narrator of `narrators(…).of("aula/aula", language)`. */
-export function aulaVoice(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
-  options: AulaVoiceOptions,
-  language: NarrationLanguage,
-): Narrator {
-  return narrators(capabilities, options).of("aula/aula", language);
+  const files = new Set(
+    [...pinnedVoiceFiles("aula/aula", language), ...pinnedVoiceFiles(voice, language)].map((file) => file.sha256),
+  );
+  for (const got of await Promise.all([...files].map(check))) {
+    if (got._tag === "Left") return got;
+  }
+  return { _tag: "Right", right: undefined };
 }
 
 /** The module of the cue task (cue-task.ts) for aula's worker pool: the source in a checkout, the
@@ -389,58 +334,69 @@ export function keptCueTimes(capabilities: Capabilities<FsCapability>, folder: s
   };
 }
 
-/** `given`, with the result of each `tryTime` and of each `predict` kept in `cueTimes`. The key is
- * the input of the cue: its voice, its words, and its text with its pauses (`TextCue`). The
- * predicted clock has no voice in its key: it is the same for each voice. A `tryTime` of a voice
- * that is not aula-voice also keeps its aula clock (the `reference` of its result, or its `Left`,
- * which is the reference's `Left`) under the aula-voice key of the cue, when it starts: the aula
- * clock of the same cue later in this call returns that entry and enqueues no cue (#1365). The map
- * is one per `keepingCueTimes` call (one per cue group), so a warm kept entry serves both sound
- * clocks from the Phonon entry, which stores the `reference` too. */
-export function keepingCueTimes(given: Narrators, cueTimes: CueTimes): Narrators {
-  const aulaClocks = new Map<string, Promise<Either<NoSpokenKind, Timing>>>();
-  return {
-    ...given,
-    of: (voice, language) => {
-      const narrator = given.of(voice, language);
-      return {
-        ...narrator,
-        tryTime: (words, text) => {
-          const { plain, sentences, sentencePause } = text;
-          const keyOf = (each: Voice): string =>
-            JSON.stringify({ voice: each, language, words, plain, sentences: Array.from(sentences), sentencePause });
-          const key = keyOf(voice);
-          if (voice === "aula/aula") {
-            const kept = aulaClocks.get(key);
-            if (kept != null) return kept;
-            return cueTimes(key, () => narrator.tryTime(words, text));
-          }
-          const result = cueTimes(key, () => narrator.tryTime(words, text));
-          aulaClocks.set(
-            keyOf("aula/aula"),
-            result.then((timed) => {
-              if (timed._tag === "Left") return timed;
-              const reference = timed.right.reference;
-              if (reference == null)
-                fault("a timing of a voice that is not aula-voice has no aula-voice reference", "report it");
-              return { _tag: "Right" as const, right: reference };
-            }),
-          );
-          return result;
-        },
-        predict: (words, text) => {
-          const { plain, sentences, sentencePause } = text;
-          const key = JSON.stringify({
-            predicted: true,
-            language,
-            words,
-            plain,
-            sentences: Array.from(sentences),
-            sentencePause,
-          });
-          return cueTimes(key, () => narrator.predict(words, text));
-        },
-      };
-    },
-  };
+/** The cue times of the run (`CueTimes`): the CLI entry gives them. */
+export type CueTimesCapability = Capability<"cueTimes", CueTimes>;
+
+/** The aula clocks that a `tryTime` of another voice keeps for its cue, by the aula-voice key of
+ * the cue, kept in `runStorage`. */
+const getAulaClocksMemoized = (
+  capabilities: Capabilities<RunStorageCapability>,
+): Map<string, Promise<Either<NoSpokenKind, Timing>>> =>
+  once(capabilities, "aula-clocks", () => new Map<string, Promise<Either<NoSpokenKind, Timing>>>());
+
+/** The `tryTime` of the cue `words` (`text`) of `voice` in `language`, kept in `cueTimes`: the
+ * kept result, or the result of `make`. The key is the input of the cue: its voice, its words, and
+ * its text with its pauses (`TextCue`). A `tryTime` of a voice that is not aula-voice also keeps
+ * its aula clock (the `reference` of its result, or its `Left`, which is the reference's `Left`)
+ * under the aula-voice key of the cue, when it starts: the aula clock of the same cue later returns
+ * that entry and enqueues no cue. A warm kept entry serves both sound clocks from the Phonon entry,
+ * which stores the `reference` too. */
+export function keptTryTime(
+  capabilities: Capabilities<CueTimesCapability | RunStorageCapability>,
+  voice: Voice,
+  language: NarrationLanguage,
+  words: readonly string[],
+  text: TextCue,
+  make: () => Promise<Either<NoSpokenKind, Timing>>,
+): Promise<Either<NoSpokenKind, Timing>> {
+  const { plain, sentences, sentencePause } = text;
+  const keyOf = (each: Voice): string =>
+    JSON.stringify({ voice: each, language, words, plain, sentences: Array.from(sentences), sentencePause });
+  const key = keyOf(voice);
+  const aulaClocks = getAulaClocksMemoized(capabilities);
+  if (voice === "aula/aula") return aulaClocks.get(key) ?? capabilities.cueTimes(key, make);
+  const result = capabilities.cueTimes(key, make);
+  aulaClocks.set(
+    keyOf("aula/aula"),
+    result.then((timed) => {
+      if (timed._tag === "Left") return timed;
+      const reference = timed.right.reference;
+      if (reference == null)
+        fault("a timing of a voice that is not aula-voice has no aula-voice reference", "report it");
+      return { _tag: "Right" as const, right: reference };
+    }),
+  );
+  return result;
+}
+
+/** The `predict` of the cue `words` (`text`) in `language`, kept in `cueTimes`: the kept result,
+ * or the result of `make`. The predicted clock has no voice in its key: it is the same for each
+ * voice. */
+export function keptPredict(
+  capabilities: Capabilities<CueTimesCapability>,
+  language: NarrationLanguage,
+  words: readonly string[],
+  text: TextCue,
+  make: () => Promise<Either<NoSpokenKind, Timing>>,
+): Promise<Either<NoSpokenKind, Timing>> {
+  const { plain, sentences, sentencePause } = text;
+  const key = JSON.stringify({
+    predicted: true,
+    language,
+    words,
+    plain,
+    sentences: Array.from(sentences),
+    sentencePause,
+  });
+  return capabilities.cueTimes(key, make);
 }

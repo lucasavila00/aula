@@ -26,7 +26,16 @@
 // app mix with these functions only, so they give the same samples.
 
 import type { Track } from "@beff/aula";
-import { type DrawnTimeline, type EngineClient, engineCall, type PinnedFile } from "aula-engine";
+import type { Capabilities } from "@beff/diy";
+import {
+  type AssetsCapability,
+  type DrawnTimeline,
+  type EngineClient,
+  engineCall,
+  getEngineMemoized,
+  type PinnedFile,
+  type RunStorageCapability,
+} from "aula-engine";
 
 /** The music bed of the engine. */
 type Music = EngineClient["music"];
@@ -529,6 +538,16 @@ export function stemSamples(client: EngineClient, bytes: Uint8Array, name: strin
   );
   if (read._tag === "Left") throw new Error(read.left.message);
   return read.right;
+}
+
+/** The samples of the stem files `files` (`assets.hosted`), checked as stems of the library. */
+export async function musicStems(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  files: readonly StemFile[],
+): Promise<Int16Array[]> {
+  const bytes = await Promise.all(files.map((file) => capabilities.assets.hosted(file)));
+  const client = await getEngineMemoized(capabilities);
+  return bytes.map((each, i) => stemSamples(client, each, files[i]?.name ?? ""));
 }
 
 /** A bed, loaded in the engine: the music of each chapter. */

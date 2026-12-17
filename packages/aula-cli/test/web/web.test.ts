@@ -6,7 +6,7 @@ import {
   type RunStorageCapability,
   type AssetsCapability,
 } from "aula-engine";
-import type { ClockCapability, LogCapability } from "aula-engine/capability";
+import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import { createHash } from "node:crypto";
 import { readdirSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -19,14 +19,13 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { PROVIDED_IMPORTS } from "aula-project";
 import { AULA_VOICE_WEIGHTS, aulaVoiceOf, VOICES } from "aula-voice";
-import { assetCache } from "aula-voice/node";
+import { assetCache, hostedFiles } from "aula-voice/node";
 import { PAGE_DATA_ID, type SiteBundle, type SiteBundleJson, VIEWS } from "aula-site";
 import type { HostedFilesCapability, WatchCapability } from "../../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "../fixtures/clock.ts";
 import { lineLog, testFs } from "../fixtures/capabilities.ts";
 import { THUMBNAIL_MODULE } from "../fixtures/thumbnail-module.ts";
-import { hostedFileBytes } from "../../src/aula-voice.ts";
 import { site } from "../../src/site.ts";
 import { openHost, serve, sitePath } from "../../src/web/server.ts";
 import { videoRun } from "@beff/aula";
@@ -417,10 +416,11 @@ describe("aula web in fixtures", () => {
   // server: more than the default 10 seconds of a hook on a CI runner.
   beforeAll(async () => {
     const base = Capabilities.create<
-      AssetsCapability | FsCapability | RunStorageCapability | LogCapability | TexCapability
+      AssetsCapability | FsCapability | HttpCapability | RunStorageCapability | LogCapability | TexCapability
     >({
       ...tested,
       fs: testFs,
+      http: (at, init) => fetch(at, init?.headers == null ? {} : { headers: init.headers }),
       log: lineLog(lines, lines),
     });
     const capabilities = Capabilities.extend(
@@ -436,7 +436,7 @@ describe("aula web in fixtures", () => {
         ...tested,
         clock: stillClock,
         watch: () => ({ close: () => undefined }),
-        hostedFiles: (files) => hostedFileBytes(base, fetch, CACHE, files),
+        hostedFiles: (files) => hostedFiles(base, CACHE, files),
       }),
     );
     written = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-fixtures-"));

@@ -5,7 +5,8 @@
 
 import { type ResolvedVideo, isVoice, speaks, type Voice, voices } from "@beff/aula";
 import { definedAt, type Host, error, Problems } from "aula-engine";
-import type { Narrator, Narrators } from "./narrator.ts";
+import type { Capabilities } from "@beff/diy";
+import type { Narrator, NarratorCapability } from "./narrator.ts";
 
 /** The voice of the option `--voice <value>`: `voice-unknown` when `value` is not a voice. */
 export function voiceArgument(value: string): Voice {
@@ -18,11 +19,11 @@ export function voiceArgument(value: string): Voice {
   ]);
 }
 
-/** The narrator of `voice` for `project`, after its files are in the models folder. A file that
+/** The narrator of `voice` for `project` (`capabilities.narrator`), after its files are in the models folder. A file that
  * cannot be had is `voice-download` at the project's AulaVideo call, with the URL and the HTTP
  * status. */
 export async function projectNarrator(
-  narrators: Narrators,
+  capabilities: Capabilities<NarratorCapability>,
   project: ResolvedVideo,
   voice: Voice,
   host: Host,
@@ -37,7 +38,7 @@ export async function projectNarrator(
       }),
     ]);
   }
-  const files = await narrators.files(voice, project.language);
+  const files = await capabilities.narrator.files(voice, project.language);
   if (files._tag === "Left") {
     const { url, status, reason } = files.left;
     const frame = definedAt(project, host);
@@ -53,7 +54,7 @@ export async function projectNarrator(
       }),
     ]);
   }
-  return narrators.of(voice, project.language);
+  return capabilities.narrator.of(voice, project.language);
 }
 
 /** The player's setting of the voice. */

@@ -22,14 +22,14 @@
 
 import { Capabilities, type Capability } from "@beff/diy";
 
-import { type RunStorageCapability, once } from "aula-engine";
+import { type AssetsCapability, type RunStorageCapability, once } from "aula-engine";
 
 import type { NarrationLanguage, Voice } from "@beff/aula";
 import { type BuildPort, buildClient } from "./build/client.ts";
 import type { AudioCapability, FilesModule } from "./capabilities.ts";
 import { type Crash, showCrash, showStale } from "./crash.ts";
 import { type BuildCapability, type Listing, listedVideos, uiStrings, type UiStrings } from "aula-site";
-import type { VoiceChoice } from "aula-voice";
+import { aulaVoiceOf, type VoiceChoice } from "aula-voice";
 import { markup } from "./markup.ts";
 import type {
   ChangesCapability,
@@ -44,7 +44,7 @@ import type { NarratorProgress } from "./narrator/protocol.ts";
 import type { VoiceLoad } from "./narrator/voice-load.ts";
 import { createPlayer } from "./player.ts";
 import type { Splash } from "./splash/splash.ts";
-import type { PoolCapability, VoiceWeightsCapability } from "./pool/pool-browser.ts";
+import type { PoolCapability } from "./pool/pool-browser.ts";
 import { videoSlides } from "./slides.ts";
 import { articleStills } from "./stills.ts";
 import { paintSlide, paintStills, paintThumbnail, poolRenderer, type SlidePortCapability } from "./render/client.ts";
@@ -86,7 +86,7 @@ type BlobUrlCapability = Capability<"blobUrl", (blob: Blob) => Promise<string>>;
 /** The end of a URL of `blobUrl`. */
 type DropUrlCapability = Capability<"dropUrl", (url: string) => void>;
 /** The narrator of the build: each cue is a task on the worker pool, whose workers get the weight
- * file (`getVoiceWeights`). The port to give to the build. `progress` gets the start of the first
+ * file (`assets.hosted`). The port to give to the build. `progress` gets the start of the first
  * cue and its end. `loading` gets the load of a voice that is not aula-voice, and null when no
  * voice loads. */
 type NarratorPortCapability = Capability<
@@ -117,6 +117,7 @@ type SplashScreenCapability = Capability<"splash", Splash>;
  * the engine are for the workers: the page never runs the engine. aula-voice's weight file is read
  * when the app opens a video (`choose`) and by the workers of the cues. */
 export type AppCapability =
+  | AssetsCapability
   | AudioCapability
   | BlobUrlCapability
   | BrowserCapability
@@ -138,7 +139,6 @@ export type AppCapability =
   | SiteVoicesCapability
   | SlidePortCapability
   | SplashScreenCapability
-  | VoiceWeightsCapability
   | WakeCapability;
 
 /** The app of a page: the bag of capabilities of its React part, and its start on the URL. */
@@ -277,7 +277,7 @@ export function pageApp(capabilities: Capabilities<AppCapability>, files: FilesM
         return;
       case "choose":
         // A failed download goes up to the page's handler.
-        void capabilities.getVoiceWeights();
+        void capabilities.assets.hosted(aulaVoiceOf(capabilities.language));
         page.pick(effect.name);
         player.choose(effect.name, effect.play);
         return;
