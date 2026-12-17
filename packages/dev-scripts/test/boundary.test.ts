@@ -101,9 +101,7 @@ function manifestDependencies(folder: string): string[] {
   return names.flatMap((name) => BY_NAME.get(name) ?? []);
 }
 
-/** Only the source files in Git: no node_modules, build output or Python environments. A
- * package's vitest.config.ts is not a source: it re-exports the root's Vitest config, so a test
- * runs the same from the package folder. */
+/** Only the source files in Git: no node_modules, build output or Python environments. */
 function sources(folder: string): string[] {
   return execFileSync("git", ["ls-files", "-z", "--", "*.ts", "*.tsx", "*.mts", "*.js", "*.mjs"], {
     cwd: path.join(ROOT, folder),
@@ -111,7 +109,6 @@ function sources(folder: string): string[] {
   })
     .split("\0")
     .filter((f) => f !== "")
-    .filter((f) => f !== "vitest.config.ts")
     .map((f) => path.join(folder, f))
     .filter((f) => !["generated", "dist"].some((skip) => f.includes(`${path.sep}${skip}${path.sep}`)));
 }
@@ -134,6 +131,9 @@ const OUTSIDE = "(no package)";
 function target(file: string, spec: string, own: string): string | null | undefined {
   if (spec.startsWith(".")) {
     const resolved = path.relative(ROOT, path.resolve(ROOT, path.dirname(file), spec));
+    // The vitest.config.ts of a package folder takes the root's Vitest config (`testsIn`): tool
+    // config, not code of the package.
+    if (resolved === "vitest.config.ts") return null;
     const found = FOLDERS.filter((f) => resolved === f || resolved.startsWith(`${f}${path.sep}`)).toSorted(
       (a, b) => b.length - a.length,
     )[0];
