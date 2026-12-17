@@ -23,6 +23,7 @@ import {
   phonemize,
   type ScriptCue,
   words,
+  Lazy,
   type EngineCapability,
   type TexCapability,
 } from "aula-engine";
@@ -32,6 +33,8 @@ import { loadProject, loadVideos, workspaceHost } from "aula-project";
 import { writtenBundle } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../../aula-cli/src/video.ts";
+import { loadUserModule } from "../../aula-cli/src/load-user.ts";
+import type { LoadUserModuleCapability } from "../../aula-cli/src/capabilities.ts";
 import { recommendedVoice, videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -40,10 +43,11 @@ const engine = await nodeEngine().getEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
 const FIXTURE = "fixtures/video-lexicon";
-const DISK = Capabilities.create<EngineCapability | FsCapability | TexCapability>({
+const DISK = Capabilities.create<EngineCapability | FsCapability | LoadUserModuleCapability | TexCapability>({
   getEngine: nodeEngine().getEngine,
   tex: nodeEngine().tex,
   fs: { ...fs, existsSync, statSync, readFileSync },
+  loadUserModule: loadUserModule(Lazy.scope()),
 });
 
 /** The cues of the CLI's script. */

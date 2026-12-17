@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { narrationScript, stackFrames, type EngineCapability } from "aula-engine";
+import { narrationScript, stackFrames, type EngineCapability, Lazy } from "aula-engine";
 import {
   AulaChapter,
   AulaVideo,
@@ -96,9 +96,10 @@ test(
   { timeout: 600_000 },
   async () => {
     await using run = await videoRun(nodeEngine());
+    await using lazies = Lazy.scope();
     const words = LONG.split(" ");
     const sentences = [0, 19, 30];
-    const speech = await narrators(capabilities, options)
+    const speech = await narrators(capabilities, options, lazies)
       .of(PHONON_TEST_VOICE, "en")
       .speak(words, { plain: words, sentences, sentencePause: 1 });
     expect(speech.words).toHaveLength(words.length);
@@ -112,12 +113,13 @@ test(
   { timeout: 600_000 },
   async () => {
     await using run = await videoRun(nodeEngine());
+    await using lazies = Lazy.scope();
     const words = ["It", "runs.", "Then", "it", "stops."];
     const text = { plain: words, sentences: [0, 2], sentencePause: 1 };
-    const first = narrators(capabilities, options).of(PHONON_TEST_VOICE, "en");
+    const first = narrators(capabilities, options, lazies).of(PHONON_TEST_VOICE, "en");
     const timing = await first.time(words, text);
     const speech = await first.speak(words, text);
-    const again = await narrators(capabilities, options).of(PHONON_TEST_VOICE, "en").speak(words, text);
+    const again = await narrators(capabilities, options, lazies).of(PHONON_TEST_VOICE, "en").speak(words, text);
     expect(hash(again.samples)).toBe(hash(speech.samples));
     expect(timing).toEqual({
       samples: speech.samples.length,
@@ -138,6 +140,7 @@ test(
   { timeout: 600_000 },
   async () => {
     await using run = await videoRun(nodeEngine());
+    await using lazies = Lazy.scope();
     const host = {
       frames: (made: Error) => stackFrames(engine, made),
       name: (name: string) => path.basename(name),
@@ -163,7 +166,7 @@ test(
     if (read.value == null) throw new Error("the chapter did not read");
     const cue = narrationScript(engine, project, [read.value])[1]?.[1];
     if (cue == null) throw new Error("the script has no paragraph");
-    const speech = await narrators(capabilities, options).of(PHONON_TEST_VOICE, "en").speak(cue.words, cue);
+    const speech = await narrators(capabilities, options, lazies).of(PHONON_TEST_VOICE, "en").speak(cue.words, cue);
     expect(speech.words).toHaveLength(cue.words.length);
   },
 );
@@ -198,13 +201,14 @@ const cueOf = async (item: TimelineItem, lexicon: Lexicon) => {
 // the phonemes, and the voices of Phonon the say.
 test("each voice speaks the reading of the lexicon for its provider", { timeout: 600_000 }, async () => {
   await using run = await videoRun(nodeEngine());
+  await using lazies = Lazy.scope();
   const lexicon: Lexicon = { Felix: { say: "Fee-lix", phonemes: { aula: "fˈilɪks" } } };
   const both = await cueOf(say`Felix runs.`, lexicon);
   const written = await cueOf(say`Felix runs.`, {});
   const aulaOnly = await cueOf(say`${pronounce("Felix", { phonemes: { aula: "fˈilɪks" } })} runs.`, {});
   const phononOnly = await cueOf(say`Fee-lix runs.`, {});
   const speak = async (voice: "aula/aula" | typeof PHONON_TEST_VOICE, cue: typeof both) =>
-    hash((await narrators(capabilities, options).of(voice, "en").speak(cue.words, cue)).samples);
+    hash((await narrators(capabilities, options, lazies).of(voice, "en").speak(cue.words, cue)).samples);
   const aula = await Promise.all([both, aulaOnly, written].map((cue) => speak("aula/aula", cue)));
   expect(aula[0]).toBe(aula[1]);
   expect(aula[0]).not.toBe(aula[2]);
@@ -221,6 +225,7 @@ test(
   { timeout: 600_000 },
   async () => {
     await using run = await videoRun(nodeEngine());
+    await using lazies = Lazy.scope();
     const files = narratorParts(capabilities, options);
     let runtimes = 0;
     /** The reads of each file, by its path. */
@@ -237,7 +242,7 @@ test(
         return files.phonon();
       },
     };
-    const worker = narratorsOf(parts);
+    const worker = narratorsOf(parts, lazies);
     const words = ["It", "runs."];
     const text = { plain: words, sentences: [0], sentencePause: 1 };
     const maeve = await worker.of(PHONON_TEST_VOICE, "en").speak(words, text);

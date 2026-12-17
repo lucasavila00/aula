@@ -38,6 +38,8 @@ import { nodeBundler, nodeTree, stoppable } from "../../aula-cli/src/bundler.ts"
 import type { FsCapability } from "aula-voice/node";
 import { render } from "../../aula-cli/src/generated/aula-render.js";
 import { host, loadEntry } from "../../aula-cli/src/video.ts";
+import { loadUserModule } from "../../aula-cli/src/load-user.ts";
+import type { LoadUserModuleCapability } from "../../aula-cli/src/capabilities.ts";
 import { inputsOf, writtenBundle } from "aula-project/node";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -53,10 +55,11 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, 
 const FIXTURES = "fixtures/kit-logo";
 const VIDEO = "talk";
 const KIT_LOGO = "fixtures/kit-logo/logo-kit/brand/logo.svg";
-const capabilities = Capabilities.create<EngineCapability | FsCapability | TexCapability>({
+const capabilities = Capabilities.create<EngineCapability | FsCapability | LoadUserModuleCapability | TexCapability>({
   getEngine: nodeEngine().getEngine,
   tex: nodeEngine().tex,
   fs: { ...fs, existsSync, statSync, readFileSync },
+  loadUserModule: loadUserModule(Lazy.scope()),
 });
 
 const sha = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");

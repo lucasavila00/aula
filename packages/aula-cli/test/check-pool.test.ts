@@ -26,13 +26,14 @@ import type {
   LogCapability,
 } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import type { EngineCapability, TexCapability } from "aula-engine";
+import { type EngineCapability, Lazy, type TexCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { checkRoot } from "../src/commands.ts";
 import { fakePool, type Reply, testPool } from "./fixtures/test-pool.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
+import { userCode } from "./user-code.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const SERIES = path.join(ROOT, "fixtures/series");
@@ -60,6 +61,7 @@ async function checkOn(
     tex: nodeEngine().tex,
     log: collectingLog(out, err),
   });
+  await using lazies = Lazy.scope();
   const narrators = pooledNarrators(
     Capabilities.extend(
       Capabilities.extend(files, log),
@@ -67,6 +69,7 @@ async function checkOn(
     ),
     fetch,
     ASSETS,
+    lazies,
   );
   const capabilities = Capabilities.extend(
     Capabilities.extend(files, log),
@@ -78,7 +81,15 @@ async function checkOn(
       cueGroup: () => narrators.group(),
     }),
   );
-  const ok = await checkRoot(capabilities, ROOT, folder, [], false, includeDrafts, video);
+  const ok = await checkRoot(
+    Capabilities.extend(capabilities, userCode()),
+    ROOT,
+    folder,
+    [],
+    false,
+    includeDrafts,
+    video,
+  );
   return { ok, out, err };
 }
 

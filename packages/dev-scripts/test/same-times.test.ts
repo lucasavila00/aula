@@ -23,7 +23,7 @@ import {
   timingOf,
   aulaVoiceModel,
 } from "aula-voice";
-import { words as wordsOf, type EngineCapability } from "aula-engine";
+import { words as wordsOf, type EngineCapability, Lazy } from "aula-engine";
 import { aulaVoice, type FsCapability } from "aula-voice/node";
 import { ASSETS, TEST_DOWNLOAD } from "../assets.ts";
 import { nodeEngine } from "@beff/aula/node";
@@ -59,7 +59,8 @@ const weights = path.join(ASSETS, AULA_VOICE_WEIGHTS.sha256, AULA_VOICE_WEIGHTS.
  * `spanish.test.ts` of aula-voice, with no model run. */
 
 test("aula-voice gives the same word times in the CLI and in the browser", { timeout: 600_000 }, async () => {
-  const cli = aulaVoice(capabilities, options, "en");
+  await using lazies = Lazy.scope();
+  const cli = aulaVoice(capabilities, options, "en", lazies);
   // The CLI's narrator makes the weight file from the kept raw files; the browser's call reads it.
   await cli.time(["Warm", "up."], { plain: ["Warm", "up."], sentences: [0], sentencePause: 1 });
   const model = aulaVoiceModel(engine, new Uint8Array(readFileSync(weights)));
@@ -70,7 +71,7 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
     const cue = { plain: words, sentences: [0], sentencePause: 1 };
     const a = await cli.time(words, cue);
     // `time` is `speak` without the samples, in the CLI and in the browser.
-    const spoken = speakCue(engine, model, "en", words, cue);
+    const spoken = speakCue(model, "en", words, cue);
     if (spoken._tag === "Left") throw new Error("no speech");
     expect({ text, clock: timingOf(spoken.right) }).toEqual({ text, clock: a });
     // Each word starts inside the speech (a sample), and the words are in order.
@@ -104,7 +105,7 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
       text: "¿Por qué el backend tarda 50 ms en responder?",
     },
   ]) {
-    const localCli = aulaVoice(capabilities, options, language);
+    const localCli = aulaVoice(capabilities, options, language, lazies);
     await localCli.time(warm, { plain: warm, sentences: [0], sentencePause: 1 });
     const localModel = aulaVoiceModel(
       engine,
@@ -113,7 +114,7 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
     const words = wordsOf(engine, text);
     const cue = { plain: words, sentences: [0], sentencePause: 1 };
     const a = await localCli.time(words, cue);
-    const spoken = speakCue(engine, localModel, language, words, cue);
+    const spoken = speakCue(localModel, language, words, cue);
     if (spoken._tag === "Left") throw new Error("no speech");
     expect({ text, clock: timingOf(spoken.right) }).toEqual({ text, clock: a });
     let last = 0;

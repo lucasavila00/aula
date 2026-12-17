@@ -70,8 +70,7 @@ thread_local! {
     static READINGS: RefCell<HashMap<(FrontEnd, String, String), String>> = RefCell::new(HashMap::new());
 }
 
-/// The G2P of the language set now (`set-narration-language`) with a project lexicon, with the
-/// readings of the run.
+/// The G2P of a narration language with a project lexicon, with the readings of the run.
 pub(crate) struct Readings {
     front_end: FrontEnd,
     project: Project,
@@ -79,13 +78,9 @@ pub(crate) struct Readings {
 }
 
 impl Readings {
-    pub(crate) fn new(lexicon: Vec<LexiconEntry>) -> Readings {
+    pub(crate) fn new(lexicon: Vec<LexiconEntry>, front_end: FrontEnd) -> Readings {
         let key = format!("{lexicon:?}");
-        Readings {
-            front_end: crate::text::front_end(),
-            project: crate::lexicon::project(lexicon).0,
-            lexicon: key,
-        }
+        Readings { front_end, project: crate::lexicon::project(lexicon, front_end).0, lexicon: key }
     }
 
     fn key(&self, text: &str) -> (FrontEnd, String, String) {

@@ -134,7 +134,7 @@ export function start(early: readonly MessageEvent[]): void {
               : oneThreadRuntime(compiled(PHONON_WASM.one)),
         };
         return Capabilities.create<EngineCapability | NarratorCapability | SamplerCapability | TexCapability>({
-          narrator: narratorsOf(parts),
+          narrator: narratorsOf(parts, lazies),
           getEngine,
           getSampler,
           tex: { async: getTex },

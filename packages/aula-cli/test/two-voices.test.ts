@@ -24,6 +24,7 @@ import { check, preview, timeline } from "../src/commands.ts";
 import { loadEntry } from "../src/video.ts";
 import { videoOf } from "./root-video.ts";
 import { nodeEngine } from "@beff/aula/node";
+import { userCode } from "./user-code.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -31,11 +32,14 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
  * as the CLI loads a root: this shell package may not import the userspace example
  * (boundary.test.ts), so the root goes through `loadEntry` and no import names it. */
 async function voicePhonon(): Promise<ResolvedVideo> {
-  const caps = Capabilities.create<EngineCapability | TexCapability | FsCapability>({
-    getEngine: nodeEngine().getEngine,
-    tex: nodeEngine().tex,
-    fs: testFs,
-  });
+  const caps = Capabilities.extend(
+    Capabilities.create<EngineCapability | TexCapability | FsCapability>({
+      getEngine: nodeEngine().getEngine,
+      tex: nodeEngine().tex,
+      fs: testFs,
+    }),
+    userCode(),
+  );
   const project = await videoOf(await loadEntry(caps, ROOT, path.join(ROOT, "fixtures")), "voice-phonon");
   expect(project.theme.narration.narrator).toBe("phonon/maeve");
   return project;

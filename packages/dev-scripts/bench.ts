@@ -38,6 +38,7 @@ import { loadProject, loadVideos, workspaceHost } from "aula-project";
 import { cachedNarrators } from "../aula-cli/src/aula-voice.ts";
 import { nodeCapabilities } from "../aula-cli/src/node-capabilities.ts";
 import { loadEntry } from "../aula-cli/src/video.ts";
+import { loadUserModule } from "../aula-cli/src/load-user.ts";
 import { narratedChapter } from "aula-voice";
 import {
   type AulaLibrary,
@@ -59,6 +60,7 @@ const effects = {
   ...nodeCapabilities(lazies, log),
   clock: { now: () => performance.now(), timeout: (s: number) => AbortSignal.timeout(s * 1000) },
   spawn,
+  loadUserModule: loadUserModule(lazies),
 };
 const engine = await effects.getEngine();
 
@@ -67,7 +69,7 @@ const failure = (diagnostics: readonly Diagnostic[]): Error =>
   new Error(diagnostics.map((d) => renderDiagnostic(engine, d)).join("\n"));
 /** The narrator of the CLI: aula-voice on WebAssembly. */
 const NARRATOR = "aula-voice, WebAssembly";
-const narrator = cachedNarrators(effects, fetch, models).of("aula/aula", "en");
+const narrator = cachedNarrators(effects, fetch, models, lazies).of("aula/aula", "en");
 
 /** The names of the folders in `folder`, an absolute path. */
 async function folders(folder: string): Promise<string[]> {

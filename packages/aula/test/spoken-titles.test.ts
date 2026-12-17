@@ -359,6 +359,7 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
   expect(
     check(
       engine,
+      "en",
       read.value ?? {
         heading: "",
         headingSpoken: "",
@@ -386,12 +387,12 @@ test("a plain string title or heading is an error at the line of its call, with 
       chapters: [],
     }),
   );
-  const titleLine = 380;
+  const titleLine = 381;
   const heading = diagnosticOfCall(() =>
     // @ts-expect-error A heading is a say.
     AulaChapter({ id: "summary", heading: "Summary", metaphor: "a sheet", camera: "off", timeline }),
   );
-  const headingLine = 392;
+  const headingLine = 393;
   expect([title, heading].map((d) => [d.code, d.message, d.hint, d.location?.file, d.location?.line])).toEqual([
     [
       "api-error",

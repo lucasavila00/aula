@@ -426,11 +426,15 @@ thread_local! {
 }
 
 /// The blocks of the words of the cue text `text` and their lines (`group`, `break_lines`), laid
-/// out once for each text, language and fonts. The grammar of the words comes from the front end
-/// of the language, only when a block has two lines.
-fn layout(text: &str, words: &[&str], face: &FaceStyle) -> Result<Layout, Diagnostic> {
+/// out once for each text, language and fonts. The grammar of the words comes from `front_end`,
+/// the front end of the language, only when a block has two lines.
+fn layout(
+    text: &str,
+    words: &[&str],
+    face: &FaceStyle,
+    front_end: FrontEnd,
+) -> Result<Layout, Diagnostic> {
     let fonts = aula_mobject::fonts::fonts_id();
-    let front_end = crate::text::front_end();
     let key = (front_end, text.to_string());
     let known = LAYOUTS.with(|cell| {
         let mut cache = cell.borrow_mut();
@@ -470,11 +474,12 @@ fn layout(text: &str, words: &[&str], face: &FaceStyle) -> Result<Layout, Diagno
 
 /// The caption blocks of one chapter of the video timeline: `narration` is its narration on the
 /// clock of its picture (or its estimate), later by the start of the chapter on `clock`, the
-/// clock of the video.
+/// clock of the video. `front_end` is the front end of the language of the narration.
 pub(crate) fn blocks(
     narration: &Narration,
     chapter: &VideoChapter,
     clock: &Clock,
+    front_end: FrontEnd,
 ) -> Result<Vec<Block>, Diagnostic> {
     let own = Clock { rate: narration.sample_rate, fps: clock.fps };
     let time = |sample: i64| {
@@ -495,7 +500,7 @@ pub(crate) fn blocks(
             _ if k as i64 >= n => cue.end_frame,
             _ => cue.speech_start_frame + (cue.end_frame - cue.speech_start_frame) * k as i64 / n,
         };
-        for (range, lines) in layout(&cue.text, &words, &face)?.iter() {
+        for (range, lines) in layout(&cue.text, &words, &face, front_end)?.iter() {
             let (start, end) = (time(at(range.start)), time(at(range.end)));
             out.push(Block {
                 start,
@@ -858,7 +863,7 @@ mod tests {
         // "e.g." before a small letter does not end a sentence; "…" does.
         let n = narration(&[("Some, e.g. the ones. Wait… Now.", &[0, 10, 20, 30, 40, 50], 70)]);
         let (c, clock) = chapter(100, 70);
-        let blocks = blocks(&n, &c, &clock).unwrap();
+        let blocks = blocks(&n, &c, &clock, FrontEnd::British).unwrap();
         let texts: Vec<Vec<String>> = blocks.iter().map(|b| b.lines.clone()).collect();
         assert_eq!(texts, [vec!["Some, e.g. the ones."], vec!["Wait…"], vec!["Now."]]);
         // On the video timeline, later by the start of the chapter; the frames of the chapter.
@@ -869,7 +874,7 @@ mod tests {
         assert_eq!(blocks[1].words[0].1.map(|t| t.sample), Some(140));
         // An estimate has no word times: the same lines, the speech shared by the words.
         let estimate = narration(&[("Some, e.g. the ones. Wait… Now.", &[], 60)]);
-        let alone = super::blocks(&estimate, &c, &clock).unwrap();
+        let alone = super::blocks(&estimate, &c, &clock, FrontEnd::British).unwrap();
         assert_eq!(alone.iter().map(|b| b.lines.clone()).collect::<Vec<_>>(), texts);
         assert_eq!((alone[1].start.sample, alone[1].end.sample), (140, 150));
         assert_eq!(alone[1].words[0].1, None);
@@ -1080,7 +1085,8 @@ mod tests {
         let text = "The first part of this sentence is long, and the second part of it is long too, and then it goes on with more words for a third line";
         let starts: Vec<i64> = (0..aula_stage::words(text).len() as i64).collect();
         let (c, clock) = chapter(0, 40);
-        let blocks = blocks(&narration(&[(text, &starts, 40)]), &c, &clock).unwrap();
+        let blocks =
+            blocks(&narration(&[(text, &starts, 40)]), &c, &clock, FrontEnd::British).unwrap();
         for b in &blocks {
             assert!(b.lines.len() <= 2, "{:?}", b.lines);
             for line in &b.lines {
@@ -1116,7 +1122,9 @@ mod tests {
     #[test]
     fn the_srt_file() {
         let (c, clock) = chapter(10, 20);
-        let blocks = blocks(&narration(&[("One, two.", &[0, 5], 20)]), &c, &clock).unwrap();
+        let blocks =
+            blocks(&narration(&[("One, two.", &[0, 5], 20)]), &c, &clock, FrontEnd::British)
+                .unwrap();
         assert_eq!(srt(&blocks), "1\n00:00:01,000 --> 00:00:03,000\nOne, two.\n\n");
         assert_eq!(srt(&[]), "");
         assert_eq!(srt_time(3725.5), "01:02:05,500");

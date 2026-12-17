@@ -16,12 +16,12 @@ import {
   isError,
   check as textProblems,
   narrationScript,
-  setNarrationLanguage,
   unclearWords,
   unclearWordsFrom,
   type ChapterText,
   type Location,
   type Narration,
+  type NarrationLanguage,
   type ScriptCue,
   type UnclearWord,
   type Diagnostic,
@@ -131,17 +131,23 @@ export interface Clocked {
   unspoken: ReadonlyMap<number, Diagnostic[]>;
 }
 
-/** The unclear words of one cue from the phonemes `predict` already returned. When the clock has
- * no `cue` (a fake narrator in a test), fall back to `unclearWords`. */
-function unclearFromTiming(engine: EngineClient, words: readonly string[], timing: Timing): UnclearWord[] {
+/** The unclear words of one cue in `language` from the phonemes `predict` already returned. When
+ * the clock has no `cue` (a fake narrator in a test), fall back to `unclearWords`. */
+function unclearFromTiming(
+  engine: EngineClient,
+  language: NarrationLanguage,
+  words: readonly string[],
+  timing: Timing,
+): UnclearWord[] {
   const cue = timing.cue;
-  if (cue == null) return unclearWords(engine, words);
-  return unclearWordsFrom(engine, words, cue.unknowns, cue.alone);
+  if (cue == null) return unclearWords(engine, language, words);
+  return unclearWordsFrom(engine, language, words, cue.unknowns, cue.alone);
 }
 
 /** The predicted clock with the cue timing `time` (`predict`, #1362). */
 async function clockedWith(
   engine: EngineClient,
+  language: NarrationLanguage,
   time: TimeCue,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
@@ -156,23 +162,24 @@ async function clockedWith(
     narrations.set(index, timeChapter(engine, cues, chapterTimings));
     unclear[index] = cues.map((cue, i) => {
       const timing = chapterTimings[i];
-      return timing == null ? [] : unclearFromTiming(engine, cue.words, timing);
+      return timing == null ? [] : unclearFromTiming(engine, language, cue.words, timing);
     });
   }
   return { narrations, unclear, unspoken };
 }
 
 /** Like `clock`, on the predicted clock (#1362, #1384), and also the unclear words of each cue
- * of `chapters` (for chapters `only`): the cues are timed by aula-voice's duration predictor
+ * of `chapters` (for chapters `only`) in `language`: the cues are timed by aula-voice's duration predictor
  * alone, whatever the voice of the run, so `check` and `timeline` make no sound and run no other
  * voice. Each `predict` builds the cue phonemes once; this turns that value into the note lists. */
 export async function clockPredicted(
   engine: EngineClient,
+  language: NarrationLanguage,
   source: PredictClock,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
 ): Promise<Clocked> {
-  return clockedWith(engine, predictOf(source), chapters, only);
+  return clockedWith(engine, language, predictOf(source), chapters, only);
 }
 
 /** The narration of chapter `index`. */
@@ -243,7 +250,6 @@ export async function checkTimed<T>(
   time: (cues: ScriptCue[][]) => Promise<T>,
   parts: readonly Diagnostic[],
 ): Promise<CheckedAndTimed<T>> {
-  setNarrationLanguage(engine, project.language);
   const inScope = (index: number): boolean => only == null || only.includes(index);
   // Only the chapters `only` are read: the code of another chapter does not run.
   const reads = new Map<number, ReturnType<typeof readChapter>>();
@@ -261,7 +267,7 @@ export async function checkTimed<T>(
   const textRules = new Map<number, Diagnostic[]>();
   for (const [index, r] of reads) {
     if (r.value != null) {
-      const checked = textProblems(engine, r.value);
+      const checked = textProblems(engine, project.language, r.value);
       textRules.set(index, checked);
       own.set(index, [...r.diagnostics, ...checked]);
     }

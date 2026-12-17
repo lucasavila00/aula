@@ -507,13 +507,15 @@ impl Guest for Component {
     fn video_timeline(
         chapters: Vec<bindings::exports::aula::engine::engine::ChapterSource>,
         fps: f64,
+        language: String,
     ) -> Result<bindings::exports::aula::engine::engine::TimedVideo, Diagnostic> {
         let chapters: Vec<_> = chapters.into_iter().map(convert::timed).collect();
         let video = aula_stage::timeline::video(&chapters, fps);
+        let front_end = crate::lexicon::FrontEnd::of(&language);
         let captions = chapters
             .iter()
             .zip(&video.chapters)
-            .map(|(c, v)| caption::blocks(c.narration(), v, &video.clock))
+            .map(|(c, v)| caption::blocks(c.narration(), v, &video.clock, front_end))
             .collect::<Result<Vec<_>, _>>()?;
         Ok(convert::video_record(video, captions))
     }
@@ -1286,6 +1288,7 @@ impl Guest for Component {
         convert::chapter_text(text).paragraphs.iter().map(|p| p.text()).collect()
     }
     fn narration_script(
+        language: String,
         title: Vec<bindings::exports::aula::engine::engine::SayPart>,
         lexicon: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
         texts: Vec<bindings::aula::engine::types::ChapterText>,
@@ -1296,7 +1299,13 @@ impl Guest for Component {
             paragraphs: paragraph_pause,
             sentences: sentence_pause,
         };
-        text::narration_script(title, lexicon, texts, pauses)
+        text::narration_script(
+            title,
+            lexicon,
+            texts,
+            pauses,
+            crate::lexicon::FrontEnd::of(&language),
+        )
     }
     fn chapter_narration(
         cues: Vec<bindings::exports::aula::engine::engine::ScriptCue>,
@@ -1305,8 +1314,8 @@ impl Guest for Component {
     ) -> Result<bindings::exports::aula::engine::engine::Narration, Diagnostic> {
         text::chapter_narration(cues, spoken, sample_rate)
     }
-    fn check(t: bindings::aula::engine::types::ChapterText) -> Vec<Diagnostic> {
-        text::check(t)
+    fn check(language: String, t: bindings::aula::engine::types::ChapterText) -> Vec<Diagnostic> {
+        text::check(t, crate::lexicon::FrontEnd::of(&language))
     }
     fn timeline(
         narration: Option<bindings::exports::aula::engine::engine::Narration>,
@@ -1328,9 +1337,10 @@ impl Guest for Component {
         text::paragraph_frames(narration, t)
     }
     fn estimate_narration(
+        language: String,
         cues: Vec<bindings::exports::aula::engine::engine::ScriptCue>,
     ) -> bindings::exports::aula::engine::engine::Narration {
-        text::estimate_narration(cues)
+        text::estimate_narration(cues, crate::lexicon::FrontEnd::of(&language))
     }
     fn words(text: String) -> Vec<String> {
         text::words(&text)
@@ -1428,14 +1438,9 @@ impl Guest for Component {
         text: String,
         lexicon: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
     ) -> Result<String, Diagnostic> {
-        let project = crate::lexicon::project(lexicon).0;
-        text::phonemize(&crate::lexicon::say(
-            &project.apply(&text),
-            crate::lexicon::FrontEnd::British,
-        ))
-    }
-    fn set_narration_language(language: String) {
-        text::set_language(&language);
+        let british = crate::lexicon::FrontEnd::British;
+        let project = crate::lexicon::project(lexicon, british).0;
+        text::phonemize(&crate::lexicon::say(&project.apply(&text), british))
     }
     fn load_g2p_data(
         gold: Vec<u8>,
@@ -1456,11 +1461,12 @@ impl Guest for Component {
         text::load_tagger(&language, spacy, tagger, labels, symbols)
     }
     fn check_lexicon(
+        language: String,
         at: bindings::aula::engine::types::Location,
         entries: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
     ) -> Vec<Diagnostic> {
         let at = crate::convert::place(&at);
-        crate::lexicon::project(entries)
+        crate::lexicon::project(entries, crate::lexicon::FrontEnd::of(&language))
             .1
             .into_iter()
             .map(|(code, message, hint)| {
@@ -1470,22 +1476,30 @@ impl Guest for Component {
             .collect()
     }
     fn check_title(
+        language: String,
         at: bindings::aula::engine::types::Location,
         parts: Vec<bindings::exports::aula::engine::engine::SayPart>,
     ) -> Vec<Diagnostic> {
-        text::check_title(crate::convert::place(&at), parts)
+        text::check_title(
+            crate::convert::place(&at),
+            parts,
+            crate::lexicon::FrontEnd::of(&language),
+        )
     }
     fn unclear_words(
+        language: String,
         words: Vec<String>,
     ) -> Result<Vec<bindings::exports::aula::engine::engine::UnclearWord>, Diagnostic> {
-        text::unclear_words(&words)
+        text::unclear_words(&words, crate::lexicon::FrontEnd::of(&language))
     }
     fn unclear_words_from(
+        language: String,
         words: Vec<String>,
         unknowns: Vec<String>,
         alone_phonemes: Vec<String>,
     ) -> Result<Vec<bindings::exports::aula::engine::engine::UnclearWord>, Diagnostic> {
-        text::unclear_words_from(&words, &unknowns, Some(&alone_phonemes))
+        let front_end = crate::lexicon::FrontEnd::of(&language);
+        text::unclear_words_from(&words, &unknowns, Some(&alone_phonemes), front_end)
     }
     fn misaki(text: String) -> Result<String, Diagnostic> {
         text::phonemize(&text)

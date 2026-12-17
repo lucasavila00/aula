@@ -138,8 +138,8 @@ export const AULA_VOICE_HOST_ES = "https://aula.lucasavila.com/aula-voice/models
 /** One narration language's aula-voice: its weight file and host. Every language has its own
  * aula-voice: a video never speaks with the model of another language. Dispatch on a language is
  * a lookup in `LANGUAGE_PIPES`, never a branch on its tag: a new language is a new row here (and
- * in `NARRATION_LANGUAGES` of `aula-engine`). The engine reads the language of a cue
- * (`setNarrationLanguage`). */
+ * in `NARRATION_LANGUAGES` of `aula-engine`). Each engine call that reads a cue takes its
+ * language. */
 export interface LanguagePipe {
   aulaVoice: { file: ModelFile; host: string };
 }

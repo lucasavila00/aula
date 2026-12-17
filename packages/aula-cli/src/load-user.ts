@@ -4,19 +4,19 @@
 // The project's installed `@beff/aula` is for types only.
 import { registerHooks } from "node:module";
 
+import type { LazyScope } from "aula-engine";
+
 import { load, resolve } from "./aula-resolve-hook.ts";
 
-let registered = false;
-
-/** Registers the hooks once for this thread. */
-function ensureAulaHooks(): void {
-  if (registered) return;
-  registered = true;
-  registerHooks({ resolve, load });
-}
-
-/** A `load` for `loadVideo`: registers the hooks, then imports `url`. */
-export function loadUserModule(): (url: string) => Promise<unknown> {
-  ensureAulaHooks();
-  return (url) => import(url);
+/** The `loadUserModule` capability of an entry: its first import registers the hooks of this
+ * thread, a lazy of `lazies`; the close of `lazies` takes them away. */
+export function loadUserModule(lazies: LazyScope): (url: string) => Promise<unknown> {
+  const hooks = lazies.sync(() => {
+    const registered = registerHooks({ resolve, load });
+    return { [Symbol.dispose]: () => registered.deregister() };
+  });
+  return (url) => {
+    hooks();
+    return import(url);
+  };
 }

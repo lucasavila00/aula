@@ -160,7 +160,6 @@ export {
   phonemize,
   renderDiagnostic,
   scriptMarkdown,
-  setNarrationLanguage,
   soundStart,
   timeline,
   unclearWords,

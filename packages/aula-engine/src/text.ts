@@ -5,7 +5,7 @@
 import type { EngineClient } from "./load.ts";
 import { type Lexicon, lexiconEntries } from "./lexicon.ts";
 import { type NarrationLanguage } from "./voices.ts";
-import type { ChapterText } from "./generated/interfaces/aula-engine-types.js";
+import type { ChapterText, Diagnostic } from "./generated/interfaces/aula-engine-types.js";
 import type {
   LlmsSection,
   Narration,
@@ -60,14 +60,6 @@ export const paragraphTexts = (
  * `sentencePause`. The CLI and the browser make the script with this call. A `pronounce` word of
  * the title whose reading the narrator cannot read throws that error: no title part is spoken as
  * written or dropped. */
-/** Sets the language of the narration in the engine: the text rules that read a `say`
- * (the lexicon of its language, the plain text of a text voice, the word count of a sentence,
- * the estimate's rate) follow it. `narrationScript` and `estimateNarration` set it from their
- * project; the chapter runs of `run.ts` set it from theirs. */
-export function setNarrationLanguage(client: EngineClient, language: NarrationLanguage): void {
-  client.engine.setNarrationLanguage(language);
-}
-
 export function narrationScript(
   client: EngineClient,
   project: {
@@ -83,9 +75,9 @@ export function narrationScript(
   },
   texts: readonly ChapterText[],
 ): ScriptCue[][] {
-  setNarrationLanguage(client, project.language);
   const { lexicon, paragraphPauseSeconds, sentencePauseSeconds } = project.theme.narration;
   return client.engine.narrationScript(
+    project.language,
     [...project.titleParts],
     lexiconEntries(lexicon),
     [...texts],
@@ -107,9 +99,11 @@ export function chapterNarration(
   return client.engine.chapterNarration([...cues], [...spoken], sampleRate);
 }
 
-/** The engine's rules on the text of a chapter. */
-export const check = (client: EngineClient, ...args: Parameters<Engine["check"]>): ReturnType<Engine["check"]> =>
-  client.engine.check(...args);
+/** The engine's rules on the text of a chapter, in the G2P of the narration language
+ * `language`. */
+export function check(client: EngineClient, language: NarrationLanguage, text: ChapterText): Diagnostic[] {
+  return client.engine.check(language, text);
+}
 
 /** The items of a chapter timeline: each paragraph, say, move and embed, in order, with its line
  * and, with a `narration`, its second. `narration` is the narration on the clock of the picture
@@ -145,8 +139,7 @@ export function estimateNarration(
   cues: readonly ScriptCue[],
   language: NarrationLanguage,
 ): Narration {
-  setNarrationLanguage(client, language);
-  return client.engine.estimateNarration([...cues]);
+  return client.engine.estimateNarration(language, [...cues]);
 }
 
 /** The words of a narration text, as the engine splits them: its runs with no space, with
@@ -178,19 +171,24 @@ export function phonemize(client: EngineClient, text: string, lexicon: Lexicon):
  * dictionary has it, so eSpeak NG guesses it: `reading` is the phonemes of the word alone. A
  * word that `pronounce` or the video lexicon decides is never in the list. `aula check` gives
  * a note for each word. */
-export function unclearWords(client: EngineClient, given: readonly string[]): UnclearWord[] {
-  return client.engine.unclearWords([...given]);
+export function unclearWords(
+  client: EngineClient,
+  language: NarrationLanguage,
+  given: readonly string[],
+): UnclearWord[] {
+  return client.engine.unclearWords(language, [...given]);
 }
 
 /** Like `unclearWords`, but the caller already has the eSpeak fallback parts of the spoken cue
  * and the alone-phonemes of each word (same order as `given`). No new G2P pass. */
 export function unclearWordsFrom(
   client: EngineClient,
+  language: NarrationLanguage,
   given: readonly string[],
   unknowns: readonly string[],
   alonePhonemes: readonly string[],
 ): UnclearWord[] {
-  return client.engine.unclearWordsFrom([...given], [...unknowns], [...alonePhonemes]);
+  return client.engine.unclearWordsFrom(language, [...given], [...unknowns], [...alonePhonemes]);
 }
 
 /** The one plain-text form of a diagnostic. */
