@@ -53,7 +53,6 @@ export const SPANISH_CATALOG: UiCatalog = {
   },
   slow: {
     text: "La voz {name} es demasiado lenta en este dispositivo. {aula} se reproduce sin pausas.",
-    label: "Voz lenta",
   },
   toast: {
     turnDevice: "Gira el dispositivo para llenar la pantalla.",

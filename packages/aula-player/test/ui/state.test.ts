@@ -149,8 +149,6 @@ test("the start state: the menu closed, each setting at the video's value (the c
     video: null,
     look: null,
     answered: [],
-    slow: null,
-    told: [],
     picking: null,
     toast: null,
     ids: 0,
@@ -701,7 +699,7 @@ test("Cancel during the load of the recommended voice plays the video with aula-
 
 test("the banner shows a picked voice that is not the recommended voice, until the viewer answers for the video", () => {
   const state = onMaeve(viewer("aula/aula"));
-  expect(banner(state)).toEqual({ kind: "recommend", recommended: "phonon/maeve", picked: "aula/aula" });
+  expect(banner(state)).toEqual({ recommended: "phonon/maeve", picked: "aula/aula" });
   // "Keep" hides it for this video, and keeps the setting as it is.
   const keep = reduce(state, { type: "banner keep click" });
   expect(banner(keep.state)).toBeNull();
@@ -710,7 +708,7 @@ test("the banner shows a picked voice that is not the recommended voice, until t
   // A reload (a new state) shows it again, and so does another video.
   expect(banner(onMaeve(viewer("aula/aula")))).not.toBeNull();
   const other = reduce(keep.state, { type: "video", name: "another", theme: themeOf("phonon/maeve") }).state;
-  expect(banner(other)).toEqual({ kind: "recommend", recommended: "phonon/maeve", picked: "aula/aula" });
+  expect(banner(other)).toEqual({ recommended: "phonon/maeve", picked: "aula/aula" });
 });
 
 test("'Use <recommended>' of the banner sets 'Use recommended', and the video plays the recommended voice", () => {
@@ -719,7 +717,7 @@ test("'Use <recommended>' of the banner sets 'Use recommended', and the video pl
     name: "start-here",
     theme: themeOf("aula/aula"),
   }).state;
-  expect(banner(state)).toEqual({ kind: "recommend", recommended: "aula/aula", picked: "phonon/hugh" });
+  expect(banner(state)).toEqual({ recommended: "aula/aula", picked: "phonon/hugh" });
   const use = reduce(state, { type: "banner use click" });
   expect(banner(use.state)).toBeNull();
   expect(use.state.settings.narrator).toEqual(VIDEO);
@@ -734,59 +732,16 @@ test("'Use <recommended>' of the banner sets 'Use recommended', and the video pl
   ).toBeNull();
 });
 
-test("the notice of a slow voice shows for the voice that plays, one time for each video in a page load", () => {
-  const shown = reduce(onMaeve(), { type: "slow voice", voice: "phonon/maeve" });
-  expect(banner(shown.state)).toEqual({ kind: "slow", voice: "phonon/maeve" });
-  expect(shown.effects).toEqual([]);
-  // A second one for the same voice does nothing.
-  expect(reduce(shown.state, { type: "slow voice", voice: "phonon/maeve" }).state).toEqual(shown.state);
-  // It is ignored for a voice that does not play.
-  expect(reduce(onMaeve(), { type: "slow voice", voice: "phonon/hugh" }).state).toEqual(onMaeve());
-  // aula-voice gets none: it is the voice that the notice gives.
-  const aula = after(start("en"), kept(VIDEO, VIDEO), { type: "video", name: "x", theme: themeOf("aula/aula") }).state;
-  expect(reduce(aula, { type: "slow voice", voice: "aula/aula" }).state).toEqual(aula);
-  // "Keep" hides it for the page load: the voice stays, and it does not show again for it.
-  const keep = reduce(shown.state, { type: "banner keep click" });
-  expect(banner(keep.state)).toBeNull();
-  expect(keep.effects).toEqual([]);
-  expect(voiceChoice(keep.state)).toEqual(voiceChoice(onMaeve()));
-  expect(banner(reduce(keep.state, { type: "slow voice", voice: "phonon/maeve" }).state)).toBeNull();
-  // Another voice of the same video does not get it.
-  const picked = after(keep.state, { type: "voice click", picked: "phonon/hugh" });
-  const hugh = after(picked.state, { type: "prepared", id: pickId(picked.state) }).state;
-  expect(banner(reduce(hugh, { type: "slow voice", voice: "phonon/hugh" }).state)).toBeNull();
-  // Another video with the same voice gets it.
-  const other = after(keep.state, { type: "video", name: "other", theme: themeOf("phonon/maeve") }).state;
-  expect(banner(reduce(other, { type: "slow voice", voice: "phonon/maeve" }).state)).toEqual({
-    kind: "slow",
-    voice: "phonon/maeve",
-  });
-});
-
-test("'Use aula-voice' of the notice of a slow voice is the pick of aula-voice in the dialog, and answers the banner", () => {
-  const shown = reduce(onMaeve(), { type: "slow voice", voice: "phonon/maeve" }).state;
-  const use = reduce(shown, { type: "banner use click" });
+test("'Use aula-voice' under the indicator is the pick of aula-voice in the dialog, and answers the banner", () => {
+  const use = reduce(onMaeve(viewer("phonon/hugh")), { type: "slow click" });
   expect(use.effects).toEqual([
     { kind: "expect", voice: "aula/aula" },
     KEEP_NARRATOR,
     { kind: "use voice", choice: { picked: "aula/aula" } },
   ]);
   expect(voiceChoice(use.state).picked).toBe("aula/aula");
-  expect(use.state.slow).toBeNull();
   // The banner of #1038 does not show for this video: the viewer answered.
   expect(banner(use.state)).toBeNull();
-});
-
-test("a pick in the dialog hides the notice of a slow voice; the notice wins over the banner of #1038", () => {
-  const shown = reduce(onMaeve(), { type: "slow voice", voice: "phonon/maeve" }).state;
-  const picked = reduce(shown, { type: "voice click", picked: "aula/aula" }).state;
-  expect(banner(picked)?.kind).not.toBe("slow");
-  const recommend = onMaeve(viewer("phonon/hugh"));
-  expect(banner(recommend)?.kind).toBe("recommend");
-  expect(banner(reduce(recommend, { type: "slow voice", voice: "phonon/hugh" }).state)).toEqual({
-    kind: "slow",
-    voice: "phonon/hugh",
-  });
 });
 
 test("no banner for the recommended voice, or for a project with none", () => {
@@ -816,7 +771,7 @@ test("no banner for the recommended voice, or for a project with none", () => {
     },
     { type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") },
   );
-  expect(banner(site.state)).toEqual({ kind: "recommend", recommended: "phonon/maeve", picked: "aula/aula" });
+  expect(banner(site.state)).toEqual({ recommended: "phonon/maeve", picked: "aula/aula" });
   expect(voiceChoice(site.state).picked).toBe("aula/aula");
   expect(site.effects.flat()).toEqual([]);
 });

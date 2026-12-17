@@ -45,6 +45,7 @@ const moment = (changes: Partial<Moment>): Moment => ({
   waiting: false,
   loading: false,
   wait: null,
+  slow: null,
   error: null,
   chapter: 0,
   ready: [{ start: 0, end: 10 }],

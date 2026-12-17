@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { State, Wait } from "../src/playback.ts";
-import { WATCH, type Watch, watch } from "../src/slow-voice.ts";
+import { WATCH, type Watch, slowIn, watch } from "../src/slow-voice.ts";
 
 const ASKED = { at: 0, chapter: 0 };
 
@@ -16,13 +16,9 @@ const PAUSED: State = { kind: "paused", at: 60, asked: ASKED, sounded: true };
 class Fake {
   watching: Watch = WATCH;
   now = 0;
-  /** The ids of the videos that got the notice, in order. */
-  slows: string[] = [];
 
   step(video: string, state: State): this {
-    const seen = watch(this.watching, { type: "step", video, state, now: this.now });
-    this.watching = seen.state;
-    if (seen.slow != null) this.slows.push(seen.slow);
+    this.watching = watch(this.watching, { type: "step", video, state, now: this.now });
     return this;
   }
 
@@ -37,34 +33,32 @@ class Fake {
   }
 
   visible(visible: boolean): this {
-    const seen = watch(this.watching, { type: "visible", visible, now: this.now });
-    this.watching = seen.state;
-    if (seen.slow != null) this.slows.push(seen.slow);
+    this.watching = watch(this.watching, { type: "visible", visible, now: this.now });
     return this;
+  }
+
+  slow(video: string): boolean {
+    return slowIn(this.watching, video);
   }
 }
 
-test("29 s of waits for speech give no notice", () => {
-  expect(new Fake().hold("a", SPEAK, 29).step("a", PLAYING).slows).toEqual([]);
+test("29 s of waits for speech are not slow", () => {
+  expect(new Fake().hold("a", SPEAK, 29).step("a", PLAYING).slow("a")).toBe(false);
 });
 
-test("30 s of waits for speech give one notice, in holds, seeks and chapters of the video", () => {
+test("30 s of waits for speech are slow, over holds, seeks and chapters of the video", () => {
   const fake = new Fake().hold("a", SPEAK, 10).hold("a", PLAYING, 20).hold("a", SPEAK, 19).step("a", PLAYING);
-  expect(fake.slows).toEqual([]);
+  expect(fake.slow("a")).toBe(false);
   fake.hold("a", SPEAK, 1);
-  expect(fake.slows).toEqual(["a"]);
-  // One time for the video.
-  fake.hold("a", SPEAK, 60);
-  expect(fake.slows).toEqual(["a"]);
+  expect(fake.slow("a")).toBe(true);
 });
 
 test("the waits of another video do not count, and a second video starts at 0", () => {
   const fake = new Fake().hold("a", SPEAK, 20).hold("b", SPEAK, 20).step("b", PLAYING);
-  expect(fake.slows).toEqual([]);
+  expect([fake.slow("a"), fake.slow("b")]).toEqual([false, false]);
   fake.hold("b", SPEAK, 10);
-  expect(fake.slows).toEqual(["b"]);
-  fake.hold("a", SPEAK, 10);
-  expect(fake.slows).toEqual(["b", "a"]);
+  expect([fake.slow("a"), fake.slow("b")]).toEqual([false, true]);
+  expect(fake.slow("c")).toBe(false);
 });
 
 test("a wait for a drawing, a download, the music, a pause and a hidden page do not count", () => {
@@ -77,7 +71,7 @@ test("a wait for a drawing, a download, the music, a pause and a hidden page do 
     .visible(false)
     .hold("a", SPEAK, 30)
     .visible(true);
-  expect(fake.slows).toEqual([]);
+  expect(fake.slow("a")).toBe(false);
   fake.hold("a", SPEAK, 1);
-  expect(fake.slows).toEqual(["a"]);
+  expect(fake.slow("a")).toBe(true);
 });

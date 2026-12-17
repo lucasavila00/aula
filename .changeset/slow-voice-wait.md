@@ -2,4 +2,4 @@
 "@beff/aula-cli": patch
 ---
 
-The notice of a slow voice shows when the player waited 30 s in total for the speech of a chapter in one video, while the viewer plays and the page is visible. It shows one time for each video. The narrator workers no longer measure the work of each speech.
+A voice that is too slow on this device gets a "Use aula-voice" button under the loading indicator, in place of the notice banner. It shows at each wait for the speech of a chapter once the player waited 30 s in total for speech in that video, while the viewer plays and the page is visible. The narrator workers no longer measure the work of each speech.
