@@ -26,7 +26,7 @@ const LOGO = "kit-logo/logo-kit/brand/logo.svg";
 const numbered = (name: string): RegExp => new RegExp(`^\\d+\\. ${name.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
 
 /** The series of fixtures/index.ts (an AulaLibrary), in its order: the heading of each row. */
-const SERIES = ["Basics", "Short", "Layouts and clips", "Text and voice", "Series", "Kit logo"];
+const SERIES = ["Basics", "Short", "Layouts and clips", "Text and voice", "The m library", "Series", "Kit logo"];
 
 test("the landing page of the library: its title, Play the first video, a row for each series with a card for each video; a card plays its video at its URL", async ({
   page,
@@ -41,7 +41,7 @@ test("the landing page of the library: its title, Play the first video, a row fo
   );
   await expect(landing.locator("header .play")).toHaveText("Play the first video");
   await expect(landing.locator("header .play")).toHaveAttribute("data-id", "bank-funding-and-solvency");
-  await expect(landing.locator("header .counts")).toHaveText("6 series · 21 videos");
+  await expect(landing.locator("header .counts")).toHaveText("7 series · 22 videos");
   // A page of the list: the player is hidden, and no video is chosen.
   await expect(page.locator("main")).toHaveAttribute("data-view", "list");
   await expect(page.locator("main > .player")).toBeHidden();
