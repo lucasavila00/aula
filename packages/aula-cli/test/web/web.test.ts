@@ -1,5 +1,5 @@
 import {
-  g2p,
+  getG2pMemoized,
   TAGGER_FILES,
   type TexCapability,
   type PinnedFile,
@@ -21,8 +21,7 @@ import { PROVIDED_IMPORTS } from "aula-project";
 import { AULA_VOICE_WEIGHTS, aulaVoiceOf, VOICES } from "aula-voice";
 import { assetCache, hostedFiles } from "aula-voice/node";
 import { PAGE_DATA_ID, type SiteBundle, type SiteBundleJson, VIEWS } from "aula-site";
-import type { HostedFilesCapability, SourceMapsCapability, WatchCapability } from "../../src/capabilities.ts";
-import { sourceMaps } from "aula-video";
+import type { HostedFilesCapability, WatchCapability } from "../../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "../fixtures/clock.ts";
 import { lineLog, testFs } from "../fixtures/capabilities.ts";
@@ -36,7 +35,7 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 /** The URL path of the copy of `file` on `aula web` (`site-paths` of the engine). */
 function servedAt(file: PinnedFile): string {
@@ -122,12 +121,10 @@ describe("aula web", () => {
       | HostedFilesCapability
       | RunStorageCapability
       | LogCapability
-      | SourceMapsCapability
       | TexCapability
       | WatchCapability
     >({
       ...tested,
-      sourceMaps: sourceMaps(),
       clock: stillClock,
       fs: testFs,
       log: lineLog(lines, null),
@@ -246,12 +243,10 @@ describe("aula web", () => {
       | HostedFilesCapability
       | RunStorageCapability
       | LogCapability
-      | SourceMapsCapability
       | TexCapability
       | WatchCapability
     >({
       ...tested,
-      sourceMaps: sourceMaps(),
       clock: stillClock,
       fs: testFs,
       log: lineLog(lines, null),
@@ -310,12 +305,10 @@ describe("aula web", () => {
       | HostedFilesCapability
       | RunStorageCapability
       | LogCapability
-      | SourceMapsCapability
       | TexCapability
       | WatchCapability
     >({
       ...tested,
-      sourceMaps: sourceMaps(),
       clock: {
         ...stillClock,
         timeout: () => {
@@ -437,12 +430,10 @@ describe("aula web in fixtures", () => {
         | ClockCapability
         | HostedFilesCapability
         | RunStorageCapability
-        | SourceMapsCapability
         | TexCapability
         | WatchCapability
       >({
         ...tested,
-        sourceMaps: sourceMaps(),
         clock: stillClock,
         watch: () => ({ close: () => undefined }),
         hostedFiles: (files) => hostedFiles(base, CACHE, files),

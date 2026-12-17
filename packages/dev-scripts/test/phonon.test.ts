@@ -6,7 +6,7 @@ import * as fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 
-import { g2p, narrationScript, stackFrames, memoryStorage, type PinnedFile } from "aula-engine";
+import { getG2pMemoized, narrationScript, stackFrames, memoryStorage, type PinnedFile } from "aula-engine";
 import {
   AulaChapter,
   AulaVideo,
@@ -30,7 +30,7 @@ import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 /** The SHA-256 of the samples of `x`. */
 const hash = (x: Float32Array): string => createHash("sha256").update(new Uint8Array(x.buffer)).digest("hex");

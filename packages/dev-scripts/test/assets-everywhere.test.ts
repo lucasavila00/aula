@@ -18,8 +18,7 @@ import { expect, test } from "vitest";
 import { resolveChapters, m, recommendedVoice, renderChapter, resolveVideos, videoRun } from "@beff/aula";
 import {
   estimateNarration,
-  g2p,
-  Lazy,
+  getG2pMemoized,
   narrationScript,
   sceneInfo,
   type TexCapability,
@@ -36,11 +35,11 @@ import {
 } from "aula-project";
 import { plainFrames } from "../../aula-video/src/frames.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
-import { nodeBundler, nodeTree, stoppable } from "../../aula-cli/src/bundler.ts";
+import { nodeBundler, nodeTree } from "../../aula-cli/src/bundler.ts";
 import type { FsCapability } from "aula-voice/node";
 import { render } from "../../aula-cli/src/generated/aula-render.js";
 import { host, loadEntry } from "../../aula-cli/src/video.ts";
-import { loadUserModule } from "../../aula-cli/src/load-user.ts";
+import { importUserModule } from "../../aula-cli/src/load-user.ts";
 import type { LoadUserModuleCapability } from "../../aula-cli/src/capabilities.ts";
 import { inputsOf, writtenBundle } from "aula-project/node";
 import { nodeEngine } from "@beff/aula/node";
@@ -49,7 +48,7 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 /** The engine as a capability. */
 const engineCapabilities = await nodeEngine();
 
@@ -62,7 +61,7 @@ const capabilities = Capabilities.create<
 >({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
-  loadUserModule: loadUserModule(await nodeEngine()),
+  loadUserModule: (url) => importUserModule(tested, url),
 });
 
 const sha = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
@@ -107,8 +106,7 @@ test(
 
     // `aula web`: the bundle of the series folder, made on the disk.
     const tree = nodeTree(capabilities, path.join(ROOT, FIXTURES));
-    await using lazies = Lazy.scope();
-    const bundler = nodeBundler(lazies.async(async () => stoppable(await import("esbuild-wasm"))));
+    await using bundler = nodeBundler(() => import("esbuild-wasm"));
     // Its entry module as its aula.json declares it (`./index.ts`, `./theme.ts`).
     const declared = {
       file: "aula.json",

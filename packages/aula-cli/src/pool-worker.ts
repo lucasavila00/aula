@@ -2,7 +2,7 @@
 // of the pool. It gets the tasks as messages and posts the answers; a typed array that has its own
 // buffer (the samples of a cue) is transferred, not copied. Its output goes to the log of the
 // pool. Each task gets `TaskCapabilities`: the files, the log, the narrator of this worker
-// (a narrator for each voice, loaded on its first cue) and ffmpeg. It has no pool: `run` in this thread throws
+// (a narrator for each voice, loaded on its first cue) and child processes (ffmpeg). It has no pool: `run` in this thread throws
 // `task-in-task` (its `workerData` has `POOL_WORKER_MARK`). The compiled core modules of the engine
 // come from the main thread (`workerData.engine`), so the engine is not compiled again. It runs at
 // nice 10 (`LOW_PRIORITY`, #1221): on Linux nice is per thread.
@@ -19,25 +19,25 @@ import {
   type EngineModules,
   fault,
   Lazy,
+  memoryStorage,
   type RunStorageCapability,
   type TexCapability,
-  memoryStorage,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import { requireTex } from "aula-engine/node";
-import { voiceNarrator, type PhononCapability } from "aula-voice";
-import { assetCache, type FsCapability, checkVoiceFiles, hostedBytes, requirePhonon } from "aula-voice/node";
+import { type PhononCapability, voiceNarrator } from "aula-voice";
+import { assetCache, checkVoiceFiles, type FsCapability, hostedBytes, requirePhonon } from "aula-voice/node";
 import { importModule, type ParentMessage, serveTasks, transferables, type WorkerMessage } from "aula-project";
+import type { SpawnCapability } from "aula-project/node";
 
-import type { FfmpegCapability, NarratorCapability, SpawnCapability } from "./capabilities.ts";
-import { ffmpegFed } from "./media.ts";
+import type { NarratorCapability } from "./capabilities.ts";
 import { LOW_PRIORITY } from "./pool-node.ts";
 
 if (os.getPriority(0) < LOW_PRIORITY) os.setPriority(0, LOW_PRIORITY);
 
 /** The `workerData` that `nodePool` starts this worker with, written by the main thread of
  * this process in the same run: read as its type, with no check. Its `engine` is the
- * compiled core modules of the main thread (`engineModules`), by the `href` of each file. */
+ * compiled core modules of the main thread (`getEngineModulesMemoized`), by the `href` of each file. */
 interface PoolWorkerData {
   readonly engine: EngineModules;
 }
@@ -48,41 +48,34 @@ const data: PoolWorkerData = workerData;
 const runStorage = memoryStorage();
 const lazies = Lazy.scope();
 const nodeFs = { ...fs, existsSync, statSync, readFileSync };
-const log = {
-  out: (line: string) => process.stderr.write(`${line}\n`),
-  write: (text: string) => process.stderr.write(text),
-  err: (line: string) => process.stderr.write(`${line}\n`),
-};
 // The tagger of each language loads from the asset cache on its first use only.
 const cache = assetCache(process.env, os.homedir());
-const base: Capabilities<
+
+/** The capabilities of this worker: the effects of its tasks. */
+type WorkerCapability =
   | AssetsCapability
   | ClockCapability
   | FsCapability
   | HttpCapability
-  | RunStorageCapability
   | LogCapability
+  | NarratorCapability
   | PhononCapability
-  | SpawnCapability
-  | TexCapability
-> = Capabilities.create<
-  | AssetsCapability
-  | ClockCapability
-  | FsCapability
-  | HttpCapability
   | RunStorageCapability
-  | LogCapability
-  | PhononCapability
   | SpawnCapability
-  | TexCapability
->({
+  | TexCapability;
+
+const capabilities: Capabilities<WorkerCapability> = Capabilities.create<WorkerCapability>({
   runStorage,
   spawn,
-  log,
+  log: {
+    out: (line) => process.stderr.write(`${line}\n`),
+    write: (text) => process.stderr.write(text),
+    err: (line) => process.stderr.write(`${line}\n`),
+  },
   fs: nodeFs,
   assets: {
     packaged: (url) => nodeFs.readFile(new URL(url.href)),
-    hosted: (file) => hostedBytes(base, cache, file),
+    hosted: (file): Promise<Uint8Array> => hostedBytes(capabilities, cache, file),
     // The core modules that the main thread compiled.
     wasm: async (url) =>
       data.engine[url.href] ?? fault(`the main thread shares no compiled module ${url.href}`, "report it"),
@@ -100,18 +93,12 @@ const base: Capabilities<
       return { [Symbol.dispose]: () => clearTimeout(timeout) };
     },
   },
+  // The narrator of each voice in this worker, loaded on its first cue.
+  narrator: {
+    of: (voice, language) => voiceNarrator(capabilities, voice, language),
+    files: (voice, language) => checkVoiceFiles(capabilities, cache, voice, language),
+  },
 });
-const capabilities = Capabilities.extend(
-  base,
-  Capabilities.create<FfmpegCapability | NarratorCapability>({
-    // The narrator of each voice in this worker, loaded on its first cue.
-    narrator: {
-      of: (voice, language) => voiceNarrator(base, voice, language),
-      files: (voice, language) => checkVoiceFiles(base, cache, voice, language),
-    },
-    ffmpeg: (args, input) => ffmpegFed(base, args, input),
-  }),
-);
 
 const port = parentPort ?? fault("pool-worker.ts runs only as a worker thread of the pool");
 

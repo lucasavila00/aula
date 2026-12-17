@@ -64,7 +64,8 @@ export type { FsCapability };
 export { missingModuleError, type DeclaredRoot, type ResolveSpecifier };
 export { outOfDate, refreshLatest } from "./update.ts";
 export { INSTALL_COMMAND, install } from "./install.ts";
-export type { Outcome, RunCommandCapability } from "./effects.ts";
+export { runShown } from "./effects.ts";
+export type { Outcome, SpawnCapability } from "./effects.ts";
 
 /** Imports a module by its URL (`import()` of the caller). */
 export type LoadModule = (url: string) => Promise<unknown>;

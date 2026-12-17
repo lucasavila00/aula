@@ -5,6 +5,6 @@ export { header, openCount, targetChapters, texts } from "./chapters.ts";
 export { checkTimed, clock, narrationAt } from "./check.ts";
 export type { Checked } from "./check.ts";
 export { exportAudio, exportCheck } from "./export.ts";
-export { bundleFrames, plainFrames, sourceMaps, type SourceMaps } from "./frames.ts";
+export { bundleFrames, getSourceMapsMemoized, plainFrames, type SourceMaps } from "./frames.ts";
 export { checkModel, videoTimeline } from "./video-timeline.ts";
 export type { VideoTimeline } from "./video-timeline.ts";

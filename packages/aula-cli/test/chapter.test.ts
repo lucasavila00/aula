@@ -7,7 +7,7 @@ import { expect, test } from "vitest";
 import { readChapter, renderChapter, videoRun } from "@beff/aula";
 import {
   type ChapterText,
-  g2p,
+  getG2pMemoized,
   type Narration,
   sceneInfo,
   sceneLayers,
@@ -25,7 +25,7 @@ import { userCode } from "./user-code.ts";
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = 24_000;

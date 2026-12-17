@@ -1,17 +1,17 @@
 // The narrator of the CLI: each cue is a task of the worker pool (cue-task.ts of aula-voice), with
 // the files of the voice in the asset cache.
 
-import type { HttpCapability, LogCapability } from "aula-engine/capability";
+import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { Capabilities } from "@beff/diy";
 import { DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula";
 import { type AssetsCapability, fault, type RunStorageCapability } from "aula-engine";
 import { AULA_VOICE_WEIGHT_FILES, type TextCue, type Narrators } from "aula-voice";
 import { checkVoiceFiles, CUE_TASK, cachedAsset, keepingCueTimes, placed, type FsCapability } from "aula-voice/node";
 import type * as cue from "aula-voice/cue-task";
-import type { PoolCapability, TaskRef } from "aula-project";
+import type { TaskRef } from "aula-project";
 
-import type { CueTimesCapability } from "./capabilities.ts";
-import { nodeTask } from "./pool-node.ts";
+import type { CueTimesCapability, EnvCapability, ThreadCapability } from "./capabilities.ts";
+import { getPoolMemoized, nodeTask } from "./pool-node.ts";
 
 const SPEAK = nodeTask<typeof cue.speak>(CUE_TASK, "speak");
 const TIME = nodeTask<typeof cue.time>(CUE_TASK, "time");
@@ -22,12 +22,14 @@ const PREPARE = nodeTask<typeof cue.prepare>(CUE_TASK, "prepare");
 /** What the narrator of the CLI uses. */
 type PooledCapabilities = Capabilities<
   | AssetsCapability
+  | ClockCapability
   | CueTimesCapability
+  | EnvCapability
   | FsCapability
   | HttpCapability
   | LogCapability
-  | PoolCapability
   | RunStorageCapability
+  | ThreadCapability
 >;
 
 /** The narrators on the worker pool, with the files of the voices in the asset cache `cache`: the
@@ -54,7 +56,7 @@ export function pooledNarrators(capabilities: PooledCapabilities, cache: string)
     await files(voice, language);
     // Only the fields of the text: a script cue has more, and the task sends its argument.
     const { plain, sentences, sentencePause } = text;
-    return capabilities.pool.run(
+    return getPoolMemoized(capabilities).run(
       task,
       {
         words,
@@ -86,11 +88,19 @@ export function pooledNarrators(capabilities: PooledCapabilities, cache: string)
  * asset cache `cache`: the first cue gets it. Any language's file will do: the worker loads the
  * language of the run at its first cue. */
 export async function warmNarrator(
-  capabilities: Capabilities<AssetsCapability | FsCapability | PoolCapability | RunStorageCapability>,
+  capabilities: Capabilities<
+    | AssetsCapability
+    | ClockCapability
+    | EnvCapability
+    | FsCapability
+    | LogCapability
+    | RunStorageCapability
+    | ThreadCapability
+  >,
   cache: string,
 ): Promise<void> {
   const weights = await placed(capabilities, AULA_VOICE_WEIGHT_FILES);
   if (weights.some((file) => capabilities.fs.existsSync(cachedAsset(cache, file)))) {
-    capabilities.pool.warm(1, PREPARE);
+    getPoolMemoized(capabilities).warm(1, PREPARE);
   }
 }

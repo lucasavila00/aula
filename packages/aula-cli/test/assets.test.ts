@@ -33,7 +33,7 @@ import {
   type Diagnostic,
   estimateNarration,
   fileAsset,
-  g2p,
+  getG2pMemoized,
   type Host,
   narrationScript,
   sceneInfo,
@@ -64,7 +64,7 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 /** The fixture videos, each resolved as its root gives it (#1461). */
 const across = await resolvedVideo(acrossWritten);

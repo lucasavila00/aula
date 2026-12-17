@@ -21,7 +21,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { renderChapter, videoRun } from "@beff/aula";
-import { g2p, narrationScript, type AssetsCapability, type RunStorageCapability } from "aula-engine";
+import { getG2pMemoized, narrationScript, type AssetsCapability, type RunStorageCapability } from "aula-engine";
 import { timeChapter, type Timing } from "aula-voice";
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
@@ -39,7 +39,7 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const GOLDEN = fileURLToPath(new URL("fixtures/golden-frames/", import.meta.url));

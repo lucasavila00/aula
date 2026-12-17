@@ -14,7 +14,7 @@
 
 import {
   type AssetsCapability,
-  engineModules,
+  getEngineModulesMemoized,
   type FileUrl,
   hasTagger,
   Lazy,
@@ -269,10 +269,13 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
     // each G2P data file and the weight file one time, when a worker first asks for it. A page that is cross-origin isolated shares the bytes with each
     // worker (a SharedArrayBuffer); another page posts a copy to each worker that asks.
     shared: {
-      // Each compiled core module of the engine (compiled one time, `engineModules`) and the
+      // Each compiled core module of the engine (compiled one time, `getEngineModulesMemoized`) and the
       // sampler module.
       ...Object.fromEntries(
-        Object.values(CORE).map((url) => [wasmName(url), async () => (await engineModules(capabilities))[url.href]]),
+        Object.values(CORE).map((url) => [
+          wasmName(url),
+          async () => (await getEngineModulesMemoized(capabilities))[url.href],
+        ]),
       ),
       [wasmName(SAMPLER)]: () => capabilities.assets.wasm(SAMPLER),
       // Each G2P data file, read when a worker first needs it.
@@ -465,6 +468,6 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
   });
   // The engine compiles at once, off the main thread (the browser compiles a wasm module on its
   // own threads): the first worker that asks for it waits less. The page never runs the engine.
-  void engineModules(capabilities);
+  void getEngineModulesMemoized(capabilities);
   return pageApp(capabilities, files);
 }

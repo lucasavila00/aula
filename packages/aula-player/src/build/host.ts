@@ -29,7 +29,7 @@ import {
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
-  engine as engineOf,
+  getEngineMemoized,
 } from "aula-engine";
 import {
   entryVideos,
@@ -42,7 +42,6 @@ import {
   localVideos,
   thumbnailModule,
   thumbnailScene,
-  type WorkspaceCapability,
   workspaceHost,
 } from "aula-project";
 import { type BuildState, type BuiltChapter, type MusicCapability, type Pauses, type VoiceCapability } from "aula-site";
@@ -135,7 +134,7 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
    * the taggers load on the first text of their language. MathJax loads after the engine: it does
    * not take the bandwidth of the engine's wasm (#626). */
   const words = async (): Promise<EngineClient> => {
-    const engine = await engineOf(capabilities);
+    const engine = await getEngineMemoized(capabilities);
     if ("async" in capabilities.tex) await capabilities.tex.async();
     return engine;
   };
@@ -195,7 +194,7 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
     // before returning a Left guarantees `renderDiagnostic` in `shown` always has the engine ready.
     const [prebuilt, engine] = await Promise.all([
       files.bundle(),
-      engineOf(capabilities).then((made) => {
+      getEngineMemoized(capabilities).then((made) => {
         env.post({ kind: "stage", stage: "engine" }, []);
         return made;
       }),
@@ -367,17 +366,17 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
   const built = localVideos(
     Capabilities.extend<
       AssetsCapability | ClockCapability | RunStorageCapability | TexCapability,
-      MusicCapability | VoiceCapability | WorkspaceCapability
+      MusicCapability | VoiceCapability
     >(
       capabilities,
-      Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
+      Capabilities.create<MusicCapability | VoiceCapability>({
         // The URL of a stem, from the files of the last load: a change of the workspace (`aula web`)
         // can list other stems.
         musicStems: env.musicStems((file) => filesOf(trees - 1).hostedUrl(file)),
         voice: portNarrator(env.narrator, env.workers),
-        getProjects: projects,
       }),
     ),
+    projects,
   );
 
   /** The chapters that the page has of the current watch. */
@@ -429,7 +428,7 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
       paragraphs: state.paragraphs,
     });
     posting = posting
-      .then(() => engineOf(capabilities))
+      .then(() => getEngineMemoized(capabilities))
       .then((engine) => {
         env.post({ kind: "state", watch, state: texts(engine), count: chapters.length, chapters: changed }, transfer);
       });
@@ -438,7 +437,7 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
   return (message) => {
     switch (message.kind) {
       case "show":
-        void engineOf(capabilities).then((engine) => {
+        void getEngineMemoized(capabilities).then((engine) => {
           env.post({ kind: "shown", id: message.id, diagnostics: shown(engine, message.diagnostics) }, []);
         });
         return;

@@ -89,7 +89,7 @@
 // no speech. A drawing whose hash matches the published one is not published again. After a pass, the
 // build drops the keys that the script no longer has.
 
-import type { Capabilities, Capability } from "@beff/diy";
+import type { Capabilities } from "@beff/diy";
 import {
   type Either,
   type EngineClient,
@@ -103,7 +103,7 @@ import {
   type ScriptCue,
   soundStart,
   videoTimeline,
-  tagger,
+  getTaggerMemoized,
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
@@ -164,16 +164,10 @@ export interface ListedWorkspace {
 
 /** The workspace's projects, loaded from the files now on each call; a Left has the diagnostics of
  * the workspace's code. */
-export type WorkspaceCapability = Capability<"getProjects", () => Promise<Either<Diagnostic[], ListedWorkspace>>>;
+export type LoadProjects = () => Promise<Either<Diagnostic[], ListedWorkspace>>;
 
 export type BuildCapabilities = Capabilities<
-  | AssetsCapability
-  | RunStorageCapability
-  | MusicCapability
-  | ClockCapability
-  | TexCapability
-  | VoiceCapability
-  | WorkspaceCapability
+  AssetsCapability | RunStorageCapability | MusicCapability | ClockCapability | TexCapability | VoiceCapability
 >;
 
 /** The answer of the narrator to a request that the build no longer needs: the voice of the
@@ -862,9 +856,12 @@ class Build {
   }
 }
 
-/** The build over the projects of `capabilities.getProjects`. It mixes the sound of each chapter at
+/** The build over the projects that `loadProjects` loads. It mixes the sound of each chapter at
  * the rate of the player's sound (`rate`, #1110): the chapters have no sound before it. */
-export function localVideos(capabilities: BuildCapabilities): {
+export function localVideos(
+  capabilities: BuildCapabilities,
+  loadProjects: LoadProjects,
+): {
   build: BuildLike;
   /** The rate of the player's sound, in samples per second: the player gives it at its first play,
    * when it makes its audio context. A page makes no audio context before a click: the build
@@ -906,7 +903,7 @@ export function localVideos(capabilities: BuildCapabilities): {
   /** The projects of the last load: `list` loads them again, `refresh` drops them. */
   let loaded: Promise<Either<Diagnostic[], ListedWorkspace>> | null | undefined = null;
   const loadVideos = (): Promise<Either<Diagnostic[], ListedWorkspace>> => {
-    loaded = capabilities.getProjects();
+    loaded = loadProjects();
     return loaded;
   };
 
@@ -993,7 +990,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     if (!fresh()) return null;
     if (script._tag === "Left") return script;
     // The video timeline of the build has the captions, whose line breaks may need a tagger.
-    build.client = await tagger(capabilities, project.language);
+    build.client = await getTaggerMemoized(capabilities, project.language);
     if (!fresh()) return null;
     return { _tag: "Right", right: [project, script.right.script] };
   };

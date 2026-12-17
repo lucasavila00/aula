@@ -11,7 +11,7 @@ import * as fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 
-import { g2p, Lazy, narrationScript, stackFrames, memoryStorage } from "aula-engine";
+import { getG2pMemoized, Lazy, narrationScript, stackFrames, memoryStorage } from "aula-engine";
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, videoRun } from "@beff/aula";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
@@ -22,7 +22,7 @@ import { lazy, resolvedVideo, spokenSamples } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 beforeAll(async () => {
   const wasm = createRequire(import.meta.url).resolve("phonon-tts/wasm/phonon_tts_simd_bg.wasm");

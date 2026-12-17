@@ -19,7 +19,7 @@ import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
 import {
-  g2p,
+  getG2pMemoized,
   narrationScript,
   phonemize,
   type ScriptCue,
@@ -34,7 +34,7 @@ import { loadProject, loadVideos, workspaceHost } from "aula-project";
 import { writtenBundle } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../../aula-cli/src/video.ts";
-import { loadUserModule } from "../../aula-cli/src/load-user.ts";
+import { importUserModule } from "../../aula-cli/src/load-user.ts";
 import type { LoadUserModuleCapability } from "../../aula-cli/src/capabilities.ts";
 import { recommendedVoice, videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
@@ -43,7 +43,7 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
 const FIXTURE = "fixtures/video-lexicon";
@@ -52,7 +52,7 @@ const DISK = Capabilities.create<
 >({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
-  loadUserModule: loadUserModule(await nodeEngine()),
+  loadUserModule: (url) => importUserModule(tested, url),
 });
 
 /** The cues of the CLI's script. */

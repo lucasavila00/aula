@@ -1,12 +1,12 @@
 // The engine of a run. The constructors of the authoring API are sync (ADR 08), so they cannot
-// await `engine(capabilities)`: they read the engine of the open run here, as React's hooks read the
+// await `getEngineMemoized(capabilities)`: they read the engine of the open run here, as React's hooks read the
 // dispatcher of the renderer. The first formula calls the `tex` of the run here too, and the run
 // holds the state of `randomColor`, so each run starts it from its seed. Only `videoRun` opens a
 // run, and no other package sees this value.
 import type { Capabilities } from "@beff/diy";
 import {
   type AssetsCapability,
-  engine as engineOf,
+  getEngineMemoized,
   type EngineClient,
   fault,
   type RunStorageCapability,
@@ -14,18 +14,6 @@ import {
   type TexClient,
   once,
 } from "aula-engine";
-
-/** A seeded generator of numbers from 0 to 1: mulberry32. */
-export function seededRandom(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** The open run: its engine, its MathJax, how many `videoRun` calls hold it, and the numbers of
  * `randomColor` (seed 0). */
@@ -48,7 +36,7 @@ const OUTSIDE_HINT =
 export async function videoRun(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability | TexCapability>,
 ): Promise<AsyncDisposable> {
-  const given = await engineOf(capabilities);
+  const given = await getEngineMemoized(capabilities);
   if (run != null && run.engine !== given) {
     fault("an aula run started with a second engine while a run of another engine is open", "report it");
   }
@@ -97,3 +85,14 @@ export const engine = (): EngineClient["engine"] => runEngine().engine;
 
 /** The next number of `randomColor` in the open run, from 0 to 1. */
 export const runRandom = (): number => openRun().random();
+
+/** A generator of numbers from 0 to 1 from `seed`: the engine's one generator (mulberry32), so
+ * the same seed gives the same numbers in each run. It works while a run is open. */
+export function seededRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    const [next, x] = engine().random(state);
+    state = next;
+    return x;
+  };
+}

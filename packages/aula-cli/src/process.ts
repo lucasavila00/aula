@@ -6,7 +6,7 @@ import type { Writable } from "node:stream";
 import type { Capabilities } from "@beff/diy";
 import { aulaError } from "aula-engine";
 
-import type { SpawnCapability } from "./capabilities.ts";
+import type { SpawnCapability } from "aula-project/node";
 
 /** How a command ended: its exit code (null after a signal) and its output. */
 export interface Ran {
@@ -69,22 +69,4 @@ export async function run(
   const ended = await exited;
   if ("error" in ended) throw ended.error;
   return ended.ran;
-}
-
-/** Runs `command` with `args` in the folder `cwd`, with its output on the output of this process:
- * its exit code (1 after a signal). It rejects when the command cannot start. */
-export function runShown(
-  capabilities: Capabilities<SpawnCapability>,
-  command: string,
-  args: readonly string[],
-  cwd: string,
-): Promise<number> {
-  const child = capabilities.spawn(command, args, { cwd, stdio: ["ignore", "inherit", "inherit"] });
-  return new Promise((resolve, reject) => {
-    child.on("error", (e) => {
-      if ("code" in e && e.code === "ENOENT") reject(aulaError(`${command} is not on the PATH`, `install ${command}`));
-      else reject(new Error(`cannot run ${command}: ${e.message}`));
-    });
-    child.on("close", (code) => resolve(code ?? 1));
-  });
 }

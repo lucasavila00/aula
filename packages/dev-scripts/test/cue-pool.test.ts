@@ -12,7 +12,7 @@
 // It gets the weight file as the CLI does (assets.ts: the asset cache, downloaded on first use).
 // It runs the model. `pnpm test` runs it with the narration tests.
 
-import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
+import type { Clock, ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import path from "node:path";
@@ -21,7 +21,7 @@ import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
 import {
-  g2p,
+  getG2pMemoized,
   type RunStorageCapability,
   narrationScript,
   type ScriptCue,
@@ -35,10 +35,11 @@ import { narrateScript, type NarratedChapter, voiceNarrator } from "aula-voice";
 import { type FsCapability, timeEachCue } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";
-import type { Pool, PoolCapability } from "aula-project";
+import type { Pool } from "aula-project";
 import { pooledNarrators } from "../../aula-cli/src/aula-voice.ts";
-import type { CueTimesCapability, FreeMemoryCapability, ThreadCapability } from "../../aula-cli/src/capabilities.ts";
+import type { CueTimesCapability, EnvCapability, ThreadCapability } from "../../aula-cli/src/capabilities.ts";
 import { nodePool, POOL_WORKER } from "../../aula-cli/src/pool-node.ts";
+import { poolRun } from "../../aula-cli/test/fixtures/test-pool.ts";
 import { ASSETS, voiceBag } from "../assets.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
@@ -47,7 +48,7 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/bank-funding-and-solvency");
@@ -59,6 +60,15 @@ const files = Capabilities.create<
   fs: { ...fs, existsSync, statSync, readFileSync },
   log: { out: () => undefined, write: () => undefined, err: (line) => console.error(line) },
 });
+
+/** A clock that stands still and never fires. */
+const idleClock: Clock = {
+  now: () => 0,
+  wall: () => 0,
+  timeout: () => new AbortController().signal,
+  pause: () => Promise.resolve(),
+  after: () => ({ [Symbol.dispose]: () => undefined }),
+};
 
 /** A pool of `size` worker threads; whether each thread that it started ended; and the most
  * threads that had a task at the same time (a task is sent, and its result or error not yet back). */
@@ -75,18 +85,10 @@ function poolOf(size: number): { pool: Pool; ended: () => boolean[]; mostBusy: (
   }
   const capabilities = Capabilities.extend(
     files,
-    Capabilities.create<
-      AssetsCapability | FreeMemoryCapability | RunStorageCapability | ThreadCapability | ClockCapability
-    >({
+    Capabilities.create<AssetsCapability | EnvCapability | RunStorageCapability | ThreadCapability | ClockCapability>({
       ...tested,
-      freeMemory: () => Number.POSITIVE_INFINITY,
-      clock: {
-        now: () => 0,
-        wall: () => 0,
-        timeout: () => new AbortController().signal,
-        pause: () => Promise.resolve(),
-        after: () => ({ [Symbol.dispose]: () => undefined }),
-      },
+      env: { variables: {}, temp: "", cores: 1, freeMemory: () => Number.POSITIVE_INFINITY },
+      clock: idleClock,
       thread: (entry, options) => {
         const worker = new CountedWorker(entry, options);
         const thread = { done: false };
@@ -114,13 +116,17 @@ const isTask = (message: unknown): boolean => kindOf(message) === "task";
 /** True when `message` is the result or the error of a task, from a worker. */
 const isAnswer = (message: unknown): boolean => kindOf(message) === "result" || kindOf(message) === "fail";
 
-/** The narrator of the CLI on the pool of `capabilities`. */
-const voiceOn = (capabilities: Capabilities<PoolCapability>) =>
+/** The narrator of the CLI on `pool`. */
+const voiceOn = (pool: Pool) =>
   pooledNarrators(
     Capabilities.extend(
       files,
-      Capabilities.create<CueTimesCapability | HttpCapability | PoolCapability>({
-        pool: capabilities.pool,
+      Capabilities.create<
+        ClockCapability | CueTimesCapability | EnvCapability | HttpCapability | RunStorageCapability | ThreadCapability
+      >({
+        ...poolRun(pool),
+        clock: idleClock,
+        env: { variables: {}, temp: "", cores: 1, freeMemory: () => Number.POSITIVE_INFINITY },
         cueTimes: timeEachCue,
         http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
       }),
@@ -150,7 +156,7 @@ async function narrated(
 ): Promise<{ chapters: NarratedChapter[]; mostBusy: number }> {
   const { pool: workers, mostBusy } = poolOf(size);
   await using pool = workers;
-  const voice = voiceOn({ pool });
+  const voice = voiceOn(pool);
   const result = await narrateScript(
     engine,
     (words, text) => voice.speak(words, text),
@@ -203,7 +209,7 @@ test("a cue that fails stops the narration with its error, and no worker is left
   const { pool: workers, ended } = poolOf(4);
   {
     await using pool = workers;
-    const voice = voiceOn({ pool });
+    const voice = voiceOn(pool);
     await expect(
       narrateScript(
         engine,

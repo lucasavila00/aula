@@ -25,10 +25,10 @@ const FILE: PinnedFile = {
 };
 
 /** The files of the tests. */
-const nodeFs: FsCapability["fs"] = { ...fs, existsSync, statSync, readFileSync };
+const nodeFs: Capabilities<FsCapability>["fs"] = { ...fs, existsSync, statSync, readFileSync };
 
 /** The bag of a download from `fetch`, on the files `files`. */
-const bagOf = (fetch: Http, files: FsCapability["fs"]) =>
+const bagOf = (fetch: Http, files: Capabilities<FsCapability>["fs"]) =>
   Capabilities.create<AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability>({
     ...tested,
     fs: files,

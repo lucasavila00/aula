@@ -6,20 +6,20 @@ import os from "node:os";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { g2p, Lazy, type AssetsCapability, type RunStorageCapability } from "aula-engine";
+import { getG2pMemoized, type AssetsCapability, type RunStorageCapability } from "aula-engine";
 import { diskPath, host } from "aula-project/node";
 import { expect, test } from "vitest";
 
-import { nodeBundler, nodeTree, stoppable } from "../src/bundler.ts";
+import { nodeBundler, nodeTree } from "../src/bundler.ts";
 import type { FsCapability } from "aula-voice/node";
 import { testFs } from "./fixtures/capabilities.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
-test("a build error in the scope of a bundler stops esbuild", async () => {
+test("the close of a bundler stops its esbuild, also after a build error", async () => {
   await using run = await videoRun(await nodeEngine());
   let stops = 0;
   const esbuild = {
@@ -30,8 +30,7 @@ test("a build error in the scope of a bundler stops esbuild", async () => {
     },
   };
   const bundle = async (): Promise<void> => {
-    await using lazies = Lazy.scope();
-    const bundler = nodeBundler(lazies.async(() => Promise.resolve(stoppable(esbuild))));
+    await using bundler = nodeBundler(() => Promise.resolve(esbuild));
     await bundler.build({ entryPoints: ["index.ts"], write: false });
   };
   await expect(bundle()).rejects.toThrow("the build stopped");

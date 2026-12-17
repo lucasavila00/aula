@@ -5,7 +5,7 @@ import {
   type DrawnTimeline,
   type Either,
   estimateNarration,
-  g2p,
+  getG2pMemoized,
   type Narration,
   type ScriptCue,
   type TexCapability,
@@ -18,7 +18,7 @@ import { describe, expect, test } from "vitest";
 import type { Voice } from "@beff/aula";
 import type { BuildState, MusicCapability, Place, VoiceCapability } from "aula-site";
 import { readyEnd, readyParts } from "../src/ready.ts";
-import { KEEP_SECONDS, localVideos, windowChapters, type WindowSpan, type WorkspaceCapability } from "../src/videos.ts";
+import { KEEP_SECONDS, localVideos, windowChapters, type WindowSpan } from "../src/videos.ts";
 import type { LocalVideo } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
 import { videoRun } from "@beff/aula";
@@ -29,7 +29,7 @@ import type { ClockCapability } from "aula-engine/capability";
 
 /** The engine of the tests. */
 const tested = await nodeEngine();
-const engine = await g2p(tested);
+const engine = await getG2pMemoized(tested);
 
 const cue = (text: string, kind: ScriptCue["kind"]): ScriptCue => ({
   text,
@@ -236,13 +236,7 @@ function setup(options: {
   /** The time of the clock at each request, by its text. */
   const started = new Map<string, number>();
   const capabilities = Capabilities.create<
-    | AssetsCapability
-    | RunStorageCapability
-    | MusicCapability
-    | ClockCapability
-    | TexCapability
-    | VoiceCapability
-    | WorkspaceCapability
+    AssetsCapability | RunStorageCapability | MusicCapability | ClockCapability | TexCapability | VoiceCapability
   >({
     ...tested,
     clock: fakeClock(() => time.ms),
@@ -250,14 +244,6 @@ function setup(options: {
       events.push(`music ${files.map((f) => f.name).join(" ")}`);
       options.music?.loaded?.(loaded);
       return options.music?.stems ?? Promise.reject(new Error("this project has no music"));
-    },
-    // Each load resolves the videos for the player's setting, as the page's load does (#1461).
-    getProjects: () => {
-      loads.count++;
-      return Promise.resolve({
-        _tag: "Right",
-        right: listedOf(projects.map((each) => ({ ...each, voice: setting.picked ?? each.narrator }))),
-      });
     },
     voice: {
       workers: () => options.workers ?? 1,
@@ -283,7 +269,14 @@ function setup(options: {
       },
     },
   });
-  const built = localVideos(capabilities);
+  // Each load resolves the videos for the player's setting, as the page's load does (#1461).
+  const built = localVideos(capabilities, () => {
+    loads.count++;
+    return Promise.resolve({
+      _tag: "Right",
+      right: listedOf(projects.map((each) => ({ ...each, voice: setting.picked ?? each.narrator }))),
+    });
+  });
   // Omitted gives the default rate; an explicit `soundRate: null` is a player that gives none.
   const soundRate = "soundRate" in options ? options.soundRate : 24_000;
   if (soundRate != null) built.rate(soundRate);
@@ -945,23 +938,17 @@ describe("the app's build", () => {
     const states = new Map<string, BuildState>();
     const empty = localVideos(
       Capabilities.create<
-        | AssetsCapability
-        | RunStorageCapability
-        | MusicCapability
-        | ClockCapability
-        | TexCapability
-        | VoiceCapability
-        | WorkspaceCapability
+        AssetsCapability | RunStorageCapability | MusicCapability | ClockCapability | TexCapability | VoiceCapability
       >({
         ...tested,
         musicStems: () => Promise.reject(new Error("no music")),
         clock: fakeClock(() => 0),
-        getProjects: () => Promise.resolve({ _tag: "Right", right: listedOf([]) }),
         voice: {
           speak: () => Promise.reject(new Error("no voice")),
           workers: () => 1,
         },
       }),
+      () => Promise.resolve({ _tag: "Right", right: listedOf([]) }),
     );
     empty.rate(24_000);
     empty.build.watch("any", { changed: (state) => states.set("any", state) });

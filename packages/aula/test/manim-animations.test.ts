@@ -4,12 +4,12 @@ import { expect, test } from "vitest";
 
 import { AulaThumbnail, AulaVideo, m, renderChapter, say, videoRun } from "../src/index.ts";
 import { renderScene } from "../src/chapter-run.ts";
-import { estimateNarration, g2p, narrationScript } from "aula-engine";
+import { estimateNarration, getG2pMemoized, narrationScript } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const theme: m.ThemePart = {
   picture: {

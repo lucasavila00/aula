@@ -21,13 +21,13 @@ import {
   aulaVoiceModel,
   voiceNarrator,
 } from "aula-voice";
-import { fault, type PinnedFile, words as wordsOf, Lazy, g2p, memoryStorage } from "aula-engine";
+import { fault, type PinnedFile, words as wordsOf, Lazy, getG2pMemoized, memoryStorage } from "aula-engine";
 import { cachedAsset } from "aula-voice/node";
 import { ASSETS, voiceBag } from "../assets.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 /** Texts as the script has them: a title, a heading, and paragraphs with
  * clauses, numbers, a question and a long sentence. The last one is longer than one model call

@@ -15,7 +15,7 @@ import { type AssetsCapability, memoryStorage, type PinnedFile, type RunStorageC
 import type { Http, HttpCapability, LogCapability } from "aula-engine/capability";
 import { nodeEngine } from "@beff/aula/node";
 
-import { type FsCapability, getVoiceFilesMemoized, hostedBytes } from "../src/node.ts";
+import { type FsCapability, checkVoiceFiles, hostedBytes } from "../src/node.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -161,13 +161,13 @@ test("two workers that ask for the same file at once both download it, and one w
   expect(new Uint8Array(await fs.readFile(path.join(cacheFolder.path, FILE.sha256, FILE.name)))).toEqual(BYTES);
 });
 
-test("getVoiceFilesMemoized keeps a failed check: a later voice does not download the file again", async () => {
+test("checkVoiceFiles keeps a failed check: a later voice does not download the file again", async () => {
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
   await using runStorage = memoryStorage();
   const got = counted(() => Promise.reject(fetchFailed("ECONNRESET")));
   const bag = { ...bagOf(got.fetch, []), runStorage };
-  const first = await getVoiceFilesMemoized(bag, cacheFolder.path, "aula/aula", "en");
-  const second = await getVoiceFilesMemoized(bag, cacheFolder.path, "aula/aula", "en");
+  const first = await checkVoiceFiles(bag, cacheFolder.path, "aula/aula", "en");
+  const second = await checkVoiceFiles(bag, cacheFolder.path, "aula/aula", "en");
   expect(first).toEqual({
     _tag: "Left",
     left: { url: expect.stringContaining("/aula-voice.avw"), status: null, reason: "ECONNRESET" },

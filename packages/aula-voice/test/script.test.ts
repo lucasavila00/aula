@@ -4,10 +4,10 @@ import type { Speech } from "../src/narrator.ts";
 import { narratedChapter, narrateScript, timeChapter } from "../src/script.ts";
 import type { ScriptCue } from "aula-engine";
 import { nodeEngine } from "@beff/aula/node";
-import { g2p } from "aula-engine";
+import { getG2pMemoized } from "aula-engine";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const CUES: ScriptCue[] = [
   {

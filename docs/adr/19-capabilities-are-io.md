@@ -35,19 +35,21 @@ Every other value is a plain function of the bag.
 
 | Before | After |
 | --- | --- |
-| `getEngine`, `getG2p`, `getTagger`, `getSampler` | `engine(capabilities)`, `g2p(capabilities)`, `tagger(capabilities, language)`, `sampler(capabilities)` |
-| `pool`, `timer`, `freeMemory` | `pool(capabilities)` |
-| `sourceMaps`, the bundler | `sourceMaps(capabilities)`, `bundler(capabilities)` |
+| `getEngine`, `getG2p`, `getTagger`, `getSampler` | `getEngineMemoized(capabilities)`, `getG2pMemoized(capabilities)`, `getTaggerMemoized(capabilities, language)`, `getSamplerMemoized(capabilities)` |
+| `pool`, `timer`, `freeMemory` | `getPoolMemoized(capabilities)` (the cores and the free memory are in `env`) |
+| `sourceMaps`, the bundler | `getSourceMapsMemoized(capabilities)`, `getBundlerMemoized(capabilities)` |
 | `language`, `voices`, `browser`, `isolationFailed` | one `site` object, passed as a parameter |
 | `lazies` | `runStorage` |
 
 ### How a value is kept
 
 ```ts
-export function engine(capabilities: Capabilities<AssetsCapability | RunStorageCapability>): Promise<EngineClient> {
+export function getEngineMemoized(capabilities: Capabilities<AssetsCapability | RunStorageCapability>): Promise<EngineClient> {
   return once(capabilities, "engine", () => loadEngine(capabilities));
 }
 ```
+
+A function of the bag that keeps its value with `once` is named `get<Name>Memoized`.
 
 `once(capabilities, key, make)` gets the key from `capabilities.runStorage`. On a miss, it makes the value and keeps it. A kept promise shares one load and keeps a failure. The key is the name of the value and its arguments (`tagger:pt-BR`).
 
@@ -58,7 +60,7 @@ export function engine(capabilities: Capabilities<AssetsCapability | RunStorageC
 ```ts
 await using runStorage = memoryStorage();
 const capabilities = { assets: fixtureAssets(), clock: countingClock(), runStorage };
-expect(await engine(capabilities)).toBe(await engine(capabilities));
+expect(await getEngineMemoized(capabilities)).toBe(await getEngineMemoized(capabilities));
 ```
 
 A test fakes only I/O. It never fakes a built value.

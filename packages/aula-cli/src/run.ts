@@ -15,11 +15,11 @@ import {
   type VideoFormat,
   type AssetsCapability,
   type RunStorageCapability,
-  engine as engineOf,
+  getEngineMemoized,
 } from "aula-engine";
-import type { PoolCapability } from "aula-project";
 import { voiceArgument } from "aula-voice";
-import type { EnvCapability, NarratorCapability, SpawnCapability } from "./capabilities.ts";
+import type { SpawnCapability } from "aula-project/node";
+import type { EnvCapability, NarratorCapability, ThreadCapability } from "./capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { argumentAt, type Args } from "./args.ts";
 import * as commands from "./commands.ts";
@@ -129,9 +129,9 @@ export async function run(
     | RunStorageCapability
     | LogCapability
     | NarratorCapability
-    | PoolCapability
     | SpawnCapability
     | TexCapability
+    | ThreadCapability
   >,
   cwd: string,
   folder: string,
@@ -156,7 +156,7 @@ export async function run(
       );
     case "export": {
       const file = fileArgument(cwd, first, { extensions: [".mp4"], what: "video" });
-      const format = exportFormat(await engineOf(capabilities), values);
+      const format = exportFormat(await getEngineMemoized(capabilities), values);
       return commands.exportVideo(capabilities, cwd, folder, project, file, format, captionsMode(values));
     }
     case "timeline":

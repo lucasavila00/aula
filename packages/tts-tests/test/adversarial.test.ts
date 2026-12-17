@@ -10,10 +10,10 @@ import { integers, randomWeights, sha256, STUDENT_CONFIG, type WeightOptions } f
 import { GOLDEN, load, options, type Call, type Model } from "../src/narrator.ts";
 import { refusal } from "./refuses.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { g2p } from "aula-engine";
+import { getG2pMemoized } from "aula-engine";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const IDS = [1, 20, 31, 44, 52, 60, 3, 18, 2];
 const bytes = (o: WeightOptions): Uint8Array => new Uint8Array(randomWeights(o));

@@ -10,7 +10,8 @@ import { expect, test } from "vitest";
 
 import type { Diagnostic } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
-import type { Effect, RunCommandCapability, Step } from "../src/effects.ts";
+import type { Effect, SpawnCapability, Step } from "../src/effects.ts";
+import { fakeSpawn } from "./fake-spawn.ts";
 import { install, packageManager, plan } from "../src/install.ts";
 
 const realFs = { ...fs, existsSync, statSync, readFileSync };
@@ -172,7 +173,7 @@ test("a folder at the path of a link gives the same errors in a dry run and a re
   await writeSkills(folder.path);
   await fs.mkdir(path.join(folder.path, ".claude/skills/aula-video"), { recursive: true });
   const calls: string[] = [];
-  const capabilities = Capabilities.create<FsCapability | RunCommandCapability>({
+  const capabilities = Capabilities.create<FsCapability | SpawnCapability>({
     fs: {
       ...realFs,
       mkdir: async (at, options) => {
@@ -193,10 +194,7 @@ test("a folder at the path of a link gives the same errors in a dry run and a re
         return fs.symlink(target, at, type);
       },
     },
-    runCommand: async (command, args) => {
-      calls.push(`${command} ${args.join(" ")}`);
-      return 0;
-    },
+    spawn: fakeSpawn(calls, 0),
   });
   const dry = await install(capabilities, folder.path, "0.40.0", true);
   expect(calls).toEqual([]);

@@ -14,10 +14,10 @@ import { randomWeights } from "../src/fixtures.ts";
 import { load } from "../src/narrator.ts";
 import { releaseFile } from "../src/release-files.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { g2p, memoryStorage } from "aula-engine";
+import { getG2pMemoized, memoryStorage } from "aula-engine";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 /** The bag of the tests: the hosted files in the asset cache, as the CLI gets them. The values
  * of the run live as long as the test file. */

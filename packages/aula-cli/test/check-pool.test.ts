@@ -14,18 +14,18 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { type Pool, type PoolCapability, type TaskRequest } from "aula-project";
+import type { Pool, TaskRequest } from "aula-project";
 import { assetCache, CUE_TASK, timeEachCue } from "aula-voice/node";
 import { expect, test } from "vitest";
 
 import { pooledNarrators } from "../src/aula-voice.ts";
-import type { CueTimesCapability, EnvCapability, NarratorCapability } from "../src/capabilities.ts";
+import type { CueTimesCapability, EnvCapability, NarratorCapability, ThreadCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import { type RunStorageCapability, type TexCapability, type AssetsCapability, memoryStorage } from "aula-engine";
+import type { RunStorageCapability, TexCapability, AssetsCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { checkRoot } from "../src/commands.ts";
-import { fakePool, type Reply, testPool } from "./fixtures/test-pool.ts";
+import { fakePool, poolRun, type Reply, testPool } from "./fixtures/test-pool.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 import { userCode } from "./user-code.ts";
@@ -60,13 +60,15 @@ async function checkOn(
     ...tested,
     log: collectingLog(out, err),
   });
-  await using runStorage = memoryStorage();
   const narrator = pooledNarrators(
     Capabilities.extend(
       Capabilities.extend(files, log),
-      Capabilities.create<CueTimesCapability | HttpCapability | RunStorageCapability | PoolCapability>({
-        runStorage,
-        pool,
+      Capabilities.create<
+        ClockCapability | CueTimesCapability | EnvCapability | HttpCapability | RunStorageCapability | ThreadCapability
+      >({
+        ...poolRun(pool),
+        clock: stillClock,
+        env: { variables: {}, temp: os.tmpdir(), cores: 4, freeMemory: () => Number.POSITIVE_INFINITY },
         cueTimes: timeEachCue,
         http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
       }),
@@ -80,7 +82,7 @@ async function checkOn(
     >({
       ...tested,
       clock: stillClock,
-      env: { variables: {}, temp: os.tmpdir(), parallelism: 4 },
+      env: { variables: {}, temp: os.tmpdir(), cores: 4, freeMemory: () => Number.POSITIVE_INFINITY },
       narrator,
     }),
   );

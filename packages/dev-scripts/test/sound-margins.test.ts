@@ -14,7 +14,13 @@
 import { createHash } from "node:crypto";
 
 import type { Capabilities } from "@beff/diy";
-import { type AssetsCapability, g2p, memoryStorage, type RunStorageCapability, type ScriptCue } from "aula-engine";
+import {
+  type AssetsCapability,
+  getG2pMemoized,
+  memoryStorage,
+  type RunStorageCapability,
+  type ScriptCue,
+} from "aula-engine";
 import { expect, test } from "vitest";
 
 import {
@@ -32,7 +38,7 @@ import { spokenSamples } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 /** Sentences with soft onsets and soft ends. */
 const SENTENCES = ["He has a plan.", "Five steps follow.", "Shapes move.", "All of it.", "So the model learns."];

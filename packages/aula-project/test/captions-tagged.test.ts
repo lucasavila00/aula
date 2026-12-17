@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { type AssetsCapability, g2p, type RunStorageCapability, type TexCapability } from "aula-engine";
+import { type AssetsCapability, getG2pMemoized, type RunStorageCapability, type TexCapability } from "aula-engine";
 import type { ClockCapability } from "aula-engine/capability";
 import type { Speech } from "aula-voice";
 import { expect, test } from "vitest";
@@ -16,7 +16,7 @@ import { expect, test } from "vitest";
 import type { FsCapability } from "aula-voice/node";
 import type { BuildState, MusicCapability, VoiceCapability } from "aula-site";
 import { host, loadVideo } from "../src/node.ts";
-import { localVideos, type WorkspaceCapability } from "../src/videos.ts";
+import { localVideos } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
 import { videoRun } from "@beff/aula";
@@ -39,7 +39,7 @@ const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunSt
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 /** The engine of the tests. */
-const engine = await g2p(capabilities);
+const engine = await getG2pMemoized(capabilities);
 
 const RATE = 24_000;
 
@@ -60,20 +60,14 @@ async function chapterLines(folder: string): Promise<string[][]> {
   const local = localProject(engine, loaded, host(capabilities, engine, ROOT, []));
   const built = localVideos(
     Capabilities.create<
-      | AssetsCapability
-      | ClockCapability
-      | RunStorageCapability
-      | MusicCapability
-      | TexCapability
-      | VoiceCapability
-      | WorkspaceCapability
+      AssetsCapability | ClockCapability | RunStorageCapability | MusicCapability | TexCapability | VoiceCapability
     >({
       ...capabilities,
       musicStems: () => Promise.reject(new Error("the video has no music")),
       clock: fakeClock(() => 0),
       voice: { speak: (cue) => Promise.resolve(speak(cue.words)), workers: () => 1 },
-      getProjects: () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
     }),
+    () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
   );
   built.rate(RATE);
   const last: { state: BuildState | null | undefined } = { state: null };

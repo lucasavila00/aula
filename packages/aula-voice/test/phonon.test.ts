@@ -3,7 +3,7 @@
 // `tryTime` makes the reference speech once, and its `Timing.reference` is the reference's
 // `tryTime`.
 import type { NarrationLanguage } from "@beff/aula";
-import { g2p, narrationScript, memoryStorage, type RunStorage } from "aula-engine";
+import { getG2pMemoized, narrationScript, memoryStorage, type RunStorage } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { getPhononNarratorMemoized, phononLanguage, type PhononModel } from "../src/phonon.ts";
@@ -15,7 +15,7 @@ import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
 const bag = await nodeEngine();
-const engine = await g2p(bag);
+const engine = await getG2pMemoized(bag);
 
 const words = ["Hi", "you."];
 const text = { plain: words, sentences: [0], sentencePause: 0 };

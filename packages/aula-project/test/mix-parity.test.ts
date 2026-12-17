@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { renderChapter, videoRun } from "@beff/aula";
 import {
-  g2p,
+  getG2pMemoized,
   narrationScript,
   type TexCapability,
   type AssetsCapability,
@@ -33,7 +33,7 @@ import { texts, exportAudio } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../src/node.ts";
 import type { BuildState, MusicCapability, VoiceCapability } from "aula-site";
-import { localVideos, type WorkspaceCapability } from "../src/videos.ts";
+import { localVideos } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
 import { nodeEngine } from "@beff/aula/node";
@@ -43,7 +43,7 @@ import type { ClockCapability } from "aula-engine/capability";
 
 /** The engine of the tests. */
 const tested = await nodeEngine();
-const engine = await g2p(tested);
+const engine = await getG2pMemoized(tested);
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = MUSIC_LIBRARY.sampleRate;
@@ -82,13 +82,7 @@ async function webAudio(project: Parameters<typeof localProject>[1]): Promise<Fl
   const local = localProject(engine, project, host(capabilities, engine, ROOT, []));
   const built = localVideos(
     Capabilities.create<
-      | AssetsCapability
-      | RunStorageCapability
-      | MusicCapability
-      | ClockCapability
-      | TexCapability
-      | VoiceCapability
-      | WorkspaceCapability
+      AssetsCapability | RunStorageCapability | MusicCapability | ClockCapability | TexCapability | VoiceCapability
     >({
       ...tested,
       musicStems: () => Promise.resolve({ _tag: "Right", right: stems }),
@@ -97,8 +91,8 @@ async function webAudio(project: Parameters<typeof localProject>[1]): Promise<Fl
         speak: ({ words }) => Promise.resolve(speak(words)),
         workers: () => 1,
       },
-      getProjects: () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
     }),
+    () => Promise.resolve({ _tag: "Right", right: listedOf([local]) }),
   );
   built.rate(24_000);
   const audio: Float32Array[] = [];

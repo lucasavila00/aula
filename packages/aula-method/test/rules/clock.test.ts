@@ -19,7 +19,7 @@ import {
   AulaThumbnail,
   videoRun,
 } from "@beff/aula";
-import { chapterNarration, g2p, narrationScript, type ScriptCue } from "aula-engine";
+import { chapterNarration, getG2pMemoized, narrationScript, type ScriptCue } from "aula-engine";
 
 import { rules } from "../../src/rules/index.ts";
 import { fastChapter, heldPictureSpeech, longParagraph, textBrief } from "../../src/rules/clock.ts";
@@ -27,7 +27,7 @@ import { lazy, resolvedVideo } from "../test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const theme: m.ThemePart = {
   ruleSet: rules,

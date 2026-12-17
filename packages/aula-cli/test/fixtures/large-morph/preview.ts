@@ -14,21 +14,14 @@ import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import type { AssetsCapability, RunStorageCapability, TexCapability } from "aula-engine";
+import { type AssetsCapability, memoryStorage, type RunStorageCapability, type TexCapability } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 import { nodeEngine } from "@beff/aula/node";
-import type { PoolCapability } from "aula-project";
 
-import type {
-  EnvCapability,
-  FreeMemoryCapability,
-  NarratorCapability,
-  ThreadCapability,
-} from "../../../src/capabilities.ts";
+import type { EnvCapability, NarratorCapability, ThreadCapability } from "../../../src/capabilities.ts";
 import { stillClock } from "../clock.ts";
 import { collectingLog } from "../capabilities.ts";
 import { preview } from "../../../src/commands.ts";
-import { nodePool, POOL_WORKER } from "../../../src/pool-node.ts";
 import project from "./index.ts";
 import { oneNarrator } from "aula-voice";
 import { videoRun } from "@beff/aula";
@@ -44,39 +37,34 @@ const timing = (words: readonly string[]) => ({
   sentences: null,
   words: words.map((_, i) => i * 7200),
 });
-const base = Capabilities.create<
+// The values of this run: the worker pool of one worker (`cores: 1`) closes with them.
+await using runStorage = memoryStorage();
+const capabilities = Capabilities.create<
   | AssetsCapability
   | ClockCapability
   | EnvCapability
-  | FreeMemoryCapability
   | FsCapability
-  | RunStorageCapability
   | LogCapability
+  | NarratorCapability
+  | RunStorageCapability
   | TexCapability
   | ThreadCapability
 >({
   ...(await nodeEngine()),
+  runStorage,
   fs: { ...fs, existsSync, statSync, readFileSync },
   log: collectingLog(out, out),
   clock: stillClock,
-  env: { variables: process.env, temp: work, parallelism: 1 },
+  env: { variables: process.env, temp: work, cores: 1, freeMemory: () => Number.POSITIVE_INFINITY },
   thread: (entry, options) => new Worker(entry, options),
-  freeMemory: () => Number.POSITIVE_INFINITY,
-});
-await using run = await videoRun(base);
-await using pool = nodePool(base, 1, POOL_WORKER, undefined);
-const capabilities = Capabilities.extend(
-  base,
-  Capabilities.create<NarratorCapability | PoolCapability>({
-    narrator: oneNarrator({
-      speak: () => Promise.reject(new Error("preview does not speak")),
-      time: () => Promise.reject(new Error("preview does not time the sound")),
-      tryTime: () => Promise.reject(new Error("preview does not time the sound")),
-      predict: (words) => Promise.resolve({ _tag: "Right" as const, right: timing(words) }),
-    }),
-    pool,
+  narrator: oneNarrator({
+    speak: () => Promise.reject(new Error("preview does not speak")),
+    time: () => Promise.reject(new Error("preview does not time the sound")),
+    tryTime: () => Promise.reject(new Error("preview does not time the sound")),
+    predict: (words) => Promise.resolve({ _tag: "Right" as const, right: timing(words) }),
   }),
-);
+});
+await using run = await videoRun(capabilities);
 const ok = await preview(capabilities, ROOT, ROOT, await resolvedVideo(project), `${work}/out`, ["1"], false);
 /** The peak memory of this program, in bytes. */
 function peak(): number {

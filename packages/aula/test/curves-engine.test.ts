@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import * as m from "../src/manim.ts";
 import { videoRun } from "../src/index.ts";
 import { nodeEngine } from "../src/node.ts";
-import { g2p } from "aula-engine";
+import { getG2pMemoized } from "aula-engine";
 
 function round(p: m.Point): m.Point {
   return [Math.round(p[0] * 1e9) / 1e9, Math.round(p[1] * 1e9) / 1e9];
@@ -14,7 +14,7 @@ function roundAll(points: readonly m.Point[]): m.Point[] {
   return points.map(round);
 }
 
-const { engine } = await g2p(await nodeEngine());
+const { engine } = await getG2pMemoized(await nodeEngine());
 
 test("setPointsSmoothly open and closed match the engine spline", async () => {
   await using run = await videoRun(await nodeEngine());

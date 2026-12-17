@@ -18,7 +18,7 @@ import type { NarrationLanguage, Voice } from "@beff/aula";
 import type { Capabilities, Capability } from "@beff/diy";
 import {
   type AssetsCapability,
-  engine,
+  getEngineMemoized,
   type EngineClient,
   fault,
   inStep,
@@ -171,7 +171,7 @@ export function getPhononNarratorMemoized(
     const base = speechNarrator(
       async (words, text) => ({
         _tag: "Right" as const,
-        right: await speech(await engine(capabilities), words, text, sound, reference),
+        right: await speech(await getEngineMemoized(capabilities), words, text, sound, reference),
       }),
       // The predicted clock is aula-voice's, whatever the voice: Phonon does not run.
       (words, text) => reference.predict(words, text),

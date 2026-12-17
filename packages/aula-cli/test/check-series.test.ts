@@ -12,13 +12,8 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type {
-  NarratorCapability,
-  EnvCapability,
-  LoadUserModuleCapability,
-  SourceMapsCapability,
-  SpawnCapability,
-} from "../src/capabilities.ts";
+import type { EnvCapability, LoadUserModuleCapability, NarratorCapability } from "../src/capabilities.ts";
+import type { SpawnCapability } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { THUMBNAIL_MODULE } from "./fixtures/thumbnail-module.ts";
@@ -64,7 +59,6 @@ type Caps = Capabilities<
   | RunStorageCapability
   | LoadUserModuleCapability
   | LogCapability
-  | SourceMapsCapability
   | SpawnCapability
   | TexCapability
 >;
@@ -90,7 +84,7 @@ async function withCaps<T>(
   >({
     ...tested,
     clock: { ...stillClock, now },
-    env: { variables: {}, temp: work, parallelism },
+    env: { variables: {}, temp: work, cores: parallelism, freeMemory: () => Number.POSITIVE_INFINITY },
     fs: testFs,
     log: collectingLog(out, err),
     spawn: () => {
@@ -124,7 +118,6 @@ function checkJson(
     | RunStorageCapability
     | LoadUserModuleCapability
     | LogCapability
-    | SourceMapsCapability
     | TexCapability
   >,
   root: string,
@@ -288,7 +281,7 @@ async function gatedCheck(
   >({
     ...tested,
     clock: { ...stillClock, now: () => now },
-    env: { variables: {}, temp: workFolder.path, parallelism: 4 },
+    env: { variables: {}, temp: workFolder.path, cores: 4, freeMemory: () => Number.POSITIVE_INFINITY },
     fs: testFs,
     log,
     spawn: () => {
