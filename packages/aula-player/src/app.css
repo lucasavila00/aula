@@ -1142,7 +1142,8 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .voices .voice-description {
+  .voices .voice-description,
+  .voices .voice-id {
     color: var(--aula-fg-2);
     font-size: 12px;
   }
