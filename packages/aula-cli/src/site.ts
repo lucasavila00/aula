@@ -90,7 +90,7 @@ import {
   viewTitle,
 } from "aula-site";
 
-import type { HostedFilesCapability, LogCapability } from "./capabilities.ts";
+import type { HostedFilesCapability, LogCapability, SourceMapsCapability } from "./capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { nodeTree } from "./bundler.ts";
 import { PACKAGE, packageFile, sharedFiles } from "./package.ts";
@@ -580,7 +580,9 @@ export const inside = (outer: string, inner: string): boolean => within(outer, i
  * of any video fails, it writes nothing: it prints the diagnostics of every failed chapter on
  * stderr, and the result is false. */
 export async function site(
-  capabilities: Capabilities<EngineCapability | TexCapability | FsCapability | HostedFilesCapability | LogCapability>,
+  capabilities: Capabilities<
+    EngineCapability | TexCapability | FsCapability | HostedFilesCapability | LogCapability | SourceMapsCapability
+  >,
   options: SiteOptions,
 ): Promise<boolean> {
   const { folder, out, base, includeDrafts: includeDraftsValue = false, copyAssets: copyAssetsValue = false } = options;

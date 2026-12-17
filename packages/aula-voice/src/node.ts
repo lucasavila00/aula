@@ -29,7 +29,6 @@ import {
   isNarrationLanguage,
   type LazyScope,
   lexiconEntries,
-  setNarrationLanguage,
   type TaggerFiles,
   type TaggerLanguage,
   type TokenBatch,
@@ -232,8 +231,7 @@ export function textTokens(
   return async (text) => {
     const engine = await capabilities.getEngine();
     await initText(engine, language);
-    setNarrationLanguage(engine, language);
-    return engine.tts.tokenBatches(text, lexiconEntries(lexicon));
+    return engine.tts.tokenBatches(text, language, lexiconEntries(lexicon));
   };
 }
 

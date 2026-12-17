@@ -14,7 +14,7 @@ use crate::bindings::exports::aula::engine::engine::{
     StageFacts, TimedMove, TimedParagraph, TimedText,
 };
 use crate::convert::{diagnostic, engine_kind, place, wit_stage, wit_text};
-use crate::lexicon::say_parts;
+use crate::lexicon::{FrontEnd, say_parts};
 use crate::mobject::{Handle, of, wrap};
 use crate::{Callback, color, num, run, take_all};
 
@@ -25,6 +25,8 @@ pub(crate) struct ChapterRes {
     trace: Rc<RefCell<Trace>>,
     /// The project lexicon (`theme.narration.lexicon`).
     lexicon: RefCell<crate::lexicon::Project>,
+    /// The front end of the language of the narration.
+    front_end: FrontEnd,
 }
 
 /// Writes the recording and the scene trace from the same frames.
@@ -134,12 +136,14 @@ impl GuestChapter for ChapterRes {
     fn text_pass(
         chapter: u32,
         count: u32,
+        language: String,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
             inner: RefCell::new(Chapter::text_pass(chapter as usize, count as usize)),
             recording: Rc::default(),
             trace: Rc::default(),
             lexicon: RefCell::default(),
+            front_end: FrontEnd::of(&language),
         }))
     }
 
@@ -147,6 +151,7 @@ impl GuestChapter for ChapterRes {
         chapter: u32,
         count: u32,
         background: crate::bindings::aula::engine::types::Color,
+        language: String,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
             inner: RefCell::new(Chapter::order_pass(
@@ -157,6 +162,7 @@ impl GuestChapter for ChapterRes {
             recording: Rc::default(),
             trace: Rc::default(),
             lexicon: RefCell::default(),
+            front_end: FrontEnd::of(&language),
         }))
     }
 
@@ -168,6 +174,7 @@ impl GuestChapter for ChapterRes {
         lint: bool,
         prune: bool,
         oracle: bool,
+        language: String,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         let narration = crate::convert::narration(narration);
         let recording =
@@ -187,6 +194,7 @@ impl GuestChapter for ChapterRes {
             recording,
             trace: Rc::default(),
             lexicon: RefCell::default(),
+            front_end: FrontEnd::of(&language),
         }))
     }
 
@@ -199,6 +207,8 @@ impl GuestChapter for ChapterRes {
             recording,
             trace,
             lexicon: RefCell::default(),
+            // A Manim construct has no narration: it has no `say` to read.
+            front_end: FrontEnd::British,
         }))
     }
 
@@ -209,7 +219,7 @@ impl GuestChapter for ChapterRes {
         metaphor: String,
         camera: Option<String>,
     ) -> Result<(), Diagnostic> {
-        let all = say_parts(heading, &self.lexicon.borrow())?;
+        let all = say_parts(heading, &self.lexicon.borrow(), self.front_end)?;
         self.step("header", |s| {
             s.header_parts(&place(&at), &all, &metaphor, camera.as_deref());
             Ok(())
@@ -222,12 +232,12 @@ impl GuestChapter for ChapterRes {
     }
 
     fn say(&self, at: Location, parts: Vec<SayPart>) -> Result<(), Diagnostic> {
-        let all = say_parts(parts, &self.lexicon.borrow())?;
+        let all = say_parts(parts, &self.lexicon.borrow(), self.front_end)?;
         self.step("say", |c| c.say_parts(&place(&at), &all))
     }
 
     fn lexicon(&self, entries: Vec<LexiconEntry>) {
-        *self.lexicon.borrow_mut() = crate::lexicon::project(entries).0;
+        *self.lexicon.borrow_mut() = crate::lexicon::project(entries, self.front_end).0;
     }
 
     fn show(&self, at: Location, note: String, timing: Option<String>) -> Result<(), Diagnostic> {
@@ -402,7 +412,7 @@ impl GuestChapter for ChapterRes {
     /// that the narrator cannot read stops each command at its place, before the narration.
     fn problems(&self) -> Vec<Diagnostic> {
         let inner = self.inner.borrow();
-        let limits = crate::text::narration_limits(inner.text());
+        let limits = crate::text::narration_limits(inner.text(), self.front_end);
         inner.problems().iter().chain(&limits).map(diagnostic).collect()
     }
 

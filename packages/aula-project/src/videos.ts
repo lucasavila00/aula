@@ -468,6 +468,7 @@ class Build {
           return timeline ? { tag: "drawn", val: timeline } : { tag: "estimate", val: estimate };
         }),
         this.engine().engine.fps(),
+        this.language(),
       );
       this.timed = {
         sampleRate,

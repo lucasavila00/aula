@@ -6,32 +6,38 @@
 import { type EngineClient, stackFrames, type StackFrame } from "aula-engine";
 import { originalPositionFor, TraceMap } from "@jridgewell/trace-mapping";
 
-/** The source map of each loaded bundle, by its URL, with the prefix to drop from its
- * source names. */
-const maps = new Map<string, { map: TraceMap; prefix: string }>();
-
-/** Maps the frames of the bundle at `url` through `map` (a source map's JSON); esbuild names
- * each source `<prefix><path>`. */
-export function registerSourceMap(url: string, map: string, prefix: string): void {
-  maps.set(url, { map: new TraceMap(map), prefix });
-}
-
-/** The original place of `line:column` (both from 1) in the script at `url`. */
-export function original(url: string, line: number, column: number): { file: string; line: number; column: number } {
-  const entry = maps.get(url);
-  if (!entry) return { file: url, line, column };
-  const found = originalPositionFor(entry.map, { line, column: column - 1 });
-  if (found.source == null || found.line == null || found.column == null) return { file: url, line, column };
-  const file = found.source.startsWith(entry.prefix) ? found.source.slice(entry.prefix.length) : found.source;
-  return { file, line: found.line, column: found.column + 1 };
-}
-
-/** Where a place of a script is in the original files: `original(url, line, column)`. */
+/** Where a place of a script is in the original files. */
 type Original = (url: string, line: number, column: number) => { file: string; line: number; column: number };
+
+/** The source maps of the loaded bundles. `add` maps the frames of the bundle at `url` through
+ * `map` (a source map's JSON); esbuild names each source `<prefix><path>`. `original` gives the
+ * original place of `line:column` (both from 1) in the script at `url`. */
+export interface SourceMaps {
+  add(url: string, map: string, prefix: string): void;
+  original: Original;
+}
+
+/** New source maps, with no bundle. */
+export function sourceMaps(): SourceMaps {
+  const maps = new Map<string, { map: TraceMap; prefix: string }>();
+  return {
+    add: (url, map, prefix) => {
+      maps.set(url, { map: new TraceMap(map), prefix });
+    },
+    original: (url, line, column) => {
+      const entry = maps.get(url);
+      if (!entry) return { file: url, line, column };
+      const found = originalPositionFor(entry.map, { line, column: column - 1 });
+      if (found.source == null || found.line == null || found.column == null) return { file: url, line, column };
+      const file = found.source.startsWith(entry.prefix) ? found.source.slice(entry.prefix.length) : found.source;
+      return { file, line: found.line, column: found.column + 1 };
+    },
+  };
+}
 
 /** The frames of an error, from its stack of V8 (`at f (url:1:2)`), SpiderMonkey or
  * JavaScriptCore (`f@url:1:2`), each at the original place that `placeOf` gives (a bundle's
- * source map: `original`). */
+ * source map: `SourceMaps.original`). */
 export const bundleFrames =
   (engine: EngineClient, placeOf: Original) =>
   (error: Error): StackFrame[] =>

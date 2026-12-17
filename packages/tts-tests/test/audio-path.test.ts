@@ -14,7 +14,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
-import { initG2p, setNarrationLanguage } from "aula-engine";
+import { initG2p } from "aula-engine";
 import { AULA_VOICE_FILES, AULA_VOICE_RELEASE, speakCue } from "aula-voice";
 import { aulaVoiceWeightFile, type FsCapability, pinnedFiles } from "aula-voice/node";
 import * as ort from "onnxruntime-web";
@@ -58,8 +58,7 @@ test(
     const float32 = load(engine, engine.tts.weightFile(rawModel, rawConfig));
     const model = load(engine, await aulaVoiceWeightFile(capabilities, TEST_DOWNLOAD, "en"));
     await initG2p(engine);
-    setNarrationLanguage(engine, "en");
-    const batches = engine.tts.tokenBatches(TEXT, []);
+    const batches = engine.tts.tokenBatches(TEXT, "en", []);
     expect(batches).toHaveLength(1);
     const ids = [0, ...(batches[0]?.ids ?? []), 0];
 
@@ -93,7 +92,7 @@ test(
     // (c) The paced speech of the hosted file: its model output from its place, with the fades
     // at the outer 10 ms only.
     const b = Float32Array.from(model.speak(Uint32Array.from(ids), options({})).audio);
-    const laid = speakCue(engine, model, "en", TEXT.split(" "), { sentences: [0], sentencePause: 0.5 });
+    const laid = speakCue(model, "en", TEXT.split(" "), { sentences: [0], sentencePause: 0.5 });
     if (laid._tag === "Left") throw new Error("no speech");
     const speech = laid.right;
     const c = speech.samples;

@@ -16,14 +16,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
-import {
-  initG2p,
-  setNarrationLanguage,
-  type ScriptCue,
-  type EngineCapability,
-  Lazy,
-  type LazyScope,
-} from "aula-engine";
+import { initG2p, type ScriptCue, type EngineCapability, Lazy, type LazyScope } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { narratedChapter, VOICES, aulaVoiceModel, phononLanguage, phononModel } from "aula-voice";
@@ -104,9 +97,8 @@ async function rawSound(
     await initG2p(engine);
     const model = aulaVoiceModel(engine, await parts.aulaVoice("en"));
     return async (text) => {
-      setNarrationLanguage(engine, "en");
       const calls = engine.tts
-        .tokenBatches(text, [])
+        .tokenBatches(text, "en", [])
         .map(({ ids }) => model.speak(Uint32Array.from([0, ...ids, 0]), {}).audio);
       const out = new Float32Array(calls.reduce((sum, call) => sum + call.length, 0));
       let at = 0;

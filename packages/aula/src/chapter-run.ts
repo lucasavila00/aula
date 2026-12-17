@@ -43,17 +43,11 @@ import {
   type Location,
   type ChapterText,
   type Narration,
-  type NarrationLanguage,
+  DEFAULT_NARRATION_LANGUAGE,
   type FontDefaults,
   type LoadedFont,
   type RoleFont,
 } from "aula-engine";
-
-/** Sets the language of the narration in the engine from `project` (#1429), before its chapter
- * runs: the text rules under a `say` follow it. */
-const setLanguage = (project: { readonly language: NarrationLanguage }): void => {
-  engine().setNarrationLanguage(project.language);
-};
 
 // The frames of this module are never the line of a use of a file.
 ownModule(new Error("chapter-run.ts"));
@@ -249,7 +243,7 @@ export function checkFonts(project: FontProject, options: ReadOptions): Diagnost
  * project file as its file. Every run of a project has its slot from here, so `m.Image`, `embed`
  * and the fonts find their files by one rule in each chapter and on the title card. */
 function projectSlot(
-  project: Pick<ResolvedVideo, "chapters" | "theme" | "call">,
+  project: Pick<ResolvedVideo, "chapters" | "theme" | "call" | "language">,
   index: number,
   host: Host,
 ): ChapterSlot {
@@ -262,6 +256,7 @@ function projectSlot(
     source: frame.file,
     file: host.name(frame.file) ?? frame.file,
     frames: (e) => host.frames(e),
+    language: project.language,
     lexicon: chapter == null ? [] : lexiconEntries(project.theme.narration.lexicon),
     asset: (file, used, use) => resolveAsset(place, file, used, use),
     assetName: (file) => assetName(host, file),
@@ -280,6 +275,8 @@ export function renderScene(draw: (s: Scene) => void, options: ReadOptions): Sce
     source: "scene",
     file: "scene",
     frames: (e) => host.frames(e),
+    // A Manim construct has no narration: no `say` reads the language.
+    language: DEFAULT_NARRATION_LANGUAGE,
     lexicon: [],
     asset: (file, used, use) => resolveAsset(place, file, used, use),
     assetName: (file) => assetName(host, file),
@@ -293,7 +290,6 @@ export function readChapter(
   index: number,
   options: ReadOptions,
 ): ChapterResult<ChapterText> {
-  setLanguage(project);
   const host = options.host ?? nodeHost(runEngine());
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
@@ -313,7 +309,6 @@ export function checkChapter(
   index: number,
   options: ReadOptions,
 ): ChapterResult<{ diagnostics: Diagnostic[] }> {
-  setLanguage(project);
   const host = options.host ?? nodeHost(runEngine());
   const { theme } = project;
   if (index === 0) {
@@ -342,7 +337,6 @@ export function checkLexicon(
   project: Pick<ResolvedVideo, "theme" | "call" | "language">,
   options: ReadOptions,
 ): Diagnostic[] {
-  setLanguage(project);
   const host = options.host ?? nodeHost(runEngine());
   const frame = definedAt(project, host);
   const location = { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
@@ -350,7 +344,7 @@ export function checkLexicon(
   const shapes = badReadings(lexicon).map(({ message, hint }) =>
     error(message, { code: "lexicon-shape", location, hint }),
   );
-  return [...shapes, ...engine().checkLexicon(location, lexiconEntries(lexicon))];
+  return [...shapes, ...engine().checkLexicon(project.language, location, lexiconEntries(lexicon))];
 }
 
 /** The problems of the `pronounce` words of the project title (``AulaVideo({ id: "video", title: say`…` })``),
@@ -361,12 +355,11 @@ export function checkTitle(
   project: Pick<ResolvedVideo, "titleParts" | "titleCall" | "call" | "language">,
   options: ReadOptions,
 ): Diagnostic[] {
-  setLanguage(project);
   const host = options.host ?? nodeHost(runEngine());
   const at = definedAt(project, host);
   const frame = host.frames(project.titleCall).find((f) => f.file === at.file) ?? at;
   const location = { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
-  return engine().checkTitle(location, [...project.titleParts]);
+  return engine().checkTitle(project.language, location, [...project.titleParts]);
 }
 
 /** Draws the thumbnail of a video: `module` is the module that its `thumbnail` imports (its
@@ -391,7 +384,6 @@ export function renderThumbnail(
   // The thumbnail runs as the title card of a video with no chapter, at the `AulaThumbnail` call:
   // its files (`m.Image`) are found from its module, and the fonts are those of the theme.
   const project = { theme: video.theme, language: video.language, call: thumbnail.call, chapters: [] };
-  setLanguage(project);
   const slot = projectSlot(project, 0, host);
   return withProjectFonts(project, host, () =>
     attempt(slot.source, host, `video ${video.id}, thumbnail`, () => ({
@@ -424,7 +416,6 @@ export function renderChapter(
   index: number,
   options: RenderOptions,
 ): ChapterResult<ChapterRun> {
-  setLanguage(project);
   const host = options.host ?? nodeHost(runEngine());
   const drawing = {
     narration: options.narration,

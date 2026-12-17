@@ -24,9 +24,11 @@ import type {
   EnvCapability,
   FreeMemoryCapability,
   HostedFilesCapability,
+  LoadUserModuleCapability,
   MusicCapability,
   MusicFilesCapability,
   NarratorCapability,
+  SourceMapsCapability,
   SpawnCapability,
   ThreadCapability,
   TimerCapability,
@@ -91,13 +93,19 @@ using output = runLog(
 
 const { diagnosticsOf, Lazy } = await import("aula-engine");
 const { nodeCapabilities } = await import("./node-capabilities.ts");
+const { loadUserModule } = await import("./load-user.ts");
+const { sourceMaps } = await import("aula-video");
 
-// The lazies of this run: the engine, and the files of `aula web`. They close when the command
-// ends, after the worker pool.
+// The lazies of this run: the engine, the module hooks of the user's code, and the files of
+// `aula web`. They close when the command ends, after the worker pool.
 await using lazies = Lazy.scope();
 const base = Capabilities.extend(
   nodeCapabilities(lazies, output.log),
-  Capabilities.create<ClockCapability | EnvCapability | SpawnCapability>({
+  Capabilities.create<
+    ClockCapability | EnvCapability | LoadUserModuleCapability | SourceMapsCapability | SpawnCapability
+  >({
+    loadUserModule: loadUserModule(lazies),
+    sourceMaps: sourceMaps(),
     clock: {
       now: () => performance.now(),
       timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)),
