@@ -49,13 +49,17 @@ const SITE: SiteBundle = {
   code: CODE_URL,
   media: ["01-a/clips/demo.mp4", "02-s/03-b/my photo.png"],
   paths: PATHS,
+  files: [],
 };
 
 const RIGHT: SiteBundleJson = { _tag: "Right", right: SITE };
 
 /** A bundle with `right` in place of the fields of a listing, as JSON. */
 const shaped = (right: Record<string, unknown>): string =>
-  JSON.stringify({ _tag: "Right", right: { name: BUNDLE.name, code: CODE_URL, media: [], paths: PATHS, ...right } });
+  JSON.stringify({
+    _tag: "Right",
+    right: { name: BUNDLE.name, code: CODE_URL, media: [], paths: PATHS, files: [], ...right },
+  });
 
 /** A listing of one series with the video `video`, as `right` of a bundle. */
 const withVideo = (video: Record<string, unknown>): Record<string, unknown> => ({

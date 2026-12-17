@@ -114,6 +114,7 @@ fn content(content: aula_site::SiteContent) -> SiteContent {
             aula_site::BundleFile::SiteBundle(bundle) => BundleFile::SiteBundle(BundlePaths {
                 paths: paths(bundle.paths),
                 code: bundle.code,
+                files: bundle.files,
             }),
             aula_site::BundleFile::Code(code) => {
                 BundleFile::Code(CodeFile { path: code.path, assets: code.assets })
@@ -158,6 +159,10 @@ impl Guest for Component {
 
     fn hosted_files(files: Vec<PinnedFile>) -> Vec<HostedFile> {
         files.into_iter().map(|file| hosted(aula_site::hosted_file(&pinned(file)))).collect()
+    }
+
+    fn earlier_files(bundle: String) -> Result<Vec<String>, Diagnostic> {
+        aula_site::earlier_files(&bundle).map_err(|error| crate::convert::diagnostic(&error))
     }
 
     fn isolation_headers() -> Vec<(String, String)> {

@@ -9,6 +9,7 @@ license.workspace = true
 
 [dependencies]
 aula-diagnostic.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

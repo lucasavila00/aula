@@ -43,13 +43,16 @@ pub struct CodeFile {
 }
 
 /// What the site bundle gives the page: every path of the site, and the path of the entry file of
-/// the code from the site root (none in a site of diagnostics).
+/// the code from the site root (none in a site of diagnostics); and the path of every file of the
+/// site, which the next `aula site` into the same folder removes (`earlier_files`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BundlePaths {
     /// The paths of the site.
     pub paths: SitePaths,
     /// `code/<entry>`.
     pub code: Option<String>,
+    /// The path of each file of the site, the site bundle too.
+    pub files: Vec<String>,
 }
 
 /// A file that the shell makes from the root's bundle.
@@ -531,6 +534,7 @@ pub fn site_files(
         SiteContent::Bundle(BundleFile::SiteBundle(BundlePaths {
             paths: paths.clone(),
             code: options.code.as_ref().map(|code| format!("{CODE}{}", code.entry)),
+            files: Vec::new(),
         })),
     ));
     for path in options.code.iter().flat_map(|code| &code.files) {
@@ -596,7 +600,49 @@ pub fn site_files(
             files.push(file(local.url.as_str(), SiteContent::Hosted(hosted_file(pinned))));
         }
     }
+    let every: Vec<String> = files.iter().map(|one| one.path.clone()).collect();
+    for one in &mut files {
+        if let SiteContent::Bundle(BundleFile::SiteBundle(bundle)) = &mut one.content {
+            bundle.files.clone_from(&every);
+        }
+    }
     Ok(files)
+}
+
+/// True for a path of a file in a site: from its root, with `/`, and each part a name (not empty,
+/// not `.` or `..`, no backslash).
+fn in_site(path: &str) -> bool {
+    path.split('/')
+        .all(|part| !part.is_empty() && part != "." && part != ".." && !part.contains('\\'))
+}
+
+/// The files that an earlier `aula site` wrote in a folder, read from its site bundle `bundle` (the
+/// text of its `bundle-<build>.json`): the path of each, from the folder, the site bundle too. The
+/// shell removes them before it writes the new site. An error when `bundle` is not the site bundle
+/// of a site of this version, or names a file out of the folder.
+pub fn earlier_files(bundle: &str) -> Result<Vec<String>, Diagnostic> {
+    let error = |message: &str| {
+        Diagnostic::error(message)
+            .code("site-bundle")
+            .hint("remove the output folder, then run `aula site` again")
+    };
+    let json: serde_json::Value = serde_json::from_str(bundle)
+        .map_err(|_| error("the site bundle in the output folder is not JSON"))?;
+    let files = json
+        .pointer("/right/files")
+        .and_then(serde_json::Value::as_array)
+        .ok_or_else(|| {
+            error("the site bundle in the output folder does not list its files: an older aula wrote it")
+        })?;
+    files
+        .iter()
+        .map(|one| match one.as_str() {
+            Some(path) if in_site(path) => Ok(path.to_owned()),
+            _ => Err(error(&format!(
+                "the site bundle in the output folder names a file out of it: {one}"
+            ))),
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -730,6 +776,38 @@ mod tests {
                 format!("{} | {} | {kind}\n", file.path, file.content_type)
             })
             .collect()
+    }
+
+    #[test]
+    fn the_site_bundle_lists_every_file_and_the_next_run_reads_them() {
+        let files =
+            site_files(&[video("intro", true, "aula/aula")], PAGE, &page_files(), &options())
+                .unwrap();
+        let paths: Vec<String> = files.iter().map(|one| one.path.clone()).collect();
+        let listed = files
+            .iter()
+            .find_map(|one| match &one.content {
+                SiteContent::Bundle(BundleFile::SiteBundle(bundle)) => Some(bundle.files.clone()),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(listed, paths);
+        let bundle = serde_json::json!({ "_tag": "Right", "right": { "files": paths } });
+        assert_eq!(earlier_files(&bundle.to_string()).unwrap(), paths);
+    }
+
+    #[test]
+    fn an_earlier_bundle_without_files_or_with_a_file_out_of_the_folder_is_an_error() {
+        for bundle in [
+            "not json",
+            r#"{"videos":[{"id":"old"}]}"#,
+            r#"{"_tag":"Right","right":{"files":["../x"]}}"#,
+            r#"{"_tag":"Right","right":{"files":["/etc/x"]}}"#,
+            r#"{"_tag":"Right","right":{"files":["a\\b"]}}"#,
+        ] {
+            let error = earlier_files(bundle).unwrap_err();
+            assert_eq!(error.code.as_deref(), Some("site-bundle"), "{bundle}");
+        }
     }
 
     #[test]
