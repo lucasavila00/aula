@@ -44,7 +44,8 @@ import type { Place, Router } from "./route.ts";
 import type { NarratorProgress } from "./narrator/protocol.ts";
 import type { VoiceLoad } from "./narrator/voice-load.ts";
 import { createPlayer } from "./player.ts";
-import { Splash } from "./splash/splash.ts";
+import type { Splash } from "./splash/splash.ts";
+import type { VoiceWeightsCapability } from "./pool/pool-browser.ts";
 import { videoSlides } from "./slides.ts";
 import { articleStills } from "./stills.ts";
 import type { RenderLike } from "./render/client.ts";
@@ -99,15 +100,11 @@ export interface Services {
   /** A URL of `blob` (`URL.createObjectURL`) once its picture is decoded, and its end. */
   blobUrl(blob: Blob): Promise<string>;
   dropUrl(url: string): void;
-  /** The download of aula-voice's weight file, which the page's HTML started before this script
-   * ran. `progress` gets the bytes that arrived and the length of the pinned file. */
-  weights(progress: (received: number, total: number) => void): Promise<Uint8Array<ArrayBuffer>>;
   /** The narrator of the build: each cue is a task on the worker pool, whose workers get the
-   * downloaded `weights`. The port to give to the build. `progress` gets the start of the first cue
-   * and its end. `loading` gets the load of a voice that is not aula-voice, and null when no voice
-   * loads. */
+   * weight file (`getVoiceWeights`). The port to give to the build. `progress` gets the start of
+   * the first cue and its end. `loading` gets the load of a voice that is not aula-voice, and null
+   * when no voice loads. */
   narrator(
-    weights: Promise<Uint8Array<ArrayBuffer>>,
     progress: (report: NarratorProgress) => void,
     loading: (load: VoiceLoad | null | undefined) => void,
   ): MessagePort;
@@ -131,6 +128,11 @@ export interface Services {
   copy(text: string): Promise<void>;
   /** The compiled core modules of the engine, for the workers: the page never runs the engine. */
   getEngineModules: Capabilities<EngineModulesCapability>["getEngineModules"];
+  /** The splash of the page's HTML (src/splash/): it shows the load of the page. */
+  splash: Splash;
+  /** aula-voice's weight file, read when the app opens a video (`choose`) and by the workers of
+   * the cues. */
+  getVoiceWeights: Capabilities<VoiceWeightsCapability>["getVoiceWeights"];
 }
 
 /** The app of a page: the bag of capabilities of its React part, and its start on the URL. */
@@ -150,8 +152,8 @@ const NO_VIDEOS: Listing = { root: "series", title: "", description: null, serie
 export function pageApp(services: Services, files: FilesModule, lazies: LazyScope): App {
   const document = services.document;
   const strings: UiStrings = uiStrings(services.language);
-  // The splash (src/splash/) is in the page's HTML and stays: the app's markup goes beside it.
-  const splash = new Splash(document, strings);
+  // The splash stays: the app's markup goes beside it.
+  const splash = services.splash;
   document.body.insertAdjacentHTML("afterbegin", markup(strings));
   // Vite's `appBuild` inlines the version tag and an optional commit SHA (Pages sets
   // `AULA_COMMIT_SHA`; npm and local builds leave it empty). The React part shows them in the
@@ -161,16 +163,6 @@ export function pageApp(services: Services, files: FilesModule, lazies: LazyScop
   const tag = typeof tagEnv === "string" ? tagEnv : "";
   const commit = typeof commitEnv === "string" ? commitEnv : "";
   splash.start();
-  // The weight file has been downloading since the first byte of the HTML, in parallel with this
-  // script and the engine. The workers of the cues, which start with the first cue of the
-  // build (after its first project load), take it.
-  splash.voice("download", 0, null);
-  const weights = services
-    .weights((received, total) => splash.voice("download", received, total))
-    .then((bytes) => {
-      splash.voice("downloaded", bytes.length, bytes.length);
-      return bytes;
-    });
   /** The list of videos and the chosen video: `send` changes it. `start` gives it the place of
    * the URL. */
   let state: Workspace = startWorkspace(null, "video");
@@ -216,7 +208,6 @@ export function pageApp(services: Services, files: FilesModule, lazies: LazyScop
     settings: readSettings(services.settings, services.language),
   });
   const narrator = services.narrator(
-    weights,
     (report) => {
       splash.voice(report.kind === "ready" ? "done" : "start", 0, null);
     },
@@ -283,6 +274,8 @@ export function pageApp(services: Services, files: FilesModule, lazies: LazyScop
         show(effect.list);
         return;
       case "choose":
+        // A failed download goes up to the page's handler.
+        void services.getVoiceWeights();
         page.pick(effect.name);
         player.choose(effect.name, effect.play);
         return;

@@ -23,7 +23,7 @@ import {
   VOICES,
 } from "aula-voice";
 import { MUSIC_HOST, pickBed } from "aula-music";
-import { type SiteBundle, type SiteBundleJson, type Video, uiStrings, contentType } from "aula-site";
+import { type SiteBundle, type SiteBundleJson, type Video, uiStrings, contentType, VIDEO_PAGE_MARK } from "aula-site";
 import { texts } from "aula-video";
 import { inputsOf, loadEntry } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
@@ -547,6 +547,9 @@ const library = (
   ].join("\n");
 };
 
+/** Whether the page `html` has the mark of a page that plays a video on its root element. */
+const playsVideo = (html: string): boolean => new RegExp(`<html[^>]*\\s${VIDEO_PAGE_MARK}[\\s>]`).test(html);
+
 test("a library: the order of the code, a series page for each series, nested package overrides, and the imported files without raw sources", async () => {
   await using rootFolder = await temp();
   const root = rootFolder.path;
@@ -595,7 +598,12 @@ test("a library: the order of the code, a series page for each series, nested pa
     const page = await fs.readFile(path.join(out, id, "index.html"), "utf8");
     expect(page).toContain(`<title>${seriesTitle}</title>`);
     expect(page).toContain('<base href="/aula/" />');
+    // A page of the list plays no video: the head script does not download the voice there.
+    expect(playsVideo(page)).toBe(false);
   }
+  // The pages of a video play it.
+  const videoPages = ["intro/index.html", "intro/article/index.html", "intro/slides/index.html"];
+  for (const page of videoPages) expect(playsVideo(await fs.readFile(path.join(out, page), "utf8"))).toBe(true);
   expect(existsSync(path.join(out, "unlisted"))).toBe(false);
   expect(await fs.readFile(path.join(out, "media/02-basics/01-first/pictures/fig.png"), "utf8")).toBe("png-data");
   // Only the files that the code imports.
@@ -606,6 +614,7 @@ test("a library: the order of the code, a series page for each series, nested pa
   const html = await fs.readFile(path.join(out, "index.html"), "utf8");
   expect(html).toContain('<base href="/aula/" />');
   expect(html).toContain("<title>My videos</title>");
+  expect(playsVideo(html)).toBe(false);
 });
 
 // llms.txt of a library (#1642): the videos under the title of each series, as `##`; a series
@@ -1011,7 +1020,7 @@ test("the title and the base path go into the page, escaped", () => {
       (view) => uiStrings("en").views[view],
     ),
   ).toBe(
-    '<html><head>\n    <base href="../" />\n<title>A &amp; B</title>\n    <meta property="og:title" content="A &amp; B" />\n    <meta property="og:description" content="Say &quot;hi&quot; &lt;now&gt;." /></head></html>',
+    '<html data-aula-video><head>\n    <base href="../" />\n<title>A &amp; B</title>\n    <meta property="og:title" content="A &amp; B" />\n    <meta property="og:description" content="Say &quot;hi&quot; &lt;now&gt;." /></head></html>',
   );
 });
 
@@ -1181,7 +1190,7 @@ test("a root that exports a video and a root that is a series of that video give
       .filter((file) => !/^(assets|code)\//.test(file) && statSync(path.join(outFolder.path, file)).isFile())
       .map((file) => file.split(path.sep).join("/"))
       .toSorted();
-    sites.push({ json, files });
+    sites.push({ json, files, index: await fs.readFile(path.join(outFolder.path, "index.html"), "utf8") });
   }
   const [one, ofOne] = sites;
   if (one?.json._tag !== "Right" || ofOne?.json._tag !== "Right") throw new Error("a site has diagnostics");
@@ -1196,6 +1205,9 @@ test("a root that exports a video and a root that is a series of that video give
   expect(ofOne.json.right.media).toEqual(one.json.right.media);
   expect(one.json.right.media).toEqual(["pictures/a.svg"]);
   expect(ofOne.files).toEqual(one.files);
+  // The root of a video root plays the video; the root of a series is the page of the series.
+  expect(playsVideo(one.index)).toBe(true);
+  expect(playsVideo(ofOne.index)).toBe(false);
 });
 
 test("each file of the built page, and each kind of media file, has a content type", async () => {

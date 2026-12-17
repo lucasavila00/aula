@@ -79,6 +79,7 @@ import {
   markdownHref,
   pageTitle,
   type SiteBundleJson,
+  VIDEO_PAGE_MARK,
   seriesHref,
   type ViewName,
   uiStrings,
@@ -292,10 +293,15 @@ export function videoHtml(
     video.markdown == null
       ? ""
       : `\n    <link rel="alternate" type="text/markdown" href="${escapeHtml(video.markdown)}" />`;
-  return setTitle(html, title, base ?? rootOf(view)).replace(
+  return videoPage(setTitle(html, title, base ?? rootOf(view))).replace(
     /<\/title>/,
     () => `</title>${openGraph(title, video.description)}${alternate}`,
   );
+}
+
+/** `html` with the mark of a page that plays a video (`VIDEO_PAGE_MARK`) on its root element. */
+function videoPage(html: string): string {
+  return html.replace(/<html(?=[\s>])/, `<html ${VIDEO_PAGE_MARK}`);
 }
 
 /** The path of the page of the view `view` of the video `id`, from the site root. */
@@ -374,12 +380,12 @@ export async function siteFiles(
   const built = options.hosts === "site" ? siteHosts(withLang, bundled) : withLang;
   // A site with errors has no title: the page shows the errors.
   const title = resolved._tag === "Right" ? resolved.right.title : "aula";
-  files.set("index.html", text(pageHtml(built, title, options.base)));
   // The site bundle at the build's name (#1314): the entry script names it from its folder.
   const build = buildId(page);
   const bundleFileName = `bundle-${build}.json`;
   if (resolved._tag === "Left") {
     const json: SiteBundleJson = resolved;
+    files.set("index.html", text(pageHtml(built, title, options.base)));
     files.set(bundleFileName, text(JSON.stringify(json)));
     return files;
   }
@@ -393,6 +399,9 @@ export async function siteFiles(
   // (#1072).
   const media = [...new Set(inputs.filter((input) => isAssetFile(input)))].toSorted();
   const listing = siteListing(resolved.right, projects);
+  // The root of a site whose root is a video plays it.
+  const rootPage = pageHtml(built, title, options.base);
+  files.set("index.html", text(listing.root === "video" ? videoPage(rootPage) : rootPage));
   // The files of the bundle, each linked to the provided packages of the page's build, by a path
   // from its own folder.
   for (const file of bundle.files) {

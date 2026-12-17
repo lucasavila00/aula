@@ -1,5 +1,5 @@
-// The start of cross-origin isolation (#933). The inline script of the page's head (vite.ts, from
-// `voiceScript` of src/narrator/early.ts) calls `registerIsolation` before the early download of
+// The start of cross-origin isolation (#933). The inline script of the page's head (vite.ts, the
+// bundle of src/narrator/voice-request.ts) calls `registerIsolation` before the early download of
 // the weight file. A page that its server sends with the isolation headers (`aula web`) is
 // isolated at once, and this does nothing. On a static host (GitHub Pages), it registers the
 // service worker `isolation.js` (isolation-worker.ts), which adds the headers, and loads the page
@@ -7,8 +7,8 @@
 // again, it calls `failed` instead of `download`: there is no voice fallback (#1315), so the app
 // shows its error screen and plays nothing.
 //
-// The build writes the source of `registerIsolation` into the page (`Function.prototype.toString`),
-// so it names nothing outside its body.
+// esbuild bundles this module into that inline script: it imports nothing, so the script stays
+// small.
 
 /** The browser globals that `registerIsolation` reads: the page passes `window`. */
 export interface IsolationPage {
