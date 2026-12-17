@@ -1,17 +1,25 @@
-//! The weight file (format "AVW1", written by [`weight_file`] from the raw files of a release):
+//! The weight file (format "AVW2"):
 //!
 //! ```text
-//! "AVW1"  u32 header length (little endian)  JSON header  zero bytes to a multiple of 16
-//! tensor 0 (f32, little endian)  zero bytes to a multiple of 16
+//! "AVW2"  u32 header length (little endian)  JSON header  zero bytes to a multiple of 16
+//! tensor 0  zero bytes to a multiple of 16
 //! tensor 1 ...
 //! ```
 //!
 //! The header is `{"kind": "student", "config": {"vocab", "voices", "channels", "head_blocks"},
 //! "student_config": {...}, "tensors": [[name, shape, dtype], ...]}`. `student_config` is that of
-//! the model's config.json: the engine checks it against its constants (config.rs). Each tensor
-//! has the `dtype` `"f32"`. The tensors must be those of the model, in order, with the shapes that
-//! the config gives. Layouts: linear [in, out], convolution [kernel, in, out], depthwise
-//! convolution [kernel, channels].
+//! the model's config.json: the engine checks it against its constants (config.rs). The tensors
+//! must be those of the model, in order, with the shapes that the config gives. Layouts: linear
+//! [in, out], convolution [kernel, in, out], depthwise convolution [kernel, channels]. The
+//! `dtype` of a tensor gives its bytes, all little endian:
+//!
+//! - `"f32"`: the values.
+//! - `"f16"`: the values as IEEE 754 half floats.
+//! - `"i8"`: one `f32` scale for each output channel (the last axis), then one signed byte for
+//!   each value. A value is its byte × the scale of its channel.
+//!
+//! The reader decodes each tensor to `f32` at load. [`weight_file`] writes a file with all
+//! tensors `"f32"`; the quantized files of aula-voice come from its own writer.
 
 use crate::Error;
 use crate::config;
@@ -136,8 +144,8 @@ fn bad(message: impl Into<String>) -> Error {
 impl Weights {
     /// Reads and checks a weight file.
     pub fn read(file: &[u8]) -> Result<Weights, Error> {
-        if file.len() < 4 || &file[..4] != b"AVW1" {
-            return Err(Error::new("not an engine weight file (it does not start with \"AVW1\")"));
+        if file.len() < 4 || &file[..4] != b"AVW2" {
+            return Err(Error::new("not an engine weight file (it does not start with \"AVW2\")"));
         }
         let length =
             file.get(4..8).ok_or_else(|| bad("the file is truncated in the header length"))?;
@@ -184,6 +192,7 @@ impl Weights {
         if listed.len() != expected.len() {
             return Err(bad(format!("{} tensors; the model has {}", listed.len(), expected.len())));
         }
+        let mut dtypes = Vec::with_capacity(expected.len());
         for (item, (name, shape)) in listed.iter().zip(&expected) {
             let pair = item.as_array().unwrap_or(&[]);
             let got_name = pair.first().and_then(Value::as_str);
@@ -199,29 +208,40 @@ impl Weights {
                     "the shape of \"{name}\" is {got_shape:?}; the config gives {shape:?}"
                 )));
             }
-            match pair.get(2).and_then(Value::as_str) {
-                Some("f32") => {}
+            let dtype = match pair.get(2).and_then(Value::as_str) {
+                Some("f32") => Dtype::F32,
+                Some("f16") => Dtype::F16,
+                Some("i8") => Dtype::I8,
                 other => {
-                    return Err(bad(format!("the dtype of \"{name}\" is {other:?}, not \"f32\"")));
+                    return Err(bad(format!(
+                        "the dtype of \"{name}\" is {other:?}, not \"f32\", \"f16\" or \"i8\""
+                    )));
                 }
-            }
+            };
+            dtypes.push(dtype);
         }
         let mut at = (8 + length).div_ceil(16) * 16;
         let mut tensors = Vec::with_capacity(expected.len());
-        for (name, shape) in &expected {
+        for ((name, shape), dtype) in expected.iter().zip(dtypes) {
             let n: usize = shape.iter().product();
-            let bytes = file.get(at..at + n * 4).ok_or_else(|| {
+            let channels = shape.last().copied().unwrap_or(1);
+            let size = match dtype {
+                Dtype::F32 => n * 4,
+                Dtype::F16 => n * 2,
+                Dtype::I8 => channels * 4 + n,
+            };
+            let bytes = file.get(at..at + size).ok_or_else(|| {
                 bad(format!(
                     "the file is truncated in the tensor \"{name}\" ({} bytes)",
                     file.len()
                 ))
             })?;
-            let values = aula_kernels::decode_f32_le(bytes).map_err(bad)?;
+            let values = decode(dtype, bytes, channels)?;
             if values.iter().any(|v| !v.is_finite()) {
                 return Err(bad(format!("the tensor \"{name}\" has a value that is not finite")));
             }
             tensors.push(values);
-            at += (n * 4).div_ceil(16) * 16;
+            at += size.div_ceil(16) * 16;
         }
         if at != file.len() {
             return Err(bad(format!(
@@ -233,7 +253,50 @@ impl Weights {
     }
 }
 
-/// The engine's weight file of the student from the raw files of its release: `model` (a
+/// The storage of a tensor in a weight file.
+#[derive(Clone, Copy)]
+enum Dtype {
+    F32,
+    F16,
+    I8,
+}
+
+/// The `f32` values of the `bytes` of a tensor of `dtype` with `channels` output channels. The
+/// length of `bytes` is that of the tensor.
+fn decode(dtype: Dtype, bytes: &[u8], channels: usize) -> Result<Vec<f32>, Error> {
+    Ok(match dtype {
+        Dtype::F32 => aula_kernels::decode_f32_le(bytes).map_err(bad)?,
+        Dtype::F16 => {
+            bytes.as_chunks::<2>().0.iter().map(|b| f16_to_f32(u16::from_le_bytes(*b))).collect()
+        }
+        Dtype::I8 => {
+            let (scales, codes) = bytes.split_at(channels * 4);
+            let scales = aula_kernels::decode_f32_le(scales).map_err(bad)?;
+            codes.iter().enumerate().map(|(i, &c)| c as i8 as f32 * scales[i % channels]).collect()
+        }
+    })
+}
+
+/// The `f32` of the IEEE 754 half float `h` (exact: each half float is an `f32`).
+pub(crate) fn f16_to_f32(h: u16) -> f32 {
+    let sign = u32::from(h >> 15) << 31;
+    let exponent = u32::from((h >> 10) & 0x1f);
+    let mantissa = u32::from(h & 0x3ff);
+    let bits = match exponent {
+        0 if mantissa == 0 => sign,
+        // A subnormal: mantissa × 2^-24, exact in f32.
+        0 => {
+            let magnitude = mantissa as f32 * f32::from_bits(0x3380_0000);
+            return if sign == 0 { magnitude } else { -magnitude };
+        }
+        0x1f => sign | 0x7f80_0000 | (mantissa << 13),
+        _ => sign | ((exponent + 112) << 23) | (mantissa << 13),
+    };
+    f32::from_bits(bits)
+}
+
+/// The engine's weight file of the student, all tensors `"f32"`, from the raw files of its
+/// release: `model` (a
 /// safetensors file: the student's state dict by its PyTorch names, each tensor F32) and `config`
 /// (its `config.json`, format "aula-voice-raw" 1: the student's settings, `student_config`, and
 /// the facts of the token table, `tokens`, with the vowel ids). The file gives the same bytes on
@@ -333,7 +396,7 @@ pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
     let pad = |n: usize| n.div_ceil(16) * 16;
     let size = laid.iter().map(|t| pad(t.2.len())).sum::<usize>() + pad(8 + header.len());
     let mut file = Vec::with_capacity(size);
-    file.extend_from_slice(b"AVW1");
+    file.extend_from_slice(b"AVW2");
     file.extend_from_slice(&(header.len() as u32).to_le_bytes());
     file.extend_from_slice(header.as_bytes());
     file.resize(pad(file.len()), 0);
@@ -538,7 +601,7 @@ pub fn synthetic_weight_file_with(
         "{{\"kind\":\"{KIND}\",\"config\":{{\"vocab\":{vocab},\"voices\":{voices},\"channels\":192,\"head_blocks\":8}},\"student_config\":{settings},\"tensors\":[{}]}}",
         list.join(",")
     );
-    let mut file = b"AVW1".to_vec();
+    let mut file = b"AVW2".to_vec();
     file.extend((header.len() as u32).to_le_bytes());
     file.extend(header.as_bytes());
     file.resize(file.len().div_ceil(16) * 16, 0);

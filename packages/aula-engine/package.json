@@ -13,6 +13,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./node": "./src/node.ts",
+    "./lazy": "./src/lazy.ts",
     "./capability": "./src/capability.ts",
     "./mark.svg": "./src/mark.svg"
   },

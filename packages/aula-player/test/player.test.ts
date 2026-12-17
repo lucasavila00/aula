@@ -233,7 +233,6 @@ function setup() {
       chapters: lengths.map((_, index) => chapterOf(index, parts[index], speed)),
       speeches: lengths.map(() => null),
       paragraphs: lengths.map(() => []),
-      pace: { workers: 1, cues: [] },
     };
   };
   const shown: (number | null | undefined)[] = [];
@@ -243,8 +242,6 @@ function setup() {
   const clips: (Clip | null | undefined)[] = [];
   const loads: number[] = [];
   const removed: number[] = [];
-  /** The voices of each notice of a slow voice. */
-  const slows: string[] = [];
   /** The chapters of each `transcript` call, a line for the title of each, then its blocks as
    * "start-end text @word starts". */
   const transcripts: string[][] = [];
@@ -378,9 +375,6 @@ function setup() {
     },
     build: () => undefined,
     paragraphs: () => undefined,
-    slow: (voice) => {
-      slows.push(voice);
-    },
     transcript: (chapters) => {
       transcripts.push(
         chapters.flatMap(({ title, start, blocks, timed }) => [
@@ -431,7 +425,6 @@ function setup() {
     wake,
     bars,
     transcripts,
-    slows,
   };
 }
 
@@ -778,35 +771,31 @@ describe("the player", () => {
     ]);
   });
 
-  test("a hold for the speech of a chapter, after 28 s of play, of a voice that its measures prove too slow: the notice, one time (#1394)", async () => {
-    await using run = await videoRun(nodeEngine());
-    const { player, publish, timeline, audio, slows } = setup();
-    // A Phonon voice on 1 worker: each cue took 2 times its length, and aula-voice 0.05 times.
-    const pace = {
-      workers: 1,
-      cues: [1, 2, 3, 4, 5, 6].map((id) => ({ id, work: 6, seconds: 3, reference: { work: 0.15, seconds: 3 } })),
-    };
-    const state = (parts: (Part | null | undefined)[], speeches: BuildState["speeches"]): BuildState => ({
-      ...timeline([30, 30], parts, true, null, 1),
-      voice: "phonon/hugh",
-      speeches,
-      pace,
-    });
+  test("30 s of hold for the speech of a chapter: 'Use aula-voice' shows at each later hold for speech", () => {
+    const { player, publish, timeline, audio } = setup();
     player.visible(true);
     player.choose("a", true);
-    publish(state([done(30, 0), null], [null, { done: 2, total: 6 }]));
-    for (let left = 29.5; left > 0; left -= 0.05) {
-      audio.advance(0.05);
-      player.tick();
-    }
-    expect(player.tick()).toMatchObject({ waiting: true, wait: { kind: "speak", chapter: 1 } });
-    expect(slows).toEqual(["phonon/hugh"]);
-    // The hold goes on: no other notice.
-    for (let i = 0; i < 20; i++) {
-      audio.advance(0.05);
-      player.tick();
-    }
-    expect(slows).toEqual(["phonon/hugh"]);
+    publish({
+      ...timeline([30, 30], [done(30, 0), null], true, null, 1),
+      voice: "phonon/hugh",
+      speeches: [null, { done: 2, total: 6 }],
+    });
+    /** The clock runs `seconds`, with a frame at each 0.05 s. */
+    const run = (seconds: number): void => {
+      for (let i = 0; i < Math.round(seconds / 0.05); i++) {
+        audio.advance(0.05);
+        player.tick();
+      }
+    };
+    for (let i = 0; i < 1000 && player.tick()?.waiting !== true; i++) run(0.05);
+    expect(player.tick()).toMatchObject({ waiting: true, wait: { kind: "speak", chapter: 1 }, slow: null });
+    run(29.5);
+    expect(player.tick()?.slow).toBeNull();
+    run(1);
+    expect(player.tick()).toMatchObject({ loading: true, wait: { kind: "speak" }, slow: "phonon/hugh" });
+    // A pause ends the wait: no button.
+    player.pause();
+    expect(player.tick()?.slow).toBeNull();
   });
 
   test("plays built chapters back to back and stops where the build has not reached", async () => {

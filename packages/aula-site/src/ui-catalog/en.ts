@@ -57,7 +57,6 @@ export const ENGLISH_CATALOG = {
   },
   slow: {
     text: "{name} is too slow on this device. {aula} plays without pauses.",
-    label: "Slow voice",
   },
   toast: {
     turnDevice: "Turn the device to fill the screen.",

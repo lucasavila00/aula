@@ -33,6 +33,9 @@ import { type Crash, placeText } from "../crash.ts";
 
 /** The narrators of the worker of a task: one for each voice, loaded on its first cue. */
 export type NarratorCapability = Capability<"narrator", Pick<Narrators, "of">>;
+/** aula-voice's weight file of the page, made one time on the first call: the pool's `weights`
+ * share and the app's move to a video read it (src/narrator/voice-weights.ts). */
+export type VoiceWeightsCapability = Capability<"getVoiceWeights", () => Promise<Uint8Array<ArrayBuffer>>>;
 /** What a task of the player may use: the engine and the narrator of its worker. It has no pool. */
 export type BrowserTaskCapabilities = Capabilities<EngineCapability | NarratorCapability>;
 

@@ -134,14 +134,6 @@ function setup(options: {
   soundRate?: number | null | undefined;
   /** The chapters of "demo", and the clock of each cue in samples at 10 a second. */
   video?: { script: ScriptCue[][]; clocks: Readonly<Record<string, number>> } | null | undefined;
-  /** The work of the speech of each cue (`Speech.work`): none by default. */
-  work?:
-    | ((
-        text: string,
-        voice: Voice,
-      ) => { seconds: number; reference?: { work: number; seconds: number } | null | undefined } | null | undefined)
-    | null
-    | undefined;
 }) {
   const rendered: [number, number][] = [];
   /** The order of the reads of the files, the drawings and the requests to the narrator. */
@@ -276,13 +268,11 @@ function setup(options: {
         work.now--;
         spoken.push(text);
         const clock = clockOf(words, options.rate ?? 10, options.video?.clocks ?? CLOCK);
-        const made = options.work?.(text, voice);
         return {
           samples: new Float32Array(clock.samples).fill(0.1),
           sampleRate: clock.sampleRate,
           sentences: null,
           words: clock.words,
-          ...(made == null ? {} : { work: made }),
         };
       },
     },
@@ -1196,62 +1186,6 @@ const placeAt = (state: BuildState, at: number): Place => {
 
 /** A chapter from `start` to `end` with one cue of 1 s at its start. */
 const span = (start: number, end: number): WindowSpan => ({ start, end, cues: [{ start, end: start + 1 }] });
-
-describe("the measures of the voice (#1394)", () => {
-  /** A title, then a heading of 1 s and eight paragraphs of 2 s and more ("P1." is 2.1 s, "P8." is
-   * 2.8 s). */
-  const clocks: Readonly<Record<string, number>> = {
-    "Title.": 10,
-    "H.": 10,
-    ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((i) => [`P${String(i)}.`, 20 + i])),
-    "Other.": 20,
-  };
-  const video = {
-    script: [
-      [cue("Title.", "title")],
-      [cue("H.", "heading"), ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => cue(`P${String(i)}.`, "paragraph"))],
-    ],
-    clocks,
-  };
-  /** Each speech of a Phonon voice took 2 times its length, with its reference; "P8." has no
-   * reference (a kept reference speech); aula-voice has no reference. */
-  const work = (text: string, voice: Voice) => {
-    const seconds = (clocks[text] ?? 10) / 10;
-    if (voice === "aula/aula") return { seconds: seconds / 10 };
-    if (text === "P8.") return { seconds: 2 * seconds };
-    return { seconds: 2 * seconds, reference: { work: seconds / 20, seconds } };
-  };
-
-  test("only a speech with a reference and 2 s or more; the last 6; a change of the voice empties them; the ids go on in the next video; the workers of the voice", async () => {
-    await using run = await videoRun(nodeEngine());
-    const { watch, state, setting, built } = setup({ video, work, workers: 2 });
-    setting.picked = "phonon/maeve";
-    watch("demo");
-    await settle();
-    const { pace } = state("demo");
-    expect(pace.workers).toBe(2);
-    // P1 to P7 have a reference: the last 6 of them. The title and the heading are short, and
-    // P8 has no reference.
-    expect(pace.cues.map((one) => one.seconds).toSorted((a, b) => a - b)).toEqual([2.2, 2.3, 2.4, 2.5, 2.6, 2.7]);
-    expect(pace.cues.every((one) => one.work === 2 * one.seconds)).toBe(true);
-    expect(pace.cues.every((one) => one.reference.seconds === one.seconds)).toBe(true);
-    const ids = pace.cues.map((one) => one.id);
-    expect(ids).toEqual(ids.toSorted((a, b) => a - b));
-    // aula-voice: the measures of the voice before go, and aula-voice gives none.
-    setting.picked = "aula/aula";
-    built.refresh({ chapter: 0, seconds: 0 });
-    await settle();
-    expect(state("demo").pace.cues).toEqual([]);
-    // The next video starts with no measures, and its ids go on after the ones before.
-    setting.picked = "phonon/maeve";
-    watch("other");
-    built.refresh({ chapter: 0, seconds: 0 });
-    await settle();
-    const other = state("other").pace.cues;
-    expect(other).toHaveLength(1);
-    expect(other[0]?.id).toBeGreaterThan(Math.max(...ids));
-  });
-});
 
 describe("the window in seconds", () => {
   test("the window: the chapter at the position, the next chapter, and each chapter whose first cue starts before 180 s after it", async () => {

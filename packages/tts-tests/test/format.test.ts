@@ -1,4 +1,4 @@
-// The AVW1 header of a weight file (src/format.ts): Beff validates the header JSON (outside
+// The AVW2 header of a weight file (src/format.ts): Beff validates the header JSON (outside
 // data), each tensor entry included, and a malformed header's error is built from Beff's errors.
 import { expect, test } from "vitest";
 
@@ -8,7 +8,7 @@ import { readHeader } from "../src/format.ts";
 function weightFile(header: unknown): ArrayBuffer {
   const text = new TextEncoder().encode(JSON.stringify(header));
   const file = new ArrayBuffer(8 + text.length);
-  new Uint8Array(file).set(new TextEncoder().encode("AVW1"));
+  new Uint8Array(file).set(new TextEncoder().encode("AVW2"));
   new DataView(file).setUint32(4, text.length, true);
   new Uint8Array(file).set(text, 8);
   return file;

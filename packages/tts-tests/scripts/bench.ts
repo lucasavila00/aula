@@ -1,12 +1,12 @@
 // The speed check on the model files: the narrator engine (the `tts` export of the aula component,
 // optimized build) against ONNX Runtime Web (all graph optimizations), each on one WebAssembly
 // thread in Node, on the same calls. For each cue: the best of 3 runs of all its calls, after one
-// warm-up run. Prints x real time and the geometric mean over the cues of ONNX Runtime's time
-// divided by the engine's time.
+// warm-up run. Prints the load time of the weight file (the best of 5), x real time and the
+// geometric mean over the cues of ONNX Runtime's time divided by the engine's time.
 //
 //   node packages/tts-tests/scripts/bench.ts <model.onnx> <weights.avw> <cues.json>
 //
-// The graph takes `given_durations`, and both runtimes get the cue's `student_durations`.
+// The engine gets the cue's `student_durations`; the release's graph predicts its own (the same).
 import { readFile } from "node:fs/promises";
 
 import { engineClient } from "aula-engine";
@@ -21,7 +21,14 @@ if (onnxPath == null || weightsPath == null || cuesPath == null) {
 }
 ort.env.wasm.numThreads = 1;
 const engine = await engineClient(await compileEngine((url) => readFile(url)));
-const narrator = load(engine, new Uint8Array(await readFile(weightsPath)));
+const weights = new Uint8Array(await readFile(weightsPath));
+let loadMs = Infinity;
+for (let r = 0; r < 5; r++) {
+  const start = performance.now();
+  load(engine, weights);
+  loadMs = Math.min(loadMs, performance.now() - start);
+}
+const narrator = load(engine, weights);
 narrator.setParity(false);
 const session = await ort.InferenceSession.create(onnxPath, {
   executionProviders: ["wasm"],
@@ -58,7 +65,7 @@ const lists: ModelCall[][] = cues.map((cue: unknown) => {
     {
       ids,
       engine: { voice: 0, durations },
-      ort: { input_ids: i64(ids), voice: voice(0), speed: one(1), given_durations: i64(durations) },
+      ort: { input_ids: i64(ids), voice: voice(0), speed: one(1) },
     },
   ];
 });
@@ -95,6 +102,6 @@ const geo = (xs: readonly number[]) => Math.exp(xs.reduce((s, x) => s + Math.log
 const rtf = (rows: readonly { ms: number; seconds: number }[]) => geo(rows.map((r) => r.seconds / (r.ms / 1000)));
 const ratio = geo(engineTimes.map((e, i) => (ortTimes[i]?.ms ?? Number.NaN) / e.ms));
 console.log(
-  `aula-voice, ${String(lists.length)} cues: engine ${rtf(engineTimes).toFixed(1)}x real time, ` +
+  `aula-voice, ${String(lists.length)} cues: load ${loadMs.toFixed(0)} ms, engine ${rtf(engineTimes).toFixed(1)}x real time, ` +
     `ONNX Runtime Web ${rtf(ortTimes).toFixed(1)}x; the engine is ${ratio.toFixed(2)}x as fast (geometric mean)`,
 );

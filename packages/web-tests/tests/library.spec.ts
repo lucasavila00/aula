@@ -2,12 +2,14 @@ import { expect, type Page, test } from "@playwright/test";
 import { press } from "../controls.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { isSiteWeights } from "../hosts.ts";
 
 // The pages of the list of a library (#1642), on the site that `aula site` made of fixtures/ (an
 // AulaLibrary, see sites.ts): the page of a series at `<site>/<series>/`, and the link "All
 // videos" of the player back to the landing page. A page of the list hides the player and builds
 // no video. shared.spec.ts checks the landing page on `aula web`, and routes.spec.ts the page of a
-// root series. A fake narrator speaks silence at once (fast-narrator.ts).
+// root series. Only a page that plays a video downloads the voice. A fake narrator speaks silence
+// at once (fast-narrator.ts).
 
 test.beforeEach(async ({ page }) => {
   await fakeNarrator(page, fastNarrators, 50);
@@ -267,4 +269,45 @@ test("the link All videos of the player opens the landing page with no load of t
   await expect(main.locator("> .player")).toBeVisible();
   await expect(page.locator(".video-title")).toHaveText(/Equity Formula$/);
   expect(documents).toEqual([]);
+});
+
+/** The requests of `page` for aula-voice's weight file. */
+function weightRequests(page: Page): string[] {
+  const seen: string[] = [];
+  page.on("request", (request) => {
+    if (isSiteWeights(request.url())) seen.push(request.url());
+  });
+  return seen;
+}
+
+// aula-voice's weight file (34 MB) downloads only on a page that plays a video. The landing page
+// and the page of a series do not ask for it. A move from the landing page to a video starts its
+// one download, and the video plays.
+test("the landing page and the page of a series do not download the voice; a move to a video downloads it one time", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "the requests of the page are the same in each browser");
+  const weights = weightRequests(page);
+  await page.goto("basics/");
+  await expect(page.locator(".series-page .mosaic .thumbnail canvas").first()).toBeVisible({ timeout: 30_000 });
+  await page.goto("");
+  const card = page.locator('.landing .card[data-id="equity-formula"]');
+  await expect(card.locator("canvas")).toBeVisible({ timeout: 30_000 });
+  expect(weights).toEqual([]);
+  await card.click();
+  await expect(page).toHaveURL((url) => url.pathname === "/equity-formula/");
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  await expect.poll(() => weights.length).toBe(1);
+});
+
+test("the page of a video downloads the voice one time", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "the requests of the page are the same in each browser");
+  const weights = weightRequests(page);
+  await page.goto("equity-formula/");
+  const main = page.locator("main");
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await press(main.locator("button.play"));
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  await expect.poll(() => weights.length).toBe(1);
 });

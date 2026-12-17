@@ -22,6 +22,8 @@
 
 import { createStore, type Readable } from "@tanstack/store";
 
+import { Lazy } from "aula-engine";
+
 import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideOf, slideRefs, type SlideRef } from "aula-site";
 
 import { type ChapterSlidesMeta, slideChapterKey } from "./build/protocol.ts";
@@ -69,9 +71,9 @@ export interface Slides {
   /** The number of the files: it grows at each change of the files of the site. */
   revision: Readable<number>;
   /** What the page shows of timeline chapter `chapter` (0: the title card) of the video
-   * `name`, with the files of `revision`: the same request gives the same promise, until the
+   * `name`, with the files as they are now: the same request gives the same promise, until the
    * files change. */
-  chapter(name: string, chapter: number, revision: number): Promise<ChapterSlidesMeta | null | undefined>;
+  chapter(name: string, chapter: number): Promise<ChapterSlidesMeta | null | undefined>;
   /** Paints one slide frame on the slides canvas, live. */
   show(message: ToSlide): Promise<{ frame: number }>;
   /** The next animation frame: its time, in milliseconds (#1350). */
@@ -144,17 +146,21 @@ type Shown = { slide: SlideRef; frame: number; key: string; textKey: string | nu
 
 export function videoSlides(env: SlidesEnv): Slides {
   const revision = createStore(0);
-  const chapters = new Map<string, Promise<ChapterSlidesMeta | null | undefined>>();
-  const state = createStore<SlidesState>(SLIDES_START);
-  const chapter = (name: string, at: number, files: number): Promise<ChapterSlidesMeta | null | undefined> => {
-    const key = slideChapterKey(files, name, at);
-    let found = chapters.get(key);
-    if (found == null) {
-      found = env.ask(name, at, key);
-      chapters.set(key, found);
-    }
-    return found;
+  /** The chapters of the files as they are now: a change of the files makes new ones (a lazy does
+   * not forget). A key is `<chapter>/<name>`: the name is last, so it may have a `/`. */
+  const kept = () => {
+    const lazies = Lazy.scope();
+    const chapters = lazies.keyed((key: string) => {
+      const [at = "", ...name] = key.split("/");
+      const video = name.join("/");
+      return env.ask(video, Number(at), slideChapterKey(revision.state, video, Number(at)));
+    });
+    return { lazies, chapters };
   };
+  let files = kept();
+  const state = createStore<SlidesState>(SLIDES_START);
+  const chapter = (name: string, at: number): Promise<ChapterSlidesMeta | null | undefined> =>
+    files.chapters(`${String(at)}/${name}`);
   /** The canvas of the slides view: null while the view does not show. */
   let canvasNow: HTMLCanvasElement | null | undefined = null;
   /** The canvas given to the render worker (once): StrictMode attaches a ref twice, and a
@@ -222,7 +228,7 @@ export function videoSlides(env: SlidesEnv): Slides {
     for (const neighbour of [at - 1, at + 1]) {
       if (!slides.some((slide) => slide.chapter === neighbour)) continue;
       // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- a chapter asked for ahead of time that fails does not crash navigation; stepping into it asks in the usual way (#1324)
-      void chapter(video, neighbour, revision.state).catch(() => undefined);
+      void chapter(video, neighbour).catch(() => undefined);
     }
   };
 
@@ -238,7 +244,7 @@ export function videoSlides(env: SlidesEnv): Slides {
   ): Promise<void> => {
     /** This paint is superseded, or its canvas went while it flew (#1386). */
     const gone = (): boolean => seq !== move;
-    const data = await chapter(video, dest.chapter, revision.state);
+    const data = await chapter(video, dest.chapter);
     if (gone()) return;
     if (data == null) {
       endWaiting(seq);
@@ -369,8 +375,10 @@ export function videoSlides(env: SlidesEnv): Slides {
     show: (message) => env.paint(message),
     frame: () => env.frame(),
     forget: () => {
-      chapters.clear();
-      revision.setState((now) => now + 1);
+      const before = files;
+      revision.setState((count) => count + 1);
+      files = kept();
+      void before.lazies[Symbol.asyncDispose]();
       // The render worker drops the kept chapter bytes with them (#1324).
       // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- dropping kept bytes on a files change is housekeeping; a dead render worker stops the app by itself
       void env.paint({ kind: "forget" }).catch(() => undefined);

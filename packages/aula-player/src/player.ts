@@ -119,7 +119,6 @@ import type {
   BuildCapability,
   BuildState,
   BuiltChapter,
-  VoicePace,
   Place,
   PlayedVideo,
   TimelineChapter,
@@ -127,6 +126,7 @@ import type {
 } from "aula-site";
 import { type CaptionBlock, captionAt } from "aula-engine";
 import { NOT_LISTED_CODE, readyEnd, readyParts, type Span } from "aula-project";
+import { VOICES } from "aula-voice";
 
 import type { AudioCapability } from "./capabilities.ts";
 import { feed } from "./feed.ts";
@@ -137,6 +137,7 @@ import {
   type Event,
   type Facts,
   IDLE,
+  type Look,
   next,
   position as positionOf,
   type Progress,
@@ -145,7 +146,7 @@ import {
   type Wait,
   wants,
 } from "./playback.ts";
-import { type Known, WATCH, type Watch, watch } from "./slow-voice.ts";
+import { WATCH, type Watch, slowIn, watch } from "./slow-voice.ts";
 import { chapterAt, makingAt, placeAt } from "./timeline.ts";
 import type { WakeCapability } from "./wake.ts";
 import type { FromProcessor } from "./worklet.ts";
@@ -183,8 +184,6 @@ export interface View {
   /** Shows the text of each paragraph of each chapter, by chapter index (the title card first,
    * with none): the article of the video (#1283). */
   paragraphs(paragraphs: readonly string[][]): void;
-  /** `voice` is too slow on this device (#1394, slow-voice.ts): the page shows the notice. */
-  slow(voice: Voice): void;
 }
 
 /** A chapter in the transcript: its title, its start in video seconds, and its caption blocks
@@ -239,6 +238,9 @@ export interface Moment {
   loading: boolean;
   /** What the player waits for while `waiting`, else null: the indicator names it. */
   wait: Wait | null | undefined;
+  /** The voice that is too slow on this device (slow-voice.ts) while the indicator shows a wait
+   * for its speech, else null: the button "Use aula-voice" shows under the indicator. */
+  slow: Voice | null | undefined;
   /** The error of the build while playback waits on it (the state `failed`), else null: the
    * indicator shows it in place of a wait. */
   error: string | null | undefined;
@@ -308,8 +310,6 @@ interface Video {
   /** The ready parts (`readyParts`), from the timeline, the drawn chapters and the pick of a voice.
    * `refresh` makes them again after each change of those. */
   parts: Span[];
-  /** The build's `pace`: how fast the voice speaks on this device; null before its first state. */
-  pace: VoicePace | null | undefined;
 }
 
 /** Makes the ready parts of `current` again, after a change of its timeline, its drawn chapters,
@@ -354,8 +354,8 @@ export interface Player {
   speed(speed: number): void;
   /** Advances to this animation frame: shows its picture; null before a video is chosen. */
   tick(): Moment | null | undefined;
-  /** The page is visible or hidden (`visibilitychange`): call it at the start too. A change ends
-   * the run of the notice of a slow voice (slow-voice.ts). */
+  /** The page is visible or hidden (`visibilitychange`): call it at the start too. A wait for
+   * speech in a hidden page does not count for the button of a slow voice (slow-voice.ts). */
   visible(visible: boolean): void;
 }
 
@@ -505,29 +505,20 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     void capabilities.audio.resume();
   };
 
-  /** What the detector of a slow voice knows now. */
-  const knownOf = (current: Video): Known => {
-    const now = capabilities.audio.now();
-    return {
-      now,
-      played: played(now),
-      speed,
-      chapters: current.chapters,
-      duration: current.duration,
-      ready: (from) => readyAt(current, from),
-      voice: current.voice,
-      pace: current.pace,
-    };
+  /** The voice of `current` while the indicator `show` waits for its speech and the video waited
+   * too long for speech (slow-voice.ts); else null. aula-voice is the voice that the button gives. */
+  const slowAt = (current: Video, show: Look): Voice | null | undefined => {
+    const { voice } = current;
+    if (voice == null || VOICES[voice].provider === "aula" || voiceLoad != null) return null;
+    return show.loading && show.wait?.kind === "speak" && slowIn(watching, current.name) ? voice : null;
   };
 
   /** Sends `event` to the state, then runs the effects of the change. */
   const dispatch = (current: Video, event: Event): void => {
     const old = state;
     state = next(old, event);
-    // A hold that proves that the voice is too slow on this device shows the notice (#1394).
-    const seen = watch(watching, { type: "step", before: old, event, after: state, known: knownOf(current) });
-    watching = seen.state;
-    if (seen.slow != null) view.slow(seen.slow);
+    // The waits for speech of this video count for the button of a slow voice.
+    watching = watch(watching, { type: "step", video: current.name, state, now: capabilities.audio.now() });
     // The sound follows the state: it stops when playback stops, and it plays from the position of
     // each new start. A stall and a new state of the build do not start it again: the worklet
     // plays on when the ready part grows.
@@ -666,7 +657,6 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     current.voice = build.voice;
     current.speed = build.speed;
     current.speeches = build.speeches;
-    current.pace = build.pace;
     current.paragraphs = build.paragraphs;
     current.building = build.building;
     if (current.expected === build.voice) current.expected = null;
@@ -731,7 +721,6 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
         paragraphs: [],
         building: true,
         parts: [],
-        pace: null,
       };
       video = current;
       view.clear();
@@ -808,6 +797,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
         // the video while the files of its voice download.
         loading: show.loading || voiceLoad != null,
         wait: voiceLoad && !show.loading ? waitAt(current, now, voiceLoad) : show.wait,
+        slow: slowAt(current, show),
         error: show.failed ? current.error : null,
         chapter: chapterAt(current.chapters, now),
         ready: current.parts,
@@ -816,7 +806,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
       };
     },
     visible: (visible) => {
-      watching = watch(watching, { type: "visible", visible, pace: video?.pace }).state;
+      watching = watch(watching, { type: "visible", visible, now: capabilities.audio.now() });
     },
   };
 }

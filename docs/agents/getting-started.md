@@ -91,7 +91,7 @@ pnpm aula timeline
 pnpm aula web
 ```
 
-- `check` is the gate. The first run downloads the narrator (about 34 MB).
+- `check` is the gate. The first run downloads the narrator (about 17 MB).
 - `timeline` is your view: each item with its second and its findings.
 - `web` is for the person. Give the person its address.
 

@@ -131,7 +131,7 @@ export function randomWeights(options: WeightOptions): ArrayBuffer {
   const sizes = declared.map(([, s]) => s.reduce((a, b) => a * b, 1));
   const total = start + sizes.reduce((a, n) => a + Math.ceil(n / 4) * 16, 0);
   const file = new ArrayBuffer(total);
-  new Uint8Array(file).set(new TextEncoder().encode("AVW1"));
+  new Uint8Array(file).set(new TextEncoder().encode("AVW2"));
   new DataView(file).setUint32(4, header.length, true);
   new Uint8Array(file).set(header, 8);
   let at = start;

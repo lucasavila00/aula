@@ -110,7 +110,7 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens --language en
 
 ## Files
 
-- The asset cache is `~/.cache/aula/assets/`. `AULA_CACHE` moves it. The first command that times or narrates downloads the narrator (about 34 MB).
+- The asset cache is `~/.cache/aula/assets/`. `AULA_CACHE` moves it. The first command that times or narrates downloads the narrator (about 17 MB).
 - A download that fails stops the command. Run the command again.
 - In CI, cache the asset folder between runs:
 

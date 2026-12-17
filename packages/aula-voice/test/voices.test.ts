@@ -53,13 +53,13 @@ test("the key of a voice has its id and its pins, and each voice has its own key
 test("aula/aula speaking pt-BR has the pt-BR weights, its host and its own key", () => {
   const files = voiceFiles("aula/aula", "pt-BR");
   expect(files).toHaveLength(1);
-  expect(files[0]?.sha256).toBe("6d322126e41cbc04151633d312d9e6d16d56a98fc704ff8005f2eff59587d1ea");
-  expect(files[0]?.path).toBe("6d322126e41cbc04151633d312d9e6d16d56a98fc704ff8005f2eff59587d1ea/aula-voice.avw");
+  expect(files[0]?.sha256).toBe("b9ce01b0f64ce783b2b36bdcef521df4c48e45e4d7e47aa7b21ed6c264a4f86e");
+  expect(files[0]?.path).toBe("b9ce01b0f64ce783b2b36bdcef521df4c48e45e4d7e47aa7b21ed6c264a4f86e/aula-voice.avw");
   expect(files[0]?.url).toBe(
-    "https://aula.lucasavila.com/aula-voice/models/aula-voice-pt-br/6d322126e41cbc04151633d312d9e6d16d56a98fc704ff8005f2eff59587d1ea/aula-voice.avw",
+    "https://aula.lucasavila.com/aula-voice/models/aula-voice-pt-br/b9ce01b0f64ce783b2b36bdcef521df4c48e45e4d7e47aa7b21ed6c264a4f86e/aula-voice.avw",
   );
   expect(voiceKey("aula/aula", "pt-BR")).not.toBe(voiceKey("aula/aula", "en"));
-  expect(voiceKey("aula/aula", "pt-BR")).toContain("6d322126e41c");
+  expect(voiceKey("aula/aula", "pt-BR")).toContain("b9ce01b0f64c");
   // English does not change.
   expect(voiceFiles("aula/aula", "en")[0]?.sha256).toBe(VOICES["aula/aula"].files[0]?.sha256);
 });
