@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { G2P_FILES } from "aula-engine";
 import { press } from "../controls.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
@@ -165,6 +166,89 @@ test("the landing page draws its thumbnails from the entry and the thumbnail fil
   // The loose guard: the thumbnails of the first screen show within a second of the first.
   const first = Math.min(...firstScreen.map((id) => shown[id] ?? Infinity));
   for (const id of firstScreen) expect((shown[id] ?? Infinity) - first, id).toBeLessThanOrEqual(1000);
+});
+
+/** Whether `path` is a G2P data file of the engine (`assets/<name>-<hash>.bin`): the lexicons,
+ * the tokenizer tables and the English tagger. The page reads one when a worker first reads text. */
+const isG2pFile = (path: string): boolean =>
+  G2P_FILES.some((name) => new RegExp(`/assets/${name.replace(/\.bin$/, "")}-[\\w-]+\\.bin$`).test(path));
+
+// A thumbnail needs no text: the build draws it from the entry file and the thumbnail module, with
+// no read pass, no narration script and no G2P. A read pass or a script runs the chapters (their
+// files) and reads the words of the language (the G2P data and its tagger, which the page reads
+// for the worker): the test counts both, on the landing page and on the page of a series, after
+// every thumbnail is drawn, and expects none. The fixtures are in English, whose tagger is a G2P
+// data file.
+test("the landing page and the page of a series draw every thumbnail with no chapter file and no G2P data", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "the requests of the page are the same in each browser");
+  const requests: string[] = [];
+  page.context().on("request", (request) => {
+    requests.push(new URL(request.url()).pathname);
+  });
+  for (const [path, boxes] of [
+    ["", ".landing .thumbnail"],
+    ["basics/", ".series-page .mosaic .thumbnail"],
+  ] as const) {
+    await page.goto(path);
+    const thumbnails = page.locator(boxes);
+    await expect(thumbnails.first()).toBeVisible({ timeout: 30_000 });
+    const count = await thumbnails.count();
+    expect(count).toBeGreaterThan(1);
+    for (let at = 0; at < count; at += 1) {
+      const box = thumbnails.nth(at);
+      await box.scrollIntoViewIfNeeded();
+      await expect(box.locator("canvas"), (await box.getAttribute("data-video")) ?? "").toBeVisible({
+        timeout: 30_000,
+      });
+    }
+    const loaded = await codeFiles(page, requests);
+    const chapters: string[] = [];
+    for (const file of loaded) if (isChapter(await codeText(page, file))) chapters.push(file);
+    expect(chapters, path).toEqual([]);
+    expect(requests.filter(isG2pFile), path).toEqual([]);
+  }
+});
+
+// The landing page on a warm cache (a second load): the first thumbnail paints soon after the
+// site bundle comes, the time of the code of the thumbnails, of the engine's start and of one
+// frame. The clock is a loose guard, against a page that waits for other work before the first
+// thumbnail (a read of the videos' text, a load of the G2P data).
+test("on a warm cache, the first thumbnail of the landing page paints less than 1.5 s after the site bundle comes", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "the times are of Chromium");
+  await page.addInitScript(() => {
+    new MutationObserver((changes, observer) => {
+      for (const change of changes)
+        for (const added of change.addedNodes) {
+          if (!(added instanceof HTMLCanvasElement) || added.closest(".thumbnail") == null) continue;
+          observer.disconnect();
+          requestAnimationFrame((time) => {
+            Reflect.set(window, "firstThumbnail", time);
+          });
+          return;
+        }
+    }).observe(document, { childList: true, subtree: true });
+  });
+  const landing = page.locator(".landing .thumbnail canvas").first();
+  await page.goto("");
+  await expect(landing).toBeVisible({ timeout: 30_000 });
+  await page.reload();
+  await expect(landing).toBeVisible({ timeout: 30_000 });
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "firstThumbnail"))).toBeGreaterThan(0);
+  const { thumbnail, bundle } = await page.evaluate(() => ({
+    thumbnail: Number(Reflect.get(window, "firstThumbnail")),
+    bundle: window.performance
+      .getEntriesByType("resource")
+      .filter((entry) => entry instanceof PerformanceResourceTiming)
+      .find((entry) => /\/bundle-[0-9a-f]+\.json$/.test(new URL(entry.name).pathname))?.responseEnd,
+  }));
+  expect(bundle).toBeGreaterThan(0);
+  expect(thumbnail - (bundle ?? 0)).toBeLessThan(1500);
 });
 
 // The player of one video calls the thunks of its chapters (ADR 16): the page loads the chapter
