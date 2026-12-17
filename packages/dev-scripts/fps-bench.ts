@@ -7,8 +7,8 @@
 //   its holds, and the time of `renderChapter` for every chapter (the median of 3 passes). The
 //   chapters are narrated first with aula-voice, outside the timing;
 // - in headless Chromium, with the GPU and with `--disable-gpu`, on the Pages build (`aula site`
-//   of the folders), with the stage at 1280×720 pixels: for each project, the time from the click
-//   on the video to `data-build="done"`, then the playback of each chapter for `WINDOW` seconds:
+//   of the folders), with the stage at 1280×720 pixels: for each project, the time from the load
+//   of the page of the video to `data-build="done"`, then the playback of each chapter for `WINDOW` seconds:
 //   the p95 time of a paint in the render worker, the mean and p95 time between two animation
 //   frames of the page, the frames that a 60 Hz display drops, the CPU time of the main thread for
 //   each second, and at the end the JS heap of the page after a garbage collection; after the
@@ -32,6 +32,7 @@ import {
   Lazy,
   readScene,
   type Diagnostic,
+  type MediaSource,
   type Narration,
   renderDiagnostic,
   getEngineMemoized,
@@ -44,7 +45,7 @@ import { packagedFiles, requireTex } from "aula-engine/node";
 import { voiceNarrator, narratedChapter } from "aula-voice";
 import { assetCache, type FsCapability, hostedBytes, requirePhonon } from "aula-voice/node";
 import { writtenBundle } from "aula-project/node";
-import { recommendedVoice } from "@beff/aula";
+import { recommendedVoice, videoRun } from "@beff/aula";
 
 const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
 const out = path.join(root, ".cache/fps-bench");
@@ -139,10 +140,16 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
     "@beff/aula": source("packages/aula/src/index.ts"),
     "@beff/aula-method": source("packages/aula-method/src/index.ts"),
   };
+  // The pictures of `m.Image`, from the files of the parent folder, as the CLI's host reads them.
+  const media = (file: string): MediaSource | null | undefined =>
+    existsSync(at(file)) && statSync(at(file)).isFile()
+      ? { size: statSync(at(file)).size, read: () => new Uint8Array(readFileSync(at(file))) }
+      : null;
+  const host = workspaceHost(await plainFrames(effects), media);
   const loaded = await loadVideos(
     effects,
     files,
-    workspaceHost(await plainFrames(effects)),
+    host,
     (bundle) =>
       writtenBundle(
         Capabilities.create<FsCapability>({ fs: effects.fs }),
@@ -158,9 +165,11 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
   if (loaded._tag === "Left") throw failure(loaded.left);
   const [video] = loaded.right.videos;
   if (video == null) throw new Error(`${folder} has no video`);
-  const opened = await loadProject(engine, video, workspaceHost(await plainFrames(effects)));
+  const opened = await loadProject(engine, video, host);
   if (opened._tag === "Left") throw failure(opened.left);
   const project = opened.right;
+  // The script and the renders run the code of the video: in an aula run, as the page runs them.
+  await using run = await videoRun(effects);
   const script = project.script();
   if (script._tag === "Left") throw failure(script.left);
   log.out(`== Narration of ${folder} (not timed)`);
@@ -188,7 +197,8 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
   return { seconds, chapters };
 }
 
-/** Serves the files of `folder` on a free port of 127.0.0.1 (`await using` stops the server). */
+/** Serves the files of `folder` on a free port of 127.0.0.1, cross-origin isolated (`await using`
+ * stops the server). */
 async function serve(folder: string): Promise<{ url: string } & AsyncDisposable> {
   const types: Record<string, string> = {
     ".html": "text/html",
@@ -207,7 +217,13 @@ async function serve(folder: string): Promise<{ url: string } & AsyncDisposable>
       return;
     }
     void fs.readFile(file).then((body) => {
-      response.writeHead(200, { "content-type": types[path.extname(file)] ?? "application/octet-stream" });
+      // The isolation headers of `aula web`: the page is cross-origin isolated at once and does not
+      // load again through the service worker.
+      response.writeHead(200, {
+        "content-type": types[path.extname(file)] ?? "application/octet-stream",
+        "cross-origin-opener-policy": "same-origin",
+        "cross-origin-embedder-policy": "require-corp",
+      });
       response.end(body);
     });
   });
@@ -307,8 +323,9 @@ function residentMemory(): number {
   return size / 1024;
 }
 
-/** The build of video `title` of the site at `url`, and the playback of each of its `chapters`. */
-async function browserRun(url: string, title: string, chapters: number, gpu: boolean): Promise<Browser> {
+/** The build of the video `id` (the name of its folder) of the site at `url`, and the playback of
+ * each of its `chapters`. */
+async function browserRun(url: string, id: string, chapters: number, gpu: boolean): Promise<Browser> {
   await using browser = await chromium.launch({
     args: gpu ? ["--enable-gpu", "--use-angle=default"] : ["--disable-gpu"],
   });
@@ -318,16 +335,10 @@ async function browserRun(url: string, title: string, chapters: number, gpu: boo
   await cdp.send("Performance.enable");
   const metric = async (name: string): Promise<number> =>
     (await cdp.send("Performance.getMetrics")).metrics.find((m) => m.name === name)?.value ?? 0;
-  await page.goto(url);
-  await page.addStyleTag({ content: STAGE });
-  // The splash covers the page until the engine and the voice are ready.
-  await page.locator("#splash").waitFor({ state: "hidden", timeout: 10 * 60_000 });
+  // The page of the video builds it at its load.
   const start = performance.now();
-  // The list of videos is closed once the first video is chosen (`.playlist .series` opens it, as
-  // `videosTab` of packages/web-tests/test.ts does).
-  const series = page.locator(".playlist .series");
-  if ((await series.getAttribute("aria-expanded")) !== "true") await series.click();
-  await page.locator("nav ol button", { hasText: title }).first().click();
+  await page.goto(`${url}${id}/`);
+  await page.addStyleTag({ content: STAGE });
   await page.waitForSelector('main[data-build="done"]', { timeout: 10 * 60_000 });
   const build = since(start);
   await cdp.send("HeapProfiler.collectGarbage");
@@ -345,6 +356,8 @@ async function browserRun(url: string, title: string, chapters: number, gpu: boo
         .map((w) => w.url())
         .join(", ")}`,
     );
+  // The rows of the Chapters tab start each chapter.
+  await page.locator("[role=tab][data-tab=chapters]").click();
   const played: Played[] = [];
   for (let chapter = 0; chapter < chapters; chapter++) {
     await page.locator("main .chapters button").nth(chapter).click();
@@ -372,15 +385,6 @@ async function browserRun(url: string, title: string, chapters: number, gpu: boo
   await cdp.send("HeapProfiler.collectGarbage");
   const heap = (await metric("JSHeapUsedSize")) / 1e6;
   return { gpu, build, builtHeap, builtMemory, played, heap };
-}
-
-/** The title of the project in `folder`, from its index.ts. */
-async function titleOf(folder: string): Promise<string> {
-  const source = await fs.readFile(path.join(root, folder, "index.ts"), "utf8");
-  const title = /title:\s*(?:say`([^`]+)`|"([^"]+)")/.exec(source);
-  const name = title?.[1] ?? title?.[2];
-  if (name == null) throw new Error(`${folder}/index.ts has no title`);
-  return name;
 }
 
 const given = process.argv.slice(2);
@@ -411,7 +415,7 @@ for (const { folder, node } of results) {
   const browsers: Browser[] = [];
   for (const gpu of [true, false]) {
     log.out(`== Browser (${gpu ? "GPU" : "--disable-gpu"}): ${folder}`);
-    browsers.push(await browserRun(server.url, await titleOf(folder), node.chapters.length, gpu));
+    browsers.push(await browserRun(server.url, path.basename(folder), node.chapters.length, gpu));
   }
   const sum = (f: (c: BenchChapter) => number): number => node.chapters.reduce((s, c) => s + f(c), 0);
   rows.push({

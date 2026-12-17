@@ -49,6 +49,7 @@ import {
   isAulaLibrary,
   isAulaVideo,
   recommendedVoice,
+  videoRun,
 } from "@beff/aula";
 
 const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
@@ -241,6 +242,8 @@ async function sceneBuild(
   const opened = await loadProject(engine, video, workspaceHost(await plainFrames(effects)));
   if (opened._tag === "Left") throw failure(opened.left);
   const project = opened.right;
+  // The script and the renders run the code of the video: in an aula run, as the page runs them.
+  await using run = await videoRun(effects);
   start = performance.now();
   const script = project.script();
   if (script._tag === "Left") throw failure(script.left);
@@ -282,14 +285,9 @@ async function sceneBuild(
   };
 }
 
-/** Chapter 1 of the script: its name (`names`), the line of its first paragraph, and its cues. */
-function firstChapter(
-  script: readonly ScriptCue[][],
-  names: readonly string[],
-): { name: string; line: number; cues: ScriptCue[] } {
-  const chapter = script[1] ?? [];
-  const place = chapter.find((cue) => cue.kind === "paragraph")?.place ?? "";
-  return { name: names[1] ?? "", line: Number(place.split(":").at(-1)), cues: chapter };
+/** Chapter 1 of the script: its name (`names`) and its cues. */
+function firstChapter(script: readonly ScriptCue[][], names: readonly string[]): { name: string; cues: ScriptCue[] } {
+  return { name: names[1] ?? "", cues: script[1] ?? [] };
 }
 
 /** Narrates `cues` with the narrator.
@@ -332,19 +330,23 @@ const check = await aula(rootFolder, ["check", ...at], null);
 const built = await sceneBuild(project);
 const chapter = firstChapter(built.script, built.names);
 const previews: { target: string; seconds: number; steps: Record<string, number>; cpu: Roles }[] = [];
-for (const [what, target] of [
-  ["chapter", chapter.name],
-  ["line", `${chapter.name}:${String(chapter.line)}`],
-]) {
-  const folder = path.join(profiles, `preview-${what ?? ""}`);
-  const run = await aula(rootFolder, ["preview", path.join(out, `preview-${what ?? ""}`), target ?? "", ...at], folder);
-  previews.push({
-    target: target ?? "",
-    seconds: run.seconds,
-    steps: previewSteps(run),
-    cpu: await rolesOf(folder, run.pid),
-  });
+/** Runs `aula preview <out>/preview-<what> <target>` with a CPU profile and keeps its numbers. */
+async function preview(what: string, target: string): Promise<void> {
+  const folder = path.join(profiles, `preview-${what}`);
+  const run = await aula(rootFolder, ["preview", path.join(out, `preview-${what}`), target, ...at], folder);
+  previews.push({ target, seconds: run.seconds, steps: previewSteps(run), cpu: await rolesOf(folder, run.pid) });
 }
+// `preview` names a chapter by its number (1 is the first after the title card) and a move by the
+// line of the chapter file that names its still (`stills/L<line>.png`): the first still of the
+// chapter preview.
+await preview("chapter", "1");
+const stills = await fs.readdir(path.join(out, "preview-chapter", chapter.name, "stills"));
+const line = stills
+  .toSorted()
+  .map((file) => /^L(\d+)\.png$/.exec(file)?.[1])
+  .find((found) => found != null);
+if (line == null) throw new Error(`chapter 1 of ${project} has no still`);
+await preview("line", `1:${String(Number(line))}`);
 const narrations: Record<string, { seconds: number; audioSeconds: number }> = {
   [NARRATOR]: await narrate(chapter.cues),
 };
