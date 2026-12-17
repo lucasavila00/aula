@@ -23,9 +23,12 @@ const tree = (files: Record<string, string>): Tree =>
     },
   );
 
+/** The bundle of a root with `files`, or the errors of the bundler. */
+export const bundledRoot = (files: Record<string, string>) => bundleWorkspace(esbuild, tree(files), "root", ROOT_ENTRY);
+
 /** The bundle of a root with `files`; an error of the bundler throws. */
 export async function bundled(files: Record<string, string>): Promise<Omit<Bundle, "inputs">> {
-  const built = await bundleWorkspace(esbuild, tree(files), "root", ROOT_ENTRY);
+  const built = await bundledRoot(files);
   if (built._tag === "Left") throw new Error(built.left.map((d) => d.message).join("\n"));
   return built.right.bundle;
 }

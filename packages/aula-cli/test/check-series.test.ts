@@ -799,7 +799,7 @@ test("an entry module that exports something else is not-entry, naming the file 
   );
 });
 
-test("with --json, a root that imports a file outside its folder is one JSON object with the bundle-error", async () => {
+test("with --json, a chapter that imports a file outside its folder is one JSON object with the bundle-error of that chapter", async () => {
   await using run = await videoRun(nodeEngine());
   await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-outside-"));
   const root = path.join(tempFolder.path, "root");
@@ -843,12 +843,17 @@ test("with --json, a root that imports a file outside its folder is one JSON obj
   expect(out).toHaveLength(1);
   const parsed: unknown = JSON.parse(out[0] ?? "");
   expect(parsed).toMatchObject({
-    name: "root",
+    name: "outside",
     errors: 1,
     warnings: 0,
     openMoves: 0,
     findings: [
-      { severity: "error", code: "bundle-error", message: '"../outside.ts" is outside the folder you opened' },
+      {
+        severity: "error",
+        code: "bundle-error",
+        message: 'video outside, chapter 1: "../outside.ts" is outside the folder you opened',
+        location: { file: "chapter.ts", line: 2 },
+      },
     ],
     notes: [],
   });
@@ -974,4 +979,91 @@ test("the videos of aula web load when a chapter of one of them does not load: t
     ["video alpha, chapter 2: this chapter is half-written"],
     ["video beta, chapter 1: beta/chapter.ts loaded"],
   ]);
+});
+
+/** A series root in a temporary folder whose videos `alpha` and `beta` each have one chapter
+ * module, and the chapter of `beta` does not parse. The caller disposes the folder (`await using`). */
+async function syntaxErrorRoot() {
+  const folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-syntax-"));
+  const root = folder.path;
+  await fs.mkdir(path.join(root, "node_modules/@beff"), { recursive: true });
+  await fs.symlink(path.join(ROOT, "packages/aula"), path.join(root, "node_modules/@beff/aula"));
+  const files: Record<string, string> = {
+    "aula.json": '{"entry": "./index.ts", "theme": "./theme.ts", "language": "en"}',
+    "theme.ts": "export default {};\n",
+    "index.ts": [
+      'import { AulaSeries } from "@beff/aula";',
+      'import alpha from "./alpha/index.ts";',
+      'import beta from "./beta/index.ts";',
+      'export default AulaSeries({ id: "parts", title: "Parts", videos: [alpha, beta] });',
+      "",
+    ].join("\n"),
+    "alpha/chapter.ts": [
+      'import { AulaChapter, paragraph, say } from "@beff/aula";',
+      'export default AulaChapter({ id: "one", heading: say`One`, metaphor: "none", camera: "off", timeline: () => [paragraph({}, {}), say`One.`] });',
+      "",
+    ].join("\n"),
+    "beta/chapter.ts": "const x = ;\n",
+  };
+  for (const id of ["alpha", "beta"]) {
+    files[`${id}/thumbnail.ts`] = THUMBNAIL_MODULE;
+    files[`${id}/index.ts`] = [
+      'import { AulaVideo, say } from "@beff/aula";',
+      `export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "${id}", music: false, title: say\`Title\`, chapters: [() => import("./chapter.ts")] });`,
+      "",
+    ].join("\n");
+  }
+  for (const [file, text] of Object.entries(files)) {
+    await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
+    await fs.writeFile(path.join(root, file), text);
+  }
+  return folder;
+}
+
+test("a chapter module that does not parse is an error of that chapter: the other videos check", async () => {
+  await using run = await videoRun(nodeEngine());
+  await using folder = await syntaxErrorRoot();
+  // The error of the chapter is Node's (vite's, under vitest): only its place is the same.
+  const beta = ["error: video beta, chapter 1", "beta: 1 errors, 0 warnings, 0 open moves"];
+  for (const [only, id, ok, lines] of [
+    [[], undefined, false, ["alpha: 0 errors, 0 warnings, 0 open moves", ...beta]],
+    [[], "alpha", true, ["alpha: 0 errors, 0 warnings, 0 open moves"]],
+    [["1"], "beta", false, beta],
+  ] as const) {
+    const { ok: passed, out } = await withCaps(
+      (capabilities) => checkRoot(capabilities, ROOT, folder.path, only, false, false, id),
+      () => 0,
+      4,
+    );
+    expect(passed).toBe(ok);
+    const summary = out.flatMap((line) => {
+      const place = /^error\[[a-z-]+\]: (video \w+, chapter \d+)/.exec(line)?.[1];
+      if (place != null) return [`error: ${place}`];
+      return line.endsWith("open moves") ? [line] : [];
+    });
+    expect(summary.toSorted()).toEqual([...lines].toSorted());
+  }
+});
+
+test("the videos of aula web load when a chapter module of one of them does not parse: the error is that chapter's", async () => {
+  await using run = await videoRun(nodeEngine());
+  await using folder = await syntaxErrorRoot();
+  const { ok: resolved } = await withCaps(
+    (capabilities) => resolveRootProjects(capabilities, folder.path, false),
+    () => 0,
+    4,
+  );
+  expect(resolved.projects.map((p) => p.id)).toEqual(["alpha", "beta"]);
+  const texts = resolved.projects.map((p) => p.texts());
+  expect(texts[0]?._tag).toBe("Right");
+  expect(texts[1]).toMatchObject({
+    _tag: "Left",
+    left: [
+      {
+        code: "bundle-error",
+        message: 'video beta, chapter 1: Unexpected ";"',
+        location: { file: "beta/chapter.ts", line: 1, col: 11 },
+      },
+    ],
+  });
 });

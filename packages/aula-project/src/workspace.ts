@@ -131,6 +131,8 @@ export interface LocalVideo {
   /** The place of the `AulaChapter` call of each loaded chapter: the entry of the site must not load
    * its module (`chapter-static-import`). */
   chapterPlaces: Location[];
+  /** The error of each chapter (from 1) whose module did not load: call it in an open `videoRun`. */
+  unloaded(): Map<number, Diagnostic[]>;
   /** The module that `AulaVideo({ thumbnail })` imports; a Left has the diagnostics. */
   thumbnailModule(): Promise<Either<Diagnostic[], unknown>>;
   /** The thumbnail of `module` (the module of `thumbnailModule`): the scene of one frame; a Left
@@ -564,6 +566,10 @@ export function localProject(engine: EngineClient, definition: Engine.ResolvedVi
     chapterPlaces: definition.chapters.flatMap((chapter, i) =>
       definition.unloaded.has(i + 1) ? [] : [placeOf(chapter, host)],
     ),
+    unloaded: () =>
+      new Map(
+        [...definition.unloaded].map((index) => [index, Engine.readChapter(definition, index, { host }).diagnostics]),
+      ),
     thumbnailModule: () => thumbnailModule(engine, definition, host),
     thumbnail: (module) => thumbnailScene(definition, module, host),
     render: (index, narration) => {

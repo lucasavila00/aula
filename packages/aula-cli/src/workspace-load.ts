@@ -216,27 +216,31 @@ async function withRoot<T>(
 }
 
 /** The findings of the lazy parts of the listed videos `ids` of `root`, by id (ADR 16): the
- * `chapter-static-import` errors of the bundle of the root (`partFindings`), and with
- * `thumbnails` the errors of each thumbnail, drawn here (`aula check`, ADR 10). It loads the
- * chapters of `ids` only. */
+ * `chapter-static-import` errors of the bundle of the root (`partFindings`), the error of each
+ * chapter whose module does not load from the bundle but loads in Node (`unloadedInNode` gives the
+ * chapters that do not load in Node: their error is Node's), the error of a thumbnail module that
+ * does not load, and with `thumbnails` the errors of each thumbnail, drawn here (`aula check`,
+ * ADR 10). It loads the chapters of `ids` only. */
 export async function rootPartFindings(
   capabilities: Capabilities<EngineCapability | G2pCapability | TexCapability | FsCapability | SourceMapsCapability>,
-
   root: string,
   includeDrafts: boolean,
   ids: readonly string[],
   thumbnails: boolean,
+  unloadedInNode: (id: string) => Promise<ReadonlySet<number>>,
 ): Promise<Map<string, Diagnostic[]>> {
   return await withRoot(capabilities, root, includeDrafts, async (built) => {
     const projects = await Promise.all(ids.filter((id) => built.ids.includes(id)).map((id) => built.project(id)));
     const found = partFindings(built.bundle, projects);
     const drawn = await Promise.all(
       projects.map(async (project): Promise<[string, Diagnostic[]]> => {
-        const parts = found.get(project.id) ?? [];
-        if (!thumbnails) return [project.id, parts];
+        const node = await unloadedInNode(project.id);
+        await using run = await videoRun(capabilities);
+        const chapters = [...project.unloaded()].flatMap(([index, errors]) => (node.has(index) ? [] : errors));
+        const parts = [...chapters, ...(found.get(project.id) ?? [])];
         const module = await project.thumbnailModule();
         if (module._tag === "Left") return [project.id, [...module.left, ...parts]];
-        await using run = await videoRun(capabilities);
+        if (!thumbnails) return [project.id, parts];
         const scene = project.thumbnail(module.right);
         return [project.id, [...(scene._tag === "Left" ? scene.left : []), ...parts]];
       }),
