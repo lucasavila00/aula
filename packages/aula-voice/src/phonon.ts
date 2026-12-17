@@ -82,15 +82,22 @@ export const phononLanguage = (language: "en-GB" | "en-US" | "pt-BR" | "es-MX" |
   PHONON_LANGUAGES[language.split("-")[0]?.toLowerCase() ?? ""] ?? "en";
 
 /** The model whose files are `files`: the weights, the tokenizer and the config (`VOICES`), read
- * in `language`. Nothing loads before the first voice. The model is a lazy of
- * `capabilities.runStorage`. The
- * steps: `runtime load`, `file <name> download`, `model load`, `voice add` and `speech`. */
+ * in `language`. Nothing loads before the first voice. The model, with its queue of sounds, is kept
+ * in `capabilities.runStorage`: every caller of a run makes its sounds on one model, one at a
+ * time. The steps: `runtime load`, `file <name> download`, `model load`, `voice add` and
+ * `speech`. */
 export function phononModel(
   capabilities: Capabilities<RunStorageCapability>,
   files: readonly PinnedFile[],
   language: PhononLanguage,
   parts: PhononParts,
 ): PhononModel {
+  const key = files.map((file) => file.sha256).join(" ");
+  return once(capabilities, `phonon-model:${key}`, () => loadedModel(files, language, parts));
+}
+
+/** The model of `phononModel`, loaded on its first voice. */
+function loadedModel(files: readonly PinnedFile[], language: PhononLanguage, parts: PhononParts): PhononModel {
   const [weights, tokenizer, config] = files;
   if (!weights || !tokenizer || !config) return fault("a Phonon model has three files", "report it");
   const download = (name: string, file: PinnedFile): Promise<Uint8Array> =>
@@ -98,15 +105,17 @@ export function phononModel(
   /** The voice that asks for the model now. The lazy runs its `make` in the first call, so the
    * first voice names the steps of the load. */
   let asking = "";
-  /** The model: the runtime and the model files, loaded. */
-  const model = (): Promise<Raw.Model> =>
-    once(capabilities, `phonon-model:${weights.sha256}`, async (): Promise<Raw.Model> => {
-      const name = asking;
-      const runtime = await step(name, "runtime load", () => parts.runtime());
-      const [w, t, c] = await Promise.all([weights, tokenizer, config].map((file) => download(name, file)));
-      if (!w || !t || !c) return fault("a file of the Phonon model did not load", "report it");
-      return step(name, "model load", () => runtime.Model.load(w, t, c, QUANT, language, REWRITES, [], "cpu"));
-    });
+  /** Loads the runtime and the model files. */
+  const load = async (): Promise<Raw.Model> => {
+    const name = asking;
+    const runtime = await step(name, "runtime load", () => parts.runtime());
+    const [w, t, c] = await Promise.all([weights, tokenizer, config].map((file) => download(name, file)));
+    if (!w || !t || !c) return fault("a file of the Phonon model did not load", "report it");
+    return step(name, "model load", () => runtime.Model.load(w, t, c, QUANT, language, REWRITES, [], "cpu"));
+  };
+  /** The model, loaded on the first call. */
+  let loading: Promise<Raw.Model> | null | undefined = null;
+  const model = (): Promise<Raw.Model> => (loading ??= load());
   const loaded = (name: string): Promise<Raw.Model> => {
     asking = name;
     return model();

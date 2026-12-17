@@ -11,14 +11,7 @@ import { textEngine, once } from "aula-engine";
 import type { NoSpokenKind, Timing } from "./aula-voice.ts";
 import type * as AulaVoiceTts from "./aula-voice-tts.ts";
 import { speechNarrator } from "./speech-narrator.ts";
-import {
-  type PhononLanguage,
-  phononLanguage,
-  type PhononModel,
-  type PhononRuntime,
-  phononModel,
-  phononNarrator,
-} from "./phonon.ts";
+import { phononLanguage, type PhononRuntime, phononModel, phononNarrator } from "./phonon.ts";
 import { VOICES } from "./voices.ts";
 
 /** Speech of one cue: mono samples at `sampleRate`, and its clock in samples from its start (the
@@ -159,20 +152,12 @@ export function oneNarrator(given: Narrator): Narrators {
 /** The narrators of one worker, with the files that `parts` gives: one for each voice, made on its
  * first use. The Phonon voices share one runtime, and the voices of one model share that model
  * (`phononModel`): the runtime loads one time in a worker, and the weights of each model are in
- * its memory one time. Each model loads as a lazy of `capabilities.runStorage`. */
+ * its memory one time. Each model is kept in `capabilities.runStorage`. */
 export function narratorsOf(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   parts: NarratorParts,
 ): Pick<Narrators, "of"> {
   const runtime = (): Promise<PhononRuntime> => once(capabilities, "phonon-runtime", () => parts.phonon());
-  const models = new Map<string, PhononModel>();
-  const modelOf = (files: readonly PinnedFile[], language: PhononLanguage): PhononModel => {
-    const key = files.map((file) => file.sha256).join(" ");
-    const found =
-      models.get(key) ?? phononModel(capabilities, files, language, { runtime, file: (file) => parts.file(file) });
-    models.set(key, found);
-    return found;
-  };
   const made = new Map<string, Narrator>();
   const of = (voice: Voice, language: NarrationLanguage): Narrator => {
     const entry = VOICES[voice];
@@ -190,7 +175,10 @@ export function narratorsOf(
             capabilities,
             voice,
             voiceFile,
-            modelOf(entry.files.slice(0, 3), phononLanguage(entry.language)),
+            phononModel(capabilities, entry.files.slice(0, 3), phononLanguage(entry.language), {
+              runtime,
+              file: (file) => parts.file(file),
+            }),
             () => of("aula/aula", language),
           ));
     made.set(key, kept);
