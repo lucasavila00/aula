@@ -38,6 +38,7 @@ import { loadProject, loadVideos, workspaceHost } from "aula-project";
 import { cachedNarrators, cachedText } from "../aula-cli/src/aula-voice.ts";
 import { nodeCapabilities } from "../aula-cli/src/node-capabilities.ts";
 import { loadEntry } from "../aula-cli/src/video.ts";
+import { loadUserModule } from "../aula-cli/src/load-user.ts";
 import { narratedChapter } from "aula-voice";
 import {
   type AulaLibrary,
@@ -61,6 +62,7 @@ const effects = {
   ...cachedText(node, lazies, fetch, models),
   clock: { now: () => performance.now(), timeout: (s: number) => AbortSignal.timeout(s * 1000) },
   spawn,
+  loadUserModule: loadUserModule(lazies),
 };
 const engine = await effects.getEngine();
 

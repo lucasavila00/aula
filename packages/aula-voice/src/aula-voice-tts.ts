@@ -5,7 +5,7 @@
 // same word times (`packages/dev-scripts/test/same-times.test.ts`) checks it.
 
 import type { NarrationLanguage } from "@beff/aula";
-import { type Either, type EngineClient, setNarrationLanguage } from "aula-engine";
+import type { Either, EngineClient } from "aula-engine";
 
 import type { NoSpokenKind, Timing } from "./aula-voice.ts";
 import { cueText, type SentencePace, type Speech } from "./narrator.ts";
@@ -24,14 +24,12 @@ export function aulaVoiceModel(engine: EngineClient, weights: Uint8Array): AulaV
 /** The speech of `words` (the words of a cue) in `language` at the pace `pace`, in one engine
  * call. A cue with no phonemes or no spoken sound is a `Left`. */
 export function speakCue(
-  engine: EngineClient,
   model: AulaVoiceModel,
   language: NarrationLanguage,
   words: readonly string[],
   pace: SentencePace,
 ): Either<NoSpokenKind, Speech> {
-  setNarrationLanguage(engine, language);
-  const spoken = model.speakCue(cueText(words, pace), []);
+  const spoken = model.speakCue(cueText(words, pace), language, []);
   if (spoken.tag === "err") return { _tag: "Left", left: spoken.val };
   const { samples, clock } = spoken.val;
   return {
@@ -51,14 +49,12 @@ export function speakCue(
  * no sound), with the G2P of the cue for the notes of `aula check`. A cue with no phonemes or no
  * spoken sound is a `Left`. */
 export function timeCue(
-  engine: EngineClient,
   model: AulaVoiceModel,
   language: NarrationLanguage,
   words: readonly string[],
   pace: SentencePace,
 ): Either<NoSpokenKind, Timing> {
-  setNarrationLanguage(engine, language);
-  const timed = model.timeCue(cueText(words, pace), []);
+  const timed = model.timeCue(cueText(words, pace), language, []);
   if (timed.tag === "err") return { _tag: "Left", left: timed.val };
   const { clock, phonemes } = timed.val;
   return {

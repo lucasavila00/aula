@@ -55,6 +55,7 @@ import { testPool } from "./fixtures/test-pool.ts";
 import { exportFormat, noticeOption, run as runCommand } from "../src/run.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
+import { userCode } from "./user-code.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -802,7 +803,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       }),
     );
     // The embed rows of fixtures/embed-clip, with short says and no animation.
-    const example = await loadVideo(capabilities, ROOT, EMBED_ITEMS);
+    const example = await loadVideo(Capabilities.extend(capabilities, userCode()), ROOT, EMBED_ITEMS);
     const file = path.join(temp, "out", "embed.mp4");
     expect(await exportVideo(capabilities, ROOT, ROOT, example, file, VIDEO, "picture")).toBe(true);
     // With the captions in the picture, export writes the MP4 and nothing else.
@@ -867,7 +868,7 @@ test.skipIf(!media && process.env["CI"] == null)(
     );
     // The video has no notice in its theme: the run's notice (`--notice`) is an input of the
     // resolve (#1461), the notice of this file.
-    const loaded = await loadEntry(capabilities, ROOT, EMBED_ITEMS);
+    const loaded = await loadEntry(Capabilities.extend(capabilities, userCode()), ROOT, EMBED_ITEMS);
     const notice = "Internal — do not distribute";
     if (!isAulaVideo(loaded.entry)) throw new Error("not one video");
     const example = await resolveChapters(resolveVideo(loaded.entry, inputsOf(loaded, recommendedVoice, notice)));
@@ -933,7 +934,10 @@ test.skipIf(!media && process.env["CI"] == null)(
       }),
     );
     // The clip is a WAV sound at 48 kHz: a tone at 16 kHz with the amplitude 0.5, for 1 second.
-    const example = await videoOf(await loadEntry(capabilities, ROOT, path.join(ROOT, "fixtures")), "embed-top-band");
+    const example = await videoOf(
+      await loadEntry(Capabilities.extend(capabilities, userCode()), ROOT, path.join(ROOT, "fixtures")),
+      "embed-top-band",
+    );
     const file = path.join(temp, "embed.mp4");
     expect(await exportVideo(capabilities, ROOT, ROOT, example, file, VIDEO, "picture")).toBe(true);
     const rate = 48_000;

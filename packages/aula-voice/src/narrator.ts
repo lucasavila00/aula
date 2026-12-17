@@ -84,7 +84,6 @@ export interface Narrator {
 
 /** The model of aula-voice and the calls that speak with it, loaded. */
 interface Loaded {
-  engine: EngineClient;
   model: AulaVoiceTts.AulaVoiceModel;
   speakCue: typeof AulaVoiceTts.speakCue;
   timeCue: typeof AulaVoiceTts.timeCue;
@@ -103,16 +102,16 @@ function narratorOf(
   const loaded = lazies.async(async (): Promise<Loaded> => {
     const { aulaVoiceModel, speakCue, timeCue } = await import("./aula-voice-tts.ts");
     const engine = await textEngine(parts, language);
-    return { engine, model: aulaVoiceModel(engine, await weights()), speakCue, timeCue };
+    return { model: aulaVoiceModel(engine, await weights()), speakCue, timeCue };
   });
   return speechNarrator(
     async (words, text) => {
-      const { engine, model, speakCue } = await loaded();
-      return speakCue(engine, model, language, words, text);
+      const { model, speakCue } = await loaded();
+      return speakCue(model, language, words, text);
     },
     async (words, text) => {
-      const { engine, model, timeCue } = await loaded();
-      return timeCue(engine, model, language, words, text);
+      const { model, timeCue } = await loaded();
+      return timeCue(model, language, words, text);
     },
   );
 }

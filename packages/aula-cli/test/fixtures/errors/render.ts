@@ -26,6 +26,7 @@ import badTitle from "./bad-title.ts";
 import errors from "./index.ts";
 import { theme } from "./theme.ts";
 import { resolvedVideo } from "../../test-inputs.ts";
+import { userCode } from "../../user-code.ts";
 
 let printed: string[] = [];
 await using lazies = Lazy.scope();
@@ -80,7 +81,7 @@ for (const chapter of errors.chapters) {
 // A project module with a wrong default export names the module.
 const broken = fileURLToPath(new URL("../broken", import.meta.url));
 // The CLI entry reports it as this does.
-const loaded = await importUserModule(() => loadVideo(capabilities, ROOT, broken));
+const loaded = await importUserModule(() => loadVideo(Capabilities.extend(capabilities, userCode()), ROOT, broken));
 out.push(
   loaded._tag === "Right"
     ? "loaded"

@@ -16,7 +16,9 @@ import type {
   ClockCapability,
   CueGroupCapability,
   EnvCapability,
+  LoadUserModuleCapability,
   LogCapability,
+  SourceMapsCapability,
   SpawnCapability,
 } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
@@ -31,6 +33,7 @@ import { oneNarrator } from "aula-voice";
 import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
+import { userCode } from "./user-code.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const SERIES = path.join(ROOT, "fixtures/series");
@@ -54,7 +57,9 @@ type Caps = Capabilities<
   | CueGroupCapability
   | EnvCapability
   | FsCapability
+  | LoadUserModuleCapability
   | LogCapability
+  | SourceMapsCapability
   | SpawnCapability
   | G2pCapability
   | TaggerCapability
@@ -90,7 +95,7 @@ async function withCaps<T>(
     },
   });
   const capabilities = Capabilities.extend(
-    base,
+    Capabilities.extend(base, userCode()),
     Capabilities.create<CueGroupCapability>({
       cueGroup: () =>
         oneNarrator({
@@ -115,9 +120,11 @@ function checkJson(
     | ClockCapability
     | CueGroupCapability
     | FsCapability
-    | LogCapability
     | G2pCapability
     | TaggerCapability
+    | LoadUserModuleCapability
+    | LogCapability
+    | SourceMapsCapability
   >,
   root: string,
 ): Promise<number> {
@@ -290,7 +297,7 @@ async function gatedCheck(
   });
   let groups = 0;
   const capabilities = Capabilities.extend(
-    base,
+    Capabilities.extend(base, userCode()),
     Capabilities.create<CueGroupCapability>({
       cueGroup: () => {
         const current = gates[groups++];

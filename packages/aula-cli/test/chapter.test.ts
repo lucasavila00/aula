@@ -19,6 +19,7 @@ import { testFs } from "./fixtures/capabilities.ts";
 import { host, loadEntry } from "../src/video.ts";
 import { videoOf } from "./root-video.ts";
 import { nodeEngine } from "@beff/aula/node";
+import { userCode } from "./user-code.ts";
 
 /** The engine of the tests. */
 const engine = await nodeEngine().getEngine();
@@ -48,10 +49,13 @@ function narrate(text: ChapterText): Narration {
 // The two-columns example chapter runs in Node on the WebAssembly engine, as `aula web` builds it.
 test("the two-columns chapter compiles to a scene against a fake narration", async () => {
   await using run = await videoRun(nodeEngine());
-  const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
-    ...nodeEngine(),
-    fs: testFs,
-  });
+  const capabilities = Capabilities.extend(
+    Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
+      ...nodeEngine(),
+      fs: testFs,
+    }),
+    userCode(),
+  );
   const project = await videoOf(await loadEntry(capabilities, ROOT, path.join(ROOT, "fixtures")), "two-columns");
   const h = host(capabilities, engine, ROOT);
 

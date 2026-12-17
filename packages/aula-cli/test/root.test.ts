@@ -21,12 +21,16 @@ import { rootOf } from "../src/run.ts";
 import { loadEntry } from "../src/video.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
+import { userCode } from "./user-code.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
-  ...nodeEngine(),
-  fs: testFs,
-});
+const capabilities = Capabilities.extend(
+  Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
+    ...nodeEngine(),
+    fs: testFs,
+  }),
+  userCode(),
+);
 
 /** The diagnostics that reading the `aula.json` of `folder` throws. */
 async function refused(folder: string) {

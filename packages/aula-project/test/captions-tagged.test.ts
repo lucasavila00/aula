@@ -8,14 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import {
-  Lazy,
-  setNarrationLanguage,
-  taggers,
-  type EngineCapability,
-  type TaggerCapability,
-  type TexCapability,
-} from "aula-engine";
+import { Lazy, taggers, type EngineCapability, type TaggerCapability, type TexCapability } from "aula-engine";
 import { readG2pFile } from "aula-engine/capability";
 import type { Speech } from "aula-voice";
 import { expect, test } from "vitest";
@@ -91,13 +84,9 @@ async function chapterLines(folder: string): Promise<string[][]> {
     },
   });
   built.build.seek(local.id, { chapter: 1, seconds: 0 });
-  try {
-    await built.idle();
-    for (let i = 0; i < 100; i++) await Promise.resolve();
-    return (last.state?.video.chapters[1]?.captions ?? []).map((block) => block.lines);
-  } finally {
-    setNarrationLanguage(engine, "en");
-  }
+  await built.idle();
+  for (let i = 0; i < 100; i++) await Promise.resolve();
+  return (last.state?.video.chapters[1]?.captions ?? []).map((block) => block.lines);
 }
 
 // Before the verb `guarda`, and before the link `e` or `con`: by length alone, each would break

@@ -24,7 +24,7 @@ import {
 } from "aula-voice";
 import { MUSIC_HOST, pickBed } from "aula-music";
 import { type SiteBundle, type SiteBundleJson, type Video, uiStrings, contentType, VIDEO_PAGE_MARK } from "aula-site";
-import { texts } from "aula-video";
+import { sourceMaps, texts } from "aula-video";
 import { inputsOf, loadEntry } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import {
@@ -39,7 +39,7 @@ import {
   type TaggerCapability,
 } from "aula-engine";
 import { resolveChapters, recommendedVoice, renderChapter, resolveVideos, voices, videoRun } from "@beff/aula";
-import type { HostedFilesCapability, LogCapability } from "../src/capabilities.ts";
+import type { HostedFilesCapability, LogCapability, SourceMapsCapability } from "../src/capabilities.ts";
 
 import { lineLog, testFs } from "./fixtures/capabilities.ts";
 import { withThumbnails } from "./fixtures/thumbnail-module.ts";
@@ -58,7 +58,8 @@ type SiteCapabilities =
   | TexCapability
   | FsCapability
   | HostedFilesCapability
-  | LogCapability;
+  | LogCapability
+  | SourceMapsCapability;
 
 /** The sorted keys of the bundle `right`, with `description` whether the root gives one or not. */
 const withDescription = (right: SiteBundle): string[] =>
@@ -67,11 +68,12 @@ const withDescription = (right: SiteBundle): string[] =>
 /** The capabilities of a site: the files, the lines it prints in `lines`, and hosted files whose
  * bytes are their own path (the asset cache is not used). */
 function capabilities(lines: string[], errLines?: string[] | null | undefined): Capabilities<SiteCapabilities> {
-  return Capabilities.create<EngineCapability | TexCapability | SiteCapabilities | G2pCapability | TaggerCapability>({
+  return Capabilities.create<SiteCapabilities | TaggerCapability>({
     ...nodeEngine(),
     fs: testFs,
     hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(file.path))),
     log: lineLog(lines, errLines),
+    sourceMaps: sourceMaps(),
   });
 }
 

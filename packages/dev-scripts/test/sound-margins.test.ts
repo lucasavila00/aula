@@ -17,7 +17,6 @@ import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
 import {
-  setNarrationLanguage,
   type ScriptCue,
   type EngineCapability,
   type G2pCapability,
@@ -104,9 +103,8 @@ async function rawSound(
   if (voice === "aula/aula") {
     const model = aulaVoiceModel(engine, await parts.aulaVoice("en"));
     return async (text) => {
-      setNarrationLanguage(engine, "en");
       const calls = engine.tts
-        .tokenBatches(text, [])
+        .tokenBatches(text, "en", [])
         .map(({ ids }) => model.speak(Uint32Array.from([0, ...ids, 0]), {}).audio);
       const out = new Float32Array(calls.reduce((sum, call) => sum + call.length, 0));
       let at = 0;

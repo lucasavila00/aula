@@ -11,7 +11,7 @@ import type { EngineClient, Host, EngineCapability, G2pCapability, TexCapability
 import { host as nodeHost, type LoadedEntry, loadEntry as entry, loadVideo as load } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 
-import { loadUserModule } from "./load-user.ts";
+import type { LoadUserModuleCapability } from "./capabilities.ts";
 
 /** True when `file` exists. */
 export function exists(capabilities: Capabilities<FsCapability>, file: string | URL): boolean {
@@ -44,21 +44,23 @@ export function rootHost(
  * id; its one video when none) for the voice that it recommends, with its chapter modules. Throws Problems for a folder with no `aula.json` or a wrong export; an import
  * error goes up as it is. */
 export function loadVideo(
-  capabilities: Capabilities<EngineCapability | G2pCapability | TexCapability | FsCapability>,
+  capabilities: Capabilities<
+    EngineCapability | G2pCapability | TexCapability | FsCapability | LoadUserModuleCapability
+  >,
   root: string,
   folder: string,
   video?: string | null | undefined,
 ): Promise<ResolvedVideo> {
-  return load(capabilities, loadUserModule(), root, folder, [SELF], undefined, video);
+  return load(capabilities, capabilities.loadUserModule, root, folder, [SELF], undefined, video);
 }
 
 /** Imports the entry module that the `aula.json` of `folder` (an absolute path) names: a video
  * or a series. Throws Problems for a folder with no `aula.json` or a wrong export; an import
  * error goes up as it is. */
 export function loadEntry(
-  capabilities: Capabilities<EngineCapability | G2pCapability | FsCapability>,
+  capabilities: Capabilities<EngineCapability | G2pCapability | FsCapability | LoadUserModuleCapability>,
   root: string,
   folder: string,
 ): Promise<LoadedEntry> {
-  return entry(capabilities, loadUserModule(), root, folder, [SELF]);
+  return entry(capabilities, capabilities.loadUserModule, root, folder, [SELF]);
 }

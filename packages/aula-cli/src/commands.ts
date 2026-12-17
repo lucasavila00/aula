@@ -89,9 +89,11 @@ import type {
   ClockCapability,
   CueGroupCapability,
   EnvCapability,
+  LoadUserModuleCapability,
   LogCapability,
   MusicCapability,
   NarratorCapability,
+  SourceMapsCapability,
   SpawnCapability,
 } from "./capabilities.ts";
 
@@ -380,7 +382,9 @@ export async function checkRoot(
     | TaggerCapability
     | TexCapability
     | FsCapability
+    | LoadUserModuleCapability
     | LogCapability
+    | SourceMapsCapability
   >,
   cwd: string,
   folder: string,
@@ -764,6 +768,7 @@ export async function exportVideo(
       engine,
       drawn.map((val) => ({ tag: "drawn", val })),
       format.fps,
+      project.language,
     );
     const clips = names.map((name) => path.join(work, `${name}.mp4`));
     await parallel(

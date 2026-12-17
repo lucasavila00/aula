@@ -55,7 +55,6 @@ import {
   type ModelFile,
   speakCue,
 } from "aula-voice";
-import { setNarrationLanguage } from "aula-engine";
 import { aulaVoiceWeightFile, type FsCapability, pinnedFiles } from "aula-voice/node";
 import * as ort from "onnxruntime-web";
 import { expect, test } from "vitest";
@@ -277,8 +276,9 @@ test(
       }
       for (const built of concurrent) expect(hex(built)).toBe(kase.weights.sha256);
 
-      setNarrationLanguage(engine, kase.language);
-      const calls = kase.cues.flatMap((text) => engine.tts.tokenBatches(text, []).map(({ ids }) => [0, ...ids, 0]));
+      const calls = kase.cues.flatMap((text) =>
+        engine.tts.tokenBatches(text, kase.language, []).map(({ ids }) => [0, ...ids, 0]),
+      );
 
       ort.env.wasm.numThreads = 1;
       const model = load(engine, f32);
@@ -351,7 +351,7 @@ test(
         // by one 10 ms frame: its last sound ends at a level threshold (`sound_span` of
         // aula-script), and the quiet decay of the last sound can cross it.
         const clock = (m: typeof model) => {
-          const spoken = speakCue(engine, m, kase.language, words, pace);
+          const spoken = speakCue(m, kase.language, words, pace);
           if (spoken._tag === "Left") throw new Error(`no speech for "${text}": ${spoken.left}`);
           const { words: times, sentences, sounds } = spoken.right;
           return { words: times, sentences, sounds };

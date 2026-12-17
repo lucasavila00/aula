@@ -39,6 +39,7 @@ import { checkRoot } from "../src/commands.ts";
 import { fakePool, type Reply, testPool } from "./fixtures/test-pool.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
+import { userCode } from "./user-code.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const SERIES = path.join(ROOT, "fixtures/series");
@@ -91,7 +92,15 @@ async function checkOn(
       cueGroup: () => narrators.group(),
     }),
   );
-  const ok = await checkRoot(capabilities, ROOT, folder, [], false, includeDrafts, video);
+  const ok = await checkRoot(
+    Capabilities.extend(capabilities, userCode()),
+    ROOT,
+    folder,
+    [],
+    false,
+    includeDrafts,
+    video,
+  );
   return { ok, out, err };
 }
 

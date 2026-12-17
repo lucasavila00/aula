@@ -27,9 +27,11 @@ import type {
   LogCapability,
   MusicFilesCapability,
   HostedFilesCapability,
+  SourceMapsCapability,
   WatchCapability,
   WeightsCapability,
 } from "../../src/capabilities.ts";
+import { sourceMaps } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
 import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
 import { stillClock } from "../fixtures/clock.ts";
@@ -117,12 +119,14 @@ describe("aula web", () => {
       | LogCapability
       | MusicFilesCapability
       | HostedFilesCapability
+      | SourceMapsCapability
       | WatchCapability
       | WeightsCapability
       | G2pCapability
       | TaggerCapability
     >({
       ...nodeEngine(),
+      sourceMaps: sourceMaps(),
       clock: stillClock,
       fs: testFs,
       log: lineLog(lines, null),
@@ -248,12 +252,14 @@ describe("aula web", () => {
       | LogCapability
       | MusicFilesCapability
       | HostedFilesCapability
+      | SourceMapsCapability
       | WatchCapability
       | WeightsCapability
       | G2pCapability
       | TaggerCapability
     >({
       ...nodeEngine(),
+      sourceMaps: sourceMaps(),
       clock: stillClock,
       fs: testFs,
       log: lineLog(lines, null),
@@ -315,12 +321,14 @@ describe("aula web", () => {
       | LogCapability
       | MusicFilesCapability
       | HostedFilesCapability
+      | SourceMapsCapability
       | WatchCapability
       | WeightsCapability
       | G2pCapability
       | TaggerCapability
     >({
       ...nodeEngine(),
+      sourceMaps: sourceMaps(),
       clock: {
         ...stillClock,
         timeout: () => {
@@ -443,12 +451,14 @@ describe("aula web in fixtures", () => {
         | ClockCapability
         | MusicFilesCapability
         | HostedFilesCapability
+        | SourceMapsCapability
         | WatchCapability
         | WeightsCapability
         | G2pCapability
         | TaggerCapability
       >({
         ...nodeEngine(),
+        sourceMaps: sourceMaps(),
         clock: stillClock,
         watch: () => ({ close: () => undefined }),
         weights: () => aulaVoiceWeights(base, fetch, CACHE, "en"),

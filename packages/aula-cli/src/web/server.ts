@@ -54,6 +54,7 @@ import type {
   MusicFilesCapability,
   WatchCapability,
   HostedFilesCapability,
+  SourceMapsCapability,
   WeightsCapability,
 } from "../capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
@@ -71,6 +72,7 @@ type WebCapabilities = Capabilities<
   | LogCapability
   | MusicFilesCapability
   | HostedFilesCapability
+  | SourceMapsCapability
   | TexCapability
   | WatchCapability
   | WeightsCapability

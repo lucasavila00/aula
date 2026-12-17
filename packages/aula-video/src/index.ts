@@ -5,7 +5,7 @@ export { chapterIndex, chapterIndexes, header, openCount, paragraphCue, texts } 
 export { checkTimed, clock, narrationAt } from "./check.ts";
 export type { Checked } from "./check.ts";
 export { exportAudio, exportCheck } from "./export.ts";
-export { bundleFrames, original, plainFrames, registerSourceMap } from "./frames.ts";
+export { bundleFrames, plainFrames, sourceMaps, type SourceMaps } from "./frames.ts";
 export {
   chapterTargets,
   pictureGroups,
