@@ -6,8 +6,8 @@
 //   where it lands. Tooling may import any package, and no other package imports tooling;
 // - only tooling reaches into another package by a relative path: the others import its entry;
 // - an import of a package names an entry of its `exports` (`.`, `./node`): no other subpath;
-// - no source of a package other than `@beff/aula` imports `engine`, `tts` or `music` from
-//   aula-engine: the entry gives the engine (`getEngine`);
+// - no source of a package other than `@beff/aula` imports `tts` or `music` from aula-engine: a
+//   function gets the engine of its bag (`engine(capabilities)`);
 // - no hand-written TypeScript type or interface mirrors a WIT type: the engine-facing types
 //   come only from the jco output of crates/aula-engine/wit/engine.wit. A type that names a class
 //   of its file is a wrapper, not a mirror;
@@ -46,16 +46,14 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   "packages/dev-scripts": "tooling",
   "packages/web-tests": "tooling",
   "packages/tts-tests": "tooling",
-  "packages/aula-storybook": "tooling",
-};
+  "packages/aula-storybook": "tooling" };
 
 /** The layers that each layer may import, besides its own package. */
 const MAY_IMPORT: Readonly<Record<Layer, readonly Layer[]>> = {
   shell: ["core"],
   core: ["core"],
   userspace: ["core", "userspace"],
-  tooling: ["shell", "core", "userspace", "tooling"],
-};
+  tooling: ["shell", "core", "userspace", "tooling"] };
 
 /** The workspace package folders (pnpm-workspace.yaml: packages/*, examples/*, projects/*, fixtures). */
 function workspaceFolders(): string[] {
@@ -71,8 +69,7 @@ function workspaceFolders(): string[] {
     ],
     {
       cwd: ROOT,
-      encoding: "utf8",
-    },
+      encoding: "utf8" },
   )
     .split("\n")
     .filter((f) => f !== "")
@@ -104,8 +101,7 @@ function manifestDependencies(folder: string): string[] {
 function sources(folder: string): string[] {
   return execFileSync("git", ["ls-files", "-z", "--", "*.ts", "*.tsx", "*.mts", "*.js", "*.mjs"], {
     cwd: path.join(ROOT, folder),
-    encoding: "utf8",
-  })
+    encoding: "utf8" })
     .split("\0")
     .filter((f) => f !== "")
     .map((f) => path.join(folder, f))
@@ -173,8 +169,7 @@ test("JS and TS code lives only in packages/, examples/, fixtures/ and projects/
     ["ls-files", "--", "*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.mjs", "*.cjs", "*.jsx"],
     {
       cwd: ROOT,
-      encoding: "utf8",
-    },
+      encoding: "utf8" },
   )
     .split("\n")
     .filter((f) => f !== "" && !ROOT_CONFIGS.includes(f) && !CODE_FOLDERS.includes(f.split("/")[0] ?? ""));
@@ -235,16 +230,16 @@ function namesFrom(text: string, module: string): string[] {
     .filter((name) => name !== "");
 }
 
-test("only the authoring API of @beff/aula holds the engine of a run: no other source imports engine, tts or music", () => {
-  // Each other package gets the engine from its entry, as an argument or `getEngine`.
-  const held = new Set(["engine", "tts", "music"]);
+test("only the authoring API of @beff/aula holds the engine of a run: no other source imports tts or music", () => {
+  // Each other package gets the engine as an argument or with `engine(capabilities)`.
+  const held = new Set(["tts", "music"]);
   const bad = FOLDERS.filter((folder) => folder.startsWith("packages/") && folder !== "packages/aula")
     .flatMap(sources)
     .filter((file) => file.includes(`${path.sep}src${path.sep}`))
     .filter((file) => namesFrom(readFileSync(path.join(ROOT, file), "utf8"), "aula-engine").some((n) => held.has(n)));
   expect(bad).toEqual([]);
   // A guard against a check that reads nothing.
-  expect(namesFrom('import { type A, engine as e } from "aula-engine";', "aula-engine")).toEqual(["A", "engine"]);
+  expect(namesFrom('import { type A, tts as t } from "aula-engine";', "aula-engine")).toEqual(["A", "tts"]);
 });
 
 /** The `exports` keys of the package.json of a package. */
@@ -332,8 +327,7 @@ test("an import of a core package does no async work: no top-level await", { tim
   const bad = files.flatMap((file) => {
     const run = spawnSync(process.execPath, ["-e", "require(process.argv[1])", path.join(ROOT, file)], {
       cwd: ROOT,
-      encoding: "utf8",
-    });
+      encoding: "utf8" });
     if (run.status === 0) return [];
     return [`${file}: ${run.stderr.split("\n").find((line) => line.includes("Error")) ?? run.stderr}`];
   });

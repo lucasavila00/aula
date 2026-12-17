@@ -402,11 +402,15 @@ export function pageApp(capabilities: Capabilities<AppCapability>, files: FilesM
    * the list is empty. A stale bundle (#1314) rejects here and goes up to the page's one handler,
    * which stops the app with the reload screen. */
   async function list(): Promise<void> {
-    const listing = (await files.files()?.listing()) ?? { _tag: "Right", right: NO_VIDEOS };
+    const site = files.files();
+    const listing = (await site?.listing()) ?? { _tag: "Right", right: NO_VIDEOS };
     if (listing._tag === "Left") {
       send({ type: "listed", result: { _tag: "Left", left: await built.shown(listing.left) }, site: null });
       return;
     }
+    // The paths come with the list, from the same site bundle: the side column shows a video only
+    // after the list.
+    if (site != null) page.sitePaths(await site.paths());
     page.siteTitle(listing.right.title);
     send({ type: "listed", result: listing, site: listing.right.title });
   }

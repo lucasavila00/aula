@@ -8,20 +8,7 @@ import { dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-import {
-  AULA_VOICE_HOST,
-  AULA_VOICE_HOST_ES,
-  AULA_VOICE_HOST_PT,
-  AULA_VOICE_RELEASE,
-
-  type Hosts,
-  HOSTS_ID,
-  LANGUAGE_PIPES,
-  PHONON_HOST,
-  VOICE_HOST_FIELDS,
-} from "aula-voice";
-import { assetPath } from "aula-engine";
-import { MUSIC_HOST } from "aula-music";
+import { AULA_VOICE_RELEASE } from "aula-voice";
 import { BROWSER_TARGETS, BROWSERS } from "aula-project";
 import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
@@ -32,7 +19,9 @@ import type { Plugin, UserConfig } from "vite";
 import { buildTag } from "./src/build-tag.ts";
 import { voiceScript } from "./src/narrator/early.ts";
 import { SPLASH_SCRIPT, SPLASH_STYLE, splashMarkup } from "./src/splash/markup.ts";
-import { faviconHref, PAGE_STYLE } from "aula-engine";
+import { faviconHref, g2p, PAGE_STYLE } from "aula-engine";
+import { nodeEngine } from "@beff/aula/node";
+import { PAGE_DATA_ID } from "aula-site";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
@@ -56,57 +45,27 @@ function commitSha(): string {
  * `aula-build-folder` plugin replaces it with the build's id. */
 const FOLDER = "aula-build-folder-id";
 
-/** Where the page gets the files that are not in the build: aula-voice's weight file, the stems
- * of the music and the files of the Phonon voices (#956): from the host of each family
- * (`AULA_VOICE_HOST`, `MUSIC_HOST`, `PHONON_HOST`), which sends `Access-Control-Allow-Origin: *`.
- * `aula site --copy-assets` and `aula web` change the hosts of the page to the site's
- * `aula-assets/` (`siteHosts` of the CLI, #958). The build has no copy of the files, so the CLI's
- * npm package has none. Each URL holds the file's SHA-256, so the browser cannot keep an old file
- * after a new model (#623). The hosts are in the page's HTML (`HOSTS_ID`, src/hosts.ts), not in its
- * scripts, so the CLI can change them. */
-const HOSTS: Hosts = {
-  voice: AULA_VOICE_HOST,
-  voicePt: AULA_VOICE_HOST_PT,
-  voiceEs: AULA_VOICE_HOST_ES,
-  music: MUSIC_HOST,
-  phonon: PHONON_HOST,
-  // The language this built page declares (#1459): the template is an English page, and
-  // `aula site`/`aula web` rewrite it with the language of each root.
-  language: "en",
-};
-
-/** The early download's weight file of each narration language, by tag (`LANGUAGE_PIPES` of
- * `aula-voice`, with its hosts field from `VOICE_HOST_FIELDS`): the rows `voiceScript` embeds as
- * data. */
-const VOICE_BY_LANGUAGE = Object.fromEntries(
-  Object.entries(LANGUAGE_PIPES).map(([language, pipe]) => [
-    language,
-    { path: assetPath(pipe.aulaVoice.file), hostKey: VOICE_HOST_FIELDS[language] ?? "voice" },
-  ]),
-);
-
 /** The source of aula's mark (#1532): the favicon and the splash derive their forms from it. */
 const MARK = readFileSync(createRequire(import.meta.url).resolve("aula-engine/mark.svg"), "utf8");
 
 /** The loading splash (src/splash/): its style, its error script and its markup go into the
  * page's HTML, so it paints on the first response, before the script bundle. With them go the
- * page's favicon (aula's mark), the page's hosts (src/hosts.ts) and the request for the weight
- * file (src/narrator/early.ts), which starts in parallel with the bundle. */
+ * page's favicon (aula's mark), the page's data element (src/page-data.ts), empty here: `aula
+ * site` and `aula web` fill it in each page they write. And the request for the weight file
+ * (src/narrator/early.ts), which starts in parallel with the bundle. */
 function splash(): Plugin {
   return {
     name: "aula-splash",
     transformIndexHtml: () => [
       {
         tag: "script",
-        attrs: { id: HOSTS_ID, type: "application/json" },
-        children: JSON.stringify(HOSTS),
-        injectTo: "head-prepend",
-      },
+        attrs: { id: PAGE_DATA_ID, type: "application/json" },
+        children: "{}",
+        injectTo: "head-prepend" },
       {
         tag: "script",
-        children: voiceScript(VOICE_BY_LANGUAGE),
-        injectTo: "head-prepend",
-      },
+        children: voiceScript(),
+        injectTo: "head-prepend" },
       { tag: "script", children: SPLASH_SCRIPT, injectTo: "head-prepend" },
       // The page tokens first (#1270): PAGE_STYLE has the one copy of the page colours, and
       // SPLASH_STYLE (and, later, app.css, which does not declare them again) uses them.
@@ -114,8 +73,7 @@ function splash(): Plugin {
       { tag: "style", children: SPLASH_STYLE, injectTo: "head-prepend" },
       { tag: "link", attrs: { rel: "icon", type: "image/svg+xml", href: faviconHref(MARK) }, injectTo: "head" },
       { tag: "div", attrs: { id: "splash" }, children: splashMarkup("en", MARK), injectTo: "body-prepend" },
-    ],
-  };
+    ] };
 }
 
 /** The default WebAssembly file of each build of `phonon-tts` (#934): its `init` loads
@@ -133,8 +91,7 @@ function phononSimdOnly(): Plugin {
       if (!/phonon-tts\/wasm(-threads)?\/phonon_tts\.js$/.test(id)) return null;
       if (!code.includes(DEFAULT)) this.error(`${id} has no default WebAssembly file: check the plugin`);
       return code.replace(DEFAULT, `(() => { throw new Error("aula gives phonon-tts its SIMD file"); })()`);
-    },
-  };
+    } };
 }
 
 /** The module `virtual:polyfills`: an import of each core-js module of the language (`es.*`) that a
@@ -154,22 +111,22 @@ function polyfills(): Plugin {
       const modules = join(dirname(createRequire(import.meta.url).resolve("core-js/package.json")), "modules");
       const { list } = compat({ targets: BROWSERS, modules: [/^es\./] });
       return list.map((name) => `import ${JSON.stringify(join(modules, `${name}.js`))};`).join("\n");
-    },
-  };
+    } };
 }
 
 /** The service worker of cross-origin isolation (src/isolation/isolation-worker.ts), as
  * `isolation.js` at the root of the output, so its scope is the whole site (#933). It is an entry
- * chunk with no import and no export: a classic script. `aula web` sends the headers itself, so
- * its page never registers it. */
+ * chunk with no import and no export: a classic script. Its headers come from the engine
+ * (`isolationHeaders` of its `site` interface) at build time, as the constant
+ * `AULA_ISOLATION_HEADERS` (`appBuild`). `aula web` sends the headers itself, so its page never
+ * registers it. */
 function isolationWorker(): Plugin {
   return {
     name: "aula-isolation-worker",
     apply: "build",
     buildStart() {
       this.emitFile({ type: "chunk", id: here("src/isolation/isolation-worker.ts"), fileName: "isolation.js" });
-    },
-  };
+    } };
 }
 
 /** Gives the build's folder its id: 8 hex digits of the SHA-256 of all the build's files, which
@@ -200,13 +157,11 @@ function buildFolder(): Plugin {
             file.source = file.source.replaceAll(FOLDER, id);
           }
         }
-      },
-    },
+      } },
     async writeBundle(output) {
       if (output.dir == null) this.error("the build has no output folder");
       await fs.rename(join(output.dir, "assets", FOLDER), join(output.dir, "assets", id));
-    },
-  };
+    } };
 }
 
 /** The notices of the third-party code and data in the wasm and data files that the page copies
@@ -228,8 +183,7 @@ function thirdPartyNotices(): Plugin {
     "fonts-OFL-NotoSans.txt": here("../../crates/aula-mobject/fonts/OFL-NotoSans.txt"),
     "phonon-tts-THIRD_PARTY_LICENSES.md": here("node_modules/phonon-tts/THIRD_PARTY_LICENSES.md"),
     // The Rust crates of the engine and renderer wasm (aula-engine/scripts/rust-licenses.ts).
-    "rust-crates-LICENSES.txt": here("../aula-engine/src/generated/rust-crates-LICENSES.txt"),
-  };
+    "rust-crates-LICENSES.txt": here("../aula-engine/src/generated/rust-crates-LICENSES.txt") };
   return {
     name: "aula-third-party-notices",
     apply: "build",
@@ -237,8 +191,7 @@ function thirdPartyNotices(): Plugin {
       for (const [name, from] of Object.entries(notices)) {
         this.emitFile({ type: "asset", fileName: `third-party-licenses/${name}`, source: readFileSync(from) });
       }
-    },
-  };
+    } };
 }
 
 /** A build of the app from the package in `root` (its index.html and entry file) into
@@ -258,7 +211,11 @@ function thirdPartyNotices(): Plugin {
  * has a `<base href>` at the site root, so the build works at each path. The site has a page for
  * each video, and no other path (`appType: "mpa"`): `vite preview` answers an unknown path with
  * 404, as a static host does. */
-export function appBuild(options: { root: string; outDir: string }): UserConfig {
+export async function appBuild(options: { root: string; outDir: string }): Promise<UserConfig> {
+  // The headers of an isolated page, from the engine: the service worker adds them to each
+  // response of a static site.
+  const engine = await g2p(await nodeEngine());
+  const isolationHeaders = engine.site.isolationHeaders();
   return {
     root: options.root,
     base: "./",
@@ -268,7 +225,7 @@ export function appBuild(options: { root: string; outDir: string }): UserConfig 
     define: {
       "import.meta.env.AULA_BUILD_TAG": JSON.stringify(buildTag(aulaPackageVersion(), AULA_VOICE_RELEASE)),
       "import.meta.env.AULA_COMMIT_SHA": JSON.stringify(commitSha()),
-    },
+      AULA_ISOLATION_HEADERS: JSON.stringify(isolationHeaders) },
     plugins: [
       babel({ include: /\/src\/pages\/[^?]*\.tsx?$/, plugins: [reactCompiler] }),
       tailwindcss(),
@@ -296,8 +253,7 @@ export function appBuild(options: { root: string; outDir: string }): UserConfig 
         polyfill: false,
         // `pool-worker.js` is an entry chunk that runs in a Web Worker (no `document`): keep
         // `<link rel="modulepreload">` in HTML while skipping Vite's DOM preload helper for JS dynamic imports.
-        resolveDependencies: (_filename, deps, { hostType }) => (hostType === "html" ? deps : []),
-      },
+        resolveDependencies: (_filename, deps, { hostType }) => (hostType === "html" ? deps : []) },
       rollupOptions: {
         input: {
           index: `${options.root}/index.html`,
@@ -309,13 +265,8 @@ export function appBuild(options: { root: string; outDir: string }): UserConfig 
           // the build's folder too (a chunk with a hashed name must not name the folder).
           "build-task": here("src/build/build-task.ts"),
           "render-task": here("src/render/render-task.ts"),
-          "cue-task": here("../aula-voice/src/cue-task.ts"),
-        },
+          "cue-task": here("../aula-voice/src/cue-task.ts") },
         preserveEntrySignatures: "exports-only",
         output: {
-          entryFileNames: `assets/${FOLDER}/[name].js`,
-        },
-      },
-    },
-  };
+          entryFileNames: `assets/${FOLDER}/[name].js` } } } };
 }

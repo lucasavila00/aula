@@ -2,7 +2,7 @@
 // a video (markdown, slides), the UI strings of the player and the splash.
 export { chapterCount, listedVideos, nextOf, nextSeries, shownAt, titleOf } from "./library.ts";
 export type { Shown } from "./library.ts";
-export { contentType, pageTitle } from "./site.ts";
+export { contentType, PAGE_DATA_ID, pageTitle } from "./site.ts";
 export type { SiteBundle, SiteBundleJson } from "./site.ts";
 export { SLIDE_MOVE_SECONDS, slideMoveFrame, slideOf, slideRefs, slideTextScene } from "./slides.ts";
 export type { SlideRef } from "./slides.ts";
@@ -32,14 +32,10 @@ export type {
 } from "./video-types.ts";
 export {
   VIEWS,
-  appPages,
   chapterLabel,
   chapterNumber,
   escapeHtml,
-  markdownHref,
-  seriesHref,
   VIDEO_PAGE_MARK,
-  videoFileHref,
   viewLabel,
   viewOf,
   viewTitle,

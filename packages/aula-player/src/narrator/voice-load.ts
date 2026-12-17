@@ -17,7 +17,7 @@ export type VoiceLoad =
 /** The loads of the voices of the page. `report` gets each change of the load that shows: null
  * when no voice loads. */
 export function voiceLoads(report: (load: VoiceLoad | null | undefined) => void) {
-  /** The bytes that arrived of each file, by its path. */
+  /** The bytes that arrived of each file, by its SHA-256. */
   const received = new Map<string, number>();
   /** The voices that answered a cue: they do not load again. */
   const ready = new Set<Voice>();
@@ -31,7 +31,7 @@ export function voiceLoads(report: (load: VoiceLoad | null | undefined) => void)
     let load: VoiceLoad | null | undefined = null;
     if (loading != null) {
       const { files } = VOICES[loading];
-      const got = files.reduce((sum, file) => sum + (received.get(file.path) ?? 0), 0);
+      const got = files.reduce((sum, file) => sum + (received.get(file.sha256) ?? 0), 0);
       const total = files.reduce((sum, file) => sum + file.bytes, 0);
       load =
         got >= total ? { voice: loading, step: "start" } : { voice: loading, step: "download", received: got, total };
@@ -57,7 +57,7 @@ export function voiceLoads(report: (load: VoiceLoad | null | undefined) => void)
     },
     /** `bytes` of `file` arrived. */
     progress(file: PinnedFile, bytes: number): void {
-      received.set(file.path, bytes);
+      received.set(file.sha256, bytes);
       show();
     },
     /** A cue of `voice` was answered. */

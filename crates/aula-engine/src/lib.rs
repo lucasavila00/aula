@@ -15,6 +15,7 @@ mod mobject;
 mod music;
 mod plan;
 mod sentences;
+mod site;
 mod speech;
 mod text;
 mod tts;

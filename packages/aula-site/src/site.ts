@@ -2,7 +2,7 @@
 // (`bundle-<build id>.json`, #1314) and the title of each page. The CLI writes them, and the page
 // reads them: one shape, one function.
 
-import type { Either, Diagnostic } from "aula-engine";
+import type { Either, Diagnostic, SitePaths } from "aula-engine";
 
 import type { Listing } from "./video-types.ts";
 
@@ -19,7 +19,15 @@ export interface SiteBundle extends Listing {
   /** When true, `draft: true` projects stay in the list (`--include-drafts`). */
   includeDrafts?: boolean | null | undefined;
   media: string[];
+  /** Every path of the site (`site-paths` of the engine): the page of each view of each video and
+   * of each series, the Markdown file of each video, and the URL of each hosted file that the
+   * page can load. The page reads its paths here and builds none. */
+  paths: SitePaths;
 }
+
+/** The id of the element of a page's HTML that holds its `PageData` (aula-project) as JSON:
+ * `<script id="aula-page" type="application/json">`. `aula site` and `aula web` write it. */
+export const PAGE_DATA_ID = "aula-page";
 
 /** The site bundle (`bundle-<build id>.json`): the site's workspace, or the diagnostics of its
  * code. `aula site` stops on diagnostics, so a site always has a `Right`; `aula web` shows a

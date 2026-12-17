@@ -3,8 +3,7 @@
 // uses and that the site does not bundle is an error.
 import { beforeAll, expect, test } from "vitest";
 
-import { assetPath, TAGGER_FILES } from "aula-engine";
-import { voiceFiles, VOICES } from "aula-voice";
+import { TAGGER_FILES, voiceFiles, VOICES } from "aula-voice";
 import { type Track, voices } from "@beff/aula";
 
 import { pickBed } from "../src/music.ts";
@@ -28,10 +27,10 @@ const video = (
     music: seed == null ? false : { seed, track },
     narrator,
     voice: narrator,
-    language: "en",
-  }) as const;
+    language: "en" }) as const;
 
-const paths = (files: readonly { path: string }[]): string[] => files.map((file) => file.path);
+/** The SHA-256 of each of `files`. */
+const paths = (files: readonly { sha256: string }[]): string[] => files.map((file) => file.sha256);
 
 test("the aula voice, the voices of bundle.voices and the stems of the beds of the videos, and no other", () => {
   const files = projectFiles(
@@ -46,8 +45,8 @@ test("the aula voice, the voices of bundle.voices and the stems of the beds of t
   const expected = [
     ...paths(voiceFiles("aula/aula", "en")),
     ...paths(VOICES["phonon/hugh"].files),
-    ...pickBed(engine, "major-125", "a").map(assetPath),
-    ...pickBed(engine, "minor-94", "c").map(assetPath),
+    ...paths(pickBed(engine, "major-125", "a")),
+    ...paths(pickBed(engine, "minor-94", "c")),
   ];
   expect(paths(files)).toEqual([...new Set(expected)].toSorted());
 });
@@ -56,7 +55,7 @@ test('"all" bundles every voice', () => {
   expect(siteVoices("all")).toEqual(voices);
   expect(siteVoices([])).toEqual(["aula/aula"]);
   const files = paths(projectFiles(engine, [video("a", "phonon/hugh", null, "major-125")], "all"));
-  for (const file of VOICES["phonon/maeve"].files) expect(files).toContain(file.path);
+  for (const file of VOICES["phonon/maeve"].files) expect(files).toContain(file.sha256);
 });
 
 test("a voice that a video recommends or uses and that the site does not bundle is an error", () => {

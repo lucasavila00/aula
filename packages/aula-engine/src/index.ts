@@ -113,11 +113,20 @@ export { Lazy } from "./lazy.ts";
 export type { LaziesCapability, LazyScope } from "./lazy.ts";
 export { engine, engineClient, engineModules, g2p, tagger, textEngine } from "./load.ts";
 export type { CoreModule, EngineClient, EngineModules, TaggerLanguage } from "./load.ts";
-export { assetPath, assetUrl } from "./files.ts";
-export type { AssetFile, Assets, AssetsCapability, FileUrl, PinnedFile } from "./files.ts";
+export type { Assets, AssetsCapability, FileUrl } from "./files.ts";
 export { hasTagger, TAGGER_FILES, TAGGER_HOSTS } from "./tagger-files.ts";
 export type { TaggerPinnedFiles } from "./tagger-files.ts";
 export type { CuePhonemes, TokenBatch } from "./generated/interfaces/aula-engine-tts.js";
+export type {
+  HostedFile,
+  PagePath,
+  Paths as SitePaths,
+  PinnedFile,
+  SeriesPaths,
+  SiteOptions,
+  SiteVideo,
+  VideoPaths,
+} from "./generated/interfaces/aula-engine-site.js";
 export { faviconHref, faviconLink, inlineMark } from "./mark.ts";
 export { NARRATORS } from "./narrators.ts";
 export type { Narrator } from "./narrators.ts";

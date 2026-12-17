@@ -6,11 +6,12 @@
 // The differences with `aula site` (ADR 04):
 // - The site bundle (`bundle-<build id>.json`) carries the diagnostics of the code when it has
 //   some (`aula site` stops on them).
-// - The page loads the hosted files from the site's `aula-assets/` (`siteHosts`), and the server
-//   serves them from the CLI's asset cache, so the page works with no network: `GET
-//   /aula-assets/<sha256>/<file>`, aula-voice's weight file, a stem of the pinned music library or
-//   a file of each voice of the table (#934) or a file of a tagger. The first request downloads the file from its host
-//   and checks its SHA-256, as the first narration does. The CLI's npm package has no copy.
+// - The page loads the hosted files from the site's copies (`hosts: "site"` of `siteFiles`), and
+//   the server serves them from the CLI's asset cache, so the page works with no network: the
+//   weight file of aula-voice, the files of each voice of the table (#934), the files of the
+//   tagger of the language and the stems of the beds of the videos, each at its URL in the site.
+//   The first request downloads the file from its host and checks its SHA-256, as the first
+//   narration does. The CLI's npm package has no copy.
 // - `GET /changes`: server-sent events, one `changed` event each time watched files change. The
 //   server watches the workspace folders and the folders of the inputs of the bundle (the modules,
 //   the kits, and the imported files of the scenes), and waits until no file changed for 0.1
@@ -30,76 +31,26 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { dirname, join } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
-import { isNarrationLanguage, type NarrationLanguage } from "@beff/aula";
-import {
-  assetUrl,
-  AulaError,
-  hasTagger,
-  type PinnedFile,
-  Problems,
-  TAGGER_FILES,
-  type TexCapability,
-  type AssetsCapability,
-  type LaziesCapability,
-} from "aula-engine";
-import {
-  aulaVoiceOf,
-  AULA_VOICE_WEIGHTS,
-  LANGUAGE_PIPES,
-  SITE_ASSETS,
-  VOICES,
-  voiceFiles } from "aula-voice";
-import { MUSIC_LIBRARY, type StemFile } from "aula-music";
+import { AulaError, Problems, type AssetsCapability, type LaziesCapability, type TexCapability, engine as engineOf } from "aula-engine";
 import type { LocalVideo } from "aula-project";
 import { contentType } from "aula-site";
 
 import { nodeTree } from "../bundler.ts";
 import type {
-  MusicFilesCapability,
   WatchCapability,
   HostedFilesCapability,
-  SourceMapsCapability,
-  WeightsCapability } from "../capabilities.ts";
+  SourceMapsCapability } from "../capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { exists } from "../video.ts";
-import { type Resolved, type SiteFiles, siteAssetPath, siteFiles, within } from "../site.ts";
+import { type Resolved, type Site, siteFiles, within } from "../site.ts";
 
 import { resolveRootProjects } from "../workspace-load.ts";
 import { watcher } from "./reload.ts";
 
-type WebCapabilities = Capabilities<AssetsCapability | ClockCapability | FsCapability | HostedFilesCapability | LaziesCapability | LogCapability | MusicFilesCapability | SourceMapsCapability | TexCapability | WatchCapability | WeightsCapability>;
+type WebCapabilities = Capabilities<AssetsCapability | ClockCapability | FsCapability | HostedFilesCapability | LaziesCapability | LogCapability | SourceMapsCapability | TexCapability | WatchCapability>;
 
-/** The path of the hosted files on the server: the site's `aula-assets/` at its root. */
-const ASSETS = `/${SITE_ASSETS}`;
-
-/** The pinned weight files of the languages whose aula-voice pin differs from the default
- * language's (`LANGUAGE_PIPES` of `aula-voice`): the server serves each at its assets
- * path, with no branch on a language. A new pinned language joins by its pipe row. */
-const OTHER_WEIGHT_FILES: readonly PinnedFile[] = Object.keys(LANGUAGE_PIPES)
-  .filter(isNarrationLanguage)
-  .flatMap((language) =>
-    aulaVoiceOf(language).file.sha256 === AULA_VOICE_WEIGHTS.sha256 ? [] : [voiceFiles("aula/aula", language)[0]!],
-  );
-
-/** The stem file of the pinned library at `path` from the server's root, if there is one. */
-const stemAt = (path: string): StemFile | undefined | null =>
-  Object.values(MUSIC_LIBRARY.tracks)
-    .flatMap((track) => track.instruments.flatMap((i) => i.takes))
-    .find((file) => assetUrl(ASSETS, file) === path);
-
-/** The pinned file of a voice that is not aula-voice at `path` from the server's root, if there
- * is one: each voice of the table, so the page can run each voice (#934). */
-const voiceFileAt = (path: string): PinnedFile | undefined | null =>
-  Object.values(VOICES)
-    .flatMap((voice) => (voice.provider === "aula" ? [] : voice.files))
-    .find((file) => `/${siteAssetPath(file)}` === path);
-
-/** The pinned file of the tagger of `language` (the root's `aula.json`) at `path` from the
- * server's root, if there is one. The server serves no file of the tagger of another language. */
-const taggerFileAt = (path: string, language: NarrationLanguage | undefined | null): PinnedFile | undefined | null =>
-  language == null || !hasTagger(language)
-    ? null
-    : Object.values(TAGGER_FILES[language]).find((file) => `/${siteAssetPath(file)}` === path);
+/** The headers of each answer: HTTP's, by name. */
+type Headers = Readonly<Record<string, string>>;
 
 /** The change events: the open `GET /changes` streams, and the folders watched on disk. */
 interface Changes {
@@ -114,6 +65,7 @@ interface Changes {
 
 function changes(
   capabilities: Capabilities<ClockCapability | WatchCapability>,
+  isolation: Headers,
   onChange: (paths: readonly string[]) => void,
 ): Changes {
   const streams = new Set<ServerResponse>();
@@ -136,7 +88,7 @@ function changes(
       response.writeHead(200, {
         "Content-Type": "text/event-stream",
         "Cache-Control": "no-cache",
-        ...ISOLATION_HEADERS });
+        ...isolation });
       response.write(": watching\n\n");
       streams.add(response);
       response.on("close", () => streams.delete(response));
@@ -274,19 +226,13 @@ export async function serve(
   };
   /** The list of videos of the last build that had no diagnostics. */
   let listed: Listed[] = [];
-  /** The language of the root (its `aula.json`) at the last build that had no diagnostics: the
-   * server serves the files of the tagger of this language only. */
-  let language: NarrationLanguage | undefined | null;
-  /** The files of the site (`siteFiles`), as `aula site` makes them, with the hosts of
-   * the page at the site's `aula-assets/`. Its media files are inputs of the bundle: `resolve`
-   * watches them. After a change of `paths` (null at the start), it prints what changed. */
-  const make = async (paths: readonly string[] | null | undefined): Promise<SiteFiles> => {
+  /** The files of the site (`siteFiles`), as `aula site` makes them, with the hosted files in
+   * the site. Its media files are inputs of the bundle: `resolve` watches them. After a change of
+   * `paths` (null at the start), it prints what changed. */
+  const make = async (paths: readonly string[] | null | undefined): Promise<Site> => {
     const resolved = await resolve();
     const before = listed;
-    if (resolved._tag === "Right") {
-      listed = listedOf(options.root, resolved.right.projects);
-      language = resolved.right.language;
-    }
+    if (resolved._tag === "Right") listed = listedOf(options.root, resolved.right.projects);
     for (const line of paths == null ? [] : changeLines(options.root, before, listed, paths)) {
       capabilities.log.out(`aula web: ${line}`);
     }
@@ -297,20 +243,24 @@ export async function serve(
   const failed = (error: unknown): void => {
     capabilities.log.err(`aula web: ${error instanceof Error ? error.message : String(error)}`);
   };
+  // The headers of cross-origin isolation (#933): the page of `aula web` is isolated on its first
+  // load, so a narrator can use WebAssembly threads. A static host cannot send them: there, the
+  // page's service worker adds them (packages/aula-player/src/isolation/).
+  const isolation: Headers = Object.fromEntries((await engineOf(capabilities)).site.isolationHeaders());
   // The files of the site now: made when the server starts, and again after each change.
-  const watching = changes(capabilities, (paths) => {
+  const watching = changes(capabilities, isolation, (paths) => {
     site = make(paths);
     site.catch(failed);
   });
   let site = make(null);
   site.catch(failed);
-  const files = (): Promise<SiteFiles> => site;
+  const files = async (): Promise<Site["files"]> => (await site).files;
   const server = createServer((request, response) => {
-    answer(capabilities, watching, files, () => language, request, response).catch((error: unknown) => {
+    answer(isolation, watching, files, request, response).catch((error: unknown) => {
       const fix = error instanceof AulaError && error.hint != null ? `: ${error.hint}` : "";
       const message = `${error instanceof Error ? error.message : String(error)}${fix}`;
       capabilities.log.err(`aula web: ${request.url ?? ""}: ${message}`);
-      if (!response.headersSent) send(request, response, `${message}\n`, "text/plain", 500);
+      if (!response.headersSent) send(isolation, request, response, `${message}\n`, "text/plain", 500);
       else response.destroy();
     });
   });
@@ -330,16 +280,8 @@ export async function serve(
   await once(server, "close");
 }
 
-/** The headers of a cross-origin isolated page (#933): the page of `aula web` is isolated on its
- * first load, so a narrator can use WebAssembly threads. The page's files are all of this server,
- * so `require-corp` blocks none of them. A static host cannot send them: there, the page's service
- * worker adds them (packages/aula-player/src/isolation/). */
-const ISOLATION_HEADERS = {
-  "Cross-Origin-Opener-Policy": "same-origin",
-  "Cross-Origin-Embedder-Policy": "require-corp",
-  "Cross-Origin-Resource-Policy": "same-origin" };
-
 function send(
+  isolation: Headers,
   request: IncomingMessage,
   response: ServerResponse,
   body: string | Uint8Array,
@@ -351,13 +293,13 @@ function send(
     "Content-Type": kind,
     "Cache-Control": "no-cache",
     "Content-Length": data.length,
-    ...ISOLATION_HEADERS });
+    ...isolation });
   if (request.method === "HEAD") response.end();
   else response.end(data);
 }
 
-const notFound = (request: IncomingMessage, response: ServerResponse): void => {
-  send(request, response, "Not found\n", "text/plain", 404);
+const notFound = (isolation: Headers, request: IncomingMessage, response: ServerResponse): void => {
+  send(isolation, request, response, "Not found\n", "text/plain", 404);
 };
 
 /** The file of the site at the URL path `path` (`/a/` is `a/index.html`), or null when the path is
@@ -373,48 +315,19 @@ export function sitePath(path: string): string | null | undefined {
 }
 
 async function answer(
-  capabilities: Capabilities<MusicFilesCapability | HostedFilesCapability | WeightsCapability>,
+  isolation: Headers,
   watching: Changes,
-  files: () => Promise<SiteFiles>,
-  rootLanguage: () => NarrationLanguage | undefined | null,
+  files: () => Promise<Site["files"]>,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {
   const path = new URL(request.url ?? "/", "http://localhost").pathname;
   if (request.method !== "GET" && request.method !== "HEAD") {
-    notFound(request, response);
+    notFound(isolation, request, response);
     return;
   }
   if (path === "/changes") {
     watching.stream(response);
-    return;
-  }
-  if (path === assetUrl(ASSETS, AULA_VOICE_WEIGHTS)) {
-    send(request, response, await capabilities.weights(), "application/octet-stream", 200);
-    return;
-  }
-  for (const file of OTHER_WEIGHT_FILES) {
-    if (path !== `/${siteAssetPath(file)}`) continue;
-    const [bytes] = await capabilities.hostedFiles([file]);
-    send(request, response, bytes ?? new Uint8Array(), "application/octet-stream", 200);
-    return;
-  }
-  const voiceFile = voiceFileAt(path);
-  if (voiceFile) {
-    const [bytes] = await capabilities.hostedFiles([voiceFile]);
-    send(request, response, bytes ?? new Uint8Array(), "application/octet-stream", 200);
-    return;
-  }
-  const taggerFile = taggerFileAt(path, rootLanguage());
-  if (taggerFile) {
-    const [bytes] = await capabilities.hostedFiles([taggerFile]);
-    send(request, response, bytes ?? new Uint8Array(), "application/octet-stream", 200);
-    return;
-  }
-  const stem = stemAt(path);
-  if (stem) {
-    const [bytes] = await capabilities.musicFiles([stem]);
-    send(request, response, bytes ?? new Uint8Array(), "audio/wav", 200);
     return;
   }
   const site = await files();
@@ -427,9 +340,9 @@ async function answer(
     const read = direct ?? nested;
     if (read != null) {
       const served = direct != null ? file : nestedFile;
-      send(request, response, await read(), contentType(served) ?? "application/octet-stream", 200);
+      send(isolation, request, response, await read(), contentType(served) ?? "application/octet-stream", 200);
       return;
     }
   }
-  notFound(request, response);
+  notFound(isolation, request, response);
 }

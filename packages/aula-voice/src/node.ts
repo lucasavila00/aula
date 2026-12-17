@@ -29,13 +29,10 @@ import {
   type LaziesCapability,
   lexiconEntries,
   type TokenBatch,
-  textEngine,
-  type AssetsCapability,
-  type AssetFile,
-  assetPath,
-  assetUrl,
+  type HostedFile,
   type PinnedFile,
-} from "aula-engine";
+  textEngine,
+  type AssetsCapability, engine as engineOf } from "aula-engine";
 
 import { aulaVoiceOf, LANGUAGE_PIPES, type NoSpokenKind, type Timing } from "./aula-voice.ts";
 import { type Narrator, narratorsOf, type NarratorParts, type Narrators, type VoiceDownload } from "./narrator.ts";
@@ -101,8 +98,7 @@ export async function writeAtomic(
   // `await using` removes the temporary folder at the end, also after an error.
   await using work = {
     path: made,
-    [Symbol.asyncDispose]: () => capabilities.fs.rm(made, { recursive: true, force: true }),
-  };
+    [Symbol.asyncDispose]: () => capabilities.fs.rm(made, { recursive: true, force: true }) };
   const staged = path.join(work.path, path.basename(destination));
   await capabilities.fs.writeFile(staged, bytes);
   await capabilities.fs.rename(staged, destination);
@@ -143,8 +139,7 @@ async function download(
     // `check`) is still in the pool, and a download that reuses it fails at once with
     // `UND_ERR_SOCKET` (#1530: the second release file after a model run, every time).
     const response = await options.fetch(url, {
-      headers: { "User-Agent": "aula", "Accept-Encoding": "identity", Connection: "close" },
-    });
+      headers: { "User-Agent": "aula", "Accept-Encoding": "identity", Connection: "close" } });
     if (!response.ok)
       return { _tag: "Left", left: { url, status: response.status, reason: `HTTP ${String(response.status)}` } };
     body = new Uint8Array(await response.arrayBuffer());
@@ -191,19 +186,51 @@ export interface AulaVoiceOptions {
 export const assetCache = (env: Readonly<Record<string, string | undefined | null>>, home: string): string =>
   env["AULA_CACHE"] ?? path.join(home, ".cache/aula/assets");
 
-/** The place of `file` in the asset cache `cache`: `<cache>/<sha256>/<file>`. */
-export const cachedAsset = (cache: string, file: AssetFile): string => path.join(cache, assetPath(file));
+/** The place of `file` in the asset cache `cache`: `<cache>/<sha256>/<file>`, the path of the file
+ * on its host (`hostedFiles` of the engine's `site`). */
+export const cachedAsset = (cache: string, file: HostedFile): string => path.join(cache, file.path);
 
-/** The bytes of `file` from `host`, kept in the asset cache: downloaded only when it is missing
+/** The bytes of `file`, kept in the asset cache: downloaded from its URL only when it is missing
  * there, and checked by its SHA-256. */
 export function hostedFile(
   capabilities: Capabilities<FsCapability>,
   options: AulaVoiceOptions,
-  host: string,
-  file: AssetFile,
+  file: HostedFile,
 ): Promise<Either<VoiceDownload, Uint8Array>> {
-  const destination = cachedAsset(options.cache, file);
-  return download(capabilities, options, destination, assetUrl(host, file), file.sha256);
+  return download(capabilities, options, cachedAsset(options.cache, file), file.url, file.sha256);
+}
+
+/** The bytes of each of the hosted files `files`, in the asset cache (`hostedFile`). A file that
+ * cannot be had is an error. */
+export async function hostedFiles(
+  capabilities: Capabilities<FsCapability>,
+  options: AulaVoiceOptions,
+  files: readonly HostedFile[],
+): Promise<Uint8Array[]> {
+  const bytes: Uint8Array[] = [];
+  for (const file of files) bytes.push(bytesOf(await hostedFile(capabilities, options, file)));
+  return bytes;
+}
+
+/** Each of the pinned files `files` at its place on its host (`hostedFiles` of the engine's
+ * `site`). */
+export async function placed(
+  capabilities: Capabilities<AssetsCapability | LaziesCapability>,
+  files: readonly PinnedFile[],
+): Promise<HostedFile[]> {
+  const engine = await engineOf(capabilities);
+  return engine.site.hostedFiles([...files]);
+}
+
+/** The bytes of each of the pinned files `files` (`projectFiles`), in the asset cache: a missing
+ * file is downloaded from its host and checked by its SHA-256. A file that cannot be had is an
+ * error. */
+export async function pinnedFiles(
+  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability>,
+  options: AulaVoiceOptions,
+  files: readonly PinnedFile[],
+): Promise<Uint8Array[]> {
+  return hostedFiles(capabilities, options, await placed(capabilities, files));
 }
 
 /** The token path with no model (`tokenBatches` of the engine): the token ids of each model run of
@@ -222,73 +249,43 @@ export function textTokens(
   };
 }
 
-/** The engine's weight file of aula-voice for `language` (`aulaVoiceOf`: its pin), from its host through the asset cache. A Left is a file that could not be had. */
-function aulaVoiceWeights(
-  capabilities: Capabilities<FsCapability>,
-  options: AulaVoiceOptions,
-  language: NarrationLanguage,
-): Promise<Either<VoiceDownload, Uint8Array>> {
-  const { file, host } = aulaVoiceOf(language);
-  return hostedFile(capabilities, options, host, file);
-}
-
-/** The engine's weight file of aula-voice for `language` (`aulaVoiceWeights`): the CLI gets it
- * here. A file that cannot be had is an error. */
+/** The engine's weight file of aula-voice for `language` (`aulaVoiceOf`: its pin), from its host
+ * through the asset cache: the CLI gets it here. A file that cannot be had is an error. */
 export async function aulaVoiceWeightFile(
-  capabilities: Capabilities<FsCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability>,
   options: AulaVoiceOptions,
   language: NarrationLanguage,
 ): Promise<Uint8Array> {
-  return bytesOf(await aulaVoiceWeights(capabilities, options, language));
-}
-
-/** The bytes of the pinned file `file` of a voice, kept at `<cache>/<file.path>`. */
-function voiceFile(
-  capabilities: Capabilities<FsCapability>,
-  options: AulaVoiceOptions,
-  file: PinnedFile,
-): Promise<Either<VoiceDownload, Uint8Array>> {
-  const destination = path.join(options.cache, file.path);
-  return download(capabilities, options, destination, file.url, file.sha256);
-}
-
-/** The bytes of each of the pinned files `files` (`projectFiles`), in the asset cache: a missing
- * file is downloaded from its URL and checked by its SHA-256. A file that cannot be had is an
- * error. */
-export async function pinnedFiles(
-  capabilities: Capabilities<FsCapability>,
-  options: AulaVoiceOptions,
-  files: readonly PinnedFile[],
-): Promise<Uint8Array[]> {
-  const bytes: Uint8Array[] = [];
-  for (const file of files) bytes.push(bytesOf(await voiceFile(capabilities, options, file)));
-  return bytes;
+  const [bytes] = await pinnedFiles(capabilities, options, [aulaVoiceOf(language)]);
+  return bytes ?? fault(`no aula-voice weight file of ${language}`);
 }
 
 /** The files that a narrator of a voice needs (`NarratorParts`), from the asset cache. */
 export function narratorParts(capabilities: Capabilities<FsCapability>, options: AulaVoiceOptions): NarratorParts {
   return {
     aulaVoice: (language) => aulaVoiceWeightFile(capabilities, options, language),
-    file: async (file) => bytesOf(await voiceFile(capabilities, options, file)),
+    file: async (file) => {
+      const [bytes] = await pinnedFiles(capabilities, options, [file]);
+      return bytes ?? fault(`no ${file.name}`);
+    },
     phonon: async () => {
       // The one-thread build with SIMD (no Relaxed SIMD: it can give other bits on another CPU).
       const runtime = await import("phonon-tts/raw");
       const wasm = createRequire(import.meta.url).resolve("phonon-tts/wasm/phonon_tts_simd_bg.wasm");
       await runtime.default({ module_or_path: await capabilities.fs.readFile(wasm) });
       return runtime;
-    },
-  };
+    } };
 }
 
-/** Every pinned file of a voice, by its path: aula-voice's weight file of each language, and the
- * files of each voice. */
+/** Every pinned file of a voice, by its SHA-256: aula-voice's weight file of each language, and
+ * the files of each voice. */
 const PINNED_FILES = new Map(
   [
     ...Object.keys(LANGUAGE_PIPES)
       .filter(isNarrationLanguage)
       .flatMap((language) => pinnedVoiceFiles("aula/aula", language)),
     ...Object.values(VOICES).flatMap((entry) => entry.files),
-  ].map((file) => [file.path, file]),
+  ].map((file) => [file.sha256, file]),
 );
 
 /** The checks of the files of each voice in the asset cache (`Narrators.files`), a lazy of
@@ -296,17 +293,18 @@ const PINNED_FILES = new Map(
  * share are checked and downloaded once. A call starts every check of its voice, and gives the
  * first `Left` in file order. A check keeps only the outcome, with no bytes. */
 export function voiceFileChecks(
-  capabilities: Capabilities<FsCapability | LaziesCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability>,
   options: AulaVoiceOptions,
 ): (voice: Voice, language: NarrationLanguage) => Promise<Either<VoiceDownload, void>> {
-  const check = capabilities.lazies.keyed(async (file: string): Promise<Either<VoiceDownload, void>> => {
-    const pinned = PINNED_FILES.get(file) ?? fault(`no pinned file ${file}`, "report it");
-    const got = await voiceFile(capabilities, options, pinned);
+  const check = capabilities.lazies.keyed(async (key: string): Promise<Either<VoiceDownload, void>> => {
+    const pinned = PINNED_FILES.get(key) ?? fault(`no pinned file ${key}`, "report it");
+    const [file] = await placed(capabilities, [pinned]);
+    const got = await hostedFile(capabilities, options, file ?? fault(`no place of ${pinned.name}`));
     return got._tag === "Right" ? { _tag: "Right", right: undefined } : got;
   });
   return async (voice, language) => {
     const files = new Set(
-      [...pinnedVoiceFiles("aula/aula", language), ...pinnedVoiceFiles(voice, language)].map((file) => file.path),
+      [...pinnedVoiceFiles("aula/aula", language), ...pinnedVoiceFiles(voice, language)].map((file) => file.sha256),
     );
     for (const got of await Promise.all([...files].map(check))) {
       if (got._tag === "Left") return got;
@@ -325,8 +323,7 @@ export function narrators(
 ): Narrators {
   return {
     ...narratorsOf(capabilities, narratorParts(capabilities, options)),
-    files: voiceFileChecks(capabilities, options),
-  };
+    files: voiceFileChecks(capabilities, options) };
 }
 
 /** aula-voice in Node speaking `language`: the narrator of `narrators(…).of("aula/aula", language)`. */
@@ -428,11 +425,8 @@ export function keepingCueTimes(given: Narrators, cueTimes: CueTimes): Narrators
             words,
             plain,
             sentences: Array.from(sentences),
-            sentencePause,
-          });
+            sentencePause });
           return cueTimes(key, () => narrator.predict(words, text));
-        },
-      };
-    },
-  };
+        } };
+    } };
 }

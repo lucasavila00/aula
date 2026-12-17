@@ -11,9 +11,9 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { type StemFile } from "../src/music.ts";
-import { cachedAsset, type Fetch, type FsCapability, narrators } from "aula-voice/node";
-import { type AssetsCapability, Lazy, type LaziesCapability } from "aula-engine";
+import { MUSIC_HOST, type StemFile } from "../src/music.ts";
+import { type Fetch, type FsCapability, narrators } from "aula-voice/node";
+import { Lazy, type LaziesCapability, type AssetsCapability } from "aula-engine";
 import { musicStemFiles } from "../src/node.ts";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -22,16 +22,15 @@ const tested = await nodeEngine();
 
 const BYTES = new TextEncoder().encode("the bytes of a stem");
 const FILE: StemFile = {
-  path: "pulse-0.wav",
+  host: MUSIC_HOST,
+  name: "pulse-0.wav",
   bytes: BYTES.length,
-  sha256: createHash("sha256").update(BYTES).digest("hex"),
-};
+  sha256: createHash("sha256").update(BYTES).digest("hex") };
 const URL_OF_FILE = `https://aula.lucasavila.com/aula-ost/stems/${FILE.sha256}/pulse-0.wav`;
 
 const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability>({
   ...tested,
-  fs: { ...fs, existsSync, statSync, readFileSync },
-});
+  fs: { ...fs, existsSync, statSync, readFileSync } });
 
 /** A `fetch` rejection as undici gives it: `fetch failed`, with the code in its cause. */
 const fetchFailed = (code: string): TypeError =>
@@ -43,8 +42,7 @@ const optionsFor = (cache: string, fetch: Fetch, starts: string[]) => ({
   cache,
   downloading: (file: string) => {
     starts.push(file);
-  },
-});
+  } });
 
 /** A fake `fetch` that counts its calls and gives `answer` each time. */
 function counted(answer: () => Promise<Response>): { fetch: Fetch; calls: () => number } {
@@ -54,12 +52,11 @@ function counted(answer: () => Promise<Response>): { fetch: Fetch; calls: () => 
       calls++;
       return answer();
     },
-    calls: () => calls,
-  };
+    calls: () => calls };
 }
 
 /** The entries of the folder of `FILE` in `cache`: a whole file and no temporary file. */
-const folderOf = (cache: string): Promise<string[]> => fs.readdir(path.dirname(cachedAsset(cache, FILE)));
+const folderOf = (cache: string): Promise<string[]> => fs.readdir(path.join(cache, FILE.sha256));
 
 test("a download that succeeds keeps the file and reports one start", async () => {
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
@@ -76,7 +73,7 @@ test("a download that succeeds keeps the file and reports one start", async () =
 
 test("a kept file with another SHA-256 is downloaded again", async () => {
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
-  const kept = cachedAsset(cacheFolder.path, FILE);
+  const kept = path.join(cacheFolder.path, FILE.sha256, FILE.name);
   await fs.mkdir(path.dirname(kept), { recursive: true });
   await fs.writeFile(kept, "a damaged copy");
   const got = counted(() => Promise.resolve(new Response(BYTES)));
@@ -89,18 +86,15 @@ for (const { name, answer, reason } of [
   {
     name: "a fetch that rejects",
     answer: () => Promise.reject(fetchFailed("ECONNRESET")),
-    reason: "ECONNRESET",
-  },
+    reason: "ECONNRESET" },
   {
     name: "an HTTP 500",
     answer: () => Promise.resolve(new Response("down", { status: 500 })),
-    reason: "HTTP 500",
-  },
+    reason: "HTTP 500" },
   {
     name: "an HTTP 404",
     answer: () => Promise.resolve(new Response("not here", { status: 404 })),
-    reason: "HTTP 404",
-  },
+    reason: "HTTP 404" },
   {
     name: "a body that fails to arrive",
     answer: () => {
@@ -108,18 +102,15 @@ for (const { name, answer, reason } of [
       Object.defineProperty(response, "arrayBuffer", { value: () => Promise.reject(fetchFailed("UND_ERR_SOCKET")) });
       return Promise.resolve(response);
     },
-    reason: "UND_ERR_SOCKET",
-  },
+    reason: "UND_ERR_SOCKET" },
   {
     name: "a short plain body",
     answer: () => Promise.resolve(new Response(BYTES, { headers: { "Content-Length": "7" } })),
-    reason: "the download is not complete",
-  },
+    reason: "the download is not complete" },
   {
     name: "a body with another SHA-256",
     answer: () => Promise.resolve(new Response(BYTES.map((b) => b ^ 1))),
-    reason: "the download has the wrong SHA-256",
-  },
+    reason: "the download has the wrong SHA-256" },
 ]) {
   test(`${name} fails at once with the file, its URL and the reason, and keeps nothing`, async () => {
     await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
@@ -128,7 +119,7 @@ for (const { name, answer, reason } of [
       `cannot download pulse-0.wav from ${URL_OF_FILE}: ${reason}`,
     );
     expect(got.calls()).toBe(1);
-    expect(existsSync(path.dirname(cachedAsset(cacheFolder.path, FILE)))).toBe(false);
+    expect(existsSync(path.dirname(path.join(cacheFolder.path, FILE.sha256, FILE.name)))).toBe(false);
   });
 }
 
@@ -156,7 +147,7 @@ test("two workers that ask for the same file at once both download it, and one w
   expect(first).toEqual([BYTES]);
   expect(second).toEqual([BYTES]);
   expect(await folderOf(cacheFolder.path)).toEqual(["pulse-0.wav"]);
-  expect(new Uint8Array(await fs.readFile(cachedAsset(cacheFolder.path, FILE)))).toEqual(BYTES);
+  expect(new Uint8Array(await fs.readFile(path.join(cacheFolder.path, FILE.sha256, FILE.name)))).toEqual(BYTES);
 });
 
 test("voiceFileChecks keeps a failed check: a later voice does not download the file again", async () => {
@@ -168,8 +159,7 @@ test("voiceFileChecks keeps a failed check: a later voice does not download the 
   const second = await voices.files("aula/aula", "en");
   expect(first).toEqual({
     _tag: "Left",
-    left: { url: expect.stringContaining("/aula-voice.avw"), status: null, reason: "ECONNRESET" },
-  });
+    left: { url: expect.stringContaining("/aula-voice.avw"), status: null, reason: "ECONNRESET" } });
   expect(second).toEqual(first);
   expect(got.calls()).toBe(1);
 });

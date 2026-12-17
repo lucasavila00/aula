@@ -17,8 +17,7 @@ import {
   type PhononModel,
   type PhononRuntime,
   phononModel,
-  phononNarrator,
-} from "./phonon.ts";
+  phononNarrator } from "./phonon.ts";
 import { VOICES } from "./voices.ts";
 
 /** Speech of one cue: mono samples at `sampleRate`, and its clock in samples from its start (the
@@ -54,8 +53,7 @@ export const cueText = (
 ): { words: string[]; sentences: Uint32Array; sentencePause: number } => ({
   words: [...words],
   sentences: Uint32Array.from(pace.sentences),
-  sentencePause: pace.sentencePause,
-});
+  sentencePause: pace.sentencePause });
 
 /** The text of a cue beside its words: `plain`, `sentences` and `sentencePause` of the script
  * cue. A voice that reads text (#934) speaks `plain`; aula-voice reads the phonemes of `words`.
@@ -123,6 +121,8 @@ function narratorOf(
 export interface NarratorParts {
   /** The weight file of aula-voice for `language`: the model of that language (`aulaVoiceOf`). */
   aulaVoice(language: NarrationLanguage): Promise<Uint8Array>;
+  /** The bytes of the pinned file `file`: the CLI and the page find its place (`hostedFiles` of
+   * the engine's `site`) and keep it by its SHA-256. */
   file(file: PinnedFile): Promise<Uint8Array>;
   /** The runtime of the Phonon voices, loaded: the CLI and the page each load its build. */
   phonon(): Promise<PhononRuntime>;
@@ -164,7 +164,7 @@ export function narratorsOf(
   const runtime = capabilities.lazies.async(() => parts.phonon());
   const models = new Map<string, PhononModel>();
   const modelOf = (files: readonly PinnedFile[], language: PhononLanguage): PhononModel => {
-    const key = files.map((file) => file.path).join(" ");
+    const key = files.map((file) => file.sha256).join(" ");
     const found =
       models.get(key) ?? phononModel(capabilities, files, language, { runtime, file: (file) => parts.file(file) });
     models.set(key, found);

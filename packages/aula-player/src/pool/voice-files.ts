@@ -10,5 +10,5 @@ export const packagedName = (url: FileUrl): string => `packaged:${url.href}`;
 /** The name of the shared value that holds the compiled module of the wasm file at `url`. */
 export const wasmName = (url: FileUrl): string => `wasm:${url.href}`;
 
-/** The name of the shared value that holds the bytes of the hosted file `file`. */
-export const hostedFileName = (file: PinnedFile): string => `hosted-file:${file.path}`;
+/** The name of the shared value that holds the bytes of the hosted file `file`, by its SHA-256. */
+export const hostedFileName = (file: PinnedFile): string => `hosted-file:${file.sha256}`;

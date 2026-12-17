@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Listing, Video } from "aula-site";
-import { seriesListing, video } from "../fixtures/listing.ts";
+import { seriesListing, sitePathsOf, video } from "../fixtures/listing.ts";
 import { type LoadedText, openPage, shown, type TestPage } from "../fixtures/page.ts";
 import { appRouter } from "../../src/pages/router.tsx";
 import type { Moment } from "../../src/player.ts";
@@ -39,6 +39,7 @@ async function article(): Promise<TestPage> {
   const page = await openPage("intro/article/", { intro: LOADED }, undefined, [], "en");
   shown(() => {
     page.page.siteTitle("Course");
+    page.page.sitePaths(sitePathsOf(COURSE));
     page.page.videos(COURSE);
     page.page.pick("intro");
     page.page.chapters(
@@ -246,6 +247,7 @@ test("opened at the root with no `<base>`, a move to the article in the app keep
   const { router } = open;
   shown(() => {
     open?.page.siteTitle("Course");
+    open?.page.sitePaths(sitePathsOf(ROOT_VIDEO));
     open?.page.videos(ROOT_VIDEO);
     open?.page.pick("intro");
     open?.page.chapters(

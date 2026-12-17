@@ -8,9 +8,9 @@
 
 import type { NarrationLanguage, Provider, Voice } from "@beff/aula";
 
-import { assetPath, assetUrl, type PinnedFile } from "aula-engine";
+import type { PinnedFile } from "aula-engine";
 
-import { aulaVoiceOf, AULA_VOICE_HOST, AULA_VOICE_RELEASE, AULA_VOICE_WEIGHTS } from "./aula-voice.ts";
+import { aulaVoiceOf, AULA_VOICE_RELEASE, AULA_VOICE_WEIGHTS } from "./aula-voice.ts";
 import { PHONON_VOICES } from "./phonon-files.ts";
 
 /** One voice of the table. */
@@ -34,30 +34,18 @@ export const VOICES: { readonly [V in Voice]: VoiceEntry & { id: V } } = {
     provider: "aula",
     language: "en-GB",
     sampleRate: 24_000,
-    files: [
-      {
-        ...AULA_VOICE_WEIGHTS,
-        path: assetPath(AULA_VOICE_WEIGHTS),
-        url: assetUrl(AULA_VOICE_HOST, AULA_VOICE_WEIGHTS),
-      },
-    ],
+    files: [AULA_VOICE_WEIGHTS],
     card: {
       name: "aula-voice",
       source: `https://github.com/lucasavila00/aula-voice/releases/tag/${AULA_VOICE_RELEASE}`,
-      license: "Apache-2.0",
-    },
-  },
-};
+      license: "Apache-2.0" } } };
 
 /** The pinned files of `voice` speaking `language` (#1429, #1418): `aula/aula` is a voice of every
  * language with the same id, and the language of the video gives its files (`aulaVoiceOf`: the
  * language's aula-voice pin). Each Phonon voice speaks one language (`speaks`), so its files
  * do not depend on the language. */
 export function voiceFiles(voice: Voice, language: NarrationLanguage): readonly PinnedFile[] {
-  if (voice === "aula/aula") {
-    const { file, host } = aulaVoiceOf(language);
-    return [{ ...file, path: assetPath(file), url: assetUrl(host, file) }];
-  }
+  if (voice === "aula/aula") return [aulaVoiceOf(language)];
   return VOICES[voice].files;
 }
 

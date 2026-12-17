@@ -59,6 +59,7 @@ import {
   shown,
   type ToBuild } from "./protocol.ts";
 import type { SlideChapterBytes } from "../render/protocol.ts";
+import type { HostedUrl } from "./stems.ts";
 
 /** A chapter's slides as the build worker draws them, in this worker only: its scene
  * and its paragraphs' text scenes go straight to the render worker (`sendSlides`); the
@@ -82,8 +83,9 @@ export interface BuildHostEnv {
   sendSlides(message: SlideChapterBytes, transfer: Transferable[]): void;
   /** Imports the files of the bundle, by their paths from the site root. */
   load: LoadFile;
-  /** The stems of the music beds: from the server (`aula web`) or the site's folder (`aula site`). */
-  musicStems: Capabilities<MusicCapability>["musicStems"];
+  /** The stems of the music beds, given the URL of a hosted file (the page answers it from the
+   * site bundle). */
+  musicStems: (hostedUrl: HostedUrl) => Capabilities<MusicCapability>["musicStems"];
   /** The port to the page's narrator (narrator/port.ts). */
   narrator: MessagePort;
   /** The player's setting of the voice. */
@@ -159,6 +161,12 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
         if (answer.kind !== "bytes")
           throw new Error(`the page answered ${answer.kind} to a read of the bytes of ${path}`);
         return answer.bytes;
+      },
+      hostedUrl: async (file: { name: string; sha256: string }): Promise<string> => {
+        const answer = await ask({ kind: "hosted", name: file.name, sha256: file.sha256 });
+        if (answer.kind !== "hosted")
+          throw new Error(`the page answered ${answer.kind} to a question of the URL of ${file.name}`);
+        return answer.url;
       } };
   };
   /** The videos of the last load: the stills read them. */
@@ -347,7 +355,9 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
   const built = localVideos(
     Capabilities.create<AssetsCapability | ClockCapability | LaziesCapability | MusicCapability | TexCapability | VoiceCapability | WorkspaceCapability>({
       ...capabilities,
-      musicStems: env.musicStems,
+      // The URL of a stem, from the files of the last load: a change of the workspace (`aula web`)
+      // can list other stems.
+      musicStems: env.musicStems((file) => filesOf(trees - 1).hostedUrl(file)),
       voice: portNarrator(env.narrator, env.workers),
       getProjects: projects }),
   );

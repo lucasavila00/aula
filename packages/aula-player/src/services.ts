@@ -20,11 +20,11 @@ import {
   hasTagger,
   Lazy,
   type LaziesCapability,
-  TAGGER_FILES,
-} from "aula-engine";
+  TAGGER_FILES } from "aula-engine";
 import { CORE, PACKAGED_FILES, SAMPLER } from "aula-engine/capability";
 import type { Voice } from "@beff/aula";
-import { aulaVoiceOf, voiceHostOf, VOICES } from "aula-voice";
+import { aulaVoiceOf, VOICES } from "aula-voice";
+import type { PinnedFile } from "aula-engine";
 import type { RunOptions } from "aula-project";
 
 import { type App, type AppCapability, pageApp } from "./app.ts";
@@ -32,9 +32,9 @@ import { keepAsset } from "./asset-cache.ts";
 import { CrashError, crashOf, ForeignError, placeStack, placeText } from "./crash.ts";
 import { StaleBundleError } from "./site-bundle.ts";
 import type { FilesModule } from "./capabilities.ts";
-import { pageHosts } from "./hosts.ts";
 import { ISOLATION_FAIL_MARK, RELOAD_MARK } from "./isolation/register.ts";
 import { namedByUrl, phononFiles, readWithProgress } from "./narrator/download.ts";
+import { pageData } from "./page-data.ts";
 import { serveNarrator } from "./narrator/serve.ts";
 import { voiceWeights } from "./narrator/voice-weights.ts";
 import { Splash } from "./splash/splash.ts";
@@ -129,10 +129,11 @@ const POOL_WORKER = "aula-pool";
 export function createApp(platform: Platform, files: FilesModule, worker: URL): App {
   const { AudioContext, AudioWorkletNode } = platform;
   const isolated = platform.crossOriginIsolated;
-  // The hosts resolve now, against the site root: a relative host (`aula web`, `aula site
-  // --copy-assets`) is at the root of the site. A click on a video puts the URL of the video in the
-  // history, and a page with no `<base>` (the list) then has the video's URL as its base.
-  const hosts = pageHosts(platform.document);
+  // The page's data resolves now, against the site root: a relative URL of the weights (`aula
+  // web`, `aula site --copy-assets`) is from the root of the site. A click on a video puts the URL
+  // of the video in the history, and a page with no `<base>` (the list) then has the video's URL
+  // as its base.
+  const data = pageData(platform.document);
   // The lazies of the page: they live as long as the page.
   const lazies = Lazy.scope();
   /** The download of the file of aula's packages at `url`, which succeeded. */
@@ -150,7 +151,7 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
   const getSlidesChannel = lazies.sync(() => new MessageChannel());
   const store = { caches: platform.caches, subtle: platform.crypto.subtle };
   // The splash (src/splash/) is in the page's HTML and stays: it shows the load of the page.
-  const splash = new Splash(platform.document, uiStrings(hosts.language));
+  const splash = new Splash(platform.document, uiStrings(data.language));
   /** The weight file (34 MB): on a page that plays a video, it downloads from the first byte of
    * the HTML, in parallel with the engine. The page reads that request here (and starts it on
    * another page), checks the SHA-256 of the bytes, keeps them in its Cache Storage
@@ -160,10 +161,10 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
     async (progress) => {
       const request = platform.aulaVoice;
       if (!request) throw new Error("the page has no request for aula-voice's weight file");
-      // The weights of the language of the root (#1429): the page's hosts element names it, and
-      // the narration tables give its file (`aulaVoiceOf`) and its host (`voiceHostOf`).
-      const weights = aulaVoiceOf(hosts.language).file;
-      const url = assetUrl(voiceHostOf(hosts, hosts.language), weights);
+      // The weights of the language of the root (#1429): the page's data has their URL, and the
+      // narration tables give their length and SHA-256 (`aulaVoiceOf`).
+      const weights = aulaVoiceOf(data.language);
+      const url = data.weights;
       // One try, with no retry (#1530): a failure is the error screen, with the URL of the file.
       const response = await namedByUrl(url, request());
       if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
@@ -201,42 +202,41 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
       loads.ended(spoken);
     }
   };
-  /** The files of the Phonon voices, from the host of the Phonon files (src/hosts.ts). */
-  const voiceFile = phononFiles({
-    host: hosts.phonon,
+  /** The absolute URL of the hosted file `file`, from the hosted files of the site bundle. */
+  const hostedUrl = async (file: PinnedFile): Promise<string> => {
+    const now = files.files();
+    if (now == null) throw new Error(`the page has no site files: no URL of the hosted file ${file.name}`);
+    return now.hostedUrl(file);
+  };
+  /** The download of a file of a Phonon voice, with the progress of the load of its voice. */
+  const voiceFileAt = phononFiles({
     store,
     fetch: (url) => platform.fetch(url),
     now: () => platform.performance.now(),
     progress: (file, received) => {
       loads.progress(file, received);
     },
-    share,
-  });
-  /** The weights and the labels of the tagger of the page's language, by their shared name, from
-   * its host: a worker asks for them when its engine first needs the tags of the language. A page
-   * of another language (en) has no tagger host and no tagger files. */
-  const taggerHost = hosts.tagger;
-  const pageLanguage = hosts.language;
-  const taggerFile =
-    taggerHost == null
-      ? null
-      : phononFiles({
-          host: taggerHost,
-          store,
-          fetch: (url) => platform.fetch(url),
-          now: () => platform.performance.now(),
-          progress: () => {},
-          share,
-        });
-  const taggerFiles =
-    taggerFile == null || !hasTagger(pageLanguage)
-      ? {}
-      : Object.fromEntries(
-          [TAGGER_FILES[pageLanguage].weights, TAGGER_FILES[pageLanguage].labels].map((file) => [
-            hostedFileName(file),
-            () => taggerFile(file),
-          ]),
-        );
+    share });
+  /** The files of the Phonon voices, at their URLs in the site bundle. */
+  const voiceFile = async (file: PinnedFile) => voiceFileAt(file, await hostedUrl(file));
+  /** The weights and the labels of the tagger of the page's language, by their shared name, at
+   * their URLs in the site bundle: a worker asks for them when its engine first needs the tags of
+   * the language. A page of a language with no tagger (en) has no tagger files. */
+  const pageLanguage = data.language;
+  const taggerFile = phononFiles({
+    store,
+    fetch: (url) => platform.fetch(url),
+    now: () => platform.performance.now(),
+    progress: () => {},
+    share });
+  const taggerFiles = !hasTagger(pageLanguage)
+    ? {}
+    : Object.fromEntries(
+        [TAGGER_FILES[pageLanguage].weights, TAGGER_FILES[pageLanguage].labels].map((file) => [
+          hostedFileName(file),
+          async () => taggerFile(file, await hostedUrl(file)),
+        ]),
+      );
   /** The files of each voice that is not aula-voice, by their shared name. */
   const voiceFiles = Object.fromEntries(
     Object.values(VOICES).flatMap((entry) =>
@@ -247,8 +247,7 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
    * voice in work (narrator/port.ts). */
   const workers = {
     aulaVoice: browserSize(platform.navigator.hardwareConcurrency, platform.navigator.deviceMemory),
-    phonon: phononWorkers(platform.navigator.hardwareConcurrency ?? 2),
-  };
+    phonon: phononWorkers(platform.navigator.hardwareConcurrency ?? 2) };
   const pool = browserPool({
     worker: () => new platform.Worker(worker, { type: "module", name: POOL_WORKER }),
     size: workers.aulaVoice,
@@ -274,23 +273,20 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
       [PHONON_WASM.one]: () => compileWasm(phononOneThread, (url) => platform.fetch(url)),
       [PHONON_WASM.threads]: () => compileWasm(phononThreads, (url) => platform.fetch(url)),
       ...voiceFiles,
-      ...taggerFiles,
-    },
+      ...taggerFiles },
     // A worker that stopped with an error stops the app: the error goes to the page's handler.
     crashed: (crash) => {
       throw new CrashError(crash);
     },
     log: (line) => {
       console.warn(`aula: ${line}`);
-    },
-  });
+    } });
   const capabilities = Capabilities.create<AppCapability>({
     lazies,
     assets: {
       packaged,
       wasm: (url) => compileWasm(url.href, (at) => platform.fetch(at)),
-      hosted: (file) => Promise.reject(new Error(`the page reads no hosted file (${file.path}): a worker asks for it`)),
-    },
+      hosted: (file) => Promise.reject(new Error(`the page reads no hosted file (${file.path}): a worker asks for it`)) },
     clock: {
       now: () => platform.performance.now(),
       wall: () => platform.Date.now(),
@@ -304,10 +300,8 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
         return {
           [Symbol.dispose]: () => {
             platform.clearTimeout(id);
-          },
-        };
-      },
-    },
+          } };
+      } },
     pool,
     // The render worker gets its end of the build-to-render port (#1324) one time: the
     // `slidePort` task installs its listener on the render affinity worker, the same worker every
@@ -316,12 +310,12 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
       pool.run(SLIDE_PORT, { port: getSlidesChannel().port2 }, { affinity: "render" }),
     ),
     document: platform.document,
-    // The language of the root, from the page's hosts element (#1459), as plain data: it picks
+    // The language of the root, from the page's data (#1459), as plain data: it picks
     // the text of the whole app (uiStrings of aula-video resolves it, with fallback).
-    language: hosts.language,
+    language: data.language,
     // The voices that a site of `aula site --copy-assets` bundles (#1560): the dialog of the
     // voices lists only these. Absent: every voice.
-    voices: hosts.voices,
+    voices: data.voices,
     // The early isolation script marked the root element when the page will not be isolated and
     // will not load again (#1315): the app shows the error screen before it lists or plays a
     // video. A page whose isolation load again is still to come has no mark yet: it loads again,
@@ -348,10 +342,8 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
           slidePort: getSlidesChannel().port1,
           narrator,
           folder: new URL("./", worker).href,
-          music: hosts.music,
           voices,
-          workers,
-        },
+          workers },
         { affinity: "build" },
       );
       return channel.port2;
@@ -399,8 +391,7 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
                   pool.run(threads ? SPEAK_THREADS : SPEAK, { words, voice: spoken, language, text }, options),
                 signal,
               ),
-            ),
-        },
+            ) },
         progress,
       );
       return channel.port2;
@@ -451,8 +442,7 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
       await clipboard.writeText(text);
     },
     splash,
-    getVoiceWeights,
-  });
+    getVoiceWeights });
   // The engine compiles at once, off the main thread (the browser compiles a wasm module on its
   // own threads): the first worker that asks for it waits less. The page never runs the engine.
   void engineModules(capabilities);

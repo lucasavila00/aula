@@ -3,6 +3,7 @@
 // `aula.json` of the root (the current folder, or `--root`) names: a video or a series (`tokens`
 // reads it only with `--video`). This entry point builds the capabilities once and runs one command.
 
+import { engine as engineOf } from "aula-engine";
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, statSync, watch } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -29,13 +30,11 @@ import type {
   HostedFilesCapability,
   LoadUserModuleCapability,
   MusicCapability,
-  MusicFilesCapability,
   NarratorCapability,
   SourceMapsCapability,
   SpawnCapability,
   ThreadCapability,
-  WatchCapability,
-  WeightsCapability } from "./capabilities.ts";
+  WatchCapability } from "./capabilities.ts";
 import type { Args, CommandName } from "./args.ts";
 import { PACKAGE } from "./package.ts";
 
@@ -56,8 +55,7 @@ const { LOW_PRIORITY, nodePool, POOL_WORKER, physicalCores, WORKER_MEMORY } = aw
 // responsive. On Linux nice is per thread: each worker thread sets it too (pool-worker.ts). A
 // process that already runs at a lower priority keeps it.
 if (os.getPriority(0) < LOW_PRIORITY) os.setPriority(0, LOW_PRIORITY);
-const { aulaVoiceWeights, hostedFileBytes, nodeAssets, musicStemBytes, musicStemSamples, pooledNarrators } =
-  await import("./aula-voice.ts");
+const { hostedFileBytes, hostedBytes, musicStemSamples, pooledNarrators } = await import("./aula-voice.ts");
 const { refuseLanguageVideo, requiredLanguage, tokensFor } = await import("./tokens.ts");
 
 // A closed output pipe (`aula preview … | head -1`) does not stop the work: the command
@@ -93,7 +91,7 @@ using output = runLog(
 );
 
 const { diagnosticsOf, engine: engineOf, Lazy, planned } = await import("aula-engine");
-const { requireTex } = await import("aula-engine/node");
+const { packagedFiles, requireTex } = await import("aula-engine/node");
 const { loadUserModule } = await import("./load-user.ts");
 const { sourceMaps } = await import("aula-video");
 
@@ -104,7 +102,20 @@ const nodeFs = { ...fs, existsSync, statSync, readFileSync };
 // The narrators of each voice and the taggers have their files in the asset cache (`AULA_CACHE`,
 // or ~/.cache/aula/assets). The tagger of each language loads on its first use only.
 const cache = assetCache(process.env, os.homedir());
-const base = Capabilities.create<
+const base: Capabilities<
+  | AssetsCapability
+  | ClockCapability
+  | EnvCapability
+  | FreeMemoryCapability
+  | FsCapability
+  | LaziesCapability
+  | LoadUserModuleCapability
+  | LogCapability
+  | SourceMapsCapability
+  | SpawnCapability
+  | TexCapability
+  | ThreadCapability
+> = Capabilities.create<
   | AssetsCapability
   | ClockCapability
   | EnvCapability
@@ -121,7 +132,10 @@ const base = Capabilities.create<
   lazies,
   log: output.log,
   fs: nodeFs,
-  assets: nodeAssets({ fs: nodeFs, log: output.log }, fetch, cache),
+  // aula's own files: its packages, and the hosted files (the taggers') in the asset cache.
+  assets: {
+    ...packagedFiles((url) => nodeFs.readFile(url)),
+    hosted: (file) => hostedBytes(base, fetch, cache, file) },
   tex: { sync: requireTex },
   loadUserModule: loadUserModule({ lazies }),
   sourceMaps: sourceMaps(),
@@ -234,7 +248,7 @@ async function start(command: CommandName, args: Args): Promise<number> {
   // The three aula packages have one version, or the command does not run (ADR 15).
   await oneVersion(capabilities, rootOf(cwd, args), version);
   // A command that narrates starts one worker at once: its load overlaps the start of the command.
-  if (NARRATES.has(command)) narrator.warm();
+  if (NARRATES.has(command)) await narrator.warm();
   if (latest == null) return runCommand(command, args);
   // `web` runs until it is stopped: its notice prints before it serves.
   if (command === "web") output.flush();
@@ -275,23 +289,18 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
     const { serve } = await import("./web/server.ts");
     const stop = new AbortController();
     for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => stop.abort());
-    // The server watches the folders of the files that the page reads, and serves aula-voice's
-    // English weight file from the model cache (the pt-BR one comes from its host). It reads the
-    // weight file one time.
-    const web = Capabilities.create<HostedFilesCapability | MusicFilesCapability | WatchCapability | WeightsCapability>(
-      {
-        weights: lazies.async(() => aulaVoiceWeights(base, fetch, cache, "en")),
-        musicFiles: (files) => musicStemBytes(base, fetch, cache, files),
-        hostedFiles: (files) => hostedFileBytes(base, fetch, cache, files),
-        watch: (folder, changed) => {
-          // A folder that is not there is not watched.
-          if (!existsSync(folder)) return { close: () => undefined };
-          const watcher = watch(folder, (_event, file) => changed(file == null ? folder : join(folder, file)));
-          // The folder went away: any of its modules may have changed.
-          watcher.on("error", () => changed(folder));
-          return watcher;
-        } },
-    );
+    // The server watches the folders of the files that the page reads, and serves the hosted files
+    // of the site from the asset cache.
+    const web = Capabilities.create<HostedFilesCapability | WatchCapability>({
+      hostedFiles: (files) => hostedFileBytes(base, fetch, cache, files),
+      watch: (folder, changed) => {
+        // A folder that is not there is not watched.
+        if (!existsSync(folder)) return { close: () => undefined };
+        const watcher = watch(folder, (_event, file) => changed(file == null ? folder : join(folder, file)));
+        // The folder went away: any of its modules may have changed.
+        watcher.on("error", () => changed(folder));
+        return watcher;
+      } });
     await serve(Capabilities.extend(capabilities, web), { ...options, stop: stop.signal });
     return 0;
   }

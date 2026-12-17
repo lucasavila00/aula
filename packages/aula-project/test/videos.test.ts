@@ -247,7 +247,7 @@ function setup(options: {
     ...tested,
     clock: fakeClock(() => time.ms),
     musicStems: (files, loaded) => {
-      events.push(`music ${files.map((f) => f.path).join(" ")}`);
+      events.push(`music ${files.map((f) => f.name).join(" ")}`);
       options.music?.loaded?.(loaded);
       return options.music?.stems ?? Promise.reject(new Error("this project has no music"));
     },

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import type { SitePaths } from "aula-engine";
 import type { Listing, SiteBundle, SiteBundleJson, Video } from "aula-site";
 
 import type { BuiltWorkspace } from "../src/capabilities.ts";
@@ -10,8 +11,22 @@ const CODE_URL = "code/videos-0123abcd.js";
 
 const BUNDLE: BuiltWorkspace = { name: "videos", entry: CODE_URL };
 
-/** The bundle's URL from the site root: `bundle-<build id>.json`, named from the entry chunk. */
+/** The bundle's URL from the site root: `bundle-<build id>.json`, as the page's data names it. */
 const BUNDLE_URL = "bundle-0123abcd.json";
+
+/** The site root. */
+const ROOT = new URL("https://example.org/site/");
+
+/** The paths of the site, with two hosted files: one from the site root, one on its host. */
+const PATHS: SitePaths = {
+  bundle: BUNDLE_URL,
+  series: [],
+  videos: [],
+  hosted: [
+    { path: "aaa/voice.bin", url: "aula-assets/aaa/voice.bin", bytes: 3, sha256: "aaa" },
+    { path: "bbb/stem.wav", url: "https://stems.example/bbb/stem.wav", bytes: 4, sha256: "bbb" },
+  ],
+};
 
 const VIDEOS: Video[] = [
   { id: "a", title: "A", description: "The text of a.", chapters: 2, views: ["video"] },
@@ -33,13 +48,14 @@ const SITE: SiteBundle = {
   ...LISTING,
   code: CODE_URL,
   media: ["01-a/clips/demo.mp4", "02-s/03-b/my photo.png"],
+  paths: PATHS,
 };
 
 const RIGHT: SiteBundleJson = { _tag: "Right", right: SITE };
 
 /** A bundle with `right` in place of the fields of a listing, as JSON. */
 const shaped = (right: Record<string, unknown>): string =>
-  JSON.stringify({ _tag: "Right", right: { name: BUNDLE.name, code: CODE_URL, media: [], ...right } });
+  JSON.stringify({ _tag: "Right", right: { name: BUNDLE.name, code: CODE_URL, media: [], paths: PATHS, ...right } });
 
 /** A listing of one series with the video `video`, as `right` of a bundle. */
 const withVideo = (video: Record<string, unknown>): Record<string, unknown> => ({
@@ -71,6 +87,7 @@ function site(bundle: SiteBundleJson | string) {
       listeners.push(message);
     },
     BUNDLE_URL,
+    ROOT,
   );
   const change = async (): Promise<void> => {
     await Promise.all(listeners.map((listener) => listener()));
@@ -115,12 +132,30 @@ test("the listing is the site's root, title, description and series, with no cod
   expect(asked).toEqual([BUNDLE_URL]);
 });
 
-test("diagnostics: the bundle and the listing are the Left, with no media", async () => {
+test("diagnostics: the bundle and the listing are the Left, with no media and no paths", async () => {
   const left: SiteBundleJson = { _tag: "Left", left: [{ severity: "error", message: "bad", stack: [], related: [] }] };
   const { files } = site(left);
   expect(await files.bundle()).toEqual(left);
   expect(await files.listing()).toEqual(left);
   expect(await files.bytes("01-a/clips/demo.mp4")).toBeNull();
+  await expect(files.paths()).rejects.toThrow("the site bundle has diagnostics: it has no paths");
+  await expect(files.hostedUrl({ name: "voice.bin", sha256: "aaa" })).rejects.toThrow(
+    "the site has no hosted file voice.bin (aaa)",
+  );
+});
+
+test("the paths are the bundle's, and a hosted file's URL is found by its SHA-256, absolute from the site root", async () => {
+  const { files, asked } = site(RIGHT);
+  expect(await files.paths()).toEqual(PATHS);
+  expect(await files.hostedUrl({ name: "voice.bin", sha256: "aaa" })).toBe(
+    "https://example.org/site/aula-assets/aaa/voice.bin",
+  );
+  expect(await files.hostedUrl({ name: "stem.wav", sha256: "bbb" })).toBe("https://stems.example/bbb/stem.wav");
+  // A file that the site does not host is an error that names it: there is no other place.
+  await expect(files.hostedUrl({ name: "other.bin", sha256: "ccc" })).rejects.toThrow(
+    "the site has no hosted file other.bin (ccc)",
+  );
+  expect(asked).toEqual([BUNDLE_URL]);
 });
 
 test("after a change event, the files download again", async () => {
@@ -168,6 +203,7 @@ test("a bundle that is not JSON, or not the shape of a site bundle, is stale", a
       () => Promise.resolve(bytes(body)),
       () => undefined,
       BUNDLE_URL,
+      ROOT,
     );
     await expect(files.listing()).rejects.toBeInstanceOf(StaleBundleError);
   }
@@ -223,6 +259,7 @@ test("a malformed bundle is stale, naming the parser's failure path", async () =
       () => Promise.resolve(bytes(body)),
       () => undefined,
       BUNDLE_URL,
+      ROOT,
     );
     await expect(files.listing()).rejects.toThrow(new StaleBundleError(place));
   }

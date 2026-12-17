@@ -28,7 +28,7 @@ import { assetCache, type FsCapability } from "aula-voice/node";
 import { importModule, type ParentMessage, serveTasks, transferables, type WorkerMessage } from "aula-project";
 
 import type { FfmpegCapability, NarratorCapability, SpawnCapability } from "./capabilities.ts";
-import { cachedNarrators, nodeAssets } from "./aula-voice.ts";
+import { cachedNarrators, hostedBytes } from "./aula-voice.ts";
 import { ffmpegFed } from "./media.ts";
 import { LOW_PRIORITY } from "./pool-node.ts";
 
@@ -52,7 +52,9 @@ const log = {
 };
 // The tagger of each language loads from the asset cache on its first use only.
 const cache = assetCache(process.env, os.homedir());
-const base = Capabilities.create<
+const base: Capabilities<
+  AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | SpawnCapability | TexCapability
+> = Capabilities.create<
   AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | SpawnCapability | TexCapability
 >({
   lazies,
@@ -60,7 +62,8 @@ const base = Capabilities.create<
   log,
   fs: nodeFs,
   assets: {
-    ...nodeAssets({ fs: nodeFs, log }, fetch, cache),
+    packaged: (url) => nodeFs.readFile(new URL(url.href)),
+    hosted: (file) => hostedBytes(base, fetch, cache, file),
     // The core modules that the main thread compiled.
     wasm: async (url) =>
       data.engine[url.href] ?? fault(`the main thread shares no compiled module ${url.href}`, "report it"),

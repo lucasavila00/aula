@@ -34,7 +34,7 @@ test("each voice is 24 kHz, with a language, a license and pinned files", () => 
     expect(entry.card.source).toMatch(/^https:\/\//);
     expect(entry.files.length).toBeGreaterThan(0);
     for (const file of entry.files) {
-      expect(file.url).toMatch(/^https:\/\//);
+      expect(file.host).toMatch(/^https:\/\/.*\/$/);
       expect(file.bytes).toBeGreaterThan(0);
       expect(file.sha256).toMatch(/^[0-9a-f]{64}$/);
     }
@@ -54,10 +54,8 @@ test("aula/aula speaking pt-BR has the pt-BR weights, its host and its own key",
   const files = voiceFiles("aula/aula", "pt-BR");
   expect(files).toHaveLength(1);
   expect(files[0]?.sha256).toBe("b9ce01b0f64ce783b2b36bdcef521df4c48e45e4d7e47aa7b21ed6c264a4f86e");
-  expect(files[0]?.path).toBe("b9ce01b0f64ce783b2b36bdcef521df4c48e45e4d7e47aa7b21ed6c264a4f86e/aula-voice.avw");
-  expect(files[0]?.url).toBe(
-    "https://aula.lucasavila.com/aula-voice/models/aula-voice-pt-br/b9ce01b0f64ce783b2b36bdcef521df4c48e45e4d7e47aa7b21ed6c264a4f86e/aula-voice.avw",
-  );
+  expect(files[0]?.name).toBe("aula-voice.avw");
+  expect(files[0]?.host).toBe("https://aula.lucasavila.com/aula-voice/models/aula-voice-pt-br/");
   expect(voiceKey("aula/aula", "pt-BR")).not.toBe(voiceKey("aula/aula", "en"));
   expect(voiceKey("aula/aula", "pt-BR")).toContain("b9ce01b0f64c");
   // English does not change.
@@ -109,10 +107,10 @@ test("the pt-BR Phonon voices run Phonon 40M pt, CC BY-NC 4.0, and speak only pt
 test("each language's pipe row is the one its weights and host come from", () => {
   // The pipe table and the core registry declare the same languages.
   expect(Object.keys(LANGUAGE_PIPES).toSorted()).toEqual(Object.keys(NARRATION_LANGUAGES).toSorted());
-  expect(aulaVoiceOf("en")).toEqual({ file: AULA_VOICE_WEIGHTS, host: AULA_VOICE_HOST });
-  expect(aulaVoiceOf("pt-BR")).toEqual({ file: AULA_VOICE_WEIGHTS_PT, host: AULA_VOICE_HOST_PT });
+  expect(aulaVoiceOf("en")).toEqual({ ...AULA_VOICE_WEIGHTS, host: AULA_VOICE_HOST });
+  expect(aulaVoiceOf("pt-BR")).toEqual({ ...AULA_VOICE_WEIGHTS_PT, host: AULA_VOICE_HOST_PT });
   // es speaks with its own model (#1418 section 4), never with the English one.
-  expect(aulaVoiceOf("es")).toEqual({ file: AULA_VOICE_WEIGHTS_ES, host: AULA_VOICE_HOST_ES });
+  expect(aulaVoiceOf("es")).toEqual({ ...AULA_VOICE_WEIGHTS_ES, host: AULA_VOICE_HOST_ES });
   expect(voiceFiles("aula/aula", "es")).not.toEqual(voiceFiles("aula/aula", "en"));
   // The pinned files a warm-up may find: the three pins, each once.
   expect(AULA_VOICE_WEIGHT_FILES.map((file) => file.sha256).toSorted()).toEqual(

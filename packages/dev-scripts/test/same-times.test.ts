@@ -10,7 +10,6 @@
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
-import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
@@ -22,8 +21,12 @@ import {
   speakCue,
   timingOf,
   aulaVoiceModel } from "aula-voice";
-import { g2p, Lazy, words as wordsOf, type AssetsCapability, type LaziesCapability } from "aula-engine";
-import { aulaVoice, type FsCapability } from "aula-voice/node";
+import {
+  fault,
+  type PinnedFile,
+  words as wordsOf,
+  Lazy, type LaziesCapability, type AssetsCapability, g2p } from "aula-engine";
+import { aulaVoice, cachedAsset, type FsCapability } from "aula-voice/node";
 import { ASSETS, TEST_DOWNLOAD } from "../assets.ts";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -51,7 +54,10 @@ const capabilities = Capabilities.create<AssetsCapability | FsCapability | Lazie
   fs: { ...fs, existsSync, statSync, readFileSync } });
 /** The download and the files of the model, as the CLI gives them. */
 const options = TEST_DOWNLOAD;
-const weights = path.join(ASSETS, AULA_VOICE_WEIGHTS.sha256, AULA_VOICE_WEIGHTS.path);
+/** The place of `file` in the asset cache. */
+const kept = (file: PinnedFile): string =>
+  cachedAsset(ASSETS, engine.site.hostedFiles([file])[0] ?? fault(`no place for ${file.name}`));
+const weights = kept(AULA_VOICE_WEIGHTS);
 
 /** One short text in Brazilian Portuguese (#1429) and one in Spanish (#1418,
  * with `¿`), for the language cases below. The full pass of word times is the English one: the
@@ -106,10 +112,7 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
   ]) {
     const localCli = aulaVoice({ ...capabilities, lazies }, options, language);
     await localCli.time(warm, { plain: warm, sentences: [0], sentencePause: 1 });
-    const localModel = aulaVoiceModel(
-      engine,
-      new Uint8Array(readFileSync(path.join(ASSETS, weightFile.sha256, weightFile.path))),
-    );
+    const localModel = aulaVoiceModel(engine, new Uint8Array(readFileSync(kept(weightFile))));
     const words = wordsOf(engine, text);
     const cue = { plain: words, sentences: [0], sentencePause: 1 };
     const a = await localCli.time(words, cue);

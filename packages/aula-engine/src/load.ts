@@ -9,6 +9,7 @@ import type { Capabilities } from "@beff/diy";
 import { instantiate } from "./generated/aula.js";
 import type * as EngineExports from "./generated/interfaces/aula-engine-engine.js";
 import type * as MusicExports from "./generated/interfaces/aula-engine-music.js";
+import type * as SiteExports from "./generated/interfaces/aula-engine-site.js";
 import type * as TtsExports from "./generated/interfaces/aula-engine-tts.js";
 import * as host from "./host.ts";
 import { CORE, G2P_DATA } from "./capability.ts";
@@ -43,12 +44,14 @@ interface CoreMemory {
 }
 
 /** The engine component: its functions (`engine`), the narrator's inference engine (`tts`,
- * crates/aula-voice-tts) and the music bed (`music`, crates/aula-stage/src/music.rs). Each
+ * crates/aula-voice-tts), the music bed (`music`, crates/aula-stage/src/music.rs) and the paths
+ * of a site (`site`, the crate of the site paths). Each
  * client is a new instance: two clients share no state. */
 export interface EngineClient {
   readonly engine: typeof EngineExports;
   readonly tts: typeof TtsExports;
   readonly music: typeof MusicExports;
+  readonly site: typeof SiteExports;
   /** True when `value` is the error of a WIT `result` of this engine (jco's ComponentError). */
   isComponentError(value: unknown): value is Error & { readonly payload: unknown };
   /** The bytes of the wasm memories of this engine now, all core instances together. A wasm
@@ -109,6 +112,7 @@ export async function engineClient(modules: EngineModules): Promise<EngineClient
     engine: root.engine,
     tts: root.tts,
     music: root.music,
+    site: root.site,
     // oxlint-disable-next-line no-underscore-dangle -- the name that jco gives it
     isComponentError: (value) => root._util.isComponentError(value),
     memoryBytes: () => {

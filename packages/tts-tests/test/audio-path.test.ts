@@ -14,8 +14,9 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
+import type { LaziesCapability, AssetsCapability } from "aula-engine";
 import { AULA_VOICE_FILES, AULA_VOICE_RELEASE, speakCue } from "aula-voice";
-import { aulaVoiceWeightFile, type FsCapability, pinnedFiles } from "aula-voice/node";
+import { aulaVoiceWeightFile, type FsCapability, hostedFiles } from "aula-voice/node";
 import * as ort from "onnxruntime-web";
 import { expect, test } from "vitest";
 
@@ -26,6 +27,9 @@ import { fit } from "../src/residual.ts";
 import { nodeEngine } from "@beff/aula/node";
 import { g2p } from "aula-engine";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
 const engine = await g2p(await nodeEngine());
 
@@ -34,7 +38,9 @@ const RATE = 24_000;
 /** The samples of the fade at the outer end of each margin: 10 ms. */
 const FADE = RATE / 100;
 
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability>({
+  fs: { ...fs, existsSync, statSync, readFileSync },
+  ...tested });
 
 /** The place of `inner` in `whole`: the lag where they are the same samples, or -1. */
 function placeOf(inner: Float32Array, whole: Float32Array): number {
@@ -50,9 +56,9 @@ test(
   "the narration goes from the model to the mixer with only the cut, the fades and the gain",
   { timeout: 120_000 },
   async () => {
-    const [rawModel, rawConfig] = await pinnedFiles(capabilities, TEST_DOWNLOAD, [
-      releaseFile(AULA_VOICE_FILES.model, AULA_VOICE_RELEASE),
-      releaseFile(AULA_VOICE_FILES.config, AULA_VOICE_RELEASE),
+    const [rawModel, rawConfig] = await hostedFiles(capabilities, TEST_DOWNLOAD, [
+      releaseFile(engine, AULA_VOICE_FILES.model, AULA_VOICE_RELEASE),
+      releaseFile(engine, AULA_VOICE_FILES.config, AULA_VOICE_RELEASE),
     ]);
     if (!rawModel || !rawConfig) throw new Error("no raw release files");
     const float32 = load(engine, engine.tts.weightFile(rawModel, rawConfig));
@@ -63,17 +69,17 @@ test(
 
     // (a) The reference: ONNX Runtime Web.
     ort.env.wasm.numThreads = 1;
-    const [onnx] = await pinnedFiles(capabilities, TEST_DOWNLOAD, [releaseFile(AULA_VOICE_ONNX, AULA_VOICE_RELEASE)]);
+    const [onnx] = await hostedFiles(capabilities, TEST_DOWNLOAD, [
+      releaseFile(engine, AULA_VOICE_ONNX, AULA_VOICE_RELEASE),
+    ]);
     if (!onnx) throw new Error("no ONNX export");
     const session = await ort.InferenceSession.create(onnx, {
       executionProviders: ["wasm"],
-      graphOptimizationLevel: "all",
-    });
+      graphOptimizationLevel: "all" });
     const result = await session.run({
       input_ids: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
       voice: new ort.Tensor("int64", BigInt64Array.of(0n), [1]),
-      speed: new ort.Tensor("float32", Float32Array.of(1), [1]),
-    });
+      speed: new ort.Tensor("float32", Float32Array.of(1), [1]) });
     await session.release();
     const a = result["audio"]?.data;
     if (!(a instanceof Float32Array)) throw new Error("the graph has no audio");
@@ -118,8 +124,7 @@ test(
         moves: new Uint32Array(),
         cardFrame: 0,
         stills: [],
-        paragraphs: [],
-      },
+        paragraphs: [] },
       RATE,
     );
     const d = new Float32Array(mixer.mix([c], 1));

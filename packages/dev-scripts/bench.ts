@@ -34,8 +34,8 @@ import { plainFrames } from "../aula-video/src/frames.ts";
 import { declaredRoot, writtenBundle } from "aula-project/node";
 import { type FsCapability, assetCache } from "aula-voice/node";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
-import { cachedNarrators, nodeAssets } from "../aula-cli/src/aula-voice.ts";
-import { requireTex } from "aula-engine/node";
+import { cachedNarrators } from "../aula-cli/src/aula-voice.ts";
+import { packagedFiles, requireTex } from "aula-engine/node";
 import { loadEntry } from "../aula-cli/src/video.ts";
 import { loadUserModule } from "../aula-cli/src/load-user.ts";
 import { narratedChapter } from "aula-voice";
@@ -60,7 +60,10 @@ const effects = {
   lazies,
   log,
   fs: nodeFs,
-  assets: nodeAssets({ fs: nodeFs, log }, fetch, models),
+  assets: {
+    ...packagedFiles((url) => fs.readFile(url)),
+    hosted: (file) => Promise.reject(new Error(`the bench reads no hosted file (${file.name})`)),
+  },
   tex: { sync: requireTex },
   clock: {
     now: () => performance.now(),

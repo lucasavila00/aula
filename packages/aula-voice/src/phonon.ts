@@ -22,8 +22,7 @@ import {
   fault,
   inStep,
   type LaziesCapability,
-  type PinnedFile,
-} from "aula-engine";
+  type PinnedFile } from "aula-engine";
 import type * as Raw from "phonon-tts/raw";
 
 import { cueText, type Narrator, type Speech, type TextCue } from "./narrator.ts";
@@ -50,9 +49,6 @@ export interface PhononParts {
   runtime(): Promise<PhononRuntime>;
   file(file: PinnedFile): Promise<Uint8Array>;
 }
-
-/** The name of a pinned file: the last part of its path (`<sha256>/<file>`). */
-const fileName = (file: PinnedFile): string => file.path.split("/").at(-1) ?? file.path;
 
 /** Runs the step `what` for the voice `name`. */
 const step = <T>(name: string, what: string, run: () => T | Promise<T>): Promise<T> => inStep(`${name}: ${what}`, run);
@@ -96,7 +92,7 @@ export function phononModel(
   const [weights, tokenizer, config] = files;
   if (!weights || !tokenizer || !config) return fault("a Phonon model has three files", "report it");
   const download = (name: string, file: PinnedFile): Promise<Uint8Array> =>
-    step(name, `file ${fileName(file)} download`, () => parts.file(file));
+    step(name, `file ${file.name} download`, () => parts.file(file));
   /** The voice that asks for the model now. The lazy runs its `make` in the first call, so the
    * first voice names the steps of the load. */
   let asking = "";
@@ -141,8 +137,7 @@ export function phononModel(
       } finally {
         mine.resolve();
       }
-    },
-  };
+    } };
 }
 
 /** The narrator of the Phonon voice `name`, whose file is `voice`, on `model`, with the narrator
@@ -166,8 +161,7 @@ export function phononNarrator(
   const base = speechNarrator(
     async (words, text) => ({
       _tag: "Right" as const,
-      right: await speech(await engine(capabilities), words, text, sound, reference()),
-    }),
+      right: await speech(await engine(capabilities), words, text, sound, reference()) }),
     // The predicted clock is aula-voice's, whatever the voice (#1362): Phonon does not run.
     (words, text) => reference().predict(words, text),
   );
@@ -179,8 +173,7 @@ export function phononNarrator(
       const timed = await base.tryTime(words, text);
       if (timed._tag === "Left") return timed;
       return { _tag: "Right", right: { ...timed.right, reference: checked.right } };
-    },
-  };
+    } };
 }
 
 /** The samples of `frames`, one after the other. */
@@ -213,14 +206,11 @@ async function speech(
       samples: said.samples.length,
       words: Uint32Array.from(said.words),
       ...(said.sentences == null ? {} : { sentences: Uint32Array.from(said.sentences) }),
-      ...(said.sounds == null ? {} : { sounds: Uint32Array.from(said.sounds) }),
-    },
-  });
+      ...(said.sounds == null ? {} : { sounds: Uint32Array.from(said.sounds) }) } });
   return {
     samples,
     sampleRate: RATE,
     sentences: [...(clock.sentences ?? [])],
     sounds: [...(clock.sounds ?? [])],
-    words: [...(clock.words ?? [])],
-  };
+    words: [...(clock.words ?? [])] };
 }

@@ -11,7 +11,7 @@ import type { Narrators } from "aula-voice";
 import type { StemFile } from "aula-music";
 import type { CueTimes, FsCapability } from "aula-voice/node";
 import type { SourceMaps } from "aula-video";
-import type { Overlay, PinnedFile, Sheet } from "aula-engine";
+import type { HostedFile, Overlay, Sheet } from "aula-engine";
 import type { LogCapability } from "aula-engine/capability";
 
 /** Watches the files of `folder` (`node:fs` `watch`): calls `changed` with the path of the file each
@@ -78,18 +78,10 @@ export type CueGroupCapability = Capability<"cueGroup", () => Narrators>;
 /** The samples of stem files of the pinned music library (src/aula-voice.ts): from the model
  * cache. The first call downloads each file and checks its SHA-256. */
 export type MusicCapability = Capability<"music", (files: readonly StemFile[]) => Promise<Int16Array[]>>;
-/** The bytes of stem files of the music library, checked against their SHA-256: `aula web` and
- * `aula site` give them to the page. */
-export type MusicFilesCapability = Capability<"musicFiles", (files: readonly StemFile[]) => Promise<Uint8Array[]>>;
-
-/** The bytes of pinned files of aula's hosts (`projectFiles` of aula-voice), from the
- * asset cache: the first call downloads each missing file and checks its SHA-256. `aula site
- * --copy-assets` copies them into the site. */
-export type HostedFilesCapability = Capability<"hostedFiles", (files: readonly PinnedFile[]) => Promise<Uint8Array[]>>;
-
-/** aula-voice's weight file (src/aula-voice.ts): from the model cache. The first call downloads
- * the raw model, checks it and makes the file. `aula web` serves it to the page. */
-export type WeightsCapability = Capability<"weights", () => Promise<Uint8Array>>;
+/** The bytes of hosted files of aula's hosts (`hosted` of the paths of a site), from the asset
+ * cache: the first call downloads each missing file and checks its SHA-256. `aula site
+ * --copy-assets` copies them into the site, and `aula web` serves them. */
+export type HostedFilesCapability = Capability<"hostedFiles", (files: readonly HostedFile[]) => Promise<Uint8Array[]>>;
 
 /** The process environment that child processes inherit, the system's temporary folder (the
  * work files of one command), and how many jobs run at once (the available parallelism). */

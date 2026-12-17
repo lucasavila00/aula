@@ -7,21 +7,11 @@ import { Lazy } from "aula-engine/lazy";
 
 import { ISOLATION_ERROR, ISOLATION_FAIL_MARK, type IsolationPage, registerIsolation } from "../isolation/register.ts";
 
-/** The weight file of one narration language for the early download: its path in the cache
- * (`<sha256>/<file>`) and the `Hosts` field of its host (`VOICE_HOST_FIELDS` of `aula-voice`). The
- * build makes one row per narration language: the script embeds the rows as data and looks the
- * page's language up in them. */
-export interface VoiceScriptWeights {
-  path: string;
-  hostKey: string;
-}
-
-/** What the build gives the head script: the rows `byLanguage`, and the names of the hosts element (`HOSTS_ID` of
- * aula-voice), of the page's Cache Storage (`ASSET_CACHE`) and of the mark of a page that plays a
+/** What the build gives the head script: the names of the page's data element (`PAGE_DATA_ID` of
+ * aula-site), of the page's Cache Storage (`ASSET_CACHE`) and of the mark of a page that plays a
  * video (`VIDEO_PAGE_MARK` of aula-site). */
 export interface VoiceRequestConfig {
-  byLanguage: Readonly<Record<string, VoiceScriptWeights>>;
-  hostsId: string;
+  pageDataId: string;
   cache: string;
   videoMark: string;
 }
@@ -40,11 +30,10 @@ export interface VoicePage extends IsolationPage {
 }
 
 /** Sets `page.aulaVoice`: a lazy of the page's scope that gives the one request for the weight
- * file of the page language's row of `byLanguage`, on that row's host field. The hosts are in the
- * element `hostsId` (src/hosts.ts), and resolve against the page's base. The request is the copy
- * in the page's Cache Storage `cache`, or a plain `fetch` when the page has no Cache Storage or no
- * copy. A language with no row or no host, or a Cache Storage that fails to open or to read, rejects the
- * request: the app shows the error.
+ * file at the URL `weights` of the page's data element `pageDataId` (src/page-data.ts), resolved
+ * against the page's base. The request is the copy in the page's Cache Storage `cache`, or a plain
+ * `fetch` when the page has no Cache Storage or no copy. A page with no weights URL, or a Cache
+ * Storage that fails to open or to read, rejects the request: the app shows the error.
  *
  * The lazy waits, before it starts the request, until the page will not load again for
  * cross-origin isolation (`registerIsolation`), so the first visit downloads the file one time. On a
@@ -52,22 +41,20 @@ export interface VoicePage extends IsolationPage {
  * `failed` marks the root element (`ISOLATION_FAIL_MARK`, which the app reads at its start) and
  * throws `ISOLATION_ERROR`, which reaches the app's error handler (#1315). */
 export function startVoiceRequest(page: VoicePage, config: VoiceRequestConfig): void {
-  const { byLanguage } = config;
   /** The page's lazies: the page lives as long as its scope, so the scope is never closed. */
   const lazies = Lazy.scope();
   /** The isolation gate: it opens when the page will not load again. */
   const isolated = Promise.withResolvers<void>();
   const request = (): Promise<Response> => {
     // This pre-paint read cannot import the app's Beff parsers and decides only where the early
-    // download starts: the app validates the same element with `Parsers.Hosts` in `pageHosts`
-    // (src/hosts.ts) before it uses any host or language.
-    const hosts: Record<string, string> = JSON.parse(page.document.getElementById(config.hostsId)?.textContent ?? "{}");
-    const language = hosts["language"] ?? "";
-    const weights = byLanguage[language];
-    if (weights == null) throw new Error(`aula-voice has no weight file for the language "${language}"`);
-    const host = hosts[weights.hostKey];
-    if (host == null || host === "") throw new Error(`the page has no aula-voice host for the language "${language}"`);
-    const url = new URL(host + weights.path, page.document.baseURI).href;
+    // download starts: the app validates the same element with `Parsers.PageData` in `pageData`
+    // (src/page-data.ts) before it uses it.
+    const data: Record<string, unknown> = JSON.parse(
+      page.document.getElementById(config.pageDataId)?.textContent ?? "{}",
+    );
+    const weights = data["weights"];
+    if (typeof weights !== "string" || weights === "") throw new Error("the page's data has no aula-voice weights URL");
+    const url = new URL(weights, page.document.baseURI).href;
     const net = (): Promise<Response> => page.fetch(url);
     if (page.caches == null) return net();
     return page.caches

@@ -11,8 +11,8 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "@playwright/test";
 import type * as cue from "aula-voice/cue-task";
 import { CUE_TASK } from "aula-voice/node";
-import { assetUrl } from "aula-engine";
-import { SITE_ASSETS, AULA_VOICE_WEIGHTS, VOICES } from "aula-voice";
+import { AULA_VOICE_WEIGHTS, VOICES } from "aula-voice";
+import { siteUrl } from "../hosts.ts";
 import { hostedFileName } from "../../aula-player/src/pool/voice-files.ts";
 import { PHONON_WASM } from "../../aula-player/src/pool/phonon-wasm.ts";
 import { taskRef } from "aula-project";
@@ -72,7 +72,6 @@ function appWorker(): string {
 }
 
 /** The path of the hosted files on the server of `aula web`. */
-const LOCAL_ASSETS = `/${SITE_ASSETS}`;
 
 const WORDS = ["The", "same", "cue,", "in", "Node", "and", "in", "the", "browser."];
 
@@ -82,8 +81,7 @@ async function nodeSpeech(voice: "aula/aula" | "phonon/maeve"): Promise<Hashed> 
     lazies: Lazy.scope(),
     assets: {
       ...packagedFiles((url) => readFile(url)),
-      hosted: () => Promise.reject(new Error("no hosted file in this test")),
-    },
+      hosted: () => Promise.reject(new Error("no hosted file in this test")) },
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
     thread: (entry, options) => new Worker(entry, options),
     freeMemory: () => Number.POSITIVE_INFINITY,
@@ -92,8 +90,7 @@ async function nodeSpeech(voice: "aula/aula" | "phonon/maeve"): Promise<Hashed> 
       wall: () => 0,
       timeout: () => new AbortController().signal,
       pause: () => Promise.resolve(),
-      after: () => ({ [Symbol.dispose]: () => undefined }),
-    } });
+      after: () => ({ [Symbol.dispose]: () => undefined }) } });
   await using pool = nodePool(capabilities, 1, POOL_WORKER, undefined);
   const text = { plain: WORDS, sentences: [0], sentencePause: 1 };
   const speech = await pool.run(
@@ -123,9 +120,7 @@ test("a sentence of Phonon gives the same bytes in Node, and with the one-thread
   await page.goto("/pool-harness/index.html");
   await waitForPage(page, () => "poolHarness" in window, undefined);
   const voice = "phonon/maeve";
-  const files = Object.fromEntries(
-    VOICES[voice].files.map((file) => [hostedFileName(file), `${LOCAL_ASSETS}${file.path}`]),
-  );
+  const files = Object.fromEntries(VOICES[voice].files.map((file) => [hostedFileName(file), `/${siteUrl(file)}`]));
   // Each request for a WebAssembly file of Phonon, by the page or by a worker.
   const wasm: string[] = [];
   page.on("request", (request) => {
@@ -136,7 +131,7 @@ test("a sentence of Phonon gives the same bytes in Node, and with the one-thread
     nodeSpeech(voice),
     page.evaluate(
       async (given) => window.poolHarness.phonon(given.url, given.weights, given.files, given.voice, given.words),
-      { url: appWorker(), weights: assetUrl(LOCAL_ASSETS, AULA_VOICE_WEIGHTS), files, voice, words: WORDS },
+      { url: appWorker(), weights: `/${siteUrl(AULA_VOICE_WEIGHTS)}`, files, voice, words: WORDS },
     ),
   ]);
   expect(inBrowser.isolated).toBe(true);

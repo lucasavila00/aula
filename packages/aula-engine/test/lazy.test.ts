@@ -1,3 +1,4 @@
+import { g2p, tagger } from "aula-engine";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 
@@ -12,8 +13,7 @@ function asyncValue(closed: Closed, name: string): AsyncDisposable & { readonly 
     name,
     async [Symbol.asyncDispose]() {
       closed.push(name);
-    },
-  };
+    } };
 }
 
 function counting<Args extends unknown[], T>(
@@ -25,8 +25,7 @@ function counting<Args extends unknown[], T>(
     make: (...args) => {
       calls += 1;
       return make(...args);
-    },
-  };
+    } };
 }
 
 function ignore(): void {}
@@ -183,13 +182,11 @@ describe("close", () => {
         },
         [Symbol.dispose]() {
           closed.push("both: sync");
-        },
-      }))();
+        } }))();
       lazies.sync(() => ({
         [Symbol.dispose]() {
           closed.push("only sync");
-        },
-      }))();
+        } }))();
     }
     expect(closed).toEqual(["only sync", "both: async"]);
   });
@@ -247,8 +244,7 @@ describe("close", () => {
         ? {
             async [Symbol.asyncDispose]() {
               throw error;
-            },
-          }
+            } }
         : asyncValue(closed, key),
     )("bad");
     await one.async(async () => asyncValue(closed, "good"))();
@@ -259,8 +255,7 @@ describe("close", () => {
     const getFailing = many.keyed(async (key: string) => ({
       [Symbol.dispose]() {
         throw new Error(`close ${key} failed`);
-      },
-    }));
+      } }));
     await getFailing("a");
     await getFailing("b");
     const closing = many[Symbol.asyncDispose]();
@@ -280,8 +275,8 @@ test("the types: a lazy is a plain function, a key is a property key, and async 
     readonly getTagger: (language: string) => Promise<number>;
     readonly getTex: () => string;
   } = { getG2p, getTagger, getTex };
-  expect(await capabilities.getG2p()).toBe("g2p ran");
-  expect(await capabilities.getTagger("es")).toBe(2);
+  expect(await g2p(capabilities)).toBe("g2p ran");
+  expect(await tagger(capabilities, "es")).toBe(2);
   expect(capabilities.getTex()).toBe("tex");
   // @ts-expect-error -- a lazy key is a string, a number or a symbol.
   lazies.keyed(async (key: { id: string }) => key.id);

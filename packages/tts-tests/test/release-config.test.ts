@@ -3,14 +3,15 @@
 // `student_config` of the model's config.json when it loads a model. This test loads a weight file
 // with the pinned release's `student_config`, so CI fails at once when the pin of a new release and
 // a constant of the engine do not agree. It gets config.json with the product's download
-// (`pinnedFiles`: the asset cache, downloaded on first use and checked by its SHA-256).
+// (`hostedFiles`: the asset cache, downloaded on first use and checked by its SHA-256).
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
+import type { LaziesCapability, AssetsCapability } from "aula-engine";
 import { AULA_VOICE_FILES, AULA_VOICE_RELEASE } from "aula-voice";
-import { type FsCapability, pinnedFiles } from "aula-voice/node";
+import { type FsCapability, hostedFiles } from "aula-voice/node";
 import { expect, test } from "vitest";
 
 import { TEST_DOWNLOAD } from "../../dev-scripts/assets.ts";
@@ -20,15 +21,20 @@ import { releaseFile } from "../src/release-files.ts";
 import { nodeEngine } from "@beff/aula/node";
 import { g2p } from "aula-engine";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
 const engine = await g2p(await nodeEngine());
 
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability>({
+  fs: { ...fs, existsSync, statSync, readFileSync },
+  ...tested });
 
 /** The pinned release's config.json, from the asset cache. Its SHA-256 is the pinned one. */
 async function pinnedConfig(): Promise<Uint8Array> {
-  const [bytes] = await pinnedFiles(capabilities, TEST_DOWNLOAD, [
-    releaseFile(AULA_VOICE_FILES.config, AULA_VOICE_RELEASE),
+  const [bytes] = await hostedFiles(capabilities, TEST_DOWNLOAD, [
+    releaseFile(engine, AULA_VOICE_FILES.config, AULA_VOICE_RELEASE),
   ]);
   if (!bytes) throw new Error("no config.json");
   return bytes;

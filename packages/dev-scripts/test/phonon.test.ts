@@ -72,7 +72,7 @@ const file = async (index: number): Promise<Uint8Array> => {
   const pinned = VOICES[PHONON_TEST_VOICE].files[index];
   if (!pinned) throw new Error(`the voice has no file ${String(index)}`);
   const [bytes] = await pinnedFiles(capabilities, options, [pinned]);
-  if (!bytes) throw new Error(`no bytes for ${pinned.path}`);
+  if (!bytes) throw new Error(`no bytes for ${pinned.name}`);
   return bytes;
 };
 
@@ -238,7 +238,7 @@ test(
     const parts: NarratorParts = {
       aulaVoice: (language) => files.aulaVoice(language),
       file: (pinned) => {
-        reads.set(pinned.path, (reads.get(pinned.path) ?? 0) + 1);
+        reads.set(pinned.sha256, (reads.get(pinned.sha256) ?? 0) + 1);
         return files.file(pinned);
       },
       phonon: () => {
@@ -256,7 +256,7 @@ test(
     const voiceFiles = [VOICES[PHONON_TEST_VOICE].files[3], VOICES[PHONON_SECOND_VOICE].files[3]];
     expect(VOICES[PHONON_SECOND_VOICE].files.slice(0, 3)).toEqual(model);
     expect(Object.fromEntries(reads)).toEqual(
-      Object.fromEntries([...model, ...voiceFiles].map((pinned) => [pinned?.path ?? "", 1])),
+      Object.fromEntries([...model, ...voiceFiles].map((pinned) => [pinned?.sha256 ?? "", 1])),
     );
   },
 );
