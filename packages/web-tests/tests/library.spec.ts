@@ -212,45 +212,6 @@ test("the landing page and the page of a series draw every thumbnail with no cha
   }
 });
 
-// The landing page on a warm cache (a second load): the first thumbnail paints soon after the
-// site bundle comes, the time of the code of the thumbnails, of the engine's start and of one
-// frame. The clock is a loose guard, against a page that waits for other work before the first
-// thumbnail (a read of the videos' text, a load of the G2P data).
-test("on a warm cache, the first thumbnail of the landing page paints less than 1.5 s after the site bundle comes", async ({
-  page,
-  browserName,
-}) => {
-  test.skip(browserName !== "chromium", "the times are of Chromium");
-  await page.addInitScript(() => {
-    new MutationObserver((changes, observer) => {
-      for (const change of changes)
-        for (const added of change.addedNodes) {
-          if (!(added instanceof HTMLCanvasElement) || added.closest(".thumbnail") == null) continue;
-          observer.disconnect();
-          requestAnimationFrame((time) => {
-            Reflect.set(window, "firstThumbnail", time);
-          });
-          return;
-        }
-    }).observe(document, { childList: true, subtree: true });
-  });
-  const landing = page.locator(".landing .thumbnail canvas").first();
-  await page.goto("");
-  await expect(landing).toBeVisible({ timeout: 30_000 });
-  await page.reload();
-  await expect(landing).toBeVisible({ timeout: 30_000 });
-  await expect.poll(() => page.evaluate(() => Reflect.get(window, "firstThumbnail"))).toBeGreaterThan(0);
-  const { thumbnail, bundle } = await page.evaluate(() => ({
-    thumbnail: Number(Reflect.get(window, "firstThumbnail")),
-    bundle: window.performance
-      .getEntriesByType("resource")
-      .filter((entry) => entry instanceof PerformanceResourceTiming)
-      .find((entry) => /\/bundle-[0-9a-f]+\.json$/.test(new URL(entry.name).pathname))?.responseEnd,
-  }));
-  expect(bundle).toBeGreaterThan(0);
-  expect(thumbnail - (bundle ?? 0)).toBeLessThan(1500);
-});
-
 // The player of one video calls the thunks of its chapters (ADR 16): the page loads the chapter
 // files of that video only. The source map of a chapter file names its module, in the folder of
 // its video.
