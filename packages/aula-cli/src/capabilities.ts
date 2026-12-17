@@ -6,8 +6,8 @@
 import type { Capabilities, Capability } from "@beff/diy";
 import type { Worker, WorkerOptions } from "node:worker_threads";
 
-import type { Narrators } from "aula-voice";
-import type { CueTimes, FsCapability } from "aula-voice/node";
+import type { NarratorCapability } from "aula-voice";
+import type { FsCapability } from "aula-voice/node";
 import type { HostedFile, Overlay, Sheet } from "aula-engine";
 import type { LogCapability } from "aula-engine/capability";
 import type { SpawnCapability } from "aula-project/node";
@@ -50,14 +50,6 @@ export interface Clip {
   fps: number;
   captions: readonly { from: number; to: number; over: Overlay }[];
 }
-
-/** The narrators of each voice (src/aula-voice.ts): a command asks for the narrator of its
- * project's voice. */
-export type NarratorCapability = Capability<"narrator", Narrators>;
-
-/** The result of timing a cue, kept between runs of one aula install (`keptCueTimes` of
- * aula-voice/node): `cli.ts` gives it, and a source checkout keeps nothing. */
-export type CueTimesCapability = Capability<"cueTimes", CueTimes>;
 
 /** The bytes of hosted files of aula's hosts (`hosted` of the paths of a site), from the asset
  * cache: the first call downloads each missing file and checks its SHA-256. `aula site

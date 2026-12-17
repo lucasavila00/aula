@@ -32,11 +32,11 @@ import {
 import { expect, test } from "vitest";
 
 import { narrateScript, type NarratedChapter, voiceNarrator } from "aula-voice";
-import { type FsCapability, timeEachCue } from "aula-voice/node";
+import { type FsCapability, timeEachCue, type CueTimesCapability } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";
 import { pooledNarrators } from "../../aula-cli/src/aula-voice.ts";
-import type { CueTimesCapability, EnvCapability, ThreadCapability } from "../../aula-cli/src/capabilities.ts";
+import type { EnvCapability, ThreadCapability } from "../../aula-cli/src/capabilities.ts";
 import { testStorage } from "../../aula-cli/test/fixtures/test-pool.ts";
 import { ASSETS, voiceBag } from "../assets.ts";
 import { videoRun } from "@beff/aula";

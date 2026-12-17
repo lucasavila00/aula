@@ -61,7 +61,7 @@ import {
   getTaggerMemoized,
 } from "aula-engine";
 import { bedName, loadMusicBed, musicStems, pickBed, seriesChecks, MUSIC_MIX } from "aula-music";
-import { type NarratedChapter, projectNarrator } from "aula-voice";
+import { type NarratedChapter, projectNarrator, type NarratorCapability } from "aula-voice";
 import {
   checkTimed,
   clock,
@@ -77,7 +77,7 @@ import { attempt, thumbnailModule, thumbnailScene } from "aula-project";
 import { stillPng } from "./still-png.ts";
 import { diskPath, inputsOf, type LoadedEntry, type SpawnCapability } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
-import type { EnvCapability, LoadUserModuleCapability, NarratorCapability, ThreadCapability } from "./capabilities.ts";
+import type { EnvCapability, LoadUserModuleCapability, ThreadCapability } from "./capabilities.ts";
 
 import { duration, ffmpeg, hasAudio } from "./media.ts";
 import { narrate } from "./narrate.ts";

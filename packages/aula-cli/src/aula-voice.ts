@@ -14,11 +14,12 @@ import {
   keptTryTime,
   placed,
   type FsCapability,
+  type CueTimesCapability,
 } from "aula-voice/node";
 import type * as cue from "aula-voice/cue-task";
 import type { TaskRef } from "aula-project";
 
-import type { CueTimesCapability, EnvCapability, ThreadCapability } from "./capabilities.ts";
+import type { EnvCapability, ThreadCapability } from "./capabilities.ts";
 import { getPoolMemoized, nodeTask } from "./pool-node.ts";
 
 const SPEAK = nodeTask<typeof cue.speak>(CUE_TASK, "speak");

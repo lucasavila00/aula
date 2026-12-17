@@ -19,8 +19,9 @@ import { assetCache, CUE_TASK, timeEachCue } from "aula-voice/node";
 import { expect, test } from "vitest";
 
 import { pooledNarrators } from "../src/aula-voice.ts";
-import type { CueTimesCapability, EnvCapability, NarratorCapability, ThreadCapability } from "../src/capabilities.ts";
-import type { FsCapability } from "aula-voice/node";
+import type { EnvCapability, ThreadCapability } from "../src/capabilities.ts";
+import type { NarratorCapability } from "aula-voice";
+import type { CueTimesCapability, FsCapability } from "aula-voice/node";
 import type { RunStorageCapability, TexCapability, AssetsCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";

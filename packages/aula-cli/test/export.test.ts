@@ -30,11 +30,11 @@ import {
 } from "aula-engine";
 import { attempt } from "aula-project";
 import type { SpawnCapability } from "aula-project/node";
-import { type Speech, oneNarrator, type Narrator } from "aula-voice";
+import { type Speech, oneNarrator, type Narrator, type NarratorCapability } from "aula-voice";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type { EnvCapability, NarratorCapability, ThreadCapability } from "../src/capabilities.ts";
+import type { EnvCapability, ThreadCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";

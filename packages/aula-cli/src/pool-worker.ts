@@ -25,12 +25,11 @@ import {
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import { requireTex } from "aula-engine/node";
-import { type PhononCapability, voiceNarrator } from "aula-voice";
+import { type PhononCapability, voiceNarrator, type NarratorCapability } from "aula-voice";
 import { assetCache, checkVoiceFiles, type FsCapability, hostedBytes, requirePhonon } from "aula-voice/node";
 import { importModule, type ParentMessage, serveTasks, transferables, type WorkerMessage } from "aula-project";
 import type { SpawnCapability } from "aula-project/node";
 
-import type { NarratorCapability } from "./capabilities.ts";
 import { LOW_PRIORITY } from "./pool-node.ts";
 
 if (os.getPriority(0) < LOW_PRIORITY) os.setPriority(0, LOW_PRIORITY);

@@ -12,7 +12,8 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type { EnvCapability, LoadUserModuleCapability, NarratorCapability } from "../src/capabilities.ts";
+import type { EnvCapability, LoadUserModuleCapability } from "../src/capabilities.ts";
+import type { NarratorCapability } from "aula-voice";
 import type { SpawnCapability } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";

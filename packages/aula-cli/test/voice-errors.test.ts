@@ -19,7 +19,7 @@ import {
 } from "aula-engine";
 import { expect, test } from "vitest";
 
-import type { NarratorCapability } from "../src/capabilities.ts";
+import type { NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { silentLog, testFs } from "./fixtures/capabilities.ts";

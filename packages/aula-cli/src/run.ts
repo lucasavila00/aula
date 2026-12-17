@@ -19,7 +19,8 @@ import {
 } from "aula-engine";
 import { voiceArgument } from "aula-voice";
 import type { SpawnCapability } from "aula-project/node";
-import type { EnvCapability, NarratorCapability, ThreadCapability } from "./capabilities.ts";
+import type { EnvCapability, ThreadCapability } from "./capabilities.ts";
+import type { NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/node";
 import { argumentAt, type Args } from "./args.ts";
 import * as commands from "./commands.ts";

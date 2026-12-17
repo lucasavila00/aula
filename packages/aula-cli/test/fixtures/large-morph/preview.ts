@@ -18,7 +18,8 @@ import { type AssetsCapability, memoryStorage, type RunStorageCapability, type T
 import type { FsCapability } from "aula-voice/node";
 import { nodeEngine } from "@beff/aula/node";
 
-import type { EnvCapability, NarratorCapability, ThreadCapability } from "../../../src/capabilities.ts";
+import type { EnvCapability, ThreadCapability } from "../../../src/capabilities.ts";
+import type { NarratorCapability } from "aula-voice";
 import { stillClock } from "../clock.ts";
 import { collectingLog } from "../capabilities.ts";
 import { preview } from "../../../src/commands.ts";

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { type TexCapability, type AssetsCapability, memoryStorage, type RunStorageCapability } from "aula-engine";
 import { Capabilities } from "@beff/diy";
-import { type Narrators, oneNarrator, type TextCue, type Timing } from "aula-voice";
+import { type Narrators, oneNarrator, type TextCue, type Timing, type NarratorCapability } from "aula-voice";
 import {
   type CueTimes,
   type CueTimesCapability,
@@ -20,7 +20,6 @@ import {
 } from "aula-voice/node";
 import { beforeAll, expect, test } from "vitest";
 
-import type { NarratorCapability } from "../src/capabilities.ts";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, fakeNarrator, testFs } from "./fixtures/capabilities.ts";
 import { timeline } from "../src/commands.ts";

@@ -17,16 +17,14 @@ import { createInterface } from "node:readline";
 import type { LazyVideo } from "@beff/aula";
 import type { AssetsCapability, RunStorageCapability, TexCapability } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
-import type { Narrators, PhononCapability } from "aula-voice";
-import type { CueTimes, FsCapability } from "aula-voice/node";
+import type { Narrators, PhononCapability, NarratorCapability } from "aula-voice";
+import type { CueTimes, CueTimesCapability, FsCapability } from "aula-voice/node";
 import type { SpawnCapability } from "aula-project/node";
 
 import type {
-  CueTimesCapability,
   EnvCapability,
   HostedFilesCapability,
   LoadUserModuleCapability,
-  NarratorCapability,
   ThreadCapability,
   WatchCapability,
 } from "./capabilities.ts";
