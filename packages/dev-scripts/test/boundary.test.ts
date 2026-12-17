@@ -101,7 +101,9 @@ function manifestDependencies(folder: string): string[] {
   return names.flatMap((name) => BY_NAME.get(name) ?? []);
 }
 
-/** Only the source files in Git: no node_modules, build output or Python environments. */
+/** Only the source files in Git: no node_modules, build output or Python environments. A
+ * package's vitest.config.ts is not a source: it re-exports the root's Vitest config, so a test
+ * runs the same from the package folder. */
 function sources(folder: string): string[] {
   return execFileSync("git", ["ls-files", "-z", "--", "*.ts", "*.tsx", "*.mts", "*.js", "*.mjs"], {
     cwd: path.join(ROOT, folder),
@@ -109,6 +111,7 @@ function sources(folder: string): string[] {
   })
     .split("\0")
     .filter((f) => f !== "")
+    .filter((f) => f !== "vitest.config.ts")
     .map((f) => path.join(folder, f))
     .filter((f) => !["generated", "dist"].some((skip) => f.includes(`${path.sep}${skip}${path.sep}`)));
 }
