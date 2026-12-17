@@ -59,7 +59,7 @@ const capabilities = Capabilities.create<
 >({
   ...nodeEngine(),
   fs: { ...fs, existsSync, statSync, readFileSync },
-  loadUserModule: loadUserModule(Lazy.scope()),
+  loadUserModule: loadUserModule(nodeEngine()),
 });
 
 const sha = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");

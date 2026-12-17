@@ -18,6 +18,7 @@ test("a thread pool that does not start: the error of the cue names the voice an
   };
   await using lazies = Lazy.scope();
   const narrators = narratorsOf(
+    { lazies },
     {
       ...nodeEngine(),
       aulaVoice: () => Promise.reject(new Error("no aula-voice in this test")),
@@ -31,7 +32,6 @@ test("a thread pool that does not start: the error of the cue names the voice an
           () => Promise.resolve(build),
         ),
     },
-    lazies,
   );
   const words = ["It", "runs."];
   await expect(
@@ -45,13 +45,13 @@ test("a thread pool that does not start: the error of the cue names the voice an
 test("a worker that gets no compiled module from the page: the error of the cue names the voice, the step and the shared name", async () => {
   await using lazies = Lazy.scope();
   const narrators = narratorsOf(
+    { lazies },
     {
       ...nodeEngine(),
       aulaVoice: () => Promise.reject(new Error("no aula-voice in this test")),
       file: () => Promise.resolve(new Uint8Array(1)),
       phonon: () => oneThreadRuntime(() => Promise.resolve(sharedModule(new ArrayBuffer(8), PHONON_WASM.one))),
     },
-    lazies,
   );
   const words = ["It", "runs."];
   await expect(

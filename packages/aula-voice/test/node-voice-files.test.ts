@@ -29,7 +29,7 @@ test("two voices at the same time fetch aula-voice.avw once, with one downloadin
   const downloading: string[] = [];
   await using lazies = Lazy.scope();
   const voices = narrators(
-    capabilities,
+    { ...capabilities, lazies },
     {
       fetch: (url) => {
         urls.push(url);
@@ -40,7 +40,6 @@ test("two voices at the same time fetch aula-voice.avw once, with one downloadin
         downloading.push(file);
       },
     },
-    lazies,
   );
   const [phonon, aula] = await Promise.all([voices.files("phonon/hugh", "en"), voices.files("aula/aula", "en")]);
   expect([phonon._tag, aula._tag]).toEqual(["Left", "Left"]);
@@ -53,7 +52,7 @@ test("two Phonon voices fetch the three shared model files once each", async () 
   const urls: string[] = [];
   await using lazies = Lazy.scope();
   const voices = narrators(
-    capabilities,
+    { ...capabilities, lazies },
     {
       fetch: (url) => {
         urls.push(url);
@@ -62,7 +61,6 @@ test("two Phonon voices fetch the three shared model files once each", async () 
       cache: cacheFolder.path,
       downloading: () => undefined,
     },
-    lazies,
   );
   await Promise.all([voices.files("phonon/hugh", "en"), voices.files("phonon/maeve", "en")]);
   for (const file of ["model.q8.gguf", "tokenizer.json", "config.json"]) {

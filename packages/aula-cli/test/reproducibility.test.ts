@@ -35,8 +35,12 @@ const capabilities = Capabilities.create<
 test("aula-voice gives the same word times on each run", { timeout: 600_000 }, async () => {
   await using run = await videoRun(nodeEngine());
   await using lazies = Lazy.scope();
-  const first = await cachedNarrators(capabilities, fetch, ASSETS, lazies).of("aula/aula", "en").speak(WORDS, TEXT);
-  const second = await cachedNarrators(capabilities, fetch, ASSETS, lazies).of("aula/aula", "en").speak(WORDS, TEXT);
+  const first = await cachedNarrators({ ...capabilities, lazies }, fetch, ASSETS)
+    .of("aula/aula", "en")
+    .speak(WORDS, TEXT);
+  const second = await cachedNarrators({ ...capabilities, lazies }, fetch, ASSETS)
+    .of("aula/aula", "en")
+    .speak(WORDS, TEXT);
   // The times depend on the model; the words and the equality do not.
   expect({
     words: WORDS.length === first.words.length,

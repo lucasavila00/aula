@@ -20,7 +20,7 @@ const FIXTURES = new URL("../../../crates/aula-voice-g2p/tests/data/misaki.jsonl
 function nodeEngine(): Promise<EngineClient> {
   const lazies = Lazy.scope();
   const getEngine = lazies.async(async () => engineClient(await compileEngine((url) => readFile(url))));
-  return textData(lazies, getEngine, countingTextFiles()).getG2p();
+  return textData({ lazies, getEngine, textFiles: countingTextFiles() }).getG2p();
 }
 
 interface Row {

@@ -8,7 +8,7 @@ import { sourceMaps } from "aula-video";
 import type { LoadUserModuleCapability, SourceMapsCapability } from "../src/capabilities.ts";
 import { loadUserModule } from "../src/load-user.ts";
 
-const userModules = loadUserModule(Lazy.scope());
+const userModules = loadUserModule({ lazies: Lazy.scope() });
 
 /** `loadUserModule` and new `sourceMaps`. */
 export const userCode = (): Capabilities<LoadUserModuleCapability | SourceMapsCapability> =>

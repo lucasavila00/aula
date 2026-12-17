@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 
 import type { LazyVideo } from "@beff/aula";
+import type { LaziesCapability } from "aula-engine";
 import type { PoolCapability } from "aula-project";
 import type { RunCommandCapability } from "aula-project/node";
 
@@ -25,6 +26,7 @@ import type {
   FreeMemoryCapability,
   HostedFilesCapability,
   LoadUserModuleCapability,
+  LogCapability,
   MusicCapability,
   MusicFilesCapability,
   NarratorCapability,
@@ -99,16 +101,17 @@ const { sourceMaps } = await import("aula-video");
 // The lazies of this run: the engine, the module hooks of the user's code, and the files of
 // `aula web`. They close when the command ends, after the worker pool.
 await using lazies = Lazy.scope();
-const node = nodeCapabilities(lazies, output.log);
+const entryBag = Capabilities.create<LaziesCapability | LogCapability>({ lazies, log: output.log });
+const node = Capabilities.extend(entryBag, nodeCapabilities(entryBag));
 // The narrators of each voice and the taggers have their files in the asset cache (`AULA_CACHE`,
 // or ~/.cache/aula/assets). The tagger of each language loads on its first use only.
 const cache = assetCache(process.env, os.homedir());
 const base = Capabilities.extend(
-  Capabilities.extend(node, cachedText(node, lazies, fetch, cache)),
+  Capabilities.extend(node, cachedText(node, fetch, cache)),
   Capabilities.create<
     ClockCapability | EnvCapability | LoadUserModuleCapability | SourceMapsCapability | SpawnCapability
   >({
-    loadUserModule: loadUserModule(lazies),
+    loadUserModule: loadUserModule(node),
     sourceMaps: sourceMaps(),
     clock: {
       now: () => performance.now(),
@@ -171,7 +174,7 @@ const cueTimes = Capabilities.create<CueTimesCapability>({
 // connection is made, and the download fails with ETIMEDOUT (the cold web caches of CI, where IPv6
 // is unreachable).
 net.setDefaultAutoSelectFamily(false);
-const narrator = pooledNarrators(Capabilities.extend(Capabilities.extend(base, pool), cueTimes), fetch, cache, lazies);
+const narrator = pooledNarrators(Capabilities.extend(Capabilities.extend(base, pool), cueTimes), fetch, cache);
 const capabilities = Capabilities.extend(
   base,
   Capabilities.extend(

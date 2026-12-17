@@ -25,9 +25,11 @@ import {
   textData,
   type EngineCapability,
   type G2pCapability,
+  type LaziesCapability,
   type SamplerCapability,
   type TaggerCapability,
   type TexCapability,
+  type TextFilesCapability,
 } from "aula-engine";
 import { compileSampler } from "aula-engine/capability";
 import { narratorsOf, TAGGER_FILES } from "aula-voice";
@@ -77,13 +79,19 @@ const getEngine = lazies.async(async () => engineClient(record(await (await page
 
 /** The G2P data and the taggers of the engine: the page reads each file when the engine first
  * needs it. */
-const text = textData(lazies, getEngine, {
-  g2pFile: (name) => sharedBytes(g2pFileName(name)),
-  taggerFiles: async (language) => ({
-    weights: await sharedBytes(hostedFileName(TAGGER_FILES[language].weights)),
-    labels: await sharedBytes(hostedFileName(TAGGER_FILES[language].labels)),
+const text = textData(
+  Capabilities.create<EngineCapability | LaziesCapability | TextFilesCapability>({
+    lazies,
+    getEngine,
+    textFiles: {
+      g2pFile: (name) => sharedBytes(g2pFileName(name)),
+      taggerFiles: async (language) => ({
+        weights: await sharedBytes(hostedFileName(TAGGER_FILES[language].weights)),
+        labels: await sharedBytes(hostedFileName(TAGGER_FILES[language].labels)),
+      }),
+    },
   }),
-});
+);
 
 /** MathJax, for the runs of the build. */
 const getTex = lazies.async(importTex);
@@ -98,6 +106,7 @@ let threads = false;
  * loaded (pool-worker.ts kept them): they go first to the listener of the messages. */
 export function start(early: readonly MessageEvent[]): void {
   serveWorker(
+    Capabilities.create<LaziesCapability>({ lazies }),
     {
       postMessage: (message, transfer) => {
         // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
@@ -113,7 +122,6 @@ export function start(early: readonly MessageEvent[]): void {
       },
     },
     {
-      lazies,
       load: async (module) => {
         if (!isModule(module)) throw new Error(`the player's pool has no task module ${module}`);
         if (module === "cue-threads") threads = true;
@@ -139,10 +147,17 @@ export function start(early: readonly MessageEvent[]): void {
               : oneThreadRuntime(compiled(PHONON_WASM.one)),
         };
         return Capabilities.create<
-          EngineCapability | G2pCapability | NarratorCapability | SamplerCapability | TaggerCapability | TexCapability
+          | EngineCapability
+          | G2pCapability
+          | LaziesCapability
+          | NarratorCapability
+          | SamplerCapability
+          | TaggerCapability
+          | TexCapability
         >({
           ...text,
-          narrator: narratorsOf(parts, lazies),
+          lazies,
+          narrator: narratorsOf(Capabilities.create<LaziesCapability>({ lazies }), parts),
           getEngine,
           getSampler,
           tex: { async: getTex },

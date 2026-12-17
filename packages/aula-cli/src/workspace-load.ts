@@ -126,13 +126,14 @@ interface BuiltRoot {
 /** Runs `use` on the videos of an already-built `WorkspaceBundle` while its files are there. */
 async function withWorkspace<T>(
   capabilities: Capabilities<EngineCapability | G2pCapability | TexCapability | FsCapability | SourceMapsCapability>,
-  lazies: Pick<ReturnType<typeof Lazy.scope>, "keyed">,
   workspaceBundle: WorkspaceBundle,
   media: Host["media"],
   includeDrafts: boolean,
   use: (loaded: Pick<BuiltRoot, "workspace" | "ids" | "project" | "host">) => Promise<T>,
 ): Promise<T> {
   await using scratch = await tempFolder(capabilities, path.join(os.tmpdir(), "aula-workspace-"));
+  // The videos of this bundle: they close with it.
+  await using lazies = Lazy.scope();
   // Prefer the CLI's bundled public entry (published CLI has no `@beff/aula` dependency);
   // fall back to resolving the workspace package when running from sources.
   const bundledAula = path.join(path.dirname(fileURLToPath(import.meta.url)), "aula.js");
@@ -187,6 +188,7 @@ async function withRoot<T>(
   if (!capabilities.fs.existsSync(declared.entry)) throw missingModuleError(root, declared, "entry");
   if (!capabilities.fs.existsSync(declared.theme)) throw missingModuleError(root, declared, "theme");
   const tree = nodeTree(capabilities, root);
+  // esbuild of this bundle.
   await using lazies = Lazy.scope();
   const bundler = nodeBundler(lazies.async(async () => stoppable(await import("esbuild-wasm"))));
   const rel = (at: string): string => path.relative(root, at).split(path.sep).join("/");
@@ -210,7 +212,7 @@ async function withRoot<T>(
     if (!capabilities.fs.existsSync(at) || !capabilities.fs.statSync(at).isFile()) return undefined;
     return { size: capabilities.fs.statSync(at).size, read: () => new Uint8Array(capabilities.fs.readFileSync(at)) };
   };
-  return await withWorkspace(capabilities, lazies, bundle, media, includeDrafts, (loaded) =>
+  return await withWorkspace(capabilities, bundle, media, includeDrafts, (loaded) =>
     use({ declared, bundle, inputs, ...loaded }),
   );
 }

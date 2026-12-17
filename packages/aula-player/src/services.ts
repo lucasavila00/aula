@@ -13,7 +13,7 @@
 // sentence plays sooner; the other cues run on the pool with the one-thread build.
 
 import { Capabilities } from "@beff/diy";
-import { Lazy } from "aula-engine";
+import { Lazy, type LaziesCapability } from "aula-engine";
 import { compileEngine, G2P_FILES, readG2pFile } from "aula-engine/capability";
 import type { Voice } from "@beff/aula";
 import { aulaVoiceOf, assetUrl, hasTagger, TAGGER_FILES, voiceHostOf, VOICES } from "aula-voice";
@@ -141,7 +141,7 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
    * another page), checks the SHA-256 of the bytes, keeps them in its Cache Storage
    * (src/asset-cache.ts), and gives them to the workers of the cues. */
   const { getVoiceWeights } = voiceWeights(
-    lazies,
+    Capabilities.create<LaziesCapability>({ lazies }),
     async (progress) => {
       const request = platform.aulaVoice;
       if (!request) throw new Error("the page has no request for aula-voice's weight file");
@@ -265,6 +265,7 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
     },
   });
   const capabilities = Capabilities.create<AppCapability>({
+    lazies,
     pool,
     // The render worker gets its end of the build-to-render port (#1324) one time: the
     // `slidePort` task installs its listener on the render affinity worker, the same worker every
@@ -411,5 +412,5 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
     splash,
     getVoiceWeights,
   });
-  return pageApp(capabilities, files, lazies);
+  return pageApp(capabilities, files);
 }

@@ -11,7 +11,7 @@
 // `stems` until every stem of its bed is loaded (ADR 06): a kept stem only loads at once.
 
 import type { Capabilities } from "@beff/diy";
-import type { Either, LazyScope } from "aula-engine";
+import type { Either, LaziesCapability } from "aula-engine";
 import { assetPath } from "aula-voice";
 import { stemSamples } from "aula-music";
 import type { MusicCapability } from "aula-site";
@@ -19,16 +19,16 @@ import type { MusicCapability } from "aula-site";
 import { type AssetStore, assetResponse, keepAsset } from "../asset-cache.ts";
 
 /** The stems of `host` (an absolute URL), through `store` and the network (`fetcher`), each a
- * lazy of `lazies`. */
+ * lazy of `capabilities.lazies`. */
 export function hostedStems(
+  capabilities: Capabilities<LaziesCapability>,
   store: AssetStore,
   host: string,
   fetcher: (url: string) => Promise<Response>,
-  lazies: LazyScope,
 ): Capabilities<MusicCapability>["musicStems"] {
   /** The samples of the file at `<sha256>/<path>` of the host (`assetPath`), checked by its
    * SHA-256, and kept in Cache Storage. */
-  const stem = lazies.keyed(async (key: string): Promise<Either<string, Int16Array>> => {
+  const stem = capabilities.lazies.keyed(async (key: string): Promise<Either<string, Int16Array>> => {
     const at = key.indexOf("/");
     const url = `${host}${key}`;
     const response = await assetResponse(store, url, fetcher);

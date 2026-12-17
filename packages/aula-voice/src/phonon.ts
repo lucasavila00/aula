@@ -14,7 +14,8 @@
 // - The predicted clock (`predict`, #1362) is the clock of the reference, aula-voice: Phonon does
 //   not run for it.
 
-import { type EngineClient, fault, inStep, type LazyScope } from "aula-engine";
+import type { Capabilities } from "@beff/diy";
+import { type EngineCapability, type EngineClient, fault, inStep, type LaziesCapability } from "aula-engine";
 import type * as Raw from "phonon-tts/raw";
 
 import { cueText, type Narrator, type Speech, type TextCue } from "./narrator.ts";
@@ -76,13 +77,14 @@ export const phononLanguage = (language: "en-GB" | "en-US" | "pt-BR" | "es-MX" |
   PHONON_LANGUAGES[language.split("-")[0]?.toLowerCase() ?? ""] ?? "en";
 
 /** The model whose files are `files`: the weights, the tokenizer and the config (`VOICES`), read
- * in `language`. Nothing loads before the first voice. The model is a lazy of `lazies`. The
+ * in `language`. Nothing loads before the first voice. The model is a lazy of
+ * `capabilities.lazies`. The
  * steps: `runtime load`, `file <name> download`, `model load`, `voice add` and `speech`. */
 export function phononModel(
+  capabilities: Capabilities<LaziesCapability>,
   files: readonly PinnedFile[],
   language: PhononLanguage,
   parts: PhononParts,
-  lazies: LazyScope,
 ): PhononModel {
   const [weights, tokenizer, config] = files;
   if (!weights || !tokenizer || !config) return fault("a Phonon model has three files", "report it");
@@ -92,7 +94,7 @@ export function phononModel(
    * first voice names the steps of the load. */
   let asking = "";
   /** The model: the runtime and the model files, loaded. */
-  const model = lazies.async(async (): Promise<Raw.Model> => {
+  const model = capabilities.lazies.async(async (): Promise<Raw.Model> => {
     const name = asking;
     const runtime = await step(name, "runtime load", () => parts.runtime());
     const [w, t, c] = await Promise.all([weights, tokenizer, config].map((file) => download(name, file)));
@@ -144,20 +146,20 @@ export function phononModel(
  * #1365) and the result carries both clocks. A cue with no spoken sound is the reference's `Left`
  * for each voice. Its `predict` is the reference's, as it is (#1362). */
 export function phononNarrator(
-  getEngine: () => Promise<EngineClient>,
+  capabilities: Capabilities<EngineCapability | LaziesCapability>,
   name: string,
   voice: PinnedFile,
   model: PhononModel,
   reference: () => Narrator,
-  lazies: LazyScope,
 ): Narrator {
-  /** The index of the voice in the model, a lazy of `lazies`: the voice is added one time. */
-  const index = lazies.async(() => model.voice(voice, name));
+  /** The index of the voice in the model, a lazy of `capabilities.lazies`: the voice is added one
+   * time. */
+  const index = capabilities.lazies.async(() => model.voice(voice, name));
   const sound = async (text: string): Promise<Float32Array> => model.sound(await index(), text, name);
   const base = speechNarrator(
     async (words, text) => ({
       _tag: "Right" as const,
-      right: await speech(await getEngine(), words, text, sound, reference()),
+      right: await speech(await capabilities.getEngine(), words, text, sound, reference()),
     }),
     // The predicted clock is aula-voice's, whatever the voice (#1362): Phonon does not run.
     (words, text) => reference().predict(words, text),

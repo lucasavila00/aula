@@ -13,12 +13,14 @@ import {
   diagnosticsOf,
   importUserModule,
   Lazy,
+  type LaziesCapability,
   type EngineCapability,
   type G2pCapability,
   type TaggerCapability,
 } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { nodeEngine } from "@beff/aula/node";
+import type { LogCapability } from "../../../src/capabilities.ts";
 import { nodeCapabilities } from "../../../src/node-capabilities.ts";
 import { host, loadVideo } from "../../../src/video.ts";
 import { printDiagnostics } from "../../../src/problems.ts";
@@ -31,12 +33,16 @@ import { userCode } from "../../user-code.ts";
 let printed: string[] = [];
 await using lazies = Lazy.scope();
 // The engine of the test helpers (`resolvedVideo`): one engine for the whole run.
-const capabilities = Capabilities.extend(
-  nodeCapabilities(lazies, {
+const entryBag = Capabilities.create<LaziesCapability | LogCapability>({
+  lazies,
+  log: {
     out: (line) => void printed.push(line),
     write: () => undefined,
     err: () => undefined,
-  }),
+  },
+});
+const capabilities = Capabilities.extend(
+  Capabilities.extend(entryBag, nodeCapabilities(entryBag)),
   Capabilities.create<EngineCapability | G2pCapability | TaggerCapability>(nodeEngine()),
 );
 const engine = await capabilities.getEngine();

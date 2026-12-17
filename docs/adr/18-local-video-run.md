@@ -10,7 +10,7 @@ The sync authoring API (`m.*`, [ADR 08](08-sync-moves.md)) reads the engine of t
 
 1. `@beff/aula` has one way to open a run: `await using run = await videoRun(capabilities)`. The close of the run clears the global. Only `@beff/aula` knows the global.
 2. Each host (the CLI, the player, a test) opens a run around the code of a video that it calls, and gives its own engine capability.
-3. A test opens its run in the test: `await using run = await videoRun(nodeEngine())`. `nodeEngine()` of `@beff/aula/node` makes the engine one time for each worker, with a `Lazy.scope()` ([ADR 17](17-lazy-scope.md)). It also gives MathJax, which loads at the first formula.
+3. A test opens its run in the test: `await using run = await videoRun(nodeEngine())`. `nodeEngine()` of `@beff/aula/node` makes the engine one time for each worker, with a `Lazy.scope()` that is in its bag as `lazies` ([ADR 17](17-lazy-scope.md)). It also gives MathJax, which loads at the first formula.
 4. aula ships no test-runner entry. `@beff/aula` has two entries: `.` and `./node`.
 5. An `m.*` call outside a run is an error that names `videoRun`. There is no fallback engine.
 

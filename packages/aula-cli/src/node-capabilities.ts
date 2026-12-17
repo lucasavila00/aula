@@ -11,7 +11,7 @@ import { Capabilities } from "@beff/diy";
 import {
   engineClient,
   type EngineModules,
-  type LazyScope,
+  type LaziesCapability,
   type EngineCapability,
   type EngineModulesCapability,
   type TexCapability,
@@ -20,25 +20,19 @@ import { compileEngine } from "aula-engine/capability";
 import { requireTex } from "aula-engine/node";
 import type { FsCapability } from "aula-voice/node";
 
-import type { LogCapability, LogLike } from "./capabilities.ts";
-
-/** The bag of a Node entry: the files, `log`, the engine and MathJax. `modules` are the compiled core
- * modules of the parent thread (a worker of the pool); with none, the engine compiles them from its
- * files. The lazies of `lazies` make the engine. */
+/** The capabilities of a Node entry: the files, the engine and MathJax, lazies of
+ * `capabilities.lazies`. `modules` are the compiled core modules of the parent thread (a worker of
+ * the pool); with none, the engine compiles them from its files. */
 export function nodeCapabilities(
-  lazies: LazyScope,
-  log: LogLike,
+  capabilities: Capabilities<LaziesCapability>,
   modules?: EngineModules | null | undefined,
-): Capabilities<EngineCapability | EngineModulesCapability | FsCapability | LogCapability | TexCapability> {
-  const getEngineModules = lazies.async(async () => modules ?? compileEngine((url) => fs.readFile(url)));
-  const getEngine = lazies.async(async () => engineClient(await getEngineModules()));
-  return Capabilities.create<EngineCapability | EngineModulesCapability | FsCapability | LogCapability | TexCapability>(
-    {
-      fs: { ...fs, existsSync, statSync, readFileSync },
-      log,
-      getEngine,
-      getEngineModules,
-      tex: { sync: lazies.sync(requireTex) },
-    },
-  );
+): Capabilities<EngineCapability | EngineModulesCapability | FsCapability | TexCapability> {
+  const getEngineModules = capabilities.lazies.async(async () => modules ?? compileEngine((url) => fs.readFile(url)));
+  const getEngine = capabilities.lazies.async(async () => engineClient(await getEngineModules()));
+  return Capabilities.create<EngineCapability | EngineModulesCapability | FsCapability | TexCapability>({
+    fs: { ...fs, existsSync, statSync, readFileSync },
+    getEngine,
+    getEngineModules,
+    tex: { sync: capabilities.lazies.sync(requireTex) },
+  });
 }

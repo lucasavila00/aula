@@ -19,8 +19,10 @@ import {
   textData,
   type EngineCapability,
   type G2pCapability,
+  type LaziesCapability,
   type TaggerCapability,
   type TexCapability,
+  type TextFilesCapability,
 } from "aula-engine";
 import { compileEngine, readG2pFile } from "aula-engine/capability";
 import { requireTex } from "aula-engine/node";
@@ -28,25 +30,31 @@ import { requireTex } from "aula-engine/node";
 /** The engine, its text data and MathJax of this process or worker: they live as long as the
  * process, so their scope is never closed. */
 const lazies = Lazy.scope();
-const text = textData(
+const loaded = Capabilities.create<EngineCapability | LaziesCapability | TextFilesCapability>({
   lazies,
-  lazies.async(async () => engineClient(await compileEngine((url) => readFile(url)))),
-  {
+  getEngine: lazies.async(async () => engineClient(await compileEngine((url) => readFile(url)))),
+  textFiles: {
     g2pFile: (name) => readG2pFile((url) => readFile(url), name),
     taggerFiles: (language) =>
       fault(`nodeEngine() has no tagger of ${language}`, "the aula command reads the taggers of pt-BR and es"),
   },
-);
+});
+const text = textData(loaded);
 // The code of a video reads words: the engine of a run has the G2P data.
-const engine = Capabilities.create<EngineCapability | G2pCapability | TaggerCapability | TexCapability>({
+const engine = Capabilities.create<
+  EngineCapability | G2pCapability | LaziesCapability | TaggerCapability | TexCapability
+>({
   ...text,
+  lazies,
   getEngine: text.getG2p,
   tex: { sync: lazies.sync(requireTex) },
 });
 
 /** The engine of this process or worker as a capability, with the G2P data, and MathJax, which
- * loads at the first formula: each call gives the same engine. */
-export function nodeEngine(): Capabilities<EngineCapability | G2pCapability | TaggerCapability | TexCapability> {
+ * loads at the first formula, and the scope that holds them: each call gives the same engine. */
+export function nodeEngine(): Capabilities<
+  EngineCapability | G2pCapability | LaziesCapability | TaggerCapability | TexCapability
+> {
   return engine;
 }
 

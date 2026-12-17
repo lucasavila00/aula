@@ -1,6 +1,6 @@
 // The app, the same in `aula web` and on a site: the player and its page, the build of the workspace's videos
 // on the worker pool, and the narrator of the build (cue tasks on the same pool). `pageApp` takes the bag of the
-// browser's capabilities (src/services.ts), the entry's files module and the lazies of the page.
+// browser's capabilities (src/services.ts), with the lazies of the page, and the entry's files module.
 //
 // The list of videos, the chosen video and the video and the view of the URL are one state
 // (src/workspace.ts): each event goes through its function `next`, and `send` here runs the effects
@@ -22,7 +22,7 @@
 
 import { Capabilities, type Capability } from "@beff/diy";
 
-import type { LazyScope, EngineModulesCapability } from "aula-engine";
+import type { EngineModulesCapability, LaziesCapability } from "aula-engine";
 import type { PoolCapability } from "aula-project";
 
 import type { NarrationLanguage, Voice } from "@beff/aula";
@@ -129,6 +129,7 @@ export type AppCapability =
   | FrameCapability
   | IsolationFailedCapability
   | LanguageCapability
+  | LaziesCapability
   | NarratorPortCapability
   | OnErrorCapability
   | OpenBuildCapability
@@ -152,11 +153,11 @@ export interface App {
 /** The list of a page with no files. */
 const NO_VIDEOS: Listing = { root: "series", title: "", description: null, series: [] };
 
-/** Makes the app in `capabilities.document`, with the lazies of the page. At its start, the page opens
+/** Makes the app in `capabilities.document`. At its start, the page opens
  * the video and the view of its URL, a click on a video puts the URL of its player in the history,
  * and a link, back and forward choose the video of the URL (the first video for the list) and show
  * its view. */
-export function pageApp(capabilities: Capabilities<AppCapability>, files: FilesModule, lazies: LazyScope): App {
+export function pageApp(capabilities: Capabilities<AppCapability>, files: FilesModule): App {
   const strings: UiStrings = uiStrings(capabilities.language);
   // The splash stays: the app's markup goes beside it.
   capabilities.document.body.insertAdjacentHTML("afterbegin", markup(strings));
@@ -360,7 +361,7 @@ export function pageApp(capabilities: Capabilities<AppCapability>, files: FilesM
   }
   /** The slides of the videos (#1262): the build draws a chapter's slides on demand, and the
    * render task paints the current slide live. The slide show follows the URL and the keys. */
-  const getSlides = lazies.sync(() =>
+  const getSlides = capabilities.lazies.sync(() =>
     videoSlides({
       ask: (name, chapter, key) => built.slides(name, chapter, key),
       paint: (message) => paintSlide(capabilities, message),
@@ -427,7 +428,7 @@ export function pageApp(capabilities: Capabilities<AppCapability>, files: FilesM
     page.videos(listing);
   }
   /** The stills of the articles (#1265): the build draws them, and the render task paints them. */
-  const getStills = lazies.sync(() =>
+  const getStills = capabilities.lazies.sync(() =>
     articleStills({
       ask: (name, chapter) => built.stills(name, chapter),
       // The thumbnail of a video comes from the entry file of the bundle (ADR 16): no chapter loads.

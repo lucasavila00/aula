@@ -53,7 +53,7 @@ test("one tryTime makes the reference speech once, and Timing.reference is its t
     async () => ({ _tag: "Right" as const, right: timingOf(referenceSpeech) }),
   );
   const sounds = { count: 0 };
-  const narrator = phononNarrator(getEngine, "phonon/hugh", voiceFile, fakeModel(sounds), () => reference, lazies);
+  const narrator = phononNarrator({ getEngine, lazies }, "phonon/hugh", voiceFile, fakeModel(sounds), () => reference);
   const timed = await narrator.tryTime(words, text);
   expect(timed._tag).toBe("Right");
   if (timed._tag !== "Right") return;
@@ -93,7 +93,7 @@ test("a reference Left is the Phonon tryTime, with no Phonon sound", async () =>
     async () => ({ _tag: "Left" as const, left: "no-spoken" as const }),
   );
   const sounds = { count: 0 };
-  const narrator = phononNarrator(getEngine, "phonon/hugh", voiceFile, fakeModel(sounds), () => reference, lazies);
+  const narrator = phononNarrator({ getEngine, lazies }, "phonon/hugh", voiceFile, fakeModel(sounds), () => reference);
   await expect(narrator.tryTime(["."], { plain: ["."], sentences: [0], sentencePause: 0 })).resolves.toEqual({
     _tag: "Left",
     left: "no-spoken",
@@ -159,7 +159,7 @@ test("Phonon and aula-voice say the same words for each case of #1541 (no digit 
         async () => ({ _tag: "Right" as const, right: speech }),
         async () => ({ _tag: "Right" as const, right: timingOf(speech) }),
       );
-      const narrator = phononNarrator(getEngine, "phonon/hugh", voiceFile, model, () => reference, lazies);
+      const narrator = phononNarrator({ getEngine, lazies }, "phonon/hugh", voiceFile, model, () => reference);
       await narrator.speak(cue.words, { plain: cue.plain, sentences: cue.sentences, sentencePause: 0 });
       expect(heard, `${language} ${written}`).toEqual([`${said}.`]);
       expect(heard.join(" ")).not.toMatch(/\d/);

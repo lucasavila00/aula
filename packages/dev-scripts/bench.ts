@@ -56,13 +56,14 @@ const profiles = path.join(out, "profiles");
 const log = { out: console.log, write: (text: string) => process.stdout.write(text), err: console.error };
 const models = assetCache(process.env, os.homedir());
 await using lazies = Lazy.scope();
-const node = nodeCapabilities(lazies, log);
+const entryBag = { lazies, log };
+const node = { ...entryBag, ...nodeCapabilities(entryBag) };
 const effects = {
   ...node,
-  ...cachedText(node, lazies, fetch, models),
+  ...cachedText(node, fetch, models),
   clock: { now: () => performance.now(), timeout: (s: number) => AbortSignal.timeout(s * 1000) },
   spawn,
-  loadUserModule: loadUserModule(lazies),
+  loadUserModule: loadUserModule(node),
 };
 const engine = await effects.getEngine();
 
@@ -71,7 +72,7 @@ const failure = (diagnostics: readonly Diagnostic[]): Error =>
   new Error(diagnostics.map((d) => renderDiagnostic(engine, d)).join("\n"));
 /** The narrator of the CLI: aula-voice on WebAssembly. */
 const NARRATOR = "aula-voice, WebAssembly";
-const narrator = cachedNarrators(effects, fetch, models, lazies).of("aula/aula", "en");
+const narrator = cachedNarrators(effects, fetch, models).of("aula/aula", "en");
 
 /** The names of the folders in `folder`, an absolute path. */
 async function folders(folder: string): Promise<string[]> {

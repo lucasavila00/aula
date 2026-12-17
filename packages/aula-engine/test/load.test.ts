@@ -2,8 +2,10 @@ import { readFile } from "node:fs/promises";
 
 import { expect, test } from "vitest";
 
-import { Lazy, type LazyScope } from "../src/lazy.ts";
-import { engineClient, textData, textEngine, type TextFiles } from "../src/load.ts";
+import { Capabilities } from "@beff/diy";
+
+import { Lazy, type LaziesCapability } from "../src/lazy.ts";
+import { engineClient, type EngineCapability, textData, textEngine, type TextFilesCapability } from "../src/load.ts";
 import { compileEngine } from "../src/capability.ts";
 import { countingTextFiles } from "./fixtures/text-files.ts";
 
@@ -61,10 +63,13 @@ test("a client refuses a value that is not a compiled core module", async () => 
   await expect(engineClient({})).rejects.toThrow(/has no compiled core module/);
 });
 
-/** A scope, the lazy engine of its files, and its text data from `files`. */
-function textOf(lazies: LazyScope, files: TextFiles) {
-  const getEngine = lazies.async(async () => engineClient(await compileEngine((url) => readFile(url))));
-  return { getEngine, ...textData(lazies, getEngine, files) };
+/** The lazy engine of its files in the scope of `capabilities`, and its text data. */
+function textOf(capabilities: Capabilities<LaziesCapability | TextFilesCapability>) {
+  const getEngine = capabilities.lazies.async(async () => engineClient(await compileEngine((url) => readFile(url))));
+  return {
+    getEngine,
+    ...textData(Capabilities.extend(capabilities, Capabilities.create<EngineCapability>({ getEngine }))),
+  };
 }
 
 /** The G2P data files of English. */
@@ -76,7 +81,7 @@ const ENGLISH = ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin", "tagger.bin"];
 test("the tagger of a language reads its files on its first getTagger() only", { timeout: 30_000 }, async () => {
   const files = countingTextFiles();
   await using lazies = Lazy.scope();
-  const { getEngine, getG2p, getTagger } = textOf(lazies, files);
+  const { getEngine, getG2p, getTagger } = textOf({ lazies, textFiles: files });
   const engine = await getEngine();
   expect(files.reads).toEqual([]);
   expect(await getG2p()).toBe(engine);
@@ -96,7 +101,7 @@ test("a pt-BR or es run reads no file of the English G2P data", { timeout: 60_00
   for (const language of ["pt-BR", "es"] as const) {
     const files = countingTextFiles();
     await using lazies = Lazy.scope();
-    const text = textOf(lazies, files);
+    const text = textOf({ lazies, textFiles: files });
     await textEngine(text, language);
     await text.getTagger(language);
     expect(files.reads).toContain(language);
@@ -107,7 +112,7 @@ test("a pt-BR or es run reads no file of the English G2P data", { timeout: 60_00
 test("an en run reads the English G2P data one time, and no file of a tagger", { timeout: 30_000 }, async () => {
   const files = countingTextFiles();
   await using lazies = Lazy.scope();
-  const text = textOf(lazies, files);
+  const text = textOf({ lazies, textFiles: files });
   await Promise.all([textEngine(text, "en"), text.getTagger("en"), text.getG2p()]);
   expect(files.reads.toSorted()).toEqual([...ENGLISH, "symbols.bin"].toSorted());
 });
@@ -115,9 +120,9 @@ test("an en run reads the English G2P data one time, and no file of a tagger", {
 test("a G2P file that fails to read rejects each call with its error", { timeout: 30_000 }, async () => {
   const failed = new Error("no G2P file here");
   await using lazies = Lazy.scope();
-  const { getG2p, getTagger } = textOf(lazies, {
-    ...countingTextFiles(),
-    g2pFile: () => Promise.reject(failed),
+  const { getG2p, getTagger } = textOf({
+    lazies,
+    textFiles: { ...countingTextFiles(), g2pFile: () => Promise.reject(failed) },
   });
   await expect(getG2p()).rejects.toBe(failed);
   await expect(getG2p()).rejects.toBe(failed);

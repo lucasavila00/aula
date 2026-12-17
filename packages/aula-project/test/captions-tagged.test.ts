@@ -27,12 +27,16 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 // of the tests. Their scope lives as long as the file.
 const taggerData = new URL("../../../crates/aula-voice-g2p/data/", import.meta.url);
 const taggerCode = { "pt-BR": "pt", es: "es" } as const;
-const getTagger = taggers(Lazy.scope(), nodeEngine(), {
-  g2pFile: (name) => readG2pFile((url) => fs.readFile(url), name),
-  taggerFiles: async (language) => ({
-    weights: await fs.readFile(new URL(`tagger_${taggerCode[language]}.bin`, taggerData)),
-    labels: await fs.readFile(new URL(`labels_${taggerCode[language]}.txt`, taggerData)),
-  }),
+const getTagger = taggers({
+  ...nodeEngine(),
+  lazies: Lazy.scope(),
+  textFiles: {
+    g2pFile: (name) => readG2pFile((url) => fs.readFile(url), name),
+    taggerFiles: async (language) => ({
+      weights: await fs.readFile(new URL(`tagger_${taggerCode[language]}.bin`, taggerData)),
+      labels: await fs.readFile(new URL(`labels_${taggerCode[language]}.txt`, taggerData)),
+    }),
+  },
 });
 /** The engine of the tests. */
 const engine = await nodeEngine().getEngine();
