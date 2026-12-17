@@ -14,7 +14,7 @@
 // - The predicted clock (`predict`, #1362) is the clock of the reference, aula-voice: Phonon does
 //   not run for it.
 
-import { type EngineClient, fault, inStep } from "aula-engine";
+import { type EngineClient, fault, inStep, type LazyScope } from "aula-engine";
 import type * as Raw from "phonon-tts/raw";
 
 import { cueText, type Narrator, type Speech, type TextCue } from "./narrator.ts";
@@ -54,7 +54,8 @@ const step = <T>(name: string, what: string, run: () => T | Promise<T>): Promise
  * voice that asks: an error of a step goes up as `<name>: <step> failed: <message>`, with the error
  * as its `cause` (#990). */
 export interface PhononModel {
-  /** The index of the voice whose file is `file` in the model: the first call loads the model. */
+  /** Adds the voice whose file is `file` to the model, and gives its index: the first call loads the
+   * model. */
   voice(file: PinnedFile, name: string): Promise<number>;
   /** The sound of `text` with the voice `voice`. */
   sound(voice: number, text: string, name: string): Promise<Float32Array>;
@@ -75,39 +76,39 @@ export const phononLanguage = (language: "en-GB" | "en-US" | "pt-BR" | "es-MX" |
   PHONON_LANGUAGES[language.split("-")[0]?.toLowerCase() ?? ""] ?? "en";
 
 /** The model whose files are `files`: the weights, the tokenizer and the config (`VOICES`), read
- * in `language`. Nothing loads before the first voice. The steps: `runtime load`, `file <name>
- * download`, `model load`, `voice add` and `speech`. */
-export function phononModel(files: readonly PinnedFile[], language: PhononLanguage, parts: PhononParts): PhononModel {
+ * in `language`. Nothing loads before the first voice. The model is a lazy of `lazies`. The
+ * steps: `runtime load`, `file <name> download`, `model load`, `voice add` and `speech`. */
+export function phononModel(
+  files: readonly PinnedFile[],
+  language: PhononLanguage,
+  parts: PhononParts,
+  lazies: LazyScope,
+): PhononModel {
   const [weights, tokenizer, config] = files;
   if (!weights || !tokenizer || !config) return fault("a Phonon model has three files", "report it");
   const download = (name: string, file: PinnedFile): Promise<Uint8Array> =>
     step(name, `file ${fileName(file)} download`, () => parts.file(file));
-  let loading: Promise<Raw.Model> | null | undefined = null;
-  /** Loads the runtime and the model files, and loads the model. */
-  const loadModel = async (name: string): Promise<Raw.Model> => {
+  /** The voice that asks for the model now. The lazy runs its `make` in the first call, so the
+   * first voice names the steps of the load. */
+  let asking = "";
+  /** The model: the runtime and the model files, loaded. */
+  const model = lazies.async(async (): Promise<Raw.Model> => {
+    const name = asking;
     const runtime = await step(name, "runtime load", () => parts.runtime());
     const [w, t, c] = await Promise.all([weights, tokenizer, config].map((file) => download(name, file)));
     if (!w || !t || !c) return fault("a file of the Phonon model did not load", "report it");
     return step(name, "model load", () => runtime.Model.load(w, t, c, QUANT, language, REWRITES, [], "cpu"));
+  });
+  const loaded = (name: string): Promise<Raw.Model> => {
+    asking = name;
+    return model();
   };
-  /** The model: the voice `name` that loads it first names the steps of its load. */
-  const loaded = (name: string): Promise<Raw.Model> => (loading ??= loadModel(name));
-  /** Adds the voice of `file` to the model. */
-  async function addVoice(file: PinnedFile, name: string): Promise<number> {
-    const [model, bytes] = await Promise.all([loaded(name), download(name, file)]);
-    return step(name, "voice add", () => model.add_voice(bytes));
-  }
-  const voices = new Map<string, Promise<number>>();
   /** The model makes one sound at a time: each call waits for the one before it. */
   let turn: Promise<void> = Promise.resolve();
   return {
-    voice: (file, name) => {
-      let found = voices.get(file.path);
-      if (!found) {
-        found = addVoice(file, name);
-        voices.set(file.path, found);
-      }
-      return found;
+    voice: async (file, name) => {
+      const [made, bytes] = await Promise.all([loaded(name), download(name, file)]);
+      return step(name, "voice add", () => made.add_voice(bytes));
     },
     sound: async (voice, text, name) => {
       const before = turn;
@@ -115,13 +116,13 @@ export function phononModel(files: readonly PinnedFile[], language: PhononLangua
       turn = mine.promise;
       await before;
       try {
-        const model = await loaded(name);
+        const made = await loaded(name);
         return await step(name, "speech", async () => {
-          model.start_generation(voice, text, TEMPERATURE, SEED);
+          made.start_generation(voice, text, TEMPERATURE, SEED);
           const frames: Float32Array[] = [];
-          while (model.next_chunk() != null) {
+          while (made.next_chunk() != null) {
             for (;;) {
-              const frame: unknown = await model.generation_step();
+              const frame: unknown = await made.generation_step();
               if (!(frame instanceof Float32Array)) break;
               frames.push(frame);
             }
@@ -148,8 +149,11 @@ export function phononNarrator(
   voice: PinnedFile,
   model: PhononModel,
   reference: () => Narrator,
+  lazies: LazyScope,
 ): Narrator {
-  const sound = async (text: string): Promise<Float32Array> => model.sound(await model.voice(voice, name), text, name);
+  /** The index of the voice in the model, a lazy of `lazies`: the voice is added one time. */
+  const index = lazies.async(() => model.voice(voice, name));
+  const sound = async (text: string): Promise<Float32Array> => model.sound(await index(), text, name);
   const base = speechNarrator(
     async (words, text) => ({
       _tag: "Right" as const,

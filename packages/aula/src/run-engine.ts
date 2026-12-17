@@ -1,12 +1,33 @@
 // The engine of a run. The constructors of the authoring API are sync (ADR 08), so they cannot
 // await `getEngine()`: they read the engine of the open run here, as React's hooks read the
-// dispatcher of the renderer. The first formula calls the `tex` of the run here too. Only
-// `videoRun` opens a run, and no other package sees this value.
+// dispatcher of the renderer. The first formula calls the `tex` of the run here too, and the run
+// holds the state of `randomColor`, so each run starts it from its seed. Only `videoRun` opens a
+// run, and no other package sees this value.
 import type { Capabilities } from "@beff/diy";
 import { type EngineClient, fault, type EngineCapability, type TexCapability, type TexClient } from "aula-engine";
 
-let client: { engine: EngineClient; tex: () => TexClient } | undefined | null;
-let open = 0;
+/** A seeded generator of numbers from 0 to 1: mulberry32. */
+export function seededRandom(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** The open run: its engine, its MathJax, how many `videoRun` calls hold it, and the numbers of
+ * `randomColor` (seed 0). */
+interface OpenRun {
+  readonly engine: EngineClient;
+  readonly tex: () => TexClient;
+  open: number;
+  readonly random: () => number;
+}
+
+let run: OpenRun | undefined | null;
 
 const OUTSIDE_HINT =
   "open a run first: await using run = await videoRun(capabilities); a test takes nodeEngine() of @beff/aula/node";
@@ -17,19 +38,20 @@ const OUTSIDE_HINT =
  * same engine is permitted; a run of another engine while one is open is a fault. */
 export async function videoRun(capabilities: Capabilities<EngineCapability | TexCapability>): Promise<AsyncDisposable> {
   const given = await capabilities.getEngine();
-  if (client != null && client.engine !== given) {
+  if (run != null && run.engine !== given) {
     fault("an aula run started with a second engine while a run of another engine is open", "report it");
   }
   const tex = "sync" in capabilities.tex ? capabilities.tex.sync : constant(await capabilities.tex.async());
-  client ??= { engine: given, tex };
-  open += 1;
+  run ??= { engine: given, tex, open: 0, random: seededRandom(0) };
+  const opened = run;
+  opened.open += 1;
   let closed = false;
   return {
     [Symbol.asyncDispose]: () => {
       if (!closed) {
         closed = true;
-        open -= 1;
-        if (open === 0) client = null;
+        opened.open -= 1;
+        if (opened.open === 0) run = null;
       }
       return Promise.resolve();
     },
@@ -41,15 +63,17 @@ const constant =
   () =>
     value;
 
+/** The open run. */
+const openRun = (): OpenRun => run ?? fault("the authoring API (m.*) ran outside an aula run", OUTSIDE_HINT);
+
 /** The engine client of the open run. */
-export function runEngine(): EngineClient {
-  return (client ?? fault("the authoring API (m.*) ran outside an aula run", OUTSIDE_HINT)).engine;
-}
+export const runEngine = (): EngineClient => openRun().engine;
 
 /** The MathJax client of the open run: the first call may load MathJax. */
-export function runTex(): TexClient {
-  return (client ?? fault("the authoring API (m.*) ran outside an aula run", OUTSIDE_HINT)).tex();
-}
+export const runTex = (): TexClient => openRun().tex();
 
 /** The functions of the engine of the open run. */
 export const engine = (): EngineClient["engine"] => runEngine().engine;
+
+/** The next number of `randomColor` in the open run, from 0 to 1. */
+export const runRandom = (): number => openRun().random();

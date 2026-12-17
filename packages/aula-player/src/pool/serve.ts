@@ -68,7 +68,7 @@ export function serveWorker(scope: WorkerScope, options: ServeOptions): void {
     options.services(shared),
     post,
     () => 0,
-    (module) => options.load(module),
+    options.lazies.keyed((module: string) => options.load(module)),
   );
   // One task at a time, in the order they came.
   let chain = Promise.resolve(true);

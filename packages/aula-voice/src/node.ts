@@ -26,6 +26,8 @@ import {
   fault,
   initText,
   inStep,
+  isNarrationLanguage,
+  type LazyScope,
   lexiconEntries,
   type TaggerFiles,
   type TaggerLanguage,
@@ -34,11 +36,11 @@ import {
 } from "aula-engine";
 
 import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
-import { aulaVoiceOf, type NoSpokenKind, type Timing } from "./aula-voice.ts";
+import { aulaVoiceOf, LANGUAGE_PIPES, type NoSpokenKind, type Timing } from "./aula-voice.ts";
 import { type Narrator, narratorsOf, type NarratorParts, type Narrators, type VoiceDownload } from "./narrator.ts";
 import { describeDecodeErrors, Parsers } from "./parsers.ts";
 import { TAGGER_FILES } from "./tagger-files.ts";
-import { type PinnedFile, voiceFiles as pinnedVoiceFiles } from "./voices.ts";
+import { type PinnedFile, VOICES, voiceFiles as pinnedVoiceFiles } from "./voices.ts";
 
 export type { Narrator, Narrators } from "./narrator.ts";
 
@@ -295,63 +297,54 @@ export function narratorParts(
   };
 }
 
-/** The checks of the files of each voice in the asset cache (`Narrators.files`), remembered by
- * file, not by voice: aula-voice's weight file and the files that voices share are checked and
- * downloaded once. A call starts every check of its voice from the map, and gives the first
- * `Left` in file order. The map keeps only the outcome, with no bytes. */
+/** Every pinned file of a voice, by its path: aula-voice's weight file of each language, and the
+ * files of each voice. */
+const PINNED_FILES = new Map(
+  [
+    ...Object.keys(LANGUAGE_PIPES)
+      .filter(isNarrationLanguage)
+      .flatMap((language) => pinnedVoiceFiles("aula/aula", language)),
+    ...Object.values(VOICES).flatMap((entry) => entry.files),
+  ].map((file) => [file.path, file]),
+);
+
+/** The checks of the files of each voice in the asset cache (`Narrators.files`), a lazy of
+ * `lazies` for each file, not for each voice: aula-voice's weight file and the files that voices
+ * share are checked and downloaded once. A call starts every check of its voice, and gives the
+ * first `Left` in file order. A check keeps only the outcome, with no bytes. */
 export function voiceFileChecks(
   capabilities: Capabilities<FsCapability>,
   options: AulaVoiceOptions,
+  lazies: LazyScope,
 ): (voice: Voice, language: NarrationLanguage) => Promise<Either<VoiceDownload, void>> {
-  const checked = new Map<string, Promise<Either<VoiceDownload, void>>>();
-  const check = (
-    key: string,
-    make: () => Promise<Either<VoiceDownload, Uint8Array>>,
-  ): Promise<Either<VoiceDownload, void>> => {
-    const kept =
-      checked.get(key) ??
-      make().then((got): Either<VoiceDownload, void> =>
-        got._tag === "Right" ? { _tag: "Right", right: undefined } : got,
-      );
-    checked.set(key, kept);
-    return kept;
-  };
+  const check = lazies.keyed(async (file: string): Promise<Either<VoiceDownload, void>> => {
+    const pinned = PINNED_FILES.get(file) ?? fault(`no pinned file ${file}`, "report it");
+    const got = await voiceFile(capabilities, options, pinned);
+    return got._tag === "Right" ? { _tag: "Right", right: undefined } : got;
+  });
   return async (voice, language) => {
-    const weights = aulaVoiceOf(language).file;
-    const checks = [
-      check(cachedAsset(options.cache, weights), () => aulaVoiceWeights(capabilities, options, language)),
-      ...pinnedVoiceFiles(voice, language).map((file) =>
-        check(path.join(options.cache, file.path), () => voiceFile(capabilities, options, file)),
-      ),
-    ];
-    for (const got of await Promise.all(checks)) {
+    const files = new Set(
+      [...pinnedVoiceFiles("aula/aula", language), ...pinnedVoiceFiles(voice, language)].map((file) => file.path),
+    );
+    for (const got of await Promise.all([...files].map(check))) {
       if (got._tag === "Left") return got;
     }
     return { _tag: "Right", right: undefined };
   };
 }
 
-/** The files of `voice` in the asset cache (`Narrators.files`), checked on a new map: each call
- * checks anew, but a file shared inside the call is checked once. */
-export function voiceFiles(
-  capabilities: Capabilities<FsCapability>,
-  options: AulaVoiceOptions,
-  voice: Voice,
-  language: NarrationLanguage,
-): Promise<Either<VoiceDownload, void>> {
-  return voiceFileChecks(capabilities, options)(voice, language);
-}
-
 /** The narrators of each voice, with their files in the asset cache (`narratorParts`): one
- * narrator for each voice, made on first use. Each model loads on its first cue. The browser runs
- * the same code on the same files (`narrator`), so both give the same audio and word times. */
+ * narrator for each voice, made on first use. Each model loads on its first cue, a lazy of
+ * `lazies`. The browser runs the same code on the same files (`narrator`), so both give the same
+ * audio and word times. */
 export function narrators(
   capabilities: Capabilities<EngineCapability | FsCapability>,
   options: AulaVoiceOptions,
+  lazies: LazyScope,
 ): Narrators {
   return {
-    ...narratorsOf(narratorParts(capabilities, options)),
-    files: voiceFileChecks(capabilities, options),
+    ...narratorsOf(narratorParts(capabilities, options), lazies),
+    files: voiceFileChecks(capabilities, options, lazies),
   };
 }
 
@@ -360,8 +353,9 @@ export function aulaVoice(
   capabilities: Capabilities<EngineCapability | FsCapability>,
   options: AulaVoiceOptions,
   language: NarrationLanguage,
+  lazies: LazyScope,
 ): Narrator {
-  return narrators(capabilities, options).of("aula/aula", language);
+  return narrators(capabilities, options, lazies).of("aula/aula", language);
 }
 
 /** The module of the cue task (cue-task.ts) for aula's worker pool: the source in a checkout, the

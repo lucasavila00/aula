@@ -1,7 +1,7 @@
 // One Phonon cue computes the aula-voice layout once (#1365): with a fake Phonon model and a fake
 // reference narrator that counts its `make` calls, one `tryTime` makes the reference speech once,
 // and its `Timing.reference` is the reference's `tryTime`.
-import { narrationScript } from "aula-engine";
+import { Lazy, narrationScript } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { phononLanguage, phononNarrator, type PhononModel } from "../src/phonon.ts";
@@ -43,6 +43,7 @@ const voiceFile = VOICES["phonon/hugh"].files[3];
 if (voiceFile == null) throw new Error("phonon/hugh has no voice file");
 
 test("one tryTime makes the reference speech once, and Timing.reference is its tryTime", async () => {
+  await using lazies = Lazy.scope();
   let makeCalls = 0;
   const reference = speechNarrator(
     async () => {
@@ -52,7 +53,7 @@ test("one tryTime makes the reference speech once, and Timing.reference is its t
     async () => ({ _tag: "Right" as const, right: timingOf(referenceSpeech) }),
   );
   const sounds = { count: 0 };
-  const narrator = phononNarrator(getEngine, "phonon/hugh", voiceFile, fakeModel(sounds), () => reference);
+  const narrator = phononNarrator(getEngine, "phonon/hugh", voiceFile, fakeModel(sounds), () => reference, lazies);
   const timed = await narrator.tryTime(words, text);
   expect(timed._tag).toBe("Right");
   if (timed._tag !== "Right") return;
@@ -86,12 +87,13 @@ test("the runtime language is the voice tag's primary subtag, with `en` as the t
 });
 
 test("a reference Left is the Phonon tryTime, with no Phonon sound", async () => {
+  await using lazies = Lazy.scope();
   const reference = speechNarrator(
     async () => ({ _tag: "Left" as const, left: "no-spoken" as const }),
     async () => ({ _tag: "Left" as const, left: "no-spoken" as const }),
   );
   const sounds = { count: 0 };
-  const narrator = phononNarrator(getEngine, "phonon/hugh", voiceFile, fakeModel(sounds), () => reference);
+  const narrator = phononNarrator(getEngine, "phonon/hugh", voiceFile, fakeModel(sounds), () => reference, lazies);
   await expect(narrator.tryTime(["."], { plain: ["."], sentences: [0], sentencePause: 0 })).resolves.toEqual({
     _tag: "Left",
     left: "no-spoken",
@@ -128,6 +130,7 @@ const CASES: Record<"en" | "pt-BR" | "es", [string, string][]> = {
 };
 
 test("Phonon and aula-voice say the same words for each case of #1541 (no digit gets to a voice)", async () => {
+  await using lazies = Lazy.scope();
   for (const language of ["en", "pt-BR", "es"] as const) {
     const tokens = textTokens({ getEngine }, {}, language);
     const phonemize = async (spoken: string): Promise<string[]> =>
@@ -156,7 +159,7 @@ test("Phonon and aula-voice say the same words for each case of #1541 (no digit 
         async () => ({ _tag: "Right" as const, right: speech }),
         async () => ({ _tag: "Right" as const, right: timingOf(speech) }),
       );
-      const narrator = phononNarrator(getEngine, "phonon/hugh", voiceFile, model, () => reference);
+      const narrator = phononNarrator(getEngine, "phonon/hugh", voiceFile, model, () => reference, lazies);
       await narrator.speak(cue.words, { plain: cue.plain, sentences: cue.sentences, sentencePause: 0 });
       expect(heard, `${language} ${written}`).toEqual([`${said}.`]);
       expect(heard.join(" ")).not.toMatch(/\d/);
