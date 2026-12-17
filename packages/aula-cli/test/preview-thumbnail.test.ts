@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { AulaThumbnail, AulaVideo, m, say, videoRun } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
-import { fakePool, poolRun } from "./fixtures/test-pool.ts";
+import { fakeThreads } from "./fixtures/test-pool.ts";
 import { expect, test } from "vitest";
 
 import type { EnvCapability, NarratorCapability, ThreadCapability } from "../src/capabilities.ts";
@@ -66,7 +66,7 @@ function capabilitiesOf(temp: string, lines: string[]) {
       err: () => undefined,
     },
     narrator: oneNarrator({ speak: refuse, time: refuse, tryTime: refuse, predict: refuse }),
-    ...poolRun(fakePool(() => ({ kind: "fail", message: "a thumbnail needs no renderer" })).pool),
+    ...fakeThreads(() => ({ kind: "fail", message: "a thumbnail needs no renderer" })).run,
   });
 }
 

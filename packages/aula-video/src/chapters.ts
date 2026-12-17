@@ -16,7 +16,6 @@ import {
 /** What the engine needs: aula's files and the values of the run. */
 type EngineCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
 
-
 /** The storyboard header: `# <title>`, then the project's storyboard. */
 export function header(project: ResolvedVideo): string {
   const body = (project.storyboard ?? "").trim();

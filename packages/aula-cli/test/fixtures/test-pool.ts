@@ -1,119 +1,117 @@
-// The worker pool of a test: a pool of the CLI's Node transport (pool-node.ts) that closes when the
-// test ends, with its workers as threads of this process; and a pool of fake workers that answer
-// each task at once.
+// The worker pool of a test, made as the CLI makes it (`getPoolMemoized` of pool-node.ts) over
+// the I/O of the test: worker threads of this process, or fake threads that answer each task at
+// once. Each test has a `runStorage` of its own, so its pool closes when the test ends.
 
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
+import { EventEmitter } from "node:events";
 import path from "node:path";
-import { Worker } from "node:worker_threads";
+import { Worker, type WorkerOptions } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { createPool, type Pool, type TaskRequest, type Transport, type WorkerListener } from "aula-project";
+import type { ParentMessage, Pool, TaskRequest, WorkerMessage } from "aula-project";
 import { onTestFinished } from "vitest";
-import { type AssetsCapability, fault, type RunStorage, type RunStorageCapability } from "aula-engine";
+import { type AssetsCapability, memoryStorage, type RunStorage, type RunStorageCapability } from "aula-engine";
 
 import type { EnvCapability, Pictures, ThreadCapability } from "../../src/capabilities.ts";
 import { silentLog } from "./capabilities.ts";
-import { nodePool, POOL_KEY, POOL_WORKER } from "../../src/pool-node.ts";
+import { getPoolMemoized } from "../../src/pool-node.ts";
 import { nodeEngine } from "@beff/aula/node";
 import { stillClock } from "./clock.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
 
-/** A pool of `size` workers that closes at the end of the test. The lines of the workers' output
- * go to `err`. */
-export function testPool(size: number, err: (line: string) => void): Pool {
-  const capabilities = Capabilities.create<
-    AssetsCapability | EnvCapability | RunStorageCapability | LogCapability | ThreadCapability | ClockCapability
-  >({
-    ...tested,
-    log: { ...silentLog, err },
-    thread: (entry, options) => new Worker(entry, options),
-    env: { variables: {}, temp: "", cores: size, freeMemory: () => Number.POSITIVE_INFINITY },
-    clock: stillClock,
-  });
-  const pool = nodePool(capabilities, size, POOL_WORKER, undefined);
-  onTestFinished(() => pool.close());
-  return pool;
+/** Starts a worker thread: the `thread` capability. */
+type Thread = (entry: URL, options: WorkerOptions) => Worker;
+
+/** A `runStorage` for one test: it keeps the values that the test makes (its pool), reads the
+ * values of the tests' bag that it does not have (the engine loads one time), and closes when the
+ * test ends. */
+export function testStorage(): RunStorage {
+  const own = memoryStorage();
+  const shared = tested.runStorage;
+  const storage: RunStorage = {
+    // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- the caller names the type of its key
+    get: <T>(key: string): T | null | undefined => own.get<T>(key) ?? shared.get<T>(key),
+    set: (key, value) => own.set(key, value),
+    [Symbol.asyncDispose]: () => own[Symbol.asyncDispose](),
+  };
+  onTestFinished(() => storage[Symbol.asyncDispose]());
+  return storage;
 }
 
-/** The run of a test whose worker pool is `pool`: its `runStorage` keeps `pool` (`getPoolMemoized`
- * gives it) and the other values of the run, and closes `pool`. It starts no thread. */
-export function poolRun(pool: Pool): Capabilities<RunStorageCapability | ThreadCapability> {
-  const values: RunStorage = tested.runStorage;
-  return Capabilities.create<RunStorageCapability | ThreadCapability>({
-    runStorage: {
-      // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- the caller names the type of its key
-      get: <T>(key: string): T | null | undefined =>
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the key of the pool has the pool
-        key === POOL_KEY ? (pool as T) : values.get<T>(key),
-      set: (key, value) => values.set(key, value),
-      [Symbol.asyncDispose]: () => pool.close(),
-    },
-    thread: () => fault("a test with its own pool starts no thread"),
-  });
+/** The parts of a bag whose pool runs on worker threads of this process. */
+export function threads(): { runStorage: RunStorage; thread: Thread } {
+  return { runStorage: testStorage(), thread: (entry, options) => new Worker(entry, options) };
+}
+
+/** A pool of `size` workers on threads of this process that closes at the end of the test. The
+ * lines of the workers' output go to `err`. */
+export function testPool(size: number, err: (line: string) => void): Pool {
+  return getPoolMemoized(
+    Capabilities.create<
+      AssetsCapability | EnvCapability | RunStorageCapability | LogCapability | ThreadCapability | ClockCapability
+    >({
+      ...tested,
+      ...threads(),
+      log: { ...silentLog, err },
+      env: { variables: {}, temp: "", cores: size, freeMemory: () => Number.POSITIVE_INFINITY },
+      clock: stillClock,
+    }),
+  );
 }
 
 /** The answer of a fake worker to a task: its result, or its error. */
 export type Reply = { kind: "result"; value: unknown } | { kind: "fail"; message: string };
 
-/** The worker `listener` answers `request` with `reply`. */
-function answerTask(listener: WorkerListener, request: TaskRequest, reply: Reply): void {
-  listener.message(
-    reply.kind === "result"
-      ? { kind: "result", id: request.id, value: reply.value, memory: 1 }
-      : { kind: "fail", id: request.id, message: reply.message, memory: 1 },
-  );
-}
+/** The message of a fake worker that answers `request` with `reply`. */
+const answerOf = (request: TaskRequest, reply: Reply): WorkerMessage =>
+  reply.kind === "result"
+    ? { kind: "result", id: request.id, value: reply.value, memory: 1 }
+    : { kind: "fail", id: request.id, message: reply.message, memory: 1 };
 
-/** The most workers of a fake pool: more than the cues of the series, so no task waits for a worker. */
-const FAKE_WORKERS = 256;
-
-/** A pool on the core of the pool, with fake workers. A worker answers each task with
- * `answer(task)` at once, or holds it (`undefined`) until `release` answers it with `reply`. `sent`
- * has every task that a worker got, `held` the tasks that wait for `release`. */
-export function fakePool(answer: (request: TaskRequest) => Reply | undefined | null): {
-  pool: Pool;
+/** Fake worker threads for a pool: a thread answers each task with `answer(task)` at once, or holds
+ * it (`undefined`) until `release` answers it with `reply`. `run` has the parts of the bag (give
+ * the size of the pool as `env.cores`). `sent` has every task that a thread got, `held` the tasks
+ * that wait for `release`. */
+export function fakeThreads(answer: (request: TaskRequest) => Reply | undefined | null): {
+  run: { runStorage: RunStorage; thread: Thread };
   sent: TaskRequest[];
   held: () => number;
   release: (reply: (request: TaskRequest) => Reply) => void;
 } {
   const sent: TaskRequest[] = [];
-  const held: { request: TaskRequest; listener: WorkerListener }[] = [];
-  const transport: Transport = {
-    start(listener) {
-      queueMicrotask(() => listener.message({ kind: "ready" }));
-      return {
-        send(message) {
-          if (message.kind === "shutdown") {
-            queueMicrotask(() => listener.end({ type: "exit", code: 0, signal: null, stderr: [] }));
-            return;
-          }
-          sent.push(message);
-          const reply = answer(message);
-          if (reply == null) held.push({ request: message, listener });
-          else queueMicrotask(() => answerTask(listener, message, reply));
-        },
-        kill() {
-          queueMicrotask(() => listener.end({ type: "exit", code: null, signal: "SIGTERM", stderr: [] }));
-        },
-      };
-    },
+  const held: { request: TaskRequest; worker: EventEmitter }[] = [];
+  const thread: Thread = () => {
+    const worker = new EventEmitter();
+    const exit = (code: number): void => {
+      queueMicrotask(() => worker.emit("exit", code));
+    };
+    const fake = Object.assign(worker, {
+      stdout: new EventEmitter(),
+      stderr: new EventEmitter(),
+      postMessage: (message: ParentMessage): void => {
+        if (message.kind === "shutdown") return exit(0);
+        sent.push(message);
+        const reply = answer(message);
+        if (reply == null) held.push({ request: message, worker });
+        else queueMicrotask(() => worker.emit("message", answerOf(message, reply)));
+      },
+      terminate: async (): Promise<number> => {
+        exit(1);
+        return 1;
+      },
+    });
+    queueMicrotask(() => worker.emit("message", { kind: "ready" } satisfies WorkerMessage));
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the pool uses only these members of a Worker
+    return fake as unknown as Worker;
   };
-  const pool = createPool(transport, {
-    size: FAKE_WORKERS,
-    recycleAt: Number.POSITIVE_INFINITY,
-    inWorker: false,
-    log: () => undefined,
-  });
-  pool.warm(FAKE_WORKERS);
-  onTestFinished(() => pool.close());
   return {
-    pool,
+    run: { runStorage: testStorage(), thread },
     sent,
     held: () => held.length,
     release: (reply) => {
-      for (const { request, listener } of held.splice(0)) answerTask(listener, request, reply(request));
+      for (const { request, worker } of held.splice(0)) worker.emit("message", answerOf(request, reply(request)));
     },
   };
 }

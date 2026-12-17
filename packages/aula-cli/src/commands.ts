@@ -413,9 +413,9 @@ export async function checkRoot(
 
   // The chapters of a video load one time, when its check starts (a keyed lazy, ADR 17).
   await using lazies = Lazy.scope();
-  const chapters = lazies.keyed((id: string) => {
+  const chapters = lazies.keyed(async (id: string) => {
     const video = projects.find((each) => each.video.id === id)?.video ?? fault(`no checked video ${id}`);
-    return resolveChapters(video, targetChapters(engine, video, only, false));
+    return resolveChapters(video, await targetChapters(capabilities, video, only, false));
   });
   // A check of whole videos reads the lazy parts from the bundle of the root, as `aula site` does
   // (ADR 16): it bundles the root one time. `aula check` also draws each thumbnail, so Node finds a
@@ -545,13 +545,13 @@ export async function preview(
   // The cues go to the narrator during the order pass.
   await using run = await videoRun(capabilities);
   const { checked, timed: n } = await checkTimed(
-    engine,
+    capabilities,
     project,
     files,
     only,
     () => capabilities.clock.pause(),
     async (cues) =>
-      clock(engine, await projectNarrator(capabilities.narrator, project, DEFAULT_VOICE, files), cues, only),
+      clock(capabilities, await projectNarrator(capabilities.narrator, project, DEFAULT_VOICE, files), cues, only),
     // The thumbnail is drawn last, from its module (`previewThumbnail`).
     [],
   );
@@ -693,7 +693,7 @@ export async function exportVideo(
     return false;
   }
   await using run = await videoRun(capabilities);
-  const checked = await exportCheck(engine, project, files, () => capabilities.clock.pause());
+  const checked = await exportCheck(capabilities, project, files, () => capabilities.clock.pause());
   if (checked.errors > 0) {
     // After `check`, the errors left are the open moves.
     await printDiagnostics(capabilities, root, checked.findings.filter(isError), (text) => capabilities.log.out(text));

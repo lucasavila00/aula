@@ -6,11 +6,11 @@ import os from "node:os";
 import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { AulaError, type AssetsCapability, type RunStorageCapability } from "aula-engine";
+import { AulaError, type AssetsCapability, memoryStorage, type RunStorageCapability } from "aula-engine";
 import { taskRef } from "aula-project";
 
 import type { EnvCapability, ThreadCapability } from "../../../src/capabilities.ts";
-import { nodePool, POOL_WORKER } from "../../../src/pool-node.ts";
+import { getPoolMemoized } from "../../../src/pool-node.ts";
 import { nodeEngine } from "@beff/aula/node";
 import { stillClock } from "../clock.ts";
 
@@ -40,16 +40,19 @@ export function fail(_worker: unknown, message: string): Promise<never> {
 
 /** Puts a task on a new pool, as a task must not: the code of the error. */
 export async function nested(): Promise<string> {
+  // The values of this task: the pool closes with them.
+  await using runStorage = memoryStorage();
   const capabilities = Capabilities.create<
     AssetsCapability | EnvCapability | RunStorageCapability | LogCapability | ThreadCapability | ClockCapability
   >({
     ...tested,
+    runStorage,
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
     thread: (entry, options) => new Worker(entry, options),
     env: { variables: {}, temp: "", cores: 1, freeMemory: () => Number.POSITIVE_INFINITY },
     clock: stillClock,
   });
-  await using pool = nodePool(capabilities, 1, POOL_WORKER, undefined);
+  const pool = getPoolMemoized(capabilities);
   try {
     await pool.run(taskRef<typeof signal>(new URL(import.meta.url), "signal"), 1, {});
     return "no error";

@@ -215,14 +215,14 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
     const loaded = await loadBuiltVideos(
       capabilities,
       prebuilt.right,
-      workspaceHost(plainFrames(engine), media),
+      workspaceHost(await plainFrames(capabilities), media),
       env.load,
       (recommended, language) => effectiveVoice(recommended, voices, language),
     );
     env.post({ kind: "stage", stage: "project" }, []);
     if (loaded._tag === "Left") return loaded;
     const listed = listedProjects(loaded.right.videos, { includeDrafts });
-    const host = workspaceHost(plainFrames(engine), media);
+    const host = workspaceHost(await plainFrames(capabilities), media);
     // A video loads its chapters when it is built, one time (a keyed lazy of the scope of this load,
     // ADR 17), and it reads its clips then. The script comes first, so the first request to the
     // narrator goes at once: `readScript` runs it, reads the clips that the `embed` items asked for,
@@ -310,7 +310,7 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
     if (prebuilt == null) return failed([]);
     if (prebuilt._tag === "Left") return failed(prebuilt.left);
     const { media, read } = reader(files);
-    const host = workspaceHost(plainFrames(engine), media);
+    const host = workspaceHost(await plainFrames(capabilities), media);
     const entry = await entryVideos(capabilities, prebuilt.right, host, env.load, (recommended, language) =>
       effectiveVoice(recommended, voices, language),
     );

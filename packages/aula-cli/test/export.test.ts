@@ -46,7 +46,7 @@ import { loadEntry, loadVideo } from "../src/video.ts";
 import { videoOf } from "./root-video.ts";
 import { inputsOf } from "aula-project/node";
 import { run } from "../src/process.ts";
-import { poolRun, testPool } from "./fixtures/test-pool.ts";
+import { threads } from "./fixtures/test-pool.ts";
 import { exportFormat, noticeOption, run as runCommand } from "../src/run.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
@@ -450,7 +450,7 @@ test.skipIf(!media && process.env["CI"] == null)(
         ...tested,
         narrator: oneNarrator(narratorOf(tones).narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
-        ...poolRun(testPool(2, () => undefined)),
+        ...threads(),
       }),
     );
     // The command line: `aula export out/export.mp4 --captions track`.
@@ -565,7 +565,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       spawn,
       narrator: oneNarrator(narrator),
       music: () => Promise.reject(new Error("these projects have no music")),
-      ...poolRun(testPool(2, () => undefined)),
+      ...threads(),
     });
     // The options as `parseArgs` gives them (numbers), and the video stream ffprobe must report:
     // no option (the default, unchanged), a resolution, the other resolutions at 30 fps.
@@ -687,7 +687,7 @@ test.skipIf(!media && process.env["CI"] == null)(
       spawn,
       narrator: oneNarrator(narrator),
       music: () => Promise.reject(new Error("these projects have no music")),
-      ...poolRun(testPool(2, () => undefined)),
+      ...threads(),
     });
     const exported = async (mode: "picture" | "srt" | "off"): Promise<string> => {
       const file = path.join(temp, mode, "video.mp4");
@@ -795,7 +795,7 @@ test.skipIf(!media && process.env["CI"] == null)(
         ...tested,
         narrator: oneNarrator(narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
-        ...poolRun(testPool(2, () => undefined)),
+        ...threads(),
       }),
     );
     // The embed rows of fixtures/embed-clip, with short says and no animation.
@@ -857,7 +857,7 @@ test.skipIf(!media && process.env["CI"] == null)(
         ...tested,
         narrator: oneNarrator(narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
-        ...poolRun(testPool(2, () => undefined)),
+        ...threads(),
       }),
     );
     // The video has no notice in its theme: the run's notice (`--notice`) is an input of the
@@ -922,7 +922,7 @@ test.skipIf(!media && process.env["CI"] == null)(
         ...tested,
         narrator: oneNarrator(narrator),
         music: () => Promise.reject(new Error("these projects have no music")),
-        ...poolRun(testPool(2, () => undefined)),
+        ...threads(),
       }),
     );
     // The clip is a WAV sound at 48 kHz: a tone at 16 kHz with the amplitude 0.5, for 1 second.
@@ -979,7 +979,7 @@ test("export stops at check on an open move", async () => {
     spawn,
     narrator: oneNarrator(narrator),
     music: () => Promise.reject(new Error("this project has no music")),
-    ...poolRun(testPool(2, () => undefined)),
+    ...threads(),
   });
   const ok = await exportVideo(
     capabilities,
@@ -1040,7 +1040,7 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
     spawn,
     narrator: oneNarrator(narrator),
     music: () => Promise.reject(new Error("this project has no music")),
-    ...poolRun(testPool(2, () => undefined)),
+    ...threads(),
   });
   const ok = await exportVideo(
     capabilities,
@@ -1097,7 +1097,7 @@ test("a video path that does not end in .mp4 is an error before the narration", 
     spawn,
     narrator: oneNarrator(silent),
     music: () => Promise.reject(new Error("this project has no music")),
-    ...poolRun(testPool(2, () => undefined)),
+    ...threads(),
   });
   await using cwdFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-path-test-"));
   const cwd = cwdFolder.path;
