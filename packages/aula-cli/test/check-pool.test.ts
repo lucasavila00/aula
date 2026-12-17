@@ -13,7 +13,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { draftSkipMessage, type Pool, type PoolCapability, type TaskRequest } from "aula-project";
+import { type Pool, type PoolCapability, type TaskRequest } from "aula-project";
 import { assetCache, CUE_TASK, timeEachCue } from "aula-voice/node";
 import { expect, test } from "vitest";
 
@@ -41,6 +41,9 @@ import { fakePool, type Reply, testPool } from "./fixtures/test-pool.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 import { userCode } from "./user-code.ts";
+
+/** The line of `aula check` for the draft `wip` that it skips. */
+const WIP_SKIPPED = "skipping wip because it is a draft (pass --include-drafts to check it)";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const SERIES = path.join(ROOT, "fixtures/series");
@@ -157,7 +160,7 @@ test("a series: every cue of every video is in the pool before any task ends", {
   expect(fake.sent).toHaveLength(all.length);
   // The draft resolved while every cue was held, so its line is first. The two results then
   // follow in completion order, each block intact.
-  expect(out[0]).toBe(draftSkipMessage("wip"));
+  expect(out[0]).toBe(WIP_SKIPPED);
   const rest = out.slice(1).join("\n");
   const inOrder = [...first.out, ...second.out].join("\n");
   const swapped = [...second.out, ...first.out].join("\n");
@@ -177,7 +180,7 @@ test("a series: a cue that fails fails only its video", { timeout: 60_000 }, asy
   expect(ok).toBe(false);
   // The draft's line prints at once; the failed video prints the error of its cue and the second
   // its normal result, in completion order, each block intact.
-  expect(out[0]).toBe(draftSkipMessage("wip"));
+  expect(out[0]).toBe(WIP_SKIPPED);
   const rest = out.slice(1).join("\n");
   expect(rest).toContain("the cue failed");
   const secondText = second.out.join("\n");

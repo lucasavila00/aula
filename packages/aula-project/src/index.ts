@@ -44,7 +44,6 @@ export { DroppedCue, NOT_LISTED_CODE, localVideos } from "./videos.ts";
 export type { ListedWorkspace, NowCapability, WorkspaceCapability } from "./videos.ts";
 export {
   declaredEntryTree,
-  draftSkipMessage,
   entryVideos,
   firstParagraph,
   listedProjects,
@@ -53,7 +52,6 @@ export {
   loadedVideo,
   loadProject,
   loadVideos,
-  oneVideo,
   ROOT_ENTRY,
   siteListing,
   workspaceHost,

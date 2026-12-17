@@ -14,7 +14,6 @@ import {
   type Diagnostic,
   type Pace,
 } from "aula-engine";
-import { chapterIndexes } from "../src/chapters.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
@@ -238,16 +237,6 @@ test("durations use seconds under a minute and min s above", () => {
   expect(engine.durationText(252)).toBe("4 min 12 s");
   // Rounding goes to whole seconds first: never a part of 60 seconds.
   expect(engine.durationText(119.6)).toBe("2 min 0 s");
-});
-
-test("a chapter argument is the number of the chapter: 0 is the title card", () => {
-  expect(chapterIndexes(1, ["0", "1", "1:4"])).toEqual([0, 1]);
-  expect(chapterIndexes(1, [])).toBeNull();
-  for (const wrong of ["2", "a", "title", "01", "-1"]) {
-    expect(() => chapterIndexes(1, [wrong])).toThrow(
-      `no chapter '${wrong}': give the number of the chapter, from 1 to 1 (0 is the title card)`,
-    );
-  }
 });
 
 test("an embed item has its clip and the name of its still", () => {
