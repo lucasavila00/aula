@@ -17,7 +17,7 @@
 //   only.
 // It writes a Markdown table to stdout and the numbers to `.cache/fps-bench/fps-<rate>.json`.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import http from "node:http";
 import os from "node:os";
@@ -28,11 +28,12 @@ import { gzipSync } from "node:zlib";
 import { Capabilities } from "@beff/diy";
 import { chromium } from "@playwright/test";
 
-import { sceneLayers, type Diagnostic, type Narration, renderDiagnostic } from "aula-engine";
+import { Lazy, sceneLayers, type Diagnostic, type Narration, renderDiagnostic } from "aula-engine";
 import { lazyTex } from "aula-engine/node";
 import { plainFrames } from "../aula-video/src/frames.ts";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
 import { createAulaVoice } from "../aula-cli/src/aula-voice.ts";
+import { nodeCapabilities } from "../aula-cli/src/node-capabilities.ts";
 import { narratedChapter } from "aula-voice";
 import { assetCache, type FsCapability } from "aula-voice/node";
 import { writtenBundle } from "aula-project/node";
@@ -41,12 +42,13 @@ import { recommendedVoice } from "@beff/aula";
 const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
 const out = path.join(root, ".cache/fps-bench");
 const log = { out: console.log, write: (text: string) => process.stdout.write(text), err: console.error };
+await using lazies = Lazy.scope();
 const effects = {
+  ...nodeCapabilities(lazies, log),
   clock: { now: () => performance.now(), timeout: (s: number) => AbortSignal.timeout(s * 1000) },
-  fs: { ...fs, existsSync, readFileSync, statSync },
-  log,
   spawn,
 };
+const engine = await effects.getEngine();
 const narrator = createAulaVoice(effects, fetch, assetCache(process.env, os.homedir()), "en");
 /** The seconds of playback of each chapter that the browser measures. */
 const WINDOW = 6;
@@ -54,7 +56,7 @@ const WINDOW = 6;
 const DISPLAY_MS = 1000 / 60;
 
 const failure = (diagnostics: readonly Diagnostic[]): Error =>
-  new Error(diagnostics.map((d) => renderDiagnostic(d)).join("\n"));
+  new Error(diagnostics.map((d) => renderDiagnostic(engine, d)).join("\n"));
 const since = (start: number): number => (performance.now() - start) / 1000;
 const median = (xs: readonly number[]): number => xs.toSorted((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
 
@@ -109,8 +111,9 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
     "@beff/aula-method": source("packages/aula-method/src/index.ts"),
   };
   const loaded = await loadVideos(
+    effects,
     files,
-    workspaceHost(plainFrames),
+    workspaceHost(plainFrames(engine)),
     (bundle) =>
       writtenBundle(
         Capabilities.create<FsCapability>({ fs: effects.fs }),
@@ -127,7 +130,7 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
   if (loaded._tag === "Left") throw failure(loaded.left);
   const [video] = loaded.right.videos;
   if (video == null) throw new Error(`${folder} has no video`);
-  const opened = await loadProject(video, workspaceHost(plainFrames));
+  const opened = await loadProject(engine, video, workspaceHost(plainFrames(engine)));
   if (opened._tag === "Left") throw failure(opened.left);
   const project = opened.right;
   const script = project.script();
@@ -137,7 +140,7 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
   for (const chapter of script.right.script) {
     const speeches = [];
     for (const cue of chapter) speeches.push(await narrator.speak(cue.words, cue));
-    narrations.push(narratedChapter(chapter, speeches).narration);
+    narrations.push(narratedChapter(engine, chapter, speeches).narration);
   }
   const seconds: number[] = [];
   let scenes: Uint8Array[] = [];

@@ -2,6 +2,7 @@
 // complete default theme (`m.theme`), the part that a kit, a series and a video give
 // (`m.ThemePart`), the one rule that lays the parts over each other (`m.mergeTheme`), and the
 // check of a part.
+import { engine } from "./run-engine.ts";
 import {
   isAsset,
   notAsset,
@@ -14,7 +15,6 @@ import {
   type Voice,
   voices,
   AulaError,
-  engine,
   fault,
   PAGE_TOKENS,
 } from "aula-engine";
@@ -258,8 +258,8 @@ const ACCENT_CONTRAST = 4.5;
  * and on the soft accent (the chosen row), where the accent is the colour of text. */
 function accentContrast(accent: Color, mode: Mode): number {
   const page = PAGE_BACKGROUND[mode];
-  const soft = engine.colorMix(page, accent, SOFT_SHARE);
-  return Math.min(engine.colorContrast(accent, page), engine.colorContrast(accent, soft));
+  const soft = engine().colorMix(page, accent, SOFT_SHARE);
+  return Math.min(engine().colorContrast(accent, page), engine().colorContrast(accent, soft));
 }
 
 const hexColor: FieldCheck = (at, value) => {

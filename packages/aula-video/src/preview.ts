@@ -2,7 +2,7 @@
 // drawn, its frame window and its stills. The drawing of the PNG files is the caller's.
 
 import type { ResolvedVideo } from "@beff/aula";
-import { chapterNames, engine, type ChapterText, type DrawnTimeline } from "aula-engine";
+import { chapterNames, type ChapterText, type DrawnTimeline, type EngineClient } from "aula-engine";
 import { chapterIndex, paragraphCue } from "./chapters.ts";
 import { paragraphWindow, type Still, stillsOf } from "./stills.ts";
 
@@ -53,24 +53,28 @@ export interface Job extends Target {
 
 /** The jobs of `targets`, with the chapter texts `chapters` (chapter 1 first). Throws Problems for
  * a line in no paragraph. */
-export function previewJobs(targets: readonly Target[], chapters: readonly ChapterText[]): Job[] {
+export function previewJobs(engine: EngineClient, targets: readonly Target[], chapters: readonly ChapterText[]): Job[] {
   return targets.map((t) => {
     const base = t.line == null ? t.name : `${t.name}-L${String(t.line)}`;
     const text = t.index === 0 ? null : chapters[t.index - 1];
     if (t.index !== 0 && text == null) throw new Error(`no text of chapter ${t.name}`);
-    const cue = text == null || t.line == null ? null : paragraphCue(text, t.name, t.line);
+    const cue = text == null || t.line == null ? null : paragraphCue(engine, text, t.name, t.line);
     return { ...t, base, text, cue };
   });
 }
 
 /** The pictures of a job drawn on `timeline`: the frames `[from, to)` of its motion stills, its
  * move stills and the stills of its `embed` rows. */
-export function pictureStills(timeline: DrawnTimeline, job: Job): { window: [number, number]; stills: Still[] } {
+export function pictureStills(
+  engine: EngineClient,
+  timeline: DrawnTimeline,
+  job: Job,
+): { window: [number, number]; stills: Still[] } {
   const { text, cue } = job;
   const { narration, frames, moves } = timeline;
   const window: [number, number] =
-    text == null || cue == null ? [0, frames] : paragraphWindow(narration, text, cue, frames, [...moves]);
-  const stills = stillsOf(timeline, text).filter((s) => cue == null || s.cue === cue);
+    text == null || cue == null ? [0, frames] : paragraphWindow(engine, narration, text, cue, frames, [...moves]);
+  const stills = stillsOf(engine, timeline, text).filter((s) => cue == null || s.cue === cue);
   return { window, stills };
 }
 
@@ -128,9 +132,13 @@ function tileEmbed(still: Still): TileEmbed | undefined | null {
  * a motion still each half second of the frames `[from, to)` of `window` (the engine's
  * `motionFrames`, named by its chapter second). Move stills miss defects mid-motion and the
  * final state, so reviews also look at the motion stills. */
-export function pictureGroups(window: readonly [number, number], stills: readonly Still[]): TileGroup[] {
+export function pictureGroups(
+  engine: EngineClient,
+  window: readonly [number, number],
+  stills: readonly Still[],
+): TileGroup[] {
   const [from, to] = window;
-  const motion = engine
+  const motion = engine.engine
     .motionFrames(from, to)
     .map(([frame, seconds]) => ({ name: `t${seconds.toFixed(1).padStart(5, "0")}s`, frame }));
   return [

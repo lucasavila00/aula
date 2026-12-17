@@ -4,9 +4,13 @@ import { expect, test } from "vitest";
 
 import { AulaError, diagnosticOf, runUserCode, stackFrames } from "aula-engine";
 import { AulaThumbnail, AulaVideo, m, renderThumbnail, say } from "../src/index.ts";
+import { runEngine } from "../src/run-engine.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
-const host = { frames: stackFrames, name: (file: string) => file, exists: () => true };
+/** The engine of the tests. */
+const engine = runEngine();
+
+const host = { frames: (made: Error) => stackFrames(engine, made), name: (file: string) => file, exists: () => true };
 
 const video = await resolvedVideo(
   AulaVideo({
@@ -62,7 +66,7 @@ test("a video with no thumbnail function is thumbnail-missing at the AulaVideo c
   );
   const thrown = run._tag === "Left" ? run.left : undefined;
   expect(thrown).toBeInstanceOf(AulaError);
-  const diagnostic = diagnosticOf(thrown, "", host);
+  const diagnostic = diagnosticOf(engine, thrown, "", host);
   expect(diagnostic.code).toBe("thumbnail-missing");
   expect(diagnostic.hint).toContain('thumbnail: () => import("./thumbnail.ts")');
   expect(diagnostic.hint).toContain("export default AulaThumbnail((theme) =>");

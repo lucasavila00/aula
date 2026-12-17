@@ -31,6 +31,10 @@ import {
 } from "aula-engine";
 import { type ThemePart } from "../src/index.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
+import { runEngine } from "../src/run-engine.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 const theme: ThemePart = {
   picture: {
@@ -46,7 +50,11 @@ const theme: ThemePart = {
 };
 
 /** Diagnostics name this file by its base name. */
-const host = { frames: stackFrames, name: (file: string) => path.basename(file), exists: () => true };
+const host = {
+  frames: (made: Error) => stackFrames(engine, made),
+  name: (file: string) => path.basename(file),
+  exists: () => true,
+};
 
 const timeline = () => [paragraph({}, {}), say`The pipes are old.`, show`a hold``25%`];
 
@@ -70,7 +78,7 @@ async function script(
   expect(read.diagnostics).toEqual([]);
   const text = read.value;
   if (text == null) throw new Error("the chapter did not read");
-  return { project, text, cues: narrationScript(project, [text]) };
+  return { project, text, cues: narrationScript(engine, project, [text]) };
 }
 
 test("a title and a heading with pronounce show the written text and speak the reading", async () => {
@@ -91,12 +99,12 @@ test("a title and a heading with pronounce show the written text and speak the r
   expect(text.heading).toBe("Why lead pipes failed");
   expect(cues[0]?.[0]?.text).toBe("The GB story.");
   expect(cues[1]?.[0]?.text).toBe("Why lead pipes failed.");
-  expect(scriptMarkdown(project.title, [text])).toContain("# The GB story\n");
-  expect(scriptMarkdown(project.title, [text])).toContain("## Why lead pipes failed\n");
+  expect(scriptMarkdown(engine, project.title, [text])).toContain("# The GB story\n");
+  expect(scriptMarkdown(engine, project.title, [text])).toContain("## Why lead pipes failed\n");
   // The spoken words: each pronounce word in misaki's inline form, one word for each written word.
   expect(cues[0]?.[0]?.words).toEqual(["The", "[GB](/ɡɹˈAt bɹˈɪtᵊn/)", "story."]);
-  expect(cues[1]?.[0]?.words).toEqual(["Why", `[lead](/${phonemize("led", {})}/)`, "pipes", "failed."]);
-  expect(text.headingSpoken).toBe(`Why [lead](/${phonemize("led", {})}/) pipes failed`);
+  expect(cues[1]?.[0]?.words).toEqual(["Why", `[lead](/${phonemize(engine, "led", {})}/)`, "pipes", "failed."]);
+  expect(text.headingSpoken).toBe(`Why [lead](/${phonemize(engine, "led", {})}/) pipes failed`);
 });
 
 test("the title card and the chapter card draw the written text", async () => {
@@ -136,7 +144,11 @@ test("pronounce comes before the project lexicon in the title and in a heading",
     timeline,
   });
   const { cues } = await script(chapter, say`${pronounce("GB", { say: "Great Britain" })} and GB`, lexicon);
-  const expected = [`[GB](/${phonemize("Great Britain", {})}/)`, "and", `[GB](/${phonemize("gigabytes", {})}/).`];
+  const expected = [
+    `[GB](/${phonemize(engine, "Great Britain", {})}/)`,
+    "and",
+    `[GB](/${phonemize(engine, "gigabytes", {})}/).`,
+  ];
   expect(cues[0]?.[0]?.words).toEqual(expected);
   expect(cues[1]?.[0]?.words).toEqual(expected);
 });
@@ -154,7 +166,7 @@ test("a heading has the same spoken text and phonemes as the same words in a say
   if (heading == null || cue == null) throw new Error("no cue");
   expect(heading.text).toBe(cue?.text);
   expect(heading.words).toEqual(cue?.words);
-  expect(phonemize(heading.words.join(" "), {})).toBe(phonemize(cue?.words.join(" ") ?? "", {}));
+  expect(phonemize(engine, heading.words.join(" "), {})).toBe(phonemize(engine, cue?.words.join(" ") ?? "", {}));
 });
 
 test("a say with no pronounce is one part with no reading", async () => {
@@ -182,7 +194,7 @@ test("the word time of a pronounce word of a title and of a heading is on its wr
     if (cue == null) throw new Error("no cue");
     // The narrator gives the start of each word of the cue: word i at second i / 2.
     const words = Uint32Array.from(cue.words, (_, i) => i * 500);
-    const narration = chapterNarration([cue], [{ samples: 3000, words }], 1000);
+    const narration = chapterNarration(engine, [cue], [{ samples: 3000, words }], 1000);
     const first = narration.cues[0]?.speechStartFrame ?? 0;
     expect(narration.cues[0]?.words.map((w) => [w.text, w.startFrame])).toEqual(
       cue.text.split(" ").map((w, i) => [w, first + i * 500]),
@@ -224,7 +236,7 @@ test("aula check: a bad pronounce of the title is an error at the line of its sa
       chapters: [],
     }),
   );
-  const line = 223;
+  const line = 235;
   expect(checkTitle(project, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual(
     [
       'pronounce: the written part must be one word: "lead pipes"',
@@ -258,7 +270,7 @@ test("aula check: a bad pronounce of a heading is an error at the line of its sa
     camera: "off",
     timeline,
   });
-  const line = 256;
+  const line = 268;
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -288,7 +300,7 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
       chapters: [],
     }),
   );
-  const emptyTitleLine = 287;
+  const emptyTitleLine = 299;
   expect(checkTitle(emptyTitle, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual([
     ["AulaVideo: empty title", "spoken-titles.test.ts", emptyTitleLine],
   ]);
@@ -302,7 +314,7 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
       chapters: [],
     }),
   );
-  const dotsTitleLine = 301;
+  const dotsTitleLine = 313;
   expect(checkTitle(dotsTitle, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual([
     ['AulaVideo: title "..." has no spoken words', "spoken-titles.test.ts", dotsTitleLine],
   ]);
@@ -314,8 +326,8 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
     camera: "off",
     timeline: () => [paragraph({}, {}), say`...`, show`hold``25%`],
   });
-  const headingLine = 312;
-  const paragraphLine = 315;
+  const headingLine = 324;
+  const paragraphLine = 327;
   const read = readChapter(
     await resolvedVideo(
       AulaVideo({
@@ -335,6 +347,7 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
   expect(read.value).toBeDefined();
   expect(
     check(
+      engine,
       read.value ?? {
         heading: "",
         headingSpoken: "",
@@ -361,12 +374,12 @@ test("a plain string title or heading is an error at the line of its call, with 
       chapters: [],
     }),
   );
-  const titleLine = 355;
+  const titleLine = 368;
   const heading = diagnosticOfCall(() =>
     // @ts-expect-error A heading is a say.
     AulaChapter({ id: "summary", heading: "Summary", metaphor: "a sheet", camera: "off", timeline }),
   );
-  const headingLine = 367;
+  const headingLine = 380;
   expect([title, heading].map((d) => [d.code, d.message, d.hint, d.location?.file, d.location?.line])).toEqual([
     [
       "api-error",
@@ -396,12 +409,12 @@ test("a title reading the narrator cannot read fails the narration script, not s
       chapters: [],
     }),
   );
-  expect(diagnosticOfCall(() => narrationScript(project, [])).code).toBe("misaki-read-error");
+  expect(diagnosticOfCall(() => narrationScript(engine, project, [])).code).toBe("misaki-read-error");
 });
 
 /** The diagnostic of the error that `run` throws. It is at the end of the file, so the lines
  * that the tests above name do not move. */
 function diagnosticOfCall(run: () => unknown) {
   const thrown = runUserCode(run);
-  return diagnosticOf(thrown._tag === "Left" ? thrown.left : undefined, "", host);
+  return diagnosticOf(engine, thrown._tag === "Left" ? thrown.left : undefined, "", host);
 }

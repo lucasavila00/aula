@@ -4,7 +4,7 @@
 
 import { DEFAULT_VOICE, type NarrationLanguage, type ResolvedMusic, type Voice, voices } from "@beff/aula";
 
-import { wrongArgument } from "aula-engine";
+import { type EngineClient, wrongArgument } from "aula-engine";
 import { assetPath, assetUrl, hasTagger, type PinnedFile, TAGGER_FILES, voiceFiles } from "aula-voice";
 import { MUSIC_HOST, pickBed } from "./music.ts";
 
@@ -20,8 +20,9 @@ export const siteVoices = (bundled: BundledVoices): Voice[] =>
 /** The hosted files of `projects`, sorted by path, each one time: the files of aula-voice in the
  * language of each project, of each voice of `bundled`, the files of the tagger of the language
  * of each project that has one, and the stems of the bed of each project with music (the 4 stems of its track that its seed picks). A voice that a project recommends (its theme's narrator) or uses and that the site
- * does not bundle throws: nothing adds it. Load the engine first (`pickBed`). */
+ * does not bundle throws: nothing adds it. */
 export function projectFiles(
+  engine: EngineClient,
   projects: readonly {
     readonly id: string;
     readonly music: ResolvedMusic;
@@ -57,7 +58,7 @@ export function projectFiles(
   }
   for (const project of projects) {
     if (project.music === false) continue;
-    for (const stem of pickBed(project.music.track, project.music.seed)) {
+    for (const stem of pickBed(engine, project.music.track, project.music.seed)) {
       files.set(assetPath(stem), { ...stem, path: assetPath(stem), url: assetUrl(MUSIC_HOST, stem) });
     }
   }

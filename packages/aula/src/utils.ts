@@ -1,9 +1,10 @@
 // Manim CE's helper functions and constants, for points with two numbers: `bezier`, `paths`,
 // `simple_functions`, the 2D part of `space_ops`, and the constants of `constants.py` that
 // engine.ts does not have.
+import { engine } from "./run-engine.ts";
 import { type PathFunc, PI, RIGHT, TAU } from "./engine.ts";
 import type { Point } from "aula-engine";
-import { fault, engine } from "aula-engine";
+import { fault } from "aula-engine";
 
 // --- constants -------------------------------------------------------------------------
 
@@ -103,29 +104,31 @@ function lerpPoint(a: Point, b: Point, t: number): Point {
 /** The Bézier curve of the control points, as a function of `t` (Manim `bezier`). */
 export function bezier(points: readonly Point[]): (t: number) => Point {
   const p = [...points];
-  return (t) => engine.curvePoint(p, t);
+  return (t) => engine().curvePoint(p, t);
 }
 
 /** The control points of the part of the curve from `a` to `b` (Manim `partial_bezier_points`). */
 export function partialBezierPoints(points: readonly Point[], a: number, b: number): Point[] {
-  return engine.curvePartial([...points], a, b);
+  return engine().curvePartial([...points], a, b);
 }
 
 /** The control points of the two halves at `t`, one after the other (Manim `split_bezier`). */
 export function splitBezier(points: readonly Point[], t: number): Point[] {
-  return engine.curveSplit([...points], t);
+  return engine().curveSplit([...points], t);
 }
 
 /** The control points of `nDivisions` equal parts of the curve, one after the other (Manim
  * `subdivide_bezier`). */
 export function subdivideBezier(points: readonly Point[], nDivisions: number): Point[] {
-  return engine.curvesRemap([[...points]], nDivisions).flat();
+  return engine()
+    .curvesRemap([[...points]], nDivisions)
+    .flat();
 }
 
 /** Splits the curves into `newNumberOfCurves` curves, the earlier curves first (Manim
  * `bezier_remap`). */
 export function bezierRemap(bezierTuples: readonly (readonly Point[])[], newNumberOfCurves: number): Point[][] {
-  return engine.curvesRemap(
+  return engine().curvesRemap(
     bezierTuples.map((c) => [...c]),
     newNumberOfCurves,
   );
@@ -191,7 +194,7 @@ export function isClosed(points: readonly Point[]): boolean {
  * one of each for each curve (Manim `get_smooth_cubic_bezier_handle_points`). A closed list of
  * anchors gives a closed spline. The Rust engine owns the spline. */
 export function getSmoothCubicBezierHandlePoints(anchors: readonly Point[]): [Point[], Point[]] {
-  return engine.smoothHandles([...anchors]);
+  return engine().smoothHandles([...anchors]);
 }
 
 /** The real roots of the polynomial with coefficients `c` (lowest power first), by the
@@ -399,7 +402,7 @@ export function findIntersection(
  * are an error. */
 export function lineIntersection(line1: readonly [Point, Point], line2: readonly [Point, Point]): Point {
   return (
-    engine.lineIntersection([...line1], [...line2]) ??
+    engine().lineIntersection([...line1], [...line2]) ??
     fault("lineIntersection: the lines are parallel, there is no unique intersection point")
   );
 }

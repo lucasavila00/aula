@@ -14,7 +14,9 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 import { narrationScript, stackFrames } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
 
@@ -23,7 +25,13 @@ import { type FsCapability, narrators } from "aula-voice/node";
 import { TEST_DOWNLOAD, PHONON_TEST_VOICE } from "../assets.ts";
 import { lazy, resolvedVideo, spokenSamples } from "./test-inputs.ts";
 
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+/** The engine of the tests. */
+const engine = runEngine();
+
+const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
 const options = TEST_DOWNLOAD;
 
 beforeAll(async () => {
@@ -56,7 +64,11 @@ function silences(samples: Float32Array, rate: number, shortest: number): number
 
 /** The two paragraphs of the test, two sentences each, with the default pauses. */
 async function paragraphs() {
-  const host = { frames: stackFrames, name: (name: string) => path.basename(name), exists: () => true };
+  const host = {
+    frames: (made: Error) => stackFrames(engine, made),
+    name: (name: string) => path.basename(name),
+    exists: () => true,
+  };
   const chapter = AulaChapter({
     id: "banks",
     heading: say`Banks`,
@@ -82,7 +94,7 @@ async function paragraphs() {
   if (read.value == null) throw new Error("the chapter did not read");
   // The two paragraph cues, without the heading: the pause after the first is the pause between
   // paragraphs.
-  return (narrationScript(project, [read.value])[1] ?? []).slice(1);
+  return (narrationScript(engine, project, [read.value])[1] ?? []).slice(1);
 }
 
 test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
@@ -97,6 +109,7 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
     expect(cues[0]?.pause).toBe(2);
     const narrator = narrators(capabilities, options).of(voice, "en");
     const chapters = await narrateScript(
+      engine,
       (words, text) => narrator.speak(words, text),
       [cues],
       () => undefined,

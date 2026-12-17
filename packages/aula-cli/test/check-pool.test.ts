@@ -34,6 +34,8 @@ import type {
   LogCapability,
 } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
+import type { EngineCapability } from "aula-engine/capability";
+import { runEngine } from "@beff/aula/run-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { checkRoot } from "../src/commands.ts";
@@ -44,7 +46,10 @@ const SERIES = path.join(ROOT, "fixtures/series");
 const VIDEOS = ["start-here", "next-steps", "wip"];
 const ASSETS = assetCache(process.env, os.homedir());
 
-const files = Capabilities.create<FsCapability>({ fs: testFs });
+const files = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
+  fs: testFs,
+});
 
 /** `aula check` on `pool` (with `--video <video>` when given), with the narrators of the
  * CLI: its stdout, stderr and result. */
@@ -56,7 +61,8 @@ async function checkOn(
 ): Promise<{ ok: boolean; out: string[]; err: string[] }> {
   const out: string[] = [];
   const err: string[] = [];
-  const log = Capabilities.create<LogCapability>({
+  const log = Capabilities.create<EngineCapability | LogCapability>({
+    getEngine: () => Promise.resolve(runEngine()),
     log: collectingLog(out, err),
   });
   const narrators = pooledNarrators(
@@ -69,7 +75,8 @@ async function checkOn(
   );
   const capabilities = Capabilities.extend(
     Capabilities.extend(files, log),
-    Capabilities.create<ClockCapability | CueGroupCapability | EnvCapability>({
+    Capabilities.create<EngineCapability | ClockCapability | CueGroupCapability | EnvCapability>({
+      getEngine: () => Promise.resolve(runEngine()),
       clock: stillClock,
       env: { variables: {}, temp: os.tmpdir(), parallelism: 4 },
       cueGroup: () => narrators.group(),

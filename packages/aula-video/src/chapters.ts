@@ -3,7 +3,7 @@
 // of `chapters`), so it loads only the module of that chapter.
 
 import { readChapter, type ResolvedVideo } from "@beff/aula";
-import { type Host, paragraphAt, type ChapterText, Problems, wrongArgument } from "aula-engine";
+import { type EngineClient, type Host, paragraphAt, type ChapterText, Problems, wrongArgument } from "aula-engine";
 
 /** The chapter index of `name` in a video of `count` chapters: the number of its row in the
  * chapter list of the page (`chapterNumber` of aula-site), 0 for the title card and `k` for
@@ -32,8 +32,8 @@ export function header(project: ResolvedVideo): string {
 
 /** The local cue (1 is the first paragraph) of the paragraph of chapter `name` that holds its line
  * `line`. Throws when the line is in no paragraph, with the lines where the paragraphs start. */
-export function paragraphCue(text: ChapterText, name: string, line: number): number {
-  const p = paragraphAt(text, line);
+export function paragraphCue(engine: EngineClient, text: ChapterText, name: string, line: number): number {
+  const p = paragraphAt(engine, text, line);
   if (p != null) return p + 1;
   const starts = text.paragraphs.flatMap((q) => (q.place ? [String(q.place.line)] : []));
   const list = starts.length > 1 ? `${starts.slice(0, -1).join(", ")} and ${starts.at(-1) ?? ""}` : starts.join("");

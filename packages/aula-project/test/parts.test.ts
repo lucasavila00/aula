@@ -11,6 +11,7 @@ import { expect, test } from "vitest";
 
 import { recommendedVoice } from "@beff/aula";
 import type { Diagnostic } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { bundleFrames, original, registerSourceMap } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
 
@@ -19,6 +20,12 @@ import { writtenBundle } from "../src/node.ts";
 import { partFindings } from "../src/parts.ts";
 import { loadBuiltVideos, loadProject, workspaceHost } from "../src/workspace.ts";
 import { bundled, chapter, thumbnail, video } from "./root-tree.ts";
+import { runEngine } from "@beff/aula/run-engine";
+
+/** The engine of the tests. */
+const engine = runEngine();
+/** The engine as a capability. */
+const engineCapabilities = Capabilities.create<EngineCapability>({ getEngine: () => Promise.resolve(engine) });
 
 const DISK = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 
@@ -40,10 +47,10 @@ async function findingsOf(files: Record<string, string>): Promise<Diagnostic[]> 
       registerSourceMap(at, map, SOURCE_PREFIX);
     },
   );
-  const host = workspaceHost(bundleFrames(original));
-  const loaded = await loadBuiltVideos(bundle, host, modules, recommendedVoice);
+  const host = workspaceHost(bundleFrames(engine, original));
+  const loaded = await loadBuiltVideos(engineCapabilities, bundle, host, modules, recommendedVoice);
   if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
-  const projects = await Promise.all(loaded.right.videos.map((one) => loadProject(one, host)));
+  const projects = await Promise.all(loaded.right.videos.map((one) => loadProject(engine, one, host)));
   const right = projects.flatMap((project) => (project._tag === "Right" ? [project.right] : []));
   if (right.length !== projects.length) throw new Error("a video did not load its chapters");
   return partFindings(bundle, right).get("demo") ?? [];

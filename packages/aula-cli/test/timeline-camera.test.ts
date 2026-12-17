@@ -2,13 +2,14 @@
 // `--json`: the text review checks the camera against the metaphor (REVIEW.md 3.7).
 import { fileURLToPath } from "node:url";
 
-import { loadEngine } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import { Capabilities } from "@beff/diy";
 import { oneNarrator } from "aula-voice";
 import { beforeAll, expect, test } from "vitest";
 
 import type { ClockCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
+import { runEngine } from "@beff/aula/run-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, fakeNarrator, testFs } from "./fixtures/capabilities.ts";
 import { timeline } from "../src/commands.ts";
@@ -19,15 +20,14 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 const narrator = fakeNarrator(300);
 
-beforeAll(async () => {
-  await loadEngine();
-});
+beforeAll(async () => {});
 
 /** The capabilities of the CLI with the fake narrator. */
 function capabilities(
   out: string[],
-): Capabilities<ClockCapability | FsCapability | LogCapability | NarratorCapability> {
-  return Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+): Capabilities<EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability> {
+  return Capabilities.create<EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+    getEngine: () => Promise.resolve(runEngine()),
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, null),

@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { initG2p, loadEngine } from "aula-engine";
+import { initG2p, Lazy } from "aula-engine";
 import { lazyTex } from "aula-engine/node";
 import type { PoolCapability } from "aula-project";
 
@@ -20,28 +20,31 @@ import type {
   ClockCapability,
   EnvCapability,
   FreeMemoryCapability,
-  LogCapability,
   NarratorCapability,
   RenderCapability,
   ThreadCapability,
   TimerCapability,
 } from "../../../src/capabilities.ts";
-import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "../clock.ts";
-import { collectingLog, testFs } from "../capabilities.ts";
+import { collectingLog } from "../capabilities.ts";
 import { preview } from "../../../src/commands.ts";
 import { nodePool, POOL_WORKER } from "../../../src/pool-node.ts";
 import { createRender } from "../../../src/render.ts";
 import project from "./index.ts";
 import { oneNarrator } from "aula-voice";
+import { setRunEngine } from "@beff/aula/run-engine";
+import { nodeCapabilities } from "../../../src/node-capabilities.ts";
 import { resolvedVideo } from "../../test-inputs.ts";
 
-await loadEngine();
-await initG2p();
+const out: string[] = [];
+await using lazies = Lazy.scope();
+const node = nodeCapabilities(lazies, collectingLog(out, out));
+const engine = await node.getEngine();
+setRunEngine(engine);
+await initG2p(engine);
 lazyTex();
 const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
 const [work = ""] = process.argv.slice(2);
-const out: string[] = [];
 /** The timing of `words`: 0.3 s for each word, at 24 kHz. */
 const timing = (words: readonly string[]) => ({
   samples: words.length * 7200,
@@ -49,23 +52,16 @@ const timing = (words: readonly string[]) => ({
   sentences: null,
   words: words.map((_, i) => i * 7200),
 });
-const base = Capabilities.create<
-  | ClockCapability
-  | EnvCapability
-  | FreeMemoryCapability
-  | FsCapability
-  | LogCapability
-  | ThreadCapability
-  | TimerCapability
->({
-  clock: stillClock,
-  env: { variables: process.env, temp: work, parallelism: 1 },
-  fs: testFs,
-  log: collectingLog(out, out),
-  thread: (entry, options) => new Worker(entry, options),
-  freeMemory: () => Number.POSITIVE_INFINITY,
-  timer: () => ({ [Symbol.dispose]: () => undefined }),
-});
+const base = Capabilities.extend(
+  node,
+  Capabilities.create<ClockCapability | EnvCapability | FreeMemoryCapability | ThreadCapability | TimerCapability>({
+    clock: stillClock,
+    env: { variables: process.env, temp: work, parallelism: 1 },
+    thread: (entry, options) => new Worker(entry, options),
+    freeMemory: () => Number.POSITIVE_INFINITY,
+    timer: () => ({ [Symbol.dispose]: () => undefined }),
+  }),
+);
 await using pool = nodePool(base, 1, POOL_WORKER, undefined);
 const capabilities = Capabilities.extend(
   base,

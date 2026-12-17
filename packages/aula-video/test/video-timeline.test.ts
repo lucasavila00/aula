@@ -5,8 +5,8 @@
 import { expect, test } from "vitest";
 
 import { DEFAULT_VOICE } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 import {
-  engine,
   error,
   type CheckedChapter,
   type CheckedVideo,
@@ -16,6 +16,9 @@ import {
   type Pace,
 } from "aula-engine";
 import { chapterIndexes } from "../src/chapters.ts";
+
+/** The engine of the tests. */
+const { engine } = runEngine();
 
 const place = (line: number) => ({ file: "chapter.ts", line, col: 1 });
 

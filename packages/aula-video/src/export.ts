@@ -2,7 +2,7 @@
 // (`videoTimeline` of aula-engine) and the encoding are the caller's.
 
 import type { ResolvedVideo } from "@beff/aula";
-import { type DrawnTimeline, type Host, error } from "aula-engine";
+import { type DrawnTimeline, type EngineClient, type Host, error } from "aula-engine";
 import { chapterMixer, joinChapters, type LoadedBed } from "aula-music";
 import type { Speech } from "aula-voice";
 import { openMoves } from "./chapters.ts";
@@ -10,8 +10,13 @@ import { checkProject, type Checked, type Pause } from "./check.ts";
 
 /** `check` of every chapter for `export`: an open move is an error too, because a video has no
  * hold for a move that is not written. */
-export async function exportCheck(project: ResolvedVideo, host: Host, pause: Pause): Promise<Checked> {
-  const checked = await checkProject(project, host, null, pause);
+export async function exportCheck(
+  engine: EngineClient,
+  project: ResolvedVideo,
+  host: Host,
+  pause: Pause,
+): Promise<Checked> {
+  const checked = await checkProject(engine, project, host, null, pause);
   const open = checked.texts.flatMap((t) =>
     openMoves(t).map((m) =>
       error(`show: the move "${m.note}" has no animation yet`, {
@@ -36,12 +41,13 @@ export interface ExportedChapter {
  * and the chapters joined. The web app mixes each chapter with the same mixer on the same
  * timeline. */
 export function exportAudio(
+  engine: EngineClient,
   bed: LoadedBed | null | undefined,
   chapters: readonly ExportedChapter[],
 ): { chapters: Float32Array<ArrayBuffer>[]; samples: Float32Array<ArrayBuffer>; sampleRate: number } {
   const parts = chapters.map(({ timeline, speeches }, index) => {
     // At the rate of the narration: the export resamples the video's audio once (media.ts).
-    using mixer = chapterMixer(bed, timeline, index, chapters.length, timeline.sampleRate);
+    using mixer = chapterMixer(engine, bed, timeline, index, chapters.length, timeline.sampleRate);
     // The export is at 1×: the player's speed (#1151) is for the page only.
     return {
       samples: mixer.mix(
@@ -52,5 +58,5 @@ export function exportAudio(
     };
   });
   const sampleRate = chapters.find((c) => c.timeline.sampleRate > 0)?.timeline.sampleRate ?? 0;
-  return { chapters: parts.map((p) => p.samples), samples: joinChapters(parts), sampleRate };
+  return { chapters: parts.map((p) => p.samples), samples: joinChapters(engine, parts), sampleRate };
 }

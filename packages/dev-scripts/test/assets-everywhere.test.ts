@@ -17,6 +17,7 @@ import { expect, test } from "vitest";
 
 import { resolveChapters, m, recommendedVoice, renderChapter, resolveVideos } from "@beff/aula";
 import { Lazy, sceneInfo, estimateNarration, narrationScript } from "aula-engine";
+import type { EngineCapability } from "aula-engine/capability";
 import {
   bundleWorkspace,
   declaredEntryTree,
@@ -32,12 +33,21 @@ import type { FsCapability } from "aula-voice/node";
 import { render } from "../../aula-cli/src/generated/aula-render.js";
 import { host, loadEntry } from "../../aula-cli/src/video.ts";
 import { inputsOf, writtenBundle } from "aula-project/node";
+import { runEngine } from "@beff/aula/run-engine";
+
+/** The engine of the tests. */
+const engine = runEngine();
+/** The engine as a capability. */
+const engineCapabilities = Capabilities.create<EngineCapability>({ getEngine: () => Promise.resolve(engine) });
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
 const FIXTURES = "fixtures/kit-logo";
 const VIDEO = "talk";
 const KIT_LOGO = "fixtures/kit-logo/logo-kit/brand/logo.svg";
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.resolve(runEngine()),
+  fs: { ...fs, existsSync, statSync, readFileSync },
+});
 
 const sha = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
@@ -52,9 +62,9 @@ test(
     );
     if (listed == null) throw new Error(`${FIXTURES}/index.ts has no video ${VIDEO}`);
     const project = await resolveChapters(listed);
-    const disk = host(capabilities, ROOT);
-    const narrations = narrationScript(project, texts(project, disk)).map((cues) =>
-      estimateNarration(cues, project.language),
+    const disk = host(capabilities, engine, ROOT);
+    const narrations = narrationScript(engine, project, texts(project, disk)).map((cues) =>
+      estimateNarration(engine, cues, project.language),
     );
     const scenes = narrations.map((narration, index) => {
       const drawn = renderChapter(project, index, { host: disk, narration });
@@ -109,12 +119,16 @@ test(
       const found = new Uint8Array(readFileSync(at));
       return { size: found.length, read: () => found };
     };
-    const web = workspaceHost(plainFrames, media);
+    const web = workspaceHost(plainFrames(engine), media);
     const loaded = await loadBuiltVideos(
+      engineCapabilities,
       bundled.right.bundle,
       web,
       await writtenBundle(
-        Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } }),
+        Capabilities.create<EngineCapability | FsCapability>({
+          getEngine: () => Promise.resolve(runEngine()),
+          fs: { ...fs, existsSync, statSync, readFileSync },
+        }),
         modules,
         bundled.right.bundle.files,
         player,
@@ -125,7 +139,7 @@ test(
     if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
     const video = loaded.right.videos.find((one) => one.id === VIDEO);
     if (video == null) throw new Error("the bundle has no project");
-    const loadedProject = await loadProject(video, web);
+    const loadedProject = await loadProject(engine, video, web);
     if (loadedProject._tag === "Left") throw new Error(loadedProject.left.map((d) => d.message).join("\n"));
     const opened = loadedProject.right;
     narrations.forEach((narration, index) => {

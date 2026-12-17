@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { AulaThumbnail, AulaVideo, m, say } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
@@ -21,6 +22,7 @@ import { stillClock } from "./fixtures/clock.ts";
 import { testFs } from "./fixtures/capabilities.ts";
 import { preview } from "../src/commands.ts";
 import { oneNarrator } from "aula-voice";
+import type { EngineCapability } from "aula-engine/capability";
 import { resolvedVideo } from "./test-inputs.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -43,8 +45,15 @@ const video = (thumbnail: AulaThumbnail) =>
 /** The preview capabilities, with no narrator and no renderer: a thumbnail needs neither. */
 function capabilitiesOf(temp: string, lines: string[]) {
   return Capabilities.create<
-    ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability
+    | EngineCapability
+    | ClockCapability
+    | EnvCapability
+    | FsCapability
+    | LogCapability
+    | NarratorCapability
+    | RenderCapability
   >({
+    getEngine: () => Promise.resolve(runEngine()),
     clock: stillClock,
     env: { variables: {}, temp, parallelism: 1 },
     fs: testFs,

@@ -4,11 +4,10 @@
 // reads it only with `--video`). This entry point builds the capabilities once and runs one command.
 
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, statSync, watch } from "node:fs";
+import { existsSync, readFileSync, watch } from "node:fs";
 import module from "node:module";
 import net from "node:net";
 import { Worker } from "node:worker_threads";
-import * as fs from "node:fs/promises";
 import os from "node:os";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,7 +24,6 @@ import type {
   EnvCapability,
   FreeMemoryCapability,
   HostedFilesCapability,
-  LogCapability,
   MusicCapability,
   MusicFilesCapability,
   NarratorCapability,
@@ -36,7 +34,6 @@ import type {
   WatchCapability,
   WeightsCapability,
 } from "./capabilities.ts";
-import type { FsCapability } from "aula-voice/node";
 import type { Args, CommandName } from "./args.ts";
 import { PACKAGE } from "./package.ts";
 
@@ -94,19 +91,25 @@ using output = runLog(
   (text) => process.stderr.write(text),
 );
 
-const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
-  clock: {
-    now: () => performance.now(),
-    timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)),
-    pause: () => new Promise((done) => setImmediate(done)),
-  },
-  env: { variables: process.env, temp: os.tmpdir(), parallelism: sizedWorkers.size },
-  fs: { ...fs, existsSync, statSync, readFileSync },
-  log: output.log,
-  spawn,
-});
-
 const { diagnosticsOf, Lazy } = await import("aula-engine");
+const { nodeCapabilities } = await import("./node-capabilities.ts");
+
+// The lazies of this run: the engine, and the files of `aula web`. They close when the command
+// ends, after the worker pool.
+await using lazies = Lazy.scope();
+const base = Capabilities.extend(
+  nodeCapabilities(lazies, output.log),
+  Capabilities.create<ClockCapability | EnvCapability | SpawnCapability>({
+    clock: {
+      now: () => performance.now(),
+      timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)),
+      pause: () => new Promise((done) => setImmediate(done)),
+    },
+    env: { variables: process.env, temp: os.tmpdir(), parallelism: sizedWorkers.size },
+    spawn,
+  }),
+);
+
 const { printDiagnostics } = await import("./problems.ts");
 const { host, loadEntry } = await import("./video.ts");
 const { commandLine } = await import("./args.ts");
@@ -260,7 +263,6 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
     // The server watches the folders of the files that the page reads, and serves aula-voice's
     // English weight file from the model cache (the pt-BR one comes from its host). It reads the
     // weight file one time.
-    await using lazies = Lazy.scope();
     const web = Capabilities.create<HostedFilesCapability | MusicFilesCapability | WatchCapability | WeightsCapability>(
       {
         weights: lazies.async(aulaVoiceWeights(base, fetch, cache, "en")),
@@ -311,22 +313,21 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
     const given = args.values.get("--language");
     refuseLanguageVideo(args.values.get("--video"), given);
     if (!args.values.has("--video"))
-      return (await tokens(capabilities, tokensFor(requiredLanguage(given), {}), readLines())) ? 0 : 1;
+      return (await tokens(capabilities, tokensFor(capabilities, requiredLanguage(given), {}), readLines())) ? 0 : 1;
     // The lexicon and the language of the video only: no chapter loads.
     const video = await pickVideo(args, command, rootOf(cwd, args));
-    const read = tokensFor(video.language, video.theme.narration.lexicon);
+    const read = tokensFor(capabilities, video.language, video.theme.narration.lexicon);
     return (await tokens(capabilities, read, readLines())) ? 0 : 1;
   }
   // The commands of one video: the video of the root, or `--video <id>` of its series.
   const root = rootOf(cwd, args);
   const picked = await pickVideo(args, command, root);
-  // Its chapters load one time, here: a lazy of the scope of the command (ADR 17). A command
-  // about some chapters loads only their modules.
+  // Its chapters load one time, here: a lazy of the scope of the run (ADR 17). A command about
+  // some chapters loads only their modules.
   const { resolveChapters } = await import("@beff/aula");
   const { chapterIndexes, previewTargets } = await import("aula-video");
   const targets = command === "preview" ? previewTargets(args.positional.slice(1)).chapters : args.positional;
   const only = command === "export" ? null : chapterIndexes(picked.chapters.length, targets);
-  await using lazies = Lazy.scope();
   const video = await lazies.async(() => resolveChapters(picked, only))();
   return (await run(capabilities, cwd, root, command, video, args.positional, args.flags, args.values)) ? 0 : 1;
 }
@@ -356,7 +357,8 @@ try {
   process.exitCode = await main(process.argv.slice(2));
 } catch (e) {
   // An error of a user module is at its line, from the working directory.
-  await printDiagnostics(capabilities, cwd, diagnosticsOf(e, host(capabilities, cwd)), (text) =>
+  const engine = await capabilities.getEngine();
+  await printDiagnostics(capabilities, cwd, diagnosticsOf(engine, e, host(capabilities, engine, cwd)), (text) =>
     capabilities.log.err(text.trimEnd()),
   );
   process.exitCode = 1;

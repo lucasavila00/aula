@@ -1,10 +1,10 @@
 // Manim CE's network graphs: Graph and DiGraph, with the layouts of networkx that Manim names.
 // aula computes the layouts itself (no networkx): "spring" and "kamada_kawai" start from a
 // circle, so they are the same on every run.
+import { engine } from "./run-engine.ts";
 import { type StyleOptions, BLACK, MathTex, Mobject, ORIGIN, VGroup, add, mul, norm, sub, wrong } from "./engine.ts";
 import type { Color, Point, Mobject as RawMobject } from "aula-engine";
 import { Dot, Line } from "./geometry.ts";
-import { engine } from "aula-engine";
 
 /** A vertex name. */
 export type Vertex = string | number;
@@ -656,11 +656,11 @@ function edgeConfigOf(
 /** Manim's `Graph(vertices, edges, opts)`: dots joined by lines, in the `"spring"` layout by
  * default. */
 export function Graph(vertices: readonly Vertex[], edges: readonly Edge[], opts: GraphOptions = {}): GraphMobject {
-  return new GraphMobject(engine.vGroup([]), vertices, edges, opts, false);
+  return new GraphMobject(engine().vGroup([]), vertices, edges, opts, false);
 }
 
 /** Manim's `DiGraph(vertices, edges, opts)`: a Graph with a tip on each edge, from the border of
  * one vertex to the border of the other. */
 export function DiGraph(vertices: readonly Vertex[], edges: readonly Edge[], opts: GraphOptions = {}): GraphMobject {
-  return new GraphMobject(engine.vGroup([]), vertices, edges, opts, true);
+  return new GraphMobject(engine().vGroup([]), vertices, edges, opts, true);
 }

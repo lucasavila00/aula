@@ -14,6 +14,7 @@ import {
   show,
   AulaThumbnail,
 } from "../src/index.ts";
+import { runEngine } from "../src/run-engine.ts";
 import type { ChapterRun, TimelineItem } from "../src/engine.ts";
 import type { Rule } from "../src/rules.ts";
 import {
@@ -30,6 +31,9 @@ import {
   FPS,
 } from "aula-engine";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
 
 const theme: m.ThemePart = {
   picture: {
@@ -52,7 +56,7 @@ function narrate(cues: readonly ScriptCue[]) {
     samples: cue.words.length * 300,
     words: Uint32Array.from(cue.words, (_, i) => i * 300),
   }));
-  return chapterNarration(cues, spoken, 1000);
+  return chapterNarration(engine, cues, spoken, 1000);
 }
 
 /** A one-chapter project with these timeline, drawn on a fake narration, and the clock of each of
@@ -72,7 +76,7 @@ async function draw(timeline: () => TimelineItem[]) {
   );
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
-  const narration = narrate(narrationScript(project, [read.value])[1] ?? []);
+  const narration = narrate(narrationScript(engine, project, [read.value])[1] ?? []);
   return { project, narration, run: renderChapter(project, 1, { narration }), moves };
 }
 

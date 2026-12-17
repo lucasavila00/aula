@@ -1,5 +1,6 @@
 // Manim CE's banner: ManimBanner, the logo of Manim (a circle, a square, a triangle and the
 // letter M), with its animations `create` and `expand`. The letters are Manim's own SVG paths.
+import { engine } from "./run-engine.ts";
 import {
   type Animation,
   DOWN,
@@ -21,7 +22,7 @@ import {
 } from "./engine.ts";
 import type { Point } from "aula-engine";
 import { AnimationGroup, FadeIn, Succession, UpdateFromAlphaFunc } from "./animations.ts";
-import { engine } from "aula-engine";
+
 import { Circle, Square, Triangle } from "./geometry.ts";
 
 /** Manim's `MANIM_SVG_PATHS`: the letters M, a, n, i and m. */
@@ -35,7 +36,7 @@ const PATHS: readonly string[] = [
 
 /** A filled letter from SVG path data, upright (Manim `VMobjectFromSVGPath(...).flip(RIGHT)`). */
 function letter(d: string): Mobject {
-  const points = engine
+  const points = engine()
     .svgPath(d)
     .flat()
     .map(([x, y]): Point => [x, -y]);
@@ -192,7 +193,7 @@ function spiralIn(shapes: Mobject, runTime: number): Animation {
 }
 
 function banner(darkTheme: boolean): ManimBannerMobject {
-  const b = new ManimBannerMobject(engine.vGroup([]));
+  const b = new ManimBannerMobject(engine().vGroup([]));
   b.fontColor = darkTheme ? "#ece6e2" : "#343434";
   const [mPath = "", ...letters] = PATHS;
   b.M = letter(mPath).scale((7 * 48) / 960);

@@ -5,33 +5,32 @@
 // same word times (`packages/dev-scripts/test/same-times.test.ts`) checks it.
 
 import type { NarrationLanguage } from "@beff/aula";
-import { type Either, loadEngine, setNarrationLanguage, tts } from "aula-engine";
+import { type Either, type EngineClient, setNarrationLanguage } from "aula-engine";
 
 import type { NoSpokenKind, Timing } from "./aula-voice.ts";
 import { cueText, type SentencePace, type Speech } from "./narrator.ts";
 
 /** A loaded aula-voice model. */
-export type AulaVoiceModel = ReturnType<typeof tts.TtsModel.load>;
+export type AulaVoiceModel = ReturnType<EngineClient["tts"]["TtsModel"]["load"]>;
 
 /** The samples a second of the speech of aula-voice. */
 const SAMPLE_RATE = 24_000;
 
-/** The model of the weight file `weights` (the `.avw` file of a language). It loads the engine
- * first. */
-export async function aulaVoiceModel(weights: Uint8Array): Promise<AulaVoiceModel> {
-  await loadEngine();
-  return tts.TtsModel.load(weights);
+/** The model of the weight file `weights` (the `.avw` file of a language) on `engine`. */
+export function aulaVoiceModel(engine: EngineClient, weights: Uint8Array): AulaVoiceModel {
+  return engine.tts.TtsModel.load(weights);
 }
 
 /** The speech of `words` (the words of a cue) in `language` at the pace `pace`, in one engine
  * call. A cue with no phonemes or no spoken sound is a `Left`. */
 export function speakCue(
+  engine: EngineClient,
   model: AulaVoiceModel,
   language: NarrationLanguage,
   words: readonly string[],
   pace: SentencePace,
 ): Either<NoSpokenKind, Speech> {
-  setNarrationLanguage(language);
+  setNarrationLanguage(engine, language);
   const spoken = model.speakCue(cueText(words, pace), []);
   if (spoken.tag === "err") return { _tag: "Left", left: spoken.val };
   const { samples, clock } = spoken.val;
@@ -52,12 +51,13 @@ export function speakCue(
  * no sound), with the G2P of the cue for the notes of `aula check`. A cue with no phonemes or no
  * spoken sound is a `Left`. */
 export function timeCue(
+  engine: EngineClient,
   model: AulaVoiceModel,
   language: NarrationLanguage,
   words: readonly string[],
   pace: SentencePace,
 ): Either<NoSpokenKind, Timing> {
-  setNarrationLanguage(language);
+  setNarrationLanguage(engine, language);
   const timed = model.timeCue(cueText(words, pace), []);
   if (timed.tag === "err") return { _tag: "Left", left: timed.val };
   const { clock, phonemes } = timed.val;

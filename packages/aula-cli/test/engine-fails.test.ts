@@ -1,0 +1,28 @@
+// An engine that does not load: each operation that needs it rejects with the error of the load,
+// not with an error of an engine that is missing.
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { Capabilities } from "@beff/diy";
+import { expect, test } from "vitest";
+
+import type { EngineCapability } from "aula-engine/capability";
+import type { FsCapability } from "aula-voice/node";
+
+import { testFs } from "./fixtures/capabilities.ts";
+import { printDiagnostics } from "../src/problems.ts";
+import { tokensFor } from "../src/tokens.ts";
+import { loadEntry } from "../src/video.ts";
+
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+const failed = new Error("the engine files are not there");
+const capabilities = Capabilities.create<EngineCapability | FsCapability>({
+  getEngine: () => Promise.reject(failed),
+  fs: testFs,
+});
+
+test("each operation rejects with the error of the engine load", async () => {
+  await expect(loadEntry(capabilities, ROOT, path.join(ROOT, "fixtures"))).rejects.toBe(failed);
+  await expect(printDiagnostics(capabilities, ROOT, [], () => undefined)).rejects.toBe(failed);
+  await expect(tokensFor(capabilities, "en", {})("Hello.")).rejects.toBe(failed);
+});

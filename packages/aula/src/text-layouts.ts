@@ -1,5 +1,6 @@
 // Manim CE's text layouts over `Text` and `Tex`: Paragraph, MarkupText, BulletedList, Title and
 // SingleStringMathTex.
+import { engine } from "./run-engine.ts";
 import {
   type TexOptions,
   type TextOptions,
@@ -25,7 +26,6 @@ import {
 } from "./engine.ts";
 import type { Color, Mobject as RawMobject } from "aula-engine";
 import { Line } from "./geometry.ts";
-import { engine } from "aula-engine";
 
 /** Lines of text, each one a submobject of its glyphs: Manim's `Paragraph`. */
 export class ParagraphMobject extends Mobject {
@@ -69,7 +69,7 @@ export function Paragraph(
     return group;
   });
   const p = new ParagraphMobject(
-    engine.vGroup(groups.map(raw)),
+    engine().vGroup(groups.map(raw)),
     groups.map(() => alignment),
   );
   p.moveTo(ORIGIN);

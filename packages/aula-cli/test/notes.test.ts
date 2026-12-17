@@ -23,6 +23,8 @@ import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check } from "../src/commands.ts";
 import notes from "./fixtures/notes/index.ts";
 import { oneNarrator } from "aula-voice";
+import type { EngineCapability } from "aula-engine/capability";
+import { runEngine } from "@beff/aula/run-engine";
 import { EN, lazy, resolvedVideo } from "./test-inputs.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -37,7 +39,10 @@ async function checkNotes(
   inputs: VideoInputs,
 ): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
-  const capabilities = Capabilities.create<ClockCapability | FsCapability | LogCapability | NarratorCapability>({
+  const capabilities = Capabilities.create<
+    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
+  >({
+    getEngine: () => Promise.resolve(runEngine()),
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, out),

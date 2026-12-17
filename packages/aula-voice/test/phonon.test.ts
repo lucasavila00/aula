@@ -1,14 +1,20 @@
 // One Phonon cue computes the aula-voice layout once (#1365): with a fake Phonon model and a fake
 // reference narrator that counts its `make` calls, one `tryTime` makes the reference speech once,
 // and its `Timing.reference` is the reference's `tryTime`.
-import { loadEngine, narrationScript } from "aula-engine";
+import { narrationScript } from "aula-engine";
 import { expect, test } from "vitest";
+import { runEngine } from "@beff/aula/run-engine";
 
 import { phononLanguage, phononNarrator, type PhononModel } from "../src/phonon.ts";
 import { speechNarrator, timingOf } from "../src/speech-narrator.ts";
 import type { Speech } from "../src/narrator.ts";
 import { textTokens } from "../src/node.ts";
 import { VOICES } from "../src/voices.ts";
+
+/** The engine of the tests. */
+const engine = runEngine();
+/** The engine of the tests, as `getEngine` of `EngineCapability`. */
+const getEngine = () => Promise.resolve(engine);
 
 const words = ["Hi", "you."];
 const text = { plain: words, sentences: [0], sentencePause: 0 };
@@ -46,7 +52,7 @@ test("one tryTime makes the reference speech once, and Timing.reference is its t
     async () => ({ _tag: "Right" as const, right: timingOf(referenceSpeech) }),
   );
   const sounds = { count: 0 };
-  const narrator = phononNarrator("phonon/hugh", voiceFile, fakeModel(sounds), () => reference);
+  const narrator = phononNarrator(getEngine, "phonon/hugh", voiceFile, fakeModel(sounds), () => reference);
   const timed = await narrator.tryTime(words, text);
   expect(timed._tag).toBe("Right");
   if (timed._tag !== "Right") return;
@@ -85,7 +91,7 @@ test("a reference Left is the Phonon tryTime, with no Phonon sound", async () =>
     async () => ({ _tag: "Left" as const, left: "no-spoken" as const }),
   );
   const sounds = { count: 0 };
-  const narrator = phononNarrator("phonon/hugh", voiceFile, fakeModel(sounds), () => reference);
+  const narrator = phononNarrator(getEngine, "phonon/hugh", voiceFile, fakeModel(sounds), () => reference);
   await expect(narrator.tryTime(["."], { plain: ["."], sentences: [0], sentencePause: 0 })).resolves.toEqual({
     _tag: "Left",
     left: "no-spoken",
@@ -122,14 +128,13 @@ const CASES: Record<"en" | "pt-BR" | "es", [string, string][]> = {
 };
 
 test("Phonon and aula-voice say the same words for each case of #1541 (no digit gets to a voice)", async () => {
-  await loadEngine();
   for (const language of ["en", "pt-BR", "es"] as const) {
-    const tokens = textTokens({}, language);
+    const tokens = textTokens({ getEngine }, {}, language);
     const phonemize = async (spoken: string): Promise<string[]> =>
       (await tokens(spoken)).map((batch) => batch.phonemes);
     for (const [written, said] of CASES[language]) {
       const theme = { narration: { lexicon: {}, paragraphPauseSeconds: 1, sentencePauseSeconds: 0.5 } };
-      const cue = narrationScript({ titleParts: [{ text: written }], theme, language }, [])[0]?.[0];
+      const cue = narrationScript(engine, { titleParts: [{ text: written }], theme, language }, [])[0]?.[0];
       if (cue == null) throw new Error(`no title cue for ${written}`);
       // The text that the fake Phonon model gets.
       const heard: string[] = [];
@@ -151,7 +156,7 @@ test("Phonon and aula-voice say the same words for each case of #1541 (no digit 
         async () => ({ _tag: "Right" as const, right: speech }),
         async () => ({ _tag: "Right" as const, right: timingOf(speech) }),
       );
-      const narrator = phononNarrator("phonon/hugh", voiceFile, model, () => reference);
+      const narrator = phononNarrator(getEngine, "phonon/hugh", voiceFile, model, () => reference);
       await narrator.speak(cue.words, { plain: cue.plain, sentences: cue.sentences, sentencePause: 0 });
       expect(heard, `${language} ${written}`).toEqual([`${said}.`]);
       expect(heard.join(" ")).not.toMatch(/\d/);
@@ -182,7 +187,7 @@ test("a Phonon speech has work.reference when the reference made its speech in t
       return Promise.resolve(new Float32Array(2400).fill(0.25));
     },
   };
-  const narrator = phononNarrator("phonon/hugh", voiceFile, model, () => reference, now);
+  const narrator = phononNarrator(getEngine, "phonon/hugh", voiceFile, model, () => reference, now);
   // The first speech of each narrator loads its model: no measure.
   expect((await narrator.speak(...cue("Hi"))).work).toBeUndefined();
   // The call makes the reference speech: both measures.

@@ -25,6 +25,7 @@ import {
   type ThemePart,
   AulaThumbnail,
 } from "@beff/aula";
+import { runEngine } from "@beff/aula/run-engine";
 import {
   fileAsset,
   stackFrames,
@@ -97,7 +98,7 @@ const CLIPS = fileURLToPath(new URL("../../fixtures/embed-clip/", import.meta.ur
 /** The host of the cases: V8 frames, and the files of an `embed` from `fixtures/embed-clip`
  * (the video folder of a case is this folder, which has no clips). */
 export const host: Host = {
-  frames: stackFrames,
+  frames: (made) => stackFrames(runEngine(), made),
   name: (file) => file,
   exists: () => true,
   media: (file) => {
@@ -726,7 +727,7 @@ export const caseNamed = (name: string): StressCase | undefined | null => CASES.
  * `t` seconds (when `t` is above 0), each other cue 0.3 s for each word. The words are spread
  * evenly over their cue. No narrator runs. */
 function narrate(built: Built, text: ChapterText, t: number): Narration {
-  const cues = narrationScript(built.project, [text])[1] ?? [];
+  const cues = narrationScript(runEngine(), built.project, [text])[1] ?? [];
   const spoken = cues.map((cue, i) => {
     const seconds = t > 0 && built.timed.includes(i) ? t : Math.max(cue.words.length * 0.3, 0.6);
     const step = seconds / Math.max(cue.words.length, 1);
@@ -735,7 +736,7 @@ function narrate(built: Built, text: ChapterText, t: number): Narration {
       words: Uint32Array.from(cue.words, (_, k) => Math.round(k * step * 1000)),
     };
   });
-  return chapterNarration(cues, spoken, 1000);
+  return chapterNarration(runEngine(), cues, spoken, 1000);
 }
 
 /** The first error of `all`. */
