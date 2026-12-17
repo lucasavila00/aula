@@ -533,7 +533,7 @@ test("the scene: foreground, replace, clear, top-level mobjects and updaters", a
       s.replace(c, d);
     }).toThrow(
       expect.objectContaining({
-        payload: expect.objectContaining({ message: "s.replace: the old Mobject is not on the stage" }),
+        diagnostic: expect.objectContaining({ message: "s.replace: the old Mobject is not on the stage" }),
       }),
     );
   });

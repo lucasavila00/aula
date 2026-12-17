@@ -16,6 +16,7 @@ import { CORE, G2P_DATA } from "./capability.ts";
 import { diagnosticErrors } from "./engine-errors.ts";
 import { AulaError, fault } from "./errors.ts";
 import type { AssetsCapability } from "./files.ts";
+import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
 import { once, type RunStorageCapability } from "./run-storage.ts";
 import { TAGGER_FILES } from "./tagger-files.ts";
 import type { NarrationLanguage } from "./voices.ts";
@@ -53,9 +54,9 @@ export interface EngineClient {
   readonly tts: typeof TtsExports;
   readonly music: typeof MusicExports;
   readonly site: typeof SiteExports;
-  /** True when `value` is the AulaError of the `diagnostic` that a WIT `result` of this engine
+  /** True when `value` is the error of the `diagnostic` that a WIT `result` of this engine
    * returned: each call of the engine throws that diagnostic as an AulaError. */
-  isEngineError(value: unknown): value is AulaError;
+  isEngineError(value: unknown): value is Error & { readonly diagnostic: Diagnostic };
   /** The bytes of the wasm memories of this engine now, all core instances together. A wasm
    * memory does not get smaller, so after a call this is the peak of that call and of the calls
    * before it. For aula's own stress bench. */
