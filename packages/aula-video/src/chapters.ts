@@ -2,7 +2,20 @@
 // moves.
 
 import { type LazyVideo, readChapter, type ResolvedVideo } from "@beff/aula";
-import { type EngineClient, type Host, type ChapterText, planned, Problems } from "aula-engine";
+import type { Capabilities } from "@beff/diy";
+import {
+  type AssetsCapability,
+  type ChapterText,
+  getEngineMemoized,
+  type Host,
+  planned,
+  Problems,
+  type RunStorageCapability,
+} from "aula-engine";
+
+/** What the engine needs: aula's files and the values of the run. */
+type EngineCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
+
 
 /** The storyboard header: `# <title>`, then the project's storyboard. */
 export function header(project: ResolvedVideo): string {
@@ -13,12 +26,13 @@ export function header(project: ResolvedVideo): string {
 /** The chapters (from 1) that the targets `given` of a command need, before its chapter modules
  * load (`run-targets` of the engine), or null for every chapter. A chapter is named by its number
  * here: the names of the chapters are in their modules. */
-export function targetChapters(
-  engine: EngineClient,
+export async function targetChapters(
+  capabilities: EngineCapabilities,
   video: LazyVideo,
   given: readonly string[],
   preview: boolean,
-): number[] | null | undefined {
+): Promise<number[] | null | undefined> {
+  const engine = await getEngineMemoized(capabilities);
   const names = Array.from({ length: video.chapters.length + 1 }, (_, i) => String(i));
   const wanted = planned(engine, () => engine.engine.runTargets(names, [...given], preview)).chapters;
   return wanted == null ? null : [...wanted];
