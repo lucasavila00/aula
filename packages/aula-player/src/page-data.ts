@@ -9,6 +9,7 @@
 import { Parsers, type PageData } from "aula-project";
 import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
+import type { NarrationLanguage } from "@beff/aula";
 import { PAGE_DATA_ID } from "aula-site";
 
 import type { DocumentCapability, PageCapability, Site } from "./capabilities.ts";
@@ -34,6 +35,10 @@ export function pageData(document: {
     ...(voices == null ? {} : { voices }),
   };
 }
+
+/** The language of the root, from the page's data. */
+export const pageLanguage = (capabilities: Capabilities<DocumentCapability>): NarrationLanguage =>
+  pageData(capabilities.document).language;
 
 /** What the page's data and the browser say of the site, read one time when the page opens. The
  * early isolation script marked the root element when the page will not be isolated and will not

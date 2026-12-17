@@ -4,6 +4,7 @@
 // (#1283) is what each test gives the page with `chapters` and `paragraphs`, as the player does.
 
 import { createMemoryHistory } from "@tanstack/react-router";
+import { createStore } from "@tanstack/store";
 import { flushSync } from "react-dom";
 import type { Root } from "react-dom/client";
 
@@ -15,7 +16,7 @@ import { mountPages } from "../../src/pages/mount.tsx";
 import type { Player } from "../../src/player.ts";
 import { appRouter, type ScrollPlatform, type SiteRouter, siteRouter } from "../../src/pages/router.tsx";
 import type { SettingStore } from "../../src/settings.ts";
-import type { Shell } from "../../src/shell.ts";
+import { type Shell, SIDE_START, type SideState } from "../../src/shell.ts";
 import type { Outside } from "../../src/ui/edge.ts";
 import type { ToSlide } from "../../src/render/protocol.ts";
 import { type Slides, videoSlides } from "../../src/slides.ts";
@@ -101,7 +102,14 @@ export function pageShell(
   language: NarrationLanguage,
 ): Omit<TestPage, "router" | "root"> & { slides: Slides } {
   document.body.innerHTML = markup(uiStrings(language));
-  const page = new Page(document, given ?? outside, undefined, uiStrings(language), language);
+  const page = new Page(
+    document,
+    given ?? outside,
+    createStore<SideState>(SIDE_START),
+    undefined,
+    uiStrings(language),
+    language,
+  );
   page.wire(fakePlayer, () => undefined);
   const settled = { count: 0 };
   const stilled: string[] = [];
