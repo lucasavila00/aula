@@ -7,12 +7,12 @@
 
 import { readFile } from "node:fs/promises";
 
-import { engine as engineOf, type PinnedFile, memoryStorage } from "aula-engine";
+import { getEngineMemoized, type PinnedFile, memoryStorage } from "aula-engine";
 import { packagedFiles } from "aula-engine/node";
 import { AULA_VOICE_HOST, AULA_VOICE_WEIGHTS } from "aula-voice";
 import { MUSIC_HOST } from "aula-music";
 
-const engine = await engineOf({
+const engine = await getEngineMemoized({
   runStorage: memoryStorage(),
   assets: {
     ...packagedFiles((url) => readFile(url)),

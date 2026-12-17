@@ -23,7 +23,7 @@ import { checkChapter, checkFonts, m, type ResolvedVideo, renderChapter, withPro
 import {
   estimateNarration,
   fileAsset,
-  g2p,
+  getG2pMemoized,
   type Host,
   type Narration,
   narrationScript,
@@ -42,7 +42,7 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/video-fonts");

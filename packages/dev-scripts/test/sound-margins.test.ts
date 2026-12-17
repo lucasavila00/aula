@@ -17,7 +17,7 @@ import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
 import {
-  g2p,
+  getG2pMemoized,
   type RunStorageCapability,
   Lazy,
   type ScriptCue,
@@ -36,7 +36,7 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const node = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
   ...tested,

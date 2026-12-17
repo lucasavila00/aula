@@ -1,7 +1,7 @@
 // One Phonon cue computes the aula-voice layout once (#1365): with a fake Phonon model and a fake
 // reference narrator that counts its `make` calls, one `tryTime` makes the reference speech once,
 // and its `Timing.reference` is the reference's `tryTime`.
-import { g2p, Lazy, narrationScript, memoryStorage } from "aula-engine";
+import { getG2pMemoized, Lazy, narrationScript, memoryStorage } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { phononLanguage, phononNarrator, type PhononModel } from "../src/phonon.ts";
@@ -13,7 +13,7 @@ import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
 const bag = await nodeEngine();
-const engine = await g2p(bag);
+const engine = await getG2pMemoized(bag);
 
 const words = ["Hi", "you."];
 const text = { plain: words, sentences: [0], sentencePause: 0 };

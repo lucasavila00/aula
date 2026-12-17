@@ -20,7 +20,7 @@ import {
   estimateNarration,
   fileAsset,
   type FileUrl,
-  g2p,
+  getG2pMemoized,
   type Host,
   narrationScript,
   sceneInfo,
@@ -36,7 +36,7 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(tested);
+const engine = await getG2pMemoized(tested);
 /** The lazies of the tests: they live as long as the test file. */
 /** The number of compiles of the sampler module. */
 let samplerMakes = 0;

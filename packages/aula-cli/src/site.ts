@@ -45,7 +45,7 @@ import {
   videoMarkdown,
   wrongArgument,
   type AssetsCapability,
-  engine as engineOf,
+  getEngineMemoized,
   hasTagger,
   type RunStorageCapability,
   TAGGER_FILES,
@@ -256,7 +256,7 @@ export async function siteFiles(
 ): Promise<Site> {
   const page = await pageFiles(capabilities);
   const index = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
-  const engine = await engineOf(capabilities);
+  const engine = await getEngineMemoized(capabilities);
   const common = {
     ...HOSTED,
     ...(options.base == null ? {} : { base: options.base }),
@@ -510,7 +510,7 @@ export async function site(
   // The video pages of an older run: the videos of its site bundle, each with every view and its
   // Markdown file, and the pages of its series, at their paths (`sitePaths` of the engine).
   const older = await olderVideos(capabilities, out);
-  const engine = await engineOf(capabilities);
+  const engine = await getEngineMemoized(capabilities);
   const olderPaths = engine.site.sitePaths(
     older.videos.map((id) => ({ id, views: VIEWS.map((view) => view.path), markdown: true })),
     { build: "", series: older.series, hosted: [], localAssets: false },

@@ -19,7 +19,7 @@ import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
 import {
-  g2p,
+  getG2pMemoized,
   narrationScript,
   phonemize,
   type ScriptCue,
@@ -43,7 +43,7 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
 const FIXTURE = "fixtures/video-lexicon";

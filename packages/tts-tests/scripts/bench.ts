@@ -9,7 +9,7 @@
 // The engine gets the cue's `student_durations`; the release's graph predicts its own (the same).
 import { readFile } from "node:fs/promises";
 
-import { engine as engineOf, memoryStorage } from "aula-engine";
+import { getEngineMemoized, memoryStorage } from "aula-engine";
 import { packagedFiles } from "aula-engine/node";
 import * as ort from "onnxruntime-web";
 
@@ -20,7 +20,7 @@ if (onnxPath == null || weightsPath == null || cuesPath == null) {
   throw new Error("usage: bench.ts <model.onnx> <weights.avw> <cues.json>");
 }
 ort.env.wasm.numThreads = 1;
-const engine = await engineOf({
+const engine = await getEngineMemoized({
   assets: { ...packagedFiles((url) => readFile(url)), hosted: () => Promise.reject(new Error("no hosted file")) },
   runStorage: memoryStorage(),
 });

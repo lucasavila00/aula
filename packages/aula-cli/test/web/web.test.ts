@@ -1,5 +1,5 @@
 import {
-  g2p,
+  getG2pMemoized,
   TAGGER_FILES,
   type TexCapability,
   type PinnedFile,
@@ -37,7 +37,7 @@ import { nodeEngine } from "@beff/aula/node";
 const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 /** The URL path of the copy of `file` on `aula web` (`site-paths` of the engine). */
 function servedAt(file: PinnedFile): string {

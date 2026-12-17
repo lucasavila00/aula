@@ -24,7 +24,7 @@ import {
   chapterNarration,
   check,
   diagnosticOf,
-  g2p,
+  getG2pMemoized,
   narrationScript,
   phonemize,
   runUserCode,
@@ -36,7 +36,7 @@ import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await g2p(await nodeEngine());
+const engine = await getG2pMemoized(await nodeEngine());
 
 const theme: ThemePart = {
   picture: {

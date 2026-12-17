@@ -44,8 +44,8 @@ import {
   planned,
   type AssetsCapability,
   type RunStorageCapability,
-  engine as engineOf,
-  g2p,
+  getEngineMemoized,
+  getG2pMemoized,
 } from "aula-engine";
 
 import { recommendedVoice, videoRun } from "@beff/aula";
@@ -159,7 +159,7 @@ async function withWorkspace<T>(
     },
   );
   // The site lists the first paragraph of each video: its words need the G2P.
-  const engine = await g2p(capabilities);
+  const engine = await getG2pMemoized(capabilities);
   const host = workspaceHost(bundleFrames(engine, capabilities.sourceMaps.original), media);
   // `web` and `site` list and render each video for the voice that it recommends: the viewer's
   // pick resolves again in the browser (#1461).
@@ -297,7 +297,7 @@ export async function resolveRootProjects(
       return { ...built, projects: loaded };
     },
   );
-  const engine = await engineOf(capabilities);
+  const engine = await getEngineMemoized(capabilities);
   const run = { command: "site", entry: root, series: workspace.root !== "video", includeDrafts, one: false };
   const videos = workspace.videos.map((video) => ({ id: video.id, draft: video.draft ?? false }));
   for (const { skip } of planned(engine, () => engine.engine.runVideos(run, videos)))

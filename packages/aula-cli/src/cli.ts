@@ -90,7 +90,7 @@ using output = runLog(
   (text) => process.stderr.write(text),
 );
 
-const { diagnosticsOf, engine: engineOf, Lazy, memoryStorage, planned } = await import("aula-engine");
+const { diagnosticsOf, getEngineMemoized, Lazy, memoryStorage, planned } = await import("aula-engine");
 const { packagedFiles, requireTex } = await import("aula-engine/node");
 const { loadUserModule } = await import("./load-user.ts");
 const { sourceMaps } = await import("aula-video");
@@ -350,7 +350,9 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
   // `preview` takes its out folder first.
   const targets = command === "preview" ? args.positional.slice(1) : args.positional;
   const only =
-    command === "export" ? null : targetChapters(await engineOf(capabilities), picked, targets, command === "preview");
+    command === "export"
+      ? null
+      : targetChapters(await getEngineMemoized(capabilities), picked, targets, command === "preview");
   const video = await lazies.async(() => resolveChapters(picked, only))();
   return (await run(capabilities, cwd, root, command, video, args.positional, args.flags, args.values)) ? 0 : 1;
 }
@@ -366,7 +368,7 @@ async function pickVideo(args: Args, command: string, root: string): Promise<Laz
   await using opened = await videoRun(capabilities);
   const { videos } = resolveVideos(loaded.entry, inputsOf(loaded, voice, noticeOption(args.values)));
   const video = args.values.get("--video");
-  const engine = await engineOf(capabilities);
+  const engine = await getEngineMemoized(capabilities);
   const [picked] = planned(engine, () =>
     engine.engine.runVideos(
       {
@@ -389,7 +391,7 @@ try {
   process.exitCode = await main(process.argv.slice(2));
 } catch (e) {
   // An error of a user module is at its line, from the working directory.
-  const engine = await engineOf(capabilities);
+  const engine = await getEngineMemoized(capabilities);
   await printDiagnostics(capabilities, cwd, diagnosticsOf(engine, e, host(capabilities, engine, cwd)), (text) =>
     capabilities.log.err(text.trimEnd()),
   );
