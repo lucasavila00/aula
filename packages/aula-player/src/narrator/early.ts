@@ -13,6 +13,7 @@
 
 import { buildSync } from "esbuild-wasm";
 
+import { NARRATION_LANGUAGES } from "aula-engine";
 import { VIDEO_PAGE_MARK } from "aula-site";
 import { HOSTS_ID } from "aula-voice";
 
@@ -20,11 +21,12 @@ import { ASSET_CACHE } from "../asset-cache.ts";
 import type { VoiceRequestConfig, VoiceScriptWeights } from "./voice-request.ts";
 
 /** The script for the head: voice-request.ts, bundled with esbuild into one classic script that
- * runs `startVoiceRequest` on `window`, for the weight file at `path` (`<sha256>/<file>`) and the
- * rows `byLanguage`, embedded as data. */
-export function voiceScript(path: string, byLanguage: Readonly<Record<string, VoiceScriptWeights>>): string {
+ * runs `startVoiceRequest` on `window`, with the rows `byLanguage` embedded as data. A narration
+ * language with no row is refused here, at build: a page of that language would have no file. */
+export function voiceScript(byLanguage: Readonly<Record<string, VoiceScriptWeights>>): string {
+  const missing = Object.keys(NARRATION_LANGUAGES).filter((language) => !Object.hasOwn(byLanguage, language));
+  if (missing.length > 0) throw new Error(`the voice script has no weight file for ${missing.join(", ")}`);
   const config: VoiceRequestConfig = {
-    path,
     byLanguage,
     hostsId: HOSTS_ID,
     cache: ASSET_CACHE,

@@ -8,14 +8,11 @@ import { dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-import { isNarrationLanguage } from "@beff/aula";
 import {
-  aulaVoiceOf,
   AULA_VOICE_HOST,
   AULA_VOICE_HOST_ES,
   AULA_VOICE_HOST_PT,
   AULA_VOICE_RELEASE,
-  AULA_VOICE_WEIGHTS,
   assetPath,
   type Hosts,
   HOSTS_ID,
@@ -77,18 +74,14 @@ const HOSTS: Hosts = {
   language: "en",
 };
 
-/** The early download's weight file of each narration language whose pin differs from the default
- * language's, by tag (`LANGUAGE_PIPES` of `aula-voice`, with its hosts field from
- * `VOICE_HOST_FIELDS`): the rows `voiceScript` embeds as data. Today: the pt-BR and es rows. */
+/** The early download's weight file of each narration language, by tag (`LANGUAGE_PIPES` of
+ * `aula-voice`, with its hosts field from `VOICE_HOST_FIELDS`): the rows `voiceScript` embeds as
+ * data. */
 const VOICE_BY_LANGUAGE = Object.fromEntries(
-  Object.keys(LANGUAGE_PIPES)
-    .filter(isNarrationLanguage)
-    .flatMap((language) => {
-      const { file } = aulaVoiceOf(language);
-      return file.sha256 === AULA_VOICE_WEIGHTS.sha256
-        ? []
-        : [[language, { path: assetPath(file), hostKey: VOICE_HOST_FIELDS[language] ?? "voice" }]];
-    }),
+  Object.entries(LANGUAGE_PIPES).map(([language, pipe]) => [
+    language,
+    { path: assetPath(pipe.aulaVoice.file), hostKey: VOICE_HOST_FIELDS[language] ?? "voice" },
+  ]),
 );
 
 /** The source of aula's mark (#1532): the favicon and the splash derive their forms from it. */
@@ -110,7 +103,7 @@ function splash(): Plugin {
       },
       {
         tag: "script",
-        children: voiceScript(assetPath(AULA_VOICE_WEIGHTS), VOICE_BY_LANGUAGE),
+        children: voiceScript(VOICE_BY_LANGUAGE),
         injectTo: "head-prepend",
       },
       { tag: "script", children: SPLASH_SCRIPT, injectTo: "head-prepend" },
