@@ -34,7 +34,7 @@ async function player(capabilities: FileCapabilities, scene: string): Promise<re
 }
 
 /** Writes the pictures of the page of `job`: each tile as `<out>/<folder>/<name>.png`, and the
- * sheet `<out>/<folder>/<sheet>` that tiles them `cols`×`rows` with their names. Returns the sheet
+ * sheet `<out>/<folder>/<file>` that tiles them `cols`×`rows` with their names. Returns the sheet
  * path. The sheet tiles the pictures that the renderer drew, with no PNG decode. */
 export async function pictures(capabilities: FileCapabilities, job: Pictures): Promise<string> {
   // The worker runs many tasks: `using` gives the scene's memory back to the renderer when the
@@ -42,8 +42,8 @@ export async function pictures(capabilities: FileCapabilities, job: Pictures): P
   using scene = await player(capabilities, job.scene);
   using drawn = new DisposableStack();
   const { page } = job;
-  const { folder, cols, rows, sheet } = page;
-  const out = path.join(job.out, folder, sheet);
+  const { folder, cols, rows, file } = page;
+  const out = path.join(job.out, folder, file);
   try {
     const tiles = await Promise.all(
       page.tiles.map(async (t) => {

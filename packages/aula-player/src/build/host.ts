@@ -10,7 +10,7 @@
 // The samples of an audio and the bytes of a scene are copied and transferred, so the page does not
 // copy them on its thread.
 //
-// The article asks for the stills of its paragraphs (#1265), one chapter at a time: the build draws
+// The article asks for the stills of its paragraphs, one chapter at a time: the build draws
 // that chapter of the videos of its last load on the estimated clock of its script (the clock of
 // the script before the narrator speaks), and gives the scene and the frame of each paragraph's
 // still. The render task paints them (render-task.ts). So the page has one engine.
@@ -50,7 +50,7 @@ import {
 } from "aula-project";
 import { type BuildState, type BuiltChapter, type MusicCapability, type Pauses, type VoiceCapability } from "aula-site";
 import { effectiveVoice, type VoiceChoice } from "aula-voice";
-import { paragraphStillFrames, paragraphWindow, plainFrames } from "aula-video";
+import { plainFrames } from "aula-video";
 
 import type { BuiltWorkspace } from "../capabilities.ts";
 import { type NarratorWorkers, portNarrator } from "../narrator/port.ts";
@@ -66,8 +66,8 @@ import {
 } from "./protocol.ts";
 import type { SlideChapterBytes } from "../render/protocol.ts";
 
-/** A chapter's slides as the build worker draws them (#1262), in this worker only: its scene
- * and its paragraphs' text scenes go straight to the render worker (`sendSlides`, #1324); the
+/** A chapter's slides as the build worker draws them, in this worker only: its scene
+ * and its paragraphs' text scenes go straight to the render worker (`sendSlides`); the
  * page gets only the metadata (`ChapterSlidesMeta` of protocol.ts). */
 interface DrawnSlides {
   scene: Uint8Array<ArrayBuffer>;
@@ -282,17 +282,14 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     const project = await found;
     return project._tag === "Left" ? null : { engine, project: project.right };
   };
-  /** The stills of chapter `chapter` of the video `name` (#1265), from the videos of the last load
-   * (or a load, before the first). */
+  /** The stills of chapter `chapter` of the video `name`, from the videos of the last load (or a
+   * load, before the first): the still and the alt text of each paragraph (`timeline.paragraphs`).
+   * A chapter with no paragraph has none. */
   const stills = async (name: string, chapter: number): Promise<ChapterStills | null | undefined> => {
     const found = await loadedProject(name, "stills");
     if (found == null) return null;
     const { engine, project } = found;
     await using run = await videoRun(engineCapabilities);
-    const texts = project.texts();
-    if (texts._tag === "Left") return null;
-    const text = texts.right[chapter];
-    if (text == null || text.paragraphs.length === 0) return null;
     const script = await (project.readScript?.() ?? project.script());
     if (script._tag === "Left") return null;
     await project.readChapter?.(chapter + 1);
@@ -302,15 +299,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     );
     if (drawn._tag === "Left") return null;
     const { scene, timeline } = drawn.right;
-    const { narration, frames } = timeline;
-    const moves = [...timeline.moves];
-    // A paragraph past the narrated ones (no `say` item) shows the still of the last narrated one.
-    const byCue = paragraphStillFrames(engine, narration, text, frames, moves).map((still) => still.frame);
-    return {
-      scene,
-      frames: text.paragraphs.map((_, at) => byCue[Math.min(at, byCue.length - 1)] ?? 0),
-      alts: text.paragraphs.map((paragraph) => paragraph.moves.map((move) => move.note).join(" ")),
-    };
+    const { paragraphs } = timeline;
+    if (paragraphs.length === 0) return null;
+    return { scene, frames: paragraphs.map((p) => p.still), alts: paragraphs.map((p) => p.alt) };
   };
   /** The thumbnail of the video `name` (ADR 16): the video of the entry file of the bundle, its
    * thunk called, drawn with the theme and the language of the video: the scene of one frame, or
@@ -340,10 +331,10 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     const drawn = await read(() => thumbnailScene(video, module.right, host));
     return drawn._tag === "Left" ? failed(drawn.left) : { scene: drawn.right, problem: null };
   };
-  /** The slides of timeline chapter `chapter` of the video `name` (#1262), from the videos of
-   * the last load: like the stills, and for each paragraph its window, whether it has an
-   * `embed`, and its text scene (the engine shapes its words, centred for the band). The title card
-   * (chapter 0) has only its card frame, at 60 % of its frames, as its still. */
+  /** The slides of timeline chapter `chapter` of the video `name`, from the videos of the last
+   * load: its card frame, and for each paragraph (`timeline.paragraphs`) its still, its window,
+   * its alt text, whether it has an `embed`, and its text scene (the engine shapes its words,
+   * centred for the band). The title card (chapter 0) has only its card frame. */
   const slides = async (name: string, chapter: number): Promise<DrawnSlides | null | undefined> => {
     const found = await loadedProject(name, "slides");
     if (found == null) return null;
@@ -358,25 +349,22 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     );
     if (drawn._tag === "Left") return null;
     const { scene, timeline } = drawn.right;
-    const { narration, frames } = timeline;
-    const moves = [...timeline.moves];
-    const cardFrame = (end: number): number => Math.min(Math.max(Math.floor(0.6 * end), 0), Math.max(frames - 1, 0));
-    if (chapter === 0) {
-      return { scene, cardFrame: cardFrame(frames), frames: [], windows: [], alts: [], embeds: [], texts: [] };
-    }
+    const { paragraphs } = timeline;
+    const views = {
+      scene,
+      cardFrame: timeline.cardFrame,
+      frames: paragraphs.map((p) => p.still),
+      windows: paragraphs.map((p) => p.window),
+      alts: paragraphs.map((p) => p.alt),
+      embeds: paragraphs.map((p) => p.hasEmbed),
+    };
+    if (chapter === 0) return { ...views, texts: [] };
     const texts = project.texts();
     if (texts._tag === "Left") return null;
     const text = texts.right[chapter - 1];
     if (text == null) return null;
-    const byCue = paragraphStillFrames(engine, narration, text, frames, moves).map((still) => still.frame);
-    const headingEnd = narration.cues[0]?.endFrame ?? 0;
     return {
-      scene,
-      cardFrame: cardFrame(headingEnd),
-      frames: text.paragraphs.map((_, at) => byCue[Math.min(at, byCue.length - 1)] ?? 0),
-      windows: text.paragraphs.map((_, at) => paragraphWindow(engine, narration, text, at + 1, frames, moves)),
-      alts: text.paragraphs.map((paragraph) => paragraph.moves.map((move) => move.note).join(" ")),
-      embeds: text.paragraphs.map((paragraph) => paragraph.embeds.length > 0),
+      ...views,
       texts: paragraphTexts(engine, text).map((paragraph) => {
         const made = project.slideText?.(paragraph);
         return made == null ? null : new Uint8Array(made);

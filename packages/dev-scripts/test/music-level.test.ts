@@ -129,6 +129,9 @@ test(
       cues: places,
       clips: [],
       moves: new Uint32Array(),
+      cardFrame: 0,
+      stills: [],
+      paragraphs: [],
     };
     // The narration alone: each speech at its place.
     const samples = new Float32Array(narration.endFrame);

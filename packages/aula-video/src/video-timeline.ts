@@ -24,11 +24,10 @@ import {
   type ScriptCue,
   type UnclearWord,
   type Diagnostic,
+  planned,
 } from "aula-engine";
 import type { Narrators } from "aula-voice";
-import { paragraphCue } from "./chapters.ts";
 import { checkTimed, type Clocked, clockPredicted, narrationAt, type Pause } from "./check.ts";
-import { chapterTargets, targetChapters } from "./preview.ts";
 
 import { projectNarrator } from "aula-voice";
 
@@ -125,8 +124,10 @@ export async function videoTimeline(
   parts: readonly Diagnostic[],
   warningsAreErrors: boolean,
 ): Promise<VideoTimeline> {
-  const targets = chapterTargets(project, given);
-  const only = targetChapters(targets, given);
+  const { targets, chapters: wanted } = planned(engine, () =>
+    engine.engine.runTargets(chapterNames(project), [...given], false),
+  );
+  const only = wanted == null ? null : [...wanted];
   const {
     checked,
     cues,
@@ -145,7 +146,7 @@ export async function videoTimeline(
   if (timed != null) await getTagger(project.language);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const names = chapterNames(project);
-  const indexes = [...new Set(targets.map((t) => t.index).filter((i) => i > 0))];
+  const indexes = [...new Set(targets.map((t) => t.chapter).filter((i) => i > 0))];
   const chapters: CheckedChapter[] = indexes.map((index) => {
     const read = checked.texts[index - 1];
     const text = read != null && !checked.unloaded.has(index) ? read : undefined;
@@ -165,11 +166,12 @@ export async function videoTimeline(
     };
   });
   const checkTargets: CheckTarget[] = targets.flatMap((target) => {
-    const chapter = indexes.indexOf(target.index);
+    const chapter = indexes.indexOf(target.chapter);
     if (chapter < 0) return [];
     const text = chapters[chapter]?.text;
-    if (target.line == null || text == null) return [{ chapter }];
-    return [{ chapter, line: target.line, cue: paragraphCue(engine, text, target.name, target.line) }];
+    const { line } = target;
+    if (line == null || text == null) return [{ chapter }];
+    return [{ chapter, line, cue: planned(engine, () => engine.engine.paragraphCue(text, target.name, line)) }];
   });
   const unclear = timed?.unclear;
   return engine.engine.videoCheck(chapters, {

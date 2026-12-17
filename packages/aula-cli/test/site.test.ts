@@ -9,7 +9,7 @@ import { Capabilities } from "@beff/diy";
 import { Window } from "happy-dom";
 import { afterAll, expect, test } from "vitest";
 
-import { PROVIDED_IMPORTS, draftSkipMessage } from "aula-project";
+import { PROVIDED_IMPORTS } from "aula-project";
 import {
   AULA_VOICE_HOST,
   AULA_VOICE_HOST_ES,
@@ -46,6 +46,9 @@ import { withThumbnails } from "./fixtures/thumbnail-module.ts";
 import { host } from "../src/video.ts";
 import { inside, pageHtml, pageInLanguage, site, videoHtml, within } from "../src/site.ts";
 import { nodeEngine } from "@beff/aula/node";
+
+/** The line of `aula check` for the draft `wip` that it skips. */
+const WIP_SKIPPED = "skipping wip because it is a draft (pass --include-drafts to check it)";
 
 /** The engine of the tests. */
 const engine = await nodeEngine().getEngine();
@@ -292,7 +295,7 @@ test(
     // entry chunk the page names, and no bundle at the fixed name.
     expect(await bundleFile(out)).toBe(`bundle-${entryId(html)}.json`);
     expect(existsSync(path.join(out, "bundle.json"))).toBe(false);
-    expect(lines).toContain(draftSkipMessage("wip"));
+    expect(lines).toContain(WIP_SKIPPED);
     expect(lines.at(-1)).toEqual(expect.stringMatching(/^.+: 2 videos, \d+ files, \d+ kB$/));
   },
 );
@@ -723,7 +726,7 @@ test("draft: true videos stay out of the site list", async () => {
     "02-wip/index.ts": emptyProject("wip", "WIP", true),
   });
   await site(capabilities(lines), { folder: root, out, base: null });
-  expect(lines).toContain(draftSkipMessage("wip"));
+  expect(lines).toContain(WIP_SKIPPED);
   expect(videosOf(await bundleJson(out))).toEqual([
     { id: "done", title: "Done", description: null, chapters: 0, views: ["video", "article", "slides"] },
   ]);
@@ -818,7 +821,7 @@ test("only drafts: skip lines and no site files, --include-drafts keeps them", a
   const lines: string[] = [];
   await write(root, { ...ROOT_FILES, "index.ts": emptyProject("wip", "WIP", true) });
   expect(await site(capabilities(lines), { folder: root, out, base: null })).toBe(true);
-  expect(lines).toEqual([draftSkipMessage("wip")]);
+  expect(lines).toEqual([WIP_SKIPPED]);
   expect(existsSync(path.join(out, "bundle.json"))).toBe(false);
   expect((await fs.readdir(out)).filter((name) => /^bundle-[0-9a-f]+\.json$/.test(name))).toEqual([]);
   const kept: string[] = [];

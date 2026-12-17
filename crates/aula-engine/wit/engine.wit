@@ -1118,13 +1118,13 @@ interface engine {
     language: string,
     clips: list<export-clip>,
   }
-  /// One chapter video of `aula export`: its scene file, its MP4 file, the scene frame of each
-  /// video frame, and the caption blocks to draw over it.
-  record export-chapter { scene: string, video: string, frames: list<u32>, captions: list<caption-block> }
-  /// The steps of `aula export`: draw each chapter, write the narration to `audio`, write
-  /// `concat` (the list of the chapter videos) and `captions` (the SRT text) with their text, run
-  /// ffmpeg with `ffmpeg`, check the sync (`export-sync`), and write the SRT text to `srt` when
-  /// there.
+  /// One chapter video of `aula export` from the scene that the host drew: its MP4 file, the
+  /// scene frame of each video frame, and the caption blocks to draw over it.
+  record export-chapter { video: string, frames: list<u32>, captions: list<caption-block> }
+  /// The steps of `aula export` after the chapters are drawn: render each chapter video, write
+  /// the narration to `audio`, write `concat` (the list of the chapter videos) and `captions`
+  /// (the SRT text) with their text, run ffmpeg with `ffmpeg`, check the sync (`export-sync`),
+  /// and write the SRT text to `srt` when there.
   record export-steps {
     chapters: list<export-chapter>,
     audio: string,

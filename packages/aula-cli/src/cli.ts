@@ -93,7 +93,7 @@ using output = runLog(
   (text) => process.stderr.write(text),
 );
 
-const { diagnosticsOf, Lazy } = await import("aula-engine");
+const { diagnosticsOf, Lazy, planned } = await import("aula-engine");
 const { nodeCapabilities } = await import("./node-capabilities.ts");
 const { loadUserModule } = await import("./load-user.ts");
 const { sourceMaps } = await import("aula-video");
@@ -344,9 +344,13 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
   // Its chapters load one time, here: a lazy of the scope of the run (ADR 17). A command about
   // some chapters loads only their modules.
   const { resolveChapters } = await import("@beff/aula");
-  const { chapterIndexes, previewTargets } = await import("aula-video");
-  const targets = command === "preview" ? previewTargets(args.positional.slice(1)).chapters : args.positional;
-  const only = command === "export" ? null : chapterIndexes(picked.chapters.length, targets);
+  const { targetChapters } = await import("aula-video");
+  // `preview` takes its out folder first.
+  const targets = command === "preview" ? args.positional.slice(1) : args.positional;
+  const only =
+    command === "export"
+      ? null
+      : targetChapters(await capabilities.getEngine(), picked, targets, command === "preview");
   const video = await lazies.async(() => resolveChapters(picked, only))();
   return (await run(capabilities, cwd, root, command, video, args.positional, args.flags, args.values)) ? 0 : 1;
 }
@@ -355,7 +359,6 @@ async function runCommand(command: CommandName, args: Args): Promise<number> {
  * resolved for the run's `--voice` and `--notice` (#1461). Its chapters are not loaded. */
 async function pickVideo(args: Args, command: string, root: string): Promise<LazyVideo> {
   const { isAulaVideo, recommendedVoice, resolveVideos, videoRun } = await import("@beff/aula");
-  const { oneVideo } = await import("aula-project");
   const { inputsOf } = await import("aula-project/node");
   const loaded = await loadEntry(capabilities, cwd, root);
   const given = voiceOption(args.values);
@@ -363,14 +366,23 @@ async function pickVideo(args: Args, command: string, root: string): Promise<Laz
   await using opened = await videoRun(capabilities);
   const { videos } = resolveVideos(loaded.entry, inputsOf(loaded, voice, noticeOption(args.values)));
   const video = args.values.get("--video");
-  const picked = oneVideo(videos, {
-    command,
-    entry: relative(cwd, loaded.file),
-    series: !isAulaVideo(loaded.entry),
-    video: video == null ? undefined : String(video),
-    includeDrafts: args.flags.has("--include-drafts"),
-  });
-  return picked;
+  const engine = await capabilities.getEngine();
+  const [picked] = planned(engine, () =>
+    engine.engine.runVideos(
+      {
+        command,
+        entry: relative(cwd, loaded.file),
+        series: !isAulaVideo(loaded.entry),
+        ...(video == null ? {} : { only: String(video) }),
+        includeDrafts: args.flags.has("--include-drafts"),
+        one: true,
+      },
+      videos.map(({ id, draft }) => ({ id, draft: draft ?? false })),
+    ),
+  );
+  const found = videos.find((each) => each.id === picked?.id);
+  if (found == null) throw new Error(`aula ${command}: the engine picked no video`);
+  return found;
 }
 
 try {

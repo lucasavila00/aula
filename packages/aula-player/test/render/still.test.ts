@@ -16,7 +16,7 @@ import {
 } from "@beff/aula";
 import { fileAsset, stackFrames, type Host, sceneInfo, estimateNarration, narrationScript } from "aula-engine";
 import { compileSampler } from "aula-engine/capability";
-import { SLIDE_TEXT_MAX_FONT_SIZE, slideTextScene, slideWrapChars } from "aula-site";
+import { slideTextScene } from "aula-site";
 import { expect, test } from "vitest";
 
 import { fitOf, paint, type ContextLike, type PathLike, type Scratch } from "../../src/render/paint.ts";
@@ -270,9 +270,7 @@ test("a paragraph slide of a video with a notice paints the notice with its pict
   const scene = await dotScene(true);
   const module = await compileSampler((url) => readFile(url));
   using pic = module.load(scene);
-  using words = module.load(
-    slideTextScene("A red dot appears.", m.theme, SLIDE_TEXT_MAX_FONT_SIZE, slideWrapChars(SLIDE_TEXT_MAX_FONT_SIZE)),
-  );
+  using words = module.load(slideTextScene(["A red dot appears."], m.theme, 28));
   const { made } = surface();
   const canvas = made.makeCanvas(1280, 720);
   const info = sceneInfo(scene);
@@ -337,9 +335,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
   if (scene == null) throw new Error("chapter 1 did not draw");
   const module = await compileSampler((url) => readFile(url));
   using pic = module.load(scene);
-  using words = module.load(
-    slideTextScene("A red dot appears.", m.theme, SLIDE_TEXT_MAX_FONT_SIZE, slideWrapChars(SLIDE_TEXT_MAX_FONT_SIZE)),
-  );
+  using words = module.load(slideTextScene(["A red dot appears."], m.theme, 28));
   const { made } = surface();
   const canvas = made.makeCanvas(1280, 720);
   const info = sceneInfo(scene);

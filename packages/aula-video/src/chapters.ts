@@ -1,28 +1,8 @@
-// The chapters of a project: their places, their text (readChapter of @beff/aula) and the review
-// views made from it. A command names a chapter by its number (0 is the title card, 1 the first
-// of `chapters`), so it loads only the module of that chapter.
+// The chapters of a project: their header, their text (readChapter of @beff/aula) and their open
+// moves.
 
-import { readChapter, type ResolvedVideo } from "@beff/aula";
-import { type EngineClient, type Host, paragraphAt, type ChapterText, Problems, wrongArgument } from "aula-engine";
-
-/** The chapter index of `name` in a video of `count` chapters: the number of its row in the
- * chapter list of the page (`chapterNumber` of aula-site), 0 for the title card and `k` for
- * `chapters[k - 1]`. */
-export function chapterIndex(count: number, name: string): number {
-  const at = /^(0|[1-9][0-9]*)$/.test(name) ? Number(name) : -1;
-  if (at >= 0 && at <= count) return at;
-  throw wrongArgument(
-    `no chapter '${name}': give the number of the chapter, from 1 to ${String(count)} (0 is the title card)`,
-    "the number of a chapter is its place in chapters, as the chapter list of the page numbers it",
-  );
-}
-
-/** The chapter indexes of the targets `given` (`<chapter>` or `<chapter>:<line>`) of a video of
- * `count` chapters: null (every chapter) when none is given. */
-export function chapterIndexes(count: number, given: readonly string[]): number[] | null | undefined {
-  if (given.length === 0) return null;
-  return [...new Set(given.map((target) => chapterIndex(count, /^(.*):([0-9]+)$/.exec(target)?.[1] ?? target)))];
-}
+import { type LazyVideo, readChapter, type ResolvedVideo } from "@beff/aula";
+import { type EngineClient, type Host, type ChapterText, planned, Problems } from "aula-engine";
 
 /** The storyboard header: `# <title>`, then the project's storyboard. */
 export function header(project: ResolvedVideo): string {
@@ -30,14 +10,18 @@ export function header(project: ResolvedVideo): string {
   return body === "" ? `# ${project.title}\n` : `# ${project.title}\n\n${body}\n`;
 }
 
-/** The local cue (1 is the first paragraph) of the paragraph of chapter `name` that holds its line
- * `line`. Throws when the line is in no paragraph, with the lines where the paragraphs start. */
-export function paragraphCue(engine: EngineClient, text: ChapterText, name: string, line: number): number {
-  const p = paragraphAt(engine, text, line);
-  if (p != null) return p + 1;
-  const starts = text.paragraphs.flatMap((q) => (q.place ? [String(q.place.line)] : []));
-  const list = starts.length > 1 ? `${starts.slice(0, -1).join(", ")} and ${starts.at(-1) ?? ""}` : starts.join("");
-  throw wrongArgument(`line ${String(line)} of ${name} is in no paragraph; the paragraphs start at lines ${list}`);
+/** The chapters (from 1) that the targets `given` of a command need, before its chapter modules
+ * load (`run-targets` of the engine), or null for every chapter. A chapter is named by its number
+ * here: the names of the chapters are in their modules. */
+export function targetChapters(
+  engine: EngineClient,
+  video: LazyVideo,
+  given: readonly string[],
+  preview: boolean,
+): number[] | null | undefined {
+  const names = Array.from({ length: video.chapters.length + 1 }, (_, i) => String(i));
+  const wanted = planned(engine, () => engine.engine.runTargets(names, [...given], preview)).chapters;
+  return wanted == null ? null : [...wanted];
 }
 
 /** The text of every chapter (chapter 1 first); throws the problems of all chapters. */

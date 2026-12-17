@@ -61,15 +61,19 @@ fn house() -> FaceStyle {
     FaceStyle { font: Some(HOUSE.to_string()), weight: Some(NORMAL), ..Default::default() }
 }
 
-/// The width in ems of the house font of the words `from..to` of a cue on one line, each line
-/// shaped once.
-struct Widths<'a> {
+/// The width in ems of `face` of the words `from..to` on one line, each line shaped once, and
+/// the widest line in ems (`limit`).
+pub(crate) struct Widths<'a> {
     words: &'a [&'a str],
     face: FaceStyle,
+    pub(crate) limit: f64,
     known: HashMap<(usize, usize), f64>,
 }
 
-impl Widths<'_> {
+impl<'a> Widths<'a> {
+    pub(crate) fn new(words: &'a [&'a str], face: FaceStyle, limit: f64) -> Self {
+        Widths { words, face, limit, known: HashMap::new() }
+    }
     fn width(&mut self, from: usize, to: usize) -> Result<f64, FontError> {
         if let Some(w) = self.known.get(&(from, to)) {
             return Ok(*w);
@@ -79,7 +83,7 @@ impl Widths<'_> {
         Ok(w)
     }
     fn fits(&mut self, from: usize, to: usize) -> Result<bool, FontError> {
-        Ok(self.width(from, to)? <= LINE_EMS)
+        Ok(self.width(from, to)? <= self.limit)
     }
     /// True when the words `from..to` fit on one line, or on two: on two when the longest first
     /// line that fits leaves a second line that fits.
@@ -298,6 +302,39 @@ fn break_lines(
     if w.fits(from, to)? {
         return Ok(vec![words[from..to].join(" ")]);
     }
+    let at = split(w, grammar, from, to)?;
+    Ok(vec![words[from..at].join(" "), words[at..to].join(" ")])
+}
+
+/// The words of `w` in lines of at most `w.limit` ems: the longest line that fits while the rest
+/// does not fit on two, then the two lines of [`break_lines`] with no grammar. A word wider than
+/// the line is a line alone.
+pub(crate) fn fill_lines(w: &mut Widths) -> Result<Vec<String>, FontError> {
+    let (words, to) = (w.words, w.words.len());
+    let mut lines = Vec::new();
+    let mut from = 0;
+    while from < to {
+        if w.fits(from, to)? {
+            lines.push(words[from..to].join(" "));
+            break;
+        }
+        let at = split(w, None, from, to)?;
+        lines.push(words[from..at].join(" "));
+        from = at;
+    }
+    Ok(lines)
+}
+
+/// The first word of the second line of [`break_lines`] for the words `from..to`, which do not
+/// fit on one line; with no split where both lines fit, the end of the longest first line that
+/// fits.
+fn split(
+    w: &mut Widths,
+    grammar: Option<&[Grammar]>,
+    from: usize,
+    to: usize,
+) -> Result<usize, FontError> {
+    let words = w.words;
     let adverb = |g: &Grammar| g.first_part == Part::Adverb && g.last_part == Part::Adverb;
     let capital =
         |word: &str| word.chars().find(|c| c.is_alphanumeric()).is_some_and(char::is_uppercase);
@@ -365,7 +402,7 @@ fn break_lines(
             best = Some((key, i));
         }
     }
-    let at = match best.map(|(_, i)| i).or(soft).or(any) {
+    Ok(match best.map(|(_, i)| i).or(soft).or(any) {
         Some(at) => at,
         None => {
             let mut i = from + 1;
@@ -374,8 +411,7 @@ fn break_lines(
             }
             i
         }
-    };
-    Ok(vec![words[from..at].join(" "), words[at..to].join(" ")])
+    })
 }
 
 /// The words of one cue in caption blocks: a block ends at a sentence end, and before a word
@@ -446,7 +482,7 @@ fn layout(
     if let Some(found) = known {
         return Ok(found);
     }
-    let mut widths = Widths { words, face: face.clone(), known: HashMap::new() };
+    let mut widths = Widths::new(words, face.clone(), LINE_EMS);
     let ranges = group(&mut widths).map_err(crate::caption_error)?;
     let mut grammar = None;
     for range in &ranges {
@@ -885,7 +921,7 @@ mod tests {
         crate::text::load_test_g2p();
         let words = aula_stage::words(text);
         let grammar = crate::lexicon::FrontEnd::British.caption_grammar(&words).unwrap();
-        let mut widths = Widths { words: &words, face: house(), known: HashMap::new() };
+        let mut widths = Widths::new(&words, house(), LINE_EMS);
         break_lines(&mut widths, grammar.as_deref(), 0, words.len()).unwrap()
     }
 
@@ -929,7 +965,7 @@ mod tests {
         crate::text::load_test_tagger(aula_voice_g2p::PosLanguage::Portuguese);
         let words = aula_stage::words(text);
         let grammar = crate::lexicon::FrontEnd::Portuguese.caption_grammar(&words).unwrap();
-        let mut widths = Widths { words: &words, face: house(), known: HashMap::new() };
+        let mut widths = Widths::new(&words, house(), LINE_EMS);
         break_lines(&mut widths, grammar.as_deref(), 0, words.len()).unwrap()
     }
 
@@ -1029,7 +1065,7 @@ mod tests {
         crate::text::load_test_tagger(aula_voice_g2p::PosLanguage::Spanish);
         let words = aula_stage::words(text);
         let grammar = crate::lexicon::FrontEnd::Spanish.caption_grammar(&words).unwrap();
-        let mut widths = Widths { words: &words, face: house(), known: HashMap::new() };
+        let mut widths = Widths::new(&words, house(), LINE_EMS);
         break_lines(&mut widths, grammar.as_deref(), 0, words.len()).unwrap()
     }
 
@@ -1072,7 +1108,7 @@ mod tests {
     fn with_no_grammar_the_lines_break_at_the_first_fit() {
         // A front end that gives no grammar: the break of the length alone.
         let words = aula_stage::words("A square with sides of one unit has an area of one.");
-        let mut widths = Widths { words: &words, face: house(), known: HashMap::new() };
+        let mut widths = Widths::new(&words, house(), LINE_EMS);
         assert_eq!(
             break_lines(&mut widths, None, 0, words.len()).unwrap(),
             ["A square", "with sides of one unit has an area of one."]
