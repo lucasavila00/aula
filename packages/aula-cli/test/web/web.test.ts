@@ -1,4 +1,11 @@
-import { g2p } from "aula-engine";
+import {
+  g2p,
+  TAGGER_FILES,
+  type TexCapability,
+  type PinnedFile,
+  type RunStorageCapability,
+  type AssetsCapability,
+} from "aula-engine";
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { createHash } from "node:crypto";
 import { readdirSync, statSync } from "node:fs";
@@ -11,14 +18,12 @@ import { Capabilities } from "@beff/diy";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { PROVIDED_IMPORTS } from "aula-project";
-import { TAGGER_FILES } from "aula-engine";
 import { AULA_VOICE_WEIGHTS, aulaVoiceOf, VOICES } from "aula-voice";
 import { assetCache } from "aula-voice/node";
 import { PAGE_DATA_ID, type SiteBundle, type SiteBundleJson, VIEWS } from "aula-site";
 import type { HostedFilesCapability, SourceMapsCapability, WatchCapability } from "../../src/capabilities.ts";
 import { sourceMaps } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
-import type { TexCapability, PinnedFile, RunStorageCapability, AssetsCapability } from "aula-engine";
 import { stillClock } from "../fixtures/clock.ts";
 import { lineLog, testFs } from "../fixtures/capabilities.ts";
 import { THUMBNAIL_MODULE } from "../fixtures/thumbnail-module.ts";

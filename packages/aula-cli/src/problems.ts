@@ -9,8 +9,8 @@ import {
   type AssetsCapability,
   type RunStorageCapability,
   engine as engineOf,
+  type Diagnostic,
 } from "aula-engine";
-import type { Diagnostic } from "aula-engine";
 import { attempt } from "aula-project";
 import { withSource } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";

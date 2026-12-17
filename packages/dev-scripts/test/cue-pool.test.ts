@@ -12,7 +12,7 @@
 // It gets the weight file as the CLI does (assets.ts: the asset cache, downloaded on first use).
 // It runs the model. `pnpm test` runs it with the narration tests.
 
-import type { ClockCapability } from "aula-engine/capability";
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import path from "node:path";
@@ -23,7 +23,6 @@ import { Capabilities } from "@beff/diy";
 import {
   g2p,
   type RunStorageCapability,
-  Lazy,
   narrationScript,
   type ScriptCue,
   type TexCapability,
@@ -39,7 +38,6 @@ import { host, loadVideo } from "aula-project/node";
 import type { Pool, PoolCapability } from "aula-project";
 import { pooledNarrators } from "../../aula-cli/src/aula-voice.ts";
 import type { CueTimesCapability, FreeMemoryCapability, ThreadCapability } from "../../aula-cli/src/capabilities.ts";
-import type { LogCapability } from "aula-engine/capability";
 import { nodePool, POOL_WORKER } from "../../aula-cli/src/pool-node.ts";
 import { ASSETS, TEST_DOWNLOAD } from "../assets.ts";
 import { videoRun } from "@beff/aula";
@@ -116,8 +114,8 @@ const isTask = (message: unknown): boolean => kindOf(message) === "task";
 /** True when `message` is the result or the error of a task, from a worker. */
 const isAnswer = (message: unknown): boolean => kindOf(message) === "result" || kindOf(message) === "fail";
 
-/** The narrator of the CLI on the pool of `capabilities`, with its lazies. */
-const voiceOn = (capabilities: Capabilities<RunStorageCapability | PoolCapability>) => {
+/** The narrator of the CLI on the pool of `capabilities`. */
+const voiceOn = (capabilities: Capabilities<PoolCapability>) => {
   const bag = Capabilities.extend(capabilities, files);
   return pooledNarrators(
     Capabilities.extend(bag, Capabilities.create<CueTimesCapability>({ cueTimes: timeEachCue })),
@@ -148,8 +146,7 @@ async function narrated(
 ): Promise<{ chapters: NarratedChapter[]; mostBusy: number }> {
   const { pool: workers, mostBusy } = poolOf(size);
   await using pool = workers;
-  await using runStorage = memoryStorage();
-  const voice = voiceOn({ runStorage, pool });
+  const voice = voiceOn({ pool });
   const result = await narrateScript(
     engine,
     (words, text) => voice.speak(words, text),
@@ -202,8 +199,7 @@ test("a cue that fails stops the narration with its error, and no worker is left
   const { pool: workers, ended } = poolOf(4);
   {
     await using pool = workers;
-    await using runStorage = memoryStorage();
-    const voice = voiceOn({ runStorage, pool });
+    const voice = voiceOn({ pool });
     await expect(
       narrateScript(
         engine,

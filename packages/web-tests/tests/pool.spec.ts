@@ -16,7 +16,7 @@ import { siteUrl } from "../hosts.ts";
 import { hostedFileName } from "../../aula-player/src/pool/voice-files.ts";
 import { PHONON_WASM } from "../../aula-player/src/pool/phonon-wasm.ts";
 import { taskRef } from "aula-project";
-import { type AssetsCapability, Lazy, type RunStorageCapability, memoryStorage } from "aula-engine";
+import { type AssetsCapability, type RunStorageCapability, memoryStorage } from "aula-engine";
 import type { FreeMemoryCapability, ThreadCapability } from "../../aula-cli/src/capabilities.ts";
 import { nodePool, POOL_WORKER } from "../../aula-cli/src/pool-node.ts";
 import { serveHarness } from "../pool-harness/serve.ts";

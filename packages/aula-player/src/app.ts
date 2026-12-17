@@ -22,8 +22,7 @@
 
 import { Capabilities, type Capability } from "@beff/diy";
 
-import { type RunStorageCapability, type AssetsCapability, once } from "aula-engine";
-import type { ClockCapability } from "aula-engine/capability";
+import { type RunStorageCapability, once } from "aula-engine";
 import type { PoolCapability } from "aula-project";
 
 import type { NarrationLanguage, Voice } from "@beff/aula";
@@ -120,14 +119,12 @@ type SplashScreenCapability = Capability<"splash", Splash>;
  * when the app opens a video (`choose`) and by the workers of the cues. */
 export type AppCapability =
   | AudioCapability
-  | ClockCapability
   | BlobUrlCapability
   | BrowserCapability
   | CancelLoadCapability
   | CopyCapability
   | DocumentCapability
   | DropUrlCapability
-  | AssetsCapability
   | FrameCapability
   | IsolationFailedCapability
   | LanguageCapability

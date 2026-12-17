@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import { m, videoRun } from "../src/index.ts";
 import { renderScene } from "../src/chapter-run.ts";
-import { Lazy, OP, sampler, sceneInfo, type FrameCommands, type SceneSampler, memoryStorage } from "aula-engine";
+import { OP, sampler as samplerOf, sceneInfo, type FrameCommands, type SceneSampler, memoryStorage } from "aula-engine";
 import { nodeEngine } from "../src/node.ts";
 
 /** The root bag of a test. */
@@ -72,9 +72,8 @@ test("an error in the scope of a sampler frees the sampler", async () => {
     s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
   }, {});
   // A module of its own: the use after the free below stops the module.
-  await using lazies = Lazy.scope();
   await using runStorage = memoryStorage();
-  const module = await sampler({ ...tested, runStorage });
+  const module = await samplerOf({ ...tested, runStorage });
   let kept: SceneSampler | undefined | null;
   const sample = (): void => {
     using sampler = module.load(run.scene);
@@ -97,7 +96,7 @@ test("a slide frame splits in two: its picture scaled into the top, its text in 
     s.add(m.Text("Hello", { color: m.WHITE }));
     s.wait(0.1);
   }, {});
-  const module = await sampler(await nodeEngine());
+  const module = await samplerOf(await nodeEngine());
   using pic = module.load(picture.scene);
   using words = module.load(text.scene);
   const info = sceneInfo(picture.scene);

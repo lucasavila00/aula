@@ -31,7 +31,7 @@ import {
   LAYER,
   narrationScript,
   OP,
-  sampler,
+  sampler as samplerOf,
   sceneInfo,
   sceneLayers,
 } from "aula-engine";
@@ -216,7 +216,7 @@ function dockedFills(frame: FrameCommands): number {
 
 test("the notice is on every frame (#1344): the title and chapter cards, a frame without the chrome (the article stills), a paragraph slide and a move frame; a video with no notice has none there", async () => {
   await using run = await videoRun(await nodeEngine());
-  const module = await sampler(await nodeEngine());
+  const module = await samplerOf(await nodeEngine());
   const text = renderScene((s) => {
     s.add(m.Text("Hello", { color: m.WHITE }));
     s.wait(0.1);

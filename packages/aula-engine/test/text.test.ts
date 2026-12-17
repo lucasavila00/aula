@@ -1,8 +1,7 @@
 // The text rules take the language of each call: the engine keeps no language between calls.
-import { memoryStorage } from "aula-engine";
+import { memoryStorage } from "../src/run-storage.ts";
 import { expect, test } from "vitest";
 
-import { Lazy } from "../src/lazy.ts";
 import { engine } from "../src/load.ts";
 import { narrationScript } from "../src/text.ts";
 import type { NarrationLanguage } from "../src/voices.ts";

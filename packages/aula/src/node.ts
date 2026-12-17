@@ -17,7 +17,6 @@ import {
   fault,
   g2p,
   isAssetFile,
-  Lazy,
   type RunStorageCapability,
   type TexCapability,
   memoryStorage,

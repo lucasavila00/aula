@@ -52,11 +52,10 @@ export async function videoRun(
   if (run != null && run.engine !== given) {
     fault("an aula run started with a second engine while a run of another engine is open", "report it");
   }
-  const source = capabilities.tex;
   const tex =
-    "sync" in source
-      ? () => once(capabilities, "tex", source.sync)
-      : constant(await once(capabilities, "tex", source.async));
+    "sync" in capabilities.tex
+      ? texOnce(capabilities, capabilities.tex.sync)
+      : constant(await once(capabilities, "tex", capabilities.tex.async));
   run ??= { engine: given, tex, open: 0, random: seededRandom(0) };
   const opened = run;
   opened.open += 1;
@@ -72,6 +71,12 @@ export async function videoRun(
     },
   };
 }
+
+/** The sync MathJax client of `load`, loaded at its first call and kept in `runStorage`. */
+const texOnce =
+  (capabilities: Capabilities<RunStorageCapability>, load: () => TexClient): (() => TexClient) =>
+  () =>
+    once(capabilities, "tex", load);
 
 const constant =
   <T>(value: T): (() => T) =>

@@ -29,7 +29,7 @@ export type LogCapability = Capability<"log", Log>;
 /** The network: the part of `fetch` that aula uses. */
 export type Http = (
   url: string,
-  init?: { readonly headers?: Record<string, string> | null | undefined },
+  init?: { readonly headers?: Record<string, string> | null | undefined } | null | undefined,
 ) => Promise<Response>;
 export type HttpCapability = Capability<"http", Http>;
 

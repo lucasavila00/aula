@@ -15,7 +15,6 @@ import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 
 import type { LazyVideo } from "@beff/aula";
-import type { Capabilities as Bag } from "@beff/diy";
 import type { AssetsCapability, RunStorageCapability, TexCapability } from "aula-engine";
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/node";
@@ -105,20 +104,7 @@ const nodeFs = { ...fs, existsSync, statSync, readFileSync };
 // The narrators of each voice and the taggers have their files in the asset cache (`AULA_CACHE`,
 // or ~/.cache/aula/assets). The tagger of each language loads on its first use only.
 const cache = assetCache(process.env, os.homedir());
-const base: Bag<
-  | AssetsCapability
-  | ClockCapability
-  | EnvCapability
-  | FreeMemoryCapability
-  | FsCapability
-  | RunStorageCapability
-  | LoadUserModuleCapability
-  | LogCapability
-  | SourceMapsCapability
-  | SpawnCapability
-  | TexCapability
-  | ThreadCapability
-> = Capabilities.create<
+const base = Capabilities.create<
   | AssetsCapability
   | ClockCapability
   | EnvCapability
@@ -138,7 +124,7 @@ const base: Bag<
   // aula's own files: its packages, and the hosted files (the taggers') in the asset cache.
   assets: {
     ...packagedFiles((url) => nodeFs.readFile(url)),
-    hosted: (file) => hostedBytes(base, fetch, cache, file),
+    hosted: (file): Promise<Uint8Array> => hostedBytes(base, fetch, cache, file),
   },
   tex: { sync: requireTex },
   loadUserModule: loadUserModule({ runStorage }),

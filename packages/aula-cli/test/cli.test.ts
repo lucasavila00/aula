@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { AulaThumbnail, AulaVideo, m, AulaChapter, say, videoRun } from "@beff/aula";
-import { chapterNames, g2p, Problems } from "aula-engine";
+import { chapterNames, Problems } from "aula-engine";
 import type { ChapterText } from "aula-engine";
 import { header, openCount } from "aula-video";
 import { describe, expect, test } from "vitest";

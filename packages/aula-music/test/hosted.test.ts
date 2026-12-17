@@ -3,14 +3,13 @@
 // uses and that the site does not bundle is an error.
 import { beforeAll, expect, test } from "vitest";
 
-import { TAGGER_FILES } from "aula-engine";
+import { TAGGER_FILES, g2p } from "aula-engine";
 import { voiceFiles, VOICES } from "aula-voice";
 import { type Track, voices } from "@beff/aula";
 
 import { pickBed } from "../src/music.ts";
 import { projectFiles, siteVoices } from "../src/hosted.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { g2p } from "aula-engine";
 
 /** The engine of the tests. */
 const engine = await g2p(await nodeEngine());

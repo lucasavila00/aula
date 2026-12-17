@@ -12,7 +12,7 @@
 // (and `student_durations`, if the graph takes `given_durations`: then each cue also runs with them).
 import { readFile } from "node:fs/promises";
 
-import { engine as engineOf, Lazy, memoryStorage } from "aula-engine";
+import { engine as engineOf, memoryStorage } from "aula-engine";
 import { packagedFiles } from "aula-engine/node";
 import * as ort from "onnxruntime-web";
 

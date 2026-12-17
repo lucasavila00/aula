@@ -26,9 +26,7 @@ import {
   type Diagnostic,
   estimateNarration,
   paragraphTexts,
-  type NarrationLanguage,
   type TexCapability,
-  type TexSource,
   type AssetsCapability,
   type RunStorageCapability,
   engine as engineOf,
@@ -101,9 +99,7 @@ export interface BuildHostEnv {
 }
 
 /** The root bag of the build's worker: the engine's files, the clock, the lazies and MathJax. */
-export type BuildHostCapabilities = Capabilities<
-  AssetsCapability | ClockCapability | RunStorageCapability | TexCapability
->;
+type BuildHostCapabilities = Capabilities<AssetsCapability | ClockCapability | RunStorageCapability | TexCapability>;
 
 /** The files that the engine reads of `files` (the clips of the `embed` items, the pictures of
  * `m.Image`, the font files): it reads their headers at once, so the build reads the files first.
@@ -369,22 +365,19 @@ export function buildHost(capabilities: BuildHostCapabilities, env: BuildHostEnv
     };
   };
   const built = localVideos(
-    Capabilities.create<
-      | AssetsCapability
-      | ClockCapability
-      | RunStorageCapability
-      | MusicCapability
-      | TexCapability
-      | VoiceCapability
-      | WorkspaceCapability
-    >({
-      ...capabilities,
-      // The URL of a stem, from the files of the last load: a change of the workspace (`aula web`)
-      // can list other stems.
-      musicStems: env.musicStems((file) => filesOf(trees - 1).hostedUrl(file)),
-      voice: portNarrator(env.narrator, env.workers),
-      getProjects: projects,
-    }),
+    Capabilities.extend<
+      AssetsCapability | ClockCapability | RunStorageCapability | TexCapability,
+      MusicCapability | VoiceCapability | WorkspaceCapability
+    >(
+      capabilities,
+      Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
+        // The URL of a stem, from the files of the last load: a change of the workspace (`aula web`)
+        // can list other stems.
+        musicStems: env.musicStems((file) => filesOf(trees - 1).hostedUrl(file)),
+        voice: portNarrator(env.narrator, env.workers),
+        getProjects: projects,
+      }),
+    ),
   );
 
   /** The chapters that the page has of the current watch. */

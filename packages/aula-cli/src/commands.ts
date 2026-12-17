@@ -228,7 +228,7 @@ async function modelOf(
     project,
     rootHost(capabilities, engine, root, folder),
     given,
-    capabilities.clock.pause,
+    () => capabilities.clock.pause(),
     [],
     false,
   );
@@ -270,7 +270,7 @@ export async function check(
     project,
     rootHost(capabilities, engine, root, folder),
     only,
-    capabilities.clock.pause,
+    () => capabilities.clock.pause(),
     parts,
   );
   if (json) {
@@ -566,7 +566,7 @@ export async function preview(
     project,
     files,
     only,
-    capabilities.clock.pause,
+    () => capabilities.clock.pause(),
     async (cues) =>
       clock(engine, await projectNarrator(capabilities.narrator, project, DEFAULT_VOICE, files), cues, only),
     // The thumbnail is drawn last, from its module (`previewThumbnail`).
@@ -710,7 +710,7 @@ export async function exportVideo(
     return false;
   }
   await using run = await videoRun(capabilities);
-  const checked = await exportCheck(engine, project, files, capabilities.clock.pause);
+  const checked = await exportCheck(engine, project, files, () => capabilities.clock.pause());
   if (checked.errors > 0) {
     // After `check`, the errors left are the open moves.
     await printDiagnostics(capabilities, root, checked.findings.filter(isError), (text) => capabilities.log.out(text));

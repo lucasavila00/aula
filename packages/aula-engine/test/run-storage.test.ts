@@ -49,8 +49,9 @@ describe("close", () => {
     const capabilities = { runStorage };
     once(capabilities, "sync", () => ({ [Symbol.dispose]: () => closed.push("sync") }));
     const late = Promise.withResolvers<AsyncDisposable>();
-    once(capabilities, "async", () => late.promise);
-    once(capabilities, "failed", () => Promise.reject(new Error("no value")).catch(() => undefined));
+    void once(capabilities, "async", () => late.promise);
+    const failed = once(capabilities, "failed", () => Promise.reject(new Error("no value")));
+    await expect(failed).rejects.toThrow("no value");
     const closing = runStorage[Symbol.asyncDispose]();
     late.resolve({ [Symbol.asyncDispose]: async () => void closed.push("async") });
     await closing;

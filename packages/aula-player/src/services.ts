@@ -12,20 +12,21 @@
 // voice runs on a worker of its own with Phonon's thread build (`cue-threads`), so its first
 // sentence plays sooner; the other cues run on the pool with the one-thread build.
 
-import { Capabilities } from "@beff/diy";
 import {
+  type AssetsCapability,
   engineModules,
   type FileUrl,
   hasTagger,
   Lazy,
+  memoryStorage,
+  type PinnedFile,
   type RunStorageCapability,
   TAGGER_FILES,
-  memoryStorage,
 } from "aula-engine";
-import { CORE, PACKAGED_FILES, SAMPLER } from "aula-engine/capability";
+import { Capabilities } from "@beff/diy";
+import { type ClockCapability, CORE, PACKAGED_FILES, SAMPLER } from "aula-engine/capability";
 import type { Voice } from "@beff/aula";
 import { aulaVoiceOf, VOICES } from "aula-voice";
-import type { PinnedFile } from "aula-engine";
 import type { RunOptions } from "aula-project";
 
 import { type App, type AppCapability, pageApp } from "./app.ts";
@@ -283,7 +284,7 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
       console.warn(`aula: ${line}`);
     },
   });
-  const capabilities = Capabilities.create<AppCapability>({
+  const capabilities = Capabilities.create<AppCapability | AssetsCapability | ClockCapability>({
     runStorage,
     assets: {
       packaged,

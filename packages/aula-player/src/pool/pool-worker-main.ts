@@ -21,7 +21,6 @@ import {
   type AssetsCapability,
   engine,
   importTex,
-  Lazy,
   type RunStorageCapability,
   type PinnedFile,
   type TexCapability,
@@ -55,10 +54,6 @@ const bytesOf = (value: unknown): Uint8Array => {
     return new Uint8Array(value);
   throw new Error("the page shared no bytes");
 };
-
-/** A record of values by name, or an empty one. */
-const record = (value: unknown): Readonly<Record<string, unknown>> =>
-  typeof value === "object" && value != null ? Object.fromEntries(Object.entries(value)) : {};
 
 /** The `shared` of the page: `services` gives it. */
 const page = Promise.withResolvers<(name: string) => Promise<unknown>>();

@@ -8,14 +8,16 @@
 // modules at their URLs in the site. An error that no code handles goes to the handler of the pool worker, which
 // gives it to the page with its stack as the browser gives it.
 
-import type { Capabilities } from "@beff/diy";
-import { type RunStorageCapability, type TexCapability, type AssetsCapability } from "aula-engine";
 import type { LoadFile } from "aula-project";
 import type { VoiceChoice } from "aula-voice";
 
 import type { NarratorWorkers } from "../narrator/port.ts";
 
-import { buildHost, type BuildHostCapabilities } from "./host.ts";
+import type { Capabilities } from "@beff/diy";
+import type { AssetsCapability, RunStorageCapability, TexCapability } from "aula-engine";
+import type { ClockCapability } from "aula-engine/capability";
+
+import { buildHost } from "./host.ts";
 import type { FromBuild, ToBuild } from "./protocol.ts";
 import { hostedStems } from "./stems.ts";
 
@@ -38,7 +40,10 @@ export interface BuildStart {
 }
 
 /** Starts the build in this worker: it lives with the worker, on the ports of `start`. */
-export function open(capabilities: BuildHostCapabilities, start: BuildStart): Promise<void> {
+export function open(
+  capabilities: Capabilities<AssetsCapability | ClockCapability | RunStorageCapability | TexCapability>,
+  start: BuildStart,
+): Promise<void> {
   const { port, folder } = start;
   /** The stems of the music beds, at their URLs in the site bundle: the copy in the Cache
    * Storage, or a download that is checked and then kept (src/asset-cache.ts). */

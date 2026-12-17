@@ -3,7 +3,6 @@
 // (#1326), so the pool's error path shows it — not a frame or slide with the picture missing.
 
 import { readFileSync } from "node:fs";
-import { readFile } from "node:fs/promises";
 
 import {
   AulaChapter,
@@ -23,7 +22,6 @@ import {
   type FileUrl,
   g2p,
   type Host,
-  Lazy,
   narrationScript,
   sceneInfo,
   stackFrames,

@@ -155,7 +155,7 @@ export function engine(capabilities: Capabilities<AssetsCapability | RunStorageC
  * first call. The engine's G2P functions fail without the data. */
 export function g2p(capabilities: Capabilities<AssetsCapability | RunStorageCapability>): Promise<EngineClient> {
   return once(capabilities, "g2p", async () => {
-    const [client, [gold, silver, spacy, tagger, symbols]] = await Promise.all([
+    const [client, [gold, silver, spacy, taggerFile, symbols]] = await Promise.all([
       engine(capabilities),
       Promise.all(G2P_ORDER.map((name) => g2pFile(capabilities, name))),
     ]);
@@ -163,7 +163,7 @@ export function g2p(capabilities: Capabilities<AssetsCapability | RunStorageCapa
       gold ?? fault("no G2P file gb_gold.bin"),
       silver ?? fault("no G2P file gb_silver.bin"),
       spacy ?? fault("no G2P file spacy_en.bin"),
-      tagger ?? fault("no G2P file tagger.bin"),
+      taggerFile ?? fault("no G2P file tagger.bin"),
       symbols ?? fault("no G2P file symbols.bin"),
     );
     return client;

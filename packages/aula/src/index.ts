@@ -1,4 +1,3 @@
-import type { RunStorageCapability } from "aula-engine";
 // oxlint-disable-next-line typescript/triple-slash-reference -- a wildcard module ("*.png") is only declared in a script file, which no import can load
 /// <reference path="./files.d.ts" preserve="true" />
 // oxlint-disable-next-line typescript/triple-slash-reference -- the engine classes are `Disposable`: a project with an older `lib` gets the type from here

@@ -9,7 +9,7 @@
 // The engine gets the cue's `student_durations`; the release's graph predicts its own (the same).
 import { readFile } from "node:fs/promises";
 
-import { engine as engineOf, Lazy, memoryStorage } from "aula-engine";
+import { engine as engineOf, memoryStorage } from "aula-engine";
 import { packagedFiles } from "aula-engine/node";
 import * as ort from "onnxruntime-web";
 

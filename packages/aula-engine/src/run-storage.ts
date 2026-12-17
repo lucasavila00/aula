@@ -13,7 +13,9 @@ import type { Capabilities, Capability } from "@beff/diy";
 
 /** The values of one run, by key. Close it with `await using`. */
 export type RunStorage = AsyncDisposable & {
-  get<T>(key: string): T | undefined;
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- the caller names the type of its key
+  get<T>(key: string): T | null | undefined;
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- the caller names the type of its key
   set<T>(key: string, value: T): void;
 };
 export type RunStorageCapability = Capability<"runStorage", RunStorage>;
@@ -22,7 +24,7 @@ export type RunStorageCapability = Capability<"runStorage", RunStorage>;
  * key is the name of the value and its arguments (`tagger:pt-BR`). */
 export function once<T>(capabilities: Capabilities<RunStorageCapability>, key: string, make: () => T): T {
   const kept = capabilities.runStorage.get<T>(key);
-  if (kept !== undefined) return kept;
+  if (kept != null) return kept;
   const made = make();
   capabilities.runStorage.set(key, made);
   return made;
@@ -51,8 +53,8 @@ async function settled(value: unknown): Promise<unknown> {
 
 /** Opens the store of a run, in memory. Close it with `await using`. */
 export function memoryStorage(): RunStorage {
-  let values: Map<string, unknown> | null = new Map();
-  let closing: Promise<void> | null = null;
+  let values: Map<string, unknown> | null | undefined = new Map();
+  let closing: Promise<void> | null | undefined = null;
   async function close(): Promise<void> {
     const kept = [...(values?.values() ?? [])];
     values = null;
@@ -71,10 +73,11 @@ export function memoryStorage(): RunStorage {
     if (errors.length > 1) throw new AggregateError(errors, "Many values of the run failed to close");
   }
   return {
-    get: <T>(key: string): T | undefined => {
+    // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- the caller names the type of its key
+    get: <T>(key: string): T | null | undefined => {
       if (values == null) throw usedAfterClose(key);
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- one key has one `make`, so one type
-      return values.get(key) as T | undefined;
+      return values.get(key) as T | null | undefined;
     },
     set: (key, value) => {
       if (values == null) throw usedAfterClose(key);
