@@ -17,7 +17,7 @@ import { stillClock } from "./fixtures/clock.ts";
 import { testFs } from "./fixtures/capabilities.ts";
 import { preview } from "../src/commands.ts";
 import { oneNarrator } from "aula-voice";
-import type { EngineCapability, TexCapability } from "aula-engine";
+import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -49,9 +49,10 @@ function capabilitiesOf(temp: string, lines: string[]) {
     | LogCapability
     | NarratorCapability
     | PoolCapability
+    | G2pCapability
+    | TaggerCapability
   >({
-    getEngine: nodeEngine().getEngine,
-    tex: nodeEngine().tex,
+    ...nodeEngine(),
     clock: stillClock,
     env: { variables: {}, temp, parallelism: 1 },
     fs: testFs,

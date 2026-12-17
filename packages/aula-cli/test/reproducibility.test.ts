@@ -12,7 +12,7 @@ import { expect, test } from "vitest";
 
 import type { LogCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import { type EngineCapability, Lazy } from "aula-engine";
+import { type EngineCapability, type G2pCapability, Lazy, type TaggerCapability } from "aula-engine";
 import { silentLog, testFs } from "./fixtures/capabilities.ts";
 import { cachedNarrators } from "../src/aula-voice.ts";
 import { videoRun } from "@beff/aula";
@@ -24,8 +24,10 @@ const SENTENCE = "A bank lends the deposits of savers to borrowers, plus interes
 const WORDS = SENTENCE.split(" ");
 const TEXT = { plain: WORDS, sentences: [0], sentencePause: 1 };
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability | LogCapability>({
-  getEngine: nodeEngine().getEngine,
+const capabilities = Capabilities.create<
+  EngineCapability | FsCapability | LogCapability | G2pCapability | TaggerCapability
+>({
+  ...nodeEngine(),
   fs: testFs,
   log: silentLog,
 });

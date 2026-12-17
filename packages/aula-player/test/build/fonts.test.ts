@@ -15,7 +15,14 @@ import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
 import { renderChapter, videoRun } from "@beff/aula";
-import { narrationScript, type ScriptCue, type EngineCapability, type TexCapability } from "aula-engine";
+import {
+  narrationScript,
+  type ScriptCue,
+  type EngineCapability,
+  type TexCapability,
+  type G2pCapability,
+  type TaggerCapability,
+} from "aula-engine";
 import { bundleWorkspace, declaredEntryTree, ROOT_ENTRY, type Tree, type WorkspaceBundle } from "aula-project";
 import { timeChapter, type Timing } from "aula-voice";
 import { texts } from "aula-video";
@@ -129,8 +136,7 @@ test(
     const bundle = bundled.right.bundle;
 
     const send = buildHost({
-      getEngine: nodeEngine().getEngine,
-      tex: nodeEngine().tex,
+      ...nodeEngine(),
       post: (message) => {
         switch (message.kind) {
           case "files":
@@ -153,9 +159,8 @@ test(
       },
       // The files of the bundle, written with the provided packages, as `aula site` writes them.
       load: await writtenBundle(
-        Capabilities.create<EngineCapability | FsCapability | TexCapability>({
-          getEngine: nodeEngine().getEngine,
-          tex: nodeEngine().tex,
+        Capabilities.create<EngineCapability | FsCapability | TexCapability | G2pCapability | TaggerCapability>({
+          ...nodeEngine(),
           fs: { ...fs, existsSync, statSync, readFileSync },
         }),
         path.join(scratch, "bundle"),
@@ -191,9 +196,10 @@ test(
     ]);
 
     // aula export: the same project from the disk, on the same clock of each cue.
-    const capabilities = Capabilities.create<EngineCapability | FsCapability | TexCapability>({
-      getEngine: nodeEngine().getEngine,
-      tex: nodeEngine().tex,
+    const capabilities = Capabilities.create<
+      EngineCapability | FsCapability | TexCapability | G2pCapability | TaggerCapability
+    >({
+      ...nodeEngine(),
       fs: { ...fs, existsSync, statSync, readFileSync },
     });
     const project = await loadVideo(

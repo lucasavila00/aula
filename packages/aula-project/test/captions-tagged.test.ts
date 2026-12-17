@@ -8,7 +8,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { useTaggerFiles, type EngineCapability, type TexCapability } from "aula-engine";
+import { Lazy, taggers, type EngineCapability, type TaggerCapability, type TexCapability } from "aula-engine";
+import { readG2pFile } from "aula-engine/capability";
 import type { Speech } from "aula-voice";
 import { expect, test } from "vitest";
 
@@ -21,24 +22,26 @@ import { listedOf } from "./listed.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+// The taggers of the captions of pt-BR and es videos, from the data of their crate, in the engine
+// of the tests. Their scope lives as long as the file.
+const taggerData = new URL("../../../crates/aula-voice-g2p/data/", import.meta.url);
+const taggerCode = { "pt-BR": "pt", es: "es" } as const;
+const getTagger = taggers(Lazy.scope(), nodeEngine(), {
+  g2pFile: (name) => readG2pFile((url) => fs.readFile(url), name),
+  taggerFiles: async (language) => ({
+    weights: await fs.readFile(new URL(`tagger_${taggerCode[language]}.bin`, taggerData)),
+    labels: await fs.readFile(new URL(`labels_${taggerCode[language]}.txt`, taggerData)),
+  }),
+});
 /** The engine of the tests. */
 const engine = await nodeEngine().getEngine();
 
-const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-// The taggers of the captions of pt-BR and es videos, from the data of their crate.
-const taggers = new URL("../../../crates/aula-voice-g2p/data/", import.meta.url);
-const taggerCode = { "pt-BR": "pt", es: "es" } as const;
-useTaggerFiles(async (language) => ({
-  weights: await fs.readFile(new URL(`tagger_${taggerCode[language]}.bin`, taggers)),
-  labels: await fs.readFile(new URL(`labels_${taggerCode[language]}.txt`, taggers)),
-}));
-
 const RATE = 24_000;
-const capabilities = Capabilities.create<EngineCapability | FsCapability | TexCapability>({
-  getEngine: nodeEngine().getEngine,
-  tex: nodeEngine().tex,
-  fs: { ...fs, existsSync, statSync, readFileSync },
-});
+const capabilities = Capabilities.extend(
+  nodeEngine(),
+  Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } }),
+);
 
 /** The fake narrator: 0.3 s of a constant for each word. */
 const speak = (words: readonly string[]): Speech => {
@@ -57,10 +60,16 @@ async function chapterLines(folder: string): Promise<string[][]> {
   const local = localProject(engine, loaded, host(capabilities, engine, ROOT, []));
   const built = localVideos(
     Capabilities.create<
-      EngineCapability | MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability | TexCapability
+      | EngineCapability
+      | MusicCapability
+      | NowCapability
+      | TaggerCapability
+      | VoiceCapability
+      | WorkspaceCapability
+      | TexCapability
     >({
-      getEngine: nodeEngine().getEngine,
-      tex: nodeEngine().tex,
+      ...nodeEngine(),
+      getTagger,
       musicStems: () => Promise.reject(new Error("the video has no music")),
       now: () => 0,
       voice: { speak: (cue) => Promise.resolve(speak(cue.words)), workers: () => 1 },

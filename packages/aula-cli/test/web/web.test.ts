@@ -33,7 +33,7 @@ import type {
 } from "../../src/capabilities.ts";
 import { sourceMaps } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
-import type { EngineCapability, TexCapability } from "aula-engine";
+import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
 import { stillClock } from "../fixtures/clock.ts";
 import { lineLog, testFs } from "../fixtures/capabilities.ts";
 import { THUMBNAIL_MODULE } from "../fixtures/thumbnail-module.ts";
@@ -122,9 +122,10 @@ describe("aula web", () => {
       | SourceMapsCapability
       | WatchCapability
       | WeightsCapability
+      | G2pCapability
+      | TaggerCapability
     >({
-      getEngine: nodeEngine().getEngine,
-      tex: nodeEngine().tex,
+      ...nodeEngine(),
       sourceMaps: sourceMaps(),
       clock: stillClock,
       fs: testFs,
@@ -254,9 +255,10 @@ describe("aula web", () => {
       | SourceMapsCapability
       | WatchCapability
       | WeightsCapability
+      | G2pCapability
+      | TaggerCapability
     >({
-      getEngine: nodeEngine().getEngine,
-      tex: nodeEngine().tex,
+      ...nodeEngine(),
       sourceMaps: sourceMaps(),
       clock: stillClock,
       fs: testFs,
@@ -322,9 +324,10 @@ describe("aula web", () => {
       | SourceMapsCapability
       | WatchCapability
       | WeightsCapability
+      | G2pCapability
+      | TaggerCapability
     >({
-      getEngine: nodeEngine().getEngine,
-      tex: nodeEngine().tex,
+      ...nodeEngine(),
       sourceMaps: sourceMaps(),
       clock: {
         ...stillClock,
@@ -433,9 +436,10 @@ describe("aula web in fixtures", () => {
   // It builds the site of fixtures two times (esbuild and the engine), for `aula site` and for the
   // server: more than the default 10 seconds of a hook on a CI runner.
   beforeAll(async () => {
-    const base = Capabilities.create<EngineCapability | TexCapability | FsCapability | LogCapability>({
-      getEngine: nodeEngine().getEngine,
-      tex: nodeEngine().tex,
+    const base = Capabilities.create<
+      EngineCapability | TexCapability | FsCapability | LogCapability | G2pCapability | TaggerCapability
+    >({
+      ...nodeEngine(),
       fs: testFs,
       log: lineLog(lines, lines),
     });
@@ -450,9 +454,10 @@ describe("aula web in fixtures", () => {
         | SourceMapsCapability
         | WatchCapability
         | WeightsCapability
+        | G2pCapability
+        | TaggerCapability
       >({
-        getEngine: nodeEngine().getEngine,
-        tex: nodeEngine().tex,
+        ...nodeEngine(),
         sourceMaps: sourceMaps(),
         clock: stillClock,
         watch: () => ({ close: () => undefined }),

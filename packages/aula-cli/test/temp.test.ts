@@ -20,7 +20,7 @@ import { theme } from "./fixtures/errors/theme.ts";
 import { tempFolder } from "../src/temp.ts";
 import { resolveRootProjects } from "../src/workspace-load.ts";
 import { oneNarrator } from "aula-voice";
-import type { EngineCapability, TexCapability } from "aula-engine";
+import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 import { userCode } from "./user-code.ts";
@@ -30,9 +30,10 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 test("an error in the scope of a temporary folder removes the folder", async () => {
   await using run = await videoRun(nodeEngine());
   await using parent = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-"));
-  const capabilities = Capabilities.create<EngineCapability | TexCapability | FsCapability>({
-    getEngine: nodeEngine().getEngine,
-    tex: nodeEngine().tex,
+  const capabilities = Capabilities.create<
+    EngineCapability | TexCapability | FsCapability | G2pCapability | TaggerCapability
+  >({
+    ...nodeEngine(),
     fs: testFs,
   });
   let made = "";
@@ -77,9 +78,10 @@ test("a preview that a render error stops removes its work folder", async () => 
     | LogCapability
     | NarratorCapability
     | PoolCapability
+    | G2pCapability
+    | TaggerCapability
   >({
-    getEngine: nodeEngine().getEngine,
-    tex: nodeEngine().tex,
+    ...nodeEngine(),
     clock: stillClock,
     env: { variables: {}, temp: temp.path, parallelism: 1 },
     fs: testFs,
@@ -111,9 +113,10 @@ test("a project that does not load removes the folder of its loader", async () =
   );
   await fs.writeFile(path.join(root.path, "theme.ts"), "export default {};\n");
   const removed: string[] = [];
-  const capabilities = Capabilities.create<EngineCapability | TexCapability | FsCapability | LogCapability>({
-    getEngine: nodeEngine().getEngine,
-    tex: nodeEngine().tex,
+  const capabilities = Capabilities.create<
+    EngineCapability | TexCapability | FsCapability | LogCapability | G2pCapability | TaggerCapability
+  >({
+    ...nodeEngine(),
     fs: {
       ...testFs,
       rm: (folder, options) => {

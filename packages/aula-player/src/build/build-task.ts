@@ -9,7 +9,13 @@
 // gives it to the page with its stack as the browser gives it.
 
 import type { Capabilities } from "@beff/diy";
-import { type EngineCapability, Lazy, type TexCapability } from "aula-engine";
+import {
+  type EngineCapability,
+  type G2pCapability,
+  Lazy,
+  type TaggerCapability,
+  type TexCapability,
+} from "aula-engine";
 import type { LoadFile } from "aula-project";
 import type { VoiceChoice } from "aula-voice";
 
@@ -40,7 +46,10 @@ export interface BuildStart {
 }
 
 /** Starts the build in this worker: it lives with the worker, on the ports of `start`. */
-export function open(capabilities: Capabilities<EngineCapability | TexCapability>, start: BuildStart): Promise<void> {
+export function open(
+  capabilities: Capabilities<EngineCapability | G2pCapability | TaggerCapability | TexCapability>,
+  start: BuildStart,
+): Promise<void> {
   const { port, folder } = start;
   // The lazies of the build: it lives with the worker, so its scope is never closed.
   const lazies = Lazy.scope();
@@ -68,6 +77,8 @@ export function open(capabilities: Capabilities<EngineCapability | TexCapability
     musicStems,
     now: () => performance.now(),
     getEngine: capabilities.getEngine,
+    getG2p: capabilities.getG2p,
+    getTagger: capabilities.getTagger,
     tex: capabilities.tex,
     narrator: start.narrator,
     voices: start.voices,

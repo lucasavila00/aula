@@ -59,6 +59,7 @@ import {
   videoMarkdown,
   wrongArgument,
   type EngineCapability,
+  type G2pCapability,
   type TexCapability,
 } from "aula-engine";
 import { type NarrationLanguage, videoRun, type Voice } from "@beff/aula";
@@ -581,7 +582,13 @@ export const inside = (outer: string, inner: string): boolean => within(outer, i
  * stderr, and the result is false. */
 export async function site(
   capabilities: Capabilities<
-    EngineCapability | TexCapability | FsCapability | HostedFilesCapability | LogCapability | SourceMapsCapability
+    | EngineCapability
+    | G2pCapability
+    | TexCapability
+    | FsCapability
+    | HostedFilesCapability
+    | LogCapability
+    | SourceMapsCapability
   >,
   options: SiteOptions,
 ): Promise<boolean> {

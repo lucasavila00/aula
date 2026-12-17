@@ -98,13 +98,13 @@ import {
   type Diagnostic,
   type DrawnTimeline,
   estimateNarration,
-  initTagger,
   type Narration,
   paragraphTexts,
   type ScriptCue,
   soundStart,
   videoTimeline,
   type EngineCapability,
+  type TaggerCapability,
   type TexCapability,
 } from "aula-engine";
 import {
@@ -169,7 +169,13 @@ export type WorkspaceCapability = Capability<"getProjects", () => Promise<Either
 export type NowCapability = Capability<"now", () => number>;
 
 export type BuildCapabilities = Capabilities<
-  EngineCapability | MusicCapability | NowCapability | TexCapability | VoiceCapability | WorkspaceCapability
+  | EngineCapability
+  | MusicCapability
+  | NowCapability
+  | TaggerCapability
+  | TexCapability
+  | VoiceCapability
+  | WorkspaceCapability
 >;
 
 /** The answer of the narrator to a request that the build no longer needs: the voice of the
@@ -989,8 +995,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     if (!fresh()) return null;
     if (script._tag === "Left") return script;
     // The video timeline of the build has the captions, whose line breaks may need a tagger.
-    build.client = await capabilities.getEngine();
-    await initTagger(build.client, project.language);
+    build.client = await capabilities.getTagger(project.language);
     if (!fresh()) return null;
     return { _tag: "Right", right: [project, script.right.script] };
   };

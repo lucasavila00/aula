@@ -18,7 +18,13 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { renderChapter, videoRun } from "@beff/aula";
-import { narrationScript, type EngineCapability, type TexCapability } from "aula-engine";
+import {
+  narrationScript,
+  type EngineCapability,
+  type TexCapability,
+  type G2pCapability,
+  type TaggerCapability,
+} from "aula-engine";
 import { narratedChapter, type Speech } from "aula-voice";
 import { loadMusicBed, MUSIC_LIBRARY, MUSIC_MIX } from "aula-music";
 import { expect, test } from "vitest";
@@ -37,9 +43,10 @@ const engine = await nodeEngine().getEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = MUSIC_LIBRARY.sampleRate;
-const capabilities = Capabilities.create<EngineCapability | FsCapability | TexCapability>({
-  getEngine: nodeEngine().getEngine,
-  tex: nodeEngine().tex,
+const capabilities = Capabilities.create<
+  EngineCapability | FsCapability | TexCapability | G2pCapability | TaggerCapability
+>({
+  ...nodeEngine(),
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 
@@ -73,10 +80,16 @@ async function webAudio(project: Parameters<typeof localProject>[1]): Promise<Fl
   const local = localProject(engine, project, host(capabilities, engine, ROOT, []));
   const built = localVideos(
     Capabilities.create<
-      EngineCapability | MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability | TexCapability
+      | EngineCapability
+      | MusicCapability
+      | NowCapability
+      | VoiceCapability
+      | WorkspaceCapability
+      | TexCapability
+      | G2pCapability
+      | TaggerCapability
     >({
-      getEngine: nodeEngine().getEngine,
-      tex: nodeEngine().tex,
+      ...nodeEngine(),
       musicStems: () => Promise.resolve({ _tag: "Right", right: stems }),
       now: () => 0,
       voice: {

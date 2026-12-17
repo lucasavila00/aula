@@ -13,7 +13,14 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { renderChapter, TRACKS, videoRun } from "@beff/aula";
-import { narrationScript, type EngineCapability, Lazy, type TexCapability } from "aula-engine";
+import {
+  narrationScript,
+  type EngineCapability,
+  Lazy,
+  type TexCapability,
+  type G2pCapability,
+  type TaggerCapability,
+} from "aula-engine";
 import { expect, test } from "vitest";
 
 import { narratedChapter, type Speech } from "aula-voice";
@@ -33,9 +40,10 @@ const engine = await nodeEngine().getEngine();
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PROJECT = path.join(ROOT, "fixtures/pages/a-long-music-video");
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability | TexCapability>({
-  getEngine: nodeEngine().getEngine,
-  tex: nodeEngine().tex,
+const capabilities = Capabilities.create<
+  EngineCapability | FsCapability | TexCapability | G2pCapability | TaggerCapability
+>({
+  ...nodeEngine(),
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 const options = TEST_DOWNLOAD;

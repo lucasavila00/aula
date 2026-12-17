@@ -26,6 +26,8 @@ import {
   Lazy,
   type EngineCapability,
   type TexCapability,
+  type G2pCapability,
+  type TaggerCapability,
 } from "aula-engine";
 import { plainFrames } from "../../aula-video/src/frames.ts";
 import { checkProject } from "../../aula-video/src/check.ts";
@@ -43,9 +45,10 @@ const engine = await nodeEngine().getEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
 const FIXTURE = "fixtures/video-lexicon";
-const DISK = Capabilities.create<EngineCapability | FsCapability | LoadUserModuleCapability | TexCapability>({
-  getEngine: nodeEngine().getEngine,
-  tex: nodeEngine().tex,
+const DISK = Capabilities.create<
+  EngineCapability | FsCapability | G2pCapability | LoadUserModuleCapability | TaggerCapability | TexCapability
+>({
+  ...nodeEngine(),
   fs: { ...fs, existsSync, statSync, readFileSync },
   loadUserModule: loadUserModule(Lazy.scope()),
 });

@@ -27,15 +27,20 @@ import notes from "./fixtures/notes/index.ts";
 import { oneNarrator } from "aula-voice";
 import { EN, lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { useTaggerFiles, type EngineCapability, type TexCapability } from "aula-engine";
+import { Lazy, taggers, type EngineCapability, type TaggerCapability, type TexCapability } from "aula-engine";
+import { readG2pFile } from "aula-engine/capability";
 
-// The taggers of the captions of pt-BR and es videos, from the data of their crate.
-const taggers = new URL("../../../crates/aula-voice-g2p/data/", import.meta.url);
+// The engine of the tests, with the taggers of the captions of pt-BR and es videos from the data
+// of their crate. Their scope lives as long as the file.
+const taggerData = new URL("../../../crates/aula-voice-g2p/data/", import.meta.url);
 const taggerCode = { "pt-BR": "pt", es: "es" } as const;
-useTaggerFiles(async (language) => ({
-  weights: await readFile(new URL(`tagger_${taggerCode[language]}.bin`, taggers)),
-  labels: await readFile(new URL(`labels_${taggerCode[language]}.txt`, taggers)),
-}));
+const getTagger = taggers(Lazy.scope(), nodeEngine(), {
+  g2pFile: (name) => readG2pFile((url) => readFile(url), name),
+  taggerFiles: async (language) => ({
+    weights: await readFile(new URL(`tagger_${taggerCode[language]}.bin`, taggerData)),
+    labels: await readFile(new URL(`labels_${taggerCode[language]}.txt`, taggerData)),
+  }),
+});
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = "packages/aula-cli/test/fixtures/notes";
@@ -50,10 +55,16 @@ async function checkNotes(
 ): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
   const capabilities = Capabilities.create<
-    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability | TexCapability
+    | EngineCapability
+    | ClockCapability
+    | FsCapability
+    | LogCapability
+    | NarratorCapability
+    | TaggerCapability
+    | TexCapability
   >({
-    getEngine: nodeEngine().getEngine,
-    tex: nodeEngine().tex,
+    ...nodeEngine(),
+    getTagger,
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, out),

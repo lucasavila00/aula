@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { Problems, type EngineCapability } from "aula-engine";
+import { Problems, type EngineCapability, type G2pCapability, type TaggerCapability } from "aula-engine";
 import { attempt } from "aula-project";
 import { declaredRoot } from "aula-project/node";
 
@@ -25,7 +25,10 @@ import { userCode } from "./user-code.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const capabilities = Capabilities.extend(
-  Capabilities.create<EngineCapability | FsCapability>({ getEngine: nodeEngine().getEngine, fs: testFs }),
+  Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
+    ...nodeEngine(),
+    fs: testFs,
+  }),
   userCode(),
 );
 

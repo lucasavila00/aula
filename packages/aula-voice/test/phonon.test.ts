@@ -132,7 +132,7 @@ const CASES: Record<"en" | "pt-BR" | "es", [string, string][]> = {
 test("Phonon and aula-voice say the same words for each case of #1541 (no digit gets to a voice)", async () => {
   await using lazies = Lazy.scope();
   for (const language of ["en", "pt-BR", "es"] as const) {
-    const tokens = textTokens({ getEngine }, {}, language);
+    const tokens = textTokens(nodeEngine(), {}, language);
     const phonemize = async (spoken: string): Promise<string[]> =>
       (await tokens(spoken)).map((batch) => batch.phonemes);
     for (const [written, said] of CASES[language]) {

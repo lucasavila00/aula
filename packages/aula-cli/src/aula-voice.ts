@@ -4,7 +4,15 @@
 
 import type { Capabilities } from "@beff/diy";
 import { DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula";
-import { fault, type LazyScope, useTaggerFiles, type EngineCapability } from "aula-engine";
+import {
+  fault,
+  textData,
+  type EngineCapability,
+  type G2pCapability,
+  type LazyScope,
+  type TaggerCapability,
+} from "aula-engine";
+import { readG2pFile } from "aula-engine/capability";
 import { AULA_VOICE_WEIGHT_FILES, type PinnedFile, type TextCue, type Narrators } from "aula-voice";
 import type { StemFile } from "aula-music";
 import {
@@ -47,7 +55,7 @@ function options(
 /** The narrators of each voice, with their files in the asset cache: the narrators of a worker,
  * lazies of its scope `lazies`. */
 export function cachedNarrators(
-  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability | G2pCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
   lazies: LazyScope,
@@ -55,17 +63,20 @@ export function cachedNarrators(
   return narrators(capabilities, options(capabilities, fetch, cache, "aula-voice"), lazies);
 }
 
-/** Gives the engine of this process or worker the files of the tagger of each language from the
- * asset cache. Nothing downloads until the engine first needs the tags of a language
- * (`initTagger`). */
-export function useCachedTaggers(
-  capabilities: Capabilities<FsCapability | LogCapability>,
+/** The G2P data of the engine of this process or worker, from the files of aula-engine, and the
+ * tagger of each language, from the asset cache. Nothing downloads until the engine first needs
+ * the tags of a language (`getTagger`). */
+export function cachedText(
+  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability>,
+  lazies: LazyScope,
   fetch: Fetch,
   cache: string,
-): void {
-  useTaggerFiles((language) =>
-    taggerFiles(capabilities, options(capabilities, fetch, cache, `the ${language} tagger`), language),
-  );
+): Capabilities<G2pCapability | TaggerCapability> {
+  return textData(lazies, capabilities.getEngine, {
+    g2pFile: (name) => readG2pFile((url) => capabilities.fs.readFile(url), name),
+    taggerFiles: (language) =>
+      taggerFiles(capabilities, options(capabilities, fetch, cache, `the ${language} tagger`), language),
+  });
 }
 
 const SPEAK = nodeTask<typeof cue.speak>(CUE_TASK, "speak");

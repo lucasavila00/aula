@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { Lazy, type EngineCapability } from "aula-engine";
+import { Lazy, type EngineCapability, type G2pCapability, type TaggerCapability } from "aula-engine";
 import { nodeEngine } from "@beff/aula/node";
 import type { PoolCapability } from "aula-project";
 
@@ -39,7 +39,7 @@ await using lazies = Lazy.scope();
 // The engine of the test helpers (`resolvedVideo`): one engine for the whole run.
 const node = Capabilities.extend(
   nodeCapabilities(lazies, collectingLog(out, out)),
-  Capabilities.create<EngineCapability>(nodeEngine()),
+  Capabilities.create<EngineCapability | G2pCapability | TaggerCapability>(nodeEngine()),
 );
 await using run = await videoRun(node);
 const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));

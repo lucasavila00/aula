@@ -35,7 +35,7 @@ import { plainFrames } from "../aula-video/src/frames.ts";
 import { declaredRoot, writtenBundle } from "aula-project/node";
 import { type FsCapability, assetCache } from "aula-voice/node";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
-import { cachedNarrators } from "../aula-cli/src/aula-voice.ts";
+import { cachedNarrators, cachedText } from "../aula-cli/src/aula-voice.ts";
 import { nodeCapabilities } from "../aula-cli/src/node-capabilities.ts";
 import { loadEntry } from "../aula-cli/src/video.ts";
 import { loadUserModule } from "../aula-cli/src/load-user.ts";
@@ -56,8 +56,10 @@ const profiles = path.join(out, "profiles");
 const log = { out: console.log, write: (text: string) => process.stdout.write(text), err: console.error };
 const models = assetCache(process.env, os.homedir());
 await using lazies = Lazy.scope();
+const node = nodeCapabilities(lazies, log);
 const effects = {
-  ...nodeCapabilities(lazies, log),
+  ...node,
+  ...cachedText(node, lazies, fetch, models),
   clock: { now: () => performance.now(), timeout: (s: number) => AbortSignal.timeout(s * 1000) },
   spawn,
   loadUserModule: loadUserModule(lazies),

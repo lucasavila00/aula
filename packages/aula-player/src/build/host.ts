@@ -27,6 +27,9 @@ import {
   estimateNarration,
   paragraphTexts,
   type EngineCapability,
+  type G2pCapability,
+  type NarrationLanguage,
+  type TaggerCapability,
   type TexCapability,
   type TexSource,
 } from "aula-engine";
@@ -97,6 +100,10 @@ export interface BuildHostEnv {
   now: () => number;
   /** The engine of this worker (`getEngine` of `EngineCapability`). */
   getEngine: () => Promise<EngineClient>;
+  /** The engine with its G2P data (`getG2p` of `G2pCapability`). */
+  getG2p: () => Promise<EngineClient>;
+  /** The engine with the tagger of a language (`getTagger` of `TaggerCapability`). */
+  getTagger: (language: NarrationLanguage) => Promise<EngineClient>;
   /** MathJax of this worker (`tex` of `TexCapability`). */
   tex: TexSource;
 }
@@ -131,9 +138,9 @@ function reader(files: { bytes(path: string): Promise<Uint8Array | null | undefi
 
 /** The build over the page's workspace: give it each message of the page. */
 export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
-  /** The engine and MathJax: what a read of the words of a chapter waits for. The engine loads
-   * the G2P data and the taggers itself, on the first text of their language. MathJax loads after
-   * the engine: it does not take the bandwidth of the engine's wasm (#626). */
+  /** The engine and MathJax: what a read of the words of a chapter waits for. The G2P data and
+   * the taggers load on the first text of their language. MathJax loads after the engine: it does
+   * not take the bandwidth of the engine's wasm (#626). */
   const words = async (): Promise<EngineClient> => {
     const engine = await env.getEngine();
     if ("async" in env.tex) await env.tex.async();
@@ -142,8 +149,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   // The engine, then MathJax, load at once: a thumbnail waits for them, and for nothing else.
   void words();
   /** The engine and MathJax as capabilities: the code of the videos runs in a `videoRun` of them. */
-  const engineCapabilities = Capabilities.create<EngineCapability | TexCapability>({
+  const engineCapabilities = Capabilities.create<EngineCapability | G2pCapability | TexCapability>({
     getEngine: env.getEngine,
+    getG2p: env.getG2p,
     tex: env.tex,
   });
   /** The player's setting of the voice now: a `voices` message changes it, and the build loads
@@ -377,9 +385,16 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   };
   const built = localVideos(
     Capabilities.create<
-      EngineCapability | MusicCapability | NowCapability | TexCapability | VoiceCapability | WorkspaceCapability
+      | EngineCapability
+      | MusicCapability
+      | NowCapability
+      | TaggerCapability
+      | TexCapability
+      | VoiceCapability
+      | WorkspaceCapability
     >({
       getEngine: env.getEngine,
+      getTagger: env.getTagger,
       tex: env.tex,
       musicStems: env.musicStems,
       now: env.now,

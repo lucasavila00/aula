@@ -30,7 +30,7 @@ import { dirname, join } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 import { isNarrationLanguage, type NarrationLanguage } from "@beff/aula";
-import { AulaError, Problems, type EngineCapability, type TexCapability } from "aula-engine";
+import { AulaError, Problems, type EngineCapability, type G2pCapability, type TexCapability } from "aula-engine";
 import {
   aulaVoiceOf,
   AULA_VOICE_WEIGHTS,
@@ -68,6 +68,7 @@ type WebCapabilities = Capabilities<
   | ClockCapability
   | EngineCapability
   | FsCapability
+  | G2pCapability
   | LogCapability
   | MusicFilesCapability
   | HostedFilesCapability

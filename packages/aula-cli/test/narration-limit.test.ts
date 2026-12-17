@@ -4,9 +4,9 @@
 import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, videoRun } from "@beff/aula";
-import { initG2p, type EngineCapability, type TexCapability } from "aula-engine";
+import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
 import { Capabilities } from "@beff/diy";
-import { beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 
 import type { ClockCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
@@ -19,17 +19,10 @@ import { oneNarrator } from "aula-voice";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
-/** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
-
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FILE = "packages/aula-cli/test/fixtures/long-paragraph/long.ts";
 const MESSAGE =
   'this paragraph is too long to narrate: "It starts here, word word word word word…" has 4 203 words and 4 204 tokens (words and marks); the narrator reads at most 4 096 tokens at one time';
-
-beforeAll(async () => {
-  await initG2p(engine);
-});
 
 /** The narrator of these tests fails: no command may give it the text. */
 const never = () => Promise.reject(new Error("the narrator got a text"));
@@ -37,10 +30,16 @@ const never = () => Promise.reject(new Error("the narrator got a text"));
 /** Capabilities whose narrator fails, with the output in `out`. */
 function capabilities(out: string[]) {
   return Capabilities.create<
-    EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability | TexCapability
+    | EngineCapability
+    | ClockCapability
+    | FsCapability
+    | LogCapability
+    | NarratorCapability
+    | TexCapability
+    | G2pCapability
+    | TaggerCapability
   >({
-    getEngine: nodeEngine().getEngine,
-    tex: nodeEngine().tex,
+    ...nodeEngine(),
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, out),

@@ -13,7 +13,7 @@ import { expect, test } from "vitest";
 
 import { type StemFile } from "../src/music.ts";
 import { cachedAsset, type Fetch, type FsCapability, narrators } from "aula-voice/node";
-import { type EngineCapability, Lazy } from "aula-engine";
+import { type EngineCapability, type G2pCapability, Lazy, type TaggerCapability } from "aula-engine";
 import { musicStemFiles } from "../src/node.ts";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -25,8 +25,8 @@ const FILE: StemFile = {
 };
 const URL_OF_FILE = `https://aula.lucasavila.com/aula-ost/stems/${FILE.sha256}/pulse-0.wav`;
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: nodeEngine().getEngine,
+const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
+  ...nodeEngine(),
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 

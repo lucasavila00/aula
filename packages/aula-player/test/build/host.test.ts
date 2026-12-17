@@ -36,8 +36,7 @@ describe("buildHost", () => {
     const posted: string[] = [];
     const shown = Promise.withResolvers<Extract<FromBuild, { kind: "shown" }>>();
     const send = buildHost({
-      getEngine: nodeEngine().getEngine,
-      tex: nodeEngine().tex,
+      ...nodeEngine(),
       post: (message) => {
         posted.push(message.kind);
         if (message.kind === "shown") shown.resolve(message);
@@ -80,8 +79,7 @@ describe("buildHost", () => {
     const loaded: string[] = [];
     const thumbnailed = Promise.withResolvers<Extract<FromBuild, { kind: "thumbnailed" }>>();
     const send = buildHost({
-      getEngine: nodeEngine().getEngine,
-      tex: nodeEngine().tex,
+      ...nodeEngine(),
       post: (message) => {
         posted.push(message.kind);
         if (message.kind === "files") {
@@ -124,8 +122,7 @@ describe("buildHost", () => {
     await using run = await videoRun(nodeEngine());
     const states: Extract<FromBuild, { kind: "state" }>[] = [];
     const send = buildHost({
-      getEngine: nodeEngine().getEngine,
-      tex: nodeEngine().tex,
+      ...nodeEngine(),
       post: (message) => {
         if (message.kind === "state") states.push(message);
         if (message.kind === "files") {
@@ -200,8 +197,7 @@ describe("buildHost", () => {
     });
     narrator.port2.start();
     const send = buildHost({
-      getEngine: nodeEngine().getEngine,
-      tex: nodeEngine().tex,
+      ...nodeEngine(),
       post: (message) => {
         if (message.kind === "files") {
           const answer: FilesAnswer =
@@ -267,8 +263,7 @@ describe("buildHost", () => {
     });
     const stilled = new Map<number, Extract<FromBuild, { kind: "stilled" }>>();
     const send = buildHost({
-      getEngine: nodeEngine().getEngine,
-      tex: nodeEngine().tex,
+      ...nodeEngine(),
       post: (message) => {
         if (message.kind === "stilled") stilled.set(message.id, message);
         if (message.kind === "files") {
@@ -325,8 +320,7 @@ describe("buildHost", () => {
     const sent: SlideChapterBytes[] = [];
     const slided = Promise.withResolvers<Extract<FromBuild, { kind: "slided" }>>();
     const send = buildHost({
-      getEngine: nodeEngine().getEngine,
-      tex: nodeEngine().tex,
+      ...nodeEngine(),
       post: (message) => {
         if (message.kind === "files") {
           const answer: FilesAnswer =

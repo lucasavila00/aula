@@ -23,6 +23,8 @@ import {
   narrationScript,
   type EngineCapability,
   type TexCapability,
+  type G2pCapability,
+  type TaggerCapability,
 } from "aula-engine";
 import {
   bundleWorkspace,
@@ -46,18 +48,16 @@ import { nodeEngine } from "@beff/aula/node";
 /** The engine of the tests. */
 const engine = await nodeEngine().getEngine();
 /** The engine as a capability. */
-const engineCapabilities = Capabilities.create<EngineCapability | TexCapability>({
-  getEngine: () => Promise.resolve(engine),
-  tex: nodeEngine().tex,
-});
+const engineCapabilities = nodeEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
 const FIXTURES = "fixtures/kit-logo";
 const VIDEO = "talk";
 const KIT_LOGO = "fixtures/kit-logo/logo-kit/brand/logo.svg";
-const capabilities = Capabilities.create<EngineCapability | FsCapability | LoadUserModuleCapability | TexCapability>({
-  getEngine: nodeEngine().getEngine,
-  tex: nodeEngine().tex,
+const capabilities = Capabilities.create<
+  EngineCapability | FsCapability | G2pCapability | LoadUserModuleCapability | TaggerCapability | TexCapability
+>({
+  ...nodeEngine(),
   fs: { ...fs, existsSync, statSync, readFileSync },
   loadUserModule: loadUserModule(Lazy.scope()),
 });
@@ -139,9 +139,8 @@ test(
       bundled.right.bundle,
       web,
       await writtenBundle(
-        Capabilities.create<EngineCapability | FsCapability | TexCapability>({
-          getEngine: nodeEngine().getEngine,
-          tex: nodeEngine().tex,
+        Capabilities.create<EngineCapability | FsCapability | TexCapability | G2pCapability | TaggerCapability>({
+          ...nodeEngine(),
           fs: { ...fs, existsSync, statSync, readFileSync },
         }),
         modules,

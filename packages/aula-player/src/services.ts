@@ -13,8 +13,8 @@
 // sentence plays sooner; the other cues run on the pool with the one-thread build.
 
 import { Capabilities } from "@beff/diy";
-import { G2P_FILES, Lazy, readG2pFile } from "aula-engine";
-import { compileEngine } from "aula-engine/capability";
+import { Lazy } from "aula-engine";
+import { compileEngine, G2P_FILES, readG2pFile } from "aula-engine/capability";
 import type { Voice } from "@beff/aula";
 import { aulaVoiceOf, assetUrl, hasTagger, TAGGER_FILES, voiceHostOf, VOICES } from "aula-voice";
 import type { RunOptions } from "aula-project";
@@ -243,7 +243,12 @@ export function createApp(platform: Platform, files: FilesModule, worker: URL): 
     shared: {
       engine: getEngineModules,
       // Each G2P data file, read when a worker first needs it.
-      ...Object.fromEntries(G2P_FILES.map((name) => [g2pFileName(name), async () => share(await readG2pFile(name))])),
+      ...Object.fromEntries(
+        G2P_FILES.map((name) => [
+          g2pFileName(name),
+          async () => share(await readG2pFile((url) => platform.fetch(url.href), name)),
+        ]),
+      ),
       weights: async () => share(await getVoiceWeights()),
       // Each build of Phonon's runtime, compiled one time for all the Phonon workers.
       [PHONON_WASM.one]: () => compileWasm(phononOneThread, (url) => platform.fetch(url)),

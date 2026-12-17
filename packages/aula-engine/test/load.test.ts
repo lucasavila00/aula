@@ -1,10 +1,11 @@
 import { readFile } from "node:fs/promises";
 
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 
-import { Lazy } from "../src/lazy.ts";
-import { engineClient, initG2p, initTagger, useTaggerFiles } from "../src/load.ts";
+import { Lazy, type LazyScope } from "../src/lazy.ts";
+import { engineClient, textData, textEngine, type TextFiles } from "../src/load.ts";
 import { compileEngine } from "../src/capability.ts";
+import { countingTextFiles } from "./fixtures/text-files.ts";
 
 /** A source of the engine's files that counts the reads of each file. */
 function countingFiles(): { reads: Map<string, number>; file: (url: URL) => Promise<Uint8Array<ArrayBuffer>> } {
@@ -60,53 +61,66 @@ test("a client refuses a value that is not a compiled core module", async () => 
   await expect(engineClient({})).rejects.toThrow(/has no compiled core module/);
 });
 
+/** A scope, the lazy engine of its files, and its text data from `files`. */
+function textOf(lazies: LazyScope, files: TextFiles) {
+  const getEngine = lazies.async(async () => engineClient(await compileEngine((url) => readFile(url))));
+  return { getEngine, ...textData(lazies, getEngine, files) };
+}
+
+/** The G2P data files of English. */
+const ENGLISH = ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin", "tagger.bin"];
+
 // The tagger of a language loads on its first use only: the source of its files is a plain
 // function that counts its reads. A pt-BR root (or an en root, whose tagger is in the G2P data)
 // never reads the files of the Spanish tagger.
-test("the tagger of a language reads its files on its first initTagger() only", { timeout: 30_000 }, async () => {
-  const data = new URL("../../../crates/aula-voice-g2p/data/", import.meta.url);
-  const reads: string[] = [];
-  const code = { "pt-BR": "pt", es: "es" } as const;
-  useTaggerFiles(async (language) => {
-    reads.push(language);
-    return {
-      weights: await readFile(new URL(`tagger_${code[language]}.bin`, data)),
-      labels: await readFile(new URL(`labels_${code[language]}.txt`, data)),
-    };
-  });
-  const client = await engineClient(await compileEngine((url) => readFile(url)));
-  await initG2p(client);
-  expect(reads).toEqual([]);
-  await Promise.all([initTagger(client, "en"), initTagger(client, "pt-BR"), initTagger(client, "pt-BR")]);
-  await initTagger(client, "pt-BR");
-  expect(reads).toEqual(["pt-BR"]);
-  await Promise.all([initTagger(client, "es"), initTagger(client, "es")]);
-  await initTagger(client, "es");
-  expect(reads).toEqual(["pt-BR", "es"]);
+test("the tagger of a language reads its files on its first getTagger() only", { timeout: 30_000 }, async () => {
+  const files = countingTextFiles();
+  await using lazies = Lazy.scope();
+  const { getEngine, getG2p, getTagger } = textOf(lazies, files);
+  const engine = await getEngine();
+  expect(files.reads).toEqual([]);
+  expect(await getG2p()).toBe(engine);
+  const languages = () => files.reads.filter((name) => name === "pt-BR" || name === "es");
+  expect(languages()).toEqual([]);
+  const tagged = await Promise.all([getTagger("en"), getTagger("pt-BR"), getTagger("pt-BR")]);
+  expect(tagged.every((client) => client === engine)).toBe(true);
+  await getTagger("pt-BR");
+  expect(languages()).toEqual(["pt-BR"]);
+  await Promise.all([getTagger("es"), getTagger("es")]);
+  await getTagger("es");
+  expect(languages()).toEqual(["pt-BR", "es"]);
 });
 
-// A pt-BR or es run that reads no English text reads no file of the English G2P data: a new copy
-// of the loader, with a source of the G2P files that counts its reads.
+// A pt-BR or es run that reads no English text reads no file of the English G2P data.
 test("a pt-BR or es run reads no file of the English G2P data", { timeout: 60_000 }, async () => {
-  const english = ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin", "tagger.bin"];
-  const data = new URL("../../../crates/aula-voice-g2p/data/", import.meta.url);
   for (const language of ["pt-BR", "es"] as const) {
-    vi.resetModules();
-    const fresh = await import("../src/load.ts");
-    const reads: string[] = [];
-    fresh.useG2pFiles(async (name) => {
-      reads.push(name);
-      return fresh.readG2pFile(name);
-    });
-    const code = { "pt-BR": "pt", es: "es" } as const;
-    fresh.useTaggerFiles(async (of) => ({
-      weights: await readFile(new URL(`tagger_${code[of]}.bin`, data)),
-      labels: await readFile(new URL(`labels_${code[of]}.txt`, data)),
-    }));
-    const client = await fresh.engineClient(await compileEngine((url) => readFile(url)));
-    await fresh.initText(client, language);
-    await fresh.initTagger(client, language);
-    expect(reads.length).toBeGreaterThan(0);
-    expect(reads.filter((name) => english.includes(name))).toEqual([]);
+    const files = countingTextFiles();
+    await using lazies = Lazy.scope();
+    const text = textOf(lazies, files);
+    await textEngine(text, language);
+    await text.getTagger(language);
+    expect(files.reads).toContain(language);
+    expect(files.reads.filter((name) => ENGLISH.includes(name))).toEqual([]);
   }
+});
+
+test("an en run reads the English G2P data one time, and no file of a tagger", { timeout: 30_000 }, async () => {
+  const files = countingTextFiles();
+  await using lazies = Lazy.scope();
+  const text = textOf(lazies, files);
+  await Promise.all([textEngine(text, "en"), text.getTagger("en"), text.getG2p()]);
+  expect(files.reads.toSorted()).toEqual([...ENGLISH, "symbols.bin"].toSorted());
+});
+
+test("a G2P file that fails to read rejects each call with its error", { timeout: 30_000 }, async () => {
+  const failed = new Error("no G2P file here");
+  await using lazies = Lazy.scope();
+  const { getG2p, getTagger } = textOf(lazies, {
+    ...countingTextFiles(),
+    g2pFile: () => Promise.reject(failed),
+  });
+  await expect(getG2p()).rejects.toBe(failed);
+  await expect(getG2p()).rejects.toBe(failed);
+  await expect(getTagger("en")).rejects.toBe(failed);
+  await expect(getTagger("pt-BR")).rejects.toBe(failed);
 });

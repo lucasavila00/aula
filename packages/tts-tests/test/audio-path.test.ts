@@ -14,7 +14,6 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
-import { initG2p } from "aula-engine";
 import { AULA_VOICE_FILES, AULA_VOICE_RELEASE, speakCue } from "aula-voice";
 import { aulaVoiceWeightFile, type FsCapability, pinnedFiles } from "aula-voice/node";
 import * as ort from "onnxruntime-web";
@@ -57,7 +56,6 @@ test(
     if (!rawModel || !rawConfig) throw new Error("no raw release files");
     const float32 = load(engine, engine.tts.weightFile(rawModel, rawConfig));
     const model = load(engine, await aulaVoiceWeightFile(capabilities, TEST_DOWNLOAD, "en"));
-    await initG2p(engine);
     const batches = engine.tts.tokenBatches(TEXT, "en", []);
     expect(batches).toHaveLength(1);
     const ids = [0, ...(batches[0]?.ids ?? []), 0];

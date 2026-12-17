@@ -55,7 +55,6 @@ import {
   type ModelFile,
   speakCue,
 } from "aula-voice";
-import { initG2p } from "aula-engine";
 import { aulaVoiceWeightFile, type FsCapability, pinnedFiles } from "aula-voice/node";
 import * as ort from "onnxruntime-web";
 import { expect, test } from "vitest";
@@ -277,7 +276,6 @@ test(
       }
       for (const built of concurrent) expect(hex(built)).toBe(kase.weights.sha256);
 
-      await initG2p(engine);
       const calls = kase.cues.flatMap((text) =>
         engine.tts.tokenBatches(text, kase.language, []).map(({ ids }) => [0, ...ids, 0]),
       );

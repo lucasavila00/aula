@@ -55,7 +55,7 @@ const { LOW_PRIORITY, nodePool, POOL_WORKER, physicalCores, WORKER_MEMORY } = aw
 // responsive. On Linux nice is per thread: each worker thread sets it too (pool-worker.ts). A
 // process that already runs at a lower priority keeps it.
 if (os.getPriority(0) < LOW_PRIORITY) os.setPriority(0, LOW_PRIORITY);
-const { aulaVoiceWeights, hostedFileBytes, musicStemBytes, musicStemSamples, pooledNarrators, useCachedTaggers } =
+const { aulaVoiceWeights, cachedText, hostedFileBytes, musicStemBytes, musicStemSamples, pooledNarrators } =
   await import("./aula-voice.ts");
 const { refuseLanguageVideo, requiredLanguage, tokensFor } = await import("./tokens.ts");
 
@@ -99,8 +99,12 @@ const { sourceMaps } = await import("aula-video");
 // The lazies of this run: the engine, the module hooks of the user's code, and the files of
 // `aula web`. They close when the command ends, after the worker pool.
 await using lazies = Lazy.scope();
+const node = nodeCapabilities(lazies, output.log);
+// The narrators of each voice and the taggers have their files in the asset cache (`AULA_CACHE`,
+// or ~/.cache/aula/assets). The tagger of each language loads on its first use only.
+const cache = assetCache(process.env, os.homedir());
 const base = Capabilities.extend(
-  nodeCapabilities(lazies, output.log),
+  Capabilities.extend(node, cachedText(node, lazies, fetch, cache)),
   Capabilities.create<
     ClockCapability | EnvCapability | LoadUserModuleCapability | SourceMapsCapability | SpawnCapability
   >({
@@ -141,10 +145,8 @@ await using workerPool = nodePool(
   sizedWorkers.cores,
 );
 const pool = Capabilities.create<PoolCapability>({ pool: workerPool });
-// The narrators of each voice, one cue for each task of the pool. Their files are in the asset
-// cache (`AULA_CACHE`, or ~/.cache/aula/assets), and each worker loads a voice on its first cue of
-// that voice.
-const cache = assetCache(process.env, os.homedir());
+// The narrators of each voice, one cue for each task of the pool. Each worker loads a voice on its
+// first cue of that voice.
 // The result of timing each cue, kept between runs of one aula install: in
 // node_modules/.cache/aula/cues of the install (this file is under its node_modules folder). A
 // source checkout of aula (this file is not under node_modules) keeps nothing: its code changes
@@ -170,8 +172,6 @@ const cueTimes = Capabilities.create<CueTimesCapability>({
 // is unreachable).
 net.setDefaultAutoSelectFamily(false);
 const narrator = pooledNarrators(Capabilities.extend(Capabilities.extend(base, pool), cueTimes), fetch, cache, lazies);
-// The tagger of each language of the engine loads from the asset cache on its first use only.
-useCachedTaggers(base, fetch, cache);
 const capabilities = Capabilities.extend(
   base,
   Capabilities.extend(

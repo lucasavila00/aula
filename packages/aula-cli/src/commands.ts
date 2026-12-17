@@ -34,7 +34,6 @@ import {
 import {
   chapterNames,
   type EngineClient,
-  initTagger,
   narrationScript,
   type DrawnTimeline,
   type Narration,
@@ -50,6 +49,8 @@ import {
   type TokenBatch,
   videoTimeline as timedVideo,
   type EngineCapability,
+  type G2pCapability,
+  type TaggerCapability,
   type TexCapability,
 } from "aula-engine";
 import { bedName, loadMusicBed, pickBed, seriesChecks, MUSIC_MIX } from "aula-music";
@@ -225,7 +226,9 @@ function printCounts(capabilities: Capabilities<LogCapability>, engine: EngineCl
  * chapter when none), with the cues timed only with aula-voice's durations (#1384). The narrator
  * of the theme is not read. */
 async function modelOf(
-  capabilities: Capabilities<ClockCapability | EngineCapability | TexCapability | FsCapability | NarratorCapability>,
+  capabilities: Capabilities<
+    ClockCapability | EngineCapability | TaggerCapability | TexCapability | FsCapability | NarratorCapability
+  >,
   root: string,
   folder: string,
   project: ResolvedVideo,
@@ -234,6 +237,7 @@ async function modelOf(
   const engine = await capabilities.getEngine();
   await using run = await videoRun(capabilities);
   return await videoTimeline(
+    capabilities.getTagger,
     engine,
     capabilities.narrator,
     project,
@@ -257,7 +261,13 @@ async function modelOf(
  * has the diagnostics of the lazy parts, which the caller runs (ADR 16). */
 export async function check(
   capabilities: Capabilities<
-    ClockCapability | EngineCapability | TexCapability | FsCapability | LogCapability | NarratorCapability
+    | ClockCapability
+    | EngineCapability
+    | TaggerCapability
+    | TexCapability
+    | FsCapability
+    | LogCapability
+    | NarratorCapability
   >,
   root: string,
   folder: string,
@@ -269,6 +279,7 @@ export async function check(
   const engine = await capabilities.getEngine();
   await using run = await videoRun(capabilities);
   const model = await checkModel(
+    capabilities.getTagger,
     engine,
     capabilities.narrator,
     project,
@@ -295,7 +306,9 @@ interface CheckSlot {
 
 /** Runs `check` in this process and captures its stdout lines, to print them when it finishes. */
 async function checkCaptured(
-  capabilities: Capabilities<ClockCapability | EngineCapability | TexCapability | FsCapability | NarratorCapability>,
+  capabilities: Capabilities<
+    ClockCapability | EngineCapability | TaggerCapability | TexCapability | FsCapability | NarratorCapability
+  >,
   cwd: string,
   folder: string,
   project: ResolvedVideo,
@@ -365,6 +378,8 @@ export async function checkRoot(
     | ClockCapability
     | CueGroupCapability
     | EngineCapability
+    | G2pCapability
+    | TaggerCapability
     | TexCapability
     | FsCapability
     | LoadUserModuleCapability
@@ -528,7 +543,13 @@ export async function checkRoot(
  * have an error. */
 export async function timeline(
   capabilities: Capabilities<
-    ClockCapability | EngineCapability | TexCapability | FsCapability | LogCapability | NarratorCapability
+    | ClockCapability
+    | EngineCapability
+    | TaggerCapability
+    | TexCapability
+    | FsCapability
+    | LogCapability
+    | NarratorCapability
   >,
   root: string,
   folder: string,
@@ -683,7 +704,7 @@ async function previewThumbnail(
  * `--notice`, and the voice notice first for a non-commercial voice, #1461). The file has the
  * notice in its `comment` and `copyright` tags. */
 export async function exportVideo(
-  capabilities: Capabilities<Draw | MusicCapability | NarratorCapability | SpawnCapability>,
+  capabilities: Capabilities<Draw | MusicCapability | NarratorCapability | SpawnCapability | TaggerCapability>,
   root: string,
   folder: string,
   project: ResolvedVideo,
@@ -749,7 +770,7 @@ export async function exportVideo(
     const { samples, sampleRate } = await videoAudio(capabilities, project, narrated, drawn);
     await capabilities.fs.writeFile(audio, wav(samples, sampleRate));
     capabilities.log.out(`Narrated ${(samples.length / sampleRate / 60).toFixed(1)} minutes`);
-    await initTagger(engine, project.language);
+    await capabilities.getTagger(project.language);
     const video = timedVideo(
       engine,
       drawn.map((val) => ({ tag: "drawn", val })),

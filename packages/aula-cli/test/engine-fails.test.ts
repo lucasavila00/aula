@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type { EngineCapability } from "aula-engine";
+import type { EngineCapability, G2pCapability } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 
 import { testFs } from "./fixtures/capabilities.ts";
@@ -20,7 +20,11 @@ import { userCode } from "./user-code.ts";
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const failed = new Error("the engine files are not there");
 const capabilities = Capabilities.extend(
-  Capabilities.create<EngineCapability | FsCapability>({ getEngine: () => Promise.reject(failed), fs: testFs }),
+  Capabilities.create<EngineCapability | FsCapability | G2pCapability>({
+    getEngine: () => Promise.reject(failed),
+    getG2p: () => Promise.reject(failed),
+    fs: testFs,
+  }),
   userCode(),
 );
 

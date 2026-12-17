@@ -30,7 +30,7 @@ import { commandHelp, parseArgs, usageLine } from "../src/args.ts";
 import { checkOptions } from "../src/run.ts";
 import { resolveRootProjects } from "../src/workspace-load.ts";
 import { oneNarrator } from "aula-voice";
-import type { EngineCapability, TexCapability } from "aula-engine";
+import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 import { userCode } from "./user-code.ts";
@@ -61,6 +61,8 @@ type Caps = Capabilities<
   | LogCapability
   | SourceMapsCapability
   | SpawnCapability
+  | G2pCapability
+  | TaggerCapability
 >;
 
 async function withCaps<T>(
@@ -73,10 +75,17 @@ async function withCaps<T>(
   await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-series-"));
   const work = workFolder.path;
   const base = Capabilities.create<
-    EngineCapability | TexCapability | ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
+    | EngineCapability
+    | TexCapability
+    | ClockCapability
+    | EnvCapability
+    | FsCapability
+    | LogCapability
+    | SpawnCapability
+    | G2pCapability
+    | TaggerCapability
   >({
-    getEngine: nodeEngine().getEngine,
-    tex: nodeEngine().tex,
+    ...nodeEngine(),
     clock: { now, timeout: () => new AbortController().signal, pause: () => Promise.resolve() },
     env: { variables: {}, temp: work, parallelism },
     fs: testFs,
@@ -111,6 +120,8 @@ function checkJson(
     | ClockCapability
     | CueGroupCapability
     | FsCapability
+    | G2pCapability
+    | TaggerCapability
     | LoadUserModuleCapability
     | LogCapability
     | SourceMapsCapability
@@ -265,10 +276,17 @@ async function gatedCheck(
   };
   await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-gated-"));
   const base = Capabilities.create<
-    EngineCapability | TexCapability | ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
+    | EngineCapability
+    | TexCapability
+    | ClockCapability
+    | EnvCapability
+    | FsCapability
+    | LogCapability
+    | SpawnCapability
+    | G2pCapability
+    | TaggerCapability
   >({
-    getEngine: nodeEngine().getEngine,
-    tex: nodeEngine().tex,
+    ...nodeEngine(),
     clock: { now: () => now, timeout: () => new AbortController().signal, pause: () => Promise.resolve() },
     env: { variables: {}, temp: workFolder.path, parallelism: 4 },
     fs: testFs,

@@ -14,10 +14,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { videoRun } from "@beff/aula";
-import { Capabilities } from "@beff/diy";
-import { engineClient, initG2p, Lazy, type EngineCapability, type TexCapability } from "aula-engine";
-import { compileEngine } from "aula-engine/capability";
-import { requireTex } from "aula-engine/node";
+import { nodeEngine } from "@beff/aula/node";
 import { render } from "../aula-cli/src/generated/aula-render.js";
 import { type Built, CASES, type StressCase, baseline, caseNamed, draw } from "./stress-cases.ts";
 import {
@@ -72,17 +69,10 @@ const expectedOf = (c: StressCase) => ({
 
 /** Runs one point in this process and writes its JSON line. */
 async function point(name: string, n: number, t: number, above: boolean): Promise<void> {
-  const engine = await engineClient(await compileEngine((url) => fs.readFile(url)));
-  await initG2p(engine);
+  const engine = await nodeEngine().getEngine();
   const c = caseNamed(name);
   let stills = 0;
-  await using lazies = Lazy.scope();
-  await using opened = await videoRun(
-    Capabilities.create<EngineCapability | TexCapability>({
-      getEngine: () => Promise.resolve(engine),
-      tex: { sync: lazies.sync(requireTex) },
-    }),
-  );
+  await using opened = await videoRun(nodeEngine());
   let built: Built;
   if (name === "baseline") built = baseline();
   else if (c == null) throw new Error(`no stress case ${name}`);

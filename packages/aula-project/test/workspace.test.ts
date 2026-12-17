@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { initG2p, type EngineCapability, type TexCapability } from "aula-engine";
+import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 import { describe, expect, test } from "vitest";
 
@@ -42,10 +42,7 @@ import { nodeEngine } from "@beff/aula/node";
 /** The engine of the tests. */
 const engine = await nodeEngine().getEngine();
 /** The engine as a capability. */
-const engineCapabilities = Capabilities.create<EngineCapability | TexCapability>({
-  getEngine: () => Promise.resolve(engine),
-  tex: nodeEngine().tex,
-});
+const engineCapabilities = nodeEngine();
 
 /** A workspace in memory: the files `files`, by their paths. */
 const workspace = (files: Record<string, string>): WorkspaceFiles => ({
@@ -401,7 +398,6 @@ const broken = (id: string) =>
 describe("localProject", () => {
   test("chapters that throw: the script and the texts give the diagnostics of every one, each with its prefix", async () => {
     await using run = await videoRun(nodeEngine());
-    await initG2p(engine);
     const good = AulaChapter({
       id: "good",
       heading: say`Good`,
@@ -428,9 +424,10 @@ describe("localProject", () => {
       ),
     );
     const root = fileURLToPath(new URL("../../..", import.meta.url));
-    const files = Capabilities.create<EngineCapability | FsCapability | TexCapability>({
-      getEngine: nodeEngine().getEngine,
-      tex: nodeEngine().tex,
+    const files = Capabilities.create<
+      EngineCapability | FsCapability | TexCapability | G2pCapability | TaggerCapability
+    >({
+      ...nodeEngine(),
       fs: { ...fs, existsSync, statSync, readFileSync },
     });
     const project = localProject(engine, video, host(files, engine, root, []));

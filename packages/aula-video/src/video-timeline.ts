@@ -12,7 +12,6 @@ import {
   chapterNames,
   type Host,
   type EngineClient,
-  initTagger,
   isError,
   NARRATION_LANGUAGES,
   type NarrationLanguage,
@@ -116,6 +115,7 @@ function clockRuns(
  * The counts are those of the chapters of the targets. Throws Problems for a wrong target. The cues
  * go to the narrator during the order pass, which calls `pause` before each chapter. */
 export async function videoTimeline(
+  getTagger: (language: NarrationLanguage) => Promise<EngineClient>,
   engine: EngineClient,
   narrators: Narrators,
   project: ResolvedVideo,
@@ -142,7 +142,7 @@ export async function videoTimeline(
   );
   const timed = clocked == null ? null : clockRuns(project, host, cues, only, clocked);
   // The length of a drawn chapter comes with its captions, whose line breaks may need a tagger.
-  if (timed != null) await initTagger(engine, project.language);
+  if (timed != null) await getTagger(project.language);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const names = chapterNames(project);
   const indexes = [...new Set(targets.map((t) => t.index).filter((i) => i > 0))];
@@ -194,6 +194,7 @@ export async function videoTimeline(
  * `aula check` prints it, and every command that builds output (`site`, `export`) runs it first
  * and stops on an error (ADR 10). */
 export function checkModel(
+  getTagger: (language: NarrationLanguage) => Promise<EngineClient>,
   engine: EngineClient,
   narrators: Narrators,
   project: ResolvedVideo,
@@ -202,5 +203,5 @@ export function checkModel(
   pause: Pause,
   parts: readonly Diagnostic[],
 ): Promise<VideoTimeline> {
-  return videoTimeline(engine, narrators, project, host, given, pause, parts, project.warningsAreErrors);
+  return videoTimeline(getTagger, engine, narrators, project, host, given, pause, parts, project.warningsAreErrors);
 }

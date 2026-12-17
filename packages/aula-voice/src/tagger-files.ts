@@ -3,7 +3,7 @@
 // crates/aula-voice-g2p/tools/export_tagger.py, and their license files. The asset host serves
 // each file of a language at `<host of the language><sha256>/<file>`, and LICENSE,
 // LICENSES_SOURCES and NOTICE also beside the weights and the labels. No package has them: the
-// engine loads the files of a language on its first tags of it (`initTagger` of aula-engine).
+// engine loads the files of a language on its first tags of it (`getTagger` of aula-engine).
 
 import type { TaggerLanguage } from "aula-engine";
 

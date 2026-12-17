@@ -16,7 +16,6 @@ import {
   type EngineClient,
   type Host,
   importUserModule,
-  initText,
   propertyOf,
   runUserCode,
   error,
@@ -31,7 +30,9 @@ import {
   Problems,
   wrongArgument,
   type EngineCapability,
+  type G2pCapability,
   type TexCapability,
+  textEngine,
 } from "aula-engine";
 import { withProjectFonts } from "@beff/aula";
 import { type Bundler, bundleWorkspace, ENTRY_HINT, noAulaJson, type Tree, type WorkspaceBundle } from "./bundle.ts";
@@ -271,21 +272,20 @@ export async function themePartOf(
 
 /** Loads the videos of an already-built `WorkspaceBundle` without touching any bundler: gets the
  * engine (`getEngine`), then the videos of its entry file (`entryVideos`) and the text data of
- * their language. `engineLoaded` is called once the engine is ready. It does not wait for the G2P
- * data: the caller loads it (`initG2p`) before it reads the words of a chapter. */
+ * their language (`textEngine`). `engineLoaded` is called once the engine is ready. */
 export async function loadBuiltVideos(
-  capabilities: Capabilities<EngineCapability | TexCapability>,
+  capabilities: Capabilities<EngineCapability | G2pCapability | TexCapability>,
   bundled: Pick<WorkspaceBundle, "entry">,
   host: Host,
   load: LoadFile,
   voice: Engine.VideoInputs["voice"],
   engineLoaded?: (() => void) | null | undefined,
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
-  const engine = await capabilities.getEngine();
+  await capabilities.getEngine();
   engineLoaded?.();
   const loaded = await entryVideos(capabilities, bundled, host, load, voice);
   if (loaded._tag === "Right")
-    await Promise.all([...new Set(loaded.right.videos.map((v) => v.language))].map((l) => initText(engine, l)));
+    await Promise.all([...new Set(loaded.right.videos.map((v) => v.language))].map((l) => textEngine(capabilities, l)));
   return loaded;
 }
 
@@ -358,7 +358,7 @@ const relative = (written: string): string => written.replace(/^\.\//, "");
  * with bundling. A tree with no `aula.json` is `no-aula-json`. `engineLoaded` is called when the engine is
  * loaded, before the projects run. */
 export async function loadVideos(
-  capabilities: Capabilities<EngineCapability | TexCapability>,
+  capabilities: Capabilities<EngineCapability | G2pCapability | TexCapability>,
   files: WorkspaceFiles,
   host: Host,
   load: (bundle: WorkspaceBundle) => Promise<LoadFile>,
@@ -389,8 +389,7 @@ export async function loadVideos(
   };
   const [bundled] = await Promise.all([
     bundleWorkspace(bundler, declaredEntryTree(files, declared), root, ROOT_ENTRY),
-    capabilities.getEngine().then(async (engine) => {
-      await initText(engine, language);
+    textEngine(capabilities, language).then(() => {
       engineLoaded?.();
     }),
   ]);

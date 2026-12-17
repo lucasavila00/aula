@@ -31,7 +31,7 @@ import { chromium } from "@playwright/test";
 import { Lazy, sceneLayers, type Diagnostic, type Narration, renderDiagnostic } from "aula-engine";
 import { plainFrames } from "../aula-video/src/frames.ts";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
-import { cachedNarrators } from "../aula-cli/src/aula-voice.ts";
+import { cachedNarrators, cachedText } from "../aula-cli/src/aula-voice.ts";
 import { nodeCapabilities } from "../aula-cli/src/node-capabilities.ts";
 import { narratedChapter } from "aula-voice";
 import { assetCache, type FsCapability } from "aula-voice/node";
@@ -42,13 +42,16 @@ const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "")
 const out = path.join(root, ".cache/fps-bench");
 const log = { out: console.log, write: (text: string) => process.stdout.write(text), err: console.error };
 await using lazies = Lazy.scope();
+const models = assetCache(process.env, os.homedir());
+const nodeBag = nodeCapabilities(lazies, log);
 const effects = {
-  ...nodeCapabilities(lazies, log),
+  ...nodeBag,
+  ...cachedText(nodeBag, lazies, fetch, models),
   clock: { now: () => performance.now(), timeout: (s: number) => AbortSignal.timeout(s * 1000) },
   spawn,
 };
 const engine = await effects.getEngine();
-const narrator = cachedNarrators(effects, fetch, assetCache(process.env, os.homedir()), lazies).of("aula/aula", "en");
+const narrator = cachedNarrators(effects, fetch, models, lazies).of("aula/aula", "en");
 /** The seconds of playback of each chapter that the browser measures. */
 const WINDOW = 6;
 /** The time of one frame of a 60 Hz display, in milliseconds. */

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { G2P_FILES } from "aula-engine";
+import { G2P_FILES } from "aula-engine/capability";
 import { press } from "../controls.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
