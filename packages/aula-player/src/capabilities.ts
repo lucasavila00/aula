@@ -100,7 +100,7 @@ export type DocumentCapability = Capability<"document", Document>;
 
 /** The store of the player's settings (src/settings.ts, #1024): the page's `localStorage`, for the
  * page's site (`siteStore`). */
-type SettingsCapability = Capability<"settings", SettingStore>;
+export type SettingsCapability = Capability<"settings", SettingStore>;
 
 /** The Web Workers of the page. `start` starts a worker of the pool, named `name` in the browser's
  * tools: the entry chunk
@@ -152,6 +152,9 @@ interface PageLike {
   blobUrl: (blob: Blob) => Promise<string>;
   /** The end of a URL of `blobUrl`. */
   dropUrl: (url: string) => void;
+  /** A pair of ports that talk to each other (`MessageChannel`): one end stays on the page, the
+   * other goes to a worker. */
+  channel: () => MessageChannel;
   /** The browser, for the bug report: `navigator.userAgent`. */
   userAgent: string;
   /** Whether the page is cross-origin isolated (src/isolation/): only then can it share bytes

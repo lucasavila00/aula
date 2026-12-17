@@ -10,7 +10,7 @@
 // page gives it the scene of each chapter and, on each animation frame, the frame to show. The
 // worker samples and paints it off the page's thread.
 
-import { createStore } from "@tanstack/store";
+import { createStore, type Store } from "@tanstack/store";
 
 import { flushSync } from "react-dom";
 
@@ -20,6 +20,7 @@ import type { ShownDiagnostic } from "./build/protocol.ts";
 
 import { NARRATORS, NOTICE_BAND_SHARE, type NarrationLanguage, type Voice } from "@beff/aula";
 import {
+  type BuildState,
   type BuiltChapter,
   type Listing,
   nextOf,
@@ -35,7 +36,7 @@ import type { ToRender } from "./render/protocol.ts";
 import type { Wait } from "./playback.ts";
 import type { CaptionPlace, Clip, Moment, Player, Transcribed, View } from "./player.ts";
 import { barStep, chapterAt, clock } from "./timeline.ts";
-import { SIDE_START, type SideFocus, type SideState, type Shell } from "./shell.ts";
+import { type SideFocus, type SideState, type Shell } from "./shell.ts";
 import type { PageView } from "./workspace.ts";
 
 import { Writes } from "./writes.ts";
@@ -228,7 +229,7 @@ export class Page implements View {
   /** The center play button of touch. */
   readonly centerPlay: HTMLButtonElement;
   /** What the side column shows (src/pages/side.tsx). */
-  readonly side = createStore<SideState>(SIDE_START);
+  readonly side: Store<SideState>;
   /** The chapters of the video, for the label of the seek bar. */
   private timeline: readonly TimelineChapter[] = [];
   /** The chapter at the position on the last frame. */
@@ -393,9 +394,17 @@ export class Page implements View {
     if (this.voiceInUse.state !== voice) this.voiceInUse.setState(() => voice);
   }
 
+  /** Names the voice of the build of the video `name`, and shows its theme and its notice. */
+  watched(name: string, state: BuildState): void {
+    this.playingVoice(state.voice);
+    this.send({ type: "video", name, theme: state.theme });
+    this.notice(state.theme?.notice);
+  }
+
   constructor(
     document: Document,
     outside: Outside,
+    side: Store<SideState>,
     renderer: (() => RenderLike) | undefined | null,
     strings: UiStrings,
     language: NarrationLanguage,
@@ -403,6 +412,7 @@ export class Page implements View {
   ) {
     this.strings = strings;
     this.document = document;
+    this.side = side;
     this.main = find(document, "main", HTMLElement);
     this.box = find(this.main, ".player", HTMLElement);
     this.stage = find(this.box, ".stage", HTMLElement);
