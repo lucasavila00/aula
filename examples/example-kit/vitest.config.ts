@@ -1,4 +1,7 @@
-// Vitest in this folder runs with the config of the workspace root.
-import config from "../../vitest.config.ts";
+import { aulaFiles } from "@beff/aula/node";
+import { defineConfig } from "vitest/config";
 
-export default config;
+export default defineConfig({
+  plugins: [aulaFiles()],
+  test: { setupFiles: ["@beff/aula/vitest"] },
+});

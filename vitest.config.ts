@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
+import { relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { defineConfig, type Plugin } from "vitest/config";
+import { defineConfig, type Plugin, type TestProjectInlineConfiguration, type ViteUserConfig } from "vitest/config";
 
 import { aulaFiles } from "./packages/aula/src/node.ts";
 
@@ -47,61 +48,64 @@ function rawText(): Plugin {
   };
 }
 
-export default defineConfig({
-  // The workspace root, also when Vitest runs in a package folder: there the package's
-  // vitest.config.ts re-exports this config, so a test file runs with the same projects, setups and
-  // plugins as from the root.
-  root: import.meta.dirname,
-  // An import of a file that a scene loads (`import logo from "./logo.svg"`) is its `Asset`, as in
-  // a kit's Vitest (`@beff/aula/node`): a test imports a chapter as the CLI does.
-  plugins: [rawText(), aulaFiles()],
-  test: {
-    exclude: EXCLUDE,
-    // A test or a hook that hangs fails with its name in the log. A slow test sets its own, larger
-    // timeout.
-    testTimeout: 5_000,
-    hookTimeout: 10_000,
-    teardownTimeout: 10_000,
-    // Each worker keeps its modules from file to file (Vitest's "Improving Performance" guide):
-    // the engine, the G2P data and MathJax load one time for each worker, not for each file
-    // (packages/dev-scripts/test-engine.ts; the first formula loads MathJax).
-    isolate: false,
-    projects: [
-      {
-        extends: true,
-        test: {
-          name: "node",
-          include: ["packages/*/**/*.test.ts", "projects/**/*.test.ts", "fixtures/**/*.test.ts"],
-          exclude: [...EXCLUDE, DOM_TESTS, ...NARRATION_TESTS],
-          setupFiles: [ENGINE_SETUP],
-        },
+/** The Vitest config of the workspace, or, with `folder`, of the tests in that folder only: the
+ * vitest.config.ts of a package folder is `testsIn(import.meta.dirname)`, so `pnpm vitest run` there
+ * runs the package's tests, with the same projects, setups and plugins as from the root. */
+export function testsIn(folder?: string): ViteUserConfig {
+  const only = folder == null ? null : relative(import.meta.dirname, folder);
+  const projects: TestProjectInlineConfiguration[] = [
+    {
+      extends: true,
+      test: {
+        name: "node",
+        include:
+          only == null
+            ? ["packages/*/**/*.test.ts", "projects/**/*.test.ts", "fixtures/**/*.test.ts"]
+            : [`${only}/**/*.test.ts`],
+        exclude: [...EXCLUDE, DOM_TESTS, ...NARRATION_TESTS],
+        setupFiles: [ENGINE_SETUP],
       },
-      {
-        extends: true,
-        test: {
-          // The example kit, with the setup module of a user's kit (docs/agents/kits.md, "Tests").
-          name: "kit",
-          root: "examples/example-kit",
-          include: ["test/**/*.test.ts"],
-          setupFiles: ["@beff/aula/vitest"],
-        },
+    },
+    {
+      extends: true,
+      test: {
+        name: "dom",
+        include: [only == null ? DOM_TESTS : `${only}/**/*.dom.test.ts`],
+        environment: "happy-dom",
       },
-      {
-        extends: true,
-        test: {
-          name: "dom",
-          include: [DOM_TESTS],
-          environment: "happy-dom",
-        },
-      },
-      {
-        extends: true,
-        test: {
-          name: "narration",
-          include: NARRATION_TESTS,
-          setupFiles: [ENGINE_SETUP],
-        },
-      },
-    ],
-  },
-});
+    },
+  ];
+  const narration = NARRATION_TESTS.filter((file) => only == null || file.startsWith(`${only}/`));
+  if (narration.length > 0) {
+    projects.push({ extends: true, test: { name: "narration", include: narration, setupFiles: [ENGINE_SETUP] } });
+  }
+  if (only == null) {
+    // The example kit, with its own config: the one of a user's kit (docs/agents/kits.md, "Tests").
+    projects.push({
+      extends: "examples/example-kit/vitest.config.ts",
+      test: { name: "kit", root: "examples/example-kit", isolate: false },
+    });
+  }
+  return defineConfig({
+    // The workspace root, also when Vitest runs in a package folder.
+    root: import.meta.dirname,
+    // An import of a file that a scene loads (`import logo from "./logo.svg"`) is its `Asset`, as in
+    // a kit's Vitest (`@beff/aula/node`): a test imports a chapter as the CLI does.
+    plugins: [rawText(), aulaFiles()],
+    test: {
+      exclude: EXCLUDE,
+      // A test or a hook that hangs fails with its name in the log. A slow test sets its own, larger
+      // timeout.
+      testTimeout: 5_000,
+      hookTimeout: 10_000,
+      teardownTimeout: 10_000,
+      // Each worker keeps its modules from file to file (Vitest's "Improving Performance" guide):
+      // the engine, the G2P data and MathJax load one time for each worker, not for each file
+      // (packages/dev-scripts/test-engine.ts; the first formula loads MathJax).
+      isolate: false,
+      projects,
+    },
+  });
+}
+
+export default testsIn();
