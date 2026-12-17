@@ -326,6 +326,7 @@ const listed = (name: string, draft: boolean): LocalVideo => ({
   texts: () => ({ _tag: "Right", right: [] }),
   render: () => ({ _tag: "Left", left: [] }),
   chapterPlaces: [],
+  unloaded: () => new Map(),
   thumbnailModule: () => Promise.resolve({ _tag: "Left", left: [] }),
   thumbnail: () => ({ _tag: "Left", left: [] }),
 });

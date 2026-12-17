@@ -159,8 +159,9 @@ const resolved = (specifier: string, path: string) =>
 
 /** The plugin that reads modules from `tree` and keeps the `imports` external. An import of a file
  * that a scene loads (`import logo from "./logo.svg"`) is its asset module (`assetModule`, the rule
- * of every module loader of aula), named by its path from the root of the tree. */
-function treePlugin(tree: Tree, imports: ImportMap): Plugin {
+ * of every module loader of aula), named by its path from the root of the tree. A module of
+ * `broken` is a module that throws its diagnostic (`throwing`). */
+function treePlugin(tree: Tree, imports: ImportMap, broken: ReadonlyMap<string, Diagnostic>): Plugin {
   return {
     name: PLUGIN,
     setup(build) {
@@ -185,6 +186,8 @@ function treePlugin(tree: Tree, imports: ImportMap): Plugin {
       });
       build.onLoad({ filter: /.*/, namespace: "tree" }, async (args) => {
         if (isAssetFile(args.path)) return { contents: assetModule(args.path), loader: "js" };
+        const failure = broken.get(args.path);
+        if (failure != null) return { contents: throwing(failure), loader: "js" };
         const contents = await tree.read(args.path);
         if (contents == null) return { errors: [{ text: `cannot read ${args.path}` }] };
         return { contents, loader: loaderOf(args.path) };
@@ -232,17 +235,35 @@ const own = (path: string): string => path.slice(path.indexOf(`${OUT.slice(1)}/`
 const treePath = (input: string): string | null | undefined =>
   input.startsWith(SOURCE_PREFIX) ? input.slice(SOURCE_PREFIX.length) : null;
 
-/** Bundles the module `entry` (a path from the root) of `tree`, split at each `import()`; a Left
- * has esbuild's messages (an error of the user's code) as diagnostics. */
-export async function bundle(
+/** A module that throws `failure` when it loads: an error that carries the diagnostic, which
+ * `diagnosticOf` of aula-engine reports at its place. */
+const throwing = (failure: Diagnostic): string =>
+  `throw Object.assign(new Error(${JSON.stringify(failure.message)}), { diagnostic: ${JSON.stringify(failure)} });\n`;
+
+/** The first error of each module of `errors`, by its path from the root; null when an error has
+ * no module. */
+function brokenModules(errors: readonly Diagnostic[]): Map<string, Diagnostic> | null | undefined {
+  const broken = new Map<string, Diagnostic>();
+  for (const one of errors) {
+    if (one.location == null) return null;
+    if (!broken.has(one.location.file)) broken.set(one.location.file, one);
+  }
+  return broken;
+}
+
+type Built = BuildResult<BuildOptions & { write: false }>;
+
+/** Builds the module `entry` of `tree`, split at each `import()`, with each module of `broken` a
+ * module that throws its diagnostic; a Left has esbuild's messages as diagnostics. */
+async function esbuildOnce(
   bundler: Bundler,
   tree: Tree,
   entry: string,
   imports: ImportMap,
-): Promise<Either<Diagnostic[], Bundle>> {
-  let result: BuildResult<BuildOptions & { write: false }>;
+  broken: ReadonlyMap<string, Diagnostic>,
+): Promise<Either<Diagnostic[], Built>> {
   try {
-    result = await bundler.build({
+    const result = await bundler.build({
       entryPoints: [entry],
       bundle: true,
       write: false,
@@ -258,13 +279,41 @@ export async function bundle(
       sourcesContent: false,
       metafile: true,
       logLevel: "silent",
-      plugins: [treePlugin(tree, imports)],
+      plugins: [treePlugin(tree, imports, broken)],
     });
+    return { _tag: "Right", right: result };
   } catch (failure) {
     const errors: unknown = typeof failure === "object" && failure != null ? Reflect.get(failure, "errors") : undefined;
     if (Array.isArray(errors) && errors.every(isMessage)) return { _tag: "Left", left: errors.map(diagnostic) };
     throw failure;
   }
+}
+
+/** Bundles the module `entry` (a path from the root) of `tree`, split at each `import()`; a Left
+ * has esbuild's messages (an error of the user's code) as diagnostics. When a module does not
+ * build, it bundles again one time with that module a module that throws its error: a lazy part
+ * (ADR 16) with an error is then an error of that part only. An error in a module that loads with
+ * the entry, or with no module, stays a Left. */
+export async function bundle(
+  bundler: Bundler,
+  tree: Tree,
+  entry: string,
+  imports: ImportMap,
+): Promise<Either<Diagnostic[], Bundle>> {
+  const first = await esbuildOnce(bundler, tree, entry, imports, new Map());
+  if (first._tag === "Right") return { _tag: "Right", right: written(first.right, entry) };
+  const broken = brokenModules(first.left);
+  if (broken == null) return first;
+  const again = await esbuildOnce(bundler, tree, entry, imports, broken);
+  if (again._tag === "Left") return again;
+  const done = written(again.right, entry);
+  const withEntry = loadedInputs(done.metafile, done.entry);
+  const stops = first.left.filter((one) => one.location != null && withEntry.has(one.location.file));
+  return stops.length > 0 ? { _tag: "Left", left: stops } : { _tag: "Right", right: done };
+}
+
+/** The bundle of the module `entry` that esbuild built as `result`. */
+function written(result: Built, entry: string): Bundle {
   const maps = new Map(
     result.outputFiles.filter((f) => f.path.endsWith(".js.map")).map((f) => [own(f.path).slice(0, -4), f.text]),
   );
@@ -281,7 +330,7 @@ export async function bundle(
   )?.[0];
   if (main == null || files.length === 0) throw new Error("esbuild wrote no bundle");
   const inputs = Object.keys(metafile.inputs).flatMap((input) => treePath(input) ?? []);
-  return { _tag: "Right", right: { entry: own(`/${main}`), files, metafile, inputs } };
+  return { entry: own(`/${main}`), files, metafile, inputs };
 }
 
 /** The key of the output file `path` (a path from the folder of the bundle) in the metafile. */

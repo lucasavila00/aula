@@ -120,12 +120,14 @@ function isDiagnostic(v: unknown): v is Diagnostic {
   return typeof v === "object" && v != null && "message" in v && "severity" in v;
 }
 
-/** The engine's own diagnostic of a thrown value: a AulaError's, or the error of a WIT `result`
- * (jco throws it as a ComponentError). */
+/** The engine's own diagnostic of a thrown value: a AulaError's, the error of a WIT `result`
+ * (jco throws it as a ComponentError), or the `diagnostic` of the error that a bundled module
+ * throws in place of a module that does not build (`bundle` of aula-project). */
 function engineDiagnostic(client: EngineClient, thrown: unknown): Diagnostic | undefined | null {
   if (thrown instanceof AulaError) return thrown.diagnostic;
   if (client.isComponentError(thrown) && isDiagnostic(thrown.payload)) return thrown.payload;
-  return undefined;
+  const carried: unknown = thrown instanceof Error ? Reflect.get(thrown, "diagnostic") : undefined;
+  return isDiagnostic(carried) ? carried : undefined;
 }
 
 /** Runs an engine call: its value, or the diagnostic of the error of its WIT `result` (which jco
