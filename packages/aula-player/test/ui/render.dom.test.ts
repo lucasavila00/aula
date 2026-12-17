@@ -151,7 +151,7 @@ test("the banner names the recommended voice and the picked voice, with its two 
 test("the notice of a slow voice (#1394): its text, its two buttons, its label and its kind, and the focus does not move", () => {
   const writes = new Writes();
   const focused = document.activeElement;
-  render(dom, onMaeve(null, { slow: "phonon/maeve", told: ["phonon/maeve"] }), writes, ENGLISH);
+  render(dom, onMaeve(null, { slow: "phonon/maeve", told: ["voice-phonon"] }), writes, ENGLISH);
   expect(dom.banner.box.hidden).toBe(false);
   expect(dom.banner.box.getAttribute("role")).toBe("status");
   expect(dom.banner.box.getAttribute("aria-label")).toBe("Slow voice");

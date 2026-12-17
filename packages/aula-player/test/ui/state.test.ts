@@ -734,7 +734,7 @@ test("'Use <recommended>' of the banner sets 'Use recommended', and the video pl
   ).toBeNull();
 });
 
-test("the notice of a slow voice (#1394) shows for the voice that plays, one time for each voice in a page load", () => {
+test("the notice of a slow voice shows for the voice that plays, one time for each video in a page load", () => {
   const shown = reduce(onMaeve(), { type: "slow voice", voice: "phonon/maeve" });
   expect(banner(shown.state)).toEqual({ kind: "slow", voice: "phonon/maeve" });
   expect(shown.effects).toEqual([]);
@@ -751,12 +751,15 @@ test("the notice of a slow voice (#1394) shows for the voice that plays, one tim
   expect(keep.effects).toEqual([]);
   expect(voiceChoice(keep.state)).toEqual(voiceChoice(onMaeve()));
   expect(banner(reduce(keep.state, { type: "slow voice", voice: "phonon/maeve" }).state)).toBeNull();
-  // Another voice can still get it.
+  // Another voice of the same video does not get it.
   const picked = after(keep.state, { type: "voice click", picked: "phonon/hugh" });
   const hugh = after(picked.state, { type: "prepared", id: pickId(picked.state) }).state;
-  expect(banner(reduce(hugh, { type: "slow voice", voice: "phonon/hugh" }).state)).toEqual({
+  expect(banner(reduce(hugh, { type: "slow voice", voice: "phonon/hugh" }).state)).toBeNull();
+  // Another video with the same voice gets it.
+  const other = after(keep.state, { type: "video", name: "other", theme: themeOf("phonon/maeve") }).state;
+  expect(banner(reduce(other, { type: "slow voice", voice: "phonon/maeve" }).state)).toEqual({
     kind: "slow",
-    voice: "phonon/hugh",
+    voice: "phonon/maeve",
   });
 });
 

@@ -136,8 +136,8 @@ export interface UiState {
   /** The voice of the notice of a slow voice (#1394): it shows while this is the voice that plays;
    * null when it hides. */
   slow: Voice | null | undefined;
-  /** The voices that got the notice of a slow voice since the page loaded: one time for each. */
-  told: readonly Voice[];
+  /** The videos that got the notice of a slow voice since the page loaded: one time for each. */
+  told: readonly string[];
   /** The pick of a voice whose files download (`prepare`): its id, the voice that loads, and the
    * choice that it gives when its files are here. */
   picking: { id: number; voice: Voice; picked: Choice<Voice> } | null | undefined;
@@ -615,13 +615,15 @@ export function banner(
   return { kind: "recommend", recommended, picked: narrator.value };
 }
 
-/** The player found that `voice` is too slow: the notice shows, one time for each voice in
- * a page load, and only for the voice that plays. aula-voice gets no notice: it is the voice that
- * the notice gives. */
-const slowVoice = (state: UiState, voice: Voice): UiState =>
-  VOICES[voice].provider === "aula" || state.told.includes(voice) || voice !== playingVoice(state)
-    ? state
-    : { ...state, slow: voice, told: [...state.told, voice] };
+/** The player found that `voice` is too slow: the notice shows, one time for each video in a page
+ * load, and only for the voice that plays. aula-voice gets no notice: it is the voice that the
+ * notice gives. */
+const slowVoice = (state: UiState, voice: Voice): UiState => {
+  const name = state.video?.name;
+  if (name == null || VOICES[voice].provider === "aula" || state.told.includes(name) || voice !== playingVoice(state))
+    return state;
+  return { ...state, slow: voice, told: [...state.told, name] };
+};
 
 /** True when the row `item` of the menu shows: the Narrator row always, the Appearance row when
  * the video does not force a mode. */
