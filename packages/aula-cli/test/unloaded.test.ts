@@ -7,12 +7,12 @@ import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRun } from "@beff/aula";
 import { oneNarrator } from "aula-voice";
-import type { Narrator } from "aula-voice";
+import type { Narrator, NarratorCapability } from "aula-voice";
 import { Capabilities } from "@beff/diy";
 import { fakeThreads, renderReply } from "./fixtures/test-pool.ts";
 import { expect, test } from "vitest";
 
-import type { EnvCapability, NarratorCapability, ThreadCapability } from "../src/capabilities.ts";
+import type { EnvCapability, ThreadCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";

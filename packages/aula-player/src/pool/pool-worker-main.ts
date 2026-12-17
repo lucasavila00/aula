@@ -4,9 +4,8 @@
 //
 // It runs the task modules of the player (`TaskModules`): the cues of the narration (cue-task.ts of
 // aula-voice, the module of the CLI's pool), the build (build-task.ts) and the frames
-// (render-task.ts). Each task gets the narrators of this worker: aula-voice, which loads on its
-// first cue from the weight file that the page downloaded, and each Phonon voice (#934), which
-// loads on its first cue from the files that the page downloaded (`hostedFileName`). The worker of
+// (render-task.ts). Each task gets the narrators of this worker: aula-voice and each Phonon voice,
+// each loaded on its first cue from the files that the page downloaded (`hostedFileName`). The worker of
 // the module `cue-threads` runs Phonon's thread build; the others its one-thread build. The page
 // compiles each build one time and posts the module (phonon-wasm.ts). The worker's `assets` are
 // the page's: each compiled wasm module (the engine's core modules, the sampler) and each file of
@@ -21,12 +20,11 @@ import {
   type AssetsCapability,
   importTex,
   type RunStorageCapability,
-  type PinnedFile,
   type TexCapability,
   memoryStorage,
 } from "aula-engine";
 import type { ClockCapability } from "aula-engine/capability";
-import { narratorsOf } from "aula-voice";
+import { voiceNarrator, type PhononCapability } from "aula-voice";
 
 import { workerCrash } from "./worker-crash.ts";
 import type { NarratorCapability } from "./pool-browser.ts";
@@ -69,8 +67,16 @@ const shared = async (name: string): Promise<unknown> => (await page.promise)(na
 /** True in the worker of the module `cue-threads`: it runs no other task module of the cues. */
 let threads = false;
 
-/** The page's files, the clock, the lazies and MathJax of this worker. */
-const root: Capabilities<AssetsCapability | ClockCapability | RunStorageCapability | TexCapability> = {
+/** The compiled module of a build of Phonon, from the page. */
+const compiled = (name: string) => async () => sharedModule(await shared(name), name);
+
+/** The root bag of this worker: the page's files, the clock, the values of the run, MathJax, the
+ * Phonon runtime and the narrator of each voice, which loads on its first cue. */
+const capabilities: Capabilities<
+  AssetsCapability | ClockCapability | RunStorageCapability | NarratorCapability | PhononCapability | TexCapability
+> = Capabilities.create<
+  AssetsCapability | ClockCapability | RunStorageCapability | NarratorCapability | PhononCapability | TexCapability
+>({
   runStorage,
   assets: {
     packaged: (url) => sharedBytes(packagedName(url)),
@@ -95,15 +101,6 @@ const root: Capabilities<AssetsCapability | ClockCapability | RunStorageCapabili
     },
   },
   tex: { async: importTex },
-};
-
-/** The compiled module of a build of Phonon, from the page. */
-const compiled = (name: string) => async () => sharedModule(await shared(name), name);
-
-/** The narrators of this worker: each loads on its first cue from the files that the page shares. */
-const parts = {
-  aulaVoice: async () => bytesOf(await shared("weights")),
-  file: async (file: PinnedFile) => bytesOf(await shared(hostedFileName(file))),
   phonon: () =>
     threads
       ? threadRuntime(
@@ -113,12 +110,8 @@ const parts = {
           () => import("phonon-tts/raw-threads"),
         )
       : oneThreadRuntime(compiled(PHONON_WASM.one)),
-};
-
-/** The root bag of this worker. */
-const capabilities = Capabilities.create<
-  AssetsCapability | ClockCapability | RunStorageCapability | NarratorCapability | TexCapability
->({ ...root, narrator: narratorsOf(root, parts) });
+  narrator: { of: (voice, language) => voiceNarrator(capabilities, voice, language) },
+});
 
 /** Serves the tasks of this worker. `early` are the messages that came before this module
  * loaded (pool-worker.ts kept them): they go first to the listener of the messages. */

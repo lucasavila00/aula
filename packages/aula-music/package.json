@@ -1,11 +1,10 @@
 {
   "name": "aula-music",
   "private": true,
-  "description": "The music bed of aula: the pinned stems, the pick of a bed, the mix, and the music rule of a video. `./node` has the stems through the asset cache in Node.",
+  "description": "The music bed of aula: the pinned stems, the pick of a bed, the mix, and the music rule of a video.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./node": "./src/node.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {
     "@beff/aula": "workspace:*",

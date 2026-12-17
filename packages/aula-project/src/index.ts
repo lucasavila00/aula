@@ -23,7 +23,6 @@ export {
   importModule,
   poolSize,
   serveTasks,
-  taskGroup,
   taskRef,
   transferables,
 } from "./pool.ts";

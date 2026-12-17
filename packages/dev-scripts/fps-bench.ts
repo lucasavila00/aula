@@ -40,10 +40,9 @@ import {
 } from "aula-engine";
 import { plainFrames } from "../aula-video/src/frames.ts";
 import { loadProject, loadVideos, workspaceHost } from "aula-project";
-import { cachedNarrators } from "../aula-cli/src/aula-voice.ts";
 import { packagedFiles, requireTex } from "aula-engine/node";
-import { narratedChapter } from "aula-voice";
-import { assetCache, type FsCapability } from "aula-voice/node";
+import { voiceNarrator, narratedChapter } from "aula-voice";
+import { assetCache, type FsCapability, hostedBytes, requirePhonon } from "aula-voice/node";
 import { writtenBundle } from "aula-project/node";
 import { recommendedVoice } from "@beff/aula";
 
@@ -60,8 +59,11 @@ const effects = {
   fs: nodeFs,
   assets: {
     ...packagedFiles((url) => fs.readFile(url)),
-    hosted: (file: PinnedFile) => Promise.reject(new Error(`the bench reads no hosted file (${file.name})`)),
+    hosted: (file: PinnedFile): Promise<Uint8Array> => hostedBytes(effects, models, file),
   },
+  http: (url: string, init?: { readonly headers?: Record<string, string> | null | undefined } | null | undefined) =>
+    fetch(url, init?.headers == null ? {} : { headers: init.headers }),
+  phonon: requirePhonon,
   tex: { sync: requireTex },
   clock: {
     now: () => performance.now(),
@@ -76,7 +78,7 @@ const effects = {
   spawn,
 };
 const engine = await getEngineMemoized(effects);
-const narrator = cachedNarrators(effects, fetch, models).of("aula/aula", "en");
+const narrator = voiceNarrator(effects, "aula/aula", "en");
 /** The seconds of playback of each chapter that the browser measures. */
 const WINDOW = 6;
 /** The time of one frame of a 60 Hz display, in milliseconds. */

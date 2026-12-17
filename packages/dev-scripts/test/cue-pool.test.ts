@@ -12,7 +12,7 @@
 // It gets the weight file as the CLI does (assets.ts: the asset cache, downloaded on first use).
 // It runs the model. `pnpm test` runs it with the narration tests.
 
-import type { Clock, ClockCapability, LogCapability } from "aula-engine/capability";
+import type { Clock, ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import path from "node:path";
@@ -31,14 +31,14 @@ import {
 } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { narrateScript, type NarratedChapter } from "aula-voice";
-import { aulaVoice, type FsCapability, timeEachCue } from "aula-voice/node";
+import { narrateScript, type NarratedChapter, voiceNarrator } from "aula-voice";
+import { type FsCapability, timeEachCue, type CueTimesCapability } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";
 import { pooledNarrators } from "../../aula-cli/src/aula-voice.ts";
-import type { CueTimesCapability, EnvCapability, ThreadCapability } from "../../aula-cli/src/capabilities.ts";
+import type { EnvCapability, ThreadCapability } from "../../aula-cli/src/capabilities.ts";
 import { testStorage } from "../../aula-cli/test/fixtures/test-pool.ts";
-import { ASSETS, TEST_DOWNLOAD } from "../assets.ts";
+import { ASSETS, voiceBag } from "../assets.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
@@ -66,6 +66,7 @@ type PoolBag = Capabilities<
   | CueTimesCapability
   | EnvCapability
   | FsCapability
+  | HttpCapability
   | LogCapability
   | RunStorageCapability
   | ThreadCapability
@@ -97,10 +98,17 @@ function poolOf(size: number): { capabilities: PoolBag; ended: () => boolean[]; 
   const capabilities = Capabilities.extend(
     files,
     Capabilities.create<
-      AssetsCapability | ClockCapability | CueTimesCapability | EnvCapability | RunStorageCapability | ThreadCapability
+      | AssetsCapability
+      | ClockCapability
+      | CueTimesCapability
+      | EnvCapability
+      | HttpCapability
+      | RunStorageCapability
+      | ThreadCapability
     >({
       ...tested,
       runStorage: testStorage(),
+      http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
       env: { variables: {}, temp: "", cores: size, freeMemory: () => Number.POSITIVE_INFINITY },
       clock: idleClock,
       cueTimes: timeEachCue,
@@ -132,8 +140,7 @@ const isTask = (message: unknown): boolean => kindOf(message) === "task";
 const isAnswer = (message: unknown): boolean => kindOf(message) === "result" || kindOf(message) === "fail";
 
 /** The narrator of the CLI on the pool of `capabilities`. */
-const voiceOn = (capabilities: PoolBag) =>
-  pooledNarrators(capabilities, TEST_DOWNLOAD.fetch, ASSETS).of("aula/aula", "en");
+const voiceOn = (capabilities: PoolBag) => pooledNarrators(capabilities, ASSETS).of("aula/aula", "en");
 
 /** The script of the example: the cues of each chapter. */
 async function script(): Promise<ScriptCue[][]> {
@@ -184,7 +191,7 @@ test(
     expect(chapters.flat().length).toBe(8);
     // The model files are in the models folder before the pools start (the main process makes the
     // weight file once).
-    const here = aulaVoice({ ...files, runStorage }, TEST_DOWNLOAD, "en");
+    const here = voiceNarrator(voiceBag(runStorage), "aula/aula", "en");
     const one = await narrated(chapters, 1);
     const four = await narrated(chapters, 4);
     const inProcess = await narrateScript(

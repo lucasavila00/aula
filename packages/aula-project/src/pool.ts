@@ -740,26 +740,6 @@ export function serveTasks(
   };
 }
 
-/** The runs of a group of tasks that stop together, as the cues of one narration: when one task
- * fails, each other task of the group that is not done stops (`RunOptions.signal`) and fails with
- * the same error. The next task starts a new group. */
-export function taskGroup(pool: Pool): <A, R>(task: TaskRef<A, R>, arg: A) => Promise<R> {
-  let group = new AbortController();
-  return async (task, arg) => {
-    const own = group;
-    try {
-      return await pool.run(task, arg, { signal: own.signal });
-    } catch (error: unknown) {
-      // A task that the group stopped fails with the reason of the group: the first error.
-      if (!own.signal.aborted) {
-        own.abort(error);
-        if (group === own) group = new AbortController();
-      }
-      throw error;
-    }
-  };
-}
-
 /** The result of a task as an Either: `Left` with the error of a task that failed (it threw, or
  * its worker stopped). A failure of the pool itself (`PoolFailure`) goes up. */
 export async function attempt<R>(running: Promise<R>): Promise<Either<Error, R>> {

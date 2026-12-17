@@ -7,9 +7,12 @@
 // once in a worker. `speak` gives a copy of the kept samples, so a caller can transfer it to
 // another thread.
 
-import type { Either } from "aula-engine";
+import type { NarrationLanguage } from "@beff/aula";
+import type { Capabilities } from "@beff/diy";
+import { type AssetsCapability, type Either, once, type RunStorageCapability, textEngine } from "aula-engine";
 
-import type { NoSpokenKind, Timing } from "./aula-voice.ts";
+import { aulaVoiceOf, type NoSpokenKind, type Timing } from "./aula-voice.ts";
+import type * as AulaVoiceTts from "./aula-voice-tts.ts";
 import type { Narrator, Speech, TextCue } from "./narrator.ts";
 
 /** The speeches that a narrator keeps. */
@@ -75,4 +78,40 @@ export function speechNarrator(
     },
     predict,
   };
+}
+
+/** The model of aula-voice and the calls that speak with it, loaded. */
+interface Loaded {
+  model: AulaVoiceTts.AulaVoiceModel;
+  speakCue: typeof AulaVoiceTts.speakCue;
+  timeCue: typeof AulaVoiceTts.timeCue;
+}
+
+/** aula-voice of `language` on aula's engine (aula-voice-tts), kept in `runStorage`. The model loads
+ * on the first text from its weight file (`assets.hosted` of `aulaVoiceOf(language)`); its import
+ * loads only then. The engine speaks each cue (`speakCue`) and times it with the duration predictor
+ * alone (`timeCue`). */
+export function getAulaVoiceNarratorMemoized(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  language: NarrationLanguage,
+): Narrator {
+  const loaded = (): Promise<Loaded> =>
+    once(capabilities, `aula-voice:${language}`, async (): Promise<Loaded> => {
+      const { aulaVoiceModel, speakCue, timeCue } = await import("./aula-voice-tts.ts");
+      const engine = await textEngine(capabilities, language);
+      const weights = await capabilities.assets.hosted(aulaVoiceOf(language));
+      return { model: aulaVoiceModel(engine, weights), speakCue, timeCue };
+    });
+  return once(capabilities, `aula-voice-narrator:${language}`, () =>
+    speechNarrator(
+      async (words, text) => {
+        const { model, speakCue } = await loaded();
+        return speakCue(model, language, words, text);
+      },
+      async (words, text) => {
+        const { model, timeCue } = await loaded();
+        return timeCue(model, language, words, text);
+      },
+    ),
+  );
 }

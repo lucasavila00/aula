@@ -20,19 +20,16 @@ import {
   fault,
   Lazy,
   memoryStorage,
-  once,
   type RunStorageCapability,
   type TexCapability,
 } from "aula-engine";
-import type { ClockCapability, LogCapability } from "aula-engine/capability";
+import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import { requireTex } from "aula-engine/node";
-import type { Narrators } from "aula-voice";
-import { assetCache, type FsCapability } from "aula-voice/node";
+import { type PhononCapability, voiceNarrator, type NarratorCapability } from "aula-voice";
+import { assetCache, checkVoiceFiles, type FsCapability, hostedBytes, requirePhonon } from "aula-voice/node";
 import { importModule, type ParentMessage, serveTasks, transferables, type WorkerMessage } from "aula-project";
 import type { SpawnCapability } from "aula-project/node";
 
-import type { NarratorCapability } from "./capabilities.ts";
-import { cachedNarrators, hostedBytes } from "./aula-voice.ts";
 import { LOW_PRIORITY } from "./pool-node.ts";
 
 if (os.getPriority(0) < LOW_PRIORITY) os.setPriority(0, LOW_PRIORITY);
@@ -53,17 +50,15 @@ const nodeFs = { ...fs, existsSync, statSync, readFileSync };
 // The tagger of each language loads from the asset cache on its first use only.
 const cache = assetCache(process.env, os.homedir());
 
-/** The narrators of each voice of this worker, made on the first cue. */
-const getNarratorsMemoized = (): Narrators =>
-  once(capabilities, "narrators", () => cachedNarrators(capabilities, fetch, cache));
-
 /** The capabilities of this worker: the effects of its tasks. */
 type WorkerCapability =
   | AssetsCapability
   | ClockCapability
   | FsCapability
+  | HttpCapability
   | LogCapability
   | NarratorCapability
+  | PhononCapability
   | RunStorageCapability
   | SpawnCapability
   | TexCapability;
@@ -79,12 +74,14 @@ const capabilities: Capabilities<WorkerCapability> = Capabilities.create<WorkerC
   fs: nodeFs,
   assets: {
     packaged: (url) => nodeFs.readFile(new URL(url.href)),
-    hosted: (file): Promise<Uint8Array> => hostedBytes(capabilities, fetch, cache, file),
+    hosted: (file): Promise<Uint8Array> => hostedBytes(capabilities, cache, file),
     // The core modules that the main thread compiled.
     wasm: async (url) =>
       data.engine[url.href] ?? fault(`the main thread shares no compiled module ${url.href}`, "report it"),
   },
   tex: { sync: requireTex },
+  http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
+  phonon: requirePhonon,
   clock: {
     now: () => performance.now(),
     wall: () => Date.now(),
@@ -95,9 +92,10 @@ const capabilities: Capabilities<WorkerCapability> = Capabilities.create<WorkerC
       return { [Symbol.dispose]: () => clearTimeout(timeout) };
     },
   },
+  // The narrator of each voice in this worker, loaded on its first cue.
   narrator: {
-    of: (voice, language) => getNarratorsMemoized().of(voice, language),
-    files: (voice, language) => getNarratorsMemoized().files(voice, language),
+    of: (voice, language) => voiceNarrator(capabilities, voice, language),
+    files: (voice, language) => checkVoiceFiles(capabilities, cache, voice, language),
   },
 });
 

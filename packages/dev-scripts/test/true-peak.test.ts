@@ -24,11 +24,10 @@ import {
 } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { narratedChapter, type Speech } from "aula-voice";
-import { loadMusicBed, pickBed, MUSIC_MIX } from "aula-music";
-import { aulaVoice, type FsCapability } from "aula-voice/node";
-import { musicStems } from "aula-music/node";
-import { TEST_DOWNLOAD } from "../assets.ts";
+import { narratedChapter, type Speech, voiceNarrator } from "aula-voice";
+import { loadMusicBed, pickBed, MUSIC_MIX, musicStems } from "aula-music";
+import { type FsCapability } from "aula-voice/node";
+import { voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { exportAudio } from "../../aula-video/src/export.ts";
 import { host, loadVideo } from "aula-project/node";
@@ -48,7 +47,6 @@ const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunSt
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
-const options = TEST_DOWNLOAD;
 
 test(
   "the whole mixed audio of the long music fixture has a true peak of -1 dBTP or lower in each track",
@@ -69,7 +67,7 @@ test(
     if (project.music === false) throw new Error("the long music fixture has no music");
     const hosted = host(capabilities, engine, ROOT, []);
     const script = narrationScript(engine, project, texts(project, hosted));
-    const narrator = aulaVoice({ ...capabilities, runStorage }, options, "en");
+    const narrator = voiceNarrator(voiceBag(runStorage), "aula/aula", "en");
     const chapters = [];
     for (const [index, cues] of script.entries()) {
       const speeches: Speech[] = [];
@@ -81,7 +79,7 @@ test(
     }
     for (const track of TRACKS) {
       const files = pickBed(engine, track, project.music.seed);
-      const bed = loadMusicBed(engine, track, await musicStems(capabilities, options, files), MUSIC_MIX);
+      const bed = loadMusicBed(engine, track, await musicStems(voiceBag(runStorage), files), MUSIC_MIX);
       const { samples, sampleRate } = exportAudio(engine, bed, chapters);
       const peak = truePeak(samples);
       console.log(

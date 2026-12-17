@@ -11,7 +11,6 @@ import {
   poolSize,
   type PoolState,
   type TaskRequest,
-  taskGroup,
   taskRef,
   transferables,
   type Transport,
@@ -664,28 +663,6 @@ describe("the pool with a free memory", () => {
     }
     expect(await Promise.all(results)).toEqual([0, 2, 4, 6]);
     expect(fake.started()).toBe(1);
-    await pool.close();
-  });
-});
-
-describe("a group of tasks", () => {
-  test("a task that fails stops the other tasks of its group with its error", async () => {
-    const fake = fakeTransport();
-    const pool = createPool(fake.transport, { ...options, size: 2 });
-    const run = taskGroup(pool);
-    const tasks = [1, 2, 3, 4].map((n) => run(TASK, n));
-    await settle();
-    const [first] = fake.waiting();
-    if (first == null) throw new Error("no task runs");
-    fake.fail(first, "cue 1 has no sound");
-    for (const task of tasks) await expect(task).rejects.toThrow("cue 1 has no sound");
-    // The next task starts a new group.
-    const later = run(TASK, 5);
-    await settle();
-    const [request] = fake.waiting().filter((r) => r.arg === 5);
-    if (request == null) throw new Error("the next task did not run");
-    fake.finish(request, 10);
-    expect(await later).toBe(10);
     await pool.close();
   });
 });

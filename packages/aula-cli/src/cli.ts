@@ -16,22 +16,18 @@ import { createInterface } from "node:readline";
 
 import type { LazyVideo } from "@beff/aula";
 import type { AssetsCapability, RunStorageCapability, TexCapability } from "aula-engine";
-import type { ClockCapability, LogCapability } from "aula-engine/capability";
-import type { CueTimes, FsCapability } from "aula-voice/node";
+import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
+import type { Narrators, PhononCapability, NarratorCapability } from "aula-voice";
+import type { CueTimes, CueTimesCapability, FsCapability } from "aula-voice/node";
 import type { SpawnCapability } from "aula-project/node";
 
 import type {
-  CueGroupCapability,
-  CueTimesCapability,
   EnvCapability,
   HostedFilesCapability,
   LoadUserModuleCapability,
-  MusicCapability,
-  NarratorCapability,
   ThreadCapability,
   WatchCapability,
 } from "./capabilities.ts";
-import type { PooledNarrators } from "./aula-voice.ts";
 import type { Args, CommandName } from "./args.ts";
 import { PACKAGE } from "./package.ts";
 
@@ -44,14 +40,15 @@ process.env.NODE_COMPILE_CACHE ??= join(os.tmpdir(), "node-compile-cache");
 module.enableCompileCache(process.env.NODE_COMPILE_CACHE);
 
 const { Capabilities } = await import("@beff/diy");
-const { assetCache, keptCueTimes, timeEachCue } = await import("aula-voice/node");
+const { assetCache, hostedBytes, hostedFiles, keptCueTimes, requirePhonon, timeEachCue } =
+  await import("aula-voice/node");
 const { LOW_PRIORITY, physicalCores } = await import("./pool-node.ts");
 
 // aula runs at a low priority (nice 10, #1221), so the desktop and the other programs stay
 // responsive. On Linux nice is per thread: each worker thread sets it too (pool-worker.ts). A
 // process that already runs at a lower priority keeps it.
 if (os.getPriority(0) < LOW_PRIORITY) os.setPriority(0, LOW_PRIORITY);
-const { hostedFileBytes, hostedBytes, musicStemSamples, pooledNarrators } = await import("./aula-voice.ts");
+const { pooledNarrators, warmNarrator } = await import("./aula-voice.ts");
 const { refuseLanguageVideo, requiredLanguage, tokensFor } = await import("./tokens.ts");
 
 // A closed output pipe (`aula preview … | head -1`) does not stop the work: the command
@@ -120,21 +117,21 @@ const installCueTimes: CueTimes = async (key, make) =>
 
 /** The narrators of each voice on the worker pool, one cue for each task of the pool. Each worker
  * loads a voice on its first cue of that voice. */
-const getPooledNarratorsMemoized = (): PooledNarrators =>
-  once(capabilities, "pooledNarrators", () => pooledNarrators(capabilities, fetch, cache));
+const getPooledNarratorsMemoized = (): Narrators =>
+  once(capabilities, "pooledNarrators", () => pooledNarrators(capabilities, cache));
 
 const capabilities = Capabilities.create<
   | AssetsCapability
   | ClockCapability
-  | CueGroupCapability
   | CueTimesCapability
   | EnvCapability
   | FsCapability
   | HostedFilesCapability
+  | HttpCapability
   | LoadUserModuleCapability
   | LogCapability
-  | MusicCapability
   | NarratorCapability
+  | PhononCapability
   | RunStorageCapability
   | SpawnCapability
   | TexCapability
@@ -147,8 +144,10 @@ const capabilities = Capabilities.create<
   // aula's own files: its packages, and the hosted files (the taggers') in the asset cache.
   assets: {
     ...packagedFiles((url) => nodeFs.readFile(url)),
-    hosted: (file): Promise<Uint8Array> => hostedBytes(capabilities, fetch, cache, file),
+    hosted: (file): Promise<Uint8Array> => hostedBytes(capabilities, cache, file),
   },
+  http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
+  phonon: requirePhonon,
   tex: { sync: requireTex },
   loadUserModule: (url): Promise<unknown> => importUserModule(capabilities, url),
   clock: {
@@ -169,11 +168,9 @@ const capabilities = Capabilities.create<
     of: (voice, language) => getPooledNarratorsMemoized().of(voice, language),
     files: (voice, language) => getPooledNarratorsMemoized().files(voice, language),
   },
-  cueGroup: () => getPooledNarratorsMemoized().group(),
-  music: (files): Promise<Int16Array[]> => musicStemSamples(capabilities, fetch, cache, files),
   // The hosted files of a site, from the asset cache: `aula web` serves them and `aula site
   // --copy-assets` copies them.
-  hostedFiles: (files): Promise<Uint8Array[]> => hostedFileBytes(capabilities, fetch, cache, files),
+  hostedFiles: (files): Promise<Uint8Array[]> => hostedFiles(capabilities, cache, files),
   // `aula web` watches the folders of the files that the page reads.
   watch: (folder, changed) => {
     // A folder that is not there is not watched.
@@ -238,7 +235,7 @@ async function start(command: CommandName, args: Args): Promise<number> {
   // The three aula packages have one version, or the command does not run (ADR 15).
   await oneVersion(capabilities, rootOf(cwd, args), version);
   // A command that narrates starts one worker at once: its load overlaps the start of the command.
-  if (NARRATES.has(command)) await getPooledNarratorsMemoized().warm();
+  if (NARRATES.has(command)) await warmNarrator(capabilities, cache);
   if (latest == null) return runCommand(command, args);
   // `web` runs until it is stopped: its notice prints before it serves.
   if (command === "web") output.flush();

@@ -10,12 +10,12 @@ import { fileURLToPath } from "node:url";
 
 import { m, DEFAULT_VOICE, videoRun } from "@beff/aula";
 import type { ResolvedVideo, Voice } from "@beff/aula";
-import type { Narrator, Narrators, Timing } from "aula-voice";
+import type { Narrator, Narrators, Timing, NarratorCapability } from "aula-voice";
 import { Capabilities } from "@beff/diy";
 import { fakeThreads, renderReply } from "./fixtures/test-pool.ts";
 import { expect, test } from "vitest";
 
-import type { EnvCapability, NarratorCapability, ThreadCapability } from "../src/capabilities.ts";
+import type { EnvCapability, ThreadCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";

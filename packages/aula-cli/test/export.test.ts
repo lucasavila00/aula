@@ -30,11 +30,11 @@ import {
 } from "aula-engine";
 import { attempt } from "aula-project";
 import type { SpawnCapability } from "aula-project/node";
-import { type Speech, oneNarrator, type Narrator } from "aula-voice";
+import { type Speech, oneNarrator, type Narrator, type NarratorCapability } from "aula-voice";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type { EnvCapability, MusicCapability, NarratorCapability, ThreadCapability } from "../src/capabilities.ts";
+import type { EnvCapability, ThreadCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
@@ -442,16 +442,10 @@ test.skipIf(!media && process.env["CI"] == null)(
     const capabilities = Capabilities.extend(
       base,
       Capabilities.create<
-        | AssetsCapability
-        | RunStorageCapability
-        | MusicCapability
-        | NarratorCapability
-        | ThreadCapability
-        | TexCapability
+        AssetsCapability | RunStorageCapability | NarratorCapability | ThreadCapability | TexCapability
       >({
         ...tested,
         narrator: oneNarrator(narratorOf(tones).narrator),
-        music: () => Promise.reject(new Error("these projects have no music")),
         ...threads(),
       }),
     );
@@ -553,7 +547,6 @@ test.skipIf(!media && process.env["CI"] == null)(
       | FsCapability
       | RunStorageCapability
       | LogCapability
-      | MusicCapability
       | NarratorCapability
       | ThreadCapability
       | SpawnCapability
@@ -566,7 +559,6 @@ test.skipIf(!media && process.env["CI"] == null)(
       log: collectingLog(out, out),
       spawn,
       narrator: oneNarrator(narrator),
-      music: () => Promise.reject(new Error("these projects have no music")),
       ...threads(),
     });
     // The options as `parseArgs` gives them (numbers), and the video stream ffprobe must report:
@@ -675,7 +667,6 @@ test.skipIf(!media && process.env["CI"] == null)(
       | FsCapability
       | RunStorageCapability
       | LogCapability
-      | MusicCapability
       | NarratorCapability
       | ThreadCapability
       | SpawnCapability
@@ -688,7 +679,6 @@ test.skipIf(!media && process.env["CI"] == null)(
       log: collectingLog([], []),
       spawn,
       narrator: oneNarrator(narrator),
-      music: () => Promise.reject(new Error("these projects have no music")),
       ...threads(),
     });
     const exported = async (mode: "picture" | "srt" | "off"): Promise<string> => {
@@ -787,16 +777,10 @@ test.skipIf(!media && process.env["CI"] == null)(
     const capabilities = Capabilities.extend(
       base,
       Capabilities.create<
-        | AssetsCapability
-        | RunStorageCapability
-        | MusicCapability
-        | NarratorCapability
-        | ThreadCapability
-        | TexCapability
+        AssetsCapability | RunStorageCapability | NarratorCapability | ThreadCapability | TexCapability
       >({
         ...tested,
         narrator: oneNarrator(narrator),
-        music: () => Promise.reject(new Error("these projects have no music")),
         ...threads(),
       }),
     );
@@ -849,16 +833,10 @@ test.skipIf(!media && process.env["CI"] == null)(
     const capabilities = Capabilities.extend(
       base,
       Capabilities.create<
-        | AssetsCapability
-        | RunStorageCapability
-        | MusicCapability
-        | NarratorCapability
-        | ThreadCapability
-        | TexCapability
+        AssetsCapability | RunStorageCapability | NarratorCapability | ThreadCapability | TexCapability
       >({
         ...tested,
         narrator: oneNarrator(narrator),
-        music: () => Promise.reject(new Error("these projects have no music")),
         ...threads(),
       }),
     );
@@ -914,16 +892,10 @@ test.skipIf(!media && process.env["CI"] == null)(
     const capabilities = Capabilities.extend(
       base,
       Capabilities.create<
-        | AssetsCapability
-        | RunStorageCapability
-        | MusicCapability
-        | NarratorCapability
-        | ThreadCapability
-        | TexCapability
+        AssetsCapability | RunStorageCapability | NarratorCapability | ThreadCapability | TexCapability
       >({
         ...tested,
         narrator: oneNarrator(narrator),
-        music: () => Promise.reject(new Error("these projects have no music")),
         ...threads(),
       }),
     );
@@ -967,7 +939,6 @@ test("export stops at check on an open move", async () => {
     | FsCapability
     | RunStorageCapability
     | LogCapability
-    | MusicCapability
     | NarratorCapability
     | ThreadCapability
     | SpawnCapability
@@ -980,7 +951,6 @@ test("export stops at check on an open move", async () => {
     log: collectingLog(out, out),
     spawn,
     narrator: oneNarrator(narrator),
-    music: () => Promise.reject(new Error("this project has no music")),
     ...threads(),
   });
   const ok = await exportVideo(
@@ -1028,7 +998,6 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
     | FsCapability
     | RunStorageCapability
     | LogCapability
-    | MusicCapability
     | NarratorCapability
     | ThreadCapability
     | SpawnCapability
@@ -1041,7 +1010,6 @@ test("export stops at check on an error of a rule of the theme (#1330)", async (
     log: collectingLog(out, out),
     spawn,
     narrator: oneNarrator(narrator),
-    music: () => Promise.reject(new Error("this project has no music")),
     ...threads(),
   });
   const ok = await exportVideo(
@@ -1085,7 +1053,6 @@ test("a video path that does not end in .mp4 is an error before the narration", 
     | FsCapability
     | RunStorageCapability
     | LogCapability
-    | MusicCapability
     | NarratorCapability
     | ThreadCapability
     | SpawnCapability
@@ -1098,7 +1065,6 @@ test("a video path that does not end in .mp4 is an error before the narration", 
     log: collectingLog(out, out),
     spawn,
     narrator: oneNarrator(silent),
-    music: () => Promise.reject(new Error("this project has no music")),
     ...threads(),
   });
   await using cwdFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-path-test-"));
