@@ -21,7 +21,7 @@ Chrome and Edge 132, Firefox 134, Safari and iOS Safari 18.2, and later (`packag
 
 - The page reads only the files of the root folder. A package that a video imports must be in the `node_modules` of the root or of the video.
 - The page accepts some TypeScript that Node does not run. `aula check` and CI are the authority on what a chapter can contain.
-- The player (`src/view.ts`) is a TypeScript island. React renders the side column and the article (`src/pages/`). Routes are in `src/pages/router.ts` (TanStack Router).
+- The player (`src/view.ts`) is a TypeScript island. React renders the side column and the article (`src/pages/`). Routes are in `src/pages/router.tsx` (TanStack Router).
 - The React files use the React Compiler: write no manual `useMemo`, `useCallback` or `memo`. Tailwind classes use the page tokens (`--aula-*`) only; a class has no colour of its own.
 - The player state is one pure function, `next(state, event)` in `src/playback.ts`. Effects are in `src/player.ts`. One audio worklet (`src/worklet.ts`) plays all the sound.
 - Playback starts when 2 s after the position are ready. It holds when fewer than 2 s are ready. A chapter is ready when it is drawn, and a drawing needs the speech of each of its cues.

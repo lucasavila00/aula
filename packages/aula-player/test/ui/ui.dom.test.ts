@@ -1,4 +1,5 @@
 import { createStore } from "@tanstack/store";
+import { Capabilities } from "@beff/diy";
 import type { Voice } from "@beff/aula";
 import { MUSIC_MIX } from "aula-music";
 import type { VoiceChoice } from "aula-voice";
@@ -7,27 +8,17 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test } from "vitest";
 
-import { fakePlayer } from "../fixtures/page.ts";
+import { pageBag } from "../fixtures/page.ts";
 import { markup } from "../../src/markup.ts";
-import { ShellContext } from "../../src/pages/context.ts";
-import { PlayerDialogs } from "../../src/pages/settings.tsx";
+import { type DialogsCapability, PlayerDialogs } from "../../src/pages/settings.tsx";
 import { readSettings, SETTINGS, type SettingStore, type VideoTheme } from "../../src/settings.ts";
-import { videoSlides } from "../../src/slides.ts";
 import { focusPlayer, Page } from "../../src/view.ts";
 import type { LockWindow } from "../../src/fill-screen.ts";
 import { uiStrings } from "aula-site";
-import { SIDE_START, type Shell } from "../../src/shell.ts";
 import { browserEdge, type FullscreenDocument, type Outside } from "../../src/ui/edge.ts";
 import { listen, uiDom } from "../../src/ui/render.ts";
 import { AWAKE_MS, setting, start, TURN_MS, type UiEvent, voiceChoice } from "../../src/ui/state.ts";
 import { createUi, type Ui } from "../../src/ui/ui.ts";
-import type { Router } from "../../src/route.ts";
-
-/** The URL of a page with no slides: the dialogs here never show the slides. */
-const noSlides: Pick<Router, "current" | "slide"> = {
-  current: () => ({ video: null, view: "video", hash: "" }),
-  slide: () => undefined,
-};
 
 const ENGLISH = uiStrings("en");
 const TURN_TEXT = ENGLISH.toast.turnDevice;
@@ -150,15 +141,15 @@ afterEach(() => {
   unmountDialogs();
 });
 
-/** Renders the settings menu and its dialogs (src/pages/settings.tsx) of `shell` on the page, in
- * the player box, as the app's React part does. */
-const mountDialogs = (shell: Shell): void => {
+/** Renders the settings menu and its dialogs (src/pages/settings.tsx) with `props` on the page, in
+ * the player box, as the app's React part does. No provider: the props carry the capabilities. */
+const mountDialogs = (props: Parameters<typeof PlayerDialogs>[0]): void => {
   const container = document.createElement("div");
   document.body.append(container);
   mounted = createRoot(container);
   const root = mounted;
   flushSync(() => {
-    root.render(createElement(ShellContext, { value: shell }, createElement(PlayerDialogs)));
+    root.render(createElement(PlayerDialogs, props));
   });
 };
 
@@ -208,32 +199,14 @@ const open = (fake: Fake, full: Element | null | undefined, bundled?: readonly V
   };
   listen(dom, send, () => fake.clock.now);
   const main = document.body.querySelector<HTMLElement>("main") ?? document.body;
+  // Only the capabilities that the dialogs declare.
   mountDialogs({
-    main,
-    player: dom.player,
-    strings: uiStrings("en"),
-    buildTag: { tag: "test-tag", commit: "" },
-    playingVoice: createStore<Voice | null | undefined>(null),
-    side: createStore(SIDE_START),
-    ui: ui.store,
-    send,
-    choose: () => undefined,
-    seek: () => undefined,
-    stills: {
-      revision: createStore(0),
-      still: () => Promise.resolve(null),
-      thumbnail: () => ({ image: new Promise(() => undefined), leave: () => undefined }),
-    },
-    slides: videoSlides({
-      ask: () => Promise.resolve(null),
-      paint: () => Promise.resolve({ frame: -1 }),
-      frame: () => Promise.resolve(0),
-      side: createStore(SIDE_START),
-      router: noSlides,
-      settled: () => undefined,
+    capabilities: Capabilities.create<DialogsCapability>({
+      mounts: { main, player: dom.player },
+      strings: uiStrings("en"),
+      build: { tag: "test-tag", commit: "", voice: createStore<Voice | null | undefined>(null) },
+      ui: { state: ui.store, send },
     }),
-    settled: () => undefined,
-    changed: () => undefined,
   });
   const { settings } = fake.outside;
   send({
@@ -584,9 +557,7 @@ test("the banner: 'Keep' hides it and keeps the setting; a new page shows it aga
 /** The fake edge of a `Page` on the store `settings`, with its settings menu and dialogs. */
 const pageOn = (settings: SettingStore): Page => {
   unmountDialogs();
-  document.body.innerHTML = markup(ENGLISH);
-  const page = new Page(document, fakeEdge(settings).outside, undefined, ENGLISH, "en");
-  page.wire(fakePlayer, () => undefined);
+  const { page, capabilities } = pageBag({}, fakeEdge(settings).outside, [], "en");
   // Each event shows its new state at once, as in `open`.
   const sent = page.send.bind(page);
   page.send = (event) => {
@@ -594,26 +565,7 @@ const pageOn = (settings: SettingStore): Page => {
       sent(event);
     });
   };
-  mountDialogs(
-    page.shell({
-      settled: () => undefined,
-      changed: () => undefined,
-      stills: {
-        revision: createStore(0),
-        still: () => Promise.resolve(null),
-        thumbnail: () => ({ image: new Promise(() => undefined), leave: () => undefined }),
-      },
-      slides: videoSlides({
-        ask: () => Promise.resolve(null),
-        paint: () => Promise.resolve({ frame: -1 }),
-        frame: () => Promise.resolve(0),
-        side: page.side,
-        router: noSlides,
-        settled: () => undefined,
-      }),
-      buildTag: { tag: "test-tag", commit: "" },
-    }),
-  );
+  mountDialogs({ capabilities });
   return page;
 };
 

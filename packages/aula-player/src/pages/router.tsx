@@ -38,86 +38,94 @@ import { type ViewName, VIEWS } from "aula-site";
 import type { Place, Router } from "../route.ts";
 import type { ReactNode } from "react";
 
-import { Article } from "./article.tsx";
-import { Failed, NotFound, Root } from "./root.tsx";
-import { Slides } from "./slides.tsx";
+import type { Capabilities } from "@beff/diy";
+
+import { Article, type ArticleCapability } from "./article.tsx";
+import { Failed, NotFound, Root, type RootCapability } from "./root.tsx";
+import { Slides, type SlidesViewCapability } from "./slides.tsx";
 
 /** The data of a view, which its route loads before it shows: the view itself. What the view
- * shows (the article's text, #1283) comes from the loaded video in the shell. */
+ * shows (the article's text, #1283) comes from the loaded video in the side state. */
 export type ViewData = { view: "video" } | { view: "article" } | { view: "slides" };
 
-/** What each view of `VIEWS` shows in the app: its component beside the player (none: the player
- * is the view) and its data. */
-const VIEW_PAGES: {
-  [V in ViewName]: {
-    component?: (() => ReactNode) | null | undefined;
-    load(): Promise<Extract<ViewData, { view: V }>>;
+/** What the routes use: the root route and the views. */
+export type RoutesCapability = RootCapability | ArticleCapability | SlidesViewCapability;
+
+/** The routes of the site, with the capabilities of their components. */
+function routeTree(capabilities: Capabilities<RoutesCapability>) {
+  /** What each view of `VIEWS` shows in the app: its component beside the player (none: the
+   * player is the view) and its data. */
+  const viewPages: {
+    [V in ViewName]: {
+      component?: (() => ReactNode) | null | undefined;
+      load(): Promise<Extract<ViewData, { view: V }>>;
+    };
+  } = {
+    video: { load: () => Promise.resolve({ view: "video" }) },
+    article: {
+      component: () => <Article capabilities={capabilities} />,
+      load: () => Promise.resolve({ view: "article" }),
+    },
+    slides: {
+      component: () => <Slides capabilities={capabilities} />,
+      load: () => Promise.resolve({ view: "slides" }),
+    },
   };
-} = {
-  video: { load: () => Promise.resolve({ view: "video" }) },
-  article: {
-    component: Article,
-    load: () => Promise.resolve({ view: "article" }),
-  },
-  slides: {
-    component: Slides,
-    load: () => Promise.resolve({ view: "slides" }),
-  },
-};
 
-const rootRoute = createRootRoute({
-  component: Root,
-  notFoundComponent: NotFound,
-  errorComponent: Failed,
-});
-
-/** The root of the site: the landing page, the page of a root series, or the player of a root
- * video (`useListPage` of library.tsx). */
-const listRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/",
-  staticData: { view: "video" },
-  loader: (): Promise<ViewData> => VIEW_PAGES.video.load(),
-});
-const listFile = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/index.html",
-  staticData: { view: "video" },
-  beforeLoad: () => {
-    throw redirect({ to: "/", replace: true });
-  },
-});
-
-/** The route of the view `view` of a video, at its path below the folder of the video, and the
- * route of its `index.html`, which goes to its folder. */
-function viewRoutes(spec: (typeof VIEWS)[number]) {
-  const view: ViewName = spec.name;
-  const folder = `/$video/${spec.path}` as const;
-  const page = createRoute({
-    getParentRoute: () => rootRoute,
-    path: folder,
-    staticData: { view },
-    loader: (): Promise<ViewData> => VIEW_PAGES[view].load(),
-    ...(VIEW_PAGES[view].component == null ? {} : { component: VIEW_PAGES[view].component }),
+  const rootRoute = createRootRoute({
+    component: () => <Root capabilities={capabilities} />,
+    notFoundComponent: NotFound,
+    errorComponent: Failed,
   });
-  const file = createRoute({
+
+  /** The root of the site: the landing page, the page of a root series, or the player of a root
+   * video (`useListPage` of library.tsx). */
+  const listRoute = createRoute({
     getParentRoute: () => rootRoute,
-    path: `${folder}index.html`,
-    staticData: { view },
-    beforeLoad: ({ params }) => {
-      throw redirect({ to: folder, params, replace: true, hash: true });
+    path: "/",
+    staticData: { view: "video" },
+    loader: (): Promise<ViewData> => viewPages.video.load(),
+  });
+  const listFile = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/index.html",
+    staticData: { view: "video" },
+    beforeLoad: () => {
+      throw redirect({ to: "/", replace: true });
     },
   });
-  return [page, file] as const;
-}
 
-const routeTree = rootRoute.addChildren([listRoute, listFile, ...VIEWS.flatMap((view) => viewRoutes(view))]);
+  /** The route of the view `view` of a video, at its path below the folder of the video, and the
+   * route of its `index.html`, which goes to its folder. */
+  const viewRoutes = (spec: (typeof VIEWS)[number]) => {
+    const view: ViewName = spec.name;
+    const folder = `/$video/${spec.path}` as const;
+    const page = createRoute({
+      getParentRoute: () => rootRoute,
+      path: folder,
+      staticData: { view },
+      loader: (): Promise<ViewData> => viewPages[view].load(),
+      ...(viewPages[view].component == null ? {} : { component: viewPages[view].component }),
+    });
+    const file = createRoute({
+      getParentRoute: () => rootRoute,
+      path: `${folder}index.html`,
+      staticData: { view },
+      beforeLoad: ({ params }) => {
+        throw redirect({ to: folder, params, replace: true, hash: true });
+      },
+    });
+    return [page, file] as const;
+  };
+
+  return rootRoute.addChildren([listRoute, listFile, ...VIEWS.flatMap((view) => viewRoutes(view))]);
+}
 
 /** The keys that scroll the page. */
 const SCROLL_KEYS: ReadonlySet<string> = new Set([" ", "ArrowDown", "ArrowUp", "End", "Home", "PageDown", "PageUp"]);
 
 /** The slice of the window that keeping a restored scroll needs: the entry file passes its
- * `window`, as it passes it whole to `startApp` (services.ts). A router of a test (in memory)
+ * `window`, as it passes it whole to `createApp` (services.ts). A router of a test (in memory)
  * gets none, and keeps nothing. */
 export interface ScrollPlatform {
   readonly scrollY: number;
@@ -345,12 +353,18 @@ function keepRestoredScroll(router: SiteRouter, platform: ScrollPlatform): void 
   });
 }
 
-/** The router of the site at `root` (`siteRoot`). `history` is the browser's by default; the
- * tests give one in memory. `platform` is the entry's window, for keeping a restored scroll
- * in full (`keepRestoredScroll`); a router of a test gets none. */
-export function siteRouter(root: URL, history: RouterHistory, platform?: ScrollPlatform | null | undefined) {
+/** The router of the site at `root` (`siteRoot`), whose route components take their capabilities
+ * from `capabilities`. `history` is the browser's; the tests give one in memory. `platform` is the
+ * entry's window, for keeping a restored scroll in full (`keepRestoredScroll`); a router of a test
+ * gets none. */
+export function siteRouter(
+  capabilities: Capabilities<RoutesCapability>,
+  root: URL,
+  history: RouterHistory,
+  platform?: ScrollPlatform | null | undefined,
+) {
   const router = createRouter({
-    routeTree,
+    routeTree: routeTree(capabilities),
     history,
     basepath: root.pathname,
     trailingSlash: "always",

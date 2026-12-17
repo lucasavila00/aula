@@ -11,9 +11,12 @@
 // worker samples and paints it off the page's thread.
 
 import { createStore } from "@tanstack/store";
+
+import { Capabilities } from "@beff/diy";
 import { flushSync } from "react-dom";
 
 import { sceneInfo } from "aula-engine";
+import type { EngineModulesCapability } from "aula-engine/capability";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
@@ -35,7 +38,16 @@ import type { ToRender } from "./render/protocol.ts";
 import type { Wait } from "./playback.ts";
 import type { CaptionPlace, Clip, Moment, Player, Transcribed, View } from "./player.ts";
 import { barStep, chapterAt, clock } from "./timeline.ts";
-import { type Shell, SIDE_START, type SideFocus, type SideState } from "./shell.ts";
+import {
+  type ChangesCapability,
+  type PageCapability,
+  SIDE_START,
+  type SideFocus,
+  type SideState,
+  type SlidesCapability,
+  type SplashCapability,
+  type StillsCapability,
+} from "./shell.ts";
 import type { PageView } from "./workspace.ts";
 
 import { Writes } from "./writes.ts";
@@ -342,26 +354,38 @@ export class Page implements View {
     this.onChapter(seconds);
   }
 
-  /** The app as the React part of the page sees it: this island, and what `app` gives. */
-  shell(app: Pick<Shell, "settled" | "changed" | "stills" | "slides" | "buildTag">): Shell {
-    return {
-      main: this.main,
-      player: this.box,
-      playingVoice: this.voiceInUse,
-      side: this.side,
+  /** The bag of the page: this island, and what the app gives in `capabilities` and `tag`. */
+  shell(
+    capabilities: Capabilities<
+      StillsCapability | SlidesCapability | SplashCapability | ChangesCapability | EngineModulesCapability
+    >,
+    tag: { tag: string; commit: string },
+  ): Capabilities<PageCapability> {
+    return Capabilities.create<PageCapability>({
+      mounts: { main: this.main, player: this.box },
       strings: this.strings,
-      ui: this.ui.store,
-      send: (event) => {
-        this.send(event);
+      side: this.side,
+      ui: {
+        state: this.ui.store,
+        send: (event) => {
+          this.send(event);
+        },
       },
-      choose: (name) => {
-        this.onViewerChoice(name);
+      playback: {
+        choose: (name) => {
+          this.onViewerChoice(name);
+        },
+        seek: (seconds) => {
+          this.seek(seconds);
+        },
       },
-      seek: (seconds) => {
-        this.seek(seconds);
-      },
-      ...app,
-    };
+      getStills: capabilities.getStills,
+      getSlides: capabilities.getSlides,
+      splash: capabilities.splash,
+      build: { tag: tag.tag, commit: tag.commit, voice: this.voiceInUse },
+      changes: capabilities.changes,
+      getEngineModules: capabilities.getEngineModules,
+    });
   }
 
   /** True when the viewer wants playback now. */

@@ -7,17 +7,27 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { flushSync } from "react-dom";
 import type { Root } from "react-dom/client";
 
+import { Capabilities } from "@beff/diy";
+
 import type { NarrationLanguage } from "@beff/aula";
+import type { EngineModulesCapability } from "aula-engine/capability";
 import { uiStrings } from "aula-site";
 
 import { markup } from "../../src/markup.ts";
 import { mountPages } from "../../src/pages/mount.tsx";
 import type { Player } from "../../src/player.ts";
-import { appRouter, type ScrollPlatform, type SiteRouter, siteRouter } from "../../src/pages/router.ts";
+import { appRouter, type ScrollPlatform, type SiteRouter, siteRouter } from "../../src/pages/router.tsx";
 import type { SettingStore } from "../../src/settings.ts";
+import type {
+  ChangesCapability,
+  PageCapability,
+  SlidesCapability,
+  SplashCapability,
+  StillsCapability,
+} from "../../src/shell.ts";
 import type { Outside } from "../../src/ui/edge.ts";
 import type { ToSlide } from "../../src/render/protocol.ts";
-import { videoSlides } from "../../src/slides.ts";
+import { type Slides, videoSlides } from "../../src/slides.ts";
 import { articleStills } from "../../src/stills.ts";
 import { Page } from "../../src/view.ts";
 
@@ -32,7 +42,7 @@ const noVoice = (): never => {
  * them to its player, so a key or a click on a page of an earlier test in the same worker (the
  * tests share one, `isolate: false`) sends its event to it and does nothing, instead of failing
  * on a page with no player wired. */
-export const fakePlayer: Player = {
+const fakePlayer: Player = {
   choose: () => undefined,
   toggle: () => undefined,
   play: () => undefined,
@@ -72,6 +82,8 @@ export interface LoadedText {
 /** The page, and what the React part asked of the app. */
 export interface TestPage {
   page: Page;
+  /** The bag of capabilities of the page. */
+  capabilities: Capabilities<PageCapability>;
   router: SiteRouter;
   root: Root;
   /** The number of times that the view of the URL showed its content (the splash ends). */
@@ -88,25 +100,18 @@ export interface TestPage {
 /** The site root of the tests. */
 const ROOT = new URL("https://host.example/site/");
 
-/** The page at `path` of the site (from its root, as `start-here/`), with the paragraphs of each
- * loaded video `loaded` for its stills. The router loads the route before React renders it. The
- * still of a paragraph is a URL `still:<n>`, with the alt text "notes of <chapter>.<paragraph>". */
-export async function openPage(
-  path: string,
+/** The island of the page on the markup of `language`, and its bag of capabilities: the paragraphs
+ * of each loaded video `loaded` give its stills and its slides. The still of a paragraph is a URL
+ * `still:<n>`, with the alt text "notes of <chapter>.<paragraph>". No route and no React. */
+export function pageBag(
   loaded: Record<string, LoadedText>,
   given: Outside | undefined | null,
   heldChapters: number[],
   language: NarrationLanguage,
-  platform?: ScrollPlatform | null | undefined,
-): Promise<TestPage> {
+): Omit<TestPage, "router" | "root"> & { slides: Slides } {
   document.body.innerHTML = markup(uiStrings(language));
   const page = new Page(document, given ?? outside, undefined, uiStrings(language), language);
   page.wire(fakePlayer, () => undefined);
-  const router = siteRouter(ROOT, createMemoryHistory({ initialEntries: [`${ROOT.pathname}${path}`] }), platform);
-  await router.load();
-  // The view of the URL shows, as the app shows it (app.ts).
-  const app = appRouter(router);
-  page.showView(app.current().view);
   const settled = { count: 0 };
   const stilled: string[] = [];
   const painted = { count: 0 };
@@ -160,39 +165,83 @@ export async function openPage(
       return Promise.resolve(clock);
     },
     side: page.side,
-    router: app,
     settled: () => {
       settled.count += 1;
     },
   });
-  app.changed(() => {
+  const capabilities = page.shell(
+    Capabilities.create<
+      StillsCapability | SlidesCapability | SplashCapability | ChangesCapability | EngineModulesCapability
+    >({
+      getStills: () => stills,
+      getSlides: () => slides,
+      splash: {
+        settled: () => {
+          settled.count += 1;
+        },
+      },
+      changes: { changed: () => undefined },
+      getEngineModules: () => Promise.reject(new Error("the page used the engine")),
+    }),
+    { tag: "test-tag", commit: "" },
+  );
+  return {
+    page,
+    capabilities,
+    slides,
+    settled: () => settled.count,
+    stilled,
+    slid,
+    releaseSlides: (chapter) => gates.get(chapter)?.release(),
+  };
+}
+
+/** The page at `path` of the site (from its root, as `start-here/`), with the bag of `pageBag`. The
+ * router loads the route before React renders it. */
+export async function openPage(
+  path: string,
+  loaded: Record<string, LoadedText>,
+  given: Outside | undefined | null,
+  heldChapters: number[],
+  language: NarrationLanguage,
+  platform?: ScrollPlatform | null | undefined,
+): Promise<TestPage> {
+  const bag = pageBag(loaded, given, heldChapters, language);
+  const { page, capabilities, slides } = bag;
+  const router = siteRouter(
+    capabilities,
+    ROOT,
+    createMemoryHistory({ initialEntries: [`${ROOT.pathname}${path}`] }),
+    platform,
+  );
+  await router.load();
+  // The view of the URL shows, and the slides follow it, as the app starts (app.ts).
+  const app = appRouter(router);
+  const placed = (): void => {
     const place = app.current();
     page.showView(place.view);
     slides.placed(place);
+  };
+  placed();
+  app.changed(placed);
+  slides.moved((video, id) => {
+    app.slide(video, id);
   });
   // The keys of the slides, on the document, as the app listens (app.ts). The page of an earlier
   // test in the same worker keeps its listener: its slides have no canvas, so it does nothing.
   document.addEventListener("keydown", (event) => {
     slides.key(event);
   });
-  const shell = page.shell({
-    settled: () => {
-      settled.count += 1;
-    },
-    changed: () => undefined,
-    stills,
-    slides,
-    buildTag: { tag: "test-tag", commit: "" },
-  });
-  const root = flushSync(() => mountPages(document, shell, router));
+  const root = flushSync(() => mountPages(capabilities, document, router));
   return {
     page,
+    capabilities,
     router,
     root,
-    settled: () => settled.count,
-    stilled,
-    slid,
-    releaseSlides: (chapter) => gates.get(chapter)?.release(),
+    settled: bag.settled,
+    stilled: bag.stilled,
+    slid: bag.slid,
+    releaseSlides: bag.releaseSlides,
   };
 }
 

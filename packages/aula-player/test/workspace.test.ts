@@ -223,19 +223,17 @@ describe("the choice when the list comes", () => {
 });
 
 describe("the URL and the title", () => {
-  test("a click on a card of the landing page shows the player, puts its URL in the history, and plays it", () => {
+  test("a click on a card of the landing page shows the player and plays it", () => {
     const landing = run(start(null, "video"), listed(LIBRARY, SITE));
     expect(effects(landing, { type: "chose", name: "b" })).toEqual([
       { kind: "view", view: "video" },
-      { kind: "push", name: "b" },
       { kind: "title", text: "The b" },
       { kind: "choose", name: "b", play: true },
     ]);
   });
 
-  test("a click on another video in the player puts its URL in the history, and plays it", () => {
+  test("a click on another video in the player plays it", () => {
     expect(effects(chosenB(), { type: "chose", name: "a" })).toEqual([
-      { kind: "push", name: "a" },
       { kind: "title", text: "The a" },
       { kind: "choose", name: "a", play: true },
     ]);
@@ -251,7 +249,6 @@ describe("the URL and the title", () => {
     const landing = run(chosenB(), { type: "url changed", name: null, view: "video" });
     expect(effects(landing, { type: "chose", name: "b" })).toEqual([
       { kind: "view", view: "video" },
-      { kind: "push", name: "b" },
       { kind: "title", text: "The b" },
       { kind: "play" },
     ]);
@@ -311,10 +308,7 @@ describe("the URL and the title", () => {
   test("with no site title (no site bundle), the page keeps its title", () => {
     const state = run(start("b", "video"), listed(LIBRARY, null));
     expect(title(state, EN_LABELS)).toBeNull();
-    expect(effects(state, { type: "chose", name: "a" })).toEqual([
-      { kind: "push", name: "a" },
-      { kind: "choose", name: "a", play: true },
-    ]);
+    expect(effects(state, { type: "chose", name: "a" })).toEqual([{ kind: "choose", name: "a", play: true }]);
   });
 });
 
@@ -359,7 +353,6 @@ describe("the views of a video (#1281)", () => {
     expect(article).toMatchObject({ chosen: { kind: "chosen", name: "a", play: false }, view: "article" });
     expect(effects(article, { type: "chose", name: "a" })).toEqual([
       { kind: "view", view: "video" },
-      { kind: "push", name: "a" },
       { kind: "title", text: "The a" },
       { kind: "play" },
     ]);
