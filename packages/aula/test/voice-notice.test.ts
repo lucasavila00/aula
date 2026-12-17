@@ -10,6 +10,8 @@ import * as m from "../src/manim.ts";
 import { say } from "../src/engine.ts";
 import { VOICE_NOTICE } from "aula-engine";
 import { EN, resolvedVideo } from "./test-inputs.ts";
+import { videoRun } from "../src/index.ts";
+import { nodeEngine } from "../src/node.ts";
 
 const video = (theme: m.ThemePart, id: string) =>
   AulaVideo({
@@ -23,17 +25,20 @@ const video = (theme: m.ThemePart, id: string) =>
 const notice = async (theme: m.ThemePart) => (await resolvedVideo(video(theme, "v"))).theme.picture.notice;
 
 test("a video with a Phonon 40M voice shows the voice notice", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(await notice({ narration: { narrator: "phonon/debora" } })).toBe(VOICE_NOTICE);
 });
 
 test("the voice notice comes first, before the notice of the video, and false does not remove it", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(await notice({ picture: { notice: "Draft" }, narration: { narrator: "phonon/debora" } })).toBe(
     `${VOICE_NOTICE} · Draft`,
   );
   expect(await notice({ picture: { notice: false }, narration: { narrator: "phonon/debora" } })).toBe(VOICE_NOTICE);
 });
 
-test("a series gives the notice to each video whose voice is non-commercial", () => {
+test("a series gives the notice to each video whose voice is non-commercial", async () => {
+  await using run = await videoRun(nodeEngine());
   const series = AulaSeries({
     id: "s",
     title: "S",
@@ -46,6 +51,7 @@ test("a series gives the notice to each video whose voice is non-commercial", ()
 });
 
 test("the run's voice gives the notice: a pick of a Phonon 40M voice adds it, and --notice keeps it", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(await notice({ narration: { narrator: "phonon/zoey" } })).toBe(false);
   expect(await notice({})).toBe(false);
   const picked = resolveVideo(video({}, "v"), { ...EN, language: "pt-BR", voice: () => "phonon/debora" });

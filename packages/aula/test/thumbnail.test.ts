@@ -3,12 +3,12 @@
 import { expect, test } from "vitest";
 
 import { AulaError, diagnosticOf, runUserCode, stackFrames } from "aula-engine";
-import { AulaThumbnail, AulaVideo, m, renderThumbnail, say } from "../src/index.ts";
-import { runEngine } from "../src/run-engine.ts";
+import { AulaThumbnail, AulaVideo, m, renderThumbnail, say, videoRun } from "../src/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
+import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const host = { frames: (made: Error) => stackFrames(engine, made), name: (file: string) => file, exists: () => true };
 
@@ -22,7 +22,8 @@ const video = await resolvedVideo(
   }),
 );
 
-test("a thumbnail is the scene of one frame: its mobject, made from the theme of the video", () => {
+test("a thumbnail is the scene of one frame: its mobject, made from the theme of the video", async () => {
+  await using run = await videoRun(nodeEngine());
   const seen: string[] = [];
   const module = {
     default: AulaThumbnail((theme) => {
@@ -37,7 +38,8 @@ test("a thumbnail is the scene of one frame: its mobject, made from the theme of
   expect(seen).toEqual([video.theme.picture.accent]);
 });
 
-test("a module whose default is not an AulaThumbnail, or a thumbnail that gives no mobject, is thumbnail-invalid", () => {
+test("a module whose default is not an AulaThumbnail, or a thumbnail that gives no mobject, is thumbnail-invalid", async () => {
+  await using run = await videoRun(nodeEngine());
   const plain = renderThumbnail(video, { default: () => m.Circle() }, { host });
   // At the AulaVideo call: the file of this test.
   expect(plain.diagnostics.map((d) => [d.code, d.location?.file])).toEqual([
@@ -49,7 +51,8 @@ test("a module whose default is not an AulaThumbnail, or a thumbnail that gives 
   expect(invalid.diagnostics.map((d) => d.code)).toEqual(["thumbnail-invalid"]);
 });
 
-test("an error of the code of a thumbnail has the prefix of the thumbnail", () => {
+test("an error of the code of a thumbnail has the prefix of the thumbnail", async () => {
+  await using run = await videoRun(nodeEngine());
   const module = {
     default: AulaThumbnail(() => {
       throw new Error("no shape");
@@ -59,7 +62,8 @@ test("an error of the code of a thumbnail has the prefix of the thumbnail", () =
   expect(thrown.diagnostics.map((d) => d.message)).toEqual(["video v, thumbnail: no shape"]);
 });
 
-test("a video with no thumbnail function is thumbnail-missing at the AulaVideo call, with the file to write", () => {
+test("a video with no thumbnail function is thumbnail-missing at the AulaVideo call, with the file to write", async () => {
+  await using opened = await videoRun(nodeEngine());
   const run = runUserCode(() =>
     // @ts-expect-error The thumbnail is required.
     AulaVideo({ id: "v", title: say`V`, music: false, chapters: [] }),

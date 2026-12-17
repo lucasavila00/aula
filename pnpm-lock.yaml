@@ -91,6 +91,10 @@ importers:
         version: link:../../../packages/aula
 
   packages/aula:
+    dependencies:
+      '@beff/diy':
+        specifier: ^0.0.37
+        version: 0.0.37
     devDependencies:
       aula-engine:
         specifier: workspace:*

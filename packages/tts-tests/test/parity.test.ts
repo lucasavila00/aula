@@ -11,10 +11,10 @@ import { expect, test } from "vitest";
 import { difference, integers, randomWeights, sha256 } from "../src/fixtures.ts";
 import { load, options } from "../src/narrator.ts";
 import { durations, encoderAndLogits, musl, weightsFrom } from "../src/reference.ts";
-import { runEngine } from "@beff/aula/run-engine";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 /** How far the optimized build may be from the parity build (audio against audio, the same durations). */
 const TOLERANCE = { snr: 100, maxAbs: 1e-5 };

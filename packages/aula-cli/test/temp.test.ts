@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRun } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
@@ -24,16 +24,17 @@ import { theme } from "./fixtures/errors/theme.ts";
 import { tempFolder } from "../src/temp.ts";
 import { resolveRootProjects } from "../src/workspace-load.ts";
 import { oneNarrator } from "aula-voice";
-import type { EngineCapability } from "aula-engine/capability";
-import { runEngine } from "@beff/aula/run-engine";
+import type { EngineCapability } from "aula-engine";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 test("an error in the scope of a temporary folder removes the folder", async () => {
+  await using run = await videoRun(nodeEngine());
   await using parent = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-"));
   const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     fs: testFs,
   });
   let made = "";
@@ -49,6 +50,7 @@ test("an error in the scope of a temporary folder removes the folder", async () 
 });
 
 test("a preview that a render error stops removes its work folder", async () => {
+  await using run = await videoRun(nodeEngine());
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-preview-"));
   await using out = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-out-"));
   const chapter = AulaChapter({
@@ -77,7 +79,7 @@ test("a preview that a render error stops removes its work folder", async () => 
     | NarratorCapability
     | RenderCapability
   >({
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     clock: stillClock,
     env: { variables: {}, temp: temp.path, parallelism: 1 },
     fs: testFs,
@@ -101,6 +103,7 @@ test("a preview that a render error stops removes its work folder", async () => 
 });
 
 test("a project that does not load removes the folder of its loader", async () => {
+  await using run = await videoRun(nodeEngine());
   await using root = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-root-"));
   await fs.writeFile(path.join(root.path, "index.ts"), 'throw new Error("the project stopped");\n');
   await fs.writeFile(
@@ -110,7 +113,7 @@ test("a project that does not load removes the folder of its loader", async () =
   await fs.writeFile(path.join(root.path, "theme.ts"), "export default {};\n");
   const removed: string[] = [];
   const capabilities = Capabilities.create<EngineCapability | FsCapability | LogCapability>({
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     fs: {
       ...testFs,
       rm: (folder, options) => {

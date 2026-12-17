@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 
 import { TRACKS } from "@beff/aula";
-import { runEngine } from "@beff/aula/run-engine";
 import { beforeAll, expect, test } from "vitest";
 
 import type { Timing } from "aula-voice";
@@ -18,9 +17,10 @@ import {
 } from "../src/music.ts";
 import { timeChapter } from "aula-voice";
 import type { DrawnTimeline, Narration, ScriptCue } from "aula-engine";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 beforeAll(async () => {});
 

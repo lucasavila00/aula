@@ -3,8 +3,7 @@ import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { initG2p } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { initG2p, type EngineCapability } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 import { describe, expect, test } from "vitest";
 
@@ -21,8 +20,8 @@ import {
   recommendedVoice,
   AulaThumbnail,
   resolveChapters,
+  videoRun,
 } from "@beff/aula";
-import { runEngine } from "@beff/aula/run-engine";
 import { host } from "../src/node.ts";
 
 import {
@@ -38,9 +37,10 @@ import {
   workspaceHost,
   type WorkspaceFiles,
 } from "../src/workspace.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 /** The engine as a capability. */
 const engineCapabilities = Capabilities.create<EngineCapability>({ getEngine: () => Promise.resolve(engine) });
 
@@ -75,6 +75,7 @@ const unanswered = (): Promise<never> => new Promise(() => undefined);
 
 describe("loadVideos", () => {
   test("a folder with no aula.json is no-aula-json, with the aula.json to create", async () => {
+    await using run = await videoRun(nodeEngine());
     const loaded = await loadVideos(
       engineCapabilities,
       workspace({ "index.ts": "" }),
@@ -96,6 +97,7 @@ describe("loadVideos", () => {
   });
 
   test("it tells when the engine is loaded, while the bundle is still in progress", async () => {
+    await using run = await videoRun(nodeEngine());
     const loaded = Promise.withResolvers<void>();
     // A bundler that never answers: the load stays at the bundle, after the engine's load.
     void loadVideos(
@@ -118,6 +120,7 @@ describe("loadVideos", () => {
 
 describe("loadBuiltVideos", () => {
   test("loads the entry file of a prebuilt WorkspaceBundle without invoking any bundler", async () => {
+    await using run = await videoRun(nodeEngine());
     const bundle = { entry: "course-abc.js" };
     const seen: string[] = [];
     let engineCalled = false;
@@ -173,6 +176,7 @@ describe("loadBuiltVideos", () => {
   });
 
   test("draft: true on AulaVideo is kept on the loaded project", async () => {
+    await using run = await videoRun(nodeEngine());
     const bundle = { entry: "course-abc.js" };
     const loaded = await loadBuiltVideos(
       engineCapabilities,
@@ -202,6 +206,7 @@ describe("loadBuiltVideos", () => {
   });
 
   test("an entry module that exports something else is not-entry, naming the file and aula.json", async () => {
+    await using run = await videoRun(nodeEngine());
     const bundle = { entry: "course-abc.js" };
     const loaded = await loadBuiltVideos(
       engineCapabilities,
@@ -225,7 +230,8 @@ describe("loadBuiltVideos", () => {
 });
 
 describe("declaredModulesOf", () => {
-  test("a bundle with no __aulaJson throws, and the record is read as written", () => {
+  test("a bundle with no __aulaJson throws, and the record is read as written", async () => {
+    await using run = await videoRun(nodeEngine());
     expect(() => declaredModulesOf({ default: [] })).toThrow("the bundle's __aulaJson does not have its format:");
     expect(declaredModulesOf({ __aulaJson: record })).toEqual({
       file: "aula.json",
@@ -247,7 +253,8 @@ describe("declaredModulesOf", () => {
     });
   });
 
-  test("a record that does not parse throws, naming __aulaJson and each failure", () => {
+  test("a record that does not parse throws, naming __aulaJson and each failure", async () => {
+    await using run = await videoRun(nodeEngine());
     expect(() => declaredModulesOf({ __aulaJson: { ...record, entryPath: 3 } })).toThrow(
       "the bundle's __aulaJson does not have its format: (entryPath) expected string, received: 3",
     );
@@ -269,6 +276,7 @@ describe("declaredModulesOf", () => {
   });
 
   test("loadBuiltVideos throws the bundle's __aulaJson fault", async () => {
+    await using run = await videoRun(nodeEngine());
     const bundle = { entry: "course-abc.js" };
     await expect(
       loadBuiltVideos(
@@ -326,19 +334,22 @@ const listed = (name: string, draft: boolean): LocalVideo => ({
 });
 
 describe("listedProjects", () => {
-  test("omits draft projects, including a singleton draft at the root", () => {
+  test("omits draft projects, including a singleton draft at the root", async () => {
+    await using run = await videoRun(nodeEngine());
     expect(listedProjects([listed("done", false), listed("wip", true)], {}).map((p) => p.id)).toEqual(["done"]);
     expect(listedProjects([listed("wip", true)], {}).map((p) => p.id)).toEqual([]);
   });
 
-  test("includeDrafts keeps every project", () => {
+  test("includeDrafts keeps every project", async () => {
+    await using run = await videoRun(nodeEngine());
     const projects = [listed("done", false), listed("wip", true)];
     expect(listedProjects(projects, { includeDrafts: true }).map((p) => p.id)).toEqual(["done", "wip"]);
     expect(listedProjects([listed("wip", true)], { includeDrafts: true }).map((p) => p.id)).toEqual(["wip"]);
   });
 });
 
-test("draftSkipMessage names the video and the flag", () => {
+test("draftSkipMessage names the video and the flag", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(draftSkipMessage("wip")).toBe("skipping wip because it is a draft (pass --include-drafts to check it)");
 });
 
@@ -348,24 +359,29 @@ describe("oneVideo", () => {
     { id: "wip", draft: true },
   ];
   const options = { command: "export", entry: "course/main.ts", includeDrafts: false };
-  test("a series needs --video, and the error names the videos", () => {
+  test("a series needs --video, and the error names the videos", async () => {
+    await using run = await videoRun(nodeEngine());
     expect(() => oneVideo(videos, { ...options, series: true, video: undefined })).toThrow(
       "aula export needs one video: course/main.ts is a series; give --video <id>",
     );
   });
-  test("--video picks the video by its id", () => {
+  test("--video picks the video by its id", async () => {
+    await using run = await videoRun(nodeEngine());
     expect(oneVideo(videos, { ...options, series: true, video: "intro" })).toBe(videos[0]);
   });
-  test("a name that the series does not have is an error", () => {
+  test("a name that the series does not have is an error", async () => {
+    await using run = await videoRun(nodeEngine());
     expect(() => oneVideo(videos, { ...options, series: true, video: "nope" })).toThrow(
       "aula export: course/main.ts has no video nope",
     );
   });
-  test("a draft needs --include-drafts", () => {
+  test("a draft needs --include-drafts", async () => {
+    await using run = await videoRun(nodeEngine());
     expect(() => oneVideo(videos, { ...options, series: true, video: "wip" })).toThrow("wip is a draft");
     expect(oneVideo(videos, { ...options, series: true, video: "wip", includeDrafts: true })).toBe(videos[1]);
   });
-  test("a video alone needs no --video", () => {
+  test("a video alone needs no --video", async () => {
+    await using run = await videoRun(nodeEngine());
     expect(oneVideo([videos[0] ?? { id: "", draft: false }], { ...options, series: false, video: undefined })).toBe(
       videos[0],
     );
@@ -386,6 +402,7 @@ const broken = (id: string) =>
 
 describe("localProject", () => {
   test("chapters that throw: the script and the texts give the diagnostics of every one, each with its prefix", async () => {
+    await using run = await videoRun(nodeEngine());
     await initG2p(engine);
     const good = AulaChapter({
       id: "good",
@@ -414,7 +431,7 @@ describe("localProject", () => {
     );
     const root = fileURLToPath(new URL("../../..", import.meta.url));
     const files = Capabilities.create<EngineCapability | FsCapability>({
-      getEngine: () => Promise.resolve(runEngine()),
+      getEngine: nodeEngine().getEngine,
       fs: { ...fs, existsSync, statSync, readFileSync },
     });
     const project = localProject(engine, video, host(files, engine, root, []));
@@ -433,6 +450,7 @@ describe("localProject", () => {
 
 describe("loadProject", () => {
   test("a chapter module with no AulaChapter as its default export is an error of that chapter, at the AulaVideo call", async () => {
+    await using run = await videoRun(nodeEngine());
     const video = resolveVideo(
       AulaVideo({
         thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),

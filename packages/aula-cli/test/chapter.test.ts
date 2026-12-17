@@ -4,17 +4,16 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { readChapter, renderChapter } from "@beff/aula";
-import { type ChapterText, type Narration, sceneInfo, sceneLayers } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { readChapter, renderChapter, videoRun } from "@beff/aula";
+import { type ChapterText, type Narration, sceneInfo, sceneLayers, type EngineCapability } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
-import { runEngine } from "@beff/aula/run-engine";
 import { testFs } from "./fixtures/capabilities.ts";
 import { host, loadEntry } from "../src/video.ts";
 import { videoOf } from "./root-video.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = 24_000;
@@ -40,8 +39,9 @@ function narrate(text: ChapterText): Narration {
 
 // The two-columns example chapter runs in Node on the WebAssembly engine, as `aula web` builds it.
 test("the two-columns chapter compiles to a scene against a fake narration", async () => {
+  await using run = await videoRun(nodeEngine());
   const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     fs: testFs,
   });
   const project = await videoOf(await loadEntry(capabilities, ROOT, path.join(ROOT, "fixtures")), "two-columns");

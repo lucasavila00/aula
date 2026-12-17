@@ -2,13 +2,13 @@
 // Circumscribe, CE's default run times, and the rateFunc and lagRatio of s.play.
 import { expect, test } from "vitest";
 
-import { AulaThumbnail, AulaVideo, m, renderChapter, say } from "../src/index.ts";
-import { runEngine } from "../src/run-engine.ts";
+import { AulaThumbnail, AulaVideo, m, renderChapter, say, videoRun } from "../src/index.ts";
 import { estimateNarration, narrationScript } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
+import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const theme: m.ThemePart = {
   picture: {
@@ -58,6 +58,7 @@ function seconds(
 }
 
 test("each animation has Manim CE's default run time", async () => {
+  await using opened = await videoRun(nodeEngine());
   const lines = await run((s, log) => {
     const short = m.Text("short");
     const long = m.Text("a sentence of many letters");
@@ -93,6 +94,7 @@ test("each animation has Manim CE's default run time", async () => {
 });
 
 test("FadeIn and FadeOut take several mobjects, which fade as one group", async () => {
+  await using opened = await videoRun(nodeEngine());
   const lines = await run((s, log) => {
     const a = m.Square().shift(m.LEFT);
     const b = m.Circle().shift(m.RIGHT);
@@ -125,7 +127,8 @@ function playFadeIn(mob: m.Mobject): [number, number][] {
   return opacities(mob);
 }
 
-test("FadeIn reveals a mobject built at opacity 0, and ends others at their own opacity", () => {
+test("FadeIn reveals a mobject built at opacity 0, and ends others at their own opacity", async () => {
+  await using opened = await videoRun(nodeEngine());
   // Built hidden: revealed to full opacity, visible halfway.
   for (const [fill, stroke] of playFadeIn(m.Text("entry").setOpacity(0))) {
     expect(fill).toBe(1);
@@ -144,7 +147,8 @@ test("FadeIn reveals a mobject built at opacity 0, and ends others at their own 
 // hidden in place, an outline counterpart at opacity 0, a subgroup not drawn) stay hidden.
 // This is the balance-sheet shape: fading the sheet in must not draw its hidden labels or
 // turn an outline counterpart into an opaque fill over the slab.
-test("FadeIn of a visible composite does not reveal its hidden members", () => {
+test("FadeIn of a visible composite does not reveal its hidden members", async () => {
+  await using opened = await videoRun(nodeEngine());
   const rect = m.Square();
   const phantom = m.Square().setOpacity(0);
   const label = m.Text("l1").setOpacity(0);
@@ -162,14 +166,16 @@ test("FadeIn of a visible composite does not reveal its hidden members", () => {
 
 // A group built hidden as a whole is revealed whole; a hidden part of a visible group is
 // revealed by fading that part in itself, not by fading the group.
-test("FadeIn reveals a group built hidden as a whole", () => {
+test("FadeIn reveals a group built hidden as a whole", async () => {
+  await using opened = await videoRun(nodeEngine());
   const whole = m.VGroup(m.Square(), m.Text("entry")).setOpacity(0);
   for (const [fill, stroke] of playFadeIn(whole)) expect([fill, stroke]).toEqual([1, 1]);
   const part = m.Text("entry").setOpacity(0);
   for (const [fill, stroke] of playFadeIn(part)) expect([fill, stroke]).toEqual([1, 1]);
 });
 
-test("Indicate takes scaleFactor and color", () => {
+test("Indicate takes scaleFactor and color", async () => {
+  await using opened = await videoRun(nodeEngine());
   const box = m.Square({ sideLength: 1 });
   const indicate = m.Indicate(box, { scaleFactor: 2, color: m.BLACK, rateFunc: m.linear });
   indicate.begin();
@@ -183,6 +189,7 @@ test("Indicate takes scaleFactor and color", () => {
 });
 
 test("s.play's rateFunc and lagRatio replace the values of each animation", async () => {
+  await using opened = await videoRun(nodeEngine());
   const lines = await run((s, log) => {
     const probe = (name: string) =>
       m.UpdateFromAlphaFunc(m.Dot(), (_, alpha) => {

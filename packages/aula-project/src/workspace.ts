@@ -7,7 +7,6 @@ import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
 
 import * as Engine from "@beff/aula";
-import { setRunEngine } from "@beff/aula/run-engine";
 import {
   type Either,
   fault,
@@ -31,8 +30,8 @@ import {
   type ScriptCue,
   Problems,
   wrongArgument,
+  type EngineCapability,
 } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
 import { withProjectFonts } from "@beff/aula";
 import { type Bundler, bundleWorkspace, ENTRY_HINT, noAulaJson, type Tree, type WorkspaceBundle } from "./bundle.ts";
 
@@ -66,7 +65,8 @@ export interface ModulesLike {
   load(path: string): Promise<{ url: string; exports: unknown }>;
 }
 
-/** One project of the workspace, as the engine runs it. */
+/** One project of the workspace, as the engine runs it. `walk`, `script`, `texts`, `render`,
+ * `thumbnail` and `slideText` run the code of the video: call them in an open `videoRun`. */
 export interface LocalVideo {
   /** The id of the video (`AulaVideo({ id })`): its URL. */
   id: string;
@@ -282,7 +282,7 @@ export async function loadBuiltVideos(
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
   const engine = await capabilities.getEngine();
   engineLoaded?.();
-  const loaded = await entryVideos(engine, bundled, host, modules, voice);
+  const loaded = await entryVideos(capabilities, bundled, host, modules, voice);
   if (loaded._tag === "Right")
     await Promise.all([...new Set(loaded.right.videos.map((v) => v.language))].map((l) => initText(engine, l)));
   return loaded;
@@ -290,16 +290,16 @@ export async function loadBuiltVideos(
 
 /** The videos of the entry file of an already-built `WorkspaceBundle`: it imports the file through
  * `modules` (the host has written its files), and resolves each video for the voice of the run
- * `voice` (the viewer's pick, #1461). It loads no chapter. It gives `engine` to the code of the
- * videos (`setRunEngine`) before it imports them. */
+ * `voice` (the viewer's pick, #1461). It loads no chapter. It imports the file outside an aula run,
+ * and resolves the videos in an aula run (`videoRun`). */
 export async function entryVideos(
-  engine: EngineClient,
+  capabilities: Capabilities<EngineCapability>,
   bundled: Pick<WorkspaceBundle, "entry">,
   host: Host,
   modules: ModulesLike,
   voice: Engine.VideoInputs["voice"],
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
-  setRunEngine(engine);
+  const engine = await capabilities.getEngine();
   const loaded = await importUserModule(() => modules.load(bundled.entry));
   if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(engine, loaded.left, ROOT_ENTRY, host)] };
   const exported = propertyOf(loaded.right.exports, "default");
@@ -332,6 +332,7 @@ export async function entryVideos(
   }
   const { language, warningsAreErrors } = declared;
   const inputs = { rootTheme: part.right, language, warningsAreErrors, voice, notice: undefined };
+  await using run = await Engine.videoRun(capabilities);
   const listed = runUserCode(() => Engine.resolveVideos(exported, inputs));
   if (listed._tag === "Left") return { _tag: "Left", left: [diagnosticOf(engine, listed.left, at, host)] };
   const tree = listed.right;

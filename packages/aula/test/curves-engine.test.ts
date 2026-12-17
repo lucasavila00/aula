@@ -3,7 +3,8 @@
 // a later engine change that alters the path fails here.
 import { expect, test } from "vitest";
 import * as m from "../src/manim.ts";
-import { engine } from "../src/run-engine.ts";
+import { videoRun } from "../src/index.ts";
+import { nodeEngine } from "../src/node.ts";
 
 function round(p: m.Point): m.Point {
   return [Math.round(p[0] * 1e9) / 1e9, Math.round(p[1] * 1e9) / 1e9];
@@ -12,7 +13,10 @@ function roundAll(points: readonly m.Point[]): m.Point[] {
   return points.map(round);
 }
 
-test("setPointsSmoothly open and closed match the engine spline", () => {
+const { engine } = await nodeEngine().getEngine();
+
+test("setPointsSmoothly open and closed match the engine spline", async () => {
+  await using run = await videoRun(nodeEngine());
   const open: m.Point[] = [
     [0, 0],
     [1, 1],
@@ -112,12 +116,13 @@ test("setPointsSmoothly open and closed match the engine spline", () => {
   expect(closedCurve.isClosed()).toBe(true);
   const [h1, h2] = m.getSmoothCubicBezierHandlePoints(closed);
   expect([roundAll(h1), roundAll(h2)]).toEqual([
-    roundAll(engine().smoothHandles(closed)[0]),
-    roundAll(engine().smoothHandles(closed)[1]),
+    roundAll(engine.smoothHandles(closed)[0]),
+    roundAll(engine.smoothHandles(closed)[1]),
   ]);
 });
 
-test("plot points stay on the smooth spline", () => {
+test("plot points stay on the smooth spline", async () => {
+  await using run = await videoRun(nodeEngine());
   const axes = m.Axes({ xRange: [0, 2, 1], yRange: [0, 4, 1] });
   const graph = axes.plot((x) => x * x, { xRange: [0, 2] });
   const samples = graph.getPoints();
@@ -131,7 +136,8 @@ test("plot points stay on the smooth spline", () => {
   }
 });
 
-test("alignPoints and insertCurves match the engine insert", () => {
+test("alignPoints and insertCurves match the engine insert", async () => {
+  await using run = await videoRun(nodeEngine());
   const a = m.Line([0, 0], [1, 0]);
   const b = m.VMobject().setPointsAsCorners([
     [0, 1],
@@ -146,10 +152,11 @@ test("alignPoints and insertCurves match the engine insert", () => {
   a.alignPoints(b);
   expect(a.getNumCurves()).toBe(3);
   expect(b.getNumCurves()).toBe(3);
-  expect(roundAll(a.getPoints())).toEqual(roundAll(engine().insertCurves(m.Line([0, 0], [1, 0]).getPoints(), 2)));
+  expect(roundAll(a.getPoints())).toEqual(roundAll(engine.insertCurves(m.Line([0, 0], [1, 0]).getPoints(), 2)));
 });
 
-test("becomePartial keeps the curve count; cubic split matches the engine", () => {
+test("becomePartial keeps the curve count; cubic split matches the engine", async () => {
+  await using run = await videoRun(nodeEngine());
   const start = m.Square({ sideLength: 2 });
   const n = start.getNumCurves();
   const copy = start.copy();
@@ -164,7 +171,7 @@ test("becomePartial keeps the curve count; cubic split matches the engine", () =
     [3, 2],
     [4, 0],
   ];
-  expect(roundAll(engine().curvePartial(curve, 0, 0.5))).toMatchInlineSnapshot(`
+  expect(roundAll(engine.curvePartial(curve, 0, 0.5))).toMatchInlineSnapshot(`
     [
       [
         0,
@@ -186,7 +193,8 @@ test("becomePartial keeps the curve count; cubic split matches the engine", () =
   `);
 });
 
-test("Transform morph alignPoints keeps matching curve counts", () => {
+test("Transform morph alignPoints keeps matching curve counts", async () => {
+  await using run = await videoRun(nodeEngine());
   const from = m.Circle({ radius: 1 });
   const to = m.Square({ sideLength: 2 });
   const left = from.copy();

@@ -12,8 +12,8 @@ import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { initG2p, Lazy } from "aula-engine";
-import { lazyTex } from "aula-engine/node";
+import { Lazy, type EngineCapability } from "aula-engine";
+import { nodeEngine } from "@beff/aula/node";
 import type { PoolCapability } from "aula-project";
 
 import type {
@@ -32,17 +32,18 @@ import { nodePool, POOL_WORKER } from "../../../src/pool-node.ts";
 import { createRender } from "../../../src/render.ts";
 import project from "./index.ts";
 import { oneNarrator } from "aula-voice";
-import { setRunEngine } from "@beff/aula/run-engine";
+import { videoRun } from "@beff/aula";
 import { nodeCapabilities } from "../../../src/node-capabilities.ts";
 import { resolvedVideo } from "../../test-inputs.ts";
 
 const out: string[] = [];
 await using lazies = Lazy.scope();
-const node = nodeCapabilities(lazies, collectingLog(out, out));
-const engine = await node.getEngine();
-setRunEngine(engine);
-await initG2p(engine);
-lazyTex();
+// The engine of the test helpers (`resolvedVideo`): one engine for the whole run.
+const node = Capabilities.extend(
+  nodeCapabilities(lazies, collectingLog(out, out)),
+  Capabilities.create<EngineCapability>(nodeEngine()),
+);
+await using run = await videoRun(node);
 const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
 const [work = ""] = process.argv.slice(2);
 /** The timing of `words`: 0.3 s for each word, at 24 kHz. */

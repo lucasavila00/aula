@@ -24,6 +24,7 @@ import {
   mkdtempDisposableSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -59,6 +60,8 @@ const modules = join(app, "node_modules");
 mkdirSync(join(modules, "@beff"), { recursive: true });
 execFileSync("tar", ["-xzf", tgz, "-C", temp]);
 cpSync(join(temp, "package"), join(modules, "@beff/aula"), { recursive: true });
+// The one dependency of @beff/aula, as npm installs it next to the package.
+cpSync(realpathSync(join(AULA, "node_modules/@beff/diy")), join(modules, "@beff/diy"), { recursive: true });
 const methodFolder = join(temp, "method");
 mkdirSync(methodFolder, { recursive: true });
 execFileSync("tar", ["-xzf", methodTgz, "-C", methodFolder]);
@@ -71,8 +74,10 @@ symlinkSync(join(app, "example-kit"), join(modules, "example-kit"));
 
 const problems: string[] = [];
 
-/** True for a declaration at the top of its file. */
+/** True for a declaration at the top of its file. A module (the target of `typeof x` after
+ * `import * as x`) is its file, with no parent: an import names it. */
 function topLevel(d: ts.Declaration): boolean {
+  if (ts.isSourceFile(d)) return false;
   return ts.isSourceFile(d.parent) || (ts.isVariableDeclaration(d) && ts.isSourceFile(d.parent.parent.parent));
 }
 

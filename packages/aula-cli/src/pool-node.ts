@@ -10,7 +10,7 @@
 import { type Worker, type WorkerOptions, workerData } from "node:worker_threads";
 
 import type { Capabilities } from "@beff/diy";
-import type { EngineModulesCapability } from "aula-engine/capability";
+import type { EngineModulesCapability } from "aula-engine";
 import { attempt, createPool, type Pool, type TaskRef, taskRef, type WorkerMessage } from "aula-project";
 
 import type {

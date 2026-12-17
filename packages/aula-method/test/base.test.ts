@@ -2,11 +2,12 @@
 // `ruleSet` as `rules` and every field of `m.theme` but the three content fields; with a
 // config, "off" removes a rule, "warn"/"error" set its severity, and an option changes one
 // limit. A wrong id, severity or option throws at the call.
-import { AulaThumbnail, AulaVideo, m, say, type Rule, resolveVideo } from "@beff/aula";
+import { AulaThumbnail, AulaVideo, m, say, type Rule, resolveVideo, videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
 import { method, rules, type MethodConfig } from "../src/index.ts";
 import { EN } from "./test-inputs.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The rule `id` of `ruleSet`, or throws. */
 const ruleOf = (ruleSet: readonly Rule[], id: string): Rule => {
@@ -20,14 +21,16 @@ const methodOf = (config: unknown): ReturnType<typeof method> =>
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a config from JavaScript, with no types
   Reflect.apply(method, undefined, [config]) as ReturnType<typeof method>;
 
-test("method() with no config gives the same ruleSet as rules, in the same order", () => {
+test("method() with no config gives the same ruleSet as rules, in the same order", async () => {
+  await using run = await videoRun(nodeEngine());
   const part = method();
   expect(part.ruleSet).toEqual(rules);
   expect(part.ruleSet?.map((rule) => rule.id)).toEqual(rules.map((rule) => rule.id));
   for (const [i, rule] of (part.ruleSet ?? []).entries()) expect(rule).toBe(rules[i]);
 });
 
-test("method() gives every field of m.theme but picture.fonts, picture.notice, narration.lexicon and the music track, with the same values", () => {
+test("method() gives every field of m.theme but picture.fonts, picture.notice, narration.lexicon and the music track, with the same values", async () => {
+  await using run = await videoRun(nodeEngine());
   const part = method();
   expect(part.mode).toBe(m.theme.mode);
   // The music track has no default: each root gives its own (#1629).
@@ -60,7 +63,8 @@ test("method() gives every field of m.theme but picture.fonts, picture.notice, n
   expect(m.mergeTheme(m.theme, part)).toEqual({ ...m.theme, ruleSet: rules });
 });
 
-test("method() as the theme of a root applies under a video's theme part (#1433)", () => {
+test("method() as the theme of a root applies under a video's theme part (#1433)", async () => {
+  await using run = await videoRun(nodeEngine());
   const part = method();
   const video = resolveVideo(
     AulaVideo({
@@ -78,7 +82,8 @@ test("method() as the theme of a root applies under a video's theme part (#1433)
   expect(video.theme.picture.background).toBe(m.theme.picture.background);
 });
 
-test('method({ rules }): "off" removes a rule, "warn"/"error" set the severity, an option changes one limit', () => {
+test('method({ rules }): "off" removes a rule, "warn"/"error" set the severity, an option changes one limit', async () => {
+  await using run = await videoRun(nodeEngine());
   const part = method({
     rules: {
       "music-same-bed": "off",
@@ -104,7 +109,8 @@ test('method({ rules }): "off" removes a rule, "warn"/"error" set the severity, 
   expect(ruleOf(ruleSet, "layout-tiny").options).toEqual({ minFontSize: 28 });
 });
 
-test("method({ rules }) throws for a wrong id (naming the nearest), severity or option", () => {
+test("method({ rules }) throws for a wrong id (naming the nearest), severity or option", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(() => methodOf({ rules: { "slow-mov": "off" } })).toThrow(
     'method: unknown rule id "slow-mov"; did you mean "slow-move"?',
   );
@@ -129,7 +135,8 @@ test("method({ rules }) throws for a wrong id (naming the nearest), severity or 
   expect(() => methodOf({ rulez: {} })).toThrow('method: a config has no field "rulez"; give only rules');
 });
 
-test("the type of the config completes each id with its options, and rejects another id, severity or option", () => {
+test("the type of the config completes each id with its options, and rejects another id, severity or option", async () => {
+  await using run = await videoRun(nodeEngine());
   const config: MethodConfig = {
     rules: {
       "slow-move": ["warn", { factor: 4 }],

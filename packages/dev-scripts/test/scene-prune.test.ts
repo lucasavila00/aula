@@ -14,8 +14,7 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
 import { Capabilities } from "@beff/diy";
-import { renderChapter } from "@beff/aula";
-import { runEngine } from "@beff/aula/run-engine";
+import { renderChapter, videoRun } from "@beff/aula";
 import {
   KIND,
   LAYER,
@@ -26,20 +25,21 @@ import {
   sceneLayers,
   estimateNarration,
   narrationScript,
+  type EngineCapability,
 } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: () => Promise.resolve(runEngine()),
+  getEngine: nodeEngine().getEngine,
   fs: { ...fs, existsSync, readFileSync, statSync },
 });
 
@@ -211,6 +211,7 @@ const folders = ["bank-funding-and-solvency", "image-scene"].map((name) => path.
 const mb = (bytes: number): string => (bytes / 1e6).toFixed(2);
 
 test("the fixture videos play the same from the pruned scene as from the full one", { timeout: 900_000 }, async () => {
+  await using run = await videoRun(nodeEngine());
   expect(folders.length).toBe(2);
   const rows: string[] = [];
   for (const folder of folders) {

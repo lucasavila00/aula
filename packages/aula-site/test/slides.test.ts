@@ -2,7 +2,7 @@
 // and its text scene (the words, with no shadow, centred and sized to the band's inner box;
 // the sampler moves them into the band, #1311), at the one size of its video (#1349).
 
-import { m } from "@beff/aula";
+import { m, videoRun } from "@beff/aula";
 import { loadSampler, OP, sceneInfo, type FrameCommands } from "aula-engine";
 import { expect, test } from "vitest";
 
@@ -18,6 +18,7 @@ import {
   slideWrapChars,
   wrapSlideText,
 } from "../src/slides.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The points of the outline at word `at` of `words`/`floats`. */
 function outlinePoints(words: Uint32Array, floats: Float32Array, at: number): [number, number][] {
@@ -79,7 +80,8 @@ async function inkBounds(text: string, layout: { fontSize: number; chars: number
   return fillBounds(sampler.frame(0, 0), info).filter((f) => f.rgb[0] === 1 && f.rgb[1] === 1 && f.rgb[2] === 1);
 }
 
-test("the slides of a video: the title, each chapter card, then each paragraph", () => {
+test("the slides of a video: the title, each chapter card, then each paragraph", async () => {
+  await using run = await videoRun(nodeEngine());
   const slides = slideRefs([0, 2, 1]);
   expect(slides.map((slide) => slide.id)).toEqual(["c0", "c1", "c1p1", "c1p2", "c2", "c2p1"]);
   expect(slides[3]).toEqual({ id: "c1p2", chapter: 1, paragraph: 1 });
@@ -88,12 +90,14 @@ test("the slides of a video: the title, each chapter card, then each paragraph",
   expect(slideOf(slides, "")).toEqual(slides[0]);
 });
 
-test("a paragraph's text wraps at spaces", () => {
+test("a paragraph's text wraps at spaces", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(wrapSlideText("A dot appears. It then moves right.", 20)).toBe("A dot appears. It\nthen moves right.");
   expect(wrapSlideText("One.", slideWrapChars(SLIDE_TEXT_MAX_FONT_SIZE))).toBe("One.");
 });
 
-test("the wrap follows the width and the size (#1349)", () => {
+test("the wrap follows the width and the size (#1349)", async () => {
+  await using run = await videoRun(nodeEngine());
   // 72 characters at fontSize 28 filled the old inner width of 12.8 (#1311); at the new width
   // of 10.8 and the largest size it is floor(72 × 10.8 / 12.8) = 60, and half the size fits
   // twice the count.
@@ -102,6 +106,7 @@ test("the wrap follows the width and the size (#1349)", () => {
 });
 
 test("the text scene of a slide has the words and no shadow (#1262, #1311)", async () => {
+  await using run = await videoRun(nodeEngine());
   const text = "A gold dot appears at the centre.";
   const layout = slideTextFontSize([text], m.theme);
   const ink = await inkBounds(text, layout);
@@ -122,6 +127,7 @@ const LONGEST =
   "It could also take tax out of every payment. Rick's example was a bill he already pays under today's system: Zoom, fifteen thousand six hundred and fifty-four pesos. On top came four thousand four hundred and fifteen pesos of tax on spending in dollars, and five thousand one hundred and fifty-one of income-tax withholding. About sixty-one percent more.";
 
 test("the text of a slide is centred, fits the band's inner box, and keeps its margin at a push-in's most (#1311, #1349)", async () => {
+  await using run = await videoRun(nodeEngine());
   const short = "A gold dot appears at the centre.";
   // One size for the video, from its short and its longest paragraph together (#1349).
   const layout = slideTextFontSize([short, LONGEST], m.theme);
@@ -148,7 +154,8 @@ test("the text of a slide is centred, fits the band's inner box, and keeps its m
   }
 });
 
-test("the move between slides (#1350): 90 % of the way at 0.6 s, a long soft tail, settled at 8 s", () => {
+test("the move between slides (#1350): 90 % of the way at 0.6 s, a long soft tail, settled at 8 s", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(SLIDE_MOVE_SECONDS).toBe(8);
   expect(slideMoveShare(-1)).toBe(0);
   expect(slideMoveShare(0)).toBe(0);
@@ -177,6 +184,7 @@ test("the move between slides (#1350): 90 % of the way at 0.6 s, a long soft tai
 });
 
 test("all the paragraph slides of a video have the same text size (#1349)", async () => {
+  await using run = await videoRun(nodeEngine());
   const short = "A gold dot appears at the centre.";
   // A long paragraph that begins with the short one's words, then filler in letters no taller
   // than its tallest, so the tallest glyph of each scene is the same glyph at the same size.

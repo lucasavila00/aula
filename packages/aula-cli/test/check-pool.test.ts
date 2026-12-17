@@ -34,12 +34,13 @@ import type {
   LogCapability,
 } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import type { EngineCapability } from "aula-engine/capability";
-import { runEngine } from "@beff/aula/run-engine";
+import type { EngineCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { checkRoot } from "../src/commands.ts";
 import { testPool } from "./fixtures/test-pool.ts";
+import { videoRun } from "@beff/aula";
+import { nodeEngine } from "@beff/aula/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const SERIES = path.join(ROOT, "fixtures/series");
@@ -47,7 +48,7 @@ const VIDEOS = ["start-here", "next-steps", "wip"];
 const ASSETS = assetCache(process.env, os.homedir());
 
 const files = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: () => Promise.resolve(runEngine()),
+  getEngine: nodeEngine().getEngine,
   fs: testFs,
 });
 
@@ -62,7 +63,7 @@ async function checkOn(
   const out: string[] = [];
   const err: string[] = [];
   const log = Capabilities.create<EngineCapability | LogCapability>({
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     log: collectingLog(out, err),
   });
   const narrators = pooledNarrators(
@@ -76,7 +77,7 @@ async function checkOn(
   const capabilities = Capabilities.extend(
     Capabilities.extend(files, log),
     Capabilities.create<EngineCapability | ClockCapability | CueGroupCapability | EnvCapability>({
-      getEngine: () => Promise.resolve(runEngine()),
+      getEngine: nodeEngine().getEngine,
       clock: stillClock,
       env: { variables: {}, temp: os.tmpdir(), parallelism: 4 },
       cueGroup: () => narrators.group(),
@@ -179,6 +180,7 @@ async function heldReaches(held: () => number, count: number): Promise<void> {
 }
 
 test("a series: every cue of every video is in the pool before any task ends", { timeout: 60_000 }, async () => {
+  await using run = await videoRun(nodeEngine());
   const first = await oneVideo(VIDEOS[0] ?? "");
   const second = await oneVideo(VIDEOS[1] ?? "");
   const all = [...first.cues, ...second.cues].toSorted();
@@ -206,6 +208,7 @@ test("a series: every cue of every video is in the pool before any task ends", {
 });
 
 test("a series: a cue that fails fails only its video", { timeout: 60_000 }, async () => {
+  await using run = await videoRun(nodeEngine());
   const first = await oneVideo(VIDEOS[0] ?? "");
   const second = await oneVideo(VIDEOS[1] ?? "");
   const failing = first.cues.find((cue) => !second.cues.includes(cue));
@@ -229,6 +232,7 @@ test(
   "a series on a real pool of 1 and of 4 workers: the same lines each time, and the same as each video",
   { timeout: 300_000 },
   async () => {
+    await using run = await videoRun(nodeEngine());
     const pool = testPool(4, () => undefined);
     const each: string[] = [];
     for (const video of VIDEOS) {

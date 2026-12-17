@@ -2,8 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, test } from "vitest";
 
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show } from "@beff/aula";
-import { runEngine } from "@beff/aula/run-engine";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRun } from "@beff/aula";
 import { error, sceneInfo } from "aula-engine";
 
 import type { BuiltWorkspace } from "../../src/capabilities.ts";
@@ -11,6 +10,7 @@ import { buildHost } from "../../src/build/host.ts";
 import type { NarratorAnswer } from "../../src/narrator/protocol.ts";
 import type { SlideChapterBytes } from "../../src/render/protocol.ts";
 import type { FilesAnswer, FromBuild, ToBuild } from "../../src/build/protocol.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The exports of the synthetic entry of a bundle besides its default: the `aula.json` of the
  * root and its theme. */
@@ -32,10 +32,11 @@ const BUNDLE: BuiltWorkspace = { name: "site", entry: "code/site-abc.js" };
 
 describe("buildHost", () => {
   test("the diagnostics of a site bundle that is a Left get their texts, and the build reads no file", async () => {
+    await using run = await videoRun(nodeEngine());
     const posted: string[] = [];
     const shown = Promise.withResolvers<Extract<FromBuild, { kind: "shown" }>>();
     const send = buildHost({
-      getEngine: () => Promise.resolve(runEngine()),
+      getEngine: nodeEngine().getEngine,
       post: (message) => {
         posted.push(message.kind);
         if (message.kind === "shown") shown.resolve(message);
@@ -58,6 +59,7 @@ describe("buildHost", () => {
   });
 
   test("a thumbnail comes from the video of the entry file: it loads no chapter, runs no video and posts no stage", async () => {
+    await using run = await videoRun(nodeEngine());
     const questions: string[] = [];
     let chapters = 0;
     const video = AulaVideo({
@@ -77,7 +79,7 @@ describe("buildHost", () => {
     const loaded: string[] = [];
     const thumbnailed = Promise.withResolvers<Extract<FromBuild, { kind: "thumbnailed" }>>();
     const send = buildHost({
-      getEngine: () => Promise.resolve(runEngine()),
+      getEngine: nodeEngine().getEngine,
       post: (message) => {
         posted.push(message.kind);
         if (message.kind === "files") {
@@ -119,9 +121,10 @@ describe("buildHost", () => {
   });
 
   test("timing warnings are omitted from the page state message", async () => {
+    await using run = await videoRun(nodeEngine());
     const states: Extract<FromBuild, { kind: "state" }>[] = [];
     const send = buildHost({
-      getEngine: () => Promise.resolve(runEngine()),
+      getEngine: nodeEngine().getEngine,
       post: (message) => {
         if (message.kind === "state") states.push(message);
         if (message.kind === "files") {
@@ -168,6 +171,7 @@ describe("buildHost", () => {
     ["aula/aula", 3],
     ["phonon/maeve", 2],
   ] as const)("with %s, the build has as many requests in work as the voice has workers", async (voice, count) => {
+    await using run = await videoRun(nodeEngine());
     const chapter = AulaChapter({
       id: "many",
       heading: say`Many`,
@@ -197,7 +201,7 @@ describe("buildHost", () => {
     });
     narrator.port2.start();
     const send = buildHost({
-      getEngine: () => Promise.resolve(runEngine()),
+      getEngine: nodeEngine().getEngine,
       post: (message) => {
         if (message.kind === "files") {
           const answer: FilesAnswer =
@@ -242,6 +246,7 @@ describe("buildHost", () => {
   });
 
   test("the stills of a chapter (#1265): its scene on the estimated clock, the frame of each paragraph's still in it, and the notes of its show rows; a chapter that the video does not have has none", async () => {
+    await using run = await videoRun(nodeEngine());
     const chapter = AulaChapter({
       id: "dots",
       heading: say`Dots`,
@@ -264,7 +269,7 @@ describe("buildHost", () => {
     });
     const stilled = new Map<number, Extract<FromBuild, { kind: "stilled" }>>();
     const send = buildHost({
-      getEngine: () => Promise.resolve(runEngine()),
+      getEngine: nodeEngine().getEngine,
       post: (message) => {
         if (message.kind === "stilled") stilled.set(message.id, message);
         if (message.kind === "files") {
@@ -305,6 +310,7 @@ describe("buildHost", () => {
   });
 
   test("the slides of a chapter (#1324): its scene and text scenes go straight to the render worker under the page's key, and the page gets only what it shows", async () => {
+    await using run = await videoRun(nodeEngine());
     const chapter = AulaChapter({
       id: "dots",
       heading: say`Dots`,
@@ -322,7 +328,7 @@ describe("buildHost", () => {
     const sent: SlideChapterBytes[] = [];
     const slided = Promise.withResolvers<Extract<FromBuild, { kind: "slided" }>>();
     const send = buildHost({
-      getEngine: () => Promise.resolve(runEngine()),
+      getEngine: nodeEngine().getEngine,
       post: (message) => {
         if (message.kind === "files") {
           const answer: FilesAnswer =
@@ -365,7 +371,8 @@ describe("buildHost", () => {
     expect("texts" in (message.slides ?? {})).toBe(false);
   });
 
-  test("the slides page copies no scene bytes and posts no chapter scene (#1324)", () => {
+  test("the slides page copies no scene bytes and posts no chapter scene (#1324)", async () => {
+    await using run = await videoRun(nodeEngine());
     const source = readFileSync(new URL("../../src/pages/slides.tsx", import.meta.url), "utf8");
     expect(source).not.toContain(".slice()");
     expect(source).not.toContain("scene:");

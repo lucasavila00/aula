@@ -16,7 +16,6 @@ import { Capabilities } from "@beff/diy";
 import { flushSync } from "react-dom";
 
 import { sceneInfo } from "aula-engine";
-import type { EngineModulesCapability } from "aula-engine/capability";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
@@ -32,7 +31,7 @@ import {
   type UiStrings,
 } from "aula-site";
 import { readyEnd, type Span } from "aula-project";
-import type { CaptionBlock } from "aula-engine";
+import type { CaptionBlock, EngineModulesCapability } from "aula-engine";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
 import type { Wait } from "./playback.ts";

@@ -10,7 +10,7 @@ import type { Root } from "react-dom/client";
 import { Capabilities } from "@beff/diy";
 
 import type { NarrationLanguage } from "@beff/aula";
-import type { EngineModulesCapability } from "aula-engine/capability";
+import type { EngineModulesCapability } from "aula-engine";
 import { uiStrings } from "aula-site";
 
 import { markup } from "../../src/markup.ts";

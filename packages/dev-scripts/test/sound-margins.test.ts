@@ -16,21 +16,20 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
 import { Capabilities } from "@beff/diy";
-import { initG2p, setNarrationLanguage, type ScriptCue } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { initG2p, setNarrationLanguage, type ScriptCue, type EngineCapability } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { narratedChapter, VOICES, aulaVoiceModel, phononLanguage, phononModel } from "aula-voice";
 import { type FsCapability, narratorParts, narrators } from "aula-voice/node";
-import { runEngine } from "@beff/aula/run-engine";
 import { TEST_DOWNLOAD, PHONON_TEST_VOICE } from "../assets.ts";
 import { spokenSamples } from "./test-inputs.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: () => Promise.resolve(runEngine()),
+  getEngine: nodeEngine().getEngine,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 const options = TEST_DOWNLOAD;

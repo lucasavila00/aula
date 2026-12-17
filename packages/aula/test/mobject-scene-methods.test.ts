@@ -3,13 +3,13 @@
 // the scene's foreground, replace, clear and updaters.
 import { expect, test } from "vitest";
 
-import { AulaThumbnail, AulaVideo, m, renderChapter, say } from "../src/index.ts";
-import { runEngine } from "../src/run-engine.ts";
+import { AulaThumbnail, AulaVideo, m, renderChapter, say, videoRun } from "../src/index.ts";
 import { KIND, LAYER, SLOT, sceneInfo, sceneLayers, estimateNarration, narrationScript } from "aula-engine";
 import { resolvedVideo } from "./test-inputs.ts";
+import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const theme: m.ThemePart = {
   picture: {
@@ -45,7 +45,8 @@ async function runMove(move: (s: m.Scene) => void): Promise<Uint8Array> {
 
 const round = (p: readonly number[]) => p.map((x) => Number(x.toFixed(3)));
 
-test("m.Mobject() is an empty Mobject, and instanceof works for every node", () => {
+test("m.Mobject() is an empty Mobject, and instanceof works for every node", async () => {
+  await using run = await videoRun(nodeEngine());
   const empty = m.Mobject({ name: "box", zIndex: 2 });
   expect(empty instanceof m.Mobject).toBe(true);
   expect(m.Circle() instanceof m.Mobject).toBe(true);
@@ -60,7 +61,8 @@ test("m.Mobject() is an empty Mobject, and instanceof works for every node", () 
   expect(empty.copy().name).toBe("box");
 });
 
-test("tree methods: insert, addToBack, sort, invert, shuffle, split", () => {
+test("tree methods: insert, addToBack, sort, invert, shuffle, split", async () => {
+  await using run = await videoRun(nodeEngine());
   const [a, b, c] = [m.Square().shift([2, 0]), m.Circle().shift([-2, 0]), m.Triangle()];
   const name = (x: m.Mobject) => (x === a ? "a" : x === b ? "b" : x === c ? "c" : "?");
   const g = m.VGroup(a, b);
@@ -117,7 +119,8 @@ test("tree methods: insert, addToBack, sort, invert, shuffle, split", () => {
   `);
 });
 
-test("points: all points, boundary, extremum, center of mass, pieces, proportion", () => {
+test("points: all points, boundary, extremum, center of mass, pieces, proportion", async () => {
+  await using run = await videoRun(nodeEngine());
   const line = m.Line([0, 0], [4, 0]);
   const square = m.Square({ sideLength: 2 });
   const g = m.VGroup(line, square);
@@ -179,7 +182,8 @@ test("points: all points, boundary, extremum, center of mass, pieces, proportion
   expect(() => line.proportionFromPoint([1, 1])).toThrow("not on the path");
 });
 
-test("placing options: nextTo a submobject, coorMask, alignOnBorder, shiftOntoScreen, surround", () => {
+test("placing options: nextTo a submobject, coorMask, alignOnBorder, shiftOntoScreen, surround", async () => {
+  await using run = await videoRun(nodeEngine());
   const row = m.VGroup(m.Square({ sideLength: 1 }), m.Square({ sideLength: 1 })).arrange(m.RIGHT, { buff: 1 });
   const dot = m
     .VGroup(m.Dot(), m.Dot())
@@ -219,7 +223,8 @@ test("placing options: nextTo a submobject, coorMask, alignOnBorder, shiftOntoSc
   `);
 });
 
-test("arrangeInGrid: alignments, sizes and flow order", () => {
+test("arrangeInGrid: alignments, sizes and flow order", async () => {
+  await using run = await videoRun(nodeEngine());
   const boxes = m.VGroup(...[0.5, 1, 0.5, 1].map((s) => m.Square({ sideLength: s })));
   boxes.arrangeInGrid({
     cols: 2,
@@ -251,7 +256,8 @@ test("arrangeInGrid: alignments, sizes and flow order", () => {
   expect(() => boxes.arrangeInGrid({ rows: 1, cols: 1 })).toThrow("too few cells");
 });
 
-test("transforms: flip, applyMatrix, stretch about a point, rescaleToFit, match sizes and coordinates", () => {
+test("transforms: flip, applyMatrix, stretch about a point, rescaleToFit, match sizes and coordinates", async () => {
+  await using run = await videoRun(nodeEngine());
   const tri = m.Polygon([0, 0], [2, 0], [0, 1]);
   const flipped = tri.copy().flip(m.UP);
   const sheared = m.Square({ sideLength: 2 }).applyMatrix([
@@ -312,7 +318,8 @@ test("transforms: flip, applyMatrix, stretch about a point, rescaleToFit, match 
   `);
 });
 
-test("colours: setColor of the node only, gradients, fadeTo, getColor, interpolateColor", () => {
+test("colours: setColor of the node only, gradients, fadeTo, getColor, interpolateColor", async () => {
+  await using run = await videoRun(nodeEngine());
   const g = m.VGroup(m.Square(), m.Square(), m.Square());
   g.setColorByGradient("#FF0000", "#0000FF");
   const gradient = g.submobjects.map((x) => x.getColor());
@@ -351,7 +358,8 @@ test("colours: setColor of the node only, gradients, fadeTo, getColor, interpola
   `);
 });
 
-test("updaters: index, getUpdaters, time-based updaters, matchUpdaters, recursive and always", () => {
+test("updaters: index, getUpdaters, time-based updaters, matchUpdaters, recursive and always", async () => {
+  await using run = await videoRun(nodeEngine());
   const calls: string[] = [];
   const first = () => {
     calls.push("first");
@@ -410,7 +418,8 @@ test("updaters: index, getUpdaters, time-based updaters, matchUpdaters, recursiv
   expect([parent.getUpdaters().length, child.getUpdaters().length]).toEqual([0, 1]);
 });
 
-test("alignData and interpolate morph two paths by hand", () => {
+test("alignData and interpolate morph two paths by hand", async () => {
+  await using run = await videoRun(nodeEngine());
   const a = m.Line([-1, 0], [1, 0]);
   const b = m.Square({ sideLength: 2 });
   const mid = a.copy();
@@ -431,7 +440,8 @@ test("alignData and interpolate morph two paths by hand", () => {
   expect(() => m.Line().interpolate(m.Line(), m.Square(), 0.5)).toThrow("the mobjects have 4 and 16 points");
 });
 
-test("become with matchHeight and matchCenter, matchPoints, and set", () => {
+test("become with matchHeight and matchCenter, matchPoints, and set", async () => {
+  await using run = await videoRun(nodeEngine());
   const box = m.Square({ sideLength: 2 }).shift([3, 0]);
   box.become(m.Circle({ radius: 3 }), { matchHeight: true, matchCenter: true });
   const kept = m.Square({ color: "#FF0000" }).matchPoints(m.Circle());
@@ -476,6 +486,7 @@ function layerFills(scene: Uint8Array): string[] {
 }
 
 test("setZIndex draws a higher index on top, also when it was added first", async () => {
+  await using run = await videoRun(nodeEngine());
   const scene = await runMove((s) => {
     const red = m.Square({ fillColor: "#FF0000", fillOpacity: 1, strokeWidth: 0 }).setZIndex(1);
     const blue = m.Circle({ fillColor: "#0000FF", fillOpacity: 1, strokeWidth: 0 });
@@ -491,6 +502,7 @@ test("setZIndex draws a higher index on top, also when it was added first", asyn
 });
 
 test("the scene: foreground, replace, clear, top-level mobjects and updaters", async () => {
+  await using run = await videoRun(nodeEngine());
   const seen: Record<string, unknown> = {};
   await runMove((s) => {
     const [a, b, c] = [m.Square(), m.Circle(), m.Triangle()];
@@ -550,7 +562,8 @@ test("the scene: foreground, replace, clear, top-level mobjects and updaters", a
   `);
 });
 
-test("alignOnBorder with no buff is alignOnBorder with MED_LARGE_BUFF", () => {
+test("alignOnBorder with no buff is alignOnBorder with MED_LARGE_BUFF", async () => {
+  await using run = await videoRun(nodeEngine());
   const omitted = m.Square({ sideLength: 1 }).alignOnBorder(m.UR);
   const explicit = m.Square({ sideLength: 1 }).alignOnBorder(m.UR, m.MED_LARGE_BUFF);
   expect(omitted.getCorner(m.UR)).toEqual(explicit.getCorner(m.UR));

@@ -1,4 +1,4 @@
-import { m, renderScene } from "@beff/aula";
+import { m, renderScene, videoRun } from "@beff/aula";
 import { type FrameCommands, loadSampler, OP, type SceneInfo, sceneInfo } from "aula-engine";
 import { expect, test } from "vitest";
 
@@ -10,6 +10,7 @@ import {
   type PathLike,
   type Tools,
 } from "../../src/render/paint.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** A path that records its calls. */
 class Path implements PathLike {
@@ -50,6 +51,7 @@ function context() {
 }
 
 test("the painter clears the frame, then strokes a circle that fades in, and keeps its path", async () => {
+  await using opened = await videoRun(nodeEngine());
   const run = renderScene((s) => {
     s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
   }, {});
@@ -94,6 +96,7 @@ function pictureFrame(transform: number[], opacity: number): FrameCommands {
 }
 
 test("a picture draws the level at its size, or blends the two levels around it, as the export picks them", async () => {
+  await using run = await videoRun(nodeEngine());
   const module = await loadSampler();
   const info: SceneInfo = {
     width: 854,

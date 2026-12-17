@@ -4,10 +4,12 @@
 import { expect, test } from "vitest";
 
 import { fileAsset, AulaError, runUserCode } from "aula-engine";
-import { AulaThumbnail, AulaVideo, m, resolveVideo, say, type Rule } from "../src/index.ts";
+import { AulaThumbnail, AulaVideo, isAulaVideo, m, resolveVideo, say, type Rule, videoRun } from "../src/index.ts";
 import { EN } from "./test-inputs.ts";
+import { nodeEngine } from "../src/node.ts";
 
-test("m.theme gives every field of every group", () => {
+test("m.theme gives every field of every group", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(Object.keys(m.theme)).toEqual(["mode", "ruleSet", "picture", "narration", "captions", "music", "page"]);
   // aula has no default track (#1629).
   expect(m.theme.music).toEqual({});
@@ -39,7 +41,8 @@ const rule = (id: string): Rule => ({ id, options: {}, create: () => ({}) });
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a theme from JavaScript, with no types
 const badRules = (ruleSet: unknown) => () => m.mergeTheme(m.theme, { ruleSet } as m.ThemePart);
 
-test("a part that gives ruleSet adds its rules to the parts before it, and the nearest part wins for one id; a list that is not of rules is an error", () => {
+test("a part that gives ruleSet adds its rules to the parts before it, and the nearest part wins for one id; a list that is not of rules is an error", async () => {
+  await using run = await videoRun(nodeEngine());
   const [a, b] = [rule("a"), rule("b")];
   expect(m.mergeTheme(m.theme, { ruleSet: [a] }, { picture: { ink: "#000000" } }).ruleSet).toEqual([a]);
   expect(m.mergeTheme(m.theme, { ruleSet: [a] }, { ruleSet: [b] }).ruleSet).toEqual([a, b]);
@@ -57,7 +60,8 @@ test("a part that gives ruleSet adds its rules to the parts before it, and the n
   expect(bad(a)).toThrow("theme.ruleSet must be a list of rules");
 });
 
-test("the last part that gives a field wins; a part leaves the other fields", () => {
+test("the last part that gives a field wins; a part leaves the other fields", async () => {
+  await using run = await videoRun(nodeEngine());
   const kit: m.ThemePart = { picture: { background: "#101010", accent: "#FF0000" }, captions: { size: "large" } };
   const merged = m.mergeTheme(kit, { picture: { accent: "#00FF00" }, page: { accent: { light: "#123456" } } });
   expect(merged).toEqual({
@@ -72,7 +76,8 @@ test("the last part that gives a field wins; a part leaves the other fields", ()
   expect(full.mode).toBe("viewer");
 });
 
-test("the captions of a series give their colours, and a video's part wins over each field; there is no position (#1356)", () => {
+test("the captions of a series give their colours, and a video's part wins over each field; there is no position (#1356)", async () => {
+  await using run = await videoRun(nodeEngine());
   const series: m.ThemePart = { captions: { colors: "yellow-on-dark" } };
   const video: m.ThemePart = { captions: { colors: "white-on-dark" } };
   expect(m.mergeTheme(m.theme, series).captions).toEqual({
@@ -84,7 +89,8 @@ test("the captions of a series give their colours, and a video's part wins over 
   expect("position" in m.theme.captions).toBe(false);
 });
 
-test("each mode of a page colour merges on its own; a plain colour is the colour of the mode that its part forces", () => {
+test("each mode of a page colour merges on its own; a plain colour is the colour of the mode that its part forces", async () => {
+  await using run = await videoRun(nodeEngine());
   const brand = m.mergeTheme(m.theme, { page: { accent: { light: "#0000AA", dark: "#AAAAFF" } } });
   expect(m.mergeTheme(brand, { page: { accent: { dark: "#FFAA00" } } }).page.accent).toEqual({
     light: "#0000AA",
@@ -102,7 +108,8 @@ test("each mode of a page colour merges on its own; a plain colour is the colour
   expect(paper.picture.background).toBe("#0F1318");
 });
 
-test("a series turns the article off, a video of it turns it on again, and the accent of the series stays", () => {
+test("a series turns the article off, a video of it turns it on again, and the accent of the series stays", async () => {
+  await using run = await videoRun(nodeEngine());
   const series = m.mergeTheme(m.theme, { page: { article: false, accent: { light: "#123456" } } });
   expect(series.page).toEqual({ accent: { light: "#123456", dark: "#8AB4F8" }, article: false, slides: true });
   expect(m.mergeTheme(series, { page: { article: true } }).page).toEqual({
@@ -112,7 +119,8 @@ test("a series turns the article off, a video of it turns it on again, and the a
   });
 });
 
-test("the ink of the video wins over the ink of the series, and the series over the kit", () => {
+test("the ink of the video wins over the ink of the series, and the series over the kit", async () => {
+  await using run = await videoRun(nodeEngine());
   const kit: m.ThemePart = { picture: { ink: "#111111", background: "#FAFAFA" } };
   const series: m.ThemePart = { picture: { ink: "#222222" } };
   expect(m.mergeTheme(m.theme, kit, series).picture.ink).toBe("#222222");
@@ -123,7 +131,8 @@ test("the ink of the video wins over the ink of the series, and the series over 
   expect(m.mergeTheme(m.theme, { picture: { background: "#FAFAFA" } }).picture.ink).toBe("#FFFFFF");
 });
 
-test("the font files add up, and for one family, weight and style the last file wins", () => {
+test("the font files add up, and for one family, weight and style the last file wins", async () => {
+  await using run = await videoRun(nodeEngine());
   const regular = { family: "Brand", file: fileAsset("brand.ttf") };
   const bold = { family: "Brand", weight: 700, file: fileAsset("brand-bold.ttf") };
   const italic = { family: "Brand", style: "italic" as const, file: fileAsset("brand-italic.ttf") };
@@ -132,7 +141,8 @@ test("the font files add up, and for one family, weight and style the last file 
   expect(merged.picture?.fonts).toEqual([regular, italic, boldAgain]);
 });
 
-test("the words add up, and for one word the last reading wins", () => {
+test("the words add up, and for one word the last reading wins", async () => {
+  await using run = await videoRun(nodeEngine());
   const merged = m.mergeTheme(
     { narration: { lexicon: { GB: { say: "Great Britain" }, aula: { say: "aw la" } } } },
     { narration: { lexicon: { aula: { say: "ow la" } } } },
@@ -153,7 +163,8 @@ const videoWith = (theme: unknown): unknown =>
     },
   ]);
 
-test("a group, a field or a value that a theme does not have is an error at the call", () => {
+test("a group, a field or a value that a theme does not have is an error at the call", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(() => videoWith({ colours: {} })).toThrow("AulaVideo: a theme has no group colours");
   expect(() => videoWith({ picture: { glow: "#FFFFFF" } })).toThrow("AulaVideo: theme.picture has no field glow");
   expect(() => videoWith({ picture: { ink: "black" } })).toThrow(
@@ -215,7 +226,8 @@ test("a group, a field or a value that a theme does not have is an error at the 
   expect(() => m.mergeTheme({ page: { logo: "x" } })).toThrow("m.mergeTheme: theme.page has no field logo");
 });
 
-test("the music track of a series wins over the kit, and a video's over the series; a track that aula does not have is track-unknown (#1379)", () => {
+test("the music track of a series wins over the kit, and a video's over the series; a track that aula does not have is track-unknown (#1379)", async () => {
+  await using run = await videoRun(nodeEngine());
   const kit: m.ThemePart = { music: { track: "minor-94" } };
   expect(m.mergeTheme(m.theme, kit).music.track).toBe("minor-94");
   expect(m.mergeTheme(m.theme, kit, { captions: { on: false } }).music.track).toBe("minor-94");
@@ -231,7 +243,8 @@ test("the music track of a series wins over the kit, and a video's over the seri
   expect(() => videoWith({ music: { seed: "a" } })).toThrow("AulaVideo: theme.music has no field seed");
 });
 
-test("a video with music needs a track: no theme gives one by default (#1629)", () => {
+test("a video with music needs a track: no theme gives one by default (#1629)", async () => {
+  await using run = await videoRun(nodeEngine());
   const video = AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     id: "v",
@@ -264,18 +277,28 @@ const codeOf = (run: () => unknown): string | undefined | null => {
   return ran.left instanceof AulaError ? ran.left.diagnostic.code : "not an AulaError";
 };
 
-test("the accent of the page needs 4.5:1 on the page of its mode, and on its chosen row", () => {
-  expect(codeOf(() => videoWith({ page: { accent: { light: "#0B57D0", dark: "#8AB4F8" } } }))).toBeUndefined();
-  expect(codeOf(() => videoWith({ page: { accent: { light: "#B4432C", dark: "#F0A080" } } }))).toBeUndefined();
+/** The video of `theme`, resolved: the resolve checks the contrast of the accent, as it needs the
+ * engine. */
+const resolved = (theme: unknown): unknown => {
+  const video = videoWith(theme);
+  if (!isAulaVideo(video)) throw new Error("not a video");
+  return resolveVideo(video, EN);
+};
+
+test("the accent of the page needs 4.5:1 on the page of its mode, and on its chosen row", async () => {
+  await using run = await videoRun(nodeEngine());
+  expect(codeOf(() => resolved({ page: { accent: { light: "#0B57D0", dark: "#8AB4F8" } } }))).toBeUndefined();
+  expect(codeOf(() => resolved({ page: { accent: { light: "#B4432C", dark: "#F0A080" } } }))).toBeUndefined();
   // A light yellow is good on the dark page only; a dark blue on the light page only.
-  expect(codeOf(() => videoWith({ page: { accent: { light: "#E9B04A" } } }))).toBe("accent-contrast");
-  expect(codeOf(() => videoWith({ page: { accent: { dark: "#E9B04A" } } }))).toBeUndefined();
-  expect(codeOf(() => videoWith({ page: { accent: { dark: "#0B57D0" } } }))).toBe("accent-contrast");
+  expect(codeOf(() => resolved({ page: { accent: { light: "#E9B04A" } } }))).toBe("accent-contrast");
+  expect(codeOf(() => resolved({ page: { accent: { dark: "#E9B04A" } } }))).toBeUndefined();
+  expect(codeOf(() => resolved({ page: { accent: { dark: "#0B57D0" } } }))).toBe("accent-contrast");
   // Pure red is 4.6:1 on the dark page, but under 4.5:1 on its chosen row.
-  expect(codeOf(() => videoWith({ mode: "dark", page: { accent: "#FF0000" } }))).toBe("accent-contrast");
-  expect(codeOf(() => videoWith({ mode: "light", page: { accent: "#FF0000" } }))).toBe("accent-contrast");
-  expect(() => videoWith({ mode: "light", page: { accent: "#E9B04A" } })).toThrow(
-    "AulaVideo: theme.page.accent: #E9B04A is 1.80:1 on the light page; the text of the page needs 4.5:1",
+  expect(codeOf(() => resolved({ mode: "dark", page: { accent: "#FF0000" } }))).toBe("accent-contrast");
+  expect(codeOf(() => resolved({ mode: "light", page: { accent: "#FF0000" } }))).toBe("accent-contrast");
+  expect(() => resolved({ mode: "light", page: { accent: "#E9B04A" } })).toThrow(
+    "AulaVideo: theme.page.accent.light: #E9B04A is 1.80:1 on the light page; the text of the page needs 4.5:1",
   );
-  expect(codeOf(() => m.mergeTheme({ page: { accent: { light: "#FFFF00" } } }))).toBe("accent-contrast");
+  // A part alone has no page to check: the video that takes it does.
+  expect(codeOf(() => m.mergeTheme({ page: { accent: { light: "#FFFF00" } } }))).toBeUndefined();
 });

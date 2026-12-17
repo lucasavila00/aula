@@ -13,8 +13,9 @@ import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { setRunEngine } from "@beff/aula/run-engine";
-import { engineClient, initG2p } from "aula-engine";
+import { videoRun } from "@beff/aula";
+import { Capabilities } from "@beff/diy";
+import { engineClient, initG2p, type EngineCapability } from "aula-engine";
 import { compileEngine } from "aula-engine/capability";
 import { lazyTex } from "aula-engine/node";
 import { render } from "../aula-cli/src/generated/aula-render.js";
@@ -72,16 +73,19 @@ const expectedOf = (c: StressCase) => ({
 /** Runs one point in this process and writes its JSON line. */
 async function point(name: string, n: number, t: number, above: boolean): Promise<void> {
   const engine = await engineClient(await compileEngine((url) => fs.readFile(url)));
-  setRunEngine(engine);
   await initG2p(engine);
   lazyTex();
   const c = caseNamed(name);
+  let stills = 0;
+  await using opened = await videoRun(
+    Capabilities.create<EngineCapability>({ getEngine: () => Promise.resolve(engine) }),
+  );
   let built: Built;
   if (name === "baseline") built = baseline();
   else if (c == null) throw new Error(`no stress case ${name}`);
   else built = above && c.limit?.build != null ? c.limit.build(n, t) : c.build(n, t);
-  let stills = 0;
   const drawn = draw(
+    engine,
     built,
     t,
     () => performance.now(),

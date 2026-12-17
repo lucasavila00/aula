@@ -37,7 +37,7 @@ export async function thumbnailModule(
 }
 
 /** The scene of the thumbnail of `video` that `module` gives (`renderThumbnail`); a Left has the
- * diagnostics. */
+ * diagnostics. Call it in an open `videoRun`. */
 export function thumbnailScene(
   video: Pick<Engine.LazyVideo, "id" | "theme" | "language" | "call">,
   module: unknown,

@@ -20,9 +20,8 @@ import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { renderChapter } from "@beff/aula";
-import { narrationScript } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { renderChapter, videoRun } from "@beff/aula";
+import { narrationScript, type EngineCapability } from "aula-engine";
 import { timeChapter, type Timing } from "aula-voice";
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
@@ -30,20 +29,20 @@ import { host, loadEntry } from "aula-project/node";
 import { videoOf } from "./root-video.ts";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
-import { runEngine } from "@beff/aula/run-engine";
 
 import { render } from "../src/generated/aula-render.js";
 import { testFs } from "./fixtures/capabilities.ts";
 import { type Bitmap, decodePng, encodePng } from "./png.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const GOLDEN = fileURLToPath(new URL("fixtures/golden-frames/", import.meta.url));
 const RESULTS = path.join(ROOT, "test-results/golden-frames");
 const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: () => Promise.resolve(runEngine()),
+  getEngine: nodeEngine().getEngine,
   fs: testFs,
 });
 
@@ -132,11 +131,13 @@ function diff(actual: Bitmap, expected: Bitmap, threshold: number): { image: Bit
 }
 
 test.skipIf(UPDATE)("frames.json lists each golden file, and each golden file is listed", async () => {
+  await using run = await videoRun(nodeEngine());
   const files = (await fs.readdir(GOLDEN)).filter((f) => f.endsWith(".png")).toSorted();
   expect(files).toEqual(FRAMES.map((g) => `${g.name}.png`).toSorted());
 });
 
 test.each(FRAMES)("the export draws the golden frame $name: $shows", { timeout: 120_000 }, async (golden) => {
+  await using run = await videoRun(nodeEngine());
   const file = path.join(GOLDEN, `${golden.name}.png`);
   const actual = await draw(golden);
   if (UPDATE) {

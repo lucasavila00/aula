@@ -19,23 +19,29 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { checkChapter, checkFonts, m, type ResolvedVideo, renderChapter, withProjectFonts } from "@beff/aula";
-import { runEngine } from "@beff/aula/run-engine";
-import { type Host, fileAsset, estimateNarration, type Narration, narrationScript } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { checkChapter, checkFonts, m, type ResolvedVideo, renderChapter, withProjectFonts, videoRun } from "@beff/aula";
+import {
+  type Host,
+  fileAsset,
+  estimateNarration,
+  type Narration,
+  narrationScript,
+  type EngineCapability,
+} from "aula-engine";
 import { expect, test } from "vitest";
 
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../src/node.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/video-fonts");
 const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: () => Promise.resolve(runEngine()),
+  getEngine: nodeEngine().getEngine,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 
@@ -122,6 +128,7 @@ test(
   "fixtures/video-fonts: aula check passes, and with no fonts each chapter draws another scene",
   { timeout: 120_000 },
   async () => {
+    await using run = await videoRun(nodeEngine());
     const project = await loadVideo(
       capabilities,
       (url) => import(url),
@@ -155,6 +162,7 @@ test(
 );
 
 test("fixtures/video-fonts: no kind of text has a glyph of a built-in face", { timeout: 120_000 }, async () => {
+  await using opened = await videoRun(nodeEngine());
   const project = await loadVideo(
     capabilities,
     (url) => import(url),

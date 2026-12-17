@@ -4,6 +4,8 @@
 // client (`engineClient`) on its first use: `getEngine` of `EngineCapability`. The engine's
 // functions are synchronous, so an operation awaits `getEngine()` before it calls them.
 
+import type { Capability } from "@beff/diy";
+
 import { instantiate } from "./generated/aula.js";
 import type * as EngineExports from "./generated/interfaces/aula-engine-engine.js";
 import type * as MusicExports from "./generated/interfaces/aula-engine-music.js";
@@ -13,9 +15,6 @@ import { fault } from "./errors.ts";
 import { Lazy } from "./lazy.ts";
 import type { NarrationLanguage } from "./voices.ts";
 
-type Engine = typeof EngineExports;
-type Tts = typeof TtsExports;
-type Music = typeof MusicExports;
 type Root = Awaited<ReturnType<typeof instantiate>>;
 
 /** A compiled core module. */
@@ -57,9 +56,9 @@ const G2PDATA: Readonly<Record<string, URL>> = {
  * crates/aula-voice-tts) and the music bed (`music`, crates/aula-stage/src/music.rs). Each
  * client is a new instance: two clients share no state. */
 export interface EngineClient {
-  readonly engine: Engine;
-  readonly tts: Tts;
-  readonly music: Music;
+  readonly engine: typeof EngineExports;
+  readonly tts: typeof TtsExports;
+  readonly music: typeof MusicExports;
   /** True when `value` is the error of a WIT `result` of this engine (jco's ComponentError). */
   isComponentError(value: unknown): value is Error & { readonly payload: unknown };
   /** The bytes of the wasm memories of this engine now, all core instances together. A wasm
@@ -260,3 +259,10 @@ export function initText(client: EngineClient, language: NarrationLanguage): Pro
 export function initTagger(client: EngineClient, language: NarrationLanguage): Promise<void> {
   return dataOf(client).tags(language);
 }
+
+/** The engine as a capability: each entry makes it one time, on the first call. */
+export type EngineCapability = Capability<"getEngine", () => Promise<EngineClient>>;
+
+/** The compiled core modules of the engine as a capability: the main thread and the page make
+ * them one time, on the first call, for their workers. */
+export type EngineModulesCapability = Capability<"getEngineModules", () => Promise<EngineModules>>;

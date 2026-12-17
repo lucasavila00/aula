@@ -9,24 +9,25 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { narrators } from "aula-voice/node";
-import { Problems } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { Problems, type EngineCapability } from "aula-engine";
 import { expect, test } from "vitest";
 
 import type { ClockCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import { runEngine } from "@beff/aula/run-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { silentLog, testFs } from "./fixtures/capabilities.ts";
 import { check } from "../src/commands.ts";
 import notes from "./fixtures/notes/index.ts";
 import { voiceOption } from "../src/run.ts";
 import { resolvedVideo } from "./test-inputs.ts";
+import { videoRun } from "@beff/aula";
+import { nodeEngine } from "@beff/aula/node";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = "packages/aula-cli/test/fixtures/notes/index.ts";
 
-test("--voice with a name that is not a voice is voice-unknown, and lists the voices", () => {
+test("--voice with a name that is not a voice is voice-unknown, and lists the voices", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(voiceOption(new Map())).toBeUndefined();
   expect(voiceOption(new Map([["--voice", "aula/aula"]]))).toBe("aula/aula");
   expect(() => voiceOption(new Map([["--voice", "nope"]]))).toThrow(Problems);
@@ -34,18 +35,19 @@ test("--voice with a name that is not a voice is voice-unknown, and lists the vo
 });
 
 test("a voice file that answers 404 is voice-download at the AulaVideo call", async () => {
+  await using run = await videoRun(nodeEngine());
   const cache = await fs.mkdtemp(path.join(os.tmpdir(), "aula-voice-download-"));
   const asked: string[] = [];
   const capabilities = Capabilities.create<
     EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
   >({
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     clock: stillClock,
     fs: testFs,
     log: silentLog,
     narrator: narrators(
       Capabilities.create<EngineCapability | FsCapability>({
-        getEngine: () => Promise.resolve(runEngine()),
+        getEngine: nodeEngine().getEngine,
         fs: testFs,
       }),
       {

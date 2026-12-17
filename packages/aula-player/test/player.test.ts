@@ -15,6 +15,8 @@ import type { AudioCapability } from "../src/capabilities.ts";
 import { type Clip, createPlayer, type Moment, type View } from "../src/player.ts";
 import type { WakeCapability } from "../src/wake.ts";
 import { FADE, type FromProcessor, type ToProcessor, Transport } from "../src/worklet.ts";
+import { videoRun } from "@beff/aula";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The output rate of the fake audio: 1000 samples a second. */
 const OUT = 1000;
@@ -469,7 +471,8 @@ const estimated = (text: string): LocalBlock[] =>
   (captioned(text).captions ?? []).map((b) => ({ ...b, words: b.words.map((w) => ({ text: w.text })) }));
 
 describe("the player", () => {
-  test("the transcript is every chapter with its title, its start and the text of its blocks; a drawn chapter has its blocks and their words in video seconds, else no times", () => {
+  test("the transcript is every chapter with its title, its start and the text of its blocks; a drawn chapter has its blocks and their words in video seconds, else no times", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, transcripts } = setup();
     // A chapter that is not drawn has the blocks of the engine's estimate.
     const state = (parts: (Part | null | undefined)[]): BuildState => {
@@ -522,7 +525,8 @@ describe("the player", () => {
     ]);
   });
 
-  test("at 2× a chapter plays in half its real time, and the picture, the caption and the sound stay on one clock", () => {
+  test("at 2× a chapter plays in half its real time, and the picture, the caption and the sound stay on one clock", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, audio, at, shown, frames } = setup();
     player.speed(2);
     player.choose("a", true);
@@ -558,7 +562,8 @@ describe("the player", () => {
     expect(player.tick()?.playback).toBe("ended");
   });
 
-  test("at 2× the camera keeps its 1× pace: 1 camera frame for each 1/60 s of audio, the same after a pause and a seek as at a fresh start", () => {
+  test("at 2× the camera keeps its 1× pace: 1 camera frame for each 1/60 s of audio, the same after a pause and a seek as at a fresh start", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, audio, frames, cameras } = setup();
     player.speed(2);
     player.choose("a", true);
@@ -596,7 +601,8 @@ describe("the player", () => {
     expect(fresh.cameras.at(-1)).toBe(cameras.at(-1));
   });
 
-  test("a change of the speed waits at the position until the build's state has it, then plays on from the same place", () => {
+  test("a change of the speed waits at the position until the build's state has it, then plays on from the same place", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, audio, plays } = setup();
     player.choose("a", true);
     publish(timeline([4, 4], [done(4, 0), done(4, 5)], false, null, 1));
@@ -625,7 +631,8 @@ describe("the player", () => {
     expect(player.tick()?.now).toBeCloseTo(start + 1.65, 1);
   });
 
-  test("the caption of a frame is the block at the position and its word, in its chapter; none between two", () => {
+  test("the caption of a frame is the block at the position and its word, in its chapter; none between two", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, audio } = setup();
     player.choose("a", true);
     publish(timeline([4, 4], [captioned("A"), captioned("B")], false, null, 1));
@@ -640,7 +647,8 @@ describe("the player", () => {
     expect(player.tick()?.caption).toEqual({ chapter: 1, block: 0, word: 1 });
   });
 
-  test("a clip of an embed item shows over the picture while the position is in its time, and plays with the clock", () => {
+  test("a clip of an embed item shows over the picture while the position is in its time, and plays with the clock", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, clips, audio } = setup();
     const part: Part = {
       length: 8,
@@ -670,7 +678,8 @@ describe("the player", () => {
     expect(clips.at(-1)).toBeNull();
   });
 
-  test("the screen stays on while the viewer wants playback: not while paused, nor at the end", () => {
+  test("the screen stays on while the viewer wants playback: not while paused, nor at the end", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, audio, wake } = setup();
     player.choose("a", false);
     expect(wake.on).toBe(false);
@@ -690,7 +699,8 @@ describe("the player", () => {
     expect(wake.on).toBe(false);
   });
 
-  test("the position follows the sound with no seek: the app gives it to the build with an edit", () => {
+  test("the position follows the sound with no seek: the app gives it to the build with an edit", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, seeks, audio } = setup();
     expect(player.position()).toBe(0);
     player.choose("a", true);
@@ -703,7 +713,8 @@ describe("the player", () => {
     expect(seeks).toEqual([]);
   });
 
-  test("the build gets the place one time for each second of play, and none while paused", () => {
+  test("the build gets the place one time for each second of play, and none while paused", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, seeks, audio } = setup();
     player.choose("a", true);
     publish(timeline([4, 4], [done(4, 0), done(4, 0)], true, null, 1));
@@ -723,7 +734,8 @@ describe("the player", () => {
     expect(seeks).toHaveLength(2);
   });
 
-  test("the build learns when the player starts and stops to play: a pause, a wait for the build, a play (#1172)", () => {
+  test("the build learns when the player starts and stops to play: a pause, a wait for the build, a play (#1172)", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, playing, audio } = setup();
     player.choose("a", true);
     // Nothing is ready: the player waits, and does not play.
@@ -746,7 +758,8 @@ describe("the player", () => {
     expect(playing).toEqual([true, false, true, false]);
   });
 
-  test("the seek bar is drawn again when only the length of the video changes: its ticks move", () => {
+  test("the seek bar is drawn again when only the length of the video changes: its ticks move", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, bars } = setup();
     player.choose("a", false);
     publish(timeline([4, 4], [done(4, 0), null], true, null, 1));
@@ -785,7 +798,8 @@ describe("the player", () => {
     expect(player.tick()?.slow).toBeNull();
   });
 
-  test("plays built chapters back to back and stops where the build has not reached", () => {
+  test("plays built chapters back to back and stops where the build has not reached", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, plays, audio } = setup();
     player.choose("a", true);
     expect(player.tick()).toMatchObject({ now: 0, playback: "starting" });
@@ -805,7 +819,8 @@ describe("the player", () => {
     expect(player.tick()).toMatchObject({ now: 8, playback: "ended" });
   });
 
-  test("while playing, when the browser stops the clock and starts it again, playback continues", () => {
+  test("while playing, when the browser stops the clock and starts it again, playback continues", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, plays, audio } = setup();
     player.choose("a", true);
     publish(timeline([20], [done(20, 0)], false, null, 1));
@@ -827,7 +842,8 @@ describe("the player", () => {
     expect(player.tick()?.now).toBeCloseTo(3);
   });
 
-  test("after the browser stops the clock, a click starts it, and the player plays when it runs", () => {
+  test("after the browser stops the clock, a click starts it, and the player plays when it runs", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, plays, audio } = setup();
     player.choose("a", true);
     publish(timeline([20], [done(20, 0)], false, null, 1));
@@ -853,7 +869,8 @@ describe("the player", () => {
     expect(player.tick()?.now).toBeCloseTo(3);
   });
 
-  test("a start of the clock out of a click waits, and each click asks the browser again", () => {
+  test("a start of the clock out of a click waits, and each click asks the browser again", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, plays, audio } = setup();
     // The player plays out of a click, and the browser holds the clock.
     audio.set("suspended");
@@ -870,7 +887,8 @@ describe("the player", () => {
     expect(player.tick()?.playback).toBe("playing");
   });
 
-  test("unlock starts the clock when it does not run, and only then", () => {
+  test("unlock starts the clock when it does not run, and only then", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, audio } = setup();
     player.unlock();
     expect(audio.resumes).toEqual([]);
@@ -879,7 +897,8 @@ describe("the player", () => {
     expect(audio.resumes).toHaveLength(1);
   });
 
-  test("a video chosen with no play stays paused at 0:00, shows its first frame, and plays on a click", () => {
+  test("a video chosen with no play stays paused at 0:00, shows its first frame, and plays on a click", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, plays, shown, audio } = setup();
     // Before a click, the browser holds the clock.
     audio.set("suspended");
@@ -898,7 +917,8 @@ describe("the player", () => {
     expect(player.tick()?.playback).toBe("playing");
   });
 
-  test("a chosen video is starting until its first sound, then playing; a later wait stays playing", () => {
+  test("a chosen video is starting until its first sound, then playing; a later wait stays playing", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, plays } = setup();
     player.choose("a", true);
     expect(player.tick()?.playback).toBe("starting");
@@ -915,7 +935,8 @@ describe("the player", () => {
     expect(player.tick()?.playback).toBe("starting");
   });
 
-  test("it waits while a wanted chapter is not ready, and not while it plays, pauses or holds no clock", () => {
+  test("it waits while a wanted chapter is not ready, and not while it plays, pauses or holds no clock", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, audio } = setup();
     player.choose("a", false);
     publish(timeline([4, 4, 4], [done(4, 0), done(4, 0), null], true, null, 1));
@@ -945,7 +966,8 @@ describe("the player", () => {
     expect(player.tick()?.waiting).toBe(true);
   });
 
-  test("the indicator of a click on a new chapter: it shows after the delay, a pause hides it, a play shows it again, and the sound ends it; a pause and a play of a ready part and the end show none", () => {
+  test("the indicator of a click on a new chapter: it shows after the delay, a pause hides it, a play shows it again, and the sound ends it; a pause and a play of a ready part and the end show none", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, audio } = setup();
     player.choose("a", true);
     publish(timeline([4, 4, 4], [done(4, 0), done(4, 0), null], true, null, 1));
@@ -983,7 +1005,8 @@ describe("the player", () => {
     expect(player.tick()).toMatchObject({ playback: "ended", waiting: false, loading: false, wait: null });
   });
 
-  test("a late cue is a wait", () => {
+  test("a late cue is a wait", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, audio } = setup();
     player.choose("a", true);
     publish(timeline([4], [halves(false)], true, null, 1));
@@ -993,7 +1016,8 @@ describe("the player", () => {
     expect(player.tick()?.waiting).toBe(false);
   });
 
-  test("the last 2 s of a video play at once", () => {
+  test("the last 2 s of a video play at once", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, plays } = setup();
     player.choose("a", true);
     publish(timeline([4, 2], [done(4, 0), done(2, 0)], true, null, 1));
@@ -1002,7 +1026,8 @@ describe("the player", () => {
     expect(player.tick()).toMatchObject({ now: 4, playback: "playing" });
   });
 
-  test("a seek starts again when 1 s is ready after the seek point", () => {
+  test("a seek starts again when 1 s is ready after the seek point", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, seeks, plays, audios } = setup();
     player.choose("a", true);
     publish(timeline([4, 10, 4], [null, null, null], true, null, 1));
@@ -1018,7 +1043,8 @@ describe("the player", () => {
     expect(audios().flatMap((m) => m.chapters.map((c) => c.index))).toEqual([1, 2]);
   });
 
-  test("a seek past the end of a chapter that is shorter than its estimate moves into the next", () => {
+  test("a seek past the end of a chapter that is shorter than its estimate moves into the next", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, plays, shown } = setup();
     player.choose("a", true);
     publish(timeline([4, 10, 4], [null, null, null], true, null, 1));
@@ -1032,7 +1058,8 @@ describe("the player", () => {
     expect(shown.at(-1)).toBe(2);
   });
 
-  test("a seek and the place of an edit are on the player's timeline, which the build's newer timeline does not change", () => {
+  test("a seek and the place of an edit are on the player's timeline, which the build's newer timeline does not change", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, seeks } = setup();
     player.choose("a", true);
     publish(timeline([4, 10, 4], [null, null, null], true, null, 1));
@@ -1048,12 +1075,14 @@ describe("the player", () => {
     expect(player.place()).toEqual({ chapter: 2, seconds: 1 });
   });
 
-  test("the place is the start before a video is chosen", () => {
+  test("the place is the start before a video is chosen", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player } = setup();
     expect(player.place()).toEqual({ chapter: 0, seconds: 0 });
   });
 
-  test("a seek moves the sound, tells the build, and shows that chapter once built", () => {
+  test("a seek moves the sound, tells the build, and shows that chapter once built", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, seeks, plays, shown } = setup();
     player.choose("a", true);
     publish(timeline([2, 2, 2], [null, null, null], true, null, 1));
@@ -1067,7 +1096,8 @@ describe("the player", () => {
     expect(shown.at(-1)).toBe(2);
   });
 
-  test("a new sound of a chapter that plays: a new generation of the worklet's timeline, at the position", () => {
+  test("a new sound of a chapter that plays: a new generation of the worklet's timeline, at the position", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, plays, audios, audio, loads } = setup();
     player.choose("a", true);
     publish(timeline([2, 2], [done(2, 0), done(2, 0)], true, null, 1));
@@ -1085,7 +1115,8 @@ describe("the player", () => {
     expect(player.tick()?.now).toBeCloseTo(3);
   });
 
-  test("a state that does not change a chapter sends nothing", () => {
+  test("a state that does not change a chapter sends nothing", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, loads, audios } = setup();
     player.choose("a", true);
     publish(timeline([2, 2], [done(2, 0), done(1, 0)], true, null, 1));
@@ -1095,7 +1126,8 @@ describe("the player", () => {
     expect(audios()).toHaveLength(1);
   });
 
-  test("the error of a failed import hides once the files import again", () => {
+  test("the error of a failed import hides once the files import again", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, errors } = setup();
     player.choose("a", true);
     publish({ ...timeline([2], [done(2, 0)], true, null, 1), errors: [failure("the import failed")] });
@@ -1104,7 +1136,8 @@ describe("the player", () => {
     expect(errors).toEqual([]);
   });
 
-  test("a not-listed error shows a clear message and does not look like a build crash", () => {
+  test("a not-listed error shows a clear message and does not look like a build crash", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, errors, fails } = setup();
     player.choose("gone", false);
     publish({
@@ -1117,7 +1150,8 @@ describe("the player", () => {
 });
 
 describe("the player with cues", () => {
-  test("the picture of a drawn chapter shows with no sound, also when paused", () => {
+  test("the picture of a drawn chapter shows with no sound, also when paused", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, plays, shown, loads } = setup();
     player.choose("a", true);
     player.pause();
@@ -1128,7 +1162,8 @@ describe("the player with cues", () => {
     expect(plays()).toEqual([]);
   });
 
-  test("the start rule: it waits while the cue at the position has no sound, and starts when 1 s is ready", () => {
+  test("the start rule: it waits while the cue at the position has no sound, and starts when 1 s is ready", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, plays } = setup();
     player.choose("a", true);
     publish(timeline([4], [twoCues(false, false)], true, null, 1));
@@ -1142,7 +1177,8 @@ describe("the player with cues", () => {
     expect(plays()).toEqual([0]);
   });
 
-  test("no video plays before the stems of its music load, and the indicator says that the music loads", () => {
+  test("no video plays before the stems of its music load, and the indicator says that the music loads", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, plays, audio } = setup();
     player.choose("a", true);
     // The chapter is drawn and spoken, and the stems load: no audio yet.
@@ -1158,7 +1194,8 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ playback: "playing", loading: false, wait: null });
   });
 
-  test("a wait names the first step that blocks the sound: the build, the voice, the drawing, the speech", () => {
+  test("a wait names the first step that blocks the sound: the build, the voice, the drawing, the speech", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, audio } = setup();
     player.choose("a", true);
     audio.advance(0.2);
@@ -1201,7 +1238,8 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ loading: true, wait: { kind: "speech", done: 2, total: 5 } });
   });
 
-  test("after a change of voice, the picture of the old voice stays while the player waits for the new drawing", () => {
+  test("after a change of voice, the picture of the old voice stays while the player waits for the new drawing", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, audio, shown } = setup();
     player.choose("a", true);
     publish(timeline([4, 4], [done(4, 0), done(4, 0)], true, null, 1));
@@ -1222,7 +1260,8 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ waiting: false, wait: null });
   });
 
-  test("a pick of a voice is one wait at the position: the old voice stops at once, and it plays when 2 s of the new voice are ready", () => {
+  test("a pick of a voice is one wait at the position: the old voice stops at once, and it plays when 2 s of the new voice are ready", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, audio } = setup();
     player.choose("a", true);
     publish(timeline([4, 4], [done(4, 0), done(4, 0)], true, null, 1));
@@ -1261,7 +1300,8 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, chapter: 1 });
   });
 
-  test("a pick of a voice while it plays is one wait with no gap: its steps in order (download, start, speech, drawing), at the position and playing; then no other wait", () => {
+  test("a pick of a voice while it plays is one wait with no gap: its steps in order (download, start, speech, drawing), at the position and playing; then no other wait", async () => {
+    await using opened = await videoRun(nodeEngine());
     const { player, publish, timeline, audio } = setup();
     player.choose("a", true);
     publish(timeline([4, 4, 4], [done(4, 0), done(4, 0), done(4, 0)], false, null, 1));
@@ -1332,7 +1372,8 @@ describe("the player with cues", () => {
     expect(after.at(-1)?.now).toBeGreaterThan(at + 2);
   });
 
-  test("a pick of a voice in a long chapter plays when 2 s are ready: it does not wait for the next chapter, which the build does not make yet (#1091)", () => {
+  test("a pick of a voice in a long chapter plays when 2 s are ready: it does not wait for the next chapter, which the build does not make yet (#1091)", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, audio } = setup();
     // A title card of 3 s, a chapter of 84 s and one of 70 s.
     const lengths = [3, 84, 70];
@@ -1355,7 +1396,8 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, wait: null });
   });
 
-  test("a build that stops with less than 2 s ready after its place, while the player waits there, is an error: no wait with no end (#1091)", () => {
+  test("a build that stops with less than 2 s ready after its place, while the player waits there, is an error: no wait with no end (#1091)", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, audio } = setup();
     player.choose("a", true);
     publish(timeline([4, 4], [done(4, 0), null], true, null, 1));
@@ -1367,7 +1409,8 @@ describe("the player with cues", () => {
     }).toThrow("the build stopped with 0.00 s ready after its place (5.00 s of 8.00 s)");
   });
 
-  test("a stopped build whose place is ready is no error: a state that left the build before a seek", () => {
+  test("a stopped build whose place is ready is no error: a state that left the build before a seek", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, audio } = setup();
     player.choose("a", true);
     publish(timeline([4, 4], [done(4, 0), null], true, null, 1));
@@ -1378,7 +1421,8 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ waiting: true });
   });
 
-  test("a pick whose files still load goes on in the next video: its chapters with the old voice do not play", () => {
+  test("a pick whose files still load goes on in the next video: its chapters with the old voice do not play", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, audio, plays } = setup();
     player.choose("a", false);
     publish(timeline([4], [done(4, 0)], true, null, 1));
@@ -1398,7 +1442,8 @@ describe("the player with cues", () => {
     expect(plays()).toEqual([0]);
   });
 
-  test("a chapter that waits for the speech of its cues (a Phonon clock) names the speech, then the drawing", () => {
+  test("a chapter that waits for the speech of its cues (a Phonon clock) names the speech, then the drawing", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, audio } = setup();
     player.choose("a", true);
     publish({ ...timeline([4, 4], [done(4, 0), null], true, null, 1), speeches: [null, { done: 3, total: 8 }] });
@@ -1410,7 +1455,8 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ loading: true, wait: { kind: "draw", chapter: 1 } });
   });
 
-  test("a pick in a silence (a title card) waits for the speech of the new voice after it, then plays once", () => {
+  test("a pick in a silence (a title card) waits for the speech of the new voice after it, then plays once", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, audio } = setup();
     const title: Part = { length: 2, cues: [] };
     player.choose("a", true);
@@ -1443,7 +1489,8 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
   });
 
-  test("a pick that stops (Cancel, a failed download) plays the old voice on, from the position", () => {
+  test("a pick that stops (Cancel, a failed download) plays the old voice on, from the position", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, audio } = setup();
     player.choose("a", true);
     publish(timeline([4], [done(4, 0)], true, null, 1));
@@ -1458,7 +1505,8 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
   });
 
-  test("a failed build during a wait: the indicator shows its error", () => {
+  test("a failed build during a wait: the indicator shows its error", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, audio } = setup();
     player.choose("a", true);
     publish(timeline([4], [null], true, null, 1));
@@ -1468,7 +1516,8 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ waiting: false, wait: null, error: "The video could not be built." });
   });
 
-  test("stems that do not load: the build fails, and the player does not wait for them", () => {
+  test("stems that do not load: the build fails, and the player does not wait for them", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, audio } = setup();
     player.choose("a", true);
     publish({
@@ -1479,7 +1528,8 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ playback: "starting", waiting: false, loading: false, wait: null });
   });
 
-  test("the audio of a chapter plays on under the next chapter, also when the build drops the chapter", () => {
+  test("the audio of a chapter plays on under the next chapter, also when the build drops the chapter", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, audios, at, audio } = setup();
     player.choose("a", true);
     // Chapter 0 has 1 s of music after its end: it crossfades into chapter 1.
@@ -1496,7 +1546,8 @@ describe("the player with cues", () => {
     expect(player.tick()?.playback).toBe("playing");
   });
 
-  test("a seek into the first second of a chapter also plays the last second of the chapter before", () => {
+  test("a seek into the first second of a chapter also plays the last second of the chapter before", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, plays, at, audio } = setup();
     player.choose("a", false);
     publish(timeline([4, 4], [{ ...done(4, 0), tail: 1, music: 0.05 }, done(4, 0)], true, null, 1));
@@ -1507,7 +1558,8 @@ describe("the player with cues", () => {
     expect(at(0.2)).toBeCloseTo(0.15, 6);
   });
 
-  test("silence between cues is ready when its chapter is drawn", () => {
+  test("silence between cues is ready when its chapter is drawn", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, plays, audio } = setup();
     player.choose("a", true);
     publish(
@@ -1534,7 +1586,8 @@ describe("the player with cues", () => {
     expect(player.tick()?.now).toBeCloseTo(3);
   });
 
-  test("a late cue: the sound stalls at its start, and playback starts again when its sound comes", () => {
+  test("a late cue: the sound stalls at its start, and playback starts again when its sound comes", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, plays, out, audio } = setup();
     player.choose("a", true);
     publish(timeline([4], [halves(false)], true, null, 1));
@@ -1554,7 +1607,8 @@ describe("the player with cues", () => {
     expect(player.tick()?.now).toBeCloseTo(2.5);
   });
 
-  test("a cue spoken while its chapter plays: the page sends its samples from its place, and the sound does not move", () => {
+  test("a cue spoken while its chapter plays: the page sends its samples from its place, and the sound does not move", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, plays, audios, out, audio } = setup();
     player.choose("a", true);
     publish(timeline([4], [halves(false)], true, null, 1));
@@ -1580,7 +1634,8 @@ describe("the player with cues", () => {
     expect(steps[0]).toBeCloseTo(0.1, 6);
   });
 
-  test("cues spoken one after the other while the chapter plays: each from its place, in the same generation", () => {
+  test("cues spoken one after the other while the chapter plays: each from its place, in the same generation", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, plays, audios, audio } = setup();
     player.choose("a", true);
     publish(timeline([4], [quarters(3)], true, null, 1));
@@ -1598,7 +1653,8 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ playback: "ended" });
   });
 
-  test("a narrator that is late: playback holds at the position when fewer than 2 s are ready (#1022)", () => {
+  test("a narrator that is late: playback holds at the position when fewer than 2 s are ready (#1022)", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, plays, audio } = setup();
     player.choose("a", true);
     publish(timeline([4], [quarters(2)], true, null, 1));
@@ -1615,7 +1671,8 @@ describe("the player with cues", () => {
     expect(plays()).toEqual([0, 0.3]);
   });
 
-  test("the 2 s rule goes across a chapter edge: 1 s at the end of a chapter and the first cues of the next chapter play (#1092)", () => {
+  test("the 2 s rule goes across a chapter edge: 1 s at the end of a chapter and the first cues of the next chapter play (#1092)", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, plays, audio } = setup();
     player.choose("a", true);
     publish(timeline([4, 4], [done(4, 0), null], true, null, 1));
@@ -1629,7 +1686,8 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
   });
 
-  test("the 2 s rule does not wait for the rest of a chapter: its first cues play while its last cue is not spoken (#1092)", () => {
+  test("the 2 s rule does not wait for the rest of a chapter: its first cues play while its last cue is not spoken (#1092)", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, plays, audio } = setup();
     player.choose("a", true);
     publish(timeline([4], [quarters(1)], true, null, 1));
@@ -1640,7 +1698,8 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
   });
 
-  test("the picture and the time follow the sound at the speaker, and skip to it after a late frame", () => {
+  test("the picture and the time follow the sound at the speaker, and skip to it after a late frame", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, frames, audio } = setup();
     audio.latency = 0.2;
     player.choose("a", true);
@@ -1658,7 +1717,8 @@ describe("the player with cues", () => {
     expect(player.position()).toBeCloseTo(2.1);
   });
 
-  test("a new audio of a chapter that has not started: the page sends its new samples in the same generation", () => {
+  test("a new audio of a chapter that has not started: the page sends its new samples in the same generation", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, audios } = setup();
     player.choose("a", true);
     publish(timeline([4, 4], [done(4, 0), halves(false)], true, null, 1));
@@ -1675,7 +1735,8 @@ describe("the player with cues", () => {
     ]);
   });
 
-  test("a chapter before the position gets its drawing: the position moves with its chapter, and the sound plays on", () => {
+  test("a chapter before the position gets its drawing: the position moves with its chapter, and the sound plays on", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, plays, audios, out, audio } = setup();
     player.choose("a", true);
     publish(timeline([4, 4], [null, null], true, null, 1));
@@ -1695,7 +1756,8 @@ describe("the player with cues", () => {
     expect(largest(out)).toBeLessThanOrEqual(0.1 / F + 1e-6);
   });
 
-  test("an edit of a picture alone: the new picture loads, and the sound does not change", () => {
+  test("an edit of a picture alone: the new picture loads, and the sound does not change", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, plays, audios, loads, audio } = setup();
     player.choose("a", true);
     publish(timeline([4], [done(4, 0)], true, null, 1));
@@ -1706,7 +1768,8 @@ describe("the player with cues", () => {
     expect(audios()).toHaveLength(1);
   });
 
-  test("an edit that moves a sound that plays: a new generation, with the cross-fade at the position", () => {
+  test("an edit that moves a sound that plays: a new generation, with the cross-fade at the position", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, plays, audios, out, audio } = setup();
     player.choose("a", true);
     publish(timeline([6], [moved(3)], true, null, 1));
@@ -1720,7 +1783,8 @@ describe("the player with cues", () => {
     expect(largest(out)).toBeLessThanOrEqual(0.1 / F + 1e-6);
   });
 
-  test("a cue that loses its sound: the sound falls, and it waits for the new sound", () => {
+  test("a cue that loses its sound: the sound falls, and it waits for the new sound", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, plays, out, audio } = setup();
     player.choose("a", true);
     publish(timeline([4], [done(4, 0)], true, null, 1));
@@ -1745,7 +1809,8 @@ describe("the player with cues", () => {
 });
 
 describe("the sound has no clicks", () => {
-  test("the sound rises from 0 at its start, and a pause makes it fall to 0", () => {
+  test("the sound rises from 0 at its start, and a pause makes it fall to 0", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, out, audio } = setup();
     player.choose("a", true);
     publish(timeline([4, 4], [done(4, 0), done(4, 0)], false, null, 1));
@@ -1761,7 +1826,8 @@ describe("the sound has no clicks", () => {
     expect(out.slice(fall + F)).toEqual(Array.from({ length: out.length - fall - F }, () => 0));
   });
 
-  test("a new sound of the cue that plays cross-fades with it, at the position", () => {
+  test("a new sound of the cue that plays cross-fades with it, at the position", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, at, out, audio } = setup();
     player.choose("a", true);
     publish(timeline([4], [done(4, 0)], false, null, 1));
@@ -1776,7 +1842,8 @@ describe("the sound has no clicks", () => {
 });
 
 describe("the chapter window", () => {
-  test("when playback enters the next chapter, the player notifies the build at once and drops old drawings via view.remove", () => {
+  test("when playback enters the next chapter, the player notifies the build at once and drops old drawings via view.remove", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, seeks, loads, removed, plays, audio } = setup();
     player.choose("a", true);
     publish(timeline([4, 4, 4], [done(4, 0), done(4, 0), null], true, null, 1));
@@ -1811,7 +1878,8 @@ describe("the chapter window", () => {
     expect(seeks.map((place) => place.chapter)).toEqual([1, 1, 2]);
   });
 
-  test("dropping the previous chapter at the exact chapter boundary does not start a new generation", () => {
+  test("dropping the previous chapter at the exact chapter boundary does not start a new generation", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, seeks, audios, removed, audio } = setup();
     player.choose("a", true);
     publish(timeline([2, 2, 2], [done(2, 0), done(2, 0), null], true, null, 1));
@@ -1823,7 +1891,8 @@ describe("the chapter window", () => {
     expect(audios().at(-1)).toMatchObject({ generation: 1, drop: [0] });
   });
 
-  test("playing again after the video ended notifies the build to move back to chapter 0", () => {
+  test("playing again after the video ended notifies the build to move back to chapter 0", async () => {
+    await using run = await videoRun(nodeEngine());
     const { player, publish, timeline, seeks, audio } = setup();
     player.choose("a", true);
     publish(timeline([4, 4], [done(4, 0), done(4, 0)], false, null, 1));

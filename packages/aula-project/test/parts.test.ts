@@ -9,9 +9,8 @@ import { pathToFileURL } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { recommendedVoice } from "@beff/aula";
-import type { Diagnostic } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { recommendedVoice, videoRun } from "@beff/aula";
+import type { Diagnostic, EngineCapability } from "aula-engine";
 import { bundleFrames, original, registerSourceMap } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
 
@@ -20,10 +19,10 @@ import { writtenBundle } from "../src/node.ts";
 import { partFindings } from "../src/parts.ts";
 import { loadBuiltVideos, loadProject, workspaceHost } from "../src/workspace.ts";
 import { bundled, chapter, thumbnail, video } from "./root-tree.ts";
-import { runEngine } from "@beff/aula/run-engine";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 /** The engine as a capability. */
 const engineCapabilities = Capabilities.create<EngineCapability>({ getEngine: () => Promise.resolve(engine) });
 
@@ -57,6 +56,7 @@ async function findingsOf(files: Record<string, string>): Promise<Diagnostic[]> 
 }
 
 test("chapters that are import() of their modules give no finding", { timeout: 60_000 }, async () => {
+  await using run = await videoRun(nodeEngine());
   expect(
     await findingsOf({
       "index.ts": video('[() => import("./one.ts")]', ""),
@@ -70,6 +70,7 @@ test(
   "a chapter that an import statement brings in is chapter-static-import at its AulaChapter call, naming the module that imports it",
   { timeout: 60_000 },
   async () => {
+    await using run = await videoRun(nodeEngine());
     const [found, ...rest] = await findingsOf({
       "index.ts": video("[() => Promise.resolve({ default: one })]", 'import one from "./one.ts";'),
       "one.ts": chapter(""),
@@ -86,6 +87,7 @@ test(
 );
 
 test("a thumbnail module that imports a chapter module is chapter-static-import", { timeout: 60_000 }, async () => {
+  await using run = await videoRun(nodeEngine());
   const found = await findingsOf({
     "index.ts": video('[() => import("./one.ts")]', ""),
     "one.ts": chapter("export const RADIUS = 2;"),
@@ -96,6 +98,7 @@ test("a thumbnail module that imports a chapter module is chapter-static-import"
 });
 
 test("a thumbnail module that imports the video module gives no finding", { timeout: 60_000 }, async () => {
+  await using run = await videoRun(nodeEngine());
   expect(
     await findingsOf({
       "index.ts": video('[() => import("./one.ts")]', ""),

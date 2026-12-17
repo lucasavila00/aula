@@ -1,4 +1,4 @@
-// Bundles the public entries of @beff/aula (`.`, `./node` and `./vitest`) with aula-engine inlined
+// Bundles the public entries of @beff/aula (`.` and `./node`) with aula-engine inlined
 // (Rolldown),
 // and emits one .d.ts for each module, with the declarations of aula-engine in dist/engine/, so
 // the types do not import the private package. Copies the engine wasm and G2P data.
@@ -29,7 +29,6 @@ cpSync(join(ENGINE, "src/generated"), join(ENGINE, "dist/generated"), { recursiv
 const entries = {
   index: join(PACKAGE, "src/index.ts"),
   node: join(PACKAGE, "src/node.ts"),
-  vitest: join(PACKAGE, "src/vitest.ts"),
   // MathJax, at a fixed name next to the entries: Node loads it with `require` at the first
   // formula (`lazyTex` of aula-engine). It is not an entry of the package.
   "tex-mathjax": join(ENGINE, "src/tex-mathjax.ts"),
@@ -39,6 +38,8 @@ const entries = {
   await using bundle = await rolldown({
     input: entries,
     platform: "node",
+    // A dependency of the package: the project and aula share one copy of DIY.
+    external: ["@beff/diy"],
   });
   await bundle.write({
     dir: DIST,
@@ -148,8 +149,8 @@ const published = {
   exports: {
     ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
     "./node": { types: "./dist/node.d.ts", default: "./dist/node.js" },
-    "./vitest": { types: "./dist/vitest.d.ts", default: "./dist/vitest.js" },
   },
+  dependencies: Reflect.get(pkgRaw, "dependencies"),
   engines: pkg.engines,
   publishConfig: { access: "public" },
 };

@@ -16,13 +16,14 @@ import {
   type SayTimelineItem,
   show,
   AulaThumbnail,
+  videoRun,
 } from "../src/index.ts";
-import { runEngine } from "../src/run-engine.ts";
 import { stackFrames, narrationScript } from "aula-engine";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
+import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 /** Diagnostics name this file by its base name. */
 const host = {
@@ -47,6 +48,7 @@ const project = async (chapter: AulaChapter, title: SayTimelineItem) =>
   );
 
 test("each cue has the text of each word for a text voice, and the first word of each sentence", async () => {
+  await using run = await videoRun(nodeEngine());
   const chapter = AulaChapter({
     id: "units",
     heading: say`Units`,
@@ -84,8 +86,9 @@ test("each cue has the text of each word for a text voice, and the first word of
 });
 
 test("a sentence over the limit is an error at the line of its say; a sentence at the limit is not", async () => {
+  await using run = await videoRun(nodeEngine());
   // The says have 22 words (CHUNK_WORDS), then "Short." and 23 words.
-  const sayLine = 97;
+  const sayLine = 100;
   const chapter = AulaChapter({
     id: "long",
     heading: say`Long`,
@@ -108,6 +111,7 @@ test("a sentence over the limit is an error at the line of its say; a sentence a
 });
 
 test("a word of the lexicon counts as its spoken words, and the error names it", async () => {
+  await using run = await videoRun(nodeEngine());
   // 21 written words; the lexicon reads "CPM" as "C P M": 22 + 1 spoken words.
   const chapter = AulaChapter({
     id: "lexicon",
@@ -137,6 +141,7 @@ test("a word of the lexicon counts as its spoken words, and the error names it",
 });
 
 test("a number counts as its words", async () => {
+  await using run = await videoRun(nodeEngine());
   // 19 words, and "250,000" is four more: "two hundred fifty thousand".
   const chapter = AulaChapter({
     id: "numbers",
@@ -154,9 +159,10 @@ test("a number counts as its words", async () => {
 });
 
 test("a title with a sentence over the limit is an error at the line of its say", async () => {
+  await using run = await videoRun(nodeEngine());
   // CHUNK_WORDS + 1 words.
   const title = say`Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word.`;
-  const titleLine = 158;
+  const titleLine = 164;
   const long = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),

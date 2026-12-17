@@ -5,6 +5,8 @@ import { expect, test } from "vitest";
 
 import { CASES, draw } from "../stress-cases.ts";
 import { type Expected, type Outcome, type Point, BUDGET, pointsOf, verdict } from "../stress-verdict.ts";
+import { videoRun } from "@beff/aula";
+import { nodeEngine } from "@beff/aula/node";
 
 const MIB = 1024 * 1024;
 
@@ -28,7 +30,8 @@ function grid(fn: (n: number) => number, ft: (t: number) => number, seconds: num
   );
 }
 
-test("a growth in a straight line with the size passes", () => {
+test("a growth in a straight line with the size passes", async () => {
+  await using run = await videoRun(nodeEngine());
   const v = verdict(
     grid(
       (n) => n / 4,
@@ -42,7 +45,8 @@ test("a growth in a straight line with the size passes", () => {
   expect(v.t?.memory?.value).toBeCloseTo(0);
 });
 
-test("a growth of n × n fails", () => {
+test("a growth of n × n fails", async () => {
+  await using run = await videoRun(nodeEngine());
   const v = verdict(
     grid(
       (n) => (n * n) / 1000,
@@ -55,7 +59,8 @@ test("a growth of n × n fails", () => {
   expect(v.causes).toContain("memory grows with order 2.00 along n > 1.3");
 });
 
-test("a flat growth passes where the order is 0, and a linear one fails there", () => {
+test("a flat growth passes where the order is 0, and a linear one fails there", async () => {
+  await using run = await videoRun(nodeEngine());
   const flat = verdict(
     grid(
       (n) => n / 4,
@@ -77,7 +82,8 @@ test("a flat growth passes where the order is 0, and a linear one fails there", 
   expect(along.causes).toContain("memory grows with order 1.00 along t > 0.3");
 });
 
-test("a fixed step between ×1 and ×2 is not a growth, and a growth over the last doubling fails", () => {
+test("a fixed step between ×1 and ×2 is not a growth, and a growth over the last doubling fails", async () => {
+  await using run = await videoRun(nodeEngine());
   // #876: 20.1, 31.1 and 31.2 MiB at t = 4, 8 and 16.
   const step = verdict(
     grid(
@@ -102,7 +108,8 @@ test("a fixed step between ×1 and ×2 is not a growth, and a growth over the la
   expect(late.causes).toContain("memory grows with order 1.00 along t > 0.3");
 });
 
-test("a trap, an exit and a timeout fail", () => {
+test("a trap, an exit and a timeout fail", async () => {
+  await using run = await videoRun(nodeEngine());
   const failures: Outcome[] = [
     { kind: "trap", message: "wasm trap: out of bounds memory access" },
     { kind: "exit", message: "signal SIGKILL" },
@@ -119,7 +126,8 @@ test("a trap, an exit and a timeout fail", () => {
   }
 });
 
-test("a point over a budget fails", () => {
+test("a point over a budget fails", async () => {
+  await using run = await videoRun(nodeEngine());
   const memory = grid(
     (n) => n / 4,
     () => 1,
@@ -143,7 +151,8 @@ test("a point over a budget fails", () => {
   expect(verdict(time, linear).causes.some((c) => c.includes("renderChapter"))).toBe(true);
 });
 
-test("small values are not judged", () => {
+test("small values are not judged", async () => {
+  await using run = await videoRun(nodeEngine());
   // n × n, but under 16 MiB of memory, 1 MiB of scene and 2 s at ×4.
   const v = verdict(
     pointsOf(linear).map((p) =>
@@ -158,7 +167,8 @@ test("small values are not judged", () => {
 /** The point above a limit of depth 500, with `outcome`. */
 const above = (outcome: Outcome): Point => ({ n: 501, t: 0, above: true, outcome });
 
-test("a point above the limit passes only with the error of the limit", () => {
+test("a point above the limit passes only with the error of the limit", async () => {
+  await using run = await videoRun(nodeEngine());
   const limited: Expected = {
     sizes: [125, 250, 500],
     order: { n: 1 },
@@ -172,9 +182,11 @@ test("a point above the limit passes only with the error of the limit", () => {
   expect(verdict([...plain, above({ kind: "trap", message: "unreachable" })], limited).causes).toHaveLength(1);
 });
 
-test("each case renders at a small size with no diagnostic", { timeout: 120_000 }, () => {
+test("each case renders at a small size with no diagnostic", { timeout: 120_000 }, async () => {
+  await using run = await videoRun(nodeEngine());
   for (const c of CASES) {
     const drawn = draw(
+      await nodeEngine().getEngine(),
       c.build(8, 0.5),
       0.5,
       () => 0,

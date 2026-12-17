@@ -144,10 +144,23 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [aulaFiles()],
-  test: { setupFiles: ["@beff/aula/vitest"] },
 });
 ```
 
+A test that makes Mobjects opens an aula run first:
+
+```ts
+import { videoRun } from "@beff/aula";
+import { nodeEngine } from "@beff/aula/node";
+
+test("equity is derived", async () => {
+  await using run = await videoRun(nodeEngine());
+  const sheet = kit.BalanceSheet(loans(), deposits());
+  expect(sheet.equity()).toBe(15.0);
+});
+```
+
+- Make Mobjects in a test or a function, not at the top level of a module: outside a run, `m.*` is an error.
 - A component test needs no chapter. Call the component and assert on the result.
 - To test a rule, run `aula check --json --root <fixture>` on a small fixture video. It exits with 1 on an error, and the JSON is still on stdout.
 - Assert on `code`, never on `message`.

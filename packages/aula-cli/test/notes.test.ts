@@ -1,4 +1,5 @@
 // The notes of `aula check` (#495): one for each word whose reading is not clear.
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -12,6 +13,7 @@ import {
   resolveChapters,
   resolveVideo,
   type VideoInputs,
+  videoRun,
 } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
@@ -23,9 +25,17 @@ import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check } from "../src/commands.ts";
 import notes from "./fixtures/notes/index.ts";
 import { oneNarrator } from "aula-voice";
-import type { EngineCapability } from "aula-engine/capability";
-import { runEngine } from "@beff/aula/run-engine";
 import { EN, lazy, resolvedVideo } from "./test-inputs.ts";
+import { nodeEngine } from "@beff/aula/node";
+import { useTaggerFiles, type EngineCapability } from "aula-engine";
+
+// The taggers of the captions of pt-BR and es videos, from the data of their crate.
+const taggers = new URL("../../../crates/aula-voice-g2p/data/", import.meta.url);
+const taggerCode = { "pt-BR": "pt", es: "es" } as const;
+useTaggerFiles(async (language) => ({
+  weights: await readFile(new URL(`tagger_${taggerCode[language]}.bin`, taggers)),
+  labels: await readFile(new URL(`labels_${taggerCode[language]}.txt`, taggers)),
+}));
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = "packages/aula-cli/test/fixtures/notes";
@@ -42,7 +52,7 @@ async function checkNotes(
   const capabilities = Capabilities.create<
     EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
   >({
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, out),
@@ -70,6 +80,7 @@ async function checkNotes(
 }
 
 test("check prints one note for each unclear word, after the findings, and it still passes", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(await checkNotes([], false, notes, EN)).toEqual({
     ok: true,
     out: [
@@ -88,6 +99,7 @@ test("check prints one note for each unclear word, after the findings, and it st
 });
 
 test("check of a chapter by number prints only the notes of that chapter", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(await checkNotes(["2"], false, notes, EN)).toEqual({
     ok: true,
     out: [
@@ -99,6 +111,7 @@ test("check of a chapter by number prints only the notes of that chapter", async
 });
 
 test("check --json prints one JSON object with the counts, the findings and the same notes", async () => {
+  await using run = await videoRun(nodeEngine());
   const { ok, out } = await checkNotes([], true, notes, EN);
   expect(ok).toBe(true);
   expect(out).toHaveLength(1);
@@ -119,6 +132,7 @@ test("check --json prints one JSON object with the counts, the findings and the 
 });
 
 test("check of a pt-BR video gives the missing-data note and the provider notes (#1462)", async () => {
+  await using run = await videoRun(nodeEngine());
   const ptChapter = AulaChapter({
     id: "casa",
     heading: say`A casa`,
@@ -155,6 +169,7 @@ test("check of a pt-BR video gives the missing-data note and the provider notes 
 });
 
 test("check gives the same notes whatever narrator the theme recommends (#1385, #1384)", async () => {
+  await using run = await videoRun(nodeEngine());
   // `check` has no voice of the run (#1384): the two runs are the fixture as written (the errors
   // theme, aula-voice) and the same project with `phonon/maeve` in its theme. The notes are the
   // provider notes of the two providers in each run (#1385), so both runs give them.

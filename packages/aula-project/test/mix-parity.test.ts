@@ -17,10 +17,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { renderChapter } from "@beff/aula";
-import { runEngine } from "@beff/aula/run-engine";
-import { narrationScript } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { renderChapter, videoRun } from "@beff/aula";
+import { narrationScript, type EngineCapability } from "aula-engine";
 import { narratedChapter, type Speech } from "aula-voice";
 import { loadMusicBed, MUSIC_LIBRARY, MUSIC_MIX } from "aula-music";
 import { expect, test } from "vitest";
@@ -32,14 +30,15 @@ import type { BuildState, MusicCapability, VoiceCapability } from "aula-site";
 import { localVideos, type NowCapability, type WorkspaceCapability } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = MUSIC_LIBRARY.sampleRate;
 const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: () => Promise.resolve(runEngine()),
+  getEngine: nodeEngine().getEngine,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 
@@ -73,7 +72,7 @@ async function webAudio(project: Parameters<typeof localProject>[1]): Promise<Fl
   const local = localProject(engine, project, host(capabilities, engine, ROOT, []));
   const built = localVideos(
     Capabilities.create<EngineCapability | MusicCapability | NowCapability | VoiceCapability | WorkspaceCapability>({
-      getEngine: () => Promise.resolve(runEngine()),
+      getEngine: nodeEngine().getEngine,
       music: { stems: () => Promise.resolve({ _tag: "Right", right: stems }) },
       now: () => 0,
       voice: {
@@ -156,6 +155,7 @@ test.each(FIXTURES)(
   "%s: the web app and aula export give the same samples for each chapter",
   { timeout: 120_000 },
   async (folder, want) => {
+    await using run = await videoRun(nodeEngine());
     const loaded = await loadVideo(
       capabilities,
       (url) => import(url),

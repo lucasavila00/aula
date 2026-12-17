@@ -34,11 +34,19 @@ import { declaredRoot, missingModuleError, writtenBundle } from "aula-project/no
 import type { FsCapability } from "aula-voice/node";
 import type { BundledVoices } from "aula-music";
 import { bundleFrames, original, registerSourceMap } from "aula-video";
-import { type Diagnostic, fault, initG2p, Lazy, Problems, type Host, type MediaSource } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import {
+  type Diagnostic,
+  fault,
+  initG2p,
+  Lazy,
+  Problems,
+  type Host,
+  type MediaSource,
+  type EngineCapability,
+} from "aula-engine";
 import { lazyTex } from "aula-engine/node";
 
-import { recommendedVoice } from "@beff/aula";
+import { recommendedVoice, videoRun } from "@beff/aula";
 
 import { nodeBundler, nodeTree, stoppable } from "./bundler.ts";
 import type { LogCapability } from "./capabilities.ts";
@@ -230,7 +238,9 @@ export async function rootPartFindings(
         const parts = found.get(project.id) ?? [];
         if (!thumbnails) return [project.id, parts];
         const module = await project.thumbnailModule();
-        const scene = module._tag === "Left" ? module : project.thumbnail(module.right);
+        if (module._tag === "Left") return [project.id, [...module.left, ...parts]];
+        await using run = await videoRun(capabilities);
+        const scene = project.thumbnail(module.right);
         return [project.id, [...(scene._tag === "Left" ? scene.left : []), ...parts]];
       }),
     );

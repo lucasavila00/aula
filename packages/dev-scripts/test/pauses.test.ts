@@ -13,10 +13,8 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { narrationScript, stackFrames } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say } from "@beff/aula";
-import { runEngine } from "@beff/aula/run-engine";
+import { narrationScript, stackFrames, type EngineCapability } from "aula-engine";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, videoRun } from "@beff/aula";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
 
@@ -24,12 +22,13 @@ import { narrateScript } from "aula-voice";
 import { type FsCapability, narrators } from "aula-voice/node";
 import { TEST_DOWNLOAD, PHONON_TEST_VOICE } from "../assets.ts";
 import { lazy, resolvedVideo, spokenSamples } from "./test-inputs.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: () => Promise.resolve(runEngine()),
+  getEngine: nodeEngine().getEngine,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 const options = TEST_DOWNLOAD;
@@ -101,6 +100,7 @@ test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
   "%s: the pauses that the viewer hears are the set pauses",
   { timeout: 600_000 },
   async (voice) => {
+    await using run = await videoRun(nodeEngine());
     const cues = await paragraphs();
     expect(cues.map((cue) => [cue.sentences.length, cue.sentencePause])).toEqual([
       [2, 1],

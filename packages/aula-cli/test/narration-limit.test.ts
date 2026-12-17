@@ -3,10 +3,8 @@
 // the same check as `aula check` (exportCheck).
 import { fileURLToPath } from "node:url";
 
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say } from "@beff/aula";
-import { runEngine } from "@beff/aula/run-engine";
-import { initG2p } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, videoRun } from "@beff/aula";
+import { initG2p, type EngineCapability } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { beforeAll, expect, test } from "vitest";
 
@@ -19,9 +17,10 @@ import long from "./fixtures/long-paragraph/index.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { oneNarrator } from "aula-voice";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FILE = "packages/aula-cli/test/fixtures/long-paragraph/long.ts";
@@ -38,7 +37,7 @@ const never = () => Promise.reject(new Error("the narrator got a text"));
 /** Capabilities whose narrator fails, with the output in `out`. */
 function capabilities(out: string[]) {
   return Capabilities.create<EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability>({
-    getEngine: () => Promise.resolve(runEngine()),
+    getEngine: nodeEngine().getEngine,
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, out),
@@ -56,6 +55,7 @@ const LIMIT = {
 };
 
 test("check: the long paragraph is an error at its line", async () => {
+  await using run = await videoRun(nodeEngine());
   const out: string[] = [];
   expect(await check(capabilities(out), ROOT, ROOT, await resolvedVideo(long), [], true, [])).toBe(false);
   // The one error of the paragraph: not also "no spoken words".
@@ -67,6 +67,7 @@ test("check: the long paragraph is an error at its line", async () => {
 });
 
 test("timeline: the long paragraph is its one error", async () => {
+  await using run = await videoRun(nodeEngine());
   const out: string[] = [];
   expect(await timeline(capabilities(out), ROOT, ROOT, await resolvedVideo(long), [], true)).toBe(false);
   const model: unknown = JSON.parse(out.join(""));
@@ -102,6 +103,7 @@ async function codesOfSay(count: number): Promise<(string | undefined | null)[]>
 }
 
 test("a paragraph of 4 096 tokens is read; one more token is the error", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(await codesOfSay(4096)).not.toContain("limit-narration-text");
   expect(await codesOfSay(4097)).toEqual(["limit-narration-text"]);
 });

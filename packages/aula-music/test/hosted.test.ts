@@ -5,13 +5,13 @@ import { beforeAll, expect, test } from "vitest";
 
 import { assetPath, TAGGER_FILES, voiceFiles, VOICES } from "aula-voice";
 import { type Track, voices } from "@beff/aula";
-import { runEngine } from "@beff/aula/run-engine";
 
 import { pickBed } from "../src/music.ts";
 import { projectFiles, siteVoices } from "../src/hosted.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 beforeAll(async () => {});
 

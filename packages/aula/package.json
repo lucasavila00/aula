@@ -20,9 +20,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./node": "./src/node.ts",
-    "./vitest": "./src/vitest.ts",
-    "./run-engine": "./src/run-engine.ts"
+    "./node": "./src/node.ts"
   },
   "files": [
     "dist",
@@ -39,10 +37,6 @@
       "./node": {
         "types": "./dist/node.d.ts",
         "default": "./dist/node.js"
-      },
-      "./vitest": {
-        "types": "./dist/vitest.d.ts",
-        "default": "./dist/vitest.js"
       }
     }
   },
@@ -54,6 +48,9 @@
     "prepack": "node ../dev-scripts/prepack.ts",
     "postpack": "node ../dev-scripts/postpack.ts",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
+  },
+  "dependencies": {
+    "@beff/diy": "^0.0.37"
   },
   "devDependencies": {
     "rolldown": "^1.4.0",

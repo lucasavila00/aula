@@ -1,10 +1,7 @@
-// The engine as a capability of an entry (the CLI, a worker, the page, a test setup), and the
-// compile of its core wasm files. Not in the index: the published types of @beff/aula do not
-// name `@beff/diy` or the types of the platform (`URL`, `Response`).
-import type { Capability } from "@beff/diy";
-
+// The compile of the core wasm files of the engine. Not in the index: the published types of
+// @beff/aula do not name the types of the platform (`URL`, `Response`) that the compile uses.
 import { fault } from "./errors.ts";
-import type { CoreModule, EngineClient, EngineModules } from "./load.ts";
+import type { CoreModule, EngineModules } from "./load.ts";
 
 /** The part of the WebAssembly API that the compile uses: the lib of this package (es2024, Node)
  * has no WebAssembly types, and it runs in Node and in the browser. */
@@ -26,13 +23,6 @@ const CORE: Readonly<Record<string, URL>> = {
   "aula.core7.wasm": new URL("./generated/aula.core7.wasm", import.meta.url),
   "aula.core8.wasm": new URL("./generated/aula.core8.wasm", import.meta.url),
 };
-
-/** The engine as a capability: each entry makes it one time, on the first call. */
-export type EngineCapability = Capability<"getEngine", () => Promise<EngineClient>>;
-
-/** The compiled core modules of the engine as a capability: the main thread and the page make
- * them one time, on the first call, for their workers. */
-export type EngineModulesCapability = Capability<"getEngineModules", () => Promise<EngineModules>>;
 
 /** Reads a file of this package: its bytes in Node, or the response of its download on the page.
  * The entry gives it. */

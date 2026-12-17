@@ -23,14 +23,13 @@ import {
   timingOf,
   aulaVoiceModel,
 } from "aula-voice";
-import { words as wordsOf } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { words as wordsOf, type EngineCapability } from "aula-engine";
 import { aulaVoice, type FsCapability } from "aula-voice/node";
-import { runEngine } from "@beff/aula/run-engine";
 import { ASSETS, TEST_DOWNLOAD } from "../assets.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 /** Texts as the script has them: a title, a heading, and paragraphs with
  * clauses, numbers, a question and a long sentence. The last one is longer than one model call
@@ -46,7 +45,7 @@ const TEXTS: string[] = [
 ];
 
 const capabilities = Capabilities.create<EngineCapability | FsCapability>({
-  getEngine: () => Promise.resolve(runEngine()),
+  getEngine: nodeEngine().getEngine,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 /** The download and the files of the model, as the CLI gives them. */

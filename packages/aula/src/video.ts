@@ -33,6 +33,7 @@ import {
 } from "./engine.ts";
 import type { AulaThumbnail, Lazy } from "./thumbnail.ts";
 import {
+  checkAccent,
   checkThemePart,
   theme as defaultTheme,
   mergeTheme,
@@ -509,6 +510,7 @@ export interface ResolvedRoot {
 function resolved(video: AulaVideo, series: string, parts: readonly ThemePart[], inputs: VideoInputs): LazyVideo {
   const notice: ThemePart = inputs.notice == null ? {} : { picture: { notice: inputs.notice } };
   const written = mergeTheme(defaultTheme, inputs.rootTheme, ...parts, video.theme, notice);
+  checkAccent("AulaVideo", written, video.call);
   const recommended = written.narration.narrator;
   const voice = inputs.voice(recommended, inputs.language);
   const theme = withVoiceNotice({ ...written, narration: { ...written.narration, narrator: voice } });

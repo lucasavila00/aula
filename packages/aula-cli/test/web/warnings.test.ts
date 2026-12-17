@@ -10,7 +10,7 @@ import type { Narrator } from "aula-voice";
 import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRun } from "@beff/aula";
 
 import type { ClockCapability, LogCapability, NarratorCapability } from "../../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
@@ -19,9 +19,9 @@ import { collectingLog, testFs } from "../fixtures/capabilities.ts";
 import { clock } from "../fixtures/rules.ts";
 import { check } from "../../src/commands.ts";
 import { oneNarrator } from "aula-voice";
-import type { EngineCapability } from "aula-engine/capability";
-import { runEngine } from "@beff/aula/run-engine";
+import type { EngineCapability } from "aula-engine";
 import { lazy, resolvedVideo } from "../test-inputs.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 const theme = {
   ruleSet: [clock],
@@ -85,6 +85,7 @@ function fakeClock(): Narrator {
 
 describe("aula check timing warnings", () => {
   test("a rule of the clock warns in aula check; the page has no .warnings", async () => {
+    await using run = await videoRun(nodeEngine());
     const markup = await fs.readFile(
       path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../aula-player/src/markup.ts"),
       "utf8",
@@ -98,7 +99,7 @@ describe("aula check timing warnings", () => {
     const capabilities = Capabilities.create<
       EngineCapability | ClockCapability | FsCapability | LogCapability | NarratorCapability
     >({
-      getEngine: () => Promise.resolve(runEngine()),
+      getEngine: nodeEngine().getEngine,
       clock: stillClock,
       fs: testFs,
       log: collectingLog(checkOut, checkOut),

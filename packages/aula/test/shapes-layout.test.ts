@@ -3,7 +3,8 @@
 // alignTo a point, the width and height setters, Arc's arcCenter and Text's t2c.
 import { expect, test } from "vitest";
 
-import { m } from "../src/index.ts";
+import { m, videoRun } from "../src/index.ts";
+import { nodeEngine } from "../src/node.ts";
 
 const BLUE: m.Color = "#58C4DD";
 const RED: m.Color = "#FC6255";
@@ -16,7 +17,8 @@ function style(mob: m.Mobject): string {
   return `${fill}, stroke ${mob.getStrokeColor()} ${String(mob.getStrokeWidth())} ${String(mob.getStrokeOpacity())}`;
 }
 
-test("every shape takes Manim's style options", () => {
+test("every shape takes Manim's style options", async () => {
+  await using run = await videoRun(nodeEngine());
   const shapes = {
     Circle: m.Circle({ radius: 1, color: BLUE, fillOpacity: 0.5 }),
     Square: m.Square({ fillColor: RED, fillOpacity: 1, strokeWidth: 0 }),
@@ -53,7 +55,8 @@ test("every shape takes Manim's style options", () => {
   `);
 });
 
-test("Line takes buff and pathArc", () => {
+test("Line takes buff and pathArc", async () => {
+  await using run = await videoRun(nodeEngine());
   const cut = m.Line([-2, 0], [2, 0], { buff: 0.5 });
   const bent = m.Line([2, 0], [-2, 0], { pathArc: m.PI });
   const both = m.Line([2, 0], [-2, 0], { pathArc: m.PI, buff: m.PI / 2 });
@@ -80,7 +83,8 @@ test("Line takes buff and pathArc", () => {
   `);
 });
 
-test("nextTo and arrange take alignedEdge; arrange centers on the origin unless center is false", () => {
+test("nextTo and arrange take alignedEdge; arrange centers on the origin unless center is false", async () => {
+  await using run = await videoRun(nodeEngine());
   const box = m.Square({ sideLength: 2 });
   const tag = m.Square({ sideLength: 1 }).nextTo(box, m.RIGHT, { alignedEdge: m.UP });
   const list = m
@@ -116,7 +120,8 @@ test("nextTo and arrange take alignedEdge; arrange centers on the origin unless 
 const cells = (n: number): m.Mobject => m.VGroup(...Array.from({ length: n }, () => m.Square({ sideLength: 1 })));
 const grid = (g: m.Mobject): string => `${g.width.toFixed(2)} x ${g.height.toFixed(2)}`;
 
-test("arrangeInGrid takes rows, cols and buff as options, and computes a missing count", () => {
+test("arrangeInGrid takes rows, cols and buff as options, and computes a missing count", async () => {
+  await using run = await videoRun(nodeEngine());
   expect({
     square: grid(cells(6).arrangeInGrid()),
     rows: grid(cells(6).arrangeInGrid({ rows: 3, buff: 0 })),
@@ -133,7 +138,8 @@ test("arrangeInGrid takes rows, cols and buff as options, and computes a missing
   );
 });
 
-test("alignTo takes a point; width and height are settable", () => {
+test("alignTo takes a point; width and height are settable", async () => {
+  await using run = await videoRun(nodeEngine());
   const box = m.Square({ sideLength: 1 }).alignTo([2, 5], m.RIGHT);
   const wide = m.Rectangle({ width: 2, height: 1 });
   wide.width = 4;
@@ -158,7 +164,8 @@ test("alignTo takes a point; width and height are settable", () => {
   `);
 });
 
-test("Arc takes arcCenter", () => {
+test("Arc takes arcCenter", async () => {
+  await using run = await videoRun(nodeEngine());
   const arc = m.Arc({ radius: 1, startAngle: 0, angle: m.PI, arcCenter: [2, 1] });
   expect([round(arc.getStart()), round(arc.getEnd())]).toMatchInlineSnapshot(`
     [
@@ -168,7 +175,8 @@ test("Arc takes arcCenter", () => {
   `);
 });
 
-test("Text t2c colours each match, or a slice of the text with its spaces", () => {
+test("Text t2c colours each match, or a slice of the text with its spaces", async () => {
+  await using run = await videoRun(nodeEngine());
   const colours = (t: m.Mobject): string => t.submobjects.map((g) => (g.getFillColor() === BLUE ? "b" : ".")).join("");
   expect({
     word: colours(m.Text("a cab", { t2c: { ab: BLUE } })),

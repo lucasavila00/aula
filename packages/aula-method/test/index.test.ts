@@ -13,15 +13,16 @@ import {
   type TimelineItem,
   type Rule,
   AulaThumbnail,
+  videoRun,
 } from "@beff/aula";
-import { runEngine } from "@beff/aula/run-engine";
 import { stackFrames, estimateNarration, narrationScript } from "aula-engine";
 
 import { method, paragraph, rules } from "../src/index.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const theme: m.ThemePart = {
   ruleSet: rules,
@@ -77,6 +78,7 @@ const chapter = (first: TimelineItem, line: TimelineItem, note: OpenMove) =>
   });
 
 test("a paragraph with no mechanism is a warning", async () => {
+  await using run = await videoRun(nodeEngine());
   const broken = chapter(
     paragraph``({ sources: [] }),
     say`A square with sides of one unit has an area of one.`,
@@ -84,12 +86,13 @@ test("a paragraph with no mechanism is a warning", async () => {
   );
   expect(await diagnostics(broken, () => true)).toMatchInlineSnapshot(`
     [
-      "warning line 81: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
+      "warning line 83: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
     ]
   `);
 });
 
 test("a paragraph with a mechanism passes", async () => {
+  await using run = await videoRun(nodeEngine());
   const clean = chapter(
     paragraph`the area grows four times.`({ sources: ["a book on squares"] }),
     say`So the square with sides of two holds four unit squares.`,
@@ -99,6 +102,7 @@ test("a paragraph with a mechanism passes", async () => {
 });
 
 test("a kit adds its own rule beside the rules of the method", async () => {
+  await using run = await videoRun(nodeEngine());
   const nameTheUnit: Rule = {
     id: "kit-name-unit",
     options: {},
@@ -127,7 +131,7 @@ test("a kit adds its own rule beside the rules of the method", async () => {
   expect(checked.map((d) => `${d.severity} ${String(d.code)} line ${String(d.location?.line)}: ${d.message}`))
     .toMatchInlineSnapshot(`
       [
-        "warning kit-name-unit line 121: name the unit",
+        "warning kit-name-unit line 125: name the unit",
       ]
     `);
 });
@@ -147,6 +151,7 @@ const onScreen = (move: (s: m.Scene) => void) =>
   });
 
 test("a text on screen may have more than three words", async () => {
+  await using run = await videoRun(nodeEngine());
   const texts = onScreen((s) => {
     s.play(
       m.FadeIn(m.Text("area 4", { fontSize: 28 }).moveTo([-4, 2])),
@@ -159,6 +164,7 @@ test("a text on screen may have more than three words", async () => {
 });
 
 test("a path in sources that is not a file is a warning at the paragraph's line; free text and a URL are not paths", async () => {
+  await using run = await videoRun(nodeEngine());
   const files = new Set(["notes/square.md"]);
   const sourced = chapter(
     paragraph`the area grows four times.`({
@@ -169,7 +175,7 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
   );
   expect(await diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
     [
-      "warning line 164: "notes/squares.md": this path is not a file: correct the path or add the file",
+      "warning line 170: "notes/squares.md": this path is not a file: correct the path or add the file",
     ]
   `);
 });
@@ -217,6 +223,7 @@ async function moveStarts(first: TimelineItem): Promise<number[]> {
 }
 
 test("the method starts each move 0.1 s before its words", async () => {
+  await using run = await videoRun(nodeEngine());
   const core = await moveStarts(coreParagraph({}, {}));
   const methodStarts = await moveStarts(paragraph`a square doubles its area`({ sources: [] }));
   // Each move starts 6 frames (0.1 s at 60 frames a second) before its word. The first word comes
@@ -248,6 +255,7 @@ const firstDiagnostic = async (timeline: () => TimelineItem[]) => {
 };
 
 test("a bad escape or a line break in the mechanism is the core tag error at its line", async () => {
+  await using run = await videoRun(nodeEngine());
   // A template with an invalid escape: the JS engine gives its cooked part as undefined
   // (Vitest's transform would cook the escape away, so the test builds the strings by hand).
   const badEscape = Object.assign([undefined], { raw: ["the area \\d grows."] });
@@ -258,13 +266,14 @@ test("a bad escape or a line break in the mechanism is the core tag error at its
   ]);
   expect(escape?.message).toBe("video a-project, chapter 1: paragraph: the text has an invalid escape");
   expect(escape?.hint).toBe("escape only a backtick, a backslash and ${ with a backslash");
-  expect(escape?.location?.line).toBe(256);
+  expect(escape?.location?.line).toBe(264);
   const broken = await firstDiagnostic(() => [paragraph`one\rtwo`({ sources: [] }), say`So.`]);
   expect(broken?.message).toBe("video a-project, chapter 1: paragraph: write the text on one line");
-  expect(broken?.location?.line).toBe(262);
+  expect(broken?.location?.line).toBe(270);
 });
 
-test("method with no config is method with null or undefined passed: the config parameter is optional (?)", () => {
+test("method with no config is method with null or undefined passed: the config parameter is optional (?)", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(method()).toEqual(method(null));
   expect(method()).toEqual(method(undefined));
   expect(method().ruleSet?.map((rule) => rule.id)).toEqual(rules.map((rule) => rule.id));
@@ -274,6 +283,7 @@ test("method with no config is method with null or undefined passed: the config 
 const exportName = (id: string) => id.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
 
 test("the index exports each rule of the method by name", async () => {
+  await using run = await videoRun(nodeEngine());
   const index: Record<string, unknown> = await import("../src/index.ts");
   expect(rules.filter((rule) => index[exportName(rule.id)] !== rule).map((rule) => rule.id)).toEqual([]);
 });

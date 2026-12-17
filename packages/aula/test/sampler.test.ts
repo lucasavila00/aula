@@ -1,9 +1,10 @@
 // The sampler of a scene: `using` frees it at the end of the scope, also after an error.
 import { expect, test } from "vitest";
 
-import { m } from "../src/index.ts";
+import { m, videoRun } from "../src/index.ts";
 import { renderScene } from "../src/chapter-run.ts";
 import { loadSampler, OP, sceneInfo, type FrameCommands, type SceneSampler } from "aula-engine";
+import { nodeEngine } from "../src/node.ts";
 
 interface Fill {
   id: number;
@@ -63,6 +64,7 @@ function fills(frame: FrameCommands): Fill[] {
 }
 
 test("an error in the scope of a sampler frees the sampler", async () => {
+  await using opened = await videoRun(nodeEngine());
   const run = renderScene((s) => {
     s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
   }, {});
@@ -80,6 +82,7 @@ test("an error in the scope of a sampler frees the sampler", async () => {
 });
 
 test("a slide frame splits in two: its picture scaled into the top, its text in a solid band (#1262, #1311)", async () => {
+  await using run = await videoRun(nodeEngine());
   const picture = renderScene((s) => {
     s.play(m.FadeIn(m.Circle({ radius: 1, color: "#FF0000" })), { runTime: 1 });
   }, {});

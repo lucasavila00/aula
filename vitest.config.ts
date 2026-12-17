@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { defineConfig, type Plugin, type TestProjectInlineConfiguration, type ViteUserConfig } from "vitest/config";
 
@@ -9,7 +8,8 @@ import { aulaFiles } from "./packages/aula/src/node.ts";
 // One Vitest run from the workspace root over every aula package. Mocks are forbidden
 // (oxlint.config.ts): tests pass plain fake DIY capabilities.
 //
-// Three projects. "node": every test in Node, with the engine loaded before each file. "dom": the
+// Three projects. "node": every test in Node; a test that runs the authoring API opens its own
+// aula run (`await using run = await videoRun(nodeEngine())`). "dom": the
 // render tests of the app (`*.dom.test.ts`, #1049) in happy-dom, a DOM with no browser; they do
 // not use the engine, so they do not load it. "narration": the long tests that run the voice
 // model. `pnpm test vitest` runs the three projects in one run, so the long narration files share
@@ -29,9 +29,6 @@ const NARRATION_TESTS = [
   "packages/dev-scripts/test/phonon.test.ts",
   "packages/dev-scripts/test/sound-margins.test.ts",
 ];
-// The engine of the tests, for the authoring API (`runEngine()`). An absolute path: the
-// vitest.config.ts of each package folder is this config too, and knip resolves it from there.
-const ENGINE_SETUP = fileURLToPath(new URL("packages/dev-scripts/engine-setup.ts", import.meta.url));
 const EXCLUDE = ["**/node_modules/**", "packages/web-tests/**", "**/dist/**", "**/.claude/**"];
 
 /** An import with `?raw` is the text of its file, as in the app's Vite build: the app imports the
@@ -63,7 +60,6 @@ export function testsIn(folder?: string): ViteUserConfig {
             ? ["packages/*/**/*.test.ts", "projects/**/*.test.ts", "fixtures/**/*.test.ts"]
             : [`${only}/**/*.test.ts`],
         exclude: [...EXCLUDE, DOM_TESTS, ...NARRATION_TESTS],
-        setupFiles: [ENGINE_SETUP],
       },
     },
     {
@@ -77,7 +73,7 @@ export function testsIn(folder?: string): ViteUserConfig {
   ];
   const narration = NARRATION_TESTS.filter((file) => only == null || file.startsWith(`${only}/`));
   if (narration.length > 0) {
-    projects.push({ extends: true, test: { name: "narration", include: narration, setupFiles: [ENGINE_SETUP] } });
+    projects.push({ extends: true, test: { name: "narration", include: narration } });
   }
   if (only == null) {
     // The example kit, with its own config: the one of a user's kit (docs/agents/kits.md, "Tests").
@@ -101,7 +97,7 @@ export function testsIn(folder?: string): ViteUserConfig {
       teardownTimeout: 10_000,
       // Each worker keeps its modules from file to file (Vitest's "Improving Performance" guide):
       // the engine, the G2P data and MathJax load one time for each worker, not for each file
-      // (packages/dev-scripts/test-engine.ts; the first formula loads MathJax).
+      // (`nodeEngine()` of `@beff/aula/node`; the first formula loads MathJax).
       isolate: false,
       projects,
     },

@@ -16,8 +16,7 @@
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
 import { Capabilities } from "@beff/diy";
-import { engineClient, Lazy, useG2pFiles, useTaggerFiles } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import { engineClient, Lazy, useG2pFiles, useTaggerFiles, type EngineCapability } from "aula-engine";
 import { narratorsOf, TAGGER_FILES } from "aula-voice";
 import type { PinnedFile } from "aula-voice";
 

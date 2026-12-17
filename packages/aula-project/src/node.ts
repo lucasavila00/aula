@@ -21,12 +21,13 @@ import {
   type AulaVideo,
   type AulaLibrary,
   type AulaSeries,
+  type LazyVideo,
   type NarrationLanguage,
   type ResolvedVideo,
   type ThemePart,
   type VideoInputs,
+  videoRun,
 } from "@beff/aula";
-import { setRunEngine } from "@beff/aula/run-engine";
 import {
   type EngineClient,
   type Host,
@@ -38,8 +39,8 @@ import {
   type Diagnostic,
   Problems,
   wrongArgument,
+  type EngineCapability,
 } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
 import { lazyTex } from "aula-engine/node";
 import { printErrors } from "@beff/client";
 import { type BundleFile, ENTRY_HINT, exportTarget, type ImportMap, linkBundle, noAulaJson } from "./bundle.ts";
@@ -283,7 +284,8 @@ export function inputsOf(
  * its folder, #1444) and its language come with it (`LoadedEntry`, #1433, #1429). A folder with
  * no `aula.json` is `no-aula-json`; a missing module
  * or a wrong export throws Problems naming the `aula.json`. An import error goes up as it is,
- * and the caller reports it at its line. It gives the engine to the code first: the code calls it. */
+ * and the caller reports it at its line. It imports the modules outside an aula run: a module
+ * that makes a Mobject at its top level fails. */
 export async function loadEntry(
   capabilities: Capabilities<EngineCapability | FsCapability>,
   load: LoadModule,
@@ -298,7 +300,6 @@ export async function loadEntry(
   const file = declared.entry;
   if (!capabilities.fs.existsSync(file)) throw missingModuleError(root, declared, "entry");
   const engine = await capabilities.getEngine();
-  setRunEngine(engine);
   await initText(engine, declared.language);
   lazyTex();
   const loaded = await importUserModule(() => load(pathToFileURL(file).href));
@@ -343,14 +344,27 @@ export async function loadVideo(
   const loaded = await loadEntry(capabilities, load, root, folder, glue, resolveSpecifier);
   const { entry } = loaded;
   const shown = path.relative(root, loaded.file);
-  if (video == null) {
-    if (isAulaVideo(entry)) return resolveChapters(resolveVideo(entry, inputsOf(loaded, recommendedVoice, undefined)));
+  if (video == null && !isAulaVideo(entry)) {
     throw wrongArgument(`${shown} is a series, not one video`, "give the id of one of its videos");
   }
-  const { videos } = resolveVideos(entry, inputsOf(loaded, recommendedVoice, undefined));
-  const found = videos.find((each) => each.id === video);
-  if (found == null) throw wrongArgument(`${shown} has no video ${video}`);
+  const found = await pickedVideo(capabilities, loaded, video);
+  if (found == null) throw wrongArgument(`${shown} has no video ${String(video)}`);
+  // The chapter modules import outside the run.
   return resolveChapters(found);
+}
+
+/** The video `video` (an id) of the entry of `loaded`, or its one video, resolved in an aula run
+ * for the voice that it recommends, with no `--notice`. */
+async function pickedVideo(
+  capabilities: Capabilities<EngineCapability>,
+  loaded: LoadedEntry,
+  video: string | null | undefined,
+): Promise<LazyVideo | null | undefined> {
+  await using run = await videoRun(capabilities);
+  const inputs = inputsOf(loaded, recommendedVoice, undefined);
+  const { entry } = loaded;
+  if (video == null && isAulaVideo(entry)) return resolveVideo(entry, inputs);
+  return resolveVideos(entry, inputs).videos.find((each) => each.id === video);
 }
 
 /** `d` with its source line from the file under `root` (the workspace root), when it has a

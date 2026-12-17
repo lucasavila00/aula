@@ -6,10 +6,25 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula";
-import { runEngine } from "@beff/aula/run-engine";
-import { estimateNarration, type Narration, narrationScript, paragraphFrames } from "aula-engine";
-import type { EngineCapability } from "aula-engine/capability";
+import {
+  AulaChapter,
+  AulaThumbnail,
+  AulaVideo,
+  m,
+  paragraph,
+  readChapter,
+  renderChapter,
+  say,
+  show,
+  videoRun,
+} from "@beff/aula";
+import {
+  estimateNarration,
+  type Narration,
+  narrationScript,
+  paragraphFrames,
+  type EngineCapability,
+} from "aula-engine";
 import type { ThemePart } from "@beff/aula";
 
 import { render } from "../src/generated/aula-render.js";
@@ -28,9 +43,10 @@ import {
   stillsOf,
 } from "aula-video";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const theme: ThemePart = {
   picture: {
@@ -49,6 +65,7 @@ const theme: ThemePart = {
 // starts (also in the next paragraph), or the end of the chapter. The tiles take 8 seconds, and
 // their still is after them, not 1.5 seconds in.
 test("the still of a move is just before the next move", async () => {
+  await using run = await videoRun(nodeEngine());
   const chapter = AulaChapter({
     id: "tiles",
     heading: say`Tiles`,
@@ -92,9 +109,9 @@ test("the still of a move is just before the next move", async () => {
   const stills = stillsOf(engine, drawn.timeline, text);
   expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
-      "L0060 frame 588: the tiles arrive one by one",
-      "L0065 frame 802: the floor flashes",
-      "L0068 frame 830: the floor dims",
+      "L0077 frame 588: the tiles arrive one by one",
+      "L0082 frame 802: the floor flashes",
+      "L0085 frame 830: the floor dims",
     ]
   `);
 });
@@ -103,6 +120,7 @@ test("the still of a move is just before the next move", async () => {
 // engine puts it on the frame grid, and a lead puts it before the word. Here the second move
 // starts at frame 120. The still of the first move is frame 119, the last frame before it.
 test("the still of a move is the frame before the next move starts in the drawing", async () => {
+  await using run = await videoRun(nodeEngine());
   const chapter = AulaChapter({
     id: "grid",
     heading: say`Grid`,
@@ -179,6 +197,7 @@ const cueAt = (cueText: string, start: number, end: number): Narration["cues"][n
 // paragraph starts, or the last frame of the chapter for the last paragraph. A paragraph with
 // no move shows its held picture at that frame.
 test("the still of a paragraph is the last frame of its window, also for the last paragraph and a held picture", async () => {
+  await using run = await videoRun(nodeEngine());
   const chapter = AulaChapter({
     id: "paras",
     heading: say`Paras`,
@@ -236,6 +255,7 @@ test("the still of a paragraph is the last frame of its window, also for the las
 // the move before it, or starts after its cue, the window's end is the cue and the still is the
 // frame before it.
 test("the still of a paragraph is before the next move, also when that move starts before its cue (a J-cut)", async () => {
+  await using run = await videoRun(nodeEngine());
   const chapter = AulaChapter({
     id: "jcuts",
     heading: say`Jcuts`,
@@ -297,9 +317,10 @@ test(
   "the still frames computed by the CLI exclude the next move: its clock keeps the method lead",
   { timeout: 180_000 },
   async () => {
+    await using opened = await videoRun(nodeEngine());
     const fixtures = fileURLToPath(new URL("../../../fixtures", import.meta.url));
     const capabilities = Capabilities.create<EngineCapability | FsCapability | LogCapability>({
-      getEngine: () => Promise.resolve(runEngine()),
+      getEngine: nodeEngine().getEngine,
       fs: testFs,
       log: lineLog([], null),
     });
@@ -336,6 +357,7 @@ test(
 // guides (#1308) each still is the frame itself, as `png` draws it: the guide pixels of the
 // guided still are absent, and no other pixel changes.
 test("a still has the pixels of the frame of the scene at its move", { timeout: 60_000 }, async () => {
+  await using run = await videoRun(nodeEngine());
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),

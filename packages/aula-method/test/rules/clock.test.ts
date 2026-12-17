@@ -17,16 +17,17 @@ import {
   type TimedChapter,
   type TimedParagraph,
   AulaThumbnail,
+  videoRun,
 } from "@beff/aula";
-import { runEngine } from "@beff/aula/run-engine";
 import { chapterNarration, narrationScript, type ScriptCue } from "aula-engine";
 
 import { rules } from "../../src/rules/index.ts";
 import { fastChapter, heldPictureSpeech, longParagraph, textBrief } from "../../src/rules/clock.ts";
 import { lazy, resolvedVideo } from "../test-inputs.ts";
+import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = runEngine();
+const engine = await nodeEngine().getEngine();
 
 const theme: m.ThemePart = {
   ruleSet: rules,
@@ -62,6 +63,7 @@ async function drawn(timeline: () => TimelineItem[]): Promise<string[]> {
 }
 
 test("a move longer than its say makes the narration wait, with a warning at the move", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(
     await drawn(() => [
       paragraph({}, {}),
@@ -86,6 +88,7 @@ const fade = async (item: (move: (s: m.Scene) => void) => TimelineItem) =>
   ]);
 
 test("a move much slower than its Manim length is a warning", async () => {
+  await using run = await videoRun(nodeEngine());
   // A quarter of 6 s is 1.5 s, for a fade of 0.3 s.
   expect(await fade((move) => show`a square``25%`(move))).toEqual([
     "slow-move: this move runs 1.5 s, 5.0 times its 0.3 s in Manim: it moves slowly",
@@ -95,6 +98,7 @@ test("a move much slower than its Manim length is a warning", async () => {
 });
 
 test("a text that leaves soon after its move shows it is a warning; one that stays is not", async () => {
+  await using run = await videoRun(nodeEngine());
   const brief = await drawn(() => {
     const word = m.Text("cash flows");
     return [
@@ -117,6 +121,7 @@ test("a text that leaves soon after its move shows it is a warning; one that sta
 });
 
 test("the reading time counts the words of all the texts of the move: 3 s and 0.2 s a word from 10 words", async () => {
+  await using run = await videoRun(nodeEngine());
   const out: string[] = [];
   const hooks = textBrief.create(textBrief.options);
   hooks.timedMove?.(
@@ -215,12 +220,14 @@ const counted = (spokenWords: number | undefined | null) =>
   });
 
 test("a paragraph of more than 45 spoken words; an estimate has no count and no finding", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(findings(longParagraph, counted(46))).toEqual(["3: this paragraph speaks 46 words (14 s) with no pause"]);
   expect(findings(longParagraph, counted(45))).toEqual([]);
   expect(findings(longParagraph, counted(undefined))).toEqual([]);
 });
 
 test("a chapter of more than 185 words a minute", async () => {
+  await using run = await videoRun(nodeEngine());
   const chapter = (words: number) =>
     timedChapter(
       [true],
@@ -242,6 +249,7 @@ const held = (wordTimes: boolean, end: number) =>
   timedChapter([true, false], { spokenWords: 4, seconds: end - 2, wordTimes, says: Float64Array.of(2, 10, end) });
 
 test("a picture that holds for more than 14 s of speech over two spoken lines, from the word times", async () => {
+  await using run = await videoRun(nodeEngine());
   expect(findings(heldPictureSpeech, held(true, 18))).toEqual([
     "6: this picture holds for 16 s of speech across 2 spoken lines",
   ]);
