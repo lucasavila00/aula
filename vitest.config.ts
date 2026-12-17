@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { defineConfig, type Plugin } from "vitest/config";
 
@@ -27,6 +28,9 @@ const NARRATION_TESTS = [
   "packages/dev-scripts/test/phonon.test.ts",
   "packages/dev-scripts/test/sound-margins.test.ts",
 ];
+// The engine of the tests, for the authoring API (`runEngine()`). An absolute path: the
+// vitest.config.ts of each package folder is this config too, and knip resolves it from there.
+const ENGINE_SETUP = fileURLToPath(new URL("packages/dev-scripts/engine-setup.ts", import.meta.url));
 const EXCLUDE = ["**/node_modules/**", "packages/web-tests/**", "**/dist/**", "**/.claude/**"];
 
 /** An import with `?raw` is the text of its file, as in the app's Vite build: the app imports the
@@ -44,6 +48,10 @@ function rawText(): Plugin {
 }
 
 export default defineConfig({
+  // The workspace root, also when Vitest runs in a package folder: there the package's
+  // vitest.config.ts re-exports this config, so a test file runs with the same projects, setups and
+  // plugins as from the root.
+  root: import.meta.dirname,
   // An import of a file that a scene loads (`import logo from "./logo.svg"`) is its `Asset`, as in
   // a kit's Vitest (`@beff/aula/node`): a test imports a chapter as the CLI does.
   plugins: [rawText(), aulaFiles()],
@@ -65,8 +73,7 @@ export default defineConfig({
           name: "node",
           include: ["packages/*/**/*.test.ts", "projects/**/*.test.ts", "fixtures/**/*.test.ts"],
           exclude: [...EXCLUDE, DOM_TESTS, ...NARRATION_TESTS],
-          // The engine of the tests, for the authoring API (`runEngine()`).
-          setupFiles: ["packages/dev-scripts/engine-setup.ts"],
+          setupFiles: [ENGINE_SETUP],
         },
       },
       {
@@ -92,7 +99,7 @@ export default defineConfig({
         test: {
           name: "narration",
           include: NARRATION_TESTS,
-          setupFiles: ["packages/dev-scripts/engine-setup.ts"],
+          setupFiles: [ENGINE_SETUP],
         },
       },
     ],
