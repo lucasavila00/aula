@@ -4,19 +4,22 @@
 // It gets the weight file as the CLI does: from the asset cache, downloaded there on first use. It
 // runs the model. `pnpm test` runs it with the narration tests.
 
+import type { LogCapability } from "aula-engine/capability";
 import os from "node:os";
 
 import { Capabilities } from "@beff/diy";
 import { assetCache } from "aula-voice/node";
 import { expect, test } from "vitest";
 
-import type { LogCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import { type EngineCapability, type G2pCapability, Lazy, type TaggerCapability } from "aula-engine";
+import { Lazy, type AssetsCapability, type LaziesCapability } from "aula-engine";
 import { silentLog, testFs } from "./fixtures/capabilities.ts";
 import { cachedNarrators } from "../src/aula-voice.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
+
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
 const ASSETS = assetCache(process.env, os.homedir());
 const SENTENCE = "A bank lends the deposits of savers to borrowers, plus interest.";
@@ -24,13 +27,10 @@ const SENTENCE = "A bank lends the deposits of savers to borrowers, plus interes
 const WORDS = SENTENCE.split(" ");
 const TEXT = { plain: WORDS, sentences: [0], sentencePause: 1 };
 
-const capabilities = Capabilities.create<
-  EngineCapability | FsCapability | LogCapability | G2pCapability | TaggerCapability
->({
-  ...nodeEngine(),
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | LogCapability>({
+  ...tested,
   fs: testFs,
-  log: silentLog,
-});
+  log: silentLog });
 
 test("aula-voice gives the same word times on each run", { timeout: 600_000 }, async () => {
   await using run = await videoRun(await nodeEngine());
@@ -45,12 +45,10 @@ test("aula-voice gives the same word times on each run", { timeout: 600_000 }, a
   expect({
     words: WORDS.length === first.words.length,
     sameSamples: Buffer.from(second.samples.buffer).equals(Buffer.from(first.samples.buffer)),
-    sameWordTimes: JSON.stringify(second.words) === JSON.stringify(first.words),
-  }).toMatchInlineSnapshot(`
+    sameWordTimes: JSON.stringify(second.words) === JSON.stringify(first.words) }).toMatchInlineSnapshot(`
       {
         "sameSamples": true,
         "sameWordTimes": true,
-        "words": true,
-      }
+        "words": true }
     `);
 });

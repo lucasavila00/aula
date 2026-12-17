@@ -8,6 +8,9 @@ import { oneThreadRuntime, type ThreadBuild, threadRuntime } from "../../src/poo
 import { PHONON_WASM, sharedModule } from "../../src/pool/phonon-wasm.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 test("a thread pool that does not start: the error of the cue names the voice and each step, and keeps each cause", async () => {
   const first = new Error("called `Result::unwrap_throw()` on an `Err` value");
   const build: ThreadBuild = {
@@ -20,7 +23,7 @@ test("a thread pool that does not start: the error of the cue names the voice an
   const narrators = narratorsOf(
     { lazies },
     {
-      ...nodeEngine(),
+      ...tested,
       aulaVoice: () => Promise.reject(new Error("no aula-voice in this test")),
       file: () => Promise.resolve(new Uint8Array(1)),
       // The smallest valid WebAssembly module: the fake build does not run it.
@@ -47,7 +50,7 @@ test("a worker that gets no compiled module from the page: the error of the cue 
   const narrators = narratorsOf(
     { lazies },
     {
-      ...nodeEngine(),
+      ...tested,
       aulaVoice: () => Promise.reject(new Error("no aula-voice in this test")),
       file: () => Promise.resolve(new Uint8Array(1)),
       phonon: () => oneThreadRuntime(() => Promise.resolve(sharedModule(new ArrayBuffer(8), PHONON_WASM.one))),

@@ -1,4 +1,5 @@
 // The notes of `aula check` (#495): one for each word whose reading is not clear.
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
@@ -13,12 +14,11 @@ import {
   resolveChapters,
   resolveVideo,
   type VideoInputs,
-  videoRun,
-} from "@beff/aula";
+  videoRun } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type { ClockCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
+import type { NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
@@ -27,24 +27,21 @@ import notes from "./fixtures/notes/index.ts";
 import { oneNarrator } from "aula-voice";
 import { EN, lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
-import { Lazy, taggers, type EngineCapability, type TaggerCapability, type TexCapability } from "aula-engine";
-import { readG2pFile } from "aula-engine/capability";
+import type { AssetsCapability, LaziesCapability, PinnedFile, TexCapability } from "aula-engine";
 
-// The engine of the tests, with the taggers of the captions of pt-BR and es videos from the data
-// of their crate. Their scope lives as long as the file.
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
+// The root bag of the tests, with the hosted files of the taggers of the captions of pt-BR and es
+// videos from the data of their crate.
 const taggerData = new URL("../../../crates/aula-voice-g2p/data/", import.meta.url);
-const taggerCode = { "pt-BR": "pt", es: "es" } as const;
-const getTagger = taggers({
-  ...nodeEngine(),
-  lazies: Lazy.scope(),
-  textFiles: {
-    g2pFile: (name) => readG2pFile((url) => readFile(url), name),
-    taggerFiles: async (language) => ({
-      weights: await readFile(new URL(`tagger_${taggerCode[language]}.bin`, taggerData)),
-      labels: await readFile(new URL(`labels_${taggerCode[language]}.txt`, taggerData)),
-    }),
+const withTaggers = {
+  ...tested,
+  assets: {
+    ...tested.assets,
+    hosted: (file: PinnedFile) => readFile(new URL(file.path.split("/").at(-1) ?? file.path, taggerData)),
   },
-});
+};
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = "packages/aula-cli/test/fixtures/notes";
@@ -58,17 +55,8 @@ async function checkNotes(
   inputs: VideoInputs,
 ): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
-  const capabilities = Capabilities.create<
-    | EngineCapability
-    | ClockCapability
-    | FsCapability
-    | LogCapability
-    | NarratorCapability
-    | TaggerCapability
-    | TexCapability
-  >({
-    ...nodeEngine(),
-    getTagger,
+  const capabilities = Capabilities.create<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability>({
+    ...withTaggers,
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, out),
@@ -79,10 +67,7 @@ async function checkNotes(
       tryTime: () => Promise.reject(new Error("check does not time the sound")),
       predict: async (words) => ({
         _tag: "Right" as const,
-        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
-      }),
-    }),
-  });
+        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null } }) }) });
   const ok = await check(
     capabilities,
     ROOT,
@@ -110,8 +95,7 @@ test("check prints one note for each unclear word, after the findings, and it st
       `note: "GB": the context decides its reading, and the lexicon says "gigabytes" (1 use, at ${FIXTURE}/words.ts:16)`,
       "5 notes: a note is not an error. Give each word its reading with pronounce or in the video lexicon",
       "notes: 0 errors, 0 warnings, 0 open moves",
-    ],
-  });
+    ] });
 });
 
 test("check of a chapter by number prints only the notes of that chapter", async () => {
@@ -122,8 +106,7 @@ test("check of a chapter by number prints only the notes of that chapter", async
       `note: "vello": no dictionary has it, and eSpeak NG says /vˈɛlQ/ (1 use, at ${FIXTURE}/decided.ts:9)`,
       "1 note: a note is not an error. Give each word its reading with pronounce or in the video lexicon",
       "notes: 0 errors, 0 warnings, 0 open moves",
-    ],
-  });
+    ] });
 });
 
 test("check --json prints one JSON object with the counts, the findings and the same notes", async () => {
@@ -143,8 +126,7 @@ test("check --json prints one JSON object with the counts, the findings and the 
       { word: "Manim", kind: "unknown", reading: "mˈanɪm", uses: 2, place: `${FIXTURE}/words.ts:10` },
       { word: "sin", kind: "ambiguous", reading: "sine", uses: 1, place: `${FIXTURE}/words.ts:10` },
       { word: "GB", kind: "ambiguous", reading: "gigabytes", uses: 1, place: `${FIXTURE}/words.ts:16` },
-    ],
-  });
+    ] });
 });
 
 test("check of a pt-BR video gives the missing-data note and the provider notes (#1462)", async () => {
@@ -160,18 +142,15 @@ test("check of a pt-BR video gives the missing-data note and the provider notes 
       show`a casa aparece``25%`((s) => {
         s.play(m.FadeIn(m.Square({ sideLength: 1 })));
       }),
-    ],
-  });
+    ] });
   const ptVideo = AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     id: "notes-pt",
     music: false,
     title: say`Título`,
     theme: m.mergeTheme(notes.theme, {
-      narration: { lexicon: { Docker: { phonemes: { aula: "dˈɔker" } } } },
-    }),
-    chapters: [lazy(ptChapter)],
-  });
+      narration: { lexicon: { Docker: { phonemes: { aula: "dˈɔker" } } } } }),
+    chapters: [lazy(ptChapter)] });
   const { ok, out } = await checkNotes([], false, ptVideo, { ...EN, language: "pt-BR" });
   expect(ok).toBe(true);
   expect(out).toContain(
@@ -191,8 +170,7 @@ test("check gives the same notes whatever narrator the theme recommends (#1385, 
   // provider notes of the two providers in each run (#1385), so both runs give them.
   const phononTheme: AulaVideo = {
     ...notes,
-    theme: m.mergeTheme(notes.theme, { narration: { narrator: "phonon/maeve" } }),
-  };
+    theme: m.mergeTheme(notes.theme, { narration: { narrator: "phonon/maeve" } }) };
   const aula = await checkNotes([], false, notes, EN);
   const phonon = await checkNotes([], false, phononTheme, EN);
   expect(phonon).toEqual(aula);

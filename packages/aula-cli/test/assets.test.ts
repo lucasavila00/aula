@@ -27,20 +27,8 @@ import {
   show,
   withProjectFonts,
   AulaThumbnail,
-  videoRun,
-} from "@beff/aula";
-import {
-  fileAsset,
-  type Host,
-  stackFrames,
-  sceneInfo,
-  type Diagnostic,
-  estimateNarration,
-  narrationScript,
-  type EngineCapability,
-  type G2pCapability,
-  type TaggerCapability,
-} from "aula-engine";
+  videoRun } from "@beff/aula";
+import { type Diagnostic, estimateNarration, fileAsset, g2p, type Host, narrationScript, sceneInfo, stackFrames, type AssetsCapability, type LaziesCapability } from "aula-engine";
 import { texts } from "aula-video";
 import { loadEntry } from "aula-project/node";
 import { videoOf } from "./root-video.ts";
@@ -60,8 +48,11 @@ import titleLogoWritten from "./fixtures/assets/title-logo/index.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 /** The fixture videos, each resolved as its root gives it (#1461). */
 const across = await resolvedVideo(acrossWritten);
@@ -70,10 +61,9 @@ const titleLogo = await resolvedVideo(titleLogoWritten);
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURES = "packages/aula-cli/test/fixtures/assets";
-const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
-  ...nodeEngine(),
-  fs: testFs,
-});
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability>({
+  ...tested,
+  fs: testFs });
 const disk: Host = host(capabilities, engine, ROOT);
 
 const sha = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
@@ -177,8 +167,7 @@ const projectOf = (timeline: () => TimelineItem[]): Promise<ResolvedVideo> =>
         lazy(
           AulaChapter({ id: "errors", heading: say`Errors`, metaphor: "a list of faults.", camera: "off", timeline }),
         ),
-      ],
-    }),
+      ] }),
   );
 
 /** A project whose one move runs `move`. */
@@ -225,8 +214,7 @@ describe("the errors of a file have the place of the line that uses it", () => {
       code: "asset-path",
       line: here() + 1,
       move: () => m.Image(notAFile("pictures/photo.png")),
-      message: 'm.Image: give an imported file, not the string "pictures/photo.png"',
-    },
+      message: 'm.Image: give an imported file, not the string "pictures/photo.png"' },
     { code: "asset-path", line: here(), move: () => m.Image(notAFile(42)), message: "not number" },
     { code: "asset-kind", line: here(), move: () => m.Image(clip), message: "is not a picture" },
     { code: "asset-file", line: here(), move: () => m.Image(broken), message: "has an unknown format" },
@@ -257,8 +245,7 @@ describe("the errors of a file have the place of the line that uses it", () => {
     await using run = await videoRun(await nodeEngine());
     expect(onlyError(await projectOf(pictureAsClip))).toMatchObject({
       code: "asset-kind",
-      location: { file: THIS, line: CLIP_LINE },
-    });
+      location: { file: THIS, line: CLIP_LINE } });
   });
 
   test("a missing font file is an error at the line of the video", async () => {
@@ -271,8 +258,7 @@ describe("the errors of a file have the place of the line that uses it", () => {
         music: false,
         title: say`Fonts`,
         theme: { picture: { fonts: [{ family: "Gone", file: fileAsset(path.join(ROOT, FILES, "gone.ttf")) }] } },
-        chapters: [],
-      }),
+        chapters: [] }),
     );
     const [found] = checkFonts(project, { host: disk });
     expect(found).toMatchObject({ code: "font-file", location: { file: THIS, line } });
@@ -311,8 +297,7 @@ function withKit<T>(name: string, run: (folder: string) => T): T {
     name: "asset-error-kit",
     private: true,
     type: "module",
-    exports: { ".": "./card.js", "./missing": "./missing.js" },
-  };
+    exports: { ".": "./card.js", "./missing": "./missing.js" } };
   writeFileSync(path.join(kit, "package.json"), JSON.stringify(manifest));
   try {
     return run(folder);
@@ -347,8 +332,7 @@ describe("aula check of a card on the title card", () => {
     expect(status).toBe(1);
     expect(findings[0]).toMatchObject({
       message: expect.stringMatching(/^video [^,]+, chapter 0: the card failed$/),
-      location: { file: "node_modules/asset-error-kit/card.js", line: 8 },
-    });
+      location: { file: "node_modules/asset-error-kit/card.js", line: 8 } });
   });
 });
 
@@ -358,8 +342,7 @@ async function checkFolder(files: Record<string, string>): Promise<{ status: num
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-imports-"));
   const root = {
     "video/aula.json": '{"entry": "./index.ts", "theme": "./theme.ts", "language": "en"}',
-    "video/theme.ts": "export default {};\n",
-  };
+    "video/theme.ts": "export default {};\n" };
   for (const [name, text] of Object.entries(withThumbnails({ ...root, ...files }))) {
     await fs.mkdir(path.dirname(path.join(temp.path, name)), { recursive: true });
     await fs.writeFile(path.join(temp.path, name), text);
@@ -394,8 +377,7 @@ describe("the import of a file in Node", () => {
       await using run = await videoRun(await nodeEngine());
       const { status, out } = await checkFolder({
         "video/index.ts": importing("./notes.txt"),
-        "video/notes.txt": "notes",
-      });
+        "video/notes.txt": "notes" });
       expect(status).toBe(1);
       expect(out).toContain('error[import-kind]: "./notes.txt" is not a module or a file that aula loads');
       expect(out).toContain("--> index.ts:2:18");

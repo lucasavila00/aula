@@ -10,12 +10,8 @@
 
 import type { Capabilities } from "@beff/diy";
 import {
-  type EngineCapability,
-  type G2pCapability,
   type LaziesCapability,
-  type TaggerCapability,
-  type TexCapability,
-} from "aula-engine";
+  type TexCapability, type AssetsCapability } from "aula-engine";
 import type { LoadFile } from "aula-project";
 import type { VoiceChoice } from "aula-voice";
 
@@ -47,7 +43,7 @@ export interface BuildStart {
 
 /** Starts the build in this worker: it lives with the worker, on the ports of `start`. */
 export function open(
-  capabilities: Capabilities<EngineCapability | G2pCapability | LaziesCapability | TaggerCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | LaziesCapability | TexCapability>,
   start: BuildStart,
 ): Promise<void> {
   const { port, folder } = start;
@@ -80,8 +76,7 @@ export function open(
     tex: capabilities.tex,
     narrator: start.narrator,
     voices: start.voices,
-    workers: start.workers,
-  });
+    workers: start.workers });
   port.addEventListener("message", (event: MessageEvent<ToBuild>) => {
     host(event.data);
   });

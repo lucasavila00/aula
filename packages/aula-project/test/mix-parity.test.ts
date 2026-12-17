@@ -18,13 +18,7 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { renderChapter, videoRun } from "@beff/aula";
-import {
-  narrationScript,
-  type EngineCapability,
-  type TexCapability,
-  type G2pCapability,
-  type TaggerCapability,
-} from "aula-engine";
+import { g2p, narrationScript, type TexCapability, type AssetsCapability, type LaziesCapability } from "aula-engine";
 import { narratedChapter, type Speech } from "aula-voice";
 import { loadMusicBed, MUSIC_LIBRARY, MUSIC_MIX } from "aula-music";
 import { expect, test } from "vitest";
@@ -33,20 +27,22 @@ import { texts, exportAudio } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../src/node.ts";
 import type { BuildState, MusicCapability, VoiceCapability } from "aula-site";
-import { localVideos, type NowCapability, type WorkspaceCapability } from "../src/videos.ts";
+import { localVideos, type WorkspaceCapability } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+import { fakeClock } from "./clock.ts";
+import type { ClockCapability } from "aula-engine/capability";
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const tested = await nodeEngine();
+const engine = await g2p(tested);
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = MUSIC_LIBRARY.sampleRate;
-const capabilities = Capabilities.create<
-  EngineCapability | FsCapability | TexCapability | G2pCapability | TaggerCapability
->({
-  ...nodeEngine(),
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | TexCapability>({
+  ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 
@@ -80,18 +76,17 @@ async function webAudio(project: Parameters<typeof localProject>[1]): Promise<Fl
   const local = localProject(engine, project, host(capabilities, engine, ROOT, []));
   const built = localVideos(
     Capabilities.create<
-      | EngineCapability
+      | AssetsCapability
+      | LaziesCapability
       | MusicCapability
-      | NowCapability
+      | ClockCapability
+      | TexCapability
       | VoiceCapability
       | WorkspaceCapability
-      | TexCapability
-      | G2pCapability
-      | TaggerCapability
     >({
-      ...nodeEngine(),
+      ...tested,
       musicStems: () => Promise.resolve({ _tag: "Right", right: stems }),
-      now: () => 0,
+      clock: fakeClock(() => 0),
       voice: {
         speak: ({ words }) => Promise.resolve(speak(words)),
         workers: () => 1,

@@ -2,19 +2,12 @@
 // model of the browser too) and its weight file, with the effects of the CLI: the files, the
 // download, and the line that names a download.
 
-import { Capabilities } from "@beff/diy";
+import type { LogCapability } from "aula-engine/capability";
+import type { Capabilities } from "@beff/diy";
 import { DEFAULT_VOICE, type NarrationLanguage, type Voice } from "@beff/aula";
-import {
-  fault,
-  textData,
-  type EngineCapability,
-  type G2pCapability,
-  type LaziesCapability,
-  type TaggerCapability,
-  type TextFilesCapability,
-} from "aula-engine";
-import { readG2pFile } from "aula-engine/capability";
-import { AULA_VOICE_WEIGHT_FILES, type PinnedFile, type TextCue, type Narrators } from "aula-voice";
+import { type Assets, type AssetsCapability, fault, type LaziesCapability, type PinnedFile } from "aula-engine";
+import { packagedFiles } from "aula-engine/node";
+import { AULA_VOICE_WEIGHT_FILES, type TextCue, type Narrators } from "aula-voice";
 import type { StemFile } from "aula-music";
 import {
   narrators,
@@ -26,14 +19,12 @@ import {
   type AulaVoiceOptions,
   keepingCueTimes,
   pinnedFiles,
-  taggerFiles,
-  type FsCapability,
-} from "aula-voice/node";
+  type FsCapability } from "aula-voice/node";
 import { musicStemFiles, musicStems } from "aula-music/node";
 import type * as cue from "aula-voice/cue-task";
 import { type PoolCapability, type TaskRef, taskGroup } from "aula-project";
 
-import type { CueTimesCapability, LogCapability } from "./capabilities.ts";
+import type { CueTimesCapability } from "./capabilities.ts";
 import { nodeTask } from "./pool-node.ts";
 
 /** The options of the CLI: the files in the asset cache `cache`, and a line for each download of
@@ -49,40 +40,31 @@ function options(
     cache,
     downloading: (file) => {
       capabilities.log.err(`Downloading ${file} of ${what}`);
-    },
-  };
+    } };
 }
 
 /** The narrators of each voice, with their files in the asset cache: the narrators of a worker,
  * lazies of `capabilities.lazies`. */
 export function cachedNarrators(
-  capabilities: Capabilities<EngineCapability | FsCapability | G2pCapability | LaziesCapability | LogCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
 ): Narrators {
   return narrators(capabilities, options(capabilities, fetch, cache, "aula-voice"));
 }
 
-/** The G2P data of the engine of this process or worker, from the files of aula-engine, and the
- * tagger of each language, from the asset cache. Nothing downloads until the engine first needs
- * the tags of a language (`getTagger`). */
-export function cachedText(
-  capabilities: Capabilities<EngineCapability | FsCapability | LaziesCapability | LogCapability>,
+/** The `assets` of a Node entry: the files of aula's packages (`packagedFiles`), and the pinned
+ * files of aula's hosts in the asset cache `cache`: the first use downloads each missing file. */
+export function nodeAssets(
+  capabilities: Capabilities<FsCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
-): Capabilities<G2pCapability | TaggerCapability> {
-  return textData(
-    Capabilities.extend(
-      capabilities,
-      Capabilities.create<TextFilesCapability>({
-        textFiles: {
-          g2pFile: (name) => readG2pFile((url) => capabilities.fs.readFile(url), name),
-          taggerFiles: (language) =>
-            taggerFiles(capabilities, options(capabilities, fetch, cache, `the ${language} tagger`), language),
-        },
-      }),
-    ),
-  );
+): Assets {
+  return {
+    ...packagedFiles((url) => capabilities.fs.readFile(url)),
+    hosted: async (file) =>
+      (await hostedFileBytes(capabilities, fetch, cache, [file]))[0] ?? fault(`no hosted file ${file.path}`),
+  };
 }
 
 const SPEAK = nodeTask<typeof cue.speak>(CUE_TASK, "speak");
@@ -142,8 +124,7 @@ export function pooledNarrators(
         words,
         voice,
         language,
-        text: { plain: [...plain], sentences: Array.from(sentences), sentencePause },
-      });
+        text: { plain: [...plain], sentences: Array.from(sentences), sentencePause } });
     };
     return keepingCueTimes(
       {
@@ -153,10 +134,8 @@ export function pooledNarrators(
           tryTime: (words, text) => run(TRY_TIME, voice, language, words, text),
           // The predicted clock is aula-voice's, whatever the voice of the run (#1362): the task
           // needs only aula-voice's weight file, of the language of the video.
-          predict: (words, text) => run(PREDICT, DEFAULT_VOICE, language, words, text),
-        }),
-        files: checked,
-      },
+          predict: (words, text) => run(PREDICT, DEFAULT_VOICE, language, words, text) }),
+        files: checked },
       capabilities.cueTimes,
     );
   };
@@ -169,8 +148,7 @@ export function pooledNarrators(
         capabilities.pool.warm(1, PREPARE);
       }
     },
-    group: grouped,
-  };
+    group: grouped };
 }
 
 /** aula-voice's weight file of `language` in the asset cache: the first call downloads it. */

@@ -1,6 +1,6 @@
+import type { ClockCapability } from "aula-engine/capability";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
@@ -14,17 +14,18 @@ import { assetUrl, SITE_ASSETS, AULA_VOICE_WEIGHTS, VOICES } from "aula-voice";
 import { hostedFileName } from "../../aula-player/src/pool/voice-files.ts";
 import { PHONON_WASM } from "../../aula-player/src/pool/phonon-wasm.ts";
 import { taskRef } from "aula-project";
-import type { EngineModulesCapability } from "aula-engine";
-import { compileEngine } from "aula-engine/capability";
+import type { AssetsCapability, LaziesCapability } from "aula-engine";
 import type {
   FreeMemoryCapability,
   LogCapability,
-  ThreadCapability,
-  TimerCapability,
-} from "../../aula-cli/src/capabilities.ts";
+  ThreadCapability, } from "../../aula-cli/src/capabilities.ts";
 import { nodePool, POOL_WORKER } from "../../aula-cli/src/pool-node.ts";
 import { serveHarness } from "../pool-harness/serve.ts";
 import { waitForPage } from "../test.ts";
+import { nodeEngine } from "@beff/aula/node";
+
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
 // The browser transport of the worker pool (#939), in each browser, on the origin of `aula web`
 // (the node group: the server has aula-voice's weight file). The harness (pool-harness/) puts the
@@ -81,15 +82,18 @@ const WORDS = ["The", "same", "cue,", "in", "Node", "and", "in", "the", "browser
 
 /** The same cue in a worker thread of the CLI's pool (Node's transport), with `voice`. */
 async function nodeSpeech(voice: "aula/aula" | "phonon/maeve"): Promise<Hashed> {
-  const capabilities = Capabilities.create<
-    EngineModulesCapability | FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability
-  >({
-    getEngineModules: () => compileEngine((url) => readFile(url)),
+  const capabilities = Capabilities.create<AssetsCapability | FreeMemoryCapability | LaziesCapability | LogCapability | ThreadCapability | ClockCapability>({
+    ...tested,
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
     thread: (entry, options) => new Worker(entry, options),
     freeMemory: () => Number.POSITIVE_INFINITY,
-    timer: () => ({ [Symbol.dispose]: () => undefined }),
-  });
+    clock: {
+      now: () => 0,
+      wall: () => 0,
+      timeout: () => new AbortController().signal,
+      pause: () => Promise.resolve(),
+      after: () => ({ [Symbol.dispose]: () => undefined }),
+    } });
   await using pool = nodePool(capabilities, 1, POOL_WORKER, undefined);
   const text = { plain: WORDS, sentences: [0], sentencePause: 1 };
   const speech = await pool.run(
@@ -98,8 +102,7 @@ async function nodeSpeech(voice: "aula/aula" | "phonon/maeve"): Promise<Hashed> 
       words: WORDS,
       voice,
       language: "en",
-      text,
-    },
+      text },
     {},
   );
   const bytes = new Uint8Array(speech.samples.buffer, speech.samples.byteOffset, speech.samples.byteLength);
@@ -107,14 +110,12 @@ async function nodeSpeech(voice: "aula/aula" | "phonon/maeve"): Promise<Hashed> 
     sha256: createHash("sha256").update(bytes).digest("hex"),
     count: speech.samples.length,
     sampleRate: speech.sampleRate,
-    words: speech.words,
-  };
+    words: speech.words };
 }
 
 test("a sentence of Phonon gives the same bytes in Node, and with the one-thread and the thread build in a Web Worker", async ({
   page,
-  browserName,
-}) => {
+  browserName }) => {
   // The thread build in Chromium (#934, #968): the other browsers run the same code.
   test.skip(browserName !== "chromium", "Chromium only");
   test.setTimeout(5 * 60_000);

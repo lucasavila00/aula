@@ -4,8 +4,8 @@
 // downloaded) make their narrator here, so a cue gives the same bytes in Node and in the browser.
 
 import { type NarrationLanguage, speaks, type Voice } from "@beff/aula";
-import { Capabilities } from "@beff/diy";
-import type { EngineCapability, EngineClient, Either, G2pCapability, LaziesCapability } from "aula-engine";
+import type { Capabilities } from "@beff/diy";
+import type { AssetsCapability, Either, LaziesCapability, PinnedFile } from "aula-engine";
 import { textEngine } from "aula-engine";
 
 import type { NoSpokenKind, Timing } from "./aula-voice.ts";
@@ -95,7 +95,7 @@ interface Loaded {
  * then. The
  * engine speaks each cue (`speakCue`) and times it with the duration predictor alone (`timeCue`). */
 function narratorOf(
-  capabilities: Capabilities<EngineCapability | G2pCapability | LaziesCapability>,
+  capabilities: Capabilities<AssetsCapability | LaziesCapability>,
   weights: () => Promise<Uint8Array>,
   language: NarrationLanguage,
 ): Narrator {
@@ -121,10 +121,6 @@ function narratorOf(
  * it: aula-voice is the reference and the fallback), and the bytes of a pinned file of the voice.
  * The CLI gets them from the models folder, and the page from its downloads. */
 export interface NarratorParts {
-  /** The engine of this process or worker (`getEngine` of `EngineCapability`). */
-  getEngine: () => Promise<EngineClient>;
-  /** The engine with its G2P data (`getG2p` of `G2pCapability`). */
-  getG2p: () => Promise<EngineClient>;
   /** The weight file of aula-voice for `language`: the model of that language (`aulaVoiceOf`). */
   aulaVoice(language: NarrationLanguage): Promise<Uint8Array>;
   file(file: PinnedFile): Promise<Uint8Array>;
@@ -161,11 +157,10 @@ export function oneNarrator(given: Narrator): Narrators {
  * first use. The Phonon voices share one runtime, and the voices of one model share that model
  * (`phononModel`): the runtime loads one time in a worker, and the weights of each model are in
  * its memory one time. Each model loads as a lazy of `capabilities.lazies`. */
-export function narratorsOf(capabilities: Capabilities<LaziesCapability>, parts: NarratorParts): Pick<Narrators, "of"> {
-  const bag = Capabilities.extend(
-    capabilities,
-    Capabilities.create<EngineCapability | G2pCapability>({ getEngine: parts.getEngine, getG2p: parts.getG2p }),
-  );
+export function narratorsOf(
+  capabilities: Capabilities<AssetsCapability | LaziesCapability>,
+  parts: NarratorParts,
+): Pick<Narrators, "of"> {
   const runtime = capabilities.lazies.async(() => parts.phonon());
   const models = new Map<string, PhononModel>();
   const modelOf = (files: readonly PinnedFile[], language: PhononLanguage): PhononModel => {
@@ -187,8 +182,8 @@ export function narratorsOf(capabilities: Capabilities<LaziesCapability>, parts:
     const kept =
       made.get(key) ??
       (entry.provider === "aula" || !voiceFile
-        ? narratorOf(bag, () => parts.aulaVoice(language), language)
-        : phononNarrator(bag, voice, voiceFile, modelOf(entry.files.slice(0, 3), phononLanguage(entry.language)), () =>
+        ? narratorOf(capabilities, () => parts.aulaVoice(language), language)
+        : phononNarrator(capabilities, voice, voiceFile, modelOf(entry.files.slice(0, 3), phononLanguage(entry.language)), () =>
             of("aula/aula", language),
           ));
     made.set(key, kept);

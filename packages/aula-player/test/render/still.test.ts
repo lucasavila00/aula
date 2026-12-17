@@ -14,7 +14,7 @@ import {
   show,
   videoRun,
 } from "@beff/aula";
-import { fileAsset, stackFrames, type Host, sceneInfo, estimateNarration, narrationScript } from "aula-engine";
+import { estimateNarration, fileAsset, g2p, type Host, narrationScript, sceneInfo, stackFrames } from "aula-engine";
 import { compileSampler } from "aula-engine/capability";
 import { SLIDE_TEXT_MAX_FONT_SIZE, slideTextScene, slideWrapChars } from "aula-site";
 import { expect, test } from "vitest";
@@ -25,7 +25,7 @@ import { lazy, resolvedVideo } from "../test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 /** A path that records its calls, as in paint.test.ts. */
 class Path implements PathLike {

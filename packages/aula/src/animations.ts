@@ -2101,7 +2101,7 @@ export class AnimationGroupAnimation extends Animation {
    * `init_run_time`). */
   initRunTime(runTime?: number | null | undefined): number {
     const timings = this.buildAnimationsWithTimings();
-    const end = Math.max(0, ...timings.map(([, , e]) => e));
+    const end = Math.max(0, ...timings.map(([, e]) => e));
     if (runTime != null) this.setRunTime(runTime);
     return runTime ?? end;
   }

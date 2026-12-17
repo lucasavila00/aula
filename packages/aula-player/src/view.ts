@@ -15,7 +15,7 @@ import { createStore } from "@tanstack/store";
 import { Capabilities } from "@beff/diy";
 import { flushSync } from "react-dom";
 
-import { Lazy, sceneInfo } from "aula-engine";
+import { Lazy, sceneInfo, type AssetsCapability, type LaziesCapability } from "aula-engine";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
@@ -28,10 +28,9 @@ import {
   type TimelineChapter,
   fill,
   plural,
-  type UiStrings,
-} from "aula-site";
+  type UiStrings } from "aula-site";
 import { readyEnd, type Span } from "aula-project";
-import type { CaptionBlock, EngineModulesCapability } from "aula-engine";
+import type { CaptionBlock } from "aula-engine";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
 import type { Wait } from "./playback.ts";
@@ -45,8 +44,7 @@ import {
   type SideState,
   type SlidesCapability,
   type SplashCapability,
-  type StillsCapability,
-} from "./shell.ts";
+  type StillsCapability } from "./shell.ts";
 import type { PageView } from "./workspace.ts";
 
 import { Writes } from "./writes.ts";
@@ -357,9 +355,7 @@ export class Page implements View {
 
   /** The bag of the page: this island, and what the app gives in `capabilities` and `tag`. */
   shell(
-    capabilities: Capabilities<
-      StillsCapability | SlidesCapability | SplashCapability | ChangesCapability | EngineModulesCapability
-    >,
+    capabilities: Capabilities<AssetsCapability | ChangesCapability | LaziesCapability | SlidesCapability | SplashCapability | StillsCapability>,
     tag: { tag: string; commit: string },
   ): Capabilities<PageCapability> {
     return Capabilities.create<PageCapability>({
@@ -370,23 +366,20 @@ export class Page implements View {
         state: this.ui.store,
         send: (event) => {
           this.send(event);
-        },
-      },
+        } },
       playback: {
         choose: (name) => {
           this.onViewerChoice(name);
         },
         seek: (seconds) => {
           this.seek(seconds);
-        },
-      },
+        } },
       getStills: capabilities.getStills,
       getSlides: capabilities.getSlides,
       splash: capabilities.splash,
       build: { tag: tag.tag, commit: tag.commit, voice: this.voiceInUse },
       changes: capabilities.changes,
-      getEngineModules: capabilities.getEngineModules,
-    });
+      getEngineModules: capabilities.getEngineModules });
   }
 
   /** True when the viewer wants playback now. */
@@ -456,8 +449,7 @@ export class Page implements View {
       },
       playerFocus: (target: FocusTarget) => {
         focusPlayer(this.box, target);
-      },
-    });
+      } });
     this.ui = createUi(dom, edge, startState(language, voices), this.strings);
     // A page with no hover is touch until the first pointer says otherwise. A browser that does
     // not allow full screen (an iPhone) has no full screen button. The playlist box starts open
@@ -467,8 +459,7 @@ export class Page implements View {
       type: "browser",
       touch: view?.matchMedia("(hover: none)").matches ?? false,
       fullscreen: document.fullscreenEnabled,
-      columns: view?.getComputedStyle(this.main).display === "grid",
-    });
+      columns: view?.getComputedStyle(this.main).display === "grid" });
     // The browser's mode: Auto of the Appearance setting (#1214), at the start and at each change.
     const dark = view?.matchMedia("(prefers-color-scheme: dark)");
     const scheme = (): void => {
@@ -641,8 +632,7 @@ export class Page implements View {
         url,
         [Symbol.dispose]: () => {
           if (url != null) URL.revokeObjectURL(url);
-        },
-      };
+        } };
     });
     return { lazies, urls };
   }

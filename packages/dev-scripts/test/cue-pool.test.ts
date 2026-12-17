@@ -12,6 +12,7 @@
 // It gets the weight file as the CLI does (assets.ts: the asset cache, downloaded on first use).
 // It runs the model. `pnpm test` runs it with the narration tests.
 
+import type { ClockCapability } from "aula-engine/capability";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import path from "node:path";
@@ -19,18 +20,7 @@ import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import {
-  narrationScript,
-  type ScriptCue,
-  type EngineCapability,
-  type TexCapability,
-  type EngineModulesCapability,
-  type G2pCapability,
-  type TaggerCapability,
-  Lazy,
-  type LaziesCapability,
-} from "aula-engine";
-import { compileEngine } from "aula-engine/capability";
+import { g2p, type LaziesCapability, Lazy, narrationScript, type ScriptCue, type TexCapability, type AssetsCapability } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { narrateScript, type NarratedChapter } from "aula-voice";
@@ -38,33 +28,30 @@ import { aulaVoice, type FsCapability, timeEachCue } from "aula-voice/node";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";
 import type { Pool, PoolCapability } from "aula-project";
-import { readFile } from "node:fs/promises";
 import { pooledNarrators } from "../../aula-cli/src/aula-voice.ts";
 import type {
   CueTimesCapability,
   FreeMemoryCapability,
-  LogCapability,
-  ThreadCapability,
-  TimerCapability,
-} from "../../aula-cli/src/capabilities.ts";
+  ThreadCapability, } from "../../aula-cli/src/capabilities.ts";
+import type { LogCapability } from "aula-engine/capability";
 import { nodePool, POOL_WORKER } from "../../aula-cli/src/pool-node.ts";
 import { ASSETS, TEST_DOWNLOAD } from "../assets.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/bank-funding-and-solvency");
 
-const files = Capabilities.create<
-  EngineCapability | FsCapability | LogCapability | TexCapability | G2pCapability | TaggerCapability
->({
-  ...nodeEngine(),
+const files = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | LogCapability | TexCapability>({
+  ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
-  log: { out: () => undefined, write: () => undefined, err: (line) => console.error(line) },
-});
+  log: { out: () => undefined, write: () => undefined, err: (line) => console.error(line) } });
 
 /** A pool of `size` worker threads; whether each thread that it started ended; and the most
  * threads that had a task at the same time (a task is sent, and its result or error not yet back). */
@@ -81,10 +68,16 @@ function poolOf(size: number): { pool: Pool; ended: () => boolean[]; mostBusy: (
   }
   const capabilities = Capabilities.extend(
     files,
-    Capabilities.create<EngineModulesCapability | FreeMemoryCapability | ThreadCapability | TimerCapability>({
-      getEngineModules: () => compileEngine((url) => readFile(url)),
+    Capabilities.create<AssetsCapability | FreeMemoryCapability | LaziesCapability | ThreadCapability | ClockCapability>({
+      ...tested,
       freeMemory: () => Number.POSITIVE_INFINITY,
-      timer: () => ({ [Symbol.dispose]: () => undefined }),
+      clock: {
+      now: () => 0,
+      wall: () => 0,
+      timeout: () => new AbortController().signal,
+      pause: () => Promise.resolve(),
+      after: () => ({ [Symbol.dispose]: () => undefined }),
+    },
       thread: (entry, options) => {
         const worker = new CountedWorker(entry, options);
         const thread = { done: false };
@@ -94,14 +87,12 @@ function poolOf(size: number): { pool: Pool; ended: () => boolean[]; mostBusy: (
         });
         worker.once("exit", () => (thread.done = true));
         return worker;
-      },
-    }),
+      } }),
   );
   return {
     pool: nodePool(capabilities, size, POOL_WORKER, undefined),
     ended: () => threads.map((t) => t.done),
-    mostBusy: () => mostBusy,
-  };
+    mostBusy: () => mostBusy };
 }
 
 /** The `kind` of a message of the pool, or undefined. */

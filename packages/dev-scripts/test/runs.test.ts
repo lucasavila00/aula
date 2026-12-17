@@ -9,8 +9,9 @@ import type { SayTimelineItem } from "@beff/aula";
 import { caseNamed, draw, hostOf } from "../stress-cases.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
+import { g2p } from "aula-engine";
 
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 const host = hostOf(engine);
 
 test("the engine memory after 20 chapters is that after 2", { timeout: 120_000 }, async () => {

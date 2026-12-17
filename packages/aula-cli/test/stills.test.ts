@@ -1,3 +1,4 @@
+import type { LogCapability } from "aula-engine/capability";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -17,22 +18,11 @@ import {
   renderChapter,
   say,
   show,
-  videoRun,
-} from "@beff/aula";
-import {
-  estimateNarration,
-  type Narration,
-  narrationScript,
-  paragraphFrames,
-  type EngineCapability,
-  type TexCapability,
-  type G2pCapability,
-  type TaggerCapability,
-} from "aula-engine";
+  videoRun } from "@beff/aula";
+import { estimateNarration, g2p, type Narration, narrationScript, paragraphFrames, type TexCapability, type AssetsCapability, type LaziesCapability } from "aula-engine";
 import type { ThemePart } from "@beff/aula";
 
 import { render } from "../src/generated/aula-render.js";
-import type { LogCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { decodePng } from "./png.ts";
 import { testFs, lineLog } from "./fixtures/capabilities.ts";
@@ -45,14 +35,16 @@ import {
   paragraphWindow,
   pictureGroups,
   picturePages,
-  stillsOf,
-} from "aula-video";
+  stillsOf } from "aula-video";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 import { userCode } from "./user-code.ts";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const theme: ThemePart = {
   picture: {
@@ -63,9 +55,7 @@ const theme: ThemePart = {
     headingSize: 52,
     kickerSize: 20,
     dockedSize: 24,
-    numberSize: 16,
-  },
-};
+    numberSize: 16 } };
 
 // The still of a move is its end state: the last frame before the next move of the chapter
 // starts (also in the next paragraph), or the end of the chapter. The tiles take 8 seconds, and
@@ -89,8 +79,7 @@ test("the still of a move is just before the next move", async () => {
       paragraph({}, {}),
       say`It holds.`,
       show`the floor dims``25%`,
-    ],
-  });
+    ] });
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -98,8 +87,7 @@ test("the still of a move is just before the next move", async () => {
       music: false,
       title: say`Floors`,
       theme,
-      chapters: [lazy(chapter)],
-    }),
+      chapters: [lazy(chapter)] }),
   );
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
@@ -132,8 +120,7 @@ test("the still of a move is the frame before the next move starts in the drawin
     heading: say`Grid`,
     metaphor: "the floor",
     camera: "off",
-    timeline: () => [paragraph({}, {}), say`First.`, show`a square``25%`, say`Then.`, show`a circle``25%`],
-  });
+    timeline: () => [paragraph({}, {}), say`First.`, show`a square``25%`, say`Then.`, show`a circle``25%`] });
   const { value: text } = readChapter(
     await resolvedVideo(
       AulaVideo({
@@ -142,8 +129,7 @@ test("the still of a move is the frame before the next move starts in the drawin
         music: false,
         title: say`Grid`,
         theme,
-        chapters: [lazy(chapter)],
-      }),
+        chapters: [lazy(chapter)] }),
     ),
     1,
     {},
@@ -163,10 +149,8 @@ test("the still of a move is the frame before the next move starts in the drawin
         words: [
           { text: "First.", startFrame: 1000 },
           { text: "Then.", startFrame: 2006 },
-        ],
-      },
-    ],
-  };
+        ] },
+    ] };
   const timeline = {
     sampleRate: 1000,
     samples: 5000,
@@ -174,8 +158,7 @@ test("the still of a move is the frame before the next move starts in the drawin
     narration,
     cues: [],
     clips: [],
-    moves: Uint32Array.of(60, 120),
-  };
+    moves: Uint32Array.of(60, 120) };
   const stills = stillsOf(engine, timeline, text);
   expect(stills.map((s) => `${s.note}: frame ${String(s.frame)}`)).toMatchInlineSnapshot(`
     [
@@ -196,8 +179,7 @@ const cueAt = (cueText: string, start: number, end: number): Narration["cues"][n
   speechStartFrame: start,
   endFrame: end,
   sentences: [],
-  words: [],
-});
+  words: [] });
 
 // The still of a paragraph (#1265) is the last frame of its window: the frame before the next
 // paragraph starts, or the last frame of the chapter for the last paragraph. A paragraph with
@@ -218,8 +200,7 @@ test("the still of a paragraph is the last frame of its window, also for the las
       paragraph({}, {}),
       say`Three.`,
       show`three``25%`,
-    ],
-  });
+    ] });
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -227,16 +208,14 @@ test("the still of a paragraph is the last frame of its window, also for the las
       music: false,
       title: say`Paras`,
       theme,
-      chapters: [lazy(chapter)],
-    }),
+      chapters: [lazy(chapter)] }),
   );
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
   const narration: Narration = {
     sampleRate: 1000,
     endFrame: 5000,
-    cues: [cueAt("Paras.", 0, 500), cueAt("One.", 1000, 2000), cueAt("Two.", 2000, 3000), cueAt("Three.", 3000, 5000)],
-  };
+    cues: [cueAt("Paras.", 0, 500), cueAt("One.", 1000, 2000), cueAt("Two.", 2000, 3000), cueAt("Three.", 3000, 5000)] };
   // The first paragraph runs to the second cue (frame 120); the second has no move, so it starts
   // at its cue and ends where the third starts; the last runs to the chapter end (frame 300).
   expect(text.paragraphs).toHaveLength(3);
@@ -277,8 +256,7 @@ test("the still of a paragraph is before the next move, also when that move star
       paragraph({}, {}),
       say`Three.`,
       show`three``25%`,
-    ],
-  });
+    ] });
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -286,16 +264,14 @@ test("the still of a paragraph is before the next move, also when that move star
       music: false,
       title: say`Jcuts`,
       theme,
-      chapters: [lazy(chapter)],
-    }),
+      chapters: [lazy(chapter)] }),
   );
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
   const narration: Narration = {
     sampleRate: 1000,
     endFrame: 5000,
-    cues: [cueAt("Jcuts.", 0, 500), cueAt("One.", 1000, 2000), cueAt("Two.", 2000, 3000), cueAt("Three.", 3000, 5000)],
-  };
+    cues: [cueAt("Jcuts.", 0, 500), cueAt("One.", 1000, 2000), cueAt("Two.", 2000, 3000), cueAt("Three.", 3000, 5000)] };
   // The cues start at frames 60, 120 and 180. The second move starts at 114: six frames (a lead)
   // before its cue, while the first cue is still playing. The third starts at 174, likewise.
   expect(paragraphWindow(engine, narration, text, 1, 300, [70, 114, 174])).toEqual([60, 114]);
@@ -325,13 +301,10 @@ test(
   async () => {
     await using opened = await videoRun(await nodeEngine());
     const fixtures = fileURLToPath(new URL("../../../fixtures", import.meta.url));
-    const capabilities = Capabilities.create<
-      EngineCapability | TexCapability | FsCapability | LogCapability | G2pCapability | TaggerCapability
-    >({
-      ...nodeEngine(),
+    const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | LogCapability | TexCapability>({
+      ...tested,
       fs: testFs,
-      log: lineLog([], null),
-    });
+      log: lineLog([], null) });
     const { projects } = await resolveRootProjects(Capabilities.extend(capabilities, userCode()), fixtures, false);
     const project = projects.find((one) => one.id === "bank-funding-and-solvency");
     if (project == null) throw new Error("the bank project did not load");
@@ -355,8 +328,7 @@ test(
     expect(paragraphStillFrame(engine, narration, text, 1, frames, moves)).toBe((nextStart ?? 0) - 1);
     expect(paragraphStillFrames(engine, narration, text, frames, moves)[0]).toEqual({
       cue: 1,
-      frame: (nextStart ?? 0) - 1,
-    });
+      frame: (nextStart ?? 0) - 1 });
   },
 );
 
@@ -386,11 +358,9 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
               show`a square fades in``25%`((s) => s.play(m.FadeIn(m.Square({ sideLength: 2 })))),
               say`Then a circle comes in.`,
               show`a circle fades in``25%`((s) => s.play(m.FadeIn(m.Circle({ radius: 1 }).shift([3, 0])))),
-            ],
-          }),
+            ] }),
         ),
-      ],
-    }),
+      ] }),
   );
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");

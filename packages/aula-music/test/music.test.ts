@@ -18,9 +18,10 @@ import {
 import { timeChapter } from "aula-voice";
 import type { DrawnTimeline, Narration, ScriptCue } from "aula-engine";
 import { nodeEngine } from "@beff/aula/node";
+import { g2p } from "aula-engine";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 beforeAll(async () => {});
 

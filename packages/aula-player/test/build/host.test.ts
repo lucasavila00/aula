@@ -12,6 +12,9 @@ import type { SlideChapterBytes } from "../../src/render/protocol.ts";
 import type { FilesAnswer, FromBuild, ToBuild } from "../../src/build/protocol.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The exports of the synthetic entry of a bundle besides its default: the `aula.json` of the
  * root and its theme. */
 const ROOT_EXPORTS = {
@@ -36,7 +39,7 @@ describe("buildHost", () => {
     const posted: string[] = [];
     const shown = Promise.withResolvers<Extract<FromBuild, { kind: "shown" }>>();
     const send = buildHost({
-      ...nodeEngine(),
+      ...tested,
       post: (message) => {
         posted.push(message.kind);
         if (message.kind === "shown") shown.resolve(message);
@@ -79,7 +82,7 @@ describe("buildHost", () => {
     const loaded: string[] = [];
     const thumbnailed = Promise.withResolvers<Extract<FromBuild, { kind: "thumbnailed" }>>();
     const send = buildHost({
-      ...nodeEngine(),
+      ...tested,
       post: (message) => {
         posted.push(message.kind);
         if (message.kind === "files") {
@@ -122,7 +125,7 @@ describe("buildHost", () => {
     await using run = await videoRun(await nodeEngine());
     const states: Extract<FromBuild, { kind: "state" }>[] = [];
     const send = buildHost({
-      ...nodeEngine(),
+      ...tested,
       post: (message) => {
         if (message.kind === "state") states.push(message);
         if (message.kind === "files") {
@@ -197,7 +200,7 @@ describe("buildHost", () => {
     });
     narrator.port2.start();
     const send = buildHost({
-      ...nodeEngine(),
+      ...tested,
       post: (message) => {
         if (message.kind === "files") {
           const answer: FilesAnswer =
@@ -263,7 +266,7 @@ describe("buildHost", () => {
     });
     const stilled = new Map<number, Extract<FromBuild, { kind: "stilled" }>>();
     const send = buildHost({
-      ...nodeEngine(),
+      ...tested,
       post: (message) => {
         if (message.kind === "stilled") stilled.set(message.id, message);
         if (message.kind === "files") {
@@ -320,7 +323,7 @@ describe("buildHost", () => {
     const sent: SlideChapterBytes[] = [];
     const slided = Promise.withResolvers<Extract<FromBuild, { kind: "slided" }>>();
     const send = buildHost({
-      ...nodeEngine(),
+      ...tested,
       post: (message) => {
         if (message.kind === "files") {
           const answer: FilesAnswer =

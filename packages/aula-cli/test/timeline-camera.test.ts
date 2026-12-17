@@ -1,13 +1,14 @@
 // `aula timeline` prints the camera mode of each chapter under its metaphor, and gives it in
 // `--json`: the text review checks the camera against the metaphor (REVIEW.md 3.7).
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { fileURLToPath } from "node:url";
 
-import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, LaziesCapability } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { oneNarrator } from "aula-voice";
 import { beforeAll, expect, test } from "vitest";
 
-import type { ClockCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
+import type { NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, fakeNarrator, testFs } from "./fixtures/capabilities.ts";
@@ -16,6 +17,9 @@ import project from "./fixtures/camera/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
+
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -26,27 +30,9 @@ beforeAll(async () => {});
 /** The capabilities of the CLI with the fake narrator. */
 function capabilities(
   out: string[],
-): Capabilities<
-  | EngineCapability
-  | TexCapability
-  | ClockCapability
-  | FsCapability
-  | LogCapability
-  | NarratorCapability
-  | G2pCapability
-  | TaggerCapability
-> {
-  return Capabilities.create<
-    | EngineCapability
-    | TexCapability
-    | ClockCapability
-    | FsCapability
-    | LogCapability
-    | NarratorCapability
-    | G2pCapability
-    | TaggerCapability
-  >({
-    ...nodeEngine(),
+): Capabilities<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability> {
+  return Capabilities.create<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability>({
+    ...tested,
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, null),
@@ -54,9 +40,7 @@ function capabilities(
       speak: () => Promise.reject(new Error("timeline does not speak")),
       time: () => Promise.reject(new Error("timeline does not time the sound")),
       tryTime: () => Promise.reject(new Error("timeline does not time the sound")),
-      predict: (words, text) => narrator.predict(words, text),
-    }),
-  });
+      predict: (words, text) => narrator.predict(words, text) }) });
 }
 
 const MODES = ["push-in", "drift", "breathe", "off"] as const;

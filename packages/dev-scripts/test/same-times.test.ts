@@ -21,15 +21,17 @@ import {
   AULA_VOICE_WEIGHTS_PT,
   speakCue,
   timingOf,
-  aulaVoiceModel,
-} from "aula-voice";
-import { words as wordsOf, type EngineCapability, type G2pCapability, Lazy, type TaggerCapability } from "aula-engine";
+  aulaVoiceModel } from "aula-voice";
+import { g2p, Lazy, words as wordsOf, type AssetsCapability, type LaziesCapability } from "aula-engine";
 import { aulaVoice, type FsCapability } from "aula-voice/node";
 import { ASSETS, TEST_DOWNLOAD } from "../assets.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 /** Texts as the script has them: a title, a heading, and paragraphs with
  * clauses, numbers, a question and a long sentence. The last one is longer than one model call
@@ -44,10 +46,9 @@ const TEXTS: string[] = [
   "A bank keeps only a part of its deposits as cash. It lends the rest to borrowers, and those loans become deposits at other banks. Those banks lend again, so the money supply grows. In 2023, a deposit insurance fund covered $250,000 per depositor, per bank. A run starts when many savers ask for their money at the same time.",
 ];
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
-  ...nodeEngine(),
-  fs: { ...fs, existsSync, statSync, readFileSync },
-});
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability>({
+  ...tested,
+  fs: { ...fs, existsSync, statSync, readFileSync } });
 /** The download and the files of the model, as the CLI gives them. */
 const options = TEST_DOWNLOAD;
 const weights = path.join(ASSETS, AULA_VOICE_WEIGHTS.sha256, AULA_VOICE_WEIGHTS.path);
@@ -96,14 +97,12 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
       language: "pt-BR" as const,
       weightFile: AULA_VOICE_WEIGHTS_PT,
       warm: ["Aquecer", "a", "voz."],
-      text: "Por que o backend demora 50 ms para responder?",
-    },
+      text: "Por que o backend demora 50 ms para responder?" },
     {
       language: "es" as const,
       weightFile: AULA_VOICE_WEIGHTS_ES,
       warm: ["Calentar", "la", "voz."],
-      text: "¿Por qué el backend tarda 50 ms en responder?",
-    },
+      text: "¿Por qué el backend tarda 50 ms en responder?" },
   ]) {
     const localCli = aulaVoice({ ...capabilities, lazies }, options, language);
     await localCli.time(warm, { plain: warm, sentences: [0], sentencePause: 1 });

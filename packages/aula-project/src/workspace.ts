@@ -29,10 +29,11 @@ import {
   type ScriptCue,
   Problems,
   wrongArgument,
-  type EngineCapability,
-  type G2pCapability,
   type TexCapability,
   textEngine,
+  type AssetsCapability,
+  type LaziesCapability,
+  engine as engineOf,
 } from "aula-engine";
 import { withProjectFonts } from "@beff/aula";
 import { type Bundler, bundleWorkspace, ENTRY_HINT, noAulaJson, type Tree, type WorkspaceBundle } from "./bundle.ts";
@@ -271,17 +272,17 @@ export async function themePartOf(
 }
 
 /** Loads the videos of an already-built `WorkspaceBundle` without touching any bundler: gets the
- * engine (`getEngine`), then the videos of its entry file (`entryVideos`) and the text data of
+ * engine (`engine`), then the videos of its entry file (`entryVideos`) and the text data of
  * their language (`textEngine`). `engineLoaded` is called once the engine is ready. */
 export async function loadBuiltVideos(
-  capabilities: Capabilities<EngineCapability | G2pCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | LaziesCapability | TexCapability>,
   bundled: Pick<WorkspaceBundle, "entry">,
   host: Host,
   load: LoadFile,
   voice: Engine.VideoInputs["voice"],
   engineLoaded?: (() => void) | null | undefined,
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
-  await capabilities.getEngine();
+  await engineOf(capabilities);
   engineLoaded?.();
   const loaded = await entryVideos(capabilities, bundled, host, load, voice);
   if (loaded._tag === "Right")
@@ -294,13 +295,13 @@ export async function loadBuiltVideos(
  * `voice` (the viewer's pick, #1461). It loads no chapter. It imports the file outside an aula run,
  * and resolves the videos in an aula run (`videoRun`). */
 export async function entryVideos(
-  capabilities: Capabilities<EngineCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | LaziesCapability | TexCapability>,
   bundled: Pick<WorkspaceBundle, "entry">,
   host: Host,
   load: LoadFile,
   voice: Engine.VideoInputs["voice"],
 ): Promise<Either<Diagnostic[], LoadedWorkspace>> {
-  const engine = await capabilities.getEngine();
+  const engine = await engineOf(capabilities);
   const loaded = await importUserModule(() => load(bundled.entry));
   if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(engine, loaded.left, ROOT_ENTRY, host)] };
   const exported = propertyOf(loaded.right.exports, "default");
@@ -354,11 +355,11 @@ const relative = (written: string): string => written.replace(/^\.\//, "");
 
 /** Bundles `files` with `bundler` into a `WorkspaceBundle` from the entry module that its
  * `aula.json` names, and loads its projects on the engine (`load` imports the files of the
- * bundle), getting the engine (`getEngine`) in parallel
+ * bundle), getting the engine (`engine`) in parallel
  * with bundling. A tree with no `aula.json` is `no-aula-json`. `engineLoaded` is called when the engine is
  * loaded, before the projects run. */
 export async function loadVideos(
-  capabilities: Capabilities<EngineCapability | G2pCapability | TexCapability>,
+  capabilities: Capabilities<AssetsCapability | LaziesCapability | TexCapability>,
   files: WorkspaceFiles,
   host: Host,
   load: (bundle: WorkspaceBundle) => Promise<LoadFile>,

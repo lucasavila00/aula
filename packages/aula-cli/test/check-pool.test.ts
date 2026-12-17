@@ -8,6 +8,7 @@
 // It gets aula-voice's files as the CLI does: from the asset cache, downloaded there on first use.
 // The real pool runs the model. `pnpm test` runs it with the narration tests.
 
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,21 +20,14 @@ import { expect, test } from "vitest";
 
 import { pooledNarrators } from "../src/aula-voice.ts";
 import type {
-  ClockCapability,
   CueGroupCapability,
   CueTimesCapability,
-  EnvCapability,
-  LogCapability,
-} from "../src/capabilities.ts";
+  EnvCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import {
-  type EngineCapability,
   Lazy,
   type LaziesCapability,
-  type TexCapability,
-  type G2pCapability,
-  type TaggerCapability,
-} from "aula-engine";
+  type TexCapability, type AssetsCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { checkRoot } from "../src/commands.ts";
@@ -42,15 +36,17 @@ import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 import { userCode } from "./user-code.ts";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const SERIES = path.join(ROOT, "fixtures/series");
 const VIDEOS = ["start-here", "next-steps", "wip"];
 const ASSETS = assetCache(process.env, os.homedir());
 
-const files = Capabilities.create<EngineCapability | FsCapability | TexCapability | G2pCapability | TaggerCapability>({
-  ...nodeEngine(),
-  fs: testFs,
-});
+const files = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | TexCapability>({
+  ...tested,
+  fs: testFs });
 
 /** `aula check` on `pool` (with `--video <video>` when given), with the narrators of the
  * CLI: its stdout, stderr and result. */
@@ -62,10 +58,9 @@ async function checkOn(
 ): Promise<{ ok: boolean; out: string[]; err: string[] }> {
   const out: string[] = [];
   const err: string[] = [];
-  const log = Capabilities.create<EngineCapability | LogCapability | TexCapability | G2pCapability | TaggerCapability>({
-    ...nodeEngine(),
-    log: collectingLog(out, err),
-  });
+  const log = Capabilities.create<AssetsCapability | LaziesCapability | LogCapability | TexCapability>({
+    ...tested,
+    log: collectingLog(out, err) });
   await using lazies = Lazy.scope();
   const narrators = pooledNarrators(
     Capabilities.extend(
@@ -73,28 +68,18 @@ async function checkOn(
       Capabilities.create<CueTimesCapability | LaziesCapability | PoolCapability>({
         lazies,
         pool,
-        cueTimes: timeEachCue,
-      }),
+        cueTimes: timeEachCue }),
     ),
     fetch,
     ASSETS,
   );
   const capabilities = Capabilities.extend(
     Capabilities.extend(files, log),
-    Capabilities.create<
-      | EngineCapability
-      | ClockCapability
-      | CueGroupCapability
-      | EnvCapability
-      | TexCapability
-      | G2pCapability
-      | TaggerCapability
-    >({
-      ...nodeEngine(),
+    Capabilities.create<AssetsCapability | ClockCapability | CueGroupCapability | EnvCapability | LaziesCapability | TexCapability>({
+      ...tested,
       clock: stillClock,
       env: { variables: {}, temp: os.tmpdir(), parallelism: 4 },
-      cueGroup: () => narrators.group(),
-    }),
+      cueGroup: () => narrators.group() }),
   );
   const ok = await checkRoot(
     Capabilities.extend(capabilities, userCode()),

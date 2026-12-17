@@ -5,7 +5,8 @@
 // download (`pinnedFiles` of aula-voice/node, #1530): from the release into the asset
 // cache, checked by its SHA-256.
 
-import { assetPath, aulaVoiceUrl, type ModelFile, type PinnedFile } from "aula-voice";
+import { assetPath, type PinnedFile } from "aula-engine";
+import { aulaVoiceUrl, type ModelFile } from "aula-voice";
 
 /** The release's ONNX export of the float32 weights (aula-voice, the release of
  * `AULA_VOICE_RELEASE`). */

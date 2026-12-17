@@ -5,12 +5,12 @@
 // - a notice is a line about aula itself, not about the work (aula is out of date, #1651). It is
 //   held, and goes to stderr after each other line of the run.
 
-import type { LogLike } from "./capabilities.ts";
+import type { Log } from "aula-engine/capability";
 
 /** The output of one run. The commands get `log`. The dispose prints the held notices: the entry
  * point holds the value with `using`, so they are the last lines of the run, also after an error. */
 export interface RunLog extends Disposable {
-  readonly log: LogLike;
+  readonly log: Log;
   /** Holds the line `line` for the end of the run. */
   notice(line: string): void;
   /** Prints the held notices now: for a command that does not end (`aula web`). */

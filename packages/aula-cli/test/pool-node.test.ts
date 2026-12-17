@@ -1,6 +1,7 @@
 // The worker pool on worker threads (#938): tasks of any kind, run at the same time, a module
 // loaded once for each worker, errors with their stack, the end of every thread at close, and the
 // rules of a worker that dies (#807: the tests of the old check pool, with fake worker threads).
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -9,11 +10,9 @@ import { Worker, type WorkerOptions } from "node:worker_threads";
 import { Capabilities } from "@beff/diy";
 import { PoolFailure, poolSize, taskRef } from "aula-project";
 import { describe, expect, test } from "vitest";
-import type { EngineModulesCapability } from "aula-engine";
-import { compileEngine } from "aula-engine/capability";
-import { readFile } from "node:fs/promises";
+import type { AssetsCapability, LaziesCapability } from "aula-engine";
 
-import type { FreeMemoryCapability, LogCapability, ThreadCapability, TimerCapability } from "../src/capabilities.ts";
+import type { FreeMemoryCapability, ThreadCapability } from "../src/capabilities.ts";
 import type * as barrier from "./fixtures/pool-tasks/barrier.ts";
 import type * as counter from "./fixtures/pool-tasks/counter.ts";
 import type * as kinds from "./fixtures/pool-tasks/kinds.ts";
@@ -22,6 +21,10 @@ import { testPool } from "./fixtures/test-pool.ts";
 import { LOW_PRIORITY, nodePool, nodeTask, physicalCores, WORKER_MEMORY, POOL_WORKER } from "../src/pool-node.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
+import { stillClock } from "./fixtures/clock.ts";
+
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
 const tasks = (name: string): URL => new URL(`fixtures/pool-tasks/${name}.ts`, import.meta.url);
 const MEET = nodeTask<typeof barrier.meet>(tasks("barrier"), "meet");
@@ -96,8 +99,7 @@ describe("tasks on worker processes", () => {
       const pool = testPool(1, () => undefined);
       await expect(pool.run(FAIL, "the cue has no sound", {})).rejects.toMatchObject({
         message: "the cue has no sound",
-        stack: expect.stringContaining("kinds.ts"),
-      });
+        stack: expect.stringContaining("kinds.ts") });
       expect((await pool.run(SIGNAL, 2, {})).samples).toHaveLength(2);
     },
   );
@@ -167,9 +169,7 @@ function threadsOf(
   free: number,
   timer: (seconds: number, then: () => void) => Disposable,
 ): {
-  capabilities: Capabilities<
-    EngineModulesCapability | FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability
-  >;
+  capabilities: Capabilities<AssetsCapability | FreeMemoryCapability | LaziesCapability | LogCapability | ThreadCapability | ClockCapability>;
   ended: () => boolean[];
   heard: (line: string) => Promise<void>;
   lines: () => string[];
@@ -177,12 +177,10 @@ function threadsOf(
   const threads: { done: boolean }[] = [];
   const err: string[] = [];
   const listeners: Array<{ line: string; resolve: () => void }> = [];
-  const capabilities = Capabilities.create<
-    EngineModulesCapability | FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability
-  >({
-    getEngineModules: () => compileEngine((url) => readFile(url)),
+  const capabilities = Capabilities.create<AssetsCapability | FreeMemoryCapability | LaziesCapability | LogCapability | ThreadCapability | ClockCapability>({
+    ...tested,
     freeMemory: () => free,
-    timer,
+    clock: { ...stillClock, after: timer },
     log: {
       ...silentLog,
       err: (line) => {
@@ -191,16 +189,14 @@ function threadsOf(
           if (listener.line === line) listener.resolve();
           else listeners.push(listener);
         }
-      },
-    },
+      } },
     thread: (entry, options) => {
       const worker = start(entry, options);
       const thread = { done: false };
       threads.push(thread);
       worker.once("exit", () => (thread.done = true));
       return worker;
-    },
-  });
+    } });
   const heard = (line: string): Promise<void> =>
     err.includes(line) ? Promise.resolve() : new Promise((resolve) => listeners.push({ line, resolve }));
   return { capabilities, ended: () => threads.map((t) => t.done), heard, lines: () => [...err] };

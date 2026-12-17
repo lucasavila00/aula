@@ -15,21 +15,7 @@ import { gzipSync } from "node:zlib";
 
 import { Capabilities } from "@beff/diy";
 import { renderChapter, videoRun } from "@beff/aula";
-import {
-  KIND,
-  LAYER,
-  SLOT,
-  type SceneInfo,
-  type SceneKey,
-  sceneInfo,
-  sceneLayers,
-  estimateNarration,
-  narrationScript,
-  type EngineCapability,
-  type TexCapability,
-  type G2pCapability,
-  type TaggerCapability,
-} from "aula-engine";
+import { estimateNarration, g2p, KIND, LAYER, narrationScript, type SceneInfo, sceneInfo, type SceneKey, sceneLayers, SLOT, type TexCapability, type AssetsCapability, type LaziesCapability } from "aula-engine";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
@@ -37,16 +23,16 @@ import { texts } from "../../aula-video/src/chapters.ts";
 import { host, loadVideo } from "aula-project/node";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const capabilities = Capabilities.create<
-  EngineCapability | FsCapability | TexCapability | G2pCapability | TaggerCapability
->({
-  ...nodeEngine(),
-  fs: { ...fs, existsSync, readFileSync, statSync },
-});
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | TexCapability>({
+  ...tested,
+  fs: { ...fs, existsSync, readFileSync, statSync } });
 
 /** The tracks of a shape layer: their names, their error and their count of numbers (0: the
  * outlines, which `MORPH` draws). The errors are those of the crate (`POINT_ERROR` and the others):

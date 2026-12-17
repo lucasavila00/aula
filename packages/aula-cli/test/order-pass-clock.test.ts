@@ -2,14 +2,15 @@
 // time the cues while the order pass runs its checks, and the order pass pauses between chapters
 // (`clock.pause`) so that the pool can send them. An error of the order pass is still the result,
 // with the same output, while cues are in work.
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { fileURLToPath } from "node:url";
 
-import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, LaziesCapability } from "aula-engine";
 import { oneNarrator, type Timing } from "aula-voice";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type { ClockCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
+import type { NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check, timeline } from "../src/commands.ts";
@@ -18,6 +19,10 @@ import notes from "./fixtures/notes/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
+import { stillClock } from "./fixtures/clock.ts";
+
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -26,8 +31,7 @@ const timing = (words: readonly string[]): Timing => ({
   samples: words.join(" ").length * 6,
   sampleRate: 100,
   sentences: null,
-  words: null,
-});
+  words: null });
 
 /** The capabilities of a command: `events` gets "pause" for each pause of the order pass and "cue"
  * for each cue that the narrator gets, `out` the output. The narrator answers a cue with `answer`. */
@@ -35,35 +39,15 @@ function capabilities(
   events: string[],
   out: string[],
   answer: (words: readonly string[]) => Promise<Timing>,
-): Capabilities<
-  | EngineCapability
-  | TexCapability
-  | ClockCapability
-  | FsCapability
-  | LogCapability
-  | NarratorCapability
-  | G2pCapability
-  | TaggerCapability
-> {
-  return Capabilities.create<
-    | EngineCapability
-    | TexCapability
-    | ClockCapability
-    | FsCapability
-    | LogCapability
-    | NarratorCapability
-    | G2pCapability
-    | TaggerCapability
-  >({
-    ...nodeEngine(),
+): Capabilities<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability> {
+  return Capabilities.create<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability>({
+    ...tested,
     clock: {
-      now: () => 0,
-      timeout: () => new AbortController().signal,
+      ...stillClock,
       pause: () => {
         events.push("pause");
         return Promise.resolve();
-      },
-    },
+      } },
     fs: testFs,
     log: collectingLog(out, out),
     narrator: oneNarrator({
@@ -79,9 +63,7 @@ function capabilities(
       predict: async (words) => {
         events.push("cue");
         return { _tag: "Right" as const, right: await answer(words) };
-      },
-    }),
-  });
+      } }) });
 }
 
 test("check: the first cue reaches the narrator before the order pass ends", async () => {
@@ -109,8 +91,7 @@ test("check: the first cue reaches the narrator before the order pass ends", asy
 const answers: Record<string, (words: readonly string[]) => Promise<Timing>> = {
   answers: (words) => Promise.resolve(timing(words)),
   "never answers": () => new Promise<Timing>(() => undefined),
-  fails: () => Promise.reject(new Error("the narrator broke")),
-};
+  fails: () => Promise.reject(new Error("the narrator broke")) };
 
 for (const [command, run] of [
   ["check", check],

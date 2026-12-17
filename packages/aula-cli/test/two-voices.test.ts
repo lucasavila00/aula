@@ -2,6 +2,7 @@
 // they ask the narrators capability only for `aula/aula`, never call `speak` (nor the clock of the
 // sound, `time`/`tryTime`), and never read the narrator of the theme. So `check` and `timeline`
 // give the same result with a Phonon narrator in the theme and with none (aula-voice, the default).
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -15,9 +16,9 @@ import type { PoolCapability } from "aula-project";
 import { fakePool, renderReply } from "./fixtures/test-pool.ts";
 import { expect, test } from "vitest";
 
-import type { ClockCapability, EnvCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
+import type { EnvCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
-import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, LaziesCapability } from "aula-engine";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { check, preview, timeline } from "../src/commands.ts";
@@ -26,6 +27,9 @@ import { videoOf } from "./root-video.ts";
 import { nodeEngine } from "@beff/aula/node";
 import { userCode } from "./user-code.ts";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 /** The video `voice-phonon` of the root `fixtures/` (its theme narrator is `phonon/maeve`), loaded
@@ -33,10 +37,9 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
  * (boundary.test.ts), so the root goes through `loadEntry` and no import names it. */
 async function voicePhonon(): Promise<ResolvedVideo> {
   const caps = Capabilities.extend(
-    Capabilities.create<EngineCapability | TexCapability | FsCapability | G2pCapability | TaggerCapability>({
-      ...nodeEngine(),
-      fs: testFs,
-    }),
+    Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | TexCapability>({
+      ...tested,
+      fs: testFs }),
     userCode(),
   );
   const project = await videoOf(await loadEntry(caps, ROOT, path.join(ROOT, "fixtures")), "voice-phonon");
@@ -49,13 +52,11 @@ const timing = (words: readonly string[]): Timing => ({
   samples: words.join(" ").length * 6,
   sampleRate: 100,
   words: null,
-  sentences: null,
-});
+  sentences: null });
 
 type Draw =
-  | EngineCapability
-  | G2pCapability
-  | TaggerCapability
+  | AssetsCapability
+  | LaziesCapability
   | TexCapability
   | ClockCapability
   | EnvCapability
@@ -85,8 +86,7 @@ function counting() {
     predict: async (words) => {
       state.predicted += 1;
       return { _tag: "Right" as const, right: timing(words) };
-    },
-  };
+    } };
   const narrators: Narrators = {
     files: (voice: Voice) => {
       state.asked.push(voice);
@@ -95,22 +95,20 @@ function counting() {
     of: (voice: Voice) => {
       state.asked.push(voice);
       return narrator;
-    },
-  };
+    } };
   return Object.assign(state, { narrators });
 }
 
 /** The capabilities of a command with the counting narrators `state` and the output `out`. */
 function capabilities(state: ReturnType<typeof counting>, out: string[], temp: string): Capabilities<Draw> {
   return Capabilities.create<Draw>({
-    ...nodeEngine(),
+    ...tested,
     clock: stillClock,
     env: { variables: {}, temp, parallelism: 1 },
     fs: testFs,
     log: collectingLog(out, out),
     narrator: state.narrators,
-    pool: fakePool(renderReply).pool,
-  });
+    pool: fakePool(renderReply).pool });
 }
 
 /** Only aula-voice was asked for, its durations timed the cues, and no sound was made. */
@@ -148,8 +146,7 @@ test("check and timeline give the same result with a Phonon narrator in the them
   // is aula-voice, the default of `m.theme`: the same theme with `aula/aula` in that place.
   const noPhonon: ResolvedVideo = {
     ...phonon,
-    theme: m.mergeTheme(phonon.theme, { narration: { narrator: "aula/aula" } }),
-  };
+    theme: m.mergeTheme(phonon.theme, { narration: { narrator: "aula/aula" } }) };
   await using work = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-predictor-same-"));
 
   const checkWith = async (project: ResolvedVideo): Promise<string> => {

@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { Problems, type EngineCapability, type G2pCapability, type TaggerCapability } from "aula-engine";
+import { Problems, type AssetsCapability, type LaziesCapability } from "aula-engine";
 import { attempt } from "aula-project";
 import { declaredRoot } from "aula-project/node";
 
@@ -23,12 +23,14 @@ import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 import { userCode } from "./user-code.ts";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const capabilities = Capabilities.extend(
-  Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
-    ...nodeEngine(),
-    fs: testFs,
-  }),
+  Capabilities.create<AssetsCapability | FsCapability | LaziesCapability>({
+    ...tested,
+    fs: testFs }),
   userCode(),
 );
 
@@ -50,8 +52,7 @@ test("the root is the current folder, or the folder of --root from it", async ()
 test("a video folder under a root is no-aula-json: no search of the parent folders", async () => {
   await using run = await videoRun(await nodeEngine());
   await expect(loadEntry(capabilities, ROOT, path.join(ROOT, "fixtures/first-video"))).rejects.toMatchObject({
-    diagnostics: [{ code: "no-aula-json", message: "no aula.json in fixtures/first-video" }],
-  });
+    diagnostics: [{ code: "no-aula-json", message: "no aula.json in fixtures/first-video" }] });
 });
 
 test("a folder with no aula.json is no-aula-json, with the aula.json to create", async () => {
@@ -63,10 +64,8 @@ test("a folder with no aula.json is no-aula-json, with the aula.json to create",
       {
         code: "no-aula-json",
         message: "no aula.json in .",
-        hint: 'create ./aula.json: {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}. "entry" names the module whose default export is AulaVideo(...) or AulaSeries(...). Refer to https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md#arguments',
-      },
-    ],
-  });
+        hint: 'create ./aula.json: {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}. "entry" names the module whose default export is AulaVideo(...) or AulaSeries(...). Refer to https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md#arguments' },
+    ] });
 });
 
 test("the pt-BR and es roots pass, and a language other than en, pt-BR and es is bad-aula-json naming aula.json", async () => {
@@ -86,8 +85,7 @@ test("the pt-BR and es roots pass, and a language other than en, pt-BR and es is
       expect.objectContaining({
         severity: "error",
         code: "bad-aula-json",
-        message: `aula.json: (language) expected one of "en", "es", "pt-BR"..., received: ${language}`,
-      }),
+        message: `aula.json: (language) expected one of "en", "es", "pt-BR"..., received: ${language}` }),
     ]);
   }
   // And `"pt-BR"` and `"es"` themselves are accepted.
@@ -112,7 +110,6 @@ test("a malformed aula.json stops the command with bad-aula-json", async () => {
     expect.objectContaining({
       severity: "error",
       code: "bad-aula-json",
-      message: `aula.json: (extra) extra property. Allowed: "bundle", "entry", "language", "theme", "warningsAreErrors", received: 1`,
-    }),
+      message: `aula.json: (extra) extra property. Allowed: "bundle", "entry", "language", "theme", "warningsAreErrors", received: 1` }),
   ]);
 });

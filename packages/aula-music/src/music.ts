@@ -26,8 +26,7 @@
 // app mix with these functions only, so they give the same samples.
 
 import type { Track } from "@beff/aula";
-import type { DrawnTimeline, EngineClient } from "aula-engine";
-import type { AssetFile } from "aula-voice";
+import type { AssetFile, DrawnTimeline, EngineClient } from "aula-engine";
 
 /** The music bed of the engine. */
 type Music = EngineClient["music"];

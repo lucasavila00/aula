@@ -6,7 +6,7 @@ import path from "node:path";
 
 import { describe, expect, test } from "vitest";
 
-import { fileAsset, type Host, stackFrames, estimateNarration, narrationScript } from "aula-engine";
+import { estimateNarration, fileAsset, g2p, type Host, narrationScript, stackFrames } from "aula-engine";
 import {
   checkChapter,
   checkFonts,
@@ -32,7 +32,7 @@ import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const FONTS = new URL("../../../fixtures/video-fonts/fonts/", import.meta.url);
 const fontFile = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, FONTS)));

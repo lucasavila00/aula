@@ -20,22 +20,13 @@ import {
 } from "../src/index.ts";
 import type { Card } from "../src/engine.ts";
 import type { Lexicon } from "aula-engine";
-import {
-  diagnosticOf,
-  stackFrames,
-  runUserCode,
-  chapterNarration,
-  check,
-  narrationScript,
-  phonemize,
-  scriptMarkdown,
-} from "aula-engine";
+import { chapterNarration, check, diagnosticOf, g2p, narrationScript, phonemize, runUserCode, scriptMarkdown, stackFrames } from "aula-engine";
 import { type ThemePart } from "../src/index.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const theme: ThemePart = {
   picture: {

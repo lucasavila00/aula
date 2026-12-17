@@ -20,11 +20,12 @@ import { partFindings } from "../src/parts.ts";
 import { loadBuiltVideos, loadProject, workspaceHost } from "../src/workspace.ts";
 import { bundled, chapter, thumbnail, video } from "./root-tree.ts";
 import { nodeEngine } from "@beff/aula/node";
+import { g2p } from "aula-engine";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 /** The engine as a capability. */
-const engineCapabilities = nodeEngine();
+const engineCapabilities = await nodeEngine();
 
 const DISK = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 

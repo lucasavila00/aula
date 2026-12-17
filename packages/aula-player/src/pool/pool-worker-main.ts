@@ -23,14 +23,8 @@ import {
   importTex,
   Lazy,
   textData,
-  type EngineCapability,
-  type G2pCapability,
   type LaziesCapability,
-  type SamplerCapability,
-  type TaggerCapability,
-  type TexCapability,
-  type TextFilesCapability,
-} from "aula-engine";
+  type TexCapability, type AssetsCapability } from "aula-engine";
 import { compileSampler } from "aula-engine/capability";
 import { narratorsOf, TAGGER_FILES } from "aula-voice";
 import type { PinnedFile } from "aula-voice";
@@ -48,8 +42,7 @@ const MODULES: { readonly [M in keyof TaskModules]: () => Promise<TaskModules[M]
   cue: () => import("aula-voice/cue-task"),
   "cue-threads": () => import("aula-voice/cue-task"),
   build: () => import("../build/build-task.ts"),
-  render: () => import("../render/render-task.ts"),
-};
+  render: () => import("../render/render-task.ts") };
 
 const isModule = (name: string): name is keyof TaskModules => Object.hasOwn(MODULES, name);
 
@@ -80,17 +73,14 @@ const getEngine = lazies.async(async () => engineClient(record(await (await page
 /** The G2P data and the taggers of the engine: the page reads each file when the engine first
  * needs it. */
 const text = textData(
-  Capabilities.create<EngineCapability | LaziesCapability | TextFilesCapability>({
+  Capabilities.create<AssetsCapability | LaziesCapability>({
     lazies,
     getEngine,
     textFiles: {
       g2pFile: (name) => sharedBytes(g2pFileName(name)),
       taggerFiles: async (language) => ({
         weights: await sharedBytes(hostedFileName(TAGGER_FILES[language].weights)),
-        labels: await sharedBytes(hostedFileName(TAGGER_FILES[language].labels)),
-      }),
-    },
-  }),
+        labels: await sharedBytes(hostedFileName(TAGGER_FILES[language].labels)) }) } }),
 );
 
 /** MathJax, for the runs of the build. */
@@ -119,8 +109,7 @@ export function start(early: readonly MessageEvent[]): void {
       },
       close: () => {
         self.close();
-      },
-    },
+      } },
     {
       load: async (module) => {
         if (!isModule(module)) throw new Error(`the player's pool has no task module ${module}`);
@@ -144,26 +133,15 @@ export function start(early: readonly MessageEvent[]): void {
                   THREADS,
                   () => import("phonon-tts/raw-threads"),
                 )
-              : oneThreadRuntime(compiled(PHONON_WASM.one)),
-        };
-        return Capabilities.create<
-          | EngineCapability
-          | G2pCapability
-          | LaziesCapability
-          | NarratorCapability
-          | SamplerCapability
-          | TaggerCapability
-          | TexCapability
-        >({
+              : oneThreadRuntime(compiled(PHONON_WASM.one)) };
+        return Capabilities.create<AssetsCapability | LaziesCapability | NarratorCapability | TexCapability>({
           ...text,
           lazies,
           narrator: narratorsOf(Capabilities.create<LaziesCapability>({ lazies }), parts),
           getEngine,
           getSampler,
-          tex: { async: getTex },
-        });
+          tex: { async: getTex } });
       },
-      describe: (error) => workerCrash(getEngine, error),
-    },
+      describe: (error) => workerCrash(getEngine, error) },
   );
 }

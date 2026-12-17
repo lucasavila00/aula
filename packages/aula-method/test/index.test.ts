@@ -15,14 +15,14 @@ import {
   AulaThumbnail,
   videoRun,
 } from "@beff/aula";
-import { stackFrames, estimateNarration, narrationScript } from "aula-engine";
+import { estimateNarration, g2p, narrationScript, stackFrames } from "aula-engine";
 
 import { method, paragraph, rules } from "../src/index.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const theme: m.ThemePart = {
   ruleSet: rules,

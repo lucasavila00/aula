@@ -1,12 +1,13 @@
 // ffmpeg, and the assembly of the video of `aula export` from its chapter videos and the
 // narration audio, with the sync check. The ffmpeg binary is `ffmpeg` on the PATH.
 
+import type { LogCapability } from "aula-engine/capability";
 import path from "node:path";
 import type { Writable } from "node:stream";
 
 import type { Capabilities } from "@beff/diy";
 
-import type { LogCapability, SpawnCapability } from "./capabilities.ts";
+import type { SpawnCapability } from "./capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { run } from "./process.ts";
 

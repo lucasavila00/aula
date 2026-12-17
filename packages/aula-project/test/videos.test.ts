@@ -5,12 +5,12 @@ import {
   type DrawnTimeline,
   type Either,
   estimateNarration,
+  g2p,
   type Narration,
   type ScriptCue,
-  type EngineCapability,
   type TexCapability,
-  type G2pCapability,
-  type TaggerCapability,
+  type AssetsCapability,
+  type LaziesCapability,
 } from "aula-engine";
 import { MUSIC_LIBRARY } from "aula-music";
 import { describe, expect, test } from "vitest";
@@ -18,21 +18,18 @@ import { describe, expect, test } from "vitest";
 import type { Voice } from "@beff/aula";
 import type { BuildState, MusicCapability, Place, VoiceCapability } from "aula-site";
 import { readyEnd, readyParts } from "../src/ready.ts";
-import {
-  KEEP_SECONDS,
-  localVideos,
-  type NowCapability,
-  windowChapters,
-  type WindowSpan,
-  type WorkspaceCapability,
-} from "../src/videos.ts";
+import { KEEP_SECONDS, localVideos, windowChapters, type WindowSpan, type WorkspaceCapability } from "../src/videos.ts";
 import type { LocalVideo } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
+import { fakeClock } from "./clock.ts";
+import type { ClockCapability } from "aula-engine/capability";
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const tested = await nodeEngine();
+const engine = await g2p(tested);
 
 const cue = (text: string, kind: ScriptCue["kind"]): ScriptCue => ({
   text,
@@ -236,17 +233,16 @@ function setup(options: {
   /** The time of the clock at each request, by its text. */
   const started = new Map<string, number>();
   const capabilities = Capabilities.create<
-    | EngineCapability
+    | AssetsCapability
+    | LaziesCapability
     | MusicCapability
-    | NowCapability
+    | ClockCapability
+    | TexCapability
     | VoiceCapability
     | WorkspaceCapability
-    | TexCapability
-    | G2pCapability
-    | TaggerCapability
   >({
-    ...nodeEngine(),
-    now: () => time.ms,
+    ...tested,
+    clock: fakeClock(() => time.ms),
     musicStems: (files, loaded) => {
       events.push(`music ${files.map((f) => f.path).join(" ")}`);
       options.music?.loaded?.(loaded);
@@ -946,18 +942,17 @@ describe("the app's build", () => {
     const states = new Map<string, BuildState>();
     const empty = localVideos(
       Capabilities.create<
-        | EngineCapability
+        | AssetsCapability
+        | LaziesCapability
         | MusicCapability
-        | NowCapability
+        | ClockCapability
+        | TexCapability
         | VoiceCapability
         | WorkspaceCapability
-        | TexCapability
-        | G2pCapability
-        | TaggerCapability
       >({
-        ...nodeEngine(),
+        ...tested,
         musicStems: () => Promise.reject(new Error("no music")),
-        now: () => 0,
+        clock: fakeClock(() => 0),
         getProjects: () => Promise.resolve({ _tag: "Right", right: listedOf([]) }),
         voice: {
           speak: () => Promise.reject(new Error("no voice")),

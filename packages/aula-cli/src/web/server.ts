@@ -24,39 +24,42 @@
 // Each other path is a file of the site (`<path>/` is `<path>/index.html`), or 404. Every `GET`
 // route answers `HEAD` too.
 
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 import { isNarrationLanguage, type NarrationLanguage } from "@beff/aula";
-import { AulaError, Problems, type EngineCapability, type G2pCapability, type TexCapability } from "aula-engine";
+import {
+  assetUrl,
+  AulaError,
+  hasTagger,
+  type PinnedFile,
+  Problems,
+  TAGGER_FILES,
+  type TexCapability,
+  type AssetsCapability,
+  type LaziesCapability,
+} from "aula-engine";
 import {
   aulaVoiceOf,
   AULA_VOICE_WEIGHTS,
-  assetUrl,
   LANGUAGE_PIPES,
-  type PinnedFile,
   SITE_ASSETS,
-  hasTagger,
-  TAGGER_FILES,
   VOICES,
-  voiceFiles,
-} from "aula-voice";
+  voiceFiles } from "aula-voice";
 import { MUSIC_LIBRARY, type StemFile } from "aula-music";
 import type { LocalVideo } from "aula-project";
 import { contentType } from "aula-site";
 
 import { nodeTree } from "../bundler.ts";
 import type {
-  ClockCapability,
-  LogCapability,
   MusicFilesCapability,
   WatchCapability,
   HostedFilesCapability,
   SourceMapsCapability,
-  WeightsCapability,
-} from "../capabilities.ts";
+  WeightsCapability } from "../capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { exists } from "../video.ts";
 import { type Resolved, type SiteFiles, siteAssetPath, siteFiles, within } from "../site.ts";
@@ -64,19 +67,7 @@ import { type Resolved, type SiteFiles, siteAssetPath, siteFiles, within } from 
 import { resolveRootProjects } from "../workspace-load.ts";
 import { watcher } from "./reload.ts";
 
-type WebCapabilities = Capabilities<
-  | ClockCapability
-  | EngineCapability
-  | FsCapability
-  | G2pCapability
-  | LogCapability
-  | MusicFilesCapability
-  | HostedFilesCapability
-  | SourceMapsCapability
-  | TexCapability
-  | WatchCapability
-  | WeightsCapability
->;
+type WebCapabilities = Capabilities<AssetsCapability | ClockCapability | FsCapability | HostedFilesCapability | LaziesCapability | LogCapability | MusicFilesCapability | SourceMapsCapability | TexCapability | WatchCapability | WeightsCapability>;
 
 /** The path of the hosted files on the server: the site's `aula-assets/` at its root. */
 const ASSETS = `/${SITE_ASSETS}`;
@@ -145,8 +136,7 @@ function changes(
       response.writeHead(200, {
         "Content-Type": "text/event-stream",
         "Cache-Control": "no-cache",
-        ...ISOLATION_HEADERS,
-      });
+        ...ISOLATION_HEADERS });
       response.write(": watching\n\n");
       streams.add(response);
       response.on("close", () => streams.delete(response));
@@ -155,8 +145,7 @@ function changes(
       files.close();
       for (const response of streams) response.end();
       streams.clear();
-    },
-  };
+    } };
 }
 
 /** Watches the workspace root and its immediate project/section folders so adding, removing or
@@ -348,8 +337,7 @@ export async function serve(
 const ISOLATION_HEADERS = {
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Embedder-Policy": "require-corp",
-  "Cross-Origin-Resource-Policy": "same-origin",
-};
+  "Cross-Origin-Resource-Policy": "same-origin" };
 
 function send(
   request: IncomingMessage,
@@ -363,8 +351,7 @@ function send(
     "Content-Type": kind,
     "Cache-Control": "no-cache",
     "Content-Length": data.length,
-    ...ISOLATION_HEADERS,
-  });
+    ...ISOLATION_HEADERS });
   if (request.method === "HEAD") response.end();
   else response.end(data);
 }

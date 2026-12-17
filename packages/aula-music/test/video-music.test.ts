@@ -1,6 +1,6 @@
 import { AulaThumbnail, AulaVideo, m, say, videoRun } from "@beff/aula";
 import type { Rule, SayTimelineItem, VideoFacts } from "@beff/aula";
-import { type Host } from "aula-engine";
+import { g2p, type Host } from "aula-engine";
 import { bedName, pickBed } from "../src/music.ts";
 import { beforeAll, expect, test } from "vitest";
 
@@ -9,7 +9,7 @@ import { resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 beforeAll(async () => {});
 

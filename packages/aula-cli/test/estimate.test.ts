@@ -1,13 +1,13 @@
 import { expect, test } from "vitest";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, show, videoRun } from "@beff/aula";
-import { estimateNarration, narrationScript } from "aula-engine";
+import { estimateNarration, g2p, narrationScript } from "aula-engine";
 import type { ThemePart } from "@beff/aula";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const theme: ThemePart = {
   picture: {

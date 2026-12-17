@@ -7,6 +7,7 @@ import { CASES, draw } from "../stress-cases.ts";
 import { type Expected, type Outcome, type Point, BUDGET, pointsOf, verdict } from "../stress-verdict.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
+import { g2p } from "aula-engine";
 
 const MIB = 1024 * 1024;
 
@@ -186,7 +187,7 @@ test("each case renders at a small size with no diagnostic", { timeout: 120_000 
   await using run = await videoRun(await nodeEngine());
   for (const c of CASES) {
     const drawn = draw(
-      await nodeEngine().getEngine(),
+      await g2p(await nodeEngine()),
       c.build(8, 0.5),
       0.5,
       () => 0,

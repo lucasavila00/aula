@@ -18,9 +18,10 @@ import { randomWeights } from "../src/fixtures.ts";
 import { load } from "../src/narrator.ts";
 import { releaseFile } from "../src/release-files.ts";
 import { nodeEngine } from "@beff/aula/node";
+import { g2p } from "aula-engine";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 

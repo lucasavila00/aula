@@ -4,7 +4,7 @@
 // wins, and the font files and the words of the lexicon add up.
 import { expect, test } from "vitest";
 
-import { AulaError, fileAsset, diagnosticOf, stackFrames, runUserCode } from "aula-engine";
+import { AulaError, diagnosticOf, fileAsset, g2p, runUserCode, stackFrames } from "aula-engine";
 import {
   AulaChapter,
   AulaLibrary,
@@ -24,7 +24,7 @@ import type { Card } from "../src/index.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const video = (id: string, more: Partial<Parameters<typeof AulaVideo>[0]>): AulaVideo =>
   AulaVideo({

@@ -7,7 +7,7 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import type { ResolvedVideo } from "@beff/aula";
-import type { EngineClient, Host, EngineCapability, G2pCapability, TexCapability } from "aula-engine";
+import type { EngineClient, Host, TexCapability, AssetsCapability, LaziesCapability } from "aula-engine";
 import { host as nodeHost, type LoadedEntry, loadEntry as entry, loadVideo as load } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 
@@ -36,17 +36,14 @@ export function rootHost(
 ): Host {
   return {
     ...host(capabilities, engine, root),
-    exists: (file) => capabilities.fs.existsSync(path.resolve(folder, file)),
-  };
+    exists: (file) => capabilities.fs.existsSync(path.resolve(folder, file)) };
 }
 
 /** Imports the entry module of `folder` (an absolute path), and resolves its video `video` (an
  * id; its one video when none) for the voice that it recommends, with its chapter modules. Throws Problems for a folder with no `aula.json` or a wrong export; an import
  * error goes up as it is. */
 export function loadVideo(
-  capabilities: Capabilities<
-    EngineCapability | G2pCapability | TexCapability | FsCapability | LoadUserModuleCapability
-  >,
+  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability | LoadUserModuleCapability | TexCapability>,
   root: string,
   folder: string,
   video?: string | null | undefined,
@@ -58,7 +55,7 @@ export function loadVideo(
  * or a series. Throws Problems for a folder with no `aula.json` or a wrong export; an import
  * error goes up as it is. */
 export function loadEntry(
-  capabilities: Capabilities<EngineCapability | G2pCapability | FsCapability | LoadUserModuleCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability | LoadUserModuleCapability>,
   root: string,
   folder: string,
 ): Promise<LoadedEntry> {

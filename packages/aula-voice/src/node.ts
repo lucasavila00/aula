@@ -28,20 +28,19 @@ import {
   isNarrationLanguage,
   type LaziesCapability,
   lexiconEntries,
-  type TaggerFiles,
-  type TaggerLanguage,
   type TokenBatch,
-  type EngineCapability,
-  type G2pCapability,
   textEngine,
+  type AssetsCapability,
+  type AssetFile,
+  assetPath,
+  assetUrl,
+  type PinnedFile,
 } from "aula-engine";
 
-import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
 import { aulaVoiceOf, LANGUAGE_PIPES, type NoSpokenKind, type Timing } from "./aula-voice.ts";
 import { type Narrator, narratorsOf, type NarratorParts, type Narrators, type VoiceDownload } from "./narrator.ts";
 import { describeDecodeErrors, Parsers } from "./parsers.ts";
-import { TAGGER_FILES } from "./tagger-files.ts";
-import { type PinnedFile, VOICES, voiceFiles as pinnedVoiceFiles } from "./voices.ts";
+import { VOICES, voiceFiles as pinnedVoiceFiles } from "./voices.ts";
 
 export type { Narrator, Narrators } from "./narrator.ts";
 
@@ -207,25 +206,13 @@ export function hostedFile(
   return download(capabilities, options, destination, assetUrl(host, file), file.sha256);
 }
 
-/** The files of the tagger of `language` (`TAGGER_FILES`) from the asset host, through the asset
- * cache. A failed download is an error that names the URL and the reason. */
-export async function taggerFiles(
-  capabilities: Capabilities<FsCapability>,
-  options: AulaVoiceOptions,
-  language: TaggerLanguage,
-): Promise<TaggerFiles> {
-  const files = TAGGER_FILES[language];
-  const [weights, labels] = await pinnedFiles(capabilities, options, [files.weights, files.labels]);
-  return { weights: weights ?? fault(`no ${files.weights.path}`), labels: labels ?? fault(`no ${files.labels.path}`) };
-}
-
 /** The token path with no model (`tokenBatches` of the engine): the token ids of each model run of
  * a text in `language`, with Kokoro v1.0's token table and the G2P of the language. With the video
  * lexicon `lexicon` (`theme.narration.lexicon`), the phonemes are the ones that the narrator reads
  * in that video: `aula tokens --video <id>` tests a reading with it (#1131). Training data that
  * must match the narration at run time takes its tokens from here. */
 export function textTokens(
-  capabilities: Capabilities<EngineCapability | G2pCapability>,
+  capabilities: Capabilities<AssetsCapability | LaziesCapability>,
   lexicon: Lexicon,
   language: NarrationLanguage,
 ): (text: string) => Promise<TokenBatch[]> {
@@ -279,13 +266,8 @@ export async function pinnedFiles(
 }
 
 /** The files that a narrator of a voice needs (`NarratorParts`), from the asset cache. */
-export function narratorParts(
-  capabilities: Capabilities<EngineCapability | FsCapability | G2pCapability>,
-  options: AulaVoiceOptions,
-): NarratorParts {
+export function narratorParts(capabilities: Capabilities<FsCapability>, options: AulaVoiceOptions): NarratorParts {
   return {
-    getEngine: capabilities.getEngine,
-    getG2p: capabilities.getG2p,
     aulaVoice: (language) => aulaVoiceWeightFile(capabilities, options, language),
     file: async (file) => bytesOf(await voiceFile(capabilities, options, file)),
     phonon: async () => {
@@ -338,7 +320,7 @@ export function voiceFileChecks(
  * `capabilities.lazies`. The browser runs the same code on the same files (`narrator`), so both give the same
  * audio and word times. */
 export function narrators(
-  capabilities: Capabilities<EngineCapability | FsCapability | G2pCapability | LaziesCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability>,
   options: AulaVoiceOptions,
 ): Narrators {
   return {
@@ -349,7 +331,7 @@ export function narrators(
 
 /** aula-voice in Node speaking `language`: the narrator of `narrators(…).of("aula/aula", language)`. */
 export function aulaVoice(
-  capabilities: Capabilities<EngineCapability | FsCapability | G2pCapability | LaziesCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability>,
   options: AulaVoiceOptions,
   language: NarrationLanguage,
 ): Narrator {

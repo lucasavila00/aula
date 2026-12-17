@@ -5,6 +5,7 @@
 // article of a video, #1261, and the first paragraph of its page).
 // One resolver turns a root folder into the list of videos; draft filtering is shared.
 
+import type { LogCapability } from "aula-engine/capability";
 import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -28,8 +29,7 @@ import {
   type LoadedWorkspace,
   loadProject,
   type LocalVideo,
-  workspaceHost,
-} from "aula-project";
+  workspaceHost } from "aula-project";
 import { declaredRoot, missingModuleError, writtenBundle } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 import type { BundledVoices } from "aula-music";
@@ -41,15 +41,12 @@ import {
   Problems,
   type Host,
   type MediaSource,
-  type EngineCapability,
-  type G2pCapability,
-  type TexCapability,
-} from "aula-engine";
+  type TexCapability, type AssetsCapability, type LaziesCapability, g2p } from "aula-engine";
 
 import { recommendedVoice, videoRun } from "@beff/aula";
 
 import { nodeBundler, nodeTree, stoppable } from "./bundler.ts";
-import type { LogCapability, SourceMapsCapability } from "./capabilities.ts";
+import type { SourceMapsCapability } from "./capabilities.ts";
 
 import { tempFolder } from "./temp.ts";
 
@@ -125,7 +122,7 @@ interface BuiltRoot {
 
 /** Runs `use` on the videos of an already-built `WorkspaceBundle` while its files are there. */
 async function withWorkspace<T>(
-  capabilities: Capabilities<EngineCapability | G2pCapability | TexCapability | FsCapability | SourceMapsCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability | SourceMapsCapability | TexCapability>,
   workspaceBundle: WorkspaceBundle,
   media: Host["media"],
   includeDrafts: boolean,
@@ -155,7 +152,7 @@ async function withWorkspace<T>(
     },
   );
   // The site lists the first paragraph of each video: its words need the G2P.
-  const engine = await capabilities.getG2p();
+  const engine = await g2p(capabilities);
   const host = workspaceHost(bundleFrames(engine, capabilities.sourceMaps.original), media);
   // `web` and `site` list and render each video for the voice that it recommends: the viewer's
   // pick resolves again in the browser (#1461).
@@ -178,7 +175,7 @@ async function withWorkspace<T>(
  * bundle are there. Throws `no-aula-json` when the root has no `aula.json`, `bad-entry` naming its
  * `aula.json` when a declared entry or theme module does not exist, and the errors of the bundle. */
 async function withRoot<T>(
-  capabilities: Capabilities<EngineCapability | G2pCapability | TexCapability | FsCapability | SourceMapsCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability | SourceMapsCapability | TexCapability>,
   root: string,
   includeDrafts: boolean,
   use: (built: BuiltRoot) => Promise<T>,
@@ -199,8 +196,7 @@ async function withRoot<T>(
     entryPath: rel(declared.entry),
     themePath: declared.themeSpecifier ?? rel(declared.theme),
     language: declared.language,
-    warningsAreErrors: declared.warningsAreErrors,
-  };
+    warningsAreErrors: declared.warningsAreErrors };
   const bundled = await bundleWorkspace(bundler, declaredEntryTree(tree, modules), path.basename(root), ROOT_ENTRY);
   if (bundled._tag === "Left") throw new Problems(bundled.left);
   const { inputs } = bundled.right;
@@ -224,7 +220,7 @@ async function withRoot<T>(
  * does not load, and with `thumbnails` the errors of each thumbnail, drawn here (`aula check`,
  * ADR 10). It loads the chapters of `ids` only. */
 export async function rootPartFindings(
-  capabilities: Capabilities<EngineCapability | G2pCapability | TexCapability | FsCapability | SourceMapsCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability | SourceMapsCapability | TexCapability>,
   root: string,
   includeDrafts: boolean,
   ids: readonly string[],
@@ -256,9 +252,7 @@ export async function rootPartFindings(
  * `chapter-static-import` errors (ADR 16). An empty `projects` with skip lines means every video
  * was a draft. The bundle keeps the drafts, and the page leaves them out unless `includeDrafts`. */
 export async function resolveRootProjects(
-  capabilities: Capabilities<
-    EngineCapability | G2pCapability | TexCapability | FsCapability | LogCapability | SourceMapsCapability
-  >,
+  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability | LogCapability | SourceMapsCapability | TexCapability>,
   root: string,
   includeDrafts: boolean,
 ): Promise<{
@@ -303,6 +297,5 @@ export async function resolveRootProjects(
     projects,
     bundle,
     inputs,
-    bundled: bundledVoices,
-  };
+    bundled: bundledVoices };
 }

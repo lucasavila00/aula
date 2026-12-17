@@ -8,14 +8,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import {
-  narrationScript,
-  stackFrames,
-  type EngineCapability,
-  type G2pCapability,
-  Lazy,
-  type TaggerCapability,
-} from "aula-engine";
+import { g2p, Lazy, narrationScript, stackFrames, type AssetsCapability, type LaziesCapability } from "aula-engine";
 import {
   AulaChapter,
   AulaVideo,
@@ -28,8 +21,7 @@ import {
   say,
   show,
   AulaThumbnail,
-  videoRun,
-} from "@beff/aula";
+  videoRun } from "@beff/aula";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
 
@@ -39,13 +31,15 @@ import { TEST_DOWNLOAD, PHONON_SECOND_VOICE, PHONON_TEST_VOICE } from "../assets
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
-/** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
-  ...nodeEngine(),
-  fs: { ...fs, existsSync, statSync, readFileSync },
-});
+/** The engine of the tests. */
+const engine = await g2p(await nodeEngine());
+
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability>({
+  ...tested,
+  fs: { ...fs, existsSync, statSync, readFileSync } });
 /** The download and the files of the models, as the CLI gives them. */
 const options = TEST_DOWNLOAD;
 
@@ -135,8 +129,7 @@ test(
       sampleRate: 24_000,
       words: speech.words,
       sentences: speech.sentences,
-      sounds: speech.sounds,
-    });
+      sounds: speech.sounds });
     // Each word has a start, in order, inside the speech.
     const starts = speech.words;
     expect(starts).toEqual(starts.toSorted((a, b) => a - b));
@@ -153,23 +146,20 @@ test(
     const host = {
       frames: (made: Error) => stackFrames(engine, made),
       name: (name: string) => path.basename(name),
-      exists: () => true,
-    };
+      exists: () => true };
     const chapter = AulaChapter({
       id: "units",
       heading: say`Units`,
       metaphor: "a pipe",
       camera: "off",
-      timeline: () => [paragraph({}, {}), say`It takes 50 ms. Then it stops.`, show`a hold``25%`],
-    });
+      timeline: () => [paragraph({}, {}), say`It takes 50 ms. Then it stops.`, show`a hold``25%`] });
     const project = await resolvedVideo(
       AulaVideo({
         thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
         id: "pipes",
         music: false,
         title: say`Pipes`,
-        chapters: [lazy(chapter)],
-      }),
+        chapters: [lazy(chapter)] }),
     );
     const read = readChapter(project, 1, { host });
     if (read.value == null) throw new Error("the chapter did not read");
@@ -187,8 +177,7 @@ const cueOf = async (item: TimelineItem, lexicon: Lexicon) => {
   const host = {
     frames: (made: Error) => stackFrames(engine, made),
     name: (name: string) => path.basename(name),
-    exists: () => true,
-  };
+    exists: () => true };
   const timeline = () => [paragraph({}, {}), item, show`a hold``25%`];
   const chapter = AulaChapter({ id: "names", heading: say`Names`, metaphor: "a card", camera: "off", timeline });
   const project = await resolvedVideo(
@@ -198,8 +187,7 @@ const cueOf = async (item: TimelineItem, lexicon: Lexicon) => {
       music: false,
       title: say`Names`,
       theme: { narration: { lexicon } },
-      chapters: [lazy(chapter)],
-    }),
+      chapters: [lazy(chapter)] }),
   );
   const read = readChapter(project, 1, { host });
   if (read.value == null) throw new Error("the chapter did not read");
@@ -248,8 +236,6 @@ test(
     /** The reads of each file, by its path. */
     const reads = new Map<string, number>();
     const parts: NarratorParts = {
-      getEngine: files.getEngine,
-      getG2p: files.getG2p,
       aulaVoice: (language) => files.aulaVoice(language),
       file: (pinned) => {
         reads.set(pinned.path, (reads.get(pinned.path) ?? 0) + 1);
@@ -258,9 +244,8 @@ test(
       phonon: () => {
         runtimes += 1;
         return files.phonon();
-      },
-    };
-    const worker = narratorsOf({ lazies }, parts);
+      } };
+    const worker = narratorsOf({ ...tested, lazies }, parts);
     const words = ["It", "runs."];
     const text = { plain: words, sentences: [0], sentencePause: 1 };
     const maeve = await worker.of(PHONON_TEST_VOICE, "en").speak(words, text);

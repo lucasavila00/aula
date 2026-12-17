@@ -13,14 +13,7 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { renderChapter, TRACKS, videoRun } from "@beff/aula";
-import {
-  narrationScript,
-  type EngineCapability,
-  Lazy,
-  type TexCapability,
-  type G2pCapability,
-  type TaggerCapability,
-} from "aula-engine";
+import { g2p, Lazy, narrationScript, type TexCapability, type AssetsCapability, type LaziesCapability } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { narratedChapter, type Speech } from "aula-voice";
@@ -34,18 +27,18 @@ import { host, loadVideo } from "aula-project/node";
 import { loudness, truePeak } from "../loudness.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PROJECT = path.join(ROOT, "fixtures/pages/a-long-music-video");
 
-const capabilities = Capabilities.create<
-  EngineCapability | FsCapability | TexCapability | G2pCapability | TaggerCapability
->({
-  ...nodeEngine(),
-  fs: { ...fs, existsSync, statSync, readFileSync },
-});
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | TexCapability>({
+  ...tested,
+  fs: { ...fs, existsSync, statSync, readFileSync } });
 const options = TEST_DOWNLOAD;
 
 test(

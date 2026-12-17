@@ -24,14 +24,17 @@ import {
   videoRun,
 } from "@beff/aula";
 
-import { Problems, type EngineCapability, type G2pCapability, type TaggerCapability } from "aula-engine";
+import { Problems, type AssetsCapability, type LaziesCapability } from "aula-engine";
 import { declaredRoot, inputsOf, loadEntry, type LoadModule } from "../src/node.ts";
 import type { FsCapability } from "aula-voice/node";
 import { attempt } from "../src/pool.ts";
 import { nodeEngine } from "@beff/aula/node";
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
-  ...nodeEngine(),
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability>({
+  ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 

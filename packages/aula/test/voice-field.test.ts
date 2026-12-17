@@ -4,16 +4,7 @@
 // JavaScript, or a bundle) with `voice-unknown` at the AulaVideo call.
 import { expect, test } from "vitest";
 
-import {
-  AulaError,
-  isVoice,
-  NARRATORS,
-  type Narrator,
-  voices,
-  diagnosticOf,
-  stackFrames,
-  runUserCode,
-} from "aula-engine";
+import { AulaError, diagnosticOf, g2p, isVoice, type Narrator, NARRATORS, runUserCode, stackFrames, voices } from "aula-engine";
 import { AulaVideo } from "../src/video.ts";
 import { AulaThumbnail } from "../src/thumbnail.ts";
 import { m, videoRun } from "../src/index.ts";
@@ -22,7 +13,7 @@ import { resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 test("the default voice is aula/aula", async () => {
   await using run = await videoRun(await nodeEngine());

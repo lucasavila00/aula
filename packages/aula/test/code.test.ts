@@ -5,12 +5,12 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, show, videoRun } from "../src/index.ts";
-import { stackFrames } from "aula-engine";
+import { g2p, stackFrames } from "aula-engine";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const SOURCE = `const x = 1;\n\nfunction f() {\n  return x;\n}`;
 

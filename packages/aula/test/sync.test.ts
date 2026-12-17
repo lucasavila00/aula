@@ -17,24 +17,12 @@ import {
 } from "../src/index.ts";
 import type { ChapterRun, TimelineItem } from "../src/engine.ts";
 import type { Rule } from "../src/rules.ts";
-import {
-  type Narration,
-  type TimedMove,
-  KIND,
-  LAYER,
-  SLOT,
-  type SceneLayer,
-  sceneLayers,
-  chapterNarration,
-  narrationScript,
-  type ScriptCue,
-  FPS,
-} from "aula-engine";
+import { chapterNarration, FPS, g2p, KIND, LAYER, type Narration, narrationScript, type SceneLayer, sceneLayers, type ScriptCue, SLOT, type TimedMove } from "aula-engine";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const theme: m.ThemePart = {
   picture: {

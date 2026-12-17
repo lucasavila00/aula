@@ -20,13 +20,13 @@ import {
   AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
-import { stackFrames, estimateNarration, narrationScript, phonemize, timeline as engineTimeline } from "aula-engine";
+import { estimateNarration, g2p, narrationScript, phonemize, stackFrames, timeline as engineTimeline } from "aula-engine";
 import { theme as defaultTheme } from "../src/theme.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const theme: ThemePart = {
   picture: {

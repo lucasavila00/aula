@@ -9,13 +9,16 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
-import { type EngineCapability, type G2pCapability, Lazy, type TaggerCapability } from "aula-engine";
+import { type AssetsCapability, Lazy, type LaziesCapability } from "aula-engine";
 
 import { type FsCapability, narrators } from "../src/node.ts";
 import { nodeEngine } from "@beff/aula/node";
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
-  ...nodeEngine(),
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability>({
+  ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 

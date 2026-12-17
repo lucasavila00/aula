@@ -7,30 +7,23 @@
 // `process.resourceUsage()` keeps the peak across `execve`, and Node starts this process with a
 // fork of the test's worker, whose copy holds all the memory of that worker: with Vitest's
 // `isolate: false`, also the memory of each test file that ran in it before.
-import { readFileSync } from "node:fs";
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import {
-  Lazy,
-  type LaziesCapability,
-  type EngineCapability,
-  type G2pCapability,
-  type TaggerCapability,
-} from "aula-engine";
+import type { AssetsCapability, LaziesCapability, TexCapability } from "aula-engine";
+import type { FsCapability } from "aula-voice/node";
 import { nodeEngine } from "@beff/aula/node";
 import type { PoolCapability } from "aula-project";
 
 import type {
-  ClockCapability,
   EnvCapability,
   FreeMemoryCapability,
-  LogCapability,
   NarratorCapability,
-  ThreadCapability,
-  TimerCapability,
-} from "../../../src/capabilities.ts";
+  ThreadCapability } from "../../../src/capabilities.ts";
 import { stillClock } from "../clock.ts";
 import { collectingLog } from "../capabilities.ts";
 import { preview } from "../../../src/commands.ts";
@@ -38,18 +31,9 @@ import { nodePool, POOL_WORKER } from "../../../src/pool-node.ts";
 import project from "./index.ts";
 import { oneNarrator } from "aula-voice";
 import { videoRun } from "@beff/aula";
-import { nodeCapabilities } from "../../../src/node-capabilities.ts";
 import { resolvedVideo } from "../../test-inputs.ts";
 
 const out: string[] = [];
-await using lazies = Lazy.scope();
-// The engine of the test helpers (`resolvedVideo`): one engine for the whole run.
-const entryBag = Capabilities.create<LaziesCapability | LogCapability>({ lazies, log: collectingLog(out, out) });
-const node = Capabilities.extend(
-  Capabilities.extend(entryBag, nodeCapabilities(entryBag)),
-  Capabilities.create<EngineCapability | G2pCapability | TaggerCapability>(nodeEngine()),
-);
-await using run = await videoRun(node);
 const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
 const [work = ""] = process.argv.slice(2);
 /** The timing of `words`: 0.3 s for each word, at 24 kHz. */
@@ -59,16 +43,26 @@ const timing = (words: readonly string[]) => ({
   sentences: null,
   words: words.map((_, i) => i * 7200),
 });
-const base = Capabilities.extend(
-  node,
-  Capabilities.create<ClockCapability | EnvCapability | FreeMemoryCapability | ThreadCapability | TimerCapability>({
-    clock: stillClock,
-    env: { variables: process.env, temp: work, parallelism: 1 },
-    thread: (entry, options) => new Worker(entry, options),
-    freeMemory: () => Number.POSITIVE_INFINITY,
-    timer: () => ({ [Symbol.dispose]: () => undefined }),
-  }),
-);
+const base = Capabilities.create<
+  | AssetsCapability
+  | ClockCapability
+  | EnvCapability
+  | FreeMemoryCapability
+  | FsCapability
+  | LaziesCapability
+  | LogCapability
+  | TexCapability
+  | ThreadCapability
+>({
+  ...(await nodeEngine()),
+  fs: { ...fs, existsSync, statSync, readFileSync },
+  log: collectingLog(out, out),
+  clock: stillClock,
+  env: { variables: process.env, temp: work, parallelism: 1 },
+  thread: (entry, options) => new Worker(entry, options),
+  freeMemory: () => Number.POSITIVE_INFINITY,
+});
+await using run = await videoRun(base);
 await using pool = nodePool(base, 1, POOL_WORKER, undefined);
 const capabilities = Capabilities.extend(
   base,
@@ -77,10 +71,8 @@ const capabilities = Capabilities.extend(
       speak: () => Promise.reject(new Error("preview does not speak")),
       time: () => Promise.reject(new Error("preview does not time the sound")),
       tryTime: () => Promise.reject(new Error("preview does not time the sound")),
-      predict: (words) => Promise.resolve({ _tag: "Right" as const, right: timing(words) }),
-    }),
-    pool,
-  }),
+      predict: (words) => Promise.resolve({ _tag: "Right" as const, right: timing(words) }) }),
+    pool }),
 );
 const ok = await preview(capabilities, ROOT, ROOT, await resolvedVideo(project), `${work}/out`, ["1"], false);
 /** The peak memory of this program, in bytes. */

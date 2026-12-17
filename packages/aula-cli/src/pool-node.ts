@@ -2,7 +2,7 @@
 // thread (`pool-worker.ts`) that lives for many tasks. The messages are posted (structured clone;
 // the samples of a cue are transferred, not copied). Threads, not processes: the threads of one
 // process share the compiled code of WebAssembly, so a second worker costs about 100 MB, not 320 MB,
-// and the compiled core modules of the engine are posted to each thread (`getEngineModules`).
+// and the compiled core modules of the engine are posted to each thread (`engineModules`).
 // `terminate()` ends a thread and frees its WebAssembly memory, so a worker whose memory is high
 // after a task is still stopped and replaced (`MEMORY_CAP`). The output of a thread goes to the
 // log, and its last lines are in the error of a worker that does not start.
@@ -10,16 +10,14 @@
 import { type Worker, type WorkerOptions, workerData } from "node:worker_threads";
 
 import type { Capabilities } from "@beff/diy";
-import type { EngineModulesCapability } from "aula-engine";
+import { type AssetsCapability, engineModules, type LaziesCapability } from "aula-engine";
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { attempt, createPool, type Pool, type TaskRef, taskRef, type WorkerMessage } from "aula-project";
 
 import type {
   FreeMemoryCapability,
-  LogCapability,
   TaskCapabilities,
-  ThreadCapability,
-  TimerCapability,
-} from "./capabilities.ts";
+  ThreadCapability } from "./capabilities.ts";
 
 /** The worker entry (source in a checkout, compiled file in the npm package). */
 export const POOL_WORKER = new URL(
@@ -83,9 +81,7 @@ interface PoolWorkerData {
  * `task-in-task`. `entry` is the worker entry (a test passes its own). With `cores` (the count `size`
  * was sized from), the first worker that starts writes one line to `log.err` with both numbers. */
 export function nodePool(
-  capabilities: Capabilities<
-    EngineModulesCapability | FreeMemoryCapability | LogCapability | ThreadCapability | TimerCapability
-  >,
+  capabilities: Capabilities<AssetsCapability | FreeMemoryCapability | LaziesCapability | LogCapability | ThreadCapability | ClockCapability>,
   size: number,
   entry: URL,
   cores?: number | null | undefined,
@@ -96,7 +92,7 @@ export function nodePool(
       start(listener) {
         // The thread starts with the compiled core modules of the engine, made one time. With no
         // engine there is no thread: the pool gets the error.
-        const started = attempt(capabilities.getEngineModules()).then((modules): Worker | null | undefined => {
+        const started = attempt(engineModules(capabilities)).then((modules): Worker | null | undefined => {
           if (modules._tag === "Left") {
             listener.end({ type: "spawn-error", message: modules.left.message });
             return null;
@@ -105,8 +101,7 @@ export function nodePool(
           const options: WorkerOptions = {
             workerData: { [POOL_WORKER_MARK]: true, engine },
             stdout: true,
-            stderr: true,
-          };
+            stderr: true };
           const worker: Worker = capabilities.thread(entry, options);
           const output: string[] = [];
           const lines = (chunk: Buffer | string): void => {
@@ -144,17 +139,14 @@ export function nodePool(
               // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker thread has no target origin
               worker?.postMessage(message);
             }),
-          kill: () => void started.then((worker) => worker?.terminate()),
-        };
-      },
-    },
+          kill: () => void started.then((worker) => worker?.terminate()) };
+      } },
     {
       size: Math.max(1, size),
       cores,
       recycleAt: MEMORY_CAP,
       inWorker: data?.[POOL_WORKER_MARK] === true,
       log: (line) => capabilities.log.err(line),
-      memory: { free: () => capabilities.freeMemory(), worker: WORKER_MEMORY, after: capabilities.timer },
-    },
+      memory: { free: () => capabilities.freeMemory(), worker: WORKER_MEMORY, after: (seconds, then) => capabilities.clock.after(seconds, then) } },
   );
 }

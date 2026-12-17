@@ -17,38 +17,26 @@ import {
   renderChapter,
   say,
   show,
-  videoRun,
-} from "@beff/aula";
-import {
-  fileAsset,
-  stackFrames,
-  type Host,
-  sceneInfo,
-  estimateNarration,
-  narrationScript,
-  Lazy,
-  type EngineCapability,
-  type SamplerCapability,
-} from "aula-engine";
+  videoRun } from "@beff/aula";
+import { estimateNarration, fileAsset, g2p, type Host, Lazy, narrationScript, sceneInfo, stackFrames, type AssetsCapability, type LaziesCapability } from "aula-engine";
 import { compileSampler } from "aula-engine/capability";
 import { beforeAll, expect, test } from "vitest";
 import { lazy, resolvedVideo } from "../test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 /** The lazies of the tests: they live as long as the test file. */
 const lazies = Lazy.scope();
 /** The number of loads of the sampler module. */
 let samplerMakes = 0;
 /** The capabilities of a render task: the engine and the sampler module, made on its first use. */
-const taskCapabilities = Capabilities.create<EngineCapability | SamplerCapability>({
+const taskCapabilities = Capabilities.create<AssetsCapability | LaziesCapability>({
   getEngine: () => Promise.resolve(engine),
   getSampler: lazies.async(() => {
     samplerMakes += 1;
     return compileSampler((url) => readFile(url));
-  }),
-});
+  }) });
 
 // render-task.ts is a worker task module: it sets `aulaPaintTimes` on its `self` at import, and
 // Node has no `self`. Give it the worker scope's self (this realm) before importing it.
@@ -66,8 +54,7 @@ const photoHost: Host = {
   frames: (made: Error) => stackFrames(engine, made),
   name: (file) => file,
   exists: () => true,
-  media: (file) => (file === "photo.png" ? { size: PHOTO.length, read: () => PHOTO } : undefined),
-};
+  media: (file) => (file === "photo.png" ? { size: PHOTO.length, read: () => PHOTO } : undefined) };
 
 /** The scene with the photo's bytes after its PNG signature zeroed, so the sampler's PNG
  * decoder faults when a task makes its texture. */
@@ -86,23 +73,20 @@ beforeAll(async () => {
       show`a photo fades in``25%`((s) => {
         s.play(m.FadeIn(m.Image(fileAsset("photo.png"))));
       }),
-    ],
-  });
+    ] });
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "still",
       music: false,
       title: say`Still`,
-      chapters: [lazy(chapter)],
-    }),
+      chapters: [lazy(chapter)] }),
   );
   const read = readChapter(project, 1, { host: photoHost });
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
     host: photoHost,
-    narration: estimateNarration(engine, narrationScript(engine, project, [read.value])[1] ?? [], "en"),
-  });
+    narration: estimateNarration(engine, narrationScript(engine, project, [read.value])[1] ?? [], "en") });
   const good = drawn.value?.scene;
   if (good == null) throw new Error("chapter 1 did not draw");
   bad = new Uint8Array(good);
@@ -119,9 +103,7 @@ function fakeCanvas(): OffscreenCanvas {
     height: 0,
     getContext: () => ({
       setTransform: () => undefined,
-      clearRect: () => undefined,
-    }),
-  };
+      clearRect: () => undefined }) };
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- plain fake of the OffscreenCanvas subset the render task uses before a texture is made
   return canvas as unknown as OffscreenCanvas;
 }

@@ -15,7 +15,15 @@
 //   not run for it.
 
 import type { Capabilities } from "@beff/diy";
-import { type EngineCapability, type EngineClient, fault, inStep, type LaziesCapability } from "aula-engine";
+import {
+  type AssetsCapability,
+  engine,
+  type EngineClient,
+  fault,
+  inStep,
+  type LaziesCapability,
+  type PinnedFile,
+} from "aula-engine";
 import type * as Raw from "phonon-tts/raw";
 
 import { cueText, type Narrator, type Speech, type TextCue } from "./narrator.ts";
@@ -145,7 +153,7 @@ export function phononModel(
  * #1365) and the result carries both clocks. A cue with no spoken sound is the reference's `Left`
  * for each voice. Its `predict` is the reference's, as it is (#1362). */
 export function phononNarrator(
-  capabilities: Capabilities<EngineCapability | LaziesCapability>,
+  capabilities: Capabilities<AssetsCapability | LaziesCapability>,
   name: string,
   voice: PinnedFile,
   model: PhononModel,
@@ -158,7 +166,7 @@ export function phononNarrator(
   const base = speechNarrator(
     async (words, text) => ({
       _tag: "Right" as const,
-      right: await speech(await capabilities.getEngine(), words, text, sound, reference()),
+      right: await speech(await engine(capabilities), words, text, sound, reference()),
     }),
     // The predicted clock is aula-voice's, whatever the voice (#1362): Phonon does not run.
     (words, text) => reference().predict(words, text),

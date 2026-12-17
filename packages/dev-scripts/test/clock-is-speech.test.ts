@@ -18,14 +18,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import {
-  narrationScript,
-  words as wordsOf,
-  type EngineCapability,
-  type G2pCapability,
-  Lazy,
-  type TaggerCapability,
-} from "aula-engine";
+import { g2p, Lazy, narrationScript, words as wordsOf, type AssetsCapability, type LaziesCapability } from "aula-engine";
 import { resolveChapters, recommendedVoice, resolveVideos, videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
@@ -36,15 +29,17 @@ import { texts } from "../../aula-video/src/chapters.ts";
 import { host, inputsOf, loadEntry } from "aula-project/node";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
-  ...nodeEngine(),
-  fs: { ...fs, existsSync, statSync, readFileSync },
-});
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability>({
+  ...tested,
+  fs: { ...fs, existsSync, statSync, readFileSync } });
 /** The download and the files of the model, as the CLI gives them. */
 const options = TEST_DOWNLOAD;
 
@@ -56,8 +51,7 @@ const clockOf = (speech: Speech): Timing => ({
   sentences: speech.sentences,
   sounds: speech.sounds,
   words: speech.words,
-  ...(speech.spoken == null ? {} : { spoken: speech.spoken }),
-});
+  ...(speech.spoken == null ? {} : { spoken: speech.spoken }) });
 
 test("the clock of each cue of fixtures/ is the clock of its speech", { timeout: 1_200_000 }, async () => {
   await using run = await videoRun(await nodeEngine());
@@ -91,8 +85,7 @@ test("the clock of each cue of fixtures/ is the clock of its speech", { timeout:
       const place = `${project.id}, chapter ${String(index)}`;
       expect({ place, narration: timeChapter(engine, chapter, timings) }).toEqual({
         place,
-        narration: narratedChapter(engine, chapter, speeches).narration,
-      });
+        narration: narratedChapter(engine, chapter, speeches).narration });
     }
   }
   console.log(`clock-is-speech: ${String(cues)} cues of ${String(found.length)} projects`);
@@ -106,8 +99,7 @@ test("the clock of each cue of fixtures/ is the clock of its speech", { timeout:
     { language: "pt-BR" as const, text: "Por que o backend demora 50 ms para responder?" },
     {
       language: "es" as const,
-      text: "¿Por qué el backend tarda 50 ms en responder? ¡La lluvia cae sobre el cerro!",
-    },
+      text: "¿Por qué el backend tarda 50 ms en responder? ¡La lluvia cae sobre el cerro!" },
   ]) {
     const localNarrator = aulaVoice({ ...capabilities, lazies }, options, language);
     const words = wordsOf(engine, text);

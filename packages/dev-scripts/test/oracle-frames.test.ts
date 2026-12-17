@@ -18,19 +18,7 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { resolveChapters, recommendedVoice, renderChapter, resolveVideos, videoRun } from "@beff/aula";
-import {
-  OP,
-  type SceneInfo,
-  type SceneSampler,
-  sceneInfo,
-  sceneLayers,
-  estimateNarration,
-  narrationScript,
-  type EngineCapability,
-  type G2pCapability,
-  type TaggerCapability,
-} from "aula-engine";
-import { compileSampler } from "aula-engine/capability";
+import { estimateNarration, g2p, narrationScript, OP, type SceneInfo, sceneInfo, sceneLayers, type SceneSampler, type AssetsCapability, type LaziesCapability, sampler as samplerOf } from "aula-engine";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/node";
@@ -38,14 +26,16 @@ import { texts } from "../../aula-video/src/chapters.ts";
 import { host, inputsOf, loadEntry } from "aula-project/node";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
-  ...nodeEngine(),
-  fs: { ...fs, existsSync, readFileSync, statSync },
-});
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability>({
+  ...tested,
+  fs: { ...fs, existsSync, readFileSync, statSync } });
 
 /** The errors of a number of a command, by what it is. */
 const ERROR = { point: 0.012, paint: 0.0011, width: 0.011 };
@@ -98,8 +88,7 @@ function commands(sampler: SceneSampler, info: SceneInfo, k: number): Command[] 
       op,
       paint: Array.from(fl.subarray(i + 9, i + 13)),
       width: stroke ? (fl[i + 13] ?? 0) * scale : 0,
-      paths,
-    });
+      paths });
     i += stroke ? 15 : 13;
   }
   return out;
@@ -448,7 +437,7 @@ test("each chapter of the fixtures draws the frames of the oracle", { timeout: 9
     ),
   );
   expect(projects.length).toBeGreaterThan(0);
-  const sampler = await compileSampler((url) => fs.readFile(url));
+  const sampler = await samplerOf(await nodeEngine());
   const problems: string[] = [];
   for (const project of projects) {
     const h = host(capabilities, engine, ROOT, []);

@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { AulaThumbnail, AulaVideo, m, AulaChapter, say, videoRun } from "@beff/aula";
-import { chapterNames, Problems } from "aula-engine";
+import { chapterNames, g2p, Problems } from "aula-engine";
 import type { ChapterText } from "aula-engine";
 import { chapterIndex, header, openCount, paragraphCue, chapterTargets } from "aula-video";
 import { describe, expect, test } from "vitest";
@@ -17,7 +17,7 @@ import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 // A wrong argument throws Problems: the snapshot is its diagnostics.
 expect.addSnapshotSerializer({

@@ -17,13 +17,13 @@ import {
 } from "../src/index.ts";
 import type { Lexicon, NarrationLanguage } from "aula-engine";
 import type { SayTimelineItem, TimelineItem } from "../src/engine.ts";
-import { stackFrames, narrationScript, phonemize, unclearWords, unclearWordsFrom, words } from "aula-engine";
+import { g2p, narrationScript, phonemize, stackFrames, unclearWords, unclearWordsFrom, words } from "aula-engine";
 import { type ThemePart } from "../src/index.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const theme: ThemePart = {
   picture: {

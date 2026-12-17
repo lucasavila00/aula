@@ -2,9 +2,10 @@
 // after a short quiet time (an editor writes a file in several steps), with the paths of the files
 // that changed in that time.
 
+import type { ClockCapability } from "aula-engine/capability";
 import type { Capabilities } from "@beff/diy";
 
-import type { ClockCapability, WatchCapability } from "../capabilities.ts";
+import type { WatchCapability } from "../capabilities.ts";
 
 /** The quiet time after the last change, in seconds. */
 export const QUIET = 0.1;

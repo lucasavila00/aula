@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, LaziesCapability } from "aula-engine";
 import type { FsCapability } from "aula-voice/node";
 import { describe, expect, test } from "vitest";
 
@@ -38,11 +38,15 @@ import {
   type WorkspaceFiles,
 } from "../src/workspace.ts";
 import { nodeEngine } from "@beff/aula/node";
+import { g2p } from "aula-engine";
+
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 /** The engine as a capability. */
-const engineCapabilities = nodeEngine();
+const engineCapabilities = await nodeEngine();
 
 /** A workspace in memory: the files `files`, by their paths. */
 const workspace = (files: Record<string, string>): WorkspaceFiles => ({
@@ -424,10 +428,8 @@ describe("localProject", () => {
       ),
     );
     const root = fileURLToPath(new URL("../../..", import.meta.url));
-    const files = Capabilities.create<
-      EngineCapability | FsCapability | TexCapability | G2pCapability | TaggerCapability
-    >({
-      ...nodeEngine(),
+    const files = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | TexCapability>({
+      ...tested,
       fs: { ...fs, existsSync, statSync, readFileSync },
     });
     const project = localProject(engine, video, host(files, engine, root, []));

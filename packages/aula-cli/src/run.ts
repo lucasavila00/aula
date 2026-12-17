@@ -1,22 +1,20 @@
 // The options of each command from its parsed arguments (args.ts), and the dispatch to the
 // commands of one video.
 
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
 import type { ResolvedVideo, Voice } from "@beff/aula";
-import { wrongArgument, type EngineCapability, type TaggerCapability, type TexCapability } from "aula-engine";
+import { wrongArgument, type TexCapability, type AssetsCapability, type LaziesCapability } from "aula-engine";
 import type { PoolCapability } from "aula-project";
 import { voiceArgument } from "aula-voice";
 import type {
-  ClockCapability,
   EnvCapability,
   MusicCapability,
   NarratorCapability,
-  LogCapability,
-  SpawnCapability,
-} from "./capabilities.ts";
+  SpawnCapability } from "./capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { argumentAt, type Args } from "./args.ts";
 import * as commands from "./commands.ts";
@@ -49,8 +47,7 @@ export function checkOptions(
     only: args.positional,
     json: args.flags.has("--json"),
     includeDrafts: args.flags.has("--include-drafts"),
-    video: video == null ? undefined : String(video),
-  };
+    video: video == null ? undefined : String(video) };
 }
 
 /** Options for a CLI file path. */
@@ -117,19 +114,7 @@ export function noticeOption(values: ReadonlyMap<string, number | string>): stri
  * `rest`; resolves true when it found no error. `web` is cli.ts's. `cwd` is the
  * working directory of the command line: paths are relative to it. `folder` is the root. */
 export async function run(
-  capabilities: Capabilities<
-    | ClockCapability
-    | EngineCapability
-    | EnvCapability
-    | FsCapability
-    | MusicCapability
-    | NarratorCapability
-    | LogCapability
-    | PoolCapability
-    | SpawnCapability
-    | TaggerCapability
-    | TexCapability
-  >,
+  capabilities: Capabilities<AssetsCapability | ClockCapability | EnvCapability | FsCapability | LaziesCapability | LogCapability | MusicCapability | NarratorCapability | PoolCapability | SpawnCapability | TexCapability>,
   cwd: string,
   folder: string,
   command: string,
@@ -175,8 +160,7 @@ export function webOptions(
     root: rootOf(cwd, args),
     port: typeof port === "number" ? port : 0,
     host: typeof host === "string" ? host : "127.0.0.1",
-    includeDrafts: args.flags.has("--include-drafts"),
-  };
+    includeDrafts: args.flags.has("--include-drafts") };
 }
 
 /** The options of `site`: the root and the output folder (absolute), the base path (null: the
@@ -199,6 +183,5 @@ export function siteOptions(
     out: path.resolve(cwd, argumentAt(args, 0)),
     base: typeof base === "string" ? base : null,
     includeDrafts: args.flags.has("--include-drafts"),
-    copyAssets: args.flags.has("--copy-assets"),
-  };
+    copyAssets: args.flags.has("--copy-assets") };
 }

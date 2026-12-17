@@ -15,22 +15,25 @@ import { expect, test } from "vitest";
 import type { FsCapability } from "aula-voice/node";
 import { host, loadVideo } from "../src/node.ts";
 import type { BuildState, MusicCapability, Tuning, VoiceCapability } from "aula-site";
-import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
-import { localVideos, type NowCapability, type WorkspaceCapability } from "../src/videos.ts";
+import type { TexCapability, AssetsCapability, LaziesCapability } from "aula-engine";
+import { localVideos, type WorkspaceCapability } from "../src/videos.ts";
 import { localProject } from "../src/workspace.ts";
 import { listedOf } from "./listed.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
+import { fakeClock } from "./clock.ts";
+import type { ClockCapability } from "aula-engine/capability";
+import { g2p } from "aula-engine";
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const tested = await nodeEngine();
+const engine = await g2p(tested);
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = MUSIC_LIBRARY.sampleRate;
-const capabilities = Capabilities.create<
-  EngineCapability | FsCapability | TexCapability | G2pCapability | TaggerCapability
->({
-  ...nodeEngine(),
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | TexCapability>({
+  ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 
@@ -68,18 +71,17 @@ async function build() {
   const asked: { sentencePause: number }[] = [];
   const built = localVideos(
     Capabilities.create<
-      | EngineCapability
+      | AssetsCapability
+      | LaziesCapability
       | MusicCapability
-      | NowCapability
+      | ClockCapability
+      | TexCapability
       | VoiceCapability
       | WorkspaceCapability
-      | TexCapability
-      | G2pCapability
-      | TaggerCapability
     >({
-      ...nodeEngine(),
+      ...tested,
       musicStems: () => Promise.resolve({ _tag: "Right", right: stems }),
-      now: () => 0,
+      clock: fakeClock(() => 0),
       voice: {
         speak: (cue) => {
           asked.push(cue);

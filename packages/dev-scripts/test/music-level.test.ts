@@ -26,15 +26,7 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { TRACKS, videoRun } from "@beff/aula";
-import {
-  type DrawnTimeline,
-  narrationScript,
-  type EngineCapability,
-  Lazy,
-  type TexCapability,
-  type G2pCapability,
-  type TaggerCapability,
-} from "aula-engine";
+import { type DrawnTimeline, g2p, Lazy, narrationScript, type TexCapability, type AssetsCapability, type LaziesCapability } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { narratedChapter, type Speech } from "aula-voice";
@@ -47,18 +39,18 @@ import { host, loadVideo } from "aula-project/node";
 import { bandLevels, loudness, truePeak } from "../loudness.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PROJECT = path.join(ROOT, "fixtures/pages/a-long-music-video");
 
-const capabilities = Capabilities.create<
-  EngineCapability | FsCapability | TexCapability | G2pCapability | TaggerCapability
->({
-  ...nodeEngine(),
-  fs: { ...fs, existsSync, statSync, readFileSync },
-});
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | TexCapability>({
+  ...tested,
+  fs: { ...fs, existsSync, statSync, readFileSync } });
 const options = TEST_DOWNLOAD;
 
 /** The samples of `samples` that are in `spans`, one after the other. */
@@ -118,8 +110,7 @@ test(
       return {
         at: cue.speechStartFrame,
         samples: length,
-        pieces: [{ from: 0, at: cue.speechStartFrame, samples: length }],
-      };
+        pieces: [{ from: 0, at: cue.speechStartFrame, samples: length }] };
     });
     const timeline: DrawnTimeline = {
       sampleRate: rate,
@@ -128,8 +119,7 @@ test(
       narration,
       cues: places,
       clips: [],
-      moves: new Uint32Array(),
-    };
+      moves: new Uint32Array() };
     // The narration alone: each speech at its place.
     const samples = new Float32Array(narration.endFrame);
     for (const [i, place] of places.entries()) samples.set(speeches[i]?.samples ?? [], place.at);
@@ -138,8 +128,7 @@ test(
     const spans = places.map((place, i) => ({
       start: place.at,
       end: place.at + place.samples,
-      kind: i === 0 ? "card" : "speech",
-    }));
+      kind: i === 0 ? "card" : "speech" }));
     // The sound of each speech: its span without its two margins (`LEAD_MARGIN` before its first
     // sound and `TRAIL_MARGIN` after its last sound). The bed ducks under the margins too, but they
     // are not voice.

@@ -1,13 +1,14 @@
 // `aula check` and `aula timeline` read one count of spoken words: the count of the narrator
 // (`Timing.spoken`), not the count of the written words.
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { fileURLToPath } from "node:url";
 
-import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, LaziesCapability } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { oneNarrator } from "aula-voice";
 import { beforeAll, expect, test } from "vitest";
 
-import type { ClockCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
+import type { NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, fakeNarrator, testFs } from "./fixtures/capabilities.ts";
@@ -16,6 +17,9 @@ import project from "./fixtures/word-count/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
+
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -33,27 +37,9 @@ async function spoken(words: readonly string[]): Promise<number> {
 /** The capabilities of the CLI with the fake narrator. */
 function capabilities(
   out: string[],
-): Capabilities<
-  | EngineCapability
-  | TexCapability
-  | ClockCapability
-  | FsCapability
-  | LogCapability
-  | NarratorCapability
-  | G2pCapability
-  | TaggerCapability
-> {
-  return Capabilities.create<
-    | EngineCapability
-    | TexCapability
-    | ClockCapability
-    | FsCapability
-    | LogCapability
-    | NarratorCapability
-    | G2pCapability
-    | TaggerCapability
-  >({
-    ...nodeEngine(),
+): Capabilities<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability> {
+  return Capabilities.create<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability>({
+    ...tested,
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, null),
@@ -61,9 +47,7 @@ function capabilities(
       speak: () => Promise.reject(new Error("check and timeline do not speak")),
       time: (words, text) => narrator.time(words, text),
       tryTime: (words, text) => narrator.tryTime(words, text),
-      predict: (words, text) => narrator.predict(words, text),
-    }),
-  });
+      predict: (words, text) => narrator.predict(words, text) }) });
 }
 
 test("check and timeline give the narrator's count of the spoken words", async () => {
@@ -85,19 +69,15 @@ test("check and timeline give the narrator's count of the spoken words", async (
     findings: expect.arrayContaining([
       expect.objectContaining({
         code: "test-clock",
-        message: expect.stringContaining(`${String(paragraphWords)} words in`),
-      }),
+        message: expect.stringContaining(`${String(paragraphWords)} words in`) }),
       expect.objectContaining({
         code: "test-clock",
-        message: `the chapter speaks ${String(chapterWords)} words`,
-      }),
-    ]),
-  });
+        message: `the chapter speaks ${String(chapterWords)} words` }),
+    ]) });
 
   // `aula timeline --json`: the pace report gives the same count.
   const timed: string[] = [];
   await timeline(capabilities(timed), ROOT, ROOT, await resolvedVideo(project), [], true);
   expect(JSON.parse(timed.join(""))).toMatchObject({
-    video: { words: chapterWords, longestParagraph: { words: paragraphWords } },
-  });
+    video: { words: chapterWords, longestParagraph: { words: paragraphWords } } });
 });

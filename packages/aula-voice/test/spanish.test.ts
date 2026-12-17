@@ -10,7 +10,7 @@ import { textTokens } from "../src/node.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests, as a capability. */
-const engineCapabilities = nodeEngine();
+const engineCapabilities = await nodeEngine();
 
 interface Fixture {
   probes: { text: string; batches: { phonemes: string; ids: number[] }[] }[];

@@ -1,36 +1,36 @@
 // The printing of diagnostics. The diagnostics themselves are aula-video's.
 
+import type { LogCapability } from "aula-engine/capability";
 import type { Capabilities } from "@beff/diy";
 
-import { diagnosticsOf, renderDiagnostic } from "aula-engine";
-import type { Diagnostic, EngineCapability } from "aula-engine";
+import { diagnosticsOf, renderDiagnostic, type AssetsCapability, type LaziesCapability, engine as engineOf } from "aula-engine";
+import type { Diagnostic } from "aula-engine";
 import { attempt } from "aula-project";
 import { withSource } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
 
-import type { LogCapability } from "./capabilities.ts";
 import { host } from "./video.ts";
 
 /** Prints each diagnostic in the engine's one text form, with its source line from the file
  * under `root`: each with `print`. */
 export async function printDiagnostics(
-  capabilities: Capabilities<EngineCapability | FsCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability>,
   root: string,
   diagnostics: readonly Diagnostic[],
   print: (text: string) => void,
 ): Promise<void> {
-  const engine = await capabilities.getEngine();
+  const engine = await engineOf(capabilities);
   for (const d of diagnostics) print(renderDiagnostic(engine, await withSource(capabilities, root, d)));
 }
 
 /** The JSON object of a check named `name` whose findings are `diagnostics`, as `aula check
  * --json` prints a video: what a `--json` command prints for an error that stopped it. */
 export async function findingsJson(
-  capabilities: Capabilities<EngineCapability>,
+  capabilities: Capabilities<AssetsCapability | LaziesCapability>,
   name: string,
   diagnostics: readonly Diagnostic[],
 ): Promise<string> {
-  const { engine } = await capabilities.getEngine();
+  const { engine } = await engineOf(capabilities);
   const model = engine.videoCheck([], {
     name,
     title: "",
@@ -42,8 +42,7 @@ export async function findingsJson(
     script: [],
     language: "",
     wordData: true,
-    warningsAreErrors: false,
-  });
+    warningsAreErrors: false });
   return engine.checkJson(model).trimEnd();
 }
 
@@ -51,14 +50,14 @@ export async function findingsJson(
  * object (`findingsJson`), with the error as its finding, made as the text output makes it,
  * and the exit code is 1. */
 export async function runJson(
-  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability>,
+  capabilities: Capabilities<AssetsCapability | FsCapability | LaziesCapability | LogCapability>,
   cwd: string,
   name: string,
   run: () => Promise<number>,
 ): Promise<number> {
   const ran = await attempt(run());
   if (ran._tag === "Right") return ran.right;
-  const engine = await capabilities.getEngine();
+  const engine = await engineOf(capabilities);
   const diagnostics = diagnosticsOf(engine, ran.left, host(capabilities, engine, cwd));
   capabilities.log.out(await findingsJson(capabilities, name, diagnostics));
   return 1;

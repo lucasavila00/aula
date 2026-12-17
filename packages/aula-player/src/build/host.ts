@@ -26,13 +26,9 @@ import {
   type Diagnostic,
   estimateNarration,
   paragraphTexts,
-  type EngineCapability,
-  type G2pCapability,
   type NarrationLanguage,
-  type TaggerCapability,
   type TexCapability,
-  type TexSource,
-} from "aula-engine";
+  type TexSource, type AssetsCapability, type LaziesCapability } from "aula-engine";
 import {
   entryVideos,
   listedProjects,
@@ -46,8 +42,7 @@ import {
   thumbnailModule,
   thumbnailScene,
   type WorkspaceCapability,
-  workspaceHost,
-} from "aula-project";
+  workspaceHost } from "aula-project";
 import { type BuildState, type BuiltChapter, type MusicCapability, type Pauses, type VoiceCapability } from "aula-site";
 import { effectiveVoice, type VoiceChoice } from "aula-voice";
 import { paragraphStillFrames, paragraphWindow, plainFrames } from "aula-video";
@@ -62,8 +57,7 @@ import {
   type FilesQuestion,
   type FromBuild,
   shown,
-  type ToBuild,
-} from "./protocol.ts";
+  type ToBuild } from "./protocol.ts";
 import type { SlideChapterBytes } from "../render/protocol.ts";
 
 /** A chapter's slides as the build worker draws them (#1262), in this worker only: its scene
@@ -132,8 +126,7 @@ function reader(files: { bytes(path: string): Promise<Uint8Array | null | undefi
         if (missing.length === 0) return result;
         await Promise.all(missing.map(async (path) => clips.set(path, await files.bytes(path))));
       }
-    },
-  };
+    } };
 }
 
 /** The build over the page's workspace: give it each message of the page. */
@@ -149,11 +142,10 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   // The engine, then MathJax, load at once: a thumbnail waits for them, and for nothing else.
   void words();
   /** The engine and MathJax as capabilities: the code of the videos runs in a `videoRun` of them. */
-  const engineCapabilities = Capabilities.create<EngineCapability | G2pCapability | TexCapability>({
+  const engineCapabilities = Capabilities.create<AssetsCapability | LaziesCapability | TexCapability>({
     getEngine: env.getEngine,
     getG2p: env.getG2p,
-    tex: env.tex,
-  });
+    tex: env.tex });
   /** The player's setting of the voice now: a `voices` message changes it, and the build loads
    * again, so each video is resolved for the voice that speaks it (#1461). */
   let voices = env.voices;
@@ -179,8 +171,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         if (answer.kind !== "bytes")
           throw new Error(`the page answered ${answer.kind} to a read of the bytes of ${path}`);
         return answer.bytes;
-      },
-    };
+      } };
   };
   /** The videos of the last load: the stills read them. */
   let last: Promise<Either<Diagnostic[], ListedWorkspace>> | null | undefined = null;
@@ -212,8 +203,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       env.post({ kind: "stage", stage: "project" }, []);
       return {
         _tag: "Right",
-        right: { ids: [], project: () => null },
-      };
+        right: { ids: [], project: () => null } };
     }
     if (prebuilt._tag === "Left") {
       env.post({ kind: "stage", stage: "project" }, []);
@@ -262,9 +252,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
             await using run = await videoRun(engineCapabilities);
             await read(() => one.walk?.(index));
             walked.add(index);
-          },
-        },
-      };
+          } } };
     };
     return { _tag: "Right", right: { ids: listed.map((one) => one.id), project } };
   };
@@ -309,8 +297,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     return {
       scene,
       frames: text.paragraphs.map((_, at) => byCue[Math.min(at, byCue.length - 1)] ?? 0),
-      alts: text.paragraphs.map((paragraph) => paragraph.moves.map((move) => move.note).join(" ")),
-    };
+      alts: text.paragraphs.map((paragraph) => paragraph.moves.map((move) => move.note).join(" ")) };
   };
   /** The thumbnail of the video `name` (ADR 16): the video of the entry file of the bundle, its
    * thunk called, drawn with the theme and the language of the video: the scene of one frame, or
@@ -322,8 +309,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     const prebuilt = await files.bundle();
     const failed = (problems: readonly Diagnostic[]): Thumbnailed => ({
       scene: null,
-      problem: problems[0]?.message ?? `the thumbnail of the video ${name} has an error`,
-    });
+      problem: problems[0]?.message ?? `the thumbnail of the video ${name} has an error` });
     if (prebuilt == null) return failed([]);
     if (prebuilt._tag === "Left") return failed(prebuilt.left);
     const { media, read } = reader(files);
@@ -380,27 +366,17 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       texts: paragraphTexts(engine, text).map((paragraph) => {
         const made = project.slideText?.(paragraph);
         return made == null ? null : new Uint8Array(made);
-      }),
-    };
+      }) };
   };
   const built = localVideos(
-    Capabilities.create<
-      | EngineCapability
-      | MusicCapability
-      | NowCapability
-      | TaggerCapability
-      | TexCapability
-      | VoiceCapability
-      | WorkspaceCapability
-    >({
+    Capabilities.create<AssetsCapability | LaziesCapability | MusicCapability | NowCapability | TexCapability | VoiceCapability | WorkspaceCapability>({
       getEngine: env.getEngine,
       getTagger: env.getTagger,
       tex: env.tex,
       musicStems: env.musicStems,
       now: env.now,
       voice: portNarrator(env.narrator, env.workers),
-      getProjects: projects,
-    }),
+      getProjects: projects }),
   );
 
   /** The chapters that the page has of the current watch. */
@@ -449,8 +425,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       speed: state.speed,
       theme: state.theme,
       speeches: state.speeches,
-      paragraphs: state.paragraphs,
-    });
+      paragraphs: state.paragraphs });
     posting = posting.then(env.getEngine).then((engine) => {
       env.post({ kind: "state", watch, state: texts(engine), count: chapters.length, chapters: changed }, transfer);
     });
@@ -468,8 +443,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         built.build.watch(message.name, {
           changed: (state) => {
             post(message.watch, state);
-          },
-        });
+          } });
         return;
       case "seek":
         built.build.seek(message.name, message.place);
@@ -531,9 +505,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
                 windows: found.windows,
                 alts: found.alts,
                 embeds: found.embeds,
-                textKeys: found.texts.map((text, paragraph) => (text == null ? null : textKey(paragraph))),
-              },
-            },
+                textKeys: found.texts.map((text, paragraph) => (text == null ? null : textKey(paragraph))) } },
             [],
           );
         });

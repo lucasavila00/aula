@@ -1,14 +1,15 @@
 // `aula check`: the clock of a paragraph that the rules read (`held-picture-speech` of
 // @beff/aula-method) gives the seconds of the predicted clock (the word times of the narrator),
 // not an estimate from the written words.
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { fileURLToPath } from "node:url";
 
-import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, LaziesCapability } from "aula-engine";
 import { Capabilities } from "@beff/diy";
 import { oneNarrator } from "aula-voice";
 import { beforeAll, expect, test } from "vitest";
 
-import type { ClockCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
+import type { NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { collectingLog, fakeNarrator, testFs } from "./fixtures/capabilities.ts";
@@ -17,6 +18,9 @@ import project from "./fixtures/held-picture/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
+
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -32,8 +36,7 @@ test("the clock of a paragraph gives the start of each say from the narrator's w
   const timed = await narrator.predict(words, {
     plain: [words.join(" ")],
     sentences: [0, 5],
-    sentencePause: 1,
-  });
+    sentencePause: 1 });
   if (timed._tag === "Left" || timed.right.words == null) throw new Error("no word times");
   const { samples, sampleRate, words: times } = timed.right;
   // The hold is both says: from the first word to the end of the speech.
@@ -41,17 +44,8 @@ test("the clock of a paragraph gives the start of each say from the narrator's w
   expect(seconds).toBeGreaterThan(14);
 
   const out: string[] = [];
-  const capabilities = Capabilities.create<
-    | EngineCapability
-    | ClockCapability
-    | FsCapability
-    | LogCapability
-    | NarratorCapability
-    | TexCapability
-    | G2pCapability
-    | TaggerCapability
-  >({
-    ...nodeEngine(),
+  const capabilities = Capabilities.create<AssetsCapability | ClockCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | TexCapability>({
+    ...tested,
     clock: stillClock,
     fs: testFs,
     log: collectingLog(out, null),
@@ -59,9 +53,7 @@ test("the clock of a paragraph gives the start of each say from the narrator's w
       speak: () => Promise.reject(new Error("check does not speak")),
       time: () => Promise.reject(new Error("check uses predict")),
       tryTime: () => Promise.reject(new Error("check uses predict")),
-      predict: (cue, text) => narrator.predict(cue, text),
-    }),
-  });
+      predict: (cue, text) => narrator.predict(cue, text) }) });
   await check(capabilities, ROOT, ROOT, await resolvedVideo(project), [], true, []);
   const parsed: unknown = JSON.parse(out.join(""));
   const findings: unknown = typeof parsed === "object" && parsed != null ? Reflect.get(parsed, "findings") : [];

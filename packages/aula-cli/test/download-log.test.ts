@@ -1,6 +1,7 @@
 // The lines of a download (aula-voice.ts): one `Downloading …` line, and no retry (#1530). A
 // failed download is the error that names the file and its URL. The fake fetch answers at once:
 // no network.
+import type { LogCapability } from "aula-engine/capability";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -10,7 +11,6 @@ import { Capabilities } from "@beff/diy";
 import type { StemFile } from "aula-music";
 import { expect, test } from "vitest";
 
-import type { LogCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
 import { musicStemBytes } from "../src/aula-voice.ts";

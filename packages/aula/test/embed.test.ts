@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { fileAsset, type Host, stackFrames } from "aula-engine";
+import { fileAsset, g2p, type Host, stackFrames } from "aula-engine";
 import {
   AulaChapter,
   AulaVideo,
@@ -24,7 +24,7 @@ import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { nodeEngine } from "../src/node.ts";
 
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const theme: ThemePart = {
   picture: {

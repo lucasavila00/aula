@@ -21,7 +21,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { renderChapter, videoRun } from "@beff/aula";
-import { narrationScript, type EngineCapability, type G2pCapability, type TaggerCapability } from "aula-engine";
+import { g2p, narrationScript, type AssetsCapability, type LaziesCapability } from "aula-engine";
 import { timeChapter, type Timing } from "aula-voice";
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
@@ -35,16 +35,18 @@ import { testFs } from "./fixtures/capabilities.ts";
 import { type Bitmap, decodePng, encodePng } from "./png.ts";
 import { nodeEngine } from "@beff/aula/node";
 
+/** The root bag of a test. */
+const tested = await nodeEngine();
+
 /** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+const engine = await g2p(await nodeEngine());
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const GOLDEN = fileURLToPath(new URL("fixtures/golden-frames/", import.meta.url));
 const RESULTS = path.join(ROOT, "test-results/golden-frames");
-const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
-  ...nodeEngine(),
-  fs: testFs,
-});
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability>({
+  ...tested,
+  fs: testFs });
 
 /** `AULA_GOLDEN=update` writes the files again instead of comparing. */
 const UPDATE = process.env["AULA_GOLDEN"] === "update";
@@ -88,8 +90,7 @@ const clock = (words: readonly string[]): Timing => ({
   samples: Math.round(24_000 * 0.3 * Math.max(1, words.length)),
   sampleRate: 24_000,
   sentences: null,
-  words: words.map((_, i) => i * 7200),
-});
+  words: words.map((_, i) => i * 7200) });
 
 /** The scene of chapter `chapter` of the example `example`, on the clock of the fast narrator. */
 async function sceneOf(example: string, chapter: number): Promise<Uint8Array> {

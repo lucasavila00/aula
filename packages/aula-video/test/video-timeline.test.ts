@@ -5,20 +5,12 @@
 import { expect, test } from "vitest";
 
 import { DEFAULT_VOICE } from "@beff/aula";
-import {
-  error,
-  type CheckedChapter,
-  type CheckedVideo,
-  type CheckOptions,
-  type ChapterText,
-  type Diagnostic,
-  type Pace,
-} from "aula-engine";
+import { type ChapterText, type CheckedChapter, type CheckedVideo, type CheckOptions, type Diagnostic, error, g2p, type Pace } from "aula-engine";
 import { chapterIndexes } from "../src/chapters.ts";
 import { nodeEngine } from "@beff/aula/node";
 
 /** The engine of the tests. */
-const { engine } = await nodeEngine().getEngine();
+const { engine } = await g2p(await nodeEngine());
 
 const place = (line: number) => ({ file: "chapter.ts", line, col: 1 });
 

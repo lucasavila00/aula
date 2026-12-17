@@ -1,4 +1,5 @@
 // The temporary folders of the commands: an error that stops a command removes its folder.
+import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -11,7 +12,7 @@ import type { PoolCapability } from "aula-project";
 import { fakePool, renderReply } from "./fixtures/test-pool.ts";
 import { expect, test } from "vitest";
 
-import type { ClockCapability, EnvCapability, LogCapability, NarratorCapability } from "../src/capabilities.ts";
+import type { EnvCapability, NarratorCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
 import { silentLog, testFs } from "./fixtures/capabilities.ts";
@@ -20,22 +21,22 @@ import { theme } from "./fixtures/errors/theme.ts";
 import { tempFolder } from "../src/temp.ts";
 import { resolveRootProjects } from "../src/workspace-load.ts";
 import { oneNarrator } from "aula-voice";
-import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
+import type { TexCapability, AssetsCapability, LaziesCapability } from "aula-engine";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 import { userCode } from "./user-code.ts";
+
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 test("an error in the scope of a temporary folder removes the folder", async () => {
   await using run = await videoRun(await nodeEngine());
   await using parent = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-"));
-  const capabilities = Capabilities.create<
-    EngineCapability | TexCapability | FsCapability | G2pCapability | TaggerCapability
-  >({
-    ...nodeEngine(),
-    fs: testFs,
-  });
+  const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | TexCapability>({
+    ...tested,
+    fs: testFs });
   let made = "";
   const fail = async (): Promise<void> => {
     await using work = await tempFolder(capabilities, path.join(parent.path, "work-"));
@@ -57,8 +58,7 @@ test("a preview that a render error stops removes its work folder", async () => 
     heading: say`Square`,
     metaphor: "a square",
     camera: "off",
-    timeline: () => [paragraph({}, {}), say`A square appears.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))],
-  });
+    timeline: () => [paragraph({}, {}), say`A square appears.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))] });
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -66,22 +66,10 @@ test("a preview that a render error stops removes its work folder", async () => 
       music: false,
       title: say`Temp`,
       theme,
-      chapters: [lazy(chapter)],
-    }),
+      chapters: [lazy(chapter)] }),
   );
-  const capabilities = Capabilities.create<
-    | EngineCapability
-    | TexCapability
-    | ClockCapability
-    | EnvCapability
-    | FsCapability
-    | LogCapability
-    | NarratorCapability
-    | PoolCapability
-    | G2pCapability
-    | TaggerCapability
-  >({
-    ...nodeEngine(),
+  const capabilities = Capabilities.create<AssetsCapability | ClockCapability | EnvCapability | FsCapability | LaziesCapability | LogCapability | NarratorCapability | PoolCapability | TexCapability>({
+    ...tested,
     clock: stillClock,
     env: { variables: {}, temp: temp.path, parallelism: 1 },
     fs: testFs,
@@ -92,13 +80,10 @@ test("a preview that a render error stops removes its work folder", async () => 
       tryTime: () => Promise.reject(new Error("preview does not time the sound")),
       predict: async (words) => ({
         _tag: "Right" as const,
-        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
-      }),
-    }),
+        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null } }) }),
     pool: fakePool((request) =>
       request.name === "pictures" ? { kind: "fail", message: "the renderer stopped" } : renderReply(request),
-    ).pool,
-  });
+    ).pool });
   await expect(preview(capabilities, ROOT, ROOT, project, out.path, [], false)).rejects.toThrow("the renderer stopped");
   expect(await fs.readdir(temp.path)).toEqual([]);
 });
@@ -113,19 +98,15 @@ test("a project that does not load removes the folder of its loader", async () =
   );
   await fs.writeFile(path.join(root.path, "theme.ts"), "export default {};\n");
   const removed: string[] = [];
-  const capabilities = Capabilities.create<
-    EngineCapability | TexCapability | FsCapability | LogCapability | G2pCapability | TaggerCapability
-  >({
-    ...nodeEngine(),
+  const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability | LogCapability | TexCapability>({
+    ...tested,
     fs: {
       ...testFs,
       rm: (folder, options) => {
         removed.push(String(folder));
         return fs.rm(folder, options);
-      },
-    },
-    log: silentLog,
-  });
+      } },
+    log: silentLog });
   await expect(resolveRootProjects(Capabilities.extend(capabilities, userCode()), root.path, false)).rejects.toThrow(
     "the project stopped",
   );

@@ -7,6 +7,7 @@ import { expect, test } from "vitest";
 import { draw, redrawnWave } from "../stress-cases.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
+import { g2p } from "aula-engine";
 
 setFlagsFromString("--expose-gc");
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the `gc` of `--expose-gc`
@@ -25,7 +26,7 @@ test("the JS heap of an alwaysRedraw of 2 500 points is the same at 2 s and at 8
     }
   };
   const drawn = draw(
-    await nodeEngine().getEngine(),
+    await g2p(await nodeEngine()),
     redrawnWave(2500, at),
     10,
     () => performance.now(),

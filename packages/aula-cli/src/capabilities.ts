@@ -1,26 +1,18 @@
-// The DIY capabilities of the aula tools: every effect (files, time, child processes) is a
-// service that `cli.ts` provides once and tests replace with plain fakes.
+// The DIY capabilities of the aula tools: every effect (files, child processes, threads) is a
+// service that `cli.ts` provides once and tests replace with plain fakes. The time and the log are
+// root capabilities of aula-engine (`aula-engine/capability`).
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { spawn } from "node:child_process";
 import type { Writable } from "node:stream";
 import type { Worker, WorkerOptions } from "node:worker_threads";
 
-import type { PinnedFile, Narrators } from "aula-voice";
+import type { Narrators } from "aula-voice";
 import type { StemFile } from "aula-music";
 import type { CueTimes, FsCapability } from "aula-voice/node";
 import type { PicturePage, SourceMaps } from "aula-video";
-import type { Overlay } from "aula-engine";
-
-/** Time: `now()` in milliseconds (monotonic), `timeout(seconds)` an AbortSignal that fires then,
- * `pause()` a promise that settles after the event loop ran (`setImmediate`): the long work of the
- * main thread pauses so that the worker pool can answer its workers. */
-interface ClockLike {
-  now(): number;
-  timeout(seconds: number): AbortSignal;
-  pause: () => Promise<void>;
-}
-export type ClockCapability = Capability<"clock", ClockLike>;
+import type { Overlay, PinnedFile } from "aula-engine";
+import type { LogCapability } from "aula-engine/capability";
 
 /** Watches the files of `folder` (`node:fs` `watch`): calls `changed` with the path of the file each
  * time a file changes, or with `folder` when the change has no file name. */
@@ -42,9 +34,6 @@ export type ThreadCapability = Capability<"thread", (entry: URL, options: Worker
 /** The free memory of the machine now, in bytes (`os.freemem`): the pool reads it before it starts
  * workers (#1221). */
 export type FreeMemoryCapability = Capability<"freeMemory", () => number>;
-/** Calls `then` after `seconds` (`setTimeout`), unless it is disposed first: the ticks of the pool's
- * wait for memory (#1221). */
-export type TimerCapability = Capability<"timer", (seconds: number, then: () => void) => Disposable>;
 
 /** One job of the renderer: one contact sheet of a chapter (`picturePages` of aula-video),
  * with its scene file and the folder of the pictures of the chapter. */
@@ -101,14 +90,6 @@ export type HostedFilesCapability = Capability<"hostedFiles", (files: readonly P
 /** aula-voice's weight file (src/aula-voice.ts): from the model cache. The first call downloads
  * the raw model, checks it and makes the file. `aula web` serves it to the page. */
 export type WeightsCapability = Capability<"weights", () => Promise<Uint8Array>>;
-
-/** Output lines: `out` and `write` to stdout, `err` to stderr. */
-export interface LogLike {
-  out(line: string): void;
-  write(text: string): void;
-  err(line: string): void;
-}
-export type LogCapability = Capability<"log", LogLike>;
 
 /** The process environment that child processes inherit, the system's temporary folder (the
  * work files of one command), and how many jobs run at once (the available parallelism). */

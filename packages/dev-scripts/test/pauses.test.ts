@@ -13,14 +13,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import {
-  narrationScript,
-  stackFrames,
-  type EngineCapability,
-  type G2pCapability,
-  Lazy,
-  type TaggerCapability,
-} from "aula-engine";
+import { g2p, Lazy, narrationScript, stackFrames, type AssetsCapability, type LaziesCapability } from "aula-engine";
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, videoRun } from "@beff/aula";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
@@ -31,13 +24,15 @@ import { TEST_DOWNLOAD, PHONON_TEST_VOICE } from "../assets.ts";
 import { lazy, resolvedVideo, spokenSamples } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 
-/** The engine of the tests. */
-const engine = await nodeEngine().getEngine();
+/** The root bag of a test. */
+const tested = await nodeEngine();
 
-const capabilities = Capabilities.create<EngineCapability | FsCapability | G2pCapability | TaggerCapability>({
-  ...nodeEngine(),
-  fs: { ...fs, existsSync, statSync, readFileSync },
-});
+/** The engine of the tests. */
+const engine = await g2p(await nodeEngine());
+
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | LaziesCapability>({
+  ...tested,
+  fs: { ...fs, existsSync, statSync, readFileSync } });
 const options = TEST_DOWNLOAD;
 
 beforeAll(async () => {
@@ -73,8 +68,7 @@ async function paragraphs() {
   const host = {
     frames: (made: Error) => stackFrames(engine, made),
     name: (name: string) => path.basename(name),
-    exists: () => true,
-  };
+    exists: () => true };
   const chapter = AulaChapter({
     id: "banks",
     heading: say`Banks`,
@@ -85,16 +79,14 @@ async function paragraphs() {
       say`The bank keeps a part of the money. It lends the rest to other people.`,
       paragraph({}, {}),
       say`A loan becomes a new deposit. So the money supply grows.`,
-    ],
-  });
+    ] });
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "banks",
       music: false,
       title: say`Banks`,
-      chapters: [lazy(chapter)],
-    }),
+      chapters: [lazy(chapter)] }),
   );
   const read = readChapter(project, 1, { host });
   if (read.value == null) throw new Error("the chapter did not read");
