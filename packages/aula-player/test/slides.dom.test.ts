@@ -165,7 +165,7 @@ test("the cleanup of the canvas: a paint in flight paints nothing, the state sta
   expect(press(show, "ArrowRight", document.body)).toBe(true);
   show.release(2);
   // The held chapter answers: the paint that waited on it goes on first, and finds its canvas gone.
-  await show.slides.chapter("intro", 2, show.slides.revision.get());
+  await show.slides.chapter("intro", 2);
   expect(show.painted).toEqual([]);
   expect(show.slides.state.get().settled).toBeNull();
   // A new canvas of the view paints the slide of the URL again.
