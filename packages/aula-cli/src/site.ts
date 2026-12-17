@@ -41,7 +41,7 @@ import {
   Problems,
   type SiteContent,
   type SiteFile as EngineSiteFile,
-  type SiteFilesOptions as EngineSiteFilesOptions,
+  type SiteFilesOptions,
   videoMarkdown,
   wrongArgument,
   type AssetsCapability,
@@ -122,7 +122,7 @@ export type Resolved = Either<
 /** How `siteFiles` makes a site: its base path (null: none), where the page loads the hosted files
  * (`site`: from the site's copies at `aula-assets/`), and whether the site bundles only the voices
  * of `bundle.voices` (`--copy-assets`). */
-export interface SiteFilesOptions {
+export interface SiteBuildOptions {
   base: string | null | undefined;
   hosts: "public" | "site";
   copyAssets: boolean;
@@ -252,7 +252,7 @@ export async function siteFiles(
   >,
   folder: string,
   resolved: Resolved,
-  options: SiteFilesOptions,
+  options: SiteBuildOptions,
 ): Promise<Site> {
   const page = await pageFiles(capabilities);
   const index = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
@@ -262,7 +262,7 @@ export async function siteFiles(
     ...(options.base == null ? {} : { base: options.base }),
     localAssets: options.hosts === "site",
   };
-  const list = (videos: PageVideo[], given: Omit<EngineSiteFilesOptions, keyof typeof common>) =>
+  const list = (videos: PageVideo[], given: Omit<SiteFilesOptions, keyof typeof common>) =>
     planned(engine, () => engine.site.siteFiles(videos, index, [...page.keys()], { ...common, ...given }));
   if (resolved._tag === "Left") {
     const language = DEFAULT_NARRATION_LANGUAGE;

@@ -105,10 +105,10 @@ test("the tags take only a template", async () => {
 test("a line break in the text is an error at the item", async () => {
   await using run = await videoRun(await nodeEngine());
   expect(await failure(() => [paragraph({}, {}), say`one\ntwo`])).toMatchInlineSnapshot(
-    `"timeline.test.ts:100: video timeline, chapter 1: say: write the text on one line"`,
+    `"timeline.test.ts:107: video timeline, chapter 1: say: write the text on one line"`,
   );
   expect(await failure(() => [paragraph({}, {}), say`ok`, show`one\rtwo``25%`])).toMatchInlineSnapshot(
-    `"timeline.test.ts:103: video timeline, chapter 1: show: write the text on one line"`,
+    `"timeline.test.ts:110: video timeline, chapter 1: show: write the text on one line"`,
   );
 });
 
@@ -187,12 +187,12 @@ test("timeline gives each item with its line, its second and the notes of each p
     ),
   ).toMatchInlineSnapshot(`
     [
-      "timeline.test.ts:150 | 2.0 | paragraph |  |  | mechanism: a square tiles the plane. | sources: notes/a.md, notes/b.md",
-      "timeline.test.ts:151 | 2.0 | say | A square with sides of one unit has an area of one. | ",
-      "timeline.test.ts:152 | 2.0 | show | a unit square fades in | 25%",
-      "timeline.test.ts:153 | 6.6 | paragraph |  | ",
-      "timeline.test.ts:154 | 6.6 | say | So. | ",
-      "timeline.test.ts:155 | 6.6 | open | it holds | 25%",
+      "timeline.test.ts:157 | 2.0 | paragraph |  |  | mechanism: a square tiles the plane. | sources: notes/a.md, notes/b.md",
+      "timeline.test.ts:158 | 2.0 | say | A square with sides of one unit has an area of one. | ",
+      "timeline.test.ts:159 | 2.0 | show | a unit square fades in | 25%",
+      "timeline.test.ts:160 | 6.6 | paragraph |  | ",
+      "timeline.test.ts:161 | 6.6 | say | So. | ",
+      "timeline.test.ts:162 | 6.6 | open | it holds | 25%",
     ]
   `);
   // With no narration, every item is there with no second.

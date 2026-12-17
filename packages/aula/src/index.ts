@@ -78,6 +78,7 @@ export type {
   EngineClient,
   FileUrl,
   Glyph,
+  RunStorage,
   RunStorageCapability,
   LazyScope,
   PinnedFile,

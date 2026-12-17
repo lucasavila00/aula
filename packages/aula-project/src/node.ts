@@ -44,7 +44,7 @@ import {
   type RunStorageCapability,
 } from "aula-engine";
 import { printErrors } from "@beff/client";
-import { type BundleFile, ENTRY_HINT, exportTarget, type ImportMap, linkBundle, noAulaJson } from "./bundle.ts";
+import { type BundleOutput, ENTRY_HINT, exportTarget, type ImportMap, linkBundle, noAulaJson } from "./bundle.ts";
 import { Parsers } from "./parsers.ts";
 import type { FsCapability } from "aula-voice/node";
 
@@ -77,7 +77,7 @@ export type LoadModule = (url: string) => Promise<unknown>;
 export async function writtenBundle(
   capabilities: Capabilities<FsCapability>,
   folder: string,
-  files: readonly BundleFile[],
+  files: readonly BundleOutput[],
   player: ImportMap,
   load: LoadModule,
   written?: ((at: string, map: string) => void) | null | undefined,

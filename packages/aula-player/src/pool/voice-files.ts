@@ -2,13 +2,27 @@
 // files: the files of its packages, their compiled modules, and the hosted files of the voices that
 // are not aula-voice and of the taggers. The page reads a file when a worker asks for it.
 
-import type { FileUrl, PinnedFile } from "aula-engine";
+import { fault, type FileUrl, type PinnedFile } from "aula-engine";
+import { CORE, G2P_DATA, SAMPLER } from "aula-engine/capability";
+
+/** The file name of each file of aula's packages, by its URL in this bundle. A bundler gives a file
+ * another URL in each build, so a page and a worker of two builds name the file by its file name. */
+const FILE_NAMES = new Map(
+  [...Object.entries(CORE), ["sampler.wasm", SAMPLER] as const, ...Object.entries(G2P_DATA)].map(([name, url]) => [
+    url.href,
+    name,
+  ]),
+);
+
+/** The file name of the file of aula's packages at `url`. */
+const fileName = (url: FileUrl): string =>
+  FILE_NAMES.get(url.href) ?? fault(`${url.href} is no file of aula's packages`, "report it");
 
 /** The name of the shared value that holds the bytes of the file of aula's packages at `url`. */
-export const packagedName = (url: FileUrl): string => `packaged:${url.href}`;
+export const packagedName = (url: FileUrl): string => `packaged:${fileName(url)}`;
 
 /** The name of the shared value that holds the compiled module of the wasm file at `url`. */
-export const wasmName = (url: FileUrl): string => `wasm:${url.href}`;
+export const wasmName = (url: FileUrl): string => `wasm:${fileName(url)}`;
 
 /** The name of the shared value that holds the bytes of the hosted file `file`, by its SHA-256. */
 export const hostedFileName = (file: PinnedFile): string => `hosted-file:${file.sha256}`;

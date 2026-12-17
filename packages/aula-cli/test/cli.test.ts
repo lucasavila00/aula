@@ -124,7 +124,8 @@ describe("aula CLI", () => {
           "message": "the video path must end with .mp4",
           "related": [],
           "severity": "error",
-          "stack": [] },
+          "stack": [],
+        },
       ]
     `);
     expect(fileArgument("/work", "captions.srt", { extensions: [".srt"], what: "SRT" })).toBe("/work/captions.srt");
@@ -137,7 +138,8 @@ describe("aula CLI", () => {
           "message": "the SRT path must end with .srt",
           "related": [],
           "severity": "error",
-          "stack": [] },
+          "stack": [],
+        },
       ]
     `);
     expect(() => fileArgument("/work", "a.mp4", { extensions: [".srt"], what: "SRT" })).toThrow(
