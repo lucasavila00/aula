@@ -43,7 +43,7 @@ export interface VoicePage extends IsolationPage {
  * file of the page language's row of `byLanguage`, on that row's host field. The hosts are in the
  * element `hostsId` (src/hosts.ts), and resolve against the page's base. The request is the copy
  * in the page's Cache Storage `cache`, or a plain `fetch` when the page has no Cache Storage or no
- * copy. A language with no row, or a Cache Storage that fails to open or to read, rejects the
+ * copy. A language with no row or no host, or a Cache Storage that fails to open or to read, rejects the
  * request: the app shows the error.
  *
  * The lazy waits, before it starts the request, until the page will not load again for
@@ -65,7 +65,9 @@ export function startVoiceRequest(page: VoicePage, config: VoiceRequestConfig): 
     const language = hosts["language"] ?? "";
     const weights = byLanguage[language];
     if (weights == null) throw new Error(`aula-voice has no weight file for the language "${language}"`);
-    const url = new URL((hosts[weights.hostKey] || hosts["voice"] || "") + weights.path, page.document.baseURI).href;
+    const host = hosts[weights.hostKey];
+    if (host == null || host === "") throw new Error(`the page has no aula-voice host for the language "${language}"`);
+    const url = new URL(host + weights.path, page.document.baseURI).href;
     const net = (): Promise<Response> => page.fetch(url);
     if (page.caches == null) return net();
     return page.caches

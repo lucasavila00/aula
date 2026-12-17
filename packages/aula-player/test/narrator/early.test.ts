@@ -95,9 +95,10 @@ test("an es page downloads the es file from the es host", async () => {
   expect(url).toBe("https://es.example/voice/essha/aula-voice.avw");
 });
 
-test("a pt-BR page with no pt-BR host downloads the pt-BR file from the default host", async () => {
-  const url = await fetchedUrl(SCRIPT, { ...BASE, language: "pt-BR" });
-  expect(url).toBe("https://en.example/voice/ptsha/aula-voice.avw");
+test("a pt-BR page with no pt-BR host rejects the request and fetches nothing", async () => {
+  const { aulaVoice, fetched } = run(SCRIPT, { ...BASE, language: "pt-BR" }, [], null);
+  await expect(aulaVoice()).rejects.toThrow('the page has no aula-voice host for the language "pt-BR"');
+  expect(fetched).toEqual([]);
 });
 
 test("an English page downloads the English file from the default host", async () => {
