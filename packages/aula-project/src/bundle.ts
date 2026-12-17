@@ -65,7 +65,7 @@ export interface Bundle {
   /** The path of the entry file in `files`. */
   entry: string;
   files: BundleOutput[];
-  /** The metafile of esbuild: `loadedInputs`, `lazyOutputs` and `importersOf` read it. */
+  /** The metafile of esbuild: `loadedInputs`, `lazyOutputs` and `bundleGraph` read it. */
   metafile: Metafile;
   inputs: string[];
 }
