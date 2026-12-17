@@ -1,6 +1,6 @@
 // Manim CE's text layouts over `Text` and `Tex`: Paragraph, MarkupText, BulletedList, Title and
 // SingleStringMathTex.
-import { engine } from "./run-engine.ts";
+import { engine, runEngine } from "./run-engine.ts";
 import {
   type TexOptions,
   type TextOptions,
@@ -24,7 +24,7 @@ import {
   withIsolatedOf,
   wrong,
 } from "./engine.ts";
-import type { Color, Mobject as RawMobject } from "aula-engine";
+import { AulaError, type Color, type Mobject as RawMobject, engineCall } from "aula-engine";
 import { Line } from "./geometry.ts";
 
 /** Lines of text, each one a submobject of its glyphs: Manim's `Paragraph`. */
@@ -88,7 +88,9 @@ export function Paragraph(
 /** Text with Pango markup (Manim `MarkupText`): `<b>`, `<i>`, `<span foreground="#…" weight="…"
  * style="…">` and Manim's `<gradient from="#…" to="#…">`. Its options are those of `Text`. */
 export function MarkupText(text: string, opts: TextOptions = {}): Mobject {
-  const m = engine().markup(text);
+  const marked = engineCall(runEngine(), () => engine().markup(text));
+  if (marked._tag === "Left") throw new AulaError(marked.left);
+  const m = marked.right;
   return Text(m.text, {
     ...opts,
     t2c: Object.fromEntries(m.colors),

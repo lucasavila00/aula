@@ -116,8 +116,11 @@ export async function clock(
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
 ): Promise<ReadonlyMap<number, Narration>> {
-  const engine = await getEngineMemoized(capabilities);
-  const { timings, unspoken } = await timeCues(predictOf(source), chapters, only);
+  // The cues go to the narrator before the engine is read.
+  const [{ timings, unspoken }, engine] = await Promise.all([
+    timeCues(predictOf(source), chapters, only),
+    getEngineMemoized(capabilities),
+  ]);
   const first = [...unspoken.values()].flat()[0];
   if (first != null) throw new Problems([first]);
   const narrations = new Map<number, Narration>();
@@ -154,13 +157,17 @@ function unclearFromTiming(
 
 /** The predicted clock with the cue timing `time` (`predict`, #1362). */
 async function clockedWith(
-  engine: EngineClient,
+  capabilities: EngineCapabilities,
   language: NarrationLanguage,
   time: TimeCue,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
 ): Promise<Clocked> {
-  const { timings, unspoken } = await timeCues(time, chapters, only);
+  // The cues go to the narrator before the engine is read.
+  const [{ timings, unspoken }, engine] = await Promise.all([
+    timeCues(time, chapters, only),
+    getEngineMemoized(capabilities),
+  ]);
   const narrations = new Map<number, Narration>();
   const unclear: UnclearWord[][][] = chapters.map((cues) => cues.map(() => []));
   if (unspoken.size > 0) return { narrations, unclear, unspoken };
@@ -187,7 +194,7 @@ export async function clockPredicted(
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
 ): Promise<Clocked> {
-  return clockedWith(await getEngineMemoized(capabilities), language, predictOf(source), chapters, only);
+  return clockedWith(capabilities, language, predictOf(source), chapters, only);
 }
 
 /** The narration of chapter `index`. */
