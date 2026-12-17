@@ -24,7 +24,6 @@ import type { Capabilities } from "@beff/diy";
 import {
   chapterLabel,
   chapterNumber,
-  markdownHref,
   plural,
   shownAt,
   titleOf,
@@ -183,14 +182,24 @@ const SEGMENT =
   "flex min-h-control items-center justify-center border-page-line text-switch font-bold text-page-fg no-underline not-first:border-l focus-visible:-outline-offset-2 hover:not-aria-[current]:bg-page-hover aria-[current=page]:bg-accent aria-[current=page]:text-page-bg";
 
 /** The view switch of `video` (#1260): a link for each of its views, then the MD segment (#1263),
- * a plain link to its Markdown file, which is not a view. None for a video with one view. The link
- * of the open view is the router's active link. */
-function ViewSwitch({ capabilities, video }: { capabilities: Capabilities<StringsCapability>; video: Video }) {
-  // The site root, captured when the router was made (router.tsx): the MD href is absolute from
-  // it, as the links of the views are, so it resolves from every route, under every base path,
-  // and against a page's `<base>` or none (the root page has none; after a move in the app, a
-  // page with none has the URL of its route as its base).
+ * a plain link to its Markdown file (when the site's paths have one), which is not a view. None
+ * for a video with one view. The link of the open view is the router's active link. */
+function ViewSwitch({
+  capabilities,
+  video,
+}: {
+  capabilities: Capabilities<SideCapability | StringsCapability>;
+  video: Video;
+}) {
+  // The site root, captured when the router was made (router.tsx): the MD href is from it (the
+  // site bundle's `paths`), as the links of the views are, so it resolves from every route, under
+  // every base path, and against a page's `<base>` or none (the root page has none; after a move
+  // in the app, a page with none has the URL of its route as its base).
   const root = useSiteRoot();
+  const markdown = useSelector(
+    capabilities.side,
+    (side) => side.paths?.videos.find((paths) => paths.id === video.id)?.markdown?.href,
+  );
   if (video.views.length < 2) return null;
   return (
     <nav
@@ -208,11 +217,11 @@ function ViewSwitch({ capabilities, video }: { capabilities: Capabilities<String
           {viewLabel(name, capabilities.strings.views[name])}
         </Link>
       ))}
-      {video.views.includes("article") ? (
-        <a className={`markdown ${SEGMENT} w-12 flex-none`} href={`${root}${markdownHref(video.id, null)}`}>
+      {markdown == null ? null : (
+        <a className={`markdown ${SEGMENT} w-12 flex-none`} href={`${root}${markdown}`}>
           MD
         </a>
-      ) : null}
+      )}
     </nav>
   );
 }

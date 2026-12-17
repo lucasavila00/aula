@@ -26,6 +26,7 @@ test("an old bundle with no views: the loader is stale, and the screen is the re
     () => Promise.resolve(new TextEncoder().encode(old)),
     () => undefined,
     "bundle-0123abcd.json",
+    new URL("https://example.org/"),
   );
 
   await expect(files.listing()).rejects.toBeInstanceOf(StaleBundleError);

@@ -13,7 +13,7 @@
 // state the player (src/player.ts) plays. Its capability types are aula-video's.
 
 import type { Capability } from "@beff/diy";
-import type { Either, Diagnostic } from "aula-engine";
+import type { Either, Diagnostic, PinnedFile, SitePaths } from "aula-engine";
 import type { WorkspaceBundle } from "aula-project";
 import type { Speech as NarrationSpeech } from "aula-voice";
 import type { Listing } from "aula-site";
@@ -38,6 +38,12 @@ export interface FilesLike {
    * list shows before the engine loads; null when the bundle has diagnostics, and the build
    * worker lists them. */
   listing(): Promise<Either<Diagnostic[], Listing>>;
+  /** The paths of the site (`SiteBundle.paths` of aula-site): the page builds none. It rejects
+   * when the bundle has diagnostics. */
+  paths(): Promise<SitePaths>;
+  /** The absolute URL of the hosted file `file`, found by its SHA-256 in the hosted files of the
+   * paths. A file that the site does not list rejects with an error that names it. */
+  hostedUrl(file: Pick<PinnedFile, "name" | "sha256">): Promise<string>;
   /** Calls `changed` each time the workspace changes. */
   watch(changed: () => void): void;
 }

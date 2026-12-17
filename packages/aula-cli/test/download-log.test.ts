@@ -7,23 +7,26 @@ import os from "node:os";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import type { StemFile } from "aula-music";
+import { MUSIC_HOST, type StemFile } from "aula-music";
 import { expect, test } from "vitest";
 
 import type { LogCapability } from "../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { collectingLog, testFs } from "./fixtures/capabilities.ts";
-import { musicStemBytes } from "../src/aula-voice.ts";
+import { hostedFileBytes } from "../src/aula-voice.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
 const BYTES = new TextEncoder().encode("the bytes of a stem");
-const FILE: StemFile = {
-  path: "pulse-0.wav",
+const STEM: StemFile = {
+  host: MUSIC_HOST,
+  name: "pulse-0.wav",
   bytes: BYTES.length,
   sha256: createHash("sha256").update(BYTES).digest("hex"),
 };
-const URL_OF_FILE = `https://aula.lucasavila.com/aula-ost/stems/${FILE.sha256}/pulse-0.wav`;
+const [FILE] = (await nodeEngine().getEngine()).site.hostedFiles([STEM]);
+if (FILE == null) throw new Error("no hosted file");
+const URL_OF_FILE = `https://aula.lucasavila.com/aula-ost/stems/${STEM.sha256}/pulse-0.wav`;
 
 test("an HTTP 404 logs the start line, asks once, and fails with the file and its URL", async () => {
   await using run = await videoRun(nodeEngine());
@@ -38,11 +41,11 @@ test("an HTTP 404 logs the start line, asks once, and fails with the file and it
     calls++;
     return Promise.resolve(new Response("not here", { status: 404 }));
   };
-  await expect(musicStemBytes(capabilities, fetch, cacheFolder.path, [FILE])).rejects.toThrow(
+  await expect(hostedFileBytes(capabilities, fetch, cacheFolder.path, [FILE])).rejects.toThrow(
     `cannot download pulse-0.wav from ${URL_OF_FILE}: HTTP 404`,
   );
   expect(calls).toBe(1);
-  expect(errLines).toEqual(["Downloading pulse-0.wav of aula-ost"]);
+  expect(errLines).toEqual(["Downloading pulse-0.wav of aula's hosts"]);
 });
 
 test("a download that succeeds logs only the start line", async () => {
@@ -54,6 +57,6 @@ test("a download that succeeds logs only the start line", async () => {
     log: collectingLog([], errLines),
   });
   const fetch = (): Promise<Response> => Promise.resolve(new Response(BYTES));
-  expect(await musicStemBytes(capabilities, fetch, cacheFolder.path, [FILE])).toEqual([BYTES]);
-  expect(errLines).toEqual(["Downloading pulse-0.wav of aula-ost"]);
+  expect(await hostedFileBytes(capabilities, fetch, cacheFolder.path, [FILE])).toEqual([BYTES]);
+  expect(errLines).toEqual(["Downloading pulse-0.wav of aula's hosts"]);
 });

@@ -15,12 +15,18 @@
 //   not run for it.
 
 import type { Capabilities } from "@beff/diy";
-import { type EngineCapability, type EngineClient, fault, inStep, type LaziesCapability } from "aula-engine";
+import {
+  type EngineCapability,
+  type EngineClient,
+  fault,
+  inStep,
+  type LaziesCapability,
+  type PinnedFile,
+} from "aula-engine";
 import type * as Raw from "phonon-tts/raw";
 
 import { cueText, type Narrator, type Speech, type TextCue } from "./narrator.ts";
 import { speechNarrator } from "./speech-narrator.ts";
-import type { PinnedFile } from "./voices.ts";
 
 /** The runtime: the raw module of `phonon-tts`, loaded. */
 export type PhononRuntime = Pick<typeof Raw, "Model">;
@@ -43,9 +49,6 @@ export interface PhononParts {
   runtime(): Promise<PhononRuntime>;
   file(file: PinnedFile): Promise<Uint8Array>;
 }
-
-/** The name of a pinned file: the last part of its path (`<sha256>/<file>`). */
-const fileName = (file: PinnedFile): string => file.path.split("/").at(-1) ?? file.path;
 
 /** Runs the step `what` for the voice `name`. */
 const step = <T>(name: string, what: string, run: () => T | Promise<T>): Promise<T> => inStep(`${name}: ${what}`, run);
@@ -89,7 +92,7 @@ export function phononModel(
   const [weights, tokenizer, config] = files;
   if (!weights || !tokenizer || !config) return fault("a Phonon model has three files", "report it");
   const download = (name: string, file: PinnedFile): Promise<Uint8Array> =>
-    step(name, `file ${fileName(file)} download`, () => parts.file(file));
+    step(name, `file ${file.name} download`, () => parts.file(file));
   /** The voice that asks for the model now. The lazy runs its `make` in the first call, so the
    * first voice names the steps of the load. */
   let asking = "";

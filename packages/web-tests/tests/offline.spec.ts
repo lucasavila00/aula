@@ -1,8 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-import { assetPath, SITE_ASSETS, AULA_VOICE_WEIGHTS } from "aula-voice";
 import { MUSIC_LIBRARY } from "aula-music";
-import { isHosted } from "../hosts.ts";
+import { isHosted, SITE_WEIGHTS } from "../hosts.ts";
 import { press, twiceSpeed } from "../controls.ts";
 
 // A site that `aula site --copy-assets` made of a project with music (sites.ts, #958). The test
@@ -24,9 +23,9 @@ test("with the hosts of aula blocked, the page loads the voice and the music fro
   // A route sees the requests of the page's workers too: the stems load in the build's worker.
   const fromSite: string[] = [];
   await context.route(
-    (url) => url.pathname.startsWith(`/${SITE_ASSETS}`),
+    (url) => url.pathname.startsWith("/aula-assets/"),
     async (route) => {
-      fromSite.push(new URL(route.request().url()).pathname.slice(`/${SITE_ASSETS}`.length));
+      fromSite.push(new URL(route.request().url()).pathname.slice(1));
       await route.continue();
     },
   );
@@ -39,7 +38,7 @@ test("with the hosts of aula blocked, the page loads the voice and the music fro
   await expect(main).toHaveAttribute("data-playback", "ended", { timeout: 3 * 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
   expect(blocked).toEqual([]);
-  expect(fromSite).toContain(assetPath(AULA_VOICE_WEIGHTS));
+  expect(fromSite).toContain(SITE_WEIGHTS);
   expect(fromSite.filter((file) => file.endsWith(".wav"))).toHaveLength(
     MUSIC_LIBRARY.tracks["major-125"].instruments.length,
   );

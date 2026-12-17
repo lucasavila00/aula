@@ -105,7 +105,7 @@ const stem = (offset: number): Int16Array =>
 test("the stems of a bed load from their WAV files, with the loop length of their track", () => {
   const samples = stem(0);
   const [file] = pickBed(engine, "major-125", "x");
-  const name = file?.path ?? "";
+  const name = file?.name ?? "";
   expect(stemSamples(wavFile(samples, RATE, 1), name)).toEqual(samples);
   expect(() => stemSamples(wavFile(samples, 48_000, 1), name)).toThrow("not 24000 samples a second");
   expect(() => stemSamples(wavFile(samples.subarray(1), RATE, 1), name)).toThrow(
@@ -116,7 +116,7 @@ test("the stems of a bed load from their WAV files, with the loop length of thei
     const [other] = pickBed(engine, track, "x");
     const otherLoop = MUSIC_LIBRARY.tracks[track].loopSamples;
     expect(otherLoop).not.toBe(LOOP);
-    expect(() => stemSamples(wavFile(samples, RATE, 1), other?.path ?? "")).toThrow(
+    expect(() => stemSamples(wavFile(samples, RATE, 1), other?.name ?? "")).toThrow(
       `${String(LOOP)} samples, not ${String(otherLoop)}`,
     );
   }
@@ -136,7 +136,7 @@ test("a seed picks one take of each instrument of the track, the same each time"
   const files = TRACKS.flatMap((track) => MUSIC_LIBRARY.tracks[track].instruments.flatMap((i) => i.takes));
   expect(files).toHaveLength(TRACKS.length * 16);
   expect(new Set(files.map((file) => file.sha256)).size).toBe(files.length);
-  expect(new Set(files.map((file) => file.path)).size).toBe(files.length);
+  expect(new Set(files.map((file) => file.name)).size).toBe(files.length);
 });
 
 /** The timeline of a chapter drawn on `n` with no wait: each speech in one piece at its place. */

@@ -1,23 +1,17 @@
-// The early download script (`voiceScript`, the bundle of voice-request.ts): the page's declared
-// language picks the weight file by lookup in the embedded rows — no branch on a tag in the
-// generated code, and no other language's file. Run in a plain sandbox
-// (node:vm, as in dev-scripts/redraw-heap.test.ts) with a fake window, its document and its fetch:
-// no mocks, the fakes are the plain capabilities the script reads.
+// The early download script (`voiceScript`, the bundle of voice-request.ts): it downloads the
+// weight file at the URL of the page's data element, resolved against the page's base, and builds
+// no other URL. Run in a plain sandbox (node:vm, as in dev-scripts/redraw-heap.test.ts) with a fake
+// window, its document and its fetch: no mocks, the fakes are the plain capabilities the script
+// reads.
 import { runInNewContext } from "node:vm";
 
 import { expect, test } from "vitest";
 
-import { VIDEO_PAGE_MARK } from "aula-site";
-import { HOSTS_ID } from "aula-voice";
+import { PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-site";
 
 import { voiceScript } from "../../src/narrator/early.ts";
 
-const BY_LANGUAGE = {
-  en: { path: "ensha/aula-voice.avw", hostKey: "voice" },
-  "pt-BR": { path: "ptsha/aula-voice.avw", hostKey: "voicePt" },
-  es: { path: "essha/aula-voice.avw", hostKey: "voiceEs" },
-};
-const SCRIPT = voiceScript(BY_LANGUAGE);
+const SCRIPT = voiceScript();
 
 /** The fake page of a run: an isolated window (so the download can start at once) and the
  * request. */
@@ -30,10 +24,10 @@ interface FakeWindow {
   aulaVoice?: (() => Promise<unknown>) | null | undefined;
 }
 
-/** Runs `script` on a page whose hosts element declares `hosts`, whose root element has the
+/** Runs `script` on a page whose data element declares `data`, whose root element has the
  * attributes `marks`, and whose Cache Storage is `caches` (`null`: none): the window and the
  * URLs that the page fetched. */
-function run(script: string, hosts: Record<string, unknown>, marks: readonly string[], caches: FakeWindow["caches"]) {
+function run(script: string, data: Record<string, unknown>, marks: readonly string[], caches: FakeWindow["caches"]) {
   const fetched: string[] = [];
   const window: FakeWindow = {
     crossOriginIsolated: true,
@@ -42,7 +36,7 @@ function run(script: string, hosts: Record<string, unknown>, marks: readonly str
       baseURI: "https://site.example/any/page/",
       documentElement: { hasAttribute: (name: string): boolean => marks.includes(name) },
       getElementById: (id: string): { textContent: string } | null | undefined =>
-        id === HOSTS_ID ? { textContent: JSON.stringify(hosts) } : null,
+        id === PAGE_DATA_ID ? { textContent: JSON.stringify(data) } : null,
     },
     fetch: (url: string): Promise<{ ok: boolean }> => {
       fetched.push(url);
@@ -62,10 +56,10 @@ const settled = (): Promise<void> =>
     setImmediate(resolve);
   });
 
-/** Runs `script` on a page that plays a video, whose hosts element declares `hosts`: the URL it
+/** Runs `script` on a page that plays a video, whose data element declares `data`: the URL it
  * fetches. */
-async function fetchedUrl(script: string, hosts: Record<string, unknown>): Promise<string> {
-  const { aulaVoice, fetched } = run(script, hosts, [VIDEO_PAGE_MARK], null);
+async function fetchedUrl(script: string, data: Record<string, unknown>): Promise<string> {
+  const { aulaVoice, fetched } = run(script, data, [VIDEO_PAGE_MARK], null);
   // The isolated page of a video downloads at once, before the app asks: once the open isolation
   // gate lets the lazy go on.
   await settled();
@@ -75,44 +69,25 @@ async function fetchedUrl(script: string, hosts: Record<string, unknown>): Promi
   return fetched[0]!;
 }
 
-const BASE = { voice: "https://en.example/voice/", music: "m/", phonon: "p/", tagger: "t/" };
+const BASE = { bundle: "bundle-ab.json", weights: "https://en.example/voice/ensha/aula-voice.avw", language: "en" };
 
-test("the generated script embeds the rows as data and branches on no tag", () => {
-  expect(SCRIPT).toContain('"pt-BR":{path:"ptsha/aula-voice.avw",hostKey:"voicePt"}');
-  expect(SCRIPT).not.toContain("language===");
-  expect(SCRIPT).not.toContain("language ===");
-  // The English file is in the script as data too.
-  expect(SCRIPT).toContain('path:"ensha/aula-voice.avw"');
-});
-
-test("a pt-BR page downloads the pt-BR file from the pt-BR host", async () => {
-  const url = await fetchedUrl(SCRIPT, { ...BASE, voicePt: "https://pt.example/voice/", language: "pt-BR" });
+test("a page downloads the weight file at the URL of its data", async () => {
+  const url = await fetchedUrl(SCRIPT, {
+    ...BASE,
+    weights: "https://pt.example/voice/ptsha/aula-voice.avw",
+    language: "pt-BR",
+  });
   expect(url).toBe("https://pt.example/voice/ptsha/aula-voice.avw");
 });
 
-test("an es page downloads the es file from the es host", async () => {
-  const url = await fetchedUrl(SCRIPT, { ...BASE, voiceEs: "https://es.example/voice/", language: "es" });
-  expect(url).toBe("https://es.example/voice/essha/aula-voice.avw");
+test("a relative weights URL resolves against the page's base", async () => {
+  const url = await fetchedUrl(SCRIPT, { ...BASE, weights: "aula-assets/ensha/aula-voice.avw" });
+  expect(url).toBe("https://site.example/any/page/aula-assets/ensha/aula-voice.avw");
 });
 
-test("a pt-BR page with no pt-BR host rejects the request and fetches nothing", async () => {
-  const { aulaVoice, fetched } = run(SCRIPT, { ...BASE, language: "pt-BR" }, [], null);
-  await expect(aulaVoice()).rejects.toThrow('the page has no aula-voice host for the language "pt-BR"');
-  expect(fetched).toEqual([]);
-});
-
-test("an English page downloads the English file from the default host", async () => {
-  const url = await fetchedUrl(SCRIPT, { ...BASE, voicePt: "https://pt.example/voice/", language: "en" });
-  expect(url).toBe("https://en.example/voice/ensha/aula-voice.avw");
-});
-
-test("a narration language with no row is refused at build", () => {
-  expect(() => voiceScript({ en: BY_LANGUAGE.en, "pt-BR": BY_LANGUAGE["pt-BR"] })).toThrow(/no weight file for es/);
-});
-
-test("a page of a language with no row rejects the request and fetches nothing", async () => {
-  const { aulaVoice, fetched } = run(SCRIPT, { ...BASE, language: "fr" }, [], null);
-  await expect(aulaVoice()).rejects.toThrow('aula-voice has no weight file for the language "fr"');
+test("a page with no weights URL rejects the request and fetches nothing", async () => {
+  const { aulaVoice, fetched } = run(SCRIPT, { bundle: "bundle-ab.json", language: "en" }, [], null);
+  await expect(aulaVoice()).rejects.toThrow("the page's data has no aula-voice weights URL");
   expect(fetched).toEqual([]);
 });
 

@@ -6,11 +6,11 @@ import type { spawn } from "node:child_process";
 import type { Writable } from "node:stream";
 import type { Worker, WorkerOptions } from "node:worker_threads";
 
-import type { PinnedFile, Narrators } from "aula-voice";
+import type { Narrators } from "aula-voice";
 import type { StemFile } from "aula-music";
 import type { CueTimes, FsCapability } from "aula-voice/node";
 import type { PicturePage, SourceMaps } from "aula-video";
-import type { Overlay } from "aula-engine";
+import type { HostedFile, Overlay } from "aula-engine";
 
 /** Time: `now()` in milliseconds (monotonic), `timeout(seconds)` an AbortSignal that fires then,
  * `pause()` a promise that settles after the event loop ran (`setImmediate`): the long work of the
@@ -89,18 +89,10 @@ export type CueGroupCapability = Capability<"cueGroup", () => Narrators>;
 /** The samples of stem files of the pinned music library (src/aula-voice.ts): from the model
  * cache. The first call downloads each file and checks its SHA-256. */
 export type MusicCapability = Capability<"music", (files: readonly StemFile[]) => Promise<Int16Array[]>>;
-/** The bytes of stem files of the music library, checked against their SHA-256: `aula web` and
- * `aula site` give them to the page. */
-export type MusicFilesCapability = Capability<"musicFiles", (files: readonly StemFile[]) => Promise<Uint8Array[]>>;
-
-/** The bytes of pinned files of aula's hosts (`projectFiles` of aula-voice), from the
- * asset cache: the first call downloads each missing file and checks its SHA-256. `aula site
- * --copy-assets` copies them into the site. */
-export type HostedFilesCapability = Capability<"hostedFiles", (files: readonly PinnedFile[]) => Promise<Uint8Array[]>>;
-
-/** aula-voice's weight file (src/aula-voice.ts): from the model cache. The first call downloads
- * the raw model, checks it and makes the file. `aula web` serves it to the page. */
-export type WeightsCapability = Capability<"weights", () => Promise<Uint8Array>>;
+/** The bytes of hosted files of aula's hosts (`hosted` of the paths of a site), from the asset
+ * cache: the first call downloads each missing file and checks its SHA-256. `aula site
+ * --copy-assets` copies them into the site, and `aula web` serves them. */
+export type HostedFilesCapability = Capability<"hostedFiles", (files: readonly HostedFile[]) => Promise<Uint8Array[]>>;
 
 /** Output lines: `out` and `write` to stdout, `err` to stderr. */
 export interface LogLike {

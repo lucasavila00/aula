@@ -121,6 +121,16 @@ export type {
   TextFilesCapability,
 } from "./load.ts";
 export type { CuePhonemes, TokenBatch } from "./generated/interfaces/aula-engine-tts.js";
+export type {
+  HostedFile,
+  PagePath,
+  Paths as SitePaths,
+  PinnedFile,
+  SeriesPaths,
+  SiteOptions,
+  SiteVideo,
+  VideoPaths,
+} from "./generated/interfaces/aula-engine-site.js";
 export { faviconHref, faviconLink, inlineMark } from "./mark.ts";
 export { NARRATORS } from "./narrators.ts";
 export type { Narrator } from "./narrators.ts";

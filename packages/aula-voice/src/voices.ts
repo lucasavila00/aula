@@ -8,18 +8,10 @@
 
 import type { NarrationLanguage, Provider, Voice } from "@beff/aula";
 
-import { assetPath, assetUrl } from "./assets.ts";
-import { aulaVoiceOf, AULA_VOICE_HOST, AULA_VOICE_RELEASE, AULA_VOICE_WEIGHTS } from "./aula-voice.ts";
-import { PHONON_VOICES } from "./phonon-files.ts";
+import type { PinnedFile } from "aula-engine";
 
-/** A file of a voice: its path in the asset cache (`<sha256>/<file>`), its URL on the voice's host
- * (`assetUrl`), its size and its SHA-256. Each voice has its own host (#956). */
-export interface PinnedFile {
-  path: string;
-  url: string;
-  bytes: number;
-  sha256: string;
-}
+import { aulaVoiceOf, AULA_VOICE_RELEASE, AULA_VOICE_WEIGHTS } from "./aula-voice.ts";
+import { PHONON_VOICES } from "./phonon-files.ts";
 
 /** One voice of the table. */
 export interface VoiceEntry {
@@ -42,13 +34,7 @@ export const VOICES: { readonly [V in Voice]: VoiceEntry & { id: V } } = {
     provider: "aula",
     language: "en-GB",
     sampleRate: 24_000,
-    files: [
-      {
-        ...AULA_VOICE_WEIGHTS,
-        path: assetPath(AULA_VOICE_WEIGHTS),
-        url: assetUrl(AULA_VOICE_HOST, AULA_VOICE_WEIGHTS),
-      },
-    ],
+    files: [AULA_VOICE_WEIGHTS],
     card: {
       name: "aula-voice",
       source: `https://github.com/lucasavila00/aula-voice/releases/tag/${AULA_VOICE_RELEASE}`,
@@ -62,10 +48,7 @@ export const VOICES: { readonly [V in Voice]: VoiceEntry & { id: V } } = {
  * language's aula-voice pin). Each Phonon voice speaks one language (`speaks`), so its files
  * do not depend on the language. */
 export function voiceFiles(voice: Voice, language: NarrationLanguage): readonly PinnedFile[] {
-  if (voice === "aula/aula") {
-    const { file, host } = aulaVoiceOf(language);
-    return [{ ...file, path: assetPath(file), url: assetUrl(host, file) }];
-  }
+  if (voice === "aula/aula") return [aulaVoiceOf(language)];
   return VOICES[voice].files;
 }
 

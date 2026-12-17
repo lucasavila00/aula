@@ -5,12 +5,26 @@
 // it serves them from its own `aula-assets/`. Both fill the asset cache with the product's
 // download, and the page loads each file with its own code.
 
-import { assetPath, SITE_ASSETS, AULA_VOICE_HOST, AULA_VOICE_WEIGHTS } from "aula-voice";
+import { readFile } from "node:fs/promises";
+
+import { engineClient, type PinnedFile } from "aula-engine";
+import { compileEngine } from "aula-engine/capability";
+import { AULA_VOICE_HOST, AULA_VOICE_WEIGHTS } from "aula-voice";
 import { MUSIC_HOST } from "aula-music";
 
-/** The end of the path of aula-voice's weight file on a site or on `aula web`:
- * `aula-assets/<sha256>/aula-voice.avw`. */
-export const SITE_WEIGHTS = `${SITE_ASSETS}${assetPath(AULA_VOICE_WEIGHTS)}`;
+const engine = await engineClient(await compileEngine((url) => readFile(url)));
+
+/** Where a site with copies and `aula web` serve `file`, from the site root (`site-paths` of the
+ * engine): `aula-assets/<sha256>/<file>`. */
+export function siteUrl(file: PinnedFile): string {
+  const options = { build: "", series: [], hosted: [file], localAssets: true };
+  const [hosted] = engine.site.sitePaths([], options).hosted;
+  if (hosted == null) throw new Error(`no place for ${file.name}`);
+  return hosted.url;
+}
+
+/** The path of aula-voice's weight file on a site or on `aula web`, from the site root. */
+export const SITE_WEIGHTS = siteUrl(AULA_VOICE_WEIGHTS);
 
 /** Whether `url` is aula-voice's weight file of a site or of `aula web`. */
 export const isSiteWeights = (url: string): boolean => new URL(url).pathname.endsWith(`/${SITE_WEIGHTS}`);

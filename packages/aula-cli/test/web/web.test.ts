@@ -9,42 +9,42 @@ import { Capabilities } from "@beff/diy";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { PROVIDED_IMPORTS } from "aula-project";
-import {
-  AULA_VOICE_WEIGHTS,
-  assetPath,
-  assetUrl,
-  aulaVoiceOf,
-  HOSTS_ID,
-  SITE_ASSETS,
-  TAGGER_FILES,
-  VOICES,
-} from "aula-voice";
-import { MUSIC_LIBRARY } from "aula-music";
+import { AULA_VOICE_WEIGHTS, aulaVoiceOf, TAGGER_FILES, VOICES } from "aula-voice";
 import { assetCache } from "aula-voice/node";
-import { appPages, type SiteBundleJson, VIEWS } from "aula-site";
+import { PAGE_DATA_ID, type SiteBundle, type SiteBundleJson, VIEWS } from "aula-site";
 import type {
   ClockCapability,
   LogCapability,
-  MusicFilesCapability,
   HostedFilesCapability,
   SourceMapsCapability,
   WatchCapability,
-  WeightsCapability,
 } from "../../src/capabilities.ts";
 import { sourceMaps } from "aula-video";
 import type { FsCapability } from "aula-voice/node";
-import type { EngineCapability, TexCapability, G2pCapability, TaggerCapability } from "aula-engine";
+import type { EngineCapability, TexCapability, G2pCapability, PinnedFile, TaggerCapability } from "aula-engine";
 import { stillClock } from "../fixtures/clock.ts";
 import { lineLog, testFs } from "../fixtures/capabilities.ts";
 import { THUMBNAIL_MODULE } from "../fixtures/thumbnail-module.ts";
-import { aulaVoiceWeights, hostedFileBytes, musicStemBytes } from "../../src/aula-voice.ts";
+import { hostedFileBytes } from "../../src/aula-voice.ts";
 import { site } from "../../src/site.ts";
 import { openHost, serve, sitePath } from "../../src/web/server.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
 
-/** The path of the hosted files on the server. */
-const LOCAL_ASSETS = `/${SITE_ASSETS}`;
+/** The engine of the tests. */
+const engine = await nodeEngine().getEngine();
+
+/** The URL path of the copy of `file` on `aula web` (`site-paths` of the engine). */
+function servedAt(file: PinnedFile): string {
+  const options = { build: "", series: [], hosted: [file], localAssets: true };
+  return `/${engine.site.sitePaths([], options).hosted[0]?.url ?? ""}`;
+}
+
+/** The site of a site bundle that has no diagnostics. */
+function rightOf(json: SiteBundleJson): SiteBundle {
+  if (json._tag === "Left") throw new Error("the site bundle has diagnostics");
+  return json.right;
+}
 
 /** The name of the site bundle served at `url`: `bundle-<id>.json`, `<id>` the folder of the
  * entry chunk the list page names (#1314). */
@@ -117,11 +117,9 @@ describe("aula web", () => {
       | ClockCapability
       | FsCapability
       | LogCapability
-      | MusicFilesCapability
       | HostedFilesCapability
       | SourceMapsCapability
       | WatchCapability
-      | WeightsCapability
       | G2pCapability
       | TaggerCapability
     >({
@@ -134,8 +132,6 @@ describe("aula web", () => {
         watched.push(folder);
         return { close: () => undefined };
       },
-      weights: () => Promise.resolve(new Uint8Array([1, 2])),
-      musicFiles: (files) => Promise.resolve(files.map((f) => new TextEncoder().encode(`stem ${f.path}`))),
       hostedFiles: (files) => {
         hosted.push(...files.map((file) => file.path));
         return Promise.resolve(files.map((file) => new TextEncoder().encode(`voice ${file.path}`)));
@@ -151,7 +147,7 @@ describe("aula web", () => {
       const bundleRes = await fetch(`${url}/${await bundleNameAt(url ?? "")}`);
       expect(bundleRes.status).toBe(200);
       expect(bundleRes.headers.get("content-type")).toBe("application/json");
-      const bundled = await bundleRes.json();
+      const bundled: SiteBundleJson = JSON.parse(await bundleRes.text());
       expect(bundled).toMatchObject({
         _tag: "Right",
         right: {
@@ -195,32 +191,28 @@ describe("aula web", () => {
         expect((await fetch(`${url}${other}`)).status).toBe(404);
       }
 
-      // The weight file and a stem of the pinned music library, from the asset cache, at
+      // Each hosted file of the site (`paths` of its bundle), from the asset cache, at
       // `/aula-assets/<sha256>/<file>`; no other path there.
-      const stem = MUSIC_LIBRARY.tracks["major-125"].instruments[0]?.takes[0];
-      if (!stem) throw new Error("no stem");
-      const stemRes = await fetch(`${url}${assetUrl(LOCAL_ASSETS, stem)}`);
-      expect(stemRes.status).toBe(200);
-      expect(await stemRes.text()).toBe(`stem ${stem.path}`);
-      const weightsRes = await fetch(`${url}${assetUrl(LOCAL_ASSETS, AULA_VOICE_WEIGHTS)}`);
-      expect([...new Uint8Array(await weightsRes.arrayBuffer())]).toEqual([1, 2]);
-      expect((await fetch(`${url}${LOCAL_ASSETS}${"0".repeat(64)}/${stem.path}`)).status).toBe(404);
-      // The pt-BR and es weight files (#1645), at the URL the page asks for.
+      const { hosted: files } = rightOf(bundled).paths;
+      const weights = files.find((file) => file.sha256 === AULA_VOICE_WEIGHTS.sha256);
+      expect(weights?.url).toBe(servedAt(AULA_VOICE_WEIGHTS).slice(1));
+      const weightsRes = await fetch(`${url}${servedAt(AULA_VOICE_WEIGHTS)}`);
+      expect(weightsRes.status).toBe(200);
+      expect(await weightsRes.text()).toBe(`voice ${weights?.path ?? ""}`);
+      expect((await fetch(`${url}/aula-assets/${"0".repeat(64)}/${AULA_VOICE_WEIGHTS.name}`)).status).toBe(404);
+      // An en root: the weight files of the other languages are not in the site.
       for (const language of ["pt-BR", "es"] as const) {
-        const { file } = aulaVoiceOf(language);
-        const res = await fetch(`${url}${assetUrl(LOCAL_ASSETS, file)}`);
-        expect(res.status).toBe(200);
-        expect(await res.text()).toBe(`voice ${assetPath(file)}`);
+        expect((await fetch(`${url}${servedAt(aulaVoiceOf(language))}`)).status).toBe(404);
       }
       // A file of another voice (#934): each voice of the table.
-      const [weights] = VOICES["phonon/maeve"].files;
-      if (!weights) throw new Error("no file");
-      expect(await (await fetch(`${url}${LOCAL_ASSETS}${weights.path}`)).text()).toBe(`voice ${weights.path}`);
+      const [maeve] = VOICES["phonon/maeve"].files;
+      if (!maeve) throw new Error("no file");
+      expect((await fetch(`${url}${servedAt(maeve)}`)).status).toBe(200);
 
       // An en root: no file of a tagger, and the server asks the asset cache for none.
       const taggerFiles = [...Object.values(TAGGER_FILES["pt-BR"]), ...Object.values(TAGGER_FILES.es)];
-      for (const file of taggerFiles) expect((await fetch(`${url}${LOCAL_ASSETS}${file.path}`)).status).toBe(404);
-      expect(hosted.filter((file) => taggerFiles.some((tagger) => tagger.path === file))).toEqual([]);
+      for (const file of taggerFiles) expect((await fetch(`${url}${servedAt(file)}`)).status).toBe(404);
+      expect(hosted.filter((file) => taggerFiles.some((tagger) => file.endsWith(`/${tagger.name}`)))).toEqual([]);
 
       // Timing warnings are not a web route: use `aula check` / `aula preview`.
       expect((await fetch(`${url}/warnings`, { method: "POST", body: "[]" })).status).toBe(404);
@@ -250,11 +242,9 @@ describe("aula web", () => {
       | ClockCapability
       | FsCapability
       | LogCapability
-      | MusicFilesCapability
       | HostedFilesCapability
       | SourceMapsCapability
       | WatchCapability
-      | WeightsCapability
       | G2pCapability
       | TaggerCapability
     >({
@@ -264,8 +254,6 @@ describe("aula web", () => {
       fs: testFs,
       log: lineLog(lines, null),
       watch: () => ({ close: () => undefined }),
-      weights: () => Promise.resolve(new Uint8Array([1, 2])),
-      musicFiles: (files) => Promise.resolve(files.map((f) => new TextEncoder().encode(`stem ${f.path}`))),
       hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(`voice ${file.path}`))),
     });
 
@@ -319,11 +307,9 @@ describe("aula web", () => {
       | ClockCapability
       | FsCapability
       | LogCapability
-      | MusicFilesCapability
       | HostedFilesCapability
       | SourceMapsCapability
       | WatchCapability
-      | WeightsCapability
       | G2pCapability
       | TaggerCapability
     >({
@@ -343,8 +329,6 @@ describe("aula web", () => {
         changed = listener;
         return { close: () => undefined };
       },
-      weights: () => Promise.resolve(new Uint8Array([1, 2])),
-      musicFiles: () => Promise.resolve([]),
       hostedFiles: () => Promise.resolve([]),
     });
 
@@ -401,8 +385,9 @@ const FIXTURES = fileURLToPath(new URL("../../../../fixtures", import.meta.url))
 const PAGE_ASSETS = fileURLToPath(new URL("../../web/site/assets/", import.meta.url));
 /** The asset cache: the server gets the weight file there, as the CLI does. */
 const CACHE = assetCache(process.env, os.homedir());
-/** The element of the hosts of a page: the one part of a page that differs from `aula site`. */
-const HOSTS = new RegExp(`<script id="${HOSTS_ID}"[^>]*>[^<]*</script>`);
+/** The element of the data of a page: the one part of a page that differs from `aula site` (the
+ * URL of the weight file). */
+const HOSTS = new RegExp(`<script id="${PAGE_DATA_ID}"[^>]*>[^<]*</script>`);
 
 /** The path of `file` (a path of a site) as a URL path. */
 const urlOf = (file: string): string => `/${file.split("/").map(encodeURIComponent).join("/")}`;
@@ -449,11 +434,9 @@ describe("aula web in fixtures", () => {
         | EngineCapability
         | TexCapability
         | ClockCapability
-        | MusicFilesCapability
         | HostedFilesCapability
         | SourceMapsCapability
         | WatchCapability
-        | WeightsCapability
         | G2pCapability
         | TaggerCapability
       >({
@@ -461,8 +444,6 @@ describe("aula web in fixtures", () => {
         sourceMaps: sourceMaps(),
         clock: stillClock,
         watch: () => ({ close: () => undefined }),
-        weights: () => aulaVoiceWeights(base, fetch, CACHE, "en"),
-        musicFiles: (files) => musicStemBytes(base, fetch, CACHE, files),
         hostedFiles: (files) => hostedFileBytes(base, fetch, CACHE, files),
       }),
     );
@@ -500,6 +481,14 @@ describe("aula web in fixtures", () => {
       if (response.status !== 200) return `HTTP ${String(response.status)}`;
       const served = Buffer.from(await response.arrayBuffer());
       const own = await fs.readFile(path.join(out(), ...file.split("/")));
+      // The site bundle: the same, apart from where the page loads the hosted files.
+      if (/^bundle-[0-9a-f]+\.json$/.test(file)) {
+        const sameSite = (bytes: Buffer): unknown => {
+          const right = rightOf(JSON.parse(bytes.toString("utf8")));
+          return { ...right, paths: { ...right.paths, hosted: right.paths.hosted.map((one) => one.path) } };
+        };
+        return JSON.stringify(sameSite(served)) === JSON.stringify(sameSite(own)) ? "same" : "other bytes";
+      }
       // A static page has no hosts: its bytes are the same.
       if (!file.endsWith(".html") || !HOSTS.test(own.toString("utf8")))
         return served.equals(own) ? "same" : "other bytes";
@@ -576,12 +565,16 @@ describe("aula web in fixtures", () => {
     expect(await statuses(others, "GET")).toEqual(Object.fromEntries(others.map((route) => [route, 404])));
   });
 
-  test("the app pages of the site are the pages of its views (`appPages`), on aula site and on aula web; each other path of a view of a video is 404 (#1281)", async () => {
+  test("the app pages of the site are the pages of its paths (`paths` of its bundle), on aula site and on aula web; each other path of a view of a video is 404 (#1281)", async () => {
     await using run = await videoRun(nodeEngine());
     const json: SiteBundleJson = JSON.parse(await fs.readFile(path.join(out(), await bundleFileIn(out())), "utf8"));
-    if (json._tag === "Left") throw new Error("the site bundle of fixtures has diagnostics");
-    const pages = appPages(json.right).map((page) => page.path);
-    const videos = json.right.series.flatMap((series) => series.videos);
+    const right = rightOf(json);
+    const pages = [
+      "",
+      ...right.paths.series.map((series) => series.page.href),
+      ...right.paths.videos.flatMap((video) => video.views.map((view) => view.href)),
+    ];
+    const videos = right.series.flatMap((series) => series.videos);
     const files = (await fs.readdir(out(), { recursive: true }))
       .map((file) => file.split(path.sep).join("/"))
       .filter((file) => file.endsWith(".html"))
@@ -649,7 +642,7 @@ describe("aula web in fixtures", () => {
     await using run = await videoRun(nodeEngine());
     // The CLI's npm package carries the build of the app (web/site/): no model file.
     expect(readdirSync(PAGE_ASSETS).filter((name) => /\.(avw|safetensors|onnx)$/.test(name))).toEqual([]);
-    const response = await fetch(`${url}${assetUrl(`/${SITE_ASSETS}`, AULA_VOICE_WEIGHTS)}`);
+    const response = await fetch(`${url}${servedAt(AULA_VOICE_WEIGHTS)}`);
     expect(response.status).toBe(200);
     const body = new Uint8Array(await response.arrayBuffer());
     expect(body.length).toBe(AULA_VOICE_WEIGHTS.bytes);

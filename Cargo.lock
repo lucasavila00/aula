@@ -78,6 +78,7 @@ dependencies = [
  "aula-mobject",
  "aula-scene",
  "aula-script",
+ "aula-site",
  "aula-stage",
  "aula-voice-g2p",
  "aula-voice-tts",
@@ -149,6 +150,10 @@ version = "0.1.0"
 dependencies = [
  "aula-stage",
 ]
+
+[[package]]
+name = "aula-site"
+version = "0.1.0"
 
 [[package]]
 name = "aula-stage"
