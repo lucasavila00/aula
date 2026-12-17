@@ -93,6 +93,7 @@ export function start(early: readonly MessageEvent[]): void {
       },
     },
     {
+      lazies,
       load: async (module) => {
         if (!isModule(module)) throw new Error(`the player's pool has no task module ${module}`);
         if (module === "cue-threads") threads = true;
