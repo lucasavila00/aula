@@ -176,6 +176,7 @@ function setup(options: {
       return Promise.resolve();
     },
     chapterPlaces: [],
+    unloaded: () => new Map(),
     thumbnailModule: () => Promise.resolve({ _tag: "Right", right: {} }),
     thumbnail: () => ({ _tag: "Right", right: new Uint8Array() }),
     render: (index, narration) => {

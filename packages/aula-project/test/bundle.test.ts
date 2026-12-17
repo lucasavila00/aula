@@ -3,7 +3,7 @@
 import { expect, test } from "vitest";
 
 import { importersOf, lazyOutputs, loadedInputs } from "../src/bundle.ts";
-import { bundled, chapter, thumbnail, video } from "./root-tree.ts";
+import { bundled, bundledRoot, chapter, thumbnail, video } from "./root-tree.ts";
 
 test(
   "the entry file loads no chapter: each chapter and the thumbnail are entry files of their own",
@@ -34,4 +34,26 @@ test("importersOf names the modules of the tree that import a module with an imp
   expect(importersOf(bundle.metafile, "shared.ts").toSorted()).toEqual(["one.ts", "thumbnail.ts"]);
   // An `import()` is not an import statement.
   expect(importersOf(bundle.metafile, "one.ts")).toEqual([]);
+});
+
+test("a lazy part that does not parse is a part that throws its error: a module of the entry stops the bundle", async () => {
+  const bundle = await bundled({
+    "index.ts": video('[() => import("./one.ts"), () => import("./two.ts")]', ""),
+    "one.ts": chapter(""),
+    "two.ts": "const x = ;\n",
+    "thumbnail.ts": thumbnail(""),
+  });
+  const two = lazyOutputs(bundle.metafile, bundle.entry).get("two.ts");
+  expect(bundle.files.find((file) => file.path === two)?.code).toContain('"code": "bundle-error"');
+  expect(
+    await bundledRoot({
+      "index.ts": video('[() => import("./one.ts")]', 'import "./shared.ts";'),
+      "one.ts": chapter(""),
+      "shared.ts": "const x = ;\n",
+      "thumbnail.ts": thumbnail(""),
+    }),
+  ).toMatchObject({
+    _tag: "Left",
+    left: [{ code: "bundle-error", message: 'Unexpected ";"', location: { file: "shared.ts", line: 1, col: 11 } }],
+  });
 });

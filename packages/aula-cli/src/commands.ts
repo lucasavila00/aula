@@ -422,9 +422,21 @@ export async function checkRoot(
     }
   };
 
+  // The chapters of a video load one time, when its check starts (a keyed lazy, ADR 17).
+  await using lazies = Lazy.scope();
+  const chapters = lazies.keyed((id: string) => {
+    const video = projects.find((each) => each.video.id === id)?.video ?? fault(`no checked video ${id}`);
+    return resolveChapters(video, chapterIndexes(video.chapters.length, only));
+  });
   // A check of whole videos reads the lazy parts from the bundle of the root, as `aula site` does
   // (ADR 16): it bundles the root one time. `aula check` also draws each thumbnail, so Node finds a
-  // thumbnail that throws; the checks of `aula site` (`site`) draw none: the page draws them.
+  // thumbnail that throws; the checks of `aula site` (`site`) draw none: the page draws them. A
+  // chapter that does not load in Node has Node's error only. A video whose chapters do not
+  // resolve fails in its own check.
+  const unloadedInNode = async (id: string): Promise<ReadonlySet<number>> => {
+    const inNode = await attempt(chapters(id));
+    return inNode._tag === "Right" ? inNode.right.unloaded : new Set();
+  };
   const parts =
     only.length > 0
       ? new Map<string, Diagnostic[]>()
@@ -434,13 +446,8 @@ export async function checkRoot(
           includeDrafts,
           projects.map((each) => each.video.id),
           site !== true,
+          unloadedInNode,
         );
-  // The chapters of a video load one time, when its check starts (a keyed lazy, ADR 17).
-  await using lazies = Lazy.scope();
-  const chapters = lazies.keyed((id: string) => {
-    const video = projects.find((each) => each.video.id === id)?.video ?? fault(`no checked video ${id}`);
-    return resolveChapters(video, chapterIndexes(video.chapters.length, only));
-  });
   const checkOne = async (video: LazyVideo): Promise<CheckSlot> => {
     const narrator = Capabilities.create<NarratorCapability>({ narrator: capabilities.cueGroup() });
     const checking = chapters(video.id).then((project) =>
