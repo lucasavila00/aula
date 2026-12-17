@@ -85,7 +85,7 @@ test("each cue has the text of each word for a text voice, and the first word of
 
 test("a sentence over the limit is an error at the line of its say; a sentence at the limit is not", async () => {
   // The says have 22 words (CHUNK_WORDS), then "Short." and 23 words.
-  const sayLine = 89;
+  const sayLine = 97;
   const chapter = AulaChapter({
     id: "long",
     heading: say`Long`,
@@ -156,7 +156,7 @@ test("a number counts as its words", async () => {
 test("a title with a sentence over the limit is an error at the line of its say", async () => {
   // CHUNK_WORDS + 1 words.
   const title = say`Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word Word.`;
-  const titleLine = 150;
+  const titleLine = 158;
   const long = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),

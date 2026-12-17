@@ -136,12 +136,14 @@ function reader(files: { bytes(path: string): Promise<Uint8Array | null | undefi
 /** The build over the page's workspace: give it each message of the page. */
 export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   /** The engine and MathJax: what a read of the words of a chapter waits for. The engine loads
-   * the G2P data and the taggers itself, on the first text of their language. */
+   * the G2P data and the taggers itself, on the first text of their language. MathJax loads after
+   * the engine: it does not take the bandwidth of the engine's wasm (#626). */
   const words = async (): Promise<EngineClient> => {
-    const [engine] = await Promise.all([env.getEngine(), loadTex()]);
+    const engine = await env.getEngine();
+    await loadTex();
     return engine;
   };
-  // The engine and MathJax load at once: a thumbnail waits for them, and for nothing else.
+  // The engine, then MathJax, load at once: a thumbnail waits for them, and for nothing else.
   void words();
   /** The player's setting of the voice now: a `voices` message changes it, and the build loads
    * again, so each video is resolved for the voice that speaks it (#1461). */

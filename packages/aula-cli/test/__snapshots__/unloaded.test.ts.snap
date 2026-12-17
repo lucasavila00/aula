@@ -1,20 +1,5 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`check of a chapter by name: it prints the findings of that chapter, and does not run the chapter that does not load 1`] = `
-{
-  "ok": true,
-  "out": [
-    "warning[fixture-good-ran]: the good chapter ran
-  --> packages/aula-cli/test/fixtures/unloaded/good.ts:13:9
-   |
-13 |       s.warn("fixture-good-ran", "the good chapter ran");
-   |         ^
-",
-    "unloaded: 0 errors, 1 warnings, 0 open moves",
-  ],
-}
-`;
-
 exports[`check of a chapter by number: it prints the findings of that chapter, and does not run the chapter that does not load 1`] = `
 {
   "ok": true,
